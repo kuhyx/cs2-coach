@@ -1,0 +1,103 @@
+// Matches: metric trend vs target, averages vs target, per-match table with rounds to watch.
+import { post } from '../lib/api'
+import { box, empty, fmt, h, ibtn, ico, mount, shortDate, stat } from '../lib/dom'
+import { icon, METRIC_ICON, type IconId } from '../lib/icons'
+import { mapCode, passes, weaknesses } from '../lib/logic'
+import { lineChart } from '../lib/svg'
+import type { Match, State, Target } from '../lib/types'
+import { gapBar } from './common'
+
+let metric = 'moving_first_shots_pct'
+const open = new Set<string>()
+
+const COLS: { key: string; icon: IconId; digits?: number }[] = [
+  { key: 'kd', icon: 'm.kd', digits: 2 },
+  { key: 'adr', icon: 'm.adr', digits: 0 },
+  { key: 'hs_pct', icon: 'm.hs', digits: 0 },
+  { key: 'moving_first_shots_pct', icon: 'm.moving', digits: 0 },
+  { key: 'deaths_traded_pct', icon: 'm.traded', digits: 0 },
+  { key: 'opening_win_pct', icon: 'm.opening', digits: 0 },
+  { key: 'util_dmg_per_round', icon: 'm.util' },
+  { key: 'enemies_flashed_per_round', icon: 'm.flash', digits: 2 },
+]
+
+function cell(m: Match, key: string, t: Target | undefined, digits = 1): HTMLElement {
+  const v = m[key]
+  if (typeof v !== 'number') return h('td', { class: 'num muted' }, '–')
+  const cls = t ? (passes(t, v) ? 'text-success' : 'text-danger') : ''
+  return h('td', { class: `num ${cls}` }, fmt(v, digits))
+}
+
+function copy(text: string, btn: HTMLButtonElement): void {
+  void navigator.clipboard.writeText(text).then(() => {
+    btn.classList.add('flash')
+    window.setTimeout(() => btn.classList.remove('flash'), 600)
+  })
+}
+
+function detail(m: Match): HTMLElement {
+  const rounds = (m.flagged_rounds ?? []).map((f) => {
+    const b = ibtn('act.copy', () => copy(f.cmd, b), 'btn btn-ghost btn-sm')
+    return h('li', { class: 'flag-row' }, h('span', { class: 'pill pill-neutral mono' }, `R${f.round}`), h('span', {}, f.place),
+      h('span', { class: 'muted grow' }, f.why), h('code', {}, f.cmd), b)
+  })
+  const places = Object.entries(m.death_places ?? {}).sort((a, b) => b[1] - a[1])
+  return h('div', { class: 'match-detail' },
+    rounds.length ? h('div', {}, ico('m.flagged'), h('ul', { class: 'flag-list' }, ...rounds)) : null,
+    places.length ? h('div', { class: 'tags' }, ico('m.deaths'), ...places.map(([p, n]) => h('span', { class: 'pill pill-danger' }, `${p} ×${n}`))) : null)
+}
+
+function table(st: State): HTMLElement {
+  const t = st.targets.match
+  const head = h('tr', {}, h('th', {}, ico('field.date')), h('th', {}, ico('m.map')), h('th', {}, ico('m.score')),
+    ...COLS.map((c) => h('th', { class: 'num' }, ico(c.icon))), h('th', { class: 'num' }, ico('m.flagged')))
+  const rows = st.matches.slice().reverse().flatMap((m) => {
+    const tr = h('tr', { id: m._id, class: `click ${open.has(m._id) ? 'open' : ''}`, tabindex: 0 },
+      h('td', { class: 'mono' }, shortDate(m._date)),
+      h('td', {}, h('span', { class: 'map-code', 'data-tip': m.map }, mapCode(m.map))),
+      h('td', { class: 'mono' }, `${m.kills}-${m.deaths}-${m.assists}`),
+      ...COLS.map((c) => cell(m, c.key, t[c.key], c.digits)),
+      h('td', { class: 'num' }, String(m.flagged_rounds?.length ?? 0)))
+    const toggle = () => {
+      if (open.has(m._id)) open.delete(m._id)
+      else open.add(m._id)
+      document.dispatchEvent(new CustomEvent('cs2c:rerender'))
+    }
+    tr.addEventListener('click', toggle)
+    tr.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), toggle()))
+    return open.has(m._id) ? [tr, h('tr', { class: 'detail-row' }, h('td', { colspan: COLS.length + 4 }, detail(m)))] : [tr]
+  })
+  return h('div', { class: 'table-wrap' }, h('table', { class: 'table matches' }, h('thead', {}, head), h('tbody', {}, ...rows)))
+}
+
+function trend(st: State): HTMLElement {
+  const t = st.targets.match[metric]
+  const pts = st.matches.filter((m) => typeof m[metric] === 'number').map((m) => ({ date: m._date, y: m[metric] as number, tip: `${m._date} ${mapCode(m.map)}: ${fmt(m[metric] as number)}` }))
+  const picker = h('div', { class: 'seg', role: 'tablist' }, ...Object.keys(st.targets.match).map((k) => {
+    const id = METRIC_ICON[k] ?? 'target'
+    return h('button', { type: 'button', role: 'tab', class: `seg-btn ${k === metric ? 'active' : ''}`, 'aria-selected': k === metric ? 'true' : 'false', 'aria-label': st.targets.match[k].label, 'data-tip': st.targets.match[k].label,
+      onclick: () => { metric = k; document.dispatchEvent(new CustomEvent('cs2c:rerender')) } }, icon(id).glyph)
+  }))
+  const chart = pts.length
+    ? lineChart({ label: t?.label ?? metric, series: [{ points: pts, cls: 's-main' }], target: t?.target, higher: t?.higher, yMin: 0, width: 960, height: 220 })
+    : empty()
+  return box('m.rounds', 'span-12', h('div', { class: 'box-aside' }, picker), h('div', { class: 'chart-title' }, t?.label ?? metric), chart)
+}
+
+export function renderMatches(root: HTMLElement, st: State): void {
+  const ingest = ibtn('act.ingest', () => {
+    ingest.disabled = true
+    void post('ingest', {}).finally(() => window.setTimeout(() => (ingest.disabled = false), 5000))
+  }, 'btn btn-primary')
+  const w = weaknesses(st.matches, st.targets.match)
+  mount(root, h('div', { class: 'grid' },
+    box('nav.matches', 'span-12 summary-box',
+      h('div', { class: 'box-aside' }, ingest),
+      h('div', { class: 'hours' },
+        stat('m.rounds', st.matches.length),
+        stat('m.kd', fmt(st.matches.length ? st.matches.slice(-10).reduce((a, m) => a + m.kd, 0) / Math.min(10, st.matches.length) : null, 2)),
+        stat('m.flagged', st.matches.slice(-10).reduce((a, m) => a + (m.flagged_rounds?.length ?? 0), 0)))),
+    trend(st),
+    box('weak', 'span-12', w.length ? h('div', { class: 'gap-list' }, ...w.map(gapBar)) : empty()),
+    st.matches.length ? h('section', { class: 'box span-12' }, table(st)) : null))
+}

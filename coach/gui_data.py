@@ -1,0 +1,172 @@
+"""Data behind the web GUI: the state snapshot, health checks and tracker edits.
+
+The server (coach.gui) only routes; everything that reads or writes files lives here.
+"""
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import time
+from datetime import date
+from pathlib import Path
+
+from coach.paths import DEMOS, MATCHES, REPORTS, ROOT, library_folders
+from coach.report import INPUT_TARGETS, TARGETS
+
+DRILLS = ROOT / "drills" / "drills.json"
+DATA = ROOT / "data" / "tracker.json"
+INPUT_REPORTS = REPORTS / "inputs"
+UNITS = ("cs2-coach-inputrec.service", "cs2-coach-ingest.path", "cs2-coach-report.timer")
+
+
+class BadRequest(ValueError):
+    """The client sent something the tracker cannot store."""
+
+
+def load_tracker() -> dict:
+    t = json.loads(DATA.read_text()) if DATA.exists() else {}
+    t.setdefault("sessions", [])
+    t.setdefault("ratings", [])
+    t.setdefault("settings", {})
+    return t
+
+
+def save_tracker(t: dict) -> None:
+    DATA.parent.mkdir(exist_ok=True)
+    tmp = DATA.with_suffix(".tmp")
+    tmp.write_text(json.dumps(t, indent=1))
+    tmp.replace(DATA)
+
+
+def _jsons(folder: Path) -> list[dict]:
+    if not folder.exists():
+        return []
+    out = []
+    for p in sorted(folder.glob("*.json"), key=lambda p: p.stat().st_mtime):
+        try:
+            out.append(json.loads(p.read_text()) | {"_mtime": p.stat().st_mtime, "_id": p.stem})
+        except (OSError, json.JSONDecodeError):
+            continue
+    return out
+
+
+def _day(ts: float) -> str:
+    return date.fromtimestamp(ts).isoformat()
+
+
+def plan() -> dict:
+    p = json.loads(DRILLS.read_text())
+    s = load_tracker()["settings"]
+    if s.get("start_date"):
+        p["start_date"] = s["start_date"]
+    return p
+
+
+def state() -> dict:
+    p, t, inputs = plan(), load_tracker(), _jsons(INPUT_REPORTS)
+    manual = [s | {"_i": i} for i, s in enumerate(t["sessions"])]
+    # Input logs feed drills marked "auto": "input" without any typing.
+    auto = [{"drill": d["id"], "date": _day(i["_mtime"]), "value": i[d["metric"]], "auto": True, "note": i.get("log", "")}
+            for d in p["drills"] if d.get("auto") == "input" for i in inputs if i.get(d["metric"]) is not None]
+    matches = _jsons(MATCHES)
+    for m in matches:
+        m["_date"] = _day(m["_mtime"])
+    return {
+        "plan": p,
+        "sessions": sorted(manual + auto, key=lambda s: s["date"]),
+        "ratings": [r | {"_i": i} for i, r in enumerate(t["ratings"])],
+        "matches": matches,
+        "inputs": [i | {"_date": _day(i["_mtime"])} for i in inputs],
+        "targets": {
+            "match": {k: {"target": v[0], "higher": v[1], "label": v[2]} for k, v in TARGETS.items()},
+            "input": {k: {"target": v[0], "higher": v[1], "label": v[2]} for k, v in INPUT_TARGETS.items()},
+        },
+        "today": date.today().isoformat(),
+    }
+
+
+def _unit_active(unit: str) -> bool:
+    try:
+        r = subprocess.run(["systemctl", "--user", "is-active", unit], capture_output=True, text=True, timeout=3)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return r.stdout.strip() == "active"
+
+
+def _cs2_install() -> dict:
+    for lib in library_folders():
+        acf = lib / "steamapps" / "appmanifest_730.acf"
+        if not acf.exists():
+            continue
+        text = acf.read_text(errors="replace")
+
+        def num(key: str) -> int:
+            m = re.search(rf'"{key}"\s+"(\d+)"', text)
+            return int(m.group(1)) if m else 0
+
+        flags, total, done = num("StateFlags"), num("BytesToDownload"), num("BytesDownloaded")
+        ready = flags == 4
+        return {"present": True, "ready": ready, "pct": 100.0 if ready else round(100 * done / total, 1) if total else 0.0}
+    return {"present": False, "ready": False, "pct": 0.0}
+
+
+def health() -> dict:
+    newest = max((p.stat().st_mtime for p in MATCHES.glob("*.json")), default=None) if MATCHES.exists() else None
+    return {
+        "cs2": _cs2_install(),
+        "units": {u: _unit_active(u) for u in UNITS},
+        "demos": len(list(DEMOS.glob("*.dem"))) if DEMOS.exists() else 0,
+        "last_match": newest,
+        "now": time.time(),
+    }
+
+
+def _iso(v: object) -> str:
+    if v in (None, ""):
+        return date.today().isoformat()
+    try:
+        return date.fromisoformat(str(v)).isoformat()
+    except ValueError as e:
+        raise BadRequest("date") from e
+
+
+def _num(v: object, lo: float, hi: float) -> float:
+    try:
+        x = float(v)  # type: ignore[arg-type]
+    except (TypeError, ValueError) as e:
+        raise BadRequest("value") from e
+    if not lo <= x <= hi:
+        raise BadRequest("range")
+    return x
+
+
+def apply(action: str, body: dict) -> None:
+    """Change the tracker. Raises BadRequest for bad input, KeyError for an unknown action."""
+    t = load_tracker()
+    if action == "session":
+        ids = {d["id"] for d in plan()["drills"]}
+        if body.get("drill") not in ids:
+            raise BadRequest("drill")
+        t["sessions"].append({"drill": body["drill"], "date": _iso(body.get("date")),
+                              "value": _num(body.get("value"), -1e6, 1e6), "note": str(body.get("note", ""))[:200]})
+    elif action == "rating":
+        t["ratings"].append({"date": _iso(body.get("date")), "rating": int(_num(body.get("rating"), 0, 40000))})
+        t["ratings"].sort(key=lambda r: r["date"])
+    elif action == "delete":
+        key = {"session": "sessions", "rating": "ratings"}.get(body.get("kind"))
+        if key is None:
+            raise BadRequest("kind")
+        i = int(_num(body.get("index"), 0, len(t[key]) - 1)) if t[key] else -1
+        if i < 0:
+            raise BadRequest("index")
+        t[key].pop(i)
+    elif action == "settings":
+        if "start_date" in body:
+            t["settings"]["start_date"] = _iso(body["start_date"])
+    elif action == "ingest":
+        subprocess.Popen(["systemctl", "--user", "start", "--no-block", "cs2-coach-ingest.service"])
+        return
+    else:
+        raise KeyError(action)
+    save_tracker(t)

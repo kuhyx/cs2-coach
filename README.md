@@ -10,6 +10,9 @@ Training + analysis tooling for the 12-month CS2 Premier plan (target: top 10 % 
 | `coach/inputs.py` | counter-strafe analysis of input logs (still / moving / counter / release, stop→shot ms) | via ingest |
 | `coach/ingest.py` | pulls new `.dem`/`.dem.bz2` from CS2 + `~/Downloads`, analyzes demos and input logs | `cs2-coach-ingest.path` + 30-min timer |
 | `coach/report.py` | weekly Markdown report in `reports/` + desktop notification | `cs2-coach-report.timer` (Sun 20:00) |
+| `coach/gui.py` + `web/` | the app: drills, gates, rating, matches, plan (Astro build in `web/dist`) | `cs2-coach-gui.service` on 127.0.0.1:8765; open with **CS2 Coach** in the app menu |
 | `tools/steam_setup.py` | queue CS2 download + set launch options without clicking | manual |
 
 Demos: CS2 → Watch → Your Matches → Download. They are picked up automatically.
+
+Build the web app after you change it: `pnpm -C web build` (tests: `pnpm -C web test`).

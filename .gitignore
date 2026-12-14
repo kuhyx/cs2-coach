@@ -5,3 +5,4 @@ inputs/
 reports/
 *.dem
 *.dem.bz2
+data/
