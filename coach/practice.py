@@ -29,7 +29,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import cs2ctl, gamelog, ledger, today, video
+from coach import cs2ctl, gamelog, ledger, peekreplay, peekserver, today, video
 from coach.cs2ctl import NETCON_PORT, gsi_auth_ok, gsi_token, install_gsi  # noqa: F401  (re-exported)
 from coach.inputrec import INPUTS
 from coach.inputs import input_events
@@ -37,8 +37,12 @@ from coach.launch import PracticeError
 from coach.launch import launch as _launch
 from coach.launch import target as _target
 from coach.paths import ROOT
-from coach.session_math import SAMPLE_GAP, inside as _inside, kill_counts as _kill_counts  # noqa: F401
-from coach.session_math import on_target as _on_target, score as _score, windows as _windows
+from coach.session_math import SAMPLE_GAP  # noqa: F401
+from coach.session_math import inside as _inside
+from coach.session_math import kill_counts as _kill_counts
+from coach.session_math import on_target as _on_target
+from coach.session_math import score as _score
+from coach.session_math import windows as _windows
 
 DATA = ROOT / "data"
 ACTIVE = DATA / "active.json"
@@ -46,6 +50,7 @@ SAMPLES = DATA / "active_samples.jsonl"
 MIN_SHARE = 0.8          # share of the drill's minutes that must be active on the drill map
 GSI_ALIVE = 25.0         # GSI heartbeats every 10 s; older than this = game not reporting
 MAX_SESSION = 3 * 3600   # abandon sessions left open longer than this
+CLEARED_GRACE = 6.0      # replayed peeks: all spots cleared; let the player read it, then log
 SWITCH_GRACE = 45.0      # a hotkey map switch not on the drill map by then: restart CS2 into it
 LOCK = threading.RLock()
 MATCH = {"id": "match", "name": "Premier match", "minutes": 20, "min_shots": 10, "score": "none",
@@ -101,6 +106,7 @@ def _save_active(a: dict | None) -> None:
         ACTIVE.unlink(missing_ok=True)
         SAMPLES.unlink(missing_ok=True)
         cs2ctl.set_session_cfg(None)
+        peekserver.stop()  # the replayed peek drill's server, if the coach started one
         return
     tmp = ACTIVE.with_suffix(".tmp")
     tmp.write_text(json.dumps(a, indent=1))
@@ -136,16 +142,24 @@ def start(drill_id: str) -> dict:
             raise PracticeError("busy", a["drill"])
         d = _drill(drill_id)
         t = _target(d)
+        minutes = today.minutes_for(d["id"]) or d["minutes"]
+    # Replayed peeks: the server takes a while to load the map; GSI and the app keep going meanwhile.
+    sid = peekserver.boot(t["map"], minutes) if t.get("server") else None
+    with LOCK:
+        if (a := _load_active()):
+            raise PracticeError("busy", a["drill"])
+        if t.get("server") and sid is None:
+            t = _target(d, server=False)  # the server would not come up: the console version
         cs2ctl.set_session_cfg(t["exec"])  # before the launch: the map load runs it
         try:
             how = _launch(t)
         except PracticeError:
             cs2ctl.set_session_cfg(None)
+            peekserver.stop()
             raise
         a = {"drill": d["id"], "started": time.time(), "date": date.today().isoformat(), "how": how,
              "map": t["map"], "id": t["id"], "mode": t["mode"], "modes": t["modes"], "exec": t["exec"], "stage": "run",
-             "cmd": t["cmd"],
-             "minutes": today.minutes_for(d["id"]) or d["minutes"]}
+             "cmd": t["cmd"], "server": sid, "minutes": minutes}
         _save_active(a)
         SAMPLES.write_text("")
         if d["id"] == MATCH["id"]:
@@ -205,7 +219,9 @@ def evidence(a: dict, now: float | None = None) -> dict:
     ev["ok_shots"] = shots >= ev["need_shots"]
     ev["verified"] = ev["seen_map"] and ev["ok_time"] and ev["ok_shots"]
     kind = d.get("score", "self")
-    if kind == "log":
+    if kind == "log" and a.get("server"):  # replayed peeks: the plugin's result lines
+        peekreplay.evidence(ev, a["server"], wins, d["metric"])
+    elif kind == "log":
         g = gamelog.score(d["metric"], wins, a["started"] - 60, a.get("map"), clicks)
         ev["score"], ev["log_lines"], ev["log"] = g.score, g.lines, g.detail
         ev["ask_score"] = g.lines == 0  # logging never came on: type it, marked "typed"
@@ -321,7 +337,8 @@ def _complete(a: dict, ev: dict) -> bool:
     d = _drill(a["drill"])
     if d["id"] == MATCH["id"] or d.get("score", "self") == "self":
         return False
-    if not ev["verified"] or ev["active_min"] < (a.get("minutes") or d["minutes"]):
+    cleared = (ev.get("log") or {}).get("complete") and time.time() - ev["log"].get("ended_t", 0) >= CLEARED_GRACE
+    if not ev["verified"] or (ev["active_min"] < (a.get("minutes") or d["minutes"]) and not cleared):
         return False
     if ev.get("ask_score"):
         return False  # a log drill whose log never came on: the player types the result

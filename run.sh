@@ -13,7 +13,9 @@
 #   7. cs2-shield (shield/): while CS2 runs it gets the V-cache cores and
 #      everything else (tests, builds) the other ones; root service, sudo.
 #      Also the 1000 Hz fix for a Logitech M105 mouse (tools/mousepoll/), if one is plugged in
-#   8. open the app window
+#   8. the peek server (tools/peekserver/): a CS2 dedicated server of its own (~70 GB the
+#      first time), Metamod + CounterStrikeSharp, the PeekReplay plugin; kept up to date
+#   9. open the app window
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
@@ -136,6 +138,12 @@ install_shield() {
     fi
 }
 
+# 8. The replayed peek drill's own CS2 server (never the Steam client's CS2).
+install_peekserver() {
+    step "Peek server (tools/peekserver/)"
+    "$REPO/tools/peekserver/install.sh"
+}
+
 main() {
     install_system_tools
     install_python_env
@@ -144,6 +152,7 @@ main() {
     install_desktop_entry
     install_guard
     install_shield
+    install_peekserver
     step "Opening CS2 Coach"
     "$REPO/scripts/open_ui.sh"
 }

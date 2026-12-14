@@ -1,0 +1,184 @@
+"""coach.peekreplay (spot export, weapon names, results) and coach.peekserver (launch args)."""
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from typing import ClassVar
+from unittest import mock
+
+from coach import launch, peekreplay, peekserver
+
+
+def frames(n: int = 5, off_until: float = -0.25) -> list[dict]:
+    """Killer at the origin; me to the +x side. He looks away (yaw 90) until `off_until`, then at me."""
+    out = []
+    for i in range(n):
+        t = round(-1.0 + i * 0.25, 3)
+        out.append({"t": t, "me": [500.0, 0.0, 0.0, 180.0, 1.0],
+                    "killer": [float(i * 10), 0.0, 64.0, 90.0 if t < off_until else 0.0, 2.0]})
+    return out
+
+
+def duel(mine: str, theirs: str, rnd: int, traced: bool = True) -> dict:
+    d = {"round": rnd, "tick": rnd * 100, "weapon": "ak47", "headshot": True, "killer": "7656",
+         "me": {"x": 1.0, "y": 2.0, "z": 3.0, "yaw": 0.0, "pitch": 0.0, "place": mine},
+         "enemy": {"x": 9.0, "y": 9.0, "z": 9.0, "yaw": 0.0, "pitch": 0.0, "place": theirs}}
+    if traced:
+        d["trace"] = {"me": {"weapon": "M4A1-S", "health": 77, "armor": 100, "helmet": True},
+                      "killer": {"weapon": "SG 553", "health": 100, "armor": 0, "helmet": False},
+                      "frames": frames(), "killer_shots": [-0.25, 0.0], "my_shots": [-0.5]}
+    return d
+
+
+MATCHES = [
+    {"map": "de_dust2", "lost_duels": [duel("UpperTunnel", "TunnelStairs", 1), duel("LongA", "LongDoors", 2)]},
+    {"map": "de_dust2", "lost_duels": [duel("UpperTunnel", "TunnelStairs", 3)]},
+    {"map": "de_mirage", "lost_duels": [duel("Ladder", "Middle", 1, traced=False)]},
+]
+
+
+class WeaponTest(unittest.TestCase):
+    def test_display_names_and_classnames(self) -> None:
+        for name, want in [("AK-47", "weapon_ak47"), ("SG 553", "weapon_sg556"), ("M4A1-S", "weapon_m4a1_silencer"),
+                           ("M4A4", "weapon_m4a1"), ("USP-S", "weapon_usp_silencer"), ("Dual Berettas", "weapon_elite"),
+                           ("CZ75-Auto", "weapon_cz75a"), ("usp_silencer", "weapon_usp_silencer"),
+                           ("weapon_awp", "weapon_awp"), ("Desert Eagle", "weapon_deagle")]:
+            self.assertEqual(peekreplay.classname(name), want, name)
+
+    def test_knives_and_unknowns_are_none(self) -> None:
+        for name in ("knife_t", "HE Grenade", "", None, "C4 Explosive"):
+            self.assertIsNone(peekreplay.classname(name))
+
+    def test_place_names_read_as_words(self) -> None:
+        self.assertEqual(peekreplay.pretty("UpperTunnel"), "Upper Tunnel")
+        self.assertEqual(peekreplay.pretty(None), "?")
+
+
+class ExportTest(unittest.TestCase):
+    def test_traced_spots_most_deaths_first(self) -> None:
+        s = peekreplay.spots(MATCHES)
+        self.assertEqual(list(s), ["de_dust2"])  # mirage has no trace yet
+        top = s["de_dust2"][0]
+        self.assertEqual((top["label"], top["count"]), ("Upper Tunnel vs Tunnel Stairs", 2))
+        self.assertEqual(top["me"], {"weapon": "weapon_m4a1_silencer", "health": 77, "armor": 100, "helmet": True,
+                                     "pos": [500.0, 0.0, 0.0], "ang": [1.0, 180.0]})
+        self.assertEqual(top["killer"]["weapon"], "weapon_sg556")
+        self.assertEqual(top["frames"][0], [-1.0, 0.0, 0.0, 64.0, 90.0, 2.0])
+        self.assertEqual(top["engage_t"], -0.25)
+
+    def test_no_killer_gun_falls_back_to_the_kill_weapon(self) -> None:
+        d = duel("A", "B", 1)
+        d["trace"]["killer"]["weapon"] = None
+        s = peekreplay.spots([{"map": "de_nuke", "lost_duels": [d]}])
+        self.assertEqual(s["de_nuke"][0]["killer"]["weapon"], "weapon_ak47")
+
+    def test_reaction_is_the_flick_or_fast_when_he_held_the_angle(self) -> None:
+        self.assertEqual(peekreplay.reaction(frames(off_until=0.0), 0.0), 0.25)  # last off frame -0.25
+        self.assertEqual(peekreplay.reaction(frames(off_until=-0.25), 0.0), 0.5)
+        self.assertEqual(peekreplay.reaction(frames(off_until=-0.5), 0.0), peekreplay.REACT_MAX)  # 0.75, capped
+        self.assertEqual(peekreplay.reaction(frames(off_until=-9), 0.0), peekreplay.REACT_MIN)  # held the angle
+
+    def test_write_and_session_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out, srv = Path(tmp) / "peeks", Path(tmp) / "srv"
+            files = peekreplay.write(MATCHES, out)
+            self.assertEqual([f.name for f in files], ["replay_de_dust2.json"])
+            self.assertIn("css_peek_again", (out / "cs2coach_peekreplay.cfg").read_text())
+            self.assertEqual(peekreplay.replay_maps(["de_mirage", "de_dust2"], out), ["de_dust2"])
+            (srv).mkdir()
+            (srv / "ready.json").write_text('{"session": "old"}')
+            f = peekreplay.write_session("de_dust2", "s1", 10, folder=out, dest=srv)
+            body = json.loads(f.read_text())
+            self.assertEqual((body["id"], body["map"], body["wins_needed"], len(body["spots"])), ("s1", "de_dust2", 2, 2))
+            self.assertFalse(peekreplay.ready("s1", srv))  # the old ready file is gone
+            (srv / "ready.json").write_text('{"session": "s1", "map": "de_dust2"}')
+            self.assertTrue(peekreplay.ready("s1", srv))
+
+
+def rep(t: float, won: bool, head: bool | None, sid: str = "s1") -> dict:
+    return {"t": t, "session": sid, "result": "won" if won else "lost", "won": won, "head_first": head}
+
+
+class ScoreTest(unittest.TestCase):
+    def test_rows_of_this_session_only(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            lines = [rep(1, True, True), rep(2, False, None, sid="other"), "not json", rep(3, False, False)]
+            (Path(tmp) / "results.jsonl").write_text("\n".join(x if isinstance(x, str) else json.dumps(x) for x in lines))
+            self.assertEqual([r["t"] for r in peekreplay.rows("s1", Path(tmp))], [1, 3])
+
+    def test_win_and_head_first_percent(self) -> None:
+        rs = [rep(i, i % 2 == 0, i % 4 == 0 if i < 10 else None) for i in range(12)]
+        g = peekreplay.score(rs)
+        self.assertEqual((g["reps"], g["won"], g["won_pct"]), (12, 6, 50.0))
+        self.assertEqual((g["peeks"], g["head_first"], g["head_first_pct"]), (10, 3, 30.0))
+        self.assertFalse(g["complete"])
+
+    def test_few_reps_score_only_once_complete(self) -> None:
+        rs = [rep(1, True, True), rep(2, True, False)]
+        self.assertIsNone(peekreplay.score(rs)["head_first_pct"])
+        done = rs + [{"t": 3, "session": "s1", "event": "complete", "cleared": 1, "spots": 1}]
+        g = peekreplay.score(done)
+        self.assertEqual((g["head_first_pct"], g["complete"], g["cleared"], g["ended_t"]), (50.0, True, 1, 3))
+
+    def test_reps_outside_the_drill_windows_do_not_count(self) -> None:
+        rs = [rep(100, True, True), rep(500, False, False)]
+        self.assertEqual(peekreplay.score(rs, [(90, 200)])["reps"], 1)
+
+
+class ServerTest(unittest.TestCase):
+    def test_args_dedicated_insecure_loopback(self) -> None:
+        a = peekserver.args("de_dust2")
+        self.assertTrue(a[0].endswith("/game/bin/linuxsteamrt64/cs2-peeksrv"))  # not "cs2": pgrep -x cs2 is the client
+        for flag in ("-dedicated", "-insecure"):
+            self.assertIn(flag, a)
+        self.assertEqual(a[a.index("-ip") + 1], "127.0.0.1")
+        self.assertEqual(a[a.index("-port") + 1], str(peekserver.PORT))
+        self.assertEqual(a[a.index("+sv_lan") + 1], "1")
+        self.assertEqual(a[-2:], ["+map", "de_dust2"])
+
+    def test_unit_is_its_own_systemd_service(self) -> None:
+        c = peekserver.unit_command("de_dust2")
+        self.assertEqual(c[:3], ["systemd-run", "--user", f"--unit={peekserver.UNIT}"])
+        self.assertIn("--collect", c)
+
+    def test_buildid_and_current(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            acf = Path(tmp) / "appmanifest_730.acf"
+            acf.write_text('"AppState"\n{\n\t"appid"\t\t"730"\n\t"buildid"\t\t"21212121"\n}\n')
+            self.assertEqual(peekserver.buildid(acf), "21212121")
+            self.assertIsNone(peekserver.buildid(Path(tmp) / "missing.acf"))
+
+    def test_stop_without_mark_does_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(peekserver, "MARK", Path(tmp) / "m.json"), \
+                mock.patch.object(peekserver.subprocess, "run") as run:
+            peekserver.stop()
+            run.assert_not_called()
+
+
+class TargetTest(unittest.TestCase):
+    DRILL: ClassVar[dict] = {"id": "peeks", "launch": {"maps": ["de_mirage", "de_dust2"], "exec": "cs2coach_peeks_{map}", "server": True}}
+
+    def test_server_drill_connects_to_the_local_server(self) -> None:
+        with mock.patch.object(launch.peekreplay, "replay_maps", return_value=["de_dust2"]), \
+                mock.patch.object(launch.peekserver, "usable", return_value=True), \
+                mock.patch.object(launch, "cfg_ready", return_value=True), \
+                mock.patch.object(launch, "_sessions_of", return_value=[]):
+            t = launch.target(self.DRILL)
+        self.assertEqual((t["map"], t["server"], t["exec"]), ("de_dust2", True, None))
+        self.assertEqual(t["cmd"], f"exec cs2coach_peekreplay; connect 127.0.0.1:{peekserver.PORT}")
+        self.assertEqual(launch.commands(t["cmd"]), ["exec cs2coach_peekreplay", "connect 127.0.0.1:27115"])
+
+    def test_no_server_falls_back_to_the_console_cfg(self) -> None:
+        with mock.patch.object(launch.peekreplay, "replay_maps", return_value=["de_dust2"]), \
+                mock.patch.object(launch.peekserver, "usable", return_value=False), \
+                mock.patch.object(launch, "cfg_ready", side_effect=lambda n: n.endswith("de_mirage")), \
+                mock.patch.object(launch, "_sessions_of", return_value=[]):
+            t = launch.target(self.DRILL)
+        self.assertFalse(t.get("server"))
+        self.assertEqual((t["map"], t["exec"]), ("de_mirage", "cs2coach_peeks_de_mirage"))
+
+
+if __name__ == "__main__":
+    unittest.main()

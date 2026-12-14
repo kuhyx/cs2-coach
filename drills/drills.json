@@ -214,11 +214,11 @@
   {
    "id": "peeks",
    "name": "Peek your lost duels",
-   "how": "Your own deaths from Premier demos, rebuilt: the bot stands where your killer stood, you where you died. Stop, then peek and tap the head. F6 = same spot again, F7 = next spot",
-   "where": "Offline map with your peek cfg (made from your downloaded demos)",
+   "how": "Your own lost duels from Premier demos, replayed: you start where you stood 4 s before you died, with your gun, health and armor; the bot is your killer, with his, moving the way he moved. Once he shot you in the match (or sees you, or you shoot), he fights for real. Win each spot twice to clear it; the next spot comes up on its own. F6 = this duel again, F7 = skip",
+   "where": "Local CS2 server with the PeekReplay plugin (tools/peekserver/); without it, an offline map with your peek cfg",
    "minutes": 10,
    "daily": false,
-   "gate": "First hit on the head in >= 60 % of peeks",
+   "gate": "First hit on the head in >= 60 % of duels",
    "metric": "head_first_pct",
    "target": 60,
    "higher": true,
@@ -232,7 +232,8 @@
      "de_nuke",
      "de_cache"
     ],
-    "exec": "cs2coach_peeks_{map}"
+    "exec": "cs2coach_peeks_{map}",
+    "server": true
    },
    "score": "log",
    "min_shots": 30

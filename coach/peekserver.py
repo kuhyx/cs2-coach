@@ -1,0 +1,144 @@
+"""The local CS2 dedicated server for the replayed peek drill (tools/peekserver/).
+
+It lives in its own folder (coach.peekreplay.server_home(); never the Steam
+client's CS2) and runs as a transient systemd user unit, so it has a cgroup of
+its own (a GUI restart does not kill it) and stops with `systemctl --user stop`.
+It runs under another name (cs2-peeksrv, a symlink to the server's cs2), so
+`pgrep -x cs2` keeps meaning the game client only.
+
+Loopback only: `-ip 127.0.0.1`, `+sv_lan 1`. `-insecure` is the server's own
+flag; the client starts as always (VAC on) and joins with `connect 127.0.0.1:PORT`.
+"""
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+import time
+from pathlib import Path
+
+from coach import peekreplay
+from coach.paths import ROOT, cs2_dir
+
+PORT = 27115
+UNIT = "cs2-coach-peekserver.service"
+UPDATE_UNIT = "cs2-coach-peekserver-update.service"
+SRV_NAME = "cs2-peeksrv"
+MARK = ROOT / "data" / "peekserver.json"
+INSTALL = ROOT / "tools" / "peekserver" / "install.sh"
+READY_S = 120.0
+
+
+def server_root() -> Path:
+    return peekreplay.server_home() / "cs2-server"
+
+
+def binary() -> Path:
+    return server_root() / "game" / "bin" / "linuxsteamrt64" / SRV_NAME
+
+
+def plugin() -> Path:
+    return server_root() / "game" / "csgo" / "addons" / "counterstrikesharp" / "plugins" / "PeekReplay" / "PeekReplay.dll"
+
+
+def args(mp: str, port: int = PORT) -> list[str]:
+    """The server's command line: dedicated, insecure, LAN only, loopback only, no GOTV."""
+    return [str(binary()), "-dedicated", "-insecure", "-ip", "127.0.0.1", "-port", str(port),
+            "-maxplayers", "4", "+sv_lan", "1", "+game_type", "0", "+game_mode", "1",
+            "+tv_enable", "0", "+map", mp]
+
+
+def unit_command(mp: str) -> list[str]:
+    """systemd-run line: a transient service of its own, collected when it stops."""
+    return ["systemd-run", "--user", f"--unit={UNIT}", "--collect", "--quiet",
+            f"--working-directory={binary().parent}", "--property=KillMode=mixed",
+            "--property=TimeoutStopSec=15", *args(mp)]
+
+
+def buildid(acf: Path) -> str | None:
+    try:
+        m = re.search(r'"buildid"\s+"(\d+)"', acf.read_text(errors="replace"))
+    except OSError:
+        return None
+    return m.group(1) if m else None
+
+
+def current() -> bool:
+    """The server has the client's CS2 build (an older server refuses the newer client).
+    Unknown either side: assume yes, the connect will tell."""
+    cs2 = cs2_dir()
+    client = buildid(cs2.parent.parent / "appmanifest_730.acf") if cs2 else None
+    server = buildid(server_root() / "steamapps" / "appmanifest_730.acf")
+    return client is None or server is None or client == server
+
+
+def installed() -> bool:
+    return binary().exists() and plugin().exists()
+
+
+def usable() -> bool:
+    """Installed and current; otherwise start an update in the background and say no."""
+    if installed() and current():
+        return True
+    update_async()
+    return False
+
+
+def _active(unit: str) -> bool:
+    return subprocess.run(["systemctl", "--user", "is-active", "--quiet", unit], check=False).returncode == 0
+
+
+def update_async() -> None:
+    """Run tools/peekserver/install.sh in its own unit (steamcmd update, plugin rebuild)."""
+    if not shutil.which("systemd-run") or _active(UPDATE_UNIT) or running():
+        return
+    subprocess.run(["systemd-run", "--user", f"--unit={UPDATE_UNIT}", "--collect", "--quiet", str(INSTALL)],
+                   check=False, capture_output=True)
+
+
+def running() -> bool:
+    return subprocess.run(["pgrep", "-x", SRV_NAME], check=False, capture_output=True).returncode == 0
+
+
+def start(mp: str) -> bool:
+    """Start the server on `mp` (stops an old one first). False if systemd-run refused."""
+    stop(force=True)
+    subprocess.run(["systemctl", "--user", "reset-failed", UNIT], check=False, capture_output=True)
+    done = subprocess.run(unit_command(mp), check=False, capture_output=True)
+    if done.returncode != 0:
+        return False
+    MARK.parent.mkdir(exist_ok=True)
+    MARK.write_text(json.dumps({"map": mp, "started": time.time()}))
+    return True
+
+
+def wait_ready(sid: str, timeout: float = READY_S, poll: float = 1.0) -> bool:
+    """Wait until the plugin reports the map up with session `sid`."""
+    end = time.time() + timeout
+    while time.time() < end:
+        if peekreplay.ready(sid):
+            return True
+        if not _active(UNIT):
+            return False
+        time.sleep(poll)
+    return False
+
+
+def boot(mp: str, minutes: float) -> str | None:
+    """Session file for the plugin, server up on `mp`: the session id, or None if the
+    server did not report the map within READY_S (then it is stopped again)."""
+    sid = f"{int(time.time())}-{mp}"
+    peekreplay.write_session(mp, sid, minutes)
+    if start(mp) and wait_ready(sid):
+        return sid
+    stop(force=True)
+    return None
+
+
+def stop(force: bool = False) -> None:
+    """Stop the server if the coach started it (or `force`)."""
+    if not force and not MARK.exists():
+        return
+    subprocess.run(["systemctl", "--user", "stop", UNIT], check=False, capture_output=True)
+    MARK.unlink(missing_ok=True)

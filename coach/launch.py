@@ -8,10 +8,9 @@ from __future__ import annotations
 import shutil
 import subprocess
 
-from coach import cs2ctl
+from coach import cs2ctl, peekreplay, peekserver
 from coach.cs2ctl import NETCON_PORT
 from coach.paths import ROOT
-
 
 # CS2 game_type / game_mode pairs, for drills that load a map in a given mode.
 GAME_MODES = {"casual": (0, 0), "competitive": (0, 1), "deathmatch": (1, 2)}
@@ -49,8 +48,10 @@ def cfg_ready(name: str) -> bool:
     return dest.exists()
 
 
-def target(drill: dict) -> dict:
-    """What to load and how to recognise it in GSI: {cmd, map, id, mode, exec, label}."""
+def target(drill: dict, server: bool = True) -> dict:
+    """What to load and how to recognise it in GSI: {cmd, map, id, mode, exec, label}.
+    A drill with launch.server (replayed peeks) uses the local dedicated server when it can
+    (`server`); otherwise its console cfg version (coach.setups) is the fallback."""
     L = drill.get("launch") or {}
     t = {"exec": L.get("exec"), "mode": L.get("mode"), "modes": L.get("modes"), "map": None, "id": None, "cmd": None}
     if L.get("workshop"):
@@ -63,6 +64,13 @@ def target(drill: dict) -> dict:
         if not name:
             raise PracticeError("downloading", w["id"])
         t |= {"map": name, "id": w["id"], "cmd": f"map_workshop {w['id']} {name}"}
+    elif L.get("maps") and server and L.get("server") and (rmaps := peekreplay.replay_maps(L["maps"])) \
+            and peekserver.usable():
+        # Replayed peeks: the local dedicated server runs the map, the client connects to it.
+        m = _pick(rmaps, drill["id"], "map")
+        cfg_ready(peekreplay.CLIENT_CFG)  # F6/F7 binds for the plugin
+        return t | {"map": m, "server": True, "exec": None, "mode": None,
+                    "cmd": f"exec {peekreplay.CLIENT_CFG}; connect 127.0.0.1:{peekserver.PORT}"}
     elif L.get("maps"):
         maps = L["maps"]
         if "{map}" in (t["exec"] or ""):  # per-map cfg, e.g. "cs2coach_peeks_{map}": maps that have one
