@@ -14,7 +14,8 @@ import {
 import type { Drill, Match, Plan, Session } from './types'
 
 const drill = (id: string, o: Partial<Drill> = {}): Drill => ({
-  id, name: id, how: '', where: '', minutes: 10, daily: true, gate: '', metric: 'm', target: 10, higher: true, ...o,
+  id, name: id, how: '', where: '', minutes: 10, daily: true, gate: '', metric: 'm', target: 10, higher: true,
+  score: 'self', min_shots: 0, launch: {}, ...o,
 })
 
 const plan: Plan = {

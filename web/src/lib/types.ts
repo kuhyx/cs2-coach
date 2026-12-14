@@ -25,7 +25,15 @@ export interface Drill {
   metric: string
   target: number
   higher: boolean
-  auto?: 'input'
+  /** How the result is measured: key log, Deathmatch kills (game link), or typed after verification. */
+  score: 'input' | 'kills_10min' | 'self'
+  min_shots: number
+  launch: {
+    workshop?: { id: number; map?: string }[]
+    maps?: string[]
+    mode?: string
+    exec?: string
+  }
 }
 
 export interface Plan {
@@ -43,9 +51,46 @@ export interface Session {
   date: string
   value: number
   note?: string
-  auto?: boolean
-  /** Index in tracker.json; absent for sessions read from input logs. */
+  /** True when the game confirmed the session (coach/practice.py). */
+  verified?: boolean
+  map?: string
+  evidence?: { on_map_min: number; active_min: number; shots: number; kills: number; hs: number }
+  /** Index in tracker.json. */
   _i?: number
+}
+
+export interface Evidence {
+  elapsed_s: number
+  on_map_min: number
+  active_min: number
+  need_min: number
+  shots: number
+  need_shots: number
+  kills: number
+  hs: number
+  inputs: boolean
+  gsi: boolean
+  on_map: boolean
+  seen_map: boolean
+  cs2: boolean
+  ok_time: boolean
+  ok_shots: boolean
+  verified: boolean
+  score: number | null
+}
+
+/** The running drill session (/api/live). stage "score": verified, waiting for the typed result. */
+export interface Live {
+  drill: string
+  started: number
+  date: string
+  map: string | null
+  id: number | null
+  mode: string | null
+  how: string
+  stage: 'run' | 'score'
+  cfg_sent: number | null
+  evidence: Evidence
 }
 
 export interface Rating {
@@ -107,6 +152,7 @@ export interface State {
   inputs: InputLog[]
   targets: { match: Record<string, Target>; input: Record<string, Target> }
   today: string
+  active: Live | null
 }
 
 export interface Health {

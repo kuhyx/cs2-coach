@@ -4,7 +4,8 @@ import { icon } from '../lib/icons'
 import { gateStatus } from '../lib/logic'
 import { sparkline } from '../lib/svg'
 import type { Drill, Session, State } from '../lib/types'
-import { drillGlyph, gateIcon, openLog, remove, rule, streakDots, valueCell } from './common'
+import { drillGlyph, gateIcon, remove, rule, streakDots, valueCell } from './common'
+import { startButton } from './live'
 
 function history(d: Drill, rows: Session[]): HTMLElement {
   const body = rows.slice().reverse().map((s) =>
@@ -12,7 +13,8 @@ function history(d: Drill, rows: Session[]): HTMLElement {
       h('td', { class: 'mono' }, shortDate(s.date)),
       h('td', { class: 'num' }, valueCell(d, s.value)),
       h('td', { class: 'muted ellipsis note' }, s.note ?? ''),
-      h('td', { class: 'act' }, s.auto ? ico('auto') : s._i !== undefined ? ibtn('act.delete', () => void remove('session', s._i as number), 'btn btn-ghost btn-sm') : null)))
+      h('td', {}, s.verified ? ico('verified', 'text-success') : null),
+      h('td', { class: 'act' }, s._i !== undefined ? ibtn('act.delete', () => void remove('session', s._i as number), 'btn btn-ghost btn-sm') : null)))
   const table = h('table', { class: 'table' }, h('tbody', {}, ...body))
   if (rows.length <= 5) return table
   return h('details', { class: 'more' }, h('summary', { 'aria-label': icon('last').spoken }, ico('last'), ` ${rows.length}`), table)
@@ -27,8 +29,8 @@ function card(d: Drill, st: State, focus: boolean): HTMLElement {
       h('h2', { class: 'grow' }, d.name),
       gateIcon(g, focus),
       ico(d.daily ? 'daily' : 'rotating'),
-      d.auto ? ico('auto') : null,
-      ibtn('act.log', () => openLog(d, st), 'btn btn-primary')),
+      d.score !== 'self' ? ico('auto') : null,
+      startButton(d, st)),
     h('dl', { class: 'drill-facts' },
       h('dt', {}, ico('how')), h('dd', {}, d.how),
       h('dt', {}, ico('where')), h('dd', {}, d.where),

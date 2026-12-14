@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import re
 import statistics
 import sys
 from pathlib import Path
@@ -21,55 +22,108 @@ MOVE = {"w": "s", "s": "w", "a": "d", "d": "a"}
 FIRST_GAP, RECENT, COUNTER_WIN = 500, 300, 120
 
 
-def analyze_log(path: Path) -> dict:
+def analyze_log(path: Path, windows: list[tuple[float, float]] | None = None) -> dict:
+    """Classify first shots. With `windows` (unix time spans), only shots inside them count;
+    a log still being written is read up to its last flushed block."""
+    anchor: tuple[float, int] | None = None
     down: dict[str, int] = {}
     last_release: dict[str, int] = {}
     last_press: dict[str, int] = {}
     last_shot = -10**9
     counts = {"still": 0, "moving": 0, "counter": 0, "release": 0}
     stop_to_shot: list[int] = []
-    with gzip.open(path, "rt") as f:
-        for line in f:
-            if line.startswith("#"):
+    for line in _lines(path):
+        if line.startswith("# anchor"):
+            m = re.search(r"unix=([\d.]+) xtime=(\d+)", line)
+            anchor = (float(m.group(1)), int(m.group(2))) if m else None
+            continue
+        if line.startswith("#"):
+            continue
+        t_s, kind, code, *_ = line.rstrip("\n").split(",")
+        t = int(t_s)
+        if kind == "k+" and code in MOVE:
+            down[code] = t
+            last_press[code] = t
+        elif kind == "k-" and code in MOVE:
+            down.pop(code, None)
+            last_release[code] = t
+        elif kind == "b+" and code == "1":
+            first = t - last_shot > FIRST_GAP
+            last_shot = t
+            if not first:
                 continue
-            t_s, kind, code, *_ = line.rstrip("\n").split(",")
-            t = int(t_s)
-            if kind == "k+" and code in MOVE:
-                down[code] = t
-                last_press[code] = t
-            elif kind == "k-" and code in MOVE:
-                down.pop(code, None)
-                last_release[code] = t
-            elif kind == "b+" and code == "1":
-                first = t - last_shot > FIRST_GAP
-                last_shot = t
-                if not first:
+            if windows is not None:
+                u = anchor[0] + (t - anchor[1]) / 1000 if anchor else None
+                if u is None or not any(a <= u <= b for a, b in windows):
                     continue
-                held = [k for k in down if MOVE[k] not in down]
-                if held:
-                    counts["moving"] += 1
-                    continue
-                recent = [k for k, rt in last_release.items() if t - rt <= RECENT]
-                if not recent:
-                    counts["still"] += 1
-                    continue
-                # counter-strafe = a key released while/just before its opposite was tapped
-                pairs = [k for k in recent if MOVE[k] in last_press
-                         and abs(last_press[MOVE[k]] - last_release[k]) <= COUNTER_WIN]
-                if pairs:
-                    counts["counter"] += 1
-                    k = MOVE[pairs[0]]  # the counter key; its release = moment of stop
-                    stop_to_shot.append(t - last_release.get(k, last_release[pairs[0]]))
-                else:
-                    counts["release"] += 1
-                    stop_to_shot.append(t - max(last_release[k] for k in recent))
+            held = [k for k in down if MOVE[k] not in down]
+            if held:
+                counts["moving"] += 1
+                continue
+            recent = [k for k, rt in last_release.items() if t - rt <= RECENT]
+            if not recent:
+                counts["still"] += 1
+                continue
+            # counter-strafe = a key released while/just before its opposite was tapped
+            pairs = [k for k in recent if MOVE[k] in last_press
+                     and abs(last_press[MOVE[k]] - last_release[k]) <= COUNTER_WIN]
+            if pairs:
+                counts["counter"] += 1
+                k = MOVE[pairs[0]]  # the counter key; its release = moment of stop
+                stop_to_shot.append(t - last_release.get(k, last_release[pairs[0]]))
+            else:
+                counts["release"] += 1
+                stop_to_shot.append(t - max(last_release[k] for k in recent))
     n = sum(counts.values())
     pct = {k: round(100 * v / n, 1) if n else None for k, v in counts.items()}
     return {
-        "log": path.name, "first_shots": n, **{f"{k}_pct": v for k, v in pct.items()},
+        "log": path.name, "first_shots": n, "counts": counts, **{f"{k}_pct": v for k, v in pct.items()},
         "counter_of_moving_stops_pct": round(100 * counts["counter"] / max(counts["counter"] + counts["release"] + counts["moving"], 1), 1),
         "median_stop_to_shot_ms": statistics.median(stop_to_shot) if stop_to_shot else None,
     }
+
+
+def _lines(path: Path):
+    try:
+        with gzip.open(path, "rt") as f:
+            yield from f
+    except (EOFError, gzip.BadGzipFile):
+        return
+
+
+def input_events(paths: list[Path], lo: float, hi: float):
+    """(unix_t, kind, code) for every logged event in [lo, hi]. Tolerates a log still being written."""
+    for p in paths:
+        anchor: tuple[float, int] | None = None
+        try:
+            with gzip.open(p, "rt") as f:
+                for line in f:
+                    if line.startswith("# anchor"):
+                        m = re.search(r"unix=([\d.]+) xtime=(\d+)", line)
+                        anchor = (float(m.group(1)), int(m.group(2))) if m else None
+                        continue
+                    if anchor is None or line.startswith("#"):
+                        continue
+                    parts = line.split(",", 3)
+                    t = anchor[0] + (int(parts[0]) - anchor[1]) / 1000
+                    if lo <= t <= hi:
+                        yield t, parts[1], parts[2]
+        except (EOFError, OSError, ValueError, gzip.BadGzipFile):
+            continue  # live file: keep what was readable
+
+
+def analyze_log_window(logs: list[Path], wins: list[tuple[float, float]]) -> dict | None:
+    """Counter-strafe stats for first shots inside the drill windows only."""
+    if not logs or not wins:
+        return None
+    counts = {"still": 0, "moving": 0, "counter": 0, "release": 0}
+    for p in logs:
+        for k, v in analyze_log(p, wins)["counts"].items():
+            counts[k] += v
+    n = sum(counts.values())
+    if not n:
+        return None
+    return {"first_shots": n, **{f"{k}_pct": round(100 * v / n, 1) for k, v in counts.items()}}
 
 
 def main() -> None:

@@ -1,4 +1,4 @@
-// Widgets shared by several views, and the log / rating dialogs.
+// Widgets shared by several views, and the rating dialog.
 import { post } from '../lib/api'
 import { fmt, h, ibtn, ico } from '../lib/dom'
 import { DRILL_ICON, icon, type IconId } from '../lib/icons'
@@ -63,26 +63,6 @@ async function submit(dlg: HTMLDialogElement, action: string, body: Record<strin
     void form.offsetWidth
     form.classList.add('shake')
   }
-}
-
-export function openLog(d: Drill, st: State): void {
-  const dlg = dialog()
-  const value = h('input', { type: 'number', step: 'any', required: true, inputmode: 'decimal', class: 'input input-big' })
-  const date = h('input', { type: 'date', value: st.today, max: st.today, class: 'input' })
-  const note = h('input', { type: 'text', maxlength: 200, class: 'input' })
-  const form = h('form', { method: 'dialog', class: 'dialog-form' },
-    h('div', { class: 'dialog-head' }, drillGlyph(d), h('strong', {}, d.name), h('span', { class: 'pill pill-accent', 'data-tip': d.gate }, rule(d))),
-    h('p', { class: 'muted dialog-gate' }, ico('target'), ' ', d.gate),
-    field('field.value', value), field('field.date', date), field('field.note', note),
-    h('div', { class: 'dialog-actions' }, ibtn('act.cancel', () => dlg.close(), 'btn btn-ghost'),
-      h('button', { type: 'submit', class: 'btn btn-primary ibtn', 'aria-label': icon('act.save').spoken, 'data-tip': icon('act.save').spoken }, icon('act.save').glyph)))
-  form.addEventListener('submit', (e) => {
-    e.preventDefault()
-    void submit(dlg, 'session', { drill: d.id, value: value.valueAsNumber, date: date.value, note: note.value }, form)
-  })
-  dlg.append(form)
-  dlg.showModal()
-  value.focus()
 }
 
 export function openRating(st: State): void {

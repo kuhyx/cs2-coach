@@ -12,9 +12,21 @@ Training + analysis tooling for the 12-month CS2 Premier plan (target: top 10 % 
 | `coach/inputs.py` | counter-strafe analysis of input logs (still / moving / counter / release, stop→shot ms) | via ingest |
 | `coach/ingest.py` | pulls new `.dem`/`.dem.bz2` from CS2 + `~/Downloads`, analyzes demos and input logs | `cs2-coach-ingest.path` + 30-min timer |
 | `coach/report.py` | weekly Markdown report in `reports/` + desktop notification | `cs2-coach-report.timer` (Sun 20:00) |
+| `coach/practice.py` | ▶ on a drill starts CS2 on the drill map (Workshop map, Deathmatch or a pool map) and runs its cfg; logs the session only if the game proves it was done (see below) | via the GUI; `python -m coach.practice --install-gsi` writes the game-state cfg into CS2 |
+| `coach/cs2ctl.py` | CS2 control for drill sessions: game-state cfg and token, netcon console, Workshop map lookup | used by `coach/practice.py` |
 | `coach/gui.py` + `web/` | the app: drills, gates, rating, matches, plan (Astro build in `web/dist`) | `cs2-coach-gui.service` on 127.0.0.1:8765; open with **CS2 Coach** in the app menu |
 | `tools/steam_setup.py` | queue CS2 download + set launch options without clicking | manual |
 
 Demos: CS2 → Watch → Your Matches → Download. They are picked up automatically.
 
-After changing code, run `./run.sh` again. Web tests: `pnpm -C web test`.
+## Drill sessions
+
+There is no manual logging. Press ▶ on a drill and the app:
+
+1. starts CS2 straight on the drill map (`steam -applaunch 730 -netconport 29210 +map_workshop …`). If CS2 is already open with that port, it sends the commands to the console over TCP 127.0.0.1:29210 instead. If CS2 is open without the port, you get a "restart CS2" message. If a Workshop map isn't subscribed, its Steam page opens.
+2. reads CS2's Game State Integration (`gamestate_integration_cs2coach.cfg`, posts to `/api/gsi` with a secret token) for map, mode and kills, and reads the input recorder for keys and clicks.
+3. logs the session only when all of these hold: the drill map or mode was loaded, you were on it for at least 80 % of the drill's minutes counting only minutes with input (no AFK), and you fired at least the drill's `min_shots`.
+
+Scores: counter-strafe comes from the key log, Deathmatch from kills per 10 min, and the rest you type in after the session is verified. A bar at the top of every page shows the running session. Sessions with an automatic score are logged on their own once you leave the map.
+
+After changing code, run `./run.sh` again. Tests: `pnpm -C web test` and `.venv/bin/python -m unittest discover tests`.

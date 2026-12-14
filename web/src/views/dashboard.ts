@@ -4,7 +4,8 @@ import { icon } from '../lib/icons'
 import { cycleInfo, drillMinutes, expectedRating, gateStatus, mapCode, milestonePoints, todayPlan, weaknesses } from '../lib/logic'
 import { lineChart, ring } from '../lib/svg'
 import type { State } from '../lib/types'
-import { drillGlyph, gapBar, gateIcon, openLog, openRating, rule, streakDots } from './common'
+import { drillGlyph, gapBar, gateIcon, openRating, rule, streakDots } from './common'
+import { startButton } from './live'
 
 function today(st: State): HTMLElement {
   const items = todayPlan(st.plan, st.sessions, st.today)
@@ -16,9 +17,9 @@ function today(st: State): HTMLElement {
       drillGlyph(it.drill),
       h('span', { class: 'grow ellipsis', 'data-tip': it.drill.how }, it.drill.name),
       it.focus ? ico('gate.focus') : it.maintenance ? ico('gate.warmup') : null,
-      it.drill.auto ? ico('auto') : null,
+      it.drill.score !== 'self' ? ico('auto') : null,
       h('span', { class: 'pill pill-neutral' }, `${it.minutes}′`),
-      ibtn('act.log', () => openLog(it.drill, st))))
+      startButton(it.drill, st, 'btn btn-ghost')))
   return box('today', 'span-5',
     h('div', { class: 'box-aside' }, stat('minutes', `${total}′`), stat('done', `${done}/${items.length}`)),
     h('ul', { class: 'today-list' }, ...rows))

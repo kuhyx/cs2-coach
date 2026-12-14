@@ -11,10 +11,13 @@ from __future__ import annotations
 import argparse
 import json
 import secrets
+import threading
+import time
+import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
-from coach import gui_data
+from coach import gui_data, practice
 from coach.paths import ROOT
 
 DIST = ROOT / "web" / "dist"
@@ -65,6 +68,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, gui_data.state())
         if path == "/api/health":
             return self._json(200, gui_data.health())
+        if path == "/api/live":
+            return self._json(200, practice.live())
         if path.startswith("/api/"):
             return self._json(404, {"error": "not found"})
         self._static(path)
@@ -88,23 +93,39 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, body, TYPES.get(f.suffix, "application/octet-stream"),
                    "public, max-age=31536000, immutable" if hashed else "no-cache")
 
-    def do_POST(self) -> None:
-        if not self._host_ok():
-            return
-        origin = self.headers.get("Origin")
-        if origin is None or urlsplit(origin).netloc not in self.server.hosts:
-            return self._json(403, {"error": "origin"})
-        if not secrets.compare_digest(self.headers.get(TOKEN_HEADER, ""), self.server.token):
-            return self._json(403, {"error": "token"})
+    def _body(self) -> dict | None:
         n = int(self.headers.get("Content-Length") or 0)
         if n > MAX_BODY:
-            return self._json(413, {"error": "too large"})
+            self._json(413, {"error": "too large"})
+            return None
         try:
             body = json.loads(self.rfile.read(n) or b"{}")
             if not isinstance(body, dict):
                 raise ValueError
         except ValueError:
-            return self._json(400, {"error": "bad json"})
+            self._json(400, {"error": "bad json"})
+            return None
+        return body
+
+    def do_POST(self) -> None:
+        if not self._host_ok():
+            return
+        if urlsplit(self.path).path == "/api/gsi":  # CS2 itself: no Origin, own auth token in the body
+            body = self._body()
+            if body is None:
+                return
+            if not practice.gsi_auth_ok(body):
+                return self._json(403, {"error": "token"})
+            practice.on_gsi(body)
+            return self._json(200, {"ok": True})
+        origin = self.headers.get("Origin")
+        if origin is None or urlsplit(origin).netloc not in self.server.hosts:
+            return self._json(403, {"error": "origin"})
+        if not secrets.compare_digest(self.headers.get(TOKEN_HEADER, ""), self.server.token):
+            return self._json(403, {"error": "token"})
+        body = self._body()
+        if body is None:
+            return
         path = urlsplit(self.path).path
         if not path.startswith("/api/"):
             return self._json(404, {"error": "not found"})
@@ -112,9 +133,22 @@ class Handler(BaseHTTPRequestHandler):
             gui_data.apply(path.removeprefix("/api/"), body)
         except gui_data.BadRequest as e:
             return self._json(400, {"error": str(e)})
+        except practice.PracticeError as e:
+            return self._json(409, {"error": e.code, "detail": e.detail})
         except KeyError:
             return self._json(404, {"error": "not found"})
         self._json(200, {"ok": True})
+
+
+def _upkeep() -> None:
+    """Auto-log finished sessions and keep the GSI cfg in place (CS2 may install later)."""
+    while True:
+        time.sleep(15)
+        try:
+            practice.tick()
+            practice.install_gsi()
+        except Exception:  # noqa: BLE001 - the server must keep running
+            traceback.print_exc()
 
 
 def main() -> None:
@@ -122,6 +156,11 @@ def main() -> None:
     ap.add_argument("--port", type=int, default=8765)
     a = ap.parse_args()
     srv = Server(a.port)
+    try:
+        print("GSI cfg:", practice.install_gsi(), flush=True)
+    except OSError:
+        traceback.print_exc()
+    threading.Thread(target=_upkeep, daemon=True).start()
     print(f"cs2-coach GUI on http://127.0.0.1:{a.port}", flush=True)
     srv.serve_forever()
 

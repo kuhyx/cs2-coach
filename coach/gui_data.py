@@ -11,6 +11,7 @@ import time
 from datetime import date
 from pathlib import Path
 
+from coach import practice
 from coach.paths import DEMOS, MATCHES, REPORTS, ROOT, library_folders
 from coach.report import INPUT_TARGETS, TARGETS
 
@@ -65,16 +66,15 @@ def plan() -> dict:
 
 def state() -> dict:
     p, t, inputs = plan(), load_tracker(), _jsons(INPUT_REPORTS)
-    manual = [s | {"_i": i} for i, s in enumerate(t["sessions"])]
-    # Input logs feed drills marked "auto": "input" without any typing.
-    auto = [{"drill": d["id"], "date": _day(i["_mtime"]), "value": i[d["metric"]], "auto": True, "note": i.get("log", "")}
-            for d in p["drills"] if d.get("auto") == "input" for i in inputs if i.get(d["metric"]) is not None]
+    # Sessions are only added by practice.finish(), after the game verified them.
+    logged = [s | {"_i": i} for i, s in enumerate(t["sessions"])]
     matches = _jsons(MATCHES)
     for m in matches:
         m["_date"] = _day(m["_mtime"])
     return {
         "plan": p,
-        "sessions": sorted(manual + auto, key=lambda s: s["date"]),
+        "sessions": sorted(logged, key=lambda s: s["date"]),
+        "active": practice.live(),
         "ratings": [r | {"_i": i} for i, r in enumerate(t["ratings"])],
         "matches": matches,
         "inputs": [i | {"_date": _day(i["_mtime"])} for i in inputs],
@@ -145,15 +145,20 @@ def _num(v: object, lo: float, hi: float) -> float:
 
 
 def apply(action: str, body: dict) -> None:
-    """Change the tracker. Raises BadRequest for bad input, KeyError for an unknown action."""
+    """Change the tracker or the drill session. Raises BadRequest for bad input,
+    practice.PracticeError when the game state refuses it, KeyError for an unknown action."""
+    if action == "start":
+        practice.start(str(body.get("drill", "")))
+        return
+    if action == "finish":
+        v = body.get("value")
+        practice.finish(None if v in (None, "") else _num(v, -1e6, 1e6))
+        return
+    if action == "abort":
+        practice.abort()
+        return
     t = load_tracker()
-    if action == "session":
-        ids = {d["id"] for d in plan()["drills"]}
-        if body.get("drill") not in ids:
-            raise BadRequest("drill")
-        t["sessions"].append({"drill": body["drill"], "date": _iso(body.get("date")),
-                              "value": _num(body.get("value"), -1e6, 1e6), "note": str(body.get("note", ""))[:200]})
-    elif action == "rating":
+    if action == "rating":
         t["ratings"].append({"date": _iso(body.get("date")), "rating": int(_num(body.get("rating"), 0, 40000))})
         t["ratings"].sort(key=lambda r: r["date"])
     elif action == "delete":

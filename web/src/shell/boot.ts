@@ -11,6 +11,7 @@ import { renderDrills } from '../views/drills'
 import { renderMatches } from '../views/matches'
 import { renderPlan } from '../views/plan'
 import { renderPractice } from '../views/practice'
+import { watchLive } from '../views/live'
 
 export type View = (root: HTMLElement, st: State) => void
 
@@ -86,6 +87,7 @@ async function load(): Promise<void> {
     healthBadges(hl)
     last = st
     render(st)
+    watchLive(st, () => void load())
   } catch {
     mount(main, h('p', { class: 'empty text-danger' }, ico('empty', 'ico-xl'), ' ⚠️'))
   } finally {

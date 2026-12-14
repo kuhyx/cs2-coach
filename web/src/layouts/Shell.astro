@@ -66,6 +66,7 @@ const spoken = icon(NAV.find((n) => isActive(n.to))?.icon ?? 'nav.dashboard').sp
           <kuhy-credit placement="below"></kuhy-credit>
         </header>
         <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+        <section id="live-bar" class="live-bar" aria-live="polite" hidden></section>
         <main id="main" class="main" data-page={page}>
           <div class="loading"><span class="spinner"></span></div>
         </main>

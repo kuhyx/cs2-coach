@@ -1,0 +1,133 @@
+"""Drill sessions: start -> GSI posts + key log -> verified or refused.
+
+CS2, Steam and netcon are faked; all files go to a temp dir.
+Run: .venv/bin/python -m unittest discover tests
+"""
+from __future__ import annotations
+
+import gzip
+import json
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from coach import cs2ctl
+from coach import gui_data as G
+from coach import practice as P
+
+MAPS = {3070244462: "aim_botz", 3100869952: "recoil_master"}
+
+
+class PracticeTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = Path(tempfile.mkdtemp())
+        (self.tmp / "inputs").mkdir()
+        patches = [
+            mock.patch.object(P, "DATA", self.tmp),
+            mock.patch.object(cs2ctl, "DATA", self.tmp),
+            mock.patch.object(P, "ACTIVE", self.tmp / "active.json"),
+            mock.patch.object(P, "SAMPLES", self.tmp / "active_samples.jsonl"),
+            mock.patch.object(cs2ctl, "GSI_TOKEN", self.tmp / "gsi_token"),
+            mock.patch.object(P, "INPUTS", self.tmp / "inputs"),
+            mock.patch.object(G, "DATA", self.tmp / "tracker.json"),
+            mock.patch.object(cs2ctl, "cs2_running", lambda: True),
+            mock.patch.object(cs2ctl, "netcon", lambda cmds: True),
+            mock.patch.object(P, "_launch", lambda t: "netcon"),
+            mock.patch.object(cs2ctl, "workshop_state",
+                              lambda wid: {"id": wid, "subscribed": True, "map": MAPS.get(wid, "map")}),
+        ]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+        self.t0 = time.time() - 700
+
+    def session(self, drill: str, mapname: str, mode: str, minutes: float,
+                moving_every: int, kills_per_min: int = 0) -> None:
+        """Start `drill`, then fake `minutes` of play: one first shot per 2 s, GSI every 10 s."""
+        a = P.start(drill)
+        a["started"] = self.t0
+        P._save_active(a)
+        with gzip.open(P.INPUTS / f"{drill}.csv.gz", "wt") as f:
+            f.write(f"# anchor unix={self.t0:.3f} xtime=0\n")
+            for i in range(int(minutes * 30)):
+                t = 1000 + i * 2000
+                f.write(f"{t},k+,a,,\n")
+                if i % moving_every == 0:  # shoots while still holding A
+                    f.write(f"{t + 400},b+,1,,\n{t + 450},b-,1,,\n{t + 500},k-,a,,\n")
+                else:  # counter-strafes with D, then shoots
+                    f.write(f"{t + 300},k-,a,,\n{t + 310},k+,d,,\n{t + 380},k-,d,,\n"
+                            f"{t + 450},b+,1,,\n{t + 500},b-,1,,\n")
+        for i in range(int(minutes * 6) + 1):
+            P.on_gsi({"provider": {"steamid": "1"},
+                      "map": {"name": mapname, "mode": mode, "phase": "live"},
+                      "player": {"steamid": "1", "activity": "playing",
+                                 "match_stats": {"kills": int(i / 6 * kills_per_min)},
+                                 "state": {"round_killhs": 0}}})
+        rows = [json.loads(x) for x in P.SAMPLES.read_text().splitlines()]
+        for i, s in enumerate(rows):  # spread the posts over the simulated time
+            s["t"] = self.t0 + 5 + i * 10
+        P.SAMPLES.write_text("".join(json.dumps(s) + "\n" for s in rows))
+
+    def refused(self, value: object = None) -> P.PracticeError:
+        with self.assertRaises(P.PracticeError) as cm:
+            P.finish(value)
+        return cm.exception
+
+    def test_strafe_verified_and_scored_from_inputs(self) -> None:
+        self.session("strafe", "workshop/3070244462/aim_botz", "casual", 10.5, 5)
+        ev = P.evidence(P._load_active(), now=self.t0 + 700)
+        self.assertTrue(ev["verified"])
+        self.assertGreaterEqual(ev["shots"], 30)
+        self.assertAlmostEqual(ev["score"], 20, delta=1)  # 1 in 5 first shots while moving
+        logged = P.finish()["logged"]
+        s = G.load_tracker()["sessions"][-1]
+        self.assertEqual((s["drill"], s["value"], s["verified"]), ("strafe", logged, True))
+        self.assertIsNone(P.live())
+
+    def test_too_short_is_refused(self) -> None:
+        self.session("strafe", "workshop/3070244462/aim_botz", "casual", 4, 5)
+        e = self.refused()
+        self.assertEqual(e.code, "unverified")
+        self.assertLess(e.detail["active_min"], e.detail["need_min"])
+        self.assertEqual(G.load_tracker()["sessions"], [])
+
+    def test_wrong_map_is_refused(self) -> None:
+        self.session("strafe", "de_mirage", "casual", 10.5, 5)
+        e = self.refused()
+        self.assertEqual(e.code, "unverified")
+        self.assertFalse(e.detail["seen_map"])
+
+    def test_afk_is_refused(self) -> None:
+        self.session("strafe", "workshop/3070244462/aim_botz", "casual", 10.5, 5)
+        for p in P.INPUTS.glob("*.csv.gz"):
+            p.unlink()  # on the map, but no keyboard/mouse input
+        self.assertEqual(self.refused().code, "unverified")
+
+    def test_deathmatch_kills_per_10_min(self) -> None:
+        self.session("dm", "de_dust2", "deathmatch", 10.5, 3, kills_per_min=3)
+        self.assertAlmostEqual(P.finish()["logged"], 30, delta=3)
+
+    def test_self_scored_asks_for_value(self) -> None:
+        self.session("spray", "workshop/3100869952/recoil_master", "casual", 10.5, 3)
+        self.assertEqual(self.refused().code, "score")
+        self.assertEqual(P.live()["stage"], "score")
+        self.assertEqual(P.finish(8)["logged"], 8)
+
+    def test_busy_and_abort(self) -> None:
+        P.start("strafe")
+        with self.assertRaises(P.PracticeError) as cm:
+            P.start("dm")
+        self.assertEqual(cm.exception.code, "busy")
+        P.abort()
+        self.assertIsNone(P.live())
+
+    def test_gsi_auth(self) -> None:
+        self.assertFalse(P.gsi_auth_ok({"auth": {"token": "x"}}))
+        self.assertFalse(P.gsi_auth_ok({}))
+        self.assertTrue(P.gsi_auth_ok({"auth": {"token": P.gsi_token()}}))
+
+
+if __name__ == "__main__":
+    unittest.main()

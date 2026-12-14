@@ -1,30 +1,209 @@
 {
  "start_date": "2026-12-15",
  "cycle_weeks": [
-  {"name": "Drill week", "drills_h": 6, "games_h": 3, "review_h": 1},
-  {"name": "Drill week", "drills_h": 6, "games_h": 3, "review_h": 1},
-  {"name": "Game week", "drills_h": 1.5, "games_h": 7, "review_h": 1.5}
+  {
+   "name": "Drill week",
+   "drills_h": 6,
+   "games_h": 3,
+   "review_h": 1
+  },
+  {
+   "name": "Drill week",
+   "drills_h": 6,
+   "games_h": 3,
+   "review_h": 1
+  },
+  {
+   "name": "Game week",
+   "drills_h": 1.5,
+   "games_h": 7,
+   "review_h": 1.5
+  }
  ],
  "phases": [
-  {"months": "1-3", "name": "Base", "goal": "Counter-strafe, crosshair height, 3 maps, 5 nades per side", "target": "9-11k"},
-  {"months": "4-6", "name": "Duels", "goal": "Aim drills picked from demo stats, prefire routes, 4th map", "target": "12-14k"},
-  {"months": "7-9", "name": "Game sense", "goal": "Trades, rotate timing, economy, lurk timings", "target": "15-17k"},
-  {"months": "10-12", "name": "Peak", "goal": "Cut bad games, more matches, keep drills short", "target": "18-20k+"}
+  {
+   "months": "1-3",
+   "name": "Base",
+   "goal": "Counter-strafe, crosshair height, 3 maps, 5 nades per side",
+   "target": "9-11k"
+  },
+  {
+   "months": "4-6",
+   "name": "Duels",
+   "goal": "Aim drills picked from demo stats, prefire routes, 4th map",
+   "target": "12-14k"
+  },
+  {
+   "months": "7-9",
+   "name": "Game sense",
+   "goal": "Trades, rotate timing, economy, lurk timings",
+   "target": "15-17k"
+  },
+  {
+   "months": "10-12",
+   "name": "Peak",
+   "goal": "Cut bad games, more matches, keep drills short",
+   "target": "18-20k+"
+  }
  ],
- "milestones": [[0, 7000], [3, 10000], [6, 13000], [9, 16000], [12, 20000]],
+ "milestones": [
+  [
+   0,
+   7000
+  ],
+  [
+   3,
+   10000
+  ],
+  [
+   6,
+   13000
+  ],
+  [
+   9,
+   16000
+  ],
+  [
+   12,
+   20000
+  ]
+ ],
  "drills": [
-  {"id": "strafe", "name": "Counter-strafe taps", "how": "A-D peek, counter-strafe, one tap, repeat", "where": "Aim Botz + exec warmup", "minutes": 10, "daily": true,
-   "gate": "Moving first shots <= 10 %", "metric": "moving_pct", "target": 10, "higher": false, "auto": "input"},
-  {"id": "xhair", "name": "Crosshair height prefire", "how": "Walk prefire routes, keep the crosshair at head height", "where": "Yprac prefire: Mirage, Dust II, Inferno", "minutes": 15, "daily": true,
-   "gate": "Prefire run with no low shots", "metric": "clean_runs", "target": 1, "higher": true},
-  {"id": "spray", "name": "Spray control AK/M4", "how": "First 10 bullets at a wall, 10 m", "where": "Recoil map + exec prac", "minutes": 10, "daily": false,
-   "gate": "8/10 bullets in the torso", "metric": "hits_of_10", "target": 8, "higher": true},
-  {"id": "dm", "name": "Rule Deathmatch", "how": "Headshot-only or tap-only, no spray past 5 bullets", "where": "Official Deathmatch", "minutes": 10, "daily": true,
-   "gate": ">= 25 kills in 10 min with the rule", "metric": "kills_10min", "target": 25, "higher": true},
-  {"id": "nades", "name": "Lineups", "how": "5 nades per side per core map, from memory", "where": "exec prac + Yprac lineups, Z = rethrow", "minutes": 20, "daily": false,
-   "gate": "5/5 land on the first throw", "metric": "landed_of_5", "target": 5, "higher": true},
-  {"id": "timings", "name": "Lurk and rotate timings", "how": "Time CT rotations and your lurk paths", "where": "Offline map, noclip (N) + stopwatch", "minutes": 15, "daily": false,
-   "gate": "Recall 3 timings per map", "metric": "timings_recalled", "target": 3, "higher": true}
+  {
+   "id": "strafe",
+   "name": "Counter-strafe taps",
+   "how": "A-D peek, counter-strafe, one tap, repeat",
+   "where": "Aim Botz + exec warmup",
+   "minutes": 10,
+   "daily": true,
+   "gate": "Moving first shots <= 10 %",
+   "metric": "moving_pct",
+   "target": 10,
+   "higher": false,
+   "launch": {
+    "workshop": [
+     {
+      "id": 3070244462,
+      "map": "aim_botz"
+     }
+    ],
+    "exec": "warmup"
+   },
+   "score": "input",
+   "min_shots": 30,
+   "min_first_shots": 30
+  },
+  {
+   "id": "xhair",
+   "name": "Crosshair height prefire",
+   "how": "Walk prefire routes, keep the crosshair at head height",
+   "where": "Yprac prefire: Mirage, Dust II, Inferno",
+   "minutes": 15,
+   "daily": true,
+   "gate": "Prefire run with no low shots",
+   "metric": "clean_runs",
+   "target": 1,
+   "higher": true,
+   "launch": {
+    "workshop": [
+     {
+      "id": 3267302800
+     },
+     {
+      "id": 3295650711
+     },
+     {
+      "id": 3289507717
+     }
+    ]
+   },
+   "score": "self",
+   "min_shots": 30
+  },
+  {
+   "id": "spray",
+   "name": "Spray control AK/M4",
+   "how": "First 10 bullets at a wall, 10 m",
+   "where": "Recoil map + exec prac",
+   "minutes": 10,
+   "daily": false,
+   "gate": "8/10 bullets in the torso",
+   "metric": "hits_of_10",
+   "target": 8,
+   "higher": true,
+   "launch": {
+    "workshop": [
+     {
+      "id": 3100869952,
+      "map": "recoil_master"
+     }
+    ],
+    "exec": "prac"
+   },
+   "score": "self",
+   "min_shots": 30
+  },
+  {
+   "id": "dm",
+   "name": "Rule Deathmatch",
+   "how": "Headshot-only or tap-only, no spray past 5 bullets",
+   "where": "Official Deathmatch",
+   "minutes": 10,
+   "daily": true,
+   "gate": ">= 25 kills in 10 min with the rule",
+   "metric": "kills_10min",
+   "target": 25,
+   "higher": true,
+   "launch": {
+    "mode": "deathmatch"
+   },
+   "score": "kills_10min",
+   "min_shots": 30
+  },
+  {
+   "id": "nades",
+   "name": "Lineups",
+   "how": "5 nades per side per core map, from memory",
+   "where": "exec prac + Yprac lineups, Z = rethrow",
+   "minutes": 20,
+   "daily": false,
+   "gate": "5/5 land on the first throw",
+   "metric": "landed_of_5",
+   "target": 5,
+   "higher": true,
+   "launch": {
+    "maps": [
+     "de_mirage",
+     "de_dust2",
+     "de_inferno"
+    ],
+    "exec": "prac"
+   },
+   "score": "self",
+   "min_shots": 5
+  },
+  {
+   "id": "timings",
+   "name": "Lurk and rotate timings",
+   "how": "Time CT rotations and your lurk paths",
+   "where": "Offline map, noclip (N) + stopwatch",
+   "minutes": 15,
+   "daily": false,
+   "gate": "Recall 3 timings per map",
+   "metric": "timings_recalled",
+   "target": 3,
+   "higher": true,
+   "launch": {
+    "maps": [
+     "de_mirage",
+     "de_dust2",
+     "de_inferno"
+    ],
+    "exec": "prac"
+   },
+   "score": "self",
+   "min_shots": 0
+  }
  ],
  "pass_streak": 3
 }

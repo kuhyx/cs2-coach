@@ -7,3 +7,4 @@ cs2=$("$here/.venv/bin/python" -c "import sys; sys.path.insert(0, '$here'); from
 dest="$cs2/game/csgo/cfg"
 install -m 644 "$here"/cfg/*.cfg "$dest/"
 echo "deployed $(ls "$here"/cfg/*.cfg | wc -l) cfg(s) to $dest"
+"$here/.venv/bin/python" -m coach.practice --install-gsi
