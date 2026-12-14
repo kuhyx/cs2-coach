@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+demos/
+inputs/
+reports/
+*.dem
+*.dem.bz2

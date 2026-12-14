@@ -1,0 +1,84 @@
+"""Counter-strafe analysis from an input log written by coach.inputrec.
+
+For every *first* shot (mouse1 with no mouse1 in the previous 500 ms) it classifies:
+  still    - no movement key in the last 300 ms
+  moving   - a movement key still held at the shot (inaccurate shot)
+  counter  - strafe key released and the opposite key tapped right before the shot (correct)
+  release  - key released without a counter-tap (slower stop; sliding)
+Usage: python -m coach.inputs [LOG.csv.gz ...]   (default: newest log)
+"""
+from __future__ import annotations
+
+import gzip
+import json
+import statistics
+import sys
+from pathlib import Path
+
+from coach.inputrec import INPUTS
+
+MOVE = {"w": "s", "s": "w", "a": "d", "d": "a"}
+FIRST_GAP, RECENT, COUNTER_WIN = 500, 300, 120
+
+
+def analyze_log(path: Path) -> dict:
+    down: dict[str, int] = {}
+    last_release: dict[str, int] = {}
+    last_press: dict[str, int] = {}
+    last_shot = -10**9
+    counts = {"still": 0, "moving": 0, "counter": 0, "release": 0}
+    stop_to_shot: list[int] = []
+    with gzip.open(path, "rt") as f:
+        for line in f:
+            if line.startswith("#"):
+                continue
+            t_s, kind, code, *_ = line.rstrip("\n").split(",")
+            t = int(t_s)
+            if kind == "k+" and code in MOVE:
+                down[code] = t
+                last_press[code] = t
+            elif kind == "k-" and code in MOVE:
+                down.pop(code, None)
+                last_release[code] = t
+            elif kind == "b+" and code == "1":
+                first = t - last_shot > FIRST_GAP
+                last_shot = t
+                if not first:
+                    continue
+                held = [k for k in down if MOVE[k] not in down]
+                if held:
+                    counts["moving"] += 1
+                    continue
+                recent = [k for k, rt in last_release.items() if t - rt <= RECENT]
+                if not recent:
+                    counts["still"] += 1
+                    continue
+                # counter-strafe = a key released while/just before its opposite was tapped
+                pairs = [k for k in recent if MOVE[k] in last_press
+                         and abs(last_press[MOVE[k]] - last_release[k]) <= COUNTER_WIN]
+                if pairs:
+                    counts["counter"] += 1
+                    k = MOVE[pairs[0]]  # the counter key; its release = moment of stop
+                    stop_to_shot.append(t - last_release.get(k, last_release[pairs[0]]))
+                else:
+                    counts["release"] += 1
+                    stop_to_shot.append(t - max(last_release[k] for k in recent))
+    n = sum(counts.values())
+    pct = {k: round(100 * v / n, 1) if n else None for k, v in counts.items()}
+    return {
+        "log": path.name, "first_shots": n, **{f"{k}_pct": v for k, v in pct.items()},
+        "counter_of_moving_stops_pct": round(100 * counts["counter"] / max(counts["counter"] + counts["release"] + counts["moving"], 1), 1),
+        "median_stop_to_shot_ms": statistics.median(stop_to_shot) if stop_to_shot else None,
+    }
+
+
+def main() -> None:
+    logs = [Path(p) for p in sys.argv[1:]] or sorted(INPUTS.glob("*.csv.gz"))[-1:]
+    if not logs:
+        raise SystemExit("no input logs yet (they appear after a CS2 session)")
+    for p in logs:
+        print(json.dumps(analyze_log(p), indent=1))
+
+
+if __name__ == "__main__":
+    main()
