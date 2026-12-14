@@ -106,8 +106,11 @@ def _cs2_install() -> dict:
             return int(m.group(1)) if m else 0
 
         flags, total, done = num("StateFlags"), num("BytesToDownload"), num("BytesDownloaded")
+        staging = lib / "steamapps" / "downloading" / "730"
+        if not done and staging.is_dir():  # Steam fills the manifest counter in late; measure the staging dir
+            done = sum(f.stat().st_size for f in staging.rglob("*") if f.is_file())
         ready = flags == 4
-        return {"present": True, "ready": ready, "pct": 100.0 if ready else round(100 * done / total, 1) if total else 0.0}
+        return {"present": True, "ready": ready, "pct": 100.0 if ready else min(99.9, round(100 * done / total, 1)) if total else 0.0}
     return {"present": False, "ready": False, "pct": 0.0}
 
 
