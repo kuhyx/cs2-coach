@@ -1,0 +1,69 @@
+# Copyright (c) 2026 Krzysztof Rudnicki. MIT License.
+"""The rules, as numbers. Every threshold lives here once (kuhy, 2026-12-14)."""
+
+from __future__ import annotations
+
+from datetime import date
+from pathlib import Path
+from types import MappingProxyType
+from typing import Final
+
+JUDGE_FROM: Final = date(2026, 12, 15)
+"""The first day the gate locks: the plan's start date (drills.json)."""
+
+RANK_CS2_GUARD: Final = 120
+"""gatelock rank: the LAST lock, after leetcode-guard (125). kuhy: "the least
+important, the last one to do in the queue" (``DOCS-lock-order.md``)."""
+
+WORKDAYS: Final = frozenset({1, 2, 3})
+"""Tue-Thu, a copy of ``freedays.WORKDAYS``: office days, the least asked."""
+EDGE_DAYS: Final = frozenset({0, 4})
+"""Mon and Fri: remote days."""
+WEEKEND: Final = frozenset({5, 6})
+
+QUOTA_MINUTES: Final = MappingProxyType({WORKDAYS: 40, EDGE_DAYS: 80, WEEKEND: 130})
+"""Verified CS2 minutes a day. The tutor's 15/30/50 proportions, scaled to the
+plan's 9 verifiable hours a week (drills + matches; demo review is not
+verifiable): 3*40 + 2*80 + 2*130 = 540 min."""
+
+POLL_INTERVAL_MS: Final = 15_000
+"""Backstop re-check while locked, in case an inotify event was missed."""
+TICK_MS: Final = 500
+
+PLAY_POLL_S: Final = 5.0
+"""How often the corner strip re-reads the running session."""
+NO_CS2_GRACE_S: Final = 90.0
+"""CS2 may be gone this long (a crash, a restart) before the lock returns."""
+LAUNCH_GRACE_S: Final = 300.0
+"""From the start press to the drill map loaded (first launch compiles shaders)."""
+MATCH_LAUNCH_GRACE_S: Final = 900.0
+"""From the match press to a competitive map: the Premier queue can be slow."""
+IDLE_GRACE_S: Final = 240.0
+"""On the map with no new active minute for this long: the lock returns."""
+OFF_MAP_GRACE_S: Final = 120.0
+"""Was on the drill map, now elsewhere (menu, another map) this long: back."""
+FOCUS_GRACE_S: Final = 120.0
+"""CS2 not the focused window this long while on the map (alt-tabbed): back."""
+SCORE_GRACE_S: Final = 300.0
+"""Verified and waiting for the typed result in the coach app this long: back."""
+SETUP_GRACE_S: Final = 300.0
+"""The coach refused for a fix only the desktop allows (subscribe to a workshop
+map, wait for its download, close a CS2 started without netcon): this long."""
+SETUP_CODES: Final = frozenset({"subscribe", "downloading", "restart"})
+MATCH: Final = "match"
+"""The coach's session id for a Premier match (``coach.practice.MATCH``)."""
+
+LOCK_FROM_HOUR: Final = 9
+"""No lock before 09:00 (the timer's first slot, like leetcode-guard)."""
+
+COACH: Final = Path.home() / "cs2-coach"
+COACH_PYTHON: Final = COACH / ".venv" / "bin" / "python"
+COACH_TIMEOUT_S: Final = 20.0
+LEDGER: Final = Path.home() / ".local" / "share" / "cs2_guard" / "ledger.json"
+"""Written by cs2-coach (``coach.ledger``) when the game verifies a session."""
+
+
+def quota_for(day: date) -> int:
+    """Minutes ``day`` asks for."""
+    weekday = day.weekday()
+    return next(q for days, q in QUOTA_MINUTES.items() if weekday in days)

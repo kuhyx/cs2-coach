@@ -1,0 +1,18 @@
+## Commands
+
+- run: `python3 -m cs2_guard status [--at 2026-12-19T12:00]` (verdict, never locks); `python3 -m cs2_guard lock` (demo: local grab and a ✕; only on a private Xvfb)
+- test: `python3 scripts/test.py` (always under xvfb-run, never the live display: `tests/conftest.py` aborts on any DISPLAY that is not an xvfb-run one)
+- lint: n/a: like focus-guard (dropped by kuhy, 2026-11-27)
+- deploy: `./install.sh` (pip --user -e as kuhy, systemd user units)
+
+## Invariants
+
+- Rule (kuhy, 2026-12-14): every day from `JUDGE_FROM` (2026-12-15), from 09:00, locked until the verified CS2 minutes of the day reach `quota_for(day)`: 40 Tue-Thu, 80 Mon/Fri, 130 Sat/Sun (the tutor's 15/30/50 proportions, 540 min = the plan's 9 verifiable hours a week). Free or sick day: open.
+- Verified minutes: the sum of `detail.active_min` over HMAC-signed `credit` rows for the day in `~/.local/share/cs2_guard/ledger.json`, written only by cs2-coach (`coach/ledger.py`) once the game verified a session (GSI map/mode + input minutes), then as top-ups while the player stays on. Key `/etc/workout-locker/hmac.key`. Unreadable ledger or no key: LOCKED (fail closed). Forged rows are skipped.
+- No typed override. ▶ asks the coach (`~/cs2-coach/.venv/bin/python -m coach.practice --start ID`, `match` for a Premier match) on a worker thread; the Tk loop never waits on the coach.
+- Play phase (`_play.judge`, pure): the lock returns and the coach session is aborted when CS2 is gone > 90 s, the map is not reached in 5 min (15 min for a match), off the map > 2 min, no new active minute on the map for 4 min, CS2 not the focused window for 2 min (xdotool; unknown focus is not held against him), or the typed result is not entered in 5 min. A session ended by the coach: re-judge.
+- Coach refusals `subscribe`/`downloading`/`restart` need the desktop: the lock lets go for 5 min (`run_setup`), then re-judges. Other refusals stay locked with the reason in red.
+- The corner strip shows only while the game is not in front, never over a round.
+- Rank 120: the last lock (`DOCS-lock-order.md`, copied in every guard repo; `test_lock_order.py`).
+- Test holds: `_standdown.active()` (`holds.covers("cs2")`) stands the gate down; the debt re-arms when the hold ends.
+- Morning session carrot and tonight's night lockdown: the gate does not lock on that run (`_gate.gate_hold`).
