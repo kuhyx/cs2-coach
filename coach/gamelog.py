@@ -56,7 +56,8 @@ ON_TARGET = {"head", "neck", "chest", "stomach"}
 GROUP_R = 900.0                # units (~23 m): a miss still lands this close to the spot
 LAND_R = {"smokegrenade": 90.0, "molotov": 120.0, "flashbang": 250.0, "hegrenade": 150.0, "decoy": 150.0}
 RETHROW_R = 2.0
-PEEK_MIN_COUNT = 10            # peeks needed for a score                # `sv_rethrow_last_grenade` bursts on the same spot
+PEEK_MIN_COUNT = 10            # peeks needed for a score
+PEEK_MOVED = 100.0             # units: a bot hit this far from its spot was moved (F6/F7)                # `sv_rethrow_last_grenade` bursts on the same spot
 
 _LINE = re.compile(r"L (\d\d)/(\d\d)/(\d{4}) - (\d\d):(\d\d):(\d\d): (.*)")
 _WHO = r'"(.*?)<(-?\d+)>(?:<([^>]*)><([^>]*)>)?"'
@@ -77,7 +78,7 @@ class Ev:
     hitgroup: str = ""
     headshot: bool = False
     nade: str = ""
-    pos: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    pos: tuple[float, float, float] = (0.0, 0.0, 0.0)   # nade: the burst; hit/kill: the victim
 
 
 @dataclass
@@ -105,6 +106,9 @@ def log_files(since: float) -> list[Path]:
 
 
 def _is_bot(steamid: str | None, uid: str) -> bool:
+    """A Steam id ([U:1:n]) is a player whatever the user id: the host's is often <0>."""
+    if steamid and steamid.startswith("[U:"):
+        return False
     return steamid is None or steamid == "BOT" or uid == "0"
 
 
@@ -121,10 +125,12 @@ def parse_line(line: str) -> Ev | None:
         return Ev(t, "round")
     if (a := _ATTACK.search(msg)):
         g = a.groups()  # name uid steam team x y z | name uid steam team x y z | weapon hitgroup
-        return Ev(t, "hit", mine=not _is_bot(g[2], g[1]), victim=f"{g[7]}<{g[8]}>", hitgroup=g[15])
+        return Ev(t, "hit", mine=not _is_bot(g[2], g[1]), victim=f"{g[7]}<{g[8]}>", hitgroup=g[15],
+                  pos=(float(g[11]), float(g[12]), float(g[13])))
     if (k := _KILL.search(msg)):
         g = k.groups()
-        return Ev(t, "kill", mine=not _is_bot(g[2], g[1]), victim=f"{g[7]}<{g[8]}>", headshot="(headshot)" in g[15])
+        return Ev(t, "kill", mine=not _is_bot(g[2], g[1]), victim=f"{g[7]}<{g[8]}>", headshot="(headshot)" in g[15],
+                  pos=(float(g[11]), float(g[12]), float(g[13])))
     if (n := _THREW.search(msg)):
         g = n.groups()
         return Ev(t, "nade", mine=not _is_bot(g[2], g[1]), nade=g[4],
@@ -290,19 +296,27 @@ def save_lineups(mapname: str, new: list[dict]) -> None:
 # ---- peek setups
 
 def head_first(evs: list[Ev]) -> dict:
-    """Per bot life, was my first hit on it a head hit? A kill (or a round start) ends the life."""
-    first: dict[str, bool] = {}    # victim -> first hit was head, for the life in progress
+    """Per peek, was my first hit a head hit? A peek is one bot on one spot: it ends when the
+    bot dies, when a round starts, or when the bot shows up elsewhere (F6/F7 moved it; it is
+    frozen, so it never walks). A head hit that leaves it alive (armor) still counts as head."""
+    first: dict[str, tuple[bool, tuple[float, float, float]]] = {}  # victim -> (head, spot)
     peeks: list[bool] = []
     for e in evs:
         if e.kind == "round":
-            peeks += first.values()
+            peeks += [h for h, _ in first.values()]
             first = {}
-        elif e.mine and e.kind == "hit":
-            first.setdefault(e.victim, e.hitgroup == "head")
-        elif e.mine and e.kind == "kill":
-            # a one-tap kill logs its hit too; a kill with no logged hit counts by its headshot flag
-            peeks.append(first.pop(e.victim, e.headshot))
-    peeks += first.values()       # a peek still going at the end counts
+            continue
+        if not e.mine or e.kind not in ("hit", "kill"):
+            continue
+        cur = first.get(e.victim)
+        if cur and _dist(cur[1], e.pos) > PEEK_MOVED:
+            peeks.append(cur[0])
+            del first[e.victim]
+        if e.kind == "hit":
+            first.setdefault(e.victim, (e.hitgroup == "head", e.pos))
+        else:  # a kill logs its hit first; one without counts by its headshot flag
+            peeks.append(first.pop(e.victim, (e.headshot, e.pos))[0])
+    peeks += [h for h, _ in first.values()]  # a peek still going at the end counts
     n = len(peeks)
     return {"peeks": n, "head_first": sum(peeks),
             "head_first_pct": round(100 * sum(peeks) / n, 1) if n >= PEEK_MIN_COUNT else None}

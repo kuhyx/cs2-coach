@@ -7,10 +7,11 @@ from __future__ import annotations
 import bz2
 import json
 import shutil
+import subprocess
 import traceback
 from pathlib import Path
 
-from coach import analyze, inputs, setups
+from coach import analyze, inputs, setups, verdict
 from coach.inputrec import INPUTS
 from coach.paths import DEMOS, MATCHES, REPORTS, cs2_dir, steamid64
 
@@ -52,20 +53,47 @@ def _has_duels(report: Path) -> bool:
         return False
 
 
+def add_verdicts(fresh: set[str]) -> None:
+    """Every report gets its plain-words verdict (kept current); a fresh one is also a notification."""
+    for out in sorted(MATCHES.glob("*.json")):
+        try:
+            m = json.loads(out.read_text())
+        except (OSError, json.JSONDecodeError):
+            continue
+        v = verdict.verdict(m)
+        if m.get("verdict") != v:
+            m["verdict"] = v
+            out.write_text(json.dumps(m, indent=1, default=str))
+        if out.stem in fresh:
+            notify(v)
+
+
+def notify(v: dict) -> None:
+    head, _, body = v["summary"].partition(": ")
+    try:
+        subprocess.run(["notify-send", "-a", "cs2-coach", "-i", "applications-games", f"cs2-coach: {head}",
+                        body + "\nMore in the coach, Matches."], timeout=5, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
 def main() -> None:
     collect()
     player = steamid64()
     MATCHES.mkdir(parents=True, exist_ok=True)
+    fresh: set[str] = set()
     for demo in sorted(DEMOS.glob("*.dem")):
         out = MATCHES / (demo.stem + ".json")
         if not player or (out.exists() and _has_duels(out)):
             continue
         try:
             out.write_text(json.dumps(analyze.analyze(demo, player), indent=1, default=str))
+            fresh.add(demo.stem)
             print("analyzed", demo.name)
         except BaseException:  # noqa: BLE001 - one broken demo must not stop the rest
             print("FAILED", demo.name)
             traceback.print_exc()
+    add_verdicts(fresh)
     files = setups.write()  # peek spots from every lost duel so far
     if files:
         print("peek setups:", ", ".join(f.name for f in files), "->", setups.deploy(files))

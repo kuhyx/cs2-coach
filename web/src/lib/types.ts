@@ -111,6 +111,13 @@ export interface FlaggedRound {
   cmd: string
 }
 
+/** coach/verdict.py: the match in plain words. */
+export interface Verdict {
+  summary: string
+  good: string[]
+  bad: { text: string; drill: string }[]
+}
+
 export interface Match {
   _id: string
   _date: string
@@ -125,6 +132,7 @@ export interface Match {
   hs_pct: number
   flagged_rounds?: FlaggedRound[]
   death_places?: Record<string, number>
+  verdict?: Verdict
   [metric: string]: unknown
 }
 

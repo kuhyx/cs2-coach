@@ -17,13 +17,13 @@ def stamp(t: float) -> str:
     return time.strftime("L %m/%d/%Y - %H:%M:%S: ", time.localtime(t))
 
 
-def hit(t: float, group: str, n: int = 1) -> str:
-    return (stamp(t) + f'{ME} [0 0 0] attacked {BOT.format(n=n, u=10 + n)} [100 0 0] with "ak47" '
+def hit(t: float, group: str, n: int = 1, at: int = 100) -> str:
+    return (stamp(t) + f'{ME} [0 0 0] attacked {BOT.format(n=n, u=10 + n)} [{at} 0 0] with "ak47" '
             f'(damage "3") (damage_armor "0") (health "97") (armor "0") (hitgroup "{group}")')
 
 
-def kill(t: float, n: int = 1, hs: bool = True) -> str:
-    return stamp(t) + f'{ME} [0 0 0] killed {BOT.format(n=n, u=10 + n)} [100 0 0] with "ak47"' + (" (headshot)" if hs else "")
+def kill(t: float, n: int = 1, hs: bool = True, at: int = 100) -> str:
+    return stamp(t) + f'{ME} [0 0 0] killed {BOT.format(n=n, u=10 + n)} [{at} 0 0] with "ak47"' + (" (headshot)" if hs else "")
 
 
 def nade(t: float, kind: str, x: float) -> str:
@@ -102,6 +102,16 @@ class GameLogTest(unittest.TestCase):
         r = GL.head_first(self.evs([hit(self.t0, "stomach"), hit(self.t0 + 1, "head"), kill(self.t0 + 1),
                                     hit(self.t0 + 2, "head")]))
         self.assertEqual((r["peeks"], r["head_first"], r["head_first_pct"]), (2, 1, None))
+
+    def test_the_host_with_user_id_0_is_me(self) -> None:
+        line = hit(self.t0, "head").replace("kuhy<2>", "kuhy<0>")
+        self.assertTrue(self.evs([line])[0].mine)
+
+    def test_head_first_a_moved_bot_is_a_new_peek(self) -> None:
+        # armored bot: head hit, survives; F7 moves it; chest hit, then the kill
+        r = GL.head_first(self.evs([hit(self.t0, "head"), hit(self.t0 + 2, "chest", at=900),
+                                    hit(self.t0 + 2, "head", at=900), kill(self.t0 + 2, at=900)]))
+        self.assertEqual((r["peeks"], r["head_first"]), (2, 1))
 
     def test_outside_the_session_is_ignored(self) -> None:
         p = Path(tempfile.mkdtemp()) / "L1.log"

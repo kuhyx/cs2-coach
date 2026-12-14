@@ -92,7 +92,7 @@ class LaunchWhileRunningTest(unittest.TestCase):
         how, calls = self.run_launch(window=None)
         self.assertEqual(how, "launched")
         self.assertEqual(calls[0], "quit")
-        self.assertEqual(calls[1][:3], ["steam", "-applaunch", "730"])
+        self.assertEqual(calls[1][calls[1].index("steam"):][:3], ["steam", "-applaunch", "730"])
 
     def test_cs2_that_will_not_close_is_reported(self) -> None:
         from coach.launch import PracticeError
@@ -172,4 +172,6 @@ class GameModeTest(unittest.TestCase):
         with mock.patch.object(cs2ctl, "cs2_running", lambda: False), \
                 mock.patch.object(LA.subprocess, "Popen", lambda a, **k: got.append(a)):
             LA.launch({"cmd": "game_type 1; game_mode 2; map de_dust2", "exec": "dm"})
-        self.assertEqual(got[0][5:], ["+game_type", "1", "+game_mode", "2", "+map", "de_dust2", "+exec", "dm"])
+        args = got[0][got[0].index("steam"):]
+        self.assertEqual(args[5:], ["+game_type", "1", "+game_mode", "2", "+map", "de_dust2", "+exec", "dm"])
+        self.assertEqual(got[0][:3], ["systemd-run", "--user", "--scope"])  # not in the GUI's cgroup

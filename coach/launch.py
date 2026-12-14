@@ -99,10 +99,10 @@ def launch(t: dict) -> str:
             return "hotkey"
         if not cs2ctl.quit_cs2():  # no CS2 window to press it in: restart CS2 into the drill
             raise PracticeError("restart")  # CS2 would not close
-    args = ["steam", "-applaunch", "730", "-netconport", str(NETCON_PORT)]
+    args = ["-applaunch", "730", "-netconport", str(NETCON_PORT)]
     if t.get("exec") and cmds:
         cmds.append(f"exec {t['exec']}")  # fallback; netcon runs it again once the map is up
     for c in cmds:
         args += ["+" + c.split()[0], *c.split()[1:]]
-    subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    subprocess.Popen(cs2ctl.steam(args), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     return "launched"

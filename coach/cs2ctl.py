@@ -258,6 +258,17 @@ def workshop_state(wid: int) -> dict:
     return {"id": wid, "subscribed": subscribed, "map": name}
 
 
+# Steam (and the CS2 it starts) must not live in the caller's cgroup: started from the GUI
+# service, a restart of that service (run.sh, an update) would kill the game with it.
+OWN_SCOPE = ["systemd-run", "--user", "--scope", "--quiet", "--collect"]
+
+
+def steam(args: list[str]) -> list[str]:
+    """`steam args` in a scope of its own (plain `steam` if systemd-run is missing)."""
+    import shutil
+    return (OWN_SCOPE if shutil.which("systemd-run") else []) + ["steam", *args]
+
+
 def open_workshop_page(wid: int) -> None:
-    subprocess.Popen(["steam", f"steam://url/CommunityFilePage/{wid}"],
+    subprocess.Popen(steam([f"steam://url/CommunityFilePage/{wid}"]),
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)

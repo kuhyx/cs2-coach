@@ -97,6 +97,7 @@ export const ICONS = {
   'm.flash': { glyph: '⚡', spoken: 'Enemies flashed per round' },
   'm.rounds': { glyph: '🔢', spoken: 'Rounds' },
   'm.flagged': { glyph: '🚩', spoken: 'Rounds to watch' },
+  'm.verdict': { glyph: '🧠', spoken: 'Last match in plain words' },
   'm.deaths': { glyph: '💀', spoken: 'Death spots' },
 
   'in.still': { glyph: '🧍', spoken: 'Still' },
