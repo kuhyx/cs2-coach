@@ -1,5 +1,7 @@
 # The `cs2-guard` app locks the PC until today's CS2 practice is done
 
+This folder is part of the `cs2-coach` repo.
+
 From 09:00 the app locks the PC each day until today's CS2 minutes are in.
 Only minutes that `cs2-coach` saw in the game count.
 A day asks for 40 minutes from Tuesday to Thursday, 80 on Monday and Friday, and 130 on Saturday and Sunday.
@@ -10,5 +12,6 @@ Free days and sick days never lock.
 In the queue of locks it comes last, after LeetCode (`DOCS-lock-order.md`).
 
 - `CLAUDE.md` holds the rules and the laws that must stay true.
-- You install the app as `kuhy` with `./install.sh`, and you never use `sudo`.
+- You install the app as `kuhy` with `./run.sh` at the repo root, or with `guard/install.sh` alone.
+- You never use `sudo` for it.
 - The command `python3 -m cs2_guard status` shows the verdict and does not lock.

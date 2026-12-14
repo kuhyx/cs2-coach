@@ -1,9 +1,11 @@
+This is `guard/` in the cs2-coach repo (merged from the old cs2-guard repo on 2026-12-14). It runs on the system python 3.14 (gatelock), not the coach's `.venv`, so it keeps its own `pyproject.toml`. Run every command below from `guard/`.
+
 ## Commands
 
 - run: `python3 -m cs2_guard status [--at 2026-12-19T12:00]` (verdict, never locks); `python3 -m cs2_guard lock` (demo: local grab and a ✕; only on a private Xvfb)
 - test: `python3 scripts/test.py` (always under xvfb-run, never the live display: `tests/conftest.py` aborts on any DISPLAY that is not an xvfb-run one)
 - lint: n/a: like focus-guard (dropped by kuhy, 2026-11-27)
-- deploy: `./install.sh` (pip --user -e as kuhy, systemd user units)
+- deploy: `../run.sh` (all of cs2-coach) or `./install.sh` (the lock alone) (pip --user -e as kuhy, systemd user units)
 
 ## Invariants
 

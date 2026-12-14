@@ -3,12 +3,14 @@
 #
 # Safe to re-run: each step only does work when something is missing or
 # out of date. Steps:
-#   1. system tools (uv, node, pnpm, chromium, notify-send) via pacman
+#   1. system tools (uv, node, pnpm, chromium, notify-send, xdotool, and
+#      pip + tkinter for the system python) via pacman
 #   2. Python env (.venv, Python 3.12 fetched by uv) from uv.lock
 #   3. web app build (web/dist), only when web/ changed since the last build
 #   4. systemd user units (GUI, input recorder, ingest, weekly report)
 #   5. app-menu entry "CS2 Coach"
-#   6. open the app window
+#   6. the daily lock (guard/, system python 3.14 + its systemd timer)
+#   7. open the app window
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
@@ -24,7 +26,7 @@ step() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
 install_system_tools() {
     step "System tools"
     local -A pkg_for=([uv]=uv [node]=nodejs [pnpm]=pnpm [curl]=curl
-        [notify-send]=libnotify [git]=git)
+        [notify-send]=libnotify [git]=git [xdotool]=xdotool)
     local missing=() cmd
     for cmd in "${!pkg_for[@]}"; do
         command -v "$cmd" >/dev/null 2>&1 || missing+=("${pkg_for[$cmd]}")
@@ -33,6 +35,9 @@ install_system_tools() {
         && ! command -v google-chrome-stable >/dev/null 2>&1; then
         missing+=(chromium)
     fi
+    # The daily lock runs on the system python: it needs pip and tkinter there.
+    /usr/bin/python3 -m pip --version >/dev/null 2>&1 || missing+=(python-pip)
+    /usr/bin/python3 -c "import tkinter" >/dev/null 2>&1 || missing+=(tk)
     if ((${#missing[@]} == 0)); then
         echo "all present"
         return
@@ -113,12 +118,19 @@ EOF
     echo "$APP_DIR/cs2-coach.desktop"
 }
 
+# 6. The daily lock (guard/): pip --user -e on the system python, its timer.
+install_guard() {
+    step "Daily lock (guard/)"
+    "$REPO/guard/install.sh"
+}
+
 main() {
     install_system_tools
     install_python_env
     build_web
     install_units
     install_desktop_entry
+    install_guard
     step "Opening CS2 Coach"
     "$REPO/scripts/open_ui.sh"
 }

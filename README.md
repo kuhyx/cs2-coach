@@ -2,7 +2,7 @@
 
 Training + analysis tooling for the 12-month CS2 Premier plan (target: top 10 % / LE+).
 
-**Install and open:** `./run.sh`. It installs missing tools with pacman (uv, Node, pnpm, Chromium, notify-send), sets up Python 3.12/3.13 from `uv.lock`, builds `web/` when it changed, installs and starts the services in `systemd/`, adds **CS2 Coach** to the app menu, and opens it. You can run it again at any time; steps with nothing to do are skipped.
+**Install and open:** `./run.sh`. It installs missing tools with pacman (uv, Node, pnpm, Chromium, notify-send), sets up Python 3.12/3.13 from `uv.lock`, builds `web/` when it changed, installs and starts the services in `systemd/`, adds **CS2 Coach** to the app menu, installs the daily lock (`guard/`), and opens the app. You can run it again at any time; steps with nothing to do are skipped.
 
 | Piece | What | Runs |
 |---|---|---|
@@ -15,6 +15,7 @@ Training + analysis tooling for the 12-month CS2 Premier plan (target: top 10 % 
 | `coach/practice.py` | ▶ on a drill starts CS2 on the drill map (Workshop map, Deathmatch or a pool map) and runs its cfg; logs the session only if the game proves it was done (see below) | via the GUI; `python -m coach.practice --install-gsi` writes the game-state cfg into CS2 |
 | `coach/cs2ctl.py` | CS2 control for drill sessions: game-state cfg and token, netcon console, Workshop map lookup | used by `coach/practice.py` |
 | `coach/gui.py` + `web/` | the app: drills, gates, rating, matches, plan (Astro build in `web/dist`) | `cs2-coach-gui.service` on 127.0.0.1:8765; open with **CS2 Coach** in the app menu |
+| `guard/` | the daily lock: from 09:00 the PC stays locked until today's verified CS2 minutes are in (40 Tue–Thu, 80 Mon/Fri, 130 Sat/Sun); ▶ on the lock starts a drill through the coach. See `guard/README.md` | `cs2-guard.timer` (09:00, 09:30, 11:00, 13:00, 17:00) on the system python |
 | `tools/steam_setup.py` | queue CS2 download + set launch options without clicking | manual |
 
 Demos: CS2 → Watch → Your Matches → Download. They are picked up automatically.
@@ -29,4 +30,4 @@ There is no manual logging. Press ▶ on a drill and the app:
 
 Scores: counter-strafe comes from the key log, Deathmatch from kills per 10 min, and the rest you type in after the session is verified. A bar at the top of every page shows the running session. Sessions with an automatic score are logged on their own once you leave the map.
 
-After changing code, run `./run.sh` again. Tests: `pnpm -C web test` and `.venv/bin/python -m unittest discover tests`.
+After changing code, run `./run.sh` again. Tests: `pnpm -C web test`, `.venv/bin/python -m unittest discover tests`, and `cd guard && python3 scripts/test.py` (under xvfb-run).
