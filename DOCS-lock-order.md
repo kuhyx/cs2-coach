@@ -17,13 +17,13 @@ He put `cs2` last on 2026-12-14.
 | 6 | leetcode | leetcode_guard | 125 | leetcode-guard |
 | 7 | cs2 | cs2_guard | 120 | cs2-guard |
 
-The `cs2` lock goes last, right after the `leetcode` lock.
-In his words, it is "the last one to do in the queue".
+The `cs2` lock takes the last place, right after the `leetcode` lock.
+He calls it "the last one to do in the queue".
 Each repo sets its rank in its own code, not in `gatelock`.
-So a new rank does not need a new `gatelock` release.
+So a new rank needs no new `gatelock` tag.
 Each repo keeps a copy of this file.
-Its tests fail when its rank does not match its row here.
-So change the rank, this table and all the copies at once.
+Its tests catch a rank that does not match its row here.
+A rank change must fix this table and all the copies too.
 
 Not in the table:
 
