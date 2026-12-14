@@ -67,6 +67,7 @@ export const ICONS = {
   'err.unverified': { glyph: '🚫', spoken: 'Not verified yet' },
   'err.failed': { glyph: '⚠️', spoken: 'That did not go through: reload the page and try again' },
   'err.noscore': { glyph: '🤷', spoken: 'Too few shots to measure' },
+  'err.nocfg': { glyph: '🗺️', spoken: 'No peek spots yet: download a Premier demo (Watch > Your Matches) and scan it' },
   'act.rating': { glyph: '🏆', spoken: 'Add rating' },
   'act.delete': { glyph: '🗑️', spoken: 'Delete' },
   'act.ingest': { glyph: '📥', spoken: 'Scan for new demos' },
@@ -134,4 +135,5 @@ export const DRILL_ICON: Record<string, string> = {
   dm: '💀',
   nades: '💣',
   timings: '⏱️',
+  peeks: '👀',
 }

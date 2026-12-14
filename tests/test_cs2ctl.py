@@ -132,9 +132,37 @@ class GameModeTest(unittest.TestCase):
     def test_official_maps_default_to_casual(self) -> None:
         self.assertEqual(self.target({"maps": ["de_mirage"]})["cmd"], "game_type 0; game_mode 0; map de_mirage")
 
+    def peeks(self, in_cs2: list[str], in_repo: list[str]) -> tuple[Path, Path]:
+        cfg, root = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
+        (root / "data" / "peeks").mkdir(parents=True)
+        for m in in_cs2:
+            (cfg / f"cs2coach_peeks_{m}.cfg").write_text("// old\n")
+        for m in in_repo:
+            (root / "data" / "peeks" / f"cs2coach_peeks_{m}.cfg").write_text("// new\n")
+        return cfg, root
+
+    def peek_target(self, cfg: Path, root: Path) -> dict:
+        from unittest import mock
+
+        from coach import launch as LA
+        with mock.patch.object(cs2ctl, "cfg_dir", lambda: cfg), mock.patch.object(LA, "ROOT", root):
+            return self.target({"maps": ["de_mirage", "de_dust2", "de_inferno"], "exec": "cs2coach_peeks_{map}"})
+
     def test_exec_takes_the_picked_map(self) -> None:
-        t = self.target({"maps": ["de_mirage"], "exec": "cs2coach_peeks_{map}"})
-        self.assertEqual(t["exec"], "cs2coach_peeks_de_mirage")
+        t = self.peek_target(*self.peeks(["de_mirage"], []))
+        self.assertEqual((t["map"], t["exec"]), ("de_mirage", "cs2coach_peeks_de_mirage"))
+
+    def test_per_map_cfg_skips_maps_without_one_and_deploys_from_the_repo(self) -> None:
+        cfg, root = self.peeks([], ["de_dust2"])
+        t = self.peek_target(cfg, root)
+        self.assertEqual((t["map"], t["exec"]), ("de_dust2", "cs2coach_peeks_de_dust2"))
+        self.assertEqual((cfg / "cs2coach_peeks_de_dust2.cfg").read_text(), "// new\n")
+
+    def test_per_map_cfg_with_no_map_ready_refuses(self) -> None:
+        from coach.launch import PracticeError
+        with self.assertRaises(PracticeError) as e:
+            self.peek_target(*self.peeks([], []))
+        self.assertEqual(e.exception.code, "nocfg")
 
     def test_a_cold_start_passes_each_command(self) -> None:
         from unittest import mock

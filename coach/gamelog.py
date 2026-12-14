@@ -27,6 +27,10 @@ Scores:
                are dropped). A group "lands" when its first throw bursts within
                LAND_R of the spot this lineup landed on before (data/lineups.json).
                A spot is learned from the last throw of a group with >= 2 throws.
+  head_first_pct (peek setups): of the peeks (one bot life: my hits on it up to
+               its death), the % whose first hit landed on the head. A missed
+               shot leaves no line, so this is "the first bullet that connects",
+               the one that decides a real duel. None below PEEK_MIN_COUNT peeks.
 """
 from __future__ import annotations
 
@@ -51,7 +55,8 @@ SPRAY_MIN_COUNT = 5            # sprays needed for a score
 ON_TARGET = {"head", "neck", "chest", "stomach"}
 GROUP_R = 900.0                # units (~23 m): a miss still lands this close to the spot
 LAND_R = {"smokegrenade": 90.0, "molotov": 120.0, "flashbang": 250.0, "hegrenade": 150.0, "decoy": 150.0}
-RETHROW_R = 2.0                # `sv_rethrow_last_grenade` bursts on the same spot
+RETHROW_R = 2.0
+PEEK_MIN_COUNT = 10            # peeks needed for a score                # `sv_rethrow_last_grenade` bursts on the same spot
 
 _LINE = re.compile(r"L (\d\d)/(\d\d)/(\d{4}) - (\d\d):(\d\d):(\d\d): (.*)")
 _WHO = r'"(.*?)<(-?\d+)>(?:<([^>]*)><([^>]*)>)?"'
@@ -282,6 +287,27 @@ def save_lineups(mapname: str, new: list[dict]) -> None:
     tmp.replace(LINEUPS)
 
 
+# ---- peek setups
+
+def head_first(evs: list[Ev]) -> dict:
+    """Per bot life, was my first hit on it a head hit? A kill (or a round start) ends the life."""
+    first: dict[str, bool] = {}    # victim -> first hit was head, for the life in progress
+    peeks: list[bool] = []
+    for e in evs:
+        if e.kind == "round":
+            peeks += first.values()
+            first = {}
+        elif e.mine and e.kind == "hit":
+            first.setdefault(e.victim, e.hitgroup == "head")
+        elif e.mine and e.kind == "kill":
+            # a one-tap kill logs its hit too; a kill with no logged hit counts by its headshot flag
+            peeks.append(first.pop(e.victim, e.headshot))
+    peeks += first.values()       # a peek still going at the end counts
+    n = len(peeks)
+    return {"peeks": n, "head_first": sum(peeks),
+            "head_first_pct": round(100 * sum(peeks) / n, 1) if n >= PEEK_MIN_COUNT else None}
+
+
 # ---- entry point
 
 def score(metric: str, wins: list[tuple[float, float]], since: float, mapname: str | None,
@@ -297,4 +323,7 @@ def score(metric: str, wins: list[tuple[float, float]], since: float, mapname: s
     elif metric == "landed_of_5":
         out.detail = landed(evs, mapname or "", load_lineups())
         out.score = out.detail["landed_of_5"]
+    elif metric == "head_first_pct":
+        out.detail = head_first(evs)
+        out.score = out.detail["head_first_pct"]
     return out

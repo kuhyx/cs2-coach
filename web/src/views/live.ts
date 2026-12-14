@@ -14,6 +14,7 @@ const ERR: Record<string, IconId> = {
   busy: 'err.busy',
   unverified: 'err.unverified',
   noscore: 'err.noscore',
+  nocfg: 'err.nocfg',
 }
 
 /** Toast with a glyph and its spoken meaning (tooltip and screen reader). */

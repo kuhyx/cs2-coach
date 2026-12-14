@@ -210,6 +210,32 @@
    },
    "score": "self",
    "min_shots": 0
+  },
+  {
+   "id": "peeks",
+   "name": "Peek your lost duels",
+   "how": "Your own deaths from Premier demos, rebuilt: the bot stands where your killer stood, you where you died. Stop, then peek and tap the head. F6 = same spot again, F7 = next spot",
+   "where": "Offline map with your peek cfg (made from your downloaded demos)",
+   "minutes": 10,
+   "daily": false,
+   "gate": "First hit on the head in >= 60 % of peeks",
+   "metric": "head_first_pct",
+   "target": 60,
+   "higher": true,
+   "launch": {
+    "maps": [
+     "de_mirage",
+     "de_dust2",
+     "de_inferno",
+     "de_ancient",
+     "de_anubis",
+     "de_nuke",
+     "de_cache"
+    ],
+    "exec": "cs2coach_peeks_{map}"
+   },
+   "score": "log",
+   "min_shots": 30
   }
  ],
  "pass_streak": 3

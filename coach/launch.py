@@ -5,10 +5,12 @@ Split out of coach.practice (file size); practice imports `target` and `launch` 
 """
 from __future__ import annotations
 
+import shutil
 import subprocess
 
 from coach import cs2ctl
 from coach.cs2ctl import NETCON_PORT
+from coach.paths import ROOT
 
 
 # CS2 game_type / game_mode pairs, for drills that load a map in a given mode.
@@ -34,6 +36,19 @@ def _pick(options: list, drill: str, key: str) -> object:
     return min(options, key=lambda o: (used.count(o if key == "map" else o.get("id")), options.index(o)))
 
 
+def cfg_ready(name: str) -> bool:
+    """`name`.cfg is in CS2's cfg folder, copied there from data/*/ if only the repo has it
+    (data/peeks/ is written by ingest). No CS2 install: True, the launch reports that."""
+    d = cs2ctl.cfg_dir()
+    if d is None or not d.is_dir():
+        return True
+    dest = d / f"{name}.cfg"
+    src = next(iter(sorted(ROOT.glob(f"data/*/{name}.cfg"))), None)
+    if src and (not dest.exists() or dest.stat().st_mtime < src.stat().st_mtime):
+        shutil.copy2(src, dest)
+    return dest.exists()
+
+
 def target(drill: dict) -> dict:
     """What to load and how to recognise it in GSI: {cmd, map, id, mode, exec, label}."""
     L = drill.get("launch") or {}
@@ -49,9 +64,14 @@ def target(drill: dict) -> dict:
             raise PracticeError("downloading", w["id"])
         t |= {"map": name, "id": w["id"], "cmd": f"map_workshop {w['id']} {name}"}
     elif L.get("maps"):
-        m = _pick(L["maps"], drill["id"], "map")
+        maps = L["maps"]
+        if "{map}" in (t["exec"] or ""):  # per-map cfg, e.g. "cs2coach_peeks_{map}": maps that have one
+            maps = [m for m in maps if cfg_ready(t["exec"].replace("{map}", m))]
+            if not maps:
+                raise PracticeError("nocfg", t["exec"])
+        m = _pick(maps, drill["id"], "map")
         t |= {"map": m, "cmd": f"map {m}"}
-        if t["exec"]:  # per-map cfg, e.g. "cs2coach_peeks_{map}"
+        if t["exec"]:
             t["exec"] = t["exec"].replace("{map}", m)
     # Official maps load in the drill's mode (deathmatch), else casual: CS2 keeps the last
     # game_type/game_mode, so a lineup drill after deathmatch would otherwise be deathmatch.

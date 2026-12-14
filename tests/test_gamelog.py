@@ -91,6 +91,18 @@ class GameLogTest(unittest.TestCase):
             GL.save_lineups("m", [{"nade": "smokegrenade", "pos": [10, 0, 0]}])
             self.assertEqual(len(GL.load_lineups()["m"]), 1)
 
+    def test_head_first_per_peek(self) -> None:
+        t = self.t0
+        one_taps = [x for i in range(6) for x in (hit(t + i, "head"), kill(t + i))]
+        chest_then_head = [x for i in range(4) for x in (hit(t + 10 + i, "chest"), hit(t + 10 + i, "head"), kill(t + 10 + i))]
+        r = GL.head_first(self.evs(one_taps + chest_then_head))
+        self.assertEqual((r["peeks"], r["head_first"], r["head_first_pct"]), (10, 6, 60.0))
+
+    def test_head_first_needs_enough_peeks_and_counts_an_unfinished_one(self) -> None:
+        r = GL.head_first(self.evs([hit(self.t0, "stomach"), hit(self.t0 + 1, "head"), kill(self.t0 + 1),
+                                    hit(self.t0 + 2, "head")]))
+        self.assertEqual((r["peeks"], r["head_first"], r["head_first_pct"]), (2, 1, None))
+
     def test_outside_the_session_is_ignored(self) -> None:
         p = Path(tempfile.mkdtemp()) / "L1.log"
         p.write_text(hit(self.t0 - 600, "head") + "\n")
