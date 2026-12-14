@@ -1,0 +1,40 @@
+# Copyright (c) 2026 Krzysztof Rudnicki. MIT License.
+from __future__ import annotations
+
+from cs2_guard._constants import NO_CS2_GRACE_S
+from cs2_guard._play import Back, Watch
+from cs2_guard._strip import _LOST, _State, content, step, visible
+
+
+def state() -> _State:
+    return _State(Watch(pressed=0, drill="strafe"), {"strafe": "Counter-strafe taps"})
+
+
+def on_map(**ev: object) -> dict:
+    return {"drill": "strafe", "stage": "run", "evidence": {"cs2": True, "on_map": True, **ev}}
+
+
+def test_hidden_over_the_game_shown_off_it() -> None:
+    s = state()
+    s.answers.put((on_map(active_min=1), True))
+    assert step(s, 10) is Back.PLAY and not visible(s)
+    s.answers.put((on_map(active_min=1), False))
+    step(s, 20)
+    assert visible(s) and "not in front" in content(s, 5, 40).lines[1]
+
+
+def test_content_names_the_drill_and_the_day() -> None:
+    s = state()
+    s.answers.put(({"drill": "strafe", "stage": "run", "evidence": {"active_min": 3, "need_min": 8}}, None))
+    step(s, 1)
+    text = content(s, 12, 40)
+    assert text.title == "CS2 · Counter-strafe taps"
+    assert text.lines[0] == "12/40 min today" and text.lines[2] == "active 3/8 min"
+
+
+def test_a_silent_coach_relocks_after_the_grace() -> None:
+    s = state()
+    s.answers.put((_LOST, None))
+    assert step(s, 1) is Back.PLAY
+    s.answers.put((_LOST, None))
+    assert step(s, 2 + NO_CS2_GRACE_S) is Back.RELOCK

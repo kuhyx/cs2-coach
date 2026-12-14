@@ -1,0 +1,18 @@
+[Unit]
+Description=Fire the CS2 practice gate in the morning, with retries
+
+[Timer]
+# No lock before 09:00 (LOCK_FROM_HOUR). 09:30 and 11:00 re-decide a run the
+# morning-session carrot (wake-alarm) deferred; 13:00 and 17:00 catch a day
+# the PC was off. The gate is also armed at login (cs2-guard.service).
+OnCalendar=*-*-* 09:00:00
+OnCalendar=*-*-* 09:30:00
+OnCalendar=*-*-* 11:00:00
+OnCalendar=*-*-* 13:00:00
+OnCalendar=*-*-* 17:00:00
+Unit=cs2-guard.service
+Persistent=true
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target
