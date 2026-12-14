@@ -17,7 +17,8 @@ out="$out_dir/$(date +%F_%H%M%S)_premier.mkv"
 gpu-screen-recorder -w "${mon:-screen}" -s 1920x1080 -f 30 -k h264 -encoder cpu -q medium \
     -c mkv -a default_output -o "$out" &
 rec=$!
-trap 'kill -INT $rec 2>/dev/null; wait $rec' TERM INT
+# SIGTERM: a background job of a non-interactive shell ignores SIGINT
+trap 'kill -TERM $rec 2>/dev/null; wait $rec' TERM INT
 while kill -0 $rec 2>/dev/null && pgrep -x cs2 >/dev/null; do sleep 5; done
-kill -INT $rec 2>/dev/null || true
+kill -TERM $rec 2>/dev/null || true
 wait $rec || true

@@ -7,5 +7,4 @@ ExecStart=@REPO@/scripts/record_match.sh
 Environment=DISPLAY=@DISPLAY@
 Environment=XAUTHORITY=@XAUTHORITY@
 Nice=19
-KillSignal=SIGINT
 TimeoutStopSec=20
