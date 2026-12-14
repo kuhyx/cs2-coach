@@ -45,7 +45,9 @@ class PracticeTest(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
         (self.tmp / "hmac.key").write_bytes(b"test-key")
-        self.t0 = time.time() - 700
+        # On a minute boundary: active minutes are wall-clock minute buckets, so a
+        # free-floating start made the top-up tests depend on the second they ran at.
+        self.t0 = time.time() // 60 * 60 - 720
 
     def session(self, drill: str, mapname: str, mode: str, minutes: float,
                 moving_every: int, kills_per_min: int = 0) -> None:
@@ -116,11 +118,32 @@ class PracticeTest(unittest.TestCase):
         self.assertAlmostEqual(P.finish()["logged"], 30, delta=3)
 
     def test_self_scored_asks_for_value(self) -> None:
-        self.session("spray", "workshop/3100869952/recoil_master", "casual", 10.5, 3)
+        self.session("timings", "de_mirage", "casual", 15.5, 3)  # a 15-min drill
         self.assertEqual(self.refused().code, "score")
-        self.assertEqual(L.done(time.strftime("%Y-%m-%d")), {"spray"})  # credited before the typed score
+        self.assertEqual(L.done(time.strftime("%Y-%m-%d")), {"timings"})  # credited before the typed score
         self.assertEqual(P.live()["stage"], "score")
         self.assertEqual(P.finish(8)["logged"], 8)
+
+    def test_log_scored_without_a_log_falls_back_to_typed(self) -> None:
+        self.session("spray", "workshop/3070244462/aim_botz", "casual", 10.5, 3)
+        with mock.patch.object(P.gamelog, "log_files", lambda since: []):
+            self.assertEqual(self.refused().code, "score")  # logging never came on
+            self.assertEqual(P.finish(7)["logged"], 7)
+        self.assertTrue(G.load_tracker()["sessions"][-1]["typed"])
+
+    def test_log_scored_from_the_server_log(self) -> None:
+        self.session("xhair", "workshop/3267302800/prefire_mirage", "casual", 15.5, 3)
+        start = P._load_active()["started"]
+        log = self.tmp / "L1.log"
+        stamp = lambda t: time.strftime("L %m/%d/%Y - %H:%M:%S: ", time.localtime(t))  # noqa: E731
+        log.write_text("".join(
+            stamp(start + 60 + i) + f'"me<2><[U:1:1]><CT>" [0 0 0] attacked "B<{i + 9}><BOT><T>" [0 0 0] with "ak47" '
+            f'(damage "99") (damage_armor "0") (health "1") (armor "0") (hitgroup "head")\n'
+            + stamp(start + 60 + i) + f'"me<2><[U:1:1]><CT>" [0 0 0] killed "B<{i + 9}><BOT><T>" [0 0 0] with "ak47" (headshot)\n'
+            for i in range(6)))
+        with mock.patch.object(P.gamelog, "log_files", lambda since: [log]):
+            self.assertEqual(P.finish()["logged"], 1)
+        self.assertNotIn("typed", G.load_tracker()["sessions"][-1])
 
     def test_busy_and_abort(self) -> None:
         P.start("strafe")

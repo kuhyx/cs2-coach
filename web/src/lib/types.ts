@@ -25,8 +25,9 @@ export interface Drill {
   metric: string
   target: number
   higher: boolean
-  /** How the result is measured: key log, Deathmatch kills (game link), or typed after verification. */
-  score: 'input' | 'kills_10min' | 'self'
+  /** How the result is measured: key log, Deathmatch kills (game link), CS2's server log
+   *  (hits, kills, nade bursts), or typed after verification. */
+  score: 'input' | 'kills_10min' | 'log' | 'self'
   min_shots: number
   launch: {
     workshop?: { id: number; map?: string }[]
@@ -60,6 +61,8 @@ export interface Session {
 }
 
 export interface Evidence {
+  /** Ask for a typed result: self-scored drills, or a log-scored one whose game log stayed empty. */
+  ask_score?: boolean
   elapsed_s: number
   on_map_min: number
   active_min: number

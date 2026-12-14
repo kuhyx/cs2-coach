@@ -12,8 +12,11 @@ drill was really done:
   * at least the drill's min_shots first shots / clicks.
 
 Scores: "input" (counter-strafe, from the key log of the session window),
-"kills_10min" (Deathmatch kills per 10 min, from GSI), "self" (the player types
-the result; the session is still only logged once verified).
+"kills_10min" (Deathmatch kills per 10 min, from GSI), "log" (from CS2's own
+server log: hits with hitgroups, kills, grenade bursts; see coach.gamelog),
+"self" (the player types the result; the session is still only logged once
+verified). A "log" drill whose session wrote no log line at all (logging never
+came on) falls back to a typed result, marked "typed" in the session.
 
 Launch and console: coach.cs2ctl. Ledger rows for the lock: coach.ledger.
 CLI: python -m coach.practice --install-gsi | --start DRILL | --live | --abort
@@ -21,16 +24,18 @@ CLI: python -m coach.practice --install-gsi | --start DRILL | --live | --abort
 from __future__ import annotations
 
 import json
-import subprocess
 import threading
 import time
 from datetime import date
 from pathlib import Path
 
-from coach import cs2ctl, ledger, today
+from coach import cs2ctl, gamelog, ledger, today
 from coach.cs2ctl import NETCON_PORT, gsi_auth_ok, gsi_token, install_gsi  # noqa: F401  (re-exported)
 from coach.inputrec import INPUTS
 from coach.inputs import analyze_log_window, input_events
+from coach.launch import PracticeError
+from coach.launch import launch as _launch
+from coach.launch import target as _target
 from coach.paths import ROOT
 
 DATA = ROOT / "data"
@@ -44,14 +49,6 @@ LOCK = threading.RLock()
 MATCH = {"id": "match", "name": "Premier match", "minutes": 20, "min_shots": 10, "score": "none",
          "launch": {"modes": ["competitive", "premier"]}}
 """Not a drill: a real match, verified like one (GSI mode + active input minutes), no score."""
-
-
-class PracticeError(Exception):
-    """Start/finish refused; .code goes to the UI, .detail is extra data."""
-
-    def __init__(self, code: str, detail: object = None) -> None:
-        super().__init__(code)
-        self.code, self.detail = code, detail
 
 
 
@@ -85,55 +82,6 @@ def on_gsi(body: dict) -> None:
 _LAST_GSI: list[dict | None] = [None]
 
 
-
-
-def _sessions_of(drill: str) -> list[dict]:
-    from coach.gui_data import load_tracker  # late: gui_data imports this module
-    return [s for s in load_tracker()["sessions"] if s.get("drill") == drill]
-
-
-def _pick(options: list, drill: str, key: str) -> object:
-    """Rotate: the option used least often in this drill's sessions (ties: list order)."""
-    used = [s.get(key) for s in _sessions_of(drill)]
-    return min(options, key=lambda o: (used.count(o if key == "map" else o.get("id")), options.index(o)))
-
-
-def _target(drill: dict) -> dict:
-    """What to load and how to recognise it in GSI: {cmd, map, id, mode, exec, label}."""
-    L = drill.get("launch") or {}
-    t = {"exec": L.get("exec"), "mode": L.get("mode"), "modes": L.get("modes"), "map": None, "id": None, "cmd": None}
-    if L.get("workshop"):
-        w = _pick(L["workshop"], drill["id"], "workshop")
-        ws = cs2ctl.workshop_state(w["id"])
-        name = ws["map"] or w.get("map")
-        if not ws["subscribed"] and not ws["map"]:
-            cs2ctl.open_workshop_page(w["id"])
-            raise PracticeError("subscribe", w["id"])
-        if not name:
-            raise PracticeError("downloading", w["id"])
-        t |= {"map": name, "id": w["id"], "cmd": f"map_workshop {w['id']} {name}"}
-    elif L.get("maps"):
-        m = _pick(L["maps"], drill["id"], "map")
-        t |= {"map": m, "cmd": f"map {m}"}
-    return t
-
-
-def _launch(t: dict) -> str:
-    """Get CS2 onto the target. Returns how: 'launched' or 'netcon'."""
-    cmds = [t["cmd"]] if t["cmd"] else []
-    if cs2ctl.cs2_running():
-        if not cmds:
-            return "netcon" if cs2ctl.netcon_bind() else "running"
-        if cs2ctl.netcon(cmds):
-            return "netcon"
-        raise PracticeError("restart")  # CS2 open without netcon: it must be closed first
-    args = ["steam", "-applaunch", "730", "-netconport", str(NETCON_PORT)]
-    if t.get("exec") and cmds:
-        cmds.append(f"exec {t['exec']}")  # fallback; netcon runs it again once the map is up
-    for c in cmds:
-        args += ["+" + c.split()[0], *c.split()[1:]]
-    subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-    return "launched"
 
 
 # ---- session state
@@ -272,10 +220,13 @@ def evidence(a: dict, now: float | None = None) -> dict:
     logs = _input_logs(a["started"] - 60)
     minutes: set[int] = set()
     shots = 0
+    clicks: list[tuple[float, str, str]] = []
     for t, kind, code in input_events(logs, a["started"], now):
         if not _inside(t, wins):
             continue
         minutes.add(int(t // 60))
+        if kind in ("b+", "b-"):
+            clicks.append((t, kind, code))
         if kind == "b+" and code == "1":
             shots += 1
     kills, hs = _kill_counts(a, samples)
@@ -292,11 +243,18 @@ def evidence(a: dict, now: float | None = None) -> dict:
     ev["ok_time"] = active_min >= need_min
     ev["ok_shots"] = shots >= ev["need_shots"]
     ev["verified"] = ev["seen_map"] and ev["ok_time"] and ev["ok_shots"]
-    ev["score"] = _score(d, a, logs, wins, on_map_s, kills)
+    kind = d.get("score", "self")
+    if kind == "log":
+        g = gamelog.score(d["metric"], wins, a["started"] - 60, a.get("map"), clicks)
+        ev["score"], ev["log_lines"], ev["log"] = g.score, g.lines, g.detail
+        ev["ask_score"] = g.lines == 0  # logging never came on: type it, marked "typed"
+    else:
+        ev["score"] = _score(d, logs, wins, on_map_s, kills)
+        ev["ask_score"] = kind == "self"
     return ev
 
 
-def _score(d: dict, a: dict, logs: list[Path], wins: list[tuple[float, float]], on_map_s: float, kills: int) -> float | None:
+def _score(d: dict, logs: list[Path], wins: list[tuple[float, float]], on_map_s: float, kills: int) -> float | None:
     kind = d.get("score", "self")
     if kind == "kills_10min":
         return round(kills * 600 / on_map_s, 1) if on_map_s >= 60 else None
@@ -330,7 +288,11 @@ def finish(value: object = None) -> dict:
             raise PracticeError("unverified", ev)
         _credit(a, ev)
         score = ev["score"]
-        if d.get("score", "self") == "self":
+        learned = (ev.get("log") or {}).get("learned")
+        if learned:  # lineup spots found this session count from the next one, scored or not
+            gamelog.save_lineups(a.get("map") or "", learned)
+        typed = bool(ev.get("ask_score", d.get("score", "self") == "self"))
+        if typed:
             if value in (None, ""):
                 a["stage"], a["evidence"] = "score", ev  # freeze the evidence, wait for the number
                 _save_active(a)
@@ -345,10 +307,13 @@ def finish(value: object = None) -> dict:
         if score is None:
             raise PracticeError("noscore", ev)
         t = load_tracker()
-        keep = ("on_map_min", "active_min", "shots", "kills", "hs")
-        t["sessions"].append({"drill": d["id"], "date": a["date"], "value": score, "verified": True,
-                              "map": a.get("map") or a.get("mode"), "workshop": a.get("id"),
-                              "evidence": {k: ev[k] for k in keep}})
+        keep = ("on_map_min", "active_min", "shots", "kills", "hs", "log")
+        row = {"drill": d["id"], "date": a["date"], "value": score, "verified": True,
+               "map": a.get("map") or a.get("mode"), "workshop": a.get("id"),
+               "evidence": {k: ev[k] for k in keep if k in ev}}
+        if typed and d.get("score") == "log":
+            row["typed"] = True
+        t["sessions"].append(row)
         save_tracker(t)
         _save_active(None)
         return {"logged": score, "evidence": ev}

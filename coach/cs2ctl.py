@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 import secrets
 import socket
+import struct
 import subprocess
 import time
 from pathlib import Path
@@ -109,6 +110,48 @@ def workshop_dirs() -> list[Path]:
     return [lib / "steamapps" / "workshop" for lib in library_folders()]
 
 
+def _vpk_tree(path: Path) -> list[tuple[str, str, str]]:
+    """(extension, folder, name) of every file listed in a VPK directory (v1 or v2)."""
+    b = path.read_bytes()
+    if len(b) < 12 or struct.unpack_from("<I", b)[0] != 0x55AA1234:
+        return []
+    i = 12 if struct.unpack_from("<I", b, 4)[0] == 1 else 28
+    out: list[tuple[str, str, str]] = []
+
+    def text() -> str:
+        nonlocal i
+        j = b.index(b"\0", i)
+        r, i = b[i:j].decode(errors="replace"), j + 1
+        return r
+
+    while ext := text():
+        while folder := text():
+            while name := text():
+                preload = struct.unpack_from("<H", b, i + 4)[0]
+                i += 18 + preload  # crc, preload size, archive, offset, length, terminator
+                out.append((ext, folder, name))
+    return out
+
+
+def vpk_map_name(d: Path, wid: int) -> str | None:
+    """The map in a downloaded Workshop item.
+
+    Small items are one `<map>.vpk`. Big ones are split (`<id>_dir.vpk`, `<id>_000.vpk`, ...)
+    and hold the map as a nested `maps/<map>.vpk` (plus `maps/<map>_3dsky.vpk` for the sky).
+    """
+    vpks = sorted(d.glob("*.vpk")) if d.is_dir() else []
+    split = [p for p in vpks if p.stem.startswith(f"{wid}_")]
+    if not split:
+        return vpks[0].stem.removesuffix("_dir") if vpks else None
+    head = d / f"{wid}_dir.vpk"
+    try:
+        tree = _vpk_tree(head) if head.exists() else []
+    except (OSError, ValueError, struct.error):
+        tree = []
+    maps = [n for e, f, n in tree if e == "vpk" and f.strip("/") == "maps" and not n.endswith("_3dsky")]
+    return maps[0] if maps else None
+
+
 def workshop_state(wid: int) -> dict:
     """subscribed: in appworkshop_730.acf; map: map name from the downloaded .vpk, if any."""
     subscribed, name = False, None
@@ -116,10 +159,7 @@ def workshop_state(wid: int) -> dict:
         acf = w / "appworkshop_730.acf"
         if acf.exists() and re.search(rf'"{wid}"\s*\{{', acf.read_text(errors="replace")):
             subscribed = True
-        d = w / "content" / "730" / str(wid)
-        vpks = sorted(d.glob("*.vpk")) if d.is_dir() else []
-        if vpks:
-            name = vpks[0].stem.removesuffix("_dir")
+        name = vpk_map_name(w / "content" / "730" / str(wid), wid) or name
     return {"id": wid, "subscribed": subscribed, "map": name}
 
 

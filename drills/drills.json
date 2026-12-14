@@ -100,7 +100,7 @@
    "where": "Yprac prefire: Mirage, Dust II, Inferno",
    "minutes": 15,
    "daily": true,
-   "gate": "Prefire run with no low shots",
+   "gate": "A run (5+ kills) with every hit on the head",
    "metric": "clean_runs",
    "target": 1,
    "higher": true,
@@ -115,16 +115,17 @@
      {
       "id": 3289507717
      }
-    ]
+    ],
+    "exec": "coachlog"
    },
-   "score": "self",
+   "score": "log",
    "min_shots": 30
   },
   {
    "id": "spray",
    "name": "Spray control AK/M4",
-   "how": "First 10 bullets at a wall, 10 m",
-   "where": "Recoil map + exec prac",
+   "how": "Hold for the first 10 bullets into a bot's chest, release, wait 2 s, repeat",
+   "where": "Aim Botz + exec spray (bots stand still and barely take damage)",
    "minutes": 10,
    "daily": false,
    "gate": "8/10 bullets in the torso",
@@ -134,13 +135,13 @@
    "launch": {
     "workshop": [
      {
-      "id": 3100869952,
-      "map": "recoil_master"
+      "id": 3070244462,
+      "map": "aim_botz"
      }
     ],
-    "exec": "prac"
+    "exec": "spray"
    },
-   "score": "self",
+   "score": "log",
    "min_shots": 30
   },
   {
@@ -163,7 +164,7 @@
   {
    "id": "nades",
    "name": "Lineups",
-   "how": "5 nades per side per core map, from memory",
+   "how": "5 nades per side per core map, from memory. The coach learns each spot from your last throw; after that, the first throw must land there",
    "where": "exec prac + Yprac lineups, Z = rethrow",
    "minutes": 20,
    "daily": false,
@@ -179,7 +180,7 @@
     ],
     "exec": "prac"
    },
-   "score": "self",
+   "score": "log",
    "min_shots": 5
   },
   {

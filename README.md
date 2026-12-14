@@ -28,6 +28,12 @@ There is no manual logging. Press ▶ on a drill and the app:
 2. reads CS2's Game State Integration (`gamestate_integration_cs2coach.cfg`, posts to `/api/gsi` with a secret token) for map, mode and kills, and reads the input recorder for keys and clicks.
 3. logs the session only when all of these hold: the drill map or mode was loaded, you were on it for at least 80 % of the drill's minutes counting only minutes with input (no AFK), and you fired at least the drill's `min_shots`.
 
-Scores: counter-strafe comes from the key log, Deathmatch from kills per 10 min, and the rest you type in after the session is verified. A bar at the top of every page shows the running session. Sessions with an automatic score are logged on their own once you leave the map.
+Scores: counter-strafe comes from the key log and Deathmatch from kills per 10 min. Crosshair prefire, spray and lineups come from CS2's own server log, which the drill cfgs switch on (`cfg/coachlog.cfg`; details in `coach/gamelog.py`):
+
+- **Crosshair prefire:** runs of 5+ kills where every hit landed on the head.
+- **Spray:** on Aim Botz, `cfg/spray.cfg` makes the bots stand still and take almost no damage. The score is the median number of head and torso hits among the first 10 bullets of each spray.
+- **Lineups:** where each nade burst. The coach learns a lineup's spot from your last throw at it (`data/lineups.json`). After that, the first throw has to land there.
+
+Only lurk and rotate timings is typed: it tests memory, and the game has nothing to check it against. If a log-scored session finds no log at all, it asks for the number too, and saves the session marked as typed. A bar at the top of every page shows the running session. Sessions with an automatic score are logged on their own once you leave the map.
 
 After changing code, run `./run.sh` again. Tests: `pnpm -C web test`, `.venv/bin/python -m unittest discover tests`, and `cd guard && python3 scripts/test.py` (under xvfb-run).

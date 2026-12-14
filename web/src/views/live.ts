@@ -59,7 +59,7 @@ function clock(s: number): string {
 }
 
 function finish(d: Drill, lv: Live): void {
-  if (d.score === 'self' && lv.evidence.verified) return openResult(d, lv.evidence)
+  if ((lv.evidence.ask_score ?? d.score === 'self') && lv.evidence.verified) return openResult(d, lv.evidence)
   post('finish', {}).then(() => notify('verified', 'ok'), (e: unknown) => {
     if (e instanceof ApiError && e.code === 'score') openResult(d, e.detail as Evidence)
     else fail(e)
