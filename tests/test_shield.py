@@ -80,6 +80,21 @@ class ProcTest(unittest.TestCase):
             self.assertFalse(s.in_game_scope(99, proc))
 
 
+class UnidleTest(unittest.TestCase):
+    def test_only_low_policies_move(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        for tid in (7, 8, 9):
+            (root / "7" / "task" / str(tid)).mkdir(parents=True)
+        pol = {7: s.os.SCHED_IDLE, 8: s.os.SCHED_OTHER, 9: s.os.SCHED_BATCH}
+        moved: list[tuple[int, int]] = []
+        n = s.unidle(7, root, get=pol.__getitem__, set_=lambda t, p, _: moved.append((t, p)))
+        self.assertEqual(n, 2)
+        self.assertEqual(sorted(moved), [(7, s.os.SCHED_OTHER), (9, s.os.SCHED_OTHER)])
+
+    def test_gone_process(self) -> None:
+        self.assertEqual(s.unidle(123, Path(tempfile.mkdtemp())), 0)
+
+
 class ScopeCommandTest(unittest.TestCase):
     def test_adopts_pid_with_cpus(self) -> None:
         cmd = s.scope_command(4242, [0, 1, 2, 3, 4, 5, 12, 13, 14, 15, 16, 17])
@@ -102,6 +117,10 @@ class ShieldTest(unittest.TestCase):
         patcher = mock.patch.object(s, "run", side_effect=lambda c: self.calls.append(c) or True)
         patcher.start()
         self.addCleanup(patcher.stop)
+        self.unidled: list[int] = []
+        p2 = mock.patch.object(s, "unidle", side_effect=lambda pid: self.unidled.append(pid) or 0)
+        p2.start()
+        self.addCleanup(p2.stop)
         self.shield = s.Shield([0, 1], [2, 3])
 
     def kinds(self) -> list[str]:
@@ -121,6 +140,11 @@ class ShieldTest(unittest.TestCase):
         self.shield.tick([], set())
         self.assertEqual(self.kinds(), ["systemctl:AllowedCPUs="])
         self.assertFalse(self.shield.limited)
+
+    def test_unidles_every_poll(self) -> None:
+        self.shield.tick([50], set())
+        self.shield.tick([50], {50})
+        self.assertEqual(self.unidled, [50, 50])
 
     def test_single_ccd_never_limits_others(self) -> None:
         shield = s.Shield([], [])

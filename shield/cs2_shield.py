@@ -7,6 +7,9 @@ Runs as root (cs2-shield.service). Every 2 s it looks for a process named
 * CS2 moves into its own systemd scope (``game.slice``) on the CPUs with the
   largest L3 cache (the 3D V-cache CCD on a 7900X3D: 0-5,12-17). Its memory is
   protected from reclaim (MemoryLow) and it gets a high CPU and IO weight.
+* Every CS2 thread runs on the normal scheduler: a CS2 started from a
+  SCHED_IDLE shell (Claude's tool shells are) inherits SCHED_IDLE and then
+  waits whenever anything else wants its cores, which feels like mouse lag.
 * ``user.slice`` (every other process of the desktop session, tests, builds,
   Claude, Steam, Discord) is limited to the remaining CPUs.
 
@@ -134,6 +137,27 @@ def in_game_scope(pid: int, proc: Path = Path("/proc")) -> bool:
         return False
 
 
+LOW_POLICIES = (os.SCHED_IDLE, os.SCHED_BATCH)
+
+
+def unidle(pid: int, proc: Path = Path("/proc"), get=os.sched_getscheduler,
+           set_=os.sched_setscheduler) -> int:
+    """Put every SCHED_IDLE/SCHED_BATCH thread of ``pid`` on SCHED_OTHER. Returns how many."""
+    n = 0
+    try:
+        tids = [int(t.name) for t in (proc / str(pid) / "task").iterdir() if t.name.isdigit()]
+    except OSError:
+        return 0
+    for tid in tids:
+        try:
+            if get(tid) in LOW_POLICIES:
+                set_(tid, os.SCHED_OTHER, os.sched_param(0))
+                n += 1
+        except OSError:
+            continue  # thread gone
+    return n
+
+
 # ---------------------------------------------------------------- systemd
 
 
@@ -181,6 +205,9 @@ class Shield:
             if pid not in shielded and run(scope_command(pid, self.game_cpus)):
                 log.info("cs2 %d -> %s on CPUs %s", pid, GAME_SLICE,
                          format_cpu_list(self.game_cpus) or "all")
+            fixed = unidle(pid)  # every poll: a thread can also start idle later
+            if fixed:
+                log.info("cs2 %d: %d thread(s) from SCHED_IDLE/BATCH to SCHED_OTHER", pid, fixed)
         if pids and not self.limited and self.other_cpus:
             if limit_others(self.other_cpus):
                 self.limited = True
