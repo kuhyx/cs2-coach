@@ -162,6 +162,38 @@ class PracticeTest(unittest.TestCase):
             P.start("strafe")
         self.assertNotIn("exec warmup", (self.tmp / "cfg" / cs2ctl.SESSION_CFG).read_text())
 
+    def longer(self, minutes: int = 12) -> None:
+        a = P._load_active()
+        a["minutes"] = minutes
+        P._save_active(a)
+
+    def test_full_minutes_log_the_drill_and_start_the_next(self) -> None:
+        self.session("strafe", "workshop/3070244462/aim_botz", "casual", 10.5, 5)
+        with mock.patch.object(P, "next_drill", return_value="spray"):
+            P.tick()
+        self.assertEqual(G.load_tracker()["sessions"][-1]["drill"], "strafe")
+        self.assertEqual(P._load_active()["drill"], "spray")
+        self.assertIn("exec spray", (self.tmp / "cfg" / cs2ctl.SESSION_CFG).read_text())
+
+    def test_last_drill_of_the_day_just_ends(self) -> None:
+        self.session("strafe", "workshop/3070244462/aim_botz", "casual", 10.5, 5)
+        with mock.patch.object(P, "next_drill", return_value=None):
+            P.tick()
+        self.assertIsNone(P._load_active())
+
+    def test_hotkey_switch_that_never_lands_restarts_cs2(self) -> None:
+        launched: list[dict] = []
+        with mock.patch.object(P, "_launch", lambda t: launched.append(t) or "hotkey"):
+            P.start("strafe")
+        a = P._load_active()
+        a["started"] -= P.SWITCH_GRACE + 1
+        P._save_active(a)
+        with mock.patch.object(cs2ctl, "quit_cs2", return_value=True), \
+                mock.patch.object(P, "_launch", lambda t: launched.append(t) or "launched"):
+            P.tick()
+        self.assertEqual(launched[-1]["cmd"], "map_workshop 3070244462 aim_botz")
+        self.assertEqual(P._load_active()["how"], "relaunched")
+
     def test_busy_and_abort(self) -> None:
         P.start("strafe")
         with self.assertRaises(P.PracticeError) as cm:
@@ -172,6 +204,7 @@ class PracticeTest(unittest.TestCase):
 
     def test_tick_credits_once_verified(self) -> None:
         self.session("strafe", "workshop/3070244462/aim_botz", "casual", 10.5, 5)
+        self.longer()  # still short of its full minutes: the session runs on
         with mock.patch.object(P.time, "time", return_value=self.t0 + 600):
             P.tick()  # still on the map: not logged yet, but the lock is paid
         self.assertEqual(L.done(time.strftime("%Y-%m-%d")), {"strafe"})
@@ -184,6 +217,7 @@ class PracticeTest(unittest.TestCase):
 
     def test_minutes_after_verify_are_topped_up(self) -> None:
         self.session("strafe", "workshop/3070244462/aim_botz", "casual", 10.5, 5)
+        self.longer()  # still short of its full minutes: the session runs on
         P.tick()
         first = json.loads(L.LEDGER.read_text())["entries"]
         ev = P.evidence(P._load_active())  # then five more minutes of play:

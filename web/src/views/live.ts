@@ -29,7 +29,7 @@ function notify(id: IconId, cls = 'warn'): void {
 
 function fail(e: unknown): void {
   const code = e instanceof ApiError ? e.code : ''
-  notify(ERR[code] ?? 'err.unverified', 'bad')
+  notify(ERR[code] ?? 'err.failed', 'bad')
 }
 
 export function startButton(d: Drill, st: State, cls = 'btn btn-primary'): HTMLButtonElement {

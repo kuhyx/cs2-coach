@@ -32,13 +32,69 @@ GUI_PORT = 8765
 
 HOOK_CFG = "listenserver.cfg"
 SESSION_CFG = "cs2coach_session.cfg"
-HOOK_TEXT = "// cs2-coach: run the current drill's cfg on every local map load\nexec cs2coach_session\n"
+HOOK_TEXT = ("// cs2-coach: run the current drill's cfg on every local map load\nexec cs2coach_session\n"
+             "// the key the coach presses to load the next drill's map (see switch_map)\n"
+             'bind "SCROLLLOCK" "exec cs2coach_next"\n')
 
 
 def cfg_dir() -> Path | None:
     """CS2's cfg folder, or None if CS2 is not installed."""
     cs2 = cs2_dir()
     return cs2 / "game" / "csgo" / "cfg" if cs2 else None
+
+
+NEXT_CFG = "cs2coach_next.cfg"
+NEXT_KEY = "Scroll_Lock"  # X keysym; autoexec binds SCROLLLOCK to `exec cs2coach_next`
+
+
+def switch_map(cmd: str) -> bool:
+    """Load `cmd` in a running CS2 without a console: write it to cs2coach_next.cfg,
+    bring CS2 to the front and press the key bound to it (autoexec and the map-load
+    hook both bind it). False if it could not even be tried."""
+    d = cfg_dir()
+    if d is None or not d.is_dir():
+        return False
+    (d / NEXT_CFG).write_text(f"// written by cs2-coach: the next drill's map\n{cmd}\n")
+    win = cs2_window()
+    if win is None:
+        return False
+    # The key must reach CS2, not the coach window the player just clicked: bring CS2 forward.
+    done = subprocess.run(["xdotool", "windowactivate", "--sync", win, "key", "--clearmodifiers", NEXT_KEY],
+                          check=False, capture_output=True, timeout=10)
+    return done.returncode == 0
+
+
+def cs2_window() -> str | None:
+    """X window id of CS2's game window (exact class "cs2", not "cs2-coach"), or None."""
+    for args in (["--pid", _cs2_pid()] if _cs2_pid() else [], ["--classname", "^cs2$"]):
+        if not args:
+            continue
+        try:
+            out = subprocess.run(["xdotool", "search", "--onlyvisible", *args],
+                                 check=False, capture_output=True, text=True, timeout=5).stdout.split()
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        if out:
+            return out[-1]
+    return None
+
+
+def _cs2_pid() -> str | None:
+    out = subprocess.run(["pgrep", "-x", "cs2"], check=False, capture_output=True, text=True).stdout.split()
+    return out[0] if out else None
+
+
+def quit_cs2(wait_s: float = 20.0) -> bool:
+    """Close CS2 (SIGTERM, then SIGKILL); True once it is gone."""
+    subprocess.run(["pkill", "-TERM", "-x", "cs2"], check=False)
+    end = time.time() + wait_s
+    while time.time() < end:
+        if not cs2_running():
+            return True
+        time.sleep(0.5)
+    subprocess.run(["pkill", "-KILL", "-x", "cs2"], check=False)
+    time.sleep(1)
+    return not cs2_running()
 
 
 def set_session_cfg(exec_name: str | None) -> Path | None:

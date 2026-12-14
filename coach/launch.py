@@ -51,14 +51,17 @@ def target(drill: dict) -> dict:
 
 
 def launch(t: dict) -> str:
-    """Get CS2 onto the target. Returns how: 'launched' or 'netcon'."""
+    """Get CS2 onto the target. Returns how: 'launched', 'netcon' or 'hotkey'."""
     cmds = [t["cmd"]] if t["cmd"] else []
     if cs2ctl.cs2_running():
         if not cmds:
             return "netcon" if cs2ctl.netcon_bind() else "running"
         if cs2ctl.netcon(cmds):
             return "netcon"
-        raise PracticeError("restart")  # CS2 open without netcon: it must be closed first
+        if cs2ctl.switch_map(cmds[0]):  # no netcon on Linux: the bound key runs it
+            return "hotkey"
+        if not cs2ctl.quit_cs2():  # no CS2 window to press it in: restart CS2 into the drill
+            raise PracticeError("restart")  # CS2 would not close
     args = ["steam", "-applaunch", "730", "-netconport", str(NETCON_PORT)]
     if t.get("exec") and cmds:
         cmds.append(f"exec {t['exec']}")  # fallback; netcon runs it again once the map is up

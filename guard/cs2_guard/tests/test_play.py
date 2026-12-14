@@ -82,3 +82,19 @@ def test_the_typed_result_gets_its_grace() -> None:
     w = Watch(pressed=0)
     assert judge(w, live(stage="score"), 100, focused=False) is Back.PLAY
     assert judge(w, live(stage="score"), 101 + SCORE_GRACE_S, focused=False) is Back.RELOCK
+
+
+def test_the_next_drill_starts_with_fresh_graces() -> None:
+    w = Watch(pressed=0)
+    judge(w, live(on_map=True, active=10), 600, focused=True)
+    t = 600 + IDLE_GRACE_S + 10  # the coach switched maps; the new session counts from 0
+    assert judge(w, live(on_map=False, drill="spray"), t, focused=True) is Back.PLAY
+    assert judge(w, live(on_map=True, active=0, drill="spray"), t + 30, focused=True) is Back.PLAY
+    assert judge(w, live(on_map=True, active=1, drill="spray"), t + 90, focused=True) is Back.PLAY
+
+
+def test_cs2_restarting_before_the_map_is_covered_by_the_launch_grace() -> None:
+    w = Watch(pressed=0)
+    judge(w, live(), 5, focused=None)
+    assert judge(w, live(cs2=False), 5 + NO_CS2_GRACE_S + 30, focused=None) is Back.PLAY
+    assert judge(w, live(cs2=False), LAUNCH_GRACE_S + 1, focused=None) is Back.RELOCK

@@ -56,3 +56,48 @@ class WorkshopMapTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LaunchWhileRunningTest(unittest.TestCase):
+    """CS2 already open, no netcon (Linux): never ask the player to close it."""
+
+    def setUp(self) -> None:
+        from unittest import mock
+        self.mock = mock
+        self.d = Path(tempfile.mkdtemp())
+        self.t = {"cmd": "map_workshop 3070244462 aim_botz", "exec": "warmup"}
+
+    def run_launch(self, *, window: str | None, closes: bool = True) -> tuple[str, list]:
+        from coach import launch as LA
+        calls: list = []
+        m = self.mock
+        with m.patch.object(cs2ctl, "cfg_dir", lambda: self.d), \
+                m.patch.object(cs2ctl, "cs2_running", lambda: True), \
+                m.patch.object(cs2ctl, "netcon", lambda cmds: False), \
+                m.patch.object(cs2ctl, "cs2_window", lambda: window), \
+                m.patch.object(cs2ctl, "quit_cs2", lambda: calls.append("quit") or closes), \
+                m.patch.object(cs2ctl.subprocess, "run",
+                               lambda a, **k: calls.append(a) or m.Mock(returncode=0, stdout="")), \
+                m.patch.object(LA.subprocess, "Popen", lambda a, **k: calls.append(a)):
+            return LA.launch(self.t), calls
+
+    def test_the_bound_key_loads_the_map_in_cs2(self) -> None:
+        how, calls = self.run_launch(window="42")
+        self.assertEqual(how, "hotkey")
+        self.assertIn("map_workshop 3070244462 aim_botz", (self.d / cs2ctl.NEXT_CFG).read_text())
+        self.assertEqual(calls[0][:4], ["xdotool", "windowactivate", "--sync", "42"])
+        self.assertEqual(calls[0][-1], cs2ctl.NEXT_KEY)
+
+    def test_no_cs2_window_restarts_cs2_into_the_drill(self) -> None:
+        how, calls = self.run_launch(window=None)
+        self.assertEqual(how, "launched")
+        self.assertEqual(calls[0], "quit")
+        self.assertEqual(calls[1][:3], ["steam", "-applaunch", "730"])
+
+    def test_cs2_that_will_not_close_is_reported(self) -> None:
+        from coach.launch import PracticeError
+        with self.assertRaises(PracticeError):
+            self.run_launch(window=None, closes=False)
+
+    def test_the_map_load_hook_binds_the_key(self) -> None:
+        self.assertIn('bind "SCROLLLOCK" "exec cs2coach_next"', cs2ctl.HOOK_TEXT)

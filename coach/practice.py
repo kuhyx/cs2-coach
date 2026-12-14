@@ -32,19 +32,21 @@ from pathlib import Path
 from coach import cs2ctl, gamelog, ledger, today
 from coach.cs2ctl import NETCON_PORT, gsi_auth_ok, gsi_token, install_gsi  # noqa: F401  (re-exported)
 from coach.inputrec import INPUTS
-from coach.inputs import analyze_log_window, input_events
+from coach.inputs import input_events
 from coach.launch import PracticeError
 from coach.launch import launch as _launch
 from coach.launch import target as _target
 from coach.paths import ROOT
+from coach.session_math import SAMPLE_GAP, inside as _inside, kill_counts as _kill_counts  # noqa: F401
+from coach.session_math import on_target as _on_target, score as _score, windows as _windows
 
 DATA = ROOT / "data"
 ACTIVE = DATA / "active.json"
 SAMPLES = DATA / "active_samples.jsonl"
 MIN_SHARE = 0.8          # share of the drill's minutes that must be active on the drill map
-SAMPLE_GAP = 30.0        # seconds; longer silence between GSI posts breaks "on map" time
 GSI_ALIVE = 25.0         # GSI heartbeats every 10 s; older than this = game not reporting
 MAX_SESSION = 3 * 3600   # abandon sessions left open longer than this
+SWITCH_GRACE = 45.0      # a hotkey map switch not on the drill map by then: restart CS2 into it
 LOCK = threading.RLock()
 MATCH = {"id": "match", "name": "Premier match", "minutes": 20, "min_shots": 10, "score": "none",
          "launch": {"modes": ["competitive", "premier"]}}
@@ -117,17 +119,6 @@ def _samples() -> list[dict]:
     return out
 
 
-def _on_target(a: dict, s: dict) -> bool:
-    if a.get("modes"):
-        return s.get("mode") in a["modes"]
-    if a.get("mode"):
-        return s.get("mode") == a["mode"]
-    want, got = a.get("map"), str(s.get("map") or "")
-    if not want or not got:
-        return False
-    return got == want or got.endswith("/" + want) or (a.get("id") is not None and str(a["id"]) in got)
-
-
 def _drill(drill_id: str) -> dict:
     from coach.gui_data import plan
     if drill_id == MATCH["id"]:
@@ -153,6 +144,7 @@ def start(drill_id: str) -> dict:
             raise
         a = {"drill": d["id"], "started": time.time(), "date": date.today().isoformat(), "how": how,
              "map": t["map"], "id": t["id"], "mode": t["mode"], "modes": t["modes"], "exec": t["exec"], "stage": "run",
+             "cmd": t["cmd"],
              "minutes": today.minutes_for(d["id"]) or d["minutes"]}
         _save_active(a)
         SAMPLES.write_text("")
@@ -169,52 +161,10 @@ def abort() -> None:
 
 # ---- evidence
 
-def _windows(a: dict, samples: list[dict], now: float) -> list[tuple[float, float]]:
-    """Time spans on the drill map, from consecutive on-target GSI samples."""
-    out: list[tuple[float, float]] = []
-    prev: dict | None = None
-    for s in samples:
-        if prev and _on_target(a, prev) and s["t"] - prev["t"] <= SAMPLE_GAP:
-            end = s["t"]
-            if out and abs(out[-1][1] - prev["t"]) < 1e-6:
-                out[-1] = (out[-1][0], end)
-            else:
-                out.append((prev["t"], end))
-        prev = s
-    if prev and _on_target(a, prev):  # still there: count up to the heartbeat window
-        end = min(now, prev["t"] + SAMPLE_GAP)
-        if out and abs(out[-1][1] - prev["t"]) < 1e-6:
-            out[-1] = (out[-1][0], end)
-        elif end > prev["t"]:
-            out.append((prev["t"], end))
-    return out
-
-
 def _input_logs(since: float) -> list[Path]:
     if not INPUTS.exists():
         return []
     return sorted(p for p in INPUTS.glob("*.csv.gz") if p.stat().st_mtime >= since)
-
-
-def _inside(t: float, wins: list[tuple[float, float]]) -> bool:
-    return any(a <= t <= b for a, b in wins)
-
-
-def _kill_counts(a: dict, samples: list[dict]) -> tuple[int, int]:
-    """Kills and headshot kills on target: sum of positive steps (counters reset per match/round)."""
-    kills = hs = 0
-    prev_k = prev_hs = None
-    for s in samples:
-        if not s.get("me") or not _on_target(a, s):
-            prev_k = prev_hs = None
-            continue
-        k, h = s.get("kills"), s.get("rhs")
-        if isinstance(k, int) and isinstance(prev_k, int) and k > prev_k:
-            kills += k - prev_k
-        if isinstance(h, int) and isinstance(prev_hs, int) and h > prev_hs:
-            hs += h - prev_hs
-        prev_k, prev_hs = k, h
-    return kills, hs
 
 
 def evidence(a: dict, now: float | None = None) -> dict:
@@ -258,16 +208,6 @@ def evidence(a: dict, now: float | None = None) -> dict:
         ev["score"] = _score(d, logs, wins, on_map_s, kills)
         ev["ask_score"] = kind == "self"
     return ev
-
-
-def _score(d: dict, logs: list[Path], wins: list[tuple[float, float]], on_map_s: float, kills: int) -> float | None:
-    kind = d.get("score", "self")
-    if kind == "kills_10min":
-        return round(kills * 600 / on_map_s, 1) if on_map_s >= 60 else None
-    if kind == "input":
-        r = analyze_log_window(logs, wins)
-        return r.get(d["metric"]) if r and r.get("first_shots", 0) >= d.get("min_first_shots", 30) else None
-    return None
 
 
 # ---- finish
@@ -345,12 +285,62 @@ def tick() -> None:
             return
         ev = evidence(a)
         _credit(a, ev)  # minutes count as they come, not when the player leaves the map
+        if _relaunch_if_stuck(a, ev):
+            return
+        if _complete(a, ev):
+            _advance(a["drill"])
+            return
         left = ev["seen_map"] and not ev["on_map"]  # was on the drill map, now elsewhere or closed
         if ev["verified"] and left:
             try:
                 finish()
             except PracticeError:
                 pass  # self-scored: now waits for the typed result; no score: left for the player
+
+
+
+def _relaunch_if_stuck(a: dict, ev: dict) -> bool:
+    """A hotkey switch that did not land (key unbound, CS2 not in front): restart CS2 into it."""
+    if a.get("how") != "hotkey" or ev["seen_map"] or time.time() - a["started"] < SWITCH_GRACE:
+        return False
+    a["how"] = "relaunched"
+    _save_active(a)
+    if cs2ctl.quit_cs2():
+        _launch({"cmd": a.get("cmd"), "exec": a.get("exec")})
+    return True
+
+
+def _complete(a: dict, ev: dict) -> bool:
+    """The drill's full minutes are in and it scores itself: log it now. True if logged."""
+    d = _drill(a["drill"])
+    if d["id"] == MATCH["id"] or d.get("score", "self") == "self":
+        return False
+    if not ev["verified"] or ev["active_min"] < (a.get("minutes") or d["minutes"]):
+        return False
+    if ev.get("ask_score"):
+        return False  # a log drill whose log never came on: the player types the result
+    try:
+        finish()
+    except PracticeError:
+        return False
+    return True
+
+
+def next_drill(after: str) -> str | None:
+    """Today's next drill not yet done (list order, after `after`), else None."""
+    items = [i for i in today.today()["items"] if not i.get("done") and i["drill"] != after]
+    return items[0]["drill"] if items else None
+
+
+def _advance(after: str) -> None:
+    """Start the next drill of the day right away; nothing left: the session just ends."""
+    nxt = next_drill(after)
+    if nxt is None:
+        return
+    try:
+        start(nxt)
+    except PracticeError:
+        pass  # e.g. its Workshop map needs subscribing: the app shows the drill as next
 
 
 if __name__ == "__main__":
