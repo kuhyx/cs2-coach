@@ -132,6 +132,10 @@ class GameModeTest(unittest.TestCase):
     def test_official_maps_default_to_casual(self) -> None:
         self.assertEqual(self.target({"maps": ["de_mirage"]})["cmd"], "game_type 0; game_mode 0; map de_mirage")
 
+    def test_exec_takes_the_picked_map(self) -> None:
+        t = self.target({"maps": ["de_mirage"], "exec": "cs2coach_peeks_{map}"})
+        self.assertEqual(t["exec"], "cs2coach_peeks_de_mirage")
+
     def test_a_cold_start_passes_each_command(self) -> None:
         from unittest import mock
 

@@ -51,6 +51,8 @@ def target(drill: dict) -> dict:
     elif L.get("maps"):
         m = _pick(L["maps"], drill["id"], "map")
         t |= {"map": m, "cmd": f"map {m}"}
+        if t["exec"]:  # per-map cfg, e.g. "cs2coach_peeks_{map}"
+            t["exec"] = t["exec"].replace("{map}", m)
     # Official maps load in the drill's mode (deathmatch), else casual: CS2 keeps the last
     # game_type/game_mode, so a lineup drill after deathmatch would otherwise be deathmatch.
     mode = L.get("mode") or ("casual" if L.get("maps") else None)
