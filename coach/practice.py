@@ -1,7 +1,7 @@
 """Drill sessions started by the app and verified by the game.
 
 Flow: start(drill) launches CS2 straight into the drill (map + cfg) and opens a
-session. While it runs, CS2's Game State Integration (GSI) posts map, mode and
+session. The cfg runs through cs2ctl's session hook on the map load. While it runs, CS2's Game State Integration (GSI) posts map, mode and
 kill counts to /api/gsi, and coach.inputrec keeps recording keyboard/mouse.
 finish() checks the evidence and logs the session only if the game shows the
 drill was really done:
@@ -60,7 +60,7 @@ def _sample(body: dict) -> dict:
         "t": time.time(), "map": m.get("name"), "mode": m.get("mode"), "phase": m.get("phase"),
         "me": bool(p.get("steamid")) and p.get("steamid") == prov.get("steamid"),
         "activity": p.get("activity"), "kills": ms.get("kills"), "deaths": ms.get("deaths"),
-        "rk": st.get("round_kills"), "rhs": st.get("round_killhs"),
+        "rk": st.get("round_kills"), "rhs": st.get("round_killhs"), "money": st.get("money"),
     }
 
 
@@ -98,6 +98,7 @@ def _save_active(a: dict | None) -> None:
     if a is None:
         ACTIVE.unlink(missing_ok=True)
         SAMPLES.unlink(missing_ok=True)
+        cs2ctl.set_session_cfg(None)
         return
     tmp = ACTIVE.with_suffix(".tmp")
     tmp.write_text(json.dumps(a, indent=1))
@@ -144,7 +145,12 @@ def start(drill_id: str) -> dict:
             raise PracticeError("busy", a["drill"])
         d = _drill(drill_id)
         t = _target(d)
-        how = _launch(t)
+        cs2ctl.set_session_cfg(t["exec"])  # before the launch: the map load runs it
+        try:
+            how = _launch(t)
+        except PracticeError:
+            cs2ctl.set_session_cfg(None)
+            raise
         a = {"drill": d["id"], "started": time.time(), "date": date.today().isoformat(), "how": how,
              "map": t["map"], "id": t["id"], "mode": t["mode"], "modes": t["modes"], "exec": t["exec"], "stage": "run",
              "minutes": today.minutes_for(d["id"]) or d["minutes"]}

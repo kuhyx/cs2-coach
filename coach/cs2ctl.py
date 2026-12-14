@@ -3,7 +3,14 @@
 Game State Integration (GSI): CS2 reads cfg/gamestate_integration_*.cfg at start
 and POSTs game state (map, mode, kills) as JSON to the given URI, with the token
 from the cfg in the body. netcon: `-netconport PORT` opens a plain-text console
-on TCP; one command per line.
+on TCP; one command per line. On Linux CS2 never opens it (it needs `-tools`,
+Windows only), so the drill cfg runs through the session hook instead.
+
+Session hook: a local (listen) server runs `listenserver.cfg` on every map load
+(the `lservercfgfile` cvar; CS2 ships no such file, so updates leave it alone).
+Ours only runs `cs2coach_session.cfg`, which the coach fills with the running
+drill's `exec` at start and empties when the session ends. So the drill map
+comes up with the drill's bots, ammo and logging already set.
 """
 from __future__ import annotations
 
@@ -22,6 +29,30 @@ GSI_TOKEN = DATA / "gsi_token"
 GSI_CFG = "gamestate_integration_cs2coach.cfg"
 NETCON_PORT = 29210
 GUI_PORT = 8765
+
+HOOK_CFG = "listenserver.cfg"
+SESSION_CFG = "cs2coach_session.cfg"
+HOOK_TEXT = "// cs2-coach: run the current drill's cfg on every local map load\nexec cs2coach_session\n"
+
+
+def cfg_dir() -> Path | None:
+    """CS2's cfg folder, or None if CS2 is not installed."""
+    cs2 = cs2_dir()
+    return cs2 / "game" / "csgo" / "cfg" if cs2 else None
+
+
+def set_session_cfg(exec_name: str | None) -> Path | None:
+    """Make the next local map load run `exec_name` (None: nothing). Also (re)writes the hook."""
+    d = cfg_dir()
+    if d is None or not d.is_dir():
+        return None
+    hook = d / HOOK_CFG
+    if not hook.exists() or hook.read_text() != HOOK_TEXT:
+        hook.write_text(HOOK_TEXT)
+    body = f"exec {exec_name}\n" if exec_name else "// no cs2-coach session running\n"
+    (d / SESSION_CFG).write_text("// written by cs2-coach for the running drill\n" + body)
+    return d / SESSION_CFG
+
 
 # ---- GSI ----------------------------------------------------------------------
 

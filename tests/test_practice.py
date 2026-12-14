@@ -25,6 +25,7 @@ class PracticeTest(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp())
         (self.tmp / "inputs").mkdir()
+        (self.tmp / "cfg").mkdir()
         patches = [
             mock.patch.object(P, "DATA", self.tmp),
             mock.patch.object(cs2ctl, "DATA", self.tmp),
@@ -35,6 +36,7 @@ class PracticeTest(unittest.TestCase):
             mock.patch.object(G, "DATA", self.tmp / "tracker.json"),
             mock.patch.object(L, "LEDGER", self.tmp / "cs2_ledger.json"),
             mock.patch.object(L, "KEY_FILE", self.tmp / "hmac.key"),
+            mock.patch.object(cs2ctl, "cfg_dir", lambda: self.tmp / "cfg"),
             mock.patch.object(cs2ctl, "cs2_running", lambda: True),
             mock.patch.object(cs2ctl, "netcon", lambda cmds: True),
             mock.patch.object(P, "_launch", lambda t: "netcon"),
@@ -144,6 +146,21 @@ class PracticeTest(unittest.TestCase):
         with mock.patch.object(P.gamelog, "log_files", lambda since: [log]):
             self.assertEqual(P.finish()["logged"], 1)
         self.assertNotIn("typed", G.load_tracker()["sessions"][-1])
+
+    def test_start_arms_the_drill_cfg_for_the_map_load(self) -> None:
+        cfg = self.tmp / "cfg"
+        P.start("strafe")
+        self.assertEqual((cfg / cs2ctl.HOOK_CFG).read_text(), cs2ctl.HOOK_TEXT)
+        self.assertIn("exec warmup\n", (cfg / cs2ctl.SESSION_CFG).read_text())
+        P.abort()
+        self.assertNotIn("exec", (cfg / cs2ctl.SESSION_CFG).read_text().replace("cs2-coach", ""))
+
+    def test_refused_launch_disarms_the_drill_cfg(self) -> None:
+        def refuse(t: dict) -> str:
+            raise P.PracticeError("restart")
+        with mock.patch.object(P, "_launch", refuse), self.assertRaises(P.PracticeError):
+            P.start("strafe")
+        self.assertNotIn("exec warmup", (self.tmp / "cfg" / cs2ctl.SESSION_CFG).read_text())
 
     def test_busy_and_abort(self) -> None:
         P.start("strafe")
