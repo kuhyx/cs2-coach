@@ -20,7 +20,6 @@ CLI: python -m coach.practice --install-gsi | --start DRILL | --live | --abort
 """
 from __future__ import annotations
 
-import argparse
 import json
 import subprocess
 import threading
@@ -42,6 +41,9 @@ SAMPLE_GAP = 30.0        # seconds; longer silence between GSI posts breaks "on 
 GSI_ALIVE = 25.0         # GSI heartbeats every 10 s; older than this = game not reporting
 MAX_SESSION = 3 * 3600   # abandon sessions left open longer than this
 LOCK = threading.RLock()
+MATCH = {"id": "match", "name": "Premier match", "minutes": 20, "min_shots": 10, "score": "none",
+         "launch": {"modes": ["competitive", "premier"]}}
+"""Not a drill: a real match, verified like one (GSI mode + active input minutes), no score."""
 
 
 class PracticeError(Exception):
@@ -99,7 +101,7 @@ def _pick(options: list, drill: str, key: str) -> object:
 def _target(drill: dict) -> dict:
     """What to load and how to recognise it in GSI: {cmd, map, id, mode, exec, label}."""
     L = drill.get("launch") or {}
-    t = {"exec": L.get("exec"), "mode": L.get("mode"), "map": None, "id": None, "cmd": None}
+    t = {"exec": L.get("exec"), "mode": L.get("mode"), "modes": L.get("modes"), "map": None, "id": None, "cmd": None}
     if L.get("workshop"):
         w = _pick(L["workshop"], drill["id"], "workshop")
         ws = cs2ctl.workshop_state(w["id"])
@@ -167,6 +169,8 @@ def _samples() -> list[dict]:
 
 
 def _on_target(a: dict, s: dict) -> bool:
+    if a.get("modes"):
+        return s.get("mode") in a["modes"]
     if a.get("mode"):
         return s.get("mode") == a["mode"]
     want, got = a.get("map"), str(s.get("map") or "")
@@ -177,6 +181,8 @@ def _on_target(a: dict, s: dict) -> bool:
 
 def _drill(drill_id: str) -> dict:
     from coach.gui_data import plan
+    if drill_id == MATCH["id"]:
+        return MATCH
     for d in plan()["drills"]:
         if d["id"] == drill_id:
             return d
@@ -192,7 +198,7 @@ def start(drill_id: str) -> dict:
         t = _target(d)
         how = _launch(t)
         a = {"drill": d["id"], "started": time.time(), "date": date.today().isoformat(), "how": how,
-             "map": t["map"], "id": t["id"], "mode": t["mode"], "exec": t["exec"], "stage": "run",
+             "map": t["map"], "id": t["id"], "mode": t["mode"], "modes": t["modes"], "exec": t["exec"], "stage": "run",
              "minutes": today.minutes_for(d["id"]) or d["minutes"]}
         _save_active(a)
         SAMPLES.write_text("")
@@ -303,9 +309,11 @@ def _score(d: dict, a: dict, logs: list[Path], wins: list[tuple[float, float]], 
 # ---- finish
 
 def _credit(a: dict, ev: dict) -> None:
-    """Signed ledger row for the lock, once per session, as soon as it is verified."""
-    if not a.get("credited") and ledger.credit(a, ev):
-        a["credited"] = time.time()
+    """Signed ledger rows for the lock: the session's minutes once verified, then top-ups."""
+    had = a.get("credited_min", 0)
+    got = ledger.credit(a, ev, had) if ev["verified"] else None
+    if got is not None and got != had:
+        a["credited"], a["credited_min"] = a.get("credited") or time.time(), got
         _save_active(a)
 
 
@@ -331,6 +339,9 @@ def finish(value: object = None) -> dict:
                 score = float(value)  # type: ignore[arg-type]
             except (TypeError, ValueError) as e:
                 raise BadRequest("value") from e
+        if d.get("score") == "none":  # a match: the ledger rows are the record
+            _save_active(None)
+            return {"logged": None, "evidence": ev}
         if score is None:
             raise PracticeError("noscore", ev)
         t = load_tracker()
@@ -362,8 +373,7 @@ def tick() -> None:
             _save_active(None)
             return
         ev = evidence(a)
-        if ev["verified"]:
-            _credit(a, ev)  # the lock opens now, not when the player leaves the map
+        _credit(a, ev)  # minutes count as they come, not when the player leaves the map
         left = ev["seen_map"] and not ev["on_map"]  # was on the drill map, now elsewhere or closed
         if ev["verified"] and left:
             try:
@@ -372,26 +382,6 @@ def tick() -> None:
                 pass  # self-scored: now waits for the typed result; no score: left for the player
 
 
-def main() -> None:
-    """CLI for the lock (cs2-guard): prints JSON; exit 3 with {"error", "detail"} when refused."""
-    ap = argparse.ArgumentParser()
-    g = ap.add_mutually_exclusive_group(required=True)
-    g.add_argument("--install-gsi", action="store_true")
-    g.add_argument("--start", metavar="DRILL")
-    g.add_argument("--live", action="store_true")
-    g.add_argument("--abort", action="store_true")
-    a = ap.parse_args()
-    if a.install_gsi:
-        p = install_gsi()
-        print(f"GSI cfg: {p}" if p else "CS2 not installed yet")
-        return
-    try:
-        out = start(a.start) if a.start else live() if a.live else abort()
-    except PracticeError as e:
-        print(json.dumps({"error": e.code, "detail": e.detail}))
-        raise SystemExit(3) from None
-    print(json.dumps(out))
-
-
 if __name__ == "__main__":
+    from coach.session_cli import main
     main()

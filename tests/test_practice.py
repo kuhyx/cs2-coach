@@ -135,9 +135,45 @@ class PracticeTest(unittest.TestCase):
         with mock.patch.object(P.time, "time", return_value=self.t0 + 600):
             P.tick()  # still on the map: not logged yet, but the lock is paid
         self.assertEqual(L.done(time.strftime("%Y-%m-%d")), {"strafe"})
-        P.tick()
+        P.tick()  # a minute later: a top-up row with just the new minutes
+        P.tick()  # nothing new: no row
         rows = json.loads(L.LEDGER.read_text())["entries"]
-        self.assertEqual(len(rows), 1)
+        self.assertEqual(len(rows), 2)
+        total = P.evidence(P._load_active())["active_min"]
+        self.assertEqual(sum(r["detail"]["active_min"] for r in rows), total)
+
+    def test_minutes_after_verify_are_topped_up(self) -> None:
+        self.session("strafe", "workshop/3070244462/aim_botz", "casual", 10.5, 5)
+        P.tick()
+        first = json.loads(L.LEDGER.read_text())["entries"]
+        ev = P.evidence(P._load_active())  # then five more minutes of play:
+        P._credit(P._load_active(), {**ev, "active_min": ev["active_min"] + 5})
+        rows = json.loads(L.LEDGER.read_text())["entries"]
+        self.assertEqual(len(rows), len(first) + 1)
+        self.assertEqual(sum(r["detail"]["active_min"] for r in rows), ev["active_min"] + 5)
+        P._credit(P._load_active(), {**ev, "active_min": ev["active_min"] + 5})  # nothing new: no row
+        self.assertEqual(len(json.loads(L.LEDGER.read_text())["entries"]), len(rows))
+
+    def test_unverified_minutes_are_not_credited(self) -> None:
+        self.session("strafe", "workshop/3070244462/aim_botz", "casual", 3, 5)
+        P.tick()
+        self.assertFalse(L.LEDGER.exists())
+
+    def test_match_counts_in_competitive_and_logs_no_score(self) -> None:
+        self.t0 = time.time() - 1400
+        self.session("match", "de_mirage", "competitive", 21, 3)
+        out = P.finish()
+        self.assertIsNone(out["logged"])
+        self.assertIsNone(P.live())
+        rows = json.loads(L.LEDGER.read_text())["entries"]
+        self.assertEqual([r["detail"]["drill"] for r in rows], ["match"])
+        self.assertGreaterEqual(rows[0]["detail"]["active_min"], 17)
+        self.assertEqual(G.load_tracker()["sessions"], [])
+
+    def test_match_in_deathmatch_does_not_count(self) -> None:
+        self.t0 = time.time() - 1400
+        self.session("match", "de_mirage", "deathmatch", 21, 3)
+        self.assertEqual(self.refused().code, "unverified")
 
     def test_forged_row_is_ignored(self) -> None:
         self.session("strafe", "workshop/3070244462/aim_botz", "casual", 10.5, 5)

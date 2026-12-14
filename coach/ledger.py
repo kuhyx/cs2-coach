@@ -1,4 +1,4 @@
-"""Signed credit rows for the CS2 lock (cs2-guard), one per verified drill session.
+"""Signed credit rows for the CS2 lock (cs2-guard), one per verified session plus top-ups.
 
 Same shape and signature as every other guard's ledger (earned_time reads them
 all with one reader): {"entries": [row, ...]}, each row HMAC-SHA256 signed
@@ -40,21 +40,31 @@ def _read(path: Path) -> list[dict]:
     return [r for r in rows if isinstance(r, dict)]
 
 
-def credit(a: dict, ev: dict) -> bool:
-    """Append the credit for verified session `a` (once per session). False if it cannot be signed."""
+def credit(a: dict, ev: dict, already: int = 0) -> int | None:
+    """Credit the verified minutes of session `a` not yet credited; returns the new total.
+
+    The first row of a session carries its minutes so far; while the player
+    stays on, each later call appends a top-up row with only the new minutes
+    (append-only, so the lock sums detail.active_min over a day's rows).
+    None: no key, nothing can be signed.
+    """
     key = _key()
     if key is None:
-        return False
+        return None
+    total = int(ev["active_min"])
+    if total <= already:
+        return already
+    base = f"drill:{a['date']}:{a['drill']}:{int(a['started'])}"
     row = {
-        "entry_id": f"drill:{a['date']}:{a['drill']}:{int(a['started'])}",
+        "entry_id": base if already == 0 else f"{base}:{total}",
         "kind": "credit",
         "day": a["date"],
         "created_at": datetime.now().astimezone().isoformat(),
-        "amount": 1,
+        "amount": 1 if already == 0 else 0,
         "device": socket.gethostname(),
         "detail": {
             "drill": a["drill"], "minutes": int(a.get("minutes") or 0),
-            "active_min": int(ev["active_min"]), "shots": int(ev["shots"]),
+            "active_min": total - already, "session_min": total, "shots": int(ev["shots"]),
             "map": a.get("map") or a.get("mode") or "", "started_at": int(a["started"]),
             "ended_at": int(datetime.now().timestamp()),
         },
@@ -64,12 +74,11 @@ def credit(a: dict, ev: dict) -> bool:
     with open(LEDGER.with_suffix(".lock"), "w") as lk:
         fcntl.flock(lk, fcntl.LOCK_EX)
         rows = _read(LEDGER)
-        if any(r.get("entry_id") == row["entry_id"] for r in rows):
-            return True
-        tmp = LEDGER.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"entries": [*rows, row]}, indent=1))
-        tmp.replace(LEDGER)
-    return True
+        if not any(r.get("entry_id") == row["entry_id"] for r in rows):
+            tmp = LEDGER.with_suffix(".tmp")
+            tmp.write_text(json.dumps({"entries": [*rows, row]}, indent=1))
+            tmp.replace(LEDGER)
+    return total
 
 
 def done(day: str, path: Path | None = None) -> set[str]:
