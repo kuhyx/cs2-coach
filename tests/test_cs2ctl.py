@@ -101,3 +101,43 @@ class LaunchWhileRunningTest(unittest.TestCase):
 
     def test_the_map_load_hook_binds_the_key(self) -> None:
         self.assertIn('bind "SCROLLLOCK" "exec cs2coach_next"', cs2ctl.HOOK_TEXT)
+
+
+class AddonMapTest(unittest.TestCase):
+    """Yprac prefire: an add-on to Valve's map, not a map of its own."""
+
+    def test_an_addon_to_an_official_map_loads_that_map(self) -> None:
+        d = Path(tempfile.mkdtemp())
+        (d / "3267302800_000.vpk").write_bytes(b"x")
+        (d / "3267302800_dir.vpk").write_bytes(_vpk_dir([
+            ("vpk", "maps", "prefire_mirage"), ("vpk", "maps", "prefire_script"),
+            ("cfg", "cfg/maps", "de_mirage"), ("cfg", "cfg/maps", "config"),
+        ]))
+        self.assertEqual(cs2ctl.vpk_map_name(d, 3267302800), "de_mirage")
+
+
+class GameModeTest(unittest.TestCase):
+    def target(self, launch: dict) -> dict:
+        from unittest import mock
+
+        from coach import launch as LA
+        with mock.patch.object(LA, "_sessions_of", lambda drill: []):
+            return LA.target({"id": "x", "launch": launch})
+
+    def test_deathmatch_sets_the_mode_before_the_map(self) -> None:
+        t = self.target({"mode": "deathmatch", "maps": ["de_dust2"], "exec": "dm"})
+        self.assertEqual(t["cmd"], "game_type 1; game_mode 2; map de_dust2")
+        self.assertEqual(t["mode"], "deathmatch")
+
+    def test_official_maps_default_to_casual(self) -> None:
+        self.assertEqual(self.target({"maps": ["de_mirage"]})["cmd"], "game_type 0; game_mode 0; map de_mirage")
+
+    def test_a_cold_start_passes_each_command(self) -> None:
+        from unittest import mock
+
+        from coach import launch as LA
+        got: list = []
+        with mock.patch.object(cs2ctl, "cs2_running", lambda: False), \
+                mock.patch.object(LA.subprocess, "Popen", lambda a, **k: got.append(a)):
+            LA.launch({"cmd": "game_type 1; game_mode 2; map de_dust2", "exec": "dm"})
+        self.assertEqual(got[0][5:], ["+game_type", "1", "+game_mode", "2", "+map", "de_dust2", "+exec", "dm"])

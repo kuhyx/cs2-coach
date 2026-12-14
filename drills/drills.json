@@ -148,7 +148,7 @@
    "id": "dm",
    "name": "Rule Deathmatch",
    "how": "Headshot-only or tap-only, no spray past 5 bullets",
-   "where": "Official Deathmatch",
+   "where": "Offline Deathmatch vs expert bots, started by the coach (an official DM you queue yourself counts too)",
    "minutes": 10,
    "daily": true,
    "gate": ">= 25 kills in 10 min with the rule",
@@ -156,7 +156,13 @@
    "target": 25,
    "higher": true,
    "launch": {
-    "mode": "deathmatch"
+    "mode": "deathmatch",
+    "maps": [
+     "de_mirage",
+     "de_dust2",
+     "de_inferno"
+    ],
+    "exec": "dm"
    },
    "score": "kills_10min",
    "min_shots": 30

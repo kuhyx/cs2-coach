@@ -220,6 +220,9 @@ def _vpk_tree(path: Path) -> list[tuple[str, str, str]]:
     return out
 
 
+OFFICIAL_PREFIXES = ("de", "cs", "ar")
+
+
 def vpk_map_name(d: Path, wid: int) -> str | None:
     """The map in a downloaded Workshop item.
 
@@ -236,7 +239,12 @@ def vpk_map_name(d: Path, wid: int) -> str | None:
     except (OSError, ValueError, struct.error):
         tree = []
     maps = [n for e, f, n in tree if e == "vpk" and f.strip("/") == "maps" and not n.endswith("_3dsky")]
-    return maps[0] if maps else None
+    # An add-on to an official map (Yprac prefire): cfg/maps/de_mirage.cfg loads its own
+    # parts (spawn_group_load prefire_mirage) on top of Valve's map, so that map is the one
+    # to load; prefire_mirage alone has no world and the player falls into the void.
+    base = [n for e, f, n in tree if e == "cfg" and f.strip("/") == "cfg/maps"
+            and n.split("_")[0] in OFFICIAL_PREFIXES and n not in maps]
+    return base[0] if base else maps[0] if maps else None
 
 
 def workshop_state(wid: int) -> dict:

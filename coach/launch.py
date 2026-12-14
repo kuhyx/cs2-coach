@@ -11,6 +11,10 @@ from coach import cs2ctl
 from coach.cs2ctl import NETCON_PORT
 
 
+# CS2 game_type / game_mode pairs, for drills that load a map in a given mode.
+GAME_MODES = {"casual": (0, 0), "competitive": (0, 1), "deathmatch": (1, 2)}
+
+
 class PracticeError(Exception):
     """Start/finish refused; .code goes to the UI, .detail is extra data."""
 
@@ -47,18 +51,29 @@ def target(drill: dict) -> dict:
     elif L.get("maps"):
         m = _pick(L["maps"], drill["id"], "map")
         t |= {"map": m, "cmd": f"map {m}"}
+    # Official maps load in the drill's mode (deathmatch), else casual: CS2 keeps the last
+    # game_type/game_mode, so a lineup drill after deathmatch would otherwise be deathmatch.
+    mode = L.get("mode") or ("casual" if L.get("maps") else None)
+    if t["cmd"] and mode in GAME_MODES:
+        gt, gm = GAME_MODES[mode]
+        t["cmd"] = f"game_type {gt}; game_mode {gm}; {t['cmd']}"
     return t
+
+
+def commands(cmd: str | None) -> list[str]:
+    """`a; b; c` as console commands, one each."""
+    return [c.strip() for c in (cmd or "").split(";") if c.strip()]
 
 
 def launch(t: dict) -> str:
     """Get CS2 onto the target. Returns how: 'launched', 'netcon' or 'hotkey'."""
-    cmds = [t["cmd"]] if t["cmd"] else []
+    cmds = commands(t["cmd"])
     if cs2ctl.cs2_running():
         if not cmds:
             return "netcon" if cs2ctl.netcon_bind() else "running"
         if cs2ctl.netcon(cmds):
             return "netcon"
-        if cs2ctl.switch_map(cmds[0]):  # no netcon on Linux: the bound key runs it
+        if cs2ctl.switch_map("\n".join(cmds)):  # no netcon on Linux: the bound key runs it
             return "hotkey"
         if not cs2ctl.quit_cs2():  # no CS2 window to press it in: restart CS2 into the drill
             raise PracticeError("restart")  # CS2 would not close
