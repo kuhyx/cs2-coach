@@ -2,6 +2,8 @@
 
 Training + analysis tooling for the 12-month CS2 Premier plan (target: top 10 % / LE+).
 
+**Install and open:** `./run.sh`. It installs missing tools with pacman (uv, Node, pnpm, Chromium, notify-send), sets up Python 3.12/3.13 from `uv.lock`, builds `web/` when it changed, installs and starts the services in `systemd/`, adds **CS2 Coach** to the app menu, and opens it. You can run it again at any time; steps with nothing to do are skipped.
+
 | Piece | What | Runs |
 |---|---|---|
 | `cfg/*.cfg` | autoexec (crosshair/viewmodel/radar), `exec prac`, `exec warmup` | copied into CS2 by `tools/deploy_cfg.sh` (first time: `tools/await_cs2.sh` waits for the download); `+exec autoexec` launch option |
@@ -15,4 +17,4 @@ Training + analysis tooling for the 12-month CS2 Premier plan (target: top 10 % 
 
 Demos: CS2 → Watch → Your Matches → Download. They are picked up automatically.
 
-Build the web app after you change it: `pnpm -C web build` (tests: `pnpm -C web test`).
+After changing code, run `./run.sh` again. Web tests: `pnpm -C web test`.

@@ -1,0 +1,11 @@
+[Unit]
+Description=cs2-coach: copy cfgs into CS2 once its download finishes
+
+[Service]
+Type=oneshot
+ExecStart=@REPO@/tools/await_cs2.sh
+ExecStartPost=/usr/bin/systemctl --user disable cs2-coach-deploy.service
+TimeoutStartSec=infinity
+
+[Install]
+WantedBy=default.target

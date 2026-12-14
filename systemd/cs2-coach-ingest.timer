@@ -1,0 +1,7 @@
+[Unit]
+Description=cs2-coach: periodic ingest (CS2 replay folder)
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=30min
+[Install]
+WantedBy=timers.target

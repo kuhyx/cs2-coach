@@ -3,4 +3,4 @@ name = "cs2-coach"
 version = "0.1.0"
 description = "Demo analysis and training tooling for CS2 Premier climb"
 requires-python = ">=3.12,<3.14"
-dependencies = ["demoparser2", "polars", "pandas"]
+dependencies = ["demoparser2", "pandas", "python-xlib", "vdf"]

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Open the CS2 Coach web UI in its own Chromium app window.
 #
-# The server is the steam-backlog-enforcer-web user unit; this only makes
+# The server is the cs2-coach-gui user unit; this only makes
 # sure it is up and points an --app window at it. A dedicated profile keeps
 # the window free of the main browser's tabs and extensions and gives it its
 # own WM class, so i3 can treat it like a native app.

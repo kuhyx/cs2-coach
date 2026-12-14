@@ -1,0 +1,7 @@
+[Unit]
+Description=cs2-coach: collect + analyze new demos and input logs
+[Service]
+Type=oneshot
+WorkingDirectory=@REPO@
+ExecStart=@REPO@/.venv/bin/python -m coach.ingest
+Nice=10

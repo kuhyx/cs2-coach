@@ -1,0 +1,8 @@
+[Unit]
+Description=cs2-coach weekly report
+[Service]
+Type=oneshot
+WorkingDirectory=@REPO@
+Environment=DISPLAY=@DISPLAY@
+ExecStart=@REPO@/.venv/bin/python -m coach.ingest
+ExecStart=/bin/sh -c 'f=$(@REPO@/.venv/bin/python -m coach.report) && notify-send "CS2 weekly report" "$f"'

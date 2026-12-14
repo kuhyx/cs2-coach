@@ -1,0 +1,11 @@
+[Unit]
+Description=cs2-coach web GUI (loopback :8765)
+
+[Service]
+WorkingDirectory=@REPO@
+ExecStart=@REPO@/.venv/bin/python -m coach.gui --port 8765
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target

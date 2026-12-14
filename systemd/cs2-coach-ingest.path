@@ -1,0 +1,7 @@
+[Unit]
+Description=cs2-coach: watch Downloads and input logs for new data
+[Path]
+PathChanged=%h/Downloads
+PathChanged=@REPO@/inputs
+[Install]
+WantedBy=default.target

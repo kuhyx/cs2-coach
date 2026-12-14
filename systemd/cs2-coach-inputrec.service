@@ -1,0 +1,14 @@
+[Unit]
+Description=cs2-coach input recorder (records keyboard/mouse only while CS2 runs)
+
+[Service]
+WorkingDirectory=@REPO@
+Environment=DISPLAY=@DISPLAY@
+Environment=XAUTHORITY=@XAUTHORITY@
+ExecStart=@REPO@/.venv/bin/python -m coach.inputrec
+Restart=always
+RestartSec=10
+Nice=10
+
+[Install]
+WantedBy=default.target
