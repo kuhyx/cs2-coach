@@ -1,8 +1,11 @@
 # Lock order
 
-When several locks are due at once, gatelock shows the one with the highest
-rank first. Each lower lock waits, with no window, until every higher lock has
-been cleared. kuhy fixed this order on 2026-11-21 and put CS2 practice last on 2026-12-14:
+Two or more locks can claim the screen at once.
+Then `gatelock` shows the lock with the top rank first.
+Each lock below it waits, and it shows no window.
+It shows its window once you clear each lock above it.
+`kuhy` set this list on 2026-11-21.
+He put `cs2` last on 2026-12-14.
 
 | Order | Lock | gatelock app | Rank | Repo |
 |---|---|---|---|---|
@@ -14,12 +17,13 @@ been cleared. kuhy fixed this order on 2026-11-21 and put CS2 practice last on 2
 | 6 | leetcode | leetcode_guard | 125 | leetcode-guard |
 | 7 | cs2 | cs2_guard | 120 | cs2-guard |
 
-CS2 practice goes last ("the least important, the last one to do in the
-queue"), right after LeetCode. Each rank is a literal in its own repo, not a
-`gatelock.RANK_*` constant, so changing one does not need a gatelock release.
-Every repo keeps a copy of this file, and its tests fail when its own number
-differs from its row here. Change the rank, this table and the copies in the
-other repos together.
+The `cs2` lock goes last, right after the `leetcode` lock.
+In his words, it is "the last one to do in the queue".
+Each repo sets its rank in its own code, not in `gatelock`.
+So a new rank does not need a new `gatelock` release.
+Each repo keeps a copy of this file.
+Its tests fail when its rank does not match its row here.
+So change the rank, this table and all the copies at once.
 
 Not in the table:
 
