@@ -46,11 +46,12 @@ def collect() -> list[Path]:
 
 
 def _has_duels(report: Path) -> bool:
-    """Reports from before coach.setups have no lost duels: analyze those demos again."""
+    """Reports from before coach.setups / coach.duels lack lost duels or their traces: analyze again."""
     try:
-        return "lost_duels" in json.loads(report.read_text())
+        duels = json.loads(report.read_text()).get("lost_duels")
     except (OSError, json.JSONDecodeError):
         return False
+    return duels is not None and (not duels or "trace" in duels[0] or "killer" in duels[0])
 
 
 def add_verdicts(fresh: set[str]) -> None:

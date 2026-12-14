@@ -13,6 +13,7 @@ from pathlib import Path
 import pandas as pd
 from demoparser2 import DemoParser
 
+from coach.duels import add_traces
 from coach.paths import MATCHES, steamid64
 
 TICKRATE = 64
@@ -67,7 +68,7 @@ def lost_duels(my_deaths: pd.DataFrame, player: str) -> list[dict]:
             continue  # a position missing (NaN cast fine; None does not)
         if any(math.isnan(v) for s in (me, enemy) for k, v in s.items() if k != "place"):
             continue
-        out.append({"round": int(d.total_rounds_played), "tick": int(d.tick), "weapon": weapon,
+        out.append({"round": int(d.total_rounds_played), "tick": int(d.tick), "weapon": weapon, "killer": killer,
                     "headshot": bool(getattr(d, "headshot", False)), "me": me, "enemy": enemy})
     return out
 
@@ -188,6 +189,8 @@ def analyze(demo: Path, player: str) -> dict:
     flagged += [flag(d, "lost opening duel") for d in opening_losses[:2]]
 
     k, dth = len(my_kills), len(my_deaths)
+    duels = lost_duels(my_deaths, player)
+    add_traces(p, duels, player, fires)  # the seconds before each one, to replay it
     return {
         "demo": demo.name, "map": header.get("map_name"), "player": player, "name": me_name,
         "rounds": n_rounds, "kills": k, "deaths": dth, "assists": assists,
@@ -208,7 +211,7 @@ def analyze(demo: Path, player: str) -> dict:
         "team_flashes": team_flashed,
         "death_places": dict(Counter(my_deaths.user_last_place_name.dropna()).most_common(5)),
         "flagged_rounds": flagged,
-        "lost_duels": lost_duels(my_deaths, player),
+        "lost_duels": duels,
     }
 
 
