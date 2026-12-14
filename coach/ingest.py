@@ -10,7 +10,7 @@ import shutil
 import traceback
 from pathlib import Path
 
-from coach import analyze, inputs
+from coach import analyze, inputs, setups
 from coach.inputrec import INPUTS
 from coach.paths import DEMOS, MATCHES, REPORTS, cs2_dir, steamid64
 
@@ -44,13 +44,21 @@ def collect() -> list[Path]:
     return new
 
 
+def _has_duels(report: Path) -> bool:
+    """Reports from before coach.setups have no lost duels: analyze those demos again."""
+    try:
+        return "lost_duels" in json.loads(report.read_text())
+    except (OSError, json.JSONDecodeError):
+        return False
+
+
 def main() -> None:
     collect()
     player = steamid64()
     MATCHES.mkdir(parents=True, exist_ok=True)
     for demo in sorted(DEMOS.glob("*.dem")):
         out = MATCHES / (demo.stem + ".json")
-        if out.exists() or not player:
+        if not player or (out.exists() and _has_duels(out)):
             continue
         try:
             out.write_text(json.dumps(analyze.analyze(demo, player), indent=1, default=str))
@@ -58,6 +66,9 @@ def main() -> None:
         except BaseException:  # noqa: BLE001 - one broken demo must not stop the rest
             print("FAILED", demo.name)
             traceback.print_exc()
+    files = setups.write()  # peek spots from every lost duel so far
+    if files:
+        print("peek setups:", ", ".join(f.name for f in files), "->", setups.deploy(files))
     INPUT_REPORTS.mkdir(parents=True, exist_ok=True)
     for log in sorted(INPUTS.glob("*.csv.gz")) if INPUTS.exists() else []:
         out = INPUT_REPORTS / (log.name.removesuffix(".csv.gz") + ".json")

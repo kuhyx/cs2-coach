@@ -45,11 +45,38 @@ def _live(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+def _spot(d, who: str) -> dict:
+    g = lambda k: getattr(d, f"{who}_{k}", None)  # noqa: E731
+    return {"x": round(float(g("X")), 1), "y": round(float(g("Y")), 1), "z": round(float(g("Z")), 1),
+            "yaw": round(float(g("yaw")), 1), "pitch": round(float(g("pitch")), 1), "place": g("last_place_name")}
+
+
+def lost_duels(my_deaths: pd.DataFrame, player: str) -> list[dict]:
+    """My deaths to an enemy's gun: where I stood and looked, where the killer stood (coach.setups)."""
+    out = []
+    for d in my_deaths.itertuples():
+        killer = _sid(getattr(d, "attacker_steamid", None))
+        weapon = str(getattr(d, "weapon", "") or "")
+        if not killer or killer == player or any(w in weapon for w in NON_GUNS) or weapon in UTILITY_WEAPONS:
+            continue
+        if getattr(d, "attacker_team_num", None) == getattr(d, "user_team_num", None):
+            continue  # team kill
+        try:
+            me, enemy = _spot(d, "user"), _spot(d, "attacker")
+        except (TypeError, ValueError):
+            continue  # a position missing (NaN cast fine; None does not)
+        if any(math.isnan(v) for s in (me, enemy) for k, v in s.items() if k != "place"):
+            continue
+        out.append({"round": int(d.total_rounds_played), "tick": int(d.tick), "weapon": weapon,
+                    "headshot": bool(getattr(d, "headshot", False)), "me": me, "enemy": enemy})
+    return out
+
+
 def analyze(demo: Path, player: str) -> dict:
     p = DemoParser(str(demo))
     header = p.parse_header()
     other = ["total_rounds_played", "is_warmup_period"]
-    deaths = _live(p.parse_event("player_death", player=["team_num", "last_place_name", "X", "Y"], other=other))
+    deaths = _live(p.parse_event("player_death", player=["team_num", "last_place_name", "X", "Y", "Z", "yaw", "pitch"], other=other))
     hurts = _live(p.parse_event("player_hurt", player=["team_num"], other=other))
     fires = _live(p.parse_event("weapon_fire", player=["velocity_X", "velocity_Y", "team_num"], other=other))
     blinds = _live(p.parse_event("player_blind", player=["team_num"], other=other))
@@ -181,6 +208,7 @@ def analyze(demo: Path, player: str) -> dict:
         "team_flashes": team_flashed,
         "death_places": dict(Counter(my_deaths.user_last_place_name.dropna()).most_common(5)),
         "flagged_rounds": flagged,
+        "lost_duels": lost_duels(my_deaths, player),
     }
 
 
