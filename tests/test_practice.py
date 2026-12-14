@@ -15,6 +15,7 @@ from unittest import mock
 
 from coach import cs2ctl
 from coach import gui_data as G
+from coach import ledger as L
 from coach import practice as P
 
 MAPS = {3070244462: "aim_botz", 3100869952: "recoil_master"}
@@ -32,6 +33,8 @@ class PracticeTest(unittest.TestCase):
             mock.patch.object(cs2ctl, "GSI_TOKEN", self.tmp / "gsi_token"),
             mock.patch.object(P, "INPUTS", self.tmp / "inputs"),
             mock.patch.object(G, "DATA", self.tmp / "tracker.json"),
+            mock.patch.object(L, "LEDGER", self.tmp / "cs2_ledger.json"),
+            mock.patch.object(L, "KEY_FILE", self.tmp / "hmac.key"),
             mock.patch.object(cs2ctl, "cs2_running", lambda: True),
             mock.patch.object(cs2ctl, "netcon", lambda cmds: True),
             mock.patch.object(P, "_launch", lambda t: "netcon"),
@@ -41,6 +44,7 @@ class PracticeTest(unittest.TestCase):
         for p in patches:
             p.start()
             self.addCleanup(p.stop)
+        (self.tmp / "hmac.key").write_bytes(b"test-key")
         self.t0 = time.time() - 700
 
     def session(self, drill: str, mapname: str, mode: str, minutes: float,
@@ -82,6 +86,7 @@ class PracticeTest(unittest.TestCase):
         self.assertGreaterEqual(ev["shots"], 30)
         self.assertAlmostEqual(ev["score"], 20, delta=1)  # 1 in 5 first shots while moving
         logged = P.finish()["logged"]
+        self.assertEqual(L.done(time.strftime("%Y-%m-%d")), {"strafe"})
         s = G.load_tracker()["sessions"][-1]
         self.assertEqual((s["drill"], s["value"], s["verified"]), ("strafe", logged, True))
         self.assertIsNone(P.live())
@@ -92,6 +97,7 @@ class PracticeTest(unittest.TestCase):
         self.assertEqual(e.code, "unverified")
         self.assertLess(e.detail["active_min"], e.detail["need_min"])
         self.assertEqual(G.load_tracker()["sessions"], [])
+        self.assertEqual(L.done(time.strftime("%Y-%m-%d")), set())
 
     def test_wrong_map_is_refused(self) -> None:
         self.session("strafe", "de_mirage", "casual", 10.5, 5)
@@ -112,6 +118,7 @@ class PracticeTest(unittest.TestCase):
     def test_self_scored_asks_for_value(self) -> None:
         self.session("spray", "workshop/3100869952/recoil_master", "casual", 10.5, 3)
         self.assertEqual(self.refused().code, "score")
+        self.assertEqual(L.done(time.strftime("%Y-%m-%d")), {"spray"})  # credited before the typed score
         self.assertEqual(P.live()["stage"], "score")
         self.assertEqual(P.finish(8)["logged"], 8)
 
@@ -122,6 +129,23 @@ class PracticeTest(unittest.TestCase):
         self.assertEqual(cm.exception.code, "busy")
         P.abort()
         self.assertIsNone(P.live())
+
+    def test_tick_credits_once_verified(self) -> None:
+        self.session("strafe", "workshop/3070244462/aim_botz", "casual", 10.5, 5)
+        with mock.patch.object(P.time, "time", return_value=self.t0 + 600):
+            P.tick()  # still on the map: not logged yet, but the lock is paid
+        self.assertEqual(L.done(time.strftime("%Y-%m-%d")), {"strafe"})
+        P.tick()
+        rows = json.loads(L.LEDGER.read_text())["entries"]
+        self.assertEqual(len(rows), 1)
+
+    def test_forged_row_is_ignored(self) -> None:
+        self.session("strafe", "workshop/3070244462/aim_botz", "casual", 10.5, 5)
+        P.finish()
+        data = json.loads(L.LEDGER.read_text())
+        data["entries"][0]["detail"]["drill"] = "dm"
+        L.LEDGER.write_text(json.dumps(data))
+        self.assertEqual(L.done(time.strftime("%Y-%m-%d")), set())
 
     def test_gsi_auth(self) -> None:
         self.assertFalse(P.gsi_auth_ok({"auth": {"token": "x"}}))

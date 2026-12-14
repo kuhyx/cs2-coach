@@ -15,9 +15,8 @@ Scores: "input" (counter-strafe, from the key log of the session window),
 "kills_10min" (Deathmatch kills per 10 min, from GSI), "self" (the player types
 the result; the session is still only logged once verified).
 
-Launch: if CS2 is closed, `steam -applaunch 730 -netconport PORT +map ...`.
-If it is open, commands go over that netcon port (plain-text console over TCP).
-Usage: python -m coach.practice --install-gsi   (write the GSI cfg into CS2)
+Launch and console: coach.cs2ctl. Ledger rows for the lock: coach.ledger.
+CLI: python -m coach.practice --install-gsi | --start DRILL | --live | --abort
 """
 from __future__ import annotations
 
@@ -29,7 +28,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import cs2ctl
+from coach import cs2ctl, ledger, today
 from coach.cs2ctl import NETCON_PORT, gsi_auth_ok, gsi_token, install_gsi  # noqa: F401  (re-exported)
 from coach.inputrec import INPUTS
 from coach.inputs import analyze_log_window, input_events
@@ -135,7 +134,7 @@ def _launch(t: dict) -> str:
     return "launched"
 
 
-# ---- session state --------------------------------------------------------------
+# ---- session state
 
 def _load_active() -> dict | None:
     try:
@@ -193,7 +192,8 @@ def start(drill_id: str) -> dict:
         t = _target(d)
         how = _launch(t)
         a = {"drill": d["id"], "started": time.time(), "date": date.today().isoformat(), "how": how,
-             "map": t["map"], "id": t["id"], "mode": t["mode"], "exec": t["exec"], "stage": "run"}
+             "map": t["map"], "id": t["id"], "mode": t["mode"], "exec": t["exec"], "stage": "run",
+             "minutes": today.minutes_for(d["id"]) or d["minutes"]}
         _save_active(a)
         SAMPLES.write_text("")
         if how == "netcon" and t["exec"] and not t["cmd"]:
@@ -207,7 +207,7 @@ def abort() -> None:
         _save_active(None)
 
 
-# ---- evidence -------------------------------------------------------------------
+# ---- evidence
 
 def _windows(a: dict, samples: list[dict], now: float) -> list[tuple[float, float]]:
     """Time spans on the drill map, from consecutive on-target GSI samples."""
@@ -273,7 +273,7 @@ def evidence(a: dict, now: float | None = None) -> dict:
         if kind == "b+" and code == "1":
             shots += 1
     kills, hs = _kill_counts(a, samples)
-    need_min = round(d["minutes"] * MIN_SHARE, 1)
+    need_min = round((a.get("minutes") or d["minutes"]) * MIN_SHARE, 1)
     active_min = len(minutes)
     last = samples[-1] if samples else None
     ev = {
@@ -300,7 +300,14 @@ def _score(d: dict, a: dict, logs: list[Path], wins: list[tuple[float, float]], 
     return None
 
 
-# ---- finish ---------------------------------------------------------------------
+# ---- finish
+
+def _credit(a: dict, ev: dict) -> None:
+    """Signed ledger row for the lock, once per session, as soon as it is verified."""
+    if not a.get("credited") and ledger.credit(a, ev):
+        a["credited"] = time.time()
+        _save_active(a)
+
 
 def finish(value: object = None) -> dict:
     """Log the running session if verified. Self-scored drills need `value` once verified."""
@@ -313,6 +320,7 @@ def finish(value: object = None) -> dict:
         ev = a["evidence"] if a.get("stage") == "score" else evidence(a)
         if not ev["verified"]:
             raise PracticeError("unverified", ev)
+        _credit(a, ev)
         score = ev["score"]
         if d.get("score", "self") == "self":
             if value in (None, ""):
@@ -354,6 +362,8 @@ def tick() -> None:
             _save_active(None)
             return
         ev = evidence(a)
+        if ev["verified"]:
+            _credit(a, ev)  # the lock opens now, not when the player leaves the map
         left = ev["seen_map"] and not ev["on_map"]  # was on the drill map, now elsewhere or closed
         if ev["verified"] and left:
             try:
@@ -363,12 +373,24 @@ def tick() -> None:
 
 
 def main() -> None:
+    """CLI for the lock (cs2-guard): prints JSON; exit 3 with {"error", "detail"} when refused."""
     ap = argparse.ArgumentParser()
-    ap.add_argument("--install-gsi", action="store_true")
+    g = ap.add_mutually_exclusive_group(required=True)
+    g.add_argument("--install-gsi", action="store_true")
+    g.add_argument("--start", metavar="DRILL")
+    g.add_argument("--live", action="store_true")
+    g.add_argument("--abort", action="store_true")
     a = ap.parse_args()
     if a.install_gsi:
         p = install_gsi()
         print(f"GSI cfg: {p}" if p else "CS2 not installed yet")
+        return
+    try:
+        out = start(a.start) if a.start else live() if a.live else abort()
+    except PracticeError as e:
+        print(json.dumps({"error": e.code, "detail": e.detail}))
+        raise SystemExit(3) from None
+    print(json.dumps(out))
 
 
 if __name__ == "__main__":
