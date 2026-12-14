@@ -2,7 +2,7 @@
 
 Training + analysis tooling for the 12-month CS2 Premier plan (target: top 10 % / LE+).
 
-**Install and open:** `./run.sh`. It installs missing tools with pacman (uv, Node, pnpm, Chromium, notify-send), sets up Python 3.12/3.13 from `uv.lock`, builds `web/` when it changed, installs and starts the services in `systemd/`, adds **CS2 Coach** to the app menu, installs the daily lock (`guard/`), and opens the app. You can run it again at any time; steps with nothing to do are skipped.
+**Install and open:** `./run.sh`. It installs missing tools with pacman (uv, Node, pnpm, Chromium, notify-send), sets up Python 3.12/3.13 from `uv.lock`, builds `web/` when it changed, installs and starts the services in `systemd/`, adds **CS2 Coach** to the app menu, installs the daily lock (`guard/`) and cs2-shield (`shield/`, needs sudo), and opens the app. You can run it again at any time; steps with nothing to do are skipped.
 
 | Piece | What | Runs |
 |---|---|---|
@@ -16,6 +16,7 @@ Training + analysis tooling for the 12-month CS2 Premier plan (target: top 10 % 
 | `coach/cs2ctl.py` | CS2 control for drill sessions: game-state cfg and token, the drill-cfg hook (`listenserver.cfg`), Workshop map lookup | used by `coach/practice.py` |
 | `coach/gui.py` + `web/` | the app: drills, gates, rating, matches, plan (Astro build in `web/dist`) | `cs2-coach-gui.service` on 127.0.0.1:8765; open with **CS2 Coach** in the app menu |
 | `guard/` | the daily lock: from 09:00 the PC stays locked until today's verified CS2 minutes are in (40 Tue–Thu, 80 Mon/Fri, 130 Sat/Sun); ▶ on the lock starts a drill through the coach. See `guard/README.md` | `cs2-guard.timer` (09:00, 09:30, 11:00, 13:00, 17:00) on the system python |
+| `shield/` | while CS2 runs, CS2 gets the cores with the big L3 cache (0-5, 12-17 on the 7900X3D) plus protected memory, and the rest of your session (tests, builds, Steam, Discord) gets the other cores, so tests can run while you play. Everything gets all cores back when CS2 exits | `cs2-shield.service`, a root service; `shield/install.sh` copies it to `/usr/local/lib/cs2-coach` |
 | `tools/steam_setup.py` | queue CS2 download + set launch options without clicking | manual |
 
 Demos: CS2 → Watch → Your Matches → Download. They are picked up automatically.

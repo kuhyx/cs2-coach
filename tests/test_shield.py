@@ -1,0 +1,134 @@
+"""shield/cs2_shield.py: CPU split from the L3 layout, scope command, the poll loop."""
+from __future__ import annotations
+
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "shield"))
+import cs2_shield as s  # noqa: E402
+
+
+def fake_sysfs(root: Path, groups: dict[str, str]) -> Path:
+    """groups: shared_cpu_list -> L3 size, e.g. {'0-5,12-17': '98304K'}."""
+    for shared, size in groups.items():
+        for cpu in s.parse_cpu_list(shared):
+            l3 = root / f"cpu{cpu}" / "cache" / "index3"
+            l3.mkdir(parents=True)
+            (l3 / "shared_cpu_list").write_text(shared + "\n")
+            (l3 / "size").write_text(size + "\n")
+    (root / "cpufreq").mkdir()  # not a cpuN dir: ignored
+    return root
+
+
+class CpuListTest(unittest.TestCase):
+    def test_round_trip(self) -> None:
+        cpus = s.parse_cpu_list("0-5,12-17\n")
+        self.assertEqual(cpus, [0, 1, 2, 3, 4, 5, 12, 13, 14, 15, 16, 17])
+        self.assertEqual(s.format_cpu_list(cpus), "0-5,12-17")
+        self.assertEqual(s.format_cpu_list([3, 1, 2, 7]), "1-3,7")
+        self.assertEqual(s.format_cpu_list([]), "")
+
+    def test_mask_bytes(self) -> None:
+        # 0-5 -> 0x3f; 12-15 -> 0xf0; 16-17 -> 0x03
+        self.assertEqual(s.cpu_mask_bytes(s.parse_cpu_list("0-5,12-17")), [0x3F, 0xF0, 0x03])
+        self.assertEqual(s.cpu_mask_bytes([]), [])
+
+
+class SplitTest(unittest.TestCase):
+    def test_x3d_game_gets_the_vcache_ccd(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            root = fake_sysfs(Path(d), {"0-5,12-17": "98304K", "6-11,18-23": "32768K"})
+            game, others = s.split_cpus(s.l3_groups(root))
+        self.assertEqual(s.format_cpu_list(game), "0-5,12-17")
+        self.assertEqual(s.format_cpu_list(others), "6-11,18-23")
+
+    def test_vcache_on_the_second_ccd(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            root = fake_sysfs(Path(d), {"0-7": "32M", "8-15": "96M"})
+            game, others = s.split_cpus(s.l3_groups(root))
+        self.assertEqual((game, others), (list(range(8, 16)), list(range(8))))
+
+    def test_equal_ccds_game_takes_the_first(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            root = fake_sysfs(Path(d), {"0-7": "32768K", "8-15": "32768K"})
+            game, _ = s.split_cpus(s.l3_groups(root))
+        self.assertEqual(game, list(range(8)))
+
+    def test_single_l3_splits_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            root = fake_sysfs(Path(d), {"0-15": "32768K"})
+            self.assertEqual(s.split_cpus(s.l3_groups(root)), ([], []))
+
+
+class ProcTest(unittest.TestCase):
+    def test_finds_exact_comm_only(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            proc = Path(d)
+            for pid, comm, cg in ((10, "cs2", "0::/user.slice/x.scope"),
+                                  (11, "cs2-coach", "0::/"),
+                                  (12, "cs2", "0::/game.slice/cs2-game-12.scope")):
+                (proc / str(pid)).mkdir()
+                (proc / str(pid) / "comm").write_text(comm + "\n")
+                (proc / str(pid) / "cgroup").write_text(cg + "\n")
+            (proc / "self").mkdir()
+            self.assertEqual(s.game_pids(proc), [10, 12])
+            self.assertFalse(s.in_game_scope(10, proc))
+            self.assertTrue(s.in_game_scope(12, proc))
+            self.assertFalse(s.in_game_scope(99, proc))
+
+
+class ScopeCommandTest(unittest.TestCase):
+    def test_adopts_pid_with_cpus(self) -> None:
+        cmd = s.scope_command(4242, [0, 1, 2, 3, 4, 5, 12, 13, 14, 15, 16, 17])
+        i = cmd.index("ssa(sv)a(sa(sv))")
+        self.assertEqual(cmd[i + 1:i + 4], ["cs2-game-4242.scope", "fail", "6"])
+        self.assertEqual(cmd[i + 4:i + 8], ["PIDs", "au", "1", "4242"])
+        j = cmd.index("AllowedCPUs")
+        self.assertEqual(cmd[j:j + 6], ["AllowedCPUs", "ay", "3", "63", "240", "3"])
+        self.assertEqual(cmd[-1], "0")  # no auxiliary units
+
+    def test_no_split_no_cpus_property(self) -> None:
+        cmd = s.scope_command(7, [])
+        self.assertNotIn("AllowedCPUs", cmd)
+        self.assertEqual(cmd[cmd.index("ssa(sv)a(sa(sv))") + 3], "5")
+
+
+class ShieldTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.calls: list[list[str]] = []
+        patcher = mock.patch.object(s, "run", side_effect=lambda c: self.calls.append(c) or True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.shield = s.Shield([0, 1], [2, 3])
+
+    def kinds(self) -> list[str]:
+        return [c[0] + (":" + c[-1] if c[0] == "systemctl" else "") for c in self.calls]
+
+    def test_lifecycle(self) -> None:
+        self.shield.tick([], set())
+        self.assertEqual(self.calls, [])
+        self.shield.tick([50], set())
+        self.assertEqual(self.kinds(), ["busctl", "systemctl:AllowedCPUs=2-3"])
+        self.calls.clear()
+        self.shield.tick([50], {50})  # already moved, others already limited
+        self.assertEqual(self.calls, [])
+        self.shield.tick([50, 51], {50})  # a restart races the old process
+        self.assertEqual(self.kinds(), ["busctl"])
+        self.calls.clear()
+        self.shield.tick([], set())
+        self.assertEqual(self.kinds(), ["systemctl:AllowedCPUs="])
+        self.assertFalse(self.shield.limited)
+
+    def test_single_ccd_never_limits_others(self) -> None:
+        shield = s.Shield([], [])
+        shield.tick([50], set())
+        self.assertEqual(self.kinds(), ["busctl"])
+        shield.tick([], set())
+        self.assertEqual(self.kinds(), ["busctl"])
+
+
+if __name__ == "__main__":
+    unittest.main()

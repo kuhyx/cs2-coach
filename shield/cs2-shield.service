@@ -1,0 +1,12 @@
+[Unit]
+Description=cs2-shield: CS2 gets the V-cache cores, everything else the rest
+After=systemd-logind.service
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/local/lib/cs2-coach/cs2_shield.py
+Restart=always
+RestartSec=5
+Nice=-5
+
+[Install]
+WantedBy=multi-user.target

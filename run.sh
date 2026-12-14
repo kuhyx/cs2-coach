@@ -10,7 +10,9 @@
 #   4. systemd user units (GUI, input recorder, ingest, weekly report)
 #   5. app-menu entry "CS2 Coach"
 #   6. the daily lock (guard/, system python 3.14 + its systemd timer)
-#   7. open the app window
+#   7. cs2-shield (shield/): while CS2 runs it gets the V-cache cores and
+#      everything else (tests, builds) the other ones; root service, sudo
+#   8. open the app window
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
@@ -124,6 +126,12 @@ install_guard() {
     "$REPO/guard/install.sh"
 }
 
+# 7. cs2-shield: a root service, so tests can run while you play.
+install_shield() {
+    step "cs2-shield (shield/)"
+    "$REPO/shield/install.sh"
+}
+
 main() {
     install_system_tools
     install_python_env
@@ -131,6 +139,7 @@ main() {
     install_units
     install_desktop_entry
     install_guard
+    install_shield
     step "Opening CS2 Coach"
     "$REPO/scripts/open_ui.sh"
 }
