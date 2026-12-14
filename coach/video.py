@@ -1,0 +1,22 @@
+"""Match video: ▶ Premier match starts cs2-coach-video.service, the session's end stops it.
+
+The unit runs scripts/record_match.sh (CS2's monitor, 1080p30, ~/Videos/cs2/).
+"""
+from __future__ import annotations
+
+import subprocess
+
+UNIT = "cs2-coach-video.service"
+
+
+def _systemctl(verb: str) -> None:
+    subprocess.Popen(["systemctl", "--user", verb, "--no-block", UNIT],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def start() -> None:
+    _systemctl("start")
+
+
+def stop() -> None:
+    _systemctl("stop")

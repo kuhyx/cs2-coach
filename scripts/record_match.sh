@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Video of a match: the CS2 monitor at 1080p30 into ~/Videos/cs2/<time>_premier.mkv.
+# CPU x264 (the open NVK driver has no NVENC); the unit runs it at nice 19 and the
+# shield keeps it off CS2's cores. mkv stays playable if it is cut off. Ends when
+# CS2 exits or the unit is stopped (the coach stops it when the match session ends).
+set -euo pipefail
+out_dir="$HOME/Videos/cs2"
+mkdir -p "$out_dir"
+# The monitor CS2's window is on, else the primary one.
+mon=$(xrandr --listactivemonitors | awk 'NR>1 && /\*/ {print $NF; exit}')
+win=$(xdotool search --class cs2 2>/dev/null | head -1 || true)
+if [[ -n $win ]]; then
+    eval "$(xdotool getwindowgeometry --shell "$win")"
+    mon=$(xrandr --listactivemonitors | awk -v x="$X" 'NR>1 {split($3, g, /[\/x+]/); if (x >= g[5] && x < g[5] + g[1]) {print $NF; exit}}')
+fi
+out="$out_dir/$(date +%F_%H%M%S)_premier.mkv"
+gpu-screen-recorder -w "${mon:-screen}" -s 1920x1080 -f 30 -k h264 -encoder cpu -q medium \
+    -c mkv -a default_output -o "$out" &
+rec=$!
+trap 'kill -INT $rec 2>/dev/null; wait $rec' TERM INT
+while kill -0 $rec 2>/dev/null && pgrep -x cs2 >/dev/null; do sleep 5; done
+kill -INT $rec 2>/dev/null || true
+wait $rec || true

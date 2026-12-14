@@ -23,11 +23,13 @@ MAPS = {3070244462: "aim_botz", 3100869952: "recoil_master"}
 
 class PracticeTest(unittest.TestCase):
     def setUp(self) -> None:
+        self.video: list[str] = []
         self.tmp = Path(tempfile.mkdtemp())
         (self.tmp / "inputs").mkdir()
         (self.tmp / "cfg").mkdir()
         patches = [
             mock.patch.object(P, "DATA", self.tmp),
+            mock.patch.object(P.video, "_systemctl", lambda verb: self.video.append(verb)),
             mock.patch.object(cs2ctl, "DATA", self.tmp),
             mock.patch.object(P, "ACTIVE", self.tmp / "active.json"),
             mock.patch.object(P, "SAMPLES", self.tmp / "active_samples.jsonl"),
@@ -243,6 +245,7 @@ class PracticeTest(unittest.TestCase):
         self.assertEqual([r["detail"]["drill"] for r in rows], ["match"])
         self.assertGreaterEqual(rows[0]["detail"]["active_min"], 17)
         self.assertEqual(G.load_tracker()["sessions"], [])
+        self.assertEqual(self.video, ["start", "stop"])
 
     def test_match_in_deathmatch_does_not_count(self) -> None:
         self.t0 = time.time() - 1400

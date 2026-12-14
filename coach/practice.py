@@ -29,7 +29,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import cs2ctl, gamelog, ledger, today
+from coach import cs2ctl, gamelog, ledger, today, video
 from coach.cs2ctl import NETCON_PORT, gsi_auth_ok, gsi_token, install_gsi  # noqa: F401  (re-exported)
 from coach.inputrec import INPUTS
 from coach.inputs import input_events
@@ -148,6 +148,8 @@ def start(drill_id: str) -> dict:
              "minutes": today.minutes_for(d["id"]) or d["minutes"]}
         _save_active(a)
         SAMPLES.write_text("")
+        if d["id"] == MATCH["id"]:
+            video.start()
         if how == "netcon" and t["exec"] and not t["cmd"]:
             a["cfg_sent"] = time.time() if cs2ctl.netcon([f"exec {t['exec']}"]) else None
             _save_active(a)
@@ -156,7 +158,10 @@ def start(drill_id: str) -> dict:
 
 def abort() -> None:
     with LOCK:
+        a = _load_active()
         _save_active(None)
+        if a and a.get("drill") == MATCH["id"]:
+            video.stop()
 
 
 # ---- evidence
@@ -249,6 +254,7 @@ def finish(value: object = None) -> dict:
                 raise BadRequest("value") from e
         if d.get("score") == "none":  # a match: the ledger rows are the record
             _save_active(None)
+            video.stop()
             return {"logged": None, "evidence": ev}
         if score is None:
             raise PracticeError("noscore", ev)
