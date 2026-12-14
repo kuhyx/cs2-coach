@@ -10,6 +10,9 @@ readonly UNIT=/etc/systemd/system/cs2-shield.service
 
 sudo install -D -m 0644 "$HERE/cs2_shield.py" "$LIB/cs2_shield.py"
 sudo install -D -m 0644 "$HERE/cs2-shield.service" "$UNIT"
+sudo install -D -m 0755 "$HERE/ananicy-cs2.sh" "$LIB/ananicy-cs2.sh"
+sudo install -D -m 0644 "$HERE/cs2-coach-ananicy.hook" /etc/pacman.d/hooks/cs2-coach-ananicy.hook
+sudo "$LIB/ananicy-cs2.sh"
 sudo systemctl daemon-reload
 sudo systemctl enable --quiet cs2-shield.service
 sudo systemctl restart cs2-shield.service

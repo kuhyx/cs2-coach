@@ -80,6 +80,19 @@ class ProcTest(unittest.TestCase):
             self.assertFalse(s.in_game_scope(99, proc))
 
 
+class EppTest(unittest.TestCase):
+    def test_set_and_restore(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        for cpu, v in ((0, "balance_performance"), (1, "performance")):
+            (root / f"cpu{cpu}" / "cpufreq").mkdir(parents=True)
+            (root / f"cpu{cpu}" / s.EPP_FILE).write_text(v + "\n")
+        old = s.set_epp([0, 1, 2], "performance", root)  # cpu2 has no EPP: skipped
+        self.assertEqual(old, {0: "balance_performance"})
+        self.assertEqual((root / "cpu0" / s.EPP_FILE).read_text(), "performance")
+        s.set_epp([0], old, root)
+        self.assertEqual((root / "cpu0" / s.EPP_FILE).read_text(), "balance_performance")
+
+
 class UnidleTest(unittest.TestCase):
     def test_only_low_policies_move(self) -> None:
         root = Path(tempfile.mkdtemp())
@@ -121,6 +134,11 @@ class ShieldTest(unittest.TestCase):
         p2 = mock.patch.object(s, "unidle", side_effect=lambda pid: self.unidled.append(pid) or 0)
         p2.start()
         self.addCleanup(p2.stop)
+        self.epp: list = []
+        p3 = mock.patch.object(s, "set_epp", side_effect=lambda cpus, v: self.epp.append((cpus, v))
+                               or ({c: "balance_performance" for c in cpus} if v == "performance" else {}))
+        p3.start()
+        self.addCleanup(p3.stop)
         self.shield = s.Shield([0, 1], [2, 3])
 
     def kinds(self) -> list[str]:
@@ -140,6 +158,14 @@ class ShieldTest(unittest.TestCase):
         self.shield.tick([], set())
         self.assertEqual(self.kinds(), ["systemctl:AllowedCPUs="])
         self.assertFalse(self.shield.limited)
+
+    def test_epp_performance_while_running(self) -> None:
+        self.shield.tick([50], set())
+        self.shield.tick([50], {50})
+        self.assertEqual(self.epp, [([0, 1], "performance")])
+        self.shield.tick([], set())
+        self.assertEqual(self.epp[1], ([0, 1], {0: "balance_performance", 1: "balance_performance"}))
+        self.assertEqual(self.shield.epp_saved, {})
 
     def test_unidles_every_poll(self) -> None:
         self.shield.tick([50], set())

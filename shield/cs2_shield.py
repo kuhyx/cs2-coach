@@ -10,6 +10,8 @@ Runs as root (cs2-shield.service). Every 2 s it looks for a process named
 * Every CS2 thread runs on the normal scheduler: a CS2 started from a
   SCHED_IDLE shell (Claude's tool shells are) inherits SCHED_IDLE and then
   waits whenever anything else wants its cores, which feels like mouse lag.
+* The game CPUs use the ``performance`` energy preference (amd-pstate EPP):
+  they clock up at once instead of ramping. The old value comes back after.
 * ``user.slice`` (every other process of the desktop session, tests, builds,
   Claude, Steam, Discord) is limited to the remaining CPUs.
 
@@ -158,6 +160,27 @@ def unidle(pid: int, proc: Path = Path("/proc"), get=os.sched_getscheduler,
     return n
 
 
+EPP_FILE = "cpufreq/energy_performance_preference"
+
+
+def set_epp(cpus: list[int], value: str | dict[int, str],
+            sys_cpu: Path = Path("/sys/devices/system/cpu")) -> dict[int, str]:
+    """Write the EPP of ``cpus`` (one value, or a saved per-CPU dict). Returns the old values
+    of the CPUs it changed; CPUs without EPP (or with the performance governor) are skipped."""
+    old: dict[int, str] = {}
+    for cpu in cpus:
+        f = sys_cpu / f"cpu{cpu}" / EPP_FILE
+        want = value if isinstance(value, str) else value.get(cpu)
+        try:
+            cur = f.read_text().strip()
+            if want and cur != want:
+                f.write_text(want)
+                old[cpu] = cur
+        except OSError:
+            continue
+    return old
+
+
 # ---------------------------------------------------------------- systemd
 
 
@@ -198,6 +221,7 @@ class Shield:
         self.game_cpus = game_cpus
         self.other_cpus = other_cpus
         self.limited = False
+        self.epp_saved: dict[int, str] = {}
 
     def tick(self, pids: list[int], shielded: set[int]) -> None:
         """One poll: ``pids`` running game processes, ``shielded`` those already moved."""
@@ -214,6 +238,17 @@ class Shield:
                 log.info("%s limited to CPUs %s", OTHERS_SLICE, format_cpu_list(self.other_cpus))
         elif not pids and self.limited:
             self.release()
+        if pids and not self.epp_saved:
+            self.epp_saved = set_epp(self.game_cpus, "performance")
+            if self.epp_saved:
+                log.info("CPUs %s: energy preference performance", format_cpu_list(sorted(self.epp_saved)))
+        elif not pids and self.epp_saved:
+            self.restore_epp()
+
+    def restore_epp(self) -> None:
+        set_epp(sorted(self.epp_saved), self.epp_saved)
+        log.info("CPUs %s: energy preference back", format_cpu_list(sorted(self.epp_saved)))
+        self.epp_saved = {}
 
     def release(self) -> None:
         if limit_others([]):
@@ -234,6 +269,8 @@ def main() -> int:
     def stop(*_: object) -> None:
         if shield.limited:
             shield.release()
+        if shield.epp_saved:
+            shield.restore_epp()
         sys.exit(0)
 
     signal.signal(signal.SIGTERM, stop)

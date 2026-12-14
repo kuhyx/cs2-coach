@@ -1,0 +1,10 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = cachyos-ananicy-rules*
+
+[Action]
+Description = cs2-coach: keep CS2 at nice -15 in ananicy
+When = PostTransaction
+Exec = /usr/local/lib/cs2-coach/ananicy-cs2.sh
