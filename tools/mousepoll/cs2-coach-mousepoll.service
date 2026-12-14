@@ -1,0 +1,7 @@
+[Unit]
+Description=cs2-coach: poll the Logitech M105 at 1000 Hz (xHCI ignores usbhid mousepoll)
+
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/sleep 1
+ExecStart=/usr/local/lib/cs2-coach/mousepoll/mousepoll.sh 046d c077 1

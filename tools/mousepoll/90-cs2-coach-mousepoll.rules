@@ -1,0 +1,2 @@
+# Logitech M105 plugged in (also at boot): poll it at 1000 Hz.
+ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="046d", ATTR{idProduct}=="c077", TAG+="systemd", ENV{SYSTEMD_WANTS}+="cs2-coach-mousepoll.service"

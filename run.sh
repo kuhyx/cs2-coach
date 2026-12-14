@@ -11,7 +11,8 @@
 #   5. app-menu entry "CS2 Coach"
 #   6. the daily lock (guard/, system python 3.14 + its systemd timer)
 #   7. cs2-shield (shield/): while CS2 runs it gets the V-cache cores and
-#      everything else (tests, builds) the other ones; root service, sudo
+#      everything else (tests, builds) the other ones; root service, sudo.
+#      Also the 1000 Hz fix for a Logitech M105 mouse (tools/mousepoll/), if one is plugged in
 #   8. open the app window
 set -euo pipefail
 
@@ -130,6 +131,9 @@ install_guard() {
 install_shield() {
     step "cs2-shield (shield/)"
     "$REPO/shield/install.sh"
+    if grep -qx c077 /sys/bus/usb/devices/*/idProduct 2>/dev/null; then
+        "$REPO/tools/mousepoll/install.sh"
+    fi
 }
 
 main() {
