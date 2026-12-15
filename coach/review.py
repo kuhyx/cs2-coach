@@ -2,7 +2,8 @@
 (tracker) says about the plan and about how kuhy plays.
 
 Per drill: how sessions end (logged or not, and what kept them from verifying), the score
-against the drill's target over time, and, for server drills, the reps themselves (how they
+against the drill's target over time, for the official deathmatch whether he kept his rule,
+and, for server drills, the reps themselves (how they
 ended, moving shots, the weakest spot). From that, plan suggestions: shorten a block that
 never verifies, move a drill at target to maintenance, change one that does not improve,
 bring back one not practised. Then drill against match: a skill clean in the drill but not
@@ -17,7 +18,7 @@ import statistics
 from collections import Counter
 from datetime import date, timedelta
 
-from coach import history
+from coach import dmdrill, history
 from coach.paths import MATCHES, REPORTS
 
 RECENT_DAYS = 7
@@ -94,6 +95,15 @@ def drill(d: dict, h: list[dict], values: list[float]) -> tuple[list[str], list[
             first, now = statistics.mean(values[:STREAK]), statistics.mean(values[-STREAK:])
             if (now <= first) if higher else (now >= first):
                 plan.append(f"{d['name']}: no gain in {len(values)} sessions ({first:.1f} then, {now:.1f} now). Change the drill or how it is done")
+    judged = [x for x in h if isinstance((x.get("evidence") or {}).get("rules"), dict)][-5:]
+    if judged:  # official deathmatch: did he keep the rule, session by session
+        rs = [x["evidence"]["rules"] for x in judged]
+        facts.append(f"rules kept in {sum(r.get('kept') is True for r in rs)} of the last {len(rs)} sessions")
+        facts += [f"{_day(x)}: {dmdrill.report(x['evidence']['rules'])}" for x in judged]
+        broke = Counter(c["what"] for r in rs for c in r.get("checks") or [] if c.get("ok") is False)
+        if broke:
+            what, n = broke.most_common(1)[0]
+            plan.append(f"{d['name']}: the rule you break most is {what} ({n} of {len(rs)} sessions). Slow down for it")
     r = reps([row for x in h[-5:] for row in x.get("rows") or []])
     if r["n"]:
         line = f"last {r['n']} reps: " + ", ".join(f"{n} {k}" for k, n in sorted(r["results"].items(), key=lambda x: -x[1]))

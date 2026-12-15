@@ -76,7 +76,8 @@ def score(d: dict, logs: list[Path], wins: list[tuple[float, float]], on_map_s: 
 
 
 def gsi_sample(body: dict) -> dict:
-    """One GSI post as a session sample: map, mode, whether it is him, kill counts."""
+    """One GSI post as a session sample: map, mode, whether it is him, kill counts, the gun
+    in his hands (player_weapons: the one whose state is active)."""
     m, p, prov = body.get("map") or {}, body.get("player") or {}, body.get("provider") or {}
     st, ms = p.get("state") or {}, p.get("match_stats") or {}
     return {
@@ -84,4 +85,6 @@ def gsi_sample(body: dict) -> dict:
         "me": bool(p.get("steamid")) and p.get("steamid") == prov.get("steamid"),
         "activity": p.get("activity"), "kills": ms.get("kills"), "deaths": ms.get("deaths"),
         "rk": st.get("round_kills"), "rhs": st.get("round_killhs"), "money": st.get("money"),
+        "gun": next((w.get("name") for w in (p.get("weapons") or {}).values()
+                     if isinstance(w, dict) and w.get("state") == "active"), None),
     }

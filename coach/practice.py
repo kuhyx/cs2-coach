@@ -1,22 +1,18 @@
 """Drill sessions started by the app and verified by the game.
 
-Flow: start(drill) launches CS2 straight into the drill (map + cfg) and opens a
-session. The cfg runs through cs2ctl's session hook on the map load. While it runs, CS2's Game State Integration (GSI) posts map, mode and
-kill counts to /api/gsi, and coach.inputrec keeps recording keyboard/mouse.
-finish() checks the evidence and logs the session only if the game shows the
-drill was really done:
+Flow: start(drill) launches CS2 into the drill (map + cfg; the cfg runs through cs2ctl's
+session hook on the map load) and opens a session. Meanwhile CS2's Game State Integration
+(GSI) posts map, mode and kills to /api/gsi and coach.inputrec records keyboard/mouse.
+finish() logs the session only if the game shows the drill was really done:
 
   * the drill's map (or game mode) was loaded,
-  * on it for >= MIN_SHARE of the drill's minutes, counting only minutes with
-    keyboard/mouse input (no AFK),
+  * on it for >= MIN_SHARE of its minutes, counting minutes with input only (no AFK),
   * at least the drill's min_shots first shots / clicks.
 
-Scores: "input" (counter-strafe, from the key log of the session window),
-"kills_10min" (Deathmatch kills per 10 min, from GSI), "log" (from CS2's own
-server log: hits with hitgroups, kills, grenade bursts; see coach.gamelog),
-"self" (the player types the result; the session is still only logged once
-verified). A "log" drill whose session wrote no log line at all (logging never
-came on) falls back to a typed result, marked "typed" in the session.
+Scores: "input" (counter-strafe, from the key log), "kills_10min" (DM kills per 10 min,
+GSI), "dm" (official Deathmatch, the rules judged from GSI and the key log: coach.dmdrill),
+"log" (CS2's own server log: coach.gamelog; no line at all: typed, marked "typed"),
+"self" (the player types the result; logged only once verified).
 
 Launch and console: coach.cs2ctl. Ledger rows for the lock: coach.ledger.
 CLI: python -m coach.practice --install-gsi | --start DRILL | --live | --abort
@@ -31,6 +27,7 @@ from pathlib import Path
 
 from coach import (
     cs2ctl,
+    dmdrill,
     gamelog,
     history,
     ledger,
@@ -221,6 +218,8 @@ def evidence(a: dict, now: float | None = None) -> dict:
         kind = d.get("console_score", kind)
     if kind == "log" and a.get("server"):  # a server drill: its plugin's result lines
         serverdrills.evidence(a["drill"], ev, a["server"], wins, d["metric"])
+    elif kind == "dm":
+        ev |= dmdrill.judge(a, samples, logs, clicks, wins, on_map_s)
     elif kind == "log":
         g = gamelog.score(d["metric"], wins, a["started"] - 60, a.get("map"), clicks)
         ev["score"], ev["log_lines"], ev["log"] = g.score, g.lines, g.detail
@@ -274,7 +273,7 @@ def finish(value: object = None) -> dict:
         if score is None:
             raise PracticeError("noscore", ev)
         t = load_tracker()
-        keep = ("on_map_min", "active_min", "shots", "kills", "hs", "log")
+        keep = ("on_map_min", "active_min", "shots", "kills", "hs", "log", "rules")
         row = {"drill": d["id"], "date": a["date"], "value": score, "verified": True,
                "map": a.get("map") or a.get("mode"), "workshop": a.get("id"),
                "evidence": {k: ev[k] for k in keep if k in ev}}

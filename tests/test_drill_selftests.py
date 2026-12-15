@@ -1,6 +1,7 @@
-"""The xhair, strafe, spray, nades, dm and timings server drills: registered, their key cfgs,
+"""The xhair, strafe, spray, nades and timings server drills: registered, their key cfgs,
 their self-tests, their drills.json entries, the server before the workshop, and the console
-fallbacks scored their own way (strafe from the input log, dm from GSI kills, timings typed)."""
+fallbacks scored their own way (strafe from the input log, timings typed). The dm drill is
+official deathmatch, on no server of ours."""
 from __future__ import annotations
 
 import json
@@ -9,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from coach import dmdrill, gui_data, launch, nadedrill, peekserver, serverdrills, spraydrill, strafedrill, timingsdrill, xhairreplay
+from coach import gui_data, launch, nadedrill, peekserver, serverdrills, spraydrill, strafedrill, timingsdrill, xhairreplay
 from coach import practice as P
 from tests.test_xhairreplay import duel
 
@@ -41,8 +42,7 @@ class RegisteredTest(unittest.TestCase):
             self.assertEqual(xhairreplay.session("de_dust2", Path(tmp))["laps"], 0)
 
 
-NEW = {"nades": (nadedrill, "NadeDrill", "nade"), "dm": (dmdrill, "DmDrill", "dm"),
-       "timings": (timingsdrill, "TimingsDrill", "timing")}
+NEW = {"nades": (nadedrill, "NadeDrill", "nade"), "timings": (timingsdrill, "TimingsDrill", "timing")}
 
 
 class NewDrillsTest(unittest.TestCase):
@@ -66,8 +66,9 @@ class NewDrillsTest(unittest.TestCase):
             self.assertEqual(d["score"], "log", drill)
             self.assertIn(d["metric"], sd.score([]), drill)
             self.assertIn("de_dust2", d["launch"]["maps"], drill)
-        # the console fallbacks stay: Deathmatch mode, the prac cfg; scored as before
-        self.assertEqual((plan["dm"]["launch"]["mode"], plan["dm"]["console_score"]), ("deathmatch", "kills_10min"))
+        # dm: official deathmatch he queues (kuhy), judged by the coach; the other console fallbacks stay
+        self.assertIsNone(serverdrills.get("dm"))
+        self.assertEqual((plan["dm"]["launch"], plan["dm"]["score"]), ({"mode": "deathmatch"}, "dm"))
         self.assertEqual((plan["timings"]["launch"]["exec"], plan["timings"]["console_score"]), ("prac", "self"))
         self.assertEqual((plan["nades"]["launch"]["exec"], plan["nades"].get("console_score")), ("prac", None))
 
@@ -154,17 +155,13 @@ class NewFallbackTest(unittest.TestCase):
                 mock.patch.object(P.cs2ctl, "cs2_running", return_value=False):
             return P.evidence(a, now=2000.0), seen
 
-    def test_console_dm_counts_gsi_kills_and_console_timings_is_typed(self) -> None:
-        dm = {"id": "dm", "score": "log", "console_score": "kills_10min", "metric": "kills_10min", "minutes": 10}
-        ev, seen = self.evidence(dm, None)
-        self.assertEqual((ev["score"], seen, ev["ask_score"]), (21.0, ["kills_10min"], False))
+    def test_console_timings_is_typed(self) -> None:
         tm = {"id": "timings", "score": "log", "console_score": "self", "metric": "timings_recalled", "minutes": 15}
         ev, seen = self.evidence(tm, None)
         self.assertEqual((seen, ev["ask_score"]), (["self"], True))
 
     def test_on_the_server_both_score_from_the_plugin(self) -> None:
-        for d in ({"id": "dm", "score": "log", "console_score": "kills_10min", "metric": "kills_10min", "minutes": 10},
-                  {"id": "timings", "score": "log", "console_score": "self", "metric": "timings_recalled", "minutes": 15}):
+        for d in ({"id": "timings", "score": "log", "console_score": "self", "metric": "timings_recalled", "minutes": 15},):
             ev, seen = self.evidence(d, "s1")
             self.assertEqual((seen, ev["score"], ev["log_lines"], ev["ask_score"]), ([], None, 0, True))
 

@@ -5,6 +5,7 @@ unverified one left no trace before. One line per session end:
   {"drill", "date", "started", "ended", "why", "map", "server", "minutes",
    "evidence": {...}, "rows": [the plugin's rep lines, server drills only]}
 
+"rules": the official deathmatch's rule report (coach.dmdrill.judge).
 why: "logged" (scored into the tracker), "match", "dropped" (abort: the player, the lock or
 the GUI), "stale" (past MAX_SESSION). coach.review reads it.
 """
@@ -21,7 +22,7 @@ from coach.paths import ROOT
 
 HISTORY = ROOT / "data" / "history.jsonl"
 KEEP = ("elapsed_s", "on_map_min", "active_min", "need_min", "shots", "need_shots", "kills", "hs",
-        "seen_map", "ok_time", "ok_shots", "verified", "score", "log_lines")
+        "seen_map", "ok_time", "ok_shots", "verified", "score", "log_lines", "rules")
 log = logging.getLogger(__name__)
 
 

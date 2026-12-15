@@ -3,6 +3,8 @@
 ## Drills on our own server (kuhy, 2026-12-15)
 
 - Every drill gets its own map setup on the local server (`tools/peekserver/`, a plugin in `plugins/`).
+  Except deathmatch (kuhy, 2026-12-15): Valve's official DM against real people; the coach
+  only judges his rules from GSI and the input log (`coach/dmdrill.py`), no bots, no server.
 - Build each one from kuhy's own data: his demos, his deaths, his guns, his input logs.
 - The plugin scores him in game, so no drill needs a typed score.
 - Claude builds and tests these maps itself, mostly while kuhy is out.

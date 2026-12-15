@@ -92,3 +92,16 @@ def test_main_writes_the_report(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
     assert out.parent == tmp_path / "r" and "## Strafe" in out.read_text()
     monkeypatch.setattr(review, "MATCHES", tmp_path / "none")
     review.main()
+
+
+def test_official_deathmatch_reports_the_rule_per_session() -> None:
+    check = {"what": "bursts past 5 bullets (%)", "value": 20.0, "limit": 10.0, "higher": False}
+    kept = {"rule": "tap", "kills": 30, "counted": 28, "kept": True, "checks": [check | {"value": 5.0, "ok": True}]}
+    broke = kept | {"kept": False, "checks": [check | {"ok": False}]}
+    h = [_h("dm", why="logged", day="2026-12-14", rules=kept), _h("dm", why="logged", rules=broke), _h("dm")]
+    facts, plan = review.drill(DM, h, [])
+    assert "rules kept in 1 of the last 2 sessions" in facts
+    assert "2026-12-15: rule tap, 28/30 kills counted: bursts past 5 bullets (%) 20.0 (BROKE, <= 10.0)" in facts
+    assert plan == ["DM: the rule you break most is bursts past 5 bullets (%) (1 of 2 sessions). Slow down for it"]
+    facts, plan = review.drill(DM, h[:1], [])
+    assert plan == [] and "rules kept in 1 of the last 1 sessions" in facts

@@ -27,7 +27,7 @@ export interface Drill {
   higher: boolean
   /** How the result is measured: key log, Deathmatch kills (game link), CS2's server log
    *  (hits, kills, nade bursts), or typed after verification. */
-  score: 'input' | 'kills_10min' | 'log' | 'self'
+  score: 'input' | 'kills_10min' | 'dm' | 'log' | 'self'
   min_shots: number
   launch: {
     workshop?: { id: number; map?: string }[]
@@ -80,6 +80,24 @@ export interface Evidence {
   ok_shots: boolean
   verified: boolean
   score: number | null
+  /** Official deathmatch (coach.dmdrill.judge): the rule and each check, kept or not. */
+  rules?: Rules
+}
+
+export interface RuleCheck {
+  what: string
+  value: number | null
+  limit: number
+  higher: boolean
+  ok: boolean | null
+}
+
+export interface Rules {
+  rule: string
+  kills: number
+  counted: number
+  checks: RuleCheck[]
+  kept: boolean | null
 }
 
 /** The running drill session (/api/live). stage "score": verified, waiting for the typed result. */

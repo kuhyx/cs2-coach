@@ -178,27 +178,19 @@
   {
    "id": "dm",
    "name": "Rule Deathmatch",
-   "how": "On our server, with your own guns, against bots: the rule your matches call for, tap (stop, then at most 5 bullets) or headshot only (at most 5 bullets). The plugin judges every kill. F6 = respawn, F7 = next gun",
-   "where": "Local CS2 server with the DmDrill plugin; without it, Offline Deathmatch vs expert bots, started by the coach (an official DM you queue yourself counts too)",
+   "how": "Valve's Deathmatch on official servers, against real people: the coach starts CS2, you queue Deathmatch (Play > Deathmatch). Keep your rule with your own guns: tap (stop, then at most 5 bullets) or headshot only (at most 5 bullets). The coach watches your guns per kill, your headshots, first shots on the move and bursts past 5 bullets, and reports whether you kept the rule",
+   "where": "Official Deathmatch (matchmaking), queued by you; the coach only starts CS2",
    "minutes": 10,
    "daily": true,
-   "gate": ">= 25 kills in 10 min with the rule",
+   "gate": ">= 25 kills in 10 min with your guns, rules kept",
    "metric": "kills_10min",
    "target": 25,
    "higher": true,
    "launch": {
-    "mode": "deathmatch",
-    "maps": [
-     "de_mirage",
-     "de_dust2",
-     "de_inferno"
-    ],
-    "exec": "dm",
-    "server": true
+    "mode": "deathmatch"
    },
-   "score": "log",
-   "min_shots": 30,
-   "console_score": "kills_10min"
+   "score": "dm",
+   "min_shots": 30
   },
   {
    "id": "nades",

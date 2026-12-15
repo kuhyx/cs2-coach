@@ -98,6 +98,18 @@ export function openResult(d: Drill, ev: Evidence): void {
   value.focus()
 }
 
+/** Official deathmatch: each rule check measured so far, kept (green) or broken. */
+function rules(ev: Evidence): HTMLElement | null {
+  const r = ev.rules
+  if (!r) return null
+  const chips = r.checks.filter((c) => c.value !== null).map((c) => {
+    const tip = `${c.what}: ${fmt(c.value)} (${c.higher ? '≥' : '≤'} ${fmt(c.limit)})`
+    return h('span', { class: `live-check ${c.ok ? 'ok' : 'off'}`, role: 'img', 'aria-label': `${tip} ${c.ok ? '✓' : '✗'}`, 'data-tip': tip }, fmt(c.value))
+  })
+  return h('div', { class: 'live-checks live-rules', 'data-tip': `${icon('live.rule').spoken}: ${r.rule}` },
+    ico('live.rule', r.kept === false ? 'text-danger' : r.kept ? 'text-success' : 'muted'), h('span', { class: 'mono' }, `${r.counted}/${r.kills}`), ...chips)
+}
+
 export function renderLive(st: State, lv: Live | null): void {
   const bar = document.getElementById('live-bar') as HTMLElement
   const d = lv && st.plan.drills.find((x) => x.id === lv.drill)
@@ -122,8 +134,9 @@ export function renderLive(st: State, lv: Live | null): void {
     meter(ev),
     h('div', { class: 'live-stats' },
       h('span', { class: `stat ${ev.ok_shots ? 'text-success' : ''}` }, ico('live.shots'), h('span', { class: 'stat-val mono' }, `${ev.shots}/${ev.need_shots}`)),
-      d.score === 'kills_10min' ? h('span', { class: 'stat' }, ico('live.kills'), h('span', { class: 'stat-val mono' }, ev.kills)) : null,
+      d.score === 'kills_10min' || d.score === 'dm' ? h('span', { class: 'stat' }, ico('live.kills'), h('span', { class: 'stat-val mono' }, ev.kills)) : null,
       ev.score !== null ? h('span', { class: 'stat', 'data-tip': icon('live.score').spoken }, ico('live.score'), h('span', { class: 'stat-val mono' }, fmt(ev.score))) : null),
+    rules(ev),
     h('div', { class: 'live-actions' },
       ev.verified ? ico('verified', 'text-success') : ico('err.unverified', 'muted'),
       ibtn('act.finish', () => finish(d, lv), `btn ${ev.verified ? 'btn-primary' : 'btn-ghost'}`),

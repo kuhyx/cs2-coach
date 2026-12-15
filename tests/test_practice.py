@@ -76,6 +76,8 @@ class PracticeTest(unittest.TestCase):
                       "map": {"name": mapname, "mode": mode, "phase": "live"},
                       "player": {"steamid": "1", "activity": "playing",
                                  "match_stats": {"kills": int(i / 6 * kills_per_min)},
+                                 "weapons": {"weapon_0": {"name": "weapon_knife", "state": "holstered"},
+                                             "weapon_1": {"name": "weapon_ak47", "state": "active"}},
                                  "state": {"round_killhs": 0}}})
         rows = [json.loads(x) for x in P.SAMPLES.read_text().splitlines()]
         for i, s in enumerate(rows):  # spread the posts over the simulated time
@@ -119,9 +121,19 @@ class PracticeTest(unittest.TestCase):
             p.unlink()  # on the map, but no keyboard/mouse input
         self.assertEqual(self.refused().code, "unverified")
 
-    def test_deathmatch_kills_per_10_min(self) -> None:
-        self.session("dm", "de_dust2", "deathmatch", 10.5, 3, kills_per_min=3)
-        self.assertAlmostEqual(P.finish()["logged"], 30, delta=3)
+    def test_official_deathmatch_kills_with_his_guns_per_10_min_and_his_rules(self) -> None:
+        with mock.patch.object(P.dmdrill, "OUT", self.tmp / "dm"), mock.patch.object(P.history, "HISTORY", self.tmp / "h.jsonl"):
+            self.assertEqual(P.start("dm")["mode"], "deathmatch")  # no map: he queues it himself
+            P.abort()
+            self.session("dm", "de_dust2", "deathmatch", 10.5, 3, kills_per_min=3)
+            out = P.finish()
+            hist = P.history.load(self.tmp / "h.jsonl")
+        self.assertAlmostEqual(out["logged"], 30, delta=3)
+        rules = out["evidence"]["rules"]
+        self.assertEqual((rules["rule"], rules["guns"], rules["kept"]), ("tap", ["weapon_ak47"], False))
+        self.assertEqual([c["ok"] for c in rules["checks"]], [True, True, False])  # a third of first shots moving
+        self.assertEqual(G.load_tracker()["sessions"][-1]["evidence"]["rules"], rules)
+        self.assertEqual(hist[-1]["evidence"]["rules"]["kept"], False)
 
     def test_self_scored_asks_for_value(self) -> None:
         self.session("timings", "de_mirage", "casual", 15.5, 3)  # a 15-min drill

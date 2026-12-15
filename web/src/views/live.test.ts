@@ -119,6 +119,30 @@ describe('renderLive', () => {
     expect(button('Finish and log', bar()).className).toBe('btn btn-primary ibtn')
   })
 
+  it('official deathmatch shows its kills and each rule check measured so far', () => {
+    const dmSt = state({ plan: plan({ drills: [drill('dm', { score: 'dm' })] }) })
+    const checks = [
+      { what: 'your guns (% of kills)', value: 90, limit: 80, higher: true, ok: true },
+      { what: 'bursts past 5 bullets (%)', value: 25, limit: 10, higher: false, ok: false },
+      { what: 'first shots on the move (%)', value: null, limit: 15, higher: false, ok: null },
+    ]
+    const rules = { rule: 'tap', kills: 10, counted: 9, checks, kept: false }
+    renderLive(dmSt, live({ drill: 'dm', mode: 'deathmatch', evidence: evidence({ kills: 10, rules }) }))
+    expect(bar().querySelector('[aria-label="Kills"]')).not.toBeNull()
+    const chips = [...bar().querySelectorAll('.live-rules .live-check')]
+    expect(chips.map((c) => c.className)).toEqual(['live-check ok', 'live-check off'])
+    expect(chips[0].getAttribute('data-tip')).toBe('your guns (% of kills): 90 (≥ 80)')
+    expect(chips[1].getAttribute('aria-label')).toBe('bursts past 5 bullets (%): 25 (≤ 10) ✗')
+    expect($('.live-rules .mono', bar()).textContent).toBe('9/10')
+    expect($('.live-rules .ico', bar()).className).toBe('ico text-danger')
+    for (const [kept, cls] of [[true, 'ico text-success'], [null, 'ico muted']] as const) {
+      renderLive(dmSt, live({ drill: 'dm', evidence: evidence({ rules: { ...rules, kept } }) }))
+      expect($('.live-rules .ico', bar()).className).toBe(cls)
+    }
+    renderLive(st, live({ drill: 'strafe' }))
+    expect(bar().querySelector('.live-rules')).toBeNull()
+  })
+
   it('no map and no mode leaves the target empty', () => {
     renderLive(st, live({ map: null, mode: null }))
     expect($('.live-head .pill', bar()).textContent).toBe('')

@@ -109,6 +109,15 @@ class WindowsTest(unittest.TestCase):
         self.assertFalse(SM.inside(3, [(0, 1), (4, 6)]))
 
 
+class SampleTest(unittest.TestCase):
+    def test_the_gun_in_his_hands(self) -> None:
+        ws = {"weapon_0": {"name": "weapon_knife", "state": "holstered"}, "weapon_1": "junk",
+              "weapon_2": {"name": "weapon_ak47", "state": "active"}}
+        self.assertEqual(SM.gsi_sample({"player": {"weapons": ws}})["gun"], "weapon_ak47")
+        self.assertIsNone(SM.gsi_sample({"player": {"weapons": {"weapon_0": ws["weapon_0"]}}})["gun"])
+        self.assertIsNone(SM.gsi_sample({})["gun"])
+
+
 class KillsAndScoreTest(unittest.TestCase):
     def test_kill_and_headshot_steps(self) -> None:
         a = {"map": "de_dust2"}

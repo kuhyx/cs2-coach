@@ -59,6 +59,7 @@ export const ICONS = {
   'live.active': { glyph: '⏱️', spoken: 'Active minutes on the map' },
   'live.shots': { glyph: '🔫', spoken: 'Shots' },
   'live.kills': { glyph: '💀', spoken: 'Kills' },
+  'live.rule': { glyph: '📏', spoken: 'Rule kept' },
   'live.score': { glyph: '🔢', spoken: 'Measured result' },
   'err.subscribe': { glyph: '📥', spoken: 'Subscribe to the map in Steam, then start again' },
   'err.downloading': { glyph: '⏬', spoken: 'Map still downloading' },

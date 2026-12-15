@@ -1,4 +1,4 @@
-"""coach.nadedrill, coach.dmdrill, coach.timingsdrill: spots from his throws, guns and rounds; sessions; scores."""
+"""coach.nadedrill, coach.timingsdrill: spots from his throws and rounds; sessions; scores (coach.dmdrill: tests/test_dmdrill.py)."""
 from __future__ import annotations
 
 import json
@@ -7,10 +7,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from coach import dmdrill as dm
 from coach import nadedrill as nd
 from coach import timingsdrill as td
-from tests.test_xhairreplay import duel
 
 
 def throw(nade="smokegrenade", land=(100.0, 0.0, 0.0), side="T", x=0.0, place="LongDoors") -> dict:
@@ -79,56 +77,6 @@ class NadeTest(unittest.TestCase):
         self.assertFalse(any(ok for _, ok in nd.test_checks([])))
 
 
-MATCH = {"map": "de_dust2", "kill_weapons": {"ak47": 3, "awp": 9, "hegrenade": 1}, "first_shot_weapons": {"glock": 5, "deagle": 1, "mp9": 1},
-         "moving_first_shots_pct": 42.9, "hs_pct": 66.7}
-
-
-class DmTest(unittest.TestCase):
-    def test_guns_and_rule(self) -> None:
-        self.assertEqual(dm.guns([MATCH]), ["weapon_glock", "weapon_ak47", "weapon_deagle"])
-        self.assertEqual(dm.guns([{"lost_duels": [duel(), {}]}]), ["weapon_m4a1_silencer"])
-        self.assertEqual(dm.guns([]), ["weapon_ak47"])
-        self.assertEqual(dm.rule([MATCH]), ("tap", {"moving_first_shots_pct": 42.9, "hs_pct": 66.7, "gap_tap": 1.86, "gap_hs": -0.67}))
-        self.assertEqual(dm.rule([{"hs_pct": 20.0}])[0], "hs")
-        self.assertEqual(dm.rule([{"hs_pct": 20.0, "moving_first_shots_pct": 15.0}])[0], "hs")
-        self.assertEqual(dm.rule([])[0], "tap")
-
-    def test_files_session_cfg(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(dm.setups, "load_matches", return_value=[]):
-            out = Path(tmp)
-            self.assertEqual(dm.write(None, out), [])
-            self.assertEqual(dm.maps(["de_dust2"], out), [])
-            self.assertEqual(dm.write([MATCH], out), [out / "dm.json"])
-            self.assertEqual(dm.maps(["de_dust2", "de_mirage"], out), ["de_dust2", "de_mirage"])
-            s = dm.session("de_mirage", out, secs=300)
-        self.assertEqual((s["rule"], s["burst_max"], s["secs"], s["limits"]["weapon_ak47"]), ("tap", 5, 300, 73.1))
-        self.assertIn('bind "F7" "css_dm_next"', dm.client_cfg())
-
-    def test_score(self) -> None:
-        k = {"t": 1, "rule_ok": True, "headshot": True, "moving": False}
-        rs = [k, k | {"rule_ok": False, "moving": True}, {"t": 2, "rule_ok": True}, {"event": "complete", "secs": 120.0, "deaths": 3}]
-        g = dm.score(rs)
-        self.assertEqual((g["kills"], g["ok"], g["kills_10min"], g["hs_pct"], g["moving_pct"], g["deaths"]), (3, 2, 10.0, 66.7, 50.0, 3))
-        self.assertIsNone(dm.score([k, {"event": "timeup", "secs": 30}])["kills_10min"])
-        g = dm.score([], wins=[(0, 1)])
-        self.assertEqual((g["hs_pct"], g["moving_pct"], g["kills_10min"]), (None, None, None))
-
-    def test_selftest(self) -> None:
-        run = {**throw(land=(900.0, 0.0, 0.0)), "vel": [200.0, 0.0, 0.0]}
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(dm, "OUT", Path(tmp) / "none"), \
-                mock.patch.object(dm.setups, "load_matches", return_value=[MATCH]):
-            with mock.patch.object(dm, "dm_file", side_effect=lambda folder=Path(tmp) / "none": folder / "dm.json"):
-                opts = dm.test_stage(Path(tmp), 2)
-            d = json.loads((opts["folder"] / "dm.json").read_text())
-            self.assertEqual((d["guns"], opts["secs"]), (["weapon_ak47"], 120))
-            dm.write([{"first_shot_weapons": {"glock": 1}}], Path(tmp) / "none")
-            with mock.patch.object(dm, "dm_file", side_effect=lambda folder=Path(tmp) / "none": folder / "dm.json"):
-                dm.test_stage(Path(tmp), 1)
-            self.assertEqual(json.loads((Path(tmp) / "dm" / "dm.json").read_text())["guns"], ["weapon_ak47"])
-        self.assertTrue(all(ok for _, ok in dm.test_checks([{"result": "ok", "rule_ok": True, "burst": 2, "speed": 10.0}])))
-        self.assertFalse(any(ok for _, ok in dm.test_checks([])))
-
-
 def rnd(n: int, side: str, mid_at: float, dist: int) -> dict:
     return {"round": n, "side": side, "spawn": [0.0, 0.0, 0.0, 90.0, 0.0],
             "places": [["TSpawn", 0.0, 0, 0.0, 0.0, 0.0], ["Mid", mid_at, dist, dist, 0.0, 0.0], ["Near", 1.0, 100, 1, 0, 0]],
@@ -185,7 +133,7 @@ class TimingsTest(unittest.TestCase):
 
 class MainTest(unittest.TestCase):
     def test_mains_print_files(self) -> None:
-        for mod in (nd, dm, td):
+        for mod in (nd, td):
             with mock.patch.object(mod, "write", return_value=[Path("/x/a.json")]), mock.patch("builtins.print") as pr:
                 mod.main()
             pr.assert_called_once_with(Path("/x/a.json"))

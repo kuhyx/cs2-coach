@@ -1,48 +1,62 @@
-"""Rule deathmatch on our own server: kuhy's own guns, and the rule his matches call for.
+"""Rule deathmatch: Valve's official Deathmatch against real people, with the coach judging
+whether he keeps the rule his matches call for (kuhy: "deathmatch mode is silly, it should be
+against real people on real servers, just make the observer report if I am actually adhering
+to rules; and only 2 bots? hardly a deathmatch").
+
+The coach does not load a map: it starts CS2 and he queues Deathmatch himself (matchmaking).
+The session counts while GSI reports mode "deathmatch". Nothing runs on the server side, so
+the rules are judged from what the coach sees on his side:
+
+  GSI          his kills and headshot kills, and the gun in his hands at each kill
+               (player_weapons: the active weapon)
+  input log    his first shots (coach.inputs: moving, or stopped first) and how long he
+               held mouse1 (a hold past SPRAY_S fires a 6th rifle bullet: past the burst)
 
 His guns: the ones he kills with and opens fire with in his matches (coach.analyze's
 kill_weapons and first_shot_weapons; lost duels' guns if a report predates them), at
 most MAX_GUNS, no snipers, shotguns or zeus (a DM rule is about rifles and pistols).
 
 The rule: whichever of his two shooting habits is further off its target in
-coach.report.TARGETS. Moving first shots far above 15 %: "tap" (stop, then tap or
-burst, never more than burst_max bullets). Headshots far under 40 %: "hs" (only
-headshot kills count, no spray past burst_max). His de_dust2 match gives "tap".
+coach.report.TARGETS. Moving first shots far above 15 %: "tap" (stop, then tap or burst,
+never more than BURST_MAX bullets). Headshots far under 40 %: "hs" (only headshot kills
+count, no spray past BURST_MAX). Either way: his own guns.
 
-The DmDrill plugin respawns everyone (random spawns), arms the T bots, rotates his
-guns, and judges each of his kills by the rule. Rows in csgo/dmdrill/results.jsonl:
-
-    {"t", "session", "map", "weapon", "headshot", "rule_ok", "result": "ok|broke",
-     "burst", "speed", "moving", "at"}                       one per kill
-    {"t", "session", "map", "event": "complete|timeup", "secs", "kills", "deaths"}
-
-score() gives kills_10min: the kills that kept the rule, per 10 minutes played.
+judge() gives the session's score, kills_10min (kills with his guns, headshot kills only
+under "hs", per 10 minutes in DM), and "rules": each check with its value, its limit and
+whether he kept it. coach.history keeps it per session, coach.review reports it.
 
     python -m coach.dmdrill          # write data/dm/dm.json
 """
 from __future__ import annotations
 
+import bisect
 import json
 import statistics
 from collections import Counter
 from pathlib import Path
 
 from coach import setups
+from coach.inputs import analyze_log_window
 from coach.paths import ROOT
-from coach.peekreplay import RIFLES, classname
+from coach.peekreplay import classname
 from coach.report import TARGETS
-from coach.strafedrill import limit
-from coach.xhairreplay import TEST_MAP
+from coach.session_math import on_target
 
 OUT = ROOT / "data" / "dm"
 FILE = "dm.json"
-CLIENT_CFG = "cs2coach_dm"
 MAX_GUNS = 3
 BURST_MAX = 5
 SECS = 600
-MIN_SECS = 60                 # fewer seconds played: no kills_10min
+MIN_SECS = 60                 # fewer seconds in DM: no kills_10min
 FALLBACK = "weapon_ak47"
 NOT_DM = {"awp", "ssg08", "g3sg1", "scar20", "nova", "xm1014", "mag7", "sawedoff", "taser"}
+SPRAY_S = 0.5                 # mouse1 held this long: a 6th bullet at 600 rpm (AK, M4), past the burst
+SEMI = {f"weapon_{w}" for w in ("glock", "hkp2000", "usp_silencer", "p250", "fiveseven", "tec9",
+                                "deagle", "elite", "revolver", "ssg08", "awp")}  # a hold is one shot
+MOVING_MAX = TARGETS["moving_first_shots_pct"][0]   # % first shots on the move
+HS_MIN = TARGETS["hs_pct"][0]                        # % headshot kills
+SPRAY_MAX = 10.0              # % of his bursts that may run long
+GUNS_MIN = 80.0               # % of his kills with his guns
 
 
 def guns(matches: list[dict]) -> list[str]:
@@ -80,9 +94,8 @@ def rule(matches: list[dict]) -> tuple[str, dict]:
 
 
 def setup(matches: list[dict]) -> dict:
-    gs = guns(matches)
     r, why = rule(matches)
-    return {"guns": gs, "rule": r, "why": why, "limits": {g: limit(g) for g in gs}}
+    return {"guns": guns(matches), "rule": r, "why": why}
 
 
 def dm_file(folder: Path = OUT) -> Path:
@@ -93,70 +106,108 @@ def write(matches: list[dict] | None = None, out: Path = OUT) -> list[Path]:
     """data/dm/dm.json from all his matches (none: nothing written)."""
     out.mkdir(parents=True, exist_ok=True)
     ms = setups.load_matches() if matches is None else matches
-    (out / f"{CLIENT_CFG}.cfg").write_text(client_cfg())
     if not ms:
         return []
     dm_file(out).write_text(json.dumps(setup(ms), separators=(",", ":")))
     return [dm_file(out)]
 
 
-def client_cfg() -> str:
-    return ("// cs2-coach: keys for the rule deathmatch drill (generated by coach.dmdrill)\n"
-            'bind "F6" "css_dm_again"\n'
-            'bind "F7" "css_dm_next"\n'
-            'echo "[cs2-coach] rule deathmatch: F6 = respawn, F7 = next gun"\n')
+def load(folder: Path | None = None) -> dict:
+    """His guns and rule (dm.json); before ingest wrote it, the default: the AK, tap."""
+    try:
+        return json.loads(dm_file(folder or OUT).read_text())
+    except (OSError, json.JSONDecodeError):
+        return setup([])
 
 
-def maps(candidates: list[str], folder: Path = OUT) -> list[str]:
-    """Every map once his guns are known (a DM needs no spots)."""
-    return list(candidates) if dm_file(folder).exists() else []
+# ---- judging a session from GSI and the input log
+
+def gun_kills(a: dict, samples: list[dict]) -> dict[str, list[int]]:
+    """{gun: [kills, headshot kills]} in DM: each rise of the GSI counters goes to the gun
+    in his hands in that post (GSI posts within half a second of the kill)."""
+    out: dict[str, list[int]] = {}
+    prev: tuple[int, int] | None = None
+    for s in samples:
+        k, h = s.get("kills"), s.get("rhs")
+        if not s.get("me") or not on_target(a, s) or not isinstance(k, int):
+            prev = None
+            continue
+        h = h if isinstance(h, int) else 0
+        if prev is not None and k > prev[0]:
+            c = out.setdefault(str(s.get("gun") or "?"), [0, 0])
+            c[0] += k - prev[0]
+            c[1] += max(0, h - prev[1])
+        prev = (k, h)
+    return out
 
 
-def session(mp: str, folder: Path = OUT, secs: int = SECS, burst_max: int = BURST_MAX) -> dict:
-    """The drill part of the plugin's session.json (the same for every map)."""
-    d = json.loads(dm_file(folder).read_text())
-    return {"guns": d["guns"], "rule": d["rule"], "burst_max": burst_max, "limits": d["limits"], "secs": secs}
+def bursts(clicks: list[tuple[float, str, str]], samples: list[dict]) -> tuple[int, int]:
+    """(bursts, sprays): mouse1 holds with a gun that fires while held, and those held past
+    SPRAY_S."""
+    ts, held, gun = [], [], None
+    for s in samples:  # the gun in his hands at each post (the last one known)
+        gun = s.get("gun") or gun
+        ts.append(s["t"])
+        held.append(gun)
+    n = long = 0
+    down = None
+    for t, kind, code in clicks:
+        if code != "1":
+            continue
+        if kind == "b+":
+            down = t
+        elif down is not None:
+            i = bisect.bisect_right(ts, down)
+            if (held[i - 1] if i else None) not in SEMI:
+                n += 1
+                long += t - down >= SPRAY_S
+            down = None
+    return n, long
 
 
-def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0) -> dict:
-    """Kills that kept the rule per 10 minutes, once MIN_SECS were played."""
-    def inside(r: dict) -> bool:
-        return wins is None or any(a - slack <= r.get("t", 0) <= b + slack for a, b in wins)
-    kills = [r for r in rs if "rule_ok" in r and inside(r)]
-    ends = [r for r in rs if r.get("event") in ("complete", "timeup")]
-    end = ends[-1] if ends else {}
-    ok = sum(bool(r["rule_ok"]) for r in kills)
-    heads = sum(bool(r.get("headshot")) for r in kills)
-    moved = [r for r in kills if r.get("moving") is not None]
-    secs = end.get("secs")
-    played = isinstance(secs, (int, float)) and secs >= MIN_SECS
-    return {
-        "kills": len(kills), "ok": ok, "hs_pct": round(100 * heads / len(kills), 1) if kills else None,
-        "moving_pct": round(100 * sum(bool(r["moving"]) for r in moved) / len(moved), 1) if moved else None,
-        "deaths": end.get("deaths"), "secs": secs,
-        "kills_10min": round(ok * SECS / secs, 1) if played else None,
-        "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
-    }
+def _pct(part: float, whole: float) -> float | None:
+    return round(100 * part / whole, 1) if whole else None
 
 
-# ---- the headless self-test (coach.serverdrills.SelfTest, tools/peekserver/e2e.py)
-
-def test_stage(tmp: Path, n: int) -> dict:
-    """His guns and rule (the data file, else built from the matches) into tmp/dm/, rifles
-    only (the bot playing him wins more with one); a short session, long enough to score."""
-    f = dm_file()
-    d = json.loads(f.read_text()) if f.exists() else setup(setups.load_matches())
-    gs = [g for g in d["guns"] if g in RIFLES] or [FALLBACK]
-    (tmp / "dm").mkdir(exist_ok=True)
-    dm_file(tmp / "dm").write_text(json.dumps(d | {"guns": gs, "limits": {g: limit(g) for g in gs}}))
-    return {"folder": tmp / "dm", "secs": MIN_SECS + 30 * max(1, n)}
+def _check(what: str, value: float | None, limit: float, higher: bool) -> dict:
+    ok = None if value is None else (value >= limit if higher else value <= limit)
+    return {"what": what, "value": value, "limit": limit, "higher": higher, "ok": ok}
 
 
-def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
-    kills = [r for r in reps if "rule_ok" in r]
-    return [("a kill was counted", bool(kills)),
-            ("each kill was judged by the rule (burst and speed read)",
-             bool(kills) and all(isinstance(r.get("burst"), int) and r.get("speed") is not None for r in kills))]
+def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[float, str, str]],
+          wins: list[tuple[float, float]], on_map_s: float, folder: Path | None = None) -> dict:
+    """The session's score and rule report (evidence keys "score", "ask_score", "rules")."""
+    d = load(folder)
+    mine = set(d["guns"])
+    by = gun_kills(a, samples)
+    kills = sum(k for k, _ in by.values())
+    own = [by[g] for g in by if g in mine]
+    counted = sum(h if d["rule"] == "hs" else k for k, h in own)
+    first = analyze_log_window(logs, wins) or {}
+    n, long = bursts(clicks, samples)
+    checks = [_check("your guns (% of kills)", _pct(sum(k for k, _ in own), kills), GUNS_MIN, True),
+              _check("bursts past 5 bullets (%)", _pct(long, n), SPRAY_MAX, False)]
+    if d["rule"] == "tap":
+        checks.append(_check("first shots on the move (%)", first.get("moving_pct"), MOVING_MAX, False))
+    else:
+        checks.append(_check("headshot kills (%)", _pct(sum(h for _, h in by.values()), kills), HS_MIN, True))
+    judged = [c["ok"] for c in checks if c["ok"] is not None]
+    rules = {"rule": d["rule"], "guns": d["guns"], "kills": kills, "counted": counted,
+             "by_gun": {g: k for g, (k, _) in by.items()}, "first_shots": first.get("first_shots", 0),
+             "bursts": n, "checks": checks, "kept": all(judged) if judged else None}
+    score = round(counted * SECS / on_map_s, 1) if on_map_s >= MIN_SECS else None
+    return {"score": score, "ask_score": False, "rules": rules}
+
+
+def report(rules: dict) -> str:
+    """One line for the review: each check measured, kept or broken."""
+    parts = []
+    for c in rules.get("checks") or []:
+        if c.get("value") is not None:
+            sign = ">=" if c.get("higher") else "<="
+            parts.append(f"{c['what']} {c['value']} ({'kept' if c['ok'] else 'BROKE'}, {sign} {c['limit']})")
+    head = f"rule {rules.get('rule')}, {rules.get('counted', 0)}/{rules.get('kills', 0)} kills counted"
+    return head + (": " + "; ".join(parts) if parts else ": nothing measured")
 
 
 def main() -> None:
