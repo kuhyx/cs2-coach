@@ -3,14 +3,13 @@
 // The coach writes csgo/spraydrill/session.json (coach.spraydrill: map, spots, minutes).
 // Each spot: you stand where you stood when a killer opened fire on you in a match, facing
 // where he stood, with the gun you had (or your main spray gun). A bot stands there, still,
-// with a knife only, and cannot die (health refilled). You are held on the spot (walking up
-// to him made every bullet hit; kuhy).
+// with a knife only, and cannot die (health refilled). You may step out to see him, but a
+// spray from closer than 80 % of the spot's distance is not scored (walking up to him made
+// every bullet hit; kuhy).
 //
-// A rep is one full magazine in one hold (kuhy): let go early and it fails ("released"),
-// start with a part-empty magazine and it does not count ("partial"). You reload yourself
-// (R); the reserve is kept full, the magazine is never refilled for you (a refill while he
-// still held the button sprayed on mid-pattern). Every bullet is followed: his view when it
-// left and where it hit. From that the plugin learns each gun's pattern (Pattern.cs,
+// A rep is one full magazine in one hold (kuhy): let go early, "released"; a part-empty
+// magazine, "partial". He reloads (R); only the reserve is kept full (a refill while he held
+// sprayed on mid-pattern). Every bullet is followed: his view at the shot, where it hit. From that the plugin learns each gun's pattern (Pattern.cs,
 // csgo/spraydrill/patterns.json) and draws the path his crosshair has to trace (green); after
 // a spray his bullets (red) and, per ten bullets, hits and the fix in words.
 //
@@ -38,7 +37,7 @@ public sealed class SprayDrill : BasePlugin
     const float PauseS = 2f;
     const float ShowS = 8f;          // a spray's result stays this long (or until the next spray)
     const float ChestZ = 48f;        // the chest over a standing player's feet: what the guide aims at
-    const float MovedU = 32f;        // further than this off the spot at a shot: not scored
+    const float KeepShare = 0.8f, KeepMinU = 300f;  // a spray from closer than this share of the spot distance (or 300 u): not scored
     const float PerfectU = 10f;      // every bullet this close to the chest (at his distance): a perfect spray
     const float SlowStart = 0.3f, SlowStep = 0.1f;  // the time scale a gun starts at, and the step up per perfect spray
     const int TestMag = 8;           // self-test: the bot playing me does not hold a whole magazine
@@ -116,7 +115,7 @@ public sealed class SprayDrill : BasePlugin
         Game.Place(me, s.Me);
         Game.Place(bot, s.Killer);
         Game.Freeze(bot, true);  // he stays put
-        Game.Freeze(me, true);   // and so do I: aim, shoot, crouch, reload, no walking up to him
+        Game.Freeze(me, false);  // free to step out and see him (spot 1: the door hid him; kuhy); a spray from too close is not scored
         // Self-test: the bot playing me needs its AI to shoot; the target cannot move or shoot.
         Server.ExecuteCommand(_d.Test ? "bot_stop 0" : "bot_stop 1");
         _shots.Clear();
@@ -189,8 +188,8 @@ public sealed class SprayDrill : BasePlugin
             Marks.Clear();
             Guide();
         }
-        if (Current?.Me.Pos is { Length: 3 } p && Vector2.Distance(new Vector2(v.Eye.X, v.Eye.Y), new Vector2(p[0], p[1])) > MovedU)
-            _moved = true;
+        if (Current is { } cur && Chest() is { } ch && Vector3.Distance(v.Eye, ch) < Math.Min(cur.Dist, Math.Max(KeepMinU, cur.Dist * KeepShare)))
+            _moved = true;  // walked up to him: up close every bullet hits
         _shots.Add(new Shot(v.Eye, v.Pitch, v.Yaw, null));
         _hit.Add(false);
         _lastShot = now;
@@ -270,7 +269,7 @@ public sealed class SprayDrill : BasePlugin
             "spray" => $"{row["within"]}/{_mag} within {PerfectU:0}u of the chest at speed {_scale:0.0#}: all {_mag} to go faster\n{advice}{learnt}",
             "released" => $"Released at bullet {n}/{_mag}: hold the whole magazine. Reload (R), again{learnt}",
             "partial" => $"{n} bullets: start with a full magazine. Reload (R) first",
-            _ => "You left your spot: back on it (F6), then spray from there",
+            _ => $"Too close: spray from {Math.Max(KeepMinU, s.Dist * KeepShare):0}+ u away (he is {s.Dist:0} u off your spot). F6 = back on it",
         }, ShowS * _scale);
         if (result != "spray") return;
         if (perfect && !_d.Test) SetScale(_patterns.SetSpeed(s.Weapon, Math.Min(1f, _scale + SlowStep)));
@@ -305,7 +304,6 @@ public sealed class SprayDrill : BasePlugin
     {
         _phase = Phase.Done;
         Server.ExecuteCommand("bot_stop 1");
-        if (_d.Me() is { } me) Game.Freeze(me, false);
         SetScale(1f);
         if (_d.Session is not { } s || _tally == null) return;
         _d.Row(new Dictionary<string, object?> { ["event"] = why, ["sprays"] = _tally.Sprays, ["spots"] = s.Spots.Count });

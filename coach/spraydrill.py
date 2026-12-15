@@ -4,7 +4,7 @@ Each lost duel with a demo trace gives a spot: where he stood when the killer op
 fire, facing where the killer stood, so the bot is as far away as the real fight was
 (MIN_DIST at least: up close every bullet hits; kuhy). His gun from that duel, if it
 sprays (rifles, SMGs, machine guns); else the rifle he used most. The SprayDrill plugin
-keeps the bot still and alive and him on his spot. A rep is a whole magazine in one hold
+keeps the bot still and alive; a spray from closer than 80 % of the spot's distance does not count. A rep is a whole magazine in one hold
 (he reloads himself). The plugin learns each gun's pattern from his bullets and draws the
 path his crosshair has to trace, shows his spray against it with the fix per ten bullets,
 and runs in slow motion: each gun starts at time scale 0.3 and goes up 0.1 per perfect
