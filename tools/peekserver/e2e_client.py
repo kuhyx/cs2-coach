@@ -27,6 +27,7 @@ import functools
 import hashlib
 import importlib.util
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -63,6 +64,15 @@ def _unit_active(unit: str) -> bool:
 
 def _unit(action: str, unit: str) -> None:
     subprocess.run(["systemctl", "--user", action, unit], check=False, capture_output=True)
+
+
+def desktop_env(env: dict | None = None) -> None:
+    """kuhy's X display for xdotool and screenshots. An agent's shell has no DISPLAY: without
+    it every click and screenshot failed silently (a live run fired 0 shots, 2026-12-15)."""
+    env = os.environ if env is None else env
+    env.setdefault("DISPLAY", ":0")
+    if (auth := Path.home() / ".Xauthority").exists():
+        env.setdefault("XAUTHORITY", str(auth))
 
 
 def refusal() -> str | None:
@@ -196,6 +206,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--spots", type=int, default=2, help="how much test data the drill stages (peeks: spots)")
     ap.add_argument("--minutes", type=float, default=3)
     args = ap.parse_args(argv)
+    desktop_env()
     if (why := refusal()):
         print(why)
         return 2

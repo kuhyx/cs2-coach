@@ -6,6 +6,7 @@ import importlib.util
 import io
 import subprocess
 import sys
+import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -93,6 +94,25 @@ class RefusalTest(unittest.TestCase):
     def test_anything_else_stops(self) -> None:
         for word in ["pending", "refused", "stuck", "failed"]:
             self.assertIn("desktop is not free", R.refusal(word, f"{word}: why", None))
+
+
+class DesktopEnvTest(unittest.TestCase):
+    def test_an_agent_shell_gets_kuhys_display(self) -> None:
+        env: dict = {}
+        with mock.patch.object(EC.Path, "home", return_value=Path("/nonexistent")):
+            EC.desktop_env(env)
+        self.assertEqual(env, {"DISPLAY": ":0"})
+        with tempfile.TemporaryDirectory() as home:
+            (Path(home) / ".Xauthority").write_text("")
+            env = {"DISPLAY": ":1"}
+            with mock.patch.object(EC.Path, "home", return_value=Path(home)):
+                EC.desktop_env(env)
+        self.assertEqual(env, {"DISPLAY": ":1", "XAUTHORITY": f"{home}/.Xauthority"})
+
+    def test_the_process_env_by_default(self) -> None:
+        with mock.patch.dict(EC.os.environ, {"DISPLAY": ":5"}):
+            EC.desktop_env()
+            self.assertEqual(EC.os.environ["DISPLAY"], ":5")
 
 
 class TakeDesktopTest(unittest.TestCase):

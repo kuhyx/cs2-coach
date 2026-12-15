@@ -201,6 +201,7 @@ class MainTest(TempTest):
         self.rel = mock.Mock()
         for p in [mock.patch.object(EC.subprocess, "run", self.run), mock.patch.object(EC, "refusal", return_value=None),
                   mock.patch.object(EC, "take_desktop", return_value=(self.rel, None)),
+                  mock.patch.object(EC, "desktop_env"),
                   mock.patch.object(P, "ACTIVE", self.tmp / "active.json"),
                   mock.patch.object(gui_data, "DATA", self.tmp / "no-tracker.json"),
                   mock.patch.object(ledger, "LEDGER", self.tmp / "real-ledger.json"),
