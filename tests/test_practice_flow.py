@@ -147,7 +147,8 @@ class TickTest(FlowTest):
 
     def test_complete_only_for_auto_scored_drills_with_a_log(self) -> None:
         a = self.active("timings")
-        self.assertFalse(P._complete(a, dict(self.EV)))  # self-scored: the player types it
+        with mock.patch.object(P, "_drill", return_value={"id": "timings", "score": "self", "minutes": 15}):
+            self.assertFalse(P._complete(a, dict(self.EV)))  # self-scored: the player types it
         a = self.active("spray")
         self.assertFalse(P._complete(a, dict(self.EV)))  # no log line: typed as well
         self.assertIsNotNone(P._load_active())

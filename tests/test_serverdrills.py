@@ -20,7 +20,7 @@ class RegistryTest(unittest.TestCase):
         self.assertEqual((sd.id, sd.plugin, sd.client_cfg), ("peeks", "PeekReplay", peekreplay.CLIENT_CFG))
         self.assertIs(sd.score, peekreplay.score)
         self.assertEqual(sd.selftest.map, peekreplay.TEST_MAP)
-        self.assertIsNone(serverdrills.get("dm"))  # not a server drill
+        self.assertIsNone(serverdrills.get("match"))  # not a server drill
         for d in serverdrills.DRILLS.values():
             self.assertEqual(d.id, serverdrills.DRILLS[d.id].id)
 

@@ -1,0 +1,120 @@
+// The nade drill without the game: session file, spot rotation, the throw formula, HUD text.
+using System.Text.Json.Serialization;
+using DrillCore;
+
+namespace NadeDrill;
+
+/// <summary>One lineup (written by coach.nadedrill): where he threw from, how he aimed, where it burst.</summary>
+public sealed class Spot
+{
+    [JsonPropertyName("nade")] public string Nade { get; set; } = "smokegrenade";   // smokegrenade|molotov|flashbang|hegrenade
+    [JsonPropertyName("weapon")] public string Weapon { get; set; } = "weapon_smokegrenade";
+    [JsonPropertyName("side")] public string? SideName { get; set; }
+    [JsonPropertyName("label")] public string Label { get; set; } = "";
+    /// <summary>Where he stood (player origin); null: a practice lineup, he walks there from spawn.</summary>
+    [JsonPropertyName("pos")] public float[]? Pos { get; set; }
+    /// <summary>[pitch, yaw] of his throw: shown only on F8 (css_nade_show).</summary>
+    [JsonPropertyName("ang")] public float[]? Ang { get; set; }
+    [JsonPropertyName("land")] public float[] Land { get; set; } = new float[3];
+    [JsonPropertyName("radius")] public float Radius { get; set; } = 90f;
+    /// <summary>His own velocity at the throw (a running or jump throw): the self-test throws with it.</summary>
+    [JsonPropertyName("vel")] public float[]? Vel { get; set; }
+    [JsonPropertyName("air")] public float? Air { get; set; }
+
+    /// <summary>Facing the target, level: where he stands at the start of a throw (the aim is his).</summary>
+    public float[] Facing => Pos is { Length: 3 } p
+        ? new[] { 0f, MathF.Atan2(Land[1] - p[1], Land[0] - p[0]) * 180f / MathF.PI }
+        : new[] { 0f, 0f };
+
+    public Side Start(bool exact) => new() { Weapon = Weapon, Pos = Pos, Ang = exact && Ang is { Length: 2 } ? Ang : Facing };
+}
+
+public sealed class Session : DrillSession
+{
+    [JsonPropertyName("spots")] public List<Spot> Spots { get; set; } = new();
+    [JsonPropertyName("laps")] public int Laps { get; set; } = 1;
+    /// <summary>Throws at a spot; the first is the one that counts.</summary>
+    [JsonPropertyName("tries")] public int Tries { get; set; } = 3;
+    /// <summary>A walkthrough: every throw starts on the exact angles (nothing counts).</summary>
+    [JsonPropertyName("show_angles")] public bool ShowAngles { get; set; }
+}
+
+public static class Throw
+{
+    public const float Speed = 675f;   // CS:GO: 750 * 0.9 at full strength (left click)
+    public const float EyeZ = 64f;     // standing eye over the origin
+
+    public static string Projectile(string nade) => nade switch
+    {
+        "molotov" or "incgrenade" => "molotov_projectile",
+        _ => nade + "_projectile",     // smokegrenade, flashbang, hegrenade, decoy
+    };
+
+    /// <summary>CS:GO's ThrowGrenade: the pitch raised by up to 10 degrees, 675 u/s along it,
+    /// plus 1.25 x his own velocity; from the eye, 16 units forward (the 22-unit hull trace
+    /// minus its 6-unit backup, with no wall in the way).</summary>
+    public static (float[] src, float[] vel) From(float[] pos, float pitch, float yaw, float[]? own)
+    {
+        if (pitch > 90f) pitch -= 360f;
+        else if (pitch < -90f) pitch += 360f;
+        pitch -= (90f - MathF.Abs(pitch)) * 10f / 90f;
+        var p = pitch * MathF.PI / 180f;
+        var y = yaw * MathF.PI / 180f;
+        var f = new[] { MathF.Cos(p) * MathF.Cos(y), MathF.Cos(p) * MathF.Sin(y), -MathF.Sin(p) };
+        var v = own is { Length: 3 } o ? o : new float[3];
+        var src = new float[3];
+        var vel = new float[3];
+        for (var i = 0; i < 3; i++)
+        {
+            src[i] = pos[i] + (i == 2 ? EyeZ : 0f) + f[i] * 16f;
+            vel[i] = f[i] * Speed + v[i] * 1.25f;
+        }
+        return (src, vel);
+    }
+
+    public static float Dist(float[] a, float[] b) =>
+        MathF.Sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
+}
+
+/// <summary>Throws, first throws landed; which spot and try come next.</summary>
+public sealed class Tally
+{
+    readonly int _spots, _tries;
+    int _first, _firstLanded;
+    public int Current { get; private set; }
+    public int Try { get; private set; }
+    public int Throws { get; private set; }
+    /// <summary>Spots finished (all tries thrown or skipped), over all laps.</summary>
+    public int Visits { get; private set; }
+
+    public Tally(int spots, int tries)
+    {
+        _spots = Math.Max(1, spots);
+        _tries = Math.Max(1, tries);
+    }
+
+    public void Record(bool counts, bool landed)
+    {
+        Throws++;
+        if (counts)
+        {
+            _first++;
+            if (landed) _firstLanded++;
+        }
+        if (++Try >= _tries) Skip();
+    }
+
+    public void Skip()
+    {
+        Try = 0;
+        Visits++;
+        Current = (Current + 1) % _spots;
+    }
+
+    public bool Done(int laps) => laps > 0 && Visits >= laps * _spots;
+
+    public string Line(Spot s) => $"Spot {Current + 1}/{_spots}: {s.Label}  (throw {Try + 1}/{_tries}{(Try == 0 ? ", counts" : "")})";
+
+    public string Footer(double secondsLeft) =>
+        $"first throws landed {_firstLanded}/{_first} · {DrillKit.Clock(secondsLeft)} left";
+}

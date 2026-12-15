@@ -178,8 +178,8 @@
   {
    "id": "dm",
    "name": "Rule Deathmatch",
-   "how": "Headshot-only or tap-only, no spray past 5 bullets",
-   "where": "Offline Deathmatch vs expert bots, started by the coach (an official DM you queue yourself counts too)",
+   "how": "On our server, with your own guns, against bots: the rule your matches call for, tap (stop, then at most 5 bullets) or headshot only (at most 5 bullets). The plugin judges every kill. F6 = respawn, F7 = next gun",
+   "where": "Local CS2 server with the DmDrill plugin; without it, Offline Deathmatch vs expert bots, started by the coach (an official DM you queue yourself counts too)",
    "minutes": 10,
    "daily": true,
    "gate": ">= 25 kills in 10 min with the rule",
@@ -193,16 +193,18 @@
      "de_dust2",
      "de_inferno"
     ],
-    "exec": "dm"
+    "exec": "dm",
+    "server": true
    },
-   "score": "kills_10min",
-   "min_shots": 30
+   "score": "log",
+   "min_shots": 30,
+   "console_score": "kills_10min"
   },
   {
    "id": "nades",
    "name": "Lineups",
-   "how": "5 nades per side per core map, from memory. The coach learns each spot from your last throw; after that, the first throw must land there",
-   "where": "exec prac + Yprac lineups, Z = rethrow",
+   "how": "On our server, the lineups you threw in your matches, from memory: you stand where you threw, facing where it burst, with that nade. The plugin reads where it bursts; the first throw at a spot counts. F8 = exact angles (that throw does not count), F6 = again, F7 = next spot",
+   "where": "Local CS2 server with the NadeDrill plugin; without it, exec prac + Yprac lineups, Z = rethrow (the coach learns each spot from your last throw)",
    "minutes": 20,
    "daily": false,
    "gate": "5/5 land on the first throw",
@@ -215,7 +217,8 @@
      "de_dust2",
      "de_inferno"
     ],
-    "exec": "prac"
+    "exec": "prac",
+    "server": true
    },
    "score": "log",
    "min_shots": 5
@@ -223,8 +226,8 @@
   {
    "id": "timings",
    "name": "Lurk and rotate timings",
-   "how": "Time CT rotations and your lurk paths",
-   "where": "Offline map, noclip (N) + stopwatch",
+   "how": "On our server, from your spawn to the places you die most: 3-2-1, run, the clock stops when you get there. On pace: at most par (your route at full speed) plus a little. F6 = again, F7 = next route",
+   "where": "Local CS2 server with the TimingsDrill plugin; without it, an offline map, noclip (N) + stopwatch",
    "minutes": 15,
    "daily": false,
    "gate": "Recall 3 timings per map",
@@ -237,10 +240,12 @@
      "de_dust2",
      "de_inferno"
     ],
-    "exec": "prac"
+    "exec": "prac",
+    "server": true
    },
-   "score": "self",
-   "min_shots": 0
+   "score": "log",
+   "min_shots": 0,
+   "console_score": "self"
   },
   {
    "id": "peeks",

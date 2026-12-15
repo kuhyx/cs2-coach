@@ -1,5 +1,6 @@
-"""The xhair, strafe and spray server drills: registered, their key cfgs, their self-tests,
-the server before the workshop, and strafe's console fallback scored from the input log."""
+"""The xhair, strafe, spray, nades, dm and timings server drills: registered, their key cfgs,
+their self-tests, their drills.json entries, the server before the workshop, and the console
+fallbacks scored their own way (strafe from the input log, dm from GSI kills, timings typed)."""
 from __future__ import annotations
 
 import json
@@ -8,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from coach import launch, peekserver, serverdrills, spraydrill, strafedrill, xhairreplay
+from coach import dmdrill, gui_data, launch, nadedrill, peekserver, serverdrills, spraydrill, strafedrill, timingsdrill, xhairreplay
 from coach import practice as P
 from tests.test_xhairreplay import duel
 
@@ -38,6 +39,37 @@ class RegisteredTest(unittest.TestCase):
             xhairreplay.write(MATCHES, Path(tmp))
             self.assertEqual(xhairreplay.session("de_dust2", Path(tmp), laps=1)["laps"], 1)
             self.assertEqual(xhairreplay.session("de_dust2", Path(tmp))["laps"], 0)
+
+
+NEW = {"nades": (nadedrill, "NadeDrill", "nade"), "dm": (dmdrill, "DmDrill", "dm"),
+       "timings": (timingsdrill, "TimingsDrill", "timing")}
+
+
+class NewDrillsTest(unittest.TestCase):
+    def test_registered_with_keys_and_the_modules_selftest(self) -> None:
+        for drill, (mod, plugin, prefix) in NEW.items():
+            sd = serverdrills.get(drill)
+            assert sd is not None and sd.selftest is not None
+            self.assertEqual((sd.plugin, sd.client_cfg, sd.selftest.map), (plugin, mod.CLIENT_CFG, "de_dust2"))
+            self.assertEqual((sd.maps, sd.session, sd.score), (mod.maps, mod.session, mod.score))
+            self.assertEqual((sd.selftest.stage, sd.selftest.checks), (mod.test_stage, mod.test_checks))
+            cfg = mod.client_cfg()
+            self.assertIn(f'bind "F6" "css_{prefix}_again"', cfg)
+            self.assertIn(f'bind "F7" "css_{prefix}_next"', cfg)
+        self.assertIn('bind "F8" "css_nade_show"', nadedrill.client_cfg())
+
+    def test_every_server_drill_in_drills_json_scores_from_its_plugin(self) -> None:
+        plan = {d["id"]: d for d in json.loads(gui_data.DRILLS.read_text())["drills"]}
+        for drill, sd in serverdrills.DRILLS.items():
+            d = plan[drill]
+            self.assertTrue(d["launch"]["server"], drill)
+            self.assertEqual(d["score"], "log", drill)
+            self.assertIn(d["metric"], sd.score([]), drill)
+            self.assertIn("de_dust2", d["launch"]["maps"], drill)
+        # the console fallbacks stay: Deathmatch mode, the prac cfg; scored as before
+        self.assertEqual((plan["dm"]["launch"]["mode"], plan["dm"]["console_score"]), ("deathmatch", "kills_10min"))
+        self.assertEqual((plan["timings"]["launch"]["exec"], plan["timings"]["console_score"]), ("prac", "self"))
+        self.assertEqual((plan["nades"]["launch"]["exec"], plan["nades"].get("console_score")), ("prac", None))
 
 
 class StageTest(unittest.TestCase):
@@ -109,6 +141,32 @@ class StrafeFallbackTest(unittest.TestCase):
             ev = P.evidence(a, now=2000.0)
         self.assertEqual((ev["score"], seen, ev["ask_score"]), (12.0, ["input"], False))
         g.assert_not_called()
+
+
+class NewFallbackTest(unittest.TestCase):
+    def evidence(self, d: dict, server: str | None) -> tuple[dict, list[str]]:
+        a = {"drill": d["id"], "started": 1000.0, "server": server}
+        seen: list[str] = []
+        with mock.patch.object(P, "_drill", return_value=d), mock.patch.object(P, "_samples", return_value=[]), \
+                mock.patch.object(P, "_input_logs", return_value=[]), \
+                mock.patch.object(P, "_score", lambda dd, *a: seen.append(dd["score"]) or 21.0), \
+                mock.patch.object(serverdrills, "rows", return_value=[]), \
+                mock.patch.object(P.cs2ctl, "cs2_running", return_value=False):
+            return P.evidence(a, now=2000.0), seen
+
+    def test_console_dm_counts_gsi_kills_and_console_timings_is_typed(self) -> None:
+        dm = {"id": "dm", "score": "log", "console_score": "kills_10min", "metric": "kills_10min", "minutes": 10}
+        ev, seen = self.evidence(dm, None)
+        self.assertEqual((ev["score"], seen, ev["ask_score"]), (21.0, ["kills_10min"], False))
+        tm = {"id": "timings", "score": "log", "console_score": "self", "metric": "timings_recalled", "minutes": 15}
+        ev, seen = self.evidence(tm, None)
+        self.assertEqual((seen, ev["ask_score"]), (["self"], True))
+
+    def test_on_the_server_both_score_from_the_plugin(self) -> None:
+        for d in ({"id": "dm", "score": "log", "console_score": "kills_10min", "metric": "kills_10min", "minutes": 10},
+                  {"id": "timings", "score": "log", "console_score": "self", "metric": "timings_recalled", "minutes": 15}):
+            ev, seen = self.evidence(d, "s1")
+            self.assertEqual((seen, ev["score"], ev["log_lines"], ev["ask_score"]), ([], None, 0, True))
 
 
 if __name__ == "__main__":

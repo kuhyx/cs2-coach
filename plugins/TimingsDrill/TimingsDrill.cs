@@ -1,0 +1,173 @@
+// TimingsDrill: from your spawn to where you die, as fast as the route allows, on a local server.
+//
+// The coach writes csgo/timingsdrill/session.json (coach.timingsdrill: routes, per_route,
+// laps, countdown). Each run: you stand frozen at the spawn pose of the round the route
+// came from, with the knife; a 3-2-1 countdown, then go. The clock stops when the game puts
+// you in the route's place (your pawn's LastPlaceName) or you are within the radius of
+// where you entered it in the match. On pace: at most par_s + tol_s (par: the route at
+// 250 u/s). Self-test: the bot playing you is moved along the route's path (DrillCore's
+// Path16), which arrives at par.
+//
+// One JSON line per run in csgo/timingsdrill/results.jsonl; coach.timingsdrill scores it
+// (routes on pace). F6 (css_timing_again) runs it again, F7 (css_timing_next) skips the route.
+using CounterStrikeSharp.API;
+using CounterStrikeSharp.API.Core;
+using CounterStrikeSharp.API.Modules.Timers;
+using CounterStrikeSharp.API.Modules.Utils;
+using DrillCore;
+
+namespace TimingsDrill;
+
+public sealed class TimingsDrill : BasePlugin
+{
+    public override string ModuleName => "TimingsDrill";
+    public override string ModuleVersion => "1.0.0";
+    public override string ModuleAuthor => "cs2-coach";
+    public override string ModuleDescription => "Your routes from spawn, timed against the fastest walk";
+
+    const float PauseS = 3f;
+
+    enum Phase { Idle, Count, Run, Pause, Done }
+
+    Drill<Session> _d = null!;
+    Tally? _tally;
+    Phase _phase = Phase.Idle;
+    float _countStart, _runStart;
+    bool _pendingStart;
+
+    public override void Load(bool hotReload)
+    {
+        _d = new Drill<Session>(this)
+        {
+            DrillCommands = new[] { "bot_kick", "bot_quota 0", "bot_quota_mode normal", "bot_chatter off", "bot_stop 1" },
+            TestBots = new[] { "bot_add_ct" },
+            NoSession = "TimingsDrill: no timings session for this map (start the drill from the coach)",
+            OnSession = _ =>
+            {
+                _tally = _d.Session is { } s ? new Tally(s.Routes.Count, s.PerRoute) : null;
+                _phase = Phase.Idle;
+            },
+            Begin = StartRep,
+            HudBody = HudBody,
+        };
+        RegisterListener<Listeners.OnTick>(OnTick);
+        AddCommand("css_timing_again", "TimingsDrill: this run again", (p, _) => Restart(skip: false));
+        AddCommand("css_timing_next", "TimingsDrill: next route", (p, _) => Restart(skip: true));
+        _d.Load(hotReload);
+    }
+
+    Route? Current => _d.Session is { Routes.Count: > 0 } s && _tally != null ? s.Routes[_tally.Current] : null;
+
+    void StartRep()
+    {
+        _pendingStart = false;
+        if (_phase == Phase.Done || Current is not { } r) return;
+        var me = _d.Me();
+        _d.Trace($"start run: route {_tally!.Current + 1} run {_tally.Run + 1}, me {me?.PlayerName}/{me?.Team}");
+        if (me == null) return;
+        if (me.Team != CsTeam.CounterTerrorist) me.ChangeTeam(CsTeam.CounterTerrorist);
+        if (!me.PawnIsAlive)
+        {
+            me.Respawn();
+            Later(0.3f);
+            return;
+        }
+        me.RemoveWeapons();
+        me.GiveNamedItem("weapon_knife");   // 250 u/s: par's speed
+        Game.Place(me, r.Start);
+        Game.Freeze(me, true);
+        _countStart = Server.CurrentTime;
+        _d.Started ??= DrillKit.Now();
+        _phase = Phase.Count;
+    }
+
+    void Later(float s)
+    {
+        if (_pendingStart) return;
+        _pendingStart = true;
+        AddTimer(s, StartRep, TimerFlags.STOP_ON_MAPCHANGE);
+    }
+
+    float CountLeft => (_d.Session?.Countdown ?? 3) - (Server.CurrentTime - _countStart);
+
+    void OnTick()
+    {
+        if (_phase is not (Phase.Count or Phase.Run) || Current is not { } r || _d.Me() is not { } me) return;
+        var now = Server.CurrentTime;
+        if (_phase == Phase.Count)
+        {
+            if (CountLeft > 0) return;
+            Game.Freeze(me, false);
+            _runStart = now;
+            _phase = Phase.Run;
+            _d.Flash("GO", 1f);
+            _d.Trace("go");
+            return;
+        }
+        var t = now - _runStart;
+        if (_d.Test) Game.Move(me, Path16.At(r.Path, t));
+        var pawn = me.PlayerPawn.Value;
+        if (pawn?.AbsOrigin is { } o && r.Arrived(pawn.LastPlaceName, o.X, o.Y, o.Z))
+        {
+            _d.Trace($"arrived: place {pawn.LastPlaceName}, at {o.X:0},{o.Y:0},{o.Z:0}");
+            EndRun(t, timeout: false);
+        }
+        else if (t > r.MaxS) EndRun(t, timeout: true);
+    }
+
+    void EndRun(float secs, bool timeout)
+    {
+        if (_d.Session is not { } session || _tally == null || Current is not { } r) return;
+        var ok = !timeout && r.OnPace(secs);
+        var result = timeout ? "timeout" : ok ? "on pace" : "slow";
+        _d.Row(new Dictionary<string, object?>
+        {
+            ["route"] = _tally.Current + 1, ["label"] = r.Label, ["place"] = r.Place, ["secs"] = Math.Round(secs, 2),
+            ["par_s"] = r.ParS, ["tol_s"] = r.TolS, ["match_s"] = r.MatchS, ["ok"] = ok, ["result"] = result,
+        });
+        _tally.Record(ok);
+        _d.Trace($"run end: {result} in {secs:0.00}s (par {r.ParS}s)");
+        _d.Flash(timeout ? "Time out" : $"{secs:0.00}s · par {r.ParS:0.0}s · {(ok ? "ON PACE" : $"{secs - r.ParS:0.0}s slow")}", PauseS);
+        if (_d.TimeUp() || _tally.Done(session.Laps))
+        {
+            Finish(_d.TimeUp() ? "timeup" : "complete");
+            return;
+        }
+        _phase = Phase.Pause;
+        Later(PauseS);
+    }
+
+    void Restart(bool skip)
+    {
+        if (_phase is Phase.Done or Phase.Idle || _tally == null || _d.Session is not { } session) return;
+        if (skip) _tally.Skip();
+        if (_tally.Done(session.Laps))
+        {
+            Finish("complete");
+            return;
+        }
+        _phase = Phase.Pause;
+        Later(0.2f);
+    }
+
+    void Finish(string why)
+    {
+        _phase = Phase.Done;
+        if (_d.Me() is { } me) Game.Freeze(me, false);
+        if (_d.Session is not { } s || _tally == null) return;
+        _d.Row(new Dictionary<string, object?> { ["event"] = why, ["runs"] = _tally.Runs, ["routes"] = s.Routes.Count });
+    }
+
+    string HudBody()
+    {
+        if (_tally == null || Current is not { } r) return "TimingsDrill: no routes on this map yet";
+        if (_phase == Phase.Done) return $"Session over · {_tally.Footer(0)}";
+        var now = _phase switch
+        {
+            Phase.Count => $"{Math.Max(1, (int)MathF.Ceiling(CountLeft))}...",
+            Phase.Run => $"{Server.CurrentTime - _runStart:0.0}s → {r.Place}",
+            _ => "",
+        };
+        return _tally.Line(r) + "\n" + now + "\n" + _tally.Footer(_d.SecondsLeft());
+    }
+}
