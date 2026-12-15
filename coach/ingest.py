@@ -118,7 +118,9 @@ def main() -> None:
     INPUT_REPORTS.mkdir(parents=True, exist_ok=True)
     for log in sorted(INPUTS.glob("*.csv.gz")) if INPUTS.exists() else []:
         out = INPUT_REPORTS / (log.name.removesuffix(".csv.gz") + ".json")
-        if not out.exists():
+        # Again once the log grew past its report: a run while CS2 still wrote it saw 0 shots
+        # (the 21:04 log of two matches, 2026-12-15).
+        if not out.exists() or out.stat().st_mtime < log.stat().st_mtime:
             out.write_text(json.dumps(inputs.analyze_log(log), indent=1))
             print("analyzed input log", log.name)
     review.main()  # the practice review, after every CS2 session (prints its path)

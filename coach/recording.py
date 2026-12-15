@@ -1,7 +1,7 @@
 """Every practice session on record, to watch back: a screen video and a CS2 demo.
 
 Video: scripts/record_match.sh through cs2-coach-video.service (coach.video), the CS2
-monitor into ~/Videos/cs2/<time>_<drill>.mkv, from the session's start to its end.
+monitor into <XDG videos>/cs2/<time>_<drill>.mkv, from the session's start to its end.
 Demo (server drills): GOTV on our drill server (coach.peekserver runs it with tv_enable 1)
 records the session: the drill plugin (DrillCore Drill.Record) runs `tv_record
 cs2coach_<plugin>_<time>` with the session's settings and `tv_stoprecord` when the drill

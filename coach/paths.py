@@ -44,6 +44,19 @@ def cs2_dir() -> Path | None:
     return None
 
 
+def videos_dir() -> Path:
+    """Session videos: <XDG videos folder>/cs2. home-tidy sweeps any other ~ entry to ~/inbox
+    (~/Videos went there mid-match on 2026-12-15), so not a fixed ~/Videos."""
+    home = Path.home()
+    base = home / "Videos"
+    f = home / ".config" / "user-dirs.dirs"
+    if f.exists():
+        m = re.search(r'^XDG_VIDEOS_DIR="([^"]+)"', f.read_text(errors="replace"), re.M)
+        if m:
+            base = Path(m.group(1).replace("$HOME", str(home)))
+    return base / "cs2"
+
+
 def steamid64() -> str | None:
     """SteamID64 of the most recent Steam login (from loginusers.vdf)."""
     root = steam_root()

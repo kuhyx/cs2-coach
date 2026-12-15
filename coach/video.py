@@ -1,6 +1,6 @@
 """Match video: ▶ Premier match starts cs2-coach-video.service, the session's end stops it.
 
-The unit runs scripts/record_match.sh (CS2's monitor, 1080p30, ~/Videos/cs2/).
+The unit runs scripts/record_match.sh (CS2's monitor, 1080p30, <XDG videos>/cs2/).
 """
 from __future__ import annotations
 

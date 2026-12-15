@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Video of a practice session: the CS2 monitor at 1080p30 into ~/Videos/cs2/<time>_<drill>.mkv
+# Video of a practice session: the CS2 monitor at 1080p30 into <XDG videos>/cs2/<time>_<drill>.mkv
+# (~/media/videos here: home-tidy sweeps a ~/Videos to ~/inbox; coach.paths.videos_dir)
 # (the drill from the coach's data/active.json; "match" for a Premier match).
 # CPU x264 (the open NVK driver has no NVENC); the unit runs it at nice 19 and the
 # shield keeps it off CS2's cores. mkv stays playable if it is cut off. Ends when
 # CS2 exits or the unit is stopped (the coach stops it when the match session ends).
 set -euo pipefail
-out_dir="$HOME/Videos/cs2"
+out_dir="$(xdg-user-dir VIDEOS 2>/dev/null || echo "$HOME/Videos")/cs2"
 mkdir -p "$out_dir"
 # The coach often starts this before CS2 is up (it launches CS2 for the drill): wait for it,
 # else the loop below saw no CS2, stopped at once and no video was left (kuhy, 2026-12-15).

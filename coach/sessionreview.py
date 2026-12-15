@@ -21,12 +21,12 @@ from pathlib import Path
 
 from coach import history, inputs, peekserver, recording, video
 from coach.inputrec import INPUTS
-from coach.paths import ROOT
+from coach.paths import ROOT, videos_dir
 
 REVIEWS = ROOT / "data" / "reviews"
 DECISIONS = ROOT / "data" / "suggestions.json"
 QUEUE = ROOT / "data" / "implement_queue.md"
-VIDEOS = Path.home() / "Videos" / "cs2"
+VIDEOS = videos_dir()
 DRILLS = ROOT / "drills" / "drills.json"
 CLAUDE = Path.home() / ".local" / "bin" / "claude"
 MIN_S = 60          # a shorter session gets no review
