@@ -1,0 +1,213 @@
+"""Live end-to-end test of the replayed peek drill with the real CS2 client and a mock coach.
+
+    uv run python tools/peekserver/e2e_client.py [--minutes 3] [--spots 2]
+
+Like e2e.py, the coach's state (active session, tracker, ledger, key, server mark)
+lives in a temp dir: the run gives the lock no minutes and kuhy's records never
+see it. Unlike e2e.py there is no test bot: the coach's real launcher starts CS2
+(or joins a running one) to the local server, and a stand-in player fires into
+CS2's window once the first rep is over (before that a click could land in the
+main menu). The replayed killer ends the reps; time's up ends the session.
+
+The input recorder is stopped for the run (its log would count as kuhy's play);
+it starts again after. CS2 is closed again at the end.
+
+Refuses when CS2 already runs (kuhy may be playing), when the CS2 lock is up (its
+input grab eats every click), or while a drill session runs. Desktop input:
+only while kuhy is away (his permission, 2026-12-15).
+Exit 0 when every check passed; each check is printed.
+"""
+from __future__ import annotations
+
+import argparse
+import functools
+import hashlib
+import importlib.util
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from contextlib import ExitStack
+from pathlib import Path
+from unittest import mock
+
+HERE = Path(__file__).resolve().parent
+_SPEC = importlib.util.spec_from_file_location("peekserver_e2e", HERE / "e2e.py")
+E2E = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(E2E)  # puts the repo root on sys.path
+
+from coach import cs2ctl, launch, ledger, peekreplay, peekserver
+from coach import practice as P
+
+GUARD_UNIT = "cs2-guard.service"
+INPUTREC_UNIT = "cs2-coach-inputrec.service"
+FIRE_S = 2.0
+SHOTS = Path(tempfile.gettempdir()) / "cs2coach-e2e-client"
+REAL_RUNNING = cs2ctl.cs2_running  # e2e.sandbox fakes it; the real launcher needs the truth
+REAL_WRITE = peekreplay.write_session  # e2e.sandbox makes it a test session (bot as me)
+
+
+def _unit_active(unit: str) -> bool:
+    return subprocess.run(["systemctl", "--user", "is-active", "--quiet", unit], check=False).returncode == 0
+
+
+def _unit(action: str, unit: str) -> None:
+    subprocess.run(["systemctl", "--user", action, unit], check=False, capture_output=True)
+
+
+def refusal() -> str | None:
+    """Why the run must not start now, or None."""
+    if REAL_RUNNING():
+        return "CS2 is running (kuhy may be playing): not now"
+    if _unit_active(GUARD_UNIT):
+        return "the CS2 lock is up (its input grab eats every click): not now"
+    if P.ACTIVE.exists():
+        return "a drill session is running (data/active.json): not now"
+    return None
+
+
+def digest(path: Path) -> str:
+    try:
+        return hashlib.sha1(path.read_bytes()).hexdigest()
+    except OSError:
+        return "missing"
+
+
+def screenshot(name: str) -> None:
+    SHOTS.mkdir(exist_ok=True)
+    subprocess.run(["import", "-window", "root", str(SHOTS / f"{name}.png")], check=False, capture_output=True)
+
+
+def fire(wid: str) -> None:
+    """One left click into CS2's window (it gets the focus first)."""
+    subprocess.run(["xdotool", "windowactivate", "--sync", wid, "click", "1"], check=False, capture_output=True,
+                   timeout=10)
+
+
+class StandIn(threading.Thread):
+    """The player: once a rep has ended (so CS2 is on the server), fires every FIRE_S
+    seconds until the plugin's last line (complete or time's up) or stop()."""
+
+    def __init__(self, sid: str) -> None:
+        super().__init__(daemon=True)
+        self.sid, self.done, self.shots = sid, threading.Event(), 0
+
+    def stop(self) -> None:
+        self.done.set()
+
+    def run(self) -> None:
+        while not self.done.wait(FIRE_S):
+            rs = peekreplay.rows(self.sid)
+            if any("event" in r for r in rs):
+                return
+            wid = cs2ctl.cs2_window()
+            if wid and any("result" in r for r in rs):
+                if not self.shots:
+                    screenshot("first-rep")
+                fire(wid)
+                self.shots += 1
+
+
+def sandbox(stack: ExitStack, tmp: Path, spots: list[dict], minutes: float) -> None:
+    """e2e.py's sandbox with the real parts put back: a normal (not test) session,
+    the real launcher, the real `is CS2 running`."""
+    E2E.sandbox(stack, tmp, spots, minutes)
+    write = functools.partial(REAL_WRITE, wins_needed=1, folder=tmp / "peeks")
+    for target, name, value in [(peekreplay, "write_session", write), (P, "_launch", launch.launch),
+                                (cs2ctl, "cs2_running", REAL_RUNNING)]:
+        stack.enter_context(mock.patch.object(target, name, value))
+
+
+def play(timeout: float, say=print) -> tuple[dict | None, int]:
+    """Start the drill; feed GSI and tick the coach while the stand-in plays. (session, shots)"""
+    a = P.start("peeks")
+    say(f"session {a['server']} started on {a['map']} ({a['how']})")
+    if not a["server"]:
+        return a, 0
+    player = StandIn(a["server"])
+    player.start()
+    end, seen = time.time() + timeout, 0
+    try:
+        while time.time() < end and P.ACTIVE.exists():
+            P.on_gsi(E2E.gsi_post(a["map"]))
+            P.tick()
+            rs = peekreplay.rows(a["server"])
+            for r in rs[seen:]:
+                say("  " + json.dumps({k: r.get(k) for k in ("spot", "label", "result", "head_first", "engage",
+                                                              "secs", "event", "cleared") if r.get(k) is not None}))
+            seen = len(rs)
+            time.sleep(E2E.TICK_S)
+    finally:
+        player.stop()
+    screenshot("end")
+    return a, player.shots
+
+
+def checks(a: dict, tmp: Path, ended: bool, stopped: bool, shots: int, real_before: str, real_after: str,
+           closed: bool) -> list[tuple[str, bool]]:
+    rs = peekreplay.rows(a["server"]) if a.get("server") else []
+    reps = [r for r in rs if "result" in r]
+    tracker = json.loads((tmp / "tracker.json").read_text()) if (tmp / "tracker.json").exists() else {}
+    logged = [s for s in tracker.get("sessions", []) if s.get("drill") == "peeks" and s.get("date") == a.get("date")]
+    return [
+        ("the server came up and the plugin loaded the session", bool(a.get("server"))),
+        ("CS2 joined: the replayed killer fought the player (rep results)", bool(reps)),
+        ("the stand-in player fired in game", shots > 0),
+        ("the session ended on the plugin's word (complete or time's up)", any("event" in r for r in rs)),
+        ("the mock coach logged the session", bool(logged)),
+        ("the real ledger is untouched (no minutes for the lock)", real_before == real_after),
+        ("the session ended (no active session left)", ended),
+        ("the coach stopped the server", stopped),
+        ("CS2 was closed again", closed),
+    ]
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--spots", type=int, default=2)
+    ap.add_argument("--minutes", type=float, default=3)
+    args = ap.parse_args(argv)
+    if (why := refusal()):
+        print(why)
+        return 2
+    if subprocess.run([str(peekserver.INSTALL), "--plugin"], check=False).returncode != 0:
+        print("plugin build failed")
+        return 1
+    spots = E2E.pick(json.loads(peekreplay.replay_file(E2E.MAP).read_text()), args.spots)
+    tmp = Path(tempfile.mkdtemp(prefix="cs2coach-e2e-client-"))
+    real_ledger = ledger.LEDGER
+    before = digest(real_ledger)
+    recorder = _unit_active(INPUTREC_UNIT)
+    a: dict | None = None
+    shots = 0
+    try:
+        if recorder:
+            _unit("stop", INPUTREC_UNIT)
+        with ExitStack() as stack:
+            sandbox(stack, tmp, spots, args.minutes)
+            ended = stopped = False
+            try:
+                a, shots = play(args.minutes * 60 + 300)
+                ended, stopped = not P.ACTIVE.exists(), not peekserver.running()
+            finally:
+                if P.ACTIVE.exists():
+                    P.abort()
+                peekserver.stop(force=True)
+            closed = cs2ctl.quit_cs2()
+            results = checks(a or {}, tmp, ended, stopped, shots, before, digest(real_ledger), closed)
+    finally:
+        if recorder:
+            _unit("start", INPUTREC_UNIT)
+        E2E.cleanup((a or {}).get("server"))
+        shutil.rmtree(tmp, ignore_errors=True)
+    for name, ok in results:
+        print(("PASS " if ok else "FAIL ") + name)
+    print(f"screenshots: {SHOTS}")
+    return 0 if all(ok for _, ok in results) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

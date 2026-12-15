@@ -55,19 +55,24 @@ class CfgDirTest(unittest.TestCase):
 
 
 class WindowTest(unittest.TestCase):
-    def window(self, pid: str | None, found: dict[str, str]) -> tuple[str | None, list]:
+    def window(self, pid: str | None, found: dict[str, str], visible: bool = True) -> tuple[str | None, list]:
         calls: list = []
 
         def run(args, **_k):
             calls.append(args)
             return done(stdout=found.get(args[-1], ""))
         with mock.patch.object(cs2ctl, "_cs2_pid", lambda: pid), mock.patch.object(cs2ctl.subprocess, "run", run):
-            return cs2ctl.cs2_window(), calls
+            return cs2ctl.cs2_window(visible), calls
 
     def test_window_of_the_cs2_process_wins(self) -> None:
         win, calls = self.window("777", {"777": "10\n11\n"})
         self.assertEqual(win, "11")
         self.assertEqual(calls, [["xdotool", "search", "--onlyvisible", "--pid", "777"]])
+
+    def test_hidden_on_another_workspace_still_found_when_asked(self) -> None:
+        win, calls = self.window("777", {"777": "12\n"}, visible=False)
+        self.assertEqual(win, "12")
+        self.assertEqual(calls, [["xdotool", "search", "--pid", "777"]])  # no --onlyvisible
 
     def test_no_process_falls_back_to_the_exact_class(self) -> None:
         win, calls = self.window(None, {"^cs2$": "42\n"})

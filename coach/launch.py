@@ -104,10 +104,11 @@ def _steam_url(url: str) -> None:
 
 
 def _connect_when_up(url: str, timeout: float = 240.0) -> None:
-    """Once CS2's window is up (and a little later, for the main menu), join via Steam."""
+    """Once CS2's window is up (and a little later, for the main menu), join via Steam. Shown
+    or not: i3 opens CS2 on its own workspace, and the join must not wait for kuhy to look."""
     end = time.time() + timeout
     while time.time() < end:
-        if cs2ctl.cs2_window():
+        if cs2ctl.cs2_window(visible=False):
             time.sleep(CONNECT_DELAY)
             _steam_url(url)
             return

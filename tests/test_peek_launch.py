@@ -68,9 +68,10 @@ class LaunchRunningTest(unittest.TestCase):
         clock = iter([0.0, 0.0, 100.0, 300.0])
         with mock.patch.object(launch.time, "time", lambda: next(clock)), \
                 mock.patch.object(launch.time, "sleep") as sleep, \
-                mock.patch.object(launch.cs2ctl, "cs2_window", return_value=None), \
+                mock.patch.object(launch.cs2ctl, "cs2_window", return_value=None) as win, \
                 mock.patch.object(launch, "_steam_url") as url:
             launch._connect_when_up("steam://connect/x")
+        win.assert_called_with(visible=False)  # a CS2 on a workspace not shown counts
         self.assertEqual([c[0][0] for c in sleep.call_args_list], [2, 2])
         url.assert_not_called()
 

@@ -64,13 +64,14 @@ def switch_map(cmd: str) -> bool:
     return done.returncode == 0
 
 
-def cs2_window() -> str | None:
-    """X window id of CS2's game window (exact class "cs2", not "cs2-coach"), or None."""
+def cs2_window(visible: bool = True) -> str | None:
+    """X window id of CS2's game window (exact class "cs2", not "cs2-coach"), or None.
+    `visible=False` also finds it on a workspace not shown (i3 puts CS2 on its own)."""
     for args in (["--pid", _cs2_pid()] if _cs2_pid() else [], ["--classname", "^cs2$"]):
         if not args:
             continue
         try:
-            out = subprocess.run(["xdotool", "search", "--onlyvisible", *args],
+            out = subprocess.run(["xdotool", "search", *(["--onlyvisible"] if visible else []), *args],
                                  check=False, capture_output=True, text=True, timeout=5).stdout.split()
         except (OSError, subprocess.TimeoutExpired):
             return None
