@@ -259,8 +259,11 @@ class MainTest(TempTest):
         def play(drill: str, timeout: float) -> dict:
             self.assertEqual((drill, timeout), ("peeks", 2 * 60 + 60))
             P.ACTIVE.write_text("{}")  # the session never ended (P.ACTIVE is the sandbox's here)
+            demo.write_bytes(b"demo")
             return {"server": "sid", "date": "2026-12-15", "map": "de_dust2"}
+        demo = self.tmp / "cs2test_peekreplay_1.dem"
         with mock.patch.object(E2E, "play", play), mock.patch.object(P, "abort") as abort, \
+                mock.patch.object(recording, "_csgo", return_value=self.tmp), \
                 mock.patch.object(peekserver, "stop") as stop, \
                 mock.patch.object(serverdrills, "rows", return_value=[]):
             rc, out = self.main("--minutes", "2")
@@ -270,6 +273,8 @@ class MainTest(TempTest):
         self.assertIn("FAIL the session ended (no active session left)", out)
         self.assertIn("PASS the coach stopped the server", out)
         self.assertFalse(self.box.exists())  # the temp dir is removed
+        self.assertIn("FAIL GOTV recorded the session's demo", out)  # 4 bytes: a header at most
+        self.assertFalse(demo.exists())  # and the test demo
 
     def test_all_checks_pass_keep_the_temp_dir(self) -> None:
         csgo = self.tmp / "csgo"
@@ -287,7 +292,7 @@ class MainTest(TempTest):
         abort.assert_not_called()
         self.assertEqual(checks.call_args[0][0], "peeks")
         self.assertEqual(checks.call_args[0][3:], (True, True, [demo]))
-        self.assertFalse(demo.exists())  # the test demo is deleted
+        self.assertTrue(demo.exists())  # --keep: the test demo too
         spots = json.loads((self.box / "peeks" / f"replay_{peekreplay.TEST_MAP}.json").read_text())
         self.assertEqual([s["me"]["weapon"] for s in spots], ["weapon_ak47"])  # --spots 1: the rifle
 

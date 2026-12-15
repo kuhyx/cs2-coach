@@ -196,7 +196,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--drill", default=DRILL, choices=[k for k, v in serverdrills.DRILLS.items() if v.selftest])
     ap.add_argument("--spots", type=int, default=2, help="how much test data the drill stages (peeks: spots)")
     ap.add_argument("--minutes", type=float, default=8)
-    ap.add_argument("--keep", action="store_true", help="keep the temp dir")
+    ap.add_argument("--keep", action="store_true", help="keep the temp dir and the test demo")
     args = ap.parse_args(argv)
     if (why := refusal(args.minutes * 60 + 120)):
         print(why)
@@ -221,7 +221,7 @@ def main(argv: list[str] | None = None) -> int:
                 peekserver.stop(force=True)
             demos = own_demos(since)
             results = checks(args.drill, a or {}, tmp, ended, stopped, demos)
-            for f in demos:
+            for f in demos if not args.keep else []:
                 f.unlink(missing_ok=True)
     finally:
         cleanup(args.drill, (a or {}).get("server"))
