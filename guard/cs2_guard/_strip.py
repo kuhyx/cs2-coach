@@ -5,7 +5,8 @@ The lock is down while a session runs. A worker thread asks the coach for the
 live session and xdotool for the focused window every ``PLAY_POLL_S``; the Tk
 loop judges each answer (``_play.judge``). The strip (``gatelock.corner_strip``)
 shows only while the game is not in front (loading, menus, alt-tabbed, typing
-the result), so it never sits over the kill feed mid-round.
+the result), and only on an output CS2 does not cover (``strip_rect``): CS2
+stays on top of everything, the strip goes to the other monitor or nowhere.
 
 ``run_setup`` is the short release for a desktop fix the coach asked for.
 """
@@ -21,7 +22,7 @@ import tkinter as tk
 from typing import TYPE_CHECKING, Final
 
 from gatelock import LockConfig, enumerate_outputs
-from gatelock.corner_strip import StripContent, build_corner_strip, corner_rect
+from gatelock.corner_strip import StripContent, build_corner_strip
 
 from cs2_guard import _coach, _focus
 from cs2_guard._constants import NO_CS2_GRACE_S, PLAY_POLL_S, SETUP_GRACE_S
@@ -29,7 +30,10 @@ from cs2_guard._play import Back, Watch, judge
 from cs2_guard._verdict import decide
 
 if TYPE_CHECKING:
+    from gatelock import OutputRect, OutputScan
     from gatelock.corner_strip import CornerStrip
+
+    from cs2_guard._focus import Rect
 
 _logger: Final = logging.getLogger(__name__)
 _TICK_MS: Final = 500
@@ -43,6 +47,7 @@ class _State:
     back: Back = Back.PLAY
     live: dict[str, object] | None = None
     focused: bool | None = None
+    cs2_rect: Rect | None = None  # written by the worker, read by the Tk loop
     lost_since: float | None = None
     answers: queue.Queue[tuple[object, bool | None]] = field(default_factory=queue.Queue)
     stop: threading.Event = field(default_factory=threading.Event)
@@ -55,6 +60,7 @@ def _ask(state: _State) -> None:
         except _coach.CoachError:
             _logger.warning("the coach did not answer", exc_info=True)
             live = _LOST
+        state.cs2_rect = _focus.cs2_rect()
         state.answers.put((live, _focus.cs2_focused()))
         state.stop.wait(PLAY_POLL_S)
 
@@ -90,25 +96,47 @@ def visible(state: _State) -> bool:
     return not on_game or live.get("stage") == "score"
 
 
+def _overlaps(rect: OutputRect, cs2: Rect) -> bool:
+    x, y, w, h = cs2
+    return (rect.x < x + w and x < rect.x + rect.width
+            and rect.y < y + h and y < rect.y + rect.height)
+
+
+def strip_rect(scan: OutputScan, cs2: Rect | None) -> OutputRect | None:
+    """The output for the strip: one CS2 does not cover, secondary first.
+
+    CS2 opens on the primary output, so a secondary one is taken even before
+    its window is up. None when every live output shows CS2: the game stays on
+    top and the strip waits.
+    """
+    live = sorted(scan.live, key=lambda output: output.primary)
+    for output in live:
+        if output.rect is not None and (cs2 is None or not _overlaps(output.rect, cs2)):
+            return output.rect
+    return None
+
+
 class _Strip:
-    """Builds the strip on demand and tears it down when hidden."""
+    """Builds the strip on demand, moves it off CS2, tears it down when hidden."""
 
     def __init__(self, root: tk.Tk) -> None:
         self._root = root
         self._strip: CornerStrip | None = None
+        self._rect: OutputRect | None = None
 
-    def show(self, text: StripContent | None) -> None:
+    def show(self, text: StripContent | None, cs2: Rect | None = None) -> None:
+        rect = None if text is None else strip_rect(enumerate_outputs(self._root), cs2)
+        if self._strip is not None and (rect != self._rect or self._strip.closed):
+            self._strip.destroy()
+            self._strip = None
+        self._rect = rect
         if text is None:
-            if self._strip is not None:
-                self._strip.destroy()
-                self._strip = None
             return
-        if self._strip is not None and not self._strip.closed:
-            self._strip.show(text)
-            return
-        rect = corner_rect(enumerate_outputs(self._root))
         if rect is None:
-            _logger.warning("no live output for the strip")
+            _logger.info("no output free of CS2 for the strip")
+            return
+        if self._strip is not None:
+            self._strip.show(text)
             return
         self._strip = build_corner_strip(self._root, LockConfig(), text, rect=rect)
 
@@ -146,7 +174,7 @@ def run_play(drill: str, names: dict[str, str]) -> tuple[Back, str]:
                     state.back = Back.DONE
                 if state.back is Back.PLAY:
                     shown = content(state, verdict.minutes, verdict.quota)
-                    strip.show(shown if visible(state) else None)
+                    strip.show(shown if visible(state) else None, state.cs2_rect)
         except queue.Empty:
             pass
         if state.back is Back.PLAY:
@@ -176,7 +204,10 @@ def run_setup(message: str) -> None:
         if left <= 0:
             root.quit()
             return
-        strip.show(StripContent("CS2 · fix first", (message, f"The lock returns in {left // 60}:{left % 60:02d}")))
+        strip.show(
+            StripContent("CS2 · fix first", (message, f"The lock returns in {left // 60}:{left % 60:02d}")),
+            _focus.cs2_rect(),
+        )
         root.after(1000, tick)
 
     root.after(0, tick)

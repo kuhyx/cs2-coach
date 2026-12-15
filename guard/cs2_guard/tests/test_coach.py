@@ -144,3 +144,33 @@ def test_a_failed_xdotool_cannot_tell(xdotool: FakeRun) -> None:
 def test_a_silent_xdotool_cannot_tell(xdotool: FakeRun, exc: BaseException) -> None:
     xdotool.exc = exc
     assert _focus.cs2_focused() is None
+
+
+def test_no_xdotool_no_rect(monkeypatch) -> None:
+    monkeypatch.setattr(_focus, "shutil", SimpleNamespace(which=lambda _n: None))
+    assert _focus.cs2_rect() is None
+
+
+def test_the_cs2_window_rect(xdotool: FakeRun) -> None:
+    xdotool.answer.stdout = "WINDOW=4194917\nX=0\nY=-7\nWIDTH=3840\nHEIGHT=2160\nSCREEN=0\n"
+    assert _focus.cs2_rect() == (0, -7, 3840, 2160)
+    argv = xdotool.calls[0][0]
+    assert argv[1:4] == ["search", "--onlyvisible", "--class"]
+    assert argv[4] == "^(counter-strike 2|cs2|steam_app_730)$"  # not the coach's "cs2-coach"
+
+
+@pytest.mark.parametrize("out", ["", "X=0\nY=zero\nWIDTH=1\nHEIGHT=1\n", "X=0\n"])
+def test_a_garbled_geometry_is_no_rect(xdotool: FakeRun, out: str) -> None:
+    xdotool.answer.stdout = out
+    assert _focus.cs2_rect() is None
+
+
+def test_no_cs2_window_is_no_rect(xdotool: FakeRun) -> None:
+    xdotool.answer.returncode = 1
+    assert _focus.cs2_rect() is None
+
+
+@pytest.mark.parametrize("exc", [OSError("gone"), subprocess.TimeoutExpired("xdotool", 1)])
+def test_a_silent_xdotool_is_no_rect(xdotool: FakeRun, exc: BaseException) -> None:
+    xdotool.exc = exc
+    assert _focus.cs2_rect() is None
