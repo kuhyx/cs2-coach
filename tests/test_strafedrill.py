@@ -26,6 +26,14 @@ class SpotTest(unittest.TestCase):
         self.assertEqual(s["dist"], 1000)
         self.assertEqual(s["limit"], sd.limit("weapon_m4a1_silencer"))
         self.assertEqual(s["label"], "Long A vs Long Doors")
+        walk = s["killer_frames"]  # the killer's path in: -4.0 .. -1.0 s, times from its start
+        self.assertEqual((len(walk), walk[0][0], walk[-1][0]), (31, 0.0, 3.0))
+        self.assertEqual(walk[-1][1:4], s["killer"]["pos"])  # it ends where he stood at contact
+
+    def test_contact_at_the_trace_start_has_no_walk(self) -> None:
+        s = sd.spot(duel(shots=[-4.0]), "de_dust2")
+        assert s is not None
+        self.assertEqual(s["killer_frames"], [])
 
     def test_no_shots_contact_is_death(self) -> None:
         s = sd.spot(duel(shots=[]), "de_dust2")

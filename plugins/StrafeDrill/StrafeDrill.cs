@@ -3,8 +3,8 @@
 // The coach writes csgo/strafedrill/session.json (coach.strafedrill: map, spots, minutes).
 // Each rep: you stand where you stood when a killer opened fire on you in a match, with
 // your gun, facing where he stood. Strafe (A-D only: W/S moves nothing). At a random moment while you move, a
-// bot appears where the killer stood, with his gun, and fights back after the killer's
-// own reaction time. The plugin reads your speed at your first shot: above the gun's
+// bot with the killer's gun comes in along the killer's own path from the demo (StrafeDrill.Bot.cs)
+// to where he stood, and fights back after the killer's reaction time once he sees you. The plugin reads your speed at your first shot: above the gun's
 // accurate speed (coach.analyze rule) is a moving shot. The rep ends when one of you dies,
 // or at once (failed) when you fire any shot on the move, kill or no kill.
 //
@@ -18,7 +18,7 @@ using DrillCore;
 
 namespace StrafeDrill;
 
-public sealed class StrafeDrill : BasePlugin
+public sealed partial class StrafeDrill : BasePlugin
 {
     public override string ModuleName => "StrafeDrill";
     public override string ModuleVersion => "1.0.0";
@@ -41,10 +41,10 @@ public sealed class StrafeDrill : BasePlugin
     Tally? _tally;
     Phase _phase = Phase.Idle;
     float _repStart, _movedS, _lastTick;
-    float? _appearAt, _shownAt, _engageAt, _firstHitAt;
+    float? _appearAt, _shownAt, _seenAt, _engageAt, _firstHitAt;
     float? _speed;
     bool? _head;
-    bool _pendingStart, _missing, _warned;
+    bool _pendingStart, _missing, _warned, _arrived;
 
     public override void Load(bool hotReload)
     {
@@ -109,34 +109,13 @@ public sealed class StrafeDrill : BasePlugin
         Hide(bot);
         _repStart = _lastTick = Server.CurrentTime;
         _movedS = 0;
-        _appearAt = _shownAt = _engageAt = _firstHitAt = _speed = null;
+        _appearAt = _shownAt = _seenAt = _engageAt = _firstHitAt = _speed = null;
         _head = null;
         _missing = _warned = false;
         _d.Started ??= DrillKit.Now();
         _phase = Phase.Wait;
-        _d.Flash("Strafe (A-D). He comes out when you move.", 2f);
+        _d.Flash("Strafe (A-D). He comes in when you move.", 2f);
         AddTimer(0.1f, () => { if (me.IsValid) me.ExecuteClientCommandFromServer($"use {s.Me.Weapon}"); });
-    }
-
-    /// <summary>The bot waits out of sight, far below the spot (no death, no kill feed). Freeze
-    /// alone does not hold a bot there: he fell to the world's floor and died after 5.7 s, so a
-    /// rep that waited for a strafe that long restarted forever (live, 2026-12-15). OnTick
-    /// puts him back every tick while he waits.</summary>
-    void Hide(CCSPlayerController bot)
-    {
-        if (Current?.Killer.Pos is not { Length: 3 } p) return;
-        Game.Move(bot, new Pose(p[0], p[1], p[2] - 4000f, 0, 0, 0, 0, 0));
-        Game.Freeze(bot, true);
-    }
-
-    void Show(CCSPlayerController bot, Spot s)
-    {
-        Game.Freeze(bot, false);
-        Game.Equip(bot, s.Killer);
-        Game.Place(bot, s.Killer);
-        _shownAt = Server.CurrentTime;
-        _phase = Phase.Live;
-        _d.Trace($"he appears after {_shownAt - _repStart:0.0}s");
     }
 
     void Later(float s)
@@ -153,7 +132,7 @@ public sealed class StrafeDrill : BasePlugin
         var dt = now - _lastTick;
         _lastTick = now;
         // The clock first: a rep, and so the session's time, ends with no bot or no player too.
-        if ((_shownAt is { } shown && now - shown > FightS) || now - _repStart > RepMaxS)
+        if ((_shownAt is { } shown && now - shown > FightS + s.Walk) || now - _repStart > RepMaxS + s.Walk)
         {
             EndRep("timeout");
             return;
@@ -184,23 +163,10 @@ public sealed class StrafeDrill : BasePlugin
         if (_phase != Phase.Live) return;
         if (_d.Test) TestStrafe(me, s, now - _repStart);  // keeps strafing until it stops to shoot
         if (_engageAt is { } e && now >= e) { Engage("saw you"); return; }
-        if (Game.Spotted(me, bot)) _engageAt ??= now + s.ReactS;
-        _engageAt ??= _shownAt + ShowFightS;  // he cannot see you from there: he comes anyway
-    }
-
-    /// <summary>Self-test: the bot playing me strafes left-right across the line to him; once he
-    /// shows, every other rep it stops dead first (a counter-strafe), so both outcomes show.</summary>
-    void TestStrafe(CCSPlayerController me, Spot s, float t)
-    {
-        if (s.Me.Pos is not { Length: 3 } p || s.Me.Ang is not { Length: 2 } a) return;
-        var stop = _phase == Phase.Live && _tally!.Reps % 2 == 0;
-        var yaw = a[1] * MathF.PI / 180f;
-        var dir = MathF.Sin(t * MathF.PI / 0.6f) >= 0 ? 1f : -1f;   // flip every 0.6 s
-        var v = stop ? 0f : StrafeSpeed * dir;
-        if (_phase == Phase.Live && stop && Game.Speed(me) < 1f) return;
-        var off = 40f * MathF.Sin(t * MathF.PI / 0.6f);
-        Game.Move(me, new Pose(p[0] - MathF.Sin(yaw) * off, p[1] + MathF.Cos(yaw) * off, p[2], a[1], a[0],
-            -MathF.Sin(yaw) * v, MathF.Cos(yaw) * v, 0));
+        WalkIn(bot, s, now);
+        if (_seenAt == null && Game.Spotted(bot, me)) _seenAt = now;
+        if (Game.Spotted(me, bot)) _engageAt = Math.Min(_engageAt ?? float.MaxValue, now + s.ReactS);
+        _engageAt ??= _shownAt + s.Walk + ShowFightS;  // he cannot see you from there: he comes anyway
     }
 
     void Engage(string why)
@@ -265,7 +231,7 @@ public sealed class StrafeDrill : BasePlugin
         {
             ["spot"] = _tally.Current + 1, ["label"] = s.Label, ["result"] = result, ["won"] = won,
             ["speed"] = _speed is { } sp ? Math.Round(sp, 1) : null, ["limit"] = s.Limit, ["moving"] = moving,
-            ["react_s"] = _firstHitAt is { } h && _shownAt is { } w ? Math.Round(h - w, 3) : null,
+            ["react_s"] = _firstHitAt is { } h && (_seenAt ?? _shownAt) is { } w ? Math.Round(h - w, 3) : null,
             ["head"] = _head, ["dist"] = s.Dist, ["weapon"] = s.Me.Weapon,
             ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2),
         });

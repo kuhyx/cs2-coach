@@ -16,6 +16,11 @@ public sealed class Spot
     /// <summary>Speed above which my first shot is a moving shot (units/s, for my gun).</summary>
     [JsonPropertyName("limit")] public float Limit { get; set; } = 78f;
     [JsonPropertyName("react_s")] public float ReactS { get; set; } = 0.3f;
+    /// <summary>The killer's path in from the demo: [t, x, y, z, yaw, pitch], t from 0, ending
+    /// where he stood at contact. The bot walks it; empty: he stands there at once.</summary>
+    [JsonPropertyName("killer_frames")] public List<float[]> KillerFrames { get; set; } = new();
+
+    public float Walk => KillerFrames.Count > 1 ? KillerFrames[^1][0] : 0f;
 }
 
 public sealed class Session : DrillSession

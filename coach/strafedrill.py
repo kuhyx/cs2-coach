@@ -3,7 +3,10 @@
 Each lost duel with a demo trace gives a spot: where he stood when the killer opened
 fire, where the killer stood, and their guns. The StrafeDrill plugin puts him on his
 spot with his gun and tells him to strafe (A-D). At a random moment while he moves, a
-bot appears where his killer stood and fights back after the killer's reaction time.
+bot comes in where his killer came from: it starts where the killer was up to WALK_S
+before contact (out of the action, no spawn next to him) and walks the killer's own path
+from the demo trace (16 a second) to where the killer stood at contact, then fights back
+after the killer's reaction time (at once if it sees him on the way).
 The plugin reads his speed at his first shot. Moving means faster than MOVING_FRACTION
 of the gun's top speed (the same rule as coach.analyze, so the drill and his demos agree).
 
@@ -32,6 +35,7 @@ from coach.xhairreplay import TEST_MAP, _at, aim, median, test_spots
 
 OUT = ROOT / "data" / "strafe"
 CLIENT_CFG = "cs2coach_strafe"
+WALK_S = 4.0         # the killer's path in, at most this long before contact
 MIN_REPS = 10        # reps with a shot before moving_pct counts (unless the session ended)
 
 
@@ -49,6 +53,7 @@ def spot(d: dict, mp: str) -> dict | None:
     shots = sorted(t for t in tr.get("killer_shots") or [] if t >= frames[0]["t"])
     contact = shots[0] if shots else frames[-1]["t"]
     f = _at(frames, contact)
+    walk = [fr for fr in frames if contact - WALK_S <= fr["t"] <= f["t"]]
     x, y, z = f["me"][:3]
     kx, ky, kz, kyaw, kpitch = f["killer"]
     yaw, pitch = aim([x, y, z], [kx, ky, kz])  # facing him, so he strafes across his line
@@ -59,6 +64,7 @@ def spot(d: dict, mp: str) -> dict | None:
         "label": f"{pretty(me_d.get('place'))} vs {pretty(killer_d.get('place'))}",
         "me": me | {"pos": [x, y, z], "ang": [round(pitch, 1), round(yaw, 1)]},
         "killer": _side(tr.get("killer") or {}, d.get("weapon")) | {"pos": [kx, ky, kz], "ang": [kpitch, kyaw]},
+        "killer_frames": [[round(fr["t"] - walk[0]["t"], 3), *fr["killer"]] for fr in walk] if len(walk) > 1 else [],
         "dist": round(math.dist((x, y, z), (kx, ky, kz))),
         "limit": limit(me["weapon"]), "react_s": reaction(frames, contact),
     }
