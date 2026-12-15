@@ -22,10 +22,6 @@ public sealed class Session : DrillSession
     [JsonPropertyName("spots")] public List<Spot> Spots { get; set; } = new();
     [JsonPropertyName("laps")] public int Laps { get; set; }
     [JsonPropertyName("per_spot")] public int PerSpot { get; set; } = 3;
-    /// <summary>Bullets of a spray that count (the first ones).</summary>
-    [JsonPropertyName("bullets")] public int Bullets { get; set; } = 10;
-    /// <summary>A spray this long or longer is scored; shorter is a burst.</summary>
-    [JsonPropertyName("min_bullets")] public int MinBullets { get; set; } = 8;
 }
 
 /// <summary>Full sprays per spot and over the session; which spot comes next.</summary>

@@ -30,6 +30,13 @@ class SpotTest(unittest.TestCase):
         self.assertEqual(out["de_dust2"][0]["dist"], 1000)
         self.assertNotIn("limit", out["de_dust2"][0])
 
+    def test_too_close_spots_are_left_out(self) -> None:
+        def at(dist: float) -> dict:
+            return {"map": "de_dust2", "round": 1, "label": "x", "me": {"weapon": "weapon_ak47"}, "killer": {}, "dist": dist}
+        with mock.patch.object(sp.strafedrill, "spots", return_value={"de_dust2": [at(sp.MIN_DIST - 50), at(sp.MIN_DIST)]}):
+            out = sp.spots([])  # up close the bot fills the screen: every bullet hits
+        self.assertEqual([s["dist"] for s in out["de_dust2"]], [sp.MIN_DIST])
+
     def test_no_spray_gun_at_all_falls_back(self) -> None:
         out = sp.spots([{"map": "de_dust2", "lost_duels": [gun(duel(), "AWP")]}])
         self.assertEqual(out["de_dust2"][0]["weapon"], sp.FALLBACK)
@@ -42,7 +49,7 @@ class FileTest(unittest.TestCase):
             self.assertEqual(sp.write([{"map": "de_dust2", "lost_duels": [duel()]}], out), [out / "spray_de_dust2.json"])
             self.assertEqual(sp.maps(["de_dust2", "de_nuke"], out), ["de_dust2"])
             s = sp.session("de_dust2", out, laps=1, per_spot=2)
-            self.assertEqual((s["laps"], s["per_spot"], s["bullets"], s["min_bullets"], len(s["spots"])), (1, 2, 10, 8, 1))
+            self.assertEqual((s["laps"], s["per_spot"], len(s["spots"])), (1, 2, 1))
 
     def test_write_loads_matches_by_default(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, \
@@ -67,6 +74,14 @@ class ScoreTest(unittest.TestCase):
         self.assertEqual(g["sprays"], 6)          # the 4-bullet burst is not a spray
         self.assertEqual(g["hits_of_10"], 7.5)
         self.assertEqual(g["per_gun"], {"weapon_ak47": 7, "weapon_m4a1": 10})
+
+    def test_only_whole_magazines_count(self) -> None:
+        rs = [spray(h) | {"result": "spray", "speed": 0.4, "perfect": h == 9} for h in (5, 7, 9, 8, 6)]
+        rs += [{"t": 100.0, "weapon": "weapon_ak47", "result": "released", "bullets": 14, "hits": 9},
+               spray(10) | {"result": "burst"}]
+        g = sp.score(rs)
+        self.assertEqual((g["sprays"], g["hits_of_10"], g["released"], g["perfect"]), (5, 7, 1, 1))
+        self.assertEqual(g["speed"], {"weapon_ak47": 0.4})
 
     def test_few_sprays_until_the_end(self) -> None:
         rs = [spray(8), spray(6)]
