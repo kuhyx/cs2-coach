@@ -6,6 +6,7 @@ from __future__ import annotations
 import importlib.util
 import io
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -14,7 +15,7 @@ from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
-from coach import cs2ctl, gui_data, ledger, peekreplay, peekserver, serverdrills, today
+from coach import cs2ctl, gui_data, history, ledger, peekreplay, peekserver, recording, serverdrills, sessionreview, today
 from coach import practice as P
 
 REPO = Path(__file__).resolve().parents[1]
@@ -102,6 +103,9 @@ class SandboxTest(TempTest):
             self.assertEqual((P._launch({}), P._advance("peeks"), today.minutes_for("peeks")), ("e2e", None, 7))
             self.assertEqual(P._input_logs(0), [box / "inputs.csv.gz"])
             self.assertTrue(cs2ctl.cs2_running())
+            # his history, Claude's reviews, the video and his drill demos stay out of it
+            self.assertEqual((history.HISTORY, recording.DRILL_DEMOS), (box / "history.jsonl", box / "drill_demos"))
+            self.assertEqual((sessionreview.queue({"ended": 999}), recording.start(), recording.stop()), (False, None, None))
             f = serverdrills.write_session("peeks", "de_dust2", "sid", 7, dest=box / "srv")
             body = json.loads(f.read_text())
             self.assertEqual((body["test"], body["wins_needed"], body["spots"]), (True, 1, spots))
@@ -152,15 +156,27 @@ class ChecksTest(TempTest):
             {"drill": "peeks", "date": "2026-12-15", "value": 100.0, "evidence": {"log": {"ended": "complete"}}}]}))
         (self.tmp / "ledger.json").write_text(json.dumps({"entries": [{"kind": "credit"}]}))
         with mock.patch.object(serverdrills, "rows", return_value=rows):
-            out = E2E.checks("peeks", a, self.tmp, True, True)
-        self.assertEqual(len(out), 10)
+            demo = self.tmp / "cs2test_peekreplay_1.dem"
+            demo.write_bytes(b"x" * (E2E.DEMO_MIN_B + 1))
+            out = E2E.checks("peeks", a, self.tmp, True, True, [demo])
+        self.assertEqual(len(out), 11)
         self.assertTrue(all(ok for _, ok in out), out)
 
     def test_nothing_happened_fails(self) -> None:
         with mock.patch.object(serverdrills, "rows") as rows:
-            out = E2E.checks("peeks", {}, self.tmp, False, False)
+            out = E2E.checks("peeks", {}, self.tmp, False, False, [])
         rows.assert_not_called()
         self.assertFalse(any(ok for _, ok in out))
+
+
+class DemoTest(TempTest):
+    def test_own_demos_are_this_runs_test_demos(self) -> None:
+        for n in ("cs2test_a_1.dem", "cs2test_a_0.dem", "cs2coach_a_1.dem", "cs2test_a_1.txt"):
+            (self.tmp / n).write_bytes(b"x")
+        os.utime(self.tmp / "cs2test_a_0.dem", (100, 100))  # an older run's
+        with mock.patch.object(recording, "_csgo", return_value=self.tmp):
+            self.assertEqual(E2E.own_demos(1000), [self.tmp / "cs2test_a_1.dem"])
+        self.assertEqual(E2E.own_demos(1000), [])  # no server installed (conftest: _csgo None)
 
 
 class LockTest(TempTest):
@@ -256,14 +272,22 @@ class MainTest(TempTest):
         self.assertFalse(self.box.exists())  # the temp dir is removed
 
     def test_all_checks_pass_keep_the_temp_dir(self) -> None:
-        with mock.patch.object(E2E, "play", return_value={"server": None}), \
+        csgo = self.tmp / "csgo"
+        csgo.mkdir()
+        demo = csgo / "cs2test_peekreplay_1.dem"
+
+        def play(drill: str, timeout: float) -> dict:
+            demo.write_bytes(b"demo")  # GOTV during the run
+            return {"server": None}
+        with mock.patch.object(E2E, "play", play), mock.patch.object(recording, "_csgo", return_value=csgo), \
                 mock.patch.object(E2E, "checks", return_value=[("ok", True)]) as checks, \
                 mock.patch.object(P, "abort") as abort, mock.patch.object(peekserver, "stop"):
             rc, out = self.main("--spots", "1", "--keep")
         self.assertEqual((rc, out), (0, "PASS ok\n"))
         abort.assert_not_called()
         self.assertEqual(checks.call_args[0][0], "peeks")
-        self.assertEqual(checks.call_args[0][3:], (True, True))
+        self.assertEqual(checks.call_args[0][3:], (True, True, [demo]))
+        self.assertFalse(demo.exists())  # the test demo is deleted
         spots = json.loads((self.box / "peeks" / f"replay_{peekreplay.TEST_MAP}.json").read_text())
         self.assertEqual([s["me"]["weapon"] for s in spots], ["weapon_ak47"])  # --spots 1: the rifle
 

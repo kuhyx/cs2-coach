@@ -39,7 +39,7 @@ REPO = Path(__file__).resolve().parents[2]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from coach import cs2ctl, gui_data, ledger, peekserver, serverdrills, today
+from coach import cs2ctl, gui_data, history, ledger, peekserver, recording, serverdrills, sessionreview, today
 from coach import practice as P
 
 DRILL = "peeks"
@@ -79,6 +79,10 @@ def sandbox(stack: ExitStack, tmp: Path, opts: dict, minutes: float, drill: str 
         (P, "_input_logs", lambda since: [tmp / "inputs.csv.gz"]), (P, "input_events", clicks),
         (cs2ctl, "set_session_cfg", lambda name: None), (cs2ctl, "cs2_running", lambda: True),
         (today, "minutes_for", lambda drill, day=None: minutes), (serverdrills, "write_session", write),
+        # his session history, Claude's reviews, the screen video and his drill demos stay his
+        (history, "HISTORY", tmp / "history.jsonl"), (sessionreview, "queue", lambda rec: False),
+        (recording, "start", lambda: None), (recording, "stop", lambda: None),
+        (recording, "DRILL_DEMOS", tmp / "drill_demos"),
     ]:
         stack.enter_context(mock.patch.object(target, name, value))
 
@@ -113,8 +117,14 @@ def metric(drill: str) -> str:
     return next(d["metric"] for d in json.loads(gui_data.DRILLS.read_text())["drills"] if d["id"] == drill)
 
 
-def checks(drill: str, a: dict, tmp: Path, ended: bool, stopped: bool) -> list[tuple[str, bool]]:
-    """What a finished, logged session must show (`ended`, `stopped`: taken before the cleanup)."""
+def own_demos(since: float) -> list[Path]:
+    """The GOTV demos a test session wrote (cs2test_*.dem, the coach leaves them) since `since`."""
+    csgo = recording._csgo()
+    return sorted(f for f in csgo.glob("cs2test_*.dem") if f.stat().st_mtime >= since) if csgo else []
+
+
+def checks(drill: str, a: dict, tmp: Path, ended: bool, stopped: bool, demos: list[Path]) -> list[tuple[str, bool]]:
+    """What a finished, logged session must show (`ended`, `stopped`, `demos`: taken before the cleanup)."""
     sd = serverdrills.DRILLS[drill]
     rs = serverdrills.rows(drill, a["server"]) if a.get("server") else []
     reps = [r for r in rs if "result" in r]
@@ -132,6 +142,7 @@ def checks(drill: str, a: dict, tmp: Path, ended: bool, stopped: bool) -> list[t
         ("the lock got signed minutes", bool(credit)),
         ("the session ended (no active session left)", ended),
         ("the coach stopped the server", stopped),
+        ("GOTV recorded the session's demo", any(f.stat().st_size > DEMO_MIN_B for f in demos)),
     ]
 
 
@@ -147,6 +158,7 @@ def cleanup(drill: str, sid: str | None) -> None:
 
 
 GUARD_UNIT = "cs2-guard.service"
+DEMO_MIN_B = 1024   # a demo with frames in it, not just a header
 
 
 def guard_said() -> str:
@@ -199,6 +211,7 @@ def main(argv: list[str] | None = None) -> int:
         with ExitStack() as stack:
             sandbox(stack, tmp, opts, args.minutes, args.drill)
             ended = stopped = False
+            since = time.time() - 1
             try:
                 a = play(args.drill, args.minutes * 60 + 60)
                 ended, stopped = not P.ACTIVE.exists(), not peekserver.running()
@@ -206,7 +219,10 @@ def main(argv: list[str] | None = None) -> int:
                 if P.ACTIVE.exists():
                     P.abort()
                 peekserver.stop(force=True)
-            results = checks(args.drill, a or {}, tmp, ended, stopped)
+            demos = own_demos(since)
+            results = checks(args.drill, a or {}, tmp, ended, stopped, demos)
+            for f in demos:
+                f.unlink(missing_ok=True)
     finally:
         cleanup(args.drill, (a or {}).get("server"))
         if not args.keep:
