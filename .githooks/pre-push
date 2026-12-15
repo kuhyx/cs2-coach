@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# 100 % test coverage is required to commit and to push (tools/coverage.sh).
+exec "$(git rev-parse --show-toplevel)/tools/coverage.sh"

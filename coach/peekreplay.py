@@ -16,7 +16,9 @@ The plugin appends one JSON line per rep to csgo/peekreplay/results.jsonl:
     {"t", "session", "map", "event": "complete|timeup", "cleared", "spots"}
 
 score() reads those lines back: duel win %, head-first % (the drill gate, like the
-console version: of the reps where I hit him, the first hit was on the head).
+console version: of the reps where I hit him, the first hit was on the head). It
+scores after MIN_REPS hits, or once the plugin ended the session (all spots
+cleared or time up), so a session always gets a number when it ends.
 
     python -m coach.peekreplay          # write data/peeks/replay_<map>.json
 """
@@ -120,6 +122,7 @@ def replay_spot(s: dict) -> dict | None:
         "label": f"{pretty(s['mine'])} vs {pretty(s['theirs'])}", "count": s["count"],
         "me": me, "killer": _side(tr.get("killer") or {}, d.get("weapon")),
         "frames": [[f["t"], *f["killer"]] for f in frames],
+        "me_frames": [[f["t"], *f["me"]] for f in frames],  # my path: the self-test's bot walks it
         "engage_t": first_shot, "react_s": reaction(frames, first_shot),
     }
 
@@ -178,12 +181,13 @@ def server_dir() -> Path:
 
 
 def write_session(mp: str, sid: str, minutes: float, wins_needed: int = WINS_NEEDED,
-                  folder: Path = OUT, dest: Path | None = None) -> Path:
-    """The plugin's session.json for map `mp` (from data/peeks/replay_<map>.json)."""
+                  folder: Path = OUT, dest: Path | None = None, test: bool = False) -> Path:
+    """The plugin's session.json for map `mp` (from data/peeks/replay_<map>.json). `test`:
+    the headless self-test (tools/peekserver/e2e.py), a bot plays me."""
     dest = dest or server_dir()
     dest.mkdir(parents=True, exist_ok=True)
     body = {"id": sid, "map": mp, "wins_needed": wins_needed, "minutes": minutes,
-            "spots": json.loads(replay_file(mp, folder).read_text())}
+            "spots": json.loads(replay_file(mp, folder).read_text())} | ({"test": True} if test else {})
     f = dest / "session.json"
     tmp = f.with_suffix(".tmp")
     tmp.write_text(json.dumps(body, separators=(",", ":")))
@@ -228,10 +232,13 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     head = sum(bool(r["head_first"]) for r in hit)
     end = ends[-1] if ends else {}
     complete = end.get("event") == "complete"
+    # Enough hits, or the plugin ended the session (cleared or time up): score what there is.
+    # Reps but never a hit on him: no first hit on the head, 0 %.
+    hf = round(100 * head / len(hit), 1) if hit else 0.0 if reps else None
     return {
         "reps": len(reps), "won": won, "won_pct": round(100 * won / len(reps), 1) if reps else None,
         "peeks": len(hit), "head_first": head,
-        "head_first_pct": round(100 * head / len(hit), 1) if hit and (len(hit) >= MIN_REPS or complete) else None,
+        "head_first_pct": hf if len(hit) >= MIN_REPS or end else None,
         "cleared": end.get("cleared"), "spots": end.get("spots"), "complete": complete,
         "ended": end.get("event"), "ended_t": end.get("t"),
     }

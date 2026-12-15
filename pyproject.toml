@@ -4,3 +4,20 @@ version = "0.1.0"
 description = "Demo analysis and training tooling for CS2 Premier climb"
 requires-python = ">=3.12,<3.14"
 dependencies = ["demoparser2", "pandas", "python-xlib", "vdf"]
+
+# 100 % line coverage is required to commit and push (.githooks/, tools/coverage.sh).
+[tool.coverage.run]
+source = ["coach", "shield", "tools"]
+omit = ["tests/*"]
+
+[tool.coverage.report]
+fail_under = 100
+show_missing = true
+skip_covered = true
+exclude_lines = ["pragma: no cover", "if __name__ == .__main__.:"]
+
+[dependency-groups]
+dev = [
+    "coverage>=7.18.0",
+    "pytest>=9.2.0",
+]

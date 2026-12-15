@@ -6,3 +6,6 @@ reports/
 *.dem
 *.dem.bz2
 data/
+.coverage
+.coverage.*
+web/coverage/

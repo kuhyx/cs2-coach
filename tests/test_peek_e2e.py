@@ -1,0 +1,214 @@
+"""tools/peekserver/e2e.py, the live end-to-end harness, with everything it drives faked:
+no server, no install.sh, no CS2. Its sandbox, play loop, checks, cleanup and main.
+"""
+from __future__ import annotations
+
+import importlib.util
+import io
+import json
+import sys
+import tempfile
+import unittest
+from contextlib import ExitStack, redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+from coach import cs2ctl, gui_data, ledger, peekreplay, peekserver, today
+from coach import practice as P
+
+REPO = Path(__file__).resolve().parents[1]
+_SPEC = importlib.util.spec_from_file_location("peekserver_e2e", REPO / "tools" / "peekserver" / "e2e.py")
+E2E = importlib.util.module_from_spec(_SPEC)
+# Run as a script, the repo root is not on sys.path: the harness puts it there itself.
+with mock.patch.object(sys, "path", [p for p in sys.path if Path(p or ".").resolve() != REPO]) as _path:
+    _SPEC.loader.exec_module(E2E)
+    _INSERTED = _path[0]
+
+
+def spot(weapon: str, health: int | None, label: str = "") -> dict:
+    return {"label": label, "me": {"weapon": weapon}, "killer": {"health": health}}
+
+
+class TempTest(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+
+
+class HelpersTest(TempTest):
+    def test_puts_the_repo_root_on_sys_path(self) -> None:
+        self.assertEqual((E2E.REPO, _INSERTED), (REPO, str(REPO)))
+
+    def test_pick_rifles_first_then_the_most_hurt_killer(self) -> None:
+        ss = [spot("weapon_glock", 10, "pistol"), spot("weapon_ak47", None, "full"),
+              spot("weapon_m4a1", 40, "hurt"), spot("weapon_awp", 70, "awp")]
+        self.assertEqual([s["label"] for s in E2E.pick(ss, 3)], ["hurt", "awp", "full"])
+
+    def test_gsi_post_is_the_player_on_the_map(self) -> None:
+        s = P._sample(E2E.gsi_post("de_nuke"))
+        self.assertEqual((s["map"], s["phase"], s["me"]), ("de_nuke", "live", True))
+
+    def test_clicks_every_half_second(self) -> None:
+        self.assertEqual(list(E2E.clicks([], 10.0, 11.0)),
+                         [(10.0, "b+", "1"), (10.05, "b-", "1"), (10.5, "b+", "1"), (10.55, "b-", "1")])
+
+    def test_cleanup_removes_only_this_tests_session(self) -> None:
+        d = self.tmp / "srv"
+        d.mkdir()
+        with mock.patch.object(peekreplay, "server_dir", return_value=d):
+            E2E.cleanup("sid")  # no session file: nothing to do
+            (d / "session.json").write_text(json.dumps({"id": "other"}))
+            E2E.cleanup("sid")
+            self.assertTrue((d / "session.json").exists())  # someone else's session stays
+            E2E.cleanup(None)
+            (d / "session.json").write_text(json.dumps({"id": "sid"}))
+            (d / "ready.json").write_text("{}")
+            E2E.cleanup("sid")
+        self.assertEqual(list(d.iterdir()), [])
+
+
+class SandboxTest(TempTest):
+    def test_state_patched_into_the_temp_dir_until_closed(self) -> None:
+        real = self.tmp / "tracker.json"
+        real.write_text('{"settings": {"start_date": "2026-01-01"}, "sessions": []}')
+        box = self.tmp / "box"
+        box.mkdir()
+        spots = [spot("weapon_ak47", 50)]
+        active = P.ACTIVE
+        with mock.patch.object(gui_data, "DATA", real), ExitStack() as stack:
+            E2E.sandbox(stack, box, spots, 7)
+            self.assertEqual((P.ACTIVE, gui_data.DATA, ledger.LEDGER, peekserver.MARK),
+                             (box / "active.json", box / "tracker.json", box / "ledger.json", box / "peekserver.json"))
+            self.assertEqual((box / "tracker.json").read_text(), real.read_text())  # the real plan settings
+            self.assertEqual(json.loads(peekreplay.replay_file(E2E.MAP, box / "peeks").read_text()), spots)
+            self.assertEqual((P._launch({}), P._advance("peeks"), today.minutes_for("peeks")), ("e2e", None, 7))
+            self.assertEqual(P._input_logs(0), [box / "inputs.csv.gz"])
+            self.assertTrue(cs2ctl.cs2_running())
+            f = peekreplay.write_session(E2E.MAP, "sid", 7, dest=box / "srv")
+            body = json.loads(f.read_text())
+            self.assertEqual((body["test"], body["wins_needed"], body["spots"]), (True, 1, spots))
+        self.assertEqual(P.ACTIVE, active)  # patches end with the stack
+
+    def test_no_real_tracker_no_copy(self) -> None:
+        box = self.tmp / "box"
+        box.mkdir()
+        with mock.patch.object(gui_data, "DATA", self.tmp / "missing.json"), ExitStack() as stack:
+            E2E.sandbox(stack, box, [], 8)
+            self.assertFalse((box / "tracker.json").exists())
+
+
+class PlayTest(unittest.TestCase):
+    def test_no_server_returns_at_once(self) -> None:
+        said: list[str] = []
+        a = {"server": None, "map": "de_dust2", "how": "launched"}
+        with mock.patch.object(P, "start", return_value=a), mock.patch.object(P, "tick") as tick:
+            self.assertIs(E2E.play(60, say=said.append), a)
+        tick.assert_not_called()
+        self.assertEqual(said, ["session None started on de_dust2 (launched)"])
+
+    def test_ticks_until_the_session_is_logged(self) -> None:
+        said: list[str] = []
+        r1 = {"spot": 0, "result": "won", "head_first": True, "secs": 2.5, "my_hits": 3}
+        r2 = {"event": "complete", "cleared": 1}
+        active = mock.Mock(exists=mock.Mock(side_effect=[True, True, False]))
+        with mock.patch.object(P, "start", return_value={"server": "sid", "map": "de_dust2", "how": "e2e"}), \
+                mock.patch.object(P, "ACTIVE", active), mock.patch.object(P, "on_gsi") as gsi, \
+                mock.patch.object(P, "tick") as tick, \
+                mock.patch.object(peekreplay, "rows", side_effect=[[r1], [r1, r2]]), \
+                mock.patch.object(E2E.time, "sleep") as sleep:
+            E2E.play(600, say=said.append)
+        self.assertEqual(gsi.call_args_list, [mock.call(E2E.gsi_post("de_dust2"))] * 2)
+        self.assertEqual(tick.call_count, 2)
+        self.assertEqual(sleep.call_args_list, [mock.call(E2E.TICK_S)] * 2)
+        self.assertEqual(said[1:], ['  {"spot": 0, "result": "won", "head_first": true, "secs": 2.5}',
+                                    '  {"event": "complete", "cleared": 1}'])  # each line once
+
+
+class ChecksTest(TempTest):
+    def test_a_logged_cleared_session_passes_everything(self) -> None:
+        a = {"server": "sid", "date": "2026-12-15"}
+        rows = [{"session": "sid", "result": "won", "won": True, "head_first": True, "engage": 0.4},
+                {"session": "sid", "event": "complete", "cleared": 1, "spots": 1}]
+        (self.tmp / "tracker.json").write_text(json.dumps({"sessions": [
+            {"drill": "peeks", "date": "2026-12-15", "value": 100.0, "evidence": {"log": {"ended": "complete"}}}]}))
+        (self.tmp / "ledger.json").write_text(json.dumps({"entries": [{"kind": "credit"}]}))
+        with mock.patch.object(peekreplay, "rows", return_value=rows):
+            out = E2E.checks(a, self.tmp, True, True)
+        self.assertEqual(len(out), 10)
+        self.assertTrue(all(ok for _, ok in out), out)
+
+    def test_nothing_happened_fails(self) -> None:
+        with mock.patch.object(peekreplay, "rows") as rows:
+            out = E2E.checks({}, self.tmp, False, False)
+        rows.assert_not_called()
+        self.assertFalse(any(ok for _, ok in out))
+
+
+class MainTest(TempTest):
+    def setUp(self) -> None:
+        super().setUp()
+        self.run = mock.Mock(return_value=mock.Mock(returncode=0))
+        for p in [mock.patch.object(E2E.subprocess, "run", self.run),
+                  mock.patch.object(P, "ACTIVE", self.tmp / "active.json"),
+                  mock.patch.object(gui_data, "DATA", self.tmp / "no-tracker.json"),
+                  mock.patch.object(peekreplay, "server_dir", return_value=self.tmp / "srv"),
+                  mock.patch.object(peekserver, "running", return_value=False)]:
+            p.start()
+            self.addCleanup(p.stop)
+        src = self.tmp / "src"
+        src.mkdir()
+        (src / f"replay_{E2E.MAP}.json").write_text(json.dumps([spot("weapon_glock", 10), spot("weapon_ak47", 90)]))
+        self.box = self.tmp / "box"
+        self.box.mkdir()
+        p = mock.patch.object(peekreplay, "replay_file", lambda mp, folder=src: folder / f"replay_{mp}.json")
+        p.start()
+        self.addCleanup(p.stop)
+
+    def main(self, *argv: str) -> tuple[int, str]:
+        out = io.StringIO()
+        with mock.patch.object(E2E.tempfile, "mkdtemp", return_value=str(self.box)), redirect_stdout(out):
+            rc = E2E.main(list(argv))
+        return rc, out.getvalue()
+
+    def test_not_while_a_session_runs(self) -> None:
+        P.ACTIVE.write_text("{}")
+        self.assertEqual(self.main()[0], 2)
+        self.run.assert_not_called()
+
+    def test_plugin_build_failure(self) -> None:
+        self.run.return_value = mock.Mock(returncode=1)
+        rc, out = self.main()
+        self.assertEqual((rc, out), (1, "plugin build failed\n"))
+        self.assertEqual(self.run.call_args[0][0], [str(peekserver.INSTALL), "--plugin"])
+
+    def test_failed_run_aborts_stops_and_reports(self) -> None:
+        def play(timeout: float) -> dict:
+            self.assertEqual(timeout, 2 * 60 + 60)
+            P.ACTIVE.write_text("{}")  # the session never ended (P.ACTIVE is the sandbox's here)
+            return {"server": "sid", "date": "2026-12-15", "map": E2E.MAP}
+        with mock.patch.object(E2E, "play", play), mock.patch.object(P, "abort") as abort, \
+                mock.patch.object(peekserver, "stop") as stop, \
+                mock.patch.object(peekreplay, "rows", return_value=[]):
+            rc, out = self.main("--minutes", "2")
+        self.assertEqual(rc, 1)
+        abort.assert_called_once_with()
+        stop.assert_called_once_with(force=True)
+        self.assertIn("FAIL the session ended (no active session left)", out)
+        self.assertIn("PASS the coach stopped the server", out)
+        self.assertFalse(self.box.exists())  # the temp dir is removed
+
+    def test_all_checks_pass_keep_the_temp_dir(self) -> None:
+        with mock.patch.object(E2E, "play", return_value={"server": None}), \
+                mock.patch.object(E2E, "checks", return_value=[("ok", True)]) as checks, \
+                mock.patch.object(P, "abort") as abort, mock.patch.object(peekserver, "stop"):
+            rc, out = self.main("--spots", "1", "--keep")
+        self.assertEqual((rc, out), (0, "PASS ok\n"))
+        abort.assert_not_called()
+        self.assertEqual(checks.call_args[0][2:], (True, True))
+        spots = json.loads((self.box / "peeks" / f"replay_{E2E.MAP}.json").read_text())
+        self.assertEqual([s["me"]["weapon"] for s in spots], ["weapon_ak47"])  # --spots 1: the rifle
+
+
+if __name__ == "__main__":
+    unittest.main()

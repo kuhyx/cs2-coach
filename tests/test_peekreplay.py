@@ -66,6 +66,7 @@ class ExportTest(unittest.TestCase):
                                      "pos": [500.0, 0.0, 0.0], "ang": [1.0, 180.0]})
         self.assertEqual(top["killer"]["weapon"], "weapon_sg556")
         self.assertEqual(top["frames"][0], [-1.0, 0.0, 0.0, 64.0, 90.0, 2.0])
+        self.assertEqual(top["me_frames"][0], [-1.0, 500.0, 0.0, 0.0, 180.0, 1.0])  # my path, for the self-test
         self.assertEqual(top["engage_t"], -0.25)
 
     def test_no_killer_gun_falls_back_to_the_kill_weapon(self) -> None:
@@ -121,6 +122,13 @@ class ScoreTest(unittest.TestCase):
         done = rs + [{"t": 3, "session": "s1", "event": "complete", "cleared": 1, "spots": 1}]
         g = peekreplay.score(done)
         self.assertEqual((g["head_first_pct"], g["complete"], g["cleared"], g["ended_t"]), (50.0, True, 1, 3))
+
+    def test_time_up_scores_what_there_is(self) -> None:
+        up = {"t": 9, "session": "s1", "event": "timeup", "cleared": 0, "spots": 2}
+        g = peekreplay.score([rep(1, False, False), rep(2, True, True), up])
+        self.assertEqual((g["head_first_pct"], g["complete"], g["ended"]), (50.0, False, "timeup"))
+        self.assertEqual(peekreplay.score([rep(1, False, None), up])["head_first_pct"], 0.0)  # never hit him
+        self.assertIsNone(peekreplay.score([up])["head_first_pct"])  # no rep at all
 
     def test_reps_outside_the_drill_windows_do_not_count(self) -> None:
         rs = [rep(100, True, True), rep(500, False, False)]

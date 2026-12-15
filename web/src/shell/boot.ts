@@ -56,14 +56,6 @@ function healthBadges(hl: Health): void {
     badge(icon('health.demos').glyph, icon('health.demos').spoken, String(hl.demos)))
 }
 
-export function toast(glyph: string, cls = ''): void {
-  const t = $('toast')
-  t.className = `toast ${cls}`.trim()
-  t.textContent = glyph
-  t.hidden = false
-  window.setTimeout(() => (t.hidden = true), 1600)
-}
-
 let busy = false
 let last: State | null = null
 let first = true

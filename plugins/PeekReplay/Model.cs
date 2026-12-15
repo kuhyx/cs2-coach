@@ -25,6 +25,8 @@ public sealed class Spot
     [JsonPropertyName("killer")] public Side Killer { get; set; } = new();
     /// <summary>The killer's path: [t, x, y, z, yaw, pitch], t in s before my death (&lt;= 0), 16 a second.</summary>
     [JsonPropertyName("frames")] public List<float[]> Frames { get; set; } = new();
+    /// <summary>My path, same layout: only the self-test uses it (the bot playing me walks it).</summary>
+    [JsonPropertyName("me_frames")] public List<float[]> MeFrames { get; set; } = new();
     /// <summary>Trace time at which the bot stops replaying and fights (just before his first recorded shot).</summary>
     [JsonPropertyName("engage_t")] public float EngageT { get; set; }
     /// <summary>His reaction once he sees me or hears me shoot (from the recording).</summary>
@@ -41,6 +43,8 @@ public sealed class Session
     [JsonPropertyName("wins_needed")] public int WinsNeeded { get; set; } = 2;
     [JsonPropertyName("minutes")] public float Minutes { get; set; } = 10;
     [JsonPropertyName("spots")] public List<Spot> Spots { get; set; } = new();
+    /// <summary>Headless self-test (tools/peekserver/e2e.py): a CT bot plays me.</summary>
+    [JsonPropertyName("test")] public bool Test { get; set; }
 
     public static Session? Load(string path)
     {

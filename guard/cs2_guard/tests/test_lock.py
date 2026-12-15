@@ -63,7 +63,10 @@ class FakeArbiter:
 
 
 @pytest.fixture
-def lock(monkeypatch: pytest.MonkeyPatch) -> _lock.Cs2Lock:
+def arm(monkeypatch: pytest.MonkeyPatch, world: World):
+    """Build a Cs2Lock over fakes (no Tk, no grab, no arbiter, the test ledger)."""
+    made: list[_lock.Cs2Lock] = []
+    monkeypatch.setattr(_lock, "LEDGER", world.ledger)
     monkeypatch.setattr(_lock, "assert_not_under_pytest", lambda _w: None)
     monkeypatch.setattr(_lock, "GateRoot", FakeRoot)
     monkeypatch.setattr(_lock, "Arbiter", FakeArbiter)
@@ -71,7 +74,19 @@ def lock(monkeypatch: pytest.MonkeyPatch) -> _lock.Cs2Lock:
     monkeypatch.setattr(_lock, "wait_for_turn", lambda _a: None)
     monkeypatch.setattr(_lock, "make_vars", lambda _r: SimpleNamespace(
         minutes=FakeVar(), fraction=FakeVar(), status=FakeVar(), error=FakeVar()))
-    return _lock.Cs2Lock(decide(NOON), PLAN, production=True)
+
+    def build(plan: dict[str, object] = PLAN, *, production: bool = True) -> _lock.Cs2Lock:
+        made.append(_lock.Cs2Lock(decide(NOON), plan, production=production))
+        return made[-1]
+
+    yield build
+    for lock in made:
+        lock.on_close()
+
+
+@pytest.fixture
+def lock(arm) -> _lock.Cs2Lock:
+    return arm()
 
 
 def test_arms_with_a_global_grab_at_its_rank(lock: _lock.Cs2Lock) -> None:
@@ -117,3 +132,86 @@ def test_press_runs_the_start_off_the_tk_thread(lock: _lock.Cs2Lock, monkeypatch
     lock.press("strafe")  # a second press while starting is ignored
     reply = lock._answers.get(timeout=2)
     assert reply == ("ok", "strafe", "") and started == ["strafe"]
+
+
+def test_a_silent_coach_is_said_on_the_lock(arm) -> None:
+    lock = arm({"items": [], "error": "coach.today: exit 1"})
+    assert lock._vars.error.value is True
+    assert "did not answer (coach.today: exit 1)" in lock._vars.status.value
+    assert lock._items == [] and lock._week == ""
+
+
+def test_demo_mode_grabs_locally_with_a_close_button(arm, monkeypatch) -> None:
+    lock = arm(production=False)
+    assert lock._lock.config.grab.kind == "local"
+    built: list[str] = []
+    monkeypatch.setattr(_lock, "build_lock",
+                        lambda parent, shared, items, press, *, week: built.append(f"lock {week}"))
+    monkeypatch.setattr(_lock, "install_credit", lambda parent: built.append("credit"))
+    monkeypatch.setattr(_lock, "install_demo_close", lambda parent, cb: built.append("close") or cb())
+    lock.build_surface(object(), None)  # type: ignore[arg-type]
+    assert built == ["lock Drill week", "credit", "close"]
+    assert lock.outcome.kind == "closed" and "close" in lock._lock.events
+
+
+def test_production_has_no_close_button(lock: _lock.Cs2Lock, monkeypatch) -> None:
+    built: list[str] = []
+    monkeypatch.setattr(_lock, "build_lock", lambda *_a, **_k: built.append("lock"))
+    monkeypatch.setattr(_lock, "install_credit", lambda parent: built.append("credit"))
+    monkeypatch.setattr(_lock, "install_demo_close", lambda *_a: built.append("close"))
+    lock.build_surface(object(), None)  # type: ignore[arg-type]
+    lock.teardown_surface(None)  # type: ignore[arg-type]
+    lock.on_focus_ready(None)
+    assert built == ["lock", "credit"]
+
+
+def test_a_callback_error_is_logged_and_the_lock_stays(lock: _lock.Cs2Lock, caplog) -> None:
+    try:
+        raise ValueError("bad click")
+    except ValueError:
+        lock.on_callback_error()
+    assert "bad click" in caplog.text and "close" not in lock._lock.events
+
+
+@pytest.mark.parametrize(("exc", "reply"), [
+    (_coach.Refused("subscribe"), ("refused", "strafe", "subscribe")),
+    (_coach.CoachError("start: exit 1"), ("error", "strafe", "start: exit 1")),
+])
+def test_the_start_worker_reports_refusals_and_errors(lock, monkeypatch, exc, reply) -> None:
+    def start(_drill: str) -> dict:
+        raise exc
+
+    monkeypatch.setattr(_coach, "start", start)
+    lock._start("strafe")
+    assert lock._answers.get_nowait() == reply
+
+
+def test_tick_drains_answers_and_rejudges_on_a_ledger_change(lock: _lock.Cs2Lock, world: World) -> None:
+    world.credit(NOON.date(), 25)
+    assert lock._watcher.changed.wait(timeout=5)  # the real inotify flag on the test ledger
+    lock._answers.put(("error", "strafe", "timed out"))
+    lock.root.scheduled.clear()
+    lock._tick()
+    assert "timed out" in lock._vars.status.value
+    assert lock._vars.minutes.value == "25 / 40 min"  # still owed: refreshed, not released
+    assert lock._polls == 0  # the flag cut the backstop poll short
+    assert lock.root.scheduled == [(_lock.TICK_MS, lock._tick)]
+
+
+def test_tick_polls_the_verdict_as_a_backstop(lock: _lock.Cs2Lock, world: World) -> None:
+    lock.root.scheduled.clear()
+    lock._tick()
+    assert lock._polls == _lock.TICK_MS and lock._vars.minutes.value == "0 / 40 min"
+    world.credit(NOON.date(), 40)
+    lock._polls = _lock.POLL_INTERVAL_MS - _lock.TICK_MS
+    lock.root.scheduled.clear()
+    lock._tick()
+    assert lock.outcome == _lock.Outcome("released", message="quota met")
+    assert lock.root.scheduled == []  # closed: no more ticks
+
+
+def test_run_hands_over_to_tk_and_says_why(lock: _lock.Cs2Lock) -> None:
+    lock.answer("ok", "strafe", "")
+    lock._demo_close()  # a second finish does not overwrite the first
+    assert lock.run() == _lock.Outcome("play", "strafe")
+    assert lock._lock.events == ["setup", "grab", "close", "run"]

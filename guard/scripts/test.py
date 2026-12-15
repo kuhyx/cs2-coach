@@ -49,6 +49,9 @@ def main() -> int:
         "-p",
         "no:cacheprovider",
         "-q",
+        "--cov=cs2_guard",
+        "--cov-report=term-missing:skip-covered",
+        "--cov-fail-under=100",
         *sys.argv[1:],
     ]
     env = os.environ.copy()

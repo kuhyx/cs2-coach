@@ -3,7 +3,7 @@ This is `guard/` in the cs2-coach repo (merged from the old cs2-guard repo on 20
 ## Commands
 
 - run: `python3 -m cs2_guard status [--at 2026-12-19T12:00]` (verdict, never locks); `python3 -m cs2_guard lock` (demo: local grab and a ✕; only on a private Xvfb)
-- test: `python3 scripts/test.py` (always under xvfb-run, never the live display: `tests/conftest.py` aborts on any DISPLAY that is not an xvfb-run one)
+- test: `python3 scripts/test.py` (always under xvfb-run, never the live display: `tests/conftest.py` aborts on any DISPLAY that is not an xvfb-run one); it fails below 100 % line coverage of `cs2_guard`
 - lint: n/a: like focus-guard (dropped by kuhy, 2026-11-27)
 - deploy: `../run.sh` (all of cs2-coach) or `./install.sh` (the lock alone) (pip --user -e as kuhy, systemd user units)
 

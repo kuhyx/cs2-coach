@@ -4,7 +4,15 @@ from __future__ import annotations
 
 import tkinter as tk
 
-from cs2_guard._lock_view import build_lock, fill_vars, make_vars, say
+from cs2_guard._lock_view import (
+    CREDIT_MARGIN,
+    build_lock,
+    fill_vars,
+    install_credit,
+    install_demo_close,
+    make_vars,
+    say,
+)
 from cs2_guard._verdict import decide
 from cs2_guard.tests.conftest import NOON
 
@@ -26,5 +34,22 @@ def test_every_row_has_a_play_button_that_starts_its_drill() -> None:
         assert shared.minutes.get() == "0 / 40 min"
         say(shared, "no", error=True)
         assert column.nametowidget("status").cget("fg") != column.nametowidget("minutes").cget("fg")
+    finally:
+        root.destroy()
+
+
+def test_the_demo_close_button_and_the_credit_sit_in_the_corners() -> None:
+    root = tk.Tk()
+    try:
+        closed: list[int] = []
+        install_demo_close(root, lambda: closed.append(1))
+        button = root.nametowidget("close")
+        assert button.cget("text") == "✕"
+        assert button.place_info()["anchor"] == "ne"
+        button.invoke()
+        assert closed == [1]
+        credit = install_credit(root)
+        info = credit.place_info()
+        assert info["anchor"] == "se" and info["x"] == str(-CREDIT_MARGIN)
     finally:
         root.destroy()

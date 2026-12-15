@@ -172,7 +172,8 @@ def analyze(demo: Path, player: str) -> dict:
     mf["w"] = mf.weapon.astype(str).str.replace("weapon_", "", regex=False)
     mf = mf[~mf.w.str.contains("|".join(NON_GUNS))]
     mf["speed"] = (mf.user_velocity_X ** 2 + mf.user_velocity_Y ** 2) ** 0.5
-    mf["moving"] = mf.speed > mf.w.map(lambda w: MAX_SPEED.get(w, 230) * MOVING_FRACTION)
+    # float: with no shot at all the empty limit column is text and the compare raises
+    mf["moving"] = mf.speed > mf.w.map(lambda w: MAX_SPEED.get(w, 230) * MOVING_FRACTION).astype(float)
     mf["first"] = mf.tick.diff().fillna(10 ** 9) > FIRST_SHOT_GAP
     first_shots = mf[mf["first"]]
 

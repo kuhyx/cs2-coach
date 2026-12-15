@@ -5,7 +5,8 @@
 # out of date. Steps:
 #   1. system tools (uv, node, pnpm, chromium, notify-send, xdotool, and
 #      pip + tkinter for the system python) via pacman
-#   2. Python env (.venv, Python 3.12 fetched by uv) from uv.lock
+#   2. Python env (.venv, Python 3.12 fetched by uv) from uv.lock; git hooks (.githooks/:
+#      commit and push need all tests passing at 100 % coverage)
 #   3. web app build (web/dist), only when web/ changed since the last build
 #   4. systemd user units (GUI, input recorder, ingest, weekly report)
 #   5. app-menu entry "CS2 Coach"
@@ -60,6 +61,8 @@ install_system_tools() {
 install_python_env() {
     step "Python env"
     (cd "$REPO" && uv sync --locked)
+    # Commits and pushes need every test green at 100 % coverage (tools/coverage.sh).
+    git -C "$REPO" config core.hooksPath .githooks
 }
 
 # 3. Web app. Rebuild when any file under web/ (minus build output and

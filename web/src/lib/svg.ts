@@ -72,13 +72,9 @@ export function lineChart(o: LineOpts): SVGSVGElement {
     grid.append(s('line', { x1: P.l, x2: W - P.r, y1: Y(v), y2: Y(v) }))
     grid.append(s('text', { x: P.l - 6, y: Y(v) + 4, 'text-anchor': 'end' }, String(Math.round(v * 100) / 100)))
   }
-  const months = new Set<string>()
   for (let d = x0; d <= x1; d++) {
     const iso = new Date(d * 86_400_000).toISOString()
-    const key = iso.slice(0, 7)
     if (iso.slice(8, 10) === '01' || (d === x0 && x1 - x0 < 40)) {
-      if (months.has(key) && x1 - x0 >= 40) continue
-      months.add(key)
       grid.append(s('text', { x: X(d), y: H - 6, 'text-anchor': 'middle' }, iso.slice(5, 7) === '01' ? iso.slice(0, 4) : iso.slice(5, 7)))
     }
   }

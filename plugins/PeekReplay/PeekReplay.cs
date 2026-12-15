@@ -21,7 +21,7 @@ using Microsoft.Extensions.Logging;
 
 namespace PeekReplay;
 
-public sealed class PeekReplay : BasePlugin
+public sealed partial class PeekReplay : BasePlugin
 {
     public override string ModuleName => "PeekReplay";
     public override string ModuleVersion => "1.0.0";
@@ -70,6 +70,7 @@ public sealed class PeekReplay : BasePlugin
     {
         _session = Session.Load(Path.Combine(_dir, "session.json"));
         if (_session != null && _session.Map != map) _session = null;
+        s_test = _session?.Test == true;
         _progress = _session == null ? null : new Progress(_session.Spots.Count, _session.WinsNeeded);
         _phase = Phase.Idle;
         _sessionStart = null;
@@ -77,6 +78,7 @@ public sealed class PeekReplay : BasePlugin
         {
             foreach (var c in ServerCommands) Server.ExecuteCommand(c);
             if (_session == null) return;
+            if (s_test) TestStart();
             AddTimer(1f, () => File.WriteAllText(Path.Combine(_dir, "ready.json"),
                 JsonSerializer.Serialize(new { session = _session.Id, map, t = Now() })));
         }, TimerFlags.STOP_ON_MAPCHANGE);
@@ -103,12 +105,6 @@ public sealed class PeekReplay : BasePlugin
         return HookResult.Continue;
     }
 
-    static CCSPlayerController? Me() =>
-        Utilities.GetPlayers().FirstOrDefault(p => p.IsValid && !p.IsBot && !p.IsHLTV && p.Connected == PlayerConnectedState.Connected);
-
-    static CCSPlayerController? Bot() =>
-        Utilities.GetPlayers().FirstOrDefault(p => p.IsValid && p.IsBot && !p.IsHLTV);
-
     Spot? Current => _session != null && _progress != null && _progress.Count > 0 ? _session.Spots[_progress.Current] : null;
 
     static double Now() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
@@ -121,10 +117,11 @@ public sealed class PeekReplay : BasePlugin
         if (_phase == Phase.Done || Current == null) return;
         var me = Me();
         var bot = Bot();
+        Trace($"start rep: phase {_phase}, me {me?.PlayerName}/{me?.Team}/{me?.PawnIsAlive}, bot {bot?.PlayerName}/{bot?.Team}/{bot?.PawnIsAlive}");
         if (me == null) return;  // starts when the player is in (OnConnect)
         if (bot == null)
         {
-            Server.ExecuteCommand("bot_quota 1");
+            Server.ExecuteCommand(s_test ? "bot_add_t" : "bot_quota 1");
             Later(1f);
             return;
         }
@@ -222,6 +219,7 @@ public sealed class PeekReplay : BasePlugin
         {
             _seenSince = null;
         }
+        if (s_test && s.MeFrames.Count > 1) MoveBot(me, Path16.At(s.MeFrames, t));
         MoveBot(bot, Path16.At(s.Frames, t));
     }
 
@@ -239,12 +237,13 @@ public sealed class PeekReplay : BasePlugin
     {
         _phase = Phase.Fight;
         _engageReason = why;
+        Trace("engage: " + why);
         Server.ExecuteCommand("bot_stop 0");
     }
 
     HookResult OnFire(EventWeaponFire e, GameEventInfo info)
     {
-        if (_phase == Phase.Replay && e.Userid is { IsBot: false } && !e.Weapon.Contains("knife") && Current is { } s)
+        if (_phase == Phase.Replay && IsMe(e.Userid) && !e.Weapon.Contains("knife") && Current is { } s)
             _engageAt ??= Server.CurrentTime + s.ReactS;
         return HookResult.Continue;
     }
@@ -252,7 +251,7 @@ public sealed class PeekReplay : BasePlugin
     HookResult OnHurt(EventPlayerHurt e, GameEventInfo info)
     {
         if (_phase is not (Phase.Replay or Phase.Fight)) return HookResult.Continue;
-        if (e.Attacker is { IsBot: false } && e.Userid is { IsBot: true })
+        if (IsMe(e.Attacker) && IsKiller(e.Userid))
         {
             _firstHead ??= e.Hitgroup == HitgroupHead;
             _myHits++;
@@ -264,8 +263,8 @@ public sealed class PeekReplay : BasePlugin
     HookResult OnDeath(EventPlayerDeath e, GameEventInfo info)
     {
         if (_phase is not (Phase.Replay or Phase.Fight) || e.Userid == null) return HookResult.Continue;
-        if (!e.Userid.IsBot) EndRep("lost");
-        else if (e.Attacker is { IsBot: false }) EndRep("won", e.Headshot);
+        if (IsMe(e.Userid)) EndRep("lost");
+        else if (IsMe(e.Attacker)) EndRep("won", e.Headshot);
         else Restart(skip: false);  // he fell or the world killed him: no result, again
         return HookResult.Continue;
     }
@@ -274,6 +273,7 @@ public sealed class PeekReplay : BasePlugin
     {
         if (_session == null || _progress == null || Current is not { } s) return;
         var won = result == "won";
+        Trace($"rep end: {result}");
         _firstHead ??= won ? headshot : null;  // a one-shot kill logs its hurt first; this is a fallback
         _progress.Record(won);
         Append(new Dictionary<string, object?>
@@ -328,40 +328,5 @@ public sealed class PeekReplay : BasePlugin
         {
             Logger.LogWarning("PeekReplay: could not write a result: {Message}", ex.Message);
         }
-    }
-
-    // ---- screen
-
-    void Flash(string text, float s)
-    {
-        _flash = text;
-        _flashUntil = Server.CurrentTime + s;
-    }
-
-    // Plain center text: PrintToCenterHtml shows only an empty white box in current CS2.
-    void Hud()
-    {
-        var me = Me();
-        if (me == null) return;
-        if (_session == null || _progress == null)
-        {
-            me.PrintToCenter("PeekReplay: no peek session for this map (start the drill from the coach)");
-            return;
-        }
-        if (_progress.Count == 0)
-        {
-            me.PrintToCenter("PeekReplay: no lost duels with a replay on this map yet");
-            return;
-        }
-        var left = _session.Minutes * 60 - (_sessionStart is { } t0 ? Now() - t0 : 0);
-        string body;
-        if (_phase == Phase.Done)
-            body = _progress.Done
-                ? $"All {_progress.Count} spots cleared: session complete"
-                : $"Time's up: {_progress.ClearedCount}/{_progress.Count} spots cleared";
-        else
-            body = _progress.Line(Current!.Label) + "\n" + _progress.Footer(left);
-        if (Server.CurrentTime < _flashUntil) body = _flash + "\n" + body;
-        me.PrintToCenter(body);
     }
 }

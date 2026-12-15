@@ -22,6 +22,8 @@ Training + analysis tooling for the 12-month CS2 Premier plan (target: top 10 % 
 | `shield/` | while CS2 runs, CS2 gets the cores with the big L3 cache (0-5, 12-17 on the 7900X3D) plus protected memory, and the rest of your session (tests, builds, Steam, Discord) gets the other cores, so tests can run while you play. It also keeps CS2 off SCHED_IDLE (a CS2 started from an idle shell inherits it: mouse lag) and puts its cores on the `performance` energy preference. `ananicy-cs2.sh` sets CS2 to nice -15 with the best IO priority (a pacman hook keeps that after ananicy rule updates). Everything gets all cores back when CS2 exits | `cs2-shield.service`, a root service; `shield/install.sh` copies it to `/usr/local/lib/cs2-coach` |
 | `tools/mousepoll/` | the Logitech M105 asks to be read every 10 ms; xHCI ignores usbhid's `mousepoll`, so a tiny kernel module lowers the endpoint's interval and resets the device: 1000 Hz instead of 125 Hz. A udev rule re-applies it on every plug-in and boot, and the module is rebuilt after a kernel update | `cs2-coach-mousepoll.service` (root, oneshot); `tools/mousepoll/install.sh` |
 | `tools/steam_setup.py` | queue CS2 download + set launch options without clicking | manual |
+| `tools/peekserver/e2e.py` | the peek drill end to end with no player: a bot plays you (your recorded path, your gun), the plugin and the coach run for real (results, score, lock minutes, server stop); the coach's files go to a temp dir | `uv run python tools/peekserver/e2e.py` (manual, ~5 min) |
+| `tools/coverage.sh` + `.githooks/` | all tests (coach, guard, web) at 100 % line coverage; a commit or push that fails it is refused | git hooks (`run.sh` sets `core.hooksPath`) |
 
 Demos: CS2 → Watch → Your Matches → Download. They are picked up automatically.
 
@@ -41,4 +43,4 @@ Scores: counter-strafe comes from the key log and Deathmatch from kills per 10 m
 
 Only lurk and rotate timings is typed: it tests memory, and the game has nothing to check it against. If a log-scored session finds no log at all, it asks for the number too, and saves the session marked as typed. A bar at the top of every page shows the running session. Sessions with an automatic score are logged on their own once you leave the map.
 
-After changing code, run `./run.sh` again. Tests: `pnpm -C web test`, `.venv/bin/python -m unittest discover tests`, and `cd guard && python3 scripts/test.py` (under xvfb-run).
+After changing code, run `./run.sh` again. Tests: `tools/coverage.sh` runs all three suites (`tests/`, `guard/`, `web/`) and needs 100 % coverage; the git hooks run it before every commit and push.
