@@ -9,7 +9,7 @@ of the gun's top speed (the same rule as coach.analyze, so the drill and his dem
 
 Plugin rows in csgo/strafedrill/results.jsonl:
 
-    {"t", "session", "map", "spot", "label", "result": "won|lost|timeout", "won",
+    {"t", "session", "map", "spot", "label", "result": "won|lost|timeout|moving", "won",
      "speed": float|null, "limit", "moving": bool|null, "react_s": float|null, "head", "secs"}
     {"t", "session", "map", "event": "complete|timeup", "reps", "spots"}
 

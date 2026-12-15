@@ -5,7 +5,8 @@
 // your gun, facing where he stood. Strafe (A-D). At a random moment while you move, a
 // bot appears where the killer stood, with his gun, and fights back after the killer's
 // own reaction time. The plugin reads your speed at your first shot: above the gun's
-// accurate speed (coach.analyze rule) is a moving shot. The rep ends when one of you dies.
+// accurate speed (coach.analyze rule) is a moving shot. The rep ends when one of you dies,
+// or at once (failed) when you fire any shot on the move, kill or no kill.
 //
 // One JSON line per rep in csgo/strafedrill/results.jsonl; coach.strafedrill scores it
 // (moving first shots %). F6 (css_strafe_again) restarts the rep, F7 (css_strafe_next) skips.
@@ -208,10 +209,17 @@ public sealed class StrafeDrill : BasePlugin
     {
         if (_phase is not (Phase.Live or Phase.Fight) || !_d.IsMe(e.Userid) || e.Weapon.Contains("knife") || Current is not { } s)
             return HookResult.Continue;
-        if (_speed == null && e.Userid is { } me)
+        if (e.Userid is { } me)
         {
-            _speed = Game.Speed(me);
-            _d.Trace($"first shot at {_speed:0} u/s (limit {s.Limit})");
+            var speed = Game.Speed(me);
+            var first = _speed == null;
+            if (first || speed > s.Limit) _speed = speed;  // the shot judged: the first, or a moving one
+            _d.Trace($"{(first ? "first shot" : "shot")} at {speed:0} u/s (limit {s.Limit})");
+            if (speed > s.Limit)
+            {
+                EndRep("moving");  // any shot on the move fails the rep, kill or no kill
+                return HookResult.Continue;
+            }
         }
         if (_phase == Phase.Live) _engageAt ??= Server.CurrentTime + s.ReactS;
         return HookResult.Continue;
@@ -258,8 +266,8 @@ public sealed class StrafeDrill : BasePlugin
         });
         _tally.Record(moving);
         _d.Trace($"rep end: {result}, speed {_speed}, moving {moving}");
-        var shot = _speed is { } x ? $"first shot at {x:0} u/s: {(moving == true ? "MOVING" : "stopped")}" : "no shot";
-        _d.Flash((won ? "WON" : result == "lost" ? "LOST" : "Time") + " · " + shot, PauseS);
+        var shot = _speed is { } x ? $"shot at {x:0} u/s: {(moving == true ? "MOVING" : "stopped")}" : "no shot";
+        _d.Flash((won ? "WON" : result == "lost" ? "LOST" : result == "moving" ? "FAILED" : "Time") + " · " + shot, PauseS);
         Server.ExecuteCommand("bot_stop 1");
         if (_d.TimeUp() || _tally.Done(session.Laps))
         {
