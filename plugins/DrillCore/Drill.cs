@@ -9,6 +9,10 @@
 //                                     Begin = StartRep, HudBody = HudBody };
 //   ... register the drill's own events ...
 //   _d.Load(hotReload);   // last
+//
+// Hot reload (tools/peekserver/install.sh --plugin while a drill runs: CounterStrikeSharp
+// reloads a plugin whose dll changed): the session is read again, the clock kept (clock.json),
+// and if he is already in, the reps start again with the new code.
 using System.Text.Json;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
@@ -30,8 +34,19 @@ public sealed partial class Drill<TSession> where TSession : DrillSession
     public bool Test { get; private set; }
     /// <summary>Another drill plugin has this map's session: this one stays silent.</summary>
     public bool Elsewhere { get; private set; }
-    /// <summary>When the first rep began: the session's minutes count from there.</summary>
-    public double? Started { get; set; }
+    /// <summary>When the first rep began: the session's minutes count from there. Kept in
+    /// clock.json, so a hot reload of the plugin does not start the clock again.</summary>
+    public double? Started
+    {
+        get => _started;
+        set
+        {
+            _started = value;
+            if (value is { } t && Session is { } s)
+                File.WriteAllText(Path.Combine(Dir, "clock.json"), JsonSerializer.Serialize(new { session = s.Id, started = t }));
+        }
+    }
+    double? _started;
 
     /// <summary>The drill's server commands, run after DrillKit.ServerCommands.</summary>
     public string[] DrillCommands { get; init; } = Array.Empty<string>();
@@ -56,7 +71,31 @@ public sealed partial class Drill<TSession> where TSession : DrillSession
     {
         _p.RegisterListener<Listeners.OnMapStart>(MapStart);
         _p.RegisterEventHandler<EventPlayerConnectFull>(OnConnect);
-        if (hotReload) MapStart(Server.MapName);
+        if (hotReload) Reloaded();
+    }
+
+    /// <summary>A hot reload mid-session: the same session and clock, and play goes on.</summary>
+    void Reloaded()
+    {
+        MapStart(Server.MapName);
+        if (Session is not { } s || Test) return;
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(Dir, "clock.json")));
+            if (doc.RootElement.GetProperty("session").GetString() == s.Id)
+                _started = doc.RootElement.GetProperty("started").GetDouble();
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or KeyNotFoundException or InvalidOperationException)
+        {
+            // no clock yet: it starts with the first rep
+        }
+        _p.AddTimer(2.5f, () =>
+        {
+            if (Me() == null) return;  // nobody in: OnConnect starts it
+            Trace("reloaded: play goes on");
+            Ready(true);
+            Go();
+        }, TimerFlags.STOP_ON_MAPCHANGE);
     }
 
     void MapStart(string map)

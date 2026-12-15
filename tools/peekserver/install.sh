@@ -16,7 +16,7 @@
 #      (the coach, cs2-shield, the input recorder) only ever sees the game client
 #
 #   tools/peekserver/install.sh            install / update everything
-#   tools/peekserver/install.sh --plugin   only rebuild and copy the plugins
+#   tools/peekserver/install.sh --plugin   only rebuild and copy the plugins (live too: hot reload)
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)"
@@ -149,12 +149,14 @@ main() {
         echo "Error: dotnet is missing (sudo pacman -S dotnet-sdk)" >&2
         exit 1
     fi
-    if pgrep -x "$SRV_NAME" >/dev/null 2>&1; then
-        say "the peek server is running (a drill is on): update it later"
+    if [[ "${1:-}" == "--plugin" ]]; then
+        # Safe while a drill runs: CounterStrikeSharp reloads a plugin whose dll changed, and
+        # the plugin keeps its session and clock and starts the reps again (DrillCore.Drill).
+        build_plugins
         return
     fi
-    if [[ "${1:-}" == "--plugin" ]]; then
-        build_plugins
+    if pgrep -x "$SRV_NAME" >/dev/null 2>&1; then
+        say "the peek server is running (a drill is on): update it later (--plugin works now)"
         return
     fi
     install_steamcmd
