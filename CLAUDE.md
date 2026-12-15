@@ -1,0 +1,20 @@
+# cs2-coach: rules for Claude
+
+## Drills on our own server (kuhy, 2026-12-15)
+
+- Every drill gets its own map setup on the local server (`tools/peekserver/`, a plugin in `plugins/`).
+- Build each one from kuhy's own data: his demos, his deaths, his guns, his input logs.
+- The plugin scores him in game, so no drill needs a typed score.
+- Claude builds and tests these maps itself, mostly while kuhy is out.
+- Test 1, no player: a bot plays kuhy (`tools/peekserver/e2e.py`).
+- Test 2, his real game: `tools/peekserver/e2e_client.py` (a fake coach, no lock time).
+- Claude may send keys to his desktop only while kuhy is out.
+- A test never writes to his real ledger, tracker or input logs.
+- A test never runs while CS2 runs or while the CS2 lock is up.
+- Never run `git stash`: other agents share the tree.
+
+## Limits
+
+- Files stay at 15000 bytes or less (a commit hook checks).
+- `tools/coverage.sh` must pass: every suite at 100 % line coverage.
+- Never touch the Steam client's CS2 files outside `cfg/` (VAC).
