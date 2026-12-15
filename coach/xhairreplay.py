@@ -7,17 +7,23 @@ looking where he looked, and holds still. The XhairReplay plugin measures how fa
 kuhy's crosshair is from the bot's head when he first sees the bot (the game's own
 spotting). The bot then fights back after the killer's own reaction time.
 
+Crosshair height is judged at first sight too (no earlier than 0.5 s into the rep, as a rep
+starts with the match's view): his crosshair more than HEIGHT_TOL units above or below the
+bot's head, at the bot's distance, ends the rep at once as failed (result "height"), kill or
+no kill.
+
 `match_deg` is the same measure in the match, at contact: the baseline to beat.
 
 Plugin rows in csgo/xhairreplay/results.jsonl:
 
-    {"t", "session", "map", "spot", "label", "result": "won|lost|timeout", "won",
-     "off_deg": float|null, "match_deg", "hits", "head_hits", "react_s": float|null, "secs"}
+    {"t", "session", "map", "spot", "label", "result": "won|lost|timeout|height", "won",
+     "off_deg": float|null, "height_off": float|null (units, + too high), "match_deg", "hits", "head_hits", "react_s": float|null, "secs"}
     {"t", "session", "map", "event": "complete|timeup", "reps", "spots"}
 
 score() works like the console version of the drill (coach.gamelog.clean_runs):
-a run is RUN_LEN reps in a row, and it is clean when every rep was won and every
-hit was on the head. It also gives the median degrees off at first sight.
+a run is RUN_LEN reps in a row, and it is clean when every rep was won, every hit was on
+the head and the crosshair height was kept. It also gives the median degrees off at first
+sight and the share of reps with the height kept.
 
     python -m coach.xhairreplay          # write data/xhair/xhair_<map>.json
 """
@@ -38,6 +44,7 @@ LEAD_S = 1.5          # he starts this long before contact
 EYE = 64.0            # standing eye height over the feet
 HEAD = 64.0           # head height of a standing enemy over his feet
 RUN_LEN = 5           # reps per run (the gate: a run of 5+ kills, every hit on the head)
+HEIGHT_TOL = 12.0     # units above or below the head his crosshair may sit at first sight
 MIN_REPS = 5          # reps with a measure before a median counts (unless the session ended)
 
 
@@ -126,10 +133,12 @@ def maps(candidates: list[str], folder: Path = OUT) -> list[str]:
     return [m for m in candidates if spot_file(m, folder).exists()]
 
 
-def session(mp: str, folder: Path = OUT, run_len: int = RUN_LEN, laps: int = 0) -> dict:
+def session(mp: str, folder: Path = OUT, run_len: int = RUN_LEN, laps: int = 0,
+            height_tol: float = HEIGHT_TOL) -> dict:
     """The drill part of the plugin's session.json for map `mp`. `laps`: rounds over the
     spots before the session is complete (0: until the time is up)."""
-    return {"run_len": run_len, "laps": laps, "spots": json.loads(spot_file(mp, folder).read_text())}
+    return {"run_len": run_len, "laps": laps, "height_tol": height_tol,
+            "spots": json.loads(spot_file(mp, folder).read_text())}
 
 
 def median(vals: list[float]) -> float | None:
@@ -140,9 +149,15 @@ def median(vals: list[float]) -> float | None:
     return vals[mid] if len(vals) % 2 else round((vals[mid - 1] + vals[mid]) / 2, 1)
 
 
+def height_kept(r: dict) -> bool:
+    """His crosshair height within HEIGHT_TOL at first sight (or not judged: older rows, never seen)."""
+    h = r.get("height_off")
+    return r.get("result") != "height" and (not isinstance(h, (int, float)) or abs(h) <= HEIGHT_TOL)
+
+
 def clean(r: dict) -> bool:
-    """A rep he won with every hit on the head."""
-    return bool(r.get("won")) and r.get("hits", 0) > 0 and r.get("head_hits") == r.get("hits")
+    """A rep he won with every hit on the head and the crosshair height kept."""
+    return bool(r.get("won")) and r.get("hits", 0) > 0 and r.get("head_hits") == r.get("hits") and height_kept(r)
 
 
 def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0,
@@ -159,10 +174,12 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     hits = sum(r.get("hits", 0) for r in reps)
     head = sum(r.get("head_hits", 0) for r in reps)
     won = sum(bool(r.get("won")) for r in reps)
+    judged = [r for r in reps if isinstance(r.get("height_off"), (int, float)) or r.get("result") == "height"]
     return {
         "reps": len(reps), "won": won, "won_pct": round(100 * won / len(reps), 1) if reps else None,
         "runs": len(runs), "clean_runs": sum(all(clean(r) for r in run) for run in runs) if reps else None,
         "head_pct": round(100 * head / hits, 1) if hits else None,
+        "height_pct": round(100 * sum(map(height_kept, judged)) / len(judged), 1) if judged else None,
         "seen": len(seen), "xhair_deg": deg if len(seen) >= MIN_REPS or end else None,
         "match_deg": median([r["match_deg"] for r in seen if isinstance(r.get("match_deg"), (int, float))]),
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
@@ -188,7 +205,8 @@ def test_stage(tmp: Path, n: int) -> dict:
 
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
     return [("degrees off his head measured at first sight", any(isinstance(r.get("off_deg"), (int, float)) for r in reps)),
-            ("a fight followed (hits or a kill)", any(r.get("hits") or r.get("result") == "lost" for r in reps))]
+            ("a fight followed (hits or a kill)", any(r.get("hits") or r.get("result") == "lost" for r in reps)),
+            ("crosshair height measured", any(isinstance(r.get("height_off"), (int, float)) for r in reps))]
 
 
 def main() -> None:

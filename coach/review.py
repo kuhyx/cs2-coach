@@ -24,7 +24,7 @@ RECENT_DAYS = 7
 STREAK = 3          # sessions at target in a row: maintenance
 FLAT_AFTER = 6      # sessions with no gain over the first ones: change the drill
 SHORT = {"ok_time": "active minutes", "ok_shots": "shots", "seen_map": "the drill map (never reached)"}
-FAIL = {"lost", "moving", "timeout", "missed", "miss"}
+FAIL = {"lost", "moving", "timeout", "missed", "miss", "height"}
 MATCH_MOVING = ("moving_first_shots_pct", 15.0)  # coach.report's target
 
 

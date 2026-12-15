@@ -96,6 +96,7 @@ class FileTest(unittest.TestCase):
             self.assertEqual(xr.maps(["de_mirage", "de_dust2"], out), ["de_dust2"])
             s = xr.session("de_dust2", out, run_len=3)
             self.assertEqual(s["run_len"], 3)
+            self.assertEqual(s["height_tol"], xr.HEIGHT_TOL)
             self.assertEqual(len(s["spots"]), 1)
 
     def test_write_loads_matches_by_default(self) -> None:
@@ -156,6 +157,20 @@ class ScoreTest(unittest.TestCase):
         self.assertFalse(xr.clean(rep(won=False)))
         self.assertFalse(xr.clean(rep(hits=0, head=0)))
         self.assertFalse(xr.clean(rep(hits=2, head=1)))
+
+    def test_height(self) -> None:
+        self.assertTrue(xr.clean(rep() | {"height_off": -11.0}))
+        self.assertFalse(xr.clean(rep() | {"height_off": 13.0}))
+        failed = rep(won=False, hits=0, head=0) | {"result": "height", "height_off": -30.0}
+        self.assertFalse(xr.height_kept(failed))
+        g = xr.score([rep(), rep() | {"height_off": 2.0}, failed])
+        self.assertEqual(g["height_pct"], 50.0)
+        self.assertIsNone(xr.score([rep()])["height_pct"])
+
+    def test_self_test_checks_height(self) -> None:
+        checks = dict(xr.test_checks([rep() | {"height_off": 4.0}]))
+        self.assertTrue(checks["crosshair height measured"])
+        self.assertFalse(dict(xr.test_checks([rep()]))["crosshair height measured"])
 
 
 if __name__ == "__main__":

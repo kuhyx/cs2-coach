@@ -29,6 +29,9 @@ public sealed class Session : DrillSession
     [JsonPropertyName("run_len")] public int RunLen { get; set; } = 5;
     /// <summary>Rounds over all spots before the session is complete; 0: until the time is up.</summary>
     [JsonPropertyName("laps")] public int Laps { get; set; }
+    /// <summary>Crosshair height: units his crosshair may sit above or below the head (at the
+    /// bot's distance) when he first sees him; more fails the rep at once. 0: not judged.</summary>
+    [JsonPropertyName("height_tol")] public float HeightTol { get; set; } = 12f;
 }
 
 public static class Aim
@@ -43,6 +46,19 @@ public static class Aim
         var dYaw = ((yaw - wantYaw) % 360 + 540) % 360 - 180;
         return (float)Math.Round(Math.Sqrt(dYaw * dYaw + (pitch - wantPitch) * (pitch - wantPitch)), 1);
     }
+
+    /// <summary>Crosshair height against the head, in units, at the head's distance along the
+    /// ground: where the view's pitch line passes over (hx, hy), minus hz. Positive: too high.
+    /// Yaw plays no part, so it holds while he is still turning toward him.</summary>
+    public static float HeightOff(float ex, float ey, float ez, float pitch, float hx, float hy, float hz)
+    {
+        double dx = hx - ex, dy = hy - ey;
+        var p = Math.Clamp(pitch, -89f, 89f) * Math.PI / 180;
+        return (float)Math.Round(ez - Math.Sqrt(dx * dx + dy * dy) * Math.Tan(p) - hz, 1);
+    }
+
+    /// <summary>"12u too low" / "8u too high".</summary>
+    public static string Height(float off) => $"{Math.Abs(off):0}u too {(off < 0 ? "low" : "high")}";
 }
 
 /// <summary>Reps and clean runs over the session; which spot comes next.</summary>
