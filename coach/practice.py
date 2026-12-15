@@ -29,17 +29,26 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import cs2ctl, gamelog, history, ledger, peekserver, recording, serverdrills, today
+from coach import (
+    cs2ctl,
+    gamelog,
+    history,
+    ledger,
+    peekserver,
+    recording,
+    serverdrills,
+    today,
+)
 from coach.cs2ctl import NETCON_PORT, gsi_auth_ok, gsi_token, install_gsi  # noqa: F401  (re-exported)
 from coach.inputrec import INPUTS
 from coach.inputs import input_events
-from coach.launch import PracticeError
+from coach.launch import PracticeError, one_start
 from coach.launch import launch as _launch
 from coach.launch import target as _target
 from coach.paths import ROOT
 from coach.session_math import SAMPLE_GAP  # noqa: F401
-from coach.session_math import inside as _inside
 from coach.session_math import gsi_sample as _sample
+from coach.session_math import inside as _inside
 from coach.session_math import kill_counts as _kill_counts
 from coach.session_math import on_target as _on_target
 from coach.session_math import score as _score
@@ -124,6 +133,11 @@ def _drill(drill_id: str) -> dict:
 
 
 def start(drill_id: str) -> dict:
+    with one_start(DATA / "starting.lock", drill_id):
+        return _start(drill_id)
+
+
+def _start(drill_id: str) -> dict:
     with LOCK:
         a = _load_active()
         if a:
@@ -284,33 +298,36 @@ def live() -> dict | None:
 def tick() -> None:
     """Background upkeep: auto-log finished auto-scored sessions, drop stale ones. A drill
     logged on its full minutes, or because he left its map with CS2 still up, starts the
-    day's next drill."""
+    day's next drill: outside LOCK, as a server drill's boot takes a while."""
+    if (after := _tick()) is not None:
+        _advance(after)
+
+
+def _tick() -> str | None:
     with LOCK:
         a = _load_active()
         if not a or a.get("stage") == "score":
-            return
+            return None
         if time.time() - a["started"] > MAX_SESSION:
             _save_active(None, "stale")
-            return
+            return None
         ev = evidence(a)
         _credit(a, ev)  # minutes count as they come, not when the player leaves the map
         if recording.on_map(a, ev):  # his demo, once he is on the map
             _save_active(a)
         recording.collect(a.get("demo"))
         if _relaunch_if_stuck(a, ev):
-            return
+            return None
         if _complete(a, ev):
-            _advance(a["drill"])
-            return
-        left = ev["seen_map"] and not ev["on_map"]  # was on the drill map, now elsewhere or closed
-        if ev["verified"] and left:
+            return a["drill"]
+        if ev["verified"] and ev["seen_map"] and not ev["on_map"]:  # left the drill map (or CS2)
             try:
                 finish()
             except PracticeError:
-                return  # self-scored: now waits for the typed result; no score: left for the player
+                return None  # self-scored: now waits for the typed result; no score: left for the player
             if ev["cs2"]:  # he left the map, not the game: on to the next drill (kuhy)
-                _advance(a["drill"])
-
+                return a["drill"]
+        return None
 
 
 def _relaunch_if_stuck(a: dict, ev: dict) -> bool:

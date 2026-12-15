@@ -5,12 +5,16 @@ Split out of coach.practice (file size); practice imports `target` and `launch` 
 """
 from __future__ import annotations
 
+import contextlib
+import fcntl
 import logging
 import shutil
 import subprocess
 import sys
 import threading
 import time
+from collections.abc import Iterator
+from pathlib import Path
 
 from coach import cs2ctl, peekserver, serverdrills
 from coach.cs2ctl import NETCON_PORT
@@ -33,6 +37,21 @@ class PracticeError(Exception):
     def __init__(self, code: str, detail: object = None) -> None:
         super().__init__(code)
         self.code, self.detail = code, detail
+
+
+@contextlib.contextmanager
+def one_start(lock: Path, drill: str) -> Iterator[None]:
+    """One drill start at a time, across processes (the app's next-drill advance, the lock
+    window's start through the CLI). A second one restarted the drill server under the
+    first, which gave up on it and loaded its fallback (kuhy: spray said loading, then came
+    aim_botz). The second is refused as busy; the lock window takes busy as started."""
+    lock.parent.mkdir(exist_ok=True)
+    with lock.open("w") as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise PracticeError("busy", drill) from None
+        yield
 
 
 def _sessions_of(drill: str) -> list[dict]:

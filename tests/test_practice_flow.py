@@ -78,6 +78,17 @@ class StartTest(FlowTest):
             P.start("peeks")
         self.assertEqual((cm.exception.code, cm.exception.detail), ("busy", "dm"))
 
+    def test_a_second_start_while_one_boots_is_busy(self) -> None:
+        def boot(drill: str, mp: str, minutes: float) -> str:
+            with self.assertRaises(P.PracticeError) as cm:
+                P.start("spray")  # the lock window's start while the next-drill advance boots
+            self.assertEqual((cm.exception.code, cm.exception.detail), ("busy", "spray"))
+            return "sid"
+        with mock.patch.object(P, "_target", lambda d, server=True: {"map": "de_dust2", "server": "spray",
+                               "id": None, "mode": None, "modes": None, "exec": None, "cmd": None}), \
+                mock.patch.object(peekserver, "boot", boot):
+            self.assertEqual(P.start("spray")["server"], "sid")  # the first one goes on, on the server
+
     def test_cfg_sent_over_netcon_when_nothing_loads(self) -> None:
         t = {"map": None, "id": None, "mode": "deathmatch", "modes": None, "exec": "dm", "cmd": None}
         for up, sent in ((True, True), (False, False)):
