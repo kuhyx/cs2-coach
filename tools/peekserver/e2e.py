@@ -160,7 +160,21 @@ def checks(drill: str, a: dict, tmp: Path, ended: bool, stopped: bool, demos: li
         ("the session ended (no active session left)", ended),
         ("the coach stopped the server", stopped),
         ("GOTV recorded the session's demo", any(f.stat().st_size > DEMO_MIN_B for f in demos)),
+        ("the demo can be read (demoparser2)", bool(demos) and all(demo_reads(f) for f in demos)),
     ]
+
+
+def demo_reads(demo: Path) -> bool:
+    """demoparser2 gets through the demo's entities (the spray drill's beams once made every
+    read fail with EntityNotFound: coach.sessionreview could not use the demo)."""
+    from demoparser2 import DemoParser
+    try:
+        DemoParser(str(demo)).parse_event("weapon_fire")
+    except KeyboardInterrupt:
+        raise
+    except BaseException:  # noqa: BLE001  (its own untyped errors; a Rust panic is a BaseException)
+        return False
+    return True
 
 
 def cleanup(drill: str, sid: str | None) -> None:

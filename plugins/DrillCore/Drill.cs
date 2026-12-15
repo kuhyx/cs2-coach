@@ -73,6 +73,7 @@ public sealed partial class Drill<TSession> where TSession : DrillSession
     {
         _p.RegisterListener<Listeners.OnMapStart>(MapStart);
         _p.RegisterEventHandler<EventPlayerConnectFull>(OnConnect);
+        _p.RegisterListener<Listeners.CheckTransmit>(Marks.OffTv);  // marks for him, not for the demo
         if (hotReload) Reloaded();
     }
 

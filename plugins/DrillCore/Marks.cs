@@ -1,5 +1,9 @@
 // Marks a drill draws in the world for the player to see: coloured lines (beams) that stay
 // until the drill clears them, e.g. where his crosshair was and where the head was.
+//
+// Only players see them, never GOTV (OffTv): with the spray drill's 30+ beams in the demo,
+// demoparser2 lost its place in the entity stream (EntityNotFound from the first rep on, so
+// the session's demo could not be read at all; kuhy's spray drill, 2026-12-15).
 using System.Drawing;
 using System.Numerics;
 using CounterStrikeSharp.API.Core;
@@ -33,6 +37,23 @@ public static class Marks
         Line(p - new Vector3(size, 0, 0), p + new Vector3(size, 0, 0), c);
         Line(p - new Vector3(0, size, 0), p + new Vector3(0, size, 0), c);
         Line(p - new Vector3(0, 0, size), p + new Vector3(0, 0, size), c);
+    }
+
+    /// <summary>CheckTransmit listener (Drill.Load registers it): the beams are not sent to
+    /// GOTV (the HLTV client, or a slot with no player), so the drill's demo stays readable.</summary>
+    public static void OffTv(CCheckTransmitInfoList infos)
+    {
+        if (Beams.Count == 0) return;
+        foreach (var (info, player) in infos)
+        {
+            if (player != null && !player.IsHLTV) continue;
+            foreach (var b in Beams)
+                if (b.IsValid)
+                {
+                    info.TransmitEntities.Remove(b);
+                    info.TransmitAlways.Remove(b);
+                }
+        }
     }
 
     public static void Clear()
