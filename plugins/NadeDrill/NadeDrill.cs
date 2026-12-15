@@ -176,6 +176,8 @@ public sealed class NadeDrill : BasePlugin
         proj.InitialPosition.X = src[0]; proj.InitialPosition.Y = src[1]; proj.InitialPosition.Z = src[2];
         proj.InitialVelocity.X = vel[0]; proj.InitialVelocity.Y = vel[1]; proj.InitialVelocity.Z = vel[2];
         proj.Elasticity = 0.33f;
+        // Spawned by name it falls at full gravity (a thrown one: 0.4); the actual scale is the one used.
+        proj.GravityScale = proj.ActualGravityScale = Throw.Gravity;
         proj.IsLive = false;
         proj.Teleport(new Vector(src[0], src[1], src[2]), new QAngle(0, 0, 0), new Vector(vel[0], vel[1], vel[2]));
         proj.DispatchSpawn();
@@ -195,7 +197,7 @@ public sealed class NadeDrill : BasePlugin
         {
             if (_proj != proj) return;   // burst or deleted already
             var v = proj.AbsVelocity;
-            _d.Trace($"projectile after 0.1s: at {proj.AbsOrigin}, vel {v.X:0},{v.Y:0},{v.Z:0}, detonate at {proj.DetonateTime - Server.CurrentTime:0.0}s");
+            _d.Trace($"projectile after 0.1s: at {proj.AbsOrigin}, vel {v.X:0},{v.Y:0},{v.Z:0}, detonate at {proj.DetonateTime - Server.CurrentTime:0.0}s, gravity {proj.GravityScale}/{proj.ActualGravityScale}");
             if (MathF.Abs(v.X) + MathF.Abs(v.Y) + MathF.Abs(v.Z) < 1f)
             {
                 _d.Trace("no velocity: teleport it again with the throw velocity");

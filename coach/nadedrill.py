@@ -38,6 +38,7 @@ from coach.xhairreplay import TEST_MAP, median, test_spots
 OUT = ROOT / "data" / "nades"
 CLIENT_CFG = "cs2coach_nades"
 ORDER = ["smokegrenade", "molotov", "flashbang", "hegrenade"]     # decoys are no lineups
+MOVING = 10.0   # u/s: a throw faster than this is a running one
 NAMES = {"smokegrenade": "smoke", "molotov": "molotov", "flashbang": "flash", "hegrenade": "HE"}
 
 
@@ -166,12 +167,18 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
 
 # ---- the headless self-test (coach.serverdrills.SelfTest, tools/peekserver/e2e.py)
 
+def _replayable(s: dict) -> tuple:
+    """Spots the plugin's throw reproduces first: a standing throw (a running one moves on
+    for the ~0.2 s between weapon_fire and the release, unrecorded), of one throw (the
+    target of more is their mean burst, not his throw's), then smokes."""
+    return math.hypot(*(s.get("vel") or [0.0, 0.0])[:2]) > MOVING, s["count"], s["nade"] != "smokegrenade"
+
+
 def test_stage(tmp: Path, n: int) -> dict:
-    """`n` demo spots of TEST_MAP (smokes first: they burst where they stop) into tmp/nades/;
-    two tries a spot, one lap. The plugin throws for the bot, every other first throw 20
-    degrees off, so both a landed and a missed throw show."""
-    ss = [s for s in test_spots(spot_file(TEST_MAP), spots) if s.get("pos")]
-    ss = sorted(ss, key=lambda s: (s["nade"] != "smokegrenade", -s["count"]))[:n]
+    """`n` demo spots of TEST_MAP (_replayable first) into tmp/nades/; two tries a spot, one
+    lap. The plugin throws for the bot, every other first throw 20 degrees off, so both a
+    landed and a missed throw show."""
+    ss = sorted((s for s in test_spots(spot_file(TEST_MAP), spots) if s.get("pos")), key=_replayable)[:n]
     (tmp / "nades").mkdir(exist_ok=True)
     spot_file(TEST_MAP, tmp / "nades").write_text(json.dumps(ss))
     return {"folder": tmp / "nades", "laps": 1, "tries": 2, "per_side": n}

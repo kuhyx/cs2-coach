@@ -63,14 +63,16 @@ class NadeTest(unittest.TestCase):
         self.assertIsNone(nd.score([], wins=[(0, 1)])["landed_of_5"])
 
     def test_selftest(self) -> None:
+        run = {**throw(land=(900.0, 0.0, 0.0)), "vel": [200.0, 0.0, 0.0]}
         with tempfile.TemporaryDirectory() as tmp, \
                 mock.patch.object(nd, "spot_file", side_effect=lambda mp, folder=Path(tmp) / "none": folder / f"n_{mp}.json"), \
-                mock.patch.object(nd.setups, "load_matches", return_value=[{"map": "de_dust2", "throws": THROWS}]), \
+                mock.patch.object(nd.setups, "load_matches", return_value=[{"map": "de_dust2", "throws": [run, *THROWS]}]), \
                 mock.patch.object(nd.gamelog, "LINEUPS", Path(tmp) / "l.json"):
-            opts = nd.test_stage(Path(tmp), 2)
+            opts = nd.test_stage(Path(tmp), 3)
             ss = json.loads((opts["folder"] / "n_de_dust2.json").read_text())
-        self.assertEqual([s["nade"] for s in ss], ["smokegrenade", "smokegrenade"])
-        self.assertEqual((opts["tries"], opts["per_side"]), (2, 2))
+        # standing single throws first (smokes before others), then the mean of two; the running one last
+        self.assertEqual([(s["nade"], s["count"]) for s in ss], [("smokegrenade", 1), ("molotov", 1), ("molotov", 1)])
+        self.assertEqual((opts["tries"], opts["per_side"]), (2, 3))
         good = [{"result": "landed", "landed": True, "first": True, "land": [1, 2, 3]},
                 {"result": "missed", "landed": False, "first": True, "land": [1, 2, 3]}]
         self.assertTrue(all(ok for _, ok in nd.test_checks(good)))
@@ -112,6 +114,7 @@ class DmTest(unittest.TestCase):
         self.assertEqual((g["hs_pct"], g["moving_pct"], g["kills_10min"]), (None, None, None))
 
     def test_selftest(self) -> None:
+        run = {**throw(land=(900.0, 0.0, 0.0)), "vel": [200.0, 0.0, 0.0]}
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(dm, "OUT", Path(tmp) / "none"), \
                 mock.patch.object(dm.setups, "load_matches", return_value=[MATCH]):
             with mock.patch.object(dm, "dm_file", side_effect=lambda folder=Path(tmp) / "none": folder / "dm.json"):
@@ -169,6 +172,7 @@ class TimingsTest(unittest.TestCase):
         self.assertIsNone(td.score([], wins=[(0, 1)])["timings_recalled"])
 
     def test_selftest(self) -> None:
+        run = {**throw(land=(900.0, 0.0, 0.0)), "vel": [200.0, 0.0, 0.0]}
         with tempfile.TemporaryDirectory() as tmp, \
                 mock.patch.object(td, "spot_file", side_effect=lambda mp, folder=Path(tmp) / "none": folder / f"t_{mp}.json"), \
                 mock.patch.object(td.setups, "load_matches", return_value=[TMATCH]):

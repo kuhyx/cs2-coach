@@ -43,6 +43,7 @@ public static class Throw
 {
     public const float Speed = 675f;   // CS:GO: 750 * 0.9 at full strength (left click)
     public const float EyeZ = 64f;     // standing eye over the origin
+    public const float Gravity = 0.4f; // CS:GO's GRENADE_GRAVITY: a thrown nade falls at 0.4 x sv_gravity
 
     public static string Projectile(string nade) => nade switch
     {
