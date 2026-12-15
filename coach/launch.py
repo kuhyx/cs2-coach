@@ -8,6 +8,7 @@ from __future__ import annotations
 import logging
 import shutil
 import subprocess
+import sys
 import threading
 import time
 
@@ -158,8 +159,22 @@ def launch_server(t: dict) -> str:
     args = ["-applaunch", "730", "-netconport", str(NETCON_PORT), *(["+exec", cfg] if cfg else [])]
     subprocess.Popen(cs2ctl.steam(args), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      start_new_session=True)
-    threading.Thread(target=_connect_when_up, args=(url, t["server"]), daemon=True).start()
+    _join_later(url, t["server"])
     return "launched"
+
+
+def _join_later(url: str, drill: str) -> None:
+    """Wait for CS2 and join, outliving the caller: the lock starts drills through the
+    short-lived `coach.practice --start` CLI, whose daemon thread died with it before CS2
+    was up (CS2 stayed in the menu, the lock came back: "map not reached"), and a GUI
+    restart killed it the same way. Its own scope, logs in the journal (cs2coach-join),
+    the link rebuilt there so the password stays off the command line."""
+    if not shutil.which("systemd-run") or not shutil.which("systemd-cat"):
+        threading.Thread(target=_connect_when_up, args=(url, drill), daemon=True).start()
+        return
+    cmd = [*cs2ctl.OWN_SCOPE, "systemd-cat", "-t", "cs2coach-join",
+           sys.executable, "-m", "coach.launch", "--join", drill]
+    subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 
 def launch(t: dict) -> str:
@@ -183,3 +198,15 @@ def launch(t: dict) -> str:
         args += ["+" + c.split()[0], *c.split()[1:]]
     subprocess.Popen(cs2ctl.steam(args), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     return "launched"
+
+
+def main(argv: list[str]) -> None:
+    """`python -m coach.launch --join DRILL`: the detached join of `_join_later`."""
+    if argv[:1] != ["--join"] or len(argv) != 2:
+        raise SystemExit("usage: python -m coach.launch --join DRILL")
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    _connect_when_up(peekserver.connect_url(), argv[1])
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

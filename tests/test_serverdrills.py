@@ -73,15 +73,42 @@ class TargetTest(unittest.TestCase):
                 mock.patch.object(launch.cs2ctl, "cs2_window", return_value="1"), \
                 mock.patch.object(launch, "CONNECT_DELAY", 0), \
                 mock.patch.object(launch.serverdrills, "ready_session", return_value=None), \
+                mock.patch.object(launch.shutil, "which", return_value=None), \
                 mock.patch.object(launch.threading, "Thread", side_effect=lambda target, args, daemon: mock.Mock(
                     start=lambda: target(*args))), \
                 mock.patch.object(launch.subprocess, "Popen") as po:
-            self.assertEqual(launch.launch(t), "launched")
+            self.assertEqual(launch.launch(t), "launched")  # no systemd-run: the join in a thread
         first, second = (c[0][0] for c in po.call_args_list)
         self.assertIn("-applaunch", first)
         self.assertNotIn("+connect", first)  # CS2 ignores it at launch
         self.assertEqual(first[-2:], ["+exec", "cs2coach_peekreplay"])
         self.assertEqual(second[-1], url)
+
+    def test_the_join_outlives_the_caller(self) -> None:
+        """The lock's `--start` CLI exits at once: the join runs in a scope of its own."""
+        t = {"server": "peeks", "cmd": "exec x; password p; connect 127.0.0.1:27115"}
+        with mock.patch.object(launch.peekserver, "password", return_value="s3cret"), \
+                mock.patch.object(launch.cs2ctl, "cs2_running", return_value=False), \
+                mock.patch.object(launch.shutil, "which", return_value="/usr/bin/x"), \
+                mock.patch.object(launch.threading, "Thread") as thread, \
+                mock.patch.object(launch.subprocess, "Popen") as po:
+            self.assertEqual(launch.launch(t), "launched")
+        thread.assert_not_called()
+        join = po.call_args_list[1]
+        self.assertEqual(join[0][0][:len(launch.cs2ctl.OWN_SCOPE)], launch.cs2ctl.OWN_SCOPE)
+        self.assertEqual(join[0][0][-4:], ["-m", "coach.launch", "--join", "peeks"])
+        self.assertNotIn("s3cret", " ".join(join[0][0]))  # the link is rebuilt in there
+        self.assertEqual(join[1]["cwd"], launch.ROOT)
+        self.assertTrue(join[1]["start_new_session"])
+
+    def test_join_main(self) -> None:
+        with mock.patch.object(launch.peekserver, "password", return_value="pw"), \
+                mock.patch.object(launch, "_connect_when_up") as up:
+            launch.main(["--join", "peeks"])
+        up.assert_called_once_with(f"steam://connect/127.0.0.1:{peekserver.PORT}/pw", "peeks")
+        for bad in ([], ["--join"], ["--other", "peeks"]):
+            with self.assertRaises(SystemExit):
+                launch.main(bad)
 
     def test_a_drill_without_key_binds_just_connects(self) -> None:
         with peeks_with(maps=lambda ms: ms[:1], client_cfg=None), \
@@ -94,7 +121,7 @@ class TargetTest(unittest.TestCase):
                 launch.launch(t)
         cfg.assert_not_called()
         self.assertEqual(launch.commands(t["cmd"]), ["password pw", f"connect 127.0.0.1:{peekserver.PORT}"])
-        self.assertNotIn("+exec", po.call_args[0][0])
+        self.assertNotIn("+exec", po.call_args_list[0][0][0])
 
     def test_unregistered_or_dataless_drill_uses_the_console_cfg(self) -> None:
         with mock.patch.object(launch, "cfg_ready", return_value=True), \
