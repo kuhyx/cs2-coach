@@ -12,6 +12,7 @@ export const ICONS = {
   'nav.matches': { glyph: '🎮', spoken: 'Matches' },
   'nav.practice': { glyph: '⌨️', spoken: 'Practice inputs' },
   'nav.plan': { glyph: '🗺️', spoken: 'Year plan' },
+  'nav.reviews': { glyph: '🧑‍🏫', spoken: 'Session reviews' },
 
   'week.drill': { glyph: '🎯', spoken: 'Drill week' },
   'week.game': { glyph: '🎮', spoken: 'Game week' },
@@ -76,6 +77,9 @@ export const ICONS = {
   'act.refresh': { glyph: '🔃', spoken: 'Refresh' },
   'act.save': { glyph: '💾', spoken: 'Save' },
   'act.cancel': { glyph: '✖️', spoken: 'Cancel' },
+  'act.implement': { glyph: '✅', spoken: 'Implement' },
+  'act.change': { glyph: '✏️', spoken: 'Implement with my changes' },
+  'act.skip': { glyph: '🚫', spoken: 'Do not implement' },
   'field.value': { glyph: '🔢', spoken: 'Result' },
   'field.date': { glyph: '📅', spoken: 'Date' },
   'field.note': { glyph: '🗒️', spoken: 'Note' },

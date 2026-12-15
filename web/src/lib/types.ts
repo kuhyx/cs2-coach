@@ -182,6 +182,35 @@ export interface State {
   targets: { match: Record<string, Target>; input: Record<string, Target> }
   today: string
   active: Live | null
+  reviews?: Review[]
+}
+
+/** One of Claude's drill changes from a session review, with kuhy's pick (coach/sessionreview.py). */
+export interface DrillChange {
+  id: string
+  drill: string
+  title: string
+  why: string
+  change: string
+  choice?: 'implement' | 'change' | 'skip'
+  note?: string
+}
+
+/** Claude's review of one session (data/reviews/<id>.json). */
+export interface Review {
+  id: string
+  drill: string
+  date: string
+  status: 'pending' | 'done' | 'failed'
+  video?: string | null
+  review?: {
+    summary: string
+    right: string[]
+    wrong: string[]
+    improve: string[]
+    drills: { drill: string; why: string }[]
+    drill_changes: DrillChange[]
+  } | null
 }
 
 export interface AgentRelease {

@@ -13,4 +13,5 @@ export const NAV: NavItem[] = [
   { to: '/matches', icon: 'nav.matches', key: '3' },
   { to: '/practice', icon: 'nav.practice', key: '4' },
   { to: '/plan', icon: 'nav.plan', key: '5' },
+  { to: '/reviews', icon: 'nav.reviews', key: '6' },
 ]

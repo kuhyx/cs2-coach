@@ -11,6 +11,7 @@ import { renderDrills } from '../views/drills'
 import { renderMatches } from '../views/matches'
 import { renderPlan } from '../views/plan'
 import { renderPractice } from '../views/practice'
+import { renderReviews } from '../views/reviews'
 import { watchLive } from '../views/live'
 
 export type View = (root: HTMLElement, st: State) => void
@@ -21,6 +22,7 @@ const VIEWS: Record<string, View> = {
   matches: renderMatches,
   practice: renderPractice,
   plan: renderPlan,
+  reviews: renderReviews,
 }
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement
