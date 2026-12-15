@@ -13,7 +13,11 @@
 //
 // One JSON line per rep in csgo/xhairreplay/results.jsonl; coach.xhairreplay scores it
 // (median degrees off, clean runs: RunLen reps won with every hit on the head, height kept).
+// After each rep, until the next starts, the world shows where it went: a red cross where his
+// crosshair was when height was judged, a green one on the bot's head then, a line between,
+// and the HUD says it in words (how far low/high, left/right, and the fix).
 // F6 (css_xhair_again) restarts the rep, F7 (css_xhair_next) skips the spot.
+using System.Drawing;
 using System.Numerics;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
@@ -43,7 +47,8 @@ public sealed class XhairReplay : BasePlugin
     Phase _phase = Phase.Idle;
     float _repStart;
     float? _seenAt, _engageAt, _firstHitAt;
-    float? _offDeg, _heightOff;
+    float? _offDeg, _heightOff, _sideOff;
+    (Vector3 Aim, Vector3 Head)? _mark;  // his crosshair point and the head, when height was judged
     string _why = "";
     int _hits, _headHits;
     bool _pendingStart;
@@ -104,7 +109,9 @@ public sealed class XhairReplay : BasePlugin
         Game.Place(me, s.Me);
         Game.Place(bot, s.Killer);
         _repStart = Server.CurrentTime;
-        _seenAt = _engageAt = _firstHitAt = _offDeg = _heightOff = null;
+        _seenAt = _engageAt = _firstHitAt = _offDeg = _heightOff = _sideOff = null;
+        _mark = null;
+        Marks.Clear();
         _hits = _headHits = 0;
         _why = "";
         _d.Started ??= DrillKit.Now();
@@ -142,7 +149,7 @@ public sealed class XhairReplay : BasePlugin
             _offDeg = OffDeg(me, bot);
             _d.Trace($"first sight at {t:0.00}s: {_offDeg}° off (match {s.MatchDeg}°)");
         }
-        if (_seenAt != null && _heightOff == null && t >= GraceS && (_heightOff = HeightOff(me, bot)) is { } h
+        if (_seenAt != null && _heightOff == null && t >= GraceS && (_heightOff = Judge(me, bot)) is { } h
             && _d.Session is { HeightTol: > 0 } ss && Math.Abs(h) > ss.HeightTol)
         {
             _d.Trace($"crosshair height {h}u at {t:0.00}s (allowed {ss.HeightTol}u)");
@@ -165,14 +172,31 @@ public sealed class XhairReplay : BasePlugin
         return Aim.OffDeg(eye.X, eye.Y, ez, mp.EyeAngles.X, mp.EyeAngles.Y, head.X, head.Y, head.Z + HeadZ);
     }
 
-    /// <summary>Units my crosshair sits above (+) or below (-) the bot's head, now.</summary>
-    static float? HeightOff(CCSPlayerController me, CCSPlayerController bot)
+    /// <summary>Units my crosshair sits above (+) or below (-) the bot's head, now; also keeps
+    /// the side error and the two points the marks are drawn at.</summary>
+    float? Judge(CCSPlayerController me, CCSPlayerController bot)
     {
         var mp = me.PlayerPawn.Value;
         var bp = bot.PlayerPawn.Value;
-        if (mp?.AbsOrigin is not { } eye || bp?.AbsOrigin is not { } head) return null;
-        var ez = eye.Z + (mp.ViewOffset?.Z ?? HeadZ);
-        return Aim.HeightOff(eye.X, eye.Y, ez, mp.EyeAngles.X, head.X, head.Y, head.Z + HeadZ);
+        if (mp?.AbsOrigin is not { } o || bp?.AbsOrigin is not { } b) return null;
+        var eye = new Vector3(o.X, o.Y, o.Z + (mp.ViewOffset?.Z ?? HeadZ));
+        var head = new Vector3(b.X, b.Y, b.Z + HeadZ);
+        float pitch = mp.EyeAngles.X, yaw = mp.EyeAngles.Y;
+        float p = pitch * MathF.PI / 180, y = yaw * MathF.PI / 180;
+        var dir = new Vector3(MathF.Cos(p) * MathF.Cos(y), MathF.Cos(p) * MathF.Sin(y), -MathF.Sin(p));
+        _mark = (eye + dir * Vector3.Distance(eye, head), head);
+        _sideOff = Aim.SideOff(eye.X, eye.Y, yaw, head.X, head.Y);
+        return Aim.HeightOff(eye.X, eye.Y, eye.Z, pitch, head.X, head.Y, head.Z);
+    }
+
+    /// <summary>The marks for the pause: red (or green, if kept) where he aimed, green on the head.</summary>
+    void Show(bool kept)
+    {
+        if (_mark is not { } m) return;
+        var ok = kept && Math.Abs(_sideOff ?? 0) <= 3f;
+        Marks.Cross(m.Head, Color.Lime);
+        Marks.Cross(m.Aim, ok ? Color.Lime : Color.Red);
+        if (!ok) Marks.Line(m.Aim, m.Head, Color.Red);
     }
 
     void Arm(float at, string why)
@@ -232,7 +256,7 @@ public sealed class XhairReplay : BasePlugin
         _d.Row(new Dictionary<string, object?>
         {
             ["spot"] = _tally.Current + 1, ["label"] = s.Label, ["result"] = result, ["won"] = won,
-            ["off_deg"] = _offDeg, ["height_off"] = _heightOff, ["match_deg"] = s.MatchDeg, ["hits"] = _hits, ["head_hits"] = _headHits,
+            ["off_deg"] = _offDeg, ["height_off"] = _heightOff, ["side_off"] = _sideOff, ["match_deg"] = s.MatchDeg, ["hits"] = _hits, ["head_hits"] = _headHits,
             ["react_s"] = _firstHitAt is { } h && _seenAt is { } v ? Math.Round(h - v, 3) : null,
             ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2), ["weapon"] = s.Me.Weapon, ["engage"] = _why,
         });
@@ -240,7 +264,11 @@ public sealed class XhairReplay : BasePlugin
         var deg = _offDeg is { } o ? $"{o:0.0}° off (match {s.MatchDeg:0}°)" : "never saw him";
         var head = result == "height" && _heightOff is { } ho ? $"FAILED: crosshair {Aim.Height(ho)}"
             : won ? clean ? "WON, all head" : "WON" : result == "lost" ? "LOST" : "Time";
-        _d.Flash(head + " · " + deg, PauseS);
+        var kept = HeightKept(session);
+        var advice = _heightOff is { } hh ? "\n" + Aim.Advice(hh, _sideOff ?? 0, session.HeightTol)
+            + (_mark != null ? " (red: your crosshair, green: his head)" : "") : "";
+        _d.Flash(head + " · " + deg + advice, PauseS);
+        Show(kept);
         Server.ExecuteCommand("bot_stop 1");
         if (_d.TimeUp() || _tally.Done(session.Laps))
         {

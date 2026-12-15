@@ -10,14 +10,16 @@ spotting). The bot then fights back after the killer's own reaction time.
 Crosshair height is judged at first sight too (no earlier than 0.5 s into the rep, as a rep
 starts with the match's view): his crosshair more than HEIGHT_TOL units above or below the
 bot's head, at the bot's distance, ends the rep at once as failed (result "height"), kill or
-no kill.
+no kill. After each rep the plugin draws where his crosshair was (red cross), the head
+(green cross) and a line between, and says how far off and what to do, in words.
 
 `match_deg` is the same measure in the match, at contact: the baseline to beat.
 
 Plugin rows in csgo/xhairreplay/results.jsonl:
 
     {"t", "session", "map", "spot", "label", "result": "won|lost|timeout|height", "won",
-     "off_deg": float|null, "height_off": float|null (units, + too high), "match_deg", "hits", "head_hits", "react_s": float|null, "secs"}
+     "off_deg": float|null, "height_off": float|null (units, + too high),
+     "side_off": float|null (degrees, + left of his head), "match_deg", "hits", "head_hits", "react_s": float|null, "secs"}
     {"t", "session", "map", "event": "complete|timeup", "reps", "spots"}
 
 score() works like the console version of the drill (coach.gamelog.clean_runs):
