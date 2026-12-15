@@ -16,10 +16,10 @@ from coach import cs2ctl, peekserver, serverdrills
 from coach.cs2ctl import NETCON_PORT
 from coach.paths import ROOT
 
-CONNECT_DELAY = 20.0  # s after the CS2 window appears: the main menu must be up for a connect
+CONNECT_DELAY = 8.0  # s after the CS2 window appears (a link sent too early is dropped, then retried)
 NO_WINDOW_S = 90.0  # CS2 has run this long but no window was found: join anyway
-JOIN_WAIT_S = 45.0  # s for the plugin to see the player, else the join link again
-JOIN_TRIES = 3
+JOIN_WAIT_S = 20.0  # s for the plugin to see the player, else the join link again
+JOIN_TRIES = 6
 
 log = logging.getLogger(__name__)
 

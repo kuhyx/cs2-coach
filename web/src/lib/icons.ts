@@ -55,7 +55,7 @@ export const ICONS = {
   'live.cs2': { glyph: '🔫', spoken: 'CS2 running' },
   'live.gsi': { glyph: '📡', spoken: 'Game link' },
   'live.map': { glyph: '🗺️', spoken: 'On the drill map' },
-  'live.input': { glyph: '⌨️', spoken: 'Keys recorded' },
+  'live.input': { glyph: '⌨️', spoken: 'Key logger silent: active minutes and shots cannot count' },
   'live.active': { glyph: '⏱️', spoken: 'Active minutes on the map' },
   'live.shots': { glyph: '🔫', spoken: 'Shots' },
   'live.kills': { glyph: '💀', spoken: 'Kills' },

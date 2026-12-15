@@ -76,6 +76,17 @@ describe('renderLive', () => {
     expect(bar().hidden).toBe(true)
   })
 
+  it('shows the key logger only when CS2 runs without a key log for 30 s', () => {
+    const warns = (e: Partial<Evidence>) => {
+      renderLive(st, live({ evidence: evidence(e) }))
+      return bar().querySelectorAll('.live-warn').length
+    }
+    expect(warns({ cs2: true, inputs: false, elapsed_s: 30 })).toBe(1)
+    expect(warns({ cs2: true, inputs: false, elapsed_s: 29 })).toBe(0)
+    expect(warns({ cs2: false, inputs: false, elapsed_s: 300 })).toBe(0)
+    expect(warns({ cs2: true, inputs: true, elapsed_s: 300 })).toBe(0)
+  })
+
   it('shows the drill, clock, checks, meter and counters', () => {
     renderLive(st, live({ evidence: evidence({ cs2: true, gsi: false, on_map: true, inputs: false }) }))
     expect(bar().hidden).toBe(false)
@@ -83,7 +94,7 @@ describe('renderLive', () => {
     expect($('.live-head strong', bar()).textContent).toBe('Drill strafe')
     expect($('.live-head .pill', bar()).textContent).toBe('aim_map')
     expect($('.live-clock', bar()).textContent).toBe('2:05')
-    expect(all('.live-check', bar()).map((c) => c.getAttribute('aria-label'))).toEqual(['CS2 running ✓', 'Game link ✗', 'On the drill map ✓', 'Keys recorded ✗'])
+    expect(all('.live-check', bar()).map((c) => c.getAttribute('aria-label'))).toEqual(['CS2 running ✓', 'Game link ✗', 'On the drill map ✓', 'Key logger silent: active minutes and shots cannot count'])
     expect($('.live-fill', bar()).getAttribute('style')).toBe('width:50.0%')
     expect($('.live-meter .mono', bar()).textContent).toBe('2/4′')
     expect($('.live-stats', bar()).textContent).toContain('30/100')

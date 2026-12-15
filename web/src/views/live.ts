@@ -116,7 +116,9 @@ export function renderLive(st: State, lv: Live | null): void {
       h('span', { class: 'pill pill-neutral mono' }, target),
       h('span', { class: 'mono live-clock' }, clock(ev.elapsed_s))),
     h('div', { class: 'live-checks' },
-      check('live.cs2', ev.cs2), check('live.gsi', ev.gsi), check('live.map', ev.on_map), check('live.input', ev.inputs)),
+      check('live.cs2', ev.cs2), check('live.gsi', ev.gsi), check('live.map', ev.on_map),
+      // the key logger only shows when it is the problem: CS2 runs but no key log came in 30 s
+      ev.cs2 && !ev.inputs && ev.elapsed_s >= 30 ? h('span', { class: 'live-check off live-warn', role: 'img', 'aria-label': icon('live.input').spoken, 'data-tip': icon('live.input').spoken }, icon('live.input').glyph, ' ', icon('live.input').spoken) : null),
     meter(ev),
     h('div', { class: 'live-stats' },
       h('span', { class: `stat ${ev.ok_shots ? 'text-success' : ''}` }, ico('live.shots'), h('span', { class: 'stat-val mono' }, `${ev.shots}/${ev.need_shots}`)),
