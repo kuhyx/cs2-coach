@@ -1,0 +1,166 @@
+"""Practice review: what every recorded session (coach.history) and every logged score
+(tracker) says about the plan and about how kuhy plays.
+
+Per drill: how sessions end (logged or not, and what kept them from verifying), the score
+against the drill's target over time, and, for server drills, the reps themselves (how they
+ended, moving shots, the weakest spot). From that, plan suggestions: shorten a block that
+never verifies, move a drill at target to maintenance, change one that does not improve,
+bring back one not practised. Then drill against match: a skill clean in the drill but not
+in matches has not transferred.
+
+Usage: python -m coach.review   -> reports/review-YYYY-MM-DD.md (+ prints path)
+"""
+from __future__ import annotations
+
+import json
+import statistics
+from collections import Counter
+from datetime import date, timedelta
+
+from coach import history
+from coach.paths import MATCHES, REPORTS
+
+RECENT_DAYS = 7
+STREAK = 3          # sessions at target in a row: maintenance
+FLAT_AFTER = 6      # sessions with no gain over the first ones: change the drill
+SHORT = {"ok_time": "active minutes", "ok_shots": "shots", "seen_map": "the drill map (never reached)"}
+FAIL = {"lost", "moving", "timeout", "missed", "miss"}
+MATCH_MOVING = ("moving_first_shots_pct", 15.0)  # coach.report's target
+
+
+def _met(v: float, target: float, higher: bool) -> bool:
+    return v >= target if higher else v <= target
+
+
+def _gap(v: float, target: float, higher: bool) -> float:
+    """How far from target, relative (0 at or past it)."""
+    if not target:
+        return 0.0
+    return max(0.0, (target - v) / target if higher else (v - target) / target)
+
+
+def reps(rows: list[dict]) -> dict:
+    """The plugin's rep lines of one or more sessions: counts by result, moving and head
+    shares, and the spot that fails most (2 reps at least)."""
+    rs = [r for r in rows if "result" in r]
+    out: dict = {"n": len(rs), "results": dict(Counter(str(r["result"]) for r in rs))}
+    for key in ("moving", "head"):
+        known = [r[key] for r in rs if isinstance(r.get(key), bool)]
+        if known:
+            out[f"{key}_pct"] = round(100 * sum(known) / len(known), 1)
+    by: dict[str, list[bool]] = {}
+    for r in rs:
+        if r.get("label"):
+            by.setdefault(str(r["label"]), []).append(r["result"] in FAIL or r.get("moving") is True)
+    worst = [(sum(f) / len(f), len(f), k) for k, f in by.items() if len(f) >= 2 and any(f)]
+    if worst:
+        share, n, label = max(worst)
+        out["worst"] = {"label": label, "failed": round(share * n), "of": n}
+    return out
+
+
+def _short(h: list[dict]) -> tuple[list[dict], str | None]:
+    """Sessions that ended unverified, and what they most often lacked."""
+    bad = [x for x in h if x.get("why") in ("dropped", "stale") and not (x.get("evidence") or {}).get("verified")]
+    lack = Counter(k for x in bad for k in SHORT if (x.get("evidence") or {}).get(k) is False)
+    return bad, (SHORT[lack.most_common(1)[0][0]] if lack else None)
+
+
+def drill(d: dict, h: list[dict], values: list[float]) -> tuple[list[str], list[str]]:
+    """Findings and plan suggestions for one drill (`h`: its history, `values`: its logged scores)."""
+    facts, plan = [], []
+    target, higher = d.get("target"), d.get("higher", True)
+    why = Counter(x.get("why") for x in h)
+    if h:
+        facts.append(f"{len(h)} session(s) recorded: " + ", ".join(f"{n} {w}" for w, n in why.most_common()))
+    bad, lack = _short(h)
+    if len(bad) >= 2 and 2 * len(bad) >= len(h):
+        act = [x["evidence"]["active_min"] for x in bad if (x.get("evidence") or {}).get("active_min") is not None]
+        mean = f", {statistics.mean(act):.1f} active min on average" if act else ""
+        facts.append(f"{len(bad)} ended before they verified{mean}; most often short of {lack or 'nothing known'}")
+        if lack == "active minutes":
+            plan.append(f"{d['name']}: sessions stop before {d.get('minutes')} min count. Shorten the block, or find what ends them")
+        elif lack == "shots":
+            plan.append(f"{d['name']}: {d.get('min_shots')} shots is more than a session reaches. Lower min_shots or fire more per rep")
+        elif lack:
+            plan.append(f"{d['name']}: the map was never reached. A launch problem, not practice")
+    if values and target is not None:
+        last = values[-1]
+        facts.append(f"score {last} (target {target}{'+' if higher else ' or less'}), {len(values)} logged"
+                     + (f", first {values[0]}" if len(values) > 1 else ""))
+        if len(values) >= STREAK and all(_met(v, target, higher) for v in values[-STREAK:]):
+            plan.append(f"{d['name']}: at target {STREAK} sessions running. Maintenance (fewer minutes); the time goes to a weaker drill")
+        elif len(values) >= FLAT_AFTER:
+            first, now = statistics.mean(values[:STREAK]), statistics.mean(values[-STREAK:])
+            if (now <= first) if higher else (now >= first):
+                plan.append(f"{d['name']}: no gain in {len(values)} sessions ({first:.1f} then, {now:.1f} now). Change the drill or how it is done")
+    r = reps([row for x in h[-5:] for row in x.get("rows") or []])
+    if r["n"]:
+        line = f"last {r['n']} reps: " + ", ".join(f"{n} {k}" for k, n in sorted(r["results"].items(), key=lambda x: -x[1]))
+        line += "".join(f"; {k.removesuffix('_pct')} {r[k]}%" for k in ("moving_pct", "head_pct") if k in r)
+        facts.append(line)
+        if "worst" in r:
+            w = r["worst"]
+            facts.append(f"weakest spot: {w['label']} ({w['failed']}/{w['of']} failed)")
+    return facts, plan
+
+
+def _day(x: dict) -> str:
+    return str(x.get("date") or "")
+
+
+def build(plan: dict, tracker: dict, hist: list[dict], matches: list[dict], today: date | None = None) -> str:
+    today = today or date.today()
+    since = (today - timedelta(days=RECENT_DAYS)).isoformat()
+    sessions = tracker.get("sessions", [])
+    out = [f"# Practice review: {today}", "",
+           f"{len(hist)} session(s) recorded, {len(sessions)} logged with a score.", ""]
+    advice, gaps, idle = [], [], []
+    drill_moving = None
+    for d in plan.get("drills", []):
+        h = [x for x in hist if x.get("drill") == d["id"]]
+        values = [float(s["value"]) for s in sessions if s.get("drill") == d["id"] and s.get("value") is not None]
+        if not h and not values:
+            idle.append(d["name"])
+            continue
+        facts, todo = drill(d, h, values)
+        out += [f"## {d['name']}", "", *[f"- {f}" for f in facts], ""]
+        advice += todo
+        if values and d.get("target") is not None:
+            gaps.append((_gap(values[-1], d["target"], d.get("higher", True)), d["name"]))
+        if not any(_day(x) >= since for x in [*h, *(s for s in sessions if s.get("drill") == d["id"])]):
+            idle.append(d["name"])
+        if d["id"] == "strafe":
+            drill_moving = reps([row for x in h[-5:] for row in x.get("rows") or []]).get("moving_pct")
+    key, limit = MATCH_MOVING
+    match_moving = [m[key] for m in matches[-10:] if isinstance(m.get(key), (int, float))]
+    out += ["## How you play: drill against match", ""]
+    if drill_moving is not None and match_moving:
+        mm = round(statistics.mean(match_moving), 1)
+        out.append(f"- Moving first shots: {drill_moving}% in the strafe drill, {mm}% in your last {len(match_moving)} matches")
+        if mm > limit and mm > drill_moving + 10:
+            advice.append("Counter-strafe holds in the drill but not in matches: practise it under pressure (deathmatch, A-D only)")
+    else:
+        out.append("- Not enough yet: needs strafe drill reps and analysed matches")
+    out.append("")
+    if gaps and max(gaps)[0] > 0:
+        advice.append(f"Furthest from target: {max(gaps)[1]}. Give it the spare minutes")
+    if idle:
+        advice.append(f"Not practised in {RECENT_DAYS} days: {', '.join(dict.fromkeys(idle))}")
+    out += ["## Suggestions for the plan", "", *([f"- {a}" for a in advice] or ["- None: keep the plan"]), ""]
+    return "\n".join(out)
+
+
+def main() -> None:
+    from coach.gui_data import load_tracker
+    from coach.gui_data import plan as load_plan
+    matches = [json.loads(p.read_text()) for p in sorted(MATCHES.glob("*.json"), key=lambda p: p.stat().st_mtime)] \
+        if MATCHES.exists() else []
+    REPORTS.mkdir(exist_ok=True)
+    path = REPORTS / f"review-{date.today()}.md"
+    path.write_text(build(load_plan(), load_tracker(), history.load(), matches))
+    print(path)
+
+
+if __name__ == "__main__":
+    main()

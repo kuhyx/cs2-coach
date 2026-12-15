@@ -11,7 +11,7 @@ import subprocess
 import traceback
 from pathlib import Path
 
-from coach import (analyze, dmdrill, inputs, nadedrill, peekreplay, setups, spraydrill, strafedrill,
+from coach import (analyze, dmdrill, inputs, nadedrill, peekreplay, review, setups, spraydrill, strafedrill,
                    timingsdrill, verdict, xhairreplay)
 from coach.inputrec import INPUTS
 from coach.paths import DEMOS, MATCHES, REPORTS, cs2_dir, steamid64
@@ -121,6 +121,7 @@ def main() -> None:
         if not out.exists():
             out.write_text(json.dumps(inputs.analyze_log(log), indent=1))
             print("analyzed input log", log.name)
+    review.main()  # the practice review, after every CS2 session (prints its path)
 
 
 if __name__ == "__main__":

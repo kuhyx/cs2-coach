@@ -29,7 +29,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import cs2ctl, gamelog, ledger, peekserver, serverdrills, today, video
+from coach import cs2ctl, gamelog, history, ledger, peekserver, serverdrills, today, video
 from coach.cs2ctl import NETCON_PORT, gsi_auth_ok, gsi_token, install_gsi  # noqa: F401  (re-exported)
 from coach.inputrec import INPUTS
 from coach.inputs import input_events
@@ -100,9 +100,10 @@ def _load_active() -> dict | None:
         return None
 
 
-def _save_active(a: dict | None) -> None:
+def _save_active(a: dict | None, why: str = "dropped") -> None:
     DATA.mkdir(exist_ok=True)
     if a is None:
+        history.record(ACTIVE, why, evidence)  # every session end, for coach.review
         ACTIVE.unlink(missing_ok=True)
         SAMPLES.unlink(missing_ok=True)
         cs2ctl.set_session_cfg(None)
@@ -271,7 +272,7 @@ def finish(value: object = None) -> dict:
             except (TypeError, ValueError) as e:
                 raise BadRequest("value") from e
         if d.get("score") == "none":  # a match: the ledger rows are the record
-            _save_active(None)
+            _save_active(None, "match")
             video.stop()
             return {"logged": None, "evidence": ev}
         if score is None:
@@ -285,7 +286,7 @@ def finish(value: object = None) -> dict:
             row["typed"] = True
         t["sessions"].append(row)
         save_tracker(t)
-        _save_active(None)
+        _save_active(None, "logged")
         return {"logged": score, "evidence": ev}
 
 
@@ -305,7 +306,7 @@ def tick() -> None:
         if not a or a.get("stage") == "score":
             return
         if time.time() - a["started"] > MAX_SESSION:
-            _save_active(None)
+            _save_active(None, "stale")
             return
         ev = evidence(a)
         _credit(a, ev)  # minutes count as they come, not when the player leaves the map
