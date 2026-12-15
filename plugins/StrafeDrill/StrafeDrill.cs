@@ -2,7 +2,7 @@
 //
 // The coach writes csgo/strafedrill/session.json (coach.strafedrill: map, spots, minutes).
 // Each rep: you stand where you stood when a killer opened fire on you in a match, with
-// your gun, facing where he stood. Strafe (A-D). At a random moment while you move, a
+// your gun, facing where he stood. Strafe (A-D only: W/S moves nothing). At a random moment while you move, a
 // bot appears where the killer stood, with his gun, and fights back after the killer's
 // own reaction time. The plugin reads your speed at your first shot: above the gun's
 // accurate speed (coach.analyze rule) is a moving shot. The rep ends when one of you dies,
@@ -44,7 +44,7 @@ public sealed class StrafeDrill : BasePlugin
     float? _appearAt, _shownAt, _engageAt, _firstHitAt;
     float? _speed;
     bool? _head;
-    bool _pendingStart, _missing;
+    bool _pendingStart, _missing, _warned;
 
     public override void Load(bool hotReload)
     {
@@ -111,7 +111,7 @@ public sealed class StrafeDrill : BasePlugin
         _movedS = 0;
         _appearAt = _shownAt = _engageAt = _firstHitAt = _speed = null;
         _head = null;
-        _missing = false;
+        _missing = _warned = false;
         _d.Started ??= DrillKit.Now();
         _phase = Phase.Wait;
         _d.Flash("Strafe (A-D). He comes out when you move.", 2f);
@@ -165,6 +165,11 @@ public sealed class StrafeDrill : BasePlugin
             if (!_missing) _d.Trace($"{_phase}: no {(me == null ? "player" : "bot")}, the rep waits for its clock");
             _missing = true;
             return;
+        }
+        if (Game.SideOnly(me) && !_warned)  // the drill is A-D: W/S is taken out of his speed
+        {
+            _warned = true;
+            _d.Flash("A-D only: W and S do nothing here.", 1.5f);
         }
         if (_phase == Phase.Wait)
         {

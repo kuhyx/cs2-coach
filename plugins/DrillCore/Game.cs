@@ -80,6 +80,20 @@ public static class Game
         Utilities.SetStateChanged(pawn, "CBaseEntity", "m_MoveType");
     }
 
+    /// <summary>A-D only: drop the part of the pawn's ground velocity along its view (W/S),
+    /// keep the sideways and vertical parts. True when there was some to drop.</summary>
+    public static bool SideOnly(CCSPlayerController c, float slack = 5f)
+    {
+        var pawn = c.PlayerPawn.Value;
+        if (pawn?.AbsVelocity is not { } v) return false;
+        var yaw = pawn.EyeAngles.Y * MathF.PI / 180f;
+        float fx = MathF.Cos(yaw), fy = MathF.Sin(yaw);
+        var along = v.X * fx + v.Y * fy;
+        if (MathF.Abs(along) < slack) return false;
+        pawn.Teleport(null, null, new Vector3(v.X - along * fx, v.Y - along * fy, v.Z));
+        return true;
+    }
+
     /// <summary>Horizontal speed of the player's pawn, units/s.</summary>
     public static float Speed(CCSPlayerController c)
     {
