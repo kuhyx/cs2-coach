@@ -34,7 +34,7 @@ def gatelock(say: str, then: str = "", code: int = 0) -> list[str]:
 class TakeTest(unittest.TestCase):
     def take(self, cmd: list[str]) -> tuple[R.Release, tuple[str, str]]:
         rel = R.Release()
-        with mock.patch.object(R, "CMD", cmd):
+        with mock.patch.object(R, "CMD", cmd), mock.patch.object(R, "PENDING_TRIES", 1):
             got = rel.take("cs2-coach e2e_client --drill dm", 13)
         return rel, got
 
@@ -60,6 +60,17 @@ class TakeTest(unittest.TestCase):
             rel, got = self.take(gatelock(say, code=code))
             self.assertEqual(got, (say.split(":")[0], say))
             self.assertIsNone(rel.proc)
+
+    def test_pending_is_asked_again_until_the_grab_is_back(self) -> None:
+        answers = iter([("pending", "pending: x"), ("released", "released: x")])
+        with mock.patch.object(R.Release, "_ask", side_effect=lambda *a: next(answers)) as ask, \
+                mock.patch.object(R.time, "sleep") as sleep:
+            self.assertEqual(R.Release().take("cs2-coach e2e_client", 5), ("released", "released: x"))
+        self.assertEqual((ask.call_count, sleep.call_count), (2, 1))
+        with mock.patch.object(R.Release, "_ask", return_value=("pending", "pending: x")) as ask, \
+                mock.patch.object(R.time, "sleep"):
+            self.assertEqual(R.Release().take("cs2-coach e2e_client", 5)[0], "pending")
+        self.assertEqual(ask.call_count, R.PENDING_TRIES)
 
     def test_no_answer_or_a_strange_one_is_a_failure(self) -> None:
         self.assertEqual(self.take(gatelock("Traceback: no module gatelock", code=1))[1],

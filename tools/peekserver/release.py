@@ -15,9 +15,11 @@ gatelock's first line says what happened: released, free (no lock is up), pendin
 from __future__ import annotations
 
 import subprocess
+import time
 
 CMD = ["/usr/bin/python3", "-m", "gatelock.agent_release"]  # the system python has gatelock; .venv has not
 WORDS = {"released", "free", "pending", "refused", "stuck"}
+PENDING_TRIES, PENDING_WAIT_S = 10, 3.0  # a lock just given back re-arms its grab within seconds
 
 
 class Release:
@@ -27,7 +29,17 @@ class Release:
         self.proc: subprocess.Popen | None = None
 
     def take(self, reason: str, minutes: float) -> tuple[str, str]:
-        """Ask for the release. (word, gatelock's first line); word is one of WORDS or "failed"."""
+        """Ask for the release. (word, gatelock's first line); word is one of WORDS or "failed".
+        "pending" is asked again: right after the last run's release ends, the lock is up
+        but its grab is not back yet (a live run met that, 2026-12-15)."""
+        for _ in range(PENDING_TRIES - 1):
+            word, line = self._ask(reason, minutes)
+            if word != "pending":
+                return word, line
+            time.sleep(PENDING_WAIT_S)
+        return self._ask(reason, minutes)
+
+    def _ask(self, reason: str, minutes: float) -> tuple[str, str]:
         try:
             # cwd /: a gatelock source tree in the cwd would shadow the installed one
             self.proc = subprocess.Popen([*CMD, "--reason", reason, "--minutes", f"{minutes:g}"],
