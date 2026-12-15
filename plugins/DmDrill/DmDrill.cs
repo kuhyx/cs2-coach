@@ -134,6 +134,11 @@ public sealed class DmDrill : BasePlugin
         {
             _tally.Deaths++;
             _burst.Reset();
+            // A row per death too: a session with no kill yet still shows it ran (scores read kill rows only).
+            _d.Row(new Dictionary<string, object?>
+            {
+                ["result"] = "died", ["by"] = e.Weapon, ["at"] = Math.Round(Server.CurrentTime - _start, 1),
+            });
             return HookResult.Continue;
         }
         if (!_d.IsMe(e.Attacker) || e.Attacker is not { } me) return HookResult.Continue;
