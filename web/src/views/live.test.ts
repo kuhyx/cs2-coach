@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { $, all, button, drill, evidence, flush, json, live, plan, shell, state, stubFetch } from '../test/fixtures'
 import { openResult, renderLive, startButton, watchLive } from './live'
+import type { Evidence } from '../lib/types'
 
 const st = state({ plan: plan({ drills: [drill('strafe'), drill('dm', { score: 'kills_10min' }), drill('spray', { score: 'log' })] }) })
 const toast = () => $('#toast')
