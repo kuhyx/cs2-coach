@@ -145,9 +145,8 @@ public sealed partial class Drill<TSession> where TSession : DrillSession
 
     public double SecondsLeft() => (Session?.Minutes ?? 0) * 60 - (Started is { } t0 ? DrillKit.Now() - t0 : 0);
 
-    /// <summary>A line in the server console, in the self-test only (what the e2e run is doing).</summary>
-    public void Trace(string msg)
-    {
-        if (Test) _p.Logger.LogInformation("{Name} test: {Msg}", _p.ModuleName, msg);
-    }
+    /// <summary>A line in the server console (the CSS logs): what the drill is doing. In live
+    /// runs too: a live strafe run that stalled left no trace to read (2026-12-15).</summary>
+    public void Trace(string msg) =>
+        _p.Logger.LogInformation("{Name} {Mode}: {Msg}", _p.ModuleName, Test ? "test" : "live", msg);
 }

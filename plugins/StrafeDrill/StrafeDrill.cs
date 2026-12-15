@@ -29,6 +29,7 @@ public sealed class StrafeDrill : BasePlugin
     const float WaitS = 12f;         // no strafing this long: he appears anyway
     const float PauseS = 2.5f;
     const float ShowFightS = 1.5f;  // he fights this long after he appeared, seen or not
+    const float RepMaxS = WaitS + 2f + FightS + 1f;  // no rep runs longer, bot or no bot
     const float StrafeSpeed = 200f;  // self-test: the bot playing me strafes this fast
     const int HitgroupHead = 1;
 
@@ -42,7 +43,7 @@ public sealed class StrafeDrill : BasePlugin
     float? _appearAt, _shownAt, _engageAt, _firstHitAt;
     float? _speed;
     bool? _head;
-    bool _pendingStart;
+    bool _pendingStart, _missing;
 
     public override void Load(bool hotReload)
     {
@@ -76,7 +77,16 @@ public sealed class StrafeDrill : BasePlugin
         var me = _d.Me();
         var bot = _d.Bot();
         _d.Trace($"start rep: phase {_phase}, me {me?.PlayerName}/{me?.Team}, bot {bot?.PlayerName}/{bot?.Team}");
-        if (me == null) return;
+        if (_d.TimeUp())  // every start asks: a rep that is only ever restarted ends on time too
+        {
+            Finish("timeup");
+            return;
+        }
+        if (me == null)
+        {
+            Later(1f);  // he left: back when he is in, or time's up
+            return;
+        }
         if (bot == null)
         {
             Server.ExecuteCommand(_d.Test ? "bot_add_t" : "bot_quota 1");
@@ -100,13 +110,17 @@ public sealed class StrafeDrill : BasePlugin
         _movedS = 0;
         _appearAt = _shownAt = _engageAt = _firstHitAt = _speed = null;
         _head = null;
+        _missing = false;
         _d.Started ??= DrillKit.Now();
         _phase = Phase.Wait;
         _d.Flash("Strafe (A-D). He comes out when you move.", 2f);
         AddTimer(0.1f, () => { if (me.IsValid) me.ExecuteClientCommandFromServer($"use {s.Me.Weapon}"); });
     }
 
-    /// <summary>The bot waits out of sight, frozen, far below the spot (no death, no kill feed).</summary>
+    /// <summary>The bot waits out of sight, far below the spot (no death, no kill feed). Freeze
+    /// alone does not hold a bot there: he fell to the world's floor and died after 5.7 s, so a
+    /// rep that waited for a strafe that long restarted forever (live, 2026-12-15). OnTick
+    /// puts him back every tick while he waits.</summary>
     void Hide(CCSPlayerController bot)
     {
         if (Current?.Killer.Pos is not { Length: 3 } p) return;
@@ -137,21 +151,28 @@ public sealed class StrafeDrill : BasePlugin
         var now = Server.CurrentTime;
         var dt = now - _lastTick;
         _lastTick = now;
+        // The clock first: a rep, and so the session's time, ends with no bot or no player too.
+        if ((_shownAt is { } shown && now - shown > FightS) || now - _repStart > RepMaxS)
+        {
+            EndRep("timeout");
+            return;
+        }
         var me = _d.Me();
         var bot = _d.Bot();
-        if (me == null || bot == null) return;
+        if (me == null || bot == null)
+        {
+            if (!_missing) _d.Trace($"{_phase}: no {(me == null ? "player" : "bot")}, the rep waits for its clock");
+            _missing = true;
+            return;
+        }
         if (_phase == Phase.Wait)
         {
+            Hide(bot);
             if (_d.Test) TestStrafe(me, s, now - _repStart);
             if (Game.Speed(me) > s.Limit) _movedS += dt;
             if (_appearAt == null && (_movedS >= MoveNeedS || now - _repStart > WaitS))
                 _appearAt = now + 0.3f + (float)_rng.NextDouble() * 1.7f;
             if (_appearAt is { } at && now >= at) Show(bot, s);
-            return;
-        }
-        if (_shownAt is { } shown && now - shown > FightS)
-        {
-            EndRep("timeout");
             return;
         }
         if (_phase != Phase.Live) return;
@@ -213,7 +234,11 @@ public sealed class StrafeDrill : BasePlugin
         if (_phase is not (Phase.Wait or Phase.Live or Phase.Fight) || e.Userid == null) return HookResult.Continue;
         if (_d.IsMe(e.Userid)) EndRep("lost");
         else if (_d.IsMe(e.Attacker)) EndRep("won", e.Headshot);
-        else Restart(skip: false);
+        else
+        {
+            _d.Trace($"{e.Userid.PlayerName} died in {_phase} (by {e.Attacker?.PlayerName ?? "the world"}): the rep again");
+            Restart(skip: false);
+        }
         return HookResult.Continue;
     }
 
