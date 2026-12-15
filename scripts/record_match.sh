@@ -7,6 +7,11 @@
 set -euo pipefail
 out_dir="$HOME/Videos/cs2"
 mkdir -p "$out_dir"
+# The coach often starts this before CS2 is up (it launches CS2 for the drill): wait for it,
+# else the loop below saw no CS2, stopped at once and no video was left (kuhy, 2026-12-15).
+for _ in $(seq 1 60); do pgrep -x cs2 >/dev/null && break; sleep 5; done
+pgrep -x cs2 >/dev/null || { echo "no CS2 after 5 min: no video"; exit 0; }
+echo "CS2 is up: recording"
 # The monitor CS2's window is on, else the primary one.
 mon=$(xrandr --listactivemonitors | awk 'NR>1 && /\*/ {print $NF; exit}')
 win=$(xdotool search --class cs2 2>/dev/null | head -1 || true)
