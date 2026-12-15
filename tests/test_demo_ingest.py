@@ -112,6 +112,9 @@ class MainTest(Tmp):
                 mock.patch.object(I.setups, "write", return_value=setups or []), \
                 mock.patch.object(I.setups, "deploy", return_value="deployed") as deploy, \
                 mock.patch.object(I.peekreplay, "write", return_value=replays or []), \
+                mock.patch.object(I.xhairreplay, "write", return_value=[Path("/x/xhair_de_mirage.json")] if replays else []), \
+                mock.patch.object(I.strafedrill, "write", return_value=[]), \
+                mock.patch.object(I.spraydrill, "write", return_value=[]), \
                 mock.patch.object(I.inputs, "analyze_log", return_value={"moving_pct": 5.0}) as al, \
                 redirect_stdout(out), redirect_stderr(err):
             I.main()
@@ -136,6 +139,7 @@ class MainTest(Tmp):
         deploy.assert_called_once_with([Path("/x/de_mirage.cfg")])
         self.assertIn("peek setups: de_mirage.cfg -> deployed", out)
         self.assertIn("peek replays: r.json", out)
+        self.assertIn("xhair spots: xhair_de_mirage.json", out)
         al.assert_not_called()  # no inputs dir
         self.assertTrue(self.input_reports.is_dir())
 
@@ -152,6 +156,7 @@ class MainTest(Tmp):
         av.assert_called_once_with(set())
         deploy.assert_not_called()
         self.assertNotIn("peek", out)
+        self.assertNotIn("xhair", out)
         al.assert_called_once_with(self.inputs / "s2.csv.gz")
         self.assertEqual(json.loads((self.input_reports / "s2.json").read_text()), {"moving_pct": 5.0})
         self.assertEqual((self.input_reports / "s1.json").read_text(), "{}")

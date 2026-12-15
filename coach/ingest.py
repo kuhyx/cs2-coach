@@ -11,7 +11,7 @@ import subprocess
 import traceback
 from pathlib import Path
 
-from coach import analyze, inputs, peekreplay, setups, verdict
+from coach import analyze, inputs, peekreplay, setups, spraydrill, strafedrill, verdict, xhairreplay
 from coach.inputrec import INPUTS
 from coach.paths import DEMOS, MATCHES, REPORTS, cs2_dir, steamid64
 
@@ -98,9 +98,11 @@ def main() -> None:
     files = setups.write()  # peek spots from every lost duel so far
     if files:
         print("peek setups:", ", ".join(f.name for f in files), "->", setups.deploy(files))
-    replays = peekreplay.write()  # the same spots for the replay server (duels with a trace)
-    if replays:
-        print("peek replays:", ", ".join(f.name for f in replays))
+    # Spots for the server drills, from the duels with a trace.
+    for what, write in (("peek replays", peekreplay.write), ("xhair spots", xhairreplay.write),
+                        ("strafe spots", strafedrill.write), ("spray spots", spraydrill.write)):
+        if files := write():
+            print(f"{what}:", ", ".join(f.name for f in files))
     INPUT_REPORTS.mkdir(parents=True, exist_ok=True)
     for log in sorted(INPUTS.glob("*.csv.gz")) if INPUTS.exists() else []:
         out = INPUT_REPORTS / (log.name.removesuffix(".csv.gz") + ".json")

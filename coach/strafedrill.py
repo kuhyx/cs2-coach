@@ -1,0 +1,130 @@
+"""Counter-strafe drill on our own server, at kuhy's own duel spots.
+
+Each lost duel with a demo trace gives a spot: where he stood when the killer opened
+fire, where the killer stood, and their guns. The StrafeDrill plugin puts him on his
+spot with his gun and tells him to strafe (A-D). At a random moment while he moves, a
+bot appears where his killer stood and fights back after the killer's reaction time.
+The plugin reads his speed at his first shot. Moving means faster than MOVING_FRACTION
+of the gun's top speed (the same rule as coach.analyze, so the drill and his demos agree).
+
+Plugin rows in csgo/strafedrill/results.jsonl:
+
+    {"t", "session", "map", "spot", "label", "result": "won|lost|timeout", "won",
+     "speed": float|null, "limit", "moving": bool|null, "react_s": float|null, "head", "secs"}
+    {"t", "session", "map", "event": "complete|timeup", "reps", "spots"}
+
+score() gives moving_pct (the drill metric, lower is better): of the reps with a shot,
+the share whose first shot was moving.
+
+    python -m coach.strafedrill          # write data/strafe/strafe_<map>.json
+"""
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+
+from coach import setups
+from coach.analyze import MAX_SPEED, MOVING_FRACTION
+from coach.paths import ROOT
+from coach.peekreplay import _side, pretty, reaction
+from coach.xhairreplay import _at, aim, median
+
+OUT = ROOT / "data" / "strafe"
+MIN_REPS = 10        # reps with a shot before moving_pct counts (unless the session ended)
+
+
+def limit(weapon: str) -> float:
+    """Speed (units/s) above which a shot with `weapon` (weapon_ classname) counts as moving."""
+    return round(MAX_SPEED.get(weapon.removeprefix("weapon_"), 230) * MOVING_FRACTION, 1)
+
+
+def spot(d: dict, mp: str) -> dict | None:
+    """One lost duel with a trace as a strafe spot (at contact: the killer's first shot)."""
+    tr = d.get("trace") or {}
+    frames = tr.get("frames") or []
+    if len(frames) < 2:
+        return None
+    shots = sorted(t for t in tr.get("killer_shots") or [] if t >= frames[0]["t"])
+    contact = shots[0] if shots else frames[-1]["t"]
+    f = _at(frames, contact)
+    x, y, z = f["me"][:3]
+    kx, ky, kz, kyaw, kpitch = f["killer"]
+    yaw, pitch = aim([x, y, z], [kx, ky, kz])  # facing him, so he strafes across his line
+    me = _side(tr.get("me") or {}, None)
+    me_d, killer_d = d.get("me") or {}, d.get("enemy") or {}
+    return {
+        "map": mp, "round": d.get("round"),
+        "label": f"{pretty(me_d.get('place'))} vs {pretty(killer_d.get('place'))}",
+        "me": me | {"pos": [x, y, z], "ang": [round(pitch, 1), round(yaw, 1)]},
+        "killer": _side(tr.get("killer") or {}, d.get("weapon")) | {"pos": [kx, ky, kz], "ang": [kpitch, kyaw]},
+        "dist": round(math.dist((x, y, z), (kx, ky, kz))),
+        "limit": limit(me["weapon"]), "react_s": reaction(frames, contact),
+    }
+
+
+def spots(matches: list[dict]) -> dict[str, list[dict]]:
+    """map -> spots, every lost duel once, the nearest first."""
+    out: dict[str, list[dict]] = {}
+    for m in matches:
+        mp = m.get("map")
+        for d in m.get("lost_duels") or []:
+            if mp and (s := spot(d, mp)):
+                out.setdefault(mp, []).append(s)
+    return {mp: sorted(ss, key=lambda s: s["dist"]) for mp, ss in out.items()}
+
+
+def spot_file(mp: str, folder: Path = OUT) -> Path:
+    return folder / f"strafe_{mp}.json"
+
+
+def write(matches: list[dict] | None = None, out: Path = OUT) -> list[Path]:
+    """data/strafe/strafe_<map>.json for every map with traced lost duels."""
+    out.mkdir(parents=True, exist_ok=True)
+    written = []
+    for mp, ss in spots(setups.load_matches() if matches is None else matches).items():
+        f = spot_file(mp, out)
+        f.write_text(json.dumps(ss, separators=(",", ":")))
+        written.append(f)
+    return written
+
+
+def maps(candidates: list[str], folder: Path = OUT) -> list[str]:
+    """Those of `candidates` that have spots."""
+    return [m for m in candidates if spot_file(m, folder).exists()]
+
+
+def session(mp: str, folder: Path = OUT, laps: int = 0) -> dict:
+    """The drill part of the plugin's session.json for map `mp`. `laps`: rounds over the
+    spots before the session is complete (0: until the time is up)."""
+    return {"laps": laps, "spots": json.loads(spot_file(mp, folder).read_text())}
+
+
+def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0) -> dict:
+    """Moving first shots %, wins, and the median time from his appearing to my first hit."""
+    def inside(r: dict) -> bool:
+        return wins is None or any(a - slack <= r.get("t", 0) <= b + slack for a, b in wins)
+    reps = [r for r in rs if "result" in r and inside(r)]
+    ends = [r for r in rs if r.get("event") in ("complete", "timeup")]
+    end = ends[-1] if ends else {}
+    shot = [r for r in reps if r.get("moving") is not None]
+    moving = sum(bool(r["moving"]) for r in shot)
+    won = sum(bool(r.get("won")) for r in reps)
+    pct = round(100 * moving / len(shot), 1) if shot else None
+    return {
+        "reps": len(reps), "won": won, "won_pct": round(100 * won / len(reps), 1) if reps else None,
+        "shots": len(shot), "moving": moving,
+        "moving_pct": pct if len(shot) >= MIN_REPS or end else None,
+        "speed": median([r["speed"] for r in shot if isinstance(r.get("speed"), (int, float))]),
+        "react_s": median([r["react_s"] for r in reps if isinstance(r.get("react_s"), (int, float))]),
+        "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
+    }
+
+
+def main() -> None:
+    for f in write():
+        print(f)
+
+
+if __name__ == "__main__":
+    main()

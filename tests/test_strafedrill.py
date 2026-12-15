@@ -1,0 +1,100 @@
+"""coach.strafedrill: counter-strafe spots from lost duels, the session part, and the plugin's rows scored."""
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from coach import strafedrill as sd
+from tests.test_xhairreplay import duel
+
+
+class LimitTest(unittest.TestCase):
+    def test_limit_matches_analyze(self) -> None:
+        self.assertEqual(sd.limit("weapon_ak47"), 73.1)       # 215 * 0.34
+        self.assertEqual(sd.limit("weapon_unknown"), 78.2)    # 230 default
+
+
+class SpotTest(unittest.TestCase):
+    def test_spot_at_contact_facing_him(self) -> None:
+        s = sd.spot(duel(), "de_dust2")
+        assert s is not None
+        self.assertEqual(s["me"]["pos"], [30.0, 0.0, 0.0])   # contact -1.0 s = frame 30
+        self.assertEqual(s["killer"]["pos"], [0.0, 1000.0, 0.0])
+        self.assertAlmostEqual(s["me"]["ang"][1], 91.7, places=1)  # yaw toward him
+        self.assertEqual(s["dist"], 1000)
+        self.assertEqual(s["limit"], sd.limit("weapon_m4a1_silencer"))
+        self.assertEqual(s["label"], "Long A vs Long Doors")
+
+    def test_no_shots_contact_is_death(self) -> None:
+        s = sd.spot(duel(shots=[]), "de_dust2")
+        assert s is not None
+        self.assertEqual(s["me"]["pos"], [40.0, 0.0, 0.0])
+
+    def test_untraced_is_none(self) -> None:
+        self.assertIsNone(sd.spot(duel(traced=False), "de_dust2"))
+
+    def test_spots_nearest_first(self) -> None:
+        far = duel("Mid")
+        for f in far["trace"]["frames"]:
+            f["killer"][1] = 3000.0
+        out = sd.spots([{"map": "de_dust2", "lost_duels": [far, duel(), duel(traced=False)]},
+                        {"lost_duels": [duel()]}, {"map": "de_nuke", "lost_duels": None}])
+        self.assertEqual([s["dist"] for s in out["de_dust2"]], [1000, 3000])
+        self.assertEqual(list(out), ["de_dust2"])
+
+
+class FileTest(unittest.TestCase):
+    def test_write_maps_session(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "strafe"
+            self.assertEqual(sd.write([{"map": "de_dust2", "lost_duels": [duel()]}], out), [out / "strafe_de_dust2.json"])
+            self.assertEqual(sd.maps(["de_mirage", "de_dust2"], out), ["de_dust2"])
+            s = sd.session("de_dust2", out, laps=2)
+            self.assertEqual((s["laps"], len(s["spots"])), (2, 1))
+
+    def test_write_loads_matches_by_default(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(sd.setups, "load_matches", return_value=[]) as load:
+            self.assertEqual(sd.write(None, Path(tmp)), [])
+            load.assert_called_once()
+
+    def test_main_prints_files(self) -> None:
+        with mock.patch.object(sd, "write", return_value=[Path("/x/a.json")]), mock.patch("builtins.print") as pr:
+            sd.main()
+        pr.assert_called_once_with(Path("/x/a.json"))
+
+
+def rep(moving: bool | None = False, won: bool = True, speed: float | None = 20.0,
+        react: float | None = 0.4, t: float = 100.0) -> dict:
+    return {"t": t, "result": "won" if won else "lost", "won": won, "moving": moving, "speed": speed, "react_s": react}
+
+
+class ScoreTest(unittest.TestCase):
+    def test_moving_pct(self) -> None:
+        rs = [rep() for _ in range(8)] + [rep(moving=True, speed=150.0, won=False), rep(moving=True, speed=120.0)]
+        g = sd.score(rs)
+        self.assertEqual((g["reps"], g["shots"], g["moving"]), (10, 10, 2))
+        self.assertEqual(g["moving_pct"], 20.0)
+        self.assertEqual(g["won_pct"], 90.0)
+        self.assertEqual(g["speed"], 20.0)
+        self.assertEqual(g["react_s"], 0.4)
+
+    def test_few_shots_until_the_end(self) -> None:
+        rs = [rep(), rep(moving=None, speed=None, react=None, won=False)]
+        self.assertIsNone(sd.score(rs)["moving_pct"])
+        g = sd.score(rs + [{"t": 300.0, "event": "timeup"}])
+        self.assertEqual(g["moving_pct"], 0.0)
+        self.assertEqual(g["ended"], "timeup")
+        self.assertFalse(g["complete"])
+
+    def test_nothing_and_windows(self) -> None:
+        g = sd.score([])
+        self.assertIsNone(g["moving_pct"])
+        self.assertIsNone(g["won_pct"])
+        self.assertEqual(sd.score([rep(t=100.0), rep(t=900.0)], wins=[(90.0, 110.0)])["reps"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
