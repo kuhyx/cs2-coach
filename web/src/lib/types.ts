@@ -219,6 +219,14 @@ export interface AgentRelease {
   text: string
 }
 
+/** coach/matchfetch.py: the Steam login behind Valve's match demos. */
+export interface SteamStatus {
+  token: 'ok' | 'missing' | 'expired'
+  login: { state: 'idle' | 'starting' | 'waiting' | 'scanned' | 'ok' | 'error'; qr?: string; error?: string; since?: number }
+  due: boolean
+  last: Record<string, unknown> | null
+}
+
 export interface Health {
   cs2: { present: boolean; ready: boolean; pct: number }
   units: Record<string, boolean>
@@ -226,5 +234,6 @@ export interface Health {
   last_match: number | null
   /** gatelock's agent releases: a lock stepped back for a Claude test run. */
   releases: { active: boolean; recent: AgentRelease[] }
+  steam: SteamStatus
   now: number
 }

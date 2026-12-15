@@ -11,7 +11,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import practice, sessionreview
+from coach import matchfetch, practice, sessionreview
 from coach.paths import DEMOS, MATCHES, REPORTS, ROOT, library_folders
 from coach.report import INPUT_TARGETS, TARGETS
 
@@ -141,6 +141,7 @@ def health() -> dict:
         "demos": len(list(DEMOS.glob("*.dem"))) if DEMOS.exists() else 0,
         "last_match": newest,
         "releases": agent_releases(),
+        "steam": matchfetch.status(),  # the match demo login: the GUI offers it when missing/expired
         "now": time.time(),
     }
 
@@ -176,6 +177,9 @@ def apply(action: str, body: dict) -> None:
         return
     if action == "abort":
         practice.abort()
+        return
+    if action == "steam_login":  # 'Connect Steam for match demos': a QR code for the Steam app
+        matchfetch.start_login()
         return
     if action == "suggestion":  # his pick for one of Claude's drill changes (coach.sessionreview)
         try:

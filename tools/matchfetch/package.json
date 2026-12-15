@@ -1,0 +1,14 @@
+{
+  "name": "cs2-coach-matchfetch",
+  "private": true,
+  "type": "module",
+  "description": "Steam login (QR) and the CS2 game coordinator's match list for coach/matchfetch.py",
+  "scripts": {
+    "test": "node --test --experimental-test-coverage --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test-coverage-include=lib.mjs"
+  },
+  "dependencies": {
+    "globaloffensive": "^3.3.0",
+    "steam-session": "^1.9.4",
+    "steam-user": "^5.3.0"
+  }
+}

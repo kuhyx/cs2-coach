@@ -5,6 +5,7 @@
 #   coach, shield, tools: pytest + coverage (fail_under = 100 in pyproject.toml)
 #   guard/: its own runner (xvfb), --cov-fail-under=100
 #   web/: vitest with v8 coverage thresholds at 100
+#   tools/matchfetch/: node --test, lib.mjs at 100 % lines, branches, functions
 set -euo pipefail
 REPO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
 cd "$REPO"
@@ -21,3 +22,6 @@ echo "== guard: tests + coverage"
 
 echo "== web: tests + coverage"
 pnpm -C web test
+
+echo "== matchfetch Steam helper: tests + coverage"
+pnpm -C tools/matchfetch test

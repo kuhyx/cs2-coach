@@ -13,6 +13,7 @@ import { renderPlan } from '../views/plan'
 import { renderPractice } from '../views/practice'
 import { renderReviews } from '../views/reviews'
 import { watchLive } from '../views/live'
+import { steamButton } from '../views/steam'
 
 export type View = (root: HTMLElement, st: State) => void
 
@@ -56,7 +57,8 @@ function healthBadges(hl: Health): void {
     badge(icon('health.ingest').glyph, icon('health.ingest').spoken, '●', dot(u['cs2-coach-ingest.path'])),
     badge(icon('health.report').glyph, icon('health.report').spoken, '●', dot(u['cs2-coach-report.timer'])),
     badge(icon('health.demos').glyph, icon('health.demos').spoken, String(hl.demos)),
-    ...releaseBadge(hl.releases))
+    ...releaseBadge(hl.releases),
+    ...steamButton(hl.steam))
 }
 
 // gatelock's agent releases: shown only once there is one; "now" while a lock steps back.

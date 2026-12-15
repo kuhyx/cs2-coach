@@ -10,6 +10,7 @@ Training + analysis tooling for the 12-month CS2 Premier plan (target: top 10 % 
 | `coach/analyze.py` | per-match metrics from a demo (trades, openings, moving shots, ADR, utility, death spots, rounds to watch) | `python -m coach.analyze DEMO` |
 | `coach/inputrec.py` | records keyboard/mouse (X11 raw events) only while CS2 runs; non-game keys stored as `other` | `cs2-coach-inputrec.service` |
 | `coach/inputs.py` | counter-strafe analysis of input logs (still / moving / counter / release, stop→shot ms) | via ingest |
+| `coach/matchfetch.py` + `tools/matchfetch/` | Valve's demos of your matches, fetched with a stored Steam refresh token (QR login, one tap in the Steam app); see Match demos below | via ingest and after each match; `python -m coach.matchfetch` |
 | `coach/ingest.py` | pulls new `.dem`/`.dem.bz2` from CS2 + `~/Downloads`, analyzes demos and input logs | `cs2-coach-ingest.path` + 30-min timer |
 | `coach/setups.py` | peek setups from your own lost duels: each death to an enemy's gun (from your demos) becomes a spot on the real map, the bot frozen where the killer stood, you where you stood. One cfg per map, `exec cs2coach_peeks_<map>` on an offline map; F7 next spot, F6 again. The `peeks` drill loads a map that has a cfg and scores the % of peeks whose first hit is on the head (CS2's own log) | via ingest (writes `data/peeks/`, copies into CS2); `python -m coach.setups --deploy` |
 | `coach/peekreplay.py` + `coach/peekserver.py` | the peek drill, replayed: your lost duels with the 4 s before your death. You start where you stood, with your gun, health and armor. The bot is your killer, with his gun, and walks his path. When he shot you in the match, he fights for real. Win each spot twice to clear it; next spot comes by itself. Scored as % of duels whose first hit is on the head. If the server is missing or not up to date, the drill uses the `coach/setups.py` cfg instead | ingest writes `data/peeks/replay_<map>.json`; the `peeks` drill starts the server as `cs2-coach-peekserver.service` (127.0.0.1:27115) and connects CS2 to it; stopped when the session ends |
@@ -31,9 +32,26 @@ Training + analysis tooling for the 12-month CS2 Premier plan (target: top 10 % 
 | `tools/peekserver/e2e.py` | a server drill (`--drill peeks`, `xhair`, `strafe`, `spray`, `nades`, `dm` or `timings`) end to end with no player: a bot plays you (your recorded path, your gun), the plugin and the coach run for real (results, score, lock minutes, server stop); the coach's files go to a temp dir | `uv run python tools/peekserver/e2e.py` (manual, ~5 min) |
 | `tools/peekserver/e2e_client.py` | It runs the drill in the real game; its fake coach gives no time | `uv run python tools/peekserver/e2e_client.py` (by hand, when no one is at the PC) |
 | `tools/peekserver/release.py` | It frees the desktop for the client test. The lock steps back for that run only and gives no minutes. The top bar shows each release. | used by `e2e_client.py` |
-| `tools/coverage.sh` + `.githooks/` | all tests (coach, guard, web) at 100 % line coverage; a commit or push that fails it is refused | git hooks (`run.sh` sets `core.hooksPath`) |
+| `tools/coverage.sh` + `.githooks/` | all tests (coach, guard, web, matchfetch helper) at 100 % line coverage; a commit or push that fails it is refused | git hooks (`run.sh` sets `core.hooksPath`) |
 
-Demos: CS2 → Watch → Your Matches → Download. They are picked up automatically.
+## Match demos (no clicking)
+
+The coach fetches Valve's demos of your matches itself (`coach/matchfetch.py` + `tools/matchfetch/`).
+Connect Steam once. Either click **Connect Steam for match demos** in the app's top bar, or run
+`uv run python -m coach.matchfetch login`. Then scan the QR code in the Steam app (Steam Guard →
+Scan a QR code) and tap Approve. `login --password` also works: account and password, then approve
+in the app or type the code. The coach keeps only the refresh token, never the password
+(`data/steam_refresh_token`, mode 0600, gitignored). When the token is missing or expired, the
+button shows again; nothing else breaks.
+
+When a match ends (the game reports `gameover`), its demo is due. Once CS2 is closed, the coach
+logs in as a second Steam session (your desktop client stays logged in) and asks CS2's game
+coordinator for your recent matches. While you play, it never asks: that would kick your game.
+Demos you lack go into `demos/`, and ingest analyzes them as usual. The 30-min ingest timer also
+fetches, at most every 20 minutes. One match by share code:
+`uv run python -m coach.matchfetch code CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx`. Status:
+`... matchfetch status`. Demos from Watch → Your Matches → Download or `~/Downloads` are still
+picked up too.
 
 ## Drill sessions
 

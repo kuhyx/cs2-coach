@@ -7,7 +7,8 @@
 #      pip + tkinter for the system python) via pacman
 #   2. Python env (.venv, Python 3.12 fetched by uv) from uv.lock; git hooks (.githooks/:
 #      commit and push need all tests passing at 100 % coverage)
-#   3. web app build (web/dist), only when web/ changed since the last build
+#   3. web app build (web/dist), only when web/ changed since the last build; the Steam helper
+#      for match demos (tools/matchfetch/, node packages)
 #   4. systemd user units (GUI, input recorder, ingest, weekly report)
 #   5. app-menu entry "CS2 Coach"
 #   6. the daily lock (guard/, system python 3.14 + its systemd timer)
@@ -31,7 +32,7 @@ step() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
 # 1. System tools. Maps command -> Arch package.
 install_system_tools() {
     step "System tools"
-    local -A pkg_for=([uv]=uv [node]=nodejs [pnpm]=pnpm [curl]=curl
+    local -A pkg_for=([uv]=uv [node]=nodejs [pnpm]=pnpm [curl]=curl [qrencode]=qrencode
         [notify-send]=libnotify [git]=git [xdotool]=xdotool)
     local missing=() cmd
     for cmd in "${!pkg_for[@]}"; do
@@ -78,6 +79,12 @@ build_web() {
         return
     fi
     (cd "$web" && pnpm build)
+}
+
+# 3b. The Steam helper behind Valve's match demos (coach/matchfetch.py, tools/matchfetch/).
+install_matchfetch() {
+    step "Match demo fetcher (Steam helper)"
+    (cd "$REPO/tools/matchfetch" && pnpm install --frozen-lockfile --reporter=silent)
 }
 
 # 4. systemd user units, rendered from systemd/ with this checkout's path.
@@ -151,6 +158,7 @@ main() {
     install_system_tools
     install_python_env
     build_web
+    install_matchfetch
     install_units
     install_desktop_entry
     install_guard

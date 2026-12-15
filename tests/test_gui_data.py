@@ -152,6 +152,7 @@ class GuiDataTest(Base):
         h = G.health()
         self.assertEqual((h["last_match"], h["demos"]), (2000.0, 1))
         self.assertIsInstance(h["now"], float)
+        self.assertEqual(h["steam"]["token"], "missing")  # the GUI offers 'Connect Steam for match demos'
 
     def test_agent_releases(self) -> None:
         log = self.tmp / "agent_releases.jsonl"
@@ -182,6 +183,9 @@ class ApplyTest(Base):
             G.apply("finish", {"value": 2e6})
         G.apply("abort", {})
         abort.assert_called_once_with()
+        login = self.patch(G.matchfetch, "start_login")
+        G.apply("steam_login", {})
+        login.assert_called_once_with()
         self.assertFalse(self.data.exists())
 
     def test_rating(self) -> None:

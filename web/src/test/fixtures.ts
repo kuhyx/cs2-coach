@@ -72,6 +72,7 @@ export const health = (o: Partial<Health> = {}): Health => ({
   demos: 7,
   last_match: null,
   releases: { active: false, recent: [] },
+  steam: { token: 'ok', login: { state: 'idle' }, due: false, last: null },
   now: 0,
   ...o,
 })

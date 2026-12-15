@@ -1,4 +1,5 @@
-"""Collect new demos (CS2 folder + ~/Downloads, .dem or .dem.bz2) and input logs, analyze what's new.
+"""Collect new demos (Valve's via coach.matchfetch, CS2 folder, ~/Downloads, .dem or .dem.bz2) and input
+logs, analyze what's new.
 
 Usage: python -m coach.ingest      (idempotent; run by the systemd path unit)
 """
@@ -11,8 +12,8 @@ import subprocess
 import traceback
 from pathlib import Path
 
-from coach import (analyze, dmdrill, inputs, nadedrill, peekreplay, review, setups, spraydrill, strafedrill,
-                   timingsdrill, verdict, xhairreplay)
+from coach import (analyze, dmdrill, inputs, matchfetch, nadedrill, peekreplay, review, setups, spraydrill,
+                   strafedrill, timingsdrill, verdict, xhairreplay)
 from coach.inputrec import INPUTS
 from coach.paths import DEMOS, MATCHES, REPORTS, cs2_dir, steamid64
 
@@ -89,6 +90,7 @@ def notify(v: dict) -> None:
 
 
 def main() -> None:
+    print("match demos:", matchfetch.fetch())  # Valve's demos of his matches (skips while CS2 runs)
     collect()
     player = steamid64()
     MATCHES.mkdir(parents=True, exist_ok=True)

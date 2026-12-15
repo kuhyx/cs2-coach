@@ -9,3 +9,4 @@ data/
 .coverage
 .coverage.*
 web/coverage/
+node_modules/

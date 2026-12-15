@@ -17,7 +17,7 @@ import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
-from coach import gui_data, practice
+from coach import gui_data, matchfetch, practice
 from coach.paths import ROOT
 
 DIST = ROOT / "web" / "dist"
@@ -117,6 +117,7 @@ class Handler(BaseHTTPRequestHandler):
             if not practice.gsi_auth_ok(body):
                 return self._json(403, {"error": "token"})
             practice.on_gsi(body)
+            matchfetch.on_gsi(body)  # a match ended: its demo is due
             return self._json(200, {"ok": True})
         origin = self.headers.get("Origin")
         if origin is None or urlsplit(origin).netloc not in self.server.hosts:
@@ -141,12 +142,13 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def _upkeep() -> None:
-    """Auto-log finished sessions and keep the GSI cfg in place (CS2 may install later)."""
+    """Auto-log finished sessions, keep the GSI cfg in place (CS2 may install later), fetch match demos."""
     while True:
         time.sleep(15)
         try:
             practice.tick()
             practice.install_gsi()
+            matchfetch.upkeep()  # a due demo fetch once CS2 is closed
         except Exception:  # noqa: BLE001 - the server must keep running
             traceback.print_exc()
 

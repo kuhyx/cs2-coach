@@ -1,14 +1,15 @@
 """Every test: the drill server's marker lives in a temp dir, so no test can stop kuhy's live
 server. test_practice's abort ran the real peekserver.stop(): the marker existed while a drill
 ran, so each commit and push (the hooks run the suite) killed it ("app id invalid" on join).
-Nor can one write to his session history (coach.history.HISTORY) or his reports (coach.review)."""
+Nor can one write to his session history (coach.history.HISTORY) or his reports (coach.review),
+read his Steam token or reach Steam (coach.matchfetch: no token, so nothing to fetch)."""
 from __future__ import annotations
 
 from pathlib import Path
 
 import pytest
 
-from coach import dmdrill, history, peekserver, recording, review, sessionreview
+from coach import dmdrill, history, matchfetch, peekserver, recording, review, sessionreview
 
 
 @pytest.fixture(autouse=True)
@@ -24,3 +25,7 @@ def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     for k in ("REVIEWS", "DECISIONS", "QUEUE"):
         monkeypatch.setattr(sessionreview, k, tmp_path / "reviews" / k.lower())
     monkeypatch.setattr(recording, "DRILL_DEMOS", tmp_path / "drill_demos")
+    monkeypatch.setattr(matchfetch, "DATA", tmp_path / "mf")  # his Steam token, the fetch state
+    for k in ("TOKEN", "STATE", "ACTIVE"):
+        monkeypatch.setattr(matchfetch, k, tmp_path / "mf" / k.lower())
+    monkeypatch.setattr(matchfetch, "_LOGIN", {"state": "idle"})
