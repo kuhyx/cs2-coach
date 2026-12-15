@@ -62,15 +62,16 @@ def _unit(action: str, unit: str) -> None:
     subprocess.run(["systemctl", "--user", action, unit], check=False, capture_output=True)
 
 
-def refusal() -> str | None:
-    """Why the run must not start now, or None."""
+def refusal(run_s: float = 0) -> str | None:
+    """Why the run must not start now, or None. The guard's unit is up while it locks;
+    its journal says when a lock is coming."""
     if REAL_RUNNING():
         return "CS2 is running (kuhy may be playing): not now"
     if _unit_active(GUARD_UNIT):
         return "the CS2 lock is up (its input grab eats every click): not now"
     if P.ACTIVE.exists():
         return "a drill session is running (data/active.json): not now"
-    return None
+    return E2E.lock_refusal(run_s)
 
 
 def digest(path: Path) -> str:
@@ -186,7 +187,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--spots", type=int, default=2, help="how much test data the drill stages (peeks: spots)")
     ap.add_argument("--minutes", type=float, default=3)
     args = ap.parse_args(argv)
-    if (why := refusal()):
+    if (why := refusal(args.minutes * 60 + 300)):
         print(why)
         return 2
     if subprocess.run([str(peekserver.INSTALL), "--plugin"], check=False).returncode != 0:

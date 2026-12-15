@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import ExitStack, redirect_stdout
+from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
@@ -162,11 +163,50 @@ class ChecksTest(TempTest):
         self.assertFalse(any(ok for _, ok in out))
 
 
+class LockTest(TempTest):
+    def said(self, journal: str) -> str:
+        with mock.patch.object(E2E.subprocess, "run", return_value=mock.Mock(stdout=journal)) as run:
+            out = E2E.guard_said()
+        self.assertIn(E2E.GUARD_UNIT, run.call_args[0][0])
+        return out
+
+    def test_guard_said_reads_its_latest_verdict(self) -> None:
+        self.assertEqual(self.said(""), "")
+        self.assertEqual(self.said("Started Lock\nWARNING not locking yet: owed; no lock until 11:00\n"
+                                   "WARNING locking: minutes owed (0/40 min)\nINFO queued behind x\n"),
+                         "locking: minutes owed (0/40 min)")
+
+    def refuse(self, said: str, run_s: float = 600) -> str | None:
+        with mock.patch.object(E2E, "guard_said", return_value=said):
+            return E2E.lock_refusal(run_s, now=datetime(2026, 12, 15, 10, 40))
+
+    def test_lock_refusal(self) -> None:
+        self.assertIn("lock is up", self.refuse("locking: minutes owed (0/40 min)"))
+        self.assertIn("11:00", self.refuse("not locking yet: owed; no lock until 11:00", 1500))
+        self.assertIsNone(self.refuse("not locking yet: owed; no lock until 11:00", 600))
+        self.assertIsNone(self.refuse("not locking: practiced and nothing owed"))
+        self.assertIsNone(self.refuse(""))
+
+    def test_refusal(self) -> None:
+        with mock.patch.object(P, "ACTIVE", self.tmp / "active.json"), \
+                mock.patch.object(cs2ctl, "cs2_running", return_value=True), \
+                mock.patch.object(E2E, "lock_refusal", return_value="lock") as lock:
+            self.assertIn("CS2 is running", E2E.refusal(60))
+            (self.tmp / "active.json").write_text("{}")
+            self.assertIn("session is running", E2E.refusal(60))
+            (self.tmp / "active.json").unlink()
+            cs2ctl.cs2_running.return_value = False
+            self.assertEqual(E2E.refusal(60), "lock")
+        lock.assert_called_with(60)
+
+
 class MainTest(TempTest):
     def setUp(self) -> None:
         super().setUp()
         self.run = mock.Mock(return_value=mock.Mock(returncode=0))
         for p in [mock.patch.object(E2E.subprocess, "run", self.run),
+                  mock.patch.object(E2E, "lock_refusal", return_value=None),
+                  mock.patch.object(cs2ctl, "cs2_running", return_value=False),
                   mock.patch.object(P, "ACTIVE", self.tmp / "active.json"),
                   mock.patch.object(gui_data, "DATA", self.tmp / "no-tracker.json"),
                   mock.patch.object(serverdrills, "folder", return_value=self.tmp / "srv"),

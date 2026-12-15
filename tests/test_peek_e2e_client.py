@@ -38,8 +38,11 @@ class RefusalTest(TempTest):
             (self.tmp / "active.json").write_text("{}")
         with mock.patch.object(EC, "REAL_RUNNING", return_value=cs2), \
                 mock.patch.object(EC.subprocess, "run", return_value=done(0 if guard else 3)) as run, \
-                mock.patch.object(P, "ACTIVE", self.tmp / "active.json"):
-            why = EC.refusal()
+                mock.patch.object(P, "ACTIVE", self.tmp / "active.json"), \
+                mock.patch.object(EC.E2E, "lock_refusal", return_value=self.coming) as lock:
+            why = EC.refusal(600)
+        if not (cs2 or guard or active):
+            lock.assert_called_once_with(600)
         if not cs2:
             self.assertEqual(run.call_args.args[0], ["systemctl", "--user", "is-active", "--quiet", EC.GUARD_UNIT])
         return why
@@ -53,8 +56,14 @@ class RefusalTest(TempTest):
     def test_a_session_runs(self) -> None:
         self.assertIn("session is running", self.refusal(False, False, True))
 
+    coming = None
+
     def test_all_clear(self) -> None:
         self.assertIsNone(self.refusal(False, False, False))
+
+    def test_a_lock_coming_inside_the_run(self) -> None:
+        self.coming = "the CS2 lock may come at 11:00"
+        self.assertEqual(self.refusal(False, False, False), self.coming)
 
 
 class HelpersTest(TempTest):

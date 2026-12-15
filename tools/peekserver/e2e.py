@@ -23,6 +23,7 @@ import argparse
 import dataclasses
 import functools
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -30,6 +31,7 @@ import tempfile
 import time
 from collections.abc import Iterator
 from contextlib import ExitStack
+from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
@@ -144,6 +146,39 @@ def cleanup(drill: str, sid: str | None) -> None:
         pass
 
 
+GUARD_UNIT = "cs2-guard.service"
+
+
+def guard_said() -> str:
+    """The CS2 guard's latest verdict today, level word dropped ('' if none)."""
+    out = subprocess.run(["journalctl", "--user", "-u", GUARD_UNIT, "--since", "today", "--no-pager", "-o", "cat"],
+                         check=False, capture_output=True, text=True).stdout
+    said = [ln for ln in out.splitlines() if "locking" in ln]
+    return re.sub(r"^(DEBUG|INFO|WARNING|ERROR)\s+", "", said[-1]) if said else ""
+
+
+def lock_refusal(run_s: float, now: datetime | None = None) -> str | None:
+    """No test while the CS2 lock is up or may come inside the run (CLAUDE.md)."""
+    said = guard_said()
+    if said.startswith("locking:"):
+        return f"the CS2 lock is up ({said}): not now"
+    if (m := re.search(r"no lock until (\d{1,2}):(\d{2})", said)):
+        now = now or datetime.now()
+        at = now.replace(hour=int(m[1]), minute=int(m[2]), second=0, microsecond=0)
+        if (at - now).total_seconds() < run_s:
+            return f"the CS2 lock may come at {m[1]}:{m[2]}, inside the run: not now"
+    return None
+
+
+def refusal(run_s: float) -> str | None:
+    """Why a run must not start now, or None."""
+    if P.ACTIVE.exists():
+        return "a drill session is running (data/active.json): not now"
+    if cs2ctl.cs2_running():
+        return "CS2 is running (kuhy may be playing): not now"
+    return lock_refusal(run_s)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--drill", default=DRILL, choices=[k for k, v in serverdrills.DRILLS.items() if v.selftest])
@@ -151,8 +186,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--minutes", type=float, default=8)
     ap.add_argument("--keep", action="store_true", help="keep the temp dir")
     args = ap.parse_args(argv)
-    if P.ACTIVE.exists():
-        print("a drill session is running (data/active.json): not now")
+    if (why := refusal(args.minutes * 60 + 120)):
+        print(why)
         return 2
     if subprocess.run([str(peekserver.INSTALL), "--plugin"], check=False).returncode != 0:
         print("plugin build failed")
