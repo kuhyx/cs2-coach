@@ -166,10 +166,18 @@ export interface State {
   active: Live | null
 }
 
+export interface AgentRelease {
+  event: 'start' | 'end' | 'refused'
+  at: string
+  text: string
+}
+
 export interface Health {
   cs2: { present: boolean; ready: boolean; pct: number }
   units: Record<string, boolean>
   demos: number
   last_match: number | null
+  /** gatelock's agent releases: a lock stepped back for a Claude test run. */
+  releases: { active: boolean; recent: AgentRelease[] }
   now: number
 }

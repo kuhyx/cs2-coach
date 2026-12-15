@@ -33,37 +33,21 @@ class TempTest(unittest.TestCase):
 
 
 class RefusalTest(TempTest):
-    def refusal(self, cs2: bool, guard: bool, active: bool) -> str | None:
+    def refusal(self, cs2: bool, active: bool) -> str | None:
         if active:
             (self.tmp / "active.json").write_text("{}")
         with mock.patch.object(EC, "REAL_RUNNING", return_value=cs2), \
-                mock.patch.object(EC.subprocess, "run", return_value=done(0 if guard else 3)) as run, \
-                mock.patch.object(P, "ACTIVE", self.tmp / "active.json"), \
-                mock.patch.object(EC.E2E, "lock_refusal", return_value=self.coming) as lock:
-            why = EC.refusal(600)
-        if not (cs2 or guard or active):
-            lock.assert_called_once_with(600)
-        if not cs2:
-            self.assertEqual(run.call_args.args[0], ["systemctl", "--user", "is-active", "--quiet", EC.GUARD_UNIT])
-        return why
+                mock.patch.object(P, "ACTIVE", self.tmp / "active.json"):
+            return EC.refusal()
 
     def test_cs2_running_kuhy_may_be_playing(self) -> None:
-        self.assertIn("CS2 is running", self.refusal(True, True, True))
-
-    def test_the_lock_is_up(self) -> None:
-        self.assertIn("lock is up", self.refusal(False, True, True))
+        self.assertIn("CS2 is running", self.refusal(True, True))
 
     def test_a_session_runs(self) -> None:
-        self.assertIn("session is running", self.refusal(False, False, True))
+        self.assertIn("session is running", self.refusal(False, True))
 
-    coming = None
-
-    def test_all_clear(self) -> None:
-        self.assertIsNone(self.refusal(False, False, False))
-
-    def test_a_lock_coming_inside_the_run(self) -> None:
-        self.coming = "the CS2 lock may come at 11:00"
-        self.assertEqual(self.refusal(False, False, False), self.coming)
+    def test_all_clear_even_under_a_lock(self) -> None:
+        self.assertIsNone(self.refusal(False, False))
 
 
 class HelpersTest(TempTest):
@@ -214,7 +198,9 @@ class MainTest(TempTest):
         (src / f"replay_{peekreplay.TEST_MAP}.json").write_text(json.dumps([{"me": {"weapon": "weapon_ak47"}, "killer": {}}]))
         self.box = self.tmp / "box"
         self.box.mkdir()
+        self.rel = mock.Mock()
         for p in [mock.patch.object(EC.subprocess, "run", self.run), mock.patch.object(EC, "refusal", return_value=None),
+                  mock.patch.object(EC, "take_desktop", return_value=(self.rel, None)),
                   mock.patch.object(P, "ACTIVE", self.tmp / "active.json"),
                   mock.patch.object(gui_data, "DATA", self.tmp / "no-tracker.json"),
                   mock.patch.object(ledger, "LEDGER", self.tmp / "real-ledger.json"),
@@ -241,6 +227,11 @@ class MainTest(TempTest):
         self.run.return_value = done(1)
         self.assertEqual(self.main()[0], 1)
 
+    def test_no_desktop_no_run(self) -> None:
+        with mock.patch.object(EC, "take_desktop", return_value=(self.rel, "the desktop is not free")):
+            self.assertEqual(self.main(), (2, "the desktop is not free\n"))
+        self.assertEqual([c.args[0][0] for c in self.run.call_args_list], [str(peekserver.INSTALL)])
+
     def test_a_full_run_pauses_the_recorder_and_cleans_up(self) -> None:
         a = {"server": "sid", "date": "2026-12-15"}
 
@@ -261,6 +252,7 @@ class MainTest(TempTest):
         units = [c.args[0] for c in self.run.call_args_list if c.args[0][0] == "systemctl"]
         self.assertEqual([u[2] for u in units], ["is-active", "stop", "start"])
         self.assertFalse(self.box.exists())
+        self.rel.end.assert_called_once_with()
 
     def test_recorder_off_stays_off(self) -> None:
         self.run.side_effect = lambda cmd, **kw: done(3 if cmd[0] == "systemctl" else 0)

@@ -96,6 +96,20 @@ describe('re-rendering', () => {
     ])
   })
 
+  it('agent releases add a badge: "now" while one runs, else how many started', async () => {
+    const row = (event: 'start' | 'end' | 'refused', text: string) => ({ event, at: '2026-12-15T12:00:00+00:00', text })
+    hl = health({ releases: { active: true, recent: [row('end', 'back'), row('start', 'leetcode_guard steps back')] } })
+    $('#refresh').click()
+    await flush()
+    expect(badges('health-badges').at(-1)).toEqual([
+      'Lock released for a Claude test (last: leetcode_guard steps back) now', 'badge warn'])
+    hl = health({ releases: { active: false, recent: [row('start', 'a'), row('end', 'lock is back')] } })
+    $('#refresh').click()
+    await flush()
+    expect(badges('health-badges').at(-1)).toEqual(['Lock released for a Claude test (last: lock is back) 1', 'badge'])
+    hl = health()
+  })
+
   it('before the start date only the countdown badge shows', async () => {
     st = state({ today: '2026-11-20' })
     $('#refresh').click()

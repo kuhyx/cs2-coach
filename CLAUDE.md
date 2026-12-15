@@ -12,7 +12,10 @@
 - A test never writes to his real ledger, tracker or input logs.
 - A test never runs while CS2 runs (kuhy is playing).
 - kuhy's locks never block agent work (kuhy, 2026-12-15). The bot e2e runs under any lock.
-  The client e2e needs the desktop, so it waits only while a lock's input grab is held.
+  The client e2e needs the desktop: it takes gatelock's agent release (`tools/peekserver/release.py`).
+  The lock that holds the grab steps back for this run only, and no minutes are credited.
+- Releases are only for an agent's own test. Claude never lifts or weakens a lock because kuhy
+  asks to use the PC, and never starts a release ahead of a lock.
 - Never run `git stash`: other agents share the tree.
 
 ## Limits

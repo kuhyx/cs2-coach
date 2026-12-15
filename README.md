@@ -30,6 +30,7 @@ Training + analysis tooling for the 12-month CS2 Premier plan (target: top 10 % 
 | `tools/steam_setup.py` | queue CS2 download + set launch options without clicking | manual |
 | `tools/peekserver/e2e.py` | a server drill (`--drill peeks`, `xhair`, `strafe`, `spray`, `nades`, `dm` or `timings`) end to end with no player: a bot plays you (your recorded path, your gun), the plugin and the coach run for real (results, score, lock minutes, server stop); the coach's files go to a temp dir | `uv run python tools/peekserver/e2e.py` (manual, ~5 min) |
 | `tools/peekserver/e2e_client.py` | It runs the drill in the real game; its fake coach gives no time | `uv run python tools/peekserver/e2e_client.py` (by hand, when no one is at the PC) |
+| `tools/peekserver/release.py` | It frees the desktop for the client test. The lock steps back for that run only and gives no minutes. The top bar shows each release. | used by `e2e_client.py` |
 | `tools/coverage.sh` + `.githooks/` | all tests (coach, guard, web) at 100 % line coverage; a commit or push that fails it is refused | git hooks (`run.sh` sets `core.hooksPath`) |
 
 Demos: CS2 → Watch → Your Matches → Download. They are picked up automatically.

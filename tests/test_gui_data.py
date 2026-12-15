@@ -153,6 +153,17 @@ class GuiDataTest(Base):
         self.assertEqual((h["last_match"], h["demos"]), (2000.0, 1))
         self.assertIsInstance(h["now"], float)
 
+    def test_agent_releases(self) -> None:
+        log = self.tmp / "agent_releases.jsonl"
+        self.patch(G, "RELEASES", log)
+        self.assertEqual(G.agent_releases(), {"active": False, "recent": []})
+        rows = [{"event": "end", "text": "a"}, {"event": "refused", "text": "b"}, {"event": "start", "text": "c"}]
+        log.write_text("\n".join(json.dumps(r) for r in rows) + "\nnot json\n")
+        self.assertEqual(G.agent_releases(2), {"active": True, "recent": [rows[2]]})  # a bad line is skipped
+        self.assertEqual(G.health()["releases"], {"active": True, "recent": rows})
+        log.write_text("\n".join(json.dumps(r) for r in rows[:2]))
+        self.assertEqual(G.agent_releases(), {"active": False, "recent": rows[:2]})
+
 
 class ApplyTest(Base):
     def test_session_actions_go_to_practice(self) -> None:

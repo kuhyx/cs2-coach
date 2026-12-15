@@ -84,6 +84,7 @@ export const ICONS = {
   'health.ingest': { glyph: '📥', spoken: 'Demo watcher' },
   'health.report': { glyph: '📰', spoken: 'Weekly report timer' },
   'health.demos': { glyph: '📼', spoken: 'Demos' },
+  'health.release': { glyph: '🔓', spoken: 'Lock released for a Claude test' },
 
   'm.kd': { glyph: '⚔️', spoken: 'Kills per death' },
   'm.score': { glyph: '📊', spoken: 'Kills, deaths, assists' },

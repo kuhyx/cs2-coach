@@ -71,6 +71,7 @@ export const health = (o: Partial<Health> = {}): Health => ({
   units: { 'cs2-coach-inputrec.service': true, 'cs2-coach-ingest.path': false, 'cs2-coach-report.timer': true },
   demos: 7,
   last_match: null,
+  releases: { active: false, recent: [] },
   now: 0,
   ...o,
 })

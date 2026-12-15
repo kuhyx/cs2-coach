@@ -53,7 +53,17 @@ function healthBadges(hl: Health): void {
     badge(icon('health.inputrec').glyph, icon('health.inputrec').spoken, '●', dot(u['cs2-coach-inputrec.service'])),
     badge(icon('health.ingest').glyph, icon('health.ingest').spoken, '●', dot(u['cs2-coach-ingest.path'])),
     badge(icon('health.report').glyph, icon('health.report').spoken, '●', dot(u['cs2-coach-report.timer'])),
-    badge(icon('health.demos').glyph, icon('health.demos').spoken, String(hl.demos)))
+    badge(icon('health.demos').glyph, icon('health.demos').spoken, String(hl.demos)),
+    ...releaseBadge(hl.releases))
+}
+
+// gatelock's agent releases: shown only once there is one; "now" while a lock steps back.
+function releaseBadge(r: Health['releases']): HTMLElement[] {
+  const last = r.recent.at(-1)
+  if (!last) return []
+  const ico = icon('health.release')
+  const starts = r.recent.filter((x) => x.event === 'start').length
+  return [badge(ico.glyph, `${ico.spoken} (last: ${last.text})`, r.active ? 'now' : String(starts), r.active ? 'warn' : '')]
 }
 
 let busy = false

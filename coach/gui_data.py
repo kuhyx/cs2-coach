@@ -19,6 +19,8 @@ DRILLS = ROOT / "drills" / "drills.json"
 DATA = ROOT / "data" / "tracker.json"
 INPUT_REPORTS = REPORTS / "inputs"
 UNITS = ("cs2-coach-inputrec.service", "cs2-coach-ingest.path", "cs2-coach-report.timer")
+# gatelock's log of Claude test runs that made a lock step back (tools/peekserver/release.py)
+RELEASES = Path.home() / ".local" / "share" / "gatelock" / "agent_releases.jsonl"
 
 
 class BadRequest(ValueError):
@@ -114,6 +116,22 @@ def _cs2_install() -> dict:
     return {"present": False, "ready": False, "pct": 0.0}
 
 
+def agent_releases(n: int = 5) -> dict:
+    """The last n rows of gatelock's agent release log, oldest first; active: the newest
+    row starts a release (a lock steps back for a Claude test right now)."""
+    try:
+        lines = RELEASES.read_text().splitlines()[-n:]
+    except OSError:
+        lines = []
+    rows = []
+    for ln in lines:
+        try:
+            rows.append(json.loads(ln))
+        except ValueError:
+            continue
+    return {"active": bool(rows) and rows[-1].get("event") == "start", "recent": rows}
+
+
 def health() -> dict:
     newest = max((p.stat().st_mtime for p in MATCHES.glob("*.json")), default=None) if MATCHES.exists() else None
     return {
@@ -121,6 +139,7 @@ def health() -> dict:
         "units": {u: _unit_active(u) for u in UNITS},
         "demos": len(list(DEMOS.glob("*.dem"))) if DEMOS.exists() else 0,
         "last_match": newest,
+        "releases": agent_releases(),
         "now": time.time(),
     }
 
