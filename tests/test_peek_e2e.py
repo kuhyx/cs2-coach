@@ -196,8 +196,8 @@ class LockTest(TempTest):
             self.assertIn("session is running", E2E.refusal(60))
             (self.tmp / "active.json").unlink()
             cs2ctl.cs2_running.return_value = False
-            self.assertEqual(E2E.refusal(60), "lock")
-        lock.assert_called_with(60)
+            self.assertIsNone(E2E.refusal(60))  # a lock does not block the bot run
+        lock.assert_not_called()
 
 
 class MainTest(TempTest):

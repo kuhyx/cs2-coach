@@ -10,7 +10,9 @@
 - Test 2, his real game: `tools/peekserver/e2e_client.py` (a fake coach, no lock time).
 - Claude may send keys to his desktop only while kuhy is out.
 - A test never writes to his real ledger, tracker or input logs.
-- A test never runs while CS2 runs or while the CS2 lock is up.
+- A test never runs while CS2 runs (kuhy is playing).
+- kuhy's locks never block agent work (kuhy, 2026-12-15). The bot e2e runs under any lock.
+  The client e2e needs the desktop, so it waits only while a lock's input grab is held.
 - Never run `git stash`: other agents share the tree.
 
 ## Limits

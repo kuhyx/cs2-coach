@@ -176,7 +176,7 @@ def refusal(run_s: float) -> str | None:
         return "a drill session is running (data/active.json): not now"
     if cs2ctl.cs2_running():
         return "CS2 is running (kuhy may be playing): not now"
-    return lock_refusal(run_s)
+    return None  # a lock does not block this run: no player, no desktop (kuhy, 2026-12-15)
 
 
 def main(argv: list[str] | None = None) -> int:
