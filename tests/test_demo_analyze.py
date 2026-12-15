@@ -107,6 +107,10 @@ class FakeParser:
     def parse_event(self, name: str, player=None, other=None) -> pd.DataFrame:
         return self.events[name].copy()
 
+    def parse_events(self, names, other=None) -> list:
+        self.events_asked = names
+        return []  # demoparser2 leaves out events the demo lacks
+
     def parse_ticks(self, fields, ticks=None, players=None) -> pd.DataFrame:
         self.tick_calls.append((fields, ticks))
         return positions(ticks)
@@ -114,14 +118,17 @@ class FakeParser:
 
 class AnalyzeTest(unittest.TestCase):
     def run_analyze(self, player: str) -> tuple[dict, mock.Mock, list]:
-        made: list[FakeParser] = []
+        self.made: list[FakeParser] = []
+        made = self.made
 
         def factory(path: str) -> FakeParser:
             made.append(FakeParser(path))
             return made[-1]
 
         with mock.patch.object(A, "DemoParser", side_effect=factory), \
-                mock.patch.object(A, "add_traces") as traces:
+                mock.patch.object(A, "add_traces") as traces, \
+                mock.patch.object(A.throws, "find", return_value=[{"nade": "smokegrenade"}]) as self.find, \
+                mock.patch.object(A.roundpaths, "paths", return_value=[{"round": 0}]) as self.paths:
             res = A.analyze(Path("/nowhere/match1.dem"), player)
         self.assertEqual(made[0].path, "/nowhere/match1.dem")
         return res, traces, made[0].tick_calls
@@ -156,6 +163,14 @@ class AnalyzeTest(unittest.TestCase):
         self.assertIs(passed, duels)
         self.assertEqual(player, ME)
         self.assertEqual(len(fires), len(FIRES))
+        self.assertEqual(r["kill_weapons"], {"ak47": 1, "m4a1": 1})
+        self.assertEqual(r["first_shot_weapons"], {"ak47": 2, "newgun": 1})
+        self.assertEqual((r["throws"], r["paths"]), ([{"nade": "smokegrenade"}], [{"round": 0}]))
+        self.assertIn("round_freeze_end", self.made[0].events_asked)
+        extra, fired, who = self.find.call_args.args
+        self.assertEqual((extra, len(fired), who), ({}, len(FIRES), ME))
+        parser, who, freeze, ends = self.paths.call_args.args
+        self.assertEqual((parser, who, freeze, len(ends)), (self.made[0], ME, None, 10))
         json.dumps(r, default=str)  # what --save / ingest write
 
     def test_other_player(self) -> None:

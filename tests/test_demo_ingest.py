@@ -70,6 +70,16 @@ class ReportsTest(Tmp):
             f.write_text(json.dumps(report))
             self.assertEqual(I._has_duels(f), want, report)
 
+    def test_current_needs_throws_paths_and_guns(self) -> None:
+        f = self.tmp / "c.json"
+        self.assertFalse(I._current(f))  # missing
+        full = {"lost_duels": [], "throws": [], "paths": [], "kill_weapons": {}}
+        cases = [(full, True), ({"lost_duels": []}, False), (full | {"lost_duels": [{"me": {}}]}, False),
+                 ({k: v for k, v in full.items() if k != "paths"}, False)]
+        for report, want in cases:
+            f.write_text(json.dumps(report))
+            self.assertEqual(I._current(f), want, report)
+
     def test_add_verdicts(self) -> None:
         self.matches.mkdir(parents=True)
         (self.matches / "bad.json").write_text("not json")
@@ -115,6 +125,9 @@ class MainTest(Tmp):
                 mock.patch.object(I.xhairreplay, "write", return_value=[Path("/x/xhair_de_mirage.json")] if replays else []), \
                 mock.patch.object(I.strafedrill, "write", return_value=[]), \
                 mock.patch.object(I.spraydrill, "write", return_value=[]), \
+                mock.patch.object(I.nadedrill, "write", return_value=[Path("/x/nades_de_mirage.json")] if replays else []), \
+                mock.patch.object(I.timingsdrill, "write", return_value=[]), \
+                mock.patch.object(I.dmdrill, "write", return_value=[Path("/x/dm.json")] if replays else []), \
                 mock.patch.object(I.inputs, "analyze_log", return_value={"moving_pct": 5.0}) as al, \
                 redirect_stdout(out), redirect_stderr(err):
             I.main()
@@ -126,20 +139,25 @@ class MainTest(Tmp):
         self.matches.mkdir(parents=True)
         for n in ("a", "broken", "done", "old"):
             (self.demos / f"{n}.dem").touch()
-        (self.matches / "done.json").write_text(json.dumps({"lost_duels": []}))
+        (self.matches / "done.json").write_text(json.dumps({"lost_duels": [], "throws": [], "paths": [],
+                                                             "kill_weapons": {}}))
         (self.matches / "old.json").write_text(json.dumps({"adr": 80}))  # before lost duels: again
+        (self.matches / "nothrows.json").write_text(json.dumps({"lost_duels": []}))  # before throws: again
+        (self.demos / "nothrows.dem").touch()
         an, av, deploy, al, out, err = self.run_main(setups=[Path("/x/de_mirage.cfg")], replays=[Path("/x/r.json")])
-        self.assertEqual([c.args[0].stem for c in an.call_args_list], ["a", "broken", "old"])
+        self.assertEqual([c.args[0].stem for c in an.call_args_list], ["a", "broken", "nothrows", "old"])
         self.assertIn("analyzed a.dem", out)
         self.assertIn("FAILED broken.dem", out)
         self.assertIn("ValueError: bad demo", err)
         self.assertFalse((self.matches / "broken.json").exists())
         self.assertEqual(json.loads((self.matches / "old.json").read_text())["demo"], "old.dem")
-        av.assert_called_once_with({"a", "old"})
+        av.assert_called_once_with({"a", "nothrows", "old"})
         deploy.assert_called_once_with([Path("/x/de_mirage.cfg")])
         self.assertIn("peek setups: de_mirage.cfg -> deployed", out)
         self.assertIn("peek replays: r.json", out)
         self.assertIn("xhair spots: xhair_de_mirage.json", out)
+        self.assertIn("nade spots: nades_de_mirage.json", out)
+        self.assertIn("dm guns: dm.json", out)
         al.assert_not_called()  # no inputs dir
         self.assertTrue(self.input_reports.is_dir())
 

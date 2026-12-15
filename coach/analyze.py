@@ -13,6 +13,7 @@ from pathlib import Path
 import pandas as pd
 from demoparser2 import DemoParser
 
+from coach import roundpaths, throws
 from coach.duels import add_traces
 from coach.paths import MATCHES, steamid64
 
@@ -79,11 +80,13 @@ def analyze(demo: Path, player: str) -> dict:
     other = ["total_rounds_played", "is_warmup_period"]
     deaths = _live(p.parse_event("player_death", player=["team_num", "last_place_name", "X", "Y", "Z", "yaw", "pitch"], other=other))
     hurts = _live(p.parse_event("player_hurt", player=["team_num"], other=other))
-    fires = _live(p.parse_event("weapon_fire", player=["velocity_X", "velocity_Y", "team_num"], other=other))
+    fires = _live(p.parse_event("weapon_fire", player=throws.FIRE_PROPS, other=other))
     blinds = _live(p.parse_event("player_blind", player=["team_num"], other=other))
     rounds_end = _live(p.parse_event("round_end", other=other))
+    # grenade bursts and round starts; an event the demo lacks (decoys) is left out
+    extra = {k: _live(v) for k, v in p.parse_events(throws.EVENTS + ["round_freeze_end"], other=other)}
 
-    for df in (deaths, hurts, fires, blinds):
+    for df in (deaths, hurts, fires, blinds, *extra.values()):
         for c in ("attacker_steamid", "user_steamid", "assister_steamid"):
             if c in df.columns:
                 df[c] = df[c].map(_sid)
@@ -213,6 +216,10 @@ def analyze(demo: Path, player: str) -> dict:
         "death_places": dict(Counter(my_deaths.user_last_place_name.dropna()).most_common(5)),
         "flagged_rounds": flagged,
         "lost_duels": duels,
+        "kill_weapons": dict(Counter(str(w) for w in my_kills.weapon)),
+        "first_shot_weapons": dict(Counter(first_shots.w)),
+        "throws": throws.find(extra, fires, player),                                  # coach.nadedrill
+        "paths": roundpaths.paths(p, player, extra.get("round_freeze_end"), rounds_end),  # coach.timingsdrill
     }
 
 

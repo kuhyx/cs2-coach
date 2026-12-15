@@ -1,0 +1,193 @@
+"""Lineups drill on our own server: the nades kuhy threw in his matches, thrown from memory.
+
+coach.analyze keeps each throw of his demos (coach.throws: where he stood and aimed,
+his velocity, where it burst). Here the throws of one map become spots: same side,
+same kind (an incgrenade counts as a molotov), bursts within gamelog.LAND_R of the
+group's first one. A spot's target is the mean burst; its throw is the one that burst
+nearest to it. The most repeated spots come first: those are his real lineups.
+
+A spot of data/lineups.json (learned in console practice, coach.gamelog) that no demo
+throw matches is added with no throw position ("pos": null): he walks there from spawn.
+
+The NadeDrill plugin stands him on the spot facing the target (the aim is his to find:
+from memory), gives him the nade and reads where it bursts. The first throw at a spot
+is the one that counts. F8 (css_nade_show) puts his view on the exact angles; that
+throw does not count. Plugin rows in csgo/nadedrill/results.jsonl:
+
+    {"t", "session", "map", "spot", "label", "nade", "first", "shown",
+     "land": [x, y, z] | null, "dist", "landed", "result": "landed|missed", "secs"}
+    {"t", "session", "map", "event": "complete|timeup", "throws", "spots"}
+
+score() gives landed_of_5 like coach.gamelog.landed: of the first throws (not shown),
+how many burst within the spot's radius, at most 5.
+
+    python -m coach.nadedrill          # write data/nades/nades_<map>.json
+"""
+from __future__ import annotations
+
+import json
+import math
+import statistics
+from pathlib import Path
+
+from coach import gamelog, setups
+from coach.paths import ROOT
+from coach.peekreplay import keys_cfg, pretty
+from coach.xhairreplay import TEST_MAP, median, test_spots
+
+OUT = ROOT / "data" / "nades"
+CLIENT_CFG = "cs2coach_nades"
+ORDER = ["smokegrenade", "molotov", "flashbang", "hegrenade"]     # decoys are no lineups
+NAMES = {"smokegrenade": "smoke", "molotov": "molotov", "flashbang": "flash", "hegrenade": "HE"}
+
+
+def kind(nade: str) -> str:
+    return "molotov" if nade == "incgrenade" else nade
+
+
+def weapon(k: str, side: str | None) -> str:
+    """The classname he gets: a CT's molotov is an incendiary."""
+    return "weapon_incgrenade" if k == "molotov" and side == "CT" else f"weapon_{k}"
+
+
+def groups(throws: list[dict]) -> list[list[dict]]:
+    """Throws with a burst, grouped by side, kind and burst within LAND_R of the group's first."""
+    gs: list[list[dict]] = []
+    for t in throws:
+        k = kind(t.get("nade") or "")
+        if not t.get("land") or k not in ORDER:
+            continue
+        for g in gs:
+            if (g[0]["side"], kind(g[0]["nade"])) == (t.get("side"), k) \
+                    and math.dist(g[0]["land"], t["land"]) <= gamelog.LAND_R[k]:
+                g.append(t)
+                break
+        else:
+            gs.append([t])
+    return gs
+
+
+def _known(book: list[dict], k: str, land: list[float]) -> bool:
+    return any(kind(s.get("nade", "")) == k and math.dist(s["pos"], land) <= gamelog.LAND_R[k] for s in book)
+
+
+def spot(mp: str, g: list[dict], book: list[dict]) -> dict:
+    k = kind(g[0]["nade"])
+    land = [round(statistics.fmean(t["land"][i] for t in g), 1) for i in range(3)]
+    rep = min(g, key=lambda t: math.dist(t["land"], land))
+    x, y, z, yaw, pitch = rep["from"]
+    side = rep.get("side")
+    return {"map": mp, "nade": k, "weapon": weapon(k, side), "side": side,
+            "label": f"{side or '?'} {NAMES[k]} from {pretty(rep.get('place'))}", "count": len(g),
+            "pos": [x, y, z], "ang": [pitch, yaw], "land": land, "radius": gamelog.LAND_R[k],
+            "vel": rep.get("vel") or [0.0, 0.0, 0.0], "air": rep.get("air_s"), "source": "demo",
+            "learned": _known(book, k, land)}
+
+
+def spots(matches: list[dict], book: dict | None = None) -> dict[str, list[dict]]:
+    """map -> spots, the most repeated first; then the practice lineups no throw matches."""
+    book = gamelog.load_lineups() if book is None else book
+    by_map: dict[str, list[dict]] = {}
+    for m in matches:
+        if m.get("map"):
+            by_map.setdefault(m["map"], []).extend(m.get("throws") or [])
+    out: dict[str, list[dict]] = {}
+    for mp in sorted(set(by_map) | set(book)):
+        known = book.get(mp) or []
+        ss = sorted((spot(mp, g, known) for g in groups(by_map.get(mp, []))),
+                    key=lambda s: (-s["count"], ORDER.index(s["nade"])))
+        for b in known:
+            k = kind(b.get("nade", ""))
+            if k in ORDER and not any(s["nade"] == k and math.dist(s["land"], b["pos"]) <= s["radius"] for s in ss):
+                ss.append({"map": mp, "nade": k, "weapon": weapon(k, None), "side": None,
+                           "label": f"{NAMES[k]} you learned in practice", "count": 0, "pos": None, "ang": None,
+                           "land": b["pos"], "radius": gamelog.LAND_R[k], "vel": None, "air": None,
+                           "source": "lineups", "learned": True})
+        if ss:
+            out[mp] = ss
+    return out
+
+
+def spot_file(mp: str, folder: Path = OUT) -> Path:
+    return folder / f"nades_{mp}.json"
+
+
+def write(matches: list[dict] | None = None, out: Path = OUT, book: dict | None = None) -> list[Path]:
+    """data/nades/nades_<map>.json for every map with throws or practice lineups."""
+    out.mkdir(parents=True, exist_ok=True)
+    written = []
+    for mp, ss in spots(setups.load_matches() if matches is None else matches, book).items():
+        f = spot_file(mp, out)
+        f.write_text(json.dumps(ss, separators=(",", ":")))
+        written.append(f)
+    (out / f"{CLIENT_CFG}.cfg").write_text(client_cfg())
+    return written
+
+
+def client_cfg() -> str:
+    return (keys_cfg("lineups", "nadedrill", "nade", "this spot again")
+            + 'bind "F8" "css_nade_show"\n'
+            + 'echo "[cs2-coach] lineups: F8 = show the angles (that throw does not count)"\n')
+
+
+def maps(candidates: list[str], folder: Path = OUT) -> list[str]:
+    """Those of `candidates` that have spots."""
+    return [m for m in candidates if spot_file(m, folder).exists()]
+
+
+def session(mp: str, folder: Path = OUT, laps: int = 1, per_side: int = 5, tries: int = 3,
+            show: bool = False) -> dict:
+    """The drill part of the plugin's session.json: the `per_side` most repeated spots of each
+    side, topped up with practice lineups; `tries` throws a spot (the first counts);
+    `show`: start each spot on the exact angles (a walkthrough, nothing counts)."""
+    ss = json.loads(spot_file(mp, folder).read_text())
+    pick = [s for side in ("T", "CT") for s in [x for x in ss if x["side"] == side][:per_side]]
+    pick += [s for s in ss if s["side"] is None][:max(0, 2 * per_side - len(pick))]
+    return {"laps": laps, "tries": tries, "show_angles": show, "spots": pick}
+
+
+def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0) -> dict:
+    """landed_of_5 of the first throws, and how far they burst from the target."""
+    def inside(r: dict) -> bool:
+        return wins is None or any(a - slack <= r.get("t", 0) <= b + slack for a, b in wins)
+    reps = [r for r in rs if "landed" in r and inside(r)]
+    ends = [r for r in rs if r.get("event") in ("complete", "timeup")]
+    end = ends[-1] if ends else {}
+    first = [r for r in reps if r.get("first") and not r.get("shown")]
+    hit = sum(bool(r["landed"]) for r in first)
+    return {
+        "throws": len(reps), "tried": len(first), "landed": hit,
+        "landed_of_5": min(5, hit) if first else None,
+        "landed_pct": round(100 * hit / len(first), 1) if first else None,
+        "dist": median([r["dist"] for r in first if isinstance(r.get("dist"), (int, float))]),
+        "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
+    }
+
+
+# ---- the headless self-test (coach.serverdrills.SelfTest, tools/peekserver/e2e.py)
+
+def test_stage(tmp: Path, n: int) -> dict:
+    """`n` demo spots of TEST_MAP (smokes first: they burst where they stop) into tmp/nades/;
+    two tries a spot, one lap. The plugin throws for the bot, every other first throw 20
+    degrees off, so both a landed and a missed throw show."""
+    ss = [s for s in test_spots(spot_file(TEST_MAP), spots) if s.get("pos")]
+    ss = sorted(ss, key=lambda s: (s["nade"] != "smokegrenade", -s["count"]))[:n]
+    (tmp / "nades").mkdir(exist_ok=True)
+    spot_file(TEST_MAP, tmp / "nades").write_text(json.dumps(ss))
+    return {"folder": tmp / "nades", "laps": 1, "tries": 2, "per_side": n}
+
+
+def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
+    throws = [r for r in reps if "landed" in r]
+    return [("a first throw landed on the target", any(r.get("first") and r["landed"] for r in throws)),
+            ("a throw missed", any(not r["landed"] for r in throws)),
+            ("every throw's burst was found", bool(throws) and all(r.get("land") for r in throws))]
+
+
+def main() -> None:
+    for f in write():
+        print(f)
+
+
+if __name__ == "__main__":
+    main()

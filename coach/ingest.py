@@ -11,7 +11,8 @@ import subprocess
 import traceback
 from pathlib import Path
 
-from coach import analyze, inputs, peekreplay, setups, spraydrill, strafedrill, verdict, xhairreplay
+from coach import (analyze, dmdrill, inputs, nadedrill, peekreplay, setups, spraydrill, strafedrill,
+                   timingsdrill, verdict, xhairreplay)
 from coach.inputrec import INPUTS
 from coach.paths import DEMOS, MATCHES, REPORTS, cs2_dir, steamid64
 
@@ -54,6 +55,15 @@ def _has_duels(report: Path) -> bool:
     return duels is not None and (not duels or "trace" in duels[0] or "killer" in duels[0])
 
 
+def _current(report: Path) -> bool:
+    """Also the throws, round paths and kill guns the nade, timings and DM drills need."""
+    try:
+        m = json.loads(report.read_text())
+    except (OSError, json.JSONDecodeError):
+        return False
+    return _has_duels(report) and all(k in m for k in ("throws", "paths", "kill_weapons"))
+
+
 def add_verdicts(fresh: set[str]) -> None:
     """Every report gets its plain-words verdict (kept current); a fresh one is also a notification."""
     for out in sorted(MATCHES.glob("*.json")):
@@ -85,7 +95,7 @@ def main() -> None:
     fresh: set[str] = set()
     for demo in sorted(DEMOS.glob("*.dem")):
         out = MATCHES / (demo.stem + ".json")
-        if not player or (out.exists() and _has_duels(out)):
+        if not player or (out.exists() and _current(out)):
             continue
         try:
             out.write_text(json.dumps(analyze.analyze(demo, player), indent=1, default=str))
@@ -98,9 +108,11 @@ def main() -> None:
     files = setups.write()  # peek spots from every lost duel so far
     if files:
         print("peek setups:", ", ".join(f.name for f in files), "->", setups.deploy(files))
-    # Spots for the server drills, from the duels with a trace.
+    # Spots for the server drills: from the duels with a trace, his throws, his rounds, his guns.
     for what, write in (("peek replays", peekreplay.write), ("xhair spots", xhairreplay.write),
-                        ("strafe spots", strafedrill.write), ("spray spots", spraydrill.write)):
+                        ("strafe spots", strafedrill.write), ("spray spots", spraydrill.write),
+                        ("nade spots", nadedrill.write), ("timing routes", timingsdrill.write),
+                        ("dm guns", dmdrill.write)):
         if files := write():
             print(f"{what}:", ", ".join(f.name for f in files))
     INPUT_REPORTS.mkdir(parents=True, exist_ok=True)
