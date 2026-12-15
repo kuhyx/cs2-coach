@@ -93,7 +93,7 @@ class LaunchRunningTest(unittest.TestCase):
         clock = itertools.chain([0.0, 0.0, 50.0, 100.0, 100.0], itertools.repeat(100.0))
         with mock.patch.object(launch.time, "time", lambda: next(clock)), mock.patch.object(launch.time, "sleep"), \
                 mock.patch.object(launch.serverdrills, "ready_session", return_value="sid"), \
-                mock.patch.object(launch.serverdrills, "joined", side_effect=[False, True]) as joined, \
+                mock.patch.object(launch.serverdrills, "joined", side_effect=[False, False, False, True]) as joined, \
                 mock.patch.object(launch, "_steam_url") as url:
             launch._join("steam://connect/127.0.0.1:1/pw", "peeks")
         self.assertEqual(url.call_count, 2)
@@ -102,12 +102,19 @@ class LaunchRunningTest(unittest.TestCase):
     def test_join_gives_up_after_its_tries(self) -> None:
         with mock.patch.object(launch, "JOIN_WAIT_S", -1), \
                 mock.patch.object(launch.serverdrills, "ready_session", return_value="sid"), \
-                mock.patch.object(launch.serverdrills, "joined") as joined, \
+                mock.patch.object(launch.serverdrills, "joined", return_value=False) as joined, \
                 mock.patch.object(launch, "_steam_url") as url, self.assertLogs(launch.log) as logs:
             launch._join("steam://connect/127.0.0.1:1/pw", "peeks")
         self.assertEqual(url.call_count, launch.JOIN_TRIES)
-        joined.assert_not_called()
+        self.assertEqual(joined.call_count, launch.JOIN_TRIES)  # asked before each link
         self.assertNotIn("pw", "".join(logs.output))
+
+    def test_join_sends_nothing_once_in(self) -> None:
+        with mock.patch.object(launch.serverdrills, "ready_session", return_value="sid"), \
+                mock.patch.object(launch.serverdrills, "joined", return_value=True), \
+                mock.patch.object(launch, "_steam_url") as url:
+            launch._join("steam://connect/127.0.0.1:1/pw", "peeks")
+        url.assert_not_called()
 
 
 class ReplayHelpersTest(unittest.TestCase):

@@ -66,8 +66,9 @@ class TargetTest(unittest.TestCase):
         with mock.patch.object(launch.peekserver, "password", return_value="s3cret"), \
                 mock.patch.object(launch.cs2ctl, "cs2_running", return_value=True), \
                 mock.patch.object(launch.subprocess, "Popen") as po:
-            self.assertEqual(launch.launch(t), "steam")  # CS2 up: the URL at once
-        self.assertEqual(po.call_args[0][0][-1], url)
+            self.assertEqual(launch.launch(t), "steam")  # CS2 up: the URL at once, retried by the join
+        self.assertEqual(po.call_args_list[0][0][0][-1], url)
+        self.assertEqual(po.call_args_list[1][0][0][-2:], ["--join", "peeks"])
         with mock.patch.object(launch.peekserver, "password", return_value="s3cret"), \
                 mock.patch.object(launch.cs2ctl, "cs2_running", return_value=False), \
                 mock.patch.object(launch.cs2ctl, "cs2_window", return_value="1"), \

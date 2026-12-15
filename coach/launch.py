@@ -135,6 +135,8 @@ def _join(url: str, drill: str | None) -> None:
     is still loading is dropped)."""
     sid = serverdrills.ready_session(drill) if drill else None
     for i in range(JOIN_TRIES):
+        if sid and serverdrills.joined(drill, sid):  # in already (the first link of a running CS2)
+            return
         _steam_url(url)
         log.warning("join %d sent: %s", i + 1, url.rsplit("/", 1)[0])  # no password in the log
         if not sid:
@@ -153,7 +155,8 @@ def launch_server(t: dict) -> str:
     else after starting CS2 with the plugin's key cfg."""
     url = peekserver.connect_url()
     if cs2ctl.cs2_running():
-        _steam_url(url)
+        _steam_url(url)  # at once; a link CS2 drops (still leaving the last server) comes again
+        _join_later(url, t["server"])
         return "steam"
     cfg = serverdrills.DRILLS[t["server"]].client_cfg
     args = ["-applaunch", "730", "-netconport", str(NETCON_PORT), *(["+exec", cfg] if cfg else [])]
