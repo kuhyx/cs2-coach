@@ -128,20 +128,39 @@ class ScoreTest(unittest.TestCase):
 
 
 class ServerTest(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        p = mock.patch.object(peekserver, "SECRET", Path(tmp.name) / "peekserver.secret")
+        p.start()
+        self.addCleanup(p.stop)
+
     def test_args_dedicated_insecure_loopback(self) -> None:
         a = peekserver.args("de_dust2")
         self.assertTrue(a[0].endswith("/game/bin/linuxsteamrt64/cs2-peeksrv"))  # not "cs2": pgrep -x cs2 is the client
         for flag in ("-dedicated", "-insecure"):
             self.assertIn(flag, a)
-        self.assertEqual(a[a.index("-ip") + 1], "127.0.0.1")
+        self.assertEqual(a[a.index("+ip") + 1], "127.0.0.1")
+        self.assertEqual(a[a.index("+sv_password") + 1], peekserver.password())
         self.assertEqual(a[a.index("-port") + 1], str(peekserver.PORT))
         self.assertEqual(a[a.index("+sv_lan") + 1], "1")
+        self.assertEqual(a[a.index("+sv_hibernate_when_empty") + 1], "0")  # else the plugin's timers sleep
         self.assertEqual(a[-2:], ["+map", "de_dust2"])
 
     def test_unit_is_its_own_systemd_service(self) -> None:
         c = peekserver.unit_command("de_dust2")
         self.assertEqual(c[:3], ["systemd-run", "--user", f"--unit={peekserver.UNIT}"])
         self.assertIn("--collect", c)
+        game = peekserver.server_root() / "game"
+        self.assertIn(f"--working-directory={game}", c)  # else Metamod crashes the server
+        self.assertIn(f"--setenv=LD_LIBRARY_PATH={game}/bin/linuxsteamrt64", c)
+
+    def test_password_is_made_once_and_private(self) -> None:
+        pw = peekserver.password()
+        self.assertEqual(len(pw), 16)
+        self.assertEqual(peekserver.password(), pw)
+        self.assertEqual(peekserver.SECRET.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(peekserver.connect_cmd(), f"password {pw}; connect 127.0.0.1:{peekserver.PORT}")
 
     def test_buildid_and_current(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -164,11 +183,34 @@ class TargetTest(unittest.TestCase):
         with mock.patch.object(launch.peekreplay, "replay_maps", return_value=["de_dust2"]), \
                 mock.patch.object(launch.peekserver, "usable", return_value=True), \
                 mock.patch.object(launch, "cfg_ready", return_value=True), \
-                mock.patch.object(launch, "_sessions_of", return_value=[]):
+                mock.patch.object(launch, "_sessions_of", return_value=[]), \
+                mock.patch.object(launch.peekserver, "password", return_value="s3cret"):
             t = launch.target(self.DRILL)
         self.assertEqual((t["map"], t["server"], t["exec"]), ("de_dust2", True, None))
-        self.assertEqual(t["cmd"], f"exec cs2coach_peekreplay; connect 127.0.0.1:{peekserver.PORT}")
-        self.assertEqual(launch.commands(t["cmd"]), ["exec cs2coach_peekreplay", "connect 127.0.0.1:27115"])
+        self.assertEqual(launch.commands(t["cmd"]),
+                         ["exec cs2coach_peekreplay", "password s3cret", f"connect 127.0.0.1:{peekserver.PORT}"])
+
+    def test_server_target_joins_through_steams_connect_url(self) -> None:
+        t = {"server": True, "cmd": "exec x; password p; connect 127.0.0.1:27115"}
+        url = f"steam://connect/127.0.0.1:{peekserver.PORT}/s3cret"
+        with mock.patch.object(launch.peekserver, "password", return_value="s3cret"), \
+                mock.patch.object(launch.cs2ctl, "cs2_running", return_value=True), \
+                mock.patch.object(launch.subprocess, "Popen") as po:
+            self.assertEqual(launch.launch(t), "steam")  # CS2 up: the URL at once
+        self.assertEqual(po.call_args[0][0][-1], url)
+        with mock.patch.object(launch.peekserver, "password", return_value="s3cret"), \
+                mock.patch.object(launch.cs2ctl, "cs2_running", return_value=False), \
+                mock.patch.object(launch.cs2ctl, "cs2_window", return_value="1"), \
+                mock.patch.object(launch, "CONNECT_DELAY", 0), \
+                mock.patch.object(launch.threading, "Thread", side_effect=lambda target, args, daemon: mock.Mock(
+                    start=lambda: target(*args))), \
+                mock.patch.object(launch.subprocess, "Popen") as po:
+            self.assertEqual(launch.launch(t), "launched")
+        first, second = (c[0][0] for c in po.call_args_list)
+        self.assertIn("-applaunch", first)
+        self.assertNotIn("+connect", first)  # CS2 ignores it at launch
+        self.assertEqual(first[-2:], ["+exec", "cs2coach_peekreplay"])
+        self.assertEqual(second[-1], url)
 
     def test_no_server_falls_back_to_the_console_cfg(self) -> None:
         with mock.patch.object(launch.peekreplay, "replay_maps", return_value=["de_dust2"]), \

@@ -338,37 +338,30 @@ public sealed class PeekReplay : BasePlugin
         _flashUntil = Server.CurrentTime + s;
     }
 
+    // Plain center text: PrintToCenterHtml shows only an empty white box in current CS2.
     void Hud()
     {
         var me = Me();
         if (me == null) return;
         if (_session == null || _progress == null)
         {
-            me.PrintToCenterHtml("PeekReplay: no peek session for this map (start the drill from the coach)", 1);
+            me.PrintToCenter("PeekReplay: no peek session for this map (start the drill from the coach)");
             return;
         }
         if (_progress.Count == 0)
         {
-            me.PrintToCenterHtml("PeekReplay: no lost duels with a replay on this map yet", 1);
+            me.PrintToCenter("PeekReplay: no lost duels with a replay on this map yet");
             return;
         }
         var left = _session.Minutes * 60 - (_sessionStart is { } t0 ? Now() - t0 : 0);
         string body;
         if (_phase == Phase.Done)
-        {
             body = _progress.Done
-                ? $"<font color='#7f7'>All {_progress.Count} spots cleared: session complete</font>"
-                : $"<font color='#fc6'>Time's up: {_progress.ClearedCount}/{_progress.Count} spots cleared</font>";
-        }
+                ? $"All {_progress.Count} spots cleared: session complete"
+                : $"Time's up: {_progress.ClearedCount}/{_progress.Count} spots cleared";
         else
-        {
-            var s = Current!;
-            body = $"<font color='#9cf'>{Esc(_progress.Line(s.Label))}</font><br>" +
-                   $"<font class='fontSize-s'>{Esc(_progress.Footer(left))}</font>";
-        }
-        if (Server.CurrentTime < _flashUntil) body = $"<font color='#fff'><b>{Esc(_flash)}</b></font><br>" + body;
-        me.PrintToCenterHtml(body, 1);
+            body = _progress.Line(Current!.Label) + "\n" + _progress.Footer(left);
+        if (Server.CurrentTime < _flashUntil) body = _flash + "\n" + body;
+        me.PrintToCenter(body);
     }
-
-    static string Esc(string s) => s.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
 }

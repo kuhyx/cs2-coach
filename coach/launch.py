@@ -7,10 +7,14 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import threading
+import time
 
 from coach import cs2ctl, peekreplay, peekserver
 from coach.cs2ctl import NETCON_PORT
 from coach.paths import ROOT
+
+CONNECT_DELAY = 20.0  # s after the CS2 window appears: the main menu must be up for a connect
 
 # CS2 game_type / game_mode pairs, for drills that load a map in a given mode.
 GAME_MODES = {"casual": (0, 0), "competitive": (0, 1), "deathmatch": (1, 2)}
@@ -70,7 +74,7 @@ def target(drill: dict, server: bool = True) -> dict:
         m = _pick(rmaps, drill["id"], "map")
         cfg_ready(peekreplay.CLIENT_CFG)  # F6/F7 binds for the plugin
         return t | {"map": m, "server": True, "exec": None, "mode": None,
-                    "cmd": f"exec {peekreplay.CLIENT_CFG}; connect 127.0.0.1:{peekserver.PORT}"}
+                    "cmd": f"exec {peekreplay.CLIENT_CFG}; {peekserver.connect_cmd()}"}
     elif L.get("maps"):
         maps = L["maps"]
         if "{map}" in (t["exec"] or ""):  # per-map cfg, e.g. "cs2coach_peeks_{map}": maps that have one
@@ -95,8 +99,40 @@ def commands(cmd: str | None) -> list[str]:
     return [c.strip() for c in (cmd or "").split(";") if c.strip()]
 
 
+def _steam_url(url: str) -> None:
+    subprocess.Popen(cs2ctl.steam([url]), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def _connect_when_up(url: str, timeout: float = 240.0) -> None:
+    """Once CS2's window is up (and a little later, for the main menu), join via Steam."""
+    end = time.time() + timeout
+    while time.time() < end:
+        if cs2ctl.cs2_window():
+            time.sleep(CONNECT_DELAY)
+            _steam_url(url)
+            return
+        time.sleep(2)
+
+
+def launch_server(t: dict) -> str:
+    """Replayed peeks: join the local server. CS2 ignores `+connect` at launch and a key press
+    in the main menu, so Steam's connect URL does it (live-tested): at once if CS2 runs,
+    else after starting CS2 with the plugin's key cfg."""
+    url = peekserver.connect_url()
+    if cs2ctl.cs2_running():
+        _steam_url(url)
+        return "steam"
+    args = ["-applaunch", "730", "-netconport", str(NETCON_PORT), "+exec", peekreplay.CLIENT_CFG]
+    subprocess.Popen(cs2ctl.steam(args), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     start_new_session=True)
+    threading.Thread(target=_connect_when_up, args=(url,), daemon=True).start()
+    return "launched"
+
+
 def launch(t: dict) -> str:
-    """Get CS2 onto the target. Returns how: 'launched', 'netcon' or 'hotkey'."""
+    """Get CS2 onto the target. Returns how: 'launched', 'netcon', 'hotkey' or 'steam'."""
+    if t.get("server"):
+        return launch_server(t)
     cmds = commands(t["cmd"])
     if cs2ctl.cs2_running():
         if not cmds:

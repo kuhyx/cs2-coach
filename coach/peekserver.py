@@ -6,13 +6,17 @@ its own (a GUI restart does not kill it) and stops with `systemctl --user stop`.
 It runs under another name (cs2-peeksrv, a symlink to the server's cs2), so
 `pgrep -x cs2` keeps meaning the game client only.
 
-Loopback only: `-ip 127.0.0.1`, `+sv_lan 1`. `-insecure` is the server's own
-flag; the client starts as always (VAC on) and joins with `connect 127.0.0.1:PORT`.
+`+ip 127.0.0.1`, `+sv_lan 1`. CS2 still opens its game socket (UDP) on every
+interface, and LAN, Tailscale and WireGuard all count as "LAN", so the server also
+has a password only the coach knows (data/peekserver.secret). `-insecure` is the
+server's own flag; the client starts as always (VAC on) and joins with
+`password ...; connect 127.0.0.1:PORT`.
 """
 from __future__ import annotations
 
 import json
 import re
+import secrets
 import shutil
 import subprocess
 import time
@@ -26,8 +30,15 @@ UNIT = "cs2-coach-peekserver.service"
 UPDATE_UNIT = "cs2-coach-peekserver-update.service"
 SRV_NAME = "cs2-peeksrv"
 MARK = ROOT / "data" / "peekserver.json"
+SECRET = ROOT / "data" / "peekserver.secret"
 INSTALL = ROOT / "tools" / "peekserver" / "install.sh"
 READY_S = 120.0
+
+
+def console_log() -> Path:
+    """The server console, line by line (-condebug; the journal only gets it in blocks).
+    It lands in Metamod's folder: gameinfo.gi makes that the default write path."""
+    return server_root() / "game" / "csgo" / "addons" / "metamod" / "console.log"
 
 
 def server_root() -> Path:
@@ -42,17 +53,45 @@ def plugin() -> Path:
     return server_root() / "game" / "csgo" / "addons" / "counterstrikesharp" / "plugins" / "PeekReplay" / "PeekReplay.dll"
 
 
+def password() -> str:
+    """The server password, made once (random) and kept in data/ (readable by kuhy only)."""
+    try:
+        pw = SECRET.read_text().strip()
+    except OSError:
+        pw = ""
+    if not pw:
+        pw = secrets.token_hex(8)
+        SECRET.parent.mkdir(exist_ok=True)
+        SECRET.touch(mode=0o600)
+        SECRET.write_text(pw)
+    return pw
+
+
+def connect_cmd() -> str:
+    return f"password {password()}; connect 127.0.0.1:{PORT}"
+
+
+def connect_url() -> str:
+    """Steam's join link: works on a running CS2 (a `+connect` launch option does not)."""
+    return f"steam://connect/127.0.0.1:{PORT}/{password()}"
+
+
 def args(mp: str, port: int = PORT) -> list[str]:
-    """The server's command line: dedicated, insecure, LAN only, loopback only, no GOTV."""
-    return [str(binary()), "-dedicated", "-insecure", "-ip", "127.0.0.1", "-port", str(port),
-            "-maxplayers", "4", "+sv_lan", "1", "+game_type", "0", "+game_mode", "1",
-            "+tv_enable", "0", "+map", mp]
+    """The server's command line: dedicated, insecure, LAN only, loopback only, no GOTV. Awake
+    while empty: a hibernating server runs no plugin timers (the ready file never comes)."""
+    return [str(binary()), "-dedicated", "-insecure", "-condebug", "+ip", "127.0.0.1", "-port", str(port),
+            "-maxplayers", "4", "+sv_lan", "1", "+sv_password", password(), "+game_type", "0", "+game_mode", "1",
+            "+tv_enable", "0", "+sv_hibernate_when_empty", "0", "+map", mp]
 
 
 def unit_command(mp: str) -> list[str]:
-    """systemd-run line: a transient service of its own, collected when it stops."""
+    """systemd-run line: a transient service of its own, collected when it stops. Started
+    from game/ with LD_LIBRARY_PATH as cs2.sh does: from anywhere else Metamod cannot find
+    the game's server library and the server crashes at once."""
+    game = server_root() / "game"  # like Valve's game/cs2.sh: run from game/, libraries from bin/
     return ["systemd-run", "--user", f"--unit={UNIT}", "--collect", "--quiet",
-            f"--working-directory={binary().parent}", "--property=KillMode=mixed",
+            f"--working-directory={game}", f"--setenv=LD_LIBRARY_PATH={binary().parent}",
+            "--property=LimitNOFILE=65535", "--property=KillMode=mixed",
             "--property=TimeoutStopSec=15", *args(mp)]
 
 
