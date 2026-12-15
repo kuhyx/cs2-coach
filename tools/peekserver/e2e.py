@@ -13,7 +13,8 @@ stops the server. The drill's SelfTest (coach.serverdrills) stages its test data
 Faked: only what needs a person. GSI posts (the client on the server's map) and
 mouse clicks (the input log). Sandboxed: the coach's state (active session,
 tracker, ledger, server mark) lives in a temp dir, so kuhy's records, the lock
-and a running coach GUI never see the test. CS2 is not started.
+and a running coach GUI never see the test. CS2 is not started, but his may run (a
+match): the server and the plugin build take only idle CPU and disk.
 
 Exit 0 when every check passed; each check is printed.
 """
@@ -44,6 +45,15 @@ from coach import practice as P
 
 DRILL = "peeks"
 TICK_S = 3.0
+REAL_ACTIVE = P.ACTIVE  # his real session file (the sandbox swaps P.ACTIVE)
+REAL_STOP = peekserver.stop
+BUILD = ["nice", "-n", "19", "ionice", "-c", "3"]  # the plugin build yields to his running CS2
+
+
+def guarded_stop(force: bool = False) -> None:
+    """peekserver.stop, except once kuhy has a real session: the server is his then."""
+    if not REAL_ACTIVE.exists():
+        REAL_STOP(force)
 
 
 def gsi_post(mp: str) -> dict:
@@ -83,6 +93,10 @@ def sandbox(stack: ExitStack, tmp: Path, opts: dict, minutes: float, drill: str 
         (history, "HISTORY", tmp / "history.jsonl"), (sessionreview, "queue", lambda rec: False),
         (recording, "start", lambda: None), (recording, "stop", lambda: None),
         (recording, "DRILL_DEMOS", tmp / "drill_demos"),
+        # next to his running CS2 (kuhy, 2026-12-15): the server takes only idle CPU and disk,
+        # and once he starts a real drill it is his and the test never stops it
+        (peekserver, "unit_command", functools.partial(peekserver.unit_command, idle=True)),
+        (peekserver, "stop", guarded_stop),
     ]:
         stack.enter_context(mock.patch.object(target, name, value))
 
@@ -102,6 +116,9 @@ def play(drill: str, timeout: float, say=print) -> dict | None:
     end = time.time() + timeout
     seen = 0
     while time.time() < end and P.ACTIVE.exists():
+        if REAL_ACTIVE.exists():
+            say("kuhy started a real drill: the test gives way")
+            break
         P.on_gsi(gsi_post(a["map"]))
         P.tick()
         rs = serverdrills.rows(drill, a["server"])
@@ -183,12 +200,11 @@ def lock_refusal(run_s: float, now: datetime | None = None) -> str | None:
 
 
 def refusal(run_s: float) -> str | None:
-    """Why a run must not start now, or None."""
-    if P.ACTIVE.exists():
+    """Why a run must not start now, or None. Neither a lock nor his running CS2 blocks it:
+    no player, no desktop, the server on idle priority (kuhy, 2026-12-15)."""
+    if REAL_ACTIVE.exists():
         return "a drill session is running (data/active.json): not now"
-    if cs2ctl.cs2_running():
-        return "CS2 is running (kuhy may be playing): not now"
-    return None  # a lock does not block this run: no player, no desktop (kuhy, 2026-12-15)
+    return None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -201,7 +217,7 @@ def main(argv: list[str] | None = None) -> int:
     if (why := refusal(args.minutes * 60 + 120)):
         print(why)
         return 2
-    if subprocess.run([str(peekserver.INSTALL), "--plugin"], check=False).returncode != 0:
+    if subprocess.run([*BUILD, str(peekserver.INSTALL), "--plugin"], check=False).returncode != 0:
         print("plugin build failed")
         return 1
     tmp = Path(tempfile.mkdtemp(prefix="cs2coach-e2e-"))

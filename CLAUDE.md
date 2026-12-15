@@ -12,7 +12,8 @@
 - Test 2, his real game: `tools/peekserver/e2e_client.py` (a fake coach, no lock time).
 - Claude may send keys to his desktop only while kuhy is out.
 - A test never writes to his real ledger, tracker or input logs.
-- A test never runs while CS2 runs (kuhy is playing).
+- Never wait for kuhy to close CS2 (kuhy, 2026-12-15). Plugin builds and the bot e2e run while he
+  plays: idle CPU and disk, his game untouched. Only the client e2e needs his CS2 (it drives it).
 - kuhy's locks never block agent work (kuhy, 2026-12-15). The bot e2e runs under any lock.
   The client e2e needs the desktop: it takes gatelock's agent release (`tools/peekserver/release.py`).
   The lock that holds the grab steps back for this run only, and no minutes are credited.

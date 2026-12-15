@@ -91,15 +91,19 @@ def args(mp: str, port: int = PORT) -> list[str]:
             "+sv_hibernate_when_empty", "0", "+map", mp]
 
 
-def unit_command(mp: str) -> list[str]:
+IDLE = ["--property=Nice=19", "--property=CPUWeight=1", "--property=IOWeight=1"]
+
+
+def unit_command(mp: str, idle: bool = False) -> list[str]:
     """systemd-run line: a transient service of its own, collected when it stops. Started
     from game/ with LD_LIBRARY_PATH as cs2.sh does: from anywhere else Metamod cannot find
-    the game's server library and the server crashes at once."""
+    the game's server library and the server crashes at once. `idle`: CPU and disk only when
+    nothing else wants them (a test server next to his running CS2)."""
     game = server_root() / "game"  # like Valve's game/cs2.sh: run from game/, libraries from bin/
     return ["systemd-run", "--user", f"--unit={UNIT}", "--collect", "--quiet",
             f"--working-directory={game}", f"--setenv=LD_LIBRARY_PATH={binary().parent}",
             "--property=LimitNOFILE=65535", "--property=KillMode=mixed",
-            "--property=TimeoutStopSec=15", *args(mp)]
+            "--property=TimeoutStopSec=15", *(IDLE if idle else []), *args(mp)]
 
 
 def buildid(acf: Path) -> str | None:
