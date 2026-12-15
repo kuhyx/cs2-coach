@@ -39,6 +39,7 @@ from coach.launch import target as _target
 from coach.paths import ROOT
 from coach.session_math import SAMPLE_GAP  # noqa: F401
 from coach.session_math import inside as _inside
+from coach.session_math import gsi_sample as _sample
 from coach.session_math import kill_counts as _kill_counts
 from coach.session_math import on_target as _on_target
 from coach.session_math import score as _score
@@ -58,19 +59,6 @@ MATCH = {"id": "match", "name": "Premier match", "minutes": 20, "min_shots": 10,
 """Not a drill: a real match, verified like one (GSI mode + active input minutes), no score."""
 
 
-
-
-def _sample(body: dict) -> dict:
-    m, p, prov = body.get("map") or {}, body.get("player") or {}, body.get("provider") or {}
-    st, ms = p.get("state") or {}, p.get("match_stats") or {}
-    return {
-        "t": time.time(), "map": m.get("name"), "mode": m.get("mode"), "phase": m.get("phase"),
-        "me": bool(p.get("steamid")) and p.get("steamid") == prov.get("steamid"),
-        "activity": p.get("activity"), "kills": ms.get("kills"), "deaths": ms.get("deaths"),
-        "rk": st.get("round_kills"), "rhs": st.get("round_killhs"), "money": st.get("money"),
-    }
-
-
 def on_gsi(body: dict) -> None:
     """Store one GSI post while a session runs; run the drill cfg once its map is up."""
     with LOCK:
@@ -87,8 +75,6 @@ def on_gsi(body: dict) -> None:
 
 
 _LAST_GSI: list[dict | None] = [None]
-
-
 
 
 # ---- session state
@@ -300,7 +286,9 @@ def live() -> dict | None:
 
 
 def tick() -> None:
-    """Background upkeep: auto-log finished auto-scored sessions, drop stale ones."""
+    """Background upkeep: auto-log finished auto-scored sessions, drop stale ones. A drill
+    logged on its full minutes, or because he left its map with CS2 still up, starts the
+    day's next drill."""
     with LOCK:
         a = _load_active()
         if not a or a.get("stage") == "score":
@@ -320,7 +308,9 @@ def tick() -> None:
             try:
                 finish()
             except PracticeError:
-                pass  # self-scored: now waits for the typed result; no score: left for the player
+                return  # self-scored: now waits for the typed result; no score: left for the player
+            if ev["cs2"]:  # he left the map, not the game: on to the next drill (kuhy)
+                _advance(a["drill"])
 
 
 

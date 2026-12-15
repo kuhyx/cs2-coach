@@ -145,6 +145,17 @@ class TickTest(FlowTest):
         self.assertEqual(a["stage"], "score")
         self.assertEqual(G.load_tracker()["sessions"], [])
 
+    def test_left_the_map_logs_and_moves_on_while_cs2_runs(self) -> None:
+        for cs2, moved in ((True, ["spray"]), (False, [])):
+            self.active("spray", minutes=12)  # short of its full minutes: only leaving logs it
+            ev = dict(self.EV, ask_score=False, score=7, cs2=cs2)
+            with mock.patch.object(P, "evidence", return_value=ev), \
+                    mock.patch.object(P, "_advance", side_effect=lambda d: d) as adv:
+                P.tick()
+            self.assertEqual([c.args[0] for c in adv.call_args_list], moved)  # closed CS2: he is done
+            self.assertEqual(G.load_tracker()["sessions"][-1]["value"], 7)
+            self.assertIsNone(P._load_active())
+
     def test_complete_only_for_auto_scored_drills_with_a_log(self) -> None:
         a = self.active("timings")
         with mock.patch.object(P, "_drill", return_value={"id": "timings", "score": "self", "minutes": 15}):

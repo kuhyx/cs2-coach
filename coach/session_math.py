@@ -1,7 +1,9 @@
 """Pure arithmetic for drill sessions (coach.practice): is a GSI sample on the
-drill's map, which time spans were on it, kill counts, and the measured score."""
+drill's map, which time spans were on it, kill counts, the measured score, and a GSI post
+turned into a sample."""
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
 from coach.inputs import analyze_log_window
@@ -71,3 +73,15 @@ def score(d: dict, logs: list[Path], wins: list[tuple[float, float]], on_map_s: 
         r = analyze_log_window(logs, wins)
         return r.get(d["metric"]) if r and r.get("first_shots", 0) >= d.get("min_first_shots", 30) else None
     return None
+
+
+def gsi_sample(body: dict) -> dict:
+    """One GSI post as a session sample: map, mode, whether it is him, kill counts."""
+    m, p, prov = body.get("map") or {}, body.get("player") or {}, body.get("provider") or {}
+    st, ms = p.get("state") or {}, p.get("match_stats") or {}
+    return {
+        "t": time.time(), "map": m.get("name"), "mode": m.get("mode"), "phase": m.get("phase"),
+        "me": bool(p.get("steamid")) and p.get("steamid") == prov.get("steamid"),
+        "activity": p.get("activity"), "kills": ms.get("kills"), "deaths": ms.get("deaths"),
+        "rk": st.get("round_kills"), "rhs": st.get("round_killhs"), "money": st.get("money"),
+    }
