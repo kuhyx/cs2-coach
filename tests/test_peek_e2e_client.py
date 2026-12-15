@@ -92,6 +92,9 @@ class HelpersTest(TempTest):
             self.assertFalse(EC.joined("spray", "sid"))
             (self.tmp / "ready.json").write_text(json.dumps({"session": "sid", "joined": True}))
             self.assertTrue(EC.joined("spray", "sid"))
+            self.assertEqual(serverdrills.ready_session("spray"), "sid")
+            (self.tmp / "ready.json").write_text("[]")  # not an object
+            self.assertIsNone(serverdrills.ready_session("spray"))
 
     def test_units(self) -> None:
         with mock.patch.object(EC.subprocess, "run", return_value=done(0)) as run:

@@ -5,6 +5,7 @@ Split out of coach.practice (file size); practice imports `target` and `launch` 
 """
 from __future__ import annotations
 
+import logging
 import shutil
 import subprocess
 import threading
@@ -15,6 +16,11 @@ from coach.cs2ctl import NETCON_PORT
 from coach.paths import ROOT
 
 CONNECT_DELAY = 20.0  # s after the CS2 window appears: the main menu must be up for a connect
+NO_WINDOW_S = 90.0  # CS2 has run this long but no window was found: join anyway
+JOIN_WAIT_S = 45.0  # s for the plugin to see the player, else the join link again
+JOIN_TRIES = 3
+
+log = logging.getLogger(__name__)
 
 # CS2 game_type / game_mode pairs, for drills that load a map in a given mode.
 GAME_MODES = {"casual": (0, 0), "competitive": (0, 1), "deathmatch": (1, 2)}
@@ -107,16 +113,37 @@ def _steam_url(url: str) -> None:
     subprocess.Popen(cs2ctl.steam([url]), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 
-def _connect_when_up(url: str, timeout: float = 240.0) -> None:
+def _connect_when_up(url: str, drill: str | None = None, timeout: float = 240.0) -> None:
     """Once CS2's window is up (and a little later, for the main menu), join via Steam. Shown
-    or not: i3 opens CS2 on its own workspace, and the join must not wait for kuhy to look."""
-    end = time.time() + timeout
+    or not: i3 opens CS2 on its own workspace, and the join must not wait for kuhy to look.
+    A CS2 that runs but whose window is never found still gets the join after NO_WINDOW_S."""
+    end, seen = time.time() + timeout, None
     while time.time() < end:
-        if cs2ctl.cs2_window(visible=False):
+        if cs2ctl.cs2_window(visible=False) or (seen is not None and time.time() - seen >= NO_WINDOW_S):
             time.sleep(CONNECT_DELAY)
-            _steam_url(url)
+            _join(url, drill)
             return
+        if seen is None and cs2ctl.cs2_running():
+            seen = time.time()
         time.sleep(2)
+    log.warning("CS2 did not come up in %.0f s: no join", timeout)
+
+
+def _join(url: str, drill: str | None) -> None:
+    """The join link; again while the plugin has not seen the player (a link sent while CS2
+    is still loading is dropped)."""
+    sid = serverdrills.ready_session(drill) if drill else None
+    for i in range(JOIN_TRIES):
+        _steam_url(url)
+        log.warning("join %d sent: %s", i + 1, url.rsplit("/", 1)[0])  # no password in the log
+        if not sid:
+            return
+        end = time.time() + JOIN_WAIT_S
+        while time.time() < end:
+            if serverdrills.joined(drill, sid):
+                return
+            time.sleep(2)
+    log.warning("no player on the server after %d joins", JOIN_TRIES)
 
 
 def launch_server(t: dict) -> str:
@@ -131,7 +158,7 @@ def launch_server(t: dict) -> str:
     args = ["-applaunch", "730", "-netconport", str(NETCON_PORT), *(["+exec", cfg] if cfg else [])]
     subprocess.Popen(cs2ctl.steam(args), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      start_new_session=True)
-    threading.Thread(target=_connect_when_up, args=(url,), daemon=True).start()
+    threading.Thread(target=_connect_when_up, args=(url, t["server"]), daemon=True).start()
     return "launched"
 
 

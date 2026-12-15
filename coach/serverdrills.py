@@ -107,12 +107,28 @@ def write_session(drill: str, mp: str, sid: str, minutes: float, dest: Path | No
     return f
 
 
+def _ready(drill: str, dest: Path | None = None) -> dict:
+    try:
+        r = json.loads(((dest or folder(drill)) / "ready.json").read_text())
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return r if isinstance(r, dict) else {}
+
+
 def ready(drill: str, sid: str, dest: Path | None = None) -> bool:
     """The plugin has the map up with session `sid` (it writes ready.json)."""
-    try:
-        return json.loads(((dest or folder(drill)) / "ready.json").read_text()).get("session") == sid
-    except (OSError, json.JSONDecodeError):
-        return False
+    return _ready(drill, dest).get("session") == sid
+
+
+def ready_session(drill: str, dest: Path | None = None) -> str | None:
+    """The session the plugin has up now, if any."""
+    return _ready(drill, dest).get("session")
+
+
+def joined(drill: str, sid: str, dest: Path | None = None) -> bool:
+    """A player of session `sid` is in (ready.json "joined")."""
+    r = _ready(drill, dest)
+    return r.get("session") == sid and r.get("joined") is True
 
 
 def rows(drill: str, sid: str, dest: Path | None = None) -> list[dict]:

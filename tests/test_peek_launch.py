@@ -4,6 +4,7 @@ small helpers and coach.serverdrills' folders and result lines. Steam, CS2 and n
 from __future__ import annotations
 
 import io
+import itertools
 import json
 import os
 import tempfile
@@ -65,15 +66,48 @@ class LaunchRunningTest(unittest.TestCase):
         po.assert_not_called()
 
     def test_connect_gives_up_when_cs2_never_shows(self) -> None:
-        clock = iter([0.0, 0.0, 100.0, 300.0])
+        clock = itertools.chain([0.0, 0.0, 100.0, 300.0], itertools.repeat(300.0))  # logging reads the clock too
         with mock.patch.object(launch.time, "time", lambda: next(clock)), \
                 mock.patch.object(launch.time, "sleep") as sleep, \
                 mock.patch.object(launch.cs2ctl, "cs2_window", return_value=None) as win, \
+                mock.patch.object(launch.cs2ctl, "cs2_running", return_value=False), \
                 mock.patch.object(launch, "_steam_url") as url:
             launch._connect_when_up("steam://connect/x")
         win.assert_called_with(visible=False)  # a CS2 on a workspace not shown counts
         self.assertEqual([c[0][0] for c in sleep.call_args_list], [2, 2])
         url.assert_not_called()
+
+    def test_a_running_cs2_with_no_window_found_still_joins(self) -> None:
+        clock = itertools.chain([0.0, 0.0, 0.0, 50.0, 50.0, 95.0, 95.0], itertools.repeat(95.0))
+        with mock.patch.object(launch.time, "time", lambda: next(clock)), \
+                mock.patch.object(launch.time, "sleep") as sleep, \
+                mock.patch.object(launch.cs2ctl, "cs2_window", return_value=None), \
+                mock.patch.object(launch.cs2ctl, "cs2_running", return_value=True) as running, \
+                mock.patch.object(launch, "_join") as join:
+            launch._connect_when_up("steam://connect/x", "peeks")
+        running.assert_called_once()  # seen once is enough
+        join.assert_called_once_with("steam://connect/x", "peeks")
+        self.assertEqual(sleep.call_args_list[-1][0][0], launch.CONNECT_DELAY)
+
+    def test_join_sends_again_until_the_plugin_sees_the_player(self) -> None:
+        clock = itertools.chain([0.0, 0.0, 50.0, 100.0, 100.0], itertools.repeat(100.0))
+        with mock.patch.object(launch.time, "time", lambda: next(clock)), mock.patch.object(launch.time, "sleep"), \
+                mock.patch.object(launch.serverdrills, "ready_session", return_value="sid"), \
+                mock.patch.object(launch.serverdrills, "joined", side_effect=[False, True]) as joined, \
+                mock.patch.object(launch, "_steam_url") as url:
+            launch._join("steam://connect/127.0.0.1:1/pw", "peeks")
+        self.assertEqual(url.call_count, 2)
+        joined.assert_called_with("peeks", "sid")
+
+    def test_join_gives_up_after_its_tries(self) -> None:
+        with mock.patch.object(launch, "JOIN_WAIT_S", -1), \
+                mock.patch.object(launch.serverdrills, "ready_session", return_value="sid"), \
+                mock.patch.object(launch.serverdrills, "joined") as joined, \
+                mock.patch.object(launch, "_steam_url") as url, self.assertLogs(launch.log) as logs:
+            launch._join("steam://connect/127.0.0.1:1/pw", "peeks")
+        self.assertEqual(url.call_count, launch.JOIN_TRIES)
+        joined.assert_not_called()
+        self.assertNotIn("pw", "".join(logs.output))
 
 
 class ReplayHelpersTest(unittest.TestCase):

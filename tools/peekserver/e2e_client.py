@@ -94,11 +94,7 @@ def fire(wid: str, hold: float = 0) -> None:
 
 def joined(drill: str, sid: str) -> bool:
     """The plugin says a player of session `sid` is in (ready.json "joined")."""
-    try:
-        r = json.loads((serverdrills.folder(drill) / "ready.json").read_text())
-    except (OSError, json.JSONDecodeError):
-        return False
-    return r.get("session") == sid and r.get("joined") is True
+    return serverdrills.joined(drill, sid)
 
 
 class StandIn(threading.Thread):
