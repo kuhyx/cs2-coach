@@ -90,7 +90,7 @@ class StageTest(unittest.TestCase):
             for data in (True, False):
                 opts, staged = self.stage(mod, data)
                 self.assertEqual(len(staged), 1)
-                self.assertEqual(opts["body"]["laps"], 1)
+                self.assertEqual(opts["body"]["laps"], 2 if mod is strafedrill else 1)
         self.assertEqual(self.stage(spraydrill, True)[0]["body"]["per_spot"], 1)
 
 
