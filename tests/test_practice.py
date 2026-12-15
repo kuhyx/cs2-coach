@@ -29,7 +29,7 @@ class PracticeTest(unittest.TestCase):
         (self.tmp / "cfg").mkdir()
         patches = [
             mock.patch.object(P, "DATA", self.tmp),
-            mock.patch.object(P.video, "_systemctl", lambda verb: self.video.append(verb)),
+            mock.patch.object(P.recording.video, "_systemctl", lambda verb: self.video.append(verb)),
             mock.patch.object(cs2ctl, "DATA", self.tmp),
             mock.patch.object(P, "ACTIVE", self.tmp / "active.json"),
             mock.patch.object(P, "SAMPLES", self.tmp / "active_samples.jsonl"),

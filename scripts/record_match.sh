@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Video of a match: the CS2 monitor at 1080p30 into ~/Videos/cs2/<time>_premier.mkv.
+# Video of a practice session: the CS2 monitor at 1080p30 into ~/Videos/cs2/<time>_<drill>.mkv
+# (the drill from the coach's data/active.json; "match" for a Premier match).
 # CPU x264 (the open NVK driver has no NVENC); the unit runs it at nice 19 and the
 # shield keeps it off CS2's cores. mkv stays playable if it is cut off. Ends when
 # CS2 exits or the unit is stopped (the coach stops it when the match session ends).
@@ -13,7 +14,9 @@ if [[ -n $win ]]; then
     eval "$(xdotool getwindowgeometry --shell "$win")"
     mon=$(xrandr --listactivemonitors | awk -v x="$X" 'NR>1 {split($3, g, /[\/x+]/); if (x >= g[5] && x < g[5] + g[1]) {print $NF; exit}}')
 fi
-out="$out_dir/$(date +%F_%H%M%S)_premier.mkv"
+active="$(dirname "$(readlink -f "$0")")/../data/active.json"
+tag=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["drill"])' "$active" 2>/dev/null || echo session)
+out="$out_dir/$(date +%F_%H%M%S)_${tag}.mkv"
 gpu-screen-recorder -w "${mon:-screen}" -s 1920x1080 -f 30 -k h264 -encoder cpu -q medium \
     -c mkv -a default_output -o "$out" &
 rec=$!

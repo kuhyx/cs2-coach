@@ -29,7 +29,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import cs2ctl, gamelog, history, ledger, peekserver, serverdrills, today, video
+from coach import cs2ctl, gamelog, history, ledger, peekserver, recording, serverdrills, today
 from coach.cs2ctl import NETCON_PORT, gsi_auth_ok, gsi_token, install_gsi  # noqa: F401  (re-exported)
 from coach.inputrec import INPUTS
 from coach.inputs import input_events
@@ -90,6 +90,7 @@ def _save_active(a: dict | None, why: str = "dropped") -> None:
     DATA.mkdir(exist_ok=True)
     if a is None:
         history.record(ACTIVE, why, evidence)  # every session end, for coach.review
+        recording.stop(_load_active())  # its video and demo
         ACTIVE.unlink(missing_ok=True)
         SAMPLES.unlink(missing_ok=True)
         cs2ctl.set_session_cfg(None)
@@ -149,8 +150,7 @@ def start(drill_id: str) -> dict:
              "cmd": t["cmd"], "server": sid, "minutes": minutes}
         _save_active(a)
         SAMPLES.write_text("")
-        if d["id"] == MATCH["id"]:
-            video.start()
+        recording.start()  # every session on video (coach.recording)
         if how == "netcon" and t["exec"] and not t["cmd"]:
             a["cfg_sent"] = time.time() if cs2ctl.netcon([f"exec {t['exec']}"]) else None
             _save_active(a)
@@ -159,10 +159,7 @@ def start(drill_id: str) -> dict:
 
 def abort() -> None:
     with LOCK:
-        a = _load_active()
         _save_active(None)
-        if a and a.get("drill") == MATCH["id"]:
-            video.stop()
 
 
 # ---- evidence
@@ -259,7 +256,6 @@ def finish(value: object = None) -> dict:
                 raise BadRequest("value") from e
         if d.get("score") == "none":  # a match: the ledger rows are the record
             _save_active(None, "match")
-            video.stop()
             return {"logged": None, "evidence": ev}
         if score is None:
             raise PracticeError("noscore", ev)
@@ -298,6 +294,9 @@ def tick() -> None:
             return
         ev = evidence(a)
         _credit(a, ev)  # minutes count as they come, not when the player leaves the map
+        if recording.on_map(a, ev):  # his demo, once he is on the map
+            _save_active(a)
+        recording.collect(a.get("demo"))
         if _relaunch_if_stuck(a, ev):
             return
         if _complete(a, ev):
