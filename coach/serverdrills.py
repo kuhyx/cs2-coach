@@ -1,0 +1,124 @@
+"""Drills that run on the local dedicated server (tools/peekserver/), by drill id.
+
+A server drill is a CounterStrikeSharp plugin (plugins/<Plugin>/, which compiles in the
+shared plugins/DrillCore) plus a coach module that writes its data and scores its
+results. They talk through files in the server's game/csgo/<plugin lowercased>/:
+
+    session.json   written here before the server starts:
+                   {"id", "map", "minutes"} | drill.session(map, **opts) | {"test": true}
+    ready.json     the plugin, once the map is up: {"session", "map", "t"}
+    results.jsonl  the plugin: a line per rep {"t", "session", "map", ...} and a last line
+                   {"t", "session", "map", "event": "complete" | "timeup", ...}
+
+A new drill: its plugin, its coach module, one ServerDrill in DRILLS, and in
+drills/drills.json `"launch": {"maps": [...], "server": true}` with `"score": "log"`.
+coach.launch then sends it to the server (else its console fallback), coach.practice
+boots the server with its session and scores it from its lines, and
+tools/peekserver/e2e.py --drill <id> plays it with bots (its SelfTest).
+"""
+from __future__ import annotations
+
+import json
+import os
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+from coach import peekreplay
+
+
+@dataclass(frozen=True)
+class SelfTest:
+    """How tools/peekserver/e2e.py plays the drill with no player (session "test": true)."""
+    map: str
+    stage: Callable[[Path, int], dict]                       # (temp dir, n) -> session opts; puts test data there
+    checks: Callable[[list[dict]], list[tuple[str, bool]]]   # the drill's own checks on its rep lines
+    show: tuple[str, ...] = ()                               # result line keys printed while it runs
+
+
+@dataclass(frozen=True)
+class ServerDrill:
+    id: str                                   # the drills.json id
+    plugin: str                               # plugins/<plugin>/<plugin>.dll; data in csgo/<plugin lowercased>/
+    maps: Callable[[list[str]], list[str]]    # of the drill's maps, those with data for a session
+    session: Callable[..., dict]              # session(map, **opts) -> the drill's fields of session.json
+    score: Callable[..., dict]                # score(rows, wins=None) -> {<metric>, "complete", "ended", "ended_t", ...}
+    client_cfg: str | None = None             # the client execs it before joining (the plugin's key binds)
+    selftest: SelfTest | None = None
+
+
+DRILLS: dict[str, ServerDrill] = {
+    "peeks": ServerDrill(
+        "peeks", "PeekReplay", peekreplay.replay_maps, peekreplay.session, peekreplay.score,
+        client_cfg=peekreplay.CLIENT_CFG,
+        selftest=SelfTest(peekreplay.TEST_MAP, peekreplay.test_stage, peekreplay.test_checks,
+                          ("spot", "label", "result", "head_first", "engage", "secs", "event", "cleared"))),
+}
+
+
+def get(drill: str) -> ServerDrill | None:
+    return DRILLS.get(drill)
+
+
+def server_home() -> Path:
+    base = os.environ.get("CS2COACH_SERVER_HOME") or os.path.join(
+        os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "cs2-coach")
+    return Path(base)
+
+
+def folder(drill: str) -> Path:
+    """The drill's data folder on the server (the plugin's Drill.Dir)."""
+    return server_home() / "cs2-server" / "game" / "csgo" / DRILLS[drill].plugin.lower()
+
+
+def write_session(drill: str, mp: str, sid: str, minutes: float, dest: Path | None = None, test: bool = False,
+                  **opts: object) -> Path:
+    """The plugin's session.json for map `mp`; `opts` go to the drill's session(). `test`:
+    the headless self-test (tools/peekserver/e2e.py), a bot plays me."""
+    dest = dest or folder(drill)
+    dest.mkdir(parents=True, exist_ok=True)
+    body = {"id": sid, "map": mp, "minutes": minutes} | DRILLS[drill].session(mp, **opts) \
+        | ({"test": True} if test else {})
+    f = dest / "session.json"
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(json.dumps(body, separators=(",", ":")))
+    tmp.replace(f)
+    (dest / "ready.json").unlink(missing_ok=True)
+    return f
+
+
+def ready(drill: str, sid: str, dest: Path | None = None) -> bool:
+    """The plugin has the map up with session `sid` (it writes ready.json)."""
+    try:
+        return json.loads(((dest or folder(drill)) / "ready.json").read_text()).get("session") == sid
+    except (OSError, json.JSONDecodeError):
+        return False
+
+
+def rows(drill: str, sid: str, dest: Path | None = None) -> list[dict]:
+    """The plugin's result lines of session `sid`."""
+    try:
+        text = ((dest or folder(drill)) / "results.jsonl").read_text()
+    except OSError:
+        return []
+    out = []
+    for ln in text.splitlines():
+        try:
+            r = json.loads(ln)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(r, dict) and r.get("session") == sid:
+            out.append(r)
+    return out
+
+
+def evidence(drill: str, ev: dict, sid: str, wins: list[tuple[float, float]], metric: str) -> None:
+    """coach.practice evidence for a server session, in place: score, lines, detail. A session
+    the plugin calls complete meets the drill's own requirement, whatever the minutes."""
+    rs = rows(drill, sid)
+    g = DRILLS[drill].score(rs, wins)
+    ev["score"], ev["log_lines"], ev["log"] = g.get(metric), len(rs), g
+    ev["ask_score"] = not rs
+    if g["complete"]:
+        ev["ok_time"] = True
+        ev["verified"] = ev["seen_map"] and ev["ok_shots"]

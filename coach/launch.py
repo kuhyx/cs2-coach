@@ -10,7 +10,7 @@ import subprocess
 import threading
 import time
 
-from coach import cs2ctl, peekreplay, peekserver
+from coach import cs2ctl, peekserver, serverdrills
 from coach.cs2ctl import NETCON_PORT
 from coach.paths import ROOT
 
@@ -54,8 +54,9 @@ def cfg_ready(name: str) -> bool:
 
 def target(drill: dict, server: bool = True) -> dict:
     """What to load and how to recognise it in GSI: {cmd, map, id, mode, exec, label}.
-    A drill with launch.server (replayed peeks) uses the local dedicated server when it can
-    (`server`); otherwise its console cfg version (coach.setups) is the fallback."""
+    A drill with launch.server (coach.serverdrills: replayed peeks, ...) uses the local
+    dedicated server when it can (`server`); then t["server"] is the drill id. Otherwise
+    its console version (e.g. coach.setups' cfgs) is the fallback."""
     L = drill.get("launch") or {}
     t = {"exec": L.get("exec"), "mode": L.get("mode"), "modes": L.get("modes"), "map": None, "id": None, "cmd": None}
     if L.get("workshop"):
@@ -68,13 +69,15 @@ def target(drill: dict, server: bool = True) -> dict:
         if not name:
             raise PracticeError("downloading", w["id"])
         t |= {"map": name, "id": w["id"], "cmd": f"map_workshop {w['id']} {name}"}
-    elif L.get("maps") and server and L.get("server") and (rmaps := peekreplay.replay_maps(L["maps"])) \
-            and peekserver.usable():
-        # Replayed peeks: the local dedicated server runs the map, the client connects to it.
+    elif L.get("maps") and server and L.get("server") and (sd := serverdrills.get(drill["id"])) \
+            and (rmaps := sd.maps(L["maps"])) and peekserver.usable(sd.id):
+        # A server drill: the local dedicated server runs the map, the client connects to it.
         m = _pick(rmaps, drill["id"], "map")
-        cfg_ready(peekreplay.CLIENT_CFG)  # F6/F7 binds for the plugin
-        return t | {"map": m, "server": True, "exec": None, "mode": None,
-                    "cmd": f"exec {peekreplay.CLIENT_CFG}; {peekserver.connect_cmd()}"}
+        cmd = peekserver.connect_cmd()
+        if sd.client_cfg:
+            cfg_ready(sd.client_cfg)  # the plugin's key binds (peeks: F6/F7)
+            cmd = f"exec {sd.client_cfg}; {cmd}"
+        return t | {"map": m, "server": sd.id, "exec": None, "mode": None, "cmd": cmd}
     elif L.get("maps"):
         maps = L["maps"]
         if "{map}" in (t["exec"] or ""):  # per-map cfg, e.g. "cs2coach_peeks_{map}": maps that have one
@@ -116,14 +119,15 @@ def _connect_when_up(url: str, timeout: float = 240.0) -> None:
 
 
 def launch_server(t: dict) -> str:
-    """Replayed peeks: join the local server. CS2 ignores `+connect` at launch and a key press
+    """A server drill: join the local server. CS2 ignores `+connect` at launch and a key press
     in the main menu, so Steam's connect URL does it (live-tested): at once if CS2 runs,
     else after starting CS2 with the plugin's key cfg."""
     url = peekserver.connect_url()
     if cs2ctl.cs2_running():
         _steam_url(url)
         return "steam"
-    args = ["-applaunch", "730", "-netconport", str(NETCON_PORT), "+exec", peekreplay.CLIENT_CFG]
+    cfg = serverdrills.DRILLS[t["server"]].client_cfg
+    args = ["-applaunch", "730", "-netconport", str(NETCON_PORT), *(["+exec", cfg] if cfg else [])]
     subprocess.Popen(cs2ctl.steam(args), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      start_new_session=True)
     threading.Thread(target=_connect_when_up, args=(url,), daemon=True).start()

@@ -70,10 +70,10 @@ class StateTest(FlowTest):
 
 class StartTest(FlowTest):
     def test_session_started_elsewhere_while_the_server_booted(self) -> None:
-        def boot(mp: str, minutes: float) -> str:
+        def boot(drill: str, mp: str, minutes: float) -> str:
             self.active("dm")  # e.g. a second GUI request got in first
             return "sid"
-        with mock.patch.object(P, "_target", lambda d, server=True: {"map": "de_dust2", "server": True}), \
+        with mock.patch.object(P, "_target", lambda d, server=True: {"map": "de_dust2", "server": "peeks"}), \
                 mock.patch.object(peekserver, "boot", boot), self.assertRaises(P.PracticeError) as cm:
             P.start("peeks")
         self.assertEqual((cm.exception.code, cm.exception.detail), ("busy", "dm"))

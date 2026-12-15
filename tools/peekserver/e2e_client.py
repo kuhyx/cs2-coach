@@ -1,6 +1,6 @@
-"""Live end-to-end test of the replayed peek drill with the real CS2 client and a mock coach.
+"""Live end-to-end test of a server drill (default: replayed peeks) with the real CS2 client and a mock coach.
 
-    uv run python tools/peekserver/e2e_client.py [--minutes 3] [--spots 2]
+    uv run python tools/peekserver/e2e_client.py [--drill peeks] [--minutes 3] [--spots 2]
 
 Like e2e.py, the coach's state (active session, tracker, ledger, key, server mark)
 lives in a temp dir: the run gives the lock no minutes and kuhy's records never
@@ -39,7 +39,7 @@ _SPEC = importlib.util.spec_from_file_location("peekserver_e2e", HERE / "e2e.py"
 E2E = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(E2E)  # puts the repo root on sys.path
 
-from coach import cs2ctl, launch, ledger, peekreplay, peekserver
+from coach import cs2ctl, launch, ledger, peekserver, serverdrills
 from coach import practice as P
 
 GUARD_UNIT = "cs2-guard.service"
@@ -47,7 +47,7 @@ INPUTREC_UNIT = "cs2-coach-inputrec.service"
 FIRE_S = 2.0
 SHOTS = Path(tempfile.gettempdir()) / "cs2coach-e2e-client"
 REAL_RUNNING = cs2ctl.cs2_running  # e2e.sandbox fakes it; the real launcher needs the truth
-REAL_WRITE = peekreplay.write_session  # e2e.sandbox makes it a test session (bot as me)
+REAL_WRITE = serverdrills.write_session  # e2e.sandbox makes it a test session (bot as me)
 
 
 def _unit_active(unit: str) -> bool:
@@ -91,16 +91,16 @@ class StandIn(threading.Thread):
     """The player: once a rep has ended (so CS2 is on the server), fires every FIRE_S
     seconds until the plugin's last line (complete or time's up) or stop()."""
 
-    def __init__(self, sid: str) -> None:
+    def __init__(self, drill: str, sid: str) -> None:
         super().__init__(daemon=True)
-        self.sid, self.done, self.shots = sid, threading.Event(), 0
+        self.drill, self.sid, self.done, self.shots = drill, sid, threading.Event(), 0
 
     def stop(self) -> None:
         self.done.set()
 
     def run(self) -> None:
         while not self.done.wait(FIRE_S):
-            rs = peekreplay.rows(self.sid)
+            rs = serverdrills.rows(self.drill, self.sid)
             if any("event" in r for r in rs):
                 return
             wid = cs2ctl.cs2_window()
@@ -111,33 +111,32 @@ class StandIn(threading.Thread):
                 self.shots += 1
 
 
-def sandbox(stack: ExitStack, tmp: Path, spots: list[dict], minutes: float) -> None:
+def sandbox(stack: ExitStack, tmp: Path, opts: dict, minutes: float) -> None:
     """e2e.py's sandbox with the real parts put back: a normal (not test) session,
     the real launcher, the real `is CS2 running`."""
-    E2E.sandbox(stack, tmp, spots, minutes)
-    write = functools.partial(REAL_WRITE, wins_needed=1, folder=tmp / "peeks")
-    for target, name, value in [(peekreplay, "write_session", write), (P, "_launch", launch.launch),
+    E2E.sandbox(stack, tmp, opts, minutes)
+    write = functools.partial(REAL_WRITE, **opts)
+    for target, name, value in [(serverdrills, "write_session", write), (P, "_launch", launch.launch),
                                 (cs2ctl, "cs2_running", REAL_RUNNING)]:
         stack.enter_context(mock.patch.object(target, name, value))
 
 
-def play(timeout: float, say=print) -> tuple[dict | None, int]:
+def play(drill: str, timeout: float, say=print) -> tuple[dict | None, int]:
     """Start the drill; feed GSI and tick the coach while the stand-in plays. (session, shots)"""
-    a = P.start("peeks")
+    a = P.start(drill)
     say(f"session {a['server']} started on {a['map']} ({a['how']})")
     if not a["server"]:
         return a, 0
-    player = StandIn(a["server"])
+    player = StandIn(drill, a["server"])
     player.start()
     end, seen = time.time() + timeout, 0
     try:
         while time.time() < end and P.ACTIVE.exists():
             P.on_gsi(E2E.gsi_post(a["map"]))
             P.tick()
-            rs = peekreplay.rows(a["server"])
+            rs = serverdrills.rows(drill, a["server"])
             for r in rs[seen:]:
-                say("  " + json.dumps({k: r.get(k) for k in ("spot", "label", "result", "head_first", "engage",
-                                                              "secs", "event", "cleared") if r.get(k) is not None}))
+                say(E2E.show(drill, r))
             seen = len(rs)
             time.sleep(E2E.TICK_S)
     finally:
@@ -146,12 +145,12 @@ def play(timeout: float, say=print) -> tuple[dict | None, int]:
     return a, player.shots
 
 
-def checks(a: dict, tmp: Path, ended: bool, stopped: bool, shots: int, real_before: str, real_after: str,
+def checks(drill: str, a: dict, tmp: Path, ended: bool, stopped: bool, shots: int, real_before: str, real_after: str,
            closed: bool) -> list[tuple[str, bool]]:
-    rs = peekreplay.rows(a["server"]) if a.get("server") else []
+    rs = serverdrills.rows(drill, a["server"]) if a.get("server") else []
     reps = [r for r in rs if "result" in r]
     tracker = json.loads((tmp / "tracker.json").read_text()) if (tmp / "tracker.json").exists() else {}
-    logged = [s for s in tracker.get("sessions", []) if s.get("drill") == "peeks" and s.get("date") == a.get("date")]
+    logged = [s for s in tracker.get("sessions", []) if s.get("drill") == drill and s.get("date") == a.get("date")]
     return [
         ("the server came up and the plugin loaded the session", bool(a.get("server"))),
         ("CS2 joined: the replayed killer fought the player (rep results)", bool(reps)),
@@ -167,7 +166,8 @@ def checks(a: dict, tmp: Path, ended: bool, stopped: bool, shots: int, real_befo
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--spots", type=int, default=2)
+    ap.add_argument("--drill", default=E2E.DRILL, choices=[k for k, v in serverdrills.DRILLS.items() if v.selftest])
+    ap.add_argument("--spots", type=int, default=2, help="how much test data the drill stages (peeks: spots)")
     ap.add_argument("--minutes", type=float, default=3)
     args = ap.parse_args(argv)
     if (why := refusal()):
@@ -176,7 +176,6 @@ def main(argv: list[str] | None = None) -> int:
     if subprocess.run([str(peekserver.INSTALL), "--plugin"], check=False).returncode != 0:
         print("plugin build failed")
         return 1
-    spots = E2E.pick(json.loads(peekreplay.replay_file(E2E.MAP).read_text()), args.spots)
     tmp = Path(tempfile.mkdtemp(prefix="cs2coach-e2e-client-"))
     real_ledger = ledger.LEDGER
     before = digest(real_ledger)
@@ -184,24 +183,25 @@ def main(argv: list[str] | None = None) -> int:
     a: dict | None = None
     shots = 0
     try:
+        opts = serverdrills.DRILLS[args.drill].selftest.stage(tmp, args.spots)  # type: ignore[union-attr]
         if recorder:
             _unit("stop", INPUTREC_UNIT)
         with ExitStack() as stack:
-            sandbox(stack, tmp, spots, args.minutes)
+            sandbox(stack, tmp, opts, args.minutes)
             ended = stopped = False
             try:
-                a, shots = play(args.minutes * 60 + 300)
+                a, shots = play(args.drill, args.minutes * 60 + 300)
                 ended, stopped = not P.ACTIVE.exists(), not peekserver.running()
             finally:
                 if P.ACTIVE.exists():
                     P.abort()
                 peekserver.stop(force=True)
             closed = cs2ctl.quit_cs2()
-            results = checks(a or {}, tmp, ended, stopped, shots, before, digest(real_ledger), closed)
+            results = checks(args.drill, a or {}, tmp, ended, stopped, shots, before, digest(real_ledger), closed)
     finally:
         if recorder:
             _unit("start", INPUTREC_UNIT)
-        E2E.cleanup((a or {}).get("server"))
+        E2E.cleanup(args.drill, (a or {}).get("server"))
         shutil.rmtree(tmp, ignore_errors=True)
     for name, ok in results:
         print(("PASS " if ok else "FAIL ") + name)

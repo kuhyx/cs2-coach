@@ -5,10 +5,9 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from typing import ClassVar
 from unittest import mock
 
-from coach import launch, peekreplay, peekserver
+from coach import peekreplay, peekserver, serverdrills
 
 
 def frames(n: int = 5, off_until: float = -0.25) -> list[dict]:
@@ -90,12 +89,14 @@ class ExportTest(unittest.TestCase):
             self.assertEqual(peekreplay.replay_maps(["de_mirage", "de_dust2"], out), ["de_dust2"])
             (srv).mkdir()
             (srv / "ready.json").write_text('{"session": "old"}')
-            f = peekreplay.write_session("de_dust2", "s1", 10, folder=out, dest=srv)
+            f = serverdrills.write_session("peeks", "de_dust2", "s1", 10, dest=srv, folder=out)
             body = json.loads(f.read_text())
-            self.assertEqual((body["id"], body["map"], body["wins_needed"], len(body["spots"])), ("s1", "de_dust2", 2, 2))
-            self.assertFalse(peekreplay.ready("s1", srv))  # the old ready file is gone
+            self.assertEqual((body["id"], body["map"], body["minutes"], body["wins_needed"], len(body["spots"])),
+                             ("s1", "de_dust2", 10, 2, 2))
+            self.assertNotIn("test", body)
+            self.assertFalse(serverdrills.ready("peeks", "s1", srv))  # the old ready file is gone
             (srv / "ready.json").write_text('{"session": "s1", "map": "de_dust2"}')
-            self.assertTrue(peekreplay.ready("s1", srv))
+            self.assertTrue(serverdrills.ready("peeks", "s1", srv))
 
 
 def rep(t: float, won: bool, head: bool | None, sid: str = "s1") -> dict:
@@ -107,7 +108,7 @@ class ScoreTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             lines = [rep(1, True, True), rep(2, False, None, sid="other"), "not json", rep(3, False, False)]
             (Path(tmp) / "results.jsonl").write_text("\n".join(x if isinstance(x, str) else json.dumps(x) for x in lines))
-            self.assertEqual([r["t"] for r in peekreplay.rows("s1", Path(tmp))], [1, 3])
+            self.assertEqual([r["t"] for r in serverdrills.rows("peeks", "s1", Path(tmp))], [1, 3])
 
     def test_win_and_head_first_percent(self) -> None:
         rs = [rep(i, i % 2 == 0, i % 4 == 0 if i < 10 else None) for i in range(12)]
@@ -182,52 +183,6 @@ class ServerTest(unittest.TestCase):
                 mock.patch.object(peekserver.subprocess, "run") as run:
             peekserver.stop()
             run.assert_not_called()
-
-
-class TargetTest(unittest.TestCase):
-    DRILL: ClassVar[dict] = {"id": "peeks", "launch": {"maps": ["de_mirage", "de_dust2"], "exec": "cs2coach_peeks_{map}", "server": True}}
-
-    def test_server_drill_connects_to_the_local_server(self) -> None:
-        with mock.patch.object(launch.peekreplay, "replay_maps", return_value=["de_dust2"]), \
-                mock.patch.object(launch.peekserver, "usable", return_value=True), \
-                mock.patch.object(launch, "cfg_ready", return_value=True), \
-                mock.patch.object(launch, "_sessions_of", return_value=[]), \
-                mock.patch.object(launch.peekserver, "password", return_value="s3cret"):
-            t = launch.target(self.DRILL)
-        self.assertEqual((t["map"], t["server"], t["exec"]), ("de_dust2", True, None))
-        self.assertEqual(launch.commands(t["cmd"]),
-                         ["exec cs2coach_peekreplay", "password s3cret", f"connect 127.0.0.1:{peekserver.PORT}"])
-
-    def test_server_target_joins_through_steams_connect_url(self) -> None:
-        t = {"server": True, "cmd": "exec x; password p; connect 127.0.0.1:27115"}
-        url = f"steam://connect/127.0.0.1:{peekserver.PORT}/s3cret"
-        with mock.patch.object(launch.peekserver, "password", return_value="s3cret"), \
-                mock.patch.object(launch.cs2ctl, "cs2_running", return_value=True), \
-                mock.patch.object(launch.subprocess, "Popen") as po:
-            self.assertEqual(launch.launch(t), "steam")  # CS2 up: the URL at once
-        self.assertEqual(po.call_args[0][0][-1], url)
-        with mock.patch.object(launch.peekserver, "password", return_value="s3cret"), \
-                mock.patch.object(launch.cs2ctl, "cs2_running", return_value=False), \
-                mock.patch.object(launch.cs2ctl, "cs2_window", return_value="1"), \
-                mock.patch.object(launch, "CONNECT_DELAY", 0), \
-                mock.patch.object(launch.threading, "Thread", side_effect=lambda target, args, daemon: mock.Mock(
-                    start=lambda: target(*args))), \
-                mock.patch.object(launch.subprocess, "Popen") as po:
-            self.assertEqual(launch.launch(t), "launched")
-        first, second = (c[0][0] for c in po.call_args_list)
-        self.assertIn("-applaunch", first)
-        self.assertNotIn("+connect", first)  # CS2 ignores it at launch
-        self.assertEqual(first[-2:], ["+exec", "cs2coach_peekreplay"])
-        self.assertEqual(second[-1], url)
-
-    def test_no_server_falls_back_to_the_console_cfg(self) -> None:
-        with mock.patch.object(launch.peekreplay, "replay_maps", return_value=["de_dust2"]), \
-                mock.patch.object(launch.peekserver, "usable", return_value=False), \
-                mock.patch.object(launch, "cfg_ready", side_effect=lambda n: n.endswith("de_mirage")), \
-                mock.patch.object(launch, "_sessions_of", return_value=[]):
-            t = launch.target(self.DRILL)
-        self.assertFalse(t.get("server"))
-        self.assertEqual((t["map"], t["exec"]), ("de_mirage", "cs2coach_peeks_de_mirage"))
 
 
 if __name__ == "__main__":

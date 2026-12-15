@@ -1,6 +1,9 @@
-"""The local CS2 dedicated server for the replayed peek drill (tools/peekserver/).
+"""The local CS2 dedicated server for the server drills (tools/peekserver/, coach.serverdrills).
 
-It lives in its own folder (coach.peekreplay.server_home(); never the Steam
+One server for every drill: each drill is a plugin on it, and boot(drill, ...) writes
+that drill's session file before the server starts on the map.
+
+It lives in its own folder (coach.serverdrills.server_home(); never the Steam
 client's CS2) and runs as a transient systemd user unit, so it has a cgroup of
 its own (a GUI restart does not kill it) and stops with `systemctl --user stop`.
 It runs under another name (cs2-peeksrv, a symlink to the server's cs2), so
@@ -22,7 +25,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from coach import peekreplay
+from coach import serverdrills
 from coach.paths import ROOT, cs2_dir
 
 PORT = 27115
@@ -42,15 +45,16 @@ def console_log() -> Path:
 
 
 def server_root() -> Path:
-    return peekreplay.server_home() / "cs2-server"
+    return serverdrills.server_home() / "cs2-server"
 
 
 def binary() -> Path:
     return server_root() / "game" / "bin" / "linuxsteamrt64" / SRV_NAME
 
 
-def plugin() -> Path:
-    return server_root() / "game" / "csgo" / "addons" / "counterstrikesharp" / "plugins" / "PeekReplay" / "PeekReplay.dll"
+def plugin(drill: str) -> Path:
+    name = serverdrills.DRILLS[drill].plugin
+    return server_root() / "game" / "csgo" / "addons" / "counterstrikesharp" / "plugins" / name / f"{name}.dll"
 
 
 def password() -> str:
@@ -112,13 +116,14 @@ def current() -> bool:
     return client is None or server is None or client == server
 
 
-def installed() -> bool:
-    return binary().exists() and plugin().exists()
+def installed(drill: str) -> bool:
+    return binary().exists() and plugin(drill).exists()
 
 
-def usable() -> bool:
-    """Installed and current; otherwise start an update in the background and say no."""
-    if installed() and current():
+def usable(drill: str) -> bool:
+    """Installed (with the drill's plugin) and current; otherwise start an update in the
+    background (it builds every plugin) and say no."""
+    if installed(drill) and current():
         return True
     update_async()
     return False
@@ -140,23 +145,23 @@ def running() -> bool:
     return subprocess.run(["pgrep", "-x", SRV_NAME], check=False, capture_output=True).returncode == 0
 
 
-def start(mp: str) -> bool:
-    """Start the server on `mp` (stops an old one first). False if systemd-run refused."""
+def start(drill: str, mp: str) -> bool:
+    """Start the server on `mp` for `drill` (stops an old one first). False if systemd-run refused."""
     stop(force=True)
     subprocess.run(["systemctl", "--user", "reset-failed", UNIT], check=False, capture_output=True)
     done = subprocess.run(unit_command(mp), check=False, capture_output=True)
     if done.returncode != 0:
         return False
     MARK.parent.mkdir(exist_ok=True)
-    MARK.write_text(json.dumps({"map": mp, "started": time.time()}))
+    MARK.write_text(json.dumps({"drill": drill, "map": mp, "started": time.time()}))
     return True
 
 
-def wait_ready(sid: str, timeout: float = READY_S, poll: float = 1.0) -> bool:
-    """Wait until the plugin reports the map up with session `sid`."""
+def wait_ready(drill: str, sid: str, timeout: float = READY_S, poll: float = 1.0) -> bool:
+    """Wait until the drill's plugin reports the map up with session `sid`."""
     end = time.time() + timeout
     while time.time() < end:
-        if peekreplay.ready(sid):
+        if serverdrills.ready(drill, sid):
             return True
         if not _active(UNIT):
             return False
@@ -164,12 +169,12 @@ def wait_ready(sid: str, timeout: float = READY_S, poll: float = 1.0) -> bool:
     return False
 
 
-def boot(mp: str, minutes: float) -> str | None:
-    """Session file for the plugin, server up on `mp`: the session id, or None if the
-    server did not report the map within READY_S (then it is stopped again)."""
+def boot(drill: str, mp: str, minutes: float) -> str | None:
+    """Session file for the drill's plugin, server up on `mp`: the session id, or None if
+    the server did not report the map within READY_S (then it is stopped again)."""
     sid = f"{int(time.time())}-{mp}"
-    peekreplay.write_session(mp, sid, minutes)
-    if start(mp) and wait_ready(sid):
+    serverdrills.write_session(drill, mp, sid, minutes)
+    if start(drill, mp) and wait_ready(drill, sid):
         return sid
     stop(force=True)
     return None

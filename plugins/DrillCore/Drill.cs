@@ -1,0 +1,124 @@
+// The drill-independent half of a drill plugin, as an object the plugin owns (not a base
+// class: CounterStrikeSharp takes the first public IPlugin type of the assembly, abstract
+// or not). It loads csgo/<plugin name lowercased>/session.json on map start, runs the
+// server settings, starts the self-test bots, writes ready.json once the map is up (the
+// coach waits for it), moves a joining player to CT, appends result lines to
+// results.jsonl (each with t, session, map) and keeps the clock.
+//
+//   _d = new Drill<MySession>(this) { DrillCommands = ..., NoSession = ..., OnSession = ...,
+//                                     Begin = StartRep, HudBody = HudBody };
+//   ... register the drill's own events ...
+//   _d.Load(hotReload);   // last
+using System.Text.Json;
+using CounterStrikeSharp.API;
+using CounterStrikeSharp.API.Core;
+using CounterStrikeSharp.API.Modules.Timers;
+using CounterStrikeSharp.API.Modules.Utils;
+using Microsoft.Extensions.Logging;
+
+namespace DrillCore;
+
+public sealed partial class Drill<TSession> where TSession : DrillSession
+{
+    readonly BasePlugin _p;
+
+    /// <summary>The data folder the coach and the plugin share: game/csgo/&lt;plugin name lowercased&gt;.</summary>
+    public string Dir { get; }
+    /// <summary>This map's session, or null (none, or written for another map).</summary>
+    public TSession? Session { get; private set; }
+    /// <summary>Self-test: a CT bot plays me (Me() is that bot).</summary>
+    public bool Test { get; private set; }
+    /// <summary>When the first rep began: the session's minutes count from there.</summary>
+    public double? Started { get; set; }
+
+    /// <summary>The drill's server commands, run after DrillKit.ServerCommands.</summary>
+    public string[] DrillCommands { get; init; } = Array.Empty<string>();
+    /// <summary>Self-test bots added after the kick: by default the bot opponent (T) and me (CT).</summary>
+    public string[] TestBots { get; init; } = { "bot_add_t", "bot_add_ct" };
+    public float TestDelay { get; init; } = 4f;
+    /// <summary>Called on map start once Session is set (null or not): reset the drill's state.</summary>
+    public Action<string> OnSession { get; init; } = _ => { };
+    /// <summary>Start (or resume) play: after a player joined, or the self-test bots are in.</summary>
+    public Action Begin { get; init; } = () => { };
+
+    public Drill(BasePlugin plugin)
+    {
+        _p = plugin;
+        Dir = Path.GetFullPath(Path.Combine(plugin.ModuleDirectory, "..", "..", "..", "..",
+            plugin.ModuleName.ToLowerInvariant()));
+        Directory.CreateDirectory(Dir);
+    }
+
+    /// <summary>Hook map start and player joins; call it last in the plugin's Load.</summary>
+    public void Load(bool hotReload)
+    {
+        _p.RegisterListener<Listeners.OnMapStart>(MapStart);
+        _p.RegisterEventHandler<EventPlayerConnectFull>(OnConnect);
+        if (hotReload) MapStart(Server.MapName);
+    }
+
+    void MapStart(string map)
+    {
+        Session = DrillSession.Load<TSession>(Path.Combine(Dir, "session.json"));
+        if (Session != null && Session.Map != map) Session = null;
+        Test = Session?.Test == true;
+        Started = null;
+        OnSession(map);
+        AddTimer(1f, () =>
+        {
+            foreach (var c in DrillKit.ServerCommands.Concat(DrillCommands)) Server.ExecuteCommand(c);
+            if (Session is not { } s) return;
+            if (Test) StartTest();
+            _p.AddTimer(1f, () => File.WriteAllText(Path.Combine(Dir, "ready.json"),
+                JsonSerializer.Serialize(new { session = s.Id, map, t = DrillKit.Now() })));
+        });
+        _p.AddTimer(0.5f, Hud, TimerFlags.REPEAT | TimerFlags.STOP_ON_MAPCHANGE);
+    }
+
+    void AddTimer(float s, Action a) => _p.AddTimer(s, a, TimerFlags.STOP_ON_MAPCHANGE);
+
+    HookResult OnConnect(EventPlayerConnectFull e, GameEventInfo info)
+    {
+        var p = e.Userid;
+        if (p == null || p.IsBot || Session == null) return HookResult.Continue;
+        _p.AddTimer(1f, () => { if (p.IsValid && p.Team != CsTeam.CounterTerrorist) p.ChangeTeam(CsTeam.CounterTerrorist); });
+        _p.AddTimer(2.5f, Begin);
+        return HookResult.Continue;
+    }
+
+    /// <summary>Self-test: the bots that play, then go.</summary>
+    void StartTest()
+    {
+        // Bots only stay in a server with no human when told so; bot_add_* raise the quota.
+        foreach (var c in new[] { "bot_join_after_player 0", "bot_kick", "bot_quota 0" }.Concat(TestBots))
+            Server.ExecuteCommand(c);
+        AddTimer(TestDelay, Begin);
+    }
+
+    /// <summary>One line in results.jsonl: t, session, map, then `fields`.</summary>
+    public void Row(Dictionary<string, object?> fields)
+    {
+        if (Session == null) return;
+        var row = new Dictionary<string, object?> { ["t"] = DrillKit.Now(), ["session"] = Session.Id, ["map"] = Session.Map };
+        foreach (var (k, v) in fields) row[k] = v;
+        try
+        {
+            File.AppendAllText(Path.Combine(Dir, "results.jsonl"), JsonSerializer.Serialize(row) + "\n");
+        }
+        catch (IOException ex)
+        {
+            _p.Logger.LogWarning("{Name}: could not write a result: {Message}", _p.ModuleName, ex.Message);
+        }
+    }
+
+    /// <summary>The session's minutes are up (counted from the first rep).</summary>
+    public bool TimeUp() => Session != null && Started is { } t0 && DrillKit.Now() - t0 >= Session.Minutes * 60;
+
+    public double SecondsLeft() => (Session?.Minutes ?? 0) * 60 - (Started is { } t0 ? DrillKit.Now() - t0 : 0);
+
+    /// <summary>A line in the server console, in the self-test only (what the e2e run is doing).</summary>
+    public void Trace(string msg)
+    {
+        if (Test) _p.Logger.LogInformation("{Name} test: {Msg}", _p.ModuleName, msg);
+    }
+}

@@ -29,7 +29,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import cs2ctl, gamelog, ledger, peekreplay, peekserver, today, video
+from coach import cs2ctl, gamelog, ledger, peekserver, serverdrills, today, video
 from coach.cs2ctl import NETCON_PORT, gsi_auth_ok, gsi_token, install_gsi  # noqa: F401  (re-exported)
 from coach.inputrec import INPUTS
 from coach.inputs import input_events
@@ -106,7 +106,7 @@ def _save_active(a: dict | None) -> None:
         ACTIVE.unlink(missing_ok=True)
         SAMPLES.unlink(missing_ok=True)
         cs2ctl.set_session_cfg(None)
-        peekserver.stop()  # the replayed peek drill's server, if the coach started one
+        peekserver.stop()  # the server drill's server, if the coach started one
         return
     tmp = ACTIVE.with_suffix(".tmp")
     tmp.write_text(json.dumps(a, indent=1))
@@ -143,8 +143,8 @@ def start(drill_id: str) -> dict:
         d = _drill(drill_id)
         t = _target(d)
         minutes = today.minutes_for(d["id"]) or d["minutes"]
-    # Replayed peeks: the server takes a while to load the map; GSI and the app keep going meanwhile.
-    sid = peekserver.boot(t["map"], minutes) if t.get("server") else None
+    # Server drills: the server takes a while to load the map; GSI and the app keep going meanwhile.
+    sid = peekserver.boot(t["server"], t["map"], minutes) if t.get("server") else None
     with LOCK:
         if (a := _load_active()):
             raise PracticeError("busy", a["drill"])
@@ -219,8 +219,8 @@ def evidence(a: dict, now: float | None = None) -> dict:
     ev["ok_shots"] = shots >= ev["need_shots"]
     ev["verified"] = ev["seen_map"] and ev["ok_time"] and ev["ok_shots"]
     kind = d.get("score", "self")
-    if kind == "log" and a.get("server"):  # replayed peeks: the plugin's result lines
-        peekreplay.evidence(ev, a["server"], wins, d["metric"])
+    if kind == "log" and a.get("server"):  # a server drill: its plugin's result lines
+        serverdrills.evidence(a["drill"], ev, a["server"], wins, d["metric"])
     elif kind == "log":
         g = gamelog.score(d["metric"], wins, a["started"] - 60, a.get("map"), clicks)
         ev["score"], ev["log_lines"], ev["log"] = g.score, g.lines, g.detail

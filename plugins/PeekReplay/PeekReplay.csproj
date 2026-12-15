@@ -10,6 +10,10 @@
     <GenerateDependencyFile>false</GenerateDependencyFile>
   </PropertyGroup>
   <ItemGroup>
+    <!-- The part every drill plugin shares (session, ready file, result lines, test bots, HUD). -->
+    <Compile Include="../DrillCore/*.cs" Link="DrillCore/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="CounterStrikeSharp.API" Version="$(CssVersion)">
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>

@@ -1,5 +1,5 @@
 """coach.launch edge cases (Workshop maps, cfg folder, CS2 already running) and coach.peekreplay's
-small helpers. Steam, CS2 and netcon are faked; nothing is started.
+small helpers and coach.serverdrills' folders and result lines. Steam, CS2 and netcon are faked; nothing is started.
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from coach import launch, peekreplay
+from coach import launch, peekreplay, serverdrills
 
 WS_DRILL = {"id": "strafe", "launch": {"workshop": [{"id": 42}], "exec": "warmup"}}
 
@@ -92,18 +92,18 @@ class ReplayHelpersTest(unittest.TestCase):
         self.assertIsNone(peekreplay.replay_spot(s))
         self.assertIsNone(peekreplay.replay_spot(s | {"duel": {}}))
 
-    def test_server_dir_under_the_server_home(self) -> None:
+    def test_drill_folder_under_the_server_home(self) -> None:
         with mock.patch.dict(os.environ, {"CS2COACH_SERVER_HOME": "/srv/x"}):
-            self.assertEqual(peekreplay.server_dir(), Path("/srv/x/cs2-server/game/csgo/peekreplay"))
+            self.assertEqual(serverdrills.folder("peeks"), Path("/srv/x/cs2-server/game/csgo/peekreplay"))
         with mock.patch.dict(os.environ, {"CS2COACH_SERVER_HOME": "", "XDG_DATA_HOME": "/xdg"}):
-            self.assertEqual(peekreplay.server_home(), Path("/xdg/cs2-coach"))
+            self.assertEqual(serverdrills.server_home(), Path("/xdg/cs2-coach"))
 
     def test_rows_without_a_results_file(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertEqual(peekreplay.rows("s1", Path(tmp)), [])
+            self.assertEqual(serverdrills.rows("peeks", "s1", Path(tmp)), [])
             (Path(tmp) / "results.jsonl").write_text('not json\n[1]\n{"session": "s2"}\n'
                                                      + json.dumps({"session": "s1", "won": True}) + "\n")
-            self.assertEqual(peekreplay.rows("s1", Path(tmp)), [{"session": "s1", "won": True}])
+            self.assertEqual(serverdrills.rows("peeks", "s1", Path(tmp)), [{"session": "s1", "won": True}])
 
     def test_main_prints_the_written_files(self) -> None:
         out = io.StringIO()

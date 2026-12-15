@@ -1,7 +1,7 @@
 """coach.peekserver: install state, build match, the systemd unit's start/stop and readiness.
 
 systemd-run, systemctl and pgrep are never run: subprocess.run is faked; the server's
-folder (peekreplay.server_home) and its mark file live in a temp dir.
+folder (serverdrills.server_home) and its mark file live in a temp dir.
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from coach import peekreplay, peekserver
+from coach import peekserver, serverdrills
 
 
 def acf(path: Path, build: str) -> None:
@@ -30,7 +30,7 @@ class ServerBase(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.tmp = Path(tmp.name)
         self.run = mock.Mock(return_value=done(0))
-        for p in [mock.patch.object(peekreplay, "server_home", lambda: self.tmp / "home"),
+        for p in [mock.patch.object(serverdrills, "server_home", lambda: self.tmp / "home"),
                   mock.patch.object(peekserver, "MARK", self.tmp / "data" / "peekserver.json"),
                   mock.patch.object(peekserver, "SECRET", self.tmp / "data" / "peekserver.secret"),
                   mock.patch.object(peekserver.subprocess, "run", self.run)]:
@@ -43,17 +43,17 @@ class InstallTest(ServerBase):
         root = self.tmp / "home" / "cs2-server"
         self.assertEqual(peekserver.server_root(), root)
         self.assertEqual(peekserver.console_log(), root / "game/csgo/addons/metamod/console.log")
-        self.assertEqual(peekserver.plugin(),
+        self.assertEqual(peekserver.plugin("peeks"),
                          root / "game/csgo/addons/counterstrikesharp/plugins/PeekReplay/PeekReplay.dll")
 
     def test_installed_needs_binary_and_plugin(self) -> None:
-        self.assertFalse(peekserver.installed())
+        self.assertFalse(peekserver.installed("peeks"))
         peekserver.binary().parent.mkdir(parents=True)
         peekserver.binary().touch()
-        self.assertFalse(peekserver.installed())  # the server alone: no plugin yet
-        peekserver.plugin().parent.mkdir(parents=True)
-        peekserver.plugin().touch()
-        self.assertTrue(peekserver.installed())
+        self.assertFalse(peekserver.installed("peeks"))  # the server alone: no plugin yet
+        peekserver.plugin("peeks").parent.mkdir(parents=True)
+        peekserver.plugin("peeks").touch()
+        self.assertTrue(peekserver.installed("peeks"))
 
     def test_current_compares_client_and_server_builds(self) -> None:
         cs2 = self.tmp / "steam" / "steamapps" / "common" / "Counter-Strike Global Offensive"
@@ -70,16 +70,16 @@ class InstallTest(ServerBase):
 
     def test_usable_or_update_in_the_background(self) -> None:
         upd = mock.Mock()
-        with mock.patch.object(peekserver, "installed", return_value=True), \
+        with mock.patch.object(peekserver, "installed", lambda drill: drill == "peeks"), \
                 mock.patch.object(peekserver, "current", return_value=True), \
                 mock.patch.object(peekserver, "update_async", upd):
-            self.assertTrue(peekserver.usable())
+            self.assertTrue(peekserver.usable("peeks"))
         upd.assert_not_called()
         for inst, cur in ((False, True), (True, False)):
-            with mock.patch.object(peekserver, "installed", return_value=inst), \
+            with mock.patch.object(peekserver, "installed", lambda drill, inst=inst: inst), \
                     mock.patch.object(peekserver, "current", return_value=cur), \
                     mock.patch.object(peekserver, "update_async", upd):
-                self.assertFalse(peekserver.usable())
+                self.assertFalse(peekserver.usable("peeks"))
         self.assertEqual(upd.call_count, 2)
 
     def test_update_runs_install_sh_in_its_own_unit(self) -> None:
@@ -112,32 +112,34 @@ class InstallTest(ServerBase):
 class LifecycleTest(ServerBase):
     def test_start_stops_the_old_one_and_marks_the_new(self) -> None:
         with mock.patch.object(peekserver, "stop") as stop:
-            self.assertTrue(peekserver.start("de_dust2"))
+            self.assertTrue(peekserver.start("peeks", "de_dust2"))
         stop.assert_called_once_with(force=True)
         cmds = [c[0][0] for c in self.run.call_args_list]
         self.assertEqual(cmds[0], ["systemctl", "--user", "reset-failed", peekserver.UNIT])
         self.assertEqual(cmds[1][0], "systemd-run")
-        self.assertEqual(json.loads(peekserver.MARK.read_text())["map"], "de_dust2")
+        mark = json.loads(peekserver.MARK.read_text())
+        self.assertEqual((mark["drill"], mark["map"]), ("peeks", "de_dust2"))
 
     def test_start_refused_by_systemd_run(self) -> None:
         self.run.side_effect = [done(0), done(1)]
         with mock.patch.object(peekserver, "stop"):
-            self.assertFalse(peekserver.start("de_dust2"))
+            self.assertFalse(peekserver.start("peeks", "de_dust2"))
         self.assertFalse(peekserver.MARK.exists())
 
     def test_wait_ready_until_the_plugin_reports(self) -> None:
         sleep = mock.Mock()
-        with mock.patch.object(peekreplay, "ready", side_effect=[False, True]), \
+        with mock.patch.object(serverdrills, "ready", side_effect=[False, True]) as ready, \
                 mock.patch.object(peekserver, "_active", return_value=True), \
                 mock.patch.object(peekserver.time, "sleep", sleep):
-            self.assertTrue(peekserver.wait_ready("s1", poll=0.5))
+            self.assertTrue(peekserver.wait_ready("peeks", "s1", poll=0.5))
         sleep.assert_called_once_with(0.5)
+        ready.assert_called_with("peeks", "s1")
 
     def test_wait_ready_gives_up_when_the_unit_died_or_time_is_up(self) -> None:
-        with mock.patch.object(peekreplay, "ready", return_value=False), \
+        with mock.patch.object(serverdrills, "ready", return_value=False), \
                 mock.patch.object(peekserver, "_active", return_value=False):
-            self.assertFalse(peekserver.wait_ready("s1"))
-            self.assertFalse(peekserver.wait_ready("s1", timeout=0))
+            self.assertFalse(peekserver.wait_ready("peeks", "s1"))
+            self.assertFalse(peekserver.wait_ready("peeks", "s1", timeout=0))
 
     def test_stop_with_mark_or_forced(self) -> None:
         peekserver.MARK.parent.mkdir()

@@ -1,12 +1,14 @@
-"""Headless end-to-end test of the replayed peek drill: no CS2 client, no player.
+"""Headless end-to-end test of a server drill (default: replayed peeks): no CS2 client, no player.
 
-    uv run python tools/peekserver/e2e.py [--spots 2] [--minutes 8]
+    uv run python tools/peekserver/e2e.py [--drill peeks] [--spots 2] [--minutes 8]
 
-It runs the real coach flow: practice.start("peeks") boots the dedicated server
-(coach.peekserver), the PeekReplay plugin loads the session, then plays it with a
-CT bot as me (session.json "test": true): the killer's replayed path, the real
-fight, death and headshot events, result lines, spots cleared, "complete". The
-coach scores those lines, practice.tick() logs the session and stops the server.
+It runs the real coach flow: practice.start(drill) boots the dedicated server
+(coach.peekserver), the drill's plugin loads the session, then plays it with a
+CT bot as me (session.json "test": true). For peeks: the killer's replayed path,
+the real fight, death and headshot events, result lines, spots cleared,
+"complete". The coach scores those lines, practice.tick() logs the session and
+stops the server. The drill's SelfTest (coach.serverdrills) stages its test data
+(--spots of it) and adds its own checks.
 
 Faked: only what needs a person. GSI posts (the client on the server's map) and
 mouse clicks (the input log). Sandboxed: the coach's state (active session,
@@ -34,21 +36,14 @@ REPO = Path(__file__).resolve().parents[2]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from coach import cs2ctl, gui_data, ledger, peekreplay, peekserver, today
+from coach import cs2ctl, gui_data, ledger, peekserver, serverdrills, today
 from coach import practice as P
 
-MAP = "de_dust2"
-RIFLES = {"weapon_ak47", "weapon_m4a1", "weapon_m4a1_silencer", "weapon_sg556", "weapon_aug", "weapon_famas",
-          "weapon_galilar", "weapon_awp"}
+DRILL = "peeks"
 TICK_S = 3.0
 
 
-def pick(spots: list[dict], n: int) -> list[dict]:
-    """The `n` spots a bot playing me can win (all real duels): I had a rifle, the killer was hurt."""
-    return sorted(spots, key=lambda s: (s["me"]["weapon"] not in RIFLES, s["killer"].get("health") or 100))[:n]
-
-
-def gsi_post(mp: str = MAP) -> dict:
+def gsi_post(mp: str) -> dict:
     """What a client on the server's map posts (the player is the provider)."""
     return {"provider": {"steamid": "1"}, "map": {"name": mp, "phase": "live"},
             "player": {"steamid": "1", "activity": "playing", "match_stats": {}, "state": {}}}
@@ -63,14 +58,13 @@ def clicks(_paths: list[Path], lo: float, hi: float) -> Iterator[tuple[float, st
         t += 0.5
 
 
-def sandbox(stack: ExitStack, tmp: Path, spots: list[dict], minutes: float) -> None:
-    """The coach's state in `tmp`; only the server and its plugin are real."""
-    (tmp / "peeks").mkdir()
-    peekreplay.replay_file(MAP, tmp / "peeks").write_text(json.dumps(spots))
+def sandbox(stack: ExitStack, tmp: Path, opts: dict, minutes: float) -> None:
+    """The coach's state in `tmp`; only the server and its plugin are real. Sessions are
+    test sessions with `opts` (from the drill's SelfTest.stage)."""
     if gui_data.DATA.exists():  # the real plan settings (start date, rotation), copied
         shutil.copy(gui_data.DATA, tmp / "tracker.json")
     (tmp / "hmac.key").write_bytes(b"e2e-test-key")
-    write = functools.partial(peekreplay.write_session, wins_needed=1, folder=tmp / "peeks", test=True)
+    write = functools.partial(serverdrills.write_session, test=True, **opts)
     for target, name, value in [
         (P, "DATA", tmp), (P, "ACTIVE", tmp / "active.json"), (P, "SAMPLES", tmp / "active_samples.jsonl"),
         (gui_data, "DATA", tmp / "tracker.json"), (ledger, "LEDGER", tmp / "ledger.json"),
@@ -78,14 +72,20 @@ def sandbox(stack: ExitStack, tmp: Path, spots: list[dict], minutes: float) -> N
         (P, "_launch", lambda t: "e2e"), (P, "_advance", lambda after: None),
         (P, "_input_logs", lambda since: [tmp / "inputs.csv.gz"]), (P, "input_events", clicks),
         (cs2ctl, "set_session_cfg", lambda name: None), (cs2ctl, "cs2_running", lambda: True),
-        (today, "minutes_for", lambda drill, day=None: minutes), (peekreplay, "write_session", write),
+        (today, "minutes_for", lambda drill, day=None: minutes), (serverdrills, "write_session", write),
     ]:
         stack.enter_context(mock.patch.object(target, name, value))
 
 
-def play(timeout: float, say=print) -> dict | None:
+def show(drill: str, r: dict) -> str:
+    """A result line, the keys the drill's SelfTest shows."""
+    keys = serverdrills.DRILLS[drill].selftest.show  # type: ignore[union-attr]
+    return "  " + json.dumps({k: r.get(k) for k in keys if r.get(k) is not None})
+
+
+def play(drill: str, timeout: float, say=print) -> dict | None:
     """Start the drill, feed GSI, tick the coach until it logs the session (or `timeout`)."""
-    a = P.start("peeks")
+    a = P.start(drill)
     say(f"session {a['server']} started on {a['map']} ({a['how']})")
     if not a["server"]:
         return a
@@ -94,42 +94,44 @@ def play(timeout: float, say=print) -> dict | None:
     while time.time() < end and P.ACTIVE.exists():
         P.on_gsi(gsi_post(a["map"]))
         P.tick()
-        rs = peekreplay.rows(a["server"])
+        rs = serverdrills.rows(drill, a["server"])
         for r in rs[seen:]:
-            say("  " + json.dumps({k: r.get(k) for k in ("spot", "label", "result", "head_first", "engage",
-                                                          "secs", "event", "cleared")
-                                   if r.get(k) is not None}))
+            say(show(drill, r))
         seen = len(rs)
         time.sleep(TICK_S)
     return a
 
 
-def checks(a: dict, tmp: Path, ended: bool, stopped: bool) -> list[tuple[str, bool]]:
+def metric(drill: str) -> str:
+    """The drill's metric in drills/drills.json (what the coach logs)."""
+    return next(d["metric"] for d in json.loads(gui_data.DRILLS.read_text())["drills"] if d["id"] == drill)
+
+
+def checks(drill: str, a: dict, tmp: Path, ended: bool, stopped: bool) -> list[tuple[str, bool]]:
     """What a finished, logged session must show (`ended`, `stopped`: taken before the cleanup)."""
-    rs = peekreplay.rows(a["server"]) if a.get("server") else []
+    sd = serverdrills.DRILLS[drill]
+    rs = serverdrills.rows(drill, a["server"]) if a.get("server") else []
     reps = [r for r in rs if "result" in r]
     tracker = json.loads((tmp / "tracker.json").read_text()) if (tmp / "tracker.json").exists() else {}
-    logged = [s for s in tracker.get("sessions", []) if s.get("drill") == "peeks" and s.get("date") == a["date"]
+    logged = [s for s in tracker.get("sessions", []) if s.get("drill") == drill and s.get("date") == a["date"]
               and (s.get("evidence") or {}).get("log", {}).get("ended") is not None]
     credit = ledger._read(tmp / "ledger.json")
-    g = peekreplay.score(rs)
+    g = sd.score(rs)
     return [
         ("the server came up and the plugin loaded the session", bool(a.get("server"))),
         ("reps ran and wrote result lines", bool(reps)),
-        ("the bot engaged on his own (replay -> fight)", any(r.get("engage") for r in reps)),
-        ("a rep was won by a kill", any(r.get("won") for r in reps)),
-        ("a first hit was told head or body", any(r.get("head_first") is not None for r in reps)),
+        *sd.selftest.checks(reps),  # type: ignore[union-attr]
         ("all spots cleared: the plugin says complete", g["complete"]),
-        ("the coach logged the session (verified, scored)", bool(logged) and logged[-1]["value"] == g["head_first_pct"]),
+        ("the coach logged the session (verified, scored)", bool(logged) and logged[-1]["value"] == g[metric(drill)]),
         ("the lock got signed minutes", bool(credit)),
         ("the session ended (no active session left)", ended),
         ("the coach stopped the server", stopped),
     ]
 
 
-def cleanup(sid: str | None) -> None:
+def cleanup(drill: str, sid: str | None) -> None:
     """The plugin's session file of this test, if it is still the current one."""
-    d = peekreplay.server_dir()
+    d = serverdrills.folder(drill)
     try:
         if sid and json.loads((d / "session.json").read_text()).get("id") == sid:
             (d / "session.json").unlink()
@@ -140,7 +142,8 @@ def cleanup(sid: str | None) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--spots", type=int, default=2)
+    ap.add_argument("--drill", default=DRILL, choices=[k for k, v in serverdrills.DRILLS.items() if v.selftest])
+    ap.add_argument("--spots", type=int, default=2, help="how much test data the drill stages (peeks: spots)")
     ap.add_argument("--minutes", type=float, default=8)
     ap.add_argument("--keep", action="store_true", help="keep the temp dir")
     args = ap.parse_args(argv)
@@ -150,23 +153,23 @@ def main(argv: list[str] | None = None) -> int:
     if subprocess.run([str(peekserver.INSTALL), "--plugin"], check=False).returncode != 0:
         print("plugin build failed")
         return 1
-    spots = pick(json.loads(peekreplay.replay_file(MAP).read_text()), args.spots)
     tmp = Path(tempfile.mkdtemp(prefix="cs2coach-e2e-"))
     a: dict | None = None
     try:
+        opts = serverdrills.DRILLS[args.drill].selftest.stage(tmp, args.spots)  # type: ignore[union-attr]
         with ExitStack() as stack:
-            sandbox(stack, tmp, spots, args.minutes)
+            sandbox(stack, tmp, opts, args.minutes)
             ended = stopped = False
             try:
-                a = play(args.minutes * 60 + 60)
+                a = play(args.drill, args.minutes * 60 + 60)
                 ended, stopped = not P.ACTIVE.exists(), not peekserver.running()
             finally:
                 if P.ACTIVE.exists():
                     P.abort()
                 peekserver.stop(force=True)
-            results = checks(a or {}, tmp, ended, stopped)
+            results = checks(args.drill, a or {}, tmp, ended, stopped)
     finally:
-        cleanup((a or {}).get("server"))
+        cleanup(args.drill, (a or {}).get("server"))
         if not args.keep:
             shutil.rmtree(tmp, ignore_errors=True)
     for name, ok in results:

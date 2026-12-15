@@ -8,7 +8,8 @@ deaths first, as data/peeks/replay_<map>.json. Each spot carries where I stood
 path at 16 Hz, when he opened fire and how fast he reacted.
 
 A drill session copies one map's spots into the server's
-csgo/peekreplay/session.json (with a session id, wins needed per spot, minutes).
+csgo/peekreplay/session.json (coach.serverdrills writes it: session id, minutes, and
+from session() here the wins needed per spot and the spots).
 The plugin appends one JSON line per rep to csgo/peekreplay/results.jsonl:
 
     {"t", "session", "map", "spot", "label", "result": "won|lost|timeout", "won",
@@ -26,7 +27,6 @@ from __future__ import annotations
 
 import json
 import math
-import os
 import re
 from pathlib import Path
 
@@ -40,6 +40,9 @@ MIN_REPS = 10                  # reps with a hit needed for a head-first score (
 FLICK_DEG = 20.0              # his view this far off me: not on me yet (the flick starts after)
 REACT_DEFAULT, REACT_MIN, REACT_MAX = 0.3, 0.15, 0.6
 FALLBACK_GUN = "weapon_ak47"
+TEST_MAP = "de_dust2"          # the self-test's map (tools/peekserver/e2e.py)
+RIFLES = {"weapon_ak47", "weapon_m4a1", "weapon_m4a1_silencer", "weapon_sg556", "weapon_aug", "weapon_famas",
+          "weapon_galilar", "weapon_awp"}
 
 # Display names (demoparser's active_weapon_name) -> CS2 classnames.
 WEAPONS = {
@@ -168,57 +171,9 @@ def client_cfg() -> str:
             'echo "[cs2-coach] replayed peeks: F6 = this duel again, F7 = next spot"\n')
 
 
-# ---- the server side
-
-def server_home() -> Path:
-    base = os.environ.get("CS2COACH_SERVER_HOME") or os.path.join(
-        os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "cs2-coach")
-    return Path(base)
-
-
-def server_dir() -> Path:
-    return server_home() / "cs2-server" / "game" / "csgo" / "peekreplay"
-
-
-def write_session(mp: str, sid: str, minutes: float, wins_needed: int = WINS_NEEDED,
-                  folder: Path = OUT, dest: Path | None = None, test: bool = False) -> Path:
-    """The plugin's session.json for map `mp` (from data/peeks/replay_<map>.json). `test`:
-    the headless self-test (tools/peekserver/e2e.py), a bot plays me."""
-    dest = dest or server_dir()
-    dest.mkdir(parents=True, exist_ok=True)
-    body = {"id": sid, "map": mp, "wins_needed": wins_needed, "minutes": minutes,
-            "spots": json.loads(replay_file(mp, folder).read_text())} | ({"test": True} if test else {})
-    f = dest / "session.json"
-    tmp = f.with_suffix(".tmp")
-    tmp.write_text(json.dumps(body, separators=(",", ":")))
-    tmp.replace(f)
-    (dest / "ready.json").unlink(missing_ok=True)
-    return f
-
-
-def ready(sid: str, folder: Path | None = None) -> bool:
-    """The plugin has the map up with session `sid` (it writes ready.json)."""
-    try:
-        return json.loads(((folder or server_dir()) / "ready.json").read_text()).get("session") == sid
-    except (OSError, json.JSONDecodeError):
-        return False
-
-
-def rows(sid: str, folder: Path | None = None) -> list[dict]:
-    """The plugin's result lines of session `sid`."""
-    try:
-        text = ((folder or server_dir()) / "results.jsonl").read_text()
-    except OSError:
-        return []
-    out = []
-    for ln in text.splitlines():
-        try:
-            r = json.loads(ln)
-        except json.JSONDecodeError:
-            continue
-        if isinstance(r, dict) and r.get("session") == sid:
-            out.append(r)
-    return out
+def session(mp: str, wins_needed: int = WINS_NEEDED, folder: Path = OUT) -> dict:
+    """The drill's part of the plugin's session.json (coach.serverdrills.write_session)."""
+    return {"wins_needed": wins_needed, "spots": json.loads(replay_file(mp, folder).read_text())}
 
 
 def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0) -> dict:
@@ -244,16 +199,28 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     }
 
 
-def evidence(ev: dict, sid: str, wins: list[tuple[float, float]], metric: str) -> None:
-    """coach.practice evidence for a server session, in place: score, lines, detail. All spots
-    cleared in game meets the drill's own requirement, whatever the minutes."""
-    rs = rows(sid)
-    g = score(rs, wins)
-    ev["score"], ev["log_lines"], ev["log"] = g.get(metric), len(rs), g
-    ev["ask_score"] = not rs
-    if g["complete"]:
-        ev["ok_time"] = True
-        ev["verified"] = ev["seen_map"] and ev["ok_shots"]
+# ---- the headless self-test (coach.serverdrills.SelfTest, tools/peekserver/e2e.py)
+
+def pick(spots: list[dict], n: int) -> list[dict]:
+    """The `n` spots a bot playing me can win (all real duels): I had a rifle, the killer was hurt."""
+    return sorted(spots, key=lambda s: (s["me"]["weapon"] not in RIFLES, s["killer"].get("health") or 100))[:n]
+
+
+def test_stage(tmp: Path, n: int) -> dict:
+    """`n` winnable spots of TEST_MAP into tmp/peeks/; the session opts: those, one win a spot."""
+    (tmp / "peeks").mkdir(exist_ok=True)
+    spots = pick(json.loads(replay_file(TEST_MAP).read_text()), n)
+    replay_file(TEST_MAP, tmp / "peeks").write_text(json.dumps(spots))
+    return {"folder": tmp / "peeks", "wins_needed": 1}
+
+
+def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
+    """What the bot's reps must show besides the generic checks."""
+    return [
+        ("the bot engaged on his own (replay -> fight)", any(r.get("engage") for r in reps)),
+        ("a rep was won by a kill", any(r.get("won") for r in reps)),
+        ("a first hit was told head or body", any(r.get("head_first") is not None for r in reps)),
+    ]
 
 
 def main() -> None:

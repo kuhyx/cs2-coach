@@ -1,0 +1,113 @@
+"""coach.serverdrills (the registry, session files, evidence) and coach.launch's way onto a
+server drill. Nothing is started: Steam, CS2 and the server are faked.
+"""
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from dataclasses import replace
+from pathlib import Path
+from typing import ClassVar
+from unittest import mock
+
+from coach import launch, peekreplay, peekserver, serverdrills
+
+
+class RegistryTest(unittest.TestCase):
+    def test_peeks_is_the_peek_replay_plugin(self) -> None:
+        sd = serverdrills.get("peeks")
+        self.assertEqual((sd.id, sd.plugin, sd.client_cfg), ("peeks", "PeekReplay", peekreplay.CLIENT_CFG))
+        self.assertIs(sd.score, peekreplay.score)
+        self.assertEqual(sd.selftest.map, peekreplay.TEST_MAP)
+        self.assertIsNone(serverdrills.get("dm"))  # not a server drill
+        for d in serverdrills.DRILLS.values():
+            self.assertEqual(d.id, serverdrills.DRILLS[d.id].id)
+
+    def test_test_session_and_the_drills_options(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "peeks"
+            src.mkdir()
+            peekreplay.replay_file("de_nuke", src).write_text('[{"label": "x"}]')
+            with mock.patch.object(serverdrills, "server_home", return_value=Path(tmp) / "home"):
+                f = serverdrills.write_session("peeks", "de_nuke", "s2", 3, test=True, folder=src, wins_needed=1)
+            self.assertEqual(f, Path(tmp) / "home/cs2-server/game/csgo/peekreplay/session.json")
+            self.assertEqual(json.loads(f.read_text()), {"id": "s2", "map": "de_nuke", "minutes": 3, "wins_needed": 1,
+                                                         "spots": [{"label": "x"}], "test": True})
+
+
+def peeks_with(**kw: object) -> mock._patch:
+    """The registry with the peeks entry changed (its maps, its client cfg)."""
+    return mock.patch.dict(serverdrills.DRILLS, {"peeks": replace(serverdrills.DRILLS["peeks"], **kw)})
+
+
+class TargetTest(unittest.TestCase):
+    DRILL: ClassVar[dict] = {"id": "peeks", "launch": {"maps": ["de_mirage", "de_dust2"], "exec": "cs2coach_peeks_{map}", "server": True}}
+
+    def test_server_drill_connects_to_the_local_server(self) -> None:
+        with peeks_with(maps=lambda ms: ["de_dust2"]), \
+                mock.patch.object(launch.peekserver, "usable", lambda drill: drill == "peeks"), \
+                mock.patch.object(launch, "cfg_ready", return_value=True), \
+                mock.patch.object(launch, "_sessions_of", return_value=[]), \
+                mock.patch.object(launch.peekserver, "password", return_value="s3cret"):
+            t = launch.target(self.DRILL)
+        self.assertEqual((t["map"], t["server"], t["exec"]), ("de_dust2", "peeks", None))
+        self.assertEqual(launch.commands(t["cmd"]),
+                         ["exec cs2coach_peekreplay", "password s3cret", f"connect 127.0.0.1:{peekserver.PORT}"])
+
+    def test_server_target_joins_through_steams_connect_url(self) -> None:
+        t = {"server": "peeks", "cmd": "exec x; password p; connect 127.0.0.1:27115"}
+        url = f"steam://connect/127.0.0.1:{peekserver.PORT}/s3cret"
+        with mock.patch.object(launch.peekserver, "password", return_value="s3cret"), \
+                mock.patch.object(launch.cs2ctl, "cs2_running", return_value=True), \
+                mock.patch.object(launch.subprocess, "Popen") as po:
+            self.assertEqual(launch.launch(t), "steam")  # CS2 up: the URL at once
+        self.assertEqual(po.call_args[0][0][-1], url)
+        with mock.patch.object(launch.peekserver, "password", return_value="s3cret"), \
+                mock.patch.object(launch.cs2ctl, "cs2_running", return_value=False), \
+                mock.patch.object(launch.cs2ctl, "cs2_window", return_value="1"), \
+                mock.patch.object(launch, "CONNECT_DELAY", 0), \
+                mock.patch.object(launch.threading, "Thread", side_effect=lambda target, args, daemon: mock.Mock(
+                    start=lambda: target(*args))), \
+                mock.patch.object(launch.subprocess, "Popen") as po:
+            self.assertEqual(launch.launch(t), "launched")
+        first, second = (c[0][0] for c in po.call_args_list)
+        self.assertIn("-applaunch", first)
+        self.assertNotIn("+connect", first)  # CS2 ignores it at launch
+        self.assertEqual(first[-2:], ["+exec", "cs2coach_peekreplay"])
+        self.assertEqual(second[-1], url)
+
+    def test_a_drill_without_key_binds_just_connects(self) -> None:
+        with peeks_with(maps=lambda ms: ms[:1], client_cfg=None), \
+                mock.patch.object(launch.peekserver, "usable", return_value=True), \
+                mock.patch.object(launch, "cfg_ready") as cfg, mock.patch.object(launch, "_sessions_of", return_value=[]), \
+                mock.patch.object(launch.peekserver, "password", return_value="pw"):
+            t = launch.target(self.DRILL)
+            with mock.patch.object(launch.cs2ctl, "cs2_running", return_value=False), \
+                    mock.patch.object(launch.threading, "Thread"), mock.patch.object(launch.subprocess, "Popen") as po:
+                launch.launch(t)
+        cfg.assert_not_called()
+        self.assertEqual(launch.commands(t["cmd"]), ["password pw", f"connect 127.0.0.1:{peekserver.PORT}"])
+        self.assertNotIn("+exec", po.call_args[0][0])
+
+    def test_unregistered_or_dataless_drill_uses_the_console_cfg(self) -> None:
+        with mock.patch.object(launch, "cfg_ready", return_value=True), \
+                mock.patch.object(launch, "_sessions_of", return_value=[]), \
+                mock.patch.object(launch.peekserver, "usable") as usable:
+            self.assertFalse(launch.target(self.DRILL | {"id": "other"}).get("server"))  # not in the registry
+            with peeks_with(maps=lambda ms: []):
+                self.assertFalse(launch.target(self.DRILL).get("server"))  # no replay data for its maps
+        usable.assert_not_called()
+
+    def test_no_server_falls_back_to_the_console_cfg(self) -> None:
+        with peeks_with(maps=lambda ms: ["de_dust2"]), \
+                mock.patch.object(launch.peekserver, "usable", return_value=False), \
+                mock.patch.object(launch, "cfg_ready", side_effect=lambda n: n.endswith("de_mirage")), \
+                mock.patch.object(launch, "_sessions_of", return_value=[]):
+            t = launch.target(self.DRILL)
+        self.assertFalse(t.get("server"))
+        self.assertEqual((t["map"], t["exec"]), ("de_mirage", "cs2coach_peeks_de_mirage"))
+
+
+if __name__ == "__main__":
+    unittest.main()

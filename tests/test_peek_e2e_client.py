@@ -12,7 +12,7 @@ from contextlib import ExitStack, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from coach import cs2ctl, gui_data, launch, ledger, peekreplay, peekserver
+from coach import cs2ctl, gui_data, launch, ledger, peekreplay, peekserver, serverdrills
 from coach import practice as P
 
 REPO = Path(__file__).resolve().parents[1]
@@ -87,19 +87,20 @@ class StandInTest(unittest.TestCase):
         rep = {"result": "lost"}
         rows = [[], [rep], [rep], [rep], [rep, {"event": "timeup"}]]
         wids = ["7", None, "7", "7"]
-        p = EC.StandIn("sid")
-        with mock.patch.object(EC, "FIRE_S", 0), mock.patch.object(peekreplay, "rows", side_effect=rows), \
+        p = EC.StandIn("peeks", "sid")
+        with mock.patch.object(EC, "FIRE_S", 0), mock.patch.object(serverdrills, "rows", side_effect=rows) as rs, \
                 mock.patch.object(cs2ctl, "cs2_window", side_effect=wids), \
                 mock.patch.object(EC, "screenshot") as shot, mock.patch.object(EC, "fire") as fire:
             p.run()
         self.assertEqual(fire.call_args_list, [mock.call("7")] * 2)  # not before the first rep, not without a window
         shot.assert_called_once_with("first-rep")
         self.assertEqual(p.shots, 2)
+        rs.assert_called_with("peeks", "sid")
 
     def test_stop(self) -> None:
-        p = EC.StandIn("sid")
+        p = EC.StandIn("peeks", "sid")
         p.stop()
-        with mock.patch.object(peekreplay, "rows") as rows:
+        with mock.patch.object(serverdrills, "rows") as rows:
             p.run()
         rows.assert_not_called()
 
@@ -109,11 +110,13 @@ class SandboxTest(TempTest):
         box = self.tmp / "box"
         box.mkdir()
         with mock.patch.object(gui_data, "DATA", self.tmp / "none.json"), ExitStack() as stack:
-            EC.sandbox(stack, box, [{"label": "x"}], 3)
+            (box / "peeks").mkdir()
+            peekreplay.replay_file("de_dust2", box / "peeks").write_text('[{"label": "x"}]')
+            EC.sandbox(stack, box, {"folder": box / "peeks", "wins_needed": 1}, 3)
             self.assertIs(P._launch, launch.launch)
             self.assertIs(cs2ctl.cs2_running, EC.REAL_RUNNING)
             self.assertEqual(ledger.LEDGER, box / "ledger.json")
-            body = json.loads(peekreplay.write_session(EC.E2E.MAP, "sid", 3, dest=box / "srv").read_text())
+            body = json.loads(serverdrills.write_session("peeks", "de_dust2", "sid", 3, dest=box / "srv").read_text())
         self.assertEqual((body.get("test"), body["wins_needed"], body["spots"]), (None, 1, [{"label": "x"}]))
 
 
@@ -121,7 +124,7 @@ class PlayTest(unittest.TestCase):
     def test_no_server_returns_at_once(self) -> None:
         a = {"server": None, "map": "de_dust2", "how": "launched"}
         with mock.patch.object(P, "start", return_value=a), mock.patch.object(EC, "StandIn") as si:
-            self.assertEqual(EC.play(60, say=lambda s: None), (a, 0))
+            self.assertEqual(EC.play("peeks", 60, say=lambda s: None), (a, 0))
         si.assert_not_called()
 
     def test_ticks_while_the_stand_in_plays(self) -> None:
@@ -133,10 +136,10 @@ class PlayTest(unittest.TestCase):
         with mock.patch.object(P, "start", return_value={"server": "sid", "map": "de_dust2", "how": "launched"}), \
                 mock.patch.object(P, "ACTIVE", active), mock.patch.object(P, "on_gsi"), \
                 mock.patch.object(P, "tick") as tick, mock.patch.object(EC, "StandIn", return_value=player) as si, \
-                mock.patch.object(peekreplay, "rows", side_effect=[[r1], [r1, r2]]), \
+                mock.patch.object(serverdrills, "rows", side_effect=[[r1], [r1, r2]]), \
                 mock.patch.object(EC.time, "sleep"), mock.patch.object(EC, "screenshot") as shot:
-            self.assertEqual(EC.play(600, say=said.append)[1], 5)
-        si.assert_called_once_with("sid")
+            self.assertEqual(EC.play("peeks", 600, say=said.append)[1], 5)
+        si.assert_called_once_with("peeks", "sid")
         player.start.assert_called_once_with()
         player.stop.assert_called_once_with()
         shot.assert_called_once_with("end")
@@ -150,12 +153,12 @@ class ChecksTest(TempTest):
         a = {"server": "sid", "date": "2026-12-15"}
         rows = [{"result": "lost"}, {"event": "timeup"}]
         (self.tmp / "tracker.json").write_text(json.dumps({"sessions": [{"drill": "peeks", "date": "2026-12-15"}]}))
-        with mock.patch.object(peekreplay, "rows", return_value=rows):
-            out = EC.checks(a, self.tmp, True, True, 3, "h", "h", True)
+        with mock.patch.object(serverdrills, "rows", return_value=rows):
+            out = EC.checks("peeks", a, self.tmp, True, True, 3, "h", "h", True)
         self.assertTrue(all(ok for _, ok in out), out)
 
     def test_nothing_happened_and_minutes_leaked(self) -> None:
-        out = EC.checks({}, self.tmp, False, False, 0, "h", "other", False)
+        out = EC.checks("peeks", {}, self.tmp, False, False, 0, "h", "other", False)
         self.assertFalse(any(ok for _, ok in out))
 
 
@@ -165,14 +168,14 @@ class MainTest(TempTest):
         self.run = mock.Mock(return_value=done(0))
         src = self.tmp / "src"
         src.mkdir()
-        (src / f"replay_{EC.E2E.MAP}.json").write_text(json.dumps([{"me": {"weapon": "weapon_ak47"}, "killer": {}}]))
+        (src / f"replay_{peekreplay.TEST_MAP}.json").write_text(json.dumps([{"me": {"weapon": "weapon_ak47"}, "killer": {}}]))
         self.box = self.tmp / "box"
         self.box.mkdir()
         for p in [mock.patch.object(EC.subprocess, "run", self.run), mock.patch.object(EC, "refusal", return_value=None),
                   mock.patch.object(P, "ACTIVE", self.tmp / "active.json"),
                   mock.patch.object(gui_data, "DATA", self.tmp / "no-tracker.json"),
                   mock.patch.object(ledger, "LEDGER", self.tmp / "real-ledger.json"),
-                  mock.patch.object(peekreplay, "server_dir", return_value=self.tmp / "srv"),
+                  mock.patch.object(serverdrills, "folder", return_value=self.tmp / "srv"),
                   mock.patch.object(peekreplay, "replay_file", lambda mp, folder=src: folder / f"replay_{mp}.json"),
                   mock.patch.object(peekserver, "running", return_value=False),
                   mock.patch.object(peekserver, "stop"), mock.patch.object(cs2ctl, "quit_cs2", return_value=True),
@@ -198,8 +201,8 @@ class MainTest(TempTest):
     def test_a_full_run_pauses_the_recorder_and_cleans_up(self) -> None:
         a = {"server": "sid", "date": "2026-12-15"}
 
-        def play(timeout: float) -> tuple[dict, int]:
-            self.assertEqual(timeout, 2 * 60 + 300)
+        def play(drill: str, timeout: float) -> tuple[dict, int]:
+            self.assertEqual((drill, timeout), ("peeks", 2 * 60 + 300))
             P.ACTIVE.write_text("{}")  # left behind: aborted
             return a, 4
 
@@ -210,8 +213,8 @@ class MainTest(TempTest):
         self.assertEqual(rc, 1)
         self.assertIn("PASS ok\nFAIL bad\n", out)
         abort.assert_called_once_with()
-        cleanup.assert_called_once_with("sid")
-        self.assertEqual(checks.call_args.args[2:], (False, True, 4, "missing", "missing", True))
+        cleanup.assert_called_once_with("peeks", "sid")
+        self.assertEqual(checks.call_args.args[3:], (False, True, 4, "missing", "missing", True))
         units = [c.args[0] for c in self.run.call_args_list if c.args[0][0] == "systemctl"]
         self.assertEqual([u[2] for u in units], ["is-active", "stop", "start"])
         self.assertFalse(self.box.exists())

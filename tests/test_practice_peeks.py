@@ -8,14 +8,14 @@ from unittest import mock
 
 import test_practice  # its fixtures; a module import, so its tests are not collected twice here
 
-from coach import peekreplay, peekserver
+from coach import peekserver, serverdrills
 from coach import practice as P
 
 
 class ReplayPeeksTest(unittest.TestCase):
     """The peeks drill on the local server (coach.peekserver), scored from the plugin's lines."""
 
-    SERVER_T: ClassVar[dict] = {"map": "de_dust2", "id": None, "mode": None, "modes": None, "exec": None, "server": True,
+    SERVER_T: ClassVar[dict] = {"map": "de_dust2", "id": None, "mode": None, "modes": None, "exec": None, "server": "peeks",
                 "cmd": "exec cs2coach_peekreplay; connect 127.0.0.1:27115"}
     CONSOLE_T: ClassVar[dict] = {"map": "de_dust2", "id": None, "mode": None, "modes": None, "exec": "cs2coach_peeks_de_dust2",
                  "cmd": "game_type 0; game_mode 0; map de_dust2"}
@@ -28,10 +28,10 @@ class ReplayPeeksTest(unittest.TestCase):
         self.stopped: list[bool] = []
         srv = self.tmp / "srv"
         for p in [mock.patch.object(P, "_target", lambda d, server=True: dict(self.SERVER_T if server else self.CONSOLE_T)),
-                  mock.patch.object(peekreplay, "write_session", lambda *a, **k: None),
-                  mock.patch.object(peekreplay, "server_dir", lambda: srv),
-                  mock.patch.object(peekserver, "start", lambda mp: True),
-                  mock.patch.object(peekserver, "wait_ready", lambda sid: self.ready),
+                  mock.patch.object(serverdrills, "write_session", lambda *a, **k: None),
+                  mock.patch.object(serverdrills, "folder", lambda drill: srv),
+                  mock.patch.object(peekserver, "start", lambda drill, mp: drill == "peeks"),
+                  mock.patch.object(peekserver, "wait_ready", lambda drill, sid: self.ready),
                   mock.patch.object(peekserver, "stop", lambda force=False: self.stopped.append(force))]:
             p.start()
             self.addCleanup(p.stop)

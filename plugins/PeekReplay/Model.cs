@@ -1,7 +1,7 @@
 // The drill without the game: session file, the killer's path, spot rotation, HUD text.
 // No CounterStrikeSharp types here, so this part is plain C#.
-using System.Text.Json;
 using System.Text.Json.Serialization;
+using DrillCore;
 
 namespace PeekReplay;
 
@@ -36,27 +36,11 @@ public sealed class Spot
     public float End => Frames.Count > 0 ? Frames[^1][0] : 0f;
 }
 
-public sealed class Session
+/// <summary>session.json: the common part (DrillCore.DrillSession) plus the spots and wins needed.</summary>
+public sealed class Session : DrillSession
 {
-    [JsonPropertyName("id")] public string Id { get; set; } = "";
-    [JsonPropertyName("map")] public string Map { get; set; } = "";
     [JsonPropertyName("wins_needed")] public int WinsNeeded { get; set; } = 2;
-    [JsonPropertyName("minutes")] public float Minutes { get; set; } = 10;
     [JsonPropertyName("spots")] public List<Spot> Spots { get; set; } = new();
-    /// <summary>Headless self-test (tools/peekserver/e2e.py): a CT bot plays me.</summary>
-    [JsonPropertyName("test")] public bool Test { get; set; }
-
-    public static Session? Load(string path)
-    {
-        try
-        {
-            return JsonSerializer.Deserialize<Session>(File.ReadAllText(path));
-        }
-        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
-        {
-            return null;
-        }
-    }
 }
 
 /// <summary>Position, view and velocity of the killer at trace time t (frames interpolated to the tick).</summary>
@@ -140,11 +124,5 @@ public sealed class Progress
         $"Spot {Current + 1}/{Count}: {label}  won {Wins[Current]}/{Tries[Current]}";
 
     public string Footer(double secondsLeft) =>
-        $"need {_need} wins a spot · cleared {ClearedCount}/{Count} · {Clock(secondsLeft)} left";
-
-    public static string Clock(double s)
-    {
-        var t = TimeSpan.FromSeconds(Math.Max(0, s));
-        return $"{(int)t.TotalMinutes}:{t.Seconds:00}";
-    }
+        $"need {_need} wins a spot · cleared {ClearedCount}/{Count} · {DrillKit.Clock(secondsLeft)} left";
 }

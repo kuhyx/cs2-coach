@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install or update the local CS2 dedicated server for the replayed peek drill.
+# Install or update the local CS2 dedicated server for the server drills (replayed peeks, ...).
 #
 # Everything goes into its own folder (default ~/.local/share/cs2-coach), never
 # into the Steam client's CS2: the client stays VAC-clean. Safe to re-run; each
@@ -10,12 +10,13 @@
 #   3. Metamod:Source 2.0 (latest dev build) and CounterStrikeSharp (latest
 #      release, with the .NET runtime): new releases follow CS2 updates
 #   4. gameinfo.gi of the SERVER loads Metamod (an update rewrites the file)
-#   5. the PeekReplay plugin (plugins/PeekReplay), built with dotnet
+#   5. every drill plugin (plugins/<Name>/ with a <Name>.csproj; plugins/DrillCore is
+#      the shared part each one compiles in), built with dotnet
 #   6. bin/cs2-peeksrv: the server binary under another name, so `pgrep -x cs2`
 #      (the coach, cs2-shield, the input recorder) only ever sees the game client
 #
 #   tools/peekserver/install.sh            install / update everything
-#   tools/peekserver/install.sh --plugin   only rebuild and copy the plugin
+#   tools/peekserver/install.sh --plugin   only rebuild and copy the plugins
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)"
@@ -109,27 +110,37 @@ patch_gameinfo() {
 
 css_version() { sed 's/^v//' "$STAMPS/css"; }
 
+# One plugin: rebuilt when CounterStrikeSharp, its sources or DrillCore's changed.
 build_plugin() {
-    local src="$REPO/plugins/PeekReplay" out="$CSGO/addons/counterstrikesharp/plugins/PeekReplay"
-    local ver want
+    local proj="$1" src name out ver want
+    src="$(dirname "$proj")"
+    name="$(basename "$proj" .csproj)"
+    out="$CSGO/addons/counterstrikesharp/plugins/$name"
     ver="$(css_version)"
-    want="$ver:$(cd "$src" && find . -name '*.cs' -o -name '*.csproj' | sort | xargs cat | sha1sum | cut -c1-12)"
-    if stamp_is plugin "$want" && [[ -f "$out/PeekReplay.dll" ]]; then
-        say "PeekReplay plugin: built (current)"
+    want="$ver:$( (cd "$src" && find . \( -path ./obj -o -path ./bin \) -prune -o \( -name '*.cs' -o -name '*.csproj' \) -print | sort | xargs cat
+                  cat "$REPO"/plugins/DrillCore/*.cs) | sha1sum | cut -c1-12)"
+    if stamp_is "plugin-$name" "$want" && [[ -f "$out/$name.dll" ]]; then
+        say "$name plugin: built (current)"
         return
     fi
-    say "PeekReplay plugin: building against CounterStrikeSharp $ver"
+    say "$name plugin: building against CounterStrikeSharp $ver"
     DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 \
-        dotnet build "$src/PeekReplay.csproj" -c Release -p:CssVersion="$ver" -o "$BASE/build/PeekReplay" -v quiet -nologo
-    mkdir -p "$out"
-    cp "$BASE/build/PeekReplay/PeekReplay.dll" "$out/"
-    stamp_set plugin "$want"
+        dotnet build "$proj" -c Release -p:CssVersion="$ver" -o "$BASE/build/$name" -v quiet -nologo
+    mkdir -p "$out" "$CSGO/${name,,}"  # the drill's data folder (session, ready, results)
+    cp "$BASE/build/$name/$name.dll" "$out/"
+    stamp_set "plugin-$name" "$want"
+}
+
+build_plugins() {
+    local proj
+    for proj in "$REPO"/plugins/*/*.csproj; do
+        build_plugin "$proj"
+    done
 }
 
 # A second name for the server binary (same folder: it finds its libraries there).
 link_binary() {
     ln -sfn cs2 "$BIN/$SRV_NAME"
-    mkdir -p "$CSGO/peekreplay"
     say "server binary: $BIN/$SRV_NAME"
 }
 
@@ -143,7 +154,7 @@ main() {
         return
     fi
     if [[ "${1:-}" == "--plugin" ]]; then
-        build_plugin
+        build_plugins
         return
     fi
     install_steamcmd
@@ -151,7 +162,7 @@ main() {
     install_metamod
     install_css
     patch_gameinfo
-    build_plugin
+    build_plugins
     link_binary
 }
 
