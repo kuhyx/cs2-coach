@@ -34,6 +34,7 @@ from coach import (
     peekserver,
     recording,
     serverdrills,
+    sessionreview,
     today,
 )
 from coach.cs2ctl import NETCON_PORT, gsi_auth_ok, gsi_token, install_gsi  # noqa: F401  (re-exported)
@@ -95,12 +96,12 @@ def _load_active() -> dict | None:
 def _save_active(a: dict | None, why: str = "dropped") -> None:
     DATA.mkdir(exist_ok=True)
     if a is None:
-        history.record(ACTIVE, why, evidence)  # every session end, for coach.review
-        recording.stop(_load_active())  # its video and demo
+        sessionreview.queue(history.record(ACTIVE, why, evidence))  # every end: history, Claude's review
+        recording.stop()  # its video
         ACTIVE.unlink(missing_ok=True)
         SAMPLES.unlink(missing_ok=True)
         cs2ctl.set_session_cfg(None)
-        peekserver.stop()  # the server drill's server, if the coach started one
+        peekserver.stop()  # the server drill's server, if the coach started one (its demo ends)
         return
     tmp = ACTIVE.with_suffix(".tmp")
     tmp.write_text(json.dumps(a, indent=1))
@@ -300,6 +301,7 @@ def tick() -> None:
     day's next drill: outside LOCK, as a server drill's boot takes a while."""
     if (after := _tick()) is not None:
         _advance(after)
+    recording.collect(peekserver.running())  # the drill server's finished demos to demos/drills/
 
 
 def _tick() -> str | None:
@@ -312,9 +314,6 @@ def _tick() -> str | None:
             return None
         ev = evidence(a)
         _credit(a, ev)  # minutes count as they come, not when the player leaves the map
-        if recording.on_map(a, ev):  # his demo, once he is on the map
-            _save_active(a)
-        recording.collect(a.get("demo"))
         if _relaunch_if_stuck(a, ev):
             return None
         if _complete(a, ev):

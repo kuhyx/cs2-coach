@@ -167,13 +167,11 @@ class TickTest(FlowTest):
             self.assertEqual(G.load_tracker()["sessions"][-1]["value"], 7)
             self.assertIsNone(P._load_active())
 
-    def test_demo_starts_once_on_the_drill_map(self) -> None:
-        self.active("spray")
-        ev = dict(self.EV, verified=False, on_map=True)
-        with mock.patch.object(P, "evidence", return_value=ev), \
-                mock.patch.object(P.recording, "_send", return_value=True):
+    def test_tick_collects_demos_once_the_server_is_down(self) -> None:
+        with mock.patch.object(P.peekserver, "running", return_value=True), \
+                mock.patch.object(P.recording, "collect") as collect:
             P.tick()
-        self.assertTrue(P._load_active()["demo"].startswith("cs2coach_spray_"))
+        collect.assert_called_once_with(True)
 
     def test_complete_only_for_auto_scored_drills_with_a_log(self) -> None:
         a = self.active("timings")

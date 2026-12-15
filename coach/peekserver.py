@@ -31,6 +31,7 @@ from coach.paths import ROOT, cs2_dir
 PORT = 27115
 UNIT = "cs2-coach-peekserver.service"
 UPDATE_UNIT = "cs2-coach-peekserver-update.service"
+DEMO_STOP_S = 3.0  # the plugin ends its demo within this (end_demo)
 SRV_NAME = "cs2-peeksrv"
 MARK = ROOT / "data" / "peekserver.json"
 SECRET = ROOT / "data" / "peekserver.secret"
@@ -81,11 +82,13 @@ def connect_url() -> str:
 
 
 def args(mp: str, port: int = PORT) -> list[str]:
-    """The server's command line: dedicated, insecure, LAN only, loopback only, no GOTV. Awake
-    while empty: a hibernating server runs no plugin timers (the ready file never comes)."""
+    """The server's command line: dedicated, insecure, LAN only, loopback only. GOTV on, no
+    delay, for the session's demo (the plugin starts it: coach.recording); it takes a slot.
+    Awake while empty: a hibernating server runs no plugin timers (the ready file never comes)."""
     return [str(binary()), "-dedicated", "-insecure", "-condebug", "+ip", "127.0.0.1", "-port", str(port),
-            "-maxplayers", "4", "+sv_lan", "1", "+sv_password", password(), "+game_type", "0", "+game_mode", "1",
-            "+tv_enable", "0", "+sv_hibernate_when_empty", "0", "+map", mp]
+            "-maxplayers", "5", "+sv_lan", "1", "+sv_password", password(), "+game_type", "0", "+game_mode", "1",
+            "+tv_enable", "1", "+tv_delay", "0", "+tv_autorecord", "0", "+tv_advertise_watchable", "0",
+            "+sv_hibernate_when_empty", "0", "+map", mp]
 
 
 def unit_command(mp: str) -> list[str]:
@@ -184,5 +187,25 @@ def stop(force: bool = False) -> None:
     """Stop the server if the coach started it (or `force`)."""
     if not force and not MARK.exists():
         return
+    end_demo()
     subprocess.run(["systemctl", "--user", "stop", UNIT], check=False, capture_output=True)
     MARK.unlink(missing_ok=True)
+
+
+def end_demo(wait: float = DEMO_STOP_S, poll: float = 0.25) -> bool:
+    """Before the server stops: the drill's plugin ends its GOTV demo (it polls for stop.json,
+    runs tv_stoprecord and removes the file), else the demo is cut off unfinished."""
+    try:
+        drill = json.loads(MARK.read_text())["drill"]
+        flag = serverdrills.folder(drill) / "stop.json"
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    if not running():
+        return False
+    flag.write_text("{}")
+    end = time.time() + wait
+    while flag.exists() and time.time() < end:
+        time.sleep(poll)
+    done = not flag.exists()
+    flag.unlink(missing_ok=True)
+    return done

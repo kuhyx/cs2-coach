@@ -11,6 +11,9 @@ the rules are judged from what the coach sees on his side:
                (player_weapons: the active weapon)
   input log    his first shots (coach.inputs: moving, or stopped first) and how long he
                held mouse1 (a hold past SPRAY_S fires a 6th rifle bullet: past the burst)
+  csgo/logs/   a server log CS2 starts for each game it hosts itself (cs2ctl's
+               listenserver.cfg: log on): one in the session is an offline game with bots,
+               not Valve's DM (GSI reports both as mode deathmatch): no score then
 
 His guns: the ones he kills with and opens fire with in his matches (coach.analyze's
 kill_weapons and first_shot_weapons; lost duels' guns if a report predates them), at
@@ -31,11 +34,13 @@ from __future__ import annotations
 
 import bisect
 import json
+import re
 import statistics
+import time
 from collections import Counter
 from pathlib import Path
 
-from coach import setups
+from coach import paths, setups
 from coach.inputs import analyze_log_window
 from coach.paths import ROOT
 from coach.peekreplay import classname
@@ -57,6 +62,8 @@ MOVING_MAX = TARGETS["moving_first_shots_pct"][0]   # % first shots on the move
 HS_MIN = TARGETS["hs_pct"][0]                        # % headshot kills
 SPRAY_MAX = 10.0              # % of his bursts that may run long
 GUNS_MIN = 80.0               # % of his kills with his guns
+LOCAL_LEAD_S = 60             # a local game's log starts at its map load, before GSI says DM
+STAMP = re.compile(r"^(\d{4}_\d{2}_\d{2}_\d{6})(?:_\d+)?\.log$")
 
 
 def guns(matches: list[dict]) -> list[str]:
@@ -165,6 +172,26 @@ def bursts(clicks: list[tuple[float, str, str]], samples: list[dict]) -> tuple[i
     return n, long
 
 
+def _logs_dir() -> Path | None:
+    """His CS2's csgo/logs (tests fence it: conftest)."""
+    cs2 = paths.cs2_dir()
+    return cs2 / "game" / "csgo" / "logs" if cs2 else None
+
+
+def local_games(wins: list[tuple[float, float]], logs_dir: Path | None = None) -> int:
+    """Local (offline, bots) games he played in the session: the server logs CS2 started in
+    its windows. cs2ctl's listenserver.cfg turns the log on for every game CS2 hosts itself;
+    on Valve's servers it never runs, so an official deathmatch leaves none."""
+    logs_dir = logs_dir or _logs_dir()
+    if logs_dir is None or not logs_dir.is_dir():
+        return 0
+    starts = set()
+    for f in logs_dir.glob("*.log"):
+        if m := STAMP.match(f.name):
+            starts.add(time.mktime(time.strptime(m.group(1), "%Y_%m_%d_%H%M%S")))
+    return sum(any(lo - LOCAL_LEAD_S <= t <= hi for lo, hi in wins) for t in starts)
+
+
 def _pct(part: float, whole: float) -> float | None:
     return round(100 * part / whole, 1) if whole else None
 
@@ -175,8 +202,10 @@ def _check(what: str, value: float | None, limit: float, higher: bool) -> dict:
 
 
 def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[float, str, str]],
-          wins: list[tuple[float, float]], on_map_s: float, folder: Path | None = None) -> dict:
-    """The session's score and rule report (evidence keys "score", "ask_score", "rules")."""
+          wins: list[tuple[float, float]], on_map_s: float, folder: Path | None = None,
+          logs_dir: Path | None = None) -> dict:
+    """The session's score and rule report (evidence keys "score", "ask_score", "rules").
+    A local game in it (offline, bots) breaks "official server" and leaves no score."""
     d = load(folder)
     mine = set(d["guns"])
     by = gun_kills(a, samples)
@@ -192,10 +221,12 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     else:
         checks.append(_check("headshot kills (%)", _pct(sum(h for _, h in by.values()), kills), HS_MIN, True))
     judged = [c["ok"] for c in checks if c["ok"] is not None]
+    local = local_games(wins, logs_dir)
+    checks.append(_check("offline games (bots, not Valve's DM)", local, 0, False))
     rules = {"rule": d["rule"], "guns": d["guns"], "kills": kills, "counted": counted,
              "by_gun": {g: k for g, (k, _) in by.items()}, "first_shots": first.get("first_shots", 0),
-             "bursts": n, "checks": checks, "kept": all(judged) if judged else None}
-    score = round(counted * SECS / on_map_s, 1) if on_map_s >= MIN_SECS else None
+             "bursts": n, "checks": checks, "kept": False if local else all(judged) if judged else None}
+    score = round(counted * SECS / on_map_s, 1) if on_map_s >= MIN_SECS and not local else None
     return {"score": score, "ask_score": False, "rules": rules}
 
 

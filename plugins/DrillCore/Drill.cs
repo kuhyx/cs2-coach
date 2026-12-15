@@ -4,6 +4,8 @@
 // server settings, starts the self-test bots, writes ready.json once the map is up (the
 // coach waits for it; again with "joined" once a player is in), moves a joining player to
 // CT, appends result lines to results.jsonl (each with t, session, map) and keeps the clock.
+// It records the session's GOTV demo (Record: from the settings until the drill finishes
+// or the coach's stop.json).
 //
 //   _d = new Drill<MySession>(this) { DrillCommands = ..., NoSession = ..., OnSession = ...,
 //                                     Begin = StartRep, HudBody = HudBody };
@@ -77,7 +79,7 @@ public sealed partial class Drill<TSession> where TSession : DrillSession
     /// <summary>A hot reload mid-session: the same session and clock, and play goes on.</summary>
     void Reloaded()
     {
-        MapStart(Server.MapName);
+        Setup(Server.MapName, false);
         if (Session is not { } s || Test) return;
         try
         {
@@ -98,7 +100,9 @@ public sealed partial class Drill<TSession> where TSession : DrillSession
         }, TimerFlags.STOP_ON_MAPCHANGE);
     }
 
-    void MapStart(string map)
+    void MapStart(string map) => Setup(map, true);
+
+    void Setup(string map, bool record)
     {
         Session = DrillSession.Load<TSession>(Path.Combine(Dir, "session.json"));
         if (Session != null && Session.Map != map) Session = null;
@@ -112,10 +116,38 @@ public sealed partial class Drill<TSession> where TSession : DrillSession
             // Only the drill with a session sets the server up: every drill plugin is loaded.
             if (Session is not { } s) return;
             foreach (var c in DrillKit.ServerCommands.Concat(DrillCommands)) Server.ExecuteCommand(c);
+            if (record) Record();
             if (Test) StartTest();
             _p.AddTimer(1f, () => Ready(false));
         });
         _p.AddTimer(0.5f, Hud, TimerFlags.REPEAT | TimerFlags.STOP_ON_MAPCHANGE);
+        _p.AddTimer(0.5f, PollStop, TimerFlags.REPEAT | TimerFlags.STOP_ON_MAPCHANGE);
+    }
+
+    /// <summary>The session's GOTV demo (the server runs tv_enable 1): his view and the bots',
+    /// csgo/cs2coach_&lt;plugin&gt;_&lt;time&gt;.dem; the coach moves it to demos/drills/ (coach.recording).
+    /// Self-tests write cs2test_*, which the coach leaves alone.</summary>
+    void Record()
+    {
+        var name = $"{(Test ? "cs2test" : "cs2coach")}_{_p.ModuleName.ToLowerInvariant()}_{DateTime.Now:yyyyMMdd_HHmmss}";
+        Server.ExecuteCommand($"tv_record {name}");
+        Trace($"demo {name}");
+    }
+
+    /// <summary>End the demo (a hot reload keeps the old one going, so always ask the server).</summary>
+    public void StopRecord()
+    {
+        Server.ExecuteCommand("tv_stoprecord");
+        Trace("demo stopped");
+    }
+
+    /// <summary>stop.json: the coach is about to stop the server (coach.peekserver.end_demo).</summary>
+    void PollStop()
+    {
+        var flag = Path.Combine(Dir, "stop.json");
+        if (!File.Exists(flag)) return;
+        StopRecord();
+        File.Delete(flag);
     }
 
     void AddTimer(float s, Action a) => _p.AddTimer(s, a, TimerFlags.STOP_ON_MAPCHANGE);
@@ -123,7 +155,7 @@ public sealed partial class Drill<TSession> where TSession : DrillSession
     HookResult OnConnect(EventPlayerConnectFull e, GameEventInfo info)
     {
         var p = e.Userid;
-        if (p == null || p.IsBot || Session == null) return HookResult.Continue;
+        if (p == null || p.IsBot || p.IsHLTV || Session == null) return HookResult.Continue;
         _p.AddTimer(1f, () => { if (p.IsValid && p.Team != CsTeam.CounterTerrorist) p.ChangeTeam(CsTeam.CounterTerrorist); });
         _p.AddTimer(2.5f, Go);
         Ready(true);
@@ -169,6 +201,7 @@ public sealed partial class Drill<TSession> where TSession : DrillSession
         if (Session == null) return;
         var row = new Dictionary<string, object?> { ["t"] = DrillKit.Now(), ["session"] = Session.Id, ["map"] = Session.Map };
         foreach (var (k, v) in fields) row[k] = v;
+        if (fields.TryGetValue("event", out var ev) && ev is "complete" or "timeup") StopRecord();
         try
         {
             File.AppendAllText(Path.Combine(Dir, "results.jsonl"), JsonSerializer.Serialize(row) + "\n");

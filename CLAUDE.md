@@ -20,6 +20,14 @@
   asks to use the PC, and never starts a release ahead of a lock.
 - Never run `git stash`: other agents share the tree.
 
+## Session reviews (kuhy, 2026-12-15)
+
+- After each session `coach/sessionreview.py` has Claude review it (data/reviews/<id>.json):
+  right, wrong, improve, drills, and changes to the drills themselves.
+- kuhy picks per drill change in the app: implement, implement with his note, or skip.
+- `data/implement_queue.md` lists the accepted ones. Claude implements them (his note wins)
+  and marks each one done there.
+
 ## Limits
 
 - Files stay at 15000 bytes or less (a commit hook checks).

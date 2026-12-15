@@ -10,7 +10,7 @@ namespace DrillCore;
 public sealed partial class Drill<TSession>
 {
     public CCSPlayerController? Me() => Test
-        ? Utilities.GetPlayers().FirstOrDefault(p => p.IsValid && p.IsBot && p.Team == CsTeam.CounterTerrorist)
+        ? Utilities.GetPlayers().FirstOrDefault(p => p.IsValid && p.IsBot && !p.IsHLTV && p.Team == CsTeam.CounterTerrorist)
         : Utilities.GetPlayers().FirstOrDefault(p => p.IsValid && !p.IsBot && !p.IsHLTV && p.Connected == PlayerConnectedState.Connected);
 
     public CCSPlayerController? Bot() =>

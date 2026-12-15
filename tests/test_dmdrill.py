@@ -5,9 +5,12 @@ from __future__ import annotations
 import gzip
 import json
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
+
+import pytest
 
 from coach import dmdrill as dm
 from tests.test_xhairreplay import duel
@@ -73,7 +76,7 @@ class JudgeTest(unittest.TestCase):
                 (Path(tmp) / "dm.json").write_text(json.dumps(setup))
             first = None if moving is None else {"first_shots": 20, "moving_pct": moving}
             with mock.patch.object(dm, "analyze_log_window", return_value=first) as an:
-                out = dm.judge(A, ss, [Path("x.csv.gz")], clicks, [(0, 600)], on_map_s, Path(tmp))
+                out = dm.judge(A, ss, [Path("x.csv.gz")], clicks, [(0, 600)], on_map_s, Path(tmp), Path(tmp))
             an.assert_called_once_with([Path("x.csv.gz")], [(0, 600)])
         return out
 
@@ -83,7 +86,7 @@ class JudgeTest(unittest.TestCase):
         r = out["rules"]
         self.assertEqual((out["score"], out["ask_score"]), (8.0, False))
         self.assertEqual((r["rule"], r["kills"], r["counted"], r["by_gun"]), ("tap", 10, 8, {"weapon_ak47": 8, "weapon_knife": 2}))
-        self.assertEqual([(c["what"], c["value"], c["ok"]) for c in r["checks"]],
+        self.assertEqual([(c["what"], c["value"], c["ok"]) for c in r["checks"]][:-1],
                          [("your guns (% of kills)", 80.0, True), ("bursts past 5 bullets (%)", 0.0, True),
                           ("first shots on the move (%)", 30.0, False)])
         self.assertEqual((r["first_shots"], r["bursts"], r["kept"]), (20, 1, False))
@@ -95,13 +98,14 @@ class JudgeTest(unittest.TestCase):
         out = self.judge(setup, [s(0, 0, 0, "weapon_m4a1_silencer"), s(1, 4, 2, "weapon_m4a1_silencer")], [], on_map_s=300.0)
         r = out["rules"]
         self.assertEqual((out["score"], r["counted"]), (4.0, 2))
-        self.assertEqual([(c["what"], c["value"], c["ok"]) for c in r["checks"]],
+        self.assertEqual([(c["what"], c["value"], c["ok"]) for c in r["checks"]][:-1],
                          [("your guns (% of kills)", 100.0, True), ("bursts past 5 bullets (%)", None, None),
                           ("headshot kills (%)", 50.0, True)])
         self.assertTrue(r["kept"])
         out = self.judge(None, [], [], on_map_s=30.0, moving=None)
         self.assertEqual((out["score"], out["rules"]["kept"], out["rules"]["first_shots"]), (None, None, 0))
-        self.assertEqual(dm.report(out["rules"]), "rule tap, 0/0 kills counted: nothing measured")
+        self.assertEqual(dm.report(out["rules"]),
+                         "rule tap, 0/0 kills counted: offline games (bots, not Valve's DM) 0 (kept, <= 0)")
         self.assertEqual(dm.report({}), "rule None, 0/0 kills counted: nothing measured")
 
     def test_judge_reads_a_real_input_log(self) -> None:
@@ -110,8 +114,44 @@ class JudgeTest(unittest.TestCase):
             with gzip.open(log, "wt") as f:  # one first shot with A held, one after a counter-strafe
                 f.write("# anchor unix=100.000 xtime=0\n0,k+,a,,\n400,b+,1,,\n450,b-,1,,\n500,k-,a,,\n"
                         "3000,k+,a,,\n3300,k-,a,,\n3310,k+,d,,\n3380,k-,d,,\n3450,b+,1,,\n3500,b-,1,,\n")
-            out = dm.judge(A, [], [log], [], [(100.0, 110.0)], 600.0, Path(tmp))
+            out = dm.judge(A, [], [log], [], [(100.0, 110.0)], 600.0, Path(tmp), Path(tmp))
         self.assertEqual((out["rules"]["first_shots"], out["rules"]["checks"][2]["value"]), (2, 50.0))
+
+
+
+class LocalGamesTest(unittest.TestCase):
+    def stamp(self, t: float) -> str:
+        return time.strftime("%Y_%m_%d_%H%M%S", time.localtime(t))
+
+    def test_a_local_server_log_in_the_session_is_an_offline_game(self) -> None:
+        t0 = 1_800_000_000.0
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            self.assertEqual(dm.local_games([(t0, t0 + 600)], d / "none"), 0)  # no logs folder
+            (d / f"{self.stamp(t0 - 3600)}.log").write_text("")      # an earlier drill
+            (d / "notes.log").write_text("")                          # not CS2's name
+            self.assertEqual(dm.local_games([(t0, t0 + 600)], d), 0)
+            (d / f"{self.stamp(t0 - 30)}.log").write_text("")        # loaded just before GSI said DM
+            (d / f"{self.stamp(t0 - 30)}_001.log").write_text("")    # the same game's next file
+            (d / f"{self.stamp(t0 + 300)}_001.log").write_text("")   # a second one mid-session
+            self.assertEqual(dm.local_games([(t0, t0 + 600)], d), 2)
+            with mock.patch.object(dm, "analyze_log_window", return_value=None):
+                out = dm.judge(A, [s(0, 0), s(1, 5)], [], [], [(t0, t0 + 600)], 600.0, d, d)
+            self.assertIsNone(out["score"])  # bots: nothing to score
+            self.assertEqual(out["rules"]["checks"][-1]["value"], 2)
+            self.assertFalse(out["rules"]["kept"])
+
+
+def test_logs_folder_from_the_steam_library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.undo()  # conftest's fence on _logs_dir
+    logs = tmp_path / "game" / "csgo" / "logs"
+    logs.mkdir(parents=True)
+    t = time.time()
+    (logs / f"{time.strftime('%Y_%m_%d_%H%M%S', time.localtime(t))}.log").write_text("")
+    monkeypatch.setattr(dm.paths, "cs2_dir", lambda: tmp_path)
+    assert dm.local_games([(t - 10, t + 10)]) == 1
+    monkeypatch.setattr(dm.paths, "cs2_dir", lambda: None)
+    assert dm.local_games([(t - 10, t + 10)]) == 0
 
 
 if __name__ == "__main__":

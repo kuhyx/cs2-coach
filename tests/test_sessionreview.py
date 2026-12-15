@@ -1,0 +1,160 @@
+"""coach.sessionreview: Claude's review after each session and his picks (no real claude, systemd or ffmpeg)."""
+from __future__ import annotations
+
+import json
+import subprocess
+import time
+from pathlib import Path
+from unittest import mock
+
+import pytest
+
+from coach import sessionreview as S
+
+T0 = time.mktime(time.strptime("2026-12-15_200000", "%Y-%m-%d_%H%M%S"))
+REC = {"drill": "spray", "date": "2026-12-15", "started": T0, "ended": T0 + 600, "rows": [{"spot": 1}]}
+ANSWER = {"summary": "ok", "right": ["a"], "wrong": ["b"], "improve": ["c"], "drills": [],
+          "drill_changes": [{"drill": "spray", "title": "t", "why": "w", "change": "c"}, "junk"]}
+
+
+@pytest.fixture
+def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.setattr(S, "VIDEOS", tmp_path / "videos")
+    monkeypatch.setattr(S, "INPUTS", tmp_path / "inputs")
+    monkeypatch.setattr(S.recording, "DRILL_DEMOS", tmp_path / "demos")
+    monkeypatch.setattr(S.history, "HISTORY", tmp_path / "h.jsonl")
+    for k in ("REVIEWS", "DECISIONS", "QUEUE"):
+        monkeypatch.setattr(S, k, tmp_path / k.lower())
+    monkeypatch.setattr(S, "REVIEWS", tmp_path / "reviews")
+    return tmp_path
+
+
+def done(out: str = "", rc: int = 0) -> subprocess.CompletedProcess:
+    return subprocess.CompletedProcess([], rc, out, "")
+
+
+def test_video_and_demo_found_by_their_time_stamps(env: Path) -> None:
+    assert S.find_video(REC) is None and S.find_demo(REC) is None
+    (env / "videos").mkdir()
+    for n in ("2026-12-15_195000_x.mkv", "2026-12-15_195930_spray.mkv", "notes.mkv"):
+        (env / "videos" / n).touch()
+    assert S.find_video(REC).name == "2026-12-15_195930_spray.mkv"
+    (env / "demos").mkdir()
+    for n in ("cs2coach_spraydrill_20261215_200010.dem", "cs2coach_x_bad.dem", "cs2coach_y_20261215_230000.dem"):
+        (env / "demos" / n).touch()
+    assert S.find_demo(REC).name == "cs2coach_spraydrill_20261215_200010.dem"
+
+
+def test_frames_from_ffmpeg(env: Path) -> None:
+    def run(cmd, **_):
+        if cmd[0] == "ffprobe":
+            return done("600.0\n")
+        (env / "f" / "f01.jpg").touch()
+        assert "fps=12/600.0,scale=960:-1" in cmd
+        return done()
+    with mock.patch.object(S.subprocess, "run", side_effect=run):
+        assert [f.name for f in S.frames(env / "v.mkv", env / "f")] == ["f01.jpg"]
+    with mock.patch.object(S.subprocess, "run", return_value=done("N/A")):
+        assert S.frames(env / "v.mkv", env / "g") == []
+
+
+def test_demo_numbers(env: Path) -> None:
+    assert S.demo_numbers(None) is None
+    with mock.patch("coach.analyze.analyze", return_value={"kills": 3, "adr": 1}), \
+            mock.patch("coach.ingest.steamid64", return_value="7"):
+        assert S.demo_numbers(env / "d.dem")["kills"] == 3
+    with mock.patch("coach.analyze.analyze", side_effect=KeyError("x")), \
+            mock.patch("coach.ingest.steamid64", return_value="7"):
+        assert S.demo_numbers(env / "d.dem") is None
+
+
+def test_brief_and_prompt(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(S, "DRILLS", env / "none.json")
+    assert S._drill("spray") is None
+    S.history.HISTORY.write_text(json.dumps(REC | {"started": 1}) + "\n" + json.dumps(REC) + "\n")
+    (env / "inputs").mkdir()
+    (env / "inputs" / "a.csv.gz").touch()
+    (env / "demos").mkdir()
+    (env / "demos" / "cs2coach_spraydrill_20261215_200010.dem").touch()
+    monkeypatch.setattr(S, "demo_numbers", lambda d: {"kills": 1})
+    with mock.patch.object(S.inputs, "analyze_log_window", return_value={"moving_pct": 9}) as an:
+        b = S.brief(REC, [env / "f01.jpg"])
+    assert an.call_args[0][1] == [(T0, T0 + 600)]
+    assert (b["first_shots"], b["demo"]["numbers"], len(b["before"])) == ({"moving_pct": 9}, {"kills": 1}, 1)
+    assert b["frames"] == [str(env / "f01.jpg")]
+    monkeypatch.setattr(S, "INPUTS", env / "gone")
+    monkeypatch.setattr(S, "DRILLS", Path(__file__).parents[1] / "drills" / "drills.json")
+    b = S.brief(REC | {"started": T0 + 9000, "ended": T0 + 9600}, [])
+    assert b["demo"] is None and b["drill"]["id"] == "spray"
+    assert "drill_changes" in S.prompt(b) and '"spray"' in S.prompt(b)
+
+
+def test_ask_reads_the_json_in_claudes_answer() -> None:
+    res = json.dumps({"result": "Here:\n" + json.dumps(ANSWER) + "\nbye"})
+    with mock.patch.object(S.subprocess, "run", return_value=done(res)) as run:
+        assert S.ask("p") == ANSWER
+    assert "--disallowedTools" in run.call_args[0][0]
+    for out in ("not json", json.dumps({"result": "no object"}), json.dumps({"result": "[1] {}"[4:] + "[]"})):
+        with mock.patch.object(S.subprocess, "run", return_value=done(out)):
+            assert S.ask("p") in (None, {})
+    with mock.patch.object(S.subprocess, "run", return_value=done(json.dumps({"result": '{"a": [1]} '}))):
+        assert S.ask("p") == {"a": [1]}
+    with mock.patch.object(S.subprocess, "run", return_value=done(json.dumps({"result": "x [1] y"}))):
+        assert S.ask("p") is None
+
+
+def test_review_queue_choices(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(S, "brief", lambda rec, shots: {"shots": shots})
+    monkeypatch.setattr(S, "find_video", lambda rec: env / "v.mkv")
+    monkeypatch.setattr(S, "frames", lambda mkv, out: [out / "f01.jpg"])
+    with mock.patch.object(S, "ask", return_value=json.loads(json.dumps(ANSWER))):
+        f = S.review(REC)
+    r = json.loads(f.read_text())
+    assert (r["status"], r["video"], r["review"]["drill_changes"][0]["id"]) == ("done", str(env / "v.mkv"), f"{int(T0)}-0")
+    monkeypatch.setattr(S, "find_video", lambda rec: None)
+    with mock.patch.object(S, "ask", return_value=None):
+        assert json.loads(S.review(REC | {"started": T0 + 1}).read_text())["status"] == "failed"
+    (S.REVIEWS / "bad.json").write_text("{")
+    assert [x["status"] for x in S.load()] == ["failed", "done"]
+    sug = f"{int(T0)}-0"
+    with pytest.raises(ValueError):
+        S.decide(sug, "maybe")
+    with pytest.raises(ValueError):
+        S.decide("nope", "skip")
+    S.decide(sug, "change", "  only on dust2 ")
+    q = S.QUEUE.read_text()
+    assert f"[{sug}] spray: t" in q and "kuhy's changes: only on dust2" in q
+    assert S.load()[1]["review"]["drill_changes"][0]["choice"] == "change"
+    S.decide(sug, "skip")
+    assert "[" not in S.QUEUE.read_text()
+    S.decide(sug, "implement")
+    assert "kuhy's changes" not in S.QUEUE.read_text() and sug in S.QUEUE.read_text()
+    S.DECISIONS.write_text("[]")
+    assert S.decisions() == {}
+
+
+def test_queue_starts_a_unit(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.undo()  # conftest's fence on queue
+    monkeypatch.setattr(S, "REVIEWS", env / "reviews")
+    assert not S.queue(None) and not S.queue(REC | {"ended": T0 + 30})
+    with mock.patch.object(S.subprocess, "run", return_value=done()) as run:
+        assert S.queue(REC)
+    assert f"--unit=cs2-coach-review-{int(T0)}" in run.call_args[0][0]
+    assert json.loads((env / "reviews" / f"{int(T0)}.json").read_text())["status"] == "pending"
+
+
+def test_settle_and_main(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    up = iter([True, False])
+    monkeypatch.setattr(S.peekserver, "running", lambda: next(up, False))
+    monkeypatch.setattr(S.time, "sleep", lambda s: None)
+    with mock.patch.object(S.subprocess, "run", return_value=done(rc=3)), \
+            mock.patch.object(S.recording, "collect") as collect:
+        S.settle()
+    collect.assert_called_once()
+    assert S.main(["123"]) == 1  # no such session
+    S.history.HISTORY.write_text(json.dumps(REC) + "\n")
+    with mock.patch.object(S, "settle"), mock.patch.object(S, "review") as rv:
+        assert S.main([str(int(T0))]) == 0
+    rv.assert_called_once()
+    with mock.patch.object(S.sys, "argv", ["x", "1"]):
+        assert S.main() == 1

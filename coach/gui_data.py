@@ -11,7 +11,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import practice
+from coach import practice, sessionreview
 from coach.paths import DEMOS, MATCHES, REPORTS, ROOT, library_folders
 from coach.report import INPUT_TARGETS, TARGETS
 
@@ -85,6 +85,7 @@ def state() -> dict:
             "input": {k: {"target": v[0], "higher": v[1], "label": v[2]} for k, v in INPUT_TARGETS.items()},
         },
         "today": date.today().isoformat(),
+        "reviews": sessionreview.load(),
     }
 
 
@@ -175,6 +176,12 @@ def apply(action: str, body: dict) -> None:
         return
     if action == "abort":
         practice.abort()
+        return
+    if action == "suggestion":  # his pick for one of Claude's drill changes (coach.sessionreview)
+        try:
+            sessionreview.decide(str(body.get("id", "")), str(body.get("choice", "")), str(body.get("note") or ""))
+        except ValueError as e:
+            raise BadRequest(str(e)) from e
         return
     t = load_tracker()
     if action == "rating":

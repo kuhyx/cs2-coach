@@ -26,13 +26,13 @@ KEEP = ("elapsed_s", "on_map_min", "active_min", "need_min", "shots", "need_shot
 log = logging.getLogger(__name__)
 
 
-def record(active: Path, why: str, evidence: Callable[[dict], dict]) -> None:
-    """Append the session in `active` (if any) with how it ended. Never raises: a session end
-    must not fail because its record could not be written."""
+def record(active: Path, why: str, evidence: Callable[[dict], dict]) -> dict | None:
+    """Append the session in `active` (if any) with how it ended; the line written (None: no
+    session). Never raises: a session end must not fail because its record could not be written."""
     try:
         a = json.loads(active.read_text())
     except (OSError, json.JSONDecodeError):
-        return
+        return None
     try:
         ev = a.get("evidence") if a.get("stage") == "score" else evidence(a)
     except Exception:  # noqa: BLE001  (a broken evidence still gets the session recorded)
@@ -49,6 +49,7 @@ def record(active: Path, why: str, evidence: Callable[[dict], dict]) -> None:
             f.write(json.dumps(row, separators=(",", ":")) + "\n")
     except OSError:
         log.exception("history: cannot write %s", HISTORY)
+    return row
 
 
 def load(path: Path | None = None) -> list[dict]:

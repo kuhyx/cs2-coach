@@ -33,6 +33,9 @@ GUI_PORT = 8765
 HOOK_CFG = "listenserver.cfg"
 SESSION_CFG = "cs2coach_session.cfg"
 HOOK_TEXT = ("// cs2-coach: run the current drill's cfg on every local map load\nexec cs2coach_session\n"
+             "// a server log of every local game: csgo/logs/<time>.log tells an offline game (bots) from\n"
+             "// Valve's servers, where this never runs (coach.dmdrill.local_games)\n"
+             'sv_logfile "1"\nlog on\n'
              "// the key the coach presses to load the next drill's map (see switch_map)\n"
              'bind "SCROLLLOCK" "exec cs2coach_next"\n')
 

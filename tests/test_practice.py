@@ -131,7 +131,7 @@ class PracticeTest(unittest.TestCase):
         self.assertAlmostEqual(out["logged"], 30, delta=3)
         rules = out["evidence"]["rules"]
         self.assertEqual((rules["rule"], rules["guns"], rules["kept"]), ("tap", ["weapon_ak47"], False))
-        self.assertEqual([c["ok"] for c in rules["checks"]], [True, True, False])  # a third of first shots moving
+        self.assertEqual([c["ok"] for c in rules["checks"]], [True, True, False, True])  # a third moving; Valve's DM
         self.assertEqual(G.load_tracker()["sessions"][-1]["evidence"]["rules"], rules)
         self.assertEqual(hist[-1]["evidence"]["rules"]["kept"], False)
 

@@ -151,6 +151,28 @@ class LifecycleTest(ServerBase):
         peekserver.stop(force=True)  # no mark: forced anyway
         self.run.assert_called_once()
 
+    def test_end_demo_asks_the_plugin_before_the_stop(self) -> None:
+        self.assertFalse(peekserver.end_demo())  # no mark: no drill to ask
+        peekserver.MARK.parent.mkdir()
+        peekserver.MARK.write_text(json.dumps({"drill": "peeks"}))
+        flag = serverdrills.folder("peeks") / "stop.json"
+        flag.parent.mkdir(parents=True)
+        with mock.patch.object(peekserver, "running", return_value=False):
+            self.assertFalse(peekserver.end_demo())  # nothing up: nothing to end
+        self.assertFalse(flag.exists())
+        with mock.patch.object(peekserver, "running", return_value=True), \
+                mock.patch.object(peekserver.time, "sleep", side_effect=lambda s: flag.unlink()):
+            self.assertTrue(peekserver.end_demo())  # the plugin took the file: demo ended
+        with mock.patch.object(peekserver, "running", return_value=True):
+            self.assertFalse(peekserver.end_demo(wait=0.05, poll=0.01))  # no answer: stopped anyway
+        self.assertFalse(flag.exists())
+
+    def test_args_run_gotv_for_the_demo(self) -> None:
+        a = peekserver.args("de_dust2")
+        self.assertEqual(a[a.index("+tv_enable") + 1], "1")
+        self.assertEqual(a[a.index("+tv_delay") + 1], "0")
+        self.assertEqual(a[a.index("-maxplayers") + 1], "5")  # GOTV takes a slot
+
 
 if __name__ == "__main__":
     unittest.main()

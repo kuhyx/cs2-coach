@@ -230,5 +230,20 @@ class ApplyTest(Base):
         self.assertFalse(self.data.exists())
 
 
+
+def test_suggestion_pick_goes_to_sessionreview() -> None:
+    with mock.patch.object(G.sessionreview, "decide") as decide:
+        G.apply("suggestion", {"id": "1-0", "choice": "change", "note": "less time"})
+        G.apply("suggestion", {"id": "1-0", "choice": "skip"})
+    assert [c.args for c in decide.call_args_list] == [("1-0", "change", "less time"), ("1-0", "skip", "")]
+    with mock.patch.object(G.sessionreview, "decide", side_effect=ValueError("choice")):
+        try:
+            G.apply("suggestion", {})
+        except G.BadRequest as e:
+            assert str(e) == "choice"
+        else:
+            raise AssertionError("no BadRequest")
+
+
 if __name__ == "__main__":
     unittest.main()
