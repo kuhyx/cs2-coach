@@ -117,8 +117,10 @@ public sealed partial class Drill<TSession> where TSession : DrillSession
     void StartTest()
     {
         // Bots only stay in a server with no human when told so; bot_add_* raise the quota.
-        foreach (var c in new[] { "bot_join_after_player 0", "bot_kick", "bot_quota 0" }.Concat(TestBots))
-            Server.ExecuteCommand(c);
+        foreach (var c in new[] { "bot_join_after_player 0", "bot_kick", "bot_quota 0" }) Server.ExecuteCommand(c);
+        // The kick frees the slots a frame later: added at once, they find a full server
+        // (4 slots, filled by the map's and the drill's quota bots) and none joins.
+        AddTimer(0.5f, () => { foreach (var c in TestBots) Server.ExecuteCommand(c); });
         AddTimer(TestDelay, Go);
     }
 
