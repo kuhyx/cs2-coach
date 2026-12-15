@@ -97,8 +97,9 @@ IDLE = ["--property=Nice=19", "--property=CPUWeight=1", "--property=IOWeight=1"]
 def unit_command(mp: str, idle: bool = False) -> list[str]:
     """systemd-run line: a transient service of its own, collected when it stops. Started
     from game/ with LD_LIBRARY_PATH as cs2.sh does: from anywhere else Metamod cannot find
-    the game's server library and the server crashes at once. `idle`: CPU and disk only when
-    nothing else wants them (a test server next to his running CS2)."""
+    the game's server library and the server crashes at once. `idle`: CPU only when nothing
+    else wants it (a test server next to his running CS2). CPUWeight does it: the engine resets
+    its own nice level (one thread at -15), and IOWeight needs an io controller (none here)."""
     game = server_root() / "game"  # like Valve's game/cs2.sh: run from game/, libraries from bin/
     return ["systemd-run", "--user", f"--unit={UNIT}", "--collect", "--quiet",
             f"--working-directory={game}", f"--setenv=LD_LIBRARY_PATH={binary().parent}",
