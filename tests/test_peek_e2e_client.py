@@ -75,6 +75,24 @@ class HelpersTest(TempTest):
             EC.fire("42")
         self.assertEqual(run.call_args.args[0], ["xdotool", "windowactivate", "--sync", "42", "click", "1"])
 
+    def test_fire_can_hold_the_button(self) -> None:
+        with mock.patch.object(EC.subprocess, "run") as run:
+            EC.fire("42", 1.5)
+        self.assertEqual(run.call_args.args[0], ["xdotool", "windowactivate", "--sync", "42",
+                                                 "mousedown", "1", "sleep", "1.5", "mouseup", "1"])
+
+    def test_joined_reads_the_plugins_ready_file(self) -> None:
+        with mock.patch.object(serverdrills, "folder", return_value=self.tmp):
+            self.assertFalse(EC.joined("spray", "sid"))  # no file yet
+            (self.tmp / "ready.json").write_text("{")
+            self.assertFalse(EC.joined("spray", "sid"))
+            (self.tmp / "ready.json").write_text(json.dumps({"session": "sid", "joined": False}))
+            self.assertFalse(EC.joined("spray", "sid"))
+            (self.tmp / "ready.json").write_text(json.dumps({"session": "old", "joined": True}))
+            self.assertFalse(EC.joined("spray", "sid"))
+            (self.tmp / "ready.json").write_text(json.dumps({"session": "sid", "joined": True}))
+            self.assertTrue(EC.joined("spray", "sid"))
+
     def test_units(self) -> None:
         with mock.patch.object(EC.subprocess, "run", return_value=done(0)) as run:
             self.assertTrue(EC._unit_active("u"))
@@ -90,12 +108,25 @@ class StandInTest(unittest.TestCase):
         p = EC.StandIn("peeks", "sid")
         with mock.patch.object(EC, "FIRE_S", 0), mock.patch.object(serverdrills, "rows", side_effect=rows) as rs, \
                 mock.patch.object(cs2ctl, "cs2_window", side_effect=wids), \
+                mock.patch.object(EC, "joined", return_value=False), \
                 mock.patch.object(EC, "screenshot") as shot, mock.patch.object(EC, "fire") as fire:
             p.run()
-        self.assertEqual(fire.call_args_list, [mock.call("7")] * 2)  # not before the first rep, not without a window
-        shot.assert_called_once_with("first-rep")
+        self.assertEqual(fire.call_args_list, [mock.call("7", 0)] * 2)  # not before the first rep, not without a window
+        shot.assert_called_once_with("first-shot")
         self.assertEqual(p.shots, 2)
         rs.assert_called_with("peeks", "sid")
+
+    def test_spray_holds_the_button_once_he_joined(self) -> None:
+        rows = [[], [], [], [{"event": "timeup"}]]
+        clock = iter([100.0, 103.0, 106.0, 109.0])  # joined at 100; 103 is too soon, then JOIN_S later
+        p = EC.StandIn("spray", "sid")
+        with mock.patch.object(EC, "FIRE_S", 0), mock.patch.object(serverdrills, "rows", side_effect=rows), \
+                mock.patch.object(cs2ctl, "cs2_window", return_value="7"), \
+                mock.patch.object(EC, "joined", return_value=True), \
+                mock.patch.object(EC.time, "time", side_effect=lambda: next(clock)), \
+                mock.patch.object(EC, "screenshot"), mock.patch.object(EC, "fire") as fire:
+            p.run()
+        self.assertEqual(fire.call_args_list, [mock.call("7", 1.5)] * 2)
 
     def test_stop(self) -> None:
         p = EC.StandIn("peeks", "sid")

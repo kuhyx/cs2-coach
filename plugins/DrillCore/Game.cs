@@ -1,0 +1,127 @@
+// Game helpers every drill uses: a player's loadout and place from the session (Side),
+// moving a pawn along a recorded path (Path16), and the game's own spotting.
+using System.Numerics;
+using System.Text.Json.Serialization;
+using CounterStrikeSharp.API;
+using CounterStrikeSharp.API.Core;
+using CounterStrikeSharp.API.Modules.Memory;
+
+namespace DrillCore;
+
+/// <summary>One player's start: gun (weapon_ classname), health, armor, helmet; where and how he looks.</summary>
+public sealed class Side
+{
+    [JsonPropertyName("weapon")] public string Weapon { get; set; } = "weapon_ak47";
+    [JsonPropertyName("health")] public int Health { get; set; } = 100;
+    [JsonPropertyName("armor")] public int Armor { get; set; }
+    [JsonPropertyName("helmet")] public bool Helmet { get; set; }
+    [JsonPropertyName("pos")] public float[]? Pos { get; set; }      // x, y, z
+    [JsonPropertyName("ang")] public float[]? Ang { get; set; }      // pitch, yaw
+}
+
+public static class Game
+{
+    /// <summary>Knife plus the side's gun, its health, armor and helmet.</summary>
+    public static void Equip(CCSPlayerController c, Side s)
+    {
+        c.RemoveWeapons();
+        c.GiveNamedItem("weapon_knife");
+        c.GiveNamedItem(s.Weapon);
+        var pawn = c.PlayerPawn.Value;
+        if (pawn == null) return;
+        pawn.Health = s.Health > 0 ? s.Health : 100;
+        Utilities.SetStateChanged(pawn, "CBaseEntity", "m_iHealth");
+        pawn.ArmorValue = s.Armor;
+        Utilities.SetStateChanged(pawn, "CCSPlayerPawn", "m_ArmorValue");
+        if (pawn.ItemServices != null)
+        {
+            new CCSPlayer_ItemServices(pawn.ItemServices.Handle).HasHelmet = s.Helmet;
+            Utilities.SetStateChanged(pawn, "CBasePlayerPawn", "m_pItemServices");
+        }
+    }
+
+    /// <summary>Stand the player where the side says, looking the way it says, at rest.</summary>
+    public static void Place(CCSPlayerController c, Side s)
+    {
+        if (s.Pos is not { Length: 3 } pos) return;
+        var a = s.Ang is { Length: 2 } g ? g : new[] { 0f, 0f };
+        Move(c, new Pose(pos[0], pos[1], pos[2], a[1], a[0], 0, 0, 0));
+    }
+
+    /// <summary>Put the pawn at a pose: position, view and velocity.</summary>
+    public static void Move(CCSPlayerController c, Pose q)
+    {
+        var pawn = c.PlayerPawn.Value;
+        if (pawn == null) return;
+        pawn.Teleport(new Vector3(q.X, q.Y, q.Z), new Vector3(q.Pitch, q.Yaw, 0), new Vector3(q.Vx, q.Vy, q.Vz));
+        pawn.EyeAngles.X = q.Pitch;
+        pawn.EyeAngles.Y = q.Yaw;
+        Utilities.SetStateChanged(pawn, "CCSPlayerPawn", "m_angEyeAngles");
+    }
+
+    /// <summary>The game's own spotting (radar): `target` is seen by `watcher`.</summary>
+    public static bool Spotted(CCSPlayerController target, CCSPlayerController watcher)
+    {
+        var pawn = target.PlayerPawn.Value;
+        if (pawn == null) return false;
+        var mask = pawn.EntitySpottedState.SpottedByMask;
+        var slot = watcher.Slot;
+        return slot is >= 0 and < 64 && (mask[slot / 32] & (1u << (slot % 32))) != 0;
+    }
+
+    /// <summary>Hold the pawn where it is (no walking, no gravity) or let it move again.</summary>
+    public static void Freeze(CCSPlayerController c, bool on)
+    {
+        var pawn = c.PlayerPawn.Value;
+        if (pawn == null) return;
+        var t = on ? MoveType_t.MOVETYPE_NONE : MoveType_t.MOVETYPE_WALK;
+        pawn.MoveType = t;
+        Schema.SetSchemaValue(pawn.Handle, "CBaseEntity", "m_nActualMoveType", (int)t);
+        Utilities.SetStateChanged(pawn, "CBaseEntity", "m_MoveType");
+    }
+
+    /// <summary>Horizontal speed of the player's pawn, units/s.</summary>
+    public static float Speed(CCSPlayerController c)
+    {
+        var v = c.PlayerPawn.Value?.AbsVelocity;
+        return v == null ? 0f : MathF.Sqrt(v.X * v.X + v.Y * v.Y);
+    }
+}
+
+/// <summary>Position, view and velocity at a time on a recorded path.</summary>
+public readonly record struct Pose(float X, float Y, float Z, float Yaw, float Pitch, float Vx, float Vy, float Vz);
+
+/// <summary>A recorded path ([t, x, y, z, yaw, pitch] rows, 16 a second), interpolated to the tick.</summary>
+public static class Path16
+{
+    public static Pose At(List<float[]> f, float t)
+    {
+        if (f.Count == 0) return default;
+        if (t <= f[0][0]) return Make(f[0], f[0], 0f);
+        for (var i = 0; i < f.Count - 1; i++)
+        {
+            if (t <= f[i + 1][0])
+            {
+                var span = f[i + 1][0] - f[i][0];
+                return Make(f[i], f[i + 1], span > 0 ? (t - f[i][0]) / span : 1f);
+            }
+        }
+        var n = f.Count;
+        return Make(n > 1 ? f[n - 2] : f[n - 1], f[n - 1], 1f);
+    }
+
+    static Pose Make(float[] a, float[] b, float u)
+    {
+        var dt = b[0] - a[0];
+        float L(int k) => a[k] + (b[k] - a[k]) * u;
+        float V(int k) => dt > 0 ? (b[k] - a[k]) / dt : 0f;
+        return new Pose(L(1), L(2), L(3), Angle(a[4], b[4], u), L(5), V(1), V(2), V(3));
+    }
+
+    /// <summary>Yaw the short way round (179 to -179 is 2 degrees, not 358).</summary>
+    public static float Angle(float a, float b, float u)
+    {
+        var d = ((b - a) % 360f + 540f) % 360f - 180f;
+        return a + d * u;
+    }
+}

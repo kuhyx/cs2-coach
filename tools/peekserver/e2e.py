@@ -20,6 +20,7 @@ Exit 0 when every check passed; each check is printed.
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import functools
 import json
 import shutil
@@ -58,9 +59,12 @@ def clicks(_paths: list[Path], lo: float, hi: float) -> Iterator[tuple[float, st
         t += 0.5
 
 
-def sandbox(stack: ExitStack, tmp: Path, opts: dict, minutes: float) -> None:
+def sandbox(stack: ExitStack, tmp: Path, opts: dict, minutes: float, drill: str | None = None) -> None:
     """The coach's state in `tmp`; only the server and its plugin are real. Sessions are
-    test sessions with `opts` (from the drill's SelfTest.stage)."""
+    test sessions with `opts` (from the drill's SelfTest.stage), on its map (`drill`)."""
+    if drill and (sd := serverdrills.DRILLS[drill]).selftest:
+        pin = dataclasses.replace(sd, maps=lambda ms, m=sd.selftest.map: [m] if m in ms else [])
+        stack.enter_context(mock.patch.dict(serverdrills.DRILLS, {drill: pin}))
     if gui_data.DATA.exists():  # the real plan settings (start date, rotation), copied
         shutil.copy(gui_data.DATA, tmp / "tracker.json")
     (tmp / "hmac.key").write_bytes(b"e2e-test-key")
@@ -158,7 +162,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         opts = serverdrills.DRILLS[args.drill].selftest.stage(tmp, args.spots)  # type: ignore[union-attr]
         with ExitStack() as stack:
-            sandbox(stack, tmp, opts, args.minutes)
+            sandbox(stack, tmp, opts, args.minutes, args.drill)
             ended = stopped = False
             try:
                 a = play(args.drill, args.minutes * 60 + 60)

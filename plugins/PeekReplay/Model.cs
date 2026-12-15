@@ -1,20 +1,10 @@
-// The drill without the game: session file, the killer's path, spot rotation, HUD text.
+// The drill without the game: session file, spot rotation, HUD text (Side, Pose and
+// Path16 are DrillCore's, plugins/DrillCore/Game.cs).
 // No CounterStrikeSharp types here, so this part is plain C#.
 using System.Text.Json.Serialization;
 using DrillCore;
 
 namespace PeekReplay;
-
-/// <summary>One player's start: gun (weapon_ classname), health, armor, helmet; for me also where and how I looked.</summary>
-public sealed class Side
-{
-    [JsonPropertyName("weapon")] public string Weapon { get; set; } = "weapon_ak47";
-    [JsonPropertyName("health")] public int Health { get; set; } = 100;
-    [JsonPropertyName("armor")] public int Armor { get; set; }
-    [JsonPropertyName("helmet")] public bool Helmet { get; set; }
-    [JsonPropertyName("pos")] public float[]? Pos { get; set; }      // x, y, z
-    [JsonPropertyName("ang")] public float[]? Ang { get; set; }      // pitch, yaw
-}
 
 /// <summary>One lost duel to replay (written by coach.peekreplay).</summary>
 public sealed class Spot
@@ -41,43 +31,6 @@ public sealed class Session : DrillSession
 {
     [JsonPropertyName("wins_needed")] public int WinsNeeded { get; set; } = 2;
     [JsonPropertyName("spots")] public List<Spot> Spots { get; set; } = new();
-}
-
-/// <summary>Position, view and velocity of the killer at trace time t (frames interpolated to the tick).</summary>
-public readonly record struct Pose(float X, float Y, float Z, float Yaw, float Pitch, float Vx, float Vy, float Vz);
-
-public static class Path16
-{
-    public static Pose At(List<float[]> f, float t)
-    {
-        if (f.Count == 0) return default;
-        if (t <= f[0][0]) return Make(f[0], f[0], 0f);
-        for (var i = 0; i < f.Count - 1; i++)
-        {
-            if (t <= f[i + 1][0])
-            {
-                var span = f[i + 1][0] - f[i][0];
-                return Make(f[i], f[i + 1], span > 0 ? (t - f[i][0]) / span : 1f);
-            }
-        }
-        var n = f.Count;
-        return Make(n > 1 ? f[n - 2] : f[n - 1], f[n - 1], 1f);
-    }
-
-    static Pose Make(float[] a, float[] b, float u)
-    {
-        var dt = b[0] - a[0];
-        float L(int k) => a[k] + (b[k] - a[k]) * u;
-        float V(int k) => dt > 0 ? (b[k] - a[k]) / dt : 0f;
-        return new Pose(L(1), L(2), L(3), Angle(a[4], b[4], u), L(5), V(1), V(2), V(3));
-    }
-
-    /// <summary>Yaw the short way round (179 to -179 is 2 degrees, not 358).</summary>
-    public static float Angle(float a, float b, float u)
-    {
-        var d = ((b - a) % 360f + 540f) % 360f - 180f;
-        return a + d * u;
-    }
 }
 
 /// <summary>Wins and tries per spot; which spot comes next; the HUD line.</summary>

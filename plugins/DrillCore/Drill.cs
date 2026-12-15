@@ -2,8 +2,8 @@
 // class: CounterStrikeSharp takes the first public IPlugin type of the assembly, abstract
 // or not). It loads csgo/<plugin name lowercased>/session.json on map start, runs the
 // server settings, starts the self-test bots, writes ready.json once the map is up (the
-// coach waits for it), moves a joining player to CT, appends result lines to
-// results.jsonl (each with t, session, map) and keeps the clock.
+// coach waits for it; again with "joined" once a player is in), moves a joining player to
+// CT, appends result lines to results.jsonl (each with t, session, map) and keeps the clock.
 //
 //   _d = new Drill<MySession>(this) { DrillCommands = ..., NoSession = ..., OnSession = ...,
 //                                     Begin = StartRep, HudBody = HudBody };
@@ -28,6 +28,8 @@ public sealed partial class Drill<TSession> where TSession : DrillSession
     public TSession? Session { get; private set; }
     /// <summary>Self-test: a CT bot plays me (Me() is that bot).</summary>
     public bool Test { get; private set; }
+    /// <summary>Another drill plugin has this map's session: this one stays silent.</summary>
+    public bool Elsewhere { get; private set; }
     /// <summary>When the first rep began: the session's minutes count from there.</summary>
     public double? Started { get; set; }
 
@@ -62,15 +64,17 @@ public sealed partial class Drill<TSession> where TSession : DrillSession
         Session = DrillSession.Load<TSession>(Path.Combine(Dir, "session.json"));
         if (Session != null && Session.Map != map) Session = null;
         Test = Session?.Test == true;
+        Elsewhere = Session == null && Directory.EnumerateDirectories(Path.GetDirectoryName(Dir)!)
+            .Any(d => d != Dir && DrillSession.Load<DrillSession>(Path.Combine(d, "session.json"))?.Map == map);
         Started = null;
         OnSession(map);
         AddTimer(1f, () =>
         {
-            foreach (var c in DrillKit.ServerCommands.Concat(DrillCommands)) Server.ExecuteCommand(c);
+            // Only the drill with a session sets the server up: every drill plugin is loaded.
             if (Session is not { } s) return;
+            foreach (var c in DrillKit.ServerCommands.Concat(DrillCommands)) Server.ExecuteCommand(c);
             if (Test) StartTest();
-            _p.AddTimer(1f, () => File.WriteAllText(Path.Combine(Dir, "ready.json"),
-                JsonSerializer.Serialize(new { session = s.Id, map, t = DrillKit.Now() })));
+            _p.AddTimer(1f, () => Ready(false));
         });
         _p.AddTimer(0.5f, Hud, TimerFlags.REPEAT | TimerFlags.STOP_ON_MAPCHANGE);
     }
@@ -82,8 +86,31 @@ public sealed partial class Drill<TSession> where TSession : DrillSession
         var p = e.Userid;
         if (p == null || p.IsBot || Session == null) return HookResult.Continue;
         _p.AddTimer(1f, () => { if (p.IsValid && p.Team != CsTeam.CounterTerrorist) p.ChangeTeam(CsTeam.CounterTerrorist); });
-        _p.AddTimer(2.5f, Begin);
+        _p.AddTimer(2.5f, Go);
+        Ready(true);
         return HookResult.Continue;
+    }
+
+    /// <summary>ready.json: the map is up with this session; `joined`: a player is in.</summary>
+    void Ready(bool joined)
+    {
+        if (Session is not { } s) return;
+        File.WriteAllText(Path.Combine(Dir, "ready.json"),
+            JsonSerializer.Serialize(new { session = s.Id, map = s.Map, t = DrillKit.Now(), joined }));
+    }
+
+    /// <summary>Begin once the round is live: in the freeze period no one moves or shoots,
+    /// and the first round after the warmup still has the game mode's freeze time.</summary>
+    void Go()
+    {
+        var rules = Utilities.FindAllEntitiesByDesignerName<CCSGameRulesProxy>("cs_gamerules").FirstOrDefault()?.GameRules;
+        if (rules is { FreezePeriod: true } || rules is { WarmupPeriod: true })
+        {
+            Trace("waiting for the round to go live");
+            AddTimer(0.5f, Go);
+            return;
+        }
+        Begin();
     }
 
     /// <summary>Self-test: the bots that play, then go.</summary>
@@ -92,7 +119,7 @@ public sealed partial class Drill<TSession> where TSession : DrillSession
         // Bots only stay in a server with no human when told so; bot_add_* raise the quota.
         foreach (var c in new[] { "bot_join_after_player 0", "bot_kick", "bot_quota 0" }.Concat(TestBots))
             Server.ExecuteCommand(c);
-        AddTimer(TestDelay, Begin);
+        AddTimer(TestDelay, Go);
     }
 
     /// <summary>One line in results.jsonl: t, session, map, then `fields`.</summary>

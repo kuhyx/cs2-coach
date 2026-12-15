@@ -29,9 +29,11 @@ from pathlib import Path
 
 from coach import setups
 from coach.paths import ROOT
-from coach.peekreplay import _side, pretty, reaction
+from coach.peekreplay import RIFLES, _side, keys_cfg, pretty, reaction
 
 OUT = ROOT / "data" / "xhair"
+CLIENT_CFG = "cs2coach_xhair"
+TEST_MAP = "de_dust2"   # the self-test's map (tools/peekserver/e2e.py)
 LEAD_S = 1.5          # he starts this long before contact
 EYE = 64.0            # standing eye height over the feet
 HEAD = 64.0           # head height of a standing enemy over his feet
@@ -111,7 +113,12 @@ def write(matches: list[dict] | None = None, out: Path = OUT) -> list[Path]:
         f = spot_file(mp, out)
         f.write_text(json.dumps(ss, separators=(",", ":")))
         written.append(f)
+    (out / f"{CLIENT_CFG}.cfg").write_text(client_cfg())
     return written
+
+
+def client_cfg() -> str:
+    return keys_cfg("crosshair", "xhairreplay", "xhair", "this rep again")
 
 
 def maps(candidates: list[str], folder: Path = OUT) -> list[str]:
@@ -119,9 +126,10 @@ def maps(candidates: list[str], folder: Path = OUT) -> list[str]:
     return [m for m in candidates if spot_file(m, folder).exists()]
 
 
-def session(mp: str, folder: Path = OUT, run_len: int = RUN_LEN) -> dict:
-    """The drill part of the plugin's session.json for map `mp`."""
-    return {"run_len": run_len, "spots": json.loads(spot_file(mp, folder).read_text())}
+def session(mp: str, folder: Path = OUT, run_len: int = RUN_LEN, laps: int = 0) -> dict:
+    """The drill part of the plugin's session.json for map `mp`. `laps`: rounds over the
+    spots before the session is complete (0: until the time is up)."""
+    return {"run_len": run_len, "laps": laps, "spots": json.loads(spot_file(mp, folder).read_text())}
 
 
 def median(vals: list[float]) -> float | None:
@@ -159,6 +167,28 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "match_deg": median([r["match_deg"] for r in seen if isinstance(r.get("match_deg"), (int, float))]),
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
     }
+
+
+# ---- the headless self-test (coach.serverdrills.SelfTest, tools/peekserver/e2e.py)
+
+def test_spots(f: Path, spots_of) -> list[dict]:
+    """TEST_MAP's spots: the data file `f`, else built from the parsed matches."""
+    return json.loads(f.read_text()) if f.exists() else spots_of(setups.load_matches()).get(TEST_MAP, [])
+
+
+def test_stage(tmp: Path, n: int) -> dict:
+    """`n` spots of TEST_MAP into tmp/xhair/, the ones a bot sees at once (he looked near the
+    killer in the match), with a rifle; one lap so the session completes."""
+    ss = test_spots(spot_file(TEST_MAP), spots)
+    ss = sorted(ss, key=lambda s: (s["me"]["weapon"] not in RIFLES, s["match_deg"]))[:n]
+    (tmp / "xhair").mkdir(exist_ok=True)
+    spot_file(TEST_MAP, tmp / "xhair").write_text(json.dumps(ss))
+    return {"folder": tmp / "xhair", "laps": 1}
+
+
+def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
+    return [("degrees off his head measured at first sight", any(isinstance(r.get("off_deg"), (int, float)) for r in reps)),
+            ("a fight followed (hits or a kill)", any(r.get("hits") or r.get("result") == "lost" for r in reps))]
 
 
 def main() -> None:

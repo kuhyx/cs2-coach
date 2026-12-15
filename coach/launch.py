@@ -59,6 +59,16 @@ def target(drill: dict, server: bool = True) -> dict:
     its console version (e.g. coach.setups' cfgs) is the fallback."""
     L = drill.get("launch") or {}
     t = {"exec": L.get("exec"), "mode": L.get("mode"), "modes": L.get("modes"), "map": None, "id": None, "cmd": None}
+    if L.get("maps") and server and L.get("server") and (sd := serverdrills.get(drill["id"])) \
+            and (rmaps := sd.maps(L["maps"])) and peekserver.usable(sd.id):
+        # A server drill: the local dedicated server runs the map, the client connects to it.
+        # It comes first: the workshop map or console cfg below is its fallback.
+        m = _pick(rmaps, drill["id"], "map")
+        cmd = peekserver.connect_cmd()
+        if sd.client_cfg:
+            cfg_ready(sd.client_cfg)  # the plugin's key binds (peeks: F6/F7)
+            cmd = f"exec {sd.client_cfg}; {cmd}"
+        return t | {"map": m, "server": sd.id, "exec": None, "mode": None, "cmd": cmd}
     if L.get("workshop"):
         w = _pick(L["workshop"], drill["id"], "workshop")
         ws = cs2ctl.workshop_state(w["id"])
@@ -69,15 +79,6 @@ def target(drill: dict, server: bool = True) -> dict:
         if not name:
             raise PracticeError("downloading", w["id"])
         t |= {"map": name, "id": w["id"], "cmd": f"map_workshop {w['id']} {name}"}
-    elif L.get("maps") and server and L.get("server") and (sd := serverdrills.get(drill["id"])) \
-            and (rmaps := sd.maps(L["maps"])) and peekserver.usable(sd.id):
-        # A server drill: the local dedicated server runs the map, the client connects to it.
-        m = _pick(rmaps, drill["id"], "map")
-        cmd = peekserver.connect_cmd()
-        if sd.client_cfg:
-            cfg_ready(sd.client_cfg)  # the plugin's key binds (peeks: F6/F7)
-            cmd = f"exec {sd.client_cfg}; {cmd}"
-        return t | {"map": m, "server": sd.id, "exec": None, "mode": None, "cmd": cmd}
     elif L.get("maps"):
         maps = L["maps"]
         if "{map}" in (t["exec"] or ""):  # per-map cfg, e.g. "cs2coach_peeks_{map}": maps that have one
@@ -90,7 +91,7 @@ def target(drill: dict, server: bool = True) -> dict:
             t["exec"] = t["exec"].replace("{map}", m)
     # Official maps load in the drill's mode (deathmatch), else casual: CS2 keeps the last
     # game_type/game_mode, so a lineup drill after deathmatch would otherwise be deathmatch.
-    mode = L.get("mode") or ("casual" if L.get("maps") else None)
+    mode = L.get("mode") or ("casual" if L.get("maps") and not t["id"] else None)
     if t["cmd"] and mode in GAME_MODES:
         gt, gm = GAME_MODES[mode]
         t["cmd"] = f"game_type {gt}; game_mode {gm}; {t['cmd']}"

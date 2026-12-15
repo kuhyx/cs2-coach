@@ -1,0 +1,115 @@
+"""The xhair, strafe and spray server drills: registered, their key cfgs, their self-tests,
+the server before the workshop, and strafe's console fallback scored from the input log."""
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from coach import launch, peekserver, serverdrills, spraydrill, strafedrill, xhairreplay
+from coach import practice as P
+from tests.test_xhairreplay import duel
+
+MODS = {"xhair": (xhairreplay, "XhairReplay", "xhair"), "strafe": (strafedrill, "StrafeDrill", "strafe"),
+        "spray": (spraydrill, "SprayDrill", "spray")}
+MATCHES = [{"map": "de_dust2", "lost_duels": [duel(), duel("Mid")]}]
+
+
+class RegisteredTest(unittest.TestCase):
+    def test_each_drill_is_a_server_drill_with_keys_and_a_selftest(self) -> None:
+        for drill, (mod, plugin, prefix) in MODS.items():
+            sd = serverdrills.get(drill)
+            assert sd is not None and sd.selftest is not None
+            self.assertEqual((sd.plugin, sd.client_cfg, sd.selftest.map), (plugin, mod.CLIENT_CFG, "de_dust2"))
+            cfg = mod.client_cfg()
+            self.assertIn(f'bind "F6" "css_{prefix}_again"', cfg)
+            self.assertIn(f'bind "F7" "css_{prefix}_next"', cfg)
+
+    def test_write_puts_the_key_cfg_next_to_the_spots(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            for mod, _, _ in MODS.values():
+                mod.write(MATCHES, Path(tmp))
+                self.assertEqual((Path(tmp) / f"{mod.CLIENT_CFG}.cfg").read_text(), mod.client_cfg())
+
+    def test_xhair_session_has_laps(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            xhairreplay.write(MATCHES, Path(tmp))
+            self.assertEqual(xhairreplay.session("de_dust2", Path(tmp), laps=1)["laps"], 1)
+            self.assertEqual(xhairreplay.session("de_dust2", Path(tmp))["laps"], 0)
+
+
+class StageTest(unittest.TestCase):
+    def stage(self, mod, data: bool) -> tuple[dict, list[dict]]:
+        with tempfile.TemporaryDirectory() as src, tempfile.TemporaryDirectory() as tmp:
+            if data:
+                mod.write(MATCHES, Path(src))
+            real = mod.spot_file
+            with mock.patch.object(mod, "spot_file", lambda mp, folder=Path(src): real(mp, folder)), \
+                    mock.patch.object(xhairreplay.setups, "load_matches", return_value=MATCHES):
+                opts = mod.test_stage(Path(tmp), 1)
+                staged = json.loads(real("de_dust2", opts["folder"]).read_text())
+                body = mod.session("de_dust2", **opts)
+            return opts | {"body": body}, staged
+
+    def test_stage_from_the_data_file_or_the_matches(self) -> None:
+        for mod, _, _ in MODS.values():
+            for data in (True, False):
+                opts, staged = self.stage(mod, data)
+                self.assertEqual(len(staged), 1)
+                self.assertEqual(opts["body"]["laps"], 1)
+        self.assertEqual(self.stage(spraydrill, True)[0]["body"]["per_spot"], 1)
+
+
+class ChecksTest(unittest.TestCase):
+    def test_checks_pass_on_good_reps_only(self) -> None:
+        good = {"xhair": [{"result": "won", "off_deg": 4.2, "hits": 2}],
+                "strafe": [{"result": "lost", "speed": 12.0, "moving": False}],
+                "spray": [{"result": "spray", "bullets": 10, "hits": 7, "hits_of_10": 7}]}
+        bad = {"xhair": [{"result": "timeout", "off_deg": None, "hits": 0}],
+               "strafe": [{"result": "timeout", "speed": None, "moving": None}],
+               "spray": [{"result": "burst", "bullets": 3, "hits": 3}]}
+        for drill, (mod, _, _) in MODS.items():
+            self.assertTrue(all(ok for _, ok in mod.test_checks(good[drill])), drill)
+            self.assertFalse(any(ok for _, ok in mod.test_checks(bad[drill])), drill)
+
+
+class LaunchTest(unittest.TestCase):
+    DRILL = {"id": "xhair", "launch": {"workshop": [{"id": 1, "map": "aim_botz"}], "exec": "coachlog",
+                                       "maps": ["de_dust2"], "server": True}}
+
+    def target(self, usable: bool) -> dict:
+        with mock.patch.object(launch, "_sessions_of", return_value=[]), \
+                mock.patch.dict(serverdrills.DRILLS, {"xhair": serverdrills.DRILLS["xhair"].__class__(
+                    **{**serverdrills.DRILLS["xhair"].__dict__, "maps": lambda ms: ms})}), \
+                mock.patch.object(peekserver, "usable", return_value=usable), \
+                mock.patch.object(peekserver, "connect_cmd", return_value="connect x"), \
+                mock.patch.object(launch, "cfg_ready", return_value=True), \
+                mock.patch.object(launch.cs2ctl, "workshop_state", return_value={"subscribed": True, "map": "aim_botz"}):
+            return launch.target(self.DRILL)
+
+    def test_server_first_then_the_workshop(self) -> None:
+        t = self.target(True)
+        self.assertEqual((t["server"], t["map"], t["cmd"]), ("xhair", "de_dust2", "exec cs2coach_xhair; connect x"))
+        t = self.target(False)
+        self.assertEqual((t.get("server"), t["map"], t["cmd"], t["exec"]),
+                         (None, "aim_botz", "map_workshop 1 aim_botz", "coachlog"))
+
+
+class StrafeFallbackTest(unittest.TestCase):
+    def test_console_strafe_scores_from_the_input_log(self) -> None:
+        d = {"id": "strafe", "score": "log", "console_score": "input", "metric": "moving_pct", "minutes": 10}
+        a = {"drill": "strafe", "started": 1000.0, "server": None}
+        seen: list[str] = []
+        with mock.patch.object(P, "_drill", return_value=d), mock.patch.object(P, "_samples", return_value=[]), \
+                mock.patch.object(P, "_input_logs", return_value=[]), \
+                mock.patch.object(P, "_score", lambda dd, *a: seen.append(dd["score"]) or 12.0), \
+                mock.patch.object(P.gamelog, "score") as g, mock.patch.object(P.cs2ctl, "cs2_running", return_value=False):
+            ev = P.evidence(a, now=2000.0)
+        self.assertEqual((ev["score"], seen, ev["ask_score"]), (12.0, ["input"], False))
+        g.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

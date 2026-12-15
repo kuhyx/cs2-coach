@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from coach import cs2ctl
+from coach import cs2ctl, peekserver
 from coach import gui_data as G
 from coach import ledger as L
 from coach import practice as P
@@ -44,6 +44,8 @@ class PracticeTest(unittest.TestCase):
             mock.patch.object(P, "_launch", lambda t: "netcon"),
             mock.patch.object(cs2ctl, "workshop_state",
                               lambda wid: {"id": wid, "subscribed": True, "map": MAPS.get(wid, "map")}),
+            # no local server here (its drills: test_practice_peeks), whatever data/ holds
+            mock.patch.object(peekserver, "usable", return_value=False),
         ]
         for p in patches:
             p.start()

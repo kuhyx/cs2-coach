@@ -12,7 +12,6 @@
 // The parts every drill shares (session, ready file, result lines, test bots, HUD) are
 // plugins/DrillCore (the _d object); this file is the peek drill itself.
 // F6 (css_peek_again) restarts the current rep, F7 (css_peek_next) skips the spot.
-using System.Numerics;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Commands;
@@ -113,15 +112,10 @@ public sealed partial class PeekReplay : BasePlugin
 
     void Place(CCSPlayerController me, CCSPlayerController bot, Spot s)
     {
-        Equip(me, s.Me);
-        Equip(bot, s.Killer);
-        var p = me.PlayerPawn.Value;
-        if (p != null && s.Me.Pos is { Length: 3 } pos)
-        {
-            var ang = s.Me.Ang is { Length: 2 } a ? new Vector3(a[0], a[1], 0) : Vector3.Zero;
-            p.Teleport(new Vector3(pos[0], pos[1], pos[2]), ang, Vector3.Zero);
-        }
-        MoveBot(bot, Path16.At(s.Frames, s.Start));
+        Game.Equip(me, s.Me);
+        Game.Equip(bot, s.Killer);
+        Game.Place(me, s.Me);
+        Game.Move(bot, Path16.At(s.Frames, s.Start));
         _repStart = Server.CurrentTime;
         _seenSince = _engageAt = null;
         _engageReason = null;
@@ -130,34 +124,6 @@ public sealed partial class PeekReplay : BasePlugin
         _d.Started ??= DrillKit.Now();
         _phase = Phase.Replay;
         AddTimer(0.1f, () => { if (me.IsValid) me.ExecuteClientCommandFromServer($"use {s.Me.Weapon}"); });
-    }
-
-    static void Equip(CCSPlayerController c, Side s)
-    {
-        c.RemoveWeapons();
-        c.GiveNamedItem("weapon_knife");
-        c.GiveNamedItem(s.Weapon);
-        var pawn = c.PlayerPawn.Value;
-        if (pawn == null) return;
-        pawn.Health = s.Health > 0 ? s.Health : 100;
-        Utilities.SetStateChanged(pawn, "CBaseEntity", "m_iHealth");
-        pawn.ArmorValue = s.Armor;
-        Utilities.SetStateChanged(pawn, "CCSPlayerPawn", "m_ArmorValue");
-        if (pawn.ItemServices != null)
-        {
-            new CCSPlayer_ItemServices(pawn.ItemServices.Handle).HasHelmet = s.Helmet;
-            Utilities.SetStateChanged(pawn, "CBasePlayerPawn", "m_pItemServices");
-        }
-    }
-
-    static void MoveBot(CCSPlayerController bot, Pose q)
-    {
-        var pawn = bot.PlayerPawn.Value;
-        if (pawn == null) return;
-        pawn.Teleport(new Vector3(q.X, q.Y, q.Z), new Vector3(q.Pitch, q.Yaw, 0), new Vector3(q.Vx, q.Vy, q.Vz));
-        pawn.EyeAngles.X = q.Pitch;
-        pawn.EyeAngles.Y = q.Yaw;
-        Utilities.SetStateChanged(pawn, "CCSPlayerPawn", "m_angEyeAngles");
     }
 
     void OnTick()
@@ -176,7 +142,7 @@ public sealed partial class PeekReplay : BasePlugin
         if (me == null || bot == null) return;
         if (t >= s.EngageT - BotLeadS) { Engage("his shot"); return; }
         if (_engageAt is { } at && now >= at) { Engage("heard you"); return; }
-        if (SeesMe(me, bot))
+        if (Game.Spotted(me, bot))
         {
             _seenSince ??= now;
             if (now - _seenSince >= s.ReactS) { Engage("saw you"); return; }
@@ -185,18 +151,8 @@ public sealed partial class PeekReplay : BasePlugin
         {
             _seenSince = null;
         }
-        if (_d.Test && s.MeFrames.Count > 1) MoveBot(me, Path16.At(s.MeFrames, t));
-        MoveBot(bot, Path16.At(s.Frames, t));
-    }
-
-    /// <summary>The game's own spotting (radar): my pawn is spotted by the bot's slot.</summary>
-    static bool SeesMe(CCSPlayerController me, CCSPlayerController bot)
-    {
-        var pawn = me.PlayerPawn.Value;
-        if (pawn == null) return false;
-        var mask = pawn.EntitySpottedState.SpottedByMask;
-        var slot = bot.Slot;
-        return slot is >= 0 and < 64 && (mask[slot / 32] & (1u << (slot % 32))) != 0;
+        if (_d.Test && s.MeFrames.Count > 1) Game.Move(me, Path16.At(s.MeFrames, t));
+        Game.Move(bot, Path16.At(s.Frames, t));
     }
 
     void Engage(string why)

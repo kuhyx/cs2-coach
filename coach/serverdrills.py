@@ -6,7 +6,8 @@ results. They talk through files in the server's game/csgo/<plugin lowercased>/:
 
     session.json   written here before the server starts:
                    {"id", "map", "minutes"} | drill.session(map, **opts) | {"test": true}
-    ready.json     the plugin, once the map is up: {"session", "map", "t"}
+    ready.json     the plugin, once the map is up: {"session", "map", "t", "joined"}
+                   ("joined" turns true when a player is in)
     results.jsonl  the plugin: a line per rep {"t", "session", "map", ...} and a last line
                    {"t", "session", "map", "event": "complete" | "timeup", ...}
 
@@ -24,7 +25,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from coach import peekreplay
+from coach import peekreplay, spraydrill, strafedrill, xhairreplay
 
 
 @dataclass(frozen=True)
@@ -53,6 +54,21 @@ DRILLS: dict[str, ServerDrill] = {
         client_cfg=peekreplay.CLIENT_CFG,
         selftest=SelfTest(peekreplay.TEST_MAP, peekreplay.test_stage, peekreplay.test_checks,
                           ("spot", "label", "result", "head_first", "engage", "secs", "event", "cleared"))),
+    "xhair": ServerDrill(
+        "xhair", "XhairReplay", xhairreplay.maps, xhairreplay.session, xhairreplay.score,
+        client_cfg=xhairreplay.CLIENT_CFG,
+        selftest=SelfTest(xhairreplay.TEST_MAP, xhairreplay.test_stage, xhairreplay.test_checks,
+                          ("spot", "label", "result", "off_deg", "match_deg", "hits", "head_hits", "event"))),
+    "strafe": ServerDrill(
+        "strafe", "StrafeDrill", strafedrill.maps, strafedrill.session, strafedrill.score,
+        client_cfg=strafedrill.CLIENT_CFG,
+        selftest=SelfTest(strafedrill.TEST_MAP, strafedrill.test_stage, strafedrill.test_checks,
+                          ("spot", "label", "result", "speed", "limit", "moving", "event"))),
+    "spray": ServerDrill(
+        "spray", "SprayDrill", spraydrill.maps, spraydrill.session, spraydrill.score,
+        client_cfg=spraydrill.CLIENT_CFG,
+        selftest=SelfTest(spraydrill.TEST_MAP, spraydrill.test_stage, spraydrill.test_checks,
+                          ("spot", "label", "result", "bullets", "hits", "hits_of_10", "event"))),
 }
 
 
@@ -74,7 +90,11 @@ def folder(drill: str) -> Path:
 def write_session(drill: str, mp: str, sid: str, minutes: float, dest: Path | None = None, test: bool = False,
                   **opts: object) -> Path:
     """The plugin's session.json for map `mp`; `opts` go to the drill's session(). `test`:
-    the headless self-test (tools/peekserver/e2e.py), a bot plays me."""
+    the headless self-test (tools/peekserver/e2e.py), a bot plays me. Every drill plugin
+    is loaded, so the other drills' sessions go: one drill plays at a time."""
+    if dest is None:
+        for other in DRILLS.keys() - {drill}:
+            (folder(other) / "session.json").unlink(missing_ok=True)
     dest = dest or folder(drill)
     dest.mkdir(parents=True, exist_ok=True)
     body = {"id": sid, "map": mp, "minutes": minutes} | DRILLS[drill].session(mp, **opts) \

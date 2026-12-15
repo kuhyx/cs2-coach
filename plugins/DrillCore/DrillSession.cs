@@ -35,8 +35,8 @@ public static class DrillKit
     /// A drill adds its own (bots, weapons) after these.</summary>
     public static readonly string[] ServerCommands =
     {
-        "sv_cheats 1", "sv_hibernate_when_empty 0", "mp_do_warmup_period 0", "mp_warmuptime 0", "mp_warmup_end",
-        "mp_freezetime 0", "mp_roundtime 60", "mp_roundtime_defuse 60", "mp_roundtime_hostage 60", "mp_timelimit 0",
+        "sv_cheats 1", "sv_hibernate_when_empty 0", "mp_freezetime 0", "mp_do_warmup_period 0", "mp_warmuptime 0",
+        "mp_warmup_end", "mp_roundtime 60", "mp_roundtime_defuse 60", "mp_roundtime_hostage 60", "mp_timelimit 0",
         "mp_ignore_round_win_conditions 1", "mp_respawn_on_death_ct 0", "mp_respawn_on_death_t 0",
         "mp_autoteambalance 0", "mp_limitteams 0", "mp_autokick 0", "mp_humanteam CT", "mp_force_pick_time 1",
         "mp_death_drop_gun 0", "mp_death_drop_grenade 0", "mp_buytime 0", "mp_buy_anywhere 0", "mp_free_armor 0",

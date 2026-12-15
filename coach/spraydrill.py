@@ -27,8 +27,11 @@ from pathlib import Path
 from coach import setups, strafedrill
 from coach.gamelog import SPRAY_BULLETS, SPRAY_MIN_BULLETS, SPRAY_MIN_COUNT
 from coach.paths import ROOT
+from coach.peekreplay import keys_cfg
+from coach.xhairreplay import TEST_MAP, test_spots
 
 OUT = ROOT / "data" / "spray"
+CLIENT_CFG = "cs2coach_spray"
 SPRAYS_PER_SPOT = 3
 FALLBACK = "weapon_ak47"
 SPRAY_GUNS = {
@@ -65,7 +68,12 @@ def write(matches: list[dict] | None = None, out: Path = OUT) -> list[Path]:
         f = spot_file(mp, out)
         f.write_text(json.dumps(ss, separators=(",", ":")))
         written.append(f)
+    (out / f"{CLIENT_CFG}.cfg").write_text(client_cfg())
     return written
+
+
+def client_cfg() -> str:
+    return keys_cfg("spray", "spraydrill", "spray", "back on the spot")
 
 
 def maps(candidates: list[str], folder: Path = OUT) -> list[str]:
@@ -96,6 +104,23 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "per_gun": {g: statistics.median(v) for g, v in by_gun.items()}, "per_spray": per[-20:],
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
     }
+
+
+# ---- the headless self-test (coach.serverdrills.SelfTest, tools/peekserver/e2e.py)
+
+def test_stage(tmp: Path, n: int) -> dict:
+    """The `n` nearest spots of TEST_MAP (a bot sprays close up) into tmp/spray/; one spray a
+    spot, one lap, so the session completes."""
+    ss = sorted(test_spots(spot_file(TEST_MAP), spots), key=lambda s: s["dist"])[:n]
+    (tmp / "spray").mkdir(exist_ok=True)
+    spot_file(TEST_MAP, tmp / "spray").write_text(json.dumps(ss))
+    return {"folder": tmp / "spray", "laps": 1, "per_spot": 1}
+
+
+def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
+    full = [r for r in reps if r.get("bullets", 0) >= SPRAY_MIN_BULLETS]
+    return [("a full spray was counted, bullet by bullet", bool(full)),
+            ("its hits on the head or torso were counted", any(r.get("hits", 0) > 0 for r in full))]
 
 
 def main() -> None:

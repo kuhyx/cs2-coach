@@ -27,10 +27,11 @@ from pathlib import Path
 from coach import setups
 from coach.analyze import MAX_SPEED, MOVING_FRACTION
 from coach.paths import ROOT
-from coach.peekreplay import _side, pretty, reaction
-from coach.xhairreplay import _at, aim, median
+from coach.peekreplay import RIFLES, _side, keys_cfg, pretty, reaction
+from coach.xhairreplay import TEST_MAP, _at, aim, median, test_spots
 
 OUT = ROOT / "data" / "strafe"
+CLIENT_CFG = "cs2coach_strafe"
 MIN_REPS = 10        # reps with a shot before moving_pct counts (unless the session ended)
 
 
@@ -86,7 +87,12 @@ def write(matches: list[dict] | None = None, out: Path = OUT) -> list[Path]:
         f = spot_file(mp, out)
         f.write_text(json.dumps(ss, separators=(",", ":")))
         written.append(f)
+    (out / f"{CLIENT_CFG}.cfg").write_text(client_cfg())
     return written
+
+
+def client_cfg() -> str:
+    return keys_cfg("counter-strafe", "strafedrill", "strafe", "this rep again")
 
 
 def maps(candidates: list[str], folder: Path = OUT) -> list[str]:
@@ -119,6 +125,21 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "react_s": median([r["react_s"] for r in reps if isinstance(r.get("react_s"), (int, float))]),
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
     }
+
+
+# ---- the headless self-test (coach.serverdrills.SelfTest, tools/peekserver/e2e.py)
+
+def test_stage(tmp: Path, n: int) -> dict:
+    """`n` near spots of TEST_MAP with a rifle into tmp/strafe/; one lap so the session completes."""
+    ss = sorted(test_spots(spot_file(TEST_MAP), spots), key=lambda s: (s["me"]["weapon"] not in RIFLES, s["dist"]))[:n]
+    (tmp / "strafe").mkdir(exist_ok=True)
+    spot_file(TEST_MAP, tmp / "strafe").write_text(json.dumps(ss))
+    return {"folder": tmp / "strafe", "laps": 1}
+
+
+def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
+    return [("a speed was read at a first shot", any(isinstance(r.get("speed"), (int, float)) for r in reps)),
+            ("the first shot was told moving or stopped", any(r.get("moving") is not None for r in reps))]
 
 
 def main() -> None:

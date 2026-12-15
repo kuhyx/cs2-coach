@@ -72,8 +72,8 @@
   {
    "id": "strafe",
    "name": "Counter-strafe taps",
-   "how": "A-D peek, counter-strafe, one tap, repeat",
-   "where": "Aim Botz + exec warmup",
+   "how": "On our server, at your own duel spots: strafe A-D, the killer appears, counter-strafe and shoot. The plugin reads your speed at the first shot. F6 = again, F7 = next spot",
+   "where": "Local CS2 server with the StrafeDrill plugin; without it, Aim Botz + exec warmup",
    "minutes": 10,
    "daily": true,
    "gate": "Moving first shots <= 10 %",
@@ -87,17 +87,28 @@
       "map": "aim_botz"
      }
     ],
-    "exec": "warmup"
+    "exec": "warmup",
+    "maps": [
+     "de_mirage",
+     "de_dust2",
+     "de_inferno",
+     "de_ancient",
+     "de_anubis",
+     "de_nuke",
+     "de_cache"
+    ],
+    "server": true
    },
-   "score": "input",
+   "score": "log",
    "min_shots": 30,
-   "min_first_shots": 30
+   "min_first_shots": 30,
+   "console_score": "input"
   },
   {
    "id": "xhair",
    "name": "Crosshair height prefire",
-   "how": "Walk prefire routes, keep the crosshair at head height",
-   "where": "Yprac prefire: Mirage, Dust II, Inferno",
+   "how": "On our server, where you lost duels: you start 1.5 s before the killer shot; he stands where he stood. The plugin measures how far your crosshair is off his head when you first see him. F6 = again, F7 = next spot",
+   "where": "Local CS2 server with the XhairReplay plugin; without it, Yprac prefire: Mirage, Dust II, Inferno",
    "minutes": 15,
    "daily": true,
    "gate": "A run (5+ kills) with every hit on the head",
@@ -116,7 +127,17 @@
       "id": 3289507717
      }
     ],
-    "exec": "coachlog"
+    "exec": "coachlog",
+    "maps": [
+     "de_mirage",
+     "de_dust2",
+     "de_inferno",
+     "de_ancient",
+     "de_anubis",
+     "de_nuke",
+     "de_cache"
+    ],
+    "server": true
    },
    "score": "log",
    "min_shots": 30
@@ -124,8 +145,8 @@
   {
    "id": "spray",
    "name": "Spray control AK/M4",
-   "how": "Hold for the first 10 bullets into a bot's chest, release, wait 2 s, repeat",
-   "where": "Aim Botz + exec spray (bots stand still and barely take damage)",
+   "how": "On our server, at your own duel distances with your guns: spray 10 bullets into a still bot. The plugin counts every bullet on the head or torso. F6 = back on the spot, F7 = next spot",
+   "where": "Local CS2 server with the SprayDrill plugin; without it, Aim Botz + exec spray",
    "minutes": 10,
    "daily": false,
    "gate": "8/10 bullets in the torso",
@@ -139,7 +160,17 @@
       "map": "aim_botz"
      }
     ],
-    "exec": "spray"
+    "exec": "spray",
+    "maps": [
+     "de_mirage",
+     "de_dust2",
+     "de_inferno",
+     "de_ancient",
+     "de_anubis",
+     "de_nuke",
+     "de_cache"
+    ],
+    "server": true
    },
    "score": "log",
    "min_shots": 30

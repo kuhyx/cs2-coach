@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Built by tools/peekserver/install.sh against the CounterStrikeSharp it installed
+       (-p:CssVersion=...). Output: StrafeDrill.dll into the server's plugins/StrafeDrill/. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <CssVersion Condition="'$(CssVersion)' == ''">1.0.381</CssVersion>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The part every drill plugin shares (session, ready file, result lines, test bots, HUD). -->
+    <Compile Include="../DrillCore/*.cs" Link="DrillCore/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="CounterStrikeSharp.API" Version="$(CssVersion)">
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </PackageReference>
+  </ItemGroup>
+</Project>

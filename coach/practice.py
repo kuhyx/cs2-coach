@@ -219,6 +219,8 @@ def evidence(a: dict, now: float | None = None) -> dict:
     ev["ok_shots"] = shots >= ev["need_shots"]
     ev["verified"] = ev["seen_map"] and ev["ok_time"] and ev["ok_shots"]
     kind = d.get("score", "self")
+    if not a.get("server"):  # a server drill on its console fallback may score another way
+        kind = d.get("console_score", kind)
     if kind == "log" and a.get("server"):  # a server drill: its plugin's result lines
         serverdrills.evidence(a["drill"], ev, a["server"], wins, d["metric"])
     elif kind == "log":
@@ -226,7 +228,7 @@ def evidence(a: dict, now: float | None = None) -> dict:
         ev["score"], ev["log_lines"], ev["log"] = g.score, g.lines, g.detail
         ev["ask_score"] = g.lines == 0  # logging never came on: type it, marked "typed"
     else:
-        ev["score"] = _score(d, logs, wins, on_map_s, kills)
+        ev["score"] = _score(d | {"score": kind}, logs, wins, on_map_s, kills)
         ev["ask_score"] = kind == "self"
     return ev
 

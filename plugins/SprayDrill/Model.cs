@@ -1,0 +1,69 @@
+// The spray drill without the game: session file, spot rotation, HUD text.
+using System.Text.Json.Serialization;
+using DrillCore;
+
+namespace SprayDrill;
+
+/// <summary>One duel spot (written by coach.spraydrill).</summary>
+public sealed class Spot
+{
+    [JsonPropertyName("label")] public string Label { get; set; } = "";
+    /// <summary>Me: where I stood at contact, facing him.</summary>
+    [JsonPropertyName("me")] public Side Me { get; set; } = new();
+    /// <summary>The killer: where he stood at contact.</summary>
+    [JsonPropertyName("killer")] public Side Killer { get; set; } = new();
+    [JsonPropertyName("dist")] public float Dist { get; set; }
+    /// <summary>The gun I spray with here (weapon_ classname).</summary>
+    [JsonPropertyName("weapon")] public string Weapon { get; set; } = "weapon_ak47";
+}
+
+public sealed class Session : DrillSession
+{
+    [JsonPropertyName("spots")] public List<Spot> Spots { get; set; } = new();
+    [JsonPropertyName("laps")] public int Laps { get; set; }
+    [JsonPropertyName("per_spot")] public int PerSpot { get; set; } = 3;
+    /// <summary>Bullets of a spray that count (the first ones).</summary>
+    [JsonPropertyName("bullets")] public int Bullets { get; set; } = 10;
+    /// <summary>A spray this long or longer is scored; shorter is a burst.</summary>
+    [JsonPropertyName("min_bullets")] public int MinBullets { get; set; } = 8;
+}
+
+/// <summary>Full sprays per spot and over the session; which spot comes next.</summary>
+public sealed class Tally
+{
+    readonly int _spots, _perSpot;
+    readonly List<int> _scores = new();
+    int _here;
+    public int Current { get; private set; }
+    public int Sprays => _scores.Count;
+
+    public Tally(int spots, int perSpot)
+    {
+        _spots = Math.Max(1, spots);
+        _perSpot = Math.Max(1, perSpot);
+    }
+
+    /// <summary>One full spray scored. True when the spot is done and the next one is up.</summary>
+    public bool Record(int of10)
+    {
+        _scores.Add(of10);
+        if (++_here < _perSpot) return false;
+        Skip();
+        return true;
+    }
+
+    public void Skip()
+    {
+        _here = 0;
+        Current = (Current + 1) % _spots;
+    }
+
+    public bool Done(int laps) => laps > 0 && Sprays >= laps * _spots * _perSpot;
+
+    public double? Median => _scores.Count == 0 ? null : _scores.OrderBy(x => x).ElementAt(_scores.Count / 2);
+
+    public string Line(Spot s) => $"Spot {Current + 1}/{_spots}: {s.Label}  ({s.Dist:0} units, {s.Weapon[7..]})  spray {_here + 1}/{_perSpot}";
+
+    public string Footer(double secondsLeft) =>
+        $"median {(Median is { } m ? $"{m:0}/10" : "-")} over {Sprays} sprays · {DrillKit.Clock(secondsLeft)} left";
+}

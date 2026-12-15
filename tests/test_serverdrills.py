@@ -29,8 +29,13 @@ class RegistryTest(unittest.TestCase):
             src = Path(tmp) / "peeks"
             src.mkdir()
             peekreplay.replay_file("de_nuke", src).write_text('[{"label": "x"}]')
-            with mock.patch.object(serverdrills, "server_home", return_value=Path(tmp) / "home"):
+            home = Path(tmp) / "home"
+            stale = home / "cs2-server/game/csgo/xhairreplay/session.json"  # another drill's last session
+            stale.parent.mkdir(parents=True)
+            stale.write_text("{}")
+            with mock.patch.object(serverdrills, "server_home", return_value=home):
                 f = serverdrills.write_session("peeks", "de_nuke", "s2", 3, test=True, folder=src, wins_needed=1)
+            self.assertFalse(stale.exists())  # one drill plays at a time
             self.assertEqual(f, Path(tmp) / "home/cs2-server/game/csgo/peekreplay/session.json")
             self.assertEqual(json.loads(f.read_text()), {"id": "s2", "map": "de_nuke", "minutes": 3, "wins_needed": 1,
                                                          "spots": [{"label": "x"}], "test": True})

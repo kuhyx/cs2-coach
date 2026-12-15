@@ -27,7 +27,7 @@ public sealed partial class Drill<TSession>
         if (me == null) return;
         if (Session == null)
         {
-            me.PrintToCenter(NoSession);
+            if (!Elsewhere) me.PrintToCenter(NoSession);
             return;
         }
         var body = HudBody();
