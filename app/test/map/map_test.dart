@@ -183,7 +183,7 @@ void main() {
     final coach = FakeCoach();
     final store = CoachStore(coach.api);
     await tester.pumpWidget(
-      _app(MatchMap(store: store, id: 'm1', map: 'de_nuke', initialRound: 1)),
+      _app(MatchMap(store: store, id: 'm1', map: 'de_nuke', round: 2)),
     );
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     await tester.pumpAndSettle();

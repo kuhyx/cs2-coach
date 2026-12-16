@@ -1,6 +1,7 @@
 /// Loads a match's replay, radar transform and images, then plays it.
 library;
 
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:cs2_coach/data/overview.dart';
@@ -12,14 +13,14 @@ import 'package:material_ui/material_ui.dart';
 
 typedef _Loaded = (Replay, Overview?, Uint8List?, Uint8List?);
 
-/// Match [id]'s top-down replay, from round index [initialRound].
+/// Match [id]'s top-down replay, from round number [round].
 class MatchMap extends StatefulWidget {
   /// A map view of match [id] on [map].
   const new({
     required this.store,
     required this.id,
     required this.map,
-    this.initialRound = 0,
+    this.round = 1,
     super.key,
   });
 
@@ -32,8 +33,8 @@ class MatchMap extends StatefulWidget {
   /// Its map, such as de_mirage.
   final String map;
 
-  /// The round index to show first.
-  final int initialRound;
+  /// The round to show first (its number; the first when none has it).
+  final int round;
 
   @override
   State<MatchMap> createState() => _MatchMapState();
@@ -100,7 +101,11 @@ class _MatchMapState extends State<MatchMap> {
         overview: overview,
         image: image,
         lowerImage: lower,
-        initialRound: widget.initialRound,
+        key: ValueKey(widget.round),
+        initialRound: math.max(
+          0,
+          replay.rounds.indexWhere((r) => r.number == widget.round),
+        ),
       );
     },
   );
