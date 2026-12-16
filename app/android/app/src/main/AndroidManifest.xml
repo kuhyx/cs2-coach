@@ -1,6 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The coach's API on the PC (coach.gui): release manifests only get
+         INTERNET when it is declared here. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="cs2_coach"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:label="CS2 Coach"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

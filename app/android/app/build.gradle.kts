@@ -1,12 +1,45 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Release signing key, kept out of the repo. CI writes key.properties from
+// repository secrets; locally the file is absent and the build falls back to
+// the debug key so `flutter run --release` still works. Every release APK is
+// signed with the one shared key, so updates install over each other instead
+// of forcing an uninstall.
+val keystoreProperties = Properties().apply {
+    val f = rootProject.file("key.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+
+// One `-Ptarget-platform` (build_apk.sh, the phone deploy) means one device ABI.
+// Flutter's plugin packs all three ABIs (armeabi-v7a, arm64-v8a, x86_64), and
+// the plugins' prebuilt .so files for each, so every ABI's libs were merged,
+// stripped and zipped for nothing: the 67 MB emulator APK carried arm64 libs.
+// Keep only the requested ABI. Without the property (CI's all-ABI build)
+// Flutter's default list stays as it is.
+val singleAbi: String? = providers.gradleProperty("target-platform").orNull
+    ?.takeIf { !it.contains(',') }
+    ?.let {
+        mapOf(
+            "android-arm" to "armeabi-v7a",
+            "android-arm64" to "arm64-v8a",
+            "android-x64" to "x86_64",
+        )[it]
+    }
+
 android {
-    namespace = "dev.kuhy.cs2_coach"
-    compileSdk = flutter.compileSdkVersion
+    namespace = "com.kuhy.cs2_coach"
+    // Pinned above `flutter.compileSdkVersion` (36 on Flutter 3.47.2):
+    // kuhy's apps share one build setup (dufs-cloud): its
+    // v0.3.1, publishes AAR metadata demanding API 37 or later. That in
+    // turn needs AGP > 9.1.0, which needs Gradle >= 9.5.0 -- see
+    // settings.gradle.kts and gradle-wrapper.properties.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -15,25 +48,45 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "dev.kuhy.cs2_coach"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        applicationId = "com.kuhy.cs2_coach"
+        // Android 10+ (the WireGuard autotunnel phone).
+        minSdk = 29
         targetSdk = flutter.targetSdkVersion
-        // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
-        // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
-        // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
-        // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        singleAbi?.let { abi ->
+            ndk {
+                abiFilters.clear()
+                abiFilters.add(abi)
+            }
+        }
+    }
+
+    signingConfigs {
+        if (keystoreProperties.getProperty("storeFile") != null) {
+            create("release") {
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
+    // lintVital re-analyses every plugin module on each release build (about
+    // 28 s of CPU, measured with --profile), which pushed local release builds
+    // past the 60 s build-slot budget (scripts/build_apk.sh). CI (CI=true on
+    // GitHub's runners) keeps it as the release lint gate.
+    lint {
+        checkReleaseBuilds = System.getenv("CI") == "true"
     }
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Falls back to the debug key only when key.properties is absent
+            // (a fresh clone or a local run), so `flutter run --release` works.
+            signingConfig = signingConfigs.findByName("release")
+                ?: signingConfigs.getByName("debug")
         }
     }
 }
