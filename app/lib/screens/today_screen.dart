@@ -1,0 +1,259 @@
+/// Today: the running drill, today's drills, this week and the rating.
+library;
+
+import 'dart:math' as math;
+
+import 'package:cs2_coach/data/coach_api.dart';
+import 'package:cs2_coach/data/live.dart';
+import 'package:cs2_coach/data/logic.dart';
+import 'package:cs2_coach/data/state.dart';
+import 'package:cs2_coach/map/replay_view.dart';
+import 'package:cs2_coach/services/store.dart';
+import 'package:cs2_coach/ui/common.dart';
+import 'package:design_system/design_system.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// The first tab.
+class TodayScreen extends StatelessWidget {
+  /// Today from [store]'s state.
+  const new(this.store, {super.key});
+
+  /// The coach.
+  final CoachStore store;
+
+  @override
+  Widget build(BuildContext context) {
+    final st = store.state!;
+    final live = st.active;
+    return ListView(
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      children: [
+        if (live != null) LiveCard(store, live),
+        _drills(context, st),
+        _week(st),
+        _rating(context, st),
+      ],
+    );
+  }
+
+  Widget _drills(BuildContext context, CoachState st) {
+    final items = todayPlan(st.plan, st.sessions, st.today);
+    final total = items.fold(0, (n, i) => n + i.minutes);
+    final done = items.where((i) => i.done).length;
+    return Section(
+      "Today's drills",
+      trailing: Text('$done/${items.length} · $total′'),
+      children: [
+        for (final it in items)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(
+              it.done ? Icons.check_circle : Icons.radio_button_unchecked,
+              color: it.done ? AppPalette.success : null,
+            ),
+            title: Text(it.drill.name),
+            subtitle: Text(
+              [
+                if (it.focus) 'Focus: ${it.drill.gate}',
+                if (it.maintenance) 'Passed: warm-up',
+                it.drill.how,
+              ].join(' · '),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('${it.minutes}′'),
+                IconButton(
+                  key: ValueKey('start-${it.drill.id}'),
+                  tooltip: 'Start in CS2 on the PC',
+                  icon: const Icon(Icons.play_circle),
+                  onPressed: st.active != null
+                      ? null
+                      : () => runAction(
+                          context,
+                          () => store.act('start', {'drill': it.drill.id}),
+                          done: 'Starting ${it.drill.name} on the PC',
+                        ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _week(CoachState st) {
+    final c = cycleInfo(st.plan, st.today);
+    final week = c.week;
+    final minutes = {for (final d in st.plan.drills) d.id: d.minutes};
+    final done = st.sessions
+        .where((s) => s.date.compareTo(c.weekStart) >= 0)
+        .where((s) => s.date.compareTo(c.weekEnd) <= 0)
+        .fold(0, (n, s) => n + (minutes[s.drill] ?? 0));
+    final target = (week?.drillsH ?? 0) * 60;
+    return Section(
+      c.started ? (week?.name ?? 'This week') : 'Starts in ${c.daysToStart} d',
+      trailing: Text('Cycle ${c.cycle} · week ${c.cycleWeek + 1}'),
+      children: [
+        if (c.phase case final p?)
+          Text('Month ${c.month}: ${p.name} (${p.target}). ${p.goal}'),
+        const SizedBox(height: AppSpacing.sm),
+        Text('Drills ${fmt(done / 60)} / ${fmt(target / 60)} h'),
+        LinearProgressIndicator(
+          value: target == 0 ? 0 : math.min(1, done / target),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        if (week != null)
+          Text(
+            'Games ${fmt(week.gamesH)} h · review ${fmt(week.reviewH)} h · '
+            '${c.weekStart} – ${c.weekEnd}',
+          ),
+      ],
+    );
+  }
+
+  Widget _rating(BuildContext context, CoachState st) {
+    final last = st.ratings.isEmpty ? null : st.ratings.last.rating;
+    final expect = expectedRating(st.plan, st.today);
+    final goal = st.plan.milestones.isEmpty ? 0.0 : st.plan.milestones.last.$2;
+    return Section(
+      'Premier rating',
+      trailing: IconButton(
+        tooltip: 'Log rating',
+        icon: const Icon(Icons.add_chart),
+        onPressed: () async {
+          final v = await askNumber(
+            context,
+            title: 'Premier rating',
+            label: 'Rating',
+            initial: last,
+          );
+          if (v == null || !context.mounted) return;
+          await runAction(
+            context,
+            () => store.act('rating', {'rating': v, 'date': st.today}),
+            done: 'Saved',
+          );
+        },
+      ),
+      children: [
+        Text(
+          last == null ? '–' : fmt(last, 0),
+          style: Theme.of(context).textTheme.displaySmall,
+        ),
+        Text(
+          'Plan today ${fmt(expect, 0)} · goal ${fmt(goal, 0)}'
+          '${last == null ? '' : ' · ${last >= expect ? '+' : ''}'
+                    '${fmt(last - expect, 0)}'}',
+        ),
+      ],
+    );
+  }
+}
+
+/// The running drill: what the game confirmed, finish and abort.
+class LiveCard extends StatelessWidget {
+  /// The card of [live].
+  const new(this.store, this.live, {super.key});
+
+  /// The coach.
+  final CoachStore store;
+
+  /// The session.
+  final Live live;
+
+  @override
+  Widget build(BuildContext context) {
+    final drill = store.state!.plan.drill(live.drill);
+    final ev = live.evidence;
+    Widget check(String what, {required bool ok}) => Chip(
+      avatar: Icon(
+        ok ? Icons.check : Icons.close,
+        color: ok ? AppPalette.success : AppPalette.danger,
+      ),
+      label: Text(what),
+    );
+    return Section(
+      '${drill?.name ?? live.drill} · ${live.target}',
+      trailing: Text(clock(ev.elapsed.toDouble())),
+      children: [
+        Wrap(
+          spacing: AppSpacing.xs,
+          children: [
+            check('CS2', ok: ev.cs2),
+            check('Game link', ok: ev.gsi),
+            check('On the map', ok: ev.onMap),
+            check(ev.verified ? 'Verified' : 'Not verified', ok: ev.verified),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text('Active ${fmt(ev.activeMin)} / ${fmt(ev.needMin)} min'),
+        LinearProgressIndicator(
+          value: ev.needMin == 0 ? 1 : math.min(1, ev.activeMin / ev.needMin),
+          color: ev.okTime ? AppPalette.success : null,
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          'Shots ${ev.shots}/${ev.needShots} · kills ${ev.kills}'
+          '${ev.score == null ? '' : ' · score ${fmt(ev.score)}'}',
+        ),
+        if (live.stage == 'score')
+          const Text('Verified: type your result to log it.'),
+        const SizedBox(height: AppSpacing.sm),
+        Row(
+          children: [
+            FilledButton.icon(
+              onPressed: () => _finish(context, drill),
+              icon: const Icon(Icons.stop_circle),
+              label: const Text('Finish'),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            OutlinedButton(
+              onPressed: () => runAction(
+                context,
+                () => store.act('abort', {}),
+                done: 'Aborted',
+              ),
+              child: const Text('Abort'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Future<void> _finish(BuildContext context, Drill? drill) async {
+    final ev = live.evidence;
+    final typed =
+        (ev.askScore || drill?.score == 'self' || live.stage == 'score') &&
+        ev.verified;
+    if (!typed) {
+      try {
+        await store.act('finish', {});
+        if (context.mounted) showToast(context, 'Logged');
+        return;
+      } on CoachApiException catch (e) {
+        if (!context.mounted) return;
+        if (e.message != 'score') {
+          showError(context, describe(e));
+          return;
+        }
+      }
+    }
+    if (!context.mounted) return;
+    final v = await askNumber(
+      context,
+      title: drill?.name ?? live.drill,
+      label: 'Your result',
+      hint: drill?.gate,
+    );
+    if (v == null || !context.mounted) return;
+    await runAction(
+      context,
+      () => store.act('finish', {'value': v}),
+      done: 'Logged',
+    );
+  }
+}

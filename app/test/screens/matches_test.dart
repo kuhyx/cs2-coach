@@ -1,0 +1,67 @@
+import 'package:cs2_coach/map/replay_view.dart';
+import 'package:cs2_coach/screens/matches_screen.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../support/fake_coach.dart';
+import '../support/fixtures.dart';
+import '../support/harness.dart';
+
+void main() {
+  testWidgets('no matches yet; fetching asks the PC', (tester) async {
+    final coach = FakeCoach(state: stateJson(matches: []));
+    await pumpScreen(tester, coach, MatchesScreen.new);
+    expect(find.text('No matches yet'), findsOneWidget);
+    await tester.tap(find.text('Fetch new matches'));
+    await settle(tester);
+    expect(coach.posts.single.$1, 'ingest');
+  });
+
+  testWidgets('a match: its report, then a flagged round on the map', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(1200, 2400)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final json = stateJson();
+    final verdict =
+        (json['matches'] as List).first['verdict'] as Map<String, dynamic>;
+    (verdict['bad'] as List).add({'text': 'no drill'});
+    final coach = FakeCoach(state: json);
+    await pumpScreen(tester, coach, MatchesScreen.new);
+    expect(find.text('Mirage · 13-11-– · ADR 94'), findsOneWidget);
+    expect(find.text('MIR'), findsOneWidget);
+    await tester.tap(find.text('Mirage · 13-11-– · ADR 94'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mirage · 2026-12-15'), findsOneWidget);
+    expect(find.text('HS'), findsOneWidget);
+    expect(find.text('Drill: strafe'), findsOneWidget);
+    expect(find.text('no drill'), findsOneWidget);
+    expect(find.text('K/D 1.18'), findsOneWidget);
+    expect(find.text('Rounds 19'), findsOneWidget);
+    expect(find.text('35.3 (≤ 15)'), findsOneWidget);
+    expect(find.text('94.1 (≥ 80)'), findsOneWidget);
+    expect(find.text('Openings'), findsNothing);
+    expect(find.text('B × 3'), findsOneWidget);
+    await tester.tap(find.text('lost opening duel'));
+    await tester.pumpAndSettle();
+    final view = tester.widget<ReplayView>(find.byType(ReplayView));
+    expect(view.initialRound, 1);
+  });
+
+  testWidgets('a bare match report', (tester) async {
+    final coach = FakeCoach(
+      state: stateJson(
+        matches: [
+          {'_id': 'x', 'map': 'de_nuke'},
+        ],
+      ),
+    );
+    await pumpScreen(tester, coach, MatchesScreen.new);
+    await tester.tap(find.byType(ListTile));
+    await tester.pumpAndSettle();
+    expect(find.text('Rounds to look at'), findsNothing);
+    expect(find.text('Where you died'), findsNothing);
+  });
+}

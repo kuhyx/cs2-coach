@@ -1,0 +1,134 @@
+/// Small pieces every screen uses: running an action with feedback, asking
+/// for a number, a titled card.
+library;
+
+import 'package:cs2_coach/data/coach_api.dart';
+import 'package:design_system/design_system.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// The coach's error codes in words (web/src/views/live.ts's ERR).
+const errorText = {
+  'subscribe': 'Subscribe to the map in Steam, then start again',
+  'downloading': 'The map is still downloading',
+  'restart': 'CS2 would not close; the coach could not move it to the drill',
+  'busy': 'A drill is already running',
+  'unverified': 'Not verified yet: play the drill on its map first',
+  'noscore': 'Too few shots to measure',
+  'nocfg': 'No peek spots yet: download a Premier demo and scan it',
+  'none': 'No drill is running',
+  'app token': 'The coach refused the app token',
+};
+
+/// What [e] means for kuhy.
+String describe(CoachApiException e) =>
+    errorText[e.message] ??
+    (e.status == 0 ? e.message : 'That did not go through (${e.message})');
+
+/// Runs [call]; shows [done] when it worked, the reason when not.
+Future<bool> runAction(
+  BuildContext context,
+  Future<void> Function() call, {
+  String? done,
+}) async {
+  try {
+    await call();
+  } on CoachApiException catch (e) {
+    if (context.mounted) showError(context, describe(e));
+    return false;
+  }
+  if (done != null && context.mounted) showToast(context, done);
+  return true;
+}
+
+/// Asks for a number; null when cancelled.
+Future<double?> askNumber(
+  BuildContext context, {
+  required String title,
+  required String label,
+  String? hint,
+  double? initial,
+}) {
+  final field = TextEditingController(
+    text: initial == null ? '' : _fmt(initial),
+  );
+  return showDialog<double>(
+    context: context,
+    builder: (context) {
+      void save() => Navigator.pop(context, double.tryParse(field.text));
+      return AlertDialog(
+        title: Text(title),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (hint != null) Text(hint),
+            TextField(
+              key: const ValueKey('number'),
+              controller: field,
+              autofocus: true,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(labelText: label),
+              onSubmitted: (_) => save(),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(onPressed: save, child: const Text('Save')),
+        ],
+      );
+    },
+  );
+}
+
+String _fmt(double v) => v == v.roundToDouble() ? '${v.round()}' : '$v';
+
+/// [v] without a needless .0, with [digits] decimals at most.
+String fmt(double? v, [int digits = 1]) =>
+    v == null ? '–' : _fmt(double.parse(v.toStringAsFixed(digits)));
+
+/// A card with a [title], an optional [trailing] action and [children].
+class Section extends StatelessWidget {
+  /// A titled card.
+  const new(this.title, {required this.children, this.trailing, super.key});
+
+  /// The heading.
+  final String title;
+
+  /// Next to the heading.
+  final Widget? trailing;
+
+  /// The content.
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    margin: const EdgeInsets.all(AppSpacing.sm),
+    child: Padding(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              ?trailing,
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          ...children,
+        ],
+      ),
+    ),
+  );
+}

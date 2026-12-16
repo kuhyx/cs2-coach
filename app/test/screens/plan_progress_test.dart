@@ -1,0 +1,99 @@
+import 'package:cs2_coach/screens/plan_screen.dart';
+import 'package:cs2_coach/screens/progress_screen.dart';
+import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../support/fake_coach.dart';
+import '../support/fixtures.dart';
+import '../support/harness.dart';
+
+Map<String, dynamic> _match(int i, num adr) => {
+  '_id': 'm$i',
+  '_date': '2026-12-${(i + 1).toString().padLeft(2, '0')}',
+  'map': 'de_nuke',
+  'adr': adr,
+  'moving_first_shots_pct': 10,
+};
+
+void main() {
+  testWidgets('the plan shows phases, weeks, gates; the start moves', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1000, 3000);
+    addTearDown(tester.view.reset);
+    final coach = FakeCoach();
+    await pumpScreen(tester, coach, PlanScreen.new);
+    expect(find.text('Base · 9-11k'), findsOneWidget);
+    expect(find.textContaining('month 3: 11000'), findsOneWidget);
+    expect(find.text('Game week'), findsOneWidget);
+    expect(find.text('Gate: 2 in a row'), findsOneWidget);
+    expect(find.textContaining('passed 2026-12-16'), findsOneWidget);
+    expect(find.textContaining('last 30 · best 30'), findsOneWidget);
+    expect(find.byIcon(Icons.verified), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('start-date')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(coach.posts, isEmpty);
+
+    await tester.tap(find.byKey(const ValueKey('start-date')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('20'));
+    await tester.tap(find.text('OK'));
+    await settle(tester);
+    expect(lastPost(coach), [
+      'settings',
+      {'start_date': '2026-12-20'},
+    ]);
+  });
+
+  testWidgets('a plan without milestones', (tester) async {
+    final json = stateJson()..['plan'] = {'start_date': '2026-12-15'};
+    await pumpScreen(tester, FakeCoach(state: json), PlanScreen.new);
+    await tester.tap(find.byKey(const ValueKey('start-date')));
+    await tester.pumpAndSettle();
+    expect(find.text('The plan starts on'), findsOneWidget);
+  });
+
+  testWidgets('progress: rating, match metrics, drills', (tester) async {
+    tester.view.physicalSize = const Size(1000, 3000);
+    addTearDown(tester.view.reset);
+    final json = stateJson(
+      matches: [for (var i = 0; i < 12; i++) _match(i, i < 2 ? 60 : 90)],
+    );
+    await pumpScreen(tester, FakeCoach(state: json), ProgressScreen.new);
+    expect(find.byType(LineChart), findsNWidgets(3));
+    expect(find.textContaining('ADR: 90 (≥ 80) · before 60 ▲'), findsOne);
+    expect(find.textContaining('Moving first shots: 10 (≤ 15)'), findsOne);
+    expect(find.text('Drill dm'), findsOneWidget);
+    expect(find.text('gate ≥ 20'), findsOneWidget);
+    expect(find.text('gate ≤ 10'), findsOneWidget);
+  });
+
+  testWidgets('progress with no matches and zero targets', (tester) async {
+    final none = stateJson(matches: []);
+    await pumpScreen(tester, FakeCoach(state: none), ProgressScreen.new);
+    expect(find.text('No matches yet.'), findsOneWidget);
+  });
+
+  testWidgets('targets of 0 and values of 0 fill the bar', (tester) async {
+    final json = stateJson(
+      matches: [
+        {'_id': 'a', 'adr': 0, 'kd': 0},
+      ],
+    );
+    json['targets'] = {
+      'match': {
+        'adr': {'target': 0, 'higher': true, 'label': 'ADR'},
+        'kd': {'target': 1, 'higher': false, 'label': 'KD'},
+      },
+    };
+    await pumpScreen(tester, FakeCoach(state: json), ProgressScreen.new);
+    final bars = tester.widgetList<LinearProgressIndicator>(
+      find.byType(LinearProgressIndicator),
+    );
+    expect([for (final b in bars) b.value], [1.0, 1.0]);
+  });
+}

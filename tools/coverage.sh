@@ -6,6 +6,7 @@
 #   guard/: its own runner (xvfb), --cov-fail-under=100
 #   web/: vitest with v8 coverage thresholds at 100
 #   tools/matchfetch/: node --test, lib.mjs at 100 % lines, branches, functions
+#   app/: flutter test --coverage, every line of lib/ (tools/app_coverage.sh)
 set -euo pipefail
 REPO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
 cd "$REPO"
@@ -25,3 +26,6 @@ pnpm -C web test
 
 echo "== matchfetch Steam helper: tests + coverage"
 pnpm -C tools/matchfetch test
+
+echo "== app: tests + coverage"
+tools/app_coverage.sh
