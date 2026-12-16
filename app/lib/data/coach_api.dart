@@ -83,8 +83,8 @@ class CoachApi {
   /// An API over [client] (injected so tests can fake the server).
   new(this.config, {http.Client? client}) : _client = client ?? http.Client();
 
-  /// Where the coach is.
-  final CoachConfig config;
+  /// Where the coach is (changed when kuhy connects the app elsewhere).
+  CoachConfig config;
   final http.Client _client;
 
   /// GETs [path] and decodes its JSON object.

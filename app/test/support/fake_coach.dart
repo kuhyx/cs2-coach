@@ -42,8 +42,14 @@ class FakeCoach {
     client: MockClient(_handle),
   );
 
+  /// The token the coach wants; null takes any.
+  String? token;
+
   Future<http.Response> _handle(http.Request r) async {
     final path = r.url.path;
+    if (token != null && r.headers['X-CS2C-App'] != token) {
+      return http.Response('{"error":"token"}', 403);
+    }
     if (failing.contains(path)) return http.Response('{"error":"down"}', 500);
     if (r.method == 'POST') {
       final action = path.split('/').last;

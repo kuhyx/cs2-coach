@@ -2,6 +2,7 @@
 /// Reviews), a bottom bar on the phone and a rail on the desktop.
 library;
 
+import 'package:cs2_coach/screens/connect_dialog.dart';
 import 'package:cs2_coach/screens/matches_screen.dart';
 import 'package:cs2_coach/screens/plan_screen.dart';
 import 'package:cs2_coach/screens/progress_screen.dart';
@@ -92,6 +93,11 @@ class _HomeShellState extends State<HomeShell> {
                 ),
               ),
             IconButton(
+              tooltip: 'Coach connection',
+              icon: const Icon(Icons.settings_ethernet),
+              onPressed: () => connectCoach(context, _store),
+            ),
+            IconButton(
               tooltip: 'Refresh',
               icon: const Icon(Icons.refresh),
               onPressed: _store.refresh,
@@ -151,7 +157,29 @@ class _HomeShellState extends State<HomeShell> {
 
   void _select(int i) => setState(() => _tab = i);
 
-  Widget _loading() => _store.error == null
+  Widget _loading() => _store.needsToken
+      ? Column(
+          children: [
+            const Expanded(
+              child: EmptyState(
+                icon: Icons.key,
+                title: 'Connect to your coach',
+                message:
+                    'Type its address and the app token from the PC once; '
+                    'the phone keeps them.',
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: FilledButton(
+                key: const ValueKey('connect-start'),
+                onPressed: () => connectCoach(context, _store),
+                child: const Text('Connect'),
+              ),
+            ),
+          ],
+        )
+      : _store.error == null
       ? const Center(child: CircularProgressIndicator())
       : Column(
           children: [

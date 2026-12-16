@@ -8,6 +8,7 @@ import 'package:cs2_coach/screens/today_screen.dart';
 import 'package:cs2_coach/services/store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fake_coach.dart';
 import 'support/fake_player.dart';
@@ -84,7 +85,8 @@ void main() {
   });
 
   testWidgets('main boots the app', (tester) async {
-    app.main();
+    SharedPreferences.setMockInitialValues({});
+    await app.main();
     await tester.pump();
     expect(find.byType(CoachApp), findsOneWidget);
     await tester.pumpWidget(const SizedBox());

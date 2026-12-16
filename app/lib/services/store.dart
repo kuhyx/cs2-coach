@@ -9,6 +9,7 @@ import 'package:cs2_coach/data/json.dart';
 import 'package:cs2_coach/data/overview.dart';
 import 'package:cs2_coach/data/replay.dart';
 import 'package:cs2_coach/data/state.dart';
+import 'package:cs2_coach/services/connection.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Loads /api/app/state, polls it (every few seconds while a drill runs),
@@ -37,6 +38,12 @@ class CoachStore extends ChangeNotifier {
   /// Why the last load failed, null when it worked.
   String? error;
 
+  /// The last load's HTTP status when it failed (0: not reachable).
+  int? errorStatus;
+
+  /// Whether the coach wants a token the app lacks or has wrong.
+  bool get needsToken => api.config.token.isEmpty || errorStatus == 403;
+
   /// The coach's Steam token: ok, missing or expired; null when unknown.
   String? steamToken;
 
@@ -52,8 +59,10 @@ class CoachStore extends ChangeNotifier {
     try {
       state = CoachState.fromJson(await api.getJson('/api/app/state'));
       error = null;
+      errorStatus = null;
     } on CoachApiException catch (e) {
       error = '$e';
+      errorStatus = e.status;
     }
     try {
       steamToken = str(obj((await health())['steam'])['token']);
@@ -63,6 +72,16 @@ class CoachStore extends ChangeNotifier {
     if (_disposed) return;
     notifyListeners();
     _timer = Timer(state?.active == null ? idle : busy, refresh);
+  }
+
+  /// Points the app at [config], keeps it and loads from there.
+  Future<void> connect(CoachConfig config) async {
+    api.config = config;
+    _overviews.clear();
+    _replays.clear();
+    _images.clear();
+    await saveConfig(config);
+    await refresh();
   }
 
   /// The coach's health (/api/health): CS2, services, the Steam login.
