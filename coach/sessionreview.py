@@ -19,7 +19,7 @@ import sys
 import time
 from pathlib import Path
 
-from coach import history, inputs, peekserver, recording, video
+from coach import history, inputs, moments, peekserver, recording, video
 from coach.inputrec import INPUTS
 from coach.paths import ROOT, videos_dir
 
@@ -36,7 +36,8 @@ CLAUDE_S = 1200
 CHOICES = ("implement", "change", "skip")
 SHAPE = ('{"summary": str, "right": [str], "wrong": [str], "improve": [str], '
          '"drills": [{"drill": str, "why": str}], '
-         '"drill_changes": [{"drill": str, "title": str, "why": str, "change": str}]}')
+         '"drill_changes": [{"drill": str, "title": str, "why": str, "change": str}], '
+         + moments.SHAPE + '}')
 
 
 def sid(rec: dict) -> str:
@@ -66,18 +67,34 @@ def find_demo(rec: dict) -> Path | None:
     return hits[-1] if hits else None
 
 
-def frames(mkv: Path, out: Path, n: int = FRAMES) -> list[Path]:
-    """n frames spread over the video (ffmpeg), 960 px wide."""
-    out.mkdir(parents=True, exist_ok=True)
+def duration(mkv: Path) -> float | None:
+    """The video's length in seconds (ffprobe); None if unreadable."""
     try:
-        dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
-                                    str(mkv)], capture_output=True, text=True, timeout=60, check=False).stdout)
-        subprocess.run(["nice", "-n", "19", "ffmpeg", "-loglevel", "error", "-y", "-i", str(mkv), "-vf",
-                        f"fps={n}/{dur:.1f},scale=960:-1", "-frames:v", str(n), str(out / "f%02d.jpg")],
-                       capture_output=True, timeout=900, check=False)
+        return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                                     str(mkv)], capture_output=True, text=True, timeout=60, check=False).stdout)
     except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None
+
+
+def frames(mkv: Path, out: Path, n: int = FRAMES) -> list[dict]:
+    """n frames spread over the video, 960 px wide, each with its time:
+    [{"file", "t": seconds into the video}] (Claude's moments cite these t)."""
+    dur = duration(mkv)
+    if not dur:
         return []
-    return sorted(out.glob("f*.jpg"))
+    out.mkdir(parents=True, exist_ok=True)
+    shots = []
+    for k in range(n):
+        t, f = round((k + 0.5) * dur / n, 1), out / f"f{k + 1:02d}.jpg"
+        try:  # -ss before -i: a keyframe seek, no decoding of the whole video
+            subprocess.run(["nice", "-n", "19", "ffmpeg", "-loglevel", "error", "-y", "-ss", str(t), "-i", str(mkv),
+                            "-frames:v", "1", "-vf", "scale=960:-1", str(f)], capture_output=True, timeout=120,
+                           check=False)
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        if f.is_file():
+            shots.append({"file": str(f), "t": t})
+    return shots
 
 
 def demo_numbers(demo: Path | None) -> dict | None:
@@ -101,7 +118,7 @@ def _drill(drill: str) -> dict | None:
         return None
 
 
-def brief(rec: dict, shots: list[Path]) -> dict:
+def brief(rec: dict, shots: list[dict]) -> dict:
     """Everything Claude gets about the session."""
     logs = sorted(f for f in INPUTS.glob("*.csv.gz") if f.stat().st_mtime >= rec["started"] - 60) \
         if INPUTS.exists() else []
@@ -110,17 +127,18 @@ def brief(rec: dict, shots: list[Path]) -> dict:
     return {"session": rec, "drill": _drill(str(rec.get("drill"))),
             "first_shots": inputs.analyze_log_window(logs, [(rec["started"], rec["ended"])]),
             "demo": {"file": str(demo), "numbers": demo_numbers(demo)} if demo else None,
-            "frames": [str(f) for f in shots],
+            "frames": shots,
             "before": [{k: r.get(k) for k in ("date", "why", "minutes", "evidence")} for r in same[-5:]]}
 
 
 def prompt(b: dict) -> str:
     return ("You are kuhy's CS2 coach. Review the practice session below. The rows are the drill "
             "plugin's reps; first_shots is his key log (moving vs stopped first shots); frames are "
-            "stills of his screen video: Read them. You may read the repo (plugins/, coach/, drills/) "
+            "stills of his screen video (file, t): Read them. You may read the repo (plugins/, coach/, drills/) "
             "to see how the drill works. Say what he did right, what he did wrong, what to improve, "
             "which drills to do next, and concrete changes to the DRILLS themselves (rules, maps, "
-            "scoring, systems) that would train him better. Be specific, cite numbers. Answer with "
+            "scoring, systems) that would train him better. Be specific, cite numbers. "
+            + moments.ASK + " Answer with "
             f"ONE JSON object only, no prose around it, shaped: {SHAPE}\n\nSESSION:\n"
             + json.dumps(b, default=str))
 
@@ -153,11 +171,13 @@ def review(rec: dict) -> Path:
     mkv = find_video(rec)
     shots = frames(mkv, REVIEWS / i) if mkv else []
     r = ask(prompt(brief(rec, shots)))
+    dur = duration(mkv) if mkv else None
     if r is not None:  # each drill change gets an id his pick refers to
         r["drill_changes"] = [c | {"id": f"{i}-{n}"} for n, c in
                               enumerate(c for c in r.get("drill_changes") or [] if isinstance(c, dict))]
+        r["moments"] = moments.clean(r.get("moments"), dur) if mkv else []
     head = {"id": i, "drill": rec.get("drill"), "date": rec.get("date"), "started": rec.get("started"),
-            "video": str(mkv) if mkv else None, "demo": str(find_demo(rec) or "") or None, "made": time.time()}
+            "video": str(mkv) if mkv else None, "video_s": dur, "demo": str(find_demo(rec) or "") or None, "made": time.time()}
     return _write(i, head | ({"status": "done", "review": r} if r else {"status": "failed"}))
 
 

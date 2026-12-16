@@ -287,6 +287,24 @@ install_peekserver() {
     echo "updating in the background: journalctl --user -u $PEEK_UNIT -f"
 }
 
+# 9. Radar images for the app's map view, from the drill server's VPK (Valve's images stay out of
+# the repo): again only when the server's CS2 updated, in the background at idle priority.
+install_radar() {
+    step "Radar images (coach.radar)"
+    local share="$HOME/.local/share/cs2-coach"
+    local idx="$share/radar/overviews.json" vpk="$share/cs2-server/game/csgo/pak01_dir.vpk"
+    if [[ ! -f "$vpk" ]]; then
+        echo "no server VPK yet: after the peek server's install"
+    elif [[ -f "$idx" && ! "$vpk" -nt "$idx" ]]; then
+        echo "up to date"
+    elif ! systemctl --user is-active --quiet cs2-coach-radar.service; then
+        systemd-run --user --unit=cs2-coach-radar --collect --quiet --property=Nice=19 \
+            --property=CPUWeight=1 --property=IOWeight=1 --working-directory="$REPO" \
+            "$REPO/.venv/bin/python" -m coach.radar
+        echo "extracting in the background: journalctl --user -u cs2-coach-radar -f"
+    fi
+}
+
 main() {
     if [[ "${1:-}" == "--force" ]]; then
         rm -rf "$STAMPS"
@@ -300,6 +318,7 @@ main() {
     install_guard
     install_shield
     install_peekserver
+    install_radar
     step "Opening CS2 Coach"
     "$REPO/scripts/open_ui.sh"
 }

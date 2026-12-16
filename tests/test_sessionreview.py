@@ -46,16 +46,27 @@ def test_video_and_demo_found_by_their_time_stamps(env: Path) -> None:
 
 
 def test_frames_from_ffmpeg(env: Path) -> None:
+    seeks = []
+
     def run(cmd, **_):
         if cmd[0] == "ffprobe":
             return done("600.0\n")
-        (env / "f" / "f01.jpg").touch()
-        assert "fps=12/600.0,scale=960:-1" in cmd
+        t = cmd[cmd.index("-ss") + 1]
+        seeks.append(t)
+        if t == "125.0":
+            raise subprocess.TimeoutExpired(cmd, 1)
+        if t != "175.0":  # ffmpeg made no file
+            Path(cmd[-1]).touch()
         return done()
     with mock.patch.object(S.subprocess, "run", side_effect=run):
-        assert [f.name for f in S.frames(env / "v.mkv", env / "f")] == ["f01.jpg"]
+        shots = S.frames(env / "v.mkv", env / "f")
+    assert seeks[:3] == ["25.0", "75.0", "125.0"] and len(seeks) == 12
+    assert shots[:2] == [{"file": str(env / "f" / "f01.jpg"), "t": 25.0}, {"file": str(env / "f" / "f02.jpg"), "t": 75.0}]
+    assert len(shots) == 10
     with mock.patch.object(S.subprocess, "run", return_value=done("N/A")):
         assert S.frames(env / "v.mkv", env / "g") == []
+    with mock.patch.object(S.subprocess, "run", side_effect=OSError):
+        assert S.duration(env / "v.mkv") is None
 
 
 def test_demo_numbers(env: Path) -> None:
@@ -78,15 +89,15 @@ def test_brief_and_prompt(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     (env / "demos" / "cs2coach_spraydrill_20261215_200010.dem").touch()
     monkeypatch.setattr(S, "demo_numbers", lambda d: {"kills": 1})
     with mock.patch.object(S.inputs, "analyze_log_window", return_value={"moving_pct": 9}) as an:
-        b = S.brief(REC, [env / "f01.jpg"])
+        b = S.brief(REC, [{"file": str(env / "f01.jpg"), "t": 2.0}])
     assert an.call_args[0][1] == [(T0, T0 + 600)]
     assert (b["first_shots"], b["demo"]["numbers"], len(b["before"])) == ({"moving_pct": 9}, {"kills": 1}, 1)
-    assert b["frames"] == [str(env / "f01.jpg")]
+    assert b["frames"] == [{"file": str(env / "f01.jpg"), "t": 2.0}]
     monkeypatch.setattr(S, "INPUTS", env / "gone")
     monkeypatch.setattr(S, "DRILLS", Path(__file__).parents[1] / "drills" / "drills.json")
     b = S.brief(REC | {"started": T0 + 9000, "ended": T0 + 9600}, [])
     assert b["demo"] is None and b["drill"]["id"] == "spray"
-    assert "drill_changes" in S.prompt(b) and '"spray"' in S.prompt(b)
+    assert "drill_changes" in S.prompt(b) and '"spray"' in S.prompt(b) and '"moments"' in S.prompt(b)
 
 
 def test_ask_reads_the_json_in_claudes_answer() -> None:
@@ -106,12 +117,19 @@ def test_ask_reads_the_json_in_claudes_answer() -> None:
 def test_review_queue_choices(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(S, "brief", lambda rec, shots: {"shots": shots})
     monkeypatch.setattr(S, "find_video", lambda rec: env / "v.mkv")
-    monkeypatch.setattr(S, "frames", lambda mkv, out: [out / "f01.jpg"])
-    with mock.patch.object(S, "ask", return_value=json.loads(json.dumps(ANSWER))):
+    monkeypatch.setattr(S, "frames", lambda mkv, out: [{"file": str(out / "f01.jpg"), "t": 1.0}])
+    monkeypatch.setattr(S, "duration", lambda mkv: 600.0)
+    answer = ANSWER | {"moments": [{"t": 700, "title": "late"}, {"t": 30, "title": "peek", "shapes": [
+        {"kind": "rect", "x": 0.4, "y": 0.4, "w": 0.2, "h": 0.1}]}]}
+    with mock.patch.object(S, "ask", return_value=json.loads(json.dumps(answer))):
         f = S.review(REC)
     r = json.loads(f.read_text())
     assert (r["status"], r["video"], r["review"]["drill_changes"][0]["id"]) == ("done", str(env / "v.mkv"), f"{int(T0)}-0")
+    assert r["video_s"] == 600.0 and [m["title"] for m in r["review"]["moments"]] == ["peek"]
     monkeypatch.setattr(S, "find_video", lambda rec: None)
+    with mock.patch.object(S, "ask", return_value=json.loads(json.dumps(answer))):
+        assert json.loads(S.review(REC | {"started": T0 + 2}).read_text())["review"]["moments"] == []
+    (S.REVIEWS / f"{int(T0) + 2}.json").unlink()
     with mock.patch.object(S, "ask", return_value=None):
         assert json.loads(S.review(REC | {"started": T0 + 1}).read_text())["status"] == "failed"
     (S.REVIEWS / "bad.json").write_text("{")

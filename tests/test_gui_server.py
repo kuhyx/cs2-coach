@@ -195,12 +195,13 @@ class MainTest(unittest.TestCase):
         class Stop(BaseException):
             pass
 
-        with mock.patch.object(gui, "time") as t, mock.patch.object(gui, "traceback") as tb, \
+        with mock.patch.object(gui, "listen") as listen, mock.patch.object(gui, "time") as t, mock.patch.object(gui, "traceback") as tb, \
                 mock.patch.object(gui.practice, "tick", side_effect=[None, RuntimeError("boom")]) as tick, \
                 mock.patch.object(gui.practice, "install_gsi") as inst:
             t.sleep.side_effect = [None, None, Stop()]
             with self.assertRaises(Stop):
                 gui._upkeep()
+        listen.assert_not_called()  # no listener dict: loopback only
         t.sleep.assert_called_with(15)
         self.assertEqual((tick.call_count, inst.call_count, tb.print_exc.call_count), (2, 1, 1))
 
@@ -210,11 +211,16 @@ class MainTest(unittest.TestCase):
                     mock.patch.object(gui, "Server") as srv, mock.patch.object(gui, "threading") as th, \
                     mock.patch.object(gui, "traceback") as tb, \
                     mock.patch.object(gui.practice, "install_gsi", **install), \
+                    mock.patch.object(gui, "listen") as listen, \
+                    mock.patch.object(gui.gui_app, "app_token") as tok, \
                     mock.patch("builtins.print") as pr:
                 gui.main()
             srv.assert_called_once_with(9999)
             srv.return_value.serve_forever.assert_called_once_with()
-            th.Thread.assert_called_once_with(target=gui._upkeep, daemon=True)
+            tok.assert_called_once_with()
+            listen.assert_called_once_with(9999, srv.return_value.token, {})
+            th.Thread.assert_called_once_with(target=gui._upkeep, args=(9999, srv.return_value.token, {}),
+                                              daemon=True)
             th.Thread.return_value.start.assert_called_once_with()
             pr.assert_any_call("cs2-coach GUI on http://127.0.0.1:9999", flush=True)
             if "side_effect" in install:
