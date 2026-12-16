@@ -1,0 +1,277 @@
+/// The training logic the screens compute (web/src/lib/logic.ts in Dart).
+library;
+
+import 'dart:math' as math;
+
+import 'package:cs2_coach/data/state.dart';
+
+const _monthDays = 30.44;
+
+/// The day number of [iso] (YYYY-MM-DD), days since 1970-01-01.
+int dayNumber(String iso) =>
+    DateTime.parse('${iso}T00:00:00Z').millisecondsSinceEpoch ~/ 86400000;
+
+/// The YYYY-MM-DD of day number [n].
+String isoFromDay(int n) => DateTime.fromMillisecondsSinceEpoch(
+  n * 86400000,
+  isUtc: true,
+).toIso8601String().substring(0, 10);
+
+/// Where today sits in the plan.
+class CycleInfo {
+  /// See the fields.
+  const new({
+    required this.started,
+    required this.daysToStart,
+    required this.day,
+    required this.cycle,
+    required this.cycleWeek,
+    required this.week,
+    required this.weekStart,
+    required this.weekEnd,
+    required this.month,
+    required this.phase,
+    required this.yearShare,
+  });
+
+  /// Whether the plan has begun.
+  final bool started;
+
+  /// Days until it begins.
+  final int daysToStart;
+
+  /// Days since it began.
+  final int day;
+
+  /// 1-based cycle.
+  final int cycle;
+
+  /// 0-based week in the cycle.
+  final int cycleWeek;
+
+  /// This week of the cycle, null for a plan without weeks.
+  final CycleWeek? week;
+
+  /// This week's first day.
+  final String weekStart;
+
+  /// This week's last day.
+  final String weekEnd;
+
+  /// 1..12.
+  final int month;
+
+  /// This month's phase, null for a plan without phases.
+  final Phase? phase;
+
+  /// 0..1 of the year done.
+  final double yearShare;
+}
+
+/// The phase of [month] (the last when none covers it).
+int phaseIndexForMonth(List<Phase> phases, int month) {
+  final i = phases.indexWhere((p) {
+    final ends = p.months.split('-').map(int.tryParse).toList();
+    final a = ends.first ?? 0;
+    final b = ends.length > 1 ? ends[1] ?? a : a;
+    return month >= a && month <= b;
+  });
+  return i < 0 ? phases.length - 1 : i;
+}
+
+/// Where [today] sits in [plan].
+CycleInfo cycleInfo(Plan plan, String today) {
+  final raw = dayNumber(today) - dayNumber(plan.startDate);
+  final day = math.max(0, raw);
+  final weeks = plan.cycleWeeks.length;
+  final weekNo = day ~/ 7;
+  final cycleWeek = weeks == 0 ? 0 : weekNo % weeks;
+  final start = dayNumber(plan.startDate) + weekNo * 7;
+  final month = math.min(12, (day / _monthDays).floor() + 1);
+  final phase = phaseIndexForMonth(plan.phases, month);
+  return CycleInfo(
+    started: raw >= 0,
+    daysToStart: math.max(0, -raw),
+    day: day,
+    cycle: weeks == 0 ? 1 : weekNo ~/ weeks + 1,
+    cycleWeek: cycleWeek,
+    week: weeks == 0 ? null : plan.cycleWeeks[cycleWeek],
+    weekStart: isoFromDay(start),
+    weekEnd: isoFromDay(start + 6),
+    month: month,
+    phase: phase < 0 ? null : plan.phases[phase],
+    yearShare: math.min(1, day / 365),
+  );
+}
+
+/// A drill's gate: its sessions and the passing streak.
+class GateStatus {
+  /// See the fields.
+  const new(this.sessions, this.streak, this.passedOn, this.last, this.best);
+
+  /// The drill's sessions, oldest first.
+  final List<Session> sessions;
+
+  /// Passing sessions in a row at the end.
+  final int streak;
+
+  /// The day the gate was passed, null while not.
+  final String? passedOn;
+
+  /// The last result.
+  final double? last;
+
+  /// The best result.
+  final double? best;
+
+  /// Whether the gate is passed.
+  bool get passed => passedOn != null;
+}
+
+/// [drill]'s gate over [sessions], passed after [need] in a row.
+GateStatus gateStatus(Drill drill, List<Session> sessions, int need) {
+  final mine = sessions.where((s) => s.drill == drill.id).toList()
+    ..sort((a, b) => a.date.compareTo(b.date));
+  var streak = 0;
+  String? passedOn;
+  for (final s in mine) {
+    streak = drill.passes(s.value) ? streak + 1 : 0;
+    if (streak >= need && passedOn == null) passedOn = s.date;
+  }
+  final vals = [for (final s in mine) s.value];
+  return GateStatus(
+    mine,
+    streak,
+    passedOn,
+    vals.isEmpty ? null : vals.last,
+    vals.isEmpty ? null : vals.reduce(drill.higher ? math.max : math.min),
+  );
+}
+
+/// One drill on today's list.
+class TodayItem {
+  /// See the fields.
+  const new(
+    this.drill,
+    this.minutes, {
+    required this.focus,
+    required this.maintenance,
+    required this.done,
+  });
+
+  /// The drill.
+  final Drill drill;
+
+  /// The first drill whose gate is still open.
+  final bool focus;
+
+  /// Passed: a short warm-up now.
+  final bool maintenance;
+
+  /// Minutes today.
+  final int minutes;
+
+  /// Logged today.
+  final bool done;
+}
+
+/// The daily drills, one rotating drill and the focus; passed ones shrink
+/// to a 5-minute warm-up.
+List<TodayItem> todayPlan(Plan plan, List<Session> sessions, String today) {
+  final status = {
+    for (final d in plan.drills) d.id: gateStatus(d, sessions, plan.passStreak),
+  };
+  final open = plan.drills.where((d) => !status[d.id]!.passed);
+  final focus = open.isEmpty ? null : open.first;
+  final rotating = plan.drills.where((d) => !d.daily).toList();
+  final days = math.max(0, dayNumber(today) - dayNumber(plan.startDate));
+  final rot = rotating.isEmpty ? null : rotating[days % rotating.length];
+  return [
+    for (final d in plan.drills)
+      if (d.daily || d == rot || d == focus)
+        TodayItem(
+          d,
+          status[d.id]!.passed ? math.min(5, d.minutes) : d.minutes,
+          focus: d == focus,
+          maintenance: status[d.id]!.passed,
+          done: sessions.any((s) => s.drill == d.id && s.date == today),
+        ),
+  ];
+}
+
+/// The mean of [xs], null when empty.
+double? mean(Iterable<double> xs) =>
+    xs.isEmpty ? null : xs.reduce((a, b) => a + b) / xs.length;
+
+/// A match metric against its target.
+class Weakness {
+  /// See the fields.
+  const new(this.key, this.target, this.value, this.before);
+
+  /// The metric.
+  final String key;
+
+  /// Its target.
+  final Target target;
+
+  /// The mean of the recent matches.
+  final double value;
+
+  /// The mean of the matches before them, null when none.
+  final double? before;
+
+  /// Relative distance to the target; above 0 is short.
+  double get gap => target.gap(value);
+}
+
+/// Every targeted metric over the last [window] matches, worst first.
+List<Weakness> weaknesses(
+  List<MatchSummary> matches,
+  Map<String, Target> targets, {
+  int window = 10,
+}) {
+  final n = matches.length;
+  final recent = matches.sublist(math.max(0, n - window));
+  final prev = matches.sublist(math.max(0, n - 2 * window), n - recent.length);
+  Iterable<double> values(List<MatchSummary> ms, String key) => [
+    for (final m in ms) ?m.metric(key),
+  ];
+  final out = <Weakness>[
+    for (final MapEntry(:key, :value) in targets.entries)
+      if (mean(values(recent, key)) case final v?)
+        Weakness(key, value, v, mean(values(prev, key))),
+  ]..sort((a, b) => b.gap.compareTo(a.gap));
+  return out;
+}
+
+/// The rating the plan expects on [iso] (linear between milestones).
+double expectedRating(Plan plan, String iso) {
+  final start = dayNumber(plan.startDate);
+  final pts = [
+    for (final (m, r) in plan.milestones)
+      ((start + m * _monthDays).roundToDouble(), r),
+  ];
+  if (pts.isEmpty) return 0;
+  final x = dayNumber(iso).toDouble();
+  if (x <= pts.first.$1) return pts.first.$2;
+  for (var i = 1; i < pts.length; i++) {
+    if (x <= pts[i].$1) {
+      final (ax, ay) = pts[i - 1];
+      final (bx, by) = pts[i];
+      return (ay + (by - ay) * (x - ax) / (bx - ax)).roundToDouble();
+    }
+  }
+  return pts.last.$2;
+}
+
+/// de_mirage -> MIR.
+String mapCode(String map) {
+  final short = map.replaceFirst(RegExp('^(de|cs|ar)_'), '');
+  return short.substring(0, math.min(3, short.length)).toUpperCase();
+}
+
+/// de_mirage -> Mirage.
+String mapName(String map) {
+  final short = map.replaceFirst(RegExp('^(de|cs|ar)_'), '');
+  return short.isEmpty ? map : short[0].toUpperCase() + short.substring(1);
+}

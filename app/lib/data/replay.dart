@@ -1,10 +1,9 @@
-/// A match as a 2D replay (coach/replay.py, /api/replay/<id>).
+/// A match as a 2D replay (coach/replay.py, `/api/replay/<id>`).
 library;
 
 double _d(Object? v) => (v as num? ?? 0).toDouble();
 
-List<double>? _xy(Object? v) =>
-    v is List ? [for (final n in v) _d(n)] : null;
+List<double>? _xy(Object? v) => v is List ? [for (final n in v) _d(n)] : null;
 
 List<Map<String, dynamic>> _maps(Object? v) => [
   for (final e in v as List<dynamic>? ?? const []) e as Map<String, dynamic>,
@@ -40,8 +39,15 @@ class Pose {
 /// A kill: who, with what, where both stood.
 class Kill {
   /// A kill at [t] seconds into the round.
-  const new(this.t, this.killer, this.victim, this.weapon, this.hs, this.k,
-      this.v);
+  const new(
+    this.t,
+    this.killer,
+    this.victim,
+    this.weapon,
+    this.hs,
+    this.k,
+    this.v,
+  );
 
   /// Reads one kill.
   factory fromJson(Map<String, dynamic> j) => Kill(
@@ -196,7 +202,7 @@ class Replay {
     required this.rounds,
   });
 
-  /// Reads /api/replay/<id>.
+  /// Reads `/api/replay/<id>`.
   factory fromJson(Map<String, dynamic> j) => Replay(
     map: '${j['map'] ?? ''}',
     player: '${j['player'] ?? ''}',

@@ -74,7 +74,15 @@ void main() {
     final kill = round.kills.single;
     expect(
       [kill.t, kill.killer, kill.victim, kill.weapon, kill.hs, kill.k, kill.v],
-      [1.0, 'x', 'me', 'ak47', true, [1.0, 2.0], null],
+      [
+        1.0,
+        'x',
+        'me',
+        'ak47',
+        true,
+        [1.0, 2.0],
+        null,
+      ],
     );
     expect(round.nades.first.at, [1.0, 2.0, 3.0]);
     expect(round.nades.last.at, [0.0, 0.0, 0.0]);

@@ -94,6 +94,23 @@ void main() {
       );
     });
 
+    test('errors carry the coach detail', () async {
+      final api = CoachApi(
+        config,
+        client: MockClient(
+          (_) async => http.Response('{"error": "score", "detail": 1}', 409),
+        ),
+      );
+      await expectLater(
+        api.post('finish', {}),
+        throwsA(
+          isA<CoachApiException>()
+              .having((e) => e.message, 'message', 'score')
+              .having((e) => e.detail, 'detail', 1),
+        ),
+      );
+    });
+
     test('a network error is status 0', () async {
       final api = CoachApi(
         config,

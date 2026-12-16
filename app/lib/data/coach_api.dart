@@ -60,14 +60,18 @@ class CoachConfig {
 
 /// A failed call: the HTTP status (0 when the coach was not reachable).
 class CoachApiException implements Exception {
-  /// A failure with [status] and the server's [message].
-  const new(this.status, this.message);
+  /// A failure with [status], the server's [message] (its error code, such
+  /// as `busy` or `score`) and its [detail].
+  const new(this.status, this.message, [this.detail]);
 
   /// The HTTP status, or 0 for a network error.
   final int status;
 
-  /// What went wrong, for the user.
+  /// What went wrong: the coach's error code or the response text.
   final String message;
+
+  /// The coach's `detail` (finish's evidence when it wants a typed score).
+  final Object? detail;
 
   @override
   String toString() => status == 0 ? message : 'HTTP $status: $message';
@@ -76,8 +80,7 @@ class CoachApiException implements Exception {
 /// Typed access to the coach's endpoints.
 class CoachApi {
   /// An API over [client] (injected so tests can fake the server).
-  new(this.config, {http.Client? client})
-    : _client = client ?? http.Client();
+  new(this.config, {http.Client? client}) : _client = client ?? http.Client();
 
   /// Where the coach is.
   final CoachConfig config;
@@ -116,19 +119,22 @@ class CoachApi {
       throw CoachApiException(0, 'The coach is not reachable: $error');
     }
     if (response.statusCode != 200) {
-      throw CoachApiException(response.statusCode, _error(response));
+      final (message, detail) = _error(response);
+      throw CoachApiException(response.statusCode, message, detail);
     }
     return response;
   }
 
-  static String _error(http.Response response) {
+  static (String, Object?) _error(http.Response response) {
     try {
       final body = jsonDecode(response.body);
-      if (body is Map && body['error'] != null) return '${body['error']}';
+      if (body is Map && body['error'] != null) {
+        return ('${body['error']}', body['detail']);
+      }
     } on FormatException {
-      return response.body;
+      return (response.body, null);
     }
-    return response.body;
+    return (response.body, null);
   }
 
   static Map<String, dynamic> _object(http.Response response) {

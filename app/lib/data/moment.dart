@@ -7,14 +7,11 @@ class MomentShape {
   const new(this.kind, this.values, this.label);
 
   /// Reads one shape of the coach's JSON.
-  factory fromJson(Map<String, dynamic> json) => MomentShape(
-    '${json['kind']}',
-    {
-      for (final MapEntry(:key, :value) in json.entries)
-        if (value is num) key: value.toDouble(),
-    },
-    '${json['label'] ?? ''}',
-  );
+  factory fromJson(Map<String, dynamic> json) =>
+      MomentShape('${json['kind']}', {
+        for (final MapEntry(:key, :value) in json.entries)
+          if (value is num) key: value.toDouble(),
+      }, '${json['label'] ?? ''}');
 
   /// rect, circle, arrow or point.
   final String kind;

@@ -1,0 +1,370 @@
+/// The coach's whole state (/api/app/state; coach/gui_data.py).
+library;
+
+import 'package:cs2_coach/data/json.dart';
+import 'package:cs2_coach/data/live.dart';
+import 'package:cs2_coach/data/review.dart';
+
+/// One week of the 3-week cycle: hours of drills, games and review.
+class CycleWeek {
+  /// A week; see the fields.
+  const new(this.name, this.drillsH, this.gamesH, this.reviewH);
+
+  /// Reads one week.
+  factory fromJson(Map<String, dynamic> j) => CycleWeek(
+    str(j['name']),
+    num0(j['drills_h']),
+    num0(j['games_h']),
+    num0(j['review_h']),
+  );
+
+  /// Drill week or game week.
+  final String name;
+
+  /// Drill hours.
+  final double drillsH;
+
+  /// Game hours.
+  final double gamesH;
+
+  /// Review hours.
+  final double reviewH;
+}
+
+/// A phase of the year plan (months 1-3: Base, ...).
+class Phase {
+  /// A phase; see the fields.
+  const new(this.months, this.name, this.goal, this.target);
+
+  /// Reads one phase.
+  factory fromJson(Map<String, dynamic> j) =>
+      Phase(str(j['months']), str(j['name']), str(j['goal']), str(j['target']));
+
+  /// Its months, such as `1-3`.
+  final String months;
+
+  /// Its name.
+  final String name;
+
+  /// What it builds.
+  final String goal;
+
+  /// The rating it aims at.
+  final String target;
+}
+
+/// A drill of the plan.
+class Drill {
+  /// A drill; see the fields.
+  const new({
+    required this.id,
+    required this.name,
+    required this.how,
+    required this.where,
+    required this.minutes,
+    required this.daily,
+    required this.gate,
+    required this.metric,
+    required this.target,
+    required this.higher,
+    required this.score,
+  });
+
+  /// Reads one drill.
+  factory fromJson(Map<String, dynamic> j) => Drill(
+    id: str(j['id']),
+    name: str(j['name']),
+    how: str(j['how']),
+    where: str(j['where']),
+    minutes: int0(j['minutes']),
+    daily: j['daily'] == true,
+    gate: str(j['gate']),
+    metric: str(j['metric']),
+    target: num0(j['target']),
+    higher: j['higher'] != false,
+    score: str(j['score']),
+  );
+
+  /// Its id (strafe, dm, ...).
+  final String id;
+
+  /// Its name.
+  final String name;
+
+  /// How to do it.
+  final String how;
+
+  /// Where it runs.
+  final String where;
+
+  /// Minutes per session.
+  final int minutes;
+
+  /// Every day, or rotating.
+  final bool daily;
+
+  /// The gate to pass, in words.
+  final String gate;
+
+  /// What is measured.
+  final String metric;
+
+  /// The gate's number.
+  final double target;
+
+  /// Whether higher is better.
+  final bool higher;
+
+  /// How it is scored: input, kills_10min, dm, log or self.
+  final String score;
+
+  /// Whether [value] meets the gate.
+  bool passes(double value) => higher ? value >= target : value <= target;
+}
+
+/// The year plan.
+class Plan {
+  /// A plan; see the fields.
+  const new({
+    required this.startDate,
+    required this.cycleWeeks,
+    required this.phases,
+    required this.milestones,
+    required this.drills,
+    required this.passStreak,
+  });
+
+  /// Reads the plan.
+  factory fromJson(Map<String, dynamic> j) => Plan(
+    startDate: str(j['start_date']),
+    cycleWeeks: [for (final w in objs(j['cycle_weeks'])) CycleWeek.fromJson(w)],
+    phases: [for (final p in objs(j['phases'])) Phase.fromJson(p)],
+    milestones: [
+      for (final m in j['milestones'] as List<dynamic>? ?? const [])
+        if (m is List && m.length == 2) (num0(m[0]), num0(m[1])),
+    ],
+    drills: [for (final d in objs(j['drills'])) Drill.fromJson(d)],
+    passStreak: int0(j['pass_streak'], 3),
+  );
+
+  /// The first day (YYYY-MM-DD).
+  final String startDate;
+
+  /// The repeating weeks.
+  final List<CycleWeek> cycleWeeks;
+
+  /// The phases of the year.
+  final List<Phase> phases;
+
+  /// (months from the start, rating) points.
+  final List<(double, double)> milestones;
+
+  /// The drills in plan order.
+  final List<Drill> drills;
+
+  /// Passing sessions in a row that pass a gate.
+  final int passStreak;
+
+  /// The drill [id], null when the plan has none.
+  Drill? drill(String id) {
+    for (final d in drills) {
+      if (d.id == id) return d;
+    }
+    return null;
+  }
+}
+
+/// A logged drill session.
+class Session {
+  /// A session; see the fields.
+  const new(
+    this.drill,
+    this.date,
+    this.value, {
+    this.verified = false,
+    this.map = '',
+    this.index = -1,
+  });
+
+  /// Reads one session.
+  factory fromJson(Map<String, dynamic> j) => Session(
+    str(j['drill']),
+    str(j['date']),
+    num0(j['value']),
+    verified: j['verified'] == true,
+    map: str(j['map']),
+    index: int0(j['_i'], -1),
+  );
+
+  /// The drill's id.
+  final String drill;
+
+  /// Its day.
+  final String date;
+
+  /// Its result.
+  final double value;
+
+  /// Confirmed by the game.
+  final bool verified;
+
+  /// The map, '' when none.
+  final String map;
+
+  /// Its index in tracker.json (for delete).
+  final int index;
+}
+
+/// A rating entered by kuhy.
+class Rating {
+  /// [rating] on [date].
+  const new(this.date, this.rating, this.index);
+
+  /// Reads one rating.
+  factory fromJson(Map<String, dynamic> j) =>
+      Rating(str(j['date']), num0(j['rating']), int0(j['_i'], -1));
+
+  /// The day.
+  final String date;
+
+  /// The Premier rating.
+  final double rating;
+
+  /// Its index (for delete).
+  final int index;
+}
+
+/// A metric's target (report.py).
+class Target {
+  /// A target of [target], [higher] better, called [label].
+  const new(this.target, this.higher, this.label);
+
+  /// Reads one target.
+  factory fromJson(Map<String, dynamic> j) =>
+      Target(num0(j['target']), j['higher'] != false, str(j['label']));
+
+  /// The number.
+  final double target;
+
+  /// Whether higher is better.
+  final bool higher;
+
+  /// What it means.
+  final String label;
+
+  /// Relative distance to the target; above 0 is short of it.
+  double gap(double value) => target == 0
+      ? 0
+      : higher
+      ? (target - value) / target
+      : (value - target) / target;
+}
+
+Map<String, Target> _targets(Object? v) => {
+  for (final MapEntry(:key, :value) in obj(v).entries)
+    key: Target.fromJson(obj(value)),
+};
+
+/// One played match's report, without its heavy map data.
+class MatchSummary {
+  /// A match report [raw].
+  const new(this.raw);
+
+  /// Every metric as the coach sent it.
+  final Map<String, dynamic> raw;
+
+  /// Its id (the demo's name).
+  String get id => str(raw['_id']);
+
+  /// Its day.
+  String get date => str(raw['_date']);
+
+  /// The map.
+  String get map => str(raw['map']);
+
+  /// Rounds played.
+  int get rounds => int0(raw['rounds']);
+
+  /// [key] as a number, null when missing.
+  double? metric(String key) => numOrNull(raw[key]);
+
+  /// The verdict's one-line summary, '' when none.
+  String get summary => str(obj(raw['verdict'])['summary']);
+
+  /// What went well.
+  List<String> get good => strs(obj(raw['verdict'])['good']);
+
+  /// What went wrong: (text, drill id).
+  List<(String, String)> get bad => [
+    for (final b in objs(obj(raw['verdict'])['bad']))
+      (str(b['text']), str(b['drill'])),
+  ];
+
+  /// Rounds worth a look: (round, place, why).
+  List<(int, String, String)> get flagged => [
+    for (final f in objs(raw['flagged_rounds']))
+      (int0(f['round']), str(f['place']), str(f['why'])),
+  ];
+
+  /// Where he died, most first.
+  List<(String, int)> get deathPlaces {
+    final out = [
+      for (final MapEntry(:key, :value) in obj(raw['death_places']).entries)
+        (key, int0(value)),
+    ]..sort((a, b) => b.$2.compareTo(a.$2));
+    return out;
+  }
+}
+
+/// Everything the app shows.
+class CoachState {
+  /// A state; see the fields.
+  const new({
+    required this.plan,
+    required this.sessions,
+    required this.ratings,
+    required this.matches,
+    required this.matchTargets,
+    required this.today,
+    required this.active,
+    required this.reviews,
+  });
+
+  /// Reads /api/app/state.
+  factory fromJson(Map<String, dynamic> j) => CoachState(
+    plan: Plan.fromJson(obj(j['plan'])),
+    sessions: [for (final s in objs(j['sessions'])) Session.fromJson(s)],
+    ratings: [for (final r in objs(j['ratings'])) Rating.fromJson(r)],
+    matches: [for (final m in objs(j['matches'])) MatchSummary(m)],
+    matchTargets: _targets(obj(j['targets'])['match']),
+    today: str(j['today']),
+    active: j['active'] is Map<String, dynamic>
+        ? Live.fromJson(obj(j['active']))
+        : null,
+    reviews: [for (final r in objs(j['reviews'])) Review.fromJson(r)],
+  );
+
+  /// The plan.
+  final Plan plan;
+
+  /// Logged sessions, oldest first.
+  final List<Session> sessions;
+
+  /// Entered ratings.
+  final List<Rating> ratings;
+
+  /// Match reports, oldest first.
+  final List<MatchSummary> matches;
+
+  /// Match metric -> target.
+  final Map<String, Target> matchTargets;
+
+  /// The coach's today (YYYY-MM-DD).
+  final String today;
+
+  /// The running drill, null when none.
+  final Live? active;
+
+  /// Claude's session reviews, newest first.
+  final List<Review> reviews;
+}
