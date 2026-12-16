@@ -4,10 +4,10 @@ library;
 /// Where the 1024 px radar image sits in the world.
 class Overview {
   /// A radar whose top left corner is world ([posX], [posY]).
-  const Overview(this.posX, this.posY, this.scale, {this.lowerBelow});
+  const new(this.posX, this.posY, this.scale, {this.lowerBelow});
 
   /// Reads one map of /api/radar.
-  factory Overview.fromJson(Map<String, dynamic> json) => Overview(
+  factory fromJson(Map<String, dynamic> json) => Overview(
     (json['pos_x'] as num).toDouble(),
     (json['pos_y'] as num).toDouble(),
     (json['scale'] as num).toDouble(),

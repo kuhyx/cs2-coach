@@ -4,10 +4,10 @@ library;
 /// One shape drawn over the video; coordinates are fractions of the frame.
 class MomentShape {
   /// A shape of [kind] (rect, circle, arrow, point) with its [values].
-  const MomentShape(this.kind, this.values, this.label);
+  const new(this.kind, this.values, this.label);
 
   /// Reads one shape of the coach's JSON.
-  factory MomentShape.fromJson(Map<String, dynamic> json) => MomentShape(
+  factory fromJson(Map<String, dynamic> json) => MomentShape(
     '${json['kind']}',
     {
       for (final MapEntry(:key, :value) in json.entries)
@@ -29,10 +29,10 @@ class MomentShape {
 /// A time in the video with what to see there.
 class Moment {
   /// A moment at [seconds] into the video.
-  const Moment(this.seconds, this.title, this.text, this.shapes);
+  const new(this.seconds, this.title, this.text, this.shapes);
 
   /// Reads one moment of the coach's JSON.
-  factory Moment.fromJson(Map<String, dynamic> json) => Moment(
+  factory fromJson(Map<String, dynamic> json) => Moment(
     (json['t'] as num? ?? 0).toDouble(),
     '${json['title'] ?? ''}',
     '${json['text'] ?? ''}',

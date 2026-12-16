@@ -12,11 +12,11 @@ import 'package:http/http.dart' as http;
 /// Where the coach runs and the token it wants.
 class CoachConfig {
   /// A config for [baseUrl] (no trailing slash) with [token].
-  const CoachConfig({required this.baseUrl, required this.token});
+  const new({required this.baseUrl, required this.token});
 
   /// The phone build's defaults: `--dart-define CS2C_HOST=...` and
   /// `CS2C_TOKEN=...`, set by the deploy.
-  factory CoachConfig.fromEnvironment({
+  factory fromEnvironment({
     String Function(String path)? readFile,
     String? home,
     bool? desktop,
@@ -61,7 +61,7 @@ class CoachConfig {
 /// A failed call: the HTTP status (0 when the coach was not reachable).
 class CoachApiException implements Exception {
   /// A failure with [status] and the server's [message].
-  const CoachApiException(this.status, this.message);
+  const new(this.status, this.message);
 
   /// The HTTP status, or 0 for a network error.
   final int status;
@@ -76,7 +76,7 @@ class CoachApiException implements Exception {
 /// Typed access to the coach's endpoints.
 class CoachApi {
   /// An API over [client] (injected so tests can fake the server).
-  CoachApi(this.config, {http.Client? client})
+  new(this.config, {http.Client? client})
     : _client = client ?? http.Client();
 
   /// Where the coach is.
