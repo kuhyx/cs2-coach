@@ -1,0 +1,4 @@
+# pnpm build-script allowlist: protobufjs (under steam-user and globaloffensive) only
+# prints a version-scheme warning in its postinstall; nothing needs building.
+allowBuilds:
+  protobufjs: false
