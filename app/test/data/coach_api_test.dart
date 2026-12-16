@@ -126,6 +126,14 @@ void main() {
       );
     });
 
+    test('raw bytes', () async {
+      final api = CoachApi(
+        config,
+        client: MockClient((r) async => http.Response.bytes([1, 2], 200)),
+      );
+      expect(await api.getBytes('/api/radar/de_x.png'), [1, 2]);
+    });
+
     test('media URLs', () {
       final api = CoachApi(config);
       expect(

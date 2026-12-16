@@ -6,6 +6,7 @@ library;
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -92,6 +93,14 @@ class CoachApi {
       () => _client.get(config.url(path), headers: config.headers),
     );
     return _object(response);
+  }
+
+  /// GETs [path] as raw bytes (the radar images).
+  Future<Uint8List> getBytes(String path) async {
+    final response = await _send(
+      () => _client.get(config.url(path), headers: config.headers),
+    );
+    return response.bodyBytes;
   }
 
   /// POSTs [body] to `/api/<action>` (start, finish, suggestion, ...).

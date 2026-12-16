@@ -1,0 +1,316 @@
+/// A match's rounds played back on the radar: round picker, play and
+/// scrub, speed, floor and names, the kill feed.
+library;
+
+import 'dart:typed_data';
+
+import 'package:cs2_coach/data/overview.dart';
+import 'package:cs2_coach/data/replay.dart';
+import 'package:cs2_coach/map/map_painter.dart';
+import 'package:design_system/design_system.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// m:ss of [seconds].
+String clock(double seconds) {
+  final s = seconds.floor();
+  return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+}
+
+/// Plays [replay] back over its radar images.
+class ReplayView extends StatefulWidget {
+  /// A view starting at round index [initialRound].
+  const new({
+    required this.replay,
+    required this.overview,
+    required this.image,
+    this.lowerImage,
+    this.initialRound = 0,
+    super.key,
+  });
+
+  /// The match.
+  final Replay replay;
+
+  /// Its radar transform.
+  final Overview overview;
+
+  /// The radar image.
+  final Uint8List image;
+
+  /// The lower floor's radar image (nuke, vertigo), when there is one.
+  final Uint8List? lowerImage;
+
+  /// The round index shown first.
+  final int initialRound;
+
+  @override
+  State<ReplayView> createState() => _ReplayViewState();
+}
+
+class _ReplayViewState extends State<ReplayView>
+    with SingleTickerProviderStateMixin {
+  late int _round = widget.initialRound.clamp(
+    0,
+    widget.replay.rounds.length - 1,
+  );
+  double _t = 0;
+  double _speed = 1;
+  bool _lower = false;
+  bool _names = true;
+  late final Ticker _ticker = createTicker(_tick);
+  Duration _last = Duration.zero;
+
+  ReplayRound get _r => widget.replay.rounds[_round];
+
+  void _tick(Duration elapsed) {
+    final dt = (elapsed - _last).inMicroseconds / 1e6;
+    _last = elapsed;
+    setState(() => _t += dt * _speed);
+    if (_t >= _r.length) _stop(_r.length);
+  }
+
+  void _stop([double? at]) {
+    _ticker.stop();
+    setState(() => _t = at ?? _t);
+  }
+
+  void _play() {
+    if (_t >= _r.length) _t = 0;
+    _last = Duration.zero;
+    _ticker.start();
+    setState(() {});
+  }
+
+  void _pick(int round) {
+    _ticker.stop();
+    setState(() {
+      _round = round;
+      _t = 0;
+    });
+  }
+
+  void _seek(double t) {
+    _ticker.stop();
+    setState(() => _t = t.clamp(0, _r.length));
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.replay.rounds.isEmpty) {
+      return const EmptyState(
+        icon: Icons.map_outlined,
+        title: 'No rounds',
+        message: 'The demo had no rounds to replay.',
+      );
+    }
+    return Column(
+      children: [
+        _rounds(),
+        Expanded(child: _map()),
+        _controls(context),
+        _feed(),
+      ],
+    );
+  }
+
+  Widget _rounds() => SizedBox(
+    height: 44,
+    child: ListView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+      children: [
+        for (final (i, r) in widget.replay.rounds.indexed)
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.xs),
+            child: ChoiceChip(
+              key: ValueKey('round-$i'),
+              label: Text('${r.number}'),
+              selected: i == _round,
+              onSelected: (_) => _pick(i),
+              avatar: CircleAvatar(
+                radius: 5,
+                backgroundColor: r.winner == null
+                    ? AppPalette.mutedOnDark
+                    : r.winner == r.side
+                    ? AppPalette.success
+                    : AppPalette.danger,
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+
+  Widget _map() {
+    final lower = _lower && widget.lowerImage != null;
+    return InteractiveViewer(
+      maxScale: 6,
+      child: Center(
+        child: AspectRatio(
+          aspectRatio: 1,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.memory(
+                lower ? widget.lowerImage! : widget.image,
+                fit: BoxFit.fill,
+                gaplessPlayback: true,
+              ),
+              CustomPaint(
+                painter: MapPainter(
+                  replay: widget.replay,
+                  round: _r,
+                  t: _t,
+                  overview: widget.overview,
+                  lower: lower,
+                  names: _names,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _controls(BuildContext context) {
+    final playing = _ticker.isActive;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: playing ? 'Pause' : 'Play',
+            icon: Icon(playing ? Icons.pause : Icons.play_arrow),
+            onPressed: playing ? _stop : _play,
+          ),
+          TextButton(
+            onPressed: () =>
+                setState(() => _speed = _speed >= 4 ? 1 : _speed * 2),
+            child: Text('${_speed.round()}×'),
+          ),
+          Expanded(
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: CustomPaint(
+                      painter: TimelinePainter(widget.replay, _r),
+                    ),
+                  ),
+                ),
+                Slider(
+                  value: _t.clamp(0, _r.length),
+                  max: _r.length <= 0 ? 1 : _r.length,
+                  onChanged: _seek,
+                ),
+              ],
+            ),
+          ),
+          Text('${clock(_t)} / ${clock(_r.length)}'),
+          if (widget.lowerImage != null)
+            IconButton(
+              tooltip: _lower ? 'Upper floor' : 'Lower floor',
+              icon: Icon(_lower ? Icons.upload : Icons.download),
+              onPressed: () => setState(() => _lower = !_lower),
+            ),
+          IconButton(
+            tooltip: _names ? 'Hide names' : 'Show names',
+            icon: Icon(_names ? Icons.label : Icons.label_off),
+            onPressed: () => setState(() => _names = !_names),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _feed() {
+    final names = widget.replay.names;
+    final me = widget.replay.player;
+    return SizedBox(
+      height: 48,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+        children: [
+          for (final k in _r.kills)
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.xs),
+              child: ActionChip(
+                onPressed: () => _seek(k.t - 3),
+                label: Text(
+                  '${clock(k.t)} ${names[k.killer] ?? 'world'} '
+                  '› ${names[k.victim] ?? k.victim} · ${k.weapon}'
+                  '${k.hs ? ' · HS' : ''}',
+                ),
+                side: BorderSide(
+                  color: k.victim == me
+                      ? AppPalette.danger
+                      : k.killer == me
+                      ? AppPalette.success
+                      : AppPalette.lineDark,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The round's events as ticks along the scrubber: his kills green, his
+/// death red, other kills grey, grenades small, the bomb red.
+class TimelinePainter extends CustomPainter {
+  /// Ticks of [round] of [replay].
+  const new(this.replay, this.round);
+
+  /// The match.
+  final Replay replay;
+
+  /// The round.
+  final ReplayRound round;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (round.length <= 0) return;
+    // The slider's track is inset by its thumb's room on both ends.
+    const inset = 24.0;
+    final w = size.width - 2 * inset;
+    double x(double t) => inset + w * (t / round.length).clamp(0, 1);
+    void tick(double t, Color color, double h) => canvas.drawLine(
+      Offset(x(t), size.height / 2 - h),
+      Offset(x(t), size.height / 2 - 4),
+      Paint()
+        ..strokeWidth = 2
+        ..color = color,
+    );
+    for (final n in round.nades) {
+      tick(n.t, AppPalette.mutedOnDark, 8);
+    }
+    for (final b in round.bomb) {
+      tick(b.t, AppPalette.danger, 14);
+    }
+    for (final k in round.kills) {
+      tick(
+        k.t,
+        k.victim == replay.player
+            ? AppPalette.danger
+            : k.killer == replay.player
+            ? AppPalette.success
+            : AppPalette.textOnDark,
+        12,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(TimelinePainter old) => old.round != round;
+}
