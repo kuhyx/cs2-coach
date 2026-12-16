@@ -1,15 +1,15 @@
 """Valve's match demos, fetched for kuhy: no Watch > Your Matches > Download (kuhy, 2026-12-15).
 
-    uv run python -m coach.matchfetch login              once: a QR code, one tap in the Steam app
-    uv run python -m coach.matchfetch login --password   or account + password (approve in the app)
+    uv run python -m coach.matchfetch login --password   once: account, password, the code Steam mails
+    uv run python -m coach.matchfetch login              or a QR code for the Steam app (one tap)
     uv run python -m coach.matchfetch fetch [--force]    his recent matches' demos into demos/
     uv run python -m coach.matchfetch code CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx
     uv run python -m coach.matchfetch status
 
 kuhy approved (2026-12-15) that the coach logs into Steam and CS2's game coordinator as him.
 Only the refresh token is kept (data/steam_refresh_token, mode 0600, gitignored, never printed);
-never the password. The Steam side is tools/matchfetch/helper.mjs (steam-session, steam-user,
-globaloffensive). It logs in as a second session (the desktop client stays logged in) and asks
+never the password (the login, CLI and GUI: coach.steamlogin). The Steam side is
+tools/matchfetch/helper.mjs (steam-session, steam-user, globaloffensive). It logs in as a second session (the desktop client stays logged in) and asks
 the GC only while no game of his runs: Python checks `pgrep -x cs2`, the helper Steam's
 playingState. So a match's end (GSI gameover) only marks a fetch as due; the GUI's upkeep starts
 the ingest service once CS2 is closed, and ingest fetches first (also on its 30 min timer).
@@ -17,9 +17,7 @@ the ingest service once CS2 is closed, and ingest fetches first (also on its 30 
 from __future__ import annotations
 
 import argparse
-import base64
 import bz2
-import getpass
 import json
 import os
 import re
@@ -42,12 +40,10 @@ IDLE = ["nice", "-n", "19", "ionice", "-c", "3"]
 MIN_GAP = 20 * 60        # the ingest path unit fires often: the GC at most this often, unless due
 KICK_GAP = 5 * 60        # upkeep starts the ingest service at most this often
 FETCH_LIMIT = 120        # s, the helper's GC run (it gives up after 60 s itself)
-LOGIN_LIMIT = 240        # s, a login (the helper's own timeout is 180 s)
 MODES = {"competitive", "premier", "scrimcomp2v2"}  # GC matches with a demo
 INGEST = "cs2-coach-ingest.service"
 SHARE_DICT = "ABCDEFGHJKLMNOPQRSTUVWXYZabcdefhijkmnopqrstuvwxyz23456789"
 LOCK = threading.Lock()
-_LOGIN: dict = {"state": "idle"}
 
 
 # ---- share codes
@@ -281,79 +277,10 @@ def upkeep() -> bool:
     return True
 
 
-# ---- login
-
-def qr_svg(url: str) -> str:
-    """The QR code as an SVG data URL for the GUI (qrencode); empty if qrencode is missing."""
-    try:
-        svg = subprocess.run(["qrencode", "-t", "SVG", "-m", "2", "-o", "-", url], capture_output=True, timeout=10).stdout
-    except (OSError, subprocess.TimeoutExpired):
-        return ""
-    return "data:image/svg+xml;base64," + base64.b64encode(svg).decode() if svg else ""
-
-
-def qr_text(url: str) -> str:
-    try:
-        return subprocess.run(["qrencode", "-t", "ANSIUTF8", url], capture_output=True, text=True, timeout=10).stdout or url
-    except (OSError, subprocess.TimeoutExpired):
-        return url
-
-
-def _end(rows: list[dict]) -> str | None:
-    """Store the token from a login run; the error, or None when logged in."""
-    for row in rows:
-        if "token" in row:
-            save_token(row["token"])
-            return None
-    return next((str(r["error"]) for r in rows if "error" in r), "no token")
-
-
-def login_cli(password: bool = False, ask: Callable[[str], str] = input, secret: Callable[[str], str] = getpass.getpass) -> int:
-    req: dict = {"qr": True}
-    if password:
-        req = {"account": ask("Steam account name: ").strip(), "password": secret("Password (used once, not stored): ")}
-
-    def on(row: dict, p: subprocess.Popen) -> None:
-        if "qr" in row:
-            print(qr_text(row["qr"]))
-            print("Steam app > Steam Guard (shield) > Scan a QR code, then Approve.", flush=True)
-        elif row.get("scanned") or row.get("need") == "approve":
-            print("Approve the login in the Steam app.", flush=True)
-        elif row.get("need") == "code":
-            p.stdin.write(ask("Steam Guard code: ") + "\n")  # type: ignore[union-attr]
-            p.stdin.flush()  # type: ignore[union-attr]
-
-    err = _end(helper("login", req, on, LOGIN_LIMIT))
-    print(f"login failed: {err}" if err else f"Logged in. Token kept in {TOKEN} (only the token, mode 0600).")
-    return 1 if err else 0
-
-
-def start_login() -> None:
-    """GUI button 'Connect Steam for match demos': a QR login in the background; status() shows it."""
-    with LOCK:
-        if _LOGIN.get("state") in ("starting", "waiting", "scanned"):
-            return
-        _LOGIN.clear()
-        _LOGIN.update(state="starting", since=time.time())
-    threading.Thread(target=_gui_login, daemon=True).start()
-
-
-def _gui_login() -> None:
-    def on(row: dict, _p: subprocess.Popen) -> None:
-        if "qr" in row:
-            _LOGIN.update(state="waiting", qr=qr_svg(row["qr"]))
-        elif row.get("scanned"):
-            _LOGIN["state"] = "scanned"
-
-    err = _end(helper("login", {"qr": True}, on, LOGIN_LIMIT))
-    _LOGIN.pop("qr", None)
-    _LOGIN.update(state="error", error=err) if err else _LOGIN.update(state="ok")
-
-
 def status() -> dict:
-    """For the GUI's health: token ok/missing/expired, the running login, the last fetch."""
+    """For the GUI's health: token ok/missing/expired, the last fetch (the login: coach.steamlogin)."""
     st = load_state()
-    return {"token": token_state(), "login": dict(_LOGIN), "due": bool(st.get("pending") or st.get("codes")),
+    return {"token": token_state(), "due": bool(st.get("pending") or st.get("codes")),
             "last": st.get("result")}
 
 
@@ -366,7 +293,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("status")
     a = ap.parse_args(argv)
     if a.cmd == "login":
-        return login_cli(a.password)
+        from coach import steamlogin  # it imports this module
+        return steamlogin.login_cli(a.password)
     if a.cmd == "status":
         print(json.dumps(status(), indent=1))
         return 0

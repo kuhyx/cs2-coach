@@ -15,11 +15,56 @@ class Session extends EventEmitter {
     super()
     this.start = start
     this.codes = []
+    this.fails = []
   }
   startWithQR() { return this.start() }
   startWithCredentials(d) { this.creds = d; return this.start() }
-  async submitSteamGuardCode(c) { this.codes.push(c) }
+  async submitSteamGuardCode(c) {
+    this.codes.push(c)
+    const e = this.fails.shift()
+    if (e) throw e
+  }
 }
+
+const wrong = (eresult) => Object.assign(new Error('InvalidLoginAuthCode'), { eresult })
+
+test('login without the app: the mailed code, a mistyped one asked again', async () => {
+  const s = new Session(async () => ({ actionRequired: true, validActions: [{ type: 2, detail: 'gmail.com' }] }))
+  s.fails = [wrong(65), wrong(88)]
+  const out = sink()
+  const p = login(s, { account: 'kuhy', password: 'pw' }, out, readLines(Readable.from(['1\n2\n3\n'])))
+  for (let i = 0; i < 9; i++) await tick()
+  s.emit('authenticated')
+  assert.equal(await p, 0)
+  assert.deepEqual(s.codes, ['1', '2', '3'])
+  assert.deepEqual(out.rows.slice(0, 3), [
+    { need: 'code', email: 'gmail.com' },
+    { need: 'code', email: 'gmail.com', retry: true },
+    { need: 'code', email: 'gmail.com', retry: true },
+  ])
+})
+
+test('login without the app: other code errors end it; a mailed link; no domain', async () => {
+  let s = new Session(async () => ({ actionRequired: true, validActions: [{ type: 2 }] }))
+  s.fails = [wrong(84)]
+  let out = sink()
+  assert.equal(await login(s, { account: 'k', password: 'p' }, out, readLines(Readable.from(['1\n']))), 1)
+  assert.deepEqual(out.rows, [{ need: 'code', email: true }, { error: 'InvalidLoginAuthCode' }])
+
+  s = new Session(async () => ({ actionRequired: true, validActions: [{ type: 2 }] }))
+  s.fails = [wrong(65)]
+  out = sink()
+  assert.equal(await login(s, { account: 'k', password: 'p' }, out, readLines(Readable.from([]))), 1)
+  assert.equal(out.rows.at(-1).error, 'InvalidLoginAuthCode')
+
+  s = new Session(async () => ({ actionRequired: true, validActions: [{ type: 5 }] }))
+  out = sink()
+  const p = login(s, { account: 'k', password: 'p' }, out, null)
+  await tick()
+  s.emit('authenticated')
+  assert.equal(await p, 0)
+  assert.deepEqual(out.rows[0], { need: 'link' })
+})
 
 test('matchRow takes the demo URL and reservation from the last round', () => {
   const m = { matchid: '3230642215713767580', matchtime: 1700000000,

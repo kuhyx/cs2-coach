@@ -222,7 +222,11 @@ export interface AgentRelease {
 /** coach/matchfetch.py: the Steam login behind Valve's match demos. */
 export interface SteamStatus {
   token: 'ok' | 'missing' | 'expired'
-  login: { state: 'idle' | 'starting' | 'waiting' | 'scanned' | 'ok' | 'error'; qr?: string; error?: string; since?: number }
+  // coach/steamlogin.py: code = type the mailed code (email: its domain), link = click the mail's link
+  login: {
+    state: 'idle' | 'starting' | 'waiting' | 'scanned' | 'approve' | 'code' | 'checking' | 'link' | 'ok' | 'error'
+    how?: 'qr' | 'password'; qr?: string; email?: string | boolean; retry?: boolean; error?: string; since?: number
+  }
   due: boolean
   last: Record<string, unknown> | null
 }

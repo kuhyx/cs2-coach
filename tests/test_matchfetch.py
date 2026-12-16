@@ -1,4 +1,4 @@
-"""coach.matchfetch: share codes, the token file, the helper protocol, fetch, triggers, login.
+"""coach.matchfetch: share codes, the token file, the helper protocol, fetch, triggers (login: test_steamlogin).
 
 conftest points every path at a temp dir; Steam is a fake helper script or a fake helper()."""
 from __future__ import annotations
@@ -14,6 +14,7 @@ from unittest import mock
 import pytest
 
 from coach import matchfetch as M
+from coach import steamlogin
 
 KNOWN = "CSGO-GADqf-jjyJ8-cSP2r-smZRo-TO2xK"  # the reference decoder's example (globaloffensive-sharecode)
 
@@ -272,93 +273,8 @@ def test_upkeep_starts_ingest_once_cs2_is_closed(monkeypatch: pytest.MonkeyPatch
                                 check=False, capture_output=True)
 
 
-# ---- login
-
-def test_qr_images() -> None:
-    assert M.qr_svg("https://s.team/q/1/1").startswith("data:image/svg+xml;base64,")
-    assert "█" in M.qr_text("https://s.team/q/1/1") or "▀" in M.qr_text("https://s.team/q/1/1")
-    with mock.patch.object(M.subprocess, "run", side_effect=OSError):
-        assert (M.qr_svg("u"), M.qr_text("u")) == ("", "u")
-    with mock.patch.object(M.subprocess, "run", return_value=mock.Mock(stdout=b"")):
-        assert M.qr_svg("u") == ""
-    with mock.patch.object(M.subprocess, "run", return_value=mock.Mock(stdout="")):
-        assert M.qr_text("u") == "u"
-
-
-def test_end_stores_only_the_token() -> None:
-    assert M._end([{"qr": "u"}, {"token": "tok", "account": "kuhy"}]) is None
-    assert M.TOKEN.read_text() == "tok"
-    assert M._end([{"error": "timeout"}]) == "timeout"
-    assert M._end([]) == "no token"
-
-
-def scripted(monkeypatch: pytest.MonkeyPatch, rows: list[dict]) -> mock.Mock:
-    p = mock.Mock()
-
-    def fake(cmd: str, req: dict, on_row: object = None, limit: float = 0) -> list[dict]:
-        p.req = req
-        for r in rows:
-            on_row(r, p)  # type: ignore[operator]
-        return rows
-
-    monkeypatch.setattr(M, "helper", fake)
-    monkeypatch.setattr(M, "qr_text", lambda u: f"[{u}]")
-    monkeypatch.setattr(M, "qr_svg", lambda u: f"svg:{u}")
-    return p
-
-
-def test_login_cli_qr(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture) -> None:
-    p = scripted(monkeypatch, [{"qr": "u1"}, {"scanned": True}, {"token": "SECRET-T"}])
-    assert M.login_cli() == 0
-    out = capsys.readouterr().out
-    assert p.req == {"qr": True} and "[u1]" in out and "Approve" in out and "Logged in" in out and "SECRET-T" not in out
-    scripted(monkeypatch, [{"error": "timeout"}])
-    assert M.login_cli() == 1
-    assert "login failed: timeout" in capsys.readouterr().out
-
-
-def test_login_cli_password(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture) -> None:
-    p = scripted(monkeypatch, [{"need": "approve"}, {"need": "code"}, {"other": 1}, {"token": "tok"}])
-    asked = iter([" kuhy ", "ABCDE"])
-    assert M.login_cli(True, ask=lambda _q: next(asked), secret=lambda _q: "pw") == 0
-    assert p.req == {"account": "kuhy", "password": "pw"}
-    p.stdin.write.assert_called_once_with("ABCDE\n")
-    assert "pw" not in M.TOKEN.read_text() and "pw" not in capsys.readouterr().out
-
-
-class SyncThread:
-    def __init__(self, target: object, daemon: bool) -> None:
-        self.target = target
-
-    def start(self) -> None:
-        self.target()  # type: ignore[operator]
-
-
-def test_gui_login(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(M.threading, "Thread", SyncThread)
-    states = []
-    scripted(monkeypatch, [{"qr": "u1"}, {"other": 1}, {"scanned": True}, {"token": "tok"}])
-    real = M.helper
-
-    def spy(*a: object, **kw: object) -> list[dict]:
-        rows = real(*a, **kw)
-        states.append(dict(M._LOGIN))
-        return rows
-
-    monkeypatch.setattr(M, "helper", spy)
-    M.start_login()
-    assert states[0]["state"] == "scanned" and states[0]["qr"] == "svg:u1"
-    assert M.status()["login"]["state"] == "ok" and "qr" not in M._LOGIN and M.token_state() == "ok"
-    scripted(monkeypatch, [{"error": "timeout"}])
-    M.start_login()
-    assert M._LOGIN["state"] == "error" and M._LOGIN["error"] == "timeout"
-    M._LOGIN["state"] = "waiting"
-    M.start_login()  # one login at a time
-    assert M._LOGIN["state"] == "waiting"
-
-
 def test_status() -> None:
-    assert M.status() == {"token": "missing", "login": {"state": "idle"}, "due": False, "last": None}
+    assert M.status() == {"token": "missing", "due": False, "last": None}
     M.save_state({"codes": [{}], "result": {"new": []}})
     assert M.status()["due"] and M.status()["last"] == {"new": []}
 
@@ -367,7 +283,7 @@ def test_status() -> None:
 
 def test_main(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture) -> None:
     login = mock.Mock(return_value=0)
-    monkeypatch.setattr(M, "login_cli", login)
+    monkeypatch.setattr(steamlogin, "login_cli", login)
     fetch = mock.Mock(return_value={"new": []})
     monkeypatch.setattr(M, "fetch", fetch)
     assert M.main(["login", "--password"]) == 0

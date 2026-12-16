@@ -219,4 +219,7 @@ details.more summary { cursor: pointer; color: var(--text-muted); list-style: no
 .review-actions { display: flex; gap: var(--space-2); }
 .steam-connect { white-space: nowrap; }
 .steam-login { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); min-width: 280px; text-align: center; }
+.steam-form { width: 100%; align-items: stretch; }
+.steam-field { display: flex; flex-direction: column; gap: var(--space-1); text-align: left; }
+.steam-code { text-align: center; letter-spacing: 0.3em; text-transform: uppercase; }
 .steam-qr { background: #fff; padding: var(--space-2); border-radius: 8px; image-rendering: pixelated; }

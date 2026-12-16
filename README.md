@@ -10,7 +10,7 @@ Training + analysis tooling for the 12-month CS2 Premier plan (target: top 10 % 
 | `coach/analyze.py` | per-match metrics from a demo (trades, openings, moving shots, ADR, utility, death spots, rounds to watch) | `python -m coach.analyze DEMO` |
 | `coach/inputrec.py` | records keyboard/mouse (X11 raw events) only while CS2 runs; non-game keys stored as `other` | `cs2-coach-inputrec.service` |
 | `coach/inputs.py` | counter-strafe analysis of input logs (still / moving / counter / release, stop→shot ms) | via ingest |
-| `coach/matchfetch.py` + `tools/matchfetch/` | Valve's demos of your matches, fetched with a stored Steam refresh token (QR login, one tap in the Steam app); see Match demos below | via ingest and after each match; `python -m coach.matchfetch` |
+| `coach/matchfetch.py` + `tools/matchfetch/` | Valve's demos of your matches, fetched with a stored Steam refresh token (login: password + the code Steam mails, or a QR code); see Match demos below | via ingest and after each match; `python -m coach.matchfetch` |
 | `coach/ingest.py` | pulls new `.dem`/`.dem.bz2` from CS2 + `~/Downloads`, analyzes demos and input logs | `cs2-coach-ingest.path` + 30-min timer |
 | `coach/setups.py` | peek setups from your own lost duels: each death to an enemy's gun (from your demos) becomes a spot on the real map, the bot frozen where the killer stood, you where you stood. One cfg per map, `exec cs2coach_peeks_<map>` on an offline map; F7 next spot, F6 again. The `peeks` drill loads a map that has a cfg and scores the % of peeks whose first hit is on the head (CS2's own log) | via ingest (writes `data/peeks/`, copies into CS2); `python -m coach.setups --deploy` |
 | `coach/peekreplay.py` + `coach/peekserver.py` | the peek drill, replayed: your lost duels with the 4 s before your death. You start where you stood, with your gun, health and armor. The bot is your killer, with his gun, and walks his path. When he shot you in the match, he fights for real. Win each spot twice to clear it; next spot comes by itself. Scored as % of duels whose first hit is on the head. If the server is missing or not up to date, the drill uses the `coach/setups.py` cfg instead | ingest writes `data/peeks/replay_<map>.json`; the `peeks` drill starts the server as `cs2-coach-peekserver.service` (127.0.0.1:27115) and connects CS2 to it; stopped when the session ends |
@@ -37,10 +37,11 @@ Training + analysis tooling for the 12-month CS2 Premier plan (target: top 10 % 
 ## Match demos (no clicking)
 
 The coach fetches Valve's demos of your matches itself (`coach/matchfetch.py` + `tools/matchfetch/`).
-Connect Steam once. Either click **Connect Steam for match demos** in the app's top bar, or run
-`uv run python -m coach.matchfetch login`. Then scan the QR code in the Steam app (Steam Guard →
-Scan a QR code) and tap Approve. `login --password` also works: account and password, then approve
-in the app or type the code. The coach keeps only the refresh token, never the password
+Connect Steam once: click **Connect Steam for match demos** in the app's top bar, type your
+account name and password, then the code Steam mails you (no Steam app needed). With the Steam
+app, **QR code instead** shows a code to scan (Steam Guard → Scan a QR code → Approve). The CLI
+does the same: `uv run python -m coach.matchfetch login --password` (or `login` for the QR code;
+`coach/steamlogin.py`). The coach keeps only the refresh token, never the password
 (`data/steam_refresh_token`, mode 0600, gitignored). When the token is missing or expired, the
 button shows again; nothing else breaks.
 

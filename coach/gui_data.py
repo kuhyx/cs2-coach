@@ -11,7 +11,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import matchfetch, practice, sessionreview
+from coach import matchfetch, practice, sessionreview, steamlogin
 from coach.paths import DEMOS, MATCHES, REPORTS, ROOT, library_folders
 from coach.report import INPUT_TARGETS, TARGETS
 
@@ -141,7 +141,8 @@ def health() -> dict:
         "demos": len(list(DEMOS.glob("*.dem"))) if DEMOS.exists() else 0,
         "last_match": newest,
         "releases": agent_releases(),
-        "steam": matchfetch.status(),  # the match demo login: the GUI offers it when missing/expired
+        # the match demo login: the GUI offers it when missing/expired
+        "steam": matchfetch.status() | {"login": steamlogin.state()},
         "now": time.time(),
     }
 
@@ -178,8 +179,15 @@ def apply(action: str, body: dict) -> None:
     if action == "abort":
         practice.abort()
         return
-    if action == "steam_login":  # 'Connect Steam for match demos': a QR code for the Steam app
-        matchfetch.start_login()
+    if action == "steam_login":  # 'Connect Steam for match demos': account + password, or a QR code
+        steamlogin.start_login(str(body.get("account") or ""), str(body.get("password") or ""))
+        return
+    if action == "steam_code":  # the Steam Guard code Steam mailed him
+        if not steamlogin.submit_code(str(body.get("code") or "")):
+            raise BadRequest("no login waits for a code")
+        return
+    if action == "steam_cancel":
+        steamlogin.cancel()
         return
     if action == "suggestion":  # his pick for one of Claude's drill changes (coach.sessionreview)
         try:

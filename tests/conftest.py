@@ -9,7 +9,16 @@ from pathlib import Path
 
 import pytest
 
-from coach import dmdrill, history, matchfetch, peekserver, recording, review, sessionreview
+from coach import (
+    dmdrill,
+    history,
+    matchfetch,
+    peekserver,
+    recording,
+    review,
+    sessionreview,
+    steamlogin,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -28,4 +37,5 @@ def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(matchfetch, "DATA", tmp_path / "mf")  # his Steam token, the fetch state
     for k in ("TOKEN", "STATE", "ACTIVE"):
         monkeypatch.setattr(matchfetch, k, tmp_path / "mf" / k.lower())
-    monkeypatch.setattr(matchfetch, "_LOGIN", {"state": "idle"})
+    monkeypatch.setattr(steamlogin, "_LOGIN", {"state": "idle"})
+    monkeypatch.setattr(steamlogin, "_RUN", {"n": 0})

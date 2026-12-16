@@ -153,6 +153,7 @@ class GuiDataTest(Base):
         self.assertEqual((h["last_match"], h["demos"]), (2000.0, 1))
         self.assertIsInstance(h["now"], float)
         self.assertEqual(h["steam"]["token"], "missing")  # the GUI offers 'Connect Steam for match demos'
+        self.assertEqual(h["steam"]["login"], {"state": "idle"})
 
     def test_agent_releases(self) -> None:
         log = self.tmp / "agent_releases.jsonl"
@@ -183,9 +184,19 @@ class ApplyTest(Base):
             G.apply("finish", {"value": 2e6})
         G.apply("abort", {})
         abort.assert_called_once_with()
-        login = self.patch(G.matchfetch, "start_login")
+        login = self.patch(G.steamlogin, "start_login")
         G.apply("steam_login", {})
-        login.assert_called_once_with()
+        G.apply("steam_login", {"account": "kuhy", "password": "pw"})
+        self.assertEqual(login.call_args_list, [mock.call("", ""), mock.call("kuhy", "pw")])
+        code = self.patch(G.steamlogin, "submit_code", return_value=True)
+        G.apply("steam_code", {"code": "ab12c"})
+        code.return_value = False
+        with self.assertRaisesRegex(G.BadRequest, "no login waits"):
+            G.apply("steam_code", {})
+        self.assertEqual(code.call_args_list, [mock.call("ab12c"), mock.call("")])
+        cancel = self.patch(G.steamlogin, "cancel")
+        G.apply("steam_cancel", {})
+        cancel.assert_called_once_with()
         self.assertFalse(self.data.exists())
 
     def test_rating(self) -> None:
