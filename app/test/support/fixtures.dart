@@ -24,6 +24,7 @@ Map<String, dynamic> stateJson({
   List<Map<String, dynamic>>? reviews,
   List<Map<String, dynamic>>? sessions,
   List<Map<String, dynamic>>? matches,
+  List<Map<String, dynamic>>? inputs,
   String today = '2026-12-16',
 }) => {
   'plan': {
@@ -95,7 +96,12 @@ Map<String, dynamic> stateJson({
           },
         },
       ],
-  'inputs': <dynamic>[],
+  'inputs':
+      inputs ??
+      [
+        inputJson('2026-12-15', 20, 40),
+        {...inputJson('2026-12-16', 8, 70), 'median_stop_to_shot_ms': null},
+      ],
   'targets': {
     'match': {
       'moving_first_shots_pct': {
@@ -106,7 +112,14 @@ Map<String, dynamic> stateJson({
       'adr': {'target': 80, 'higher': true, 'label': 'ADR'},
       'opening_win_pct': {'target': 50, 'higher': true, 'label': 'Openings'},
     },
-    'input': <String, dynamic>{},
+    'input': {
+      'moving_pct': {'target': 10, 'higher': false, 'label': 'Moving'},
+      'counter_of_moving_stops_pct': {
+        'target': 60,
+        'higher': true,
+        'label': 'Counter-strafed',
+      },
+    },
   },
   'today': today,
   'active': active,
@@ -186,4 +199,16 @@ Map<String, dynamic> reviewJson({
             {'t': 10, 'title': 'early', 'text': 'ok', 'shapes': <dynamic>[]},
           ],
         },
+};
+
+Map<String, dynamic> inputJson(String date, num moving, num counter) => {
+  '_id': date,
+  '_date': date,
+  'first_shots': 30,
+  'still_pct': 100 - moving,
+  'moving_pct': moving,
+  'counter_pct': 0,
+  'release_pct': 0,
+  'counter_of_moving_stops_pct': counter,
+  'median_stop_to_shot_ms': 120,
 };

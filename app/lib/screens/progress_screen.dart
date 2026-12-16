@@ -6,6 +6,7 @@ import 'dart:math' as math;
 
 import 'package:cs2_coach/data/logic.dart';
 import 'package:cs2_coach/data/state.dart';
+import 'package:cs2_coach/screens/history.dart';
 import 'package:cs2_coach/services/store.dart';
 import 'package:cs2_coach/ui/common.dart';
 import 'package:design_system/design_system.dart';
@@ -31,8 +32,14 @@ class ProgressScreen extends StatelessWidget {
         Section(
           'Premier rating',
           trailing: const Text('you · plan'),
-          children: [SizedBox(height: 200, child: _ratingChart(st, scheme))],
+          children: [
+            SizedBox(height: 200, child: _ratingChart(st, scheme)),
+            LogList(store, 'rating', [
+              for (final r in st.ratings) (r.index, r.date, fmt(r.rating, 0)),
+            ]),
+          ],
         ),
+        PracticeSection(st),
         Section(
           'Match metrics (last 10 matches)',
           children: [
@@ -47,6 +54,15 @@ class ProgressScreen extends StatelessWidget {
               trailing: Text('gate ${d.higher ? '≥' : '≤'} ${fmt(d.target)}'),
               children: [
                 SizedBox(height: 120, child: _drillChart(d, st, scheme)),
+                LogList(store, 'session', [
+                  for (final s in st.sessions)
+                    if (s.drill == d.id)
+                      (
+                        s.index,
+                        s.date,
+                        '${fmt(s.value)}${s.verified ? ' ✓ verified' : ''}',
+                      ),
+                ]),
               ],
             ),
       ],
@@ -76,7 +92,11 @@ class ProgressScreen extends StatelessWidget {
           ),
           bottomTitles: AxisTitles(
             axisNameWidget: Text('days since the start'),
-            sideTitles: SideTitles(showTitles: true, reservedSize: 24),
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: 24,
+              interval: 7,
+            ),
           ),
         ),
         lineBarsData: [

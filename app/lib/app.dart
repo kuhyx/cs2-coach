@@ -6,6 +6,7 @@ import 'package:cs2_coach/screens/matches_screen.dart';
 import 'package:cs2_coach/screens/plan_screen.dart';
 import 'package:cs2_coach/screens/progress_screen.dart';
 import 'package:cs2_coach/screens/reviews_screen.dart';
+import 'package:cs2_coach/screens/steam_dialog.dart';
 import 'package:cs2_coach/screens/today_screen.dart';
 import 'package:cs2_coach/services/app_player.dart';
 import 'package:cs2_coach/services/store.dart';
@@ -79,6 +80,17 @@ class _HomeShellState extends State<HomeShell> {
         appBar: AppBar(
           title: Text(_tabs[_tab].$1),
           actions: [
+            if (_store.steamToken case 'missing' || 'expired')
+              TextButton.icon(
+                key: const ValueKey('steam-connect'),
+                onPressed: () => connectSteam(context, _store),
+                icon: const Icon(Icons.link),
+                label: Text(
+                  _store.steamToken == 'expired'
+                      ? 'Steam login expired'
+                      : 'Connect Steam',
+                ),
+              ),
             IconButton(
               tooltip: 'Refresh',
               icon: const Icon(Icons.refresh),

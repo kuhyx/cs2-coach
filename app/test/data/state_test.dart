@@ -119,6 +119,16 @@ void main() {
     expect([pending.summary, pending.changes], ['', isEmpty]);
   });
 
+  test('the practice logs and their targets', () {
+    final s = CoachState.fromJson(stateJson());
+    final last = s.inputs.last;
+    expect([last.date, last.firstShots], ['2026-12-16', 30]);
+    expect(last.metric('moving_pct'), 8);
+    expect(last.metric('median_stop_to_shot_ms'), isNull);
+    expect(s.inputTargets['moving_pct']!.higher, isFalse);
+    expect(s.inputTargets['counter_of_moving_stops_pct']!.target, 60);
+  });
+
   test('lenient JSON readers', () {
     expect(num0('x', 2), 2.0);
     expect(numOrNull('x'), isNull);

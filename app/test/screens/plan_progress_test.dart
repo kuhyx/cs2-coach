@@ -58,13 +58,12 @@ void main() {
   });
 
   testWidgets('progress: rating, match metrics, drills', (tester) async {
-    tester.view.physicalSize = const Size(1000, 3000);
-    addTearDown(tester.view.reset);
+    _tall(tester);
     final json = stateJson(
       matches: [for (var i = 0; i < 12; i++) _match(i, i < 2 ? 60 : 90)],
     );
     await pumpScreen(tester, FakeCoach(state: json), ProgressScreen.new);
-    expect(find.byType(LineChart), findsNWidgets(3));
+    expect(find.byType(LineChart), findsNWidgets(4));
     expect(find.textContaining('ADR: 90 (≥ 80) · before 60 ▲'), findsOne);
     expect(find.textContaining('Moving first shots: 10 (≤ 15)'), findsOne);
     expect(find.text('Drill dm'), findsOneWidget);
@@ -73,12 +72,14 @@ void main() {
   });
 
   testWidgets('progress with no matches and zero targets', (tester) async {
+    _tall(tester);
     final none = stateJson(matches: []);
     await pumpScreen(tester, FakeCoach(state: none), ProgressScreen.new);
     expect(find.text('No matches yet.'), findsOneWidget);
   });
 
   testWidgets('targets of 0 and values of 0 fill the bar', (tester) async {
+    _tall(tester);
     final json = stateJson(
       matches: [
         {'_id': 'a', 'adr': 0, 'kd': 0},
@@ -96,4 +97,10 @@ void main() {
     );
     expect([for (final b in bars) b.value], [1.0, 1.0]);
   });
+}
+
+/// A view tall enough for the whole progress screen.
+void _tall(WidgetTester tester) {
+  tester.view.physicalSize = const Size(1000, 6000);
+  addTearDown(tester.view.reset);
 }

@@ -328,6 +328,8 @@ class CoachState {
     required this.today,
     required this.active,
     required this.reviews,
+    this.inputs = const [],
+    this.inputTargets = const {},
   });
 
   /// Reads /api/app/state.
@@ -342,6 +344,8 @@ class CoachState {
         ? Live.fromJson(obj(j['active']))
         : null,
     reviews: [for (final r in objs(j['reviews'])) Review.fromJson(r)],
+    inputs: [for (final i in objs(j['inputs'])) InputLog(i)],
+    inputTargets: _targets(obj(j['targets'])['input']),
   );
 
   /// The plan.
@@ -367,4 +371,28 @@ class CoachState {
 
   /// Claude's session reviews, newest first.
   final List<Review> reviews;
+
+  /// The keyboard recorder's practice logs, oldest first.
+  final List<InputLog> inputs;
+
+  /// Practice metric -> target.
+  final Map<String, Target> inputTargets;
+}
+
+/// One practice log: what the keys did at each first shot.
+class InputLog {
+  /// A log [raw].
+  const new(this.raw);
+
+  /// Every metric as the coach sent it.
+  final Map<String, dynamic> raw;
+
+  /// Its day.
+  String get date => str(raw['_date']);
+
+  /// First shots seen.
+  int get firstShots => int0(raw['first_shots']);
+
+  /// [key] as a number, null when missing.
+  double? metric(String key) => numOrNull(raw[key]);
 }

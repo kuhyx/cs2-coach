@@ -33,6 +33,10 @@ class FakeCoach {
 
   Map<String, dynamic> replay = replayJson();
 
+  /// /api/health's Steam part: the token and the login's step.
+  String steamToken = 'ok';
+  Map<String, dynamic> login = {'state': 'idle'};
+
   late final api = CoachApi(
     const CoachConfig(baseUrl: 'http://pc:8765', token: 't'),
     client: MockClient(_handle),
@@ -46,6 +50,11 @@ class FakeCoach {
       posts.add((action, jsonDecode(r.body) as Map<String, dynamic>));
       final (status, body) = postReplies[action] ?? (200, {'ok': true});
       return http.Response(jsonEncode(body), status);
+    }
+    if (path == '/api/health') {
+      return _json({
+        'steam': {'token': steamToken, 'login': login},
+      });
     }
     gets.add(path);
     if (path == '/api/app/state') return _json(state);
