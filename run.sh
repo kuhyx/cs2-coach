@@ -1,22 +1,26 @@
 #!/usr/bin/env bash
 # Install everything cs2-coach needs, then open the app.
 #
-# Safe to re-run: each step only does work when something is missing or
-# out of date. Steps:
+# Under a second when nothing changed (kuhy, 2026-12-16: "the ENTIRE run.sh should take NO
+# LONGER than 1 second"): each step keeps a stamp (~/.local/state/cs2-coach/run/) and only works
+# when a file it depends on is newer, or what it installs is missing. `./run.sh --force` redoes
+# every step. Steps:
 #   1. system tools (uv, node, pnpm, chromium, notify-send, xdotool, and
 #      pip + tkinter for the system python) via pacman
 #   2. Python env (.venv, Python 3.12 fetched by uv) from uv.lock; git hooks (.githooks/:
 #      commit and push need all tests passing at 100 % coverage)
 #   3. web app build (web/dist), only when web/ changed since the last build; the Steam helper
 #      for match demos (tools/matchfetch/, node packages)
-#   4. systemd user units (GUI, input recorder, ingest, weekly report)
+#   4. systemd user units (GUI, input recorder, ingest, weekly report); the GUI restarts only
+#      for new code, a new build or a new unit
 #   5. app-menu entry "CS2 Coach"
 #   6. the daily lock (guard/, system python 3.14 + its systemd timer)
 #   7. cs2-shield (shield/): while CS2 runs it gets the V-cache cores and
-#      everything else (tests, builds) the other ones; root service, sudo.
+#      everything else (tests, builds) the other ones; root service, sudo only when it changed.
 #      Also the 1000 Hz fix for a Logitech M105 mouse (tools/mousepoll/), if one is plugged in
 #   8. the peek server (tools/peekserver/): a CS2 dedicated server of its own (~70 GB the
-#      first time), Metamod + CounterStrikeSharp, the PeekReplay plugin; kept up to date
+#      first time), Metamod + CounterStrikeSharp, the drill plugins. Updated in the background
+#      (cs2-coach-peekserver-update, idle priority) every 6 h or when plugins/ changed
 #   9. open the app window
 set -euo pipefail
 
@@ -24,10 +28,28 @@ REPO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 readonly REPO
 readonly UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 readonly APP_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+readonly STAMPS="${XDG_STATE_HOME:-$HOME/.local/state}/cs2-coach/run"
 readonly ALWAYS_ON=(cs2-coach-gui.service cs2-coach-inputrec.service
     cs2-coach-ingest.path cs2-coach-ingest.timer cs2-coach-report.timer)
+readonly PEEK_UNIT=cs2-coach-peekserver-update.service
+readonly PEEK_EVERY_MIN=360
+RESTART_GUI=0
 
 step() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
+
+# fresh NAME PATH...: the step NAME ran since every file under PATH (and run.sh) last changed.
+fresh() {
+    local stamp="$STAMPS/$1"
+    shift
+    [[ -f "$stamp" ]] || return 1
+    [[ -z "$(find "$REPO/run.sh" "$@" \( -name node_modules -o -name .venv -o -name __pycache__ \
+        -o -name .astro -o -name coverage -o -name obj -o -name bin \) -prune \
+        -o -newer "$stamp" -print -quit 2>/dev/null)" ]]
+}
+# begin NAME ... done NAME: the stamp gets the step's start time, so a change made while it ran
+# still counts as newer next time.
+begin() { mkdir -p "$STAMPS" && touch "$STAMPS/$1.new"; }
+done_() { mv -f "$STAMPS/$1.new" "$STAMPS/$1"; }
 
 # 1. System tools. Maps command -> Arch package.
 install_system_tools() {
@@ -42,10 +64,15 @@ install_system_tools() {
         && ! command -v google-chrome-stable >/dev/null 2>&1; then
         missing+=(chromium)
     fi
-    # The daily lock runs on the system python: it needs pip and tkinter there.
-    /usr/bin/python3 -m pip --version >/dev/null 2>&1 || missing+=(python-pip)
-    /usr/bin/python3 -c "import tkinter" >/dev/null 2>&1 || missing+=(tk)
+    # The daily lock runs on the system python: it needs pip and tkinter there (checked again
+    # once that python changes: asking it costs a third of a second).
+    if ! fresh pytools "$(readlink -f /usr/bin/python3)"; then
+        begin pytools
+        /usr/bin/python3 -m pip --version >/dev/null 2>&1 || missing+=(python-pip)
+        /usr/bin/python3 -c "import tkinter" >/dev/null 2>&1 || missing+=(tk)
+    fi
     if ((${#missing[@]} == 0)); then
+        [[ -f "$STAMPS/pytools.new" ]] && done_ pytools
         echo "all present"
         return
     fi
@@ -55,15 +82,37 @@ install_system_tools() {
         exit 1
     fi
     sudo pacman -S --needed --noconfirm "${missing[@]}"
+    rm -f "$STAMPS/pytools.new" "$STAMPS/pytools"
 }
 
 # 2. Python env. uv picks a Python inside requires-python (3.12/3.13) and
 # downloads it if the system one (e.g. 3.14) does not fit.
 install_python_env() {
     step "Python env"
-    (cd "$REPO" && uv sync --locked)
     # Commits and pushes need every test green at 100 % coverage (tools/coverage.sh).
-    git -C "$REPO" config core.hooksPath .githooks
+    [[ "$(git -C "$REPO" config core.hooksPath || true)" == .githooks ]] \
+        || git -C "$REPO" config core.hooksPath .githooks
+    if [[ -x "$REPO/.venv/bin/python" ]] && fresh uv "$REPO/pyproject.toml" "$REPO/uv.lock"; then
+        echo "up to date"
+        return
+    fi
+    begin uv
+    (cd "$REPO" && uv sync --locked)
+    done_ uv
+}
+
+# node packages of DIR (web/, tools/matchfetch/) when its manifest or lockfile changed.
+pnpm_install() {
+    local dir="$1" name="$2"
+    if [[ -d "$dir/node_modules" ]] && fresh "$name" "$dir/package.json" "$dir/pnpm-lock.yaml" \
+        "$dir/pnpm-workspace.yaml"; then
+        echo "node packages: up to date"
+        return
+    fi
+    begin "$name"
+    (cd "$dir" && pnpm install --frozen-lockfile --reporter=silent)
+    done_ "$name"
+    echo "node packages: installed"
 }
 
 # 3. Web app. Rebuild when any file under web/ (minus build output and
@@ -71,56 +120,91 @@ install_python_env() {
 build_web() {
     step "Web app"
     local web="$REPO/web" stamp="$REPO/web/dist/index.html"
-    (cd "$web" && pnpm install --frozen-lockfile --reporter=silent)
+    pnpm_install "$web" pnpm-web
     if [[ -f "$stamp" ]] && [[ -z "$(find "$web" \
-        \( -path "$web/node_modules" -o -path "$web/dist" -o -path "$web/.astro" \) -prune \
+        \( -path "$web/node_modules" -o -path "$web/dist" -o -path "$web/.astro" -o -path "$web/coverage" \) -prune \
         -o -type f -newer "$stamp" -print -quit)" ]]; then
         echo "up to date"
         return
     fi
     (cd "$web" && pnpm build)
+    RESTART_GUI=1
 }
 
 # 3b. The Steam helper behind Valve's match demos (coach/matchfetch.py, tools/matchfetch/).
 install_matchfetch() {
     step "Match demo fetcher (Steam helper)"
-    (cd "$REPO/tools/matchfetch" && pnpm install --frozen-lockfile --reporter=silent)
+    pnpm_install "$REPO/tools/matchfetch" pnpm-matchfetch
 }
 
-# 4. systemd user units, rendered from systemd/ with this checkout's path.
+# 4. systemd user units, rendered from systemd/ with this checkout's path; written,
+# reloaded and restarted only when something changed.
 install_units() {
     step "Background services"
     mkdir -p "$UNIT_DIR" "$REPO/inputs"
-    local src
+    local src dst tmp changed=0 states
+    tmp="$(mktemp)"
     for src in "$REPO"/systemd/*; do
+        dst="$UNIT_DIR/$(basename "$src")"
         sed -e "s#@REPO@#$REPO#g" \
             -e "s#@DISPLAY@#${DISPLAY:-:0}#g" \
             -e "s#@XAUTHORITY@#${XAUTHORITY:-$HOME/.Xauthority}#g" \
-            "$src" >"$UNIT_DIR/$(basename "$src")"
+            "$src" >"$tmp"
+        cmp -s "$tmp" "$dst" && continue
+        cp "$tmp" "$dst"
+        changed=1
     done
-    systemctl --user daemon-reload
-    systemctl --user enable --quiet --now "${ALWAYS_ON[@]}"
+    rm -f "$tmp"
+    if ((changed)); then
+        systemctl --user daemon-reload
+        RESTART_GUI=1
+    fi
+    states="$(systemctl --user is-enabled "${ALWAYS_ON[@]}" 2>/dev/null || true)
+$(systemctl --user is-active "${ALWAYS_ON[@]}" 2>/dev/null || true)"
+    if grep -qvxE 'enabled|active' <<<"$states"; then
+        systemctl --user enable --quiet --now "${ALWAYS_ON[@]}"
+    fi
     # Pick up new code and the new build; the window reloads with a new token.
-    systemctl --user restart cs2-coach-gui.service
+    if ((RESTART_GUI)) || ! fresh gui "$REPO/coach"; then
+        begin gui
+        systemctl --user restart cs2-coach-gui.service
+        done_ gui
+        echo "restarted the GUI"
+    fi
+    deploy_cfgs
+    echo "running: ${ALWAYS_ON[*]}"
+}
+
+# CS2's cfgs and the GSI cfg: again when they changed or CS2 lost them (an update, a verify).
+deploy_cfgs() {
+    local dest
+    dest="$(cat "$STAMPS/cfg" 2>/dev/null || true)"
+    if [[ -n "$dest" && -f "$dest/gamestate_integration_cs2coach.cfg" ]] \
+        && fresh cfg "$REPO/cfg" "$REPO/tools/deploy_cfg.sh" "$REPO/coach/practice.py" "$REPO/coach/paths.py"; then
+        return
+    fi
     # Until CS2 is installed, wait for the download and copy the cfgs in.
-    if "$REPO/.venv/bin/python" -c "import sys; sys.path.insert(0, '$REPO')
+    dest="$("$REPO/.venv/bin/python" -c "import sys; sys.path.insert(0, '$REPO')
 from coach.paths import cs2_dir
-sys.exit(0 if cs2_dir() else 1)"; then
+d = cs2_dir()
+print(d / 'game/csgo/cfg' if d else '')")"
+    if [[ -n "$dest" ]]; then
+        begin cfg
         "$REPO/tools/deploy_cfg.sh"
+        printf '%s' "$dest" >"$STAMPS/cfg.new"
+        done_ cfg
     else
         echo "CS2 not installed yet: cfgs get copied in when its download finishes"
         systemctl --user enable --quiet cs2-coach-deploy.service
         systemctl --user start --no-block cs2-coach-deploy.service
     fi
-    echo "running: ${ALWAYS_ON[*]}"
 }
 
 # 5. App-menu entry.
 install_desktop_entry() {
     step "App menu entry"
     mkdir -p "$APP_DIR"
-    cat >"$APP_DIR/cs2-coach.desktop" <<EOF
-[Desktop Entry]
+    local entry="[Desktop Entry]
 Type=Application
 Name=CS2 Coach
 Comment=Drills, progress and the year plan
@@ -128,33 +212,85 @@ Exec=$REPO/scripts/open_ui.sh
 Icon=$REPO/web/public/favicon.svg
 Terminal=false
 Categories=Game;
-StartupWMClass=cs2-coach
-EOF
+StartupWMClass=cs2-coach"
+    [[ "$(cat "$APP_DIR/cs2-coach.desktop" 2>/dev/null)" == "$entry" ]] \
+        || printf '%s\n' "$entry" >"$APP_DIR/cs2-coach.desktop"
     echo "$APP_DIR/cs2-coach.desktop"
 }
 
-# 6. The daily lock (guard/): pip --user -e on the system python, its timer.
+# 6. The daily lock (guard/): pip --user -e on the system python, its timer. An editable
+# install: code changes need no new install, only its packaging and units do.
 install_guard() {
     step "Daily lock (guard/)"
+    local url
+    url="$(cat "$HOME"/.local/lib/python3*/site-packages/cs2_guard-*.dist-info/direct_url.json 2>/dev/null || true)"
+    if [[ "$url" == *"\"file://$REPO/guard\""* ]] && systemctl --user is-active --quiet cs2-guard.timer \
+        && fresh guard "$REPO/guard/pyproject.toml" "$REPO/guard/install.sh" "$REPO/guard/cs2-guard.service" \
+            "$REPO/guard/cs2-guard.timer"; then
+        echo "up to date"
+        return
+    fi
+    begin guard
     "$REPO/guard/install.sh"
+    done_ guard
 }
 
-# 7. cs2-shield: a root service, so tests can run while you play.
+# 7. cs2-shield: a root service, so tests can run while you play. sudo only when the installed
+# files differ from shield/ or the service is down.
 install_shield() {
     step "cs2-shield (shield/)"
-    "$REPO/shield/install.sh"
+    local s="$REPO/shield" lib=/usr/local/lib/cs2-coach
+    if cmp -s "$s/cs2_shield.py" "$lib/cs2_shield.py" && cmp -s "$s/ananicy-cs2.sh" "$lib/ananicy-cs2.sh" \
+        && cmp -s "$s/cs2-shield.service" /etc/systemd/system/cs2-shield.service \
+        && cmp -s "$s/cs2-coach-ananicy.hook" /etc/pacman.d/hooks/cs2-coach-ananicy.hook \
+        && systemctl is-active --quiet cs2-shield.service; then
+        echo "up to date"
+    else
+        "$s/install.sh"
+    fi
     if grep -qx c077 /sys/bus/usb/devices/*/idProduct 2>/dev/null; then
-        "$REPO/tools/mousepoll/install.sh"
+        local m="$REPO/tools/mousepoll" ml="$lib/mousepoll"
+        if cmp -s "$m/mousepoll.c" "$ml/mousepoll.c" && cmp -s "$m/Makefile" "$ml/Makefile" \
+            && cmp -s "$m/mousepoll.sh" "$ml/mousepoll.sh" \
+            && cmp -s "$m/cs2-coach-mousepoll.service" /etc/systemd/system/cs2-coach-mousepoll.service \
+            && cmp -s "$m/90-cs2-coach-mousepoll.rules" /etc/udev/rules.d/90-cs2-coach-mousepoll.rules; then
+            echo "mouse 1000 Hz fix: up to date"
+        else
+            "$m/install.sh"
+        fi
     fi
 }
 
-# 8. The replayed peek drill's own CS2 server (never the Steam client's CS2).
+# 8. The drills' own CS2 server (never the Steam client's CS2). steamcmd checks for a minute,
+# the plugins build for longer: in the background at idle priority, like coach.peekserver does.
 install_peekserver() {
     step "Peek server (tools/peekserver/)"
-    "$REPO/tools/peekserver/install.sh"
+    local stamp="$STAMPS/peekserver"
+    if systemctl --user is-active --quiet "$PEEK_UNIT"; then
+        echo "updating in the background: journalctl --user -u $PEEK_UNIT -f"
+        return
+    fi
+    if fresh peekserver "$REPO/plugins" "$REPO/tools/peekserver/install.sh" \
+        && [[ -z "$(find "$stamp" -mmin +"$PEEK_EVERY_MIN" -print 2>/dev/null)" ]]; then
+        echo "up to date (checked $(date -r "$stamp" +%H:%M); the next check after 6 h)"
+        return
+    fi
+    if pgrep -x cs2-peeksrv >/dev/null 2>&1; then
+        echo "a drill runs on it: updated next time"
+        return
+    fi
+    mkdir -p "$STAMPS"
+    systemctl --user reset-failed "$PEEK_UNIT" 2>/dev/null || true
+    systemd-run --user --unit="$PEEK_UNIT" --collect --quiet --property=Nice=19 \
+        --property=CPUWeight=1 --property=IOWeight=1 \
+        bash -c 'touch "$1.new" && "$2" && mv -f "$1.new" "$1"' _ "$stamp" "$REPO/tools/peekserver/install.sh"
+    echo "updating in the background: journalctl --user -u $PEEK_UNIT -f"
 }
 
 main() {
+    if [[ "${1:-}" == "--force" ]]; then
+        rm -rf "$STAMPS"
+    fi
     install_system_tools
     install_python_env
     build_web
