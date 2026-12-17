@@ -86,6 +86,13 @@ class WindowTest(unittest.TestCase):
         r = IN.analyze_log_window([p, p], [(1000, 1010)])
         self.assertEqual((r["first_shots"], r["moving_pct"]), (8, 25.0))
 
+    def test_shot_times_in_order(self) -> None:
+        shots: list = []
+        IN.analyze_log_window([log(CLASSES), log(CLASSES[:3], anchor="# anchor unix=1000.500 xtime=0\n")], [(1000, 1010)], shots)
+        self.assertEqual(shots, [(1001.0, "still"), (1001.5, "still"), (1002.1, "moving"), (1003.1, "release"), (1004.4, "counter")])
+        IN.analyze_log(log(CLASSES), None, shots)  # no windows: no unix times
+        self.assertEqual(len(shots), 5)
+
     def test_nothing_to_score(self) -> None:
         self.assertIsNone(IN.analyze_log_window([], [(0, 1)]))
         self.assertIsNone(IN.analyze_log_window([log(CLASSES)], []))

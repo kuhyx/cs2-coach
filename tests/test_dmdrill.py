@@ -57,7 +57,9 @@ class JudgeTest(unittest.TestCase):
     def test_gun_kills_go_to_the_gun_in_his_hands(self) -> None:
         ss = [s(0, 0), s(1, 1, 1), s(2, 3, 1, "weapon_glock"), s(3, 3, None), s(4, 4, None, None),
               s(5, 9, 5, me=False), s(6, 10, 0, mode="casual"), s(7, None), s(8, 2, 0), s(9, 3, 0)]
-        self.assertEqual(dm.gun_kills(A, ss), {"weapon_ak47": [2, 1], "weapon_glock": [2, 0], "?": [1, 0]})
+        self.assertEqual(dm.gun_kills(A, ss), {"weapon_ak47": [2, 1, 0], "weapon_glock": [2, 0, 0], "?": [1, 0, 0]})
+        shots = [(0.5, "still"), (1.5, "moving"), (8.5, "counter")]  # each kill: the last first shot before it
+        self.assertEqual(dm.gun_kills(A, ss, shots), {"weapon_ak47": [2, 1, 0], "weapon_glock": [2, 0, 2], "?": [1, 0, 1]})
 
     def test_bursts_count_long_holds_of_guns_that_fire_while_held(self) -> None:
         clicks = [(1.0, "b+", "1"), (1.2, "b-", "1"),            # AK, a tap
@@ -70,14 +72,17 @@ class JudgeTest(unittest.TestCase):
         self.assertEqual(dm.bursts([(0.1, "b+", "1"), (0.9, "b-", "1")], ss), (1, 1))  # before any post: counted
 
     def judge(self, setup: dict | None, ss: list[dict], clicks: list, on_map_s: float = 600.0,
-              moving: float | None = 30.0) -> dict:
+              moving: float | None = 30.0, shots: list | None = None) -> dict:
         with tempfile.TemporaryDirectory() as tmp:
             if setup:
                 (Path(tmp) / "dm.json").write_text(json.dumps(setup))
             first = None if moving is None else {"first_shots": 20, "moving_pct": moving}
-            with mock.patch.object(dm, "analyze_log_window", return_value=first) as an:
+            def window(logs: list, wins: list, out: list) -> dict | None:
+                out += shots or []
+                return first
+            with mock.patch.object(dm, "analyze_log_window", side_effect=window) as an:
                 out = dm.judge(A, ss, [Path("x.csv.gz")], clicks, [(0, 600)], on_map_s, Path(tmp), Path(tmp))
-            an.assert_called_once_with([Path("x.csv.gz")], [(0, 600)])
+            an.assert_called_once_with([Path("x.csv.gz")], [(0, 600)], shots or [])
         return out
 
     def test_tap_rule(self) -> None:
@@ -94,6 +99,15 @@ class JudgeTest(unittest.TestCase):
         self.assertIn("first shots on the move (%) 30.0 (BROKE, <= 15.0)", dm.report(r))
         self.assertEqual((r["raw_10min"], r["lost"]), (10.0, {"weapon_knife": 2}))
         self.assertTrue(dm.report(r).endswith("; raw 10.0/10min; lost 2 to: knife 2"))
+
+    def test_tap_counts_only_kills_opened_from_a_stop(self) -> None:
+        ss = [s(0, 0), s(1, 2), s(3, 3), s(5, 4), s(6, 5, gun="weapon_knife")]
+        out = self.judge(None, ss, [], shots=[(0.6, "moving"), (2.5, "counter"), (4.0, "moving"), (5.5, "moving")])
+        r = out["rules"]
+        self.assertEqual((r["kills"], r["counted"], out["score"]), (5, 1, 1.0))
+        self.assertEqual(r["lost"], {"weapon_knife": 1, "moving first shot": 3})  # the knife kill is lost once
+        self.assertIn("lost 4 to: knife 1, moving first shot 3", dm.report(r))
+        self.assertEqual(r["checks"][2]["what"], "first shots on the move (%)")  # still the rule's gate
 
     def test_hs_rule_counts_headshot_kills_and_nothing_measured_is_unjudged(self) -> None:
         setup = {"guns": ["weapon_m4a1_silencer"], "rule": "hs"}
@@ -119,8 +133,10 @@ class JudgeTest(unittest.TestCase):
             with gzip.open(log, "wt") as f:  # one first shot with A held, one after a counter-strafe
                 f.write("# anchor unix=100.000 xtime=0\n0,k+,a,,\n400,b+,1,,\n450,b-,1,,\n500,k-,a,,\n"
                         "3000,k+,a,,\n3300,k-,a,,\n3310,k+,d,,\n3380,k-,d,,\n3450,b+,1,,\n3500,b-,1,,\n")
-            out = dm.judge(A, [], [log], [], [(100.0, 110.0)], 600.0, Path(tmp), Path(tmp))
+            ss = [s(100.0, 0), s(100.6, 1), s(103.7, 2)]  # a kill after each
+            out = dm.judge(A, ss, [log], [], [(100.0, 110.0)], 600.0, Path(tmp), Path(tmp))
         self.assertEqual((out["rules"]["first_shots"], out["rules"]["checks"][2]["value"]), (2, 50.0))
+        self.assertEqual((out["rules"]["counted"], out["rules"]["lost"]), (1, {"moving first shot": 1}))
 
 
 

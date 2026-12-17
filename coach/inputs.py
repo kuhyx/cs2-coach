@@ -22,9 +22,11 @@ MOVE = {"w": "s", "s": "w", "a": "d", "d": "a"}
 FIRST_GAP, RECENT, COUNTER_WIN = 500, 300, 120
 
 
-def analyze_log(path: Path, windows: list[tuple[float, float]] | None = None) -> dict:
-    """Classify first shots. With `windows` (unix time spans), only shots inside them count;
-    a log still being written is read up to its last flushed block."""
+def analyze_log(path: Path, windows: list[tuple[float, float]] | None = None,
+                shots: list[tuple[float, str]] | None = None) -> dict:
+    """Classify first shots. With `windows` (unix time spans), only shots inside them count,
+    and a `shots` list gets each one's (unix time, class); a log still being written is
+    read up to its last flushed block."""
     anchor: tuple[float, int] | None = None
     down: dict[str, int] = {}
     last_release: dict[str, int] = {}
@@ -32,6 +34,12 @@ def analyze_log(path: Path, windows: list[tuple[float, float]] | None = None) ->
     last_shot = -10**9
     counts = {"still": 0, "moving": 0, "counter": 0, "release": 0}
     stop_to_shot: list[int] = []
+    u = None
+
+    def hit(c: str) -> None:
+        counts[c] += 1
+        if shots is not None and u is not None:
+            shots.append((u, c))
     for line in _lines(path):
         if line.startswith("# anchor"):
             m = re.search(r"unix=([\d.]+) xtime=(\d+)", line)
@@ -58,21 +66,21 @@ def analyze_log(path: Path, windows: list[tuple[float, float]] | None = None) ->
                     continue
             held = [k for k in down if MOVE[k] not in down]
             if held:
-                counts["moving"] += 1
+                hit("moving")
                 continue
             recent = [k for k, rt in last_release.items() if t - rt <= RECENT]
             if not recent:
-                counts["still"] += 1
+                hit("still")
                 continue
             # counter-strafe = a key released while/just before its opposite was tapped
             pairs = [k for k in recent if MOVE[k] in last_press
                      and abs(last_press[MOVE[k]] - last_release[k]) <= COUNTER_WIN]
             if pairs:
-                counts["counter"] += 1
+                hit("counter")
                 k = MOVE[pairs[0]]  # the counter key; its release = moment of stop
                 stop_to_shot.append(t - last_release.get(k, last_release[pairs[0]]))
             else:
-                counts["release"] += 1
+                hit("release")
                 stop_to_shot.append(t - max(last_release[k] for k in recent))
     n = sum(counts.values())
     pct = {k: round(100 * v / n, 1) if n else None for k, v in counts.items()}
@@ -112,14 +120,18 @@ def input_events(paths: list[Path], lo: float, hi: float):
             continue  # live file: keep what was readable
 
 
-def analyze_log_window(logs: list[Path], wins: list[tuple[float, float]]) -> dict | None:
-    """Counter-strafe stats for first shots inside the drill windows only."""
+def analyze_log_window(logs: list[Path], wins: list[tuple[float, float]],
+                       shots: list[tuple[float, str]] | None = None) -> dict | None:
+    """Counter-strafe stats for first shots inside the drill windows only; a `shots` list gets
+    each one's (unix time, class), in time order."""
     if not logs or not wins:
         return None
     counts = {"still": 0, "moving": 0, "counter": 0, "release": 0}
     for p in logs:
-        for k, v in analyze_log(p, wins)["counts"].items():
+        for k, v in analyze_log(p, wins, shots)["counts"].items():
             counts[k] += v
+    if shots:
+        shots.sort()
     n = sum(counts.values())
     if not n:
         return None

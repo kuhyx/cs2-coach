@@ -128,10 +128,11 @@ class PracticeTest(unittest.TestCase):
             self.session("dm", "de_dust2", "deathmatch", 10.5, 3, kills_per_min=3)
             out = P.finish()
             hist = P.history.load(self.tmp / "h.jsonl")
-        self.assertAlmostEqual(out["logged"], 30, delta=3)
         rules = out["evidence"]["rules"]
+        self.assertAlmostEqual(out["logged"], 20, delta=3)  # 30: a third moving
+        self.assertEqual(rules["kills"] - rules["counted"], rules["lost"]["moving first shot"])
         self.assertEqual((rules["rule"], rules["guns"], rules["kept"]), ("tap", ["weapon_ak47"], False))
-        self.assertEqual([c["ok"] for c in rules["checks"]], [True, True, False, True])  # a third moving; Valve's DM
+        self.assertEqual([c["ok"] for c in rules["checks"]], [True, True, False, True])  # Valve's DM
         self.assertEqual(G.load_tracker()["sessions"][-1]["evidence"]["rules"], rules)
         self.assertEqual(hist[-1]["evidence"]["rules"]["kept"], False)
 

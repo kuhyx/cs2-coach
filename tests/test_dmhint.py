@@ -35,7 +35,7 @@ class WarningTest(unittest.TestCase):
                  "checks": [{"what": "bursts past 5 bullets (%)", "ok": False}, {"what": "your guns (% of kills)", "ok": False}]}
         self.assertEqual(dmdrill.hint(a, ev | {"rules": rules}),
                          "Not your gun (knife, deagle): 3 kills not counted · Spray past 5 bullets: tap or burst")
-        self.assertIsNone(dmdrill.warning({"lost": {"not headshots": 4}, "checks": [{"what": "bursts past 5 bullets (%)", "ok": None}]}))
+        self.assertIsNone(dmdrill.warning({"lost": {"not headshots": 4, dmdrill.MOVING: 3}, "checks": [{"what": "bursts past 5 bullets (%)", "ok": None}]}))
 
 
 class LiveTest(unittest.TestCase):

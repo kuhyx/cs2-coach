@@ -26,7 +26,7 @@ never more than BURST_MAX bullets). Headshots far under 40 %: "hs" (only headsho
 count, no spray past BURST_MAX). Either way: his own guns.
 
 judge() gives the session's score, kills_10min (kills with his guns, headshot kills only
-under "hs", per 10 minutes in DM), and "rules": each check with its value, its limit and
+under "hs", only kills opened from a stop under "tap", per 10 minutes in DM), and "rules": each check with its value, its limit and
 whether he kept it. coach.history keeps it per session, coach.review reports it.
 
     python -m coach.dmdrill          # write data/dm/dm.json
@@ -63,6 +63,7 @@ MOVING_MAX = TARGETS["moving_first_shots_pct"][0]   # % first shots on the move
 HS_MIN = TARGETS["hs_pct"][0]                        # % headshot kills
 SPRAY_MAX = 10.0              # % of his bursts that may run long
 GUNS_MIN = 80.0               # % of his kills with his guns
+MOVING = "moving first shot"  # rules["lost"]: tap kills opened on the move
 LOCAL_LEAD_S = 60             # a local game's log starts at its map load, before GSI says DM
 STAMP = re.compile(r"^(\d{4}_\d{2}_\d{2}_\d{6})(?:_\d+)?\.log$")
 
@@ -130,11 +131,13 @@ def load(folder: Path | None = None) -> dict:
 
 # ---- judging a session from GSI and the input log
 
-def gun_kills(a: dict, samples: list[dict]) -> dict[str, list[int]]:
-    """{gun: [kills, headshot kills]} in DM: each rise of the GSI counters goes to the gun
-    in his hands in that post (GSI posts within half a second of the kill)."""
+def gun_kills(a: dict, samples: list[dict], shots: list[tuple[float, str]] | None = None) -> dict[str, list[int]]:
+    """{gun: [kills, headshot kills, kills opened on the move]} in DM: each rise of the GSI
+    counters goes to the gun in his hands in that post (GSI posts within half a second of the
+    kill), and to the last first shot before it (`shots`: (unix time, class), in time order)."""
     out: dict[str, list[int]] = {}
     prev: tuple[int, int] | None = None
+    ts = [t for t, _ in shots or []]
     for s in samples:
         k, h = s.get("kills"), s.get("rhs")
         if not s.get("me") or not on_target(a, s) or not isinstance(k, int):
@@ -142,9 +145,11 @@ def gun_kills(a: dict, samples: list[dict]) -> dict[str, list[int]]:
             continue
         h = h if isinstance(h, int) else 0
         if prev is not None and k > prev[0]:
-            c = out.setdefault(str(s.get("gun") or "?"), [0, 0])
+            c = out.setdefault(str(s.get("gun") or "?"), [0, 0, 0])
             c[0] += k - prev[0]
             c[1] += max(0, h - prev[1])
+            i = bisect.bisect_right(ts, s["t"])  # no first shot logged before it: not judged
+            c[2] += k - prev[0] if i and shots[i - 1][1] == "moving" else 0
         prev = (k, h)
     return out
 
@@ -219,31 +224,34 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     A local game in it (offline, bots) breaks "official server" and leaves no score."""
     d = load(folder)
     mine = set(d["guns"])
-    by = gun_kills(a, samples)
-    kills = sum(k for k, _ in by.values())
-    own = [by[g] for g in by if g in mine]
-    counted = sum(h if d["rule"] == "hs" else k for k, h in own)
-    first = analyze_log_window(logs, wins) or {}
+    shots: list[tuple[float, str]] = []
+    first = analyze_log_window(logs, wins, shots) or {}
+    by = gun_kills(a, samples, shots)
+    kills = sum(k for k, *_ in by.values())
+    own = [by[g] for g in by if g in mine]  # under "tap" a kill counts only opened from a stop
+    counted = sum(h if d["rule"] == "hs" else k - mv for k, h, mv in own)
     n, long = bursts(clicks, samples)
-    checks = [_check("your guns (% of kills)", _pct(sum(k for k, _ in own), kills), GUNS_MIN, True),
+    checks = [_check("your guns (% of kills)", _pct(sum(k for k, *_ in own), kills), GUNS_MIN, True),
               _check("bursts past 5 bullets (%)", _pct(long, n), SPRAY_MAX, False)]
     if d["rule"] == "tap":
         checks.append(_check("first shots on the move (%)", first.get("moving_pct"), MOVING_MAX, False))
     else:
-        checks.append(_check("headshot kills (%)", _pct(sum(h for _, h in by.values()), kills), HS_MIN, True))
+        checks.append(_check("headshot kills (%)", _pct(sum(c[1] for c in by.values()), kills), HS_MIN, True))
     judged = [c["ok"] for c in checks if c["ok"] is not None]
     local = local_games(wins, logs_dir)
     checks.append(_check("offline games (bots, not Valve's DM)", local, 0, False))
     rules = {"rule": d["rule"], "guns": d["guns"], "kills": kills, "counted": counted,
-             "by_gun": {g: k for g, (k, _) in by.items()}, "first_shots": first.get("first_shots", 0),
+             "by_gun": {g: c[0] for g, c in by.items()}, "first_shots": first.get("first_shots", 0),
              "bursts": n, "checks": checks, "kept": False if local else all(judged) if judged else None}
     per10 = SECS / on_map_s if on_map_s >= MIN_SECS and not local else None
     score = round(counted * per10, 1) if per10 else None
     # the gap to the gate split into skill and rules (kuhy's picks 1797510961-3, 1797511038-3)
     rules["raw_10min"] = round(kills * per10, 1) if per10 else None
-    rules["lost"] = {g: k for g, (k, _) in by.items() if g not in mine}  # off-list guns
-    if d["rule"] == "hs" and (body := sum(k - h for k, h in own)):
+    rules["lost"] = {g: c[0] for g, c in by.items() if g not in mine}  # off-list guns
+    if d["rule"] == "hs" and (body := sum(k - h for k, h, _ in own)):
         rules["lost"]["not headshots"] = body
+    if d["rule"] == "tap" and (moving := sum(mv for *_, mv in own)):
+        rules["lost"][MOVING] = moving
     return {"score": score, "ask_score": False, "rules": rules}
 
 
@@ -293,7 +301,7 @@ def warning(rules: dict) -> str | None:
     """In DM: the rule he is breaking right now (pick 1797510961-4: 80 % of kills must be with
     his guns and he only found out afterwards). Off-list gun kills, then sprays past the burst."""
     say = []
-    if lost := {g: k for g, k in (rules.get("lost") or {}).items() if g != "not headshots"}:
+    if lost := {g: k for g, k in (rules.get("lost") or {}).items() if g not in ("not headshots", MOVING)}:
         guns = ", ".join(g.removeprefix("weapon_") for g in lost)
         say.append(f"Not your gun ({guns}): {sum(lost.values())} kills not counted")
     if any(c.get("ok") is False and c.get("what", "").startswith("bursts") for c in rules.get("checks") or []):
