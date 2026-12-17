@@ -103,6 +103,10 @@ def test_brief_and_prompt(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     b = S.brief(REC | {"started": T0 + 9000, "ended": T0 + 9600}, [])
     assert b["demo"] is None and b["drill"]["id"] == "spray"
     assert "drill_changes" in S.prompt(b) and '"spray"' in S.prompt(b) and '"moments"' in S.prompt(b)
+    with mock.patch.object(S.inputs, "analyze_log_window") as an:  # flow: A-D only, the knife out
+        b = S.brief(REC | {"drill": "flow", "evidence": {"wins": [[T0, T0 + 99]]}}, [])
+    an.assert_not_called()
+    assert (b["first_shots"], b["first_shots_note"]) == (None, "knife, not counted: a drill without shooting")
 
 
 def test_ask_reads_the_json_in_claudes_answer() -> None:

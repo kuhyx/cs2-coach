@@ -136,11 +136,19 @@ def main() -> None:
     for log in sorted(INPUTS.glob("*.csv.gz")) if INPUTS.exists() else []:
         out = INPUT_REPORTS / (log.name.removesuffix(".csv.gz") + ".json")
         # Again once the log grew past its report: a run while CS2 still wrote it saw 0 shots
-        # (the 21:04 log of two matches, 2026-12-15).
-        if not out.exists() or out.stat().st_mtime < log.stat().st_mtime:
+        # (the 21:04 log of two matches, 2026-12-15). And a report from before no-shooting
+        # drills' clicks were dropped (no "no_shot_clicks"; review 1797515461's knife swings).
+        if not out.exists() or out.stat().st_mtime < log.stat().st_mtime or _old_report(out):
             out.write_text(json.dumps(inputs.analyze_log(log), indent=1))
             print("analyzed input log", log.name)
     review.main()  # the practice review, after every CS2 session (prints its path)
+
+
+def _old_report(out: Path) -> bool:
+    try:
+        return "no_shot_clicks" not in json.loads(out.read_text())
+    except (OSError, ValueError, TypeError):
+        return True
 
 
 if __name__ == "__main__":

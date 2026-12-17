@@ -185,20 +185,24 @@ class MainTest(Tmp):
         (self.inputs / "s1.csv.gz").touch()
         (self.inputs / "s2.csv.gz").touch()
         self.input_reports.mkdir(parents=True)
-        (self.input_reports / "s1.json").write_text("{}")
+        (self.input_reports / "s1.json").write_text('{"no_shot_clicks": 0}')
         (self.inputs / "s3.csv.gz").touch()
         (self.input_reports / "s3.json").write_text("{}")  # read while the log was still written
         os.utime(self.input_reports / "s3.json", (1, 1))
+        for n, old in (("s4", "{}"), ("s5", "{")):  # before no-shooting drills' clicks were dropped; broken
+            (self.inputs / f"{n}.csv.gz").touch()
+            (self.input_reports / f"{n}.json").write_text(old)
+            os.utime(self.input_reports / f"{n}.json", (2e9, 2e9))
         an, av, deploy, al, out, _ = self.run_main(player=None)
         an.assert_not_called()
         av.assert_called_once_with(set())
         deploy.assert_not_called()
         self.assertNotIn("peek", out)
         self.assertNotIn("xhair", out)
-        self.assertEqual(al.call_args_list, [mock.call(self.inputs / "s2.csv.gz"), mock.call(self.inputs / "s3.csv.gz")])
+        self.assertEqual(al.call_args_list, [mock.call(self.inputs / f"s{i}.csv.gz") for i in (2, 3, 4, 5)])
         self.assertEqual(json.loads((self.input_reports / "s2.json").read_text()), {"moving_pct": 5.0})
         self.assertEqual(json.loads((self.input_reports / "s3.json").read_text()), {"moving_pct": 5.0})
-        self.assertEqual((self.input_reports / "s1.json").read_text(), "{}")
+        self.assertEqual((self.input_reports / "s1.json").read_text(), '{"no_shot_clicks": 0}')
         self.assertIn("analyzed input log s2.csv.gz", out)
 
 

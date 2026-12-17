@@ -128,10 +128,13 @@ def brief(rec: dict, shots: list[dict]) -> dict:
     wins = (rec.get("evidence") or {}).get("wins")  # on the map (older records: the whole session)
     wins = [tuple(w) for w in wins] if isinstance(wins, list) else [(rec["started"], rec["ended"])]
     reps = serverdrills.rep_windows(rec.get("drill"), rec.get("rows") or [])  # live reps only (pick 1797509004-2)
-    return {"session": rec, "drill": _drill(str(rec.get("drill"))),
+    d = _drill(str(rec.get("drill")))
+    knife = (d or {}).get("min_shots") == 0  # no shooting: a click is a knife swing (1797515461-6)
+    return {"session": rec, "drill": d,
             # menu and Steam clicks are no first shots (a DM never queued read as 100 % stopped)
-            "first_shots": inputs.analyze_log_window(logs, reps or wins) if wins else None,
+            "first_shots": inputs.analyze_log_window(logs, reps or wins) if wins and not knife else None,
             "first_shots_note": "not measured: he was never on the drill map" if not wins
+            else "knife, not counted: a drill without shooting" if knife
             else "his reps only, not shots while loading or between reps" if reps else None,
             "demo": {"file": str(demo), "numbers": demo_numbers(demo)} if demo else None,
             "frames": shots,

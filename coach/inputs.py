@@ -7,6 +7,8 @@ For every *first* shot (mouse1 with no mouse1 in the previous 500 ms) it classif
   release  - key released without a counter-tap (slower stop; sliding)
 With `slide_ms` (the strafe drill's console score) a release shot sooner than that after the
 release counts as moving: friction alone has not yet slowed him to accurate speed (SLIDE_MS).
+A click during a session of a drill without shooting (min_shots 0: flow, timings; the knife out)
+is no first shot, in every count (review 1797515461: 14 knife swings read as 92.9 % moving).
 Usage: python -m coach.inputs [LOG.csv.gz ...]   (default: newest log)
 """
 from __future__ import annotations
@@ -19,6 +21,9 @@ import sys
 from pathlib import Path
 
 from coach.inputrec import INPUTS
+from coach.paths import ROOT
+
+DRILLS = ROOT / "drills" / "drills.json"
 
 MOVE = {"w": "s", "s": "w", "a": "d", "d": "a"}
 FIRST_GAP, RECENT, COUNTER_WIN = 500, 300, 120
@@ -26,11 +31,27 @@ SLIDE_MS = 200  # full speed to 34 % (coach.analyze's accurate speed) by frictio
 #                ln(1 / 0.34) / sv_friction 5.2 = 0.21 s, the same for every gun
 
 
+def no_shot_windows() -> list[tuple[float, float]]:
+    """(start, end) of every recorded session, dropped ones too, of a drill without shooting."""
+    from coach import history  # history -> serverdrills -> session_math -> inputs
+    try:
+        quiet = {d["id"] for d in json.loads(DRILLS.read_text())["drills"] if d.get("min_shots") == 0}
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+    return [(r["started"], r["ended"]) for r in history.load()
+            if r.get("drill") in quiet and isinstance(r.get("started"), (int, float))
+            and isinstance(r.get("ended"), (int, float))]
+
+
 def analyze_log(path: Path, windows: list[tuple[float, float]] | None = None,
-                shots: list[tuple[float, str]] | None = None, slide_ms: int | None = None) -> dict:
+                shots: list[tuple[float, str]] | None = None, slide_ms: int | None = None,
+                skip: list[tuple[float, float]] | None = None) -> dict:
     """Classify first shots. With `windows` (unix time spans), only shots inside them count,
     and a `shots` list gets each one's (unix time, class); a log still being written is
-    read up to its last flushed block."""
+    read up to its last flushed block. Clicks inside `skip` (default: no_shot_windows()) are
+    no shots, only counted as "no_shot_clicks"."""
+    skip = no_shot_windows() if skip is None else skip
+    quiet = 0
     anchor: tuple[float, int] | None = None
     down: dict[str, int] = {}
     last_release: dict[str, int] = {}
@@ -64,10 +85,14 @@ def analyze_log(path: Path, windows: list[tuple[float, float]] | None = None,
             last_shot = t
             if not first:
                 continue
+            at = anchor[0] + (t - anchor[1]) / 1000 if anchor else None
             if windows is not None:
-                u = anchor[0] + (t - anchor[1]) / 1000 if anchor else None
+                u = at
                 if u is None or not any(a <= u <= b for a, b in windows):
                     continue
+            if at is not None and any(a <= at <= b for a, b in skip):
+                quiet += 1
+                continue
             held = [k for k in down if MOVE[k] not in down]
             if held:
                 hit("moving")
@@ -93,6 +118,7 @@ def analyze_log(path: Path, windows: list[tuple[float, float]] | None = None,
         "log": path.name, "first_shots": n, "counts": counts, **{f"{k}_pct": v for k, v in pct.items()},
         "counter_of_moving_stops_pct": round(100 * counts["counter"] / max(counts["counter"] + counts["release"] + counts["moving"], 1), 1),
         "median_stop_to_shot_ms": statistics.median(stop_to_shot) if stop_to_shot else None,
+        "no_shot_clicks": quiet,
     }
 
 
@@ -132,8 +158,9 @@ def analyze_log_window(logs: list[Path], wins: list[tuple[float, float]],
     if not logs or not wins:
         return None
     counts = {"still": 0, "moving": 0, "counter": 0, "release": 0}
+    skip = no_shot_windows()
     for p in logs:
-        for k, v in analyze_log(p, wins, shots, slide_ms)["counts"].items():
+        for k, v in analyze_log(p, wins, shots, slide_ms, skip)["counts"].items():
             counts[k] += v
     if shots:
         shots.sort()

@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from coach import history as IN_H
 from coach import inputs as IN
 
 ANCHOR = "# anchor unix=1000.000 xtime=0\n"
@@ -108,6 +109,35 @@ class WindowTest(unittest.TestCase):
         self.assertIsNone(IN.analyze_log_window([], [(0, 1)]))
         self.assertIsNone(IN.analyze_log_window([log(CLASSES)], []))
         self.assertIsNone(IN.analyze_log_window([log(CLASSES)], [(0, 1)]))  # no shot inside
+
+
+class NoShotDrillTest(unittest.TestCase):
+    """Review 1797515461: knife swings in the timings drill read as 14 first shots, 92.9 % moving."""
+
+    def history(self, *recs: dict) -> None:
+        IN_H.HISTORY.write_text("".join(json.dumps(r) + "\n" for r in recs))
+
+    def test_windows_of_drills_without_shooting(self) -> None:
+        self.history({"drill": "flow", "started": 1000, "ended": 1002.5, "why": "dropped"},
+                     {"drill": "timings", "started": 5000, "ended": 5100},
+                     {"drill": "strafe", "started": 2000, "ended": 3000},   # he shoots there
+                     {"drill": "flow", "started": 6000})                    # no end: no window
+        self.assertEqual(IN.no_shot_windows(), [(1000, 1002.5), (5000, 5100)])
+
+    def test_no_drills_no_windows(self) -> None:
+        self.history({"drill": "flow", "started": 1000, "ended": 1002.5})
+        with mock.patch.object(IN, "DRILLS", Path("/nonexistent")):
+            self.assertEqual(IN.no_shot_windows(), [])
+
+    def test_clicks_in_them_are_no_shots_anywhere(self) -> None:
+        self.history({"drill": "flow", "started": 1000, "ended": 1002.5})  # the still and moving shots
+        r = IN.analyze_log(log(CLASSES))  # ingest's whole-log report
+        self.assertEqual((r["first_shots"], r["no_shot_clicks"], r["counts"]["counter"]), (2, 2, 1))
+        r = IN.analyze_log_window([log(CLASSES)], [(1000, 1010)])  # a review, DM, a scored drill
+        self.assertEqual((r["first_shots"], r["release_pct"]), (2, 50.0))
+        self.assertIsNone(IN.analyze_log_window([log(CLASSES[:3])], [(1000, 1010)]))
+        self.assertEqual(IN.analyze_log(log(CLASSES), skip=[])["first_shots"], 4)
+        self.assertEqual(IN.analyze_log(log(CLASSES, anchor="# anchor ?\n"))["first_shots"], 4)  # no unix times
 
 
 class MainTest(unittest.TestCase):
