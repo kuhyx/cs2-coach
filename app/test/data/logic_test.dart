@@ -67,46 +67,90 @@ void main() {
     expect([none.last, none.best], [null, null]);
   });
 
-  test("today's plan: dailies, the rotating drill, the focus", () {
+  test("today's plan: exactly one drill, the open gates take turns", () {
     final p = _plan();
     final s = CoachState.fromJson(stateJson()).sessions;
-    final items = todayPlan(p, s, '2026-12-16');
-    expect(items.map((i) => i.drill.id), ['strafe', 'dm', 'peeks']);
-    expect(items.map((i) => i.done), [true, true, false]);
-    expect(items.first.focus, isTrue);
-    final passed = todayPlan(p, [
-      const Session('strafe', '2026-12-14', 5),
-      const Session('strafe', '2026-12-15', 5),
-    ], '2026-12-15');
-    final strafe = passed.first;
+    String on(String day) => todayPlan(p, s, day).single.drill.id;
+    // dm passed (2 in a row >= 20): strafe, nades, peeks take turns
     expect(
-      [strafe.maintenance, strafe.minutes, strafe.focus],
-      [true, 5, false],
+      [for (var n = 15; n <= 18; n++) on('2026-12-$n')],
+      ['strafe', 'nades', 'peeks', 'strafe'],
     );
-    expect(passed.map((i) => i.drill.id), ['strafe', 'dm', 'nades']);
-    expect(passed[1].focus, isTrue);
-    final allDaily = Plan.fromJson({
+    final today = todayPlan(p, s, '2026-12-16').single;
+    expect(
+      [today.focus, today.maintenance, today.minutes, today.done],
+      [true, false, 10, false],
+    );
+    final played = todayPlan(p, [
+      ...s,
+      const Session('nades', '2026-12-16', 1),
+    ], '2026-12-16');
+    expect(played.single.done, isTrue);
+    final allPassed = Plan.fromJson({
       'start_date': '2026-12-15',
       'drills': [drillJson('a', target: 0, higher: true)],
       'pass_streak': 1,
     });
-    final done = todayPlan(allDaily, [
+    final kept = todayPlan(allPassed, [
       const Session('a', '2026-12-15', 1),
-    ], '2026-12-15');
-    expect([done.single.focus, done.single.maintenance], [false, true]);
-    final warm = todayPlan(
-      Plan.fromJson({
-        'start_date': '2026-12-15',
-        'drills': [
-          {...drillJson('flow'), 'warmup': true},
-          drillJson('strafe'),
-        ],
-      }),
-      const [],
-      '2026-12-15',
+    ], '2026-12-15').single;
+    expect([kept.focus, kept.maintenance], [false, true]);
+    final warm = Plan.fromJson({
+      'start_date': '2026-12-15',
+      'drills': [
+        {...drillJson('flow'), 'warmup': true},
+        drillJson('strafe'),
+      ],
+    });
+    expect(todayPlan(warm, const [], '2026-12-16').single.drill.id, 'strafe');
+    final onlyWarm = Plan.fromJson({
+      'start_date': '2026-12-15',
+      'drills': [
+        {...drillJson('flow'), 'warmup': true},
+      ],
+    });
+    expect(todayPlan(onlyWarm, const [], '2026-12-15'), isEmpty);
+  });
+
+  test('the day sets the minutes: weekend longest, Tue-Thu shortest', () {
+    final p = Plan.fromJson({
+      'start_date': '2026-12-15',
+      'drills': [drillJson('a')],
+      'day_minutes': [50, 25, 25, 25, 50, 90, 90],
+    });
+    int mins(String day) => todayPlan(p, const [], day).single.minutes;
+    // 2026-12-15 is a Tuesday
+    expect(
+      [for (var n = 15; n <= 21; n++) mins('2026-12-$n')],
+      [25, 25, 25, 50, 90, 90, 50],
     );
-    expect(warm.map((i) => i.drill.id), ['flow', 'strafe']);
-    expect(warm.map((i) => i.focus), [false, true]);
+    final short = Plan.fromJson({
+      'start_date': '2026-12-15',
+      'drills': [drillJson('a')],
+      'day_minutes': [50],
+    });
+    expect(short.minutesOn('2026-12-15'), isNull);
+    expect(todayPlan(short, const [], '2026-12-15').single.minutes, 10);
+  });
+
+  test('7 drills in turn: each lap moves on a day', () {
+    final p = Plan.fromJson({
+      'start_date': '2026-12-15',
+      'drills': [for (var i = 0; i < 7; i++) drillJson('d$i')],
+    });
+    String on(int n) => todayPlan(
+      p,
+      const [],
+      isoFromDay(dayNumber('2026-12-15') + n),
+    ).single.drill.id;
+    expect(
+      [for (var n = 0; n < 7; n++) on(n)],
+      [for (var i = 0; i < 7; i++) 'd$i'],
+    );
+    expect(
+      [for (var n = 7; n < 14; n++) on(n)],
+      [for (var i = 1; i < 8; i++) 'd${i % 7}'],
+    );
   });
 
   test('play ahead: a session counts on its plan day, the next days list', () {

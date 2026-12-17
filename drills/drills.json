@@ -344,5 +344,6 @@
    "min_shots": 20
   }
  ],
- "pass_streak": 3
+ "pass_streak": 3,
+ "day_minutes": [50, 25, 25, 25, 50, 90, 90]
 }

@@ -30,27 +30,47 @@ def ids(day: str, sessions: list[dict] | None = None) -> list[str]:
     return [i["drill"] for i in items(PLAN, sessions or [], date.fromisoformat(day))]
 
 
+def ids_of(plan: dict, dec_day: int) -> list[str]:
+    return [i["drill"] for i in items(plan, [], date(2026, 12, dec_day))]
+
+
 class TodayTest(unittest.TestCase):
-    def test_daily_plus_rotating(self) -> None:
-        self.assertEqual(ids("2026-12-15"), ["a", "b", "r1"])
-        self.assertEqual(ids("2026-12-16"), ["a", "b", "r2"])
+    def test_exactly_one_drill_the_drills_take_turns(self) -> None:
+        self.assertEqual([ids(f"2026-12-{d}") for d in range(15, 20)], [["a"], ["b"], ["r1"], ["r2"], ["a"]])
 
-    def test_passed_drill_is_a_5_minute_warmup_and_focus_moves(self) -> None:
+    def test_a_passed_drill_hands_its_turns_to_the_open_ones(self) -> None:
         s = [{"drill": "a", "date": f"2026-12-1{i}", "value": 20, "verified": True} for i in range(3)]
-        it = {i["drill"]: i for i in items(PLAN, s, date(2026, 12, 20))}
-        self.assertEqual((it["a"]["minutes"], it["a"]["maintenance"]), (5, True))
-        self.assertTrue(it["b"]["focus"])
+        self.assertEqual([ids(f"2026-12-{d}", s) for d in range(15, 19)], [["b"], ["r1"], ["r2"], ["b"]])
+        it = items(PLAN, s, date(2026, 12, 15))[0]
+        self.assertEqual((it["focus"], it["maintenance"]), (True, False))
 
-    def test_a_warmup_is_planned_daily_but_never_the_focus(self) -> None:
+    def test_every_gate_passed_every_drill_takes_turns_as_maintenance(self) -> None:
+        s = [{"drill": d, "date": f"2026-12-1{i}", "value": 20, "verified": True}
+             for d in ("a", "b", "r1", "r2") for i in range(3)]
+        it = items(PLAN, s, date(2026, 12, 16))
+        self.assertEqual([(i["drill"], i["focus"], i["maintenance"]) for i in it], [("b", False, True)])
+
+    def test_a_warmup_is_never_the_day(self) -> None:
         plan = PLAN | {"drills": [drill("w", warmup=True, minutes=5), *PLAN["drills"]]}
-        it = items(plan, [], date(2026, 12, 15))
-        self.assertEqual([(i["drill"], i["focus"]) for i in it][:2], [("w", False), ("a", True)])
+        self.assertNotIn(["w"], [ids_of(plan, d) for d in range(15, 22)])
+        self.assertEqual(items(PLAN | {"drills": [drill("w", warmup=True)]}, [], date(2026, 12, 15)), [])
 
-    def test_done_needs_a_verified_session_today(self) -> None:
+    def test_the_weekday_sets_the_minutes(self) -> None:
+        plan = PLAN | {"day_minutes": [50, 25, 25, 25, 50, 90, 90]}  # 2026-12-15 is a Tuesday
+        self.assertEqual([items(plan, [], date(2026, 12, d))[0]["minutes"] for d in range(15, 22)],
+                         [25, 25, 25, 50, 90, 90, 50])
+        self.assertEqual(items(PLAN | {"day_minutes": [50]}, [], date(2026, 12, 16))[0]["minutes"], 15)
+
+    def test_seven_drills_move_on_a_day_each_lap(self) -> None:
+        plan = PLAN | {"drills": [drill(f"d{i}") for i in range(7)]}
+        self.assertEqual([ids_of(plan, d)[0] for d in range(15, 22)], [f"d{i}" for i in range(7)])
+        self.assertEqual([ids_of(plan, d)[0] for d in range(22, 29)], [f"d{(i + 1) % 7}" for i in range(7)])
+
+    def test_done_needs_a_verified_session_of_the_day(self) -> None:
         s = [{"drill": "a", "date": "2026-12-15", "value": 1, "verified": True},
-             {"drill": "b", "date": "2026-12-15", "value": 1}]
-        done = {i["drill"]: i["done"] for i in items(PLAN, s, date(2026, 12, 15))}
-        self.assertEqual(done, {"a": True, "b": False, "r1": False})
+             {"drill": "b", "date": "2026-12-16", "value": 1}]
+        self.assertTrue(items(PLAN, s, date(2026, 12, 15))[0]["done"])
+        self.assertFalse(items(PLAN, s, date(2026, 12, 16))[0]["done"])
 
     def test_an_off_drill_is_never_planned(self) -> None:
         plan = PLAN | {"drills": [*PLAN["drills"], drill("x", daily=False, off="retired")]}
@@ -81,13 +101,13 @@ class TodayFromFilesTest(unittest.TestCase):
     def test_today(self) -> None:
         t = T.today(date(2026, 12, 29))
         self.assertEqual((t["day"], t["week"]["name"]), ("2026-12-29", "Game week"))
-        self.assertEqual([i["drill"] for i in t["items"]], ["a", "b", "r1"])
+        self.assertEqual([i["drill"] for i in t["items"]], ["r2"])  # a passed: b, r1, r2 take turns
         self.assertEqual(T.today()["day"], date.today().isoformat())
 
     def test_minutes_for(self) -> None:
-        d = date(2026, 12, 16)
-        self.assertEqual((T.minutes_for("a", d), T.minutes_for("b", d), T.minutes_for("r2", d)), (5, 15, 10))
-        self.assertIsNone(T.minutes_for("r1", d))
+        d = date(2026, 12, 15)
+        self.assertEqual(T.minutes_for("b", d), 15)
+        self.assertIsNone(T.minutes_for("a", d))
 
     def test_main_prints_json(self) -> None:
         out = io.StringIO()

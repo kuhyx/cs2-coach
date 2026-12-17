@@ -1,8 +1,14 @@
-"""Today's drill list: the Python twin of app/lib/data/logic.dart (todayPlan, cycleInfo).
+"""Today's drill: the Python twin of app/lib/data/logic.dart (todayPlan, cycleInfo).
 
 The lock (cs2-guard) asks this module what today owes, so the dashboard and the
 lock always agree. Keep both in step: tests/test_today.py pins the same cases
 as app/test/data/logic_test.dart.
+
+One drill a day (kuhy, 2026-12-17: "too much context switching ... each day should be
+EXACTLY ONE DRILL, and weekends should take the LONGEST DRILLS, friday/monday a bit
+shorter and tuesday-thursday the shortest"). The drills take turns, one per day; a passed
+gate gives its day to the next open drill. The day's length is the plan's "day_minutes"
+(Mon..Sun), the same 3 tiers as the lock's quota (guard/_constants.py).
 
 Drills ahead (kuhy, 2026-12-17: "do drills that are scheduled for future, doing them so
 should grant me the time/credits in future automatically"): a session started for a later
@@ -42,32 +48,36 @@ def week(plan: dict, day: date) -> dict:
     return {"index": i, "started": raw >= 0, **weeks[i]}
 
 
-def items(plan: dict, sessions: list[dict], day: date) -> list[dict]:
-    """Daily drills, one rotating drill, and the first drill not yet passed.
+def day_minutes(plan: dict, day: date) -> int | None:
+    """The plan's minutes for `day`'s weekday ("day_minutes", Mon..Sun), None without them."""
+    m = plan.get("day_minutes") or []
+    return m[day.weekday()] if len(m) == 7 else None
 
-    A passed drill shrinks to a 5-minute warm-up. `done`: a verified session
-    of that drill is logged for `day` (its "for" day, else the day it was played).
+
+def items(plan: dict, sessions: list[dict], day: date) -> list[dict]:
+    """Exactly one drill: the drills whose gate is still open take turns by day.
+
+    Never "off" (kept for history) or "warmup" (a 5-minute lead-in, not a day's drill).
+    All gates passed: every drill takes turns, as maintenance. `done`: a verified session
+    of it is logged for `day` (its "for" day, else the day it was played).
     """
+    pool = [d for d in plan["drills"] if not d.get("off") and not d.get("warmup")]
     need = plan.get("pass_streak", 3)
-    drills = [d for d in plan["drills"] if not d.get("off")]  # "off": kept for history, never planned
-    passed = {d["id"]: gate_passed(d, sessions, need) for d in drills}
-    # "warmup": a short daily lead-in (flow before strafe), never the drill to focus on
-    focus = next((d for d in drills if not passed[d["id"]] and not d.get("warmup")), None)
-    rotating = [d for d in drills if not d.get("daily")]
-    offset = max(0, (day - date.fromisoformat(plan["start_date"])).days)
-    rot = rotating[offset % len(rotating)] if rotating else None
-    out = []
-    for d in drills:
-        if not (d.get("daily") or d is rot or d is focus):
-            continue
-        out.append({
-            "drill": d["id"], "name": d["name"], "icon": d.get("icon", ""),
-            "minutes": min(5, d["minutes"]) if passed[d["id"]] else d["minutes"],
-            "focus": d is focus, "maintenance": passed[d["id"]],
-            "done": any(s.get("drill") == d["id"] and (s.get("for") or s.get("date")) == day.isoformat()
-                        and s.get("verified") for s in sessions),
-        })
-    return out
+    passed = {d["id"]: gate_passed(d, sessions, need) for d in pool}
+    turns = [d for d in pool if not passed[d["id"]]] or pool
+    if not turns:
+        return []
+    n, days = len(turns), max(0, (day - date.fromisoformat(plan["start_date"])).days)
+    # 7, 14 ... drills would keep their weekday (and its length) forever: each lap moves on one
+    lap = days // n if n % 7 == 0 else 0
+    d = turns[(days + lap) % n]
+    return [{
+        "drill": d["id"], "name": d["name"], "icon": d.get("icon", ""),
+        "minutes": day_minutes(plan, day) or d["minutes"],
+        "focus": not passed[d["id"]], "maintenance": passed[d["id"]],
+        "done": any(s.get("drill") == d["id"] and (s.get("for") or s.get("date")) == day.isoformat()
+                    and s.get("verified") for s in sessions),
+    }]
 
 
 def today(day: date | None = None) -> dict:

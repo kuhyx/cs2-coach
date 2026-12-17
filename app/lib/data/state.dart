@@ -142,6 +142,7 @@ class Plan {
     required this.milestones,
     required this.drills,
     required this.passStreak,
+    this.dayMinutes = const [],
   });
 
   /// Reads the plan.
@@ -155,6 +156,9 @@ class Plan {
     ],
     drills: [for (final d in objs(j['drills'])) Drill.fromJson(d)],
     passStreak: int0(j['pass_streak'], 3),
+    dayMinutes: [
+      for (final m in j['day_minutes'] as List<dynamic>? ?? const []) int0(m),
+    ],
   );
 
   /// The first day (YYYY-MM-DD).
@@ -174,6 +178,14 @@ class Plan {
 
   /// Passing sessions in a row that pass a gate.
   final int passStreak;
+
+  /// The one drill's minutes per weekday, Mon..Sun (empty: the drill's own).
+  final List<int> dayMinutes;
+
+  /// The minutes of [day] (YYYY-MM-DD), null without [dayMinutes].
+  int? minutesOn(String day) => dayMinutes.length == 7
+      ? dayMinutes[DateTime.parse(day).weekday - 1]
+      : null;
 
   /// The drill [id], null when the plan has none.
   Drill? drill(String id) {

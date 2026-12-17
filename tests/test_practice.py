@@ -45,13 +45,13 @@ class PracticeTest(unittest.TestCase):
                               lambda wid: {"id": wid, "subscribed": True, "map": MAPS.get(wid, "map")}),
             # no local server here (its drills: test_practice_peeks), whatever data/ holds
             mock.patch.object(peekserver, "usable", return_value=False),
+            mock.patch.object(P.today, "minutes_for", return_value=None),  # any day: own minutes
         ]
         for p in patches:
             p.start()
             self.addCleanup(p.stop)
         (self.tmp / "hmac.key").write_bytes(b"test-key")
-        # On a minute boundary: active minutes are wall-clock minute buckets, so a
-        # free-floating start made the top-up tests depend on the second they ran at.
+        # On a minute boundary: active minutes are wall-clock buckets (else top-ups flake)
         self.t0 = time.time() // 60 * 60 - 720
 
     def session(self, drill: str, mapname: str, mode: str, minutes: float,

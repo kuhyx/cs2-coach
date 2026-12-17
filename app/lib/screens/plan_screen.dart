@@ -130,7 +130,13 @@ class PlanScreen extends StatelessWidget {
 
   Widget _drill(BuildContext context, Drill d, CoachState st) {
     final g = gateStatus(d, st.sessions, st.plan.passStreak);
-    final kind = '${d.minutes}′${d.daily ? ' daily' : ' rotating'}';
+    final kind = d.off
+        ? 'off'
+        : d.warmup
+        ? 'warm-up, never a day'
+        : g.passed
+        ? 'passed: in turn once all pass'
+        : 'takes turns';
     final scores = g.last == null
         ? 'no runs yet'
         : 'last ${fmt(g.last)} · best ${fmt(g.best)}';

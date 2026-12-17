@@ -162,10 +162,10 @@ class TodayItem {
   /// The drill.
   final Drill drill;
 
-  /// The first drill whose gate is still open.
+  /// Its gate is still open.
   final bool focus;
 
-  /// Passed: a short warm-up now.
+  /// Its gate is passed: kept sharp.
   final bool maintenance;
 
   /// Minutes today.
@@ -175,32 +175,38 @@ class TodayItem {
   final bool done;
 }
 
-/// The daily drills, one rotating drill and the focus; passed ones shrink
-/// to a 5-minute warm-up. A drill is done on the plan day its session was
-/// for (played ahead, or on the day).
+/// Exactly one drill a day (kuhy, 2026-12-17: "too much context switching"):
+/// the drills whose gate is still open take turns by day (all passed: every
+/// drill, as maintenance), never an off or warm-up one. With 7, 14 ... of them
+/// each lap moves on a day, so no drill keeps one weekday's length. The day's
+/// minutes are [Plan.dayMinutes] for its weekday. It is done on the plan day
+/// its session was for (played ahead, or on the day).
 List<TodayItem> todayPlan(Plan plan, List<Session> sessions, String today) {
-  final drills = [
+  final pool = [
     for (final d in plan.drills)
-      if (!d.off) d,
+      if (!d.off && !d.warmup) d,
   ];
-  final status = {
-    for (final d in drills) d.id: gateStatus(d, sessions, plan.passStreak),
+  final passed = {
+    for (final d in pool) d.id: gateStatus(d, sessions, plan.passStreak).passed,
   };
-  final open = drills.where((d) => !status[d.id]!.passed && !d.warmup);
-  final focus = open.isEmpty ? null : open.first;
-  final rotating = drills.where((d) => !d.daily).toList();
+  final open = [
+    for (final d in pool)
+      if (!passed[d.id]!) d,
+  ];
+  final turns = open.isEmpty ? pool : open;
+  if (turns.isEmpty) return [];
+  final n = turns.length;
   final days = math.max(0, dayNumber(today) - dayNumber(plan.startDate));
-  final rot = rotating.isEmpty ? null : rotating[days % rotating.length];
+  final lap = n % 7 == 0 ? days ~/ n : 0;
+  final d = turns[(days + lap) % n];
   return [
-    for (final d in drills)
-      if (d.daily || d == rot || d == focus)
-        TodayItem(
-          d,
-          status[d.id]!.passed ? math.min(5, d.minutes) : d.minutes,
-          focus: d == focus,
-          maintenance: status[d.id]!.passed,
-          done: sessions.any((s) => s.drill == d.id && s.planDay == today),
-        ),
+    TodayItem(
+      d,
+      plan.minutesOn(today) ?? d.minutes,
+      focus: !passed[d.id]!,
+      maintenance: passed[d.id]!,
+      done: sessions.any((s) => s.drill == d.id && s.planDay == today),
+    ),
   ];
 }
 

@@ -29,8 +29,9 @@ class SlotTest(unittest.TestCase):
     def setUp(self) -> None:
         tmp = Path(tempfile.mkdtemp())
         (tmp / "drills.json").write_text(json.dumps(PLAN))
-        (tmp / "tracker.json").write_text(json.dumps({"sessions": [  # b, played on the 16th for the 17th
-            {"drill": "b", "date": "2026-12-16", "for": "2026-12-17", "value": 1, "verified": True}]}))
+        # one drill a day, in turn: 16th b, 17th r1, 18th r2, 19th a, 20th b, 21st r1
+        (tmp / "tracker.json").write_text(json.dumps({"sessions": [  # r1, played on the 16th for the 17th
+            {"drill": "r1", "date": "2026-12-16", "for": "2026-12-17", "value": 1, "verified": True}]}))
         for p in (mock.patch.object(G, "DRILLS", tmp / "drills.json"), mock.patch.object(G, "DATA", tmp / "tracker.json"),
                   mock.patch.object(T, "date", Wed)):
             p.start()
@@ -42,21 +43,21 @@ class SlotTest(unittest.TestCase):
         return str(cm.exception.detail)
 
     def test_today_and_a_later_day(self) -> None:
-        self.assertEqual((T.slot("b"), T.slot("r2", "2026-12-16")), ((15, None), (10, None)))
-        self.assertEqual(T.slot("r1", "2026-12-17"), (10, "2026-12-17"))
-        self.assertEqual(T.slot("b", "2026-12-22"), (15, "2026-12-22"))
+        self.assertEqual((T.slot("b"), T.slot("r2", "2026-12-16")), ((15, None), (None, None)))
+        self.assertEqual(T.slot("r2", "2026-12-18"), (10, "2026-12-18"))
+        self.assertEqual(T.slot("b", "2026-12-20"), (15, "2026-12-20"))
 
     def test_done_on_its_plan_day_not_on_the_day_played(self) -> None:
-        done = {d: {i["drill"]: i["done"] for i in T.today(date.fromisoformat(d))["items"]}["b"]
-                for d in ("2026-12-16", "2026-12-17")}
-        self.assertEqual(done, {"2026-12-16": False, "2026-12-17": True})
+        done = {d: {i["drill"]: i["done"] for i in T.today(date.fromisoformat(d))["items"]}["r1"]
+                for d in ("2026-12-17", "2026-12-21")}
+        self.assertEqual(done, {"2026-12-17": True, "2026-12-21": False})
 
     def test_refused(self) -> None:
         self.assertEqual(self.refused("b", "soon"), "not a day: 'soon'")
         self.assertEqual(self.refused("b", "2026-12-15"), "2026-12-15 is not one of the next 6 days")
         self.assertEqual(self.refused("b", "2026-12-23"), "2026-12-23 is not one of the next 6 days")
         self.assertEqual(self.refused("r2", "2026-12-17"), "r2 is not planned on 2026-12-17")
-        self.assertEqual(self.refused("b", "2026-12-17"), "b is done on 2026-12-17")
+        self.assertEqual(self.refused("r1", "2026-12-17"), "r1 is done on 2026-12-17")
 
 
 class StartAheadTest(test_practice_flow.FlowTest):

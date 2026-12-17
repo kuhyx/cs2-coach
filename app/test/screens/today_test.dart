@@ -7,48 +7,66 @@ import '../support/fixtures.dart';
 import '../support/harness.dart';
 
 void main() {
-  testWidgets("today's drills start on the PC", (tester) async {
+  testWidgets("today's one drill starts on the PC", (tester) async {
     final coach = FakeCoach();
     await pumpScreen(tester, coach, TodayScreen.new);
-    expect(find.text('Drill strafe'), findsOneWidget);
-    expect(find.text('Drill dm'), findsOneWidget);
-    expect(find.text('Drill peeks'), findsOneWidget);
-    expect(find.textContaining('Focus: gate strafe'), findsOneWidget);
-    expect(find.textContaining('Passed: warm-up'), findsOneWidget);
-    expect(find.text('2/3 · 25′'), findsOneWidget);
+    expect(find.text('Drill nades'), findsOneWidget);
+    expect(find.text('Drill strafe'), findsNothing);
+    expect(find.text('Drill dm'), findsNothing);
+    expect(find.textContaining('Focus: gate nades'), findsOneWidget);
+    expect(find.text("Today's drill"), findsOneWidget);
+    expect(find.text('0/1 · 10′'), findsOneWidget);
     expect(find.text('Drill week'), findsOneWidget);
     expect(find.textContaining('Month 1: Base'), findsOneWidget);
     expect(find.textContaining('9100 · plan today'), findsOneWidget);
-    await tester.tap(find.text('Drill peeks'));
+    await tester.tap(find.text('Drill nades'));
     await tester.pumpAndSettle();
-    expect(find.text('Gate: gate peeks'), findsOneWidget);
-    expect(find.text('where peeks'), findsOneWidget);
+    expect(find.text('Gate: gate nades'), findsOneWidget);
+    expect(find.text('where nades'), findsOneWidget);
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('start-peeks')));
+    await tester.tap(find.byKey(const ValueKey('start-nades')));
     await settle(tester);
     expect(lastPost(coach), [
       'start',
-      {'drill': 'peeks'},
+      {'drill': 'nades'},
     ]);
+  });
+
+  testWidgets('every gate passed: the day keeps it sharp', (tester) async {
+    final json =
+        stateJson(
+            sessions: [
+              {'drill': 'a', 'date': '2026-12-15', 'value': 1, '_i': 0},
+            ],
+          )
+          ..['plan'] = {
+            'start_date': '2026-12-15',
+            'drills': [drillJson('a', target: 0, higher: true)],
+            'pass_streak': 1,
+            'day_minutes': [50, 25, 25, 25, 50, 90, 90],
+          };
+    await pumpScreen(tester, FakeCoach(state: json), TodayScreen.new);
+    expect(find.textContaining('Passed: keep it sharp'), findsOneWidget);
+    expect(find.text('0/1 · 25′'), findsOneWidget);
   });
 
   testWidgets('a crashed drill resumes with the minutes it had left', (
     tester,
   ) async {
     final coach = FakeCoach(
-      state: stateJson()..['resume'] = {'peeks': 7, 'bad': 'x'},
+      state: stateJson()..['resume'] = {'nades': 7, 'bad': 'x'},
     );
     await pumpScreen(tester, coach, TodayScreen.new);
     expect(find.text('7′'), findsOneWidget);
     expect(find.byTooltip('Resume in CS2 on the PC: 7′ left'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('start-peeks')));
+    await tester.tap(find.byKey(const ValueKey('start-nades')));
     await tester.pump();
-    expect(find.textContaining('Resuming Drill peeks'), findsOneWidget);
+    expect(find.textContaining('Resuming Drill nades'), findsOneWidget);
     await settle(tester);
     expect(lastPost(coach), [
       'start',
-      {'drill': 'peeks'},
+      {'drill': 'nades'},
     ]);
   });
 
@@ -62,13 +80,16 @@ void main() {
     expect(find.text('Play ahead'), findsOneWidget);
     expect(find.text('Thu 17 Dec'), findsOneWidget);
     expect(find.text('Tue 22 Dec'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('ahead-2026-12-17-dm')));
+    await tester.tap(find.byKey(const ValueKey('ahead-2026-12-17-peeks')));
     await tester.pump();
-    expect(find.textContaining('Starting Drill dm for Thu 17 Dec'), findsOne);
+    expect(
+      find.textContaining('Starting Drill peeks for Thu 17 Dec'),
+      findsOne,
+    );
     await settle(tester);
     expect(lastPost(coach), [
       'start',
-      {'drill': 'dm', 'day': '2026-12-17'},
+      {'drill': 'peeks', 'day': '2026-12-17'},
     ]);
   });
 
@@ -115,7 +136,7 @@ void main() {
     expect(find.text('2:05'), findsOneWidget);
     expect(find.textContaining('score 12.5'), findsOneWidget);
     final start = tester.widget<IconButton>(
-      find.byKey(const ValueKey('start-peeks')),
+      find.byKey(const ValueKey('start-nades')),
     );
     expect(start.onPressed, isNull);
 

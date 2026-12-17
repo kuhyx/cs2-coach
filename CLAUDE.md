@@ -30,6 +30,13 @@
   asks to use the PC, and never starts a release ahead of a lock.
 - Never run `git stash`: other agents share the tree.
 
+## One drill a day (kuhy, 2026-12-17)
+
+- "too much context switching": each day is EXACTLY ONE drill, never a list. The drills
+  whose gate is still open take turns (`coach/today.py` and its twin `app/lib/data/logic.dart`).
+- Its length comes from the weekday (`day_minutes` in drills.json, Mon..Sun): weekends the
+  longest, Mon/Fri shorter, Tue-Thu the shortest (the lock's quota tiers).
+
 ## Session reviews (kuhy, 2026-12-15)
 
 - After each session `coach/sessionreview.py` has Claude review it (data/reviews/<id>.json):

@@ -59,7 +59,7 @@ class TodayScreen extends StatelessWidget {
         subtitle: Text(
           [
             if (it.focus) 'Focus: ${d.gate}',
-            if (it.maintenance) 'Passed: warm-up',
+            if (it.maintenance) 'Passed: keep it sharp',
             d.how,
           ].join(' · '),
           maxLines: 1,
@@ -100,7 +100,7 @@ class TodayScreen extends StatelessWidget {
     }
 
     return Section(
-      "Today's drills",
+      "Today's drill",
       fill: true,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
