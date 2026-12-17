@@ -92,6 +92,8 @@ class JudgeTest(unittest.TestCase):
         self.assertEqual((r["first_shots"], r["bursts"], r["kept"]), (20, 1, False))
         self.assertIn("rule tap, 8/10 kills counted: your guns (% of kills) 80.0 (kept, >= 80.0)", dm.report(r))
         self.assertIn("first shots on the move (%) 30.0 (BROKE, <= 15.0)", dm.report(r))
+        self.assertEqual((r["raw_10min"], r["lost"]), (10.0, {"weapon_knife": 2}))
+        self.assertTrue(dm.report(r).endswith("; raw 10.0/10min; lost 2 to: knife 2"))
 
     def test_hs_rule_counts_headshot_kills_and_nothing_measured_is_unjudged(self) -> None:
         setup = {"guns": ["weapon_m4a1_silencer"], "rule": "hs"}
@@ -102,8 +104,11 @@ class JudgeTest(unittest.TestCase):
                          [("your guns (% of kills)", 100.0, True), ("bursts past 5 bullets (%)", None, None),
                           ("headshot kills (%)", 50.0, True)])
         self.assertTrue(r["kept"])
+        self.assertEqual((r["raw_10min"], r["lost"]), (8.0, {"not headshots": 2}))
+        self.assertIn("lost 2 to: not headshots 2", dm.report(r))
         out = self.judge(None, [], [], on_map_s=30.0, moving=None)
         self.assertEqual((out["score"], out["rules"]["kept"], out["rules"]["first_shots"]), (None, None, 0))
+        self.assertEqual((out["rules"]["raw_10min"], out["rules"]["lost"]), (None, {}))
         self.assertEqual(dm.report(out["rules"]),
                          "rule tap, 0/0 kills counted: offline games (bots, not Valve's DM) 0 (kept, <= 0)")
         self.assertEqual(dm.report({}), "rule None, 0/0 kills counted: nothing measured")

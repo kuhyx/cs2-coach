@@ -226,19 +226,31 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     rules = {"rule": d["rule"], "guns": d["guns"], "kills": kills, "counted": counted,
              "by_gun": {g: k for g, (k, _) in by.items()}, "first_shots": first.get("first_shots", 0),
              "bursts": n, "checks": checks, "kept": False if local else all(judged) if judged else None}
-    score = round(counted * SECS / on_map_s, 1) if on_map_s >= MIN_SECS and not local else None
+    per10 = SECS / on_map_s if on_map_s >= MIN_SECS and not local else None
+    score = round(counted * per10, 1) if per10 else None
+    # the gap to the gate split into skill and rules (kuhy's picks 1797510961-3, 1797511038-3)
+    rules["raw_10min"] = round(kills * per10, 1) if per10 else None
+    rules["lost"] = {g: k for g, (k, _) in by.items() if g not in mine}  # off-list guns
+    if d["rule"] == "hs" and (body := sum(k - h for k, h in own)):
+        rules["lost"]["not headshots"] = body
     return {"score": score, "ask_score": False, "rules": rules}
 
 
 def report(rules: dict) -> str:
-    """One line for the review: each check measured, kept or broken."""
+    """One line for the review: each check measured, kept or broken, raw kills per 10 minutes
+    and the kills that did not count by reason (off-list guns by name, or not headshots)."""
     parts = []
     for c in rules.get("checks") or []:
         if c.get("value") is not None:
             sign = ">=" if c.get("higher") else "<="
             parts.append(f"{c['what']} {c['value']} ({'kept' if c['ok'] else 'BROKE'}, {sign} {c['limit']})")
     head = f"rule {rules.get('rule')}, {rules.get('counted', 0)}/{rules.get('kills', 0)} kills counted"
-    return head + (": " + "; ".join(parts) if parts else ": nothing measured")
+    out = head + (": " + "; ".join(parts) if parts else ": nothing measured")
+    if (raw := rules.get("raw_10min")) is not None:
+        out += f"; raw {raw}/10min"
+    if lost := rules.get("lost"):  # which rule took the kills away
+        out += f"; lost {sum(lost.values())} to: " + ", ".join(f"{g.removeprefix('weapon_')} {k}" for g, k in lost.items())
+    return out
 
 
 def main() -> None:
