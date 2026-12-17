@@ -88,6 +88,9 @@ def drill(d: dict, h: list[dict], values: list[float]) -> tuple[list[str], list[
     why = Counter(x.get("why") for x in h)
     if h:
         facts.append(f"{len(h)} session(s) recorded: " + ", ".join(f"{n} {w}" for w, n in why.most_common()))
+    if retries := sum(x.get("queue_retries") or 0 for x in h):  # DM starts dropped off the map (coach.history)
+        secs = sum(x.get("queue_retry_s") or 0 for x in h)
+        facts.append(f"{retries} queue retries before them ({secs} s), none recorded as a session")
     if (shows := no_shows(h)) >= 2:  # pick 1797510961-2: a pattern, not two stray drops
         facts.append(f"{shows} starts in a row never reached the map (last one included)")
         plan.append(f"{d['name']}: {shows} starts in a row with 0 minutes on the map. It needs a start that "

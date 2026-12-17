@@ -32,20 +32,25 @@ def on_target(a: dict, s: dict) -> bool:
     return got == want or got.endswith("/" + want) or (a.get("id") is not None and str(a["id"]) in got)
 
 
+def on_live(a: dict, s: dict) -> bool:
+    """On target and in play: Valve's DM warmup is not (review 1797514568: a 34 s warmup was in
+    its on-map time, so in its kills per 10 minutes). seen_map and on_map still count it."""
+    return on_target(a, s) and not (a.get("drill") == "dm" and s.get("phase") == "warmup")
+
 
 def windows(a: dict, samples: list[dict], now: float) -> list[tuple[float, float]]:
-    """Time spans on the drill map, from consecutive on-target GSI samples."""
+    """Time spans on the drill map, from consecutive on-target GSI samples (on_live)."""
     out: list[tuple[float, float]] = []
     prev: dict | None = None
     for s in samples:
-        if prev and on_target(a, prev) and s["t"] - prev["t"] <= SAMPLE_GAP:
+        if prev and on_live(a, prev) and s["t"] - prev["t"] <= SAMPLE_GAP:
             end = s["t"]
             if out and abs(out[-1][1] - prev["t"]) < 1e-6:
                 out[-1] = (out[-1][0], end)
             else:
                 out.append((prev["t"], end))
         prev = s
-    if prev and on_target(a, prev):  # still there: count up to the heartbeat window
+    if prev and on_live(a, prev):  # still there: count up to the heartbeat window
         end = min(now, prev["t"] + SAMPLE_GAP)
         if out and abs(out[-1][1] - prev["t"]) < 1e-6:
             out[-1] = (out[-1][0], end)
@@ -63,7 +68,7 @@ def kill_counts(a: dict, samples: list[dict]) -> tuple[int, int]:
     kills = hs = 0
     prev_k = prev_hs = None
     for s in samples:
-        if not s.get("me") or not on_target(a, s):
+        if not s.get("me") or not on_live(a, s):
             prev_k = prev_hs = None
             continue
         k, h = s.get("kills"), s.get("rhs")

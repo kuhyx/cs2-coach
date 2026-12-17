@@ -10,6 +10,11 @@ why: "logged" (scored into the tracker), "match", "dropped" (abort: the player, 
 the GUI), "no_queue" (a DM dropped in the menu, never queued), "crashed" (a server drill he had
 left before it ended, unverified: a crash or a disconnect; no skipped day, and resume() offers
 the rest), "stale" (past MAX_SESSION). coach.review reads it.
+
+A DM start that never reached the map and ended within RETRY_S writes no line (review
+1797514568: five such drops, 6 to 75 s, before one real session): it is a queue retry, kept in
+RETRIES next to the history until the day's next DM line, which carries them as
+"queue_retries" (how many) and "queue_retry_s" (their seconds).
 """
 from __future__ import annotations
 
@@ -27,12 +32,14 @@ KEEP = ("elapsed_s", "on_map_min", "active_min", "need_min", "shots", "need_shot
         "seen_map", "ok_time", "ok_shots", "verified", "score", "log_lines", "rules", "wins", "idle_shots",
         "ok_reps", "why")
 RESUME_MIN = 2  # a resumed session runs at least this many minutes
+RETRY_S = 120   # a DM start off the map shorter than this: a queue retry, no line
+RETRIES = "dm_retries.json"
 log = logging.getLogger(__name__)
 
 
 def record(active: Path, why: str, evidence: Callable[[dict], dict]) -> dict | None:
     """Append the session in `active` (if any) with how it ended; the line written (None: no
-    session). Never raises: a session end must not fail because its record could not be written."""
+    session, or a queue retry). Never raises: a session end must not fail because its record could not be written."""
     try:
         a = json.loads(active.read_text())
     except (OSError, json.JSONDecodeError):
@@ -43,6 +50,9 @@ def record(active: Path, why: str, evidence: Callable[[dict], dict]) -> dict | N
         log.exception("history: no evidence for %s", a.get("drill"))
         ev = None
     sid, drill = a.get("server"), a.get("drill")
+    if (secs := _retry_s(drill, ev)) is not None:
+        _retried(a.get("date"), secs)
+        return None
     if why == "dropped" and drill == "dm" and ev and ev.get("seen_map") is False:
         why = "no_queue"  # ended in the menu: never queued (not: left a game)
     elif why == "dropped" and sid and ev and ev.get("seen_map") and not ev.get("verified") \
@@ -52,13 +62,46 @@ def record(active: Path, why: str, evidence: Callable[[dict], dict]) -> dict | N
            "why": why, "map": a.get("map") or a.get("mode"), "server": sid, "minutes": a.get("minutes"),
            "evidence": {k: ev[k] for k in KEEP if k in ev} if ev else None,
            "rows": serverdrills.rows(drill, sid) if sid and serverdrills.get(drill) else []}
+    if drill == "dm" and (r := _pending()).get("date") == a.get("date") and r.get("n"):
+        row |= {"queue_retries": r["n"], "queue_retry_s": r.get("s")}
     try:
         HISTORY.parent.mkdir(parents=True, exist_ok=True)
         with HISTORY.open("a") as f:
             f.write(json.dumps(row, separators=(",", ":")) + "\n")
+        if drill == "dm":
+            HISTORY.with_name(RETRIES).unlink(missing_ok=True)  # taken (or another day's)
     except OSError:
         log.exception("history: cannot write %s", HISTORY)
     return row
+
+
+def _retry_s(drill: object, ev: dict | None) -> float | None:
+    """A queue retry's seconds: a DM start that never reached the map, ended within RETRY_S."""
+    e = (ev or {}).get("elapsed_s")
+    if drill == "dm" and ev and ev.get("seen_map") is False and isinstance(e, (int, float)) and e < RETRY_S:
+        return float(e)
+    return None
+
+
+def _pending() -> dict:
+    """The queue retries not yet on a DM line: {"date", "n", "s"} ({}: none)."""
+    try:
+        r = json.loads(HISTORY.with_name(RETRIES).read_text())
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return r if isinstance(r, dict) else {}
+
+
+def _retried(day: object, secs: float) -> None:
+    """One more queue retry today (another day's are dropped)."""
+    r = _pending()
+    r = r if r.get("date") == day else {"date": day, "n": 0, "s": 0}
+    r["n"], r["s"] = int(r.get("n") or 0) + 1, round(float(r.get("s") or 0) + secs)
+    try:
+        HISTORY.parent.mkdir(parents=True, exist_ok=True)
+        HISTORY.with_name(RETRIES).write_text(json.dumps(r))
+    except OSError:
+        log.exception("history: cannot write %s", RETRIES)
 
 
 def load(path: Path | None = None) -> list[dict]:

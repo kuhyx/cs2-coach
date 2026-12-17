@@ -26,7 +26,7 @@ never more than BURST_MAX bullets). Headshots far under 40 %: "hs" (only headsho
 count, no spray past BURST_MAX). Either way: his own guns.
 
 judge() gives the session's score, kills_10min (kills with his guns, headshot kills only
-under "hs", only kills opened from a stop under "tap", per 10 minutes in DM), and "rules": each check with its value, its limit and
+under "hs", only kills opened from a stop under "tap", per 10 live minutes in DM), and "rules": each check with its value, its limit and
 whether he kept it. coach.history keeps it per session, coach.review reports it.
 Under "tap" also his counter-strafed share of the stops from movement (review 1797514568:
 released stops pass the rule but slide into moving shots): "info" (not in "kept") until
@@ -52,7 +52,7 @@ from coach.inputs import analyze_log_window
 from coach.paths import ROOT
 from coach.peekreplay import classname
 from coach.report import TARGETS
-from coach.session_math import on_target
+from coach.session_math import on_live
 
 OUT = ROOT / "data" / "dm"
 FILE = "dm.json"
@@ -148,7 +148,7 @@ def gun_kills(a: dict, samples: list[dict], shots: list[tuple[float, str]] | Non
     ts = [t for t, _ in shots or []]
     for s in samples:
         k, h = s.get("kills"), s.get("rhs")
-        if not s.get("me") or not on_target(a, s) or not isinstance(k, int):
+        if not s.get("me") or not on_live(a, s) or not isinstance(k, int):
             prev = None
             continue
         h = h if isinstance(h, int) else 0
