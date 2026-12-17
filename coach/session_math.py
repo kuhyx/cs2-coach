@@ -9,6 +9,16 @@ from pathlib import Path
 from coach.inputs import analyze_log_window
 
 SAMPLE_GAP = 30.0        # seconds; longer silence between GSI posts breaks "on map" time
+MOVING_MAX = 10.0        # the strafe gate's second rule: moving first shots % (pick 1797508443-0)
+COUNTER_CAP = 59.0       # counter_pct while more than MOVING_MAX % moved: under the gate (60)
+
+
+def counter_gate(counter_pct: float | None, moving_pct: float | None) -> float | None:
+    """The strafe drill's metric: counter-strafed first shots %, held under the gate while
+    more than MOVING_MAX % of first shots moved (the gate needs both)."""
+    if counter_pct is None or moving_pct is None or moving_pct <= MOVING_MAX:
+        return counter_pct
+    return min(counter_pct, COUNTER_CAP)
 
 
 def on_target(a: dict, s: dict) -> bool:
@@ -71,7 +81,10 @@ def score(d: dict, logs: list[Path], wins: list[tuple[float, float]], on_map_s: 
         return round(kills * 600 / on_map_s, 1) if on_map_s >= 60 else None
     if kind == "input":
         r = analyze_log_window(logs, wins)
-        return r.get(d["metric"]) if r and r.get("first_shots", 0) >= d.get("min_first_shots", 30) else None
+        if not r or r.get("first_shots", 0) < d.get("min_first_shots", 30):
+            return None
+        v = r.get(d["metric"])
+        return counter_gate(v, r.get("moving_pct")) if d["metric"] == "counter_pct" else v
     return None
 
 

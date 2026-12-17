@@ -104,5 +104,17 @@ class ScoreTest(unittest.TestCase):
         self.assertEqual(sd.score([rep(t=100.0), rep(t=900.0)], wins=[(90.0, 110.0)])["reps"], 1)
 
 
+    def test_counter_pct_counts_parked_and_caps_while_moving(self) -> None:
+        c = {"stop": "counter"}
+        rs = [rep() | c for _ in range(8)] + [rep() | {"stop": "still"}, rep() | {"stop": "release"},
+                                              {"t": 100.0, "result": "parked", "moving": None, "stop": None}]
+        g = sd.score(rs)
+        self.assertEqual((g["counter"], g["counter_pct"], g["parked"]), (8, 72.7, 1))
+        self.assertEqual(g["stops"], {"counter": 8, "still": 1, "release": 1})
+        moved = [rep() | c for _ in range(8)] + [rep(moving=True) | {"stop": "moving", "prefire": True}] * 2
+        g = sd.score(moved)
+        self.assertEqual((g["moving_pct"], g["counter_pct"], g["prefires"]), (20.0, sd.COUNTER_CAP, 2))
+        self.assertIsNone(sd.score([rep()] * 10)["counter_pct"])  # rows from before the stop was named
+
 if __name__ == "__main__":
     unittest.main()

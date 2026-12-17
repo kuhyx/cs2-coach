@@ -94,7 +94,7 @@ class PracticeTest(unittest.TestCase):
         ev = P.evidence(P._load_active(), now=self.t0 + 700)
         self.assertTrue(ev["verified"])
         self.assertGreaterEqual(ev["shots"], 30)
-        self.assertAlmostEqual(ev["score"], 20, delta=1)  # 1 in 5 first shots while moving
+        self.assertEqual(ev["score"], 59.0)  # 4 in 5 counter-strafed, but 1 in 5 moving: held under the gate
         logged = P.finish()["logged"]
         self.assertEqual(L.done(time.strftime("%Y-%m-%d")), {"strafe"})
         s = G.load_tracker()["sessions"][-1]

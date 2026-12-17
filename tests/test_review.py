@@ -29,6 +29,9 @@ def test_reps_counts_shares_and_the_weakest_spot() -> None:
     assert (r["moving_pct"], r["head_pct"]) == (50.0, 100.0)
     assert r["worst"] == {"label": "B", "failed": 1, "of": 2}
     assert review.reps([{"result": "won"}]) == {"n": 1, "results": {"won": 1}}
+    s = review.reps([{"result": "won", "stop": "counter", "label": "D"}, {"result": "parked", "stop": None, "label": "D"},
+                     {"result": "timeout_alive", "stop": "still", "label": "D"}])
+    assert s["counter_pct"] == 50.0 and s["worst"] == {"label": "D", "failed": 2, "of": 3}
 
 
 @pytest.mark.parametrize(("lack", "says"), [

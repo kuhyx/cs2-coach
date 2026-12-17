@@ -12,12 +12,19 @@ of the gun's top speed (the same rule as coach.analyze, so the drill and his dem
 
 Plugin rows in csgo/strafedrill/results.jsonl:
 
-    {"t", "session", "map", "spot", "label", "result": "won|lost|timeout|moving", "won",
-     "speed": float|null, "limit", "moving": bool|null, "react_s": float|null, "head", "secs"}
+    {"t", "session", "map", "spot", "label", "result", "won", "speed": float|null, "limit",
+     "moving": bool|null, "stop": "counter|release|still|moving"|null, "react_s": float|null,
+     "prefire", "head", "dmg_taken", "dmg_dealt", "first_hit_dmg", "saw", "bot_hp_end",
+     "bot_react_s", "weight", "dist", "weapon", "secs"}
     {"t", "session", "map", "event": "complete|timeup", "reps", "spots"}
+result: won, lost, moving (a shot on the move), parked (stood still 1.5 s once the bot was
+due), trade (won with half his HP gone), prefire (first hit under 0.12 s: no win),
+timeout_unseen (the bot never saw him), timeout_alive (it did; nobody died).
 
-score() gives moving_pct (the drill metric, lower is better): of the reps with a shot,
-the share whose first shot was moving.
+score() gives counter_pct (the drill metric, kuhy's pick 1797508443-0): of the reps with a
+first shot or parked, the share whose first shot was a counter-strafe (above the gun's
+limit in the 150 ms before it, under it at the shot). The gate also needs moving_pct
+<= MOVING_MAX: past that, counter_pct counts at most COUNTER_CAP (session_math.counter_gate).
 
     python -m coach.strafedrill          # write data/strafe/strafe_<map>.json
 """
@@ -25,11 +32,13 @@ from __future__ import annotations
 
 import json
 import math
+from collections import Counter
 from pathlib import Path
 
 from coach import setups
 from coach.analyze import MAX_SPEED, MOVING_FRACTION
 from coach.paths import ROOT
+from coach.session_math import COUNTER_CAP, MOVING_MAX, counter_gate
 from coach.peekreplay import RIFLES, _side, keys_cfg, pretty, reaction
 from coach.xhairreplay import TEST_MAP, _at, aim, median, test_spots
 
@@ -123,10 +132,18 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     moving = sum(bool(r["moving"]) for r in shot)
     won = sum(bool(r.get("won")) for r in reps)
     pct = round(100 * moving / len(shot), 1) if shot else None
+    judged = [r for r in reps if "stop" in r and (r.get("moving") is not None or r["result"] == "parked")]
+    counter = sum(r["stop"] == "counter" and r.get("moving") is False for r in judged)
+    cpct = counter_gate(round(100 * counter / len(judged), 1) if judged else None, pct)
+    enough = len(shot) >= MIN_REPS or bool(end)
     return {
         "reps": len(reps), "won": won, "won_pct": round(100 * won / len(reps), 1) if reps else None,
         "shots": len(shot), "moving": moving,
-        "moving_pct": pct if len(shot) >= MIN_REPS or end else None,
+        "moving_pct": pct if enough else None,
+        "counter": counter, "counter_pct": cpct if enough else None,
+        "stops": dict(Counter(r["stop"] for r in judged if r["stop"])),
+        "parked": sum(r["result"] == "parked" for r in reps),
+        "prefires": sum(bool(r.get("prefire")) for r in reps),
         "speed": median([r["speed"] for r in shot if isinstance(r.get("speed"), (int, float))]),
         "react_s": median([r["react_s"] for r in reps if isinstance(r.get("react_s"), (int, float))]),
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
@@ -148,7 +165,9 @@ def test_stage(tmp: Path, n: int) -> dict:
 
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
     return [("a speed was read at a first shot", any(isinstance(r.get("speed"), (int, float)) for r in reps)),
-            ("the first shot was told moving or stopped", any(r.get("moving") is not None for r in reps))]
+            ("the first shot was told moving or stopped", any(r.get("moving") is not None for r in reps)),
+            ("how he stopped was named", any(r.get("stop") in ("counter", "release", "still", "moving") for r in reps)),
+            ("damage and the bot's health were logged", any("dmg_dealt" in r and "bot_hp_end" in r for r in reps))]
 
 
 def main() -> None:

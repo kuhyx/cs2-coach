@@ -19,25 +19,27 @@ public sealed partial class StrafeDrill
         Game.Freeze(bot, true);
     }
 
-    /// <summary>He comes in: at the start of the killer's path (where the killer was seconds
-    /// before contact, out of the action), or where he stood if the demo has no path.</summary>
+    /// <summary>He comes in somewhere on the first 30 % of the killer's path (where the killer
+    /// was seconds before contact, out of the action), so the timing can't be learned; or where
+    /// he stood if the demo has no path.</summary>
     void Show(CCSPlayerController bot, Spot s)
     {
         Game.Freeze(bot, false);
         Game.Equip(bot, s.Killer);
-        if (s.Walk > 0) Game.Move(bot, Path16.At(s.KillerFrames, 0));
+        _walkOff = s.Walk * 0.3f * (float)_rng.NextDouble();
+        if (s.Walk > 0) Game.Move(bot, Path16.At(s.KillerFrames, _walkOff));
         else Game.Place(bot, s.Killer);
         _arrived = s.Walk <= 0;
         _shownAt = Server.CurrentTime;
         _phase = Phase.Live;
-        _d.Trace($"he comes in after {_shownAt - _repStart:0.0}s, a {s.Walk:0.0}s walk");
+        _d.Trace($"he comes in after {_shownAt - _repStart:0.0}s, {s.Walk - _walkOff:0.0}s of a {s.Walk:0.0}s walk");
     }
 
     /// <summary>Every tick until he arrives (or the fight starts): the killer's path, as in the match.</summary>
     void WalkIn(CCSPlayerController bot, Spot s, float now)
     {
         if (_arrived || _shownAt is not { } shown) return;
-        var t = now - shown;
+        var t = now - shown + _walkOff;
         if (t < s.Walk)
         {
             Game.Move(bot, Path16.At(s.KillerFrames, t));

@@ -76,10 +76,10 @@
    "where": "Local CS2 server with the StrafeDrill plugin; without it, Aim Botz + exec warmup",
    "minutes": 10,
    "daily": true,
-   "gate": "Moving first shots <= 10 %",
-   "metric": "moving_pct",
-   "target": 10,
-   "higher": false,
+   "gate": "Counter-strafed first shots >= 60 % (and moving <= 10 %)",
+   "metric": "counter_pct",
+   "target": 60,
+   "higher": true,
    "launch": {
     "workshop": [
      {

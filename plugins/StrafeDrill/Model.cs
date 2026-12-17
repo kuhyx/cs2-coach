@@ -1,4 +1,4 @@
-// The strafe drill without the game: session file, spot rotation, HUD text.
+// The strafe drill without the game: session file, which spot comes next, how hard the bot is, HUD text.
 using System.Text.Json.Serialization;
 using DrillCore;
 
@@ -21,6 +21,11 @@ public sealed class Spot
     [JsonPropertyName("killer_frames")] public List<float[]> KillerFrames { get; set; } = new();
 
     public float Walk => KillerFrames.Count > 1 ? KillerFrames[^1][0] : 0f;
+
+    static readonly string[] Pistols = { "glock", "usp_silencer", "hkp2000", "p250", "fiveseven", "tec9", "cz75a", "deagle", "elite", "revolver" };
+
+    /// <summary>A pistol under 300 units: he rushes the shot here (pick 1797508443-6).</summary>
+    public bool ClosePistol => Dist < 300 && Pistols.Contains(Me.Weapon.Replace("weapon_", ""));
 }
 
 public sealed class Session : DrillSession
@@ -30,38 +35,108 @@ public sealed class Session : DrillSession
     [JsonPropertyName("laps")] public int Laps { get; set; }
 }
 
-/// <summary>Reps and moving first shots; which spot comes next.</summary>
+/// <summary>How a rep went, for the tally. Bad: a timeout, loss, moving or parked rep.
+/// Clean: a head win under 0.5 s. Again: the same spot once more (a close pistol fail).</summary>
+public readonly record struct Outcome(bool? Moving, bool Counter, bool Parked, bool Won, bool Bad, bool Clean, bool Again);
+
+/// <summary>Reps, moving and counter-strafed first shots; which spot comes next, by weight;
+/// how hard the bot is this lap.</summary>
 public sealed class Tally
 {
+    const float ReactFloor = 0.18f, Harder = 0.8f;
     readonly int _spots;
-    int _shots, _moving;
+    readonly Random _rng;
+    int _shots, _moving, _counter, _lapReps, _lapWins;
+    bool _again;
+    List<int[]> _recent = new();  // the last two laps: [spot, bad, clean]
     public int Current { get; private set; }
     public int Reps { get; private set; }
+    /// <summary>The bot's reaction time is the killer's times this (floor 0.18 s).</summary>
+    public float ReactScale { get; private set; } = 1f;
 
-    public Tally(int spots) => _spots = Math.Max(1, spots);
-
-    public void Record(bool? moving)
+    public Tally(int spots, Random? rng = null)
     {
-        Reps++;
-        if (moving is { } m)
-        {
-            _shots++;
-            if (m) _moving++;
-        }
-        Current = (Current + 1) % _spots;
+        _spots = Math.Max(1, spots);
+        _rng = rng ?? new Random();
+        Current = _rng.Next(_spots);
     }
 
-    public void Skip() => Current = (Current + 1) % _spots;
+    public float React(Spot s) => ReactScale >= 1f ? s.ReactS : Math.Min(s.ReactS, Math.Max(ReactFloor, s.ReactS * ReactScale));
+
+    /// <summary>He fights this long after he appeared, seen or not: shorter once the bot is harder.</summary>
+    public float ShowFightS => ReactScale < 1f ? 1.0f : 1.5f;
+
+    /// <summary>Base 1, +2 per bad rep at the spot in the last two laps, -0.5 per clean win, at least 0.25.</summary>
+    public float Weight(int spot) => Math.Max(0.25f,
+        1f + _recent.Where(r => r[0] == spot).Sum(r => 2f * r[1] - 0.5f * r[2]));
+
+    public void Record(Outcome o)
+    {
+        Reps++;
+        if (o.Moving != null || o.Parked)
+        {
+            _shots++;
+            if (o.Moving == true) _moving++;
+            if (o.Counter) _counter++;
+        }
+        _recent.Add(new[] { Current, o.Bad ? 1 : 0, o.Clean ? 1 : 0 });
+        if (_recent.Count > 2 * _spots) _recent.RemoveAt(0);
+        _lapReps++;
+        if (o.Won) _lapWins++;
+        if (_lapReps >= _spots)  // a lap: 90 % won makes him faster, under 70 % back to the killer's own
+        {
+            var pct = (float)_lapWins / _lapReps;
+            if (pct >= 0.9f) ReactScale *= Harder;
+            else if (pct < 0.7f) ReactScale = 1f;
+            _lapReps = _lapWins = 0;
+        }
+        _again = o.Again;
+        Next();
+    }
+
+    public void Skip()
+    {
+        _again = false;
+        Next();
+    }
+
+    /// <summary>The next spot: the same once more after a close pistol fail, else drawn by
+    /// weight, never the one just played (no fixed order to learn).</summary>
+    void Next()
+    {
+        if (_again || _spots == 1) return;
+        var w = Enumerable.Range(0, _spots).Select(i => i == Current ? 0f : Weight(i)).ToArray();
+        var x = (float)_rng.NextDouble() * w.Sum();
+        for (var i = 0; i < _spots; i++)
+        {
+            if ((x -= w[i]) < 0 && w[i] > 0)
+            {
+                Current = i;
+                return;
+            }
+        }
+        Current = Array.FindLastIndex(w, v => v > 0);
+    }
 
     /// <summary>Kept across a hot reload (DrillCore Keep.cs).</summary>
-    public sealed record Saved(int Shots, int Moving, int Current, int Reps);
-    public Saved Save() => new(_shots, _moving, Current, Reps);
-    public void Load(Saved k) => (_shots, _moving, Current, Reps) = (k.Shots, k.Moving, Math.Clamp(k.Current, 0, _spots - 1), k.Reps);
+    public sealed record Saved(int Shots, int Moving, int Current, int Reps, int Counter = 0, float ReactScale = 1f,
+        int LapReps = 0, int LapWins = 0, bool Again = false, List<int[]>? Recent = null);
+    public Saved Save() => new(_shots, _moving, Current, Reps, _counter, ReactScale, _lapReps, _lapWins, _again, _recent);
+    public void Load(Saved k)
+    {
+        (_shots, _moving, Current, Reps) = (k.Shots, k.Moving, Math.Clamp(k.Current, 0, _spots - 1), k.Reps);
+        (_counter, ReactScale, _lapReps, _lapWins, _again) = (k.Counter, k.ReactScale, k.LapReps, k.LapWins, k.Again);
+        _recent = (k.Recent ?? new()).Where(r => r is { Length: 3 } && r[0] < _spots).ToList();
+    }
 
     public bool Done(int laps) => laps > 0 && Reps >= laps * _spots;
 
-    public string Line(Spot s) => $"Spot {Current + 1}/{_spots}: {s.Label}  ({s.Dist:0} units)";
+    public string Line(Spot s) =>
+        $"Spot {Current + 1}/{_spots}: {s.Label}  ({s.Dist:0} units) · weight {Weight(Current):0.##}" +
+        (ReactScale < 1f ? $" · bot reacts in {React(s):0.00}s" : "");
 
     public string Footer(double secondsLeft) =>
-        $"moving first shots {(_shots > 0 ? $"{100 * _moving / _shots}%" : "-")} of {_shots} · {DrillKit.Clock(secondsLeft)} left";
+        $"counter-strafed {Pct(_counter)} · moving {Pct(_moving)} of {_shots} · {DrillKit.Clock(secondsLeft)} left";
+
+    string Pct(int n) => _shots > 0 ? $"{100 * n / _shots}%" : "-";
 }

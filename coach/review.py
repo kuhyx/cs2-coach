@@ -25,7 +25,7 @@ RECENT_DAYS = 7
 STREAK = 3          # sessions at target in a row: maintenance
 FLAT_AFTER = 6      # sessions with no gain over the first ones: change the drill
 SHORT = {"ok_time": "active minutes", "ok_shots": "shots", "seen_map": "the drill map (never reached)"}
-FAIL = {"lost", "moving", "timeout", "missed", "miss", "height"}
+FAIL = {"lost", "moving", "timeout", "missed", "miss", "height", "parked", "slow", "angle"}
 MATCH_MOVING = ("moving_first_shots_pct", 15.0)  # coach.report's target
 
 
@@ -49,10 +49,13 @@ def reps(rows: list[dict]) -> dict:
         known = [r[key] for r in rs if isinstance(r.get(key), bool)]
         if known:
             out[f"{key}_pct"] = round(100 * sum(known) / len(known), 1)
+    stops = [r["stop"] == "counter" for r in rs if r.get("stop")]  # the strafe drill since 2026-12-17
+    if stops:
+        out["counter_pct"] = round(100 * sum(stops) / len(stops), 1)
     by: dict[str, list[bool]] = {}
     for r in rs:
         if r.get("label"):
-            by.setdefault(str(r["label"]), []).append(r["result"] in FAIL or r.get("moving") is True)
+            by.setdefault(str(r["label"]), []).append(r["result"] in FAIL or str(r["result"]).startswith("timeout") or r.get("moving") is True)
     worst = [(sum(f) / len(f), len(f), k) for k, f in by.items() if len(f) >= 2 and any(f)]
     if worst:
         share, n, label = max(worst)
@@ -121,7 +124,7 @@ def drill(d: dict, h: list[dict], values: list[float]) -> tuple[list[str], list[
     r = reps([row for x in h[-5:] for row in x.get("rows") or []])
     if r["n"]:
         line = f"last {r['n']} reps: " + ", ".join(f"{n} {k}" for k, n in sorted(r["results"].items(), key=lambda x: -x[1]))
-        line += "".join(f"; {k.removesuffix('_pct')} {r[k]}%" for k in ("moving_pct", "head_pct") if k in r)
+        line += "".join(f"; {k.removesuffix('_pct')} {r[k]}%" for k in ("moving_pct", "counter_pct", "head_pct") if k in r)
         facts.append(line)
         if "worst" in r:
             w = r["worst"]

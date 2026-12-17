@@ -155,6 +155,10 @@ def test_review_queue_choices(env: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     S.QUEUE.write_text(S.QUEUE.read_text() + "Done: abc123\n")
     S.decide(sug, "implement")
     assert S.QUEUE.read_text().count("Done: abc123") == 1  # Claude's mark survives his next pick
+    assert "Change:" not in S.QUEUE.read_text()  # a finished entry: its title and the mark only
+    S.QUEUE.write_text(S.QUEUE.read_text().replace("Done: abc123", "Skipped (kuhy: no)"))
+    S.decide(sug, "implement")
+    assert S.QUEUE.read_text().count("Skipped (kuhy: no)") == 1
     S.DECISIONS.write_text("[]")
     assert S.decisions() == {}
 

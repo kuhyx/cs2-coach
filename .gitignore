@@ -12,3 +12,5 @@ node_modules/
 # the app's data layer (lib/data, test/data) is code, not the coach's data/
 !/app/lib/data/
 !/app/test/data/
+# the removed web UI (690f988): its leftover build output (coverage, dist) is not code
+/web/

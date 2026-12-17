@@ -7,6 +7,9 @@
 // to where he stood, and fights back after the killer's reaction time once he sees you. The plugin reads your speed at your first shot: above the gun's
 // accurate speed (coach.analyze rule) is a moving shot. The rep ends when one of you dies,
 // or at once (failed) when you fire any shot on the move, kill or no kill.
+// StrafeDrill.Judge.cs (kuhy's picks 1797508443-0..6): how you stopped (counter, release, still),
+// he only comes while you move ('parked' fails), random spot order by weight (weak spots more),
+// a prefire under 0.12 s or a trade is no win, the bot gets faster while you win.
 //
 // One JSON line per rep in csgo/strafedrill/results.jsonl; coach.strafedrill scores it
 // (moving first shots %). F6 (css_strafe_again) restarts the rep, F7 (css_strafe_next) skips.
@@ -29,8 +32,8 @@ public sealed partial class StrafeDrill : BasePlugin
     const float FightS = 6f;         // a rep may run this long after he appears
     const float WaitS = 12f;         // no strafing this long: he appears anyway
     const float PauseS = 2.5f;
-    const float ShowFightS = 1.5f;  // he fights this long after he appeared, seen or not
-    const float RepMaxS = WaitS + 2f + FightS + 1f;  // no rep runs longer, bot or no bot
+    const float AppearMinS = 0.3f, AppearMaxS = 3.5f;  // he comes this long after you moved: too wide to learn
+    const float RepMaxS = WaitS + AppearMaxS + FightS + 1f;  // no rep runs longer, bot or no bot
     const float StrafeSpeed = 200f;  // self-test: the bot playing me strafes this fast
     const int HitgroupHead = 1;
 
@@ -45,6 +48,7 @@ public sealed partial class StrafeDrill : BasePlugin
     float? _speed;
     bool? _head;
     bool _pendingStart, _missing, _warned, _arrived;
+    float _walkOff;  // he enters this far along the killer's path (up to 30 %)
 
     public override void Unload(bool hotReload) => Marks.Clear();  // a reload: Marks.cs
 
@@ -116,6 +120,7 @@ public sealed partial class StrafeDrill : BasePlugin
         _appearAt = _shownAt = _seenAt = _engageAt = _firstHitAt = _speed = null;
         _head = null;
         _missing = _warned = false;
+        ResetJudge(me, s);
         _d.Started ??= DrillKit.Now();
         _phase = Phase.Wait;
         _d.Flash("Strafe (A-D). He comes in when you move.", 2f);
@@ -154,14 +159,18 @@ public sealed partial class StrafeDrill : BasePlugin
             _warned = true;
             _d.Flash("A-D only: W and S do nothing here.", 1.5f);
         }
+        var v = Sample(me, now);
         if (_phase == Phase.Wait)
         {
             Hide(bot);
             if (_d.Test) TestStrafe(me, s, now - _repStart);
-            if (Game.Speed(me) > s.Limit) _movedS += dt;
+            var moved = _movedS >= MoveNeedS;
+            if (v > s.Limit) _movedS += dt;
             if (_appearAt == null && (_movedS >= MoveNeedS || now - _repStart > WaitS))
-                _appearAt = now + 0.3f + (float)_rng.NextDouble() * 1.7f;
-            if (_appearAt is { } at && now >= at) Show(bot, s);
+                _appearAt = now + AppearMinS + (float)_rng.NextDouble() * (AppearMaxS - AppearMinS);
+            if (_appearAt is not { } at || now < at) return;
+            if (!moved || v > s.Limit) Show(bot, s);  // he comes while you move, not after you park
+            else Parked(dt, now);
             return;
         }
         if (_phase != Phase.Live) return;
@@ -169,8 +178,8 @@ public sealed partial class StrafeDrill : BasePlugin
         if (_engageAt is { } e && now >= e) { Engage("saw you"); return; }
         WalkIn(bot, s, now);
         if (_seenAt == null && Game.Spotted(bot, me)) _seenAt = now;
-        if (Game.Spotted(me, bot)) _engageAt = Math.Min(_engageAt ?? float.MaxValue, now + s.ReactS);
-        _engageAt ??= _shownAt + s.Walk + ShowFightS;  // he cannot see you from there: he comes anyway
+        if (Game.Spotted(me, bot)) _engageAt = Math.Min(_engageAt ?? float.MaxValue, now + _tally!.React(s));
+        _engageAt ??= _shownAt + s.Walk - _walkOff + _tally!.ShowFightS;  // he cannot see you from there: he comes anyway
     }
 
     void Engage(string why)
@@ -189,14 +198,15 @@ public sealed partial class StrafeDrill : BasePlugin
             var speed = Game.Speed(me);
             var first = _speed == null;
             if (first || speed > s.Limit) _speed = speed;  // the shot judged: the first, or a moving one
-            _d.Trace($"{(first ? "first shot" : "shot")} at {speed:0} u/s (limit {s.Limit})");
-            if (speed > s.Limit)
+            if (first) _stop = StopKind(s.Limit, speed, Server.CurrentTime);
+            _d.Trace($"{(first ? $"first shot ({_stop})" : "shot")} at {speed:0} u/s (limit {s.Limit})");
+            if (speed > s.Limit || (first && TooSoon(s, Server.CurrentTime)))
             {
                 EndRep("moving");  // any shot on the move fails the rep, kill or no kill
                 return HookResult.Continue;
             }
         }
-        if (_phase == Phase.Live) _engageAt ??= Server.CurrentTime + s.ReactS;
+        if (_phase == Phase.Live) _engageAt ??= Server.CurrentTime + _tally!.React(s);
         return HookResult.Continue;
     }
 
@@ -207,8 +217,11 @@ public sealed partial class StrafeDrill : BasePlugin
         {
             _firstHitAt ??= Server.CurrentTime;
             _head ??= e.Hitgroup == HitgroupHead;
+            _firstDmg ??= e.DmgHealth;
+            _dmgDealt += e.DmgHealth;
             if (_phase == Phase.Live) Engage("got hit");
         }
+        else if (_d.IsMe(e.Userid)) _dmgTaken += e.DmgHealth;
         return HookResult.Continue;
     }
 
@@ -223,34 +236,6 @@ public sealed partial class StrafeDrill : BasePlugin
             Restart(skip: false);
         }
         return HookResult.Continue;
-    }
-
-    void EndRep(string result, bool headshot = false)
-    {
-        if (_d.Session is not { } session || _tally == null || Current is not { } s) return;
-        var won = result == "won";
-        _head ??= won ? headshot : null;
-        bool? moving = _speed is { } v ? v > s.Limit : null;
-        _d.Row(new Dictionary<string, object?>
-        {
-            ["spot"] = _tally.Current + 1, ["label"] = s.Label, ["result"] = result, ["won"] = won,
-            ["speed"] = _speed is { } sp ? Math.Round(sp, 1) : null, ["limit"] = s.Limit, ["moving"] = moving,
-            ["react_s"] = _firstHitAt is { } h && (_seenAt ?? _shownAt) is { } w ? Math.Round(h - w, 3) : null,
-            ["head"] = _head, ["dist"] = s.Dist, ["weapon"] = s.Me.Weapon,
-            ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2),
-        });
-        _tally.Record(moving);
-        _d.Trace($"rep end: {result}, speed {_speed}, moving {moving}");
-        var shot = _speed is { } x ? $"shot at {x:0} u/s: {(moving == true ? "MOVING" : "stopped")}" : "no shot";
-        _d.Flash((won ? "WON" : result == "lost" ? "LOST" : result == "moving" ? "FAILED" : "Time") + " · " + shot, PauseS);
-        Server.ExecuteCommand("bot_stop 1");
-        if (_d.TimeUp() || _tally.Done(session.Laps))
-        {
-            Finish(_d.TimeUp() ? "timeup" : "complete");
-            return;
-        }
-        _phase = Phase.Pause;
-        Later(PauseS);
     }
 
     void Restart(bool skip)

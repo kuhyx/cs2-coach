@@ -245,28 +245,31 @@ def decide(sug: str, choice: str, note: str = "") -> None:
 
 
 def _done() -> dict[str, str]:
-    """The 'Done: ...' line Claude wrote under each entry of the queue, by suggestion id."""
+    """The 'Done: ...' or 'Skipped ...' line Claude wrote under each entry of the queue, by suggestion id."""
     out, sug = {}, None
     for ln in QUEUE.read_text().splitlines() if QUEUE.exists() else []:
         if ln.startswith("## ["):
             sug = ln[4:ln.find("]")]
-        elif ln.startswith("Done:") and sug:
+        elif ln.startswith(("Done:", "Skipped")) and sug:
             out[sug] = ln
     return out
 
 
 def write_queue() -> Path:
     """data/implement_queue.md: the drill changes he accepted, oldest review first; an entry's
-    'Done: ...' line (Claude marks it so) survives a rewrite."""
+    'Done: ...' or 'Skipped ...' line (Claude marks it so) survives a rewrite, and a finished
+    entry keeps only its title and that line (the file stays under the 15000-byte cap)."""
     done = _done()
     lines = ["# Drill changes kuhy accepted (coach.sessionreview): implement each, then mark it done here", ""]
     for r in reversed(load()):
         for c in ((r.get("review") or {}).get("drill_changes") or []):
             if c.get("choice") in ("implement", "change"):
-                lines += [f"## [{c['id']}] {c.get('drill')}: {c.get('title')}", f"Change: {c.get('change')}",
-                          f"Why: {c.get('why')}"]
+                lines.append(f"## [{c['id']}] {c.get('drill')}: {c.get('title')}")
+                if c["id"] in done:
+                    lines += [done[c["id"]], ""]
+                    continue
+                lines += [f"Change: {c.get('change')}", f"Why: {c.get('why')}"]
                 lines += [f"kuhy's changes: {c['note']}"] if c["choice"] == "change" and c.get("note") else []
-                lines += [done[c["id"]]] if c["id"] in done else []
                 lines.append("")
     QUEUE.write_text("\n".join(lines))
     return QUEUE
