@@ -88,6 +88,13 @@ class GuiDataTest(Base):
                          [("m1", 10, "2026-12-15"), ("m2", 20, "2026-12-16")])
         self.assertEqual([(i["_id"], i["_date"]) for i in s["inputs"]], [("i1", "2026-12-15")])
         self.assertEqual(s["active"], {"drill": "a"})
+        # Analyzed later, played earlier: dated (and ordered) by the demo.
+        (self.tmp / "demos").mkdir()
+        dem = self.tmp / "demos" / "m2.dem"
+        dem.touch()
+        os.utime(dem, (ts - 86400, ts - 86400))
+        self.assertEqual([(m["_id"], m["_date"]) for m in G.state()["matches"]],
+                         [("m2", "2026-12-14"), ("m1", "2026-12-15")])
 
     def test_unit_active(self) -> None:
         run = self.patch(G.subprocess, "run")

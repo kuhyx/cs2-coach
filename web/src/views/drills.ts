@@ -2,7 +2,7 @@
 import { box, h, ibtn, ico, mount, shortDate, stat } from '../lib/dom'
 import { icon } from '../lib/icons'
 import { gateStatus } from '../lib/logic'
-import { sparkline } from '../lib/svg'
+import { lineChart, targetText } from '../lib/svg'
 import type { Drill, Session, State } from '../lib/types'
 import { drillGlyph, gateIcon, remove, rule, streakDots, valueCell } from './common'
 import { startButton } from './live'
@@ -22,7 +22,7 @@ function history(d: Drill, rows: Session[]): HTMLElement {
 
 function card(d: Drill, st: State, focus: boolean): HTMLElement {
   const g = gateStatus(d, st.sessions, st.plan.pass_streak)
-  const vals = g.sessions.slice(-20).map((s) => s.value)
+  const last = g.sessions.slice(-20)
   return h('article', { id: d.id, class: `drill-card ${g.passed ? 'passed' : ''} ${focus ? 'is-focus' : ''}` },
     h('header', { class: 'drill-head' },
       drillGlyph(d),
@@ -42,7 +42,8 @@ function card(d: Drill, st: State, focus: boolean): HTMLElement {
       stat('best', valueCell(d, g.best)),
       stat('m.rounds', g.sessions.length),
       g.passedOn ? stat('gate.passed', shortDate(g.passedOn)) : null),
-    vals.length ? sparkline(vals, d.target, d.higher, d.name) : null,
+    last.length ? lineChart({ label: d.name, series: [{ points: last.map((s) => ({ date: s.date, y: s.value, cls: (d.higher ? s.value >= d.target : s.value <= d.target) ? 'ok' : 'bad' })), cls: 's-main', name: 'you' }],
+      target: d.target, higher: d.higher, targetName: targetText(d), seq: true, yTitle: d.metric.replaceAll('_', ' ').replace(/\bpct\b/, '%'), xTitle: 'session (number, date)', width: 480, height: 200 }) : null,
     g.sessions.length ? history(d, g.sessions) : null)
 }
 

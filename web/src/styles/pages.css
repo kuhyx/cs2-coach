@@ -5,11 +5,15 @@
 .chart .grid line { stroke: var(--border); stroke-width: 1; }
 .chart .grid text { fill: var(--text-muted); font-size: 11px; font-family: var(--font-mono); }
 .chart .target { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 6 4; }
-.chart .pass-zone { fill: color-mix(in srgb, var(--success) 8%, transparent); }
+.chart .pass-zone { fill: color-mix(in srgb, var(--success) 14%, transparent); }
 .chart .mark { stroke: var(--text-muted); stroke-dasharray: 2 4; }
+.chart .grid text.sub { font-size: 10px; opacity: 0.8; }
+.chart .axis-title, .chart .chart-key text { fill: var(--text-muted); font-size: 12px; font-family: var(--font-sans); }
 .series .line { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
 .series circle { stroke: var(--surface-1); stroke-width: 1.5; }
 .series .area { stroke: none; opacity: 0.18; }
+.series circle.ok { fill: var(--success); }
+.series circle.bad { fill: var(--danger); }
 .s-main .line { stroke: var(--cat-2); }
 .lg.s-main::before { background: var(--cat-2); }
 .s-main circle, .s-main .area { fill: var(--cat-2); }
@@ -23,11 +27,6 @@
 .lg { display: inline-flex; align-items: center; gap: 6px; }
 .lg::before { content: ''; width: 14px; height: 4px; border-radius: 2px; }
 
-.spark { width: 100%; height: 48px; }
-.spark .line { fill: none; stroke: var(--cat-2); stroke-width: 2; }
-.spark .target { stroke: var(--accent); stroke-dasharray: 4 3; }
-.spark .ok { fill: var(--success); }
-.spark .bad { fill: var(--danger); }
 
 .ring { width: 84px; height: 84px; }
 .ring-bg { fill: none; stroke: var(--surface-2); stroke-width: 9; }

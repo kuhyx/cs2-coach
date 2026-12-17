@@ -65,6 +65,13 @@ def _current(report: Path) -> bool:
     return _has_duels(report) and all(k in m for k in ("throws", "paths", "kill_weapons"))
 
 
+def duplicates(demos: list[Path]) -> set[str]:
+    """Demos of a match already there under a longer name: Valve's download <id>_<res>.dem next to
+    the in-game match730_<id>_<res>_<server>.dem (the same Dust2 twice in the charts, 2026-12-17)."""
+    stems = [d.stem for d in demos]
+    return {s for s in stems if any(s != t and s in t for t in stems)}
+
+
 def add_verdicts(fresh: set[str]) -> None:
     """Every report gets its plain-words verdict (kept current); a fresh one is also a notification."""
     for out in sorted(MATCHES.glob("*.json")):
@@ -95,8 +102,13 @@ def main() -> None:
     player = steamid64()
     MATCHES.mkdir(parents=True, exist_ok=True)
     fresh: set[str] = set()
-    for demo in sorted(DEMOS.glob("*.dem")):
+    demos = sorted(DEMOS.glob("*.dem"))
+    twice = duplicates(demos)
+    for demo in demos:
         out = MATCHES / (demo.stem + ".json")
+        if demo.stem in twice:
+            out.unlink(missing_ok=True)
+            continue
         if not player or (out.exists() and _current(out)):
             continue
         try:

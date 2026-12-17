@@ -114,7 +114,7 @@ describe('rating', () => {
     const r = render(busy())
     const chart = $('section.span-12[aria-label="Premier rating"] svg.chart', r)
     expect(chart.getAttribute('aria-label')).toBe('Premier rating')
-    expect(chart.getAttribute('viewBox')).toBe('0 0 960 260')
+    expect(chart.getAttribute('viewBox')).toBe('0 0 960 300')
     expect(all('.s-plan circle', chart)).toHaveLength(3)
     expect(all('.s-main circle', chart)).toHaveLength(2)
     expect(chart.querySelector('line.target')).not.toBeNull()

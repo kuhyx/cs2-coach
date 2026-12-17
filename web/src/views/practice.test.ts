@@ -53,7 +53,7 @@ describe('charts', () => {
     const ct = $('section.span-6[aria-label="Counter-strafed"] svg.chart', root)
     expect(mv.getAttribute('aria-label')).toBe('Moving')
     expect(ct.getAttribute('aria-label')).toBe('Counter')
-    expect(mv.getAttribute('viewBox')).toBe('0 0 480 200')
+    expect(mv.getAttribute('viewBox')).toBe('0 0 480 240')
     expect(mv.querySelector('line.target')).not.toBeNull()
     expect(mv.querySelector('rect.pass-zone')).not.toBeNull()
     expect($('g.series', mv).getAttribute('class')).toBe('series s-main')

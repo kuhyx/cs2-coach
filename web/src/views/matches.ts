@@ -3,11 +3,23 @@ import { post } from '../lib/api'
 import { box, empty, fmt, h, ibtn, ico, mount, shortDate, stat } from '../lib/dom'
 import { DRILL_ICON, icon, METRIC_ICON, type IconId } from '../lib/icons'
 import { mapCode, passes, weaknesses } from '../lib/logic'
-import { lineChart } from '../lib/svg'
+import { lineChart, targetText } from '../lib/svg'
 import type { Match, State, Target, Verdict } from '../lib/types'
 import { gapBar } from './common'
 
 let metric = 'moving_first_shots_pct'
+
+/** What each metric's y axis measures, and its unit for the target. */
+const AXIS: Record<string, [string, string]> = {
+  moving_first_shots_pct: ['% of first shots fired moving', ' %'],
+  deaths_traded_pct: ['% of your deaths traded', ' %'],
+  untraded_deaths_with_team: ['untraded deaths per match', ''],
+  opening_win_pct: ['% of opening duels won', ' %'],
+  adr: ['damage per round (ADR)', ''],
+  hs_pct: ['% of kills by headshot', ' %'],
+  util_dmg_per_round: ['utility damage per round', ''],
+  enemies_flashed_per_round: ['enemies flashed per round', ''],
+}
 const open = new Set<string>()
 
 const COLS: { key: string; icon: IconId; digits?: number }[] = [
@@ -90,7 +102,8 @@ function trend(st: State): HTMLElement {
       onclick: () => { metric = k; document.dispatchEvent(new CustomEvent('cs2c:rerender')) } }, icon(id).glyph)
   }))
   const chart = pts.length
-    ? lineChart({ label: t?.label ?? metric, series: [{ points: pts, cls: 's-main' }], target: t?.target, higher: t?.higher, yMin: 0, width: 960, height: 220 })
+    ? lineChart({ label: t?.label ?? metric, series: [{ points: pts, cls: 's-main', name: 'you, each match' }], target: t?.target, higher: t?.higher,
+      targetName: targetText(t, AXIS[metric]?.[1]), yMin: 0, seq: true, yTitle: AXIS[metric]?.[0] ?? t?.label, xTitle: 'match, oldest to newest (number, date played)', width: 960, height: 280 })
     : empty()
   return box('m.rounds', 'span-12', h('div', { class: 'box-aside' }, picker), h('div', { class: 'chart-title' }, t?.label ?? metric), chart)
 }

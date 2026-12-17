@@ -127,6 +127,9 @@ def test_have_looks_at_demos_and_reports(tmp_path: Path, monkeypatch: pytest.Mon
     assert M.have("123") and M.have("456") and not M.have("789")
 
 
+HAVE = M.have
+
+
 class Resp(io.BytesIO):
     def __exit__(self, *a: object) -> None:
         self.close()
@@ -141,6 +144,30 @@ def test_download_unpacks_bz2_into_demos(tmp_path: Path, monkeypatch: pytest.Mon
     assert f == tmp_path / "demos" / "0031_77.dem" and f.read_bytes() == body
     with mock.patch.object(M.urllib.request, "urlopen", return_value=Resp(b"plain")):
         assert M.download("http://x/730/1_2.dem").read_bytes() == b"plain"  # type: ignore[union-attr]
+
+
+def test_download_dates_the_demo_when_played(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(M, "DEMOS", tmp_path / "demos")
+    with mock.patch.object(M.urllib.request, "urlopen", return_value=Resp(b"plain")):
+        f = M.download("http://x/730/1_2.dem", 1_700_000_000)
+    assert f is not None and f.stat().st_mtime == 1_700_000_000
+    M.dated(tmp_path / "none.dem", 5)  # no demo, nothing to date
+    M.dated(f, 0)  # no match time: left alone
+    assert f.stat().st_mtime == 1_700_000_000
+
+
+def test_fetch_knows_a_demo_by_its_url_name(gc: mock.Mock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The match id is not in the demo's name: the URL's name is (every fetch downloaded them again)."""
+    monkeypatch.setattr(M, "DEMOS", tmp_path / "demos")
+    monkeypatch.setattr(M, "MATCHES", tmp_path / "matches")
+    monkeypatch.setattr(M, "have", HAVE)
+    (tmp_path / "demos").mkdir()
+    dem = tmp_path / "demos" / "0038_08.dem"
+    dem.write_bytes(b"")
+    M.save_token("t")
+    gc.runs = [[{"matches": [match("3230642215713767580", "http://r/730/0038_08.dem.bz2") | {"time": 1_700_000_000}]}]]
+    assert M.fetch() == {"new": [], "seen": 1}
+    assert dem.stat().st_mtime == 1_700_000_000  # dated when played
 
 
 def test_download_gone_or_broken_leaves_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture) -> None:
@@ -167,7 +194,7 @@ def gc(monkeypatch: pytest.MonkeyPatch) -> mock.Mock:
     monkeypatch.setattr(M, "helper", fake)
     monkeypatch.setattr(M, "cs2_running", lambda: False)
     monkeypatch.setattr(M, "have", lambda mid: mid == "old")
-    monkeypatch.setattr(M, "download", lambda url: None if "gone" in url else Path("/d") / url.rsplit("/", 1)[-1].removesuffix(".bz2"))
+    monkeypatch.setattr(M, "download", lambda url, played=0: None if "gone" in url else Path("/d") / M.demo_name(url))
     return g
 
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lineChart, ring, sparkline, stack } from './svg'
+import { lineChart, ring, stack, targetText } from './svg'
 
 const texts = (el: Element, sel: string) => [...el.querySelectorAll(sel)].map((x) => x.textContent)
 
@@ -75,21 +75,37 @@ describe('lineChart', () => {
   })
 })
 
-describe('sparkline', () => {
-  it('colours points by the pass rule', () => {
-    const svg = sparkline([4, 12, 9], 10, true, 'Spray')
-    expect(svg.getAttribute('aria-label')).toBe('Spray')
-    expect(svg.querySelector('path.line')).not.toBeNull()
-    expect([...svg.querySelectorAll('circle')].map((c) => c.getAttribute('class'))).toEqual(['bad', 'ok', 'bad'])
-    expect(texts(svg, 'circle title')).toEqual(['4', '12', '9'])
+describe('lineChart in order', () => {
+  const day = (d: number) => `2026-12-${String(d).padStart(2, '0')}`
+  it('numbers and dates the points evenly, titles both axes, keys every line', () => {
+    const svg = lineChart({
+      label: 'Moving',
+      series: [{ points: [{ date: day(15), y: 40 }, { date: day(16), y: 50, cls: 'bad' }, { date: day(16), y: 30 }], cls: 's-main', name: 'you' }],
+      target: 15, higher: false, targetName: 'target ≤ 15 %', seq: true, yTitle: '% moving', xTitle: 'match', width: 400, height: 200,
+    })
+    const xs = [...svg.querySelectorAll('circle')].map((c) => Number(c.getAttribute('cx')))
+    expect(xs[1] - xs[0]).toBeCloseTo(xs[2] - xs[1])  // one day, two matches: side by side
+    expect(svg.querySelectorAll('circle')[1].getAttribute('class')).toBe('bad')
+    expect(svg.querySelectorAll('circle')[0].hasAttribute('class')).toBe(false)
+    expect(texts(svg, '.grid text[text-anchor="middle"]')).toEqual(['1', '12.15', '2', '12.16', '3', '12.16'])
+    expect(texts(svg, '.axis-title')).toEqual(['% moving', 'match'])
+    expect(texts(svg, '.chart-key text')).toEqual(['you', 'target ≤ 15 %', 'on target'])
   })
 
-  it('a single value sits in the middle without a line', () => {
-    const svg = sparkline([3], 3, false, 'x')
-    expect(svg.querySelector('path')).toBeNull()
-    const c = svg.querySelector('circle')
-    expect(c?.getAttribute('cx')).toBe('80')
-    expect(c?.getAttribute('class')).toBe('ok')
+  it('labels every k-th of many points and the last, no key without names', () => {
+    const svg = lineChart({ label: 'x', series: [{ points: Array.from({ length: 20 }, (_, i) => ({ date: day(1 + i), y: i })), cls: 'a' }], seq: true })
+    expect(texts(svg, '.grid text:not(.sub)[text-anchor="middle"]')).toEqual(['1', '3', '5', '7', '9', '11', '13', '15', '17', '19', '20'])
+    expect(svg.querySelector('.chart-key')).toBeNull()
+    expect(svg.querySelector('.axis-title')).toBeNull()
+    const one = lineChart({ label: 'x', series: [{ points: [{ date: day(1), y: 1 }], cls: 'a' }], seq: true, target: 2, targetName: 'target ≥ 2' })
+    expect(texts(one, '.chart-key text')).toEqual(['target ≥ 2'])
+    expect(lineChart({ label: 'x', series: [], seq: true }).querySelector('g.series')).toBeNull()
+  })
+
+  it('says a target in words', () => {
+    expect(targetText({ target: 80, higher: true })).toBe('target ≥ 80')
+    expect(targetText({ target: 15, higher: false }, ' %')).toBe('target ≤ 15 %')
+    expect(targetText(undefined)).toBeUndefined()
   })
 })
 

@@ -65,9 +65,12 @@ function ratingChart(st: State): HTMLElement {
   const chart = lineChart({
     label: icon('rating').spoken,
     series: [
-      { points: ms.map((m) => ({ date: m.date, y: m.rating })), cls: 's-plan', dots: true },
-      { points: st.ratings.map((r) => ({ date: r.date, y: r.rating })), cls: 's-main', area: true },
+      { points: ms.map((m) => ({ date: m.date, y: m.rating })), cls: 's-plan', dots: true, name: 'plan (milestones)' },
+      { points: st.ratings.map((r) => ({ date: r.date, y: r.rating })), cls: 's-main', area: true, name: 'you' },
     ],
+    targetName: `goal ${(st.plan.milestones.at(-1)?.[1] ?? 0).toLocaleString('en')}`,
+    yTitle: 'Premier rating',
+    xTitle: 'month (dotted line: today)',
     yMin: 0,
     yMax: Math.max(25000, ...st.ratings.map((r) => r.rating)),
     xFrom: st.plan.start_date,
@@ -75,9 +78,9 @@ function ratingChart(st: State): HTMLElement {
     mark: st.today,
     target: st.plan.milestones.at(-1)?.[1],
     width: 960,
-    height: 260,
+    height: 300,
   })
-  return box('rating', 'span-12', h('div', { class: 'legend' }, h('span', { class: 'lg s-main' }, ico('rating')), h('span', { class: 'lg s-plan' }, ico('target'))), chart)
+  return box('rating', 'span-12', chart)
 }
 
 function gates(st: State): HTMLElement {

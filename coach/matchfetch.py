@@ -159,11 +159,22 @@ def have(matchid: str) -> bool:
     return any(matchid in n for n in names)
 
 
-def download(url: str) -> Path | None:
-    """The replay server's .dem.bz2, unpacked into demos/ (ingest reads demos/*.dem). None if
-    Valve no longer has it."""
-    name = url.rsplit("/", 1)[-1].removesuffix(".bz2")
-    dst = DEMOS / name
+def demo_name(url: str) -> str:
+    """The demo's file name in demos/: the replay URL's, unpacked. The match id is not in it, so
+    have() looks for this name too (else every fetch downloaded his matches again, 2026-12-17)."""
+    return url.rsplit("/", 1)[-1].removesuffix(".bz2")
+
+
+def dated(dem: Path, played: float) -> None:
+    """The demo's mtime is when the match was played (the coach dates matches by it)."""
+    if played and dem.exists() and dem.stat().st_mtime != played:
+        os.utime(dem, (played, played))
+
+
+def download(url: str, played: float = 0) -> Path | None:
+    """The replay server's .dem.bz2, unpacked into demos/ (ingest reads demos/*.dem), dated when
+    the match was played. None if Valve no longer has it."""
+    dst = DEMOS / demo_name(url)
     DEMOS.mkdir(exist_ok=True)
     part = dst.with_suffix(".part")
     try:
@@ -176,6 +187,7 @@ def download(url: str) -> Path | None:
         print("download failed:", url, e)
         return None
     part.replace(dst)
+    dated(dst, played)
     return dst
 
 
@@ -194,7 +206,12 @@ def _gc(req: dict, out: dict) -> bool:
                 return False
         elif "matches" in row:
             for m in row["matches"]:
-                if m["matchid"] and m["url"] and not have(m["matchid"]) and (f := download(m["url"])):
+                if not (m["matchid"] and m["url"]):
+                    continue
+                name = demo_name(m["url"])
+                if have(m["matchid"]) or have(name.removesuffix(".dem")):
+                    dated(DEMOS / name, m.get("time", 0))
+                elif f := download(m["url"], m.get("time", 0)):
                     out["new"].append(f.name)
             out["seen"] = out.get("seen", 0) + len(row["matches"])
     return True

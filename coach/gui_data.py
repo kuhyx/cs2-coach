@@ -71,8 +71,11 @@ def state() -> dict:
     # Sessions are only added by practice.finish(), after the game verified them.
     logged = [s | {"_i": i} for i, s in enumerate(t["sessions"])]
     matches = _jsons(MATCHES)
-    for m in matches:
-        m["_date"] = _day(m["_mtime"])
+    for m in matches:  # when it was played (the demo's mtime), not when it was analyzed
+        dem = DEMOS / f"{m['_id']}.dem"
+        m["_played"] = dem.stat().st_mtime if dem.exists() else m["_mtime"]
+        m["_date"] = _day(m["_played"])
+    matches.sort(key=lambda m: m["_played"])
     return {
         "plan": p,
         "sessions": sorted(logged, key=lambda s: s["date"]),

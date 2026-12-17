@@ -74,18 +74,20 @@ describe('cards', () => {
     expect($('.drill-stats .stat:nth-of-type(2) .stat-val > span', card('spray')).className).toBe('text-danger')
   })
 
-  it('no sessions: dashes, no sparkline and no history', () => {
+  it('no sessions: dashes, no chart and no history', () => {
     render(state())
     expect(stats(card('strafe'))).toEqual(['10′', '–', '–', '0'])
-    expect(card('strafe').querySelector('svg.spark')).toBeNull()
+    expect(card('strafe').querySelector('svg.chart')).toBeNull()
     expect(card('strafe').querySelector('table')).toBeNull()
   })
 
-  it('a sparkline of the drill values with the drill name', () => {
+  it('a chart of the sessions in order, axes titled, dots against the gate', () => {
     render(busy())
-    const sp = $('svg.spark', card('strafe'))
+    const sp = $('svg.chart', card('strafe'))
     expect(sp.getAttribute('aria-label')).toBe('Drill strafe')
-    expect(all('circle title', sp).map((t) => t.textContent)).toEqual(['10', '11', '12'])
+    expect(all('circle', sp).map((c) => c.getAttribute('class'))).toEqual(['ok', 'ok', 'ok'])
+    expect(all('.axis-title', sp).map((t) => t.textContent)).toEqual([expect.any(String), 'session (number, date)'])
+    expect(all('.chart-key text', sp).map((t) => t.textContent)).toContain('you')
   })
 })
 

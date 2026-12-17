@@ -161,6 +161,20 @@ class MainTest(Tmp):
         al.assert_not_called()  # no inputs dir
         self.assertTrue(self.input_reports.is_dir())
 
+    def test_duplicates_are_the_shorter_names(self) -> None:
+        names = ["match730_0038_08_411", "0038_08", "0039_09"]
+        self.assertEqual(I.duplicates([Path(f"/d/{n}.dem") for n in names]), {"0038_08"})
+
+    def test_a_match_twice_is_analyzed_once(self) -> None:
+        self.demos.mkdir()
+        self.matches.mkdir(parents=True)
+        for n in ("match730_0038_08_411", "0038_08"):
+            (self.demos / f"{n}.dem").touch()
+        (self.matches / "0038_08.json").write_text("{}")
+        an, *_ = self.run_main()
+        self.assertEqual([c.args[0].stem for c in an.call_args_list], ["match730_0038_08_411"])
+        self.assertFalse((self.matches / "0038_08.json").exists())
+
     def test_no_player_and_input_logs(self) -> None:
         self.demos.mkdir()
         (self.demos / "a.dem").touch()
