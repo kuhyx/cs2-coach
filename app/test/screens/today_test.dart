@@ -15,7 +15,7 @@ void main() {
     expect(find.text('Drill dm'), findsNothing);
     expect(find.textContaining('Focus: gate nades'), findsOneWidget);
     expect(find.text("Today's drill"), findsOneWidget);
-    expect(find.text('0/1 · 10′'), findsOneWidget);
+    expect(find.text('1/1 · 10′'), findsOneWidget);
     expect(find.text('Drill week'), findsOneWidget);
     expect(find.textContaining('Month 1: Base'), findsOneWidget);
     expect(find.textContaining('9100 · plan today'), findsOneWidget);
@@ -49,6 +49,23 @@ void main() {
     await pumpScreen(tester, FakeCoach(state: json), TodayScreen.new);
     expect(find.textContaining('Passed: keep it sharp'), findsOneWidget);
     expect(find.text('0/1 · 25′'), findsOneWidget);
+  });
+
+  testWidgets('the week counts the minutes played', (tester) async {
+    final json = stateJson(
+      sessions: [
+        {
+          'drill': 'dm',
+          'date': '2026-12-15',
+          'value': 1,
+          'evidence': {'active_min': 80},
+          '_i': 0,
+        },
+        {'drill': 'strafe', 'date': '2026-12-16', 'value': 30, '_i': 1},
+      ],
+    );
+    await pumpScreen(tester, FakeCoach(state: json), TodayScreen.new);
+    expect(find.textContaining('Drills 1.5 / 6 h'), findsOneWidget);
   });
 
   testWidgets('a crashed drill resumes with the minutes it had left', (

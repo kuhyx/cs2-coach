@@ -77,15 +77,22 @@ void main() {
       ['strafe', 'nades', 'peeks', 'strafe'],
     );
     final today = todayPlan(p, s, '2026-12-16').single;
-    expect(
-      [today.focus, today.maintenance, today.minutes, today.done],
-      [true, false, 10, false],
-    );
-    final played = todayPlan(p, [
-      ...s,
-      const Session('nades', '2026-12-16', 1),
-    ], '2026-12-16');
-    expect(played.single.done, isTrue);
+    expect([today.focus, today.maintenance, today.minutes], [true, false, 10]);
+    // one drill is the day's work: strafe and dm, played on the 16th, do it
+    expect(today.done, isTrue);
+    expect(todayPlan(p, s, '2026-12-17').single.done, isFalse);
+    final warmPlan = Plan.fromJson({
+      'start_date': '2026-12-15',
+      'drills': [
+        {...drillJson('flow'), 'warmup': true},
+        drillJson('strafe'),
+      ],
+    });
+    final warmOnly = todayPlan(warmPlan, [
+      const Session('flow', '2026-12-15', 1),
+      const Session('gone', '2026-12-15', 1),
+    ], '2026-12-15');
+    expect(warmOnly.single.done, isFalse);
     final allPassed = Plan.fromJson({
       'start_date': '2026-12-15',
       'drills': [drillJson('a', target: 0, higher: true)],

@@ -121,7 +121,10 @@ class TodayScreen extends StatelessWidget {
     final done = st.sessions
         .where((s) => s.date.compareTo(c.weekStart) >= 0)
         .where((s) => s.date.compareTo(c.weekEnd) <= 0)
-        .fold(0, (n, s) => n + (minutes[s.drill] ?? 0));
+        .fold(
+          0,
+          (n, s) => n + (s.minutes > 0 ? s.minutes : minutes[s.drill] ?? 0),
+        );
     final target = (week?.drillsH ?? 0) * 60;
     return Section(
       c.started ? (week?.name ?? 'This week') : 'Starts in ${c.daysToStart} d',

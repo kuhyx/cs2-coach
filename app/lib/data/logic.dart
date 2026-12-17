@@ -179,8 +179,9 @@ class TodayItem {
 /// the drills whose gate is still open take turns by day (all passed: every
 /// drill, as maintenance), never an off or warm-up one. With 7, 14 ... of them
 /// each lap moves on a day, so no drill keeps one weekday's length. The day's
-/// minutes are [Plan.dayMinutes] for its weekday. It is done on the plan day
-/// its session was for (played ahead, or on the day).
+/// minutes are [Plan.dayMinutes] for its weekday. It is done once a session of
+/// any drill but a warm-up was for that plan day (played ahead, or on the day):
+/// one drill is the day's work, so a day played on the old lists stays done.
 List<TodayItem> todayPlan(Plan plan, List<Session> sessions, String today) {
   final pool = [
     for (final d in plan.drills)
@@ -205,7 +206,9 @@ List<TodayItem> todayPlan(Plan plan, List<Session> sessions, String today) {
       plan.minutesOn(today) ?? d.minutes,
       focus: !passed[d.id]!,
       maintenance: passed[d.id]!,
-      done: sessions.any((s) => s.drill == d.id && s.planDay == today),
+      done: sessions.any(
+        (s) => s.planDay == today && plan.drill(s.drill)?.warmup == false,
+      ),
     ),
   ];
 }

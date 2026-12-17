@@ -58,8 +58,10 @@ def items(plan: dict, sessions: list[dict], day: date) -> list[dict]:
     """Exactly one drill: the drills whose gate is still open take turns by day.
 
     Never "off" (kept for history) or "warmup" (a 5-minute lead-in, not a day's drill).
-    All gates passed: every drill takes turns, as maintenance. `done`: a verified session
-    of it is logged for `day` (its "for" day, else the day it was played).
+    All gates passed: every drill takes turns, as maintenance. `done`: a verified session of
+    a drill (not a warm-up) is logged for `day` (its "for" day, else the day it was played):
+    one drill is the day's work, so a day played on the old lists, or before a gate moved
+    the turns, stays done.
     """
     pool = [d for d in plan["drills"] if not d.get("off") and not d.get("warmup")]
     need = plan.get("pass_streak", 3)
@@ -71,11 +73,12 @@ def items(plan: dict, sessions: list[dict], day: date) -> list[dict]:
     # 7, 14 ... drills would keep their weekday (and its length) forever: each lap moves on one
     lap = days // n if n % 7 == 0 else 0
     d = turns[(days + lap) % n]
+    days_work = {x["id"] for x in plan["drills"] if not x.get("warmup")}  # any drill but a warm-up
     return [{
         "drill": d["id"], "name": d["name"], "icon": d.get("icon", ""),
         "minutes": day_minutes(plan, day) or d["minutes"],
         "focus": not passed[d["id"]], "maintenance": passed[d["id"]],
-        "done": any(s.get("drill") == d["id"] and (s.get("for") or s.get("date")) == day.isoformat()
+        "done": any(s.get("drill") in days_work and (s.get("for") or s.get("date")) == day.isoformat()
                     and s.get("verified") for s in sessions),
     }]
 

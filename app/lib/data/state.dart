@@ -207,6 +207,7 @@ class Session {
     this.map = '',
     this.index = -1,
     this.forDay = '',
+    this.minutes = 0,
   });
 
   /// Reads one session.
@@ -218,6 +219,10 @@ class Session {
     map: str(j['map']),
     index: int0(j['_i'], -1),
     forDay: str(j['for']),
+    minutes: int0(switch (j['evidence']) {
+      final Map<String, dynamic> e => e['active_min'],
+      _ => null,
+    }),
   );
 
   /// The drill's id.
@@ -240,6 +245,9 @@ class Session {
 
   /// The later plan day it was played for ('' when for [date]).
   final String forDay;
+
+  /// Active minutes the game saw, 0 when unknown (older or typed rows).
+  final int minutes;
 
   /// The plan day it counts for: [forDay], else the day played.
   String get planDay => forDay.isEmpty ? date : forDay;

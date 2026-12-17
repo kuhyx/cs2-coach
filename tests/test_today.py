@@ -72,6 +72,13 @@ class TodayTest(unittest.TestCase):
         self.assertTrue(items(PLAN, s, date(2026, 12, 15))[0]["done"])
         self.assertFalse(items(PLAN, s, date(2026, 12, 16))[0]["done"])
 
+    def test_any_drill_played_for_the_day_does_it_but_a_warmup(self) -> None:
+        plan = PLAN | {"drills": [drill("w", warmup=True), *PLAN["drills"]]}
+        s = [{"drill": "r1", "date": "2026-12-15", "for": "2026-12-16", "value": 1, "verified": True},
+             {"drill": "w", "date": "2026-12-17", "value": 1, "verified": True}]
+        self.assertEqual([(i["drill"], i["done"]) for d in (16, 17) for i in items(plan, s, date(2026, 12, d))],
+                         [("b", True), ("r1", False)])
+
     def test_an_off_drill_is_never_planned(self) -> None:
         plan = PLAN | {"drills": [*PLAN["drills"], drill("x", daily=False, off="retired")]}
         self.assertNotIn("x", {i["drill"] for d in range(15, 22) for i in items(plan, [], date(2026, 12, d))})

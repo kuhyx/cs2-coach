@@ -36,6 +36,8 @@
   whose gate is still open take turns (`coach/today.py` and its twin `app/lib/data/logic.dart`).
 - Its length comes from the weekday (`day_minutes` in drills.json, Mon..Sun): weekends the
   longest, Mon/Fri shorter, Tue-Thu the shortest (the lock's quota tiers).
+- A day is done once a verified session of any drill (not a warm-up) was for it: days played
+  on the old lists, or before a passed gate moved the turns, stay done.
 
 ## Session reviews (kuhy, 2026-12-15)
 
