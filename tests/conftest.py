@@ -40,7 +40,8 @@ def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # no real review job (systemd-run, claude), no writes to his reviews and choices
     monkeypatch.setattr(sessionreview, "queue", lambda rec: False)
     monkeypatch.setattr(ideas, "BOARD", "http://127.0.0.1:9")  # never his todoImplementer board
-    monkeypatch.setattr(ideas, "SENT", tmp_path / "ideas_sent.json")
+    monkeypatch.setattr(ideas, "TASK", tmp_path / "ideas_task.json")
+    monkeypatch.setattr(ideas, "marks", dict)  # not his repo's commit marks
     for k in ("REVIEWS", "DECISIONS", "QUEUE"):
         monkeypatch.setattr(sessionreview, k, tmp_path / "reviews" / k.lower())
     monkeypatch.setattr(recording, "DRILL_DEMOS", tmp_path / "drill_demos")

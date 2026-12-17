@@ -1,22 +1,30 @@
-"""The drill changes session reviews suggest: no repeats, aware of the earlier ones, and each sent on to
-todoImplementer at once (kuhy, 2026-12-17: "make sure that reviews' implementation ideas do not duplicate
+"""The drill changes session reviews suggest: no repeats, aware of the earlier ones, all worked off by ONE
+todoImplementer task (kuhy, 2026-12-17: "make sure that reviews' implementation ideas do not duplicate
 themselves and that they are aware of what previous improvement ideas came around so they are not
 counterproductive, also I will probably accept all of them, make it so that all of those ideas
-automatically get added and started to todoImplementer with model opus 5.5 and effort high").
+automatically get added and started to todoImplementer with model opus 5.5 and effort high"; then: "dont
+make each of them a separate todoImplementer task because then we will get 80 of them... make one task
+that just continues working until ALL of the ideas get implemented").
 
-context(): the earlier ideas with their fate for the review prompt (done: its [id] is in a commit message
-or its queue entry says Done; skipped; accepted; open: never picked, from before every idea was); dedupe(): a
-review's changes without repeats of earlier ones or of each other; send(): each new change as a task of
-kuhy/cs2-coach on the board (POST /api/new-task presses Start), pinned to Opus 5.5 (effort high is the
-board's default for every role), at most once per change (data/ideas_sent.json).
+context(): the earlier ideas with their fate for the review prompt; dedupe(): a review's changes without
+repeats of earlier ones or of each other. marks(): done and skipped come from commit messages ("[<id>]"
+marks it done, a line "Skip [<id>]: why" skipped), on every branch, so a board task's worktree commit
+counts at once. ensure() (after each review, and `python -m coach.ideas`): every idea is accepted; with
+any left, the one task (data/ideas_task.json) gets a note of the new ones while its card is open, else a
+new one starts (POST /api/new-task presses Start), pinned to Opus 5.5 (effort high is the board's default).
+The task loops (kuhy: "pick oldest idea, work on it until completion, clear context, pick next idea ... until
+ALL OF THEM are implemented"): `python -m coach.ideas next` gives the oldest idea left (new reviews add some
+while it works), a fresh subagent implements it, then the next, until it prints NONE.
 """
 from __future__ import annotations
 
 import json
 import re
 import subprocess
+import sys
 import time
 import urllib.request
+from typing import Any
 from urllib.error import URLError
 
 from coach.paths import ROOT
@@ -24,11 +32,15 @@ from coach.paths import ROOT
 BOARD = "http://127.0.0.1:8786"
 REPO = "kuhyx/cs2-coach"
 MODEL = "claude-opus-5-5"
-SENT = ROOT / "data" / "ideas_sent.json"
+TASK = ROOT / "data" / "ideas_task.json"  # {"task": the board card, "told": the ideas it knows of}
+LIST = f"cd {ROOT} && uv run --frozen python -m coach.ideas list"  # every idea left
+NEXT = f"cd {ROOT} && uv run --frozen python -m coach.ideas next"  # the oldest one only
+TITLE = "Session-review ideas: implement them all, oldest first, a fresh subagent per idea, until none is left"
+NONE = "No idea left: every one is done or skipped."
 MAX_EARLIER = 150  # the oldest open ones go first: done, accepted and skipped ones always stay
 SAME = 0.7  # word overlap of two titles of one drill that makes them one idea
 ASK = ("EARLIER IDEAS: every drill change suggested before, with its fate (done: in the code now; accepted: "
-       "queued; skipped: he said no). Do not suggest any of them again, and do not suggest a change that undoes "
+       "queued; skipped: dropped). Do not suggest any of them again, and do not suggest a change that undoes "
        "or contradicts a done or accepted one: build on them, naming the id you build on.")
 
 
@@ -46,32 +58,42 @@ def same(a: dict, b: dict) -> bool:
     return len(x & y) / min(len(x), len(y)) >= SAME
 
 
-def shipped() -> set[str]:
-    """The change ids named in the repo's commit messages (a board task commits as "[<id>] ...")."""
+def marks() -> dict[str, str]:
+    """'Done: <sha>' or 'Skipped (<sha>: <line>)' per change id named in a commit message, newest wins."""
     try:
-        log = subprocess.run(["git", "-C", str(ROOT), "log", "--format=%B"], capture_output=True, text=True,
-                             check=False, timeout=30).stdout
+        log = subprocess.run(["git", "-C", str(ROOT), "log", "--all", "--format=%h%x00%B%x1e"],
+                             capture_output=True, text=True, check=False, timeout=30).stdout
     except (OSError, subprocess.SubprocessError):
-        return set()
-    return set(re.findall(r"\[(\d+-\d+)\]", log))
+        return {}
+    out: dict[str, str] = {}
+    for commit in log.split("\x1e"):
+        sha, _, msg = commit.strip().partition("\x00")
+        for ln in msg.splitlines():
+            skip = ln.lstrip().lower().startswith("skip")
+            for i in re.findall(r"\[(\d+-\d+)\]", ln):
+                out.setdefault(i, f"Skipped ({sha}: {ln.strip()[:200]})" if skip else f"Done: {sha}")
+    return out
 
 
-def _fate(c: dict, done: dict[str, str], ship: set[str]) -> str:
+def _fate(c: dict, done: dict[str, str]) -> str:
     i = c.get("id")
-    if i in ship or (i in done and done[i].startswith("Done")):
+    if i in done and done[i].startswith("Done"):
         return "done"
     if c.get("choice") == "skip" or i in done:
         return "skipped"
     return "accepted" if c.get("choice") in ("implement", "change") else "open"
 
 
+def _changes(reviews: list[dict], skip: str | None = None) -> list[dict]:
+    """Every drill change of the reviews (newest first, as sessionreview.load() gives them), oldest first."""
+    return [c for r in reversed(reviews) if r.get("id") != skip
+            for c in ((r.get("review") or {}).get("drill_changes") or [])]
+
+
 def earlier(reviews: list[dict], done: dict[str, str], skip: str | None = None) -> list[dict]:
     """Every drill change of the reviews (oldest first, review `skip` left out) with its fate."""
-    ship = shipped()
-    out = [{"id": c.get("id"), "drill": c.get("drill"), "title": c.get("title"), "fate": _fate(c, done, ship),
-            "change": (c.get("change") or "")[:200]}
-           for r in reversed(reviews) if r.get("id") != skip
-           for c in ((r.get("review") or {}).get("drill_changes") or [])]
+    out = [{"id": c.get("id"), "drill": c.get("drill"), "title": c.get("title"), "fate": _fate(c, done),
+            "change": (c.get("change") or "")[:200]} for c in _changes(reviews, skip)]
     drop = set([n for n, p in enumerate(out) if p["fate"] == "open"][:max(0, len(out) - MAX_EARLIER)])
     return [p for n, p in enumerate(out) if n not in drop]
 
@@ -88,17 +110,51 @@ def dedupe(changes: list[dict], prior: list[dict]) -> list[dict]:
     return out
 
 
-def _sent() -> dict:
+def left(reviews: list[dict], done: dict[str, str]) -> list[dict]:
+    """The changes still to implement, oldest first."""
+    return [c for c in _changes(reviews) if c.get("id") and _fate(c, done) in ("accepted", "open")]
+
+
+def listing(todo: list[dict], first: bool = False) -> str:
+    """The list the board task works from (`first`: the oldest idea only): each idea in full, his note too."""
+    out = [f"{len(todo)} ideas left, oldest first. Review files: {ROOT}/data/reviews/<review id>.json", ""]
+    for c in todo[:1] if first else todo:
+        out += [f"## [{c['id']}] {c.get('drill')}: {c.get('title')}", f"Change: {c.get('change')}",
+                f"Why: {c.get('why')}"] + ([f"kuhy's note (it wins): {c['note']}"] if c.get("note") else []) + [""]
+    return "\n".join(out) if todo else NONE
+
+
+def body(n: int) -> str:
+    return (f"Implement the session-review ideas for cs2-coach (drill changes kuhy accepted: he accepts every "
+            f"one), one at a time, oldest first, until ALL of them are done. {n} are open now. New reviews add "
+            "ideas while you work, so never work from an old list: ask for the next one each time.\n\n"
+            f"The loop:\n1. `{NEXT}` prints the oldest idea left.\n"
+            "2. Hand that one idea to a fresh subagent (the Agent tool), so each idea starts on a clear context. "
+            "Give it the idea's full text and the rules below. It works until the idea is complete: implemented, "
+            "tested, committed and pushed.\n"
+            "3. Check that `next` now shows another idea (the commit marked this one), then go back to 1.\n"
+            "Stop only when it prints: " + NONE + "\n\n"
+            "The rules for each idea: first check it against the code and the git log. An older idea may be done "
+            "already, or undone or replaced by a later one; kuhy's own words (CLAUDE.md, commit messages) win. "
+            "Then implement it with its tests (100 % coverage), commit and push, naming [<id>] in the commit "
+            "message: that marks it done. An idea you drop gets a commit message line 'Skip [<id>]: why' (an "
+            "empty commit is fine).")
+
+
+def _state() -> dict:
     try:
-        d = json.loads(SENT.read_text())
+        d = json.loads(TASK.read_text())
     except (OSError, ValueError):
         return {}
     return d if isinstance(d, dict) else {}
 
 
-def _post(path: str, body: dict, token: str) -> dict:
-    req = urllib.request.Request(BOARD + path, data=json.dumps(body).encode(), method="POST", headers={
-        "Content-Type": "application/json", "Origin": BOARD, "X-Todoimpl-Token": token})
+def _call(path: str, token: str, body: dict | None = None) -> dict:
+    """GET (no body) or POST a JSON body to the board."""
+    req = urllib.request.Request(BOARD + path, data=None if body is None else json.dumps(body).encode(),
+                                 method="GET" if body is None else "POST", headers={
+                                     "Content-Type": "application/json", "Origin": BOARD,
+                                     "X-Todoimpl-Token": token})
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.loads(r.read() or b"{}")
 
@@ -113,34 +169,76 @@ def token() -> str | None:
     return m[1] if m else None
 
 
-def body(c: dict, review: str) -> str:
-    """The task: data/ is not in git, so its files are named by their path in his checkout."""
-    data = ROOT / "data"
-    return (f"From the session review {review} ({data}/reviews/{review}.json, its video frames in "
-            f"{data}/reviews/{review}/), drill change [{c['id']}], accepted by kuhy (every review idea is).\n\n"
-            f"Change: {c.get('change')}\n\nWhy: {c.get('why')}\n\n"
-            f"Name [{c['id']}] in the commit message: that marks it done for the next reviews (coach.ideas). "
-            f"If you skip it, add a line 'Skipped (why)' under its entry in {data}/implement_queue.md.")
+def _card(task: Any, tok: str) -> dict | None:
+    """The task's card while it takes notes (an open card offers Send), else None: done, gone, or none yet."""
+    if not task:
+        return None
+    try:
+        card = _call(f"/api/task/{task}", tok).get("card") or {}
+    except (OSError, URLError, ValueError):  # 404 for a card no longer on the board
+        return None
+    return card if any(a.get("id") == "send" for a in card.get("actions") or []) else None
 
 
-def send(review: str, changes: list[dict]) -> dict[str, str]:
-    """Each change not sent before as a started board task pinned to Opus 5.5: {change id: task id}."""
-    sent = _sent()
-    todo = [c for c in changes if c.get("id") and c["id"] not in sent]
-    tok = token() if todo else None
-    out: dict[str, str] = {}
-    for c in todo if tok else []:
-        try:
-            r = _post("/api/new-task", {"repo": REPO, "title": f"{c.get('drill')}: {c.get('title')}"[:200],
-                                        "body": body(c, review)[:15000]}, tok)
-            task = r.get("task")
-            task = str((task.get("id") if isinstance(task, dict) else task) or "")
-            if task:
-                _post(f"/api/task/{task}/model", {"model": MODEL}, tok)
-        except (OSError, URLError, ValueError):
-            continue
-        out[c["id"]] = task
-        sent[c["id"]] = {"task": task, "t": time.time()}
-        SENT.parent.mkdir(parents=True, exist_ok=True)
-        SENT.write_text(json.dumps(sent, indent=1))
-    return out
+def accept_all() -> None:
+    """Every idea without his pick is accepted (he accepts them all); the queue file follows."""
+    from coach import sessionreview as S  # it imports this module
+    dec, now = S.decisions(), time.time()
+    new = {c["id"]: {"choice": "implement", "note": "", "t": now}
+           for c in _changes(S.load()) if c.get("id") and c["id"] not in dec}
+    if new:
+        S.DECISIONS.parent.mkdir(parents=True, exist_ok=True)
+        S.DECISIONS.write_text(json.dumps(dec | new, indent=1))
+        S.write_queue()
+
+
+def ensure() -> str:
+    """The one board task works on every idea left: 'none' left, 'told' (a note to the task), 'started'
+    (a new task), 'busy' (it knows them all) or 'down' (the board, tried again next time)."""
+    from coach import sessionreview as S
+    accept_all()
+    ids = [c["id"] for c in left(S.load(), S._done())]
+    if not ids:
+        return "none"
+    tok = token()
+    if tok is None:
+        return "down"
+    st = _state()
+    card = _card(st.get("task"), tok)
+    new = [i for i in ids if i not in (st.get("told") or [])]
+    try:
+        if card is not None and not new and card.get("status") not in ("finished", "needs_you"):
+            return "busy"
+        if card is not None:
+            _call(f"/api/task/{st['task']}/send", tok, {"text": (
+                f"{len(ids)} ideas still open" + (f", new ones at the end of the list: {', '.join(new)}" if new
+                                                  else "") +
+                f". Keep going, one idea per fresh subagent, until `{NEXT}` prints: {NONE}")})
+            how = "told"
+        else:
+            task = _call("/api/new-task", tok, {"repo": REPO, "title": TITLE, "body": body(len(ids))}).get("task")
+            st["task"] = str((task.get("id") if isinstance(task, dict) else task) or "")
+            if st["task"]:
+                _call(f"/api/task/{st['task']}/model", tok, {"model": MODEL})
+            how = "started"
+    except (OSError, URLError, ValueError):
+        return "down"
+    TASK.parent.mkdir(parents=True, exist_ok=True)
+    TASK.write_text(json.dumps(st | {"told": ids, "t": time.time()}, indent=1))
+    return how
+
+
+def main(argv: list[str] | None = None) -> int:
+    """`list`: the ideas left; `next`: the oldest one; no argument: ensure() and what it did."""
+    args = argv if argv is not None else sys.argv[1:]
+    if args[:1] in (["list"], ["next"]):
+        from coach import sessionreview as S
+        todo = left(S.load(), S._done())
+        print(listing(todo, first=args[0] == "next"))
+    else:
+        print(ensure())
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

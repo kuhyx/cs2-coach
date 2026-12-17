@@ -10,7 +10,7 @@ user unit of its own. The job waits for the video and the server to stop, gather
 frames of the video) and asks Claude headless, read-only (it may read the repo: the plugins'
 rules), for a JSON review: data/reviews/<id>.json. decide() keeps his choice per drill change
 in data/suggestions.json and data/implement_queue.md lists the accepted ones for Claude. Each new
-change is accepted at once and started on todoImplementer (coach.ideas), never a repeat of an earlier one.
+change is accepted at once, never a repeat of an earlier one; one todoImplementer task works them all off (coach.ideas).
 """
 from __future__ import annotations
 
@@ -198,9 +198,7 @@ def review(rec: dict) -> Path:
     head = {"id": i, "drill": rec.get("drill"), "date": rec.get("date"), "started": rec.get("started"),
             "video": str(mkv) if mkv else None, "video_s": dur, "video_note": bad, "demo": str(find_demo(rec) or "") or None, "made": time.time()}
     f = _write(i, head | ({"status": "done", "review": r} if r else {"status": "failed"}))
-    for c in (r or {}).get("drill_changes") or []:  # he accepts them all: picked, then on the board
-        decide(c["id"], "implement")
-    ideas.send(i, (r or {}).get("drill_changes") or [])
+    ideas.ensure()  # he accepts them all: the one board task works them off
     return f
 
 
@@ -271,7 +269,7 @@ def _done() -> dict[str, str]:
             sug = ln[4:ln.find("]")]
         elif ln.startswith(("Done:", "Skipped")) and sug:
             out[sug] = ln
-    return out
+    return ideas.marks() | out  # a commit naming [<id>] marks it too
 
 
 def write_queue() -> Path:
