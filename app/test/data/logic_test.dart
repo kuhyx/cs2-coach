@@ -94,6 +94,19 @@ void main() {
       const Session('a', '2026-12-15', 1),
     ], '2026-12-15');
     expect([done.single.focus, done.single.maintenance], [false, true]);
+    final warm = todayPlan(
+      Plan.fromJson({
+        'start_date': '2026-12-15',
+        'drills': [
+          {...drillJson('flow'), 'warmup': true},
+          drillJson('strafe'),
+        ],
+      }),
+      const [],
+      '2026-12-15',
+    );
+    expect(warm.map((i) => i.drill.id), ['flow', 'strafe']);
+    expect(warm.map((i) => i.focus), [false, true]);
   });
 
   test('play ahead: a session counts on its plan day, the next days list', () {

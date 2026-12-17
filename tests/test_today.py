@@ -41,6 +41,11 @@ class TodayTest(unittest.TestCase):
         self.assertEqual((it["a"]["minutes"], it["a"]["maintenance"]), (5, True))
         self.assertTrue(it["b"]["focus"])
 
+    def test_a_warmup_is_planned_daily_but_never_the_focus(self) -> None:
+        plan = PLAN | {"drills": [drill("w", warmup=True, minutes=5), *PLAN["drills"]]}
+        it = items(plan, [], date(2026, 12, 15))
+        self.assertEqual([(i["drill"], i["focus"]) for i in it][:2], [("w", False), ("a", True)])
+
     def test_done_needs_a_verified_session_today(self) -> None:
         s = [{"drill": "a", "date": "2026-12-15", "value": 1, "verified": True},
              {"drill": "b", "date": "2026-12-15", "value": 1}]

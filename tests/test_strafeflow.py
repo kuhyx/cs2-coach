@@ -1,0 +1,66 @@
+"""coach.strafeflow: the A-D flow drill's session, score, self-test, registration and plan entry."""
+from __future__ import annotations
+
+import json
+import unittest
+from pathlib import Path
+
+from coach import gui_data, serverdrills
+from coach import strafeflow as F
+
+
+def stop(result: str, streak: int, ms: int | None = 90, t: float = 100.0) -> dict:
+    return {"t": t, "result": result, "clean": result == "clean", "stop_ms": ms, "streak": streak}
+
+
+class SessionTest(unittest.TestCase):
+    def test_any_map_and_the_rifles_speeds(self) -> None:
+        self.assertEqual(F.maps(["de_mirage", "de_dust2"]), ["de_mirage", "de_dust2"])
+        s = F.session("de_dust2")
+        self.assertEqual((s["weapon"], s["top"], s["stops"]), ("weapon_ak47", 215, 0))
+        self.assertLess(s["limit"], s["top"] / 2)
+        self.assertEqual(F.session("de_dust2", stops=12)["stops"], 12)
+
+
+class ScoreTest(unittest.TestCase):
+    def test_clean_pct_best_streak_and_median_stop(self) -> None:
+        rs = [stop("clean", 1), stop("clean", 2), stop("slow", 0, 240), stop("clean", 1), stop("late", 0, None),
+              {"t": 200.0, "event": "complete", "stops": 5}]
+        g = F.score(rs)
+        self.assertEqual((g["stops"], g["clean"], g["clean_pct"], g["best_streak"]), (5, 3, 60.0, 2))
+        self.assertEqual(g["results"], {"clean": 3, "slow": 1, "late": 1})
+        self.assertEqual(g["stop_ms"], 90)
+        self.assertEqual((g["complete"], g["ended"], g["ended_t"]), (True, "complete", 200.0))
+
+    def test_few_stops_and_no_end_give_no_pct_yet(self) -> None:
+        g = F.score([stop("clean", 1)])
+        self.assertEqual((g["clean_pct"], g["best_streak"], g["complete"]), (None, 1, False))
+        self.assertEqual(F.score([])["clean_pct"], None)
+
+    def test_only_stops_inside_his_windows(self) -> None:
+        rs = [stop("clean", 1, t=100.0), stop("slow", 0, t=500.0), {"t": 110.0, "event": "timeup"}]
+        self.assertEqual(F.score(rs, [(90.0, 105.0)])["stops"], 1)
+
+
+class SelfTestTest(unittest.TestCase):
+    def test_stage_and_checks(self) -> None:
+        self.assertEqual(F.test_stage(Path("/nonexistent"), 2), {"stops": F.TEST_STOPS})
+        good = [stop("clean", 1), stop("clean", 2), stop("slow", 0, 240)]
+        self.assertTrue(all(ok for _, ok in F.test_checks(good)))
+        bad = [stop("stuck", 0, None)]
+        self.assertFalse(any(ok for _, ok in F.test_checks(bad)))
+        self.assertFalse(any(ok for _, ok in F.test_checks([])))
+
+
+class RegisteredTest(unittest.TestCase):
+    def test_server_drill_and_daily_warmup_before_strafe(self) -> None:
+        sd = serverdrills.get("flow")
+        assert sd is not None and sd.selftest is not None
+        self.assertEqual((sd.plugin, sd.client_cfg, sd.selftest.map), ("StrafeFlow", None, "de_dust2"))
+        self.assertEqual((sd.maps, sd.session, sd.score), (F.maps, F.session, F.score))
+        plan = [d for d in json.loads(gui_data.DRILLS.read_text())["drills"] if not d.get("off")]
+        ids = [d["id"] for d in plan]
+        self.assertEqual(ids.index("flow") + 1, ids.index("strafe"))
+        flow = plan[ids.index("flow")]
+        self.assertEqual((flow["minutes"], flow["daily"], flow["warmup"], flow["metric"], flow["min_shots"]),
+                         (5, True, True, "clean_pct", 0))

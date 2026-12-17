@@ -57,13 +57,13 @@ def _has_duels(report: Path) -> bool:
 
 
 def _current(report: Path) -> bool:
-    """Also the throws (with their enemies), round paths and kill guns the nade, utility, timings
-    and DM drills need."""
+    """Also the throws (with their enemies), round paths, kill guns and trade chances the nade,
+    utility, timings, DM and trade drills need."""
     try:
         m = json.loads(report.read_text())
     except (OSError, json.JSONDecodeError):
         return False
-    return _has_duels(report) and all(k in m for k in ("throws", "paths", "kill_weapons")) \
+    return _has_duels(report) and all(k in m for k in ("throws", "paths", "kill_weapons", "trade_chances")) \
         and all("enemies" in t for t in throws.util(m["throws"]))  # coach.utildrill's bots
 
 

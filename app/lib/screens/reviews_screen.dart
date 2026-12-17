@@ -76,7 +76,7 @@ class ReviewsScreen extends StatelessWidget {
 }
 
 /// One review. Its video takes the whole screen, sideways, with no bar or
-/// tabs: a swipe left goes to the analysis, a swipe down or right back to
+/// tabs: a swipe left or its Notes button goes to the analysis, a swipe down or right back to
 /// the list (kuhy, 2026-12-17: "on video screen hide the top bar and tabs
 /// ... so user can exit only by swiping").
 class ReviewScreen extends StatefulWidget {
@@ -172,14 +172,33 @@ class _ReviewScreenState extends State<ReviewScreen>
           physics: const NeverScrollableScrollPhysics(),
           children: [
             if (r.hasVideo)
-              ReviewVideo(
-                player: widget.player,
-                uri: api.video(r.id),
-                headers: api.config.headers,
-                moments: r.moments,
-                length: r.videoSeconds,
-                onSwipeLeft: () => _tabs.animateTo(1),
-                onSwipeAway: () => Navigator.maybePop(context),
+              Stack(
+                children: [
+                  ReviewVideo(
+                    player: widget.player,
+                    uri: api.video(r.id),
+                    headers: api.config.headers,
+                    moments: r.moments,
+                    length: r.videoSeconds,
+                    onSwipeLeft: () => _tabs.animateTo(1),
+                    onSwipeAway: () => Navigator.maybePop(context),
+                  ),
+                  // The swipe left alone was never found: the notes were
+                  // out of reach (kuhy, 2026-12-17: "when I click on this
+                  // arrow it always opens only video").
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: SafeArea(
+                      child: FilledButton.tonalIcon(
+                        key: const ValueKey('review-notes'),
+                        onPressed: () => _tabs.animateTo(1),
+                        icon: const Icon(Icons.notes),
+                        label: const Text('Notes'),
+                      ),
+                    ),
+                  ),
+                ],
               )
             else
               const Center(child: Text('No video of this session.')),

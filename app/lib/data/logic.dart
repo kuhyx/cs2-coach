@@ -186,7 +186,7 @@ List<TodayItem> todayPlan(Plan plan, List<Session> sessions, String today) {
   final status = {
     for (final d in drills) d.id: gateStatus(d, sessions, plan.passStreak),
   };
-  final open = drills.where((d) => !status[d.id]!.passed);
+  final open = drills.where((d) => !status[d.id]!.passed && !d.warmup);
   final focus = open.isEmpty ? null : open.first;
   final rotating = drills.where((d) => !d.daily).toList();
   final days = math.max(0, dayNumber(today) - dayNumber(plan.startDate));

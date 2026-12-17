@@ -73,8 +73,8 @@ class ReportsTest(Tmp):
     def test_current_needs_throws_paths_and_guns(self) -> None:
         f = self.tmp / "c.json"
         self.assertFalse(I._current(f))  # missing
-        full = {"lost_duels": [], "throws": [], "paths": [], "kill_weapons": {}}
-        cases = [(full, True), ({"lost_duels": []}, False), (full | {"lost_duels": [{"me": {}}]}, False),
+        full = {"lost_duels": [], "throws": [], "paths": [], "kill_weapons": {}, "trade_chances": []}
+        cases = [(full, True), ({"lost_duels": []}, False), ({k: v for k, v in full.items() if k != "trade_chances"}, False), (full | {"lost_duels": [{"me": {}}]}, False),
                  ({k: v for k, v in full.items() if k != "paths"}, False),
                  (full | {"throws": [{"nade": "flashbang", "side": "T", "land": [0, 0, 0], "air_s": 1.0}]}, False),
                  (full | {"throws": [{"nade": "flashbang", "side": "T", "land": [0, 0, 0], "air_s": 1.0, "enemies": []}]}, True)]
@@ -143,7 +143,7 @@ class MainTest(Tmp):
         for n in ("a", "broken", "done", "old"):
             (self.demos / f"{n}.dem").touch()
         (self.matches / "done.json").write_text(json.dumps({"lost_duels": [], "throws": [], "paths": [],
-                                                             "kill_weapons": {}}))
+                                                             "kill_weapons": {}, "trade_chances": []}))
         (self.matches / "old.json").write_text(json.dumps({"adr": 80}))  # before lost duels: again
         (self.matches / "nothrows.json").write_text(json.dumps({"lost_duels": []}))  # before throws: again
         (self.demos / "nothrows.dem").touch()

@@ -1,0 +1,213 @@
+// StrafeFlow: counter-strafing as pure movement, no shooting, no bots (kuhy, 2026-12-17: "make a VERY
+// MINIMALISTIC just moving A/D drill ... JUST MOVEMENT NO SHOOTING, or 'flow of counter strafe' to see
+// how long I can keep it up"). He stands where he spawns with a rifle. The HUD says A or D: hold it.
+// Then STOP: stop dead by tapping the other key (a counter-strafe). A stop is clean when he is under
+// the gun's accurate speed (coach.strafedrill.limit) within StopS of the cue (letting go of the key
+// takes about 0.24 s, a counter-strafe about 0.1 s) and still under it HoldS later (no drift back).
+// The cue always sends him back toward where he started, so he never strafes into a wall.
+//
+// One JSON line per stop in csgo/strafeflow/results.jsonl (coach.strafeflow scores it): the streak
+// of clean stops in a row is his flow. Self-test: the CT bot is moved by velocity; every third stop
+// it just lets go (a slow stop), the rest it stops dead.
+using System.Text.Json.Serialization;
+using CounterStrikeSharp.API;
+using CounterStrikeSharp.API.Core;
+using CounterStrikeSharp.API.Modules.Timers;
+using DrillCore;
+
+namespace StrafeFlow;
+
+public sealed class Session : DrillSession
+{
+    [JsonPropertyName("weapon")] public string Weapon { get; set; } = "weapon_ak47";
+    [JsonPropertyName("limit")] public float Limit { get; set; } = 73.1f;  // accurate under this (u/s)
+    [JsonPropertyName("top")] public float Top { get; set; } = 215f;       // the gun's run speed
+    [JsonPropertyName("stops")] public int Stops { get; set; }             // complete after this many (0: on time)
+}
+
+public sealed class Saved
+{
+    public int Stops { get; set; }
+    public int Clean { get; set; }
+    public int Streak { get; set; }
+    public int Best { get; set; }
+}
+
+public sealed class StrafeFlow : BasePlugin
+{
+    public override string ModuleName => "StrafeFlow";
+    public override string ModuleVersion => "1.0.0";
+    public override string ModuleAuthor => "cs2-coach";
+    public override string ModuleDescription => "Counter-strafe flow: A-D and stop dead on the cue, no shooting";
+
+    const float StopS = 0.15f;   // under the limit this soon after STOP: a counter-strafe
+    const float HoldS = 0.25f;   // and still under it this long after
+    const float LateS = 1.0f;    // not under it by then: late
+    const float MoveMinS = 0.5f, MoveMaxS = 1.2f, RestS = 0.7f;
+    const float AtSpeed = 0.8f;  // at STOP he must be this near the gun's run speed, else no_move
+
+    enum Phase { Idle, Rest, Move, Stop, Done }
+
+    Drill<Session> _d = null!;
+    readonly Random _rng = new();
+    Phase _phase = Phase.Idle;
+    Saved _n = new();
+    float _nextAt, _stopAt, _cueSpeed, _peak;
+    float? _underAt;
+    int _dir = 1;  // +1: D (right), -1: A (left)
+    float _cx, _cy;
+    bool _centered, _pending;
+    string _last = "";
+
+    public override void Load(bool hotReload)
+    {
+        _d = new Drill<Session>(this)
+        {
+            DrillCommands = new[] { "bot_kick", "bot_quota 0", "bot_quota_mode normal", "bot_chatter off", "bot_stop 1" },
+            TestBots = new[] { "bot_add_ct" },
+            NoSession = "StrafeFlow: no flow session for this map (start the drill from the coach)",
+            OnSession = _ =>
+            {
+                _n = _d.Kept<Saved>() ?? new Saved();
+                _phase = Phase.Idle;
+                _centered = false;
+            },
+            State = () => _n,
+            Begin = Begin,
+            HudBody = HudBody,
+        };
+        RegisterListener<Listeners.OnTick>(OnTick);
+        _d.Load(hotReload);
+    }
+
+    void Begin()
+    {
+        _pending = false;
+        if (_phase == Phase.Done || _d.Session is not { } s) return;
+        if (_d.Me() is not { } me) { Later(); return; }
+        if (!me.PawnIsAlive) { me.Respawn(); Later(); return; }
+        Game.Equip(me, Game.Fragile(new Side { Weapon = s.Weapon }));
+        AddTimer(0.1f, () => { if (me.IsValid) me.ExecuteClientCommandFromServer($"use {s.Weapon}"); });
+        if (me.PlayerPawn.Value?.AbsOrigin is { } o && !_centered) (_cx, _cy, _centered) = (o.X, o.Y, true);
+        _d.Started ??= DrillKit.Now();
+        _d.Flash("A-D only. Hold the key shown; on STOP, stop dead: tap the other key.", 3f);
+        _d.Trace($"begin: me {me.PlayerName}, {_n.Stops} stops so far");
+        Rest(Server.CurrentTime + 2f);
+    }
+
+    void Later()
+    {
+        if (_pending) return;
+        _pending = true;
+        AddTimer(1f, Begin, TimerFlags.STOP_ON_MAPCHANGE);
+    }
+
+    void Rest(float until)
+    {
+        _phase = Phase.Rest;
+        _nextAt = until;
+    }
+
+    /// <summary>He is this far right (+) or left (-) of where he started, along his view.</summary>
+    static (float Off, float Rx, float Ry) Offset(CCSPlayerPawn pawn, float cx, float cy)
+    {
+        var yaw = pawn.EyeAngles.Y * MathF.PI / 180f;
+        float rx = MathF.Sin(yaw), ry = -MathF.Cos(yaw);
+        var o = pawn.AbsOrigin!;
+        return ((o.X - cx) * rx + (o.Y - cy) * ry, rx, ry);
+    }
+
+    void OnTick()
+    {
+        if (_phase is Phase.Idle or Phase.Done || _d.Session is not { } s) return;
+        if (_d.TimeUp()) { Finish("timeup"); return; }
+        if (_d.Me() is not { } me || me.PlayerPawn.Value is not { AbsOrigin: not null } pawn) return;
+        var now = Server.CurrentTime;
+        Game.SideOnly(me);  // A-D only: W/S does nothing here
+        var v = Game.Speed(me);
+        if (_d.Test) TestMove(pawn, s);
+        switch (_phase)
+        {
+            case Phase.Rest when now >= _nextAt:
+                var off = Offset(pawn, _cx, _cy).Off;
+                _dir = MathF.Abs(off) < 40f ? (_rng.Next(2) == 0 ? -1 : 1) : off > 0 ? -1 : 1;
+                _phase = Phase.Move;
+                _peak = 0;
+                _stopAt = now + MoveMinS + (float)_rng.NextDouble() * (MoveMaxS - MoveMinS);
+                break;
+            case Phase.Move:
+                _peak = MathF.Max(_peak, v);
+                if (now < _stopAt) break;
+                _phase = Phase.Stop;
+                _cueSpeed = v;
+                _underAt = null;
+                break;
+            case Phase.Stop:
+                if (_underAt == null && v <= s.Limit) _underAt = now;
+                if (_underAt is { } u)
+                {
+                    if (v > s.Limit) Judge(s, now, "overshoot", u - _stopAt);
+                    else if (now - u >= HoldS) Judge(s, now, _cueSpeed < AtSpeed * s.Top ? "no_move" : u - _stopAt <= StopS ? "clean" : "slow", u - _stopAt);
+                }
+                else if (now - _stopAt > LateS) Judge(s, now, "late", null);
+                break;
+        }
+    }
+
+    void Judge(Session s, float now, string result, float? stopS)
+    {
+        var clean = result == "clean";
+        _n.Stops++;
+        if (clean) _n.Clean++;
+        _n.Streak = clean ? _n.Streak + 1 : 0;
+        _n.Best = Math.Max(_n.Best, _n.Streak);
+        var ms = stopS is { } t ? (int?)Math.Round(t * 1000) : null;
+        _last = result switch
+        {
+            "clean" => $"CLEAN {ms} ms",
+            "slow" => $"SLOW {ms} ms: tap the other key, don't just let go",
+            "overshoot" => "OVERSHOOT: tap the other key shorter",
+            "late" => "LATE: stop as soon as you read STOP",
+            _ => "NOT AT SPEED: hold the key until STOP",
+        };
+        _d.Row(new Dictionary<string, object?>
+        {
+            ["stop"] = _n.Stops, ["dir"] = _dir > 0 ? "D" : "A", ["result"] = result, ["clean"] = clean,
+            ["stop_ms"] = ms, ["cue_speed"] = Math.Round(_cueSpeed), ["peak"] = Math.Round(_peak),
+            ["limit"] = s.Limit, ["streak"] = _n.Streak, ["best"] = _n.Best,
+        });
+        if (s.Stops > 0 && _n.Stops >= s.Stops) { Finish("complete"); return; }
+        Rest(now + RestS);
+    }
+
+    void Finish(string why)
+    {
+        if (_phase == Phase.Done) return;
+        _phase = Phase.Done;
+        _d.Row(new Dictionary<string, object?> { ["event"] = why, ["stops"] = _n.Stops, ["clean"] = _n.Clean, ["best"] = _n.Best });
+    }
+
+    /// <summary>Self-test: the bot runs on the cue and stops dead, or every third stop just lets go.</summary>
+    void TestMove(CCSPlayerPawn pawn, Session s)
+    {
+        var (_, rx, ry) = Offset(pawn, _cx, _cy);
+        if (_phase == Phase.Move)
+            pawn.Teleport(null, null, new System.Numerics.Vector3(rx * _dir * s.Top, ry * _dir * s.Top, 0));
+        else if (_phase == Phase.Stop && _n.Stops % 3 != 2)
+            pawn.Teleport(null, null, new System.Numerics.Vector3(0, 0, 0));
+    }
+
+    string HudBody()
+    {
+        if (_d.Session is not { } s) return "";
+        var cue = _phase switch
+        {
+            Phase.Move => _dir > 0 ? "D  >>>" : "<<<  A",
+            Phase.Stop => "STOP",
+            Phase.Done => "Session over",
+            _ => _last,
+        };
+        var pct = _n.Stops > 0 ? $" ({100 * _n.Clean / _n.Stops} %)" : "";
+        return $"{cue}\nFlow {_n.Streak} · best {_n.Best} · clean {_n.Clean}/{_n.Stops}{pct}\n{DrillKit.Clock(_d.SecondsLeft())} left";
+    }
+}

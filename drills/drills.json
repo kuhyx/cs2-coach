@@ -70,6 +70,32 @@
  ],
  "drills": [
   {
+   "id": "flow",
+   "name": "Counter-strafe flow",
+   "how": "On our server, no shooting, no bots: hold A or D as the screen says, and on STOP stop dead by tapping the other key. Clean = under the rifle's accurate speed within 0.15 s and staying there. Keep the clean streak going",
+   "where": "Local CS2 server with the StrafeFlow plugin; without it, any offline map, A-D and cl_showpos 1",
+   "minutes": 5,
+   "daily": true,
+   "warmup": true,
+   "note": "2026-12-17, kuhy: \"a VERY MINIMALISTIC just moving A/D drill ... JUST MOVEMENT NO SHOOTING, or 'flow of counter strafe' to see how long I can keep it up\"; a warm-up before strafe, never the focus drill",
+   "gate": "Clean stops >= 80 %",
+   "metric": "clean_pct",
+   "target": 80,
+   "higher": true,
+   "launch": {
+    "maps": [
+     "de_mirage",
+     "de_dust2",
+     "de_inferno"
+    ],
+    "exec": "prac",
+    "server": true
+   },
+   "score": "log",
+   "min_shots": 0,
+   "console_score": "self"
+  },
+  {
    "id": "strafe",
    "name": "Counter-strafe taps",
    "how": "On our server, at your own duel spots: strafe A-D, the killer appears, counter-strafe and shoot. The plugin reads your speed at the first shot. F6 = again, F7 = next spot",

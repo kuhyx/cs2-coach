@@ -179,6 +179,20 @@ void main() {
     expect(chrome.last, 'setEnabledSystemUIMode SystemUiMode.edgeToEdge');
   });
 
+  testWidgets('the Notes button on the video opens the analysis', (
+    tester,
+  ) async {
+    final player = FakePlayer();
+    final coach = FakeCoach(state: stateJson(reviews: [reviewJson()]));
+    await pumpScreen(tester, coach, (s) => ReviewsScreen(s, () => player));
+    await tester.tap(find.text('2026-12-16 · strafe'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('review-notes')));
+    await tester.pumpAndSettle();
+    expect(find.text('Summary'), findsOneWidget);
+    expect(find.byType(AppBar), findsOneWidget);
+  });
+
   testWidgets('a swipe right leaves the video too', (tester) async {
     final player = FakePlayer();
     final coach = FakeCoach(state: stateJson(reviews: [reviewJson()]));

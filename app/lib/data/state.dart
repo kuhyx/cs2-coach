@@ -69,6 +69,7 @@ class Drill {
     required this.higher,
     required this.score,
     this.off = false,
+    this.warmup = false,
   });
 
   /// Reads one drill.
@@ -80,6 +81,7 @@ class Drill {
     minutes: int0(j['minutes']),
     daily: j['daily'] == true,
     off: j['off'] != null && j['off'] != false,
+    warmup: j['warmup'] == true,
     gate: str(j['gate']),
     metric: str(j['metric']),
     target: num0(j['target']),
@@ -107,6 +109,9 @@ class Drill {
 
   /// Out of the plan (kept for its history).
   final bool off;
+
+  /// A short daily lead-in (flow before strafe), never the focus drill.
+  final bool warmup;
 
   /// The gate to pass, in words.
   final String gate;

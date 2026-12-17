@@ -13,7 +13,7 @@ from pathlib import Path
 import pandas as pd
 from demoparser2 import DemoParser
 
-from coach import roundpaths, throws
+from coach import roundpaths, throws, trades
 from coach.duels import add_traces
 from coach.paths import MATCHES, steamid64
 
@@ -192,6 +192,7 @@ def analyze(demo: Path, player: str) -> dict:
     flagged = [flag(d, "untraded death next to team (nobody traded / bad spacing)") for d in untraded_with_team[:3]]
     flagged += [flag(d, "lost opening duel") for d in opening_losses[:2]]
 
+    chances = trades.chances(p, deaths, player)
     found = throws.find(extra, fires, player)  # coach.nadedrill; with targets, coach.utildrill
     if ut := throws.util(found):
         pos = p.parse_ticks(throws.TICK_PROPS, ticks=sorted({throws.burst_tick(t) for t in ut}))
@@ -225,6 +226,7 @@ def analyze(demo: Path, player: str) -> dict:
         "kill_weapons": dict(Counter(str(w) for w in my_kills.weapon)),
         "first_shot_weapons": dict(Counter(first_shots.w)),
         "throws": found,
+        "trade_chances": chances,  # coach.tradedrill
         "paths": roundpaths.paths(p, player, extra.get("round_freeze_end"), rounds_end),  # coach.timingsdrill
     }
 

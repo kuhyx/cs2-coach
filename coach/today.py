@@ -51,7 +51,8 @@ def items(plan: dict, sessions: list[dict], day: date) -> list[dict]:
     need = plan.get("pass_streak", 3)
     drills = [d for d in plan["drills"] if not d.get("off")]  # "off": kept for history, never planned
     passed = {d["id"]: gate_passed(d, sessions, need) for d in drills}
-    focus = next((d for d in drills if not passed[d["id"]]), None)
+    # "warmup": a short daily lead-in (flow before strafe), never the drill to focus on
+    focus = next((d for d in drills if not passed[d["id"]] and not d.get("warmup")), None)
     rotating = [d for d in drills if not d.get("daily")]
     offset = max(0, (day - date.fromisoformat(plan["start_date"])).days)
     rot = rotating[offset % len(rotating)] if rotating else None
