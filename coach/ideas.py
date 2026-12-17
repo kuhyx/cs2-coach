@@ -9,7 +9,7 @@ that just continues working until ALL of the ideas get implemented").
 context(): the earlier ideas with their fate for the review prompt; dedupe(): a review's changes without
 repeats of earlier ones or of each other. marks(): done and skipped come from commit messages ("[<id>]"
 marks it done, a line "Skip [<id>]: why" skipped), on every branch, so a board task's worktree commit
-counts at once. ensure() (after each review, and `python -m coach.ideas`): every idea is accepted; with
+counts at once. ensure() (after each review, and every 30 min: systemd/cs2-coach-ideas.timer): every idea is accepted; with
 any left, the one task (data/ideas_task.json) gets a note of the new ones while its card is open, else a
 new one starts (POST /api/new-task presses Start), pinned to Opus 5.5 (effort high is the board's default).
 The task loops (kuhy: "pick oldest idea, work on it until completion, clear context, pick next idea ... until
@@ -37,6 +37,7 @@ LIST = f"cd {ROOT} && uv run --frozen python -m coach.ideas list"  # every idea 
 NEXT = f"cd {ROOT} && uv run --frozen python -m coach.ideas next"  # the oldest one only
 TITLE = "Session-review ideas: implement them all, oldest first, a fresh subagent per idea, until none is left"
 NONE = "No idea left: every one is done or skipped."
+NUDGE_S = 2 * 3600  # a task stopped with ideas left: told to keep going at most this often
 MAX_EARLIER = 150  # the oldest open ones go first: done, accepted and skipped ones always stay
 SAME = 0.7  # word overlap of two titles of one drill that makes them one idea
 ASK = ("EARLIER IDEAS: every drill change suggested before, with its fate (done: in the code now; accepted: "
@@ -193,8 +194,9 @@ def accept_all() -> None:
 
 
 def ensure() -> str:
-    """The one board task works on every idea left: 'none' left, 'told' (a note to the task), 'started'
-    (a new task), 'busy' (it knows them all) or 'down' (the board, tried again next time)."""
+    """The one board task works on every idea left: 'none' left, 'told' (a note to the task: new ideas, or
+    keep going once it stopped), 'started' (a new task), 'busy' (it knows them all, nudged lately) or
+    'down' (the board, tried again next time)."""
     from coach import sessionreview as S
     accept_all()
     ids = [c["id"] for c in left(S.load(), S._done())]
@@ -207,8 +209,9 @@ def ensure() -> str:
     card = _card(st.get("task"), tok)
     new = [i for i in ids if i not in (st.get("told") or [])]
     try:
-        if card is not None and not new and card.get("status") not in ("finished", "needs_you"):
-            return "busy"
+        rested = card is not None and card.get("status") in ("finished", "needs_you")
+        if card is not None and not new and not (rested and time.time() - st.get("t", 0) >= NUDGE_S):
+            return "busy"  # at work and knows them all, or nudged lately
         if card is not None:
             _call(f"/api/task/{st['task']}/send", tok, {"text": (
                 f"{len(ids)} ideas still open" + (f", new ones at the end of the list: {', '.join(new)}" if new

@@ -1,0 +1,7 @@
+[Unit]
+Description=cs2-coach: keep the one todoImplementer task on the review ideas going (coach.ideas)
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=30min
+[Install]
+WantedBy=timers.target

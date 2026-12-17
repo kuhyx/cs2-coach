@@ -44,6 +44,8 @@
   `python -m coach.ideas next` gives the oldest idea left, a fresh subagent implements it,
   then the next one. It stops only when none is left. New reviews add ideas while it works,
   and the task gets a note about them. If its card is closed, a new task takes over.
+  `cs2-coach-ideas.timer` checks every 30 min, so a stopped task gets restarted without a
+  review. It gets a keep-going note at most every 2 h.
 - A commit naming `[<review>-<n>]` marks that idea done. A line `Skip [<id>]: why` skips it.
 
 ## One UI (kuhy, 2026-12-17)

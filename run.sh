@@ -30,7 +30,7 @@ readonly UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 readonly APP_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 readonly STAMPS="${XDG_STATE_HOME:-$HOME/.local/state}/cs2-coach/run"
 readonly ALWAYS_ON=(cs2-coach-gui.service cs2-coach-inputrec.service
-    cs2-coach-ingest.path cs2-coach-ingest.timer cs2-coach-report.timer)
+    cs2-coach-ingest.path cs2-coach-ingest.timer cs2-coach-report.timer cs2-coach-ideas.timer)
 readonly PEEK_UNIT=cs2-coach-peekserver-update.service
 readonly PEEK_EVERY_MIN=360
 RESTART_GUI=0

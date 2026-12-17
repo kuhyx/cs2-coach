@@ -136,8 +136,12 @@ def test_ensure_one_task_for_every_idea(monkeypatch: pytest.MonkeyPatch, capsys:
     assert board.calls[-1][0] == "/api/task/card-1/send" and "new ones at the end of the list: 6-0" in \
         board.calls[-1][1]["text"]
     board.card = {"status": "finished", "actions": [{"id": "send"}]}
-    assert I.ensure() == "told"  # it stopped with ideas left: told to keep going
+    assert I.ensure() == "busy"  # stopped with ideas left, but just told: no flood of notes
+    st = json.loads(I.TASK.read_text())
+    I.TASK.write_text(json.dumps(st | {"t": st["t"] - I.NUDGE_S}))
+    assert I.ensure() == "told"  # stopped with ideas left a while: told to keep going
     assert "new ones" not in board.calls[-1][1]["text"]
+    I.TASK.write_text(json.dumps(st | {"t": 0}))
     board.fail = "/send"
     assert I.ensure() == "down"
     board.fail, board.card, board.calls = "", {"status": "done", "actions": []}, []

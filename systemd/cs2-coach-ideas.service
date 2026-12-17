@@ -1,0 +1,7 @@
+[Unit]
+Description=cs2-coach: review ideas left? Start or nudge the one todoImplementer task (coach.ideas)
+[Service]
+Type=oneshot
+WorkingDirectory=@REPO@
+ExecStart=@REPO@/.venv/bin/python -m coach.ideas
+Nice=10
