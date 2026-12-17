@@ -11,6 +11,7 @@ import 'package:cs2_coach/screens/steam_dialog.dart';
 import 'package:cs2_coach/screens/today_screen.dart';
 import 'package:cs2_coach/services/app_player.dart';
 import 'package:cs2_coach/services/store.dart';
+import 'package:cs2_coach/ui/fit.dart';
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -30,6 +31,10 @@ class CoachApp extends StatelessWidget {
     title: 'CS2 Coach',
     debugShowCheckedModeBanner: false,
     theme: buildDarkTheme(),
+    // Screens are made to fit the phone without scrolling; a bigger system
+    // font would push them off the bottom, so the text keeps its size.
+    builder: (context, child) =>
+        MediaQuery.withNoTextScaling(child: child ?? const SizedBox()),
     home: HomeShell(store: store, player: player),
   );
 }
@@ -75,7 +80,7 @@ class _HomeShellState extends State<HomeShell> {
         return i == 4 && open > 0 ? Badge(label: Text('$open'), child: i0) : i0;
       }
 
-      final body = st == null ? _loading() : _tabs[_tab].$3();
+      final body = FitScreen(st == null ? _loading() : _tabs[_tab].$3());
       final wide = MediaQuery.sizeOf(context).width >= 800;
       return Scaffold(
         appBar: AppBar(

@@ -5,6 +5,37 @@ library;
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// [child] laid out on at least [minWidth] x [minHeight] and shrunk evenly
+/// onto a smaller box, so a screen made for the phone still fits a shorter
+/// or narrower one instead of running off its bottom (kuhy, 2026-12-17:
+/// "on app I still need to scroll").
+class FitScreen extends StatelessWidget {
+  /// [child] fitted.
+  const new(this.child, {this.minWidth = 360, this.minHeight = 584, super.key});
+
+  /// The screen.
+  final Widget child;
+
+  /// The narrowest width [child] is laid out on.
+  final double minWidth;
+
+  /// The shortest height [child] is laid out on.
+  final double minHeight;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final (w, h) = (box.maxWidth, box.maxHeight);
+      if (w >= minWidth && h >= minHeight) return child;
+      final s = w / minWidth < h / minHeight ? w / minWidth : h / minHeight;
+      return FittedBox(
+        alignment: Alignment.topCenter,
+        child: SizedBox(width: w / s, height: h / s, child: child),
+      );
+    },
+  );
+}
+
 /// [count] rows of [extent] px, as many as the height holds; the rest on
 /// further pages, swiped sideways.
 class FitList extends StatelessWidget {

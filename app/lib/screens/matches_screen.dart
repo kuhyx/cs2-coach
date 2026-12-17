@@ -131,15 +131,17 @@ class _MatchScreenState extends State<MatchScreen>
           ],
         ),
       ),
-      body: TabBarView(
-        controller: _tabs,
-        physics: const NeverScrollableScrollPhysics(),
-        children: [
-          _verdict(context, m),
-          _numbers(m),
-          _rounds(m),
-          MatchMap(store: widget.store, id: m.id, map: m.map, round: _round),
-        ],
+      body: FitScreen(
+        TabBarView(
+          controller: _tabs,
+          physics: const NeverScrollableScrollPhysics(),
+          children: [
+            _verdict(context, m),
+            _numbers(m),
+            _rounds(m),
+            MatchMap(store: widget.store, id: m.id, map: m.map, round: _round),
+          ],
+        ),
       ),
     );
   }

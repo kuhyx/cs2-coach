@@ -114,60 +114,62 @@ class ReviewScreen extends StatelessWidget {
               ],
             ),
           ),
-          body: TabBarView(
-            physics: const NeverScrollableScrollPhysics(),
-            children: [
-              if (r.hasVideo)
-                ReviewVideo(
-                  player: player,
-                  uri: api.video(r.id),
-                  headers: api.config.headers,
-                  moments: r.moments,
-                  length: r.videoSeconds,
-                )
-              else
-                const Center(child: Text('No video of this session.')),
-              Section(
-                'Summary',
-                fill: true,
-                children: [
-                  InkWell(
-                    onTap: () =>
-                        showSheet(context, 'Summary', [Text(r.summary)]),
-                    child: Text(
-                      r.summary,
-                      maxLines: 5,
-                      overflow: TextOverflow.ellipsis,
+          body: FitScreen(
+            TabBarView(
+              physics: const NeverScrollableScrollPhysics(),
+              children: [
+                if (r.hasVideo)
+                  ReviewVideo(
+                    player: player,
+                    uri: api.video(r.id),
+                    headers: api.config.headers,
+                    moments: r.moments,
+                    length: r.videoSeconds,
+                  )
+                else
+                  const Center(child: Text('No video of this session.')),
+                Section(
+                  'Summary',
+                  fill: true,
+                  children: [
+                    InkWell(
+                      onTap: () =>
+                          showSheet(context, 'Summary', [Text(r.summary)]),
+                      child: Text(
+                        r.summary,
+                        maxLines: 5,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-                  Expanded(
-                    child: FitList(
-                      count: notes.length,
-                      extent: 64,
-                      item: (context, i) {
-                        final (icon, color, text) = notes[i];
-                        return ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: Icon(icon, color: color),
-                          title: Text(
-                            text,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          onTap: () =>
-                              showSheet(context, r.drill, [Text(text)]),
-                        );
-                      },
+                    Expanded(
+                      child: FitList(
+                        count: notes.length,
+                        extent: 64,
+                        item: (context, i) {
+                          final (icon, color, text) = notes[i];
+                          return ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(icon, color: color),
+                            title: Text(
+                              text,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            onTap: () =>
+                                showSheet(context, r.drill, [Text(text)]),
+                          );
+                        },
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              FitList(
-                count: r.changes.length,
-                extent: 360,
-                item: (_, i) => _ChangeCard(store, r.changes[i]),
-              ),
-            ],
+                  ],
+                ),
+                FitList(
+                  count: r.changes.length,
+                  extent: 360,
+                  item: (_, i) => _ChangeCard(store, r.changes[i]),
+                ),
+              ],
+            ),
           ),
         ),
       );
