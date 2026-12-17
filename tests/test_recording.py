@@ -4,7 +4,9 @@ from __future__ import annotations
 import os
 import time
 from pathlib import Path
+from unittest import mock
 
+import pandas as pd
 import pytest
 
 from coach import recording as R
@@ -45,3 +47,55 @@ def test_csgo_is_the_drill_servers(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     csgo = tmp_path / "cs2-server" / "game" / "csgo"
     csgo.mkdir(parents=True)
     assert R._csgo() == csgo
+
+
+def test_readable_unless_demoparser_fails(tmp_path: Path) -> None:
+    demo = tmp_path / "cs2test_spraydrill_1.dem"
+    with mock.patch("demoparser2.DemoParser") as parser:
+        assert R.readable(demo)
+        parser.assert_called_once_with(str(demo))
+        parser.return_value.parse_event.assert_called_once_with("weapon_fire")
+        parser.return_value.parse_event.side_effect = Exception("EntityNotFound")
+        assert not R.readable(demo)
+        parser.return_value.parse_event.side_effect = KeyboardInterrupt
+        with pytest.raises(KeyboardInterrupt):  # Ctrl-C still stops the run
+            R.readable(demo)
+    demo.write_bytes(b"demo")
+    assert not R.readable(demo)  # a header at most: demoparser2 panics, still False
+
+
+def _events(frozen: list[bool], clock: int) -> list[tuple[str, pd.DataFrame]]:
+    """Events with the game rules, newest first (one_round sorts them), the clock `clock` at the
+    last one; one without them (fire_bullets) and one before the rules exist (NaN)."""
+    n = len(frozen)
+    rules = pd.DataFrame({"tick": range(n, 0, -1), "is_freeze_period": frozen[::-1],
+                          R.ROUND_TIME: [clock] + [115] * (n - 1)})
+    early = pd.DataFrame({"tick": [0], "is_freeze_period": [None], R.ROUND_TIME: [float("nan")]})
+    return [("player_spawn", rules), ("fire_bullets", pd.DataFrame({"tick": [1]})), ("hltv_versioninfo", early)]
+
+
+@pytest.mark.parametrize(("events", "frozen", "clock", "ok"), [
+    (["round_prestart", "round_freeze_end"], [True, False, False], R.ROUND_S, True),
+    (["round_prestart"], [False, False], R.ROUND_S, True),
+    (["round_prestart"], [True, False, False], 115, False),        # review 1797511349: 1:55, then 0:00
+    (["round_prestart", "round_end"], [False, False], R.ROUND_S, False),
+    (["round_prestart"], [True, False, True], R.ROUND_S, False),   # a new round's freeze time
+    (["round_prestart"], [True, True], R.ROUND_S, False),          # never went live
+])
+def test_one_round(tmp_path: Path, events: list[str], frozen: list[bool], clock: int, ok: bool) -> None:
+    with mock.patch("demoparser2.DemoParser") as parser:
+        parser.return_value.list_game_events.return_value = [*events, "server_cvar"]
+        parser.return_value.parse_events.return_value = _events(frozen, clock)
+        assert R.one_round(tmp_path / "a.dem") is ok
+    asked = [] if "round_end" in events else [mock.call(events, other=["is_freeze_period", R.ROUND_TIME])]
+    assert parser.return_value.parse_events.call_args_list == asked
+
+
+def test_one_round_unless_demoparser_fails(tmp_path: Path) -> None:
+    with mock.patch("demoparser2.DemoParser") as parser:
+        parser.return_value.parse_events.return_value = []  # no events with the rules: pd.concat fails
+        assert not R.one_round(tmp_path / "a.dem")
+        parser.return_value.list_game_events.side_effect = KeyboardInterrupt
+        with pytest.raises(KeyboardInterrupt):
+            R.one_round(tmp_path / "a.dem")
+    assert not R.one_round(tmp_path / "missing.dem")

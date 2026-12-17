@@ -1,5 +1,5 @@
-"""tools/peekserver/e2e.py's checks of a finished session, its test demos (found, and read by
-demoparser2) and the lock it must not run into. Everything it drives is faked (the rest:
+"""tools/peekserver/e2e.py's checks of a finished session, its test demos (found; coach.recording
+reads them) and the lock it must not run into. Everything it drives is faked (the rest:
 test_peek_e2e.py).
 """
 from __future__ import annotations
@@ -41,10 +41,12 @@ class ChecksTest(TempTest):
         with mock.patch.object(serverdrills, "rows", return_value=rows):
             demo = self.tmp / "cs2test_peekreplay_1.dem"
             demo.write_bytes(b"x" * (E2E.DEMO_MIN_B + 1))
-            with mock.patch.object(E2E, "demo_reads", return_value=True) as reads:
+            with mock.patch.object(recording, "readable", return_value=True) as reads, \
+                    mock.patch.object(recording, "one_round", return_value=True) as one:
                 out = E2E.checks("peeks", a, self.tmp, True, True, [demo])
         reads.assert_called_once_with(demo)
-        self.assertEqual(len(out), 13)
+        one.assert_called_once_with(demo)
+        self.assertEqual(len(out), 14)
         self.assertTrue(all(ok for _, ok in out), out)
 
     def test_nothing_happened_fails(self) -> None:
@@ -62,21 +64,6 @@ class DemoTest(TempTest):
         with mock.patch.object(recording, "_csgo", return_value=self.tmp):
             self.assertEqual(E2E.own_demos(1000), [self.tmp / "cs2test_a_1.dem"])
         self.assertEqual(E2E.own_demos(1000), [])  # no server installed (conftest: _csgo None)
-
-
-    def test_demo_reads_unless_demoparser_fails(self) -> None:
-        demo = self.tmp / "cs2test_spraydrill_1.dem"
-        with mock.patch("demoparser2.DemoParser") as parser:
-            self.assertTrue(E2E.demo_reads(demo))
-            parser.assert_called_once_with(str(demo))
-            parser.return_value.parse_event.assert_called_once_with("weapon_fire")
-            parser.return_value.parse_event.side_effect = Exception("EntityNotFound")
-            self.assertFalse(E2E.demo_reads(demo))
-            parser.return_value.parse_event.side_effect = KeyboardInterrupt
-            with self.assertRaises(KeyboardInterrupt):  # Ctrl-C still stops the run
-                E2E.demo_reads(demo)
-        demo.write_bytes(b"demo")
-        self.assertFalse(E2E.demo_reads(demo))  # a header at most: demoparser2 panics, still False
 
 
 class LockTest(TempTest):

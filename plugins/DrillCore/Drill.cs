@@ -175,15 +175,30 @@ public sealed partial class Drill<TSession> where TSession : DrillSession
     /// and the first round after the warmup still has the game mode's freeze time.</summary>
     void Go()
     {
-        var rules = Utilities.FindAllEntitiesByDesignerName<CCSGameRulesProxy>("cs_gamerules").FirstOrDefault()?.GameRules;
+        var proxy = Utilities.FindAllEntitiesByDesignerName<CCSGameRulesProxy>("cs_gamerules").FirstOrDefault();
+        var rules = proxy?.GameRules;
         if (rules is { FreezePeriod: true } || rules is { WarmupPeriod: true })
         {
             Trace("waiting for the round to go live");
             AddTimer(0.5f, Go);
             return;
         }
+        if (proxy != null && rules is { RoundTime: < RoundS }) HoldClock(proxy, rules);
         Begin();
     }
+
+    /// <summary>The whole session is one round (mp_ignore_round_win_conditions 1: it never
+    /// ends, so no freeze time comes back). mp_roundtime 60 only reaches the next round: this
+    /// one kept the game mode's 1:55 and its clock sat at 0:00 for the rest of the session
+    /// (review 1797511349), so it gets the 60 minutes here.</summary>
+    void HoldClock(CCSGameRulesProxy proxy, CCSGameRules rules)
+    {
+        rules.RoundTime = RoundS;
+        Utilities.SetStateChanged(proxy, "CCSGameRulesProxy", "m_pGameRules");
+        Trace($"round clock {RoundS / 60} min");
+    }
+
+    const int RoundS = 3600;  // mp_roundtime's top, 60 min
 
     /// <summary>Self-test: the bots that play, then go.</summary>
     void StartTest()

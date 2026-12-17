@@ -63,3 +63,45 @@ def collect(server_up: bool = False, now: float | None = None) -> list[Path]:
         DRILL_DEMOS.mkdir(parents=True, exist_ok=True)
         moved.append(Path(shutil.move(str(f), DRILL_DEMOS / f.name)))
     return moved
+
+
+def readable(demo: Path) -> bool:
+    """demoparser2 gets through the demo's entities (the spray drill's beams once made every
+    read fail with EntityNotFound: coach.sessionreview could not use the demo)."""
+    from demoparser2 import DemoParser
+    try:
+        DemoParser(str(demo)).parse_event("weapon_fire")
+    except KeyboardInterrupt:
+        raise
+    except BaseException:  # noqa: BLE001  (its own untyped errors; a Rust panic is a BaseException)
+        return False
+    return True
+
+
+ROUND_S = 3600      # DrillCore Drill.HoldClock: the round clock a session plays under (60 min)
+ROUND_TIME = "CCSGameRulesProxy.CCSGameRules.m_iRoundTime"
+
+
+def one_round(demo: Path) -> bool:
+    """The session was one round under a 60 min clock: no round ended, the freeze time never
+    came back once it was over (a new round's would hold him still), and the round clock had
+    ROUND_S at the last event (review 1797511349: the game mode's 1:55, then 0:00 for the rest).
+    The game rules come with the demo's events: parse_ticks has rows for real players only,
+    and a self-test has bots."""
+    import pandas as pd
+    from demoparser2 import DemoParser
+    cols = ["tick", "is_freeze_period", ROUND_TIME]
+    try:
+        p = DemoParser(str(demo))
+        names = p.list_game_events()
+        if "round_end" in names:
+            return False
+        evs = p.parse_events([n for n in names if n != "server_cvar"], other=["is_freeze_period", ROUND_TIME])
+        t = pd.concat([df[cols] for _, df in evs if set(cols) <= set(df.columns)]).dropna().sort_values("tick")
+    except KeyboardInterrupt:
+        raise
+    except BaseException:  # noqa: BLE001  (as in readable)
+        return False
+    frozen = t["is_freeze_period"].astype(bool).tolist()
+    live = frozen.index(False) if False in frozen else len(frozen)
+    return live < len(frozen) and not any(frozen[live:]) and int(t[ROUND_TIME].iloc[-1]) >= ROUND_S
