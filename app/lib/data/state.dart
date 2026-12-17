@@ -388,6 +388,7 @@ class CoachState {
     this.inputTargets = const {},
     this.resume = const {},
     this.owed = const {},
+    this.played = const {},
   });
 
   /// Reads /api/app/state.
@@ -411,6 +412,13 @@ class CoachState {
     owed: {
       for (final d in objs(j['lock']))
         if (d['day'] is String) d['day'] as String: int0(d['owed']),
+    },
+    played: {
+      for (final e in obj(j['played']).entries)
+        e.key: {
+          for (final m in obj(e.value).entries)
+            if (m.value is num) m.key: (m.value as num).round(),
+        },
     },
   );
 
@@ -451,6 +459,10 @@ class CoachState {
   /// Day (YYYY-MM-DD) -> minutes the lock (cs2-guard) still wants for it, today
   /// and the 6 days after; a day not here owes nothing more.
   final Map<String, int> owed;
+
+  /// Plan day -> drill -> minutes short sessions already paid the lock for it
+  /// (the coach's "played"): they come off that day's drill ([todayPlan]).
+  final Map<String, Map<String, int>> played;
 }
 
 /// One practice log: what the keys did at each first shot.

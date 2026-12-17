@@ -96,6 +96,15 @@ class TodayTest(unittest.TestCase):
         self.assertEqual(items(plan | {"drills": [drill("dm", weekly={"weekday": 6, "minutes": 90})]}, [],
                                date(2026, 12, 21)), [])
 
+    def test_short_sessions_for_a_day_come_off_its_minutes(self) -> None:
+        # kuhy: Rule DM 90' played ahead for Sunday, 44 of them: 46' left, never under MIN_LEFT
+        plan = PLAN | {"drills": [*PLAN["drills"], drill("dm", weekly={"weekday": 6, "minutes": 90})]}
+        sun = date(2026, 12, 20)
+        for paid, left in ((0, 90), (44, 46), (88, 5)):
+            it, = items(plan, [], sun, played={"2026-12-20": {"dm": paid, "a": 30}, "2026-12-19": {"dm": 50}})
+            self.assertEqual((it["minutes"], it["played"]), (left, paid))
+        self.assertEqual(items(plan, [], sun)[0]["played"], 0)
+
     def test_as_many_drills_as_rotation_days_move_on_each_lap(self) -> None:
         plan = PLAN | {"drills": [*(drill(f"d{i}") for i in range(6)), drill("w", weekly={"weekday": 6, "minutes": 9})]}
         self.assertEqual([ids_of(plan, d)[0] for d in range(15, 22) if d != 20], ["d0", "d1", "d2", "d3", "d4", "d5"])

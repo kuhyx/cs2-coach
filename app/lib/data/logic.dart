@@ -158,6 +158,7 @@ class TodayItem {
     required this.maintenance,
     required this.done,
     this.owed = 0,
+    this.played = 0,
   });
 
   /// The drill.
@@ -177,7 +178,14 @@ class TodayItem {
 
   /// Minutes the lock still wants for this day.
   final int owed;
+
+  /// Minutes short sessions already played for it (off [minutes]).
+  final int played;
 }
+
+/// A day's drill after short sessions for it (coach/today.py MIN_LEFT): at
+/// least this many minutes left.
+const minLeft = 5;
 
 /// Exactly one drill a day (kuhy, 2026-12-17: "too much context switching").
 /// A drill with its own weekday ([Drill.weeklyDay]: Rule DM every Sunday, 90′,
@@ -191,12 +199,15 @@ class TodayItem {
 /// one drill is the day's work, so a day played on the old lists stays done.
 /// And the lock wants nothing more for it ([owed], from the coach's "lock"):
 /// 5 minutes played ahead for Saturday aren't Saturday done while the lock
-/// still asks its 130 (kuhy, 2026-12-17).
+/// still asks its 130 (kuhy, 2026-12-17). [played] (day -> drill -> minutes
+/// short sessions paid for it) comes off its minutes, at least [minLeft] left
+/// (kuhy: Rule DM 90′ ahead, 44 played: 46′).
 List<TodayItem> todayPlan(
   Plan plan,
   List<Session> sessions,
   String today, {
   Map<String, int> owed = const {},
+  Map<String, Map<String, int>> played = const {},
 }) {
   final live = [
     for (final d in plan.drills)
@@ -228,10 +239,12 @@ List<TodayItem> todayPlan(
   } else {
     return [];
   }
+  final paid = played[today]?[d.id] ?? 0;
   return [
     TodayItem(
       d,
-      minutes,
+      paid > 0 ? math.max(minLeft, minutes - paid) : minutes,
+      played: paid,
       focus: !passed[d.id]!,
       maintenance: passed[d.id]!,
       done:
@@ -268,14 +281,27 @@ List<(String, List<TodayItem>)> aheadPlan(
   List<Session> sessions,
   String today, {
   Map<String, int> owed = const {},
+  Map<String, Map<String, int>> played = const {},
 }) => [
   for (var n = 1; n <= aheadDays; n++)
     if (isoFromDay(dayNumber(today) + n) case final day
-        when todayPlan(plan, sessions, day, owed: owed).any((i) => !i.done))
+        when todayPlan(
+          plan,
+          sessions,
+          day,
+          owed: owed,
+          played: played,
+        ).any((i) => !i.done))
       (
         day,
         [
-          for (final i in todayPlan(plan, sessions, day, owed: owed))
+          for (final i in todayPlan(
+            plan,
+            sessions,
+            day,
+            owed: owed,
+            played: played,
+          ))
             if (!i.done) i,
         ],
       ),

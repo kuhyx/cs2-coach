@@ -24,6 +24,7 @@ import json
 from datetime import date, timedelta
 
 AHEAD_DAYS = 6  # the app lists the plan this many days after today
+MIN_LEFT = 5    # a day's drill after short sessions for it: at least this many minutes left
 
 
 def passes(d: dict, v: float) -> bool:
@@ -67,7 +68,8 @@ def rotation_index(start: date, day: date, fixed: set[int]) -> int:
     return days // 7 * (7 - len(fixed)) + rest
 
 
-def items(plan: dict, sessions: list[dict], day: date, owed: dict[str, int] | None = None) -> list[dict]:
+def items(plan: dict, sessions: list[dict], day: date, owed: dict[str, int] | None = None,
+          played: dict[str, dict[str, int]] | None = None) -> list[dict]:
     """Exactly one drill: a drill with its own weekday ("weekly", kuhy 2026-12-17: Rule DM "EVERY
     WEEK ALWAYS, constantly in rotation not swapped/changed") has that day, at its own minutes,
     gate passed or not; on the other days the drills whose gate is still open take turns.
@@ -79,6 +81,8 @@ def items(plan: dict, sessions: list[dict], day: date, owed: dict[str, int] | No
     the turns, stays done. And the lock wants nothing more for it (`owed`, day -> minutes,
     from coach.lockdays): a short session played ahead for Saturday is not Saturday done
     while the lock still asks its 130 minutes. A day `owed` doesn't list counts as paid.
+    `played` (coach.history.played: day -> drill -> minutes): short sessions already paid for the
+    day's drill come off its minutes, at least MIN_LEFT left (kuhy: 90' Rule DM, 44 played: 46').
     """
     live = [d for d in plan["drills"] if not d.get("off") and not d.get("warmup")]
     fixed = {w[0]: (d, w[1]) for d in live if (w := weekly(d))}
@@ -99,8 +103,10 @@ def items(plan: dict, sessions: list[dict], day: date, owed: dict[str, int] | No
         return []
     days_work = {x["id"] for x in plan["drills"] if not x.get("warmup")}  # any drill but a warm-up
     left = (owed or {}).get(day.isoformat(), 0)
+    paid = (played or {}).get(day.isoformat(), {}).get(d["id"], 0)
     return [{
-        "drill": d["id"], "name": d["name"], "icon": d.get("icon", ""), "minutes": minutes,
+        "drill": d["id"], "name": d["name"], "icon": d.get("icon", ""),
+        "minutes": max(MIN_LEFT, minutes - paid) if paid else minutes, "played": paid,
         "focus": not passed[d["id"]], "maintenance": passed[d["id"]],
         "done": left == 0 and any(s.get("drill") in days_work and (s.get("for") or s.get("date"))
                                   == day.isoformat() and s.get("verified") for s in sessions),
@@ -109,12 +115,12 @@ def items(plan: dict, sessions: list[dict], day: date, owed: dict[str, int] | No
 
 
 def today(day: date | None = None) -> dict:
-    from coach import lockdays
+    from coach import history, lockdays
     from coach.gui_data import load_tracker, plan
     day = day or date.today()
     p = plan()
     return {"day": day.isoformat(), "week": week(p, day),
-            "items": items(p, load_tracker()["sessions"], day, lockdays.owed())}
+            "items": items(p, load_tracker()["sessions"], day, lockdays.owed(), history.played())}
 
 
 def minutes_for(drill_id: str, day: date | None = None) -> int | None:

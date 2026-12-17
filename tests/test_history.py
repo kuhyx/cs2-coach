@@ -53,3 +53,22 @@ def test_load_skips_bad_lines(tmp_path: Path) -> None:
     p = tmp_path / "h.jsonl"
     p.write_text('{"drill": "a"}\nnot json\n[1]\n{"drill": "b"}\n')
     assert [r["drill"] for r in history.load(p)] == ["a", "b"]
+
+
+def test_played_sums_the_minutes_short_sessions_paid_per_plan_day(tmp_path: Path) -> None:
+    p = tmp_path / "h.jsonl"
+    ok = {"countable": True, "active_min": 44}
+    rows = [{"drill": "dm", "date": "2026-12-17", "for": "2026-12-20", "why": "partial", "evidence": ok},
+            {"drill": "dm", "date": "2026-12-18", "for": "2026-12-20", "why": "dropped", "evidence": ok | {"active_min": 3}},
+            {"drill": "a", "date": "2026-12-18", "why": "stale", "evidence": ok | {"active_min": 7}},  # for its own day
+            {"drill": "a", "date": "2026-12-18", "why": "logged", "evidence": ok},  # logged: the drill is done
+            {"drill": "a", "date": "2026-12-18", "why": "crashed", "evidence": ok},  # history.resume's
+            {"drill": "a", "date": "2026-12-18", "why": "dropped", "evidence": {"active_min": 9}},  # not credited
+            {"drill": "a", "date": "2026-12-18", "why": "dropped", "evidence": None}]
+    p.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    assert history.played(p) == {"2026-12-20": {"dm": 47}, "2026-12-18": {"a": 7}}
+
+
+def test_records_the_plan_day(tmp_path: Path) -> None:
+    history.record(_active(tmp_path, **{"for": "2026-12-20"}), "partial", lambda a: {"active_min": 4, "countable": True})
+    assert history.load()[-1]["for"] == "2026-12-20"

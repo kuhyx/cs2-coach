@@ -42,7 +42,13 @@ class TodayScreen extends StatelessWidget {
   }
 
   Widget _drills(BuildContext context, CoachState st) {
-    final items = todayPlan(st.plan, st.sessions, st.today, owed: st.owed);
+    final items = todayPlan(
+      st.plan,
+      st.sessions,
+      st.today,
+      owed: st.owed,
+      played: st.played,
+    );
     final total = items.fold(0, (n, i) => n + i.minutes);
     final done = items.where((i) => i.done).length;
     Widget row(BuildContext context, int i) {
@@ -59,6 +65,7 @@ class TodayScreen extends StatelessWidget {
         subtitle: Text(
           [
             if (it.owed > 0) 'Lock: ${it.owed}′ more today',
+            if (it.played > 0) '${it.played}′ already played',
             if (st.plan.drill(d.leadIn) case final lead?)
               'Starts with ${lead.name} ${lead.minutes}′',
             if (it.focus) 'Focus: ${d.gate}',

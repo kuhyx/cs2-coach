@@ -109,6 +109,23 @@ void main() {
     );
   });
 
+  testWidgets('minutes already played come off the day', (tester) async {
+    tester.view.physicalSize = const Size(1000, 3000);
+    addTearDown(tester.view.reset);
+    final json = stateJson()
+      ..['played'] = {
+        '2026-12-16': {'dm': 3, 'strafe': 3, 'nades': 3, 'peeks': 3},
+        '2026-12-17': {'peeks': 4, 'bad': 'x'},
+        '2026-12-18': 'bad',
+      };
+    final coach = FakeCoach(state: json);
+    await pumpScreen(tester, coach, TodayScreen.new);
+    expect(find.textContaining('3′ already played'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('ahead')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('(4′ played)'), findsOneWidget);
+  });
+
   testWidgets('the next days play ahead, done on their day', (tester) async {
     tester.view.physicalSize = const Size(1000, 3000);
     addTearDown(tester.view.reset);

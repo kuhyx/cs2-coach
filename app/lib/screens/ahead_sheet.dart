@@ -32,7 +32,13 @@ class AheadButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final st = store.state!;
-    final days = aheadPlan(st.plan, st.sessions, st.today, owed: st.owed);
+    final days = aheadPlan(
+      st.plan,
+      st.sessions,
+      st.today,
+      owed: st.owed,
+      played: st.played,
+    );
     return IconButton(
       key: const ValueKey('ahead'),
       tooltip: "Play ahead: the next days' drills",
@@ -83,7 +89,10 @@ class AheadButton extends StatelessWidget {
           if (it.owed > 0) 'the lock still wants ${it.owed}′',
         ].join(': '),
         avatar: const Icon(Icons.play_arrow),
-        label: Text('${it.drill.name} ${it.minutes}′'),
+        label: Text(
+          '${it.drill.name} ${it.minutes}′'
+          '${it.played > 0 ? ' (${it.played}′ played)' : ''}',
+        ),
         onPressed: st.active != null
             ? null
             : () async {

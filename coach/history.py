@@ -2,7 +2,8 @@
 recorded and reviewed). The tracker keeps only verified, scored sessions; a dropped, stale or
 unverified one left no trace before. One line per session end:
 
-  {"drill", "date", "started", "ended", "why", "map", "server", "minutes",
+  {"drill", "date", "for" (the plan day played ahead for, else null), "started", "ended", "why",
+   "map", "server", "minutes",
    "evidence": {...}, "rows": [the plugin's rep lines, server drills only]}
 
 "rules": the official deathmatch's rule report (coach.dmdrill.judge).
@@ -59,7 +60,7 @@ def record(active: Path, why: str, evidence: Callable[[dict], dict]) -> dict | N
     elif why == "dropped" and sid and ev and ev.get("seen_map") and not ev.get("verified") \
             and not (ev.get("gsi") and ev.get("on_map")):
         why = "crashed"  # he was gone from the drill server before it ended (kuhy's 2026-12-17 Steam error)
-    row = {"drill": drill, "date": a.get("date"), "started": a.get("started"), "ended": round(time.time(), 1),
+    row = {"drill": drill, "date": a.get("date"), "for": a.get("for"), "started": a.get("started"), "ended": round(time.time(), 1),
            "why": why, "map": a.get("map") or a.get("mode"), "server": sid, "minutes": a.get("minutes"),
            "evidence": {k: ev[k] for k in KEEP if k in ev} if ev else None,
            "rows": serverdrills.rows(drill, sid) if sid and serverdrills.get(drill) else []}
@@ -103,6 +104,21 @@ def _retried(day: object, secs: float) -> None:
         HISTORY.with_name(RETRIES).write_text(json.dumps(r))
     except OSError:
         log.exception("history: cannot write %s", RETRIES)
+
+
+PAID = ("partial", "dropped", "stale")  # ended without a logged drill; countable: minutes credited
+
+
+def played(path: Path | None = None) -> dict[str, dict[str, int]]:
+    """plan day -> drill -> active minutes its sessions paid the lock without logging the drill
+    (kuhy, 2026-12-17: Rule DM 90' ahead, 44 played: "I expected it to see less minutes")."""
+    out: dict[str, dict[str, int]] = {}
+    for r in load(path):
+        ev = r.get("evidence") or {}
+        if r.get("why") in PAID and ev.get("countable") and (day := r.get("for") or r.get("date")):
+            mins = out.setdefault(str(day), {})
+            mins[str(r.get("drill"))] = mins.get(str(r.get("drill")), 0) + int(ev.get("active_min") or 0)
+    return out
 
 
 def load(path: Path | None = None) -> list[dict]:

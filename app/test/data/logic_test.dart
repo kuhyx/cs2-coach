@@ -203,6 +203,41 @@ void main() {
     expect(todayPlan(only, const [], '2026-12-21'), isEmpty);
   });
 
+  test('minutes short sessions paid for a day come off it', () {
+    final p = Plan.fromJson({
+      'start_date': '2026-12-15',
+      'drills': [
+        drillJson('a'),
+        {
+          ...drillJson('dm'),
+          'weekly': {'weekday': 6, 'minutes': 90},
+        },
+      ],
+    });
+    // kuhy: Rule DM 90′ played ahead for Sunday, 44 of them: 46′ left
+    for (final (paid, left) in [(0, 90), (44, 46), (88, minLeft)]) {
+      final it = todayPlan(
+        p,
+        const [],
+        '2026-12-20',
+        played: {
+          '2026-12-20': {'dm': paid, 'a': 30},
+          '2026-12-19': {'dm': 50},
+        },
+      ).single;
+      expect((it.minutes, it.played), (left, paid));
+    }
+    final ahead = aheadPlan(
+      p,
+      const [],
+      '2026-12-17',
+      played: {
+        '2026-12-20': {'dm': 44},
+      },
+    );
+    expect(ahead.firstWhere((d) => d.$1 == '2026-12-20').$2.single.minutes, 46);
+  });
+
   test('play ahead: a session counts on its plan day, the next days list', () {
     final daily = Plan.fromJson({
       'start_date': '2026-12-15',
