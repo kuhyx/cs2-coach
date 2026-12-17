@@ -41,6 +41,7 @@ step() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
 # shellcheck source=scripts/stamps.sh
 source "$REPO/scripts/stamps.sh"
 source "$REPO/scripts/app_builds.sh"
+source "$REPO/scripts/phone_step.sh"
 
 # 1. System tools. Maps command -> Arch package.
 install_system_tools() {
@@ -324,6 +325,7 @@ main() {
     install_system_tools
     install_python_env
     build_app
+    install_phone_app
     install_matchfetch
     install_units
     install_desktop_entry
