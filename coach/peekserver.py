@@ -29,6 +29,7 @@ from coach import serverdrills
 from coach.paths import ROOT, cs2_dir
 
 PORT = 27115
+TV_PORT = 27020  # GOTV (the game's default); the bot e2e's own server takes others (coach.testserver)
 UNIT = "cs2-coach-peekserver.service"
 UPDATE_UNIT = "cs2-coach-peekserver-update.service"
 DEMO_STOP_S = 3.0  # the plugin ends its demo within this (end_demo)
@@ -46,7 +47,7 @@ def console_log() -> Path:
 
 
 def server_root() -> Path:
-    return serverdrills.server_home() / "cs2-server"
+    return serverdrills.server_root()
 
 
 def binary() -> Path:
@@ -81,13 +82,13 @@ def connect_url() -> str:
     return f"steam://connect/127.0.0.1:{PORT}/{password()}"
 
 
-def args(mp: str, port: int = PORT) -> list[str]:
+def args(mp: str, port: int | None = None) -> list[str]:
     """The server's command line: dedicated, insecure, LAN only, loopback only. GOTV on, no
     delay, for the session's demo (the plugin starts it: coach.recording); it takes a slot.
     Awake while empty: a hibernating server runs no plugin timers (the ready file never comes)."""
-    return [str(binary()), "-dedicated", "-insecure", "-condebug", "+ip", "127.0.0.1", "-port", str(port),
+    return [str(binary()), "-dedicated", "-insecure", "-condebug", "+ip", "127.0.0.1", "-port", str(port or PORT),
             "-maxplayers", "5", "+sv_lan", "1", "+sv_password", password(), "+game_type", "0", "+game_mode", "1",
-            "+tv_enable", "1", "+tv_delay", "0", "+tv_autorecord", "0", "+tv_advertise_watchable", "0",
+            "+tv_enable", "1", "+tv_port", str(TV_PORT), "+tv_delay", "0", "+tv_autorecord", "0", "+tv_advertise_watchable", "0",
             "+sv_hibernate_when_empty", "0", "+map", mp]
 
 

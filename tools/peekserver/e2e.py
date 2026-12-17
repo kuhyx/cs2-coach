@@ -1,6 +1,6 @@
 """Headless end-to-end test of a server drill (default: replayed peeks): no CS2 client, no player.
 
-    uv run python tools/peekserver/e2e.py [--drill peeks] [--spots 2] [--minutes 8]
+    uv run python tools/peekserver/e2e.py [--drill peeks] [--spots 2] [--minutes 8] [--deploy]
 
 It runs the real coach flow: practice.start(drill) boots the dedicated server
 (coach.peekserver), the drill's plugin loads the session, then plays it with a
@@ -15,6 +15,13 @@ mouse clicks (the input log). Sandboxed: the coach's state (active session,
 tracker, ledger, server mark) lives in a temp dir, so kuhy's records, the lock
 and a running coach GUI never see the test. CS2 is not started, but his may run (a
 match): the server and the plugin build take only idle CPU and disk.
+
+Its own server (coach.testserver, kuhy 2026-12-17: no waiting for his session to end):
+cs2-server-test/, a copy of the live server with its own port, unit, session files and
+plugin build, so it runs any time, his drill on the live server or not, and the code
+under test never reaches his game. --deploy: once every check passed, the drill's plugin
+goes to the live server too (install.sh --plugin <Plugin>): a drill he is playing reloads
+it and goes on (same session, clock and spot), otherwise his next session has it.
 
 Exit 0 when every check passed; each check is printed.
 """
@@ -40,20 +47,12 @@ REPO = Path(__file__).resolve().parents[2]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from coach import cs2ctl, gui_data, history, ledger, peekserver, recording, serverdrills, sessionreview, today
+from coach import cs2ctl, gui_data, history, ledger, peekserver, recording, serverdrills, sessionreview, testserver, today
 from coach import practice as P
 
 DRILL = "peeks"
 TICK_S = 3.0
-REAL_ACTIVE = P.ACTIVE  # his real session file (the sandbox swaps P.ACTIVE)
-REAL_STOP = peekserver.stop
 BUILD = ["nice", "-n", "19", "ionice", "-c", "3"]  # the plugin build yields to his running CS2
-
-
-def guarded_stop(force: bool = False) -> None:
-    """peekserver.stop, except once kuhy has a real session: the server is his then."""
-    if not REAL_ACTIVE.exists():
-        REAL_STOP(force)
 
 
 def gsi_post(mp: str) -> dict:
@@ -93,10 +92,8 @@ def sandbox(stack: ExitStack, tmp: Path, opts: dict, minutes: float, drill: str 
         (history, "HISTORY", tmp / "history.jsonl"), (sessionreview, "queue", lambda rec: False),
         (recording, "start", lambda: None), (recording, "stop", lambda: None),
         (recording, "DRILL_DEMOS", tmp / "drill_demos"),
-        # next to his running CS2 (kuhy, 2026-12-15): the server takes only idle CPU and disk,
-        # and once he starts a real drill it is his and the test never stops it
+        # next to his running CS2 (kuhy, 2026-12-15): the server takes only idle CPU and disk
         (peekserver, "unit_command", functools.partial(peekserver.unit_command, idle=True)),
-        (peekserver, "stop", guarded_stop),
     ]:
         stack.enter_context(mock.patch.object(target, name, value))
 
@@ -116,9 +113,6 @@ def play(drill: str, timeout: float, say=print) -> dict | None:
     end = time.time() + timeout
     seen = 0
     while time.time() < end and P.ACTIVE.exists():
-        if REAL_ACTIVE.exists():
-            say("kuhy started a real drill: the test gives way")
-            break
         P.on_gsi(gsi_post(a["map"]))
         P.tick()
         rs = serverdrills.rows(drill, a["server"])
@@ -213,29 +207,41 @@ def lock_refusal(run_s: float, now: datetime | None = None) -> str | None:
     return None
 
 
-def refusal(run_s: float) -> str | None:
-    """Why a run must not start now, or None. Neither a lock nor his running CS2 blocks it:
-    no player, no desktop, the server on idle priority (kuhy, 2026-12-15)."""
-    if REAL_ACTIVE.exists():
-        return "a drill session is running (data/active.json): not now"
-    return None
-
-
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--drill", default=DRILL, choices=[k for k, v in serverdrills.DRILLS.items() if v.selftest])
     ap.add_argument("--spots", type=int, default=2, help="how much test data the drill stages (peeks: spots)")
     ap.add_argument("--minutes", type=float, default=8)
     ap.add_argument("--keep", action="store_true", help="keep the temp dir and the test demo")
+    ap.add_argument("--deploy", action="store_true", help="all passed: the drill's plugin to the live server too")
     args = ap.parse_args(argv)
-    if (why := refusal(args.minutes * 60 + 120)):
-        print(why)
-        return 2
-    if subprocess.run([*BUILD, str(peekserver.INSTALL), "--plugin"], check=False).returncode != 0:
+    if not testserver.sync():
+        return 1
+    plugin = serverdrills.DRILLS[args.drill].plugin
+    if not testserver.build(BUILD, plugin):
         print("plugin build failed")
         return 1
+    with ExitStack() as tree:  # the test server, from the session to the cleanup
+        for target, name, value in testserver.patches():
+            tree.enter_context(mock.patch.object(target, name, value))
+        results = run(args)
+    for name, ok in results:
+        print(("PASS " if ok else "FAIL ") + name)
+    if not all(ok for _, ok in results):
+        return 1
+    if args.deploy:
+        if not testserver.build(BUILD, plugin, live=True):
+            print(f"deploy failed: the live server keeps its {plugin}")
+            return 1
+        print(f"deployed: the live server has this {plugin} (a drill he is playing reloads it)")
+    return 0
+
+
+def run(args: argparse.Namespace) -> list[tuple[str, bool]]:
+    """The session on the test server, its checks, the cleanup."""
     tmp = Path(tempfile.mkdtemp(prefix="cs2coach-e2e-"))
     a: dict | None = None
+    results: list[tuple[str, bool]] = []
     try:
         opts = serverdrills.DRILLS[args.drill].selftest.stage(tmp, args.spots)  # type: ignore[union-attr]
         with ExitStack() as stack:
@@ -257,9 +263,7 @@ def main(argv: list[str] | None = None) -> int:
         cleanup(args.drill, (a or {}).get("server"))
         if not args.keep:
             shutil.rmtree(tmp, ignore_errors=True)
-    for name, ok in results:
-        print(("PASS " if ok else "FAIL ") + name)
-    return 0 if all(ok for _, ok in results) else 1
+    return results
 
 
 if __name__ == "__main__":

@@ -48,6 +48,17 @@ public sealed class Progress
     }
 
     public int Count => Wins.Length;
+
+    /// <summary>Kept across a hot reload (DrillCore Keep.cs).</summary>
+    public sealed record Saved(int[] Wins, int[] Tries, int Current);
+    public Saved Save() => new(Wins.ToArray(), Tries.ToArray(), Current);
+    public void Load(Saved k)
+    {
+        if (k.Wins.Length != Count || k.Tries.Length != Count) return;
+        k.Wins.CopyTo(Wins, 0);
+        k.Tries.CopyTo(Tries, 0);
+        Current = Math.Clamp(k.Current, 0, Math.Max(0, Count - 1));
+    }
     public bool Cleared(int i) => Wins[i] >= _need;
     public int ClearedCount => Enumerable.Range(0, Count).Count(Cleared);
     public bool Done => Count > 0 && ClearedCount == Count;

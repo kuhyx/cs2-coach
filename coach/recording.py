@@ -24,7 +24,7 @@ SETTLE_S = 20.0     # a demo unchanged this long is written out
 
 def _csgo() -> Path | None:
     """The drill server's csgo folder, where GOTV writes."""
-    d = serverdrills.server_home() / "cs2-server" / "game" / "csgo"
+    d = serverdrills.server_root() / "game" / "csgo"
     return d if d.is_dir() else None
 
 

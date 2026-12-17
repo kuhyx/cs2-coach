@@ -14,7 +14,7 @@ from contextlib import ExitStack, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from coach import cs2ctl, gui_data, history, ledger, peekreplay, peekserver, recording, serverdrills, sessionreview, today
+from coach import cs2ctl, gui_data, history, ledger, peekreplay, peekserver, recording, serverdrills, sessionreview, testserver, today
 from coach import practice as P
 
 REPO = Path(__file__).resolve().parents[1]
@@ -107,7 +107,6 @@ class SandboxTest(TempTest):
             self.assertEqual((sessionreview.queue({"ended": 999}), recording.start(), recording.stop()), (False, None, None))
             self.assertEqual(peekserver.unit_command("de_dust2")[-len(peekserver.args("de_dust2")) - 3:][:3],
                              peekserver.IDLE)  # idle priority next to his CS2
-            self.assertIs(peekserver.stop, E2E.guarded_stop)
             f = serverdrills.write_session("peeks", "de_dust2", "sid", 7, dest=box / "srv")
             body = json.loads(f.read_text())
             self.assertEqual((body["test"], body["wins_needed"], body["spots"]), (True, 1, spots))
@@ -121,23 +120,7 @@ class SandboxTest(TempTest):
             self.assertFalse((box / "tracker.json").exists())
 
 
-class GuardTest(TempTest):
-    def test_stop_only_while_he_has_no_real_session(self) -> None:
-        with mock.patch.object(E2E, "REAL_ACTIVE", self.tmp / "active.json"), \
-                mock.patch.object(E2E, "REAL_STOP") as stop:
-            E2E.guarded_stop(force=True)
-            stop.assert_called_once_with(True)
-            (self.tmp / "active.json").write_text("{}")
-            E2E.guarded_stop(force=True)
-        stop.assert_called_once()  # his server: left alone
-
-
 class PlayTest(TempTest):
-    def setUp(self) -> None:
-        super().setUp()
-        p = mock.patch.object(E2E, "REAL_ACTIVE", self.tmp / "real_active.json")
-        p.start()
-        self.addCleanup(p.stop)
 
     def test_no_server_returns_at_once(self) -> None:
         said: list[str] = []
@@ -165,16 +148,6 @@ class PlayTest(TempTest):
         self.assertEqual(said[1:], ['  {"spot": 0, "result": "won", "head_first": true, "secs": 2.5}',
                                     '  {"event": "complete", "cleared": 1}'])  # each line once
 
-    def test_gives_way_when_he_starts_a_real_drill(self) -> None:
-        said: list[str] = []
-        E2E.REAL_ACTIVE.write_text("{}")
-        with mock.patch.object(P, "start", return_value={"server": "sid", "map": "de_dust2", "how": "e2e"}), \
-                mock.patch.object(P, "ACTIVE", mock.Mock(exists=mock.Mock(return_value=True))), \
-                mock.patch.object(P, "tick") as tick:
-            E2E.play("peeks", 600, say=said.append)
-        tick.assert_not_called()
-        self.assertEqual(said[-1], "kuhy started a real drill: the test gives way")
-
 
 class MainTest(TempTest):
     def setUp(self) -> None:
@@ -184,7 +157,8 @@ class MainTest(TempTest):
                   mock.patch.object(E2E, "lock_refusal", return_value=None),
                   mock.patch.object(cs2ctl, "cs2_running", return_value=False),
                   mock.patch.object(P, "ACTIVE", self.tmp / "active.json"),
-                  mock.patch.object(E2E, "REAL_ACTIVE", self.tmp / "real_active.json"),
+                  mock.patch.object(testserver, "sync", return_value=True),
+                  mock.patch.object(testserver, "running", return_value=False),
                   mock.patch.object(gui_data, "DATA", self.tmp / "no-tracker.json"),
                   mock.patch.object(serverdrills, "folder", return_value=self.tmp / "srv"),
                   mock.patch.object(peekserver, "running", return_value=False)]:
@@ -205,16 +179,17 @@ class MainTest(TempTest):
             rc = E2E.main(list(argv))
         return rc, out.getvalue()
 
-    def test_not_while_a_session_runs(self) -> None:
-        E2E.REAL_ACTIVE.write_text("{}")
-        self.assertEqual(self.main()[0], 2)
+    def test_no_live_server_to_copy(self) -> None:
+        with mock.patch.object(testserver, "sync", return_value=False):
+            self.assertEqual(self.main()[0], 1)
         self.run.assert_not_called()
 
     def test_plugin_build_failure(self) -> None:
         self.run.return_value = mock.Mock(returncode=1)
         rc, out = self.main()
         self.assertEqual((rc, out), (1, "plugin build failed\n"))
-        self.assertEqual(self.run.call_args[0][0], [*E2E.BUILD, str(peekserver.INSTALL), "--plugin"])
+        self.assertEqual(self.run.call_args[0][0], [*E2E.BUILD, str(peekserver.INSTALL), "--plugin", "PeekReplay"])
+        self.assertEqual(self.run.call_args[1]["env"]["CS2COACH_SERVER_TREE"], "test")  # the test tree only
 
     def test_failed_run_aborts_stops_and_reports(self) -> None:
         def play(drill: str, timeout: float) -> dict:
@@ -225,12 +200,14 @@ class MainTest(TempTest):
         demo = self.tmp / "cs2test_peekreplay_1.dem"
         with mock.patch.object(E2E, "play", play), mock.patch.object(P, "abort") as abort, \
                 mock.patch.object(recording, "_csgo", return_value=self.tmp), \
-                mock.patch.object(E2E, "REAL_STOP") as stop, \
+                mock.patch.object(peekserver, "stop") as stop, \
                 mock.patch.object(serverdrills, "rows", return_value=[]):
-            rc, out = self.main("--minutes", "2")
+            rc, out = self.main("--minutes", "2", "--deploy")
         self.assertEqual(rc, 1)
         abort.assert_called_once_with()
-        stop.assert_called_once_with(True)
+        stop.assert_called_once_with(force=True)
+        self.assertNotIn("deployed", out)  # failed: his server keeps its plugin
+        self.assertEqual(self.run.call_count, 1)  # the test build only
         self.assertIn("FAIL the session ended (no active session left)", out)
         self.assertIn("PASS the coach stopped the server", out)
         self.assertFalse(self.box.exists())  # the temp dir is removed
@@ -245,10 +222,13 @@ class MainTest(TempTest):
 
         def play(drill: str, timeout: float) -> dict:
             demo.write_bytes(b"demo")  # GOTV during the run
+            # on the test server: its own tree, port and unit
+            self.assertEqual((serverdrills.TREE, peekserver.PORT, peekserver.UNIT),
+                             (testserver.TREE, testserver.PORT, testserver.UNIT))
             return {"server": None}
         with mock.patch.object(E2E, "play", play), mock.patch.object(recording, "_csgo", return_value=csgo), \
                 mock.patch.object(E2E, "checks", return_value=[("ok", True)]) as checks, \
-                mock.patch.object(P, "abort") as abort, mock.patch.object(E2E, "REAL_STOP"):
+                mock.patch.object(P, "abort") as abort, mock.patch.object(peekserver, "stop"):
             rc, out = self.main("--spots", "1", "--keep")
         self.assertEqual((rc, out), (0, "PASS ok\n"))
         abort.assert_not_called()
@@ -261,3 +241,25 @@ class MainTest(TempTest):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DeployTest(MainTest):
+    def passing(self, *argv: str) -> tuple[int, str]:
+        with mock.patch.object(E2E, "run", return_value=[("ok", True)]):
+            return self.main(*argv)
+
+    def test_no_deploy_unless_asked(self) -> None:
+        self.assertEqual(self.passing(), (0, "PASS ok\n"))
+        self.assertEqual(self.run.call_count, 1)
+
+    def test_deploy_after_all_passed_to_the_live_server(self) -> None:
+        rc, out = self.passing("--deploy", "--drill", "xhair")
+        self.assertEqual((rc, out.splitlines()[-1]), (0, "deployed: the live server has this XhairReplay (a drill he is playing reloads it)"))
+        live = self.run.call_args
+        self.assertEqual(live[0][0], [*E2E.BUILD, str(peekserver.INSTALL), "--plugin", "XhairReplay"])
+        self.assertNotIn("CS2COACH_SERVER_TREE", live[1]["env"])
+
+    def test_deploy_failure(self) -> None:
+        self.run.side_effect = [mock.Mock(returncode=0), mock.Mock(returncode=1)]
+        rc, out = self.passing("--deploy")
+        self.assertEqual((rc, out.splitlines()[-1]), (1, "deploy failed: the live server keeps its PeekReplay"))

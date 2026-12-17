@@ -14,6 +14,11 @@
 - A test never writes to his real ledger, tracker or input logs.
 - Never wait for kuhy to close CS2 (kuhy, 2026-12-15). Plugin builds and the bot e2e run while he
   plays: idle CPU and disk, his game untouched. Only the client e2e needs his CS2 (it drives it).
+- Never wait for his drill session to end either (kuhy, 2026-12-17: "it all works seamlessly").
+  The bot e2e runs on its own server (`coach/testserver.py`: cs2-server-test/, ports 27125 and
+  27030, its own plugin builds), any time, even while he drills on the live one.
+- A plugin reaches the live server only through `e2e.py --drill <d> --deploy`, after every check
+  passes. It hot reloads mid-session and keeps his clock, spot and counts (DrillCore/Keep.cs).
 - kuhy's locks never block agent work (kuhy, 2026-12-15). The bot e2e runs under any lock.
   The client e2e needs the desktop: it takes gatelock's agent release (`tools/peekserver/release.py`).
   The lock that holds the grab steps back for this run only, and no minutes are credited.

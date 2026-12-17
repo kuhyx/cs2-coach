@@ -7,11 +7,10 @@
 // spray from closer than 80 % of the spot's distance is not scored (walking up to him made
 // every bullet hit; kuhy).
 //
-// A rep is one full magazine in one hold (kuhy): let go early, "released"; a part-empty
-// magazine, "partial". He reloads (R); only the reserve is kept full (a refill while he held
-// sprayed on mid-pattern). Every bullet is followed: his view at the shot, where it hit. From that the plugin learns each gun's pattern (Pattern.cs,
-// csgo/spraydrill/patterns.json) and draws the path his crosshair has to trace (green); after
-// a spray his bullets (red) and, per ten bullets, hits and the fix in words.
+// A rep is one full magazine in one hold (kuhy): let go early, "released"; part-empty,
+// "partial". He reloads (R); only the reserve is kept full. Each bullet is traced: the plugin
+// learns each gun's pattern (Pattern.cs), draws the path to trace (green); after a spray his
+// bullets (red) and, per ten bullets, hits and the fix in words.
 //
 // One JSON line per spray in csgo/spraydrill/results.jsonl; coach.spraydrill scores it
 // (median hits of 10 over full magazines). F6 (css_spray_again) puts you back on the spot,
@@ -66,8 +65,10 @@ public sealed class SprayDrill : BasePlugin
             OnSession = _ =>
             {
                 _tally = _d.Session is { } s ? new Tally(s.Spots.Count, s.PerSpot) : null;
+                if (_tally != null && _d.Kept<Tally.Saved>() is { } k) _tally.Load(k);
                 _phase = Phase.Idle;
             },
+            State = () => _tally?.Save(),
             Begin = StartSpot,
             HudBody = HudBody,
         };

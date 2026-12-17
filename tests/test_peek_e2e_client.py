@@ -208,8 +208,7 @@ class MainTest(TempTest):
                   mock.patch.object(serverdrills, "folder", return_value=self.tmp / "srv"),
                   mock.patch.object(peekreplay, "replay_file", lambda mp, folder=src: folder / f"replay_{mp}.json"),
                   mock.patch.object(peekserver, "running", return_value=False),
-                  mock.patch.object(peekserver, "stop"), mock.patch.object(EC.E2E, "REAL_STOP"),
-                  mock.patch.object(EC.E2E, "REAL_ACTIVE", self.tmp / "real_active.json"),
+                  mock.patch.object(peekserver, "stop"),
                   mock.patch.object(cs2ctl, "quit_cs2", return_value=True),
                   mock.patch.object(EC.tempfile, "mkdtemp", return_value=str(self.box))]:
             p.start()

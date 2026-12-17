@@ -102,12 +102,3 @@ class LockTest(TempTest):
         self.assertIsNone(self.refuse("not locking yet: owed; no lock until 11:00", 600))
         self.assertIsNone(self.refuse("not locking: practiced and nothing owed"))
         self.assertIsNone(self.refuse(""))
-
-    def test_refusal(self) -> None:
-        with mock.patch.object(E2E, "REAL_ACTIVE", self.tmp / "active.json"), \
-                mock.patch.object(cs2ctl, "cs2_running", return_value=True), \
-                mock.patch.object(E2E, "lock_refusal", return_value="lock") as lock:
-            self.assertIsNone(E2E.refusal(60))  # neither his CS2 nor a lock blocks the bot run
-            (self.tmp / "active.json").write_text("{}")
-            self.assertIn("session is running", E2E.refusal(60))
-        lock.assert_not_called()

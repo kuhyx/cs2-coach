@@ -76,6 +76,12 @@ public sealed class Tally
 
     public bool Done(int laps) => laps > 0 && Visits >= laps * _routes;
 
+    /// <summary>Kept across a hot reload (DrillCore Keep.cs).</summary>
+    public sealed record Saved(int OnPace, int Current, int Run, int Runs, int Visits);
+    public Saved Save() => new(_onPace, Current, Run, Runs, Visits);
+    public void Load(Saved k) => (_onPace, Current, Run, Runs, Visits) =
+        (k.OnPace, Math.Clamp(k.Current, 0, _routes - 1), Math.Clamp(k.Run, 0, _per - 1), k.Runs, k.Visits);
+
     public string Line(Route r) =>
         $"Route {Current + 1}/{_routes}: {r.Label}  (run {Run + 1}/{_per})\npar {r.ParS:0.0}s" +
         (r.MatchS is { } m ? $" · your match best {m:0.0}s" : "");

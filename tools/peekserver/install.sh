@@ -17,16 +17,21 @@
 #
 #   tools/peekserver/install.sh            install / update everything
 #   tools/peekserver/install.sh --plugin   only rebuild and copy the plugins (live too: hot reload)
+#   tools/peekserver/install.sh --plugin XhairReplay   only that one
+#
+# CS2COACH_SERVER_TREE=test: the bot e2e's own server, cs2-server-test/ (coach.testserver
+# makes it, a copy of the live one); only --plugin, so a test build never reaches his game.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)"
 BASE="${CS2COACH_SERVER_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/cs2-coach}"
 STEAMCMD="$BASE/steamcmd"
-SERVER="$BASE/cs2-server"
+TREE="${CS2COACH_SERVER_TREE:-}"   # "" the live server, "test" the bot e2e's copy
+SERVER="$BASE/cs2-server${TREE:+-$TREE}"
 CSGO="$SERVER/game/csgo"
 BIN="$SERVER/game/bin/linuxsteamrt64"
 STAMPS="$BASE/versions"
-readonly REPO BASE STEAMCMD SERVER CSGO BIN STAMPS
+readonly REPO BASE TREE STEAMCMD SERVER CSGO BIN STAMPS
 readonly STEAMCMD_URL="https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz"
 readonly MMS_DROP="https://mms.alliedmods.net/mmsdrop/2.0"
 readonly CSS_API="https://api.github.com/repos/roflmuffin/CounterStrikeSharp/releases/latest"
@@ -112,28 +117,31 @@ css_version() { sed 's/^v//' "$STAMPS/css"; }
 
 # One plugin: rebuilt when CounterStrikeSharp, its sources or DrillCore's changed.
 build_plugin() {
-    local proj="$1" src name out ver want
+    local proj="$1" src name out ver want stamp build
     src="$(dirname "$proj")"
     name="$(basename "$proj" .csproj)"
     out="$CSGO/addons/counterstrikesharp/plugins/$name"
     ver="$(css_version)"
     want="$ver:$( (cd "$src" && find . \( -path ./obj -o -path ./bin \) -prune -o \( -name '*.cs' -o -name '*.csproj' \) -print | sort | xargs cat
                   cat "$REPO"/plugins/DrillCore/*.cs) | sha1sum | cut -c1-12)"
-    if stamp_is "plugin-$name" "$want" && [[ -f "$out/$name.dll" ]]; then
+    stamp="plugin-${TREE:+$TREE-}$name"  # each tree has its own build of each plugin
+    if stamp_is "$stamp" "$want" && [[ -f "$out/$name.dll" ]]; then
         say "$name plugin: built (current)"
         return
     fi
     say "$name plugin: building against CounterStrikeSharp $ver"
+    build="$BASE/build${TREE:+-$TREE}/$name"
     DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 \
-        dotnet build "$proj" -c Release -p:CssVersion="$ver" -o "$BASE/build/$name" -v quiet -nologo
+        dotnet build "$proj" -c Release -p:CssVersion="$ver" -o "$build" -v quiet -nologo
     mkdir -p "$out" "$CSGO/${name,,}"  # the drill's data folder (session, ready, results)
-    cp "$BASE/build/$name/$name.dll" "$out/"
-    stamp_set "plugin-$name" "$want"
+    cp "$build/$name.dll" "$out/"
+    stamp_set "$stamp" "$want"
 }
 
 build_plugins() {
     local proj
-    for proj in "$REPO"/plugins/*/*.csproj; do
+    for proj in "$REPO"/plugins/${1:-*}/*.csproj; do
+        [[ -f "$proj" ]] || { echo "Error: no plugin ${1:-}" >&2; exit 1; }
         build_plugin "$proj"
     done
 }
@@ -149,10 +157,18 @@ main() {
         echo "Error: dotnet is missing (sudo pacman -S dotnet-sdk)" >&2
         exit 1
     fi
+    if [[ -n "$TREE" && "${1:-}" != "--plugin" ]]; then
+        echo "Error: CS2COACH_SERVER_TREE=$TREE takes --plugin only (coach.testserver makes that tree)" >&2
+        exit 1
+    fi
+    if [[ -n "$TREE" && ! -d "$CSGO/addons/counterstrikesharp" ]]; then
+        echo "Error: no $SERVER yet (coach.testserver.sync makes it)" >&2
+        exit 1
+    fi
     if [[ "${1:-}" == "--plugin" ]]; then
         # Safe while a drill runs: CounterStrikeSharp reloads a plugin whose dll changed, and
         # the plugin keeps its session and clock and starts the reps again (DrillCore.Drill).
-        build_plugins
+        build_plugins "${2:-}"
         return
     fi
     if pgrep -x "$SRV_NAME" >/dev/null 2>&1; then

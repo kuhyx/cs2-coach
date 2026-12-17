@@ -53,6 +53,11 @@ public sealed class Tally
 
     public void Skip() => Current = (Current + 1) % _spots;
 
+    /// <summary>Kept across a hot reload (DrillCore Keep.cs).</summary>
+    public sealed record Saved(int Shots, int Moving, int Current, int Reps);
+    public Saved Save() => new(_shots, _moving, Current, Reps);
+    public void Load(Saved k) => (_shots, _moving, Current, Reps) = (k.Shots, k.Moving, Math.Clamp(k.Current, 0, _spots - 1), k.Reps);
+
     public bool Done(int laps) => laps > 0 && Reps >= laps * _spots;
 
     public string Line(Spot s) => $"Spot {Current + 1}/{_spots}: {s.Label}  ({s.Dist:0} units)";

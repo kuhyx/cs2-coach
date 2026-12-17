@@ -92,9 +92,16 @@ def server_home() -> Path:
     return Path(base)
 
 
+TREE = "cs2-server"  # the server's folder in server_home(); the bot e2e's copy: coach.testserver
+
+
+def server_root() -> Path:
+    return server_home() / TREE
+
+
 def folder(drill: str) -> Path:
     """The drill's data folder on the server (the plugin's Drill.Dir)."""
-    return server_home() / "cs2-server" / "game" / "csgo" / DRILLS[drill].plugin.lower()
+    return server_root() / "game" / "csgo" / DRILLS[drill].plugin.lower()
 
 
 def write_session(drill: str, mp: str, sid: str, minutes: float, dest: Path | None = None, test: bool = False,

@@ -55,8 +55,10 @@ public sealed partial class StrafeDrill : BasePlugin
             OnSession = _ =>
             {
                 _tally = _d.Session is { } s ? new Tally(s.Spots.Count) : null;
+                if (_tally != null && _d.Kept<Tally.Saved>() is { } k) _tally.Load(k);
                 _phase = Phase.Idle;
             },
+            State = () => _tally?.Save(),
             Begin = StartRep,
             HudBody = HudBody,
         };

@@ -54,8 +54,10 @@ public sealed partial class PeekReplay : BasePlugin
             OnSession = _ =>
             {
                 _progress = _d.Session == null ? null : new Progress(_d.Session.Spots.Count, _d.Session.WinsNeeded);
+                if (_progress != null && _d.Kept<Progress.Saved>() is { } k) _progress.Load(k);
                 _phase = Phase.Idle;
             },
+            State = () => _progress?.Save(),
             Begin = StartRep,
             HudBody = HudBody,
         };

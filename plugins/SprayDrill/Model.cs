@@ -56,6 +56,16 @@ public sealed class Tally
 
     public bool Done(int laps) => laps > 0 && Sprays >= laps * _spots * _perSpot;
 
+    /// <summary>Kept across a hot reload (DrillCore Keep.cs).</summary>
+    public sealed record Saved(List<int> Scores, int Here, int Current);
+    public Saved Save() => new(_scores.ToList(), _here, Current);
+    public void Load(Saved k)
+    {
+        _scores.AddRange(k.Scores);
+        _here = Math.Clamp(k.Here, 0, _perSpot - 1);
+        Current = Math.Clamp(k.Current, 0, _spots - 1);
+    }
+
     public double? Median => _scores.Count == 0 ? null : _scores.OrderBy(x => x).ElementAt(_scores.Count / 2);
 
     public string Line(Spot s) => $"Spot {Current + 1}/{_spots}: {s.Label}  ({s.Dist:0} units, {s.Weapon[7..]})  spray {_here + 1}/{_perSpot}";

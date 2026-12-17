@@ -114,6 +114,12 @@ public sealed class Tally
 
     public bool Done(int laps) => laps > 0 && Visits >= laps * _spots;
 
+    /// <summary>Kept across a hot reload (DrillCore Keep.cs).</summary>
+    public sealed record Saved(int First, int FirstLanded, int Current, int Try, int Throws, int Visits);
+    public Saved Save() => new(_first, _firstLanded, Current, Try, Throws, Visits);
+    public void Load(Saved k) => (_first, _firstLanded, Current, Try, Throws, Visits) =
+        (k.First, k.FirstLanded, Math.Clamp(k.Current, 0, _spots - 1), Math.Clamp(k.Try, 0, _tries - 1), k.Throws, k.Visits);
+
     public string Line(Spot s) => $"Spot {Current + 1}/{_spots}: {s.Label}  (throw {Try + 1}/{_tries}{(Try == 0 ? ", counts" : "")})";
 
     public string Footer(double secondsLeft) =>

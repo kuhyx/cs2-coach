@@ -45,8 +45,10 @@ public sealed class TimingsDrill : BasePlugin
             OnSession = _ =>
             {
                 _tally = _d.Session is { } s ? new Tally(s.Routes.Count, s.PerRoute) : null;
+                if (_tally != null && _d.Kept<Tally.Saved>() is { } k) _tally.Load(k);
                 _phase = Phase.Idle;
             },
+            State = () => _tally?.Save(),
             Begin = StartRep,
             HudBody = HudBody,
         };

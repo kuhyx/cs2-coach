@@ -23,6 +23,7 @@ public sealed partial class Drill<TSession>
     // Plain center text: PrintToCenterHtml shows only an empty white box in current CS2.
     void Hud()
     {
+        Keep();
         var me = Me();
         if (me == null) return;
         if (Session == null)

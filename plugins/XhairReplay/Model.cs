@@ -92,6 +92,16 @@ public sealed class Tally
 
     public void Skip() => Current = (Current + 1) % _spots;
 
+    /// <summary>Kept across a hot reload (DrillCore Keep.cs).</summary>
+    public sealed record Saved(List<bool> Clean, List<float> Deg, int Current);
+    public Saved Save() => new(_clean.ToList(), _deg.ToList(), Current);
+    public void Load(Saved k)
+    {
+        _clean.AddRange(k.Clean);
+        _deg.AddRange(k.Deg);
+        Current = Math.Clamp(k.Current, 0, _spots - 1);
+    }
+
     /// <summary>Done after `laps` rounds over the spots (0: never, the time ends it).</summary>
     public bool Done(int laps) => laps > 0 && Reps >= laps * _spots;
 

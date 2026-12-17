@@ -58,9 +58,11 @@ public sealed class NadeDrill : BasePlugin
             OnSession = _ =>
             {
                 _tally = _d.Session is { } s ? new Tally(s.Spots.Count, s.Tries) : null;
+                if (_tally != null && _d.Kept<Tally.Saved>() is { } k) _tally.Load(k);
                 _phase = Phase.Idle;
                 _proj = null;
             },
+            State = () => _tally?.Save(),
             Begin = StartRep,
             HudBody = HudBody,
         };
