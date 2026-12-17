@@ -42,6 +42,11 @@ public static class DrillKit
         "mp_autoteambalance 0", "mp_limitteams 0", "mp_autokick 0", "mp_humanteam CT", "mp_force_pick_time 1",
         "mp_death_drop_gun 0", "mp_death_drop_grenade 0", "mp_buytime 0", "mp_buy_anywhere 0", "mp_free_armor 0",
         "mp_give_player_c4 0", "mp_ct_default_secondary \"\"", "mp_t_default_secondary \"\"",
+        // A bot keeps the difficulty it joined with (the map's quota bot joins at 2 from
+        // gamemode_competitive.cfg): a drill that wants Expert sets bot_difficulty 3, then
+        // bot_kick, and its quota brings an Expert in. Nor does one get easier when it outscores
+        // him (kuhy, 2026-12-17: "make the bots have hardest difficulty they can have").
+        "bot_autodifficulty_threshold_high 20",
     };
 
     /// <summary>Unix time in seconds (the coach's clock; result lines carry it as "t").</summary>

@@ -2,7 +2,7 @@
 //
 // The coach writes csgo/peekreplay/session.json (map, spots, wins needed, minutes) and
 // starts the server. Each rep: you stand where you stood 4 s before you died, with your
-// gun, health and armor; one expert bot is the killer, with his. The bot walks and looks
+// gun at 1 HP, no armor (Game.Fragile); one expert bot is the killer, with his. The bot walks and looks
 // the way he did (his recorded path, interpolated to the tick) until he opened fire in
 // the match, saw you for his reaction time, heard you shoot, or got hit. Then he fights
 // for real. The rep ends when one of you dies (or after a timeout); the next spot comes up
@@ -74,7 +74,7 @@ public sealed partial class PeekReplay : BasePlugin
 
     // ---- setup: one bot (the killer) on T, frozen until a rep starts
     static readonly string[] BotCommands =
-        { "bot_join_team T", "bot_quota_mode normal", "bot_difficulty 3", "bot_chatter off", "bot_quota 1", "bot_stop 1" };
+        { "bot_join_team T", "bot_quota_mode normal", "bot_difficulty 3", "bot_kick", "bot_chatter off", "bot_quota 1", "bot_stop 1" };
 
     Spot? Current => _d.Session is { } s && _progress != null && _progress.Count > 0 ? s.Spots[_progress.Current] : null;
 
@@ -116,7 +116,7 @@ public sealed partial class PeekReplay : BasePlugin
 
     void Place(CCSPlayerController me, CCSPlayerController bot, Spot s)
     {
-        Game.Equip(me, s.Me);
+        Game.Equip(me, Game.Fragile(s.Me));
         Game.Equip(bot, s.Killer);
         Game.Place(me, s.Me);
         Game.Move(bot, Path16.At(s.Frames, s.Start));

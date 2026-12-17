@@ -76,7 +76,7 @@ class SelfTestTest(unittest.TestCase):
     def test_stage_puts_the_replayable_spots_first(self) -> None:
         good = throw("incgrenade", "CT", land=(900.0, 0.0, 0.0), hit=30.0)
         moving = throw("incgrenade", "CT", land=(2000.0, 0.0, 0.0), hit=30.0, vel=(200.0, 0.0, 0.0))
-        he = throw("hegrenade", land=(3000.0, 0.0, 0.0), hit=50.0)   # never bursts when spawned: left out
+        he = throw("hegrenade", land=(3000.0, 0.0, 0.0), hit=50.0, vel=(200.0, 0.0, 0.0))   # the only HE: staged
         matches = [{"map": U.TEST_MAP, "throws": [throw(), throw(), moving, good, he]}]
         with tempfile.TemporaryDirectory() as src, tempfile.TemporaryDirectory() as tmp:
             real = U.spot_file   # no data file in src: the spots come from the matches
@@ -84,13 +84,15 @@ class SelfTestTest(unittest.TestCase):
                     mock.patch.object(U.setups, "load_matches", return_value=matches):
                 opts = U.test_stage(Path(tmp), 2)
             staged = json.loads(real(U.TEST_MAP, opts["folder"]).read_text())
-            self.assertEqual([s["land"][0] for s in staged], [900.0, 2000.0])
+            self.assertEqual([s["land"][0] for s in staged], [900.0, 3000.0])
+            self.assertEqual(staged[0]["bots"][0][:3], staged[0]["land"])  # a bot in the molotov's fire
             self.assertEqual((opts["tries"], opts["laps"], opts["per_side"]), (2, 1, 2))
 
     def test_checks(self) -> None:
-        good = [{"useful": True, "hit": 2.0, "how": "burst", "bots_placed": True},
-                {"useful": False, "hit": 0.0, "how": "gone", "bots_placed": True}, {"event": "complete"}]
-        bad = [{"useful": False, "hit": 0.0, "how": "timeout", "bots_placed": False}]
+        good = [{"nade": "flashbang", "useful": True, "hit": 2.0, "how": "burst", "bots_placed": True},
+                {"nade": "flashbang", "useful": False, "hit": 0.0, "how": "gone", "bots_placed": True},
+                {"nade": "hegrenade", "useful": False, "hit": 12.0, "how": "burst", "bots_placed": True}, {"event": "complete"}]
+        bad = [{"nade": "hegrenade", "useful": False, "hit": 0.0, "how": "timeout", "bots_placed": False}]
         self.assertTrue(all(ok for _, ok in U.test_checks(good)))
         self.assertFalse(any(ok for _, ok in U.test_checks(bad)))
         self.assertFalse(any(ok for _, ok in U.test_checks([])))

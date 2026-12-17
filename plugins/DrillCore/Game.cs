@@ -40,6 +40,12 @@ public static class Game
         }
     }
 
+    /// <summary>The side at 1 HP and no armor: where a bot fights back, any hit he takes kills him
+    /// (kuhy, 2026-12-17: "ALWAYS make me have LOWEST POSSIBLE HP, and NO ARMOR AT ALL, so that I
+    /// get punished asap if I fail").</summary>
+    public static Side Fragile(Side s) =>
+        new() { Weapon = s.Weapon, Health = 1, Armor = 0, Helmet = false, Pos = s.Pos, Ang = s.Ang };
+
     /// <summary>Stand the player where the side says, looking the way it says, at rest.</summary>
     public static void Place(CCSPlayerController c, Side s)
     {

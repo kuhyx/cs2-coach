@@ -78,7 +78,7 @@ public sealed partial class StrafeDrill
         var bot = _d.Bot();
         var react = _firstHitAt is { } h && (_seenAt ?? _shownAt) is { } w ? Math.Round(h - w, 3) : (double?)null;
         var prefire = react < PrefireS;
-        if (result == "won") result = prefire ? "prefire" : _dmgTaken >= _startHp / 2 ? "trade" : "won";
+        if (result == "won") result = prefire ? "prefire" : _dmgTaken > 0 && _dmgTaken >= _startHp / 2 ? "trade" : "won";
         if (result == "timeout") result = _seenAt == null ? "timeout_unseen" : "timeout_alive";
         var won = result == "won";
         _head ??= won ? headshot : null;

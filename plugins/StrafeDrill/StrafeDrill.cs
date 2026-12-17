@@ -56,7 +56,7 @@ public sealed partial class StrafeDrill : BasePlugin
     {
         _d = new Drill<Session>(this)
         {
-            DrillCommands = new[] { "bot_join_team T", "bot_quota_mode normal", "bot_difficulty 3", "bot_chatter off", "bot_quota 1", "bot_stop 1" },
+            DrillCommands = new[] { "bot_join_team T", "bot_quota_mode normal", "bot_difficulty 3", "bot_kick", "bot_chatter off", "bot_quota 1", "bot_stop 1" },
             NoSession = "StrafeDrill: no strafe session for this map (start the drill from the coach)",
             OnSession = _ =>
             {
@@ -112,7 +112,7 @@ public sealed partial class StrafeDrill : BasePlugin
             Later(0.3f);
             return;
         }
-        Game.Equip(me, s.Me);
+        Game.Equip(me, Game.Fragile(s.Me));
         Game.Place(me, s.Me);
         Hide(bot);
         _repStart = _lastTick = Server.CurrentTime;

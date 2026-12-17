@@ -88,6 +88,7 @@ public sealed partial class UtilityDrill : BasePlugin
         });
         RegisterEventHandler<EventPlayerBlind>(OnBlind);
         RegisterEventHandler<EventPlayerHurt>(OnHurt);
+        TestTraces();
         AddCommand("css_util_again", "UtilityDrill: this spot again", (p, _) => Restart(skip: false));
         AddCommand("css_util_next", "UtilityDrill: next spot", (p, _) => Restart(skip: true));
         _d.Load(hotReload);

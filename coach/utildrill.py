@@ -136,10 +136,18 @@ def _replayable(s: dict) -> tuple:
 
 
 def test_stage(tmp: Path, n: int) -> dict:
-    """`n` spots of TEST_MAP (_replayable first) into tmp/util/; two tries a spot, one lap.
-    The plugin throws for the bot, every other first throw 20 degrees off. No HEs: one the
-    plugin spawns never bursts (UtilityDrill.Test.cs)."""
-    ss = sorted((s for s in test_spots(spot_file(TEST_MAP), spots) if s["nade"] != "hegrenade"), key=_replayable)[:n]
+    """`n` spots of TEST_MAP into tmp/util/: the most _replayable of each kind first (a flash,
+    an HE, a molotov: each scored on the server), then the rest; two tries a spot, one lap.
+    The plugin throws for the bot, every other first throw 20 degrees off."""
+    ranked = sorted(test_spots(spot_file(TEST_MAP), spots), key=_replayable)
+    first: dict[str, dict] = {}
+    for s in ranked:
+        first.setdefault(s["nade"], s)
+    ss = (list(first.values()) + [s for s in ranked if s not in first.values()])[:n]
+    # His match enemies may stand clear of the fire (Long Doors: 4 HP in the match), and the
+    # plugin pins its bots: one of the molotov's bots stands where it landed, so fire damage shows.
+    ss = [s | {"bots": [[*s["land"], s["bots"][0][3]], *s["bots"][1:]]}
+          if s is first.get("molotov") and s.get("land") and s.get("bots") else s for s in ss]
     (tmp / "util").mkdir(exist_ok=True)
     spot_file(TEST_MAP, tmp / "util").write_text(json.dumps(ss))
     return {"folder": tmp / "util", "laps": 1, "tries": 2, "per_side": n}
@@ -147,7 +155,10 @@ def test_stage(tmp: Path, n: int) -> dict:
 
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
     throws = [r for r in reps if "useful" in r]
+    kinds = sorted({r["nade"] for r in throws})
     return [("a throw blinded or hurt a bot", any(r["hit"] > 0 for r in throws)),
+            (f"each kind ({', '.join(kinds)}) blinded or hurt a bot",
+             bool(kinds) and all(any(r["hit"] > 0 for r in throws if r["nade"] == k) for k in kinds)),
             ("every throw's burst was found", bool(throws) and all(r.get("how") != "timeout" for r in throws)),
             ("the bots stood where the enemies did", bool(throws) and all(r.get("bots_placed") for r in throws))]
 

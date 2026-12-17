@@ -2,7 +2,7 @@
 //
 // The coach writes csgo/xhairreplay/session.json (coach.xhairreplay: map, spots, minutes).
 // Each rep: you start 1.5 s before the killer opened fire in the match, where you stood
-// then, looking where you looked, with your gun, health and armor. A bot stands where the
+// then, looking where you looked, with your gun at 1 HP, no armor (Game.Fragile). A bot stands where the
 // killer stood at that moment, looking where he looked, and holds still. When you first see
 // him (the game's own spotting), the plugin takes how far your crosshair is from his head,
 // in degrees. Then he fights back after the killer's own reaction time (or once you shoot),
@@ -69,7 +69,7 @@ public sealed partial class XhairReplay : BasePlugin
     {
         _d = new Drill<Session>(this)
         {
-            DrillCommands = new[] { "bot_join_team T", "bot_quota_mode normal", "bot_difficulty 3", "bot_chatter off", "bot_quota 1", "bot_stop 1" },
+            DrillCommands = new[] { "bot_join_team T", "bot_quota_mode normal", "bot_difficulty 3", "bot_kick", "bot_chatter off", "bot_quota 1", "bot_stop 1" },
             NoSession = "XhairReplay: no crosshair session for this map (start the drill from the coach)",
             OnSession = _ =>
             {
@@ -118,7 +118,7 @@ public sealed partial class XhairReplay : BasePlugin
             Later(0.3f);
             return;
         }
-        Game.Equip(me, s.Me);
+        Game.Equip(me, Game.Fragile(s.Me));
         Game.Equip(bot, s.Killer);
         Game.Place(me, s.Me);
         Game.Place(bot, s.Killer);
