@@ -100,7 +100,8 @@ class StageTest(unittest.TestCase):
 class ChecksTest(unittest.TestCase):
     def test_checks_pass_on_good_reps_only(self) -> None:
         good = {"xhair": [{"result": "won", "off_deg": 4.2, "height_off": -3.0, "hits": 2, "grace": 0.5, "seen_t": 0.7}],
-                "strafe": [{"result": "lost", "speed": 12.0, "moving": False, "stop": "counter", "taps": 1, "dmg_dealt": 0, "bot_hp_end": 100}],
+                "strafe": [{"result": "lost", "speed": 12.0, "moving": False, "stop": "counter", "taps": 1, "dmg_dealt": 0, "bot_hp_end": 100,
+                            "clean": False, "shown_fast_ms": 16}, {"result": "parked", "shown_fast_ms": None}],
                 "spray": [{"result": "spray", "bullets": 10, "hits": 7, "hits_of_10": 7}]}
         bad = {"xhair": [{"result": "timeout", "off_deg": None, "hits": 0}],
                "strafe": [{"result": "timeout", "speed": None, "moving": None}],

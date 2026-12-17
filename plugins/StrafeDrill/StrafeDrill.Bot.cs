@@ -52,11 +52,12 @@ public sealed partial class StrafeDrill
     PlayerButtons _testKeys;  // self-test: the A/D keys the bot playing me holds (it is moved, not keyed)
     float? _testStopAt;
     const float TestTapS = 0.08f;
+    const float TestLiftZ = 2f;  // over his recorded z (0.1 u): at Bombsite B vs Hole (z 119.0) it sank into the floor, stuck, speed 0
 
     /// <summary>Self-test: the bot playing me strafes left-right across the line to him, holding A
     /// or D; once he shows, it stops dead first with a tap of the other key (a counter-strafe) at
-    /// every other spot, taking turns each lap (each spot once: the bot can stand stuck at one), so
-    /// both outcomes show; at the fight it lets go.</summary>
+    /// every other spot, taking turns each lap (each spot once), so both outcomes show; at the
+    /// fight it lets go. It floats TestLiftZ over the spot: he only comes while it strafes.</summary>
     void TestStrafe(CCSPlayerController me, Spot s, float t)
     {
         if (s.Me.Pos is not { Length: 3 } p || s.Me.Ang is not { Length: 2 } a) return;
@@ -73,7 +74,7 @@ public sealed partial class StrafeDrill
         }
         else _testKeys = dir > 0 ? PlayerButtons.Moveleft : PlayerButtons.Moveright;  // +dir: to his left
         var off = 40f * MathF.Sin(t * MathF.PI / 0.6f);
-        Game.Move(me, new Pose(p[0] - MathF.Sin(yaw) * off, p[1] + MathF.Cos(yaw) * off, p[2], a[1], a[0],
+        Game.Move(me, new Pose(p[0] - MathF.Sin(yaw) * off, p[1] + MathF.Cos(yaw) * off, p[2] + TestLiftZ, a[1], a[0],
             -MathF.Sin(yaw) * v, MathF.Cos(yaw) * v, 0));
     }
 }

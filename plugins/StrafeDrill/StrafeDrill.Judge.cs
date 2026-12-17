@@ -2,6 +2,8 @@
 // and the rep's result row (session review picks 1797508443-0..6, kuhy 2026-12-17).
 // A counter-strafe is told by his keys (review 1797518682-0): the speed rule alone called a
 // release that slowed fast a counter (shots at 58 to 64 u/s), 39 % against 14.8 % in his key log.
+// He only comes while you strafe, and a win from standing still is no clean win (1797518682-1:
+// 29.6 % still first shots; still wins in 0.183 and 0.151 s lowered their spots' weight).
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using DrillCore;
@@ -17,6 +19,7 @@ public sealed partial class StrafeDrill
     const float ParkS = 1.5f;      // stood still this long once he was due: the rep is 'parked'
     const float PrefireS = 0.12f;  // a first hit faster than this is a memorized timing
     const float CleanS = 0.5f;     // a head win faster than this lowers the spot's weight
+    const float RestV = 0.5f;      // a release under this (0 u/s on the HUD) stood still: no clean win
 
     readonly Queue<(float T, float V)> _hist = new();
     string? _stop;  // the first shot: counter, release, still, or moving
@@ -25,7 +28,7 @@ public sealed partial class StrafeDrill
     int _side;  // his way at the last tick above the limit: +1 left (A), -1 right (D)
     float? _fastAt, _tapAt;  // last above the limit; last press of the other key while that fast
     int _taps;
-    double? _tapMs;
+    double? _tapMs, _shownFastMs;  // ...; when he came, ms since you were above the limit
     float _stillS;
     int _dmgDealt, _dmgTaken, _startHp = 100;
     int? _firstDmg;
@@ -37,7 +40,7 @@ public sealed partial class StrafeDrill
         _keys = _testKeys = 0;
         _side = _taps = 0;
         _fastAt = _tapAt = _testStopAt = null;
-        _tapMs = null;
+        _tapMs = _shownFastMs = null;
         _stillS = _walkOff = 0;
         _dmgDealt = _dmgTaken = 0;
         _firstDmg = null;
@@ -73,6 +76,13 @@ public sealed partial class StrafeDrill
         if (me.PlayerPawn.Value is not { AbsVelocity: { } v } pawn) return 0;
         var yaw = pawn.EyeAngles.Y * MathF.PI / 180f;
         return -v.X * MathF.Sin(yaw) + v.Y * MathF.Cos(yaw);
+    }
+
+    /// <summary>He was due and you were above the limit `ago` seconds back (at most HistS): he comes.</summary>
+    void Appear(CCSPlayerController bot, Spot s, float ago)
+    {
+        _shownFastMs = Math.Round(ago * 1000);
+        Show(bot, s);
     }
 
     /// <summary>He was due but stands still: the bot waits 0.2 s more; parked over ParkS, the rep fails.</summary>
@@ -120,12 +130,14 @@ public sealed partial class StrafeDrill
         var won = result == "won";
         _head ??= won ? headshot : null;
         bool? moving = _stop == "moving" ? true : _speed is { } v ? v > s.Limit : null;
+        var stood = _stop == "still" || (_stop == "release" && _speed < RestV);  // holding an angle, no strafe
+        var clean = won && _head == true && react < CleanS && !stood;
         _d.Row(new Dictionary<string, object?>
         {
             ["spot"] = _tally.Current + 1, ["label"] = s.Label, ["result"] = result, ["won"] = won,
             ["speed"] = _speed is { } sp ? Math.Round(sp, 1) : null, ["limit"] = s.Limit, ["moving"] = moving,
             ["stop"] = _stop, ["speed_stop"] = _speedStop, ["tap_ms"] = _tapMs, ["taps"] = _taps,
-            ["react_s"] = react, ["prefire"] = prefire, ["head"] = _head,
+            ["react_s"] = react, ["prefire"] = prefire, ["head"] = _head, ["clean"] = clean, ["shown_fast_ms"] = _shownFastMs,
             ["dmg_taken"] = _dmgTaken, ["dmg_dealt"] = _dmgDealt, ["first_hit_dmg"] = _firstDmg,
             ["saw"] = _seenAt != null, ["bot_hp_end"] = bot?.PlayerPawn.Value?.Health,
             ["bot_react_s"] = Math.Round(_tally.React(s), 3), ["weight"] = Math.Round(_tally.Weight(_tally.Current), 2),
@@ -133,7 +145,7 @@ public sealed partial class StrafeDrill
         });
         var bad = result is "lost" or "moving" or "parked" || result.StartsWith("timeout");
         _tally.Record(new Outcome(moving, _stop == "counter" && moving == false, result == "parked", won, bad,
-            won && _head == true && react < CleanS, bad && s.ClosePistol, _stop == "release" && moving == false));
+            clean, bad && s.ClosePistol, _stop == "release" && moving == false));
         _d.Trace($"rep end: {result}, speed {_speed}, stop {_stop}, dmg {_dmgDealt}/{_dmgTaken}");
         _d.Flash(Title(result) + " · " + Shot(moving), PauseS);
         Server.ExecuteCommand("bot_stop 1");

@@ -131,5 +131,16 @@ class ScoreTest(unittest.TestCase):
         g = sd.score(rs + [rep() | rel])
         self.assertEqual((g["release_pct"], g["counter_pct"], sd.RELEASE_MAX), (27.3, sd.COUNTER_CAP, 20.0))
 
+    def test_selftest_fails_a_bot_shown_to_a_still_player_or_a_still_clean_win(self) -> None:
+        ok = {"result": "won", "speed": 0, "moving": False, "stop": "release", "taps": 2, "dmg_dealt": 100, "bot_hp_end": 0,
+              "clean": False, "shown_fast_ms": 300}
+        names = lambda rs: [n for n, good in sd.test_checks(rs) if not good]
+        self.assertEqual(names([ok]), [])
+        self.assertEqual(names([ok | {"shown_fast_ms": 900}]), ["the bot came only while he strafed (above the limit in the last 0.3 s)"])
+        for stood in ({"stop": "still", "speed": 40.0}, {}):  # a still win, a release at 0 u/s
+            self.assertEqual(names([ok | stood | {"clean": True}]), ["clean wins were told, never from standing still"])
+        self.assertEqual(names([ok | {"speed": 20.0, "clean": True}]), [])
+
+
 if __name__ == "__main__":
     unittest.main()

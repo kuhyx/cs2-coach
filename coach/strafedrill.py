@@ -19,7 +19,10 @@ Plugin rows in csgo/strafedrill/results.jsonl:
      "moving": bool|null, "stop": "counter|release|still|moving"|null, "speed_stop" (the same
      by speed alone, the rule before), "tap_ms": ms from the last counter tap to the shot|null,
      "taps": counter taps in the rep, "react_s": float|null,
-     "prefire", "head", "dmg_taken", "dmg_dealt", "first_hit_dmg", "saw", "bot_hp_end",
+     "prefire", "head", "clean": a head win under 0.5 s not from standing still (still, or a
+     release at 0 u/s; only a clean win lowers the spot's weight), "shown_fast_ms": ms from his
+     last speed above the limit to the bot coming in (at most 300: he only comes while kuhy
+     strafes, review 1797518682-1)|null, "dmg_taken", "dmg_dealt", "first_hit_dmg", "saw", "bot_hp_end",
      "bot_react_s", "weight", "dist", "weapon", "secs"}
     {"t", "session", "map", "event": "complete|timeup", "reps", "spots"}
 result: won, lost, moving (a shot on the move), parked (stood still 1.5 s once the bot was
@@ -180,6 +183,12 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             ("the first shot was told moving or stopped", any(r.get("moving") is not None for r in reps)),
             ("how he stopped was named", any(r.get("stop") in ("counter", "release", "still", "moving") for r in reps)),
             ("his A/D keys were read: a tap of the other key while moving", any((r.get("taps") or 0) > 0 for r in reps)),
+            ("the bot came only while he strafed (above the limit in the last 0.3 s)",
+             any(r.get("shown_fast_ms") is not None for r in reps)
+             and all(r["shown_fast_ms"] <= 300 for r in reps if r.get("shown_fast_ms") is not None)),
+            ("clean wins were told, never from standing still", any("clean" in r for r in reps) and not any(
+                r.get("clean") and (r.get("stop") == "still" or (r.get("stop") == "release" and r.get("speed") == 0))
+                for r in reps)),
             ("damage and the bot's health were logged", any("dmg_dealt" in r and "bot_hp_end" in r for r in reps))]
 
 

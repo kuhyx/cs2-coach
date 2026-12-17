@@ -8,7 +8,7 @@
 // accurate speed (coach.analyze rule) is a moving shot; and your A/D keys: a counter-strafe is a tap of the other key. The rep ends when one of you dies,
 // or at once (failed) when you fire any shot on the move, kill or no kill.
 // StrafeDrill.Judge.cs (kuhy's picks 1797508443-0..6): how you stopped (counter, release, still),
-// he only comes while you move ('parked' fails), random spot order by weight (weak spots more),
+// he only comes while you strafe ('parked' fails), random spot order by weight (weak spots more),
 // a prefire under 0.12 s or a trade is no win, the bot gets faster while you win.
 //
 // One JSON line per rep in csgo/strafedrill/results.jsonl; coach.strafedrill scores it
@@ -30,7 +30,7 @@ public sealed partial class StrafeDrill : BasePlugin
 
     const float MoveNeedS = 0.4f;    // strafe this long before he can appear
     const float FightS = 6f;         // a rep may run this long after he appears
-    const float WaitS = 12f;         // no strafing this long: he appears anyway
+    const float WaitS = 12f;         // no strafing this long: he is due anyway, so standing still parks the rep
     const float PauseS = 2.5f;
     const float AppearMinS = 0.3f, AppearMaxS = 3.5f;  // he comes this long after you moved: too wide to learn
     const float RepMaxS = WaitS + AppearMaxS + FightS + 1f;  // no rep runs longer, bot or no bot
@@ -164,12 +164,11 @@ public sealed partial class StrafeDrill : BasePlugin
         {
             Hide(bot);
             if (_d.Test) TestStrafe(me, s, now - _repStart);
-            var moved = _movedS >= MoveNeedS;
             if (v > s.Limit) _movedS += dt;
             if (_appearAt == null && (_movedS >= MoveNeedS || now - _repStart > WaitS))
                 _appearAt = now + AppearMinS + (float)_rng.NextDouble() * (AppearMaxS - AppearMinS);
             if (_appearAt is not { } at || now < at) return;
-            if (!moved || v > s.Limit) Show(bot, s);  // he comes while you move, not after you park
+            if (LastFast(s.Limit) is { } f) Appear(bot, s, now - f);  // only while you strafe: above the limit in the last 0.3 s
             else Parked(dt, now);
             return;
         }
