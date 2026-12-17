@@ -2,6 +2,8 @@
 /// marked moments, and the drill changes to approve.
 library;
 
+import 'dart:async';
+
 import 'package:cs2_coach/data/review.dart';
 import 'package:cs2_coach/services/app_player.dart';
 import 'package:cs2_coach/services/store.dart';
@@ -9,6 +11,7 @@ import 'package:cs2_coach/ui/common.dart';
 import 'package:cs2_coach/ui/fit.dart';
 import 'package:cs2_coach/video/review_video.dart';
 import 'package:design_system/design_system.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The review list, newest first.
@@ -72,8 +75,11 @@ class ReviewsScreen extends StatelessWidget {
   }
 }
 
-/// One review.
-class ReviewScreen extends StatelessWidget {
+/// One review. Its video takes the whole screen, sideways, with no bar or
+/// tabs: a swipe left goes to the analysis, a swipe down or right back to
+/// the list (kuhy, 2026-12-17: "on video screen hide the top bar and tabs
+/// ... so user can exit only by swiping").
+class ReviewScreen extends StatefulWidget {
   /// Review [id] of [store]'s state.
   const new(this.store, this.id, this.player, {super.key});
 
@@ -87,12 +93,52 @@ class ReviewScreen extends StatelessWidget {
   final AppPlayerFactory player;
 
   @override
+  State<ReviewScreen> createState() => _ReviewScreenState();
+}
+
+class _ReviewScreenState extends State<ReviewScreen>
+    with SingleTickerProviderStateMixin {
+  late final _tabs = TabController(length: 3, vsync: this)
+    ..addListener(() => setState(() {}));
+  bool? _full;
+
+  /// Full screen (sideways, no system bars) while [full], else as before.
+  void _screen(bool full) {
+    if (full == _full) return;
+    _full = full;
+    unawaited(
+      SystemChrome.setPreferredOrientations(
+        full
+            ? const [
+                DeviceOrientation.landscapeLeft,
+                DeviceOrientation.landscapeRight,
+              ]
+            : const [],
+      ),
+    );
+    unawaited(
+      SystemChrome.setEnabledSystemUIMode(
+        full ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _screen(false);
+    _tabs.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: store,
+    listenable: widget.store,
     builder: (context, _) {
+      final store = widget.store;
       final r = store.state!.reviews.firstWhere(
-        (r) => r.id == id,
-        orElse: () => Review(id: id, drill: '', date: '', status: 'gone'),
+        (r) => r.id == widget.id,
+        orElse: () =>
+            Review(id: widget.id, drill: '', date: '', status: 'gone'),
       );
       final api = store.api;
       final notes = [
@@ -101,76 +147,84 @@ class ReviewScreen extends StatelessWidget {
         for (final t in r.improve) (Icons.trending_up, AppPalette.accent, t),
         for (final t in r.next) (Icons.fitness_center, null, t),
       ];
-      return DefaultTabController(
-        length: 3,
-        child: Scaffold(
-          appBar: AppBar(
-            title: Text('${r.date} · ${r.drill}'),
-            bottom: TabBar(
-              tabs: [
-                const Tab(text: 'Video'),
-                const Tab(text: 'Analysis'),
-                Tab(text: 'Changes (${r.changes.length})'),
-              ],
-            ),
-          ),
-          body: FitScreen(
-            TabBarView(
-              physics: const NeverScrollableScrollPhysics(),
-              children: [
-                if (r.hasVideo)
-                  ReviewVideo(
-                    player: player,
-                    uri: api.video(r.id),
-                    headers: api.config.headers,
-                    moments: r.moments,
-                    length: r.videoSeconds,
-                  )
-                else
-                  const Center(child: Text('No video of this session.')),
-                Section(
-                  'Summary',
-                  fill: true,
-                  children: [
-                    InkWell(
-                      onTap: () =>
-                          showSheet(context, 'Summary', [Text(r.summary)]),
-                      child: Text(
-                        r.summary,
-                        maxLines: 5,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    Expanded(
-                      child: FitList(
-                        count: notes.length,
-                        extent: 64,
-                        item: (context, i) {
-                          final (icon, color, text) = notes[i];
-                          return ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: Icon(icon, color: color),
-                            title: Text(
-                              text,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            onTap: () =>
-                                showSheet(context, r.drill, [Text(text)]),
-                          );
-                        },
-                      ),
-                    ),
+      final full = r.hasVideo && _tabs.index == 0;
+      _screen(full);
+      return Scaffold(
+        backgroundColor: full ? Colors.black : null,
+        appBar: full
+            ? null
+            : AppBar(
+                title: Text('${r.date} · ${r.drill}'),
+                bottom: TabBar(
+                  controller: _tabs,
+                  tabs: [
+                    const Tab(text: 'Video'),
+                    const Tab(text: 'Analysis'),
+                    Tab(text: 'Changes (${r.changes.length})'),
                   ],
                 ),
-                FitList(
-                  count: r.changes.length,
-                  extent: 360,
-                  item: (_, i) => _ChangeCard(store, r.changes[i]),
-                ),
-              ],
+              ),
+        body: TabBarView(
+          controller: _tabs,
+          physics: const NeverScrollableScrollPhysics(),
+          children: [
+            if (r.hasVideo)
+              ReviewVideo(
+                player: widget.player,
+                uri: api.video(r.id),
+                headers: api.config.headers,
+                moments: r.moments,
+                length: r.videoSeconds,
+                onSwipeLeft: () => _tabs.animateTo(1),
+                onSwipeAway: () => Navigator.maybePop(context),
+              )
+            else
+              const Center(child: Text('No video of this session.')),
+            FitScreen(
+              Section(
+                'Summary',
+                fill: true,
+                children: [
+                  InkWell(
+                    onTap: () =>
+                        showSheet(context, 'Summary', [Text(r.summary)]),
+                    child: Text(
+                      r.summary,
+                      maxLines: 5,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Expanded(
+                    child: FitList(
+                      count: notes.length,
+                      extent: 64,
+                      item: (context, i) {
+                        final (icon, color, text) = notes[i];
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(icon, color: color),
+                          title: Text(
+                            text,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onTap: () =>
+                              showSheet(context, r.drill, [Text(text)]),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
+            FitScreen(
+              FitList(
+                count: r.changes.length,
+                extent: 360,
+                item: (_, i) => _ChangeCard(store, r.changes[i]),
+              ),
+            ),
+          ],
         ),
       );
     },

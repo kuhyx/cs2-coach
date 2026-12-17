@@ -1,5 +1,5 @@
 /// A session's video with Claude's marked moments: the marks drawn over the
-/// frame while they are due, ticks on the scrubber, a list to jump to.
+/// frame while they are due, ticks on the scrubber, the next one to jump to.
 library;
 
 import 'dart:async';
@@ -12,7 +12,10 @@ import 'package:cs2_coach/video/moment_painter.dart';
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Plays [uri] with [moments] marked.
+/// How long the controls stay up while playing.
+const controlsShow = Duration(seconds: 3);
+
+/// Plays [uri] with [moments] marked, over the whole box.
 class ReviewVideo extends StatefulWidget {
   /// A video of [uri], fetched with [headers], played by a [player] made
   /// once.
@@ -22,6 +25,8 @@ class ReviewVideo extends StatefulWidget {
     required this.headers,
     required this.moments,
     this.length,
+    this.onSwipeLeft,
+    this.onSwipeAway,
     super.key,
   });
 
@@ -40,6 +45,12 @@ class ReviewVideo extends StatefulWidget {
   /// The length the review recorded, until the player knows it.
   final double? length;
 
+  /// A swipe to the left (the review's next tab).
+  final VoidCallback? onSwipeLeft;
+
+  /// A swipe down or to the right (leaving the video).
+  final VoidCallback? onSwipeAway;
+
   @override
   State<ReviewVideo> createState() => _ReviewVideoState();
 }
@@ -48,6 +59,9 @@ class _ReviewVideoState extends State<ReviewVideo> {
   double _pos = 0;
   late double _len = widget.length ?? 0;
   bool _playing = false;
+  bool _controls = true;
+  double _drag = 0;
+  Timer? _hide;
   final _subs = <StreamSubscription<Object>>[];
   late final AppPlayer _player = widget.player();
 
@@ -60,13 +74,17 @@ class _ReviewVideoState extends State<ReviewVideo> {
       p.duration.listen((d) {
         if (d > Duration.zero) setState(() => _len = d.inMilliseconds / 1e3);
       }),
-      p.playing.listen((v) => setState(() => _playing = v)),
+      p.playing.listen((v) {
+        _playing = v;
+        _showControls();
+      }),
     ]);
     unawaited(p.open(widget.uri, widget.headers));
   }
 
   @override
   void dispose() {
+    _hide?.cancel();
     for (final s in _subs) {
       unawaited(s.cancel());
     }
@@ -82,103 +100,186 @@ class _ReviewVideoState extends State<ReviewVideo> {
     await _player.pause();
   }
 
+  /// The controls show while paused and for [controlsShow] after a tap or
+  /// the start of play.
+  void _showControls() {
+    _hide?.cancel();
+    setState(() => _controls = true);
+    if (_playing) _hide = Timer(controlsShow, () => _setControls(false));
+  }
+
+  void _setControls(bool on) {
+    if (mounted) setState(() => _controls = on);
+  }
+
+  void _dragEnd(
+    double offset,
+    double velocity,
+    VoidCallback? Function(double) pick,
+  ) {
+    if (offset.abs() < 48 && velocity.abs() < 300) return;
+    pick(offset != 0 ? offset : velocity)?.call();
+  }
+
   @override
   Widget build(BuildContext context) {
     final active = activeMoments(widget.moments, _pos);
+    final next = nextMoment(widget.moments, _pos);
     final p = _player;
     final max = _len <= 0 ? 1.0 : _len;
-    // The video at most 60 % of the height, so the moments still show.
-    return LayoutBuilder(
-      builder: (context, box) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            height: (box.maxWidth * 9 / 16).clamp(0, box.maxHeight * 0.6),
+    const shade = Color(0xAA000000);
+    const white = TextStyle(color: Colors.white);
+    // The video takes the whole screen; one moment's title on it, the next
+    // moment and the controls over its bottom (kuhy, 2026-12-17: "make it
+    // take ALL the space so we can see what's going on").
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => _controls ? _setControls(false) : _showControls(),
+          onHorizontalDragStart: (_) => _drag = 0,
+          onHorizontalDragUpdate: (d) => _drag += d.delta.dx,
+          onHorizontalDragEnd: (d) => _dragEnd(
+            _drag,
+            d.primaryVelocity ?? 0,
+            (dx) => dx < 0 ? widget.onSwipeLeft : widget.onSwipeAway,
+          ),
+          onVerticalDragStart: (_) => _drag = 0,
+          onVerticalDragUpdate: (d) => _drag += d.delta.dy,
+          onVerticalDragEnd: (d) => _dragEnd(
+            _drag,
+            d.primaryVelocity ?? 0,
+            (dy) => dy > 0 ? widget.onSwipeAway : null,
+          ),
+          child: ColoredBox(
+            color: Colors.black,
             child: Center(
               child: AspectRatio(
                 aspectRatio: 16 / 9,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    ColoredBox(color: Colors.black, child: p.buildSurface()),
-                    CustomPaint(
-                      painter: MomentPainter([
-                        for (final m in active) ...m.shapes,
-                      ]),
-                    ),
-                    if (active.isNotEmpty)
-                      Positioned(
-                        left: AppSpacing.sm,
-                        bottom: AppSpacing.sm,
-                        right: AppSpacing.sm,
-                        child: Text(
-                          active.map((m) => '${m.title}: ${m.text}').join('\n'),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            backgroundColor: Color(0xAA000000),
+                child: LayoutBuilder(
+                  builder: (context, box) => Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      p.buildSurface(),
+                      CustomPaint(
+                        painter: MomentPainter([
+                          for (final m in active) ...m.shapes,
+                        ]),
+                      ),
+                      if (active.isNotEmpty)
+                        Positioned(
+                          top: box.maxHeight * 0.1,
+                          left: box.maxWidth * 0.2,
+                          right: box.maxWidth * 0.2,
+                          child: Center(
+                            child: GestureDetector(
+                              onTap: () {
+                                unawaited(p.pause());
+                                unawaited(
+                                  showSheet(context, active.last.title, [
+                                    Text(active.last.text),
+                                  ]),
+                                );
+                              },
+                              child: Text(
+                                active.last.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: white.copyWith(backgroundColor: shade),
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
-          Row(
-            children: [
-              IconButton(
-                tooltip: _playing ? 'Pause' : 'Play',
-                icon: Icon(_playing ? Icons.pause : Icons.play_arrow),
-                onPressed: _playing ? p.pause : p.play,
-              ),
-              Expanded(
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: CustomPaint(
-                          painter: MomentTicks(widget.moments, max),
+        ),
+        if (_controls)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: ColoredBox(
+              color: shade,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (next != null)
+                    InkWell(
+                      onTap: () => _jump(next),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.md,
+                          AppSpacing.xs,
+                          AppSpacing.md,
+                          0,
+                        ),
+                        child: Text(
+                          'Next ${clock(next.seconds)} · ${next.title}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: white,
                         ),
                       ),
                     ),
-                    Slider(
-                      value: _pos.clamp(0, max),
-                      max: max,
-                      onChanged: _seek,
-                    ),
-                  ],
-                ),
-              ),
-              Text('${clock(_pos)} / ${clock(_len)}'),
-              const SizedBox(width: AppSpacing.sm),
-            ],
-          ),
-          Expanded(
-            child: FitList(
-              count: widget.moments.length,
-              extent: 56,
-              item: (_, i) {
-                final m = widget.moments[i];
-                return ListTile(
-                  dense: true,
-                  selected: active.contains(m),
-                  leading: Text(clock(m.seconds)),
-                  title: Text(m.title, maxLines: 1),
-                  subtitle: Text(
-                    m.text,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  Row(
+                    children: [
+                      IconButton(
+                        tooltip: _playing ? 'Pause' : 'Play',
+                        color: Colors.white,
+                        icon: Icon(_playing ? Icons.pause : Icons.play_arrow),
+                        onPressed: _playing ? p.pause : p.play,
+                      ),
+                      Expanded(
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Positioned.fill(
+                              child: IgnorePointer(
+                                child: CustomPaint(
+                                  painter: MomentTicks(widget.moments, max),
+                                ),
+                              ),
+                            ),
+                            Slider(
+                              value: _pos.clamp(0, max),
+                              max: max,
+                              onChanged: (v) {
+                                _showControls();
+                                unawaited(_seek(v));
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                      Text('${clock(_pos)} / ${clock(_len)}', style: white),
+                      const SizedBox(width: AppSpacing.md),
+                    ],
                   ),
-                  onTap: () => _jump(m),
-                );
-              },
+                ],
+              ),
             ),
           ),
-        ],
-      ),
+      ],
     );
   }
+}
+
+/// The first of [moments] after [seconds] (not the one showing now).
+Moment? nextMoment(List<Moment> moments, double seconds) {
+  Moment? next;
+  for (final m in moments) {
+    if (m.seconds - 0.5 > seconds &&
+        (next == null || m.seconds < next.seconds)) {
+      next = m;
+    }
+  }
+  return next;
 }
 
 /// The moments as red ticks along the scrubber.

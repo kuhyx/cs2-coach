@@ -3,6 +3,7 @@
 // vertical scrolling (lists page sideways) and no overflow.
 import 'package:cs2_coach/app.dart';
 import 'package:cs2_coach/services/store.dart';
+import 'package:cs2_coach/video/review_video.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -78,7 +79,15 @@ void main() {
       await tester.pumpAndSettle();
       await _tap(tester, find.text('Reviews').last);
       await _tap(tester, find.byType(ListTile).first);
-      for (final t in ['Video', 'Analysis', 'Changes (1)']) {
+      // The video: the whole screen, sideways (the app turns the phone).
+      tester.view.physicalSize = Size(h * 2, w * 2);
+      await tester.pumpAndSettle();
+      expect(find.byType(AppBar), findsNothing);
+      _fits(tester, 'review Video');
+      tester.view.physicalSize = Size(w * 2, h * 2);
+      await tester.fling(find.byType(ReviewVideo), const Offset(-300, 0), 1000);
+      await tester.pumpAndSettle();
+      for (final t in ['Analysis', 'Changes (1)']) {
         await _tap(tester, find.widgetWithText(Tab, t));
         _fits(tester, 'review $t');
       }
