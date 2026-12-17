@@ -124,8 +124,12 @@ def brief(rec: dict, shots: list[dict]) -> dict:
         if INPUTS.exists() else []
     same = [r for r in history.load() if r.get("drill") == rec.get("drill") and r.get("started") != rec.get("started")]
     demo = find_demo(rec)
+    wins = (rec.get("evidence") or {}).get("wins")  # on the map (older records: the whole session)
+    wins = [tuple(w) for w in wins] if isinstance(wins, list) else [(rec["started"], rec["ended"])]
     return {"session": rec, "drill": _drill(str(rec.get("drill"))),
-            "first_shots": inputs.analyze_log_window(logs, [(rec["started"], rec["ended"])]),
+            # menu and Steam clicks are no first shots (a DM never queued read as 100 % stopped)
+            "first_shots": inputs.analyze_log_window(logs, wins) if wins else None,
+            "first_shots_note": None if wins else "not measured: he was never on the drill map",
             "demo": {"file": str(demo), "numbers": demo_numbers(demo)} if demo else None,
             "frames": shots,
             "before": [{k: r.get(k) for k in ("date", "why", "minutes", "evidence")} for r in same[-5:]]}

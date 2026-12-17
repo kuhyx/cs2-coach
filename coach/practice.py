@@ -210,6 +210,7 @@ def evidence(a: dict, now: float | None = None) -> dict:
         "kills": kills, "hs": hs, "inputs": bool(logs),
         "gsi": bool(last) and now - last["t"] <= GSI_ALIVE, "on_map": bool(last) and _on_target(a, last),
         "seen_map": any(_on_target(a, s) for s in samples), "cs2": cs2ctl.cs2_running(),
+        "wins": [[round(x), round(b)] for x, b in wins],  # on the map (sessionreview)
     }
     ev["ok_time"] = active_min >= need_min
     ev["ok_shots"] = shots >= ev["need_shots"]

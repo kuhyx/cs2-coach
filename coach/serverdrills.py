@@ -165,13 +165,21 @@ def rows(drill: str, sid: str, dest: Path | None = None) -> list[dict]:
     return out
 
 
+def played(rs: list[dict], ev: dict) -> bool:
+    """A rep that did more than time out, and keys pressed on the map when the key log runs. The
+    timings drill ran itself idle through all 18 runs on timeouts, said complete and passed with
+    0 active minutes (kuhy, 2026-12-17: "I just passed lurk and rotate timings though I did not play it")."""
+    return any(r.get("result") not in (None, "timeout") for r in rs) and (ev["active_min"] > 0 or not ev["inputs"])
+
+
 def evidence(drill: str, ev: dict, sid: str, wins: list[tuple[float, float]], metric: str) -> None:
     """coach.practice evidence for a server session, in place: score, lines, detail. A session
-    the plugin calls complete meets the drill's own requirement, whatever the minutes."""
+    the plugin calls complete meets the drill's own requirement, whatever the minutes, if he
+    played it (played())."""
     rs = rows(drill, sid)
     g = DRILLS[drill].score(rs, wins)
     ev["score"], ev["log_lines"], ev["log"] = g.get(metric), len(rs), g
     ev["ask_score"] = not rs
-    if g["complete"]:
+    if g["complete"] and played(rs, ev):
         ev["ok_time"] = True
         ev["verified"] = ev["seen_map"] and ev["ok_shots"]

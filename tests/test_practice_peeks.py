@@ -61,6 +61,22 @@ class ReplayPeeksTest(unittest.TestCase):
         self.assertTrue(ev["verified"] and ev["log"]["complete"])
         self.assertTrue(P._complete(P._load_active(), ev))
 
+    def test_an_idle_run_through_on_timeouts_is_not_complete(self) -> None:
+        self.session("peeks", "de_dust2", "casual", 3, 3)
+        self.results(6, complete=True)
+        p = self.tmp / "srv" / "results.jsonl"
+        p.write_text(p.read_text().replace('"won"', '"timeout"').replace('"lost"', '"timeout"'))
+        ev = P.evidence(P._load_active())
+        self.assertTrue(ev["log"]["complete"])
+        self.assertFalse(ev["verified"])
+
+    def test_played_needs_keys_on_the_map_when_the_key_log_runs(self) -> None:
+        won = [{"result": "won"}]
+        self.assertFalse(serverdrills.played(won, {"active_min": 0, "inputs": True}))
+        self.assertTrue(serverdrills.played(won, {"active_min": 0, "inputs": False}))
+        self.assertTrue(serverdrills.played(won, {"active_min": 2, "inputs": True}))
+        self.assertFalse(serverdrills.played([{"result": "timeout"}, {"event": "complete"}], {"active_min": 5, "inputs": True}))
+
     def test_server_that_never_comes_up_falls_back_to_the_console_cfg(self) -> None:
         self.ready = False
         a = P.start("peeks")

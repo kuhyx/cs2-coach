@@ -93,6 +93,11 @@ def test_brief_and_prompt(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert an.call_args[0][1] == [(T0, T0 + 600)]
     assert (b["first_shots"], b["demo"]["numbers"], len(b["before"])) == ({"moving_pct": 9}, {"kills": 1}, 1)
     assert b["frames"] == [{"file": str(env / "f01.jpg"), "t": 2.0}]
+    with mock.patch.object(S.inputs, "analyze_log_window", return_value={"moving_pct": 1}) as an:
+        assert S.brief(REC | {"evidence": {"wins": [[T0 + 5, T0 + 99]]}}, [])["first_shots"] == {"moving_pct": 1}
+        assert an.call_args[0][1] == [(T0 + 5, T0 + 99)]  # only on the map, not menu clicks
+        b = S.brief(REC | {"evidence": {"wins": []}}, [])  # a DM never queued
+    assert (b["first_shots"], b["first_shots_note"]) == (None, "not measured: he was never on the drill map")
     monkeypatch.setattr(S, "INPUTS", env / "gone")
     monkeypatch.setattr(S, "DRILLS", Path(__file__).parents[1] / "drills" / "drills.json")
     b = S.brief(REC | {"started": T0 + 9000, "ended": T0 + 9600}, [])

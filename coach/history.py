@@ -22,7 +22,7 @@ from coach.paths import ROOT
 
 HISTORY = ROOT / "data" / "history.jsonl"
 KEEP = ("elapsed_s", "on_map_min", "active_min", "need_min", "shots", "need_shots", "kills", "hs",
-        "seen_map", "ok_time", "ok_shots", "verified", "score", "log_lines", "rules")
+        "seen_map", "ok_time", "ok_shots", "verified", "score", "log_lines", "rules", "wins")
 log = logging.getLogger(__name__)
 
 
