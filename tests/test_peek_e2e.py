@@ -14,7 +14,19 @@ from contextlib import ExitStack, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from coach import cs2ctl, gui_data, history, ledger, peekreplay, peekserver, recording, serverdrills, sessionreview, testserver, today
+from coach import (
+    cs2ctl,
+    gui_data,
+    history,
+    ledger,
+    peekreplay,
+    peekserver,
+    recording,
+    serverdrills,
+    sessionreview,
+    testserver,
+    today,
+)
 from coach import practice as P
 
 REPO = Path(__file__).resolve().parents[1]
@@ -118,35 +130,6 @@ class SandboxTest(TempTest):
         with mock.patch.object(gui_data, "DATA", self.tmp / "missing.json"), ExitStack() as stack:
             E2E.sandbox(stack, box, {}, 8)
             self.assertFalse((box / "tracker.json").exists())
-
-
-class PlayTest(TempTest):
-
-    def test_no_server_returns_at_once(self) -> None:
-        said: list[str] = []
-        a = {"server": None, "map": "de_dust2", "how": "launched"}
-        with mock.patch.object(P, "start", return_value=a), mock.patch.object(P, "tick") as tick:
-            self.assertIs(E2E.play("peeks", 60, say=said.append), a)
-        tick.assert_not_called()
-        self.assertEqual(said, ["session None started on de_dust2 (launched)"])
-
-    def test_ticks_until_the_session_is_logged(self) -> None:
-        said: list[str] = []
-        r1 = {"spot": 0, "result": "won", "head_first": True, "secs": 2.5, "my_hits": 3}
-        r2 = {"event": "complete", "cleared": 1}
-        active = mock.Mock(exists=mock.Mock(side_effect=[True, True, False]))
-        with mock.patch.object(P, "start", return_value={"server": "sid", "map": "de_dust2", "how": "e2e"}), \
-                mock.patch.object(P, "ACTIVE", active), mock.patch.object(P, "on_gsi") as gsi, \
-                mock.patch.object(P, "tick") as tick, \
-                mock.patch.object(serverdrills, "rows", side_effect=[[r1], [r1, r2]]) as rows, \
-                mock.patch.object(E2E.time, "sleep") as sleep:
-            E2E.play("peeks", 600, say=said.append)
-        rows.assert_called_with("peeks", "sid")
-        self.assertEqual(gsi.call_args_list, [mock.call(E2E.gsi_post("de_dust2"))] * 2)
-        self.assertEqual(tick.call_count, 2)
-        self.assertEqual(sleep.call_args_list, [mock.call(E2E.TICK_S)] * 2)
-        self.assertEqual(said[1:], ['  {"spot": 0, "result": "won", "head_first": true, "secs": 2.5}',
-                                    '  {"event": "complete", "cleared": 1}'])  # each line once
 
 
 class MainTest(TempTest):

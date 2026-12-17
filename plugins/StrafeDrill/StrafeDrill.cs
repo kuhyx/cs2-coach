@@ -46,6 +46,8 @@ public sealed partial class StrafeDrill : BasePlugin
     bool? _head;
     bool _pendingStart, _missing, _warned, _arrived;
 
+    public override void Unload(bool hotReload) => Marks.Clear();  // a reload: Marks.cs
+
     public override void Load(bool hotReload)
     {
         _d = new Drill<Session>(this)

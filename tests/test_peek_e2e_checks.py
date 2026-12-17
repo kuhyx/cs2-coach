@@ -32,7 +32,7 @@ class TempTest(unittest.TestCase):
 
 class ChecksTest(TempTest):
     def test_a_logged_cleared_session_passes_everything(self) -> None:
-        a = {"server": "sid", "date": "2026-12-15"}
+        a = {"server": "sid", "date": "2026-12-15", "kept": True}
         rows = [{"session": "sid", "result": "won", "won": True, "head_first": True, "engage": 0.4},
                 {"session": "sid", "event": "complete", "cleared": 1, "spots": 1}]
         (self.tmp / "tracker.json").write_text(json.dumps({"sessions": [
@@ -44,7 +44,7 @@ class ChecksTest(TempTest):
             with mock.patch.object(E2E, "demo_reads", return_value=True) as reads:
                 out = E2E.checks("peeks", a, self.tmp, True, True, [demo])
         reads.assert_called_once_with(demo)
-        self.assertEqual(len(out), 12)
+        self.assertEqual(len(out), 13)
         self.assertTrue(all(ok for _, ok in out), out)
 
     def test_nothing_happened_fails(self) -> None:

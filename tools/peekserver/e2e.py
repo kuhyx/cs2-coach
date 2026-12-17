@@ -52,6 +52,7 @@ from coach import practice as P
 
 DRILL = "peeks"
 TICK_S = 3.0
+RELOAD_TICK_S = 0.25  # until the hot reload: it lands while a rep's marks are up (2.5 s)
 BUILD = ["nice", "-n", "19", "ionice", "-c", "3"]  # the plugin build yields to his running CS2
 
 
@@ -112,6 +113,7 @@ def play(drill: str, timeout: float, say=print) -> dict | None:
         return a
     end = time.time() + timeout
     seen = 0
+    pending = None
     while time.time() < end and P.ACTIVE.exists():
         P.on_gsi(gsi_post(a["map"]))
         P.tick()
@@ -119,8 +121,43 @@ def play(drill: str, timeout: float, say=print) -> dict | None:
         for r in rs[seen:]:
             say(show(drill, r))
         seen = len(rs)
-        time.sleep(TICK_S)
+        pending = hot_reload(drill, a, rs, pending, say)
+        time.sleep(TICK_S if pending else RELOAD_TICK_S)
     return a
+
+
+def _kept(drill: str) -> dict | None:
+    """The drill's state.json (DrillCore Keep.cs), or None while missing or half written."""
+    try:
+        return json.loads((serverdrills.folder(drill) / "state.json").read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def hot_reload(drill: str, a: dict, rows: list[dict], pending: tuple[dict, float] | None,
+               say=print) -> tuple[dict, float] | None:
+    """Once, right after the first rep (its marks still up) and once the plugin kept its tally:
+    rewrite the plugin's DLL (CounterStrikeSharp reloads it, as --deploy does mid-session);
+    then a["kept"]: the new plugin took back his spot and counts."""
+    if "kept" in a:
+        return pending
+    if pending is None:
+        f = serverdrills.folder(drill) / "state.json"
+        reps = [r["t"] for r in rows if "result" in r]
+        if not reps or not f.exists() or f.stat().st_mtime < reps[-1] or (before := _kept(drill)) is None:
+            return None
+        p = serverdrills.DRILLS[drill].plugin
+        dll = serverdrills.server_root() / "game/csgo/addons/counterstrikesharp/plugins" / p / f"{p}.dll"
+        t = time.time()
+        dll.write_bytes(dll.read_bytes())
+        say("hot reload: the plugin's DLL rewritten mid-session")
+        return before, t
+    before, t = pending
+    f = serverdrills.folder(drill) / "state.json"
+    if f.exists() and f.stat().st_mtime > t and (now := _kept(drill)) is not None:
+        a["kept"] = now == before
+        say(f"hot reload: {'kept' if a['kept'] else 'LOST'} his spot and counts")
+    return pending
 
 
 def metric(drill: str) -> str:
@@ -147,6 +184,7 @@ def checks(drill: str, a: dict, tmp: Path, ended: bool, stopped: bool, demos: li
     return [
         ("the server came up and the plugin loaded the session", bool(a.get("server"))),
         ("reps ran and wrote result lines", bool(reps)),
+        ("a hot reload mid-session kept his spot and counts", a.get("kept") is True),
         *sd.selftest.checks(reps),  # type: ignore[union-attr]
         ("all spots cleared: the plugin says complete", g["complete"]),
         ("the coach logged the session (verified, scored)", bool(logged) and logged[-1]["value"] == g[metric(drill)]),

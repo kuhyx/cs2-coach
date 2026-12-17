@@ -35,6 +35,8 @@ public sealed class TimingsDrill : BasePlugin
     float _countStart, _runStart;
     bool _pendingStart;
 
+    public override void Unload(bool hotReload) => Marks.Clear();  // a reload: Marks.cs
+
     public override void Load(bool hotReload)
     {
         _d = new Drill<Session>(this)

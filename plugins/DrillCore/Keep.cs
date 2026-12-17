@@ -31,7 +31,9 @@ public sealed partial class Drill<TSession>
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(Dir, "state.json")));
             var root = doc.RootElement;
-            return root.GetProperty("session").GetString() == s.Id ? root.GetProperty("state").Deserialize<T>() : null;
+            var kept = root.GetProperty("session").GetString() == s.Id ? root.GetProperty("state").Deserialize<T>() : null;
+            Trace(kept == null ? "kept state: none for this session" : $"kept state: back to {root.GetProperty("state")}");
+            return kept;
         }
         catch (Exception ex) when (ex is IOException or JsonException or KeyNotFoundException or InvalidOperationException)
         {

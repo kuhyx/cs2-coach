@@ -3,9 +3,8 @@
 // The coach writes csgo/spraydrill/session.json (coach.spraydrill: map, spots, minutes).
 // Each spot: you stand where you stood when a killer opened fire on you in a match, facing
 // where he stood, with the gun you had (or your main spray gun). A bot stands there, still,
-// with a knife only, and cannot die (health refilled). You may step out to see him, but a
-// spray from closer than 80 % of the spot's distance is not scored (walking up to him made
-// every bullet hit; kuhy).
+// knife only, unkillable. A spray from closer than 80 % of the spot's distance is not
+// scored (walking up to him made every bullet hit; kuhy).
 //
 // A rep is one full magazine in one hold (kuhy): let go early, "released"; part-empty,
 // "partial". He reloads (R); only the reserve is kept full. Each bullet is traced: the plugin
@@ -55,6 +54,8 @@ public sealed class SprayDrill : BasePlugin
     bool _moved;
     float _lastShot;
     bool _pendingStart;
+
+    public override void Unload(bool hotReload) => Marks.Clear();  // a reload: Marks.cs
 
     public override void Load(bool hotReload)
     {

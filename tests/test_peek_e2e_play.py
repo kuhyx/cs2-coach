@@ -1,0 +1,126 @@
+"""tools/peekserver/e2e.py's play loop and its mid-session hot reload (the rest: test_peek_e2e.py)."""
+from __future__ import annotations
+
+import importlib.util
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from coach import practice as P
+from coach import (
+    serverdrills,
+)
+
+REPO = Path(__file__).resolve().parents[1]
+_SPEC = importlib.util.spec_from_file_location("peekserver_e2e_play", REPO / "tools" / "peekserver" / "e2e.py")
+E2E = importlib.util.module_from_spec(_SPEC)
+# Run as a script, the repo root is not on sys.path: the harness puts it there itself.
+with mock.patch.object(sys, "path", [p for p in sys.path if Path(p or ".").resolve() != REPO]) as _path:
+    _SPEC.loader.exec_module(E2E)
+    _INSERTED = _path[0]
+
+
+def spot(weapon: str, health: int | None, label: str = "") -> dict:
+    return {"label": label, "me": {"weapon": weapon}, "killer": {"health": health}}
+
+
+class TempTest(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+
+
+class PlayTest(TempTest):
+
+    def test_no_server_returns_at_once(self) -> None:
+        said: list[str] = []
+        a = {"server": None, "map": "de_dust2", "how": "launched"}
+        with mock.patch.object(P, "start", return_value=a), mock.patch.object(P, "tick") as tick:
+            self.assertIs(E2E.play("peeks", 60, say=said.append), a)
+        tick.assert_not_called()
+        self.assertEqual(said, ["session None started on de_dust2 (launched)"])
+
+    def test_ticks_until_the_session_is_logged(self) -> None:
+        said: list[str] = []
+        r1 = {"spot": 0, "result": "won", "head_first": True, "secs": 2.5, "my_hits": 3}
+        r2 = {"event": "complete", "cleared": 1}
+        active = mock.Mock(exists=mock.Mock(side_effect=[True, True, False]))
+        with mock.patch.object(P, "start", return_value={"server": "sid", "map": "de_dust2", "how": "e2e"}), \
+                mock.patch.object(P, "ACTIVE", active), mock.patch.object(P, "on_gsi") as gsi, \
+                mock.patch.object(P, "tick") as tick, \
+                mock.patch.object(serverdrills, "rows", side_effect=[[r1], [r1, r2]]) as rows, \
+                mock.patch.object(E2E, "hot_reload", side_effect=[None, ("p", 1.0)]) as reload, \
+                mock.patch.object(E2E.time, "sleep") as sleep:
+            a = E2E.play("peeks", 600, say=said.append)
+        self.assertEqual(reload.call_args_list, [mock.call("peeks", a, [r1], None, said.append),
+                                                 mock.call("peeks", a, [r1, r2], None, said.append)])
+        rows.assert_called_with("peeks", "sid")
+        self.assertEqual(gsi.call_args_list, [mock.call(E2E.gsi_post("de_dust2"))] * 2)
+        self.assertEqual(tick.call_count, 2)
+        self.assertEqual(sleep.call_args_list, [mock.call(E2E.RELOAD_TICK_S), mock.call(E2E.TICK_S)])
+        self.assertEqual(said[1:], ['  {"spot": 0, "result": "won", "head_first": true, "secs": 2.5}',
+                                    '  {"event": "complete", "cleared": 1}'])  # each line once
+
+
+class HotReloadTest(TempTest):
+    def setUp(self) -> None:
+        super().setUp()
+        self.dir = self.tmp / "game" / "csgo" / "peekreplay"
+        self.dir.mkdir(parents=True)
+        self.dll = self.tmp / "game/csgo/addons/counterstrikesharp/plugins/PeekReplay/PeekReplay.dll"
+        self.dll.parent.mkdir(parents=True)
+        self.dll.write_bytes(b"MZ")
+        for p in [mock.patch.object(serverdrills, "server_root", return_value=self.tmp),
+                  mock.patch.object(serverdrills, "folder", return_value=self.dir)]:
+            p.start()
+            self.addCleanup(p.stop)
+
+        self.rows = [{"t": 10.0, "result": "won"}, {"t": 11.0, "event": "complete"}]
+
+    def state(self, s: str, mtime: float) -> None:
+        f = self.dir / "state.json"
+        f.write_text(s)
+        os.utime(f, (mtime, mtime))
+
+    def test_waits_for_kept_state_then_rewrites_the_dll(self) -> None:
+        said: list[str] = []
+        a: dict = {}
+        self.assertIsNone(E2E.hot_reload("peeks", a, self.rows, None, said.append))  # no state.json yet
+        self.state('{"state": 0}', 9)
+        self.assertIsNone(E2E.hot_reload("peeks", a, [], None, said.append))  # no rep yet
+        self.assertIsNone(E2E.hot_reload("peeks", a, self.rows, None, said.append))  # kept before the rep
+        self.state("{half", 12)
+        self.assertIsNone(E2E.hot_reload("peeks", a, self.rows, None, said.append))  # half written
+        self.state('{"state": 1}', 12)
+        os.utime(self.dll, (1, 1))
+        with mock.patch.object(E2E.time, "time", return_value=50.0):
+            self.assertEqual(E2E.hot_reload("peeks", a, self.rows, None, said.append), ({"state": 1}, 50.0))
+        self.assertGreater(self.dll.stat().st_mtime, 1)  # rewritten: CounterStrikeSharp reloads it
+        self.assertEqual(self.dll.read_bytes(), b"MZ")
+        self.assertEqual((a, said), ({}, ["hot reload: the plugin's DLL rewritten mid-session"]))
+
+    def test_kept_when_the_reloaded_plugin_writes_the_same_state(self) -> None:
+        said: list[str] = []
+        a: dict = {}
+        pending = ({"state": 1}, 50.0)
+        self.state('{"state": 1}', 40)  # the old plugin's, before the reload
+        self.assertEqual(E2E.hot_reload("peeks", a, self.rows, pending, said.append), pending)
+        self.assertEqual(a, {})
+        self.state('{"state": 1}', 60)
+        E2E.hot_reload("peeks", a, self.rows, pending, said.append)
+        self.assertEqual((a, said), ({"kept": True}, ["hot reload: kept his spot and counts"]))
+        self.state('{"state": 0}', 70)
+        E2E.hot_reload("peeks", a, self.rows, pending, said.append)  # judged once
+        self.assertEqual(a, {"kept": True})
+
+    def test_lost_when_it_starts_over(self) -> None:
+        said: list[str] = []
+        a: dict = {}
+        self.assertEqual(E2E.hot_reload("peeks", a, self.rows, ({"state": 1}, 50.0), said.append), ({"state": 1}, 50.0))
+        self.state('{"state": 0}', 60)
+        E2E.hot_reload("peeks", a, self.rows, ({"state": 1}, 50.0), said.append)
+        self.assertEqual((a, said), ({"kept": False}, ["hot reload: LOST his spot and counts"]))

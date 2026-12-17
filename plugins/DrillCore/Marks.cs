@@ -56,6 +56,8 @@ public static class Marks
         }
     }
 
+    /// <summary>Every plugin also calls it in Unload: after a hot reload (e2e.py --deploy) the
+    /// new build cannot see the old one's beams, so they would hang there and reach GOTV.</summary>
     public static void Clear()
     {
         foreach (var b in Beams)
