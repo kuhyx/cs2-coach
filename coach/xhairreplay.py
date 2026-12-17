@@ -5,13 +5,15 @@ killer's first shot in the trace. Kuhy starts LEAD_S before contact where he sto
 then, looking where he looked. A bot stands where the killer stood at contact,
 looking where he looked, and holds still. The XhairReplay plugin measures how far
 kuhy's crosshair is from the bot's head when he first sees the bot (the game's own
-spotting). The bot then fights back after the killer's own reaction time.
+spotting). The bot then fights back after the killer's own reaction time, counted from when
+his gun can fire (the CZ75's slow draw is not held against him).
 
 Crosshair height is judged at first sight too (no earlier than 0.5 s into the rep, as a rep
 starts with the match's view): his crosshair more than HEIGHT_TOL units above or below the
 bot's head, at the bot's distance, ends the rep at once as failed (result "height"), kill or
-no kill. After each rep the plugin draws where his crosshair was (red cross), the head
-(green cross) and a line between, and says how far off and what to do, in words.
+no kill. After each rep the plugin hangs a picture in front of his view, no words: the bot's
+head, the height band, his crosshair, an arrow to the head, the match's miss as a ring, and
+won or lost (plugins/XhairReplay/Picture.cs).
 
 `match_deg` is the same measure in the match, at contact: the baseline to beat.
 

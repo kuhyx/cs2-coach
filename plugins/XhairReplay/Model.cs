@@ -57,30 +57,11 @@ public static class Aim
         return (float)Math.Round(ez - Math.Sqrt(dx * dx + dy * dy) * Math.Tan(p) - hz, 1);
     }
 
-    /// <summary>"12u too low" / "8u too high".</summary>
-    public static string Height(float off) => $"{Math.Abs(off):0}u too {(off < 0 ? "low" : "high")}";
-
     /// <summary>Degrees his view's yaw is off the head's: positive, his crosshair is left of it.</summary>
     public static float SideOff(float ex, float ey, float yaw, float hx, float hy)
     {
         var want = Math.Atan2(hy - ey, hx - ex) * 180 / Math.PI;
         return (float)Math.Round(((yaw - want) % 360 + 540) % 360 - 180, 1);
-    }
-
-    /// <summary>Where his crosshair was and what to do about it, in words: height first
-    /// (units at his distance), then the side (degrees), then the fix.</summary>
-    public static string Advice(float height, float side, float tol, float sideTol = 3f)
-    {
-        var low = height < -tol;
-        var high = height > tol;
-        var wide = Math.Abs(side) > sideTol;
-        var what = (low || high ? $"crosshair {Height(height)}" : "height OK")
-            + (wide ? $", {Math.Abs(side):0}° too far {(side > 0 ? "left" : "right")}" : "");
-        var fix = low ? "raise it to head height before he shows"
-            : high ? "lower it to head height before he shows"
-            : wide ? "aim at the edge he comes out of"
-            : "good placement";
-        return $"{what}: {fix}";
     }
 }
 

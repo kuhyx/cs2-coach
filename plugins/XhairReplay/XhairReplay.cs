@@ -5,7 +5,8 @@
 // then, looking where you looked, with your gun, health and armor. A bot stands where the
 // killer stood at that moment, looking where he looked, and holds still. When you first see
 // him (the game's own spotting), the plugin takes how far your crosshair is from his head,
-// in degrees. Then he fights back after the killer's own reaction time (or once you shoot).
+// in degrees. Then he fights back after the killer's own reaction time (or once you shoot),
+// counted from when your gun can fire (a slow draw, like the CZ75's, is not held against you).
 // Crosshair height is judged then too (no earlier than GraceS into the rep, since a rep starts
 // with the match's view): more than the session's height_tol units above or below his head
 // ends the rep at once as FAILED (result "height"), whatever comes after.
@@ -13,11 +14,10 @@
 //
 // One JSON line per rep in csgo/xhairreplay/results.jsonl; coach.xhairreplay scores it
 // (median degrees off, clean runs: RunLen reps won with every hit on the head, height kept).
-// After each rep, until the next starts, the world shows where it went: a red cross where his
-// crosshair was when height was judged, a green one on the bot's head then, a line between,
-// and the HUD says it in words (how far low/high, left/right, and the fix).
+// After each rep, until the next starts, a picture in front of his view shows what went wrong,
+// with no words (Picture.cs): the bot's head, the height band, his crosshair when height was
+// judged, an arrow to the head, the match's miss, and won or lost.
 // F6 (css_xhair_again) restarts the rep, F7 (css_xhair_next) skips the spot.
-using System.Drawing;
 using System.Numerics;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
@@ -48,7 +48,8 @@ public sealed class XhairReplay : BasePlugin
     float _repStart;
     float? _seenAt, _engageAt, _firstHitAt;
     float? _offDeg, _heightOff, _sideOff;
-    (Vector3 Aim, Vector3 Head)? _mark;  // his crosshair point and the head, when height was judged
+    float? _sideU, _ground;  // when height was judged: crosshair right of the head, his distance
+    Board? _view;            // his view on the last tick he was alive: the picture hangs there
     string _why = "";
     int _hits, _headHits;
     bool _pendingStart;
@@ -109,8 +110,8 @@ public sealed class XhairReplay : BasePlugin
         Game.Place(me, s.Me);
         Game.Place(bot, s.Killer);
         _repStart = Server.CurrentTime;
-        _seenAt = _engageAt = _firstHitAt = _offDeg = _heightOff = _sideOff = null;
-        _mark = null;
+        _seenAt = _engageAt = _firstHitAt = _offDeg = _heightOff = _sideOff = _sideU = _ground = null;
+        _view = null;
         Marks.Clear();
         _hits = _headHits = 0;
         _why = "";
@@ -143,6 +144,8 @@ public sealed class XhairReplay : BasePlugin
         var me = _d.Me();
         var bot = _d.Bot();
         if (me == null || bot == null) return;
+        if (me.PawnIsAlive && me.PlayerPawn.Value is { AbsOrigin: { } o } mp)
+            _view = new Board(new Vector3(o.X, o.Y, o.Z + (mp.ViewOffset?.Z ?? HeadZ)), mp.EyeAngles.X, mp.EyeAngles.Y);
         if (_seenAt == null && Game.Spotted(bot, me))
         {
             _seenAt = now;
@@ -173,7 +176,7 @@ public sealed class XhairReplay : BasePlugin
     }
 
     /// <summary>Units my crosshair sits above (+) or below (-) the bot's head, now; also keeps
-    /// the side error and the two points the marks are drawn at.</summary>
+    /// the side error (degrees and units) and his distance, for the picture.</summary>
     float? Judge(CCSPlayerController me, CCSPlayerController bot)
     {
         var mp = me.PlayerPawn.Value;
@@ -182,28 +185,35 @@ public sealed class XhairReplay : BasePlugin
         var eye = new Vector3(o.X, o.Y, o.Z + (mp.ViewOffset?.Z ?? HeadZ));
         var head = new Vector3(b.X, b.Y, b.Z + HeadZ);
         float pitch = mp.EyeAngles.X, yaw = mp.EyeAngles.Y;
-        float p = pitch * MathF.PI / 180, y = yaw * MathF.PI / 180;
-        var dir = new Vector3(MathF.Cos(p) * MathF.Cos(y), MathF.Cos(p) * MathF.Sin(y), -MathF.Sin(p));
-        _mark = (eye + dir * Vector3.Distance(eye, head), head);
         _sideOff = Aim.SideOff(eye.X, eye.Y, yaw, head.X, head.Y);
+        _ground = MathF.Sqrt((head.X - eye.X) * (head.X - eye.X) + (head.Y - eye.Y) * (head.Y - eye.Y));
+        _sideU = -_ground * MathF.Tan(_sideOff.Value * MathF.PI / 180);  // SideOff: + is left
         return Aim.HeightOff(eye.X, eye.Y, eye.Z, pitch, head.X, head.Y, head.Z);
     }
 
-    /// <summary>The marks for the pause: red (or green, if kept) where he aimed, green on the head.</summary>
-    void Show(bool kept)
+    /// <summary>The picture for the pause (Picture.cs), where he was looking.</summary>
+    void Show(Session session, Spot s, string result, bool clean)
     {
-        if (_mark is not { } m) return;
-        var ok = kept && Math.Abs(_sideOff ?? 0) <= 3f;
-        Marks.Cross(m.Head, Color.Lime);
-        Marks.Cross(m.Aim, ok ? Color.Lime : Color.Red);
-        if (!ok) Marks.Line(m.Aim, m.Head, Color.Red);
+        if (_view is not { } v) return;
+        var ok = HeightKept(session) && Math.Abs(_sideOff ?? 0) <= 3f;
+        Picture.Draw(v, result, clean, _heightOff, _sideU, _ground, s.MatchDeg, session.HeightTol, ok);
     }
 
     void Arm(float at, string why)
     {
         if (_engageAt != null) return;
-        _engageAt = at;
+        _engageAt = Math.Max(at, GunReady() + (Current?.ReactS ?? 0));
         _why = why;
+    }
+
+    /// <summary>When my gun can first fire: its draw starts with the rep, and the CZ75 takes long
+    /// to come out, so he waits for it, then his reaction (kuhy, 2026-12-17, Mirage spot 4 with
+    /// the CZ: "I don't have time to react before I can shoot it, so I almost always fail").</summary>
+    float GunReady()
+    {
+        var now = Server.CurrentTime;
+        if (_d.Me()?.PlayerPawn.Value?.WeaponServices?.ActiveWeapon.Value is not { } w) return now;
+        return now + Math.Max(0, w.NextPrimaryAttackTick - Server.TickCount) * Server.TickInterval;
     }
 
     void Engage(string why)
@@ -261,14 +271,7 @@ public sealed class XhairReplay : BasePlugin
             ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2), ["weapon"] = s.Me.Weapon, ["engage"] = _why,
         });
         _tally.Record(clean, _offDeg);
-        var deg = _offDeg is { } o ? $"{o:0.0}° off (match {s.MatchDeg:0}°)" : "never saw him";
-        var head = result == "height" && _heightOff is { } ho ? $"FAILED: crosshair {Aim.Height(ho)}"
-            : won ? clean ? "WON, all head" : "WON" : result == "lost" ? "LOST" : "Time";
-        var kept = HeightKept(session);
-        var advice = _heightOff is { } hh ? "\n" + Aim.Advice(hh, _sideOff ?? 0, session.HeightTol)
-            + (_mark != null ? " (red: your crosshair, green: his head)" : "") : "";
-        _d.Flash(head + " · " + deg + advice, PauseS);
-        Show(kept);
+        Show(session, s, result, clean);
         Server.ExecuteCommand("bot_stop 1");
         if (_d.TimeUp() || _tally.Done(session.Laps))
         {
