@@ -102,9 +102,13 @@ class _MatchScreenState extends State<MatchScreen>
     with SingleTickerProviderStateMixin {
   late final _tabs = TabController(length: 4, vsync: this);
   int _round = 1;
+  String? _note;
 
-  void _show(int round) {
-    setState(() => _round = round);
+  void _show(int round, String note) {
+    setState(() {
+      _round = round;
+      _note = note;
+    });
     _tabs.animateTo(3);
   }
 
@@ -131,16 +135,28 @@ class _MatchScreenState extends State<MatchScreen>
           ],
         ),
       ),
-      body: FitScreen(
-        TabBarView(
-          controller: _tabs,
-          physics: const NeverScrollableScrollPhysics(),
-          children: [
-            _verdict(context, m),
-            _numbers(m),
-            _rounds(m),
-            MatchMap(store: widget.store, id: m.id, map: m.map, round: _round),
-          ],
+      // Off the system's gesture strip: the kill feed sat under it, and a
+      // sideways swipe there switched apps (kuhy, 2026-12-17: "I can't
+      // scroll this bottom chips").
+      body: SafeArea(
+        top: false,
+        child: FitScreen(
+          TabBarView(
+            controller: _tabs,
+            physics: const NeverScrollableScrollPhysics(),
+            children: [
+              _verdict(context, m),
+              _numbers(m),
+              _rounds(m),
+              MatchMap(
+                store: widget.store,
+                id: m.id,
+                map: m.map,
+                round: _round,
+                note: _note,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -272,7 +288,8 @@ class _MatchScreenState extends State<MatchScreen>
                 title: Text(why, maxLines: 2, overflow: TextOverflow.ellipsis),
                 subtitle: Text(place, maxLines: 1),
                 trailing: const Icon(Icons.map),
-                onTap: () => _show(round),
+                onTap: () =>
+                    _show(round, place.isEmpty ? why : '$why, at $place'),
               );
             },
           ),

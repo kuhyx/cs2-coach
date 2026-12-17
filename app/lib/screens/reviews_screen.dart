@@ -180,48 +180,54 @@ class _ReviewScreenState extends State<ReviewScreen>
               )
             else
               const Center(child: Text('No video of this session.')),
-            FitScreen(
-              Section(
-                'Summary',
-                fill: true,
-                children: [
-                  InkWell(
-                    onTap: () =>
-                        showSheet(context, 'Summary', [Text(r.summary)]),
-                    child: Text(
-                      r.summary,
-                      maxLines: 5,
-                      overflow: TextOverflow.ellipsis,
+            SafeArea(
+              top: false,
+              child: FitScreen(
+                Section(
+                  'Summary',
+                  fill: true,
+                  children: [
+                    InkWell(
+                      onTap: () =>
+                          showSheet(context, 'Summary', [Text(r.summary)]),
+                      child: Text(
+                        r.summary,
+                        maxLines: 5,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-                  Expanded(
-                    child: FitList(
-                      count: notes.length,
-                      extent: 64,
-                      item: (context, i) {
-                        final (icon, color, text) = notes[i];
-                        return ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: Icon(icon, color: color),
-                          title: Text(
-                            text,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          onTap: () =>
-                              showSheet(context, r.drill, [Text(text)]),
-                        );
-                      },
+                    Expanded(
+                      child: FitList(
+                        count: notes.length,
+                        extent: 64,
+                        item: (context, i) {
+                          final (icon, color, text) = notes[i];
+                          return ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(icon, color: color),
+                            title: Text(
+                              text,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            onTap: () =>
+                                showSheet(context, r.drill, [Text(text)]),
+                          );
+                        },
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-            FitScreen(
-              FitList(
-                count: r.changes.length,
-                extent: 360,
-                item: (_, i) => _ChangeCard(store, r.changes[i]),
+            SafeArea(
+              top: false,
+              child: FitScreen(
+                FitList(
+                  count: r.changes.length,
+                  extent: 360,
+                  item: (_, i) => _ChangeCard(store, r.changes[i]),
+                ),
               ),
             ),
           ],

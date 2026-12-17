@@ -163,6 +163,62 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('a flagged round opens paused before his death, noted', (
+    tester,
+  ) async {
+    final json = replayJson();
+    final round = (json['rounds'] as List).first as Map<String, dynamic>;
+    round['len_s'] = 10;
+    (round['kills'] as List).first['t'] = 8;
+    final r = Replay.fromJson(json);
+    await tester.pumpWidget(
+      _app(
+        ReplayView(
+          replay: r,
+          overview: _ov,
+          image: png,
+          note: 'lost opening duel, at TRamp',
+        ),
+      ),
+    );
+    expect(find.text('0:05 / 0:10'), findsOneWidget);
+    expect(find.byTooltip('Play'), findsOneWidget);
+    expect(
+      find.text(
+        'This is what and where it went wrong: lost opening duel, at '
+        'TRamp. You die at 0:08. Press play to watch it.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pump();
+    expect(find.textContaining('went wrong'), findsNothing);
+
+    await tester.pumpWidget(
+      _app(
+        ReplayView(
+          replay: r,
+          overview: _ov,
+          image: png,
+          initialRound: 1,
+          note: 'x',
+          key: const ValueKey(2),
+        ),
+      ),
+    );
+    expect(find.text('0:00 / 0:01'), findsOneWidget);
+    expect(
+      find.text(
+        'This is what and where it went wrong: x. Press play to '
+        'watch it.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('round-0')));
+    await tester.pump();
+    expect(find.textContaining('went wrong'), findsNothing);
+  });
+
   testWidgets('a replay without rounds or radar says so', (tester) async {
     await tester.pumpWidget(
       _app(ReplayView(replay: Replay.fromJson({}), overview: _ov, image: png)),

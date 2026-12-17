@@ -26,6 +26,7 @@ class ReplayView extends StatefulWidget {
     required this.image,
     this.lowerImage,
     this.initialRound = 0,
+    this.note,
     super.key,
   });
 
@@ -44,6 +45,12 @@ class ReplayView extends StatefulWidget {
   /// The round index shown first.
   final int initialRound;
 
+  /// What went wrong in that round: the view opens paused 3 s before his
+  /// death there, with this note over the map (kuhy, 2026-12-17: "take me
+  /// directly to the round and time where it went wrong or slightly before
+  /// with a stop and note").
+  final String? note;
+
   @override
   State<ReplayView> createState() => _ReplayViewState();
 }
@@ -54,7 +61,11 @@ class _ReplayViewState extends State<ReplayView>
     0,
     widget.replay.rounds.length - 1,
   );
-  double _t = 0;
+  late final Kill? _death = widget.note == null || widget.replay.rounds.isEmpty
+      ? null
+      : _r.kills.where((k) => k.victim == widget.replay.player).firstOrNull;
+  late double _t = _death == null ? 0 : (_death.t - 3).clamp(0, _r.length);
+  late bool _noted = widget.note != null;
   double _speed = 1;
   bool _lower = false;
   bool _names = true;
@@ -87,6 +98,7 @@ class _ReplayViewState extends State<ReplayView>
     setState(() {
       _round = round;
       _t = 0;
+      _noted = false;
     });
   }
 
@@ -113,10 +125,52 @@ class _ReplayViewState extends State<ReplayView>
     return Column(
       children: [
         _rounds(),
-        Expanded(child: _map()),
+        Expanded(
+          child: Stack(
+            children: [
+              Positioned.fill(child: _map()),
+              if (_noted) _note(context),
+            ],
+          ),
+        ),
         _controls(context),
         _feed(),
       ],
+    );
+  }
+
+  Widget _note(BuildContext context) {
+    final at = _death == null ? '' : ' You die at ${clock(_death.t)}.';
+    return Positioned(
+      left: AppSpacing.sm,
+      right: AppSpacing.sm,
+      top: AppSpacing.xs,
+      child: Material(
+        color: AppPalette.danger.withValues(alpha: 0.9),
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.only(left: AppSpacing.md),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'This is what and where it went wrong: '
+                  '${widget.note}.$at Press play to watch it.',
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Close',
+                color: Colors.white,
+                icon: const Icon(Icons.close),
+                onPressed: () => setState(() => _noted = false),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

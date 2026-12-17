@@ -63,6 +63,7 @@ void main() {
     await tester.pumpAndSettle();
     final view = tester.widget<ReplayView>(find.byType(ReplayView));
     expect(view.initialRound, 1);
+    expect(view.note, 'lost opening duel, at TRamp');
   });
 
   testWidgets('a bare match report', (tester) async {

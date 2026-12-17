@@ -21,6 +21,7 @@ class MatchMap extends StatefulWidget {
     required this.id,
     required this.map,
     this.round = 1,
+    this.note,
     super.key,
   });
 
@@ -35,6 +36,9 @@ class MatchMap extends StatefulWidget {
 
   /// The round to show first (its number; the first when none has it).
   final int round;
+
+  /// What went wrong in [round], when a flagged round opened the map.
+  final String? note;
 
   @override
   State<MatchMap> createState() => _MatchMapState();
@@ -101,7 +105,8 @@ class _MatchMapState extends State<MatchMap> {
         overview: overview,
         image: image,
         lowerImage: lower,
-        key: ValueKey(widget.round),
+        key: ValueKey((widget.round, widget.note)),
+        note: widget.note,
         initialRound: math.max(
           0,
           replay.rounds.indexWhere((r) => r.number == widget.round),
