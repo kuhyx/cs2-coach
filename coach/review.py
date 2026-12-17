@@ -118,7 +118,7 @@ def drill(d: dict, h: list[dict], values: list[float]) -> tuple[list[str], list[
         rs = [x["evidence"]["rules"] for x in judged]
         facts.append(f"rules kept in {sum(r.get('kept') is True for r in rs)} of the last {len(rs)} sessions")
         facts += [f"{_day(x)}: {dmdrill.report(x['evidence']['rules'])}" for x in judged]
-        broke = Counter(c["what"] for r in rs for c in r.get("checks") or [] if c.get("ok") is False)
+        broke = Counter(c["what"] for r in rs for c in r.get("checks") or [] if c.get("ok") is False and not c.get("info"))
         if broke:
             what, n = broke.most_common(1)[0]
             plan.append(f"{d['name']}: the rule you break most is {what} ({n} of {len(rs)} sessions). Slow down for it")

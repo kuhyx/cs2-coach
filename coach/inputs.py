@@ -135,7 +135,9 @@ def analyze_log_window(logs: list[Path], wins: list[tuple[float, float]],
     n = sum(counts.values())
     if not n:
         return None
-    return {"first_shots": n, **{f"{k}_pct": round(100 * v / n, 1) for k, v in counts.items()}}
+    moved = counts["counter"] + counts["release"] + counts["moving"]  # his stops from movement
+    return {"first_shots": n, **{f"{k}_pct": round(100 * v / n, 1) for k, v in counts.items()},
+            "counter_of_moving_stops_pct": round(100 * counts["counter"] / moved, 1) if moved else None}
 
 
 def main() -> None:

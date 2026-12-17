@@ -28,6 +28,9 @@ count, no spray past BURST_MAX). Either way: his own guns.
 judge() gives the session's score, kills_10min (kills with his guns, headshot kills only
 under "hs", only kills opened from a stop under "tap", per 10 minutes in DM), and "rules": each check with its value, its limit and
 whether he kept it. coach.history keeps it per session, coach.review reports it.
+Under "tap" also his counter-strafed share of the stops from movement (review 1797514568:
+released stops pass the rule but slide into moving shots): "info" (not in "kept") until
+counter_hard() finds HARD_AFTER DM sessions in a row with moving first shots kept.
 
     python -m coach.dmdrill          # write data/dm/dm.json
 
@@ -43,7 +46,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from coach import paths, setups
+from coach import history, paths, setups
 from coach.dmhint import MOVING, hint, recent  # noqa: F401  (hint: practice.live)
 from coach.inputs import analyze_log_window
 from coach.paths import ROOT
@@ -66,6 +69,9 @@ MOVING_MAX = TARGETS["moving_first_shots_pct"][0]   # % first shots on the move
 HS_MIN = TARGETS["hs_pct"][0]                        # % headshot kills
 SPRAY_MAX = 10.0              # % of his bursts that may run long
 GUNS_MIN = 80.0               # % of his kills with his guns
+COUNTER_MIN = 30.0            # % counter-strafed of his stops from movement (counter, release, moving)
+HARD_AFTER = 3                # DM sessions in a row with moving first shots kept: the counter check counts
+MOVING_CHECK = "first shots on the move (%)"
 LOCAL_LEAD_S = 60             # a local game's log starts at its map load, before GSI says DM
 STAMP = re.compile(r"^(\d{4}_\d{2}_\d{2}_\d{6})(?:_\d+)?\.log$")
 
@@ -219,9 +225,23 @@ def _check(what: str, value: float | None, limit: float, higher: bool) -> dict:
     return {"what": what, "value": value, "limit": limit, "higher": higher, "ok": ok}
 
 
+def counter_hard(past: list[dict]) -> bool:
+    """The tap rule's second stage: HARD_AFTER verified DM sessions in a row (of those that
+    measured it) kept moving first shots within MOVING_MAX, once is enough."""
+    run = 0
+    for x in past:
+        ev = x.get("evidence") or {}
+        for c in (ev.get("rules") or {}).get("checks") or [] if x.get("drill") == "dm" and ev.get("verified") else []:
+            if c.get("what") == MOVING_CHECK and c.get("ok") is not None:
+                run = run + 1 if c["ok"] else 0
+                if run >= HARD_AFTER:
+                    return True
+    return False
+
+
 def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[float, str, str]],
           wins: list[tuple[float, float]], on_map_s: float, folder: Path | None = None,
-          logs_dir: Path | None = None) -> dict:
+          logs_dir: Path | None = None, past: list[dict] | None = None) -> dict:
     """The session's score and rule report (evidence keys "score", "ask_score", "rules").
     A local game in it (offline, bots) breaks "official server" and leaves no score."""
     d = load(folder)
@@ -236,10 +256,12 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     checks = [_check("your guns (% of kills)", _pct(sum(k for k, *_ in own), kills), GUNS_MIN, True),
               _check("bursts past 5 bullets (%)", _pct(long, n), SPRAY_MAX, False)]
     if d["rule"] == "tap":
-        checks.append(_check("first shots on the move (%)", first.get("moving_pct"), MOVING_MAX, False))
+        checks.append(_check(MOVING_CHECK, first.get("moving_pct"), MOVING_MAX, False))
+        cs = _check("counter-strafed stops (% of stops from movement)", first.get("counter_of_moving_stops_pct"), COUNTER_MIN, True)
+        checks.append(cs if counter_hard(history.load() if past is None else past) else cs | {"info": True})
     else:
         checks.append(_check("headshot kills (%)", _pct(sum(c[1] for c in by.values()), kills), HS_MIN, True))
-    judged = [c["ok"] for c in checks if c["ok"] is not None]
+    judged = [c["ok"] for c in checks if c["ok"] is not None and not c.get("info")]
     local = local_games(wins, logs_dir)
     checks.append(_check("offline games (bots, not Valve's DM)", local, 0, False))
     rules = {"rule": d["rule"], "guns": d["guns"], "kills": kills, "counted": counted,
@@ -266,7 +288,8 @@ def report(rules: dict) -> str:
     for c in rules.get("checks") or []:
         if c.get("value") is not None:
             sign = ">=" if c.get("higher") else "<="
-            parts.append(f"{c['what']} {c['value']} ({'kept' if c['ok'] else 'BROKE'}, {sign} {c['limit']})")
+            how = "info, target" if c.get("info") else "kept," if c["ok"] else "BROKE,"
+            parts.append(f"{c['what']} {c['value']} ({how} {sign} {c['limit']})")
     head = f"rule {rules.get('rule')}, {rules.get('counted', 0)}/{rules.get('kills', 0)} kills counted"
     out = head + (": " + "; ".join(parts) if parts else ": nothing measured")
     if (raw := rules.get("raw_10min")) is not None:
