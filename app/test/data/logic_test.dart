@@ -160,6 +160,49 @@ void main() {
     );
   });
 
+  test('a weekly drill keeps its day and minutes; 6 others take turns', () {
+    final p = Plan.fromJson({
+      'start_date': '2026-12-15',
+      'day_minutes': [50, 25, 25, 25, 50, 90, 60],
+      'drills': [
+        for (var i = 0; i < 6; i++) drillJson('d$i'),
+        {
+          ...drillJson('dm'),
+          'weekly': {'weekday': 6, 'minutes': 90},
+        },
+      ],
+    });
+    TodayItem on(String day) => todayPlan(p, const [], day).single;
+    // 2026-12-20 and 27 are Sundays
+    for (final sun in ['2026-12-20', '2026-12-27']) {
+      expect((on(sun).drill.id, on(sun).minutes), ('dm', 90));
+    }
+    expect(
+      [
+        for (final n in [15, 16, 17, 18, 19, 21]) on('2026-12-$n').drill.id,
+      ],
+      ['d0', 'd1', 'd2', 'd3', 'd4', 'd5'],
+    );
+    expect(
+      [
+        for (final n in [22, 23, 24, 25, 26, 28]) on('2026-12-$n').drill.id,
+      ],
+      ['d1', 'd2', 'd3', 'd4', 'd5', 'd0'],
+    );
+    expect(p.drill('d0')!.weeklyDay, isNull);
+    expect(rotationIndex('2026-12-15', '2026-12-14', {6}), 0);
+    final only = Plan.fromJson({
+      'start_date': '2026-12-15',
+      'drills': [
+        {
+          ...drillJson('dm'),
+          'weekly': {'weekday': 6, 'minutes': 90},
+        },
+      ],
+    });
+    expect(todayPlan(only, const [], '2026-12-21'), isEmpty);
+  });
+
   test('play ahead: a session counts on its plan day, the next days list', () {
     final daily = Plan.fromJson({
       'start_date': '2026-12-15',

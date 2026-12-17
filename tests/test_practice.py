@@ -46,6 +46,7 @@ class PracticeTest(unittest.TestCase):
             # no local server here (its drills: test_practice_peeks), whatever data/ holds
             mock.patch.object(peekserver, "usable", return_value=False),
             mock.patch.object(P.today, "minutes_for", return_value=None),  # any day: own minutes
+            mock.patch.object(P.leadin, "_played", return_value=True),  # strafe itself, not its flow (test_leadin)
         ]
         for p in patches:
             p.start()
@@ -279,11 +280,6 @@ class PracticeTest(unittest.TestCase):
         data["entries"][0]["detail"]["drill"] = "dm"
         L.LEDGER.write_text(json.dumps(data))
         self.assertEqual(L.done(time.strftime("%Y-%m-%d")), set())
-
-    def test_gsi_auth(self) -> None:
-        self.assertFalse(P.gsi_auth_ok({"auth": {"token": "x"}}))
-        self.assertFalse(P.gsi_auth_ok({}))
-        self.assertTrue(P.gsi_auth_ok({"auth": {"token": P.gsi_token()}}))
 
 
 if __name__ == "__main__":

@@ -77,7 +77,7 @@
    "minutes": 5,
    "daily": true,
    "warmup": true,
-   "note": "2026-12-17, kuhy: \"a VERY MINIMALISTIC just moving A/D drill ... JUST MOVEMENT NO SHOOTING, or 'flow of counter strafe' to see how long I can keep it up\"; a warm-up before strafe, never the focus drill",
+   "note": "2026-12-17, kuhy: \"a VERY MINIMALISTIC just moving A/D drill ... JUST MOVEMENT NO SHOOTING, or 'flow of counter strafe' to see how long I can keep it up\"; a warm-up before strafe, never the focus drill; since 2026-12-17 the first part of strafe (its \"lead_in\"), started with it",
    "gate": "Clean stops >= 80 %",
    "metric": "clean_pct",
    "target": 80,
@@ -97,7 +97,7 @@
   },
   {
    "id": "strafe",
-   "name": "Counter-strafe taps",
+   "name": "Counter-strafe: flow, then taps",
    "how": "On our server, at your own duel spots: strafe A-D, the killer appears, counter-strafe and shoot. The plugin reads your speed at the first shot. F6 = again, F7 = next spot",
    "where": "Local CS2 server with the StrafeDrill plugin; without it, Aim Botz + exec warmup",
    "minutes": 10,
@@ -128,7 +128,9 @@
    "score": "log",
    "min_shots": 30,
    "min_first_shots": 30,
-   "console_score": "input"
+   "console_score": "input",
+   "lead_in": "flow",
+   "note_lead_in": "2026-12-17, kuhy: \"Counter-strafe flow ... merge it together with counter-strafe taps\": Start runs the flow (its 5 min) first, then the taps for the rest of the day"
   },
   {
    "id": "xhair",
@@ -216,7 +218,12 @@
     "mode": "deathmatch"
    },
    "score": "dm",
-   "min_shots": 30
+   "min_shots": 30,
+   "weekly": {
+    "weekday": 6,
+    "minutes": 90
+   },
+   "note_weekly": "2026-12-17, kuhy: \"rule deathmatch is fun, and its the most realistic warmup, can we make it take up 90 minutes always?\" and \"I would like rule deathmatch to be there EVERY WEEK ALWAYS, constantly in rotation not swapped/changed\": every Sunday, 90 min, gate passed or not"
   },
   {
    "id": "nades",

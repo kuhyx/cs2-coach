@@ -1,13 +1,13 @@
 """Drill sessions started by the app and verified by the game.
 
-start(drill) launches CS2 into the drill (map + cfg, run by cs2ctl's session hook on the map
-load) and opens a session; GSI posts map, mode and kills to /api/gsi, coach.inputrec records
-keys. finish() logs it only if the game shows the drill was done: its map (or mode) loaded, on
-it for >= MIN_SHARE of its minutes with input (no AFK), at least min_shots first shots.
+start(drill) launches CS2 into the drill (map + cfg, run by cs2ctl's session hook on map load)
+and opens a session; GSI posts map, mode and kills to /api/gsi, coach.inputrec records keys.
+finish() logs it only if the game shows it was done: its map (or mode) loaded, on it for >=
+MIN_SHARE of its minutes with input (no AFK), at least min_shots first shots.
 
-Scores: "input" (counter-strafe, key log), "kills_10min" (DM, GSI), "dm" (official DM rules:
-coach.dmdrill), "log" (a server drill's plugin lines, or CS2's server log: coach.gamelog; no
-line: typed, marked "typed"), "self" (typed, logged once verified).
+Scores: "input" (key log), "kills_10min" (DM, GSI), "dm" (DM rules: coach.dmdrill), "log" (a
+server plugin's lines or CS2's server log: coach.gamelog; none: typed, marked "typed"), "self"
+(typed once verified). A drill's "lead_in" runs first: coach.leadin.
 
 Launch, console: coach.cs2ctl. Lock rows: coach.ledger.
 CLI: python -m coach.practice --install-gsi | --start DRILL [--day DAY] | --live | --abort
@@ -20,18 +20,8 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import (
-    cs2ctl,
-    dmdrill,
-    gamelog,
-    history,
-    ledger,
-    peekserver,
-    recording,
-    serverdrills,
-    sessionreview,
-    today,
-)
+from coach import (cs2ctl, dmdrill, gamelog, history, leadin, ledger, peekserver, recording, serverdrills,
+                   sessionreview, today)
 from coach.cs2ctl import NETCON_PORT, gsi_auth_ok, gsi_token, install_gsi  # noqa: F401  (re-exported)
 from coach.inputrec import INPUTS
 from coach.inputs import input_events
@@ -59,7 +49,7 @@ SWITCH_GRACE = 45.0      # a hotkey map switch not on the drill map by then: res
 LOCK = threading.RLock()
 MATCH = {"id": "match", "name": "Premier match", "minutes": 20, "min_shots": 10, "score": "none",
          "launch": {"modes": ["competitive", "premier"]}}
-"""Not a drill: a real match, verified like one (GSI mode, active minutes), no score."""
+"""Not a drill: a real match, verified like one (GSI mode, active minutes)."""
 
 
 def on_gsi(body: dict) -> None:
@@ -126,19 +116,18 @@ def _drill(drill_id: str) -> dict:
     raise PracticeError("drill")
 
 
-def start(drill_id: str, day: str | None = None) -> dict:
+def start(drill_id: str, day: str | None = None, part: int | None = None) -> dict:
     with one_start(DATA / "starting.lock", drill_id):
-        return _start(drill_id, day)
+        return _start(drill_id, day, part)
 
 
-def _start(drill_id: str, day: str | None = None) -> dict:  # day: today.slot
+def _start(drill_id: str, day: str | None = None, part: int | None = None) -> dict:
     with LOCK:
         a = _load_active()
         if a:
             raise PracticeError("busy", a["drill"])
-        d = _drill(drill_id)
+        d, mins, ahead, then = leadin.pick(_drill, drill_id, day, part)
         t = _target(d)
-        mins, ahead = today.slot(d["id"], day)
         # after a crash today: its minutes left, from its spot (history.resume)
         minutes, opts = (mins, {}) if ahead else history.resume(d["id"], mins or d["minutes"], t.get("map"),
                                                                 date.today().isoformat())
@@ -158,7 +147,7 @@ def _start(drill_id: str, day: str | None = None) -> dict:  # day: today.slot
             raise
         a = {"drill": d["id"], "started": time.time(), "date": date.today().isoformat(), "for": ahead, "how": how,
              "map": t["map"], "id": t["id"], "mode": t["mode"], "modes": t["modes"], "exec": t["exec"], "stage": "run",
-             "cmd": t["cmd"], "server": sid, "minutes": minutes}
+             "cmd": t["cmd"], "server": sid, "minutes": minutes, "then": then}
         _save_active(a)
         SAMPLES.write_text("")
         if not sid:
@@ -297,15 +286,14 @@ def live() -> dict | None:
 
 
 def tick() -> None:
-    """Upkeep: auto-log finished auto-scored sessions, drop stale ones. A drill logged on its
-    full minutes, or as he left its map with CS2 up, starts the day's next drill (outside LOCK:
-    a server drill's boot takes a while)."""
+    """Upkeep: auto-log finished auto-scored sessions, drop stale ones. Logged on its minutes,
+    or as he left its map with CS2 up: the next drill starts (outside LOCK: a slow boot)."""
     if (after := _tick()) is not None:
         _advance(after)
-    recording.collect(peekserver.running())  # the drill server's finished demos to demos/drills/
+    recording.collect(peekserver.running())  # the server's demos to demos/drills/
 
 
-def _tick() -> str | None:
+def _tick() -> str | list | None:
     with LOCK:
         a = _load_active()
         if not a or a.get("stage") == "score":
@@ -320,14 +308,14 @@ def _tick() -> str | None:
         if _relaunch_if_stuck(a, ev):
             return None
         if _complete(a, ev):
-            return a["drill"]
+            return a.get("then") or a["drill"]
         if ev["verified"] and ev["seen_map"] and not ev["on_map"]:  # left the drill map (or CS2)
             try:
                 finish()
             except PracticeError:
                 return None  # self-scored: now waits for the typed result; no score: left for the player
             if ev["cs2"]:  # he left the map, not the game: on to the next drill (kuhy)
-                return a["drill"]
+                return a.get("then") or a["drill"]
         return None
 
 
@@ -359,15 +347,15 @@ def _complete(a: dict, ev: dict) -> bool:
     return True
 
 
-def _advance(after: str) -> None:
-    """Start the next drill of the day right away; nothing left: the session just ends."""
-    nxt = next_drill(after)
-    if nxt is None:
+def _advance(after: str | list) -> None:
+    """Start the day's next drill (after a lead-in: its drill) right away."""
+    nxt = after if isinstance(after, list) else [next_drill(after)]
+    if nxt[0] is None:
         return
     try:
-        start(nxt)
+        start(*nxt)
     except PracticeError:
-        pass  # e.g. its Workshop map needs subscribing: the app shows the drill as next
+        pass  # e.g. its Workshop map needs subscribing: the app shows it
 
 
 if __name__ == "__main__":

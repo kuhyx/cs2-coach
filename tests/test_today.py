@@ -83,6 +83,25 @@ class TodayTest(unittest.TestCase):
         plan = PLAN | {"drills": [*PLAN["drills"], drill("x", daily=False, off="retired")]}
         self.assertNotIn("x", {i["drill"] for d in range(15, 22) for i in items(plan, [], date(2026, 12, d))})
 
+    def test_a_weekly_drill_keeps_its_day_and_minutes(self) -> None:
+        # dm every Sunday at 90 (gate passed or not); the rest take turns on the other 6 days
+        plan = PLAN | {"day_minutes": [50, 25, 25, 25, 50, 90, 60],
+                       "drills": [*PLAN["drills"], drill("dm", weekly={"weekday": 6, "minutes": 90})]}
+        dm = [{"drill": "dm", "date": f"2026-12-1{i}", "value": 30, "verified": True} for i in range(3)]
+        for d in (20, 27):
+            self.assertEqual([(i["drill"], i["minutes"], i["maintenance"]) for i in items(plan, dm, date(2026, 12, d))],
+                             [("dm", 90, True)])
+        self.assertEqual([ids_of(plan, d)[0] for d in range(15, 29) if d not in (20, 27)],
+                         ["a", "b", "r1", "r2", "a", "b", "r1", "r2", "a", "b", "r1", "r2"])
+        self.assertEqual(items(plan | {"drills": [drill("dm", weekly={"weekday": 6, "minutes": 90})]}, [],
+                               date(2026, 12, 21)), [])
+
+    def test_as_many_drills_as_rotation_days_move_on_each_lap(self) -> None:
+        plan = PLAN | {"drills": [*(drill(f"d{i}") for i in range(6)), drill("w", weekly={"weekday": 6, "minutes": 9})]}
+        self.assertEqual([ids_of(plan, d)[0] for d in range(15, 22) if d != 20], ["d0", "d1", "d2", "d3", "d4", "d5"])
+        self.assertEqual([ids_of(plan, d)[0] for d in range(22, 29) if d != 27], ["d1", "d2", "d3", "d4", "d5", "d0"])
+        self.assertEqual(T.rotation_index(date(2026, 12, 15), date(2026, 12, 14), {6}), 0)
+
     def test_week_cycle(self) -> None:
         self.assertEqual(week(PLAN, date(2026, 12, 15))["name"], "Drill week")
         self.assertEqual(week(PLAN, date(2026, 12, 29))["name"], "Game week")

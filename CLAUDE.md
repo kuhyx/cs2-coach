@@ -42,6 +42,12 @@
   time to justify no drills on ... friday?"). The coach asks the lock itself (`cs2-guard owed`,
   `coach/lockdays.py`: quota, own minutes, bank run on past today), never a copy of its rules;
   the app gets it as state "lock". 5 minutes played ahead for Saturday don't make Saturday done.
+- Rule DM is every Sunday, 90 min, ALWAYS (kuhy, 2026-12-17: "EVERY WEEK ALWAYS ... not
+  swapped/changed"): drills.json "weekly" {weekday, minutes} fixes a drill to its weekday, gate
+  passed or not; the other drills take turns on the remaining days (`rotation_index`).
+- Counter-strafe flow is no drill of its own but strafe's first part (kuhy: "merge it together
+  with counter-strafe taps"): strafe's "lead_in": "flow" makes Start run the flow for its 5 min,
+  then the taps for the rest of the day (`coach/leadin.py`, the session's "then").
 
 ## Session reviews (kuhy, 2026-12-15)
 

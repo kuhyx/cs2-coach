@@ -1,5 +1,6 @@
 import 'package:cs2_coach/screens/plan_screen.dart';
 import 'package:cs2_coach/screens/progress_screen.dart';
+import 'package:cs2_coach/screens/today_screen.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -59,6 +60,28 @@ void main() {
       'settings',
       {'start_date': '2026-12-20'},
     ]);
+  });
+
+  testWidgets('a weekly drill and a lead-in say so; Today starts with it', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1000, 3000);
+    addTearDown(tester.view.reset);
+    final json = stateJson();
+    (json['plan'] as Map<String, dynamic>)['drills'] = [
+      {...drillJson('flow'), 'warmup': true},
+      {...drillJson('strafe'), 'lead_in': 'flow'},
+      {
+        ...drillJson('dm'),
+        'weekly': {'weekday': 6, 'minutes': 90},
+      },
+    ];
+    await pumpScreen(tester, FakeCoach(state: json), PlanScreen.new);
+    expect(find.textContaining('every Sunday · 90′'), findsOneWidget);
+    expect(find.textContaining('first part of Drill strafe'), findsOneWidget);
+    await pumpScreen(tester, FakeCoach(state: json), TodayScreen.new);
+    expect(find.text('Drill strafe'), findsOneWidget);
+    expect(find.textContaining('Starts with Drill flow 10′'), findsOneWidget);
   });
 
   testWidgets('a plan without milestones', (tester) async {

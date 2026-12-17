@@ -130,8 +130,25 @@ class PlanScreen extends StatelessWidget {
 
   Widget _drill(BuildContext context, Drill d, CoachState st) {
     final g = gateStatus(d, st.sessions, st.plan.passStreak);
+    final partOf = [
+      for (final x in st.plan.drills)
+        if (x.leadIn == d.id) x.name,
+    ];
+    const days = [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
+    ];
     final kind = d.off
         ? 'off'
+        : d.weeklyDay != null
+        ? 'every ${days[d.weeklyDay!]} · ${d.weeklyMinutes}′'
+        : partOf.isNotEmpty
+        ? 'first part of ${partOf.first}'
         : d.warmup
         ? 'warm-up, never a day'
         : g.passed

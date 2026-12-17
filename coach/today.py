@@ -54,8 +54,23 @@ def day_minutes(plan: dict, day: date) -> int | None:
     return m[day.weekday()] if len(m) == 7 else None
 
 
+def weekly(d: dict) -> tuple[int, int] | None:
+    """(weekday 0=Mon, minutes) of a drill with its own day every week ("weekly"), else None."""
+    w = d.get("weekly")
+    return (int(w["weekday"]), int(w["minutes"])) if isinstance(w, dict) else None
+
+
+def rotation_index(start: date, day: date, fixed: set[int]) -> int:
+    """How many rotation days (weekdays not in `fixed`) lie between `start` and `day`."""
+    days = max(0, (day - start).days)
+    rest = sum((start + timedelta(days=k)).weekday() not in fixed for k in range(days % 7))
+    return days // 7 * (7 - len(fixed)) + rest
+
+
 def items(plan: dict, sessions: list[dict], day: date, owed: dict[str, int] | None = None) -> list[dict]:
-    """Exactly one drill: the drills whose gate is still open take turns by day.
+    """Exactly one drill: a drill with its own weekday ("weekly", kuhy 2026-12-17: Rule DM "EVERY
+    WEEK ALWAYS, constantly in rotation not swapped/changed") has that day, at its own minutes,
+    gate passed or not; on the other days the drills whose gate is still open take turns.
 
     Never "off" (kept for history) or "warmup" (a 5-minute lead-in, not a day's drill).
     All gates passed: every drill takes turns, as maintenance. `done`: a verified session of
@@ -65,21 +80,27 @@ def items(plan: dict, sessions: list[dict], day: date, owed: dict[str, int] | No
     from coach.lockdays): a short session played ahead for Saturday is not Saturday done
     while the lock still asks its 130 minutes. A day `owed` doesn't list counts as paid.
     """
-    pool = [d for d in plan["drills"] if not d.get("off") and not d.get("warmup")]
+    live = [d for d in plan["drills"] if not d.get("off") and not d.get("warmup")]
+    fixed = {w[0]: (d, w[1]) for d in live if (w := weekly(d))}
+    pool = [d for d in live if not weekly(d)]
     need = plan.get("pass_streak", 3)
-    passed = {d["id"]: gate_passed(d, sessions, need) for d in pool}
+    passed = {d["id"]: gate_passed(d, sessions, need) for d in live}
     turns = [d for d in pool if not passed[d["id"]]] or pool
-    if not turns:
+    if day.weekday() in fixed:
+        d, minutes = fixed[day.weekday()]
+    elif turns:
+        n, r = len(turns), rotation_index(date.fromisoformat(plan["start_date"]), day, set(fixed))
+        # n a multiple of the rotation days a week: each drill would keep its weekday (and its
+        # length) forever, so each lap moves on one
+        lap = r // n if n % (7 - len(fixed)) == 0 else 0
+        d = turns[(r + lap) % n]
+        minutes = day_minutes(plan, day) or d["minutes"]
+    else:
         return []
-    n, days = len(turns), max(0, (day - date.fromisoformat(plan["start_date"])).days)
-    # 7, 14 ... drills would keep their weekday (and its length) forever: each lap moves on one
-    lap = days // n if n % 7 == 0 else 0
-    d = turns[(days + lap) % n]
     days_work = {x["id"] for x in plan["drills"] if not x.get("warmup")}  # any drill but a warm-up
     left = (owed or {}).get(day.isoformat(), 0)
     return [{
-        "drill": d["id"], "name": d["name"], "icon": d.get("icon", ""),
-        "minutes": day_minutes(plan, day) or d["minutes"],
+        "drill": d["id"], "name": d["name"], "icon": d.get("icon", ""), "minutes": minutes,
         "focus": not passed[d["id"]], "maintenance": passed[d["id"]],
         "done": left == 0 and any(s.get("drill") in days_work and (s.get("for") or s.get("date"))
                                   == day.isoformat() and s.get("verified") for s in sessions),

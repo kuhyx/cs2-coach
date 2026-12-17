@@ -29,6 +29,11 @@ class FlowTest(unittest.TestCase):
         p.start()
         self.addCleanup(p.stop)
 
+    def test_gsi_auth(self) -> None:
+        self.assertFalse(P.gsi_auth_ok({"auth": {"token": "x"}}))
+        self.assertFalse(P.gsi_auth_ok({}))
+        self.assertTrue(P.gsi_auth_ok({"auth": {"token": P.gsi_token()}}))
+
     def active(self, drill: str, **extra: object) -> dict:
         a = {"drill": drill, "started": self.t0, "date": date.today().isoformat(), "how": "netcon",
              "map": "de_mirage", "id": None, "mode": None, "modes": None, "exec": None, "cmd": None,

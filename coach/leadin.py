@@ -1,0 +1,36 @@
+"""A drill's lead-in: another drill played first, as its first part (drills.json "lead_in").
+
+kuhy, 2026-12-17: "Counter-strafe flow ... merge it together with counter-strafe taps". Start
+on strafe runs the flow first, for the flow's own minutes; when it is logged, coach.practice
+starts the taps for what is left of the day's minutes (the session's "then"). The flow already
+logged for that plan day (or a part start, `part`): straight to the drill itself.
+"""
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import date
+
+from coach import today
+
+
+def pick(drill: Callable[[str], dict], drill_id: str, day: str | None,
+         part: int | None) -> tuple[dict, int | None, str | None, list | None]:
+    """(the drill to start, its minutes, its plan day ahead, then: [drill, day, minutes] after it).
+
+    `part`: the minutes of a drill's own part after its lead-in (no lead-in again).
+    """
+    d = drill(drill_id)
+    mins, ahead = today.slot(d["id"], day)
+    if part:
+        return d, part, ahead, None
+    if not d.get("lead_in") or _played(d["lead_in"], ahead or date.today().isoformat()):
+        return d, mins, ahead, None
+    lead = drill(d["lead_in"])
+    rest = max(lead["minutes"], (mins or d["minutes"]) - lead["minutes"])
+    return lead, lead["minutes"], ahead, [d["id"], day, rest]  # coach.practice: start(*then)
+
+
+def _played(drill_id: str, plan_day: str) -> bool:
+    from coach.gui_data import load_tracker
+    return any(s.get("drill") == drill_id and (s.get("for") or s.get("date")) == plan_day and s.get("verified")
+               for s in load_tracker()["sessions"])

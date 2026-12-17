@@ -179,10 +179,13 @@ class TodayItem {
   final int owed;
 }
 
-/// Exactly one drill a day (kuhy, 2026-12-17: "too much context switching"):
-/// the drills whose gate is still open take turns by day (all passed: every
-/// drill, as maintenance), never an off or warm-up one. With 7, 14 ... of them
-/// each lap moves on a day, so no drill keeps one weekday's length. The day's
+/// Exactly one drill a day (kuhy, 2026-12-17: "too much context switching").
+/// A drill with its own weekday ([Drill.weeklyDay]: Rule DM every Sunday, 90′,
+/// "EVERY WEEK ALWAYS ... not swapped") has that day at its own minutes; on
+/// the other days the drills whose gate is still open take turns (all passed:
+/// every drill, as maintenance), never an off or warm-up one. As many of them
+/// as rotation days a week (or a multiple): each lap moves on a day, so no
+/// drill keeps one weekday's length. The day's
 /// minutes are [Plan.dayMinutes] for its weekday. It is done once a session of
 /// any drill but a warm-up was for that plan day (played ahead, or on the day):
 /// one drill is the day's work, so a day played on the old lists stays done.
@@ -195,27 +198,40 @@ List<TodayItem> todayPlan(
   String today, {
   Map<String, int> owed = const {},
 }) {
-  final pool = [
+  final live = [
     for (final d in plan.drills)
       if (!d.off && !d.warmup) d,
   ];
+  final fixed = {for (final d in live) ?d.weeklyDay: d};
+  final pool = [
+    for (final d in live)
+      if (d.weeklyDay == null) d,
+  ];
   final passed = {
-    for (final d in pool) d.id: gateStatus(d, sessions, plan.passStreak).passed,
+    for (final d in live) d.id: gateStatus(d, sessions, plan.passStreak).passed,
   };
   final open = [
     for (final d in pool)
       if (!passed[d.id]!) d,
   ];
   final turns = open.isEmpty ? pool : open;
-  if (turns.isEmpty) return [];
-  final n = turns.length;
-  final days = math.max(0, dayNumber(today) - dayNumber(plan.startDate));
-  final lap = n % 7 == 0 ? days ~/ n : 0;
-  final d = turns[(days + lap) % n];
+  final Drill d;
+  final int minutes;
+  if (fixed[weekday0(today)] case final w?) {
+    (d, minutes) = (w, w.weeklyMinutes);
+  } else if (turns.isNotEmpty) {
+    final n = turns.length;
+    final r = rotationIndex(plan.startDate, today, fixed.keys.toSet());
+    final lap = n % (7 - fixed.length) == 0 ? r ~/ n : 0;
+    d = turns[(r + lap) % n];
+    minutes = plan.minutesOn(today) ?? d.minutes;
+  } else {
+    return [];
+  }
   return [
     TodayItem(
       d,
-      plan.minutesOn(today) ?? d.minutes,
+      minutes,
       focus: !passed[d.id]!,
       maintenance: passed[d.id]!,
       done:
@@ -226,6 +242,20 @@ List<TodayItem> todayPlan(
       owed: owed[today] ?? 0,
     ),
   ];
+}
+
+/// The weekday of [iso], 0 = Monday (coach/today.py's date.weekday()).
+int weekday0(String iso) => (dayNumber(iso) + 3) % 7;
+
+/// How many rotation days (weekdays not in [fixed]) lie from [start] to [day]
+/// (coach/today.py rotation_index).
+int rotationIndex(String start, String day, Set<int> fixed) {
+  final days = math.max(0, dayNumber(day) - dayNumber(start));
+  var rest = 0;
+  for (var k = 0; k < days % 7; k++) {
+    if (!fixed.contains((dayNumber(start) + k + 3) % 7)) rest++;
+  }
+  return days ~/ 7 * (7 - fixed.length) + rest;
 }
 
 /// How many days after today the plan can be played ahead (coach/today.py

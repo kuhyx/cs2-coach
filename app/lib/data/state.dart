@@ -70,6 +70,9 @@ class Drill {
     required this.score,
     this.off = false,
     this.warmup = false,
+    this.weeklyDay,
+    this.weeklyMinutes = 0,
+    this.leadIn = '',
   });
 
   /// Reads one drill.
@@ -82,6 +85,11 @@ class Drill {
     daily: j['daily'] == true,
     off: j['off'] != null && j['off'] != false,
     warmup: j['warmup'] == true,
+    weeklyDay: j['weekly'] is Map<String, dynamic>
+        ? int0(obj(j['weekly'])['weekday'])
+        : null,
+    weeklyMinutes: int0(obj(j['weekly'])['minutes']),
+    leadIn: str(j['lead_in']),
     gate: str(j['gate']),
     metric: str(j['metric']),
     target: num0(j['target']),
@@ -112,6 +120,15 @@ class Drill {
 
   /// A short daily lead-in (flow before strafe), never the focus drill.
   final bool warmup;
+
+  /// Its own day every week (0 = Monday), null when it takes turns.
+  final int? weeklyDay;
+
+  /// Its minutes on [weeklyDay].
+  final int weeklyMinutes;
+
+  /// The drill played as its first part (flow before strafe), '' for none.
+  final String leadIn;
 
   /// The gate to pass, in words.
   final String gate;

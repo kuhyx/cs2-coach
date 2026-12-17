@@ -59,6 +59,8 @@ class TodayScreen extends StatelessWidget {
         subtitle: Text(
           [
             if (it.owed > 0) 'Lock: ${it.owed}′ more today',
+            if (st.plan.drill(d.leadIn) case final lead?)
+              'Starts with ${lead.name} ${lead.minutes}′',
             if (it.focus) 'Focus: ${d.gate}',
             if (it.maintenance) 'Passed: keep it sharp',
             d.how,
