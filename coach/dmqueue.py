@@ -15,7 +15,7 @@ clicks the moment the menu shows each step:
 
 Points are fractions of the CS2 window, measured on his 3840x2160 (Panorama scales with the
 height, so any 16:9 size has them at the same place). Another aspect ratio: not tried, the app
-says to queue by hand (coach.dmdrill.QUEUE). The state goes to data/dmqueue.json for the
+says to queue by hand (coach.dmhint.QUEUE). The state goes to data/dmqueue.json for the
 app's and the lock's hint.
 """
 from __future__ import annotations

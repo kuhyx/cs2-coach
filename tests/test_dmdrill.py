@@ -108,6 +108,14 @@ class JudgeTest(unittest.TestCase):
         self.assertEqual(r["lost"], {"weapon_knife": 1, "moving first shot": 3})  # the knife kill is lost once
         self.assertIn("lost 4 to: knife 1, moving first shot 3", dm.report(r))
         self.assertEqual(r["checks"][2]["what"], "first shots on the move (%)")  # still the rule's gate
+        self.assertNotIn("recent", r)  # 4 first shots: too few for the live warning
+
+    def test_tap_keeps_the_last_first_shots_for_the_live_warning(self) -> None:
+        shots = [(i, "still") for i in range(10)] + [(10 + i, "moving" if i < 6 else "counter" if i < 8 else "still") for i in range(20)]
+        r = self.judge(None, [s(0, 0)], [], shots=shots)["rules"]
+        self.assertEqual(r["recent"], {"n": 20, "moving_pct": 30.0, "counter_pct": 10.0})
+        r = self.judge({"guns": ["weapon_ak47"], "rule": "hs"}, [s(0, 0)], [], shots=shots)["rules"]
+        self.assertNotIn("recent", r)  # under "hs" no moving warning
 
     def test_hs_rule_counts_headshot_kills_and_nothing_measured_is_unjudged(self) -> None:
         setup = {"guns": ["weapon_m4a1_silencer"], "rule": "hs"}

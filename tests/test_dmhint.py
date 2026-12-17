@@ -1,4 +1,4 @@
-"""coach.dmdrill.hint, the live hint and the 'no_queue' end: DM waits in the menu for him to queue."""
+"""coach.dmhint.hint, the live hint and the 'no_queue' end: DM waits in the menu for him to queue."""
 from __future__ import annotations
 
 import json
@@ -7,35 +7,58 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from coach import dmdrill, history
+from coach import dmhint, history
 
 
 class HintTest(unittest.TestCase):
     def test_queue_then_the_offer(self) -> None:
         a = {"drill": "dm", "started": 100.0}
         menu = {"seen_map": False, "cs2": True}
-        self.assertEqual(dmdrill.hint(a, menu, now=101.0), dmdrill.QUEUE)
-        self.assertEqual(dmdrill.hint(a, menu, now=100.0 + dmdrill.NO_QUEUE_S), dmdrill.NO_QUEUE)
-        self.assertIn("PLAY > Deathmatch", dmdrill.QUEUE)
+        self.assertEqual(dmhint.hint(a, menu, now=101.0), dmhint.QUEUE)
+        self.assertEqual(dmhint.hint(a, menu, now=100.0 + dmhint.NO_QUEUE_S), dmhint.NO_QUEUE)
+        self.assertIn("PLAY > Deathmatch", dmhint.QUEUE)
 
     def test_none_in_a_game_or_for_other_drills(self) -> None:
-        self.assertIsNone(dmdrill.hint({"drill": "dm", "started": 0.0}, {"seen_map": True}, now=5.0))
-        self.assertIsNone(dmdrill.hint({"drill": "xhair", "started": 0.0}, {"seen_map": False}, now=5.0))
+        self.assertIsNone(dmhint.hint({"drill": "dm", "started": 0.0}, {"seen_map": True}, now=5.0))
+        self.assertIsNone(dmhint.hint({"drill": "xhair", "started": 0.0}, {"seen_map": False}, now=5.0))
 
     def test_now_defaults_to_the_clock(self) -> None:
-        with mock.patch.object(dmdrill.time, "time", return_value=1000.0):
-            self.assertEqual(dmdrill.hint({"drill": "dm", "started": 0.0}, {}), dmdrill.NO_QUEUE)
+        with mock.patch.object(dmhint.time, "time", return_value=1000.0):
+            self.assertEqual(dmhint.hint({"drill": "dm", "started": 0.0}, {}), dmhint.NO_QUEUE)
 
 
 class WarningTest(unittest.TestCase):
     def test_on_the_map_the_rule_he_breaks(self) -> None:
         a, ev = {"drill": "dm", "started": 0.0}, {"seen_map": True}
-        self.assertIsNone(dmdrill.hint(a, ev))
+        self.assertIsNone(dmhint.hint(a, ev))
         rules = {"lost": {"weapon_knife": 2, "weapon_deagle": 1, "not headshots": 4},
                  "checks": [{"what": "bursts past 5 bullets (%)", "ok": False}, {"what": "your guns (% of kills)", "ok": False}]}
-        self.assertEqual(dmdrill.hint(a, ev | {"rules": rules}),
+        self.assertEqual(dmhint.hint(a, ev | {"rules": rules}),
                          "Not your gun (knife, deagle): 3 kills not counted · Spray past 5 bullets: tap or burst")
-        self.assertIsNone(dmdrill.warning({"lost": {"not headshots": 4, dmdrill.MOVING: 3}, "checks": [{"what": "bursts past 5 bullets (%)", "ok": None}]}))
+        self.assertIsNone(dmhint.warning({"lost": {"not headshots": 4, dmhint.MOVING: 3}, "checks": [{"what": "bursts past 5 bullets (%)", "ok": None}]}))
+
+
+class MovingTest(unittest.TestCase):
+    """His last 20 first shots: over 15 % on the move warns, over 25 % with his counter share."""
+
+    def test_recent_needs_twenty_first_shots(self) -> None:
+        self.assertIsNone(dmhint.recent([(float(i), "moving") for i in range(19)]))
+        shots = [(0.0, "still")] * 5 + [(1.0, "moving")] * 6 + [(2.0, "counter")] * 3 + [(3.0, "release")] * 11
+        self.assertEqual(dmhint.recent(shots), {"n": 20, "moving_pct": 30.0, "counter_pct": 15.0})
+
+    def test_warning_by_share(self) -> None:
+        def warn(mv: float, ctr: float = 10.0) -> str | None:
+            return dmhint.warning({"recent": {"n": 20, "moving_pct": mv, "counter_pct": ctr}})
+        self.assertIsNone(warn(15.0))
+        self.assertEqual(warn(20.0), "Moving first shots 20 %: tap the opposite key, then click")
+        self.assertEqual(warn(25.0), "Moving first shots 25 %: tap the opposite key, then click")
+        self.assertEqual(warn(30.0, 5.0), "Moving first shots 30 %: tap the opposite key, then click (counter-strafed 5 %)")
+        self.assertIsNone(dmhint.warning({"recent": None}))
+
+    def test_after_the_other_warnings_on_the_map(self) -> None:
+        rules = {"lost": {"weapon_knife": 1}, "recent": {"n": 20, "moving_pct": 20.0, "counter_pct": 50.0}}
+        self.assertEqual(dmhint.hint({"drill": "dm", "started": 0.0}, {"seen_map": True, "rules": rules}),
+                         "Not your gun (knife): 1 kills not counted · Moving first shots 20 %: tap the opposite key, then click")
 
 
 class LiveTest(unittest.TestCase):
@@ -44,8 +67,8 @@ class LiveTest(unittest.TestCase):
         a = {"drill": "dm", "started": 0.0, "stage": "run"}
         with mock.patch.object(P, "_load_active", return_value=a), \
                 mock.patch.object(P, "evidence", return_value={"seen_map": False}), \
-                mock.patch.object(dmdrill.time, "time", return_value=10.0):
-            self.assertEqual(P.live()["hint"], dmdrill.QUEUE)
+                mock.patch.object(dmhint.time, "time", return_value=10.0):
+            self.assertEqual(P.live()["hint"], dmhint.QUEUE)
 
 
 class NoQueueTest(unittest.TestCase):

@@ -6,7 +6,7 @@ from unittest import mock
 
 import pytest
 
-from coach import dmdrill, dmqueue, launch
+from coach import dmhint, dmqueue, launch
 
 SPAWN = dmqueue._spawn  # the real one (conftest stubs it per test)
 
@@ -129,10 +129,10 @@ def test_state_belongs_to_the_session_launched_just_before() -> None:
 
 def test_hint_follows_the_queue() -> None:
     a, menu = {"drill": "dm", "started": 100.0}, {"seen_map": False}
-    for st, want in (("trying", dmdrill.QUEUEING), ("queued", dmdrill.SEARCHING), ("timeout", dmdrill.QUEUE)):
+    for st, want in (("trying", dmhint.QUEUEING), ("queued", dmhint.SEARCHING), ("timeout", dmhint.QUEUE)):
         dmqueue._save(st, 99.0)
-        assert dmdrill.hint(a, menu, now=101.0) == want
-    assert dmdrill.hint(a, menu, now=100.0 + dmdrill.NO_QUEUE_S) == dmdrill.NO_QUEUE
+        assert dmhint.hint(a, menu, now=101.0) == want
+    assert dmhint.hint(a, menu, now=100.0 + dmhint.NO_QUEUE_S) == dmhint.NO_QUEUE
 
 
 def test_launch_queues_only_valve_deathmatch(monkeypatch) -> None:

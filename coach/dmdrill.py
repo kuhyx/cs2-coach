@@ -30,6 +30,8 @@ under "hs", only kills opened from a stop under "tap", per 10 minutes in DM), an
 whether he kept it. coach.history keeps it per session, coach.review reports it.
 
     python -m coach.dmdrill          # write data/dm/dm.json
+
+The live hint and warning (the lock's strip) are in coach.dmhint.
 """
 from __future__ import annotations
 
@@ -41,7 +43,8 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from coach import dmqueue, paths, setups
+from coach import paths, setups
+from coach.dmhint import MOVING, hint, recent  # noqa: F401  (hint: practice.live)
 from coach.inputs import analyze_log_window
 from coach.paths import ROOT
 from coach.peekreplay import classname
@@ -63,7 +66,6 @@ MOVING_MAX = TARGETS["moving_first_shots_pct"][0]   # % first shots on the move
 HS_MIN = TARGETS["hs_pct"][0]                        # % headshot kills
 SPRAY_MAX = 10.0              # % of his bursts that may run long
 GUNS_MIN = 80.0               # % of his kills with his guns
-MOVING = "moving first shot"  # rules["lost"]: tap kills opened on the move
 LOCAL_LEAD_S = 60             # a local game's log starts at its map load, before GSI says DM
 STAMP = re.compile(r"^(\d{4}_\d{2}_\d{2}_\d{6})(?:_\d+)?\.log$")
 
@@ -252,6 +254,8 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
         rules["lost"]["not headshots"] = body
     if d["rule"] == "tap" and (moving := sum(mv for *_, mv in own)):
         rules["lost"][MOVING] = moving
+    if d["rule"] == "tap" and (last := recent(shots)):  # the live warning's window (coach.dmhint)
+        rules["recent"] = last
     return {"score": score, "ask_score": False, "rules": rules}
 
 
@@ -275,38 +279,6 @@ def report(rules: dict) -> str:
 def main() -> None:
     for f in write():
         print(f)
-
-
-QUEUE = "Queue now in CS2: PLAY > Deathmatch"
-QUEUEING = "Queueing Deathmatch for you"
-SEARCHING = "Searching for a Deathmatch: CS2 joins by itself"
-NO_QUEUE_S = 180  # still in the menu: offer a drill that opens on a map
-NO_QUEUE = "No DM yet: queue, or abort and start Strafe"
-
-
-def hint(a: dict, ev: dict, now: float | None = None) -> str | None:
-    """What he has to do now (the lock's strip and the app show it), None: nothing. DM starts
-    CS2 in the menu and he queues himself; with nothing saying so he took the menu for a map
-    that failed to load (kuhy, 2026-12-17: "clicked start but it failed to load the map")."""
-    if a.get("drill") != "dm":
-        return None
-    if not ev.get("seen_map"):
-        if (now or time.time()) - a["started"] >= NO_QUEUE_S:
-            return NO_QUEUE
-        return {"trying": QUEUEING, "queued": SEARCHING}.get(dmqueue.state(a["started"]) or "", QUEUE)
-    return warning(ev.get("rules") or {})
-
-
-def warning(rules: dict) -> str | None:
-    """In DM: the rule he is breaking right now (pick 1797510961-4: 80 % of kills must be with
-    his guns and he only found out afterwards). Off-list gun kills, then sprays past the burst."""
-    say = []
-    if lost := {g: k for g, k in (rules.get("lost") or {}).items() if g not in ("not headshots", MOVING)}:
-        guns = ", ".join(g.removeprefix("weapon_") for g in lost)
-        say.append(f"Not your gun ({guns}): {sum(lost.values())} kills not counted")
-    if any(c.get("ok") is False and c.get("what", "").startswith("bursts") for c in rules.get("checks") or []):
-        say.append("Spray past 5 bullets: tap or burst")
-    return " · ".join(say) or None
 
 
 if __name__ == "__main__":
