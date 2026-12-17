@@ -136,9 +136,11 @@ class LocalGamesTest(unittest.TestCase):
             (d / f"{self.stamp(t0 - 3600)}.log").write_text("")      # an earlier drill
             (d / "notes.log").write_text("")                          # not CS2's name
             self.assertEqual(dm.local_games([(t0, t0 + 600)], d), 0)
-            (d / f"{self.stamp(t0 - 30)}.log").write_text("")        # loaded just before GSI said DM
+            (d / f"{self.stamp(t0 - 30)}.log").write_text('L x: Started:  "de_dust2"\n')  # loaded just before GSI said DM
             (d / f"{self.stamp(t0 - 30)}_001.log").write_text("")    # the same game's next file
-            (d / f"{self.stamp(t0 + 300)}_001.log").write_text("")   # a second one mid-session
+            (d / f"{self.stamp(t0 + 300)}_001.log").write_text('Started:  "de_inferno"')  # a second one mid-session
+            (d / f"{self.stamp(t0 + 200)}.log").write_text('Started:  "<empty>"')  # CS2's own menu map at launch
+            (d / f"{self.stamp(t0 + 250)}_002.log").mkdir()  # unreadable
             self.assertEqual(dm.local_games([(t0, t0 + 600)], d), 2)
             with mock.patch.object(dm, "analyze_log_window", return_value=None):
                 out = dm.judge(A, [s(0, 0), s(1, 5)], [], [], [(t0, t0 + 600)], 600.0, d, d)
@@ -152,7 +154,7 @@ def test_logs_folder_from_the_steam_library(tmp_path: Path, monkeypatch: pytest.
     logs = tmp_path / "game" / "csgo" / "logs"
     logs.mkdir(parents=True)
     t = time.time()
-    (logs / f"{time.strftime('%Y_%m_%d_%H%M%S', time.localtime(t))}.log").write_text("")
+    (logs / f"{time.strftime('%Y_%m_%d_%H%M%S', time.localtime(t))}.log").write_text('Started:  "de_dust2"')
     monkeypatch.setattr(dm.paths, "cs2_dir", lambda: tmp_path)
     assert dm.local_games([(t - 10, t + 10)]) == 1
     monkeypatch.setattr(dm.paths, "cs2_dir", lambda: None)

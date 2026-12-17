@@ -188,9 +188,19 @@ def local_games(wins: list[tuple[float, float]], logs_dir: Path | None = None) -
         return 0
     starts = set()
     for f in logs_dir.glob("*.log"):
-        if m := STAMP.match(f.name):
+        if (m := STAMP.match(f.name)) and _hosted_map(f):
             starts.add(time.mktime(time.strptime(m.group(1), "%Y_%m_%d_%H%M%S")))
     return sum(any(lo - LOCAL_LEAD_S <= t <= hi for lo, hi in wins) for t in starts)
+
+
+def _hosted_map(log: Path) -> bool:
+    """The log hosted a real map. CS2 starts its own '<empty>' map behind the main menu at
+    every launch (12-17: his 34-kill DM lost its score to that), which is no offline game."""
+    try:
+        text = log.read_text(errors="replace")
+    except OSError:
+        return False
+    return bool(m := re.search(r'Started:\s+"([^"]*)"', text)) and m.group(1) not in ("", "<empty>")
 
 
 def _pct(part: float, whole: float) -> float | None:
