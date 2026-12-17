@@ -5,6 +5,7 @@
 // He only comes while you strafe, and a win from standing still is no clean win (1797518682-1:
 // 29.6 % still first shots; still wins in 0.183 and 0.151 s lowered their spots' weight).
 // Near misses (1797518682-2): how far over and how early a moving shot was (StrafeDrill.Miss.cs).
+// The first bullet's place, told at long spots (1797518682-4, StrafeDrill.First.cs).
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using DrillCore;
@@ -45,7 +46,7 @@ public sealed partial class StrafeDrill
         _stillAt = null;
         _walkOff = 0;
         _dmgDealt = _dmgTaken = 0;
-        _firstDmg = null;
+        _firstDmg = _firstGroup = null;
         ResetMiss();
         _startHp = s.Me.Health > 0 ? s.Me.Health : 100;
     }
@@ -141,14 +142,14 @@ public sealed partial class StrafeDrill
         bool? moving = _stop == "moving" ? true : _speed is { } v ? v > s.Limit : null;
         var (away, awayS) = Aways();  // its pauses (StrafeDrill.Away.cs)
         var stood = _stop == "still" || (_stop == "release" && _speed < RestV);  // holding an angle, no strafe
-        var clean = won && _head == true && react < CleanS && !stood;
+        var clean = won && _head == true && react < CleanS && !stood;  // _head: the first hit's, a body-first win keeps its weight
         _d.Row(new Dictionary<string, object?>
         {
             ["spot"] = _tally.Current + 1, ["label"] = s.Label, ["result"] = result, ["won"] = won,
             ["speed"] = _speed is { } sp ? Math.Round(sp, 1) : null, ["limit"] = s.Limit, ["moving"] = moving,
             ["stop"] = _stop, ["speed_stop"] = _speedStop, ["tap_ms"] = _tapMs, ["taps"] = _taps,
             ["over"] = _over, ["early_ms"] = _earlyMs, ["up_ms"] = _upMs,
-            ["react_s"] = react, ["prefire"] = prefire, ["head"] = _head, ["clean"] = clean, ["shown_fast_ms"] = _shownFastMs,
+            ["react_s"] = react, ["prefire"] = prefire, ["head"] = _head, ["first_hit"] = FirstHit, ["long"] = s.Dist >= LongDist, ["clean"] = clean, ["shown_fast_ms"] = _shownFastMs,
             ["dmg_taken"] = _dmgTaken, ["dmg_dealt"] = _dmgDealt, ["first_hit_dmg"] = _firstDmg,
             ["saw"] = _seenAt != null, ["bot_hp_end"] = bot?.PlayerPawn.Value?.Health,
             ["bot_react_s"] = Math.Round(_tally.React(s), 3), ["weight"] = Math.Round(_tally.Weight(_tally.Current), 2),
@@ -158,8 +159,8 @@ public sealed partial class StrafeDrill
         var bad = result is "lost" or "moving" or "parked" || result.StartsWith("timeout");
         _tally.Record(new Outcome(moving, _stop == "counter" && moving == false, result == "parked", won, bad,
             clean, bad && s.ClosePistol, _stop == "release" && moving == false));
-        _d.Trace($"rep end: {result}, speed {_speed}, stop {_stop}, over {_over}, early {_earlyMs} ms, up {_upMs} ms, dmg {_dmgDealt}/{_dmgTaken}");
-        _d.Flash(Title(result) + " · " + Shot(moving), PauseS);
+        _d.Trace($"rep end: {result}, speed {_speed}, stop {_stop}, over {_over}, early {_earlyMs} ms, up {_upMs} ms, first hit {FirstHit}, dmg {_dmgDealt}/{_dmgTaken}");
+        _d.Flash(Title(result) + " · " + Shot(moving) + FirstText(s, won), PauseS);
         Server.ExecuteCommand("bot_stop 1");
         if (_d.TimeUp() || _tally.Done(session.Laps))
         {

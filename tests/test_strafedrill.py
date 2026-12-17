@@ -1,6 +1,7 @@
 """coach.strafedrill: counter-strafe spots from lost duels, the session part, and the plugin's rows scored."""
 from __future__ import annotations
 
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -133,17 +134,38 @@ class ScoreTest(unittest.TestCase):
 
     def test_selftest_fails_a_bot_shown_to_a_still_player_or_a_still_clean_win(self) -> None:
         ok = {"result": "won", "speed": 0, "moving": False, "stop": "release", "taps": 2, "dmg_dealt": 100, "bot_hp_end": 0,
-              "clean": False, "shown_fast_ms": 300, "over": None, "up_ms": 180, "away": ["idle", "scoreboard"], "away_s": 4.6}
+              "clean": False, "shown_fast_ms": 300, "over": None, "up_ms": 180, "away": ["idle", "scoreboard"], "away_s": 4.6,
+              "long": True, "first_hit": "chest"}
         names = lambda rs: [n for n, good in sd.test_checks(rs) if not good]
         self.assertEqual(names([ok]), [])
         self.assertEqual(names([ok | {"shown_fast_ms": 900}]), ["the bot came only while he strafed (above the limit in the last 0.3 s)"])
         for stood in ({"stop": "still", "speed": 40.0}, {}):  # a still win, a release at 0 u/s
-            self.assertEqual(names([ok | stood | {"clean": True}]), ["clean wins were told, never from standing still"])
-        self.assertEqual(names([ok | {"speed": 20.0, "clean": True}]), [])
+            self.assertEqual(names([ok | stood | {"clean": True, "first_hit": "head"}]), ["clean wins were told, never from standing still"])
+        self.assertEqual(names([ok | {"speed": 20.0, "clean": True, "first_hit": "head"}]), [])
+
+    def test_selftest_needs_a_long_first_bullet_and_clean_only_from_the_head(self) -> None:
+        ok = {"result": "won", "speed": 20.0, "moving": False, "stop": "counter", "taps": 2, "dmg_dealt": 100, "bot_hp_end": 0,
+              "clean": False, "shown_fast_ms": 30, "over": None, "up_ms": None, "away": ["idle", "scoreboard"], "away_s": 4.6,
+              "long": True, "first_hit": "chest"}
+        first = "the first bullet's place was logged at a long spot, and a clean win only with a head first hit"
+        names = lambda rs: [n for n, good in sd.test_checks(rs) if not good]
+        self.assertEqual(names([ok, ok | {"long": False, "first_hit": "head", "clean": True}]), [])
+        self.assertEqual(names([ok | {"long": False}]), [first])  # only mid range hits
+        self.assertEqual(names([ok | {"first_hit": None}]), [first])  # no hit at the long spot
+        self.assertEqual(names([ok | {"clean": True}]), [first])  # a body-first win made clean
+
+    def test_stage_adds_the_nearest_long_spot(self) -> None:
+        def at(dist: int, gun: str = "weapon_ak47") -> dict:
+            return {"label": f"{dist}", "dist": dist, "me": {"weapon": gun}}
+        every = [at(980), at(871, "weapon_p250"), at(264), at(161), at(916, "weapon_m4a1_silencer"), at(850)]
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(sd, "test_spots", return_value=every):
+            opts = sd.test_stage(Path(tmp), 2)
+            staged = json.loads(sd.spot_file(sd.TEST_MAP, opts["folder"]).read_text())
+        self.assertEqual([s["dist"] for s in staged], [161, 264, 850])  # a rifle first, then the nearest
 
     def test_selftest_needs_both_pauses_on_a_played_rep(self) -> None:
         ok = {"result": "won", "speed": 0, "moving": False, "stop": "release", "taps": 2, "dmg_dealt": 100, "bot_hp_end": 0,
-              "clean": False, "shown_fast_ms": 300, "over": None, "up_ms": 120}
+              "clean": False, "shown_fast_ms": 300, "over": None, "up_ms": 120, "long": True, "first_hit": "head"}
         away = "away paused the rep, not a row: no input for 3 s, then the scoreboard (the first rep's row tells both)"
         names = lambda rs: [n for n, good in sd.test_checks(rs) if not good]
         both = ok | {"away": ["idle", "scoreboard"], "away_s": 5.0}
@@ -157,7 +179,7 @@ class ScoreTest(unittest.TestCase):
     def test_selftest_fails_a_moving_shot_or_release_without_its_near_miss(self) -> None:
         ok = {"result": "won", "speed": 20.0, "moving": False, "stop": "release", "taps": 2, "dmg_dealt": 100,
               "bot_hp_end": 0, "clean": False, "shown_fast_ms": 30, "over": None, "early_ms": None, "up_ms": 180,
-              "away": ["scoreboard", "idle"], "away_s": 3.1}
+              "away": ["scoreboard", "idle"], "away_s": 3.1, "long": True, "first_hit": "stomach"}
         moved = ok | {"result": "moving", "won": False, "speed": 88.6, "limit": 73.1, "moving": True, "stop": "moving",
                       "over": 15.5, "early_ms": 15, "up_ms": None}
         soon = moved | {"speed": 60.0, "limit": 81.6, "over": None, "early_ms": 20}  # close pistol, under the limit

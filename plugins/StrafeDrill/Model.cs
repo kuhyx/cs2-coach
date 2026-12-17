@@ -36,7 +36,7 @@ public sealed class Session : DrillSession
 }
 
 /// <summary>How a rep went, for the tally. Bad: a timeout, loss, moving or parked rep.
-/// Clean: a head win under 0.5 s, not from standing still (still, or a release at 0 u/s). Again: the same spot once more (a close pistol fail).
+/// Clean: a win under 0.5 s whose first hit was on the head, not from standing still (still, or a release at 0 u/s). Again: the same spot once more (a close pistol fail).
 /// Release: stopped by letting go of the key, not moving at the shot (the gate: at most 20 %).</summary>
 public readonly record struct Outcome(bool? Moving, bool Counter, bool Parked, bool Won, bool Bad, bool Clean, bool Again,
     bool Release = false);

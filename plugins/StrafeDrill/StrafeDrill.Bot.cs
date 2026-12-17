@@ -25,7 +25,7 @@ public sealed partial class StrafeDrill
     void Show(CCSPlayerController bot, Spot s)
     {
         Game.Freeze(bot, false);
-        Game.Equip(bot, s.Killer);
+        Arm(bot, s);  // the killer's gun (self-test, a long spot: his knife, StrafeDrill.First.cs)
         _walkOff = s.Walk * 0.3f * (float)_rng.NextDouble();
         if (s.Walk > 0) Game.Move(bot, Path16.At(s.KillerFrames, _walkOff));
         else Game.Place(bot, s.Killer);

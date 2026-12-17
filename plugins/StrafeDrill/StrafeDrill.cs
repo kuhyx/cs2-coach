@@ -222,6 +222,7 @@ public sealed partial class StrafeDrill : BasePlugin
         {
             _firstHitAt ??= Server.CurrentTime;
             _head ??= e.Hitgroup == HitgroupHead;
+            _firstGroup ??= e.Hitgroup;  // its place: StrafeDrill.First.cs
             _firstDmg ??= e.DmgHealth;
             _dmgDealt += e.DmgHealth;
             if (_phase == Phase.Live) Engage("got hit");

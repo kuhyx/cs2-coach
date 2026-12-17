@@ -23,7 +23,10 @@ Plugin rows in csgo/strafedrill/results.jsonl:
      (null: not slowing; a close pistol shot too soon after moving: short of the 60 ms), "up_ms":
      ms from letting go of the key of his way to the first shot|null (near misses, review
      1797518682-2: fails at 75, 83.6 and 88.6 against 73.1 only said MOVING), "react_s": float|null,
-     "prefire", "head", "clean": a head win under 0.5 s not from standing still (still, or a
+     "prefire", "head": his first hit was on the head, "first_hit": where it landed (head, neck,
+     chest, stomach, arm, leg, body)|null, "long": the spot is LONG units or more (the HUD then says
+     "first bullet: CHEST"; review 1797518682-4: at 884+ units 9 of 19 wins began with a body hit),
+     "clean": a win under 0.5 s with a head first hit, not from standing still (still, or a
      release at 0 u/s; only a clean win lowers the spot's weight), "shown_fast_ms": ms from his
      last speed above the limit to the bot coming in (at most 300: he only comes while kuhy
      strafes, review 1797518682-1)|null, "dmg_taken", "dmg_dealt", "first_hit_dmg", "saw", "bot_hp_end",
@@ -66,6 +69,7 @@ OUT = ROOT / "data" / "strafe"
 CLIENT_CFG = "cs2coach_strafe"
 WALK_S = 4.0         # the killer's path in, at most this long before contact
 MIN_REPS = 10        # reps with a shot before moving_pct counts (unless the session ended)
+LONG = 850           # a spot this far (units) or more is long: the plugin's LongDist
 
 
 def limit(weapon: str) -> float:
@@ -180,10 +184,14 @@ def test_stage(tmp: Path, n: int) -> dict:
     """`n` near spots of TEST_MAP with a rifle into tmp/strafe/; two laps, then the session
     completes. Two, as one spot can give no shot: at Long Doors the two bots never fire across
     the doors (a timeout every run), and at the next spot the bot playing me may die before he
-    fires (bot e2e 5/9 on 2026-12-15). A second lap gives that spot a second try."""
-    ss = sorted(test_spots(spot_file(TEST_MAP), spots), key=lambda s: (s["me"]["weapon"] not in RIFLES, s["dist"]))[:n]
+    fires (bot e2e 5/9 on 2026-12-15). A second lap gives that spot a second try. Plus the
+    nearest long spot (LONG units or more, a rifle first): where its first bullet landed."""
+    rank = lambda s: (s["me"]["weapon"] not in RIFLES, s["dist"])
+    every = sorted(test_spots(spot_file(TEST_MAP), spots), key=rank)
+    near = every[:n]
+    far = [] if any(s["dist"] >= LONG for s in near) else [s for s in every if s["dist"] >= LONG][:1]
     (tmp / "strafe").mkdir(exist_ok=True)
-    spot_file(TEST_MAP, tmp / "strafe").write_text(json.dumps(ss))
+    spot_file(TEST_MAP, tmp / "strafe").write_text(json.dumps(near + far))
     return {"folder": tmp / "strafe", "laps": 2}
 
 
@@ -204,6 +212,9 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
              and all(r.get("up_ms") is not None for r in reps if r.get("stop") == "release")),
             ("away paused the rep, not a row: no input for 3 s, then the scoreboard (the first rep's row tells both)",
              bool(reps) and {"idle", "scoreboard"} <= set(reps[0].get("away") or []) and (reps[0].get("away_s") or 0) > 0),
+            ("the first bullet's place was logged at a long spot, and a clean win only with a head first hit",
+             any(r.get("long") and r.get("first_hit") for r in reps)
+             and all(r.get("first_hit") == "head" for r in reps if r.get("clean"))),
             ("damage and the bot's health were logged", any("dmg_dealt" in r and "bot_hp_end" in r for r in reps))]
 
 
