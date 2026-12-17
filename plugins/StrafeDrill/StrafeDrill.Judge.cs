@@ -30,7 +30,7 @@ public sealed partial class StrafeDrill
     float? _fastAt, _tapAt;  // last above the limit; last press of the other key while that fast
     int _taps;
     double? _tapMs, _shownFastMs;  // ...; when he came, ms since you were above the limit
-    float _stillS;
+    float? _stillAt;  // first due while he stood still
     int _dmgDealt, _dmgTaken, _startHp = 100;
     int? _firstDmg;
 
@@ -42,7 +42,8 @@ public sealed partial class StrafeDrill
         _side = _taps = 0;
         _fastAt = _tapAt = _testStopAt = null;
         _tapMs = _shownFastMs = null;
-        _stillS = _walkOff = 0;
+        _stillAt = null;
+        _walkOff = 0;
         _dmgDealt = _dmgTaken = 0;
         _firstDmg = null;
         ResetMiss();
@@ -88,12 +89,15 @@ public sealed partial class StrafeDrill
         Show(bot, s);
     }
 
-    /// <summary>He was due but stands still: the bot waits 0.2 s more; parked over ParkS, the rep fails.</summary>
-    void Parked(float dt, float now)
+    /// <summary>He was due but stands still: the bot waits 0.2 s more; parked ParkS after he was
+    /// first due, the rep fails. It counted only the ticks it ran, one every 0.2 s, so parked took
+    /// 19 s and the rep timed out first. With no input at all since he is away, not parked
+    /// (StrafeDrill.Away.cs).</summary>
+    void Parked(float now)
     {
         _appearAt = now + 0.2f;
-        if (_stillS == 0) _d.Flash("Keep strafing", 1f);
-        if ((_stillS += dt) > ParkS) EndRep("parked");
+        if (_stillAt == null) _d.Flash("Keep strafing", 1f);
+        if (now - (_stillAt ??= now) > ParkS && _inputAt >= _stillAt) EndRep("parked");
     }
 
     /// <summary>Moving: above the limit at the shot; still: not above it in the last HistS;
@@ -135,6 +139,7 @@ public sealed partial class StrafeDrill
         var won = result == "won";
         _head ??= won ? headshot : null;
         bool? moving = _stop == "moving" ? true : _speed is { } v ? v > s.Limit : null;
+        var (away, awayS) = Aways();  // its pauses (StrafeDrill.Away.cs)
         var stood = _stop == "still" || (_stop == "release" && _speed < RestV);  // holding an angle, no strafe
         var clean = won && _head == true && react < CleanS && !stood;
         _d.Row(new Dictionary<string, object?>
@@ -148,6 +153,7 @@ public sealed partial class StrafeDrill
             ["saw"] = _seenAt != null, ["bot_hp_end"] = bot?.PlayerPawn.Value?.Health,
             ["bot_react_s"] = Math.Round(_tally.React(s), 3), ["weight"] = Math.Round(_tally.Weight(_tally.Current), 2),
             ["dist"] = s.Dist, ["weapon"] = s.Me.Weapon, ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2),
+            ["away"] = away, ["away_s"] = awayS,
         });
         var bad = result is "lost" or "moving" or "parked" || result.StartsWith("timeout");
         _tally.Record(new Outcome(moving, _stop == "counter" && moving == false, result == "parked", won, bad,

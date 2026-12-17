@@ -9,6 +9,7 @@
 // or at once (failed) when you fire any shot on the move, kill or no kill.
 // StrafeDrill.Judge.cs (kuhy's picks 1797508443-0..6): how you stopped (counter, release, still),
 // he only comes while you strafe ('parked' fails), random spot order by weight (weak spots more),
+// away (no input 3 s or the scoreboard before he shows) pauses the rep and the clock (StrafeDrill.Away.cs),
 // a prefire under 0.12 s or a trade is no win, the bot gets faster while you win.
 //
 // One JSON line per rep in csgo/strafedrill/results.jsonl; coach.strafedrill scores it
@@ -37,7 +38,7 @@ public sealed partial class StrafeDrill : BasePlugin
     const float StrafeSpeed = 200f;  // self-test: the bot playing me strafes this fast
     const int HitgroupHead = 1;
 
-    enum Phase { Idle, Wait, Live, Fight, Pause, Done }
+    enum Phase { Idle, Wait, Live, Fight, Pause, Away, Done }
 
     Drill<Session> _d = null!;
     readonly Random _rng = new();
@@ -121,6 +122,7 @@ public sealed partial class StrafeDrill : BasePlugin
         _head = null;
         _missing = _warned = false;
         ResetJudge(me, s);
+        ResetAway(_repStart);
         _d.Started ??= DrillKit.Now();
         _phase = Phase.Wait;
         _d.Flash("Strafe (A-D). He comes in when you move.", 2f);
@@ -136,6 +138,7 @@ public sealed partial class StrafeDrill : BasePlugin
 
     void OnTick()
     {
+        if (_phase == Phase.Away) Paused(Server.CurrentTime);  // StrafeDrill.Away.cs
         if (_phase is not (Phase.Wait or Phase.Live or Phase.Fight) || Current is not { } s) return;
         var now = Server.CurrentTime;
         var dt = now - _lastTick;
@@ -163,13 +166,14 @@ public sealed partial class StrafeDrill : BasePlugin
         if (_phase == Phase.Wait)
         {
             Hide(bot);
-            if (_d.Test) TestStrafe(me, s, now - _repStart);
+            if (_d.Test) TestWait(me, s, now - _repStart);
+            if (Away(me, now)) return;  // no input for 3 s, or the scoreboard: the rep waits
             if (v > s.Limit) _movedS += dt;
             if (_appearAt == null && (_movedS >= MoveNeedS || now - _repStart > WaitS))
                 _appearAt = now + AppearMinS + (float)_rng.NextDouble() * (AppearMaxS - AppearMinS);
             if (_appearAt is not { } at || now < at) return;
             if (LastFast(s.Limit) is { } f) Appear(bot, s, now - f);  // only while you strafe: above the limit in the last 0.3 s
-            else Parked(dt, now);
+            else Parked(now);
             return;
         }
         if (_phase != Phase.Live) return;
@@ -243,6 +247,7 @@ public sealed partial class StrafeDrill : BasePlugin
     {
         if (_phase is Phase.Done or Phase.Idle || _tally == null) return;
         Server.ExecuteCommand("bot_stop 1");
+        if (_phase == Phase.Away) Back(Server.CurrentTime);
         if (skip) _tally.Skip();
         _phase = Phase.Pause;
         Later(0.2f);
@@ -259,6 +264,7 @@ public sealed partial class StrafeDrill : BasePlugin
     {
         if (_tally == null || Current is not { } s) return "StrafeDrill: no lost duels with a trace on this map yet";
         if (_phase == Phase.Done) return $"Session over · {_tally.Footer(0)}";
+        if (_phase == Phase.Away) return _tally.Line(s) + "\n" + AwayHud();
         return _tally.Line(s) + "\n" + _tally.Footer(_d.SecondsLeft());
     }
 }

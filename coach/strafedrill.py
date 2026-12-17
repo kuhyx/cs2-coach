@@ -27,11 +27,16 @@ Plugin rows in csgo/strafedrill/results.jsonl:
      release at 0 u/s; only a clean win lowers the spot's weight), "shown_fast_ms": ms from his
      last speed above the limit to the bot coming in (at most 300: he only comes while kuhy
      strafes, review 1797518682-1)|null, "dmg_taken", "dmg_dealt", "first_hit_dmg", "saw", "bot_hp_end",
-     "bot_react_s", "weight", "dist", "weapon", "secs"}
+     "bot_react_s", "weight", "dist", "weapon", "secs", "away": ["idle"|"scoreboard", ...]|null (the
+     rep's pauses), "away_s": their seconds|null}
     {"t", "session", "map", "event": "complete|timeup", "reps", "spots"}
 result: won, lost, moving (a shot on the move), parked (stood still 1.5 s once the bot was
 due), trade (won with half his HP gone), prefire (first hit under 0.12 s: no win),
 timeout_unseen (the bot never saw him), timeout_alive (it did; nobody died).
+Away (review 1797518682-3: the Esc menu and scoreboard made a 21.9 s unseen timeout): before the
+bot shows, no input for 3 s (no key, his view still) or the scoreboard held pauses the rep and the
+clock; no row and no weight for it. His next input starts the same spot again; with no input at
+all he is away, not parked. The rep's row then has "away" and "away_s".
 
 score() gives counter_pct (the drill metric, kuhy's pick 1797508443-0): of the reps with a
 first shot or parked, the share whose first shot was a counter-strafe (the other key
@@ -197,6 +202,8 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
              any("over" in r and "up_ms" in r for r in reps) and all(
                  r.get("over") is not None for r in reps if r.get("result") == "moving" and _over(r))
              and all(r.get("up_ms") is not None for r in reps if r.get("stop") == "release")),
+            ("away paused the rep, not a row: no input for 3 s, then the scoreboard (the first rep's row tells both)",
+             bool(reps) and {"idle", "scoreboard"} <= set(reps[0].get("away") or []) and (reps[0].get("away_s") or 0) > 0),
             ("damage and the bot's health were logged", any("dmg_dealt" in r and "bot_hp_end" in r for r in reps))]
 
 
