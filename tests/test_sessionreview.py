@@ -131,9 +131,12 @@ def test_review_queue_choices(env: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     r = json.loads(f.read_text())
     assert (r["status"], r["video"], r["review"]["drill_changes"][0]["id"]) == ("done", str(env / "v.mkv"), f"{int(T0)}-0")
     assert r["video_s"] == 600.0 and [m["title"] for m in r["review"]["moments"]] == ["peek"]
+    assert S.decisions()[f"{int(T0)}-0"]["choice"] == "implement"  # he accepts every idea: on the queue
     monkeypatch.setattr(S, "find_video", lambda rec: None)
-    with mock.patch.object(S, "ask", return_value=json.loads(json.dumps(answer))):
-        assert json.loads(S.review(REC | {"started": T0 + 2}).read_text())["review"]["moments"] == []
+    with mock.patch.object(S, "ask", return_value=json.loads(json.dumps(answer))) as ask:
+        again = json.loads(S.review(REC | {"started": T0 + 2}).read_text())["review"]
+    assert again["moments"] == [] and again["drill_changes"] == []  # a repeat of an earlier idea is dropped
+    assert "EARLIER IDEAS" in ask.call_args[0][0] and f'"{int(T0)}-0"' in ask.call_args[0][0]
     (S.REVIEWS / f"{int(T0) + 2}.json").unlink()
     with mock.patch.object(S, "ask", return_value=None):
         assert json.loads(S.review(REC | {"started": T0 + 1}).read_text())["status"] == "failed"

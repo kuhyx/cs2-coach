@@ -37,6 +37,11 @@
 - kuhy picks per drill change in the app: implement, implement with his note, or skip.
 - `data/implement_queue.md` lists the accepted ones. Claude implements them (his note wins)
   and marks each one done there.
+- Since 2026-12-17 every new drill change is accepted at once (`coach/ideas.py`). Each one
+  goes to todoImplementer as a started task on Opus 5.5. The review sees every earlier
+  idea and its fate, so it doesn't repeat or contradict them, and repeats get dropped.
+- A board task names its change id (`[<review>-<n>]`) in the commit message. That marks the
+  change done.
 
 ## One UI (kuhy, 2026-12-17)
 

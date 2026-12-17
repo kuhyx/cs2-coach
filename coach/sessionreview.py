@@ -9,7 +9,8 @@ user unit of its own. The job waits for the video and the server to stop, gather
 (its history line with the plugin's rep rows, the key log's first shots, the demo's numbers,
 frames of the video) and asks Claude headless, read-only (it may read the repo: the plugins'
 rules), for a JSON review: data/reviews/<id>.json. decide() keeps his choice per drill change
-in data/suggestions.json and data/implement_queue.md lists the accepted ones for Claude.
+in data/suggestions.json and data/implement_queue.md lists the accepted ones for Claude. Each new
+change is accepted at once and started on todoImplementer (coach.ideas), never a repeat of an earlier one.
 """
 from __future__ import annotations
 
@@ -19,7 +20,7 @@ import sys
 import time
 from pathlib import Path
 
-from coach import history, inputs, moments, peekserver, recording, serverdrills, video
+from coach import history, ideas, inputs, moments, peekserver, recording, serverdrills, video
 from coach.inputrec import INPUTS
 from coach.paths import ROOT, videos_dir
 
@@ -188,14 +189,19 @@ def review(rec: dict) -> Path:
     bad = video_problem(rec, dur) if mkv else None
     mkv = None if bad else mkv
     shots = frames(mkv, REVIEWS / i) if mkv else []
-    r = ask(prompt(brief(rec, shots) | ({"video_note": bad} if bad else {})))
+    prior = ideas.earlier(load(), _done(), skip=i)  # no repeats of earlier ideas, none against them
+    r = ask(prompt(brief(rec, shots) | ({"video_note": bad} if bad else {})) + ideas.context(prior))
     if r is not None:  # each drill change gets an id his pick refers to
-        r["drill_changes"] = [c | {"id": f"{i}-{n}"} for n, c in
-                              enumerate(c for c in r.get("drill_changes") or [] if isinstance(c, dict))]
+        new = ideas.dedupe([c for c in r.get("drill_changes") or [] if isinstance(c, dict)], prior)
+        r["drill_changes"] = [c | {"id": f"{i}-{n}"} for n, c in enumerate(new)]
         r["moments"] = moments.clean(r.get("moments"), dur) if mkv else []
     head = {"id": i, "drill": rec.get("drill"), "date": rec.get("date"), "started": rec.get("started"),
             "video": str(mkv) if mkv else None, "video_s": dur, "video_note": bad, "demo": str(find_demo(rec) or "") or None, "made": time.time()}
-    return _write(i, head | ({"status": "done", "review": r} if r else {"status": "failed"}))
+    f = _write(i, head | ({"status": "done", "review": r} if r else {"status": "failed"}))
+    for c in (r or {}).get("drill_changes") or []:  # he accepts them all: picked, then on the board
+        decide(c["id"], "implement")
+    ideas.send(i, (r or {}).get("drill_changes") or [])
+    return f
 
 
 def queue(rec: dict | None) -> bool:

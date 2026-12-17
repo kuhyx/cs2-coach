@@ -3,7 +3,8 @@ server. test_practice's abort ran the real peekserver.stop(): the marker existed
 ran, so each commit and push (the hooks run the suite) killed it ("app id invalid" on join).
 Nor can one write to his session history (coach.history.HISTORY) or his reports (coach.review),
 read his Steam token or reach Steam (coach.matchfetch: no token, so nothing to fetch), or click
-his CS2's menu (coach.dmqueue: a DM start would queue him)."""
+his CS2's menu (coach.dmqueue: a DM start would queue him), nor post a task to his
+todoImplementer board (coach.ideas)."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -15,6 +16,7 @@ from coach import (
     launch,
     dmqueue,
     history,
+    ideas,
     matchfetch,
     peekserver,
     recording,
@@ -37,6 +39,8 @@ def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(dmqueue, "STATE", tmp_path / "dmqueue.json")
     # no real review job (systemd-run, claude), no writes to his reviews and choices
     monkeypatch.setattr(sessionreview, "queue", lambda rec: False)
+    monkeypatch.setattr(ideas, "BOARD", "http://127.0.0.1:9")  # never his todoImplementer board
+    monkeypatch.setattr(ideas, "SENT", tmp_path / "ideas_sent.json")
     for k in ("REVIEWS", "DECISIONS", "QUEUE"):
         monkeypatch.setattr(sessionreview, k, tmp_path / "reviews" / k.lower())
     monkeypatch.setattr(recording, "DRILL_DEMOS", tmp_path / "drill_demos")
