@@ -20,9 +20,10 @@ His guns: the ones he kills with and opens fire with in his matches (coach.analy
 kill_weapons and first_shot_weapons; lost duels' guns if a report predates them), at
 most MAX_GUNS, no snipers, shotguns or zeus (a DM rule is about rifles and pistols).
 
-The rule: whichever of his two shooting habits is further off its target in
-coach.report.TARGETS. Moving first shots far above 15 %: "tap" (stop, then tap or burst,
-never more than BURST_MAX bullets). Headshots far under 40 %: "hs" (only headshot kills
+The rule (coach.dmrule): whichever of his two shooting habits is further off its target in
+coach.report.TARGETS, from his matches, and past the tap stage from his DM sessions too.
+Moving first shots far above 15 %: "tap" (stop, then tap or burst, never more than
+BURST_MAX bullets). Headshots far under 40 %: "hs" (only headshot kills
 count, no spray past BURST_MAX). Either way: his own guns.
 
 judge() gives the session's score, kills_10min (kills with his guns, headshot kills only
@@ -41,13 +42,13 @@ from __future__ import annotations
 import bisect
 import json
 import re
-import statistics
 import time
 from collections import Counter
 from pathlib import Path
 
 from coach import history, paths, setups
 from coach.dmhint import MOVING, hint, recent  # noqa: F401  (hint: practice.live)
+from coach.dmrule import HARD_AFTER, MOVING_CHECK, counter_hard, pick, rule  # noqa: F401
 from coach.inputs import analyze_log_window
 from coach.paths import ROOT
 from coach.peekreplay import classname
@@ -70,8 +71,6 @@ HS_MIN = TARGETS["hs_pct"][0]                        # % headshot kills
 SPRAY_MAX = 10.0              # % of his bursts that may run long
 GUNS_MIN = 80.0               # % of his kills with his guns
 COUNTER_MIN = 30.0            # % counter-strafed of his stops from movement (counter, release, moving)
-HARD_AFTER = 3                # DM sessions in a row with moving first shots kept: the counter check counts
-MOVING_CHECK = "first shots on the move (%)"
 LOCAL_LEAD_S = 60             # a local game's log starts at its map load, before GSI says DM
 STAMP = re.compile(r"^(\d{4}_\d{2}_\d{2}_\d{6})(?:_\d+)?\.log$")
 
@@ -95,23 +94,10 @@ def guns(matches: list[dict]) -> list[str]:
     return [w for w, _ in c.most_common(MAX_GUNS)] or [FALLBACK]
 
 
-def _mean(matches: list[dict], key: str) -> float | None:
-    vals = [m[key] for m in matches if isinstance(m.get(key), (int, float))]
-    return round(statistics.fmean(vals), 1) if vals else None
-
-
-def rule(matches: list[dict]) -> tuple[str, dict]:
-    """("tap" | "hs", why): the habit further off its target (a relative gap)."""
-    moving, hs = _mean(matches, "moving_first_shots_pct"), _mean(matches, "hs_pct")
-    t_mv, t_hs = TARGETS["moving_first_shots_pct"][0], TARGETS["hs_pct"][0]
-    gap_tap = round((moving - t_mv) / t_mv, 2) if moving is not None else None
-    gap_hs = round((t_hs - hs) / t_hs, 2) if hs is not None else None
-    pick = "hs" if gap_hs is not None and (gap_tap is None or gap_hs > gap_tap) else "tap"
-    return pick, {"moving_first_shots_pct": moving, "hs_pct": hs, "gap_tap": gap_tap, "gap_hs": gap_hs}
-
-
-def setup(matches: list[dict]) -> dict:
-    r, why = rule(matches)
+def setup(matches: list[dict], past: list[dict] | None = None) -> dict:
+    """His guns, and the rule from his matches and, past the tap stage, his DM sessions
+    (coach.dmrule.pick; `past`: his history by default)."""
+    r, why = pick(matches, history.load() if past is None else past)
     return {"guns": guns(matches), "rule": r, "why": why}
 
 
@@ -120,7 +106,7 @@ def dm_file(folder: Path = OUT) -> Path:
 
 
 def write(matches: list[dict] | None = None, out: Path = OUT) -> list[Path]:
-    """data/dm/dm.json from all his matches (none: nothing written)."""
+    """data/dm/dm.json from all his matches and his DM history (no matches: nothing written)."""
     out.mkdir(parents=True, exist_ok=True)
     ms = setups.load_matches() if matches is None else matches
     if not ms:
@@ -134,7 +120,7 @@ def load(folder: Path | None = None) -> dict:
     try:
         return json.loads(dm_file(folder or OUT).read_text())
     except (OSError, json.JSONDecodeError):
-        return setup([])
+        return setup([], [])
 
 
 # ---- judging a session from GSI and the input log
@@ -225,20 +211,6 @@ def _check(what: str, value: float | None, limit: float, higher: bool) -> dict:
     return {"what": what, "value": value, "limit": limit, "higher": higher, "ok": ok}
 
 
-def counter_hard(past: list[dict]) -> bool:
-    """The tap rule's second stage: HARD_AFTER verified DM sessions in a row (of those that
-    measured it) kept moving first shots within MOVING_MAX, once is enough."""
-    run = 0
-    for x in past:
-        ev = x.get("evidence") or {}
-        for c in (ev.get("rules") or {}).get("checks") or [] if x.get("drill") == "dm" and ev.get("verified") else []:
-            if c.get("what") == MOVING_CHECK and c.get("ok") is not None:
-                run = run + 1 if c["ok"] else 0
-                if run >= HARD_AFTER:
-                    return True
-    return False
-
-
 def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[float, str, str]],
           wins: list[tuple[float, float]], on_map_s: float, folder: Path | None = None,
           logs_dir: Path | None = None, past: list[dict] | None = None) -> dict:
@@ -266,7 +238,7 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     checks.append(_check("offline games (bots, not Valve's DM)", local, 0, False))
     rules = {"rule": d["rule"], "guns": d["guns"], "kills": kills, "counted": counted,
              "by_gun": {g: c[0] for g, c in by.items()}, "first_shots": first.get("first_shots", 0),
-             "bursts": n, "checks": checks, "kept": False if local else all(judged) if judged else None}
+             "bursts": n, "moving_pct": first.get("moving_pct"), "checks": checks, "kept": False if local else all(judged) if judged else None}
     per10 = SECS / on_map_s if on_map_s >= MIN_SECS and not local else None
     score = round(counted * per10, 1) if per10 else None
     # the gap to the gate split into skill and rules (kuhy's picks 1797510961-3, 1797511038-3)
