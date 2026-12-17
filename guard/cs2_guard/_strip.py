@@ -91,11 +91,12 @@ def content(state: _State, minutes: int, quota: int) -> StripContent:
 
 
 def visible(state: _State) -> bool:
-    """Off the game: show. On the map with CS2 in front: hide."""
+    """Off the game: show. On the map with CS2 in front: hide, unless the coach has a hint
+    (DM: a rule he is breaking); the strip is on an output CS2 does not cover."""
     live = state.live or {}
     ev = live.get("evidence") if isinstance(live.get("evidence"), dict) else {}
     on_game = isinstance(ev, dict) and bool(ev.get("on_map")) and state.focused is not False
-    return not on_game or live.get("stage") == "score"
+    return not on_game or live.get("stage") == "score" or bool(live.get("hint"))  # off CS2's screen
 
 
 def _overlaps(rect: OutputRect, cs2: Rect) -> bool:

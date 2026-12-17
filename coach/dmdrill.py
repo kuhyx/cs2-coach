@@ -267,9 +267,23 @@ def hint(a: dict, ev: dict, now: float | None = None) -> str | None:
     """What he has to do now (the lock's strip and the app show it), None: nothing. DM starts
     CS2 in the menu and he queues himself; with nothing saying so he took the menu for a map
     that failed to load (kuhy, 2026-12-17: "clicked start but it failed to load the map")."""
-    if a.get("drill") != "dm" or ev.get("seen_map"):
+    if a.get("drill") != "dm":
         return None
-    return NO_QUEUE if (now or time.time()) - a["started"] >= NO_QUEUE_S else QUEUE
+    if not ev.get("seen_map"):
+        return NO_QUEUE if (now or time.time()) - a["started"] >= NO_QUEUE_S else QUEUE
+    return warning(ev.get("rules") or {})
+
+
+def warning(rules: dict) -> str | None:
+    """In DM: the rule he is breaking right now (pick 1797510961-4: 80 % of kills must be with
+    his guns and he only found out afterwards). Off-list gun kills, then sprays past the burst."""
+    say = []
+    if lost := {g: k for g, k in (rules.get("lost") or {}).items() if g != "not headshots"}:
+        guns = ", ".join(g.removeprefix("weapon_") for g in lost)
+        say.append(f"Not your gun ({guns}): {sum(lost.values())} kills not counted")
+    if any(c.get("ok") is False and c.get("what", "").startswith("bursts") for c in rules.get("checks") or []):
+        say.append("Spray past 5 bullets: tap or burst")
+    return " · ".join(say) or None
 
 
 if __name__ == "__main__":

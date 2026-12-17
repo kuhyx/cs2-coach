@@ -23,6 +23,13 @@ def test_hidden_over_the_game_shown_off_it() -> None:
     assert visible(s) and "not in front" in content(s, 5, 40).lines[1]
 
 
+def test_a_hint_keeps_it_up_over_the_game() -> None:
+    s = state()
+    s.answers.put((on_map() | {"hint": "Spray past 5 bullets: tap or burst"}, True))
+    step(s, 10)
+    assert visible(s) and content(s, 5, 40).lines[1] == "Spray past 5 bullets: tap or burst"
+
+
 def test_content_names_the_drill_and_the_day() -> None:
     s = state()
     s.answers.put(({"drill": "strafe", "stage": "run", "evidence": {"active_min": 3, "need_min": 8}}, None))

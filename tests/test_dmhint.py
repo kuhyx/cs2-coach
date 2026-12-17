@@ -27,6 +27,17 @@ class HintTest(unittest.TestCase):
             self.assertEqual(dmdrill.hint({"drill": "dm", "started": 0.0}, {}), dmdrill.NO_QUEUE)
 
 
+class WarningTest(unittest.TestCase):
+    def test_on_the_map_the_rule_he_breaks(self) -> None:
+        a, ev = {"drill": "dm", "started": 0.0}, {"seen_map": True}
+        self.assertIsNone(dmdrill.hint(a, ev))
+        rules = {"lost": {"weapon_knife": 2, "weapon_deagle": 1, "not headshots": 4},
+                 "checks": [{"what": "bursts past 5 bullets (%)", "ok": False}, {"what": "your guns (% of kills)", "ok": False}]}
+        self.assertEqual(dmdrill.hint(a, ev | {"rules": rules}),
+                         "Not your gun (knife, deagle): 3 kills not counted · Spray past 5 bullets: tap or burst")
+        self.assertIsNone(dmdrill.warning({"lost": {"not headshots": 4}, "checks": [{"what": "bursts past 5 bullets (%)", "ok": None}]}))
+
+
 class LiveTest(unittest.TestCase):
     def test_live_carries_the_hint(self) -> None:
         from coach import practice as P
