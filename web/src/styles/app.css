@@ -193,6 +193,7 @@ details.more summary { cursor: pointer; color: var(--text-muted); list-style: no
 .live-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--danger); animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.25; transform: scale(0.8); } }
 .live-checks { display: flex; gap: var(--space-1); }
+.live-hint { flex-basis: 100%; font-size: var(--text-subtitle); font-weight: 600; color: var(--warning); }
 .live-check { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--border); }
 .live-check.ok { border-color: color-mix(in srgb, var(--success) 70%, var(--border)); background: color-mix(in srgb, var(--success) 16%, transparent); }
 .live-check.off { opacity: 0.45; filter: grayscale(1); }

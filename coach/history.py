@@ -7,7 +7,7 @@ unverified one left no trace before. One line per session end:
 
 "rules": the official deathmatch's rule report (coach.dmdrill.judge).
 why: "logged" (scored into the tracker), "match", "dropped" (abort: the player, the lock or
-the GUI), "stale" (past MAX_SESSION). coach.review reads it.
+the GUI), "no_queue" (a DM dropped in the menu, never queued), "stale" (past MAX_SESSION). coach.review reads it.
 """
 from __future__ import annotations
 
@@ -39,6 +39,8 @@ def record(active: Path, why: str, evidence: Callable[[dict], dict]) -> dict | N
         log.exception("history: no evidence for %s", a.get("drill"))
         ev = None
     sid, drill = a.get("server"), a.get("drill")
+    if why == "dropped" and drill == "dm" and ev and ev.get("seen_map") is False:
+        why = "no_queue"  # ended in the menu: never queued (not: left a game)
     row = {"drill": drill, "date": a.get("date"), "started": a.get("started"), "ended": round(time.time(), 1),
            "why": why, "map": a.get("map") or a.get("mode"), "server": sid, "minutes": a.get("minutes"),
            "evidence": {k: ev[k] for k in KEEP if k in ev} if ev else None,

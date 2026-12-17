@@ -127,6 +127,7 @@ export function renderLive(st: State, lv: Live | null): void {
       h('strong', {}, d.name),
       h('span', { class: 'pill pill-neutral mono' }, target),
       h('span', { class: 'mono live-clock' }, clock(ev.elapsed_s))),
+    lv.hint ? h('div', { class: 'live-hint', role: 'status' }, lv.hint) : null,
     h('div', { class: 'live-checks' },
       check('live.cs2', ev.cs2), check('live.gsi', ev.gsi), check('live.map', ev.on_map),
       // the key logger only shows when it is the problem: CS2 runs but no key log came in 30 s

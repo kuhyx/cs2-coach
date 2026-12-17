@@ -147,6 +147,9 @@ def test_review_queue_choices(env: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     assert "[" not in S.QUEUE.read_text()
     S.decide(sug, "implement")
     assert "kuhy's changes" not in S.QUEUE.read_text() and sug in S.QUEUE.read_text()
+    S.QUEUE.write_text(S.QUEUE.read_text() + "Done: abc123\n")
+    S.decide(sug, "implement")
+    assert S.QUEUE.read_text().count("Done: abc123") == 1  # Claude's mark survives his next pick
     S.DECISIONS.write_text("[]")
     assert S.decisions() == {}
 

@@ -73,6 +73,8 @@ def _status(state: _State) -> str:
         return "Verified. Type the result in the coach app."
     if ev.get("on_map") and state.focused is False:
         return "CS2 is not in front: go back or the lock returns."
+    if isinstance(hint := live.get("hint"), str) and hint:  # the coach's next step (DM: queue)
+        return hint
     if w.on_map_seen is None:
         return "Loading… the lock returns if the map does not come up."
     return "Back to the drill map, or the lock returns."

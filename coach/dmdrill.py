@@ -246,5 +246,19 @@ def main() -> None:
         print(f)
 
 
+QUEUE = "Queue now in CS2: PLAY > Deathmatch"
+NO_QUEUE_S = 180  # still in the menu: offer a drill that opens on a map
+NO_QUEUE = "No DM yet: queue, or abort and start Strafe"
+
+
+def hint(a: dict, ev: dict, now: float | None = None) -> str | None:
+    """What he has to do now (the lock's strip and the app show it), None: nothing. DM starts
+    CS2 in the menu and he queues himself; with nothing saying so he took the menu for a map
+    that failed to load (kuhy, 2026-12-17: "clicked start but it failed to load the map")."""
+    if a.get("drill") != "dm" or ev.get("seen_map"):
+        return None
+    return NO_QUEUE if (now or time.time()) - a["started"] >= NO_QUEUE_S else QUEUE
+
+
 if __name__ == "__main__":
     main()

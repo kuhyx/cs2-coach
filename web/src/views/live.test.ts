@@ -143,6 +143,13 @@ describe('renderLive', () => {
     expect(bar().querySelector('.live-rules')).toBeNull()
   })
 
+  it('shows the coach\'s hint (DM in the menu: queue) only when there is one', () => {
+    renderLive(st, live({ hint: 'Queue now in CS2: PLAY > Deathmatch' }))
+    expect($('.live-hint', bar()).textContent).toBe('Queue now in CS2: PLAY > Deathmatch')
+    renderLive(st, live({ hint: null }))
+    expect(bar().querySelector('.live-hint')).toBeNull()
+  })
+
   it('no map and no mode leaves the target empty', () => {
     renderLive(st, live({ map: null, mode: null }))
     expect($('.live-head .pill', bar()).textContent).toBe('')

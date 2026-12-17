@@ -61,6 +61,9 @@ def test_status_lines() -> None:
     assert "not in front" in _status(s)
     s = state(live={"stage": "run", "evidence": "junk"})
     assert _status(s).startswith("Loading")
+    s = state(live={"stage": "run", "evidence": {}, "hint": "Queue now in CS2: PLAY > Deathmatch"})
+    assert _status(s) == "Queue now in CS2: PLAY > Deathmatch"  # not "Loading…": DM waits for his queue
+    s = state(live={"stage": "run", "evidence": "junk"})
     s.watch.on_map_seen = 3.0
     assert _status(s) == "Back to the drill map, or the lock returns."
     assert content(s, 1, 40).lines[2] == "active 0/0 min"

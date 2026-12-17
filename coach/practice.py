@@ -292,7 +292,7 @@ def live() -> dict | None:
         if not a:
             return None
         ev = a["evidence"] if a.get("stage") == "score" else evidence(a)
-        return {k: a.get(k) for k in ("drill", "started", "date", "map", "id", "mode", "how", "stage", "cfg_sent")} | {"evidence": ev}
+        return {k: a.get(k) for k in ("drill", "started", "date", "map", "id", "mode", "how", "stage", "cfg_sent")} | {"evidence": ev, "hint": dmdrill.hint(a, ev)}
 
 
 def tick() -> None:

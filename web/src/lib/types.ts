@@ -112,6 +112,8 @@ export interface Live {
   stage: 'run' | 'score'
   cfg_sent: number | null
   evidence: Evidence
+  /** What he has to do now (DM in the menu: queue), from coach.dmdrill.hint. */
+  hint?: string | null
 }
 
 export interface Rating {
