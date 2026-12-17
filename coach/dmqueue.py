@@ -1,0 +1,187 @@
+"""Queue Valve's Deathmatch for him: Start in the app, and CS2 is searching before he could
+reach the mouse (kuhy, 2026-12-17: "just make the deathmatch drill work"; "make all of that
+instant, it NEEDS to be faster than user otherwise what is the point of automation").
+
+CS2 has no console command for matchmaking, and the console key never reaches the main menu,
+so the coach clicks the menu itself: PLAY, MATCHMAKING, DEATHMATCH, GO. There are no fixed
+waits. It reads a few screen pixels (python-xlib, about 0.25 ms per read) every POLL s and
+clicks the moment the menu shows each step:
+
+  GO not green          PLAY again (at most every PLAY_EVERY s: CS2 still loading, or the
+                        play menu not open yet)
+  GO green              MATCHMAKING and DEATHMATCH, then GO once the DEATHMATCH tab is lit
+  GO red, after our GO  CANCEL SEARCH: it is queued, done (CS2's loading screen can be red
+                        there too: red before the coach pressed GO is not a search)
+
+Points are fractions of the CS2 window, measured on his 3840x2160 (Panorama scales with the
+height, so any 16:9 size has them at the same place). Another aspect ratio: not tried, the app
+says to queue by hand (coach.dmdrill.QUEUE). The state goes to data/dmqueue.json for the
+app's and the lock's hint.
+"""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import threading
+import time
+from collections.abc import Callable
+
+from coach import cs2ctl
+from coach.paths import ROOT
+
+STATE = ROOT / "data" / "dmqueue.json"
+PLAY = (0.5156, 0.0315)
+MATCHMAKING = (0.4271, 0.0815)
+DEATHMATCH = (0.5156, 0.1231)
+DM_ROW = (0.492, 0.539, 0.1231)  # across the DEATHMATCH label: its letters turn blue when picked
+GO = (0.8776, 0.9556)
+GO_STRIP = (0.807, 0.948, 0.9556)  # x from, x to, y: the button's body, left and right of its text
+POLL = 0.02
+PLAY_EVERY = 0.5
+GO_WAIT = 1.0
+SAME_S = 30.0
+TIMEOUT = 180.0  # CS2 from cold takes ~50 s to its menu
+
+Grab = Callable[[int, int], tuple[int, int, int]]   # screen x, y -> r, g, b
+Click = Callable[[int, int], None]
+
+
+def color(rgbs: list[tuple[int, int, int]]) -> str:
+    """'green' (GO), 'red' (CANCEL SEARCH), 'blue' (a lit tab) or 'other', from the mean."""
+    n = len(rgbs) or 1
+    r, g, b = (sum(c[i] for c in rgbs) / n for i in range(3))
+    if g > 50 and g > 1.8 * r and g > 1.8 * b:
+        return "green"
+    if r > 70 and r > 2 * g and r > 2 * b:
+        return "red"
+    if b > 150 and b > r + 40:
+        return "blue"
+    return "other"
+
+
+def at(geo: tuple[int, int, int, int], p: tuple[float, float]) -> tuple[int, int]:
+    """Screen point of fraction p in the window geometry (x, y, w, h)."""
+    x, y, w, h = geo
+    return x + round(p[0] * w), y + round(p[1] * h)
+
+
+def go_color(geo: tuple[int, int, int, int], grab: Grab) -> str:
+    x0, x1, fy = GO_STRIP
+    pts = [(x0 + (x1 - x0) * i / 7, fy) for i in (0, 1, 6, 7)]  # off the GO / CANCEL text
+    return color([grab(*at(geo, p)) for p in pts])
+
+
+def lit(geo: tuple[int, int, int, int], grab: Grab) -> bool:
+    """The DEATHMATCH tab is the picked one: a letter of its label is blue (others are white)."""
+    x0, x1, fy = DM_ROW
+    return any(color([grab(*at(geo, (x0 + (x1 - x0) * i / 24, fy)))]) == "blue" for i in range(25))
+
+
+def drive(geo: Callable[[], tuple[int, int, int, int] | None], grab: Grab, click: Click,
+          now: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep,
+          timeout: float = TIMEOUT) -> str:
+    """Click CS2's menu into a Deathmatch search. 'queued', 'aspect' (never 16:9) or 'timeout'."""
+    end, last_play, pressed, odd = now() + timeout, -1e9, None, False
+    while now() < end:
+        g = geo()
+        if g is None:  # no CS2 window yet
+            sleep(POLL)
+            continue
+        odd = abs(g[2] / g[3] - 16 / 9) > 0.02  # CS2's start-up window is not 16:9 for a moment
+        if odd:
+            sleep(POLL)
+            continue
+        c = go_color(g, grab)
+        if c == "red" and pressed is not None:
+            return "queued"
+        if c == "green":
+            if pressed is not None and now() - pressed < GO_WAIT:
+                pass  # GO stays green for a moment after the click: no tab clicks into the search
+            elif not lit(g, grab):
+                click(*at(g, MATCHMAKING))
+                click(*at(g, DEATHMATCH))
+            else:
+                click(*at(g, GO))
+                pressed = now()
+        elif now() - last_play >= PLAY_EVERY:
+            click(*at(g, PLAY))
+            last_play = now()
+        sleep(POLL)
+    return "aspect" if odd else "timeout"
+
+
+def _save(state: str, started: float) -> None:
+    STATE.parent.mkdir(exist_ok=True)
+    STATE.write_text(json.dumps({"state": state, "started": started, "t": time.time()}))
+
+
+def state(started: float) -> str | None:
+    """The queue state for a session started at `started`: 'trying', 'queued', 'aspect',
+    'timeout', 'error' or None. coach.launch starts the queue just before the session is
+    written, so it is the one launched in the SAME_S before it."""
+    try:
+        s = json.loads(STATE.read_text())
+    except (OSError, json.JSONDecodeError):
+        return None
+    return s.get("state") if 0 <= started - s.get("started", -1e18) <= SAME_S else None
+
+
+def _x() -> tuple[Callable[[], tuple[int, int, int, int] | None], Grab, Click]:  # pragma: no cover - his X desktop
+    from Xlib import X, display
+    from Xlib.ext import xtest
+    os.environ.setdefault("DISPLAY", ":0")
+    d = display.Display()
+    root = d.screen().root
+    active = d.intern_atom("_NET_ACTIVE_WINDOW")
+    seen: list[int] = []
+
+    def geo() -> tuple[int, int, int, int] | None:
+        """CS2's window while it is the focused one, else None: no click lands in his browser.
+        Brought forward once (i3 may have it on its own workspace); if he leaves it, it waits."""
+        if not seen:
+            if (w := cs2ctl.cs2_window()) is None:  # shown: the game window, not a hidden helper
+                if (h := cs2ctl.cs2_window(visible=False)) is not None:  # on a workspace not shown
+                    subprocess.run(["xdotool", "windowactivate", h], check=False, capture_output=True, timeout=5)
+                return None
+            subprocess.run(["xdotool", "windowactivate", w], check=False, capture_output=True, timeout=5)
+            seen.append(int(w))
+        prop = root.get_full_property(active, X.AnyPropertyType)
+        if not prop or prop.value[0] != seen[0]:
+            return None
+        win = d.create_resource_object("window", seen[0])
+        g = win.get_geometry()
+        pos = win.translate_coords(root, 0, 0)
+        return -pos.x, -pos.y, g.width, g.height
+
+    def grab(x: int, y: int) -> tuple[int, int, int]:
+        b = root.get_image(x, y, 1, 1, X.ZPixmap, 0xFFFFFFFF).data  # BGRA
+        return b[2], b[1], b[0]
+
+    def click(x: int, y: int) -> None:
+        root.warp_pointer(x, y)
+        for ev in (X.ButtonPress, X.ButtonRelease):
+            xtest.fake_input(d, ev, 1)
+        d.sync()
+
+    return geo, grab, click
+
+
+def run(started: float, disconnect: bool) -> str:  # pragma: no cover - drives his CS2
+    """The thread's body: leave a map CS2 is on (the key works in game), then queue."""
+    _save("trying", started)
+    try:
+        if disconnect:
+            cs2ctl.switch_map("disconnect")
+        geo, grab, click = _x()
+        how = drive(geo, grab, click)
+    except Exception:  # noqa: BLE001 - X gone, xdotool missing: he queues by hand
+        how = "error"
+    _save(how, started)
+    return how
+
+
+def start(started: float, disconnect: bool) -> threading.Thread:
+    t = threading.Thread(target=run, args=(started, disconnect), daemon=True, name="dmqueue")
+    t.start()
+    return t

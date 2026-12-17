@@ -3,7 +3,8 @@ whether he keeps the rule his matches call for (kuhy: "deathmatch mode is silly,
 against real people on real servers, just make the observer report if I am actually adhering
 to rules; and only 2 bots? hardly a deathmatch").
 
-The coach does not load a map: it starts CS2 and he queues Deathmatch himself (matchmaking).
+The coach does not load a map: it starts CS2 and queues Deathmatch in its menu (coach.dmqueue;
+he queues by hand only if that fails).
 The session counts while GSI reports mode "deathmatch". Nothing runs on the server side, so
 the rules are judged from what the coach sees on his side:
 
@@ -40,7 +41,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from coach import paths, setups
+from coach import dmqueue, paths, setups
 from coach.inputs import analyze_log_window
 from coach.paths import ROOT
 from coach.peekreplay import classname
@@ -259,6 +260,8 @@ def main() -> None:
 
 
 QUEUE = "Queue now in CS2: PLAY > Deathmatch"
+QUEUEING = "Queueing Deathmatch for you"
+SEARCHING = "Searching for a Deathmatch: CS2 joins by itself"
 NO_QUEUE_S = 180  # still in the menu: offer a drill that opens on a map
 NO_QUEUE = "No DM yet: queue, or abort and start Strafe"
 
@@ -270,7 +273,9 @@ def hint(a: dict, ev: dict, now: float | None = None) -> str | None:
     if a.get("drill") != "dm":
         return None
     if not ev.get("seen_map"):
-        return NO_QUEUE if (now or time.time()) - a["started"] >= NO_QUEUE_S else QUEUE
+        if (now or time.time()) - a["started"] >= NO_QUEUE_S:
+            return NO_QUEUE
+        return {"trying": QUEUEING, "queued": SEARCHING}.get(dmqueue.state(a["started"]) or "", QUEUE)
     return warning(ev.get("rules") or {})
 
 

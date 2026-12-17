@@ -16,7 +16,7 @@ import time
 from collections.abc import Iterator
 from pathlib import Path
 
-from coach import cs2ctl, peekserver, serverdrills
+from coach import cs2ctl, dmqueue, peekserver, serverdrills
 from coach.cs2ctl import NETCON_PORT
 from coach.paths import ROOT
 
@@ -200,9 +200,17 @@ def _join_later(url: str, drill: str) -> None:
 
 
 def launch(t: dict) -> str:
-    """Get CS2 onto the target. Returns how: 'launched', 'netcon', 'hotkey' or 'steam'."""
+    """Get CS2 onto the target. Returns how: 'launched', 'netcon', 'hotkey' or 'steam'.
+    Valve's Deathmatch (a mode, no map): the coach queues it in CS2's menu (coach.dmqueue)."""
     if t.get("server"):
         return launch_server(t)
+    how = _client(t)
+    if t.get("mode") == "deathmatch" and not t.get("cmd"):
+        dmqueue.start(time.time(), disconnect=how != "launched")  # CS2 was up: leave any map first
+    return how
+
+
+def _client(t: dict) -> str:
     cmds = commands(t["cmd"])
     if cs2ctl.cs2_running():
         if not cmds:
