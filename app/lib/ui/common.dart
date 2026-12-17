@@ -94,8 +94,18 @@ String fmt(double? v, [int digits = 1]) =>
 
 /// A card with a [title], an optional [trailing] action and [children].
 class Section extends StatelessWidget {
-  /// A titled card.
-  const new(this.title, {required this.children, this.trailing, super.key});
+  /// A titled card; [fill] stretches it to the height it is given (for an
+  /// Expanded child).
+  const new(
+    this.title, {
+    required this.children,
+    this.trailing,
+    this.fill = false,
+    super.key,
+  });
+
+  /// Whether it fills its height.
+  final bool fill;
 
   /// The heading.
   final String title;
@@ -108,10 +118,19 @@ class Section extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
-    margin: const EdgeInsets.all(AppSpacing.sm),
+    margin: const EdgeInsets.symmetric(
+      horizontal: AppSpacing.sm,
+      vertical: AppSpacing.xs,
+    ),
     child: Padding(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+        AppSpacing.sm,
+      ),
       child: Column(
+        mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -125,7 +144,7 @@ class Section extends StatelessWidget {
               ?trailing,
             ],
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.xs),
           ...children,
         ],
       ),

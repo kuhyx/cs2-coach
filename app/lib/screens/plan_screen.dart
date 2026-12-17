@@ -6,6 +6,7 @@ import 'package:cs2_coach/data/logic.dart';
 import 'package:cs2_coach/data/state.dart';
 import 'package:cs2_coach/services/store.dart';
 import 'package:cs2_coach/ui/common.dart';
+import 'package:cs2_coach/ui/fit.dart';
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -26,85 +27,137 @@ class PlanScreen extends StatelessWidget {
       color: Theme.of(context).colorScheme.primary,
       fontWeight: FontWeight.bold,
     );
-    return ListView(
-      padding: const EdgeInsets.all(AppSpacing.sm),
-      children: [
-        Section(
-          'Year plan',
-          trailing: TextButton.icon(
-            key: const ValueKey('start-date'),
-            onPressed: () => _pickStart(context, plan),
-            icon: const Icon(Icons.event),
-            label: Text('From ${plan.startDate}'),
+    final small = Theme.of(context).textTheme.bodySmall;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Section(
+            'Year plan',
+            trailing: TextButton.icon(
+              key: const ValueKey('start-date'),
+              onPressed: () => _pickStart(context, plan),
+              icon: const Icon(Icons.event),
+              label: Text('From ${plan.startDate}'),
+            ),
+            children: [
+              for (var i = 0; i < plan.phases.length; i += 2)
+                Row(
+                  children: [
+                    for (final p in plan.phases.skip(i).take(2))
+                      Expanded(
+                        child: InkWell(
+                          onTap: () => showSheet(
+                            context,
+                            '${p.name} · ${p.target}',
+                            [Text('Months ${p.months}'), Text(p.goal)],
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 3),
+                            child: Text(
+                              'M${p.months} ${p.name} ${p.target}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: identical(p, c.phase) ? current : small,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              if (plan.milestones.isNotEmpty)
+                Text(
+                  'Milestones: ${[for (final (_, r) in plan.milestones) //
+                  '${fmt(r / 1000)}k'].join(' · ')}',
+                  style: small,
+                ),
+            ],
           ),
-          children: [
-            for (final p in plan.phases)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Text('M ${p.months}'),
-                title: Text(
-                  '${p.name} · ${p.target}',
-                  style: identical(p, c.phase) ? current : null,
-                ),
-                subtitle: Text(p.goal),
+          Section(
+            'The 3-week cycle',
+            trailing: Text('Cycle ${c.cycle}'),
+            children: [
+              Row(
+                children: [
+                  for (final (i, w) in plan.cycleWeeks.indexed)
+                    Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(left: i == 0 ? 0 : 4),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${i + 1} ${w.name.replaceAll(' week', '')}',
+                              style: c.started && i == c.cycleWeek
+                                  ? current
+                                  : null,
+                            ),
+                            Text(
+                              '${fmt(w.drillsH)} + ${fmt(w.gamesH)} + '
+                              '${fmt(w.reviewH)} h',
+                              style: small,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
               ),
-            if (plan.milestones.isNotEmpty)
-              Text(
-                'Milestones: ${[for (final (m, r) in plan.milestones) //
-                'month ${fmt(m)}: ${fmt(r, 0)}'].join(' · ')}',
-              ),
-          ],
-        ),
-        Section(
-          'The 3-week cycle',
-          trailing: Text('Cycle ${c.cycle}'),
-          children: [
-            for (final (i, w) in plan.cycleWeeks.indexed)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                leading: Text('${i + 1}'),
-                title: Text(
-                  w.name,
-                  style: c.started && i == c.cycleWeek ? current : null,
+              Text('drills + games + review', style: small),
+            ],
+          ),
+          Expanded(
+            child: Section(
+              'Drills',
+              fill: true,
+              trailing: Text('Gate: ${plan.passStreak} in a row'),
+              children: [
+                Expanded(
+                  child: FitList(
+                    count: plan.drills.length,
+                    extent: 52,
+                    item: (context, i) => _drill(context, plan.drills[i], st),
+                  ),
                 ),
-                subtitle: Text(
-                  'Drills ${fmt(w.drillsH)} h · games ${fmt(w.gamesH)} h · '
-                  'review ${fmt(w.reviewH)} h',
-                ),
-              ),
-          ],
-        ),
-        Section(
-          'Drills',
-          trailing: Text('Gate: ${plan.passStreak} in a row'),
-          children: [for (final d in plan.drills) _drill(d, st)],
-        ),
-      ],
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _drill(Drill d, CoachState st) {
+  Widget _drill(BuildContext context, Drill d, CoachState st) {
     final g = gateStatus(d, st.sessions, st.plan.passStreak);
+    final kind = '${d.minutes}′${d.daily ? ' daily' : ' rotating'}';
+    final scores = g.last == null
+        ? 'no runs yet'
+        : 'last ${fmt(g.last)} · best ${fmt(g.best)}';
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: Icon(
         g.passed ? Icons.verified : Icons.lock_open,
         color: g.passed ? AppPalette.success : null,
       ),
-      title: Text(
-        '${d.name} · ${d.minutes}′${d.daily ? ' daily' : ' rotating'}',
-      ),
+      title: Text(d.name, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
-        [
-          d.gate,
-          if (g.passedOn case final on?) 'passed $on',
-          'streak ${g.streak}/${st.plan.passStreak}',
-          if (g.last != null) 'last ${fmt(g.last)} · best ${fmt(g.best)}',
-          d.how,
-        ].join('\n'),
+        '$kind · streak ${g.streak}/${st.plan.passStreak} · $scores',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
       ),
-      isThreeLine: true,
+      onTap: () => showSheet(context, d.name, [
+        Text('$kind · gate: ${d.gate}'),
+        Text(
+          [
+            if (g.passedOn case final on?) 'passed $on',
+            'streak ${g.streak}/${st.plan.passStreak}',
+            scores,
+          ].join(' · '),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(d.how),
+      ]),
     );
   }
 

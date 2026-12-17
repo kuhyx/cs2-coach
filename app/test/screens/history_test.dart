@@ -16,12 +16,14 @@ void main() {
     addTearDown(tester.view.reset);
     final coach = FakeCoach();
     await pumpScreen(tester, coach, ProgressScreen.new);
+    await tab(tester, 'Practice');
     expect(find.text('Moving 14 %'), findsOneWidget);
     expect(find.text('Counter-strafed 55 %'), findsOneWidget);
-    expect(find.text('Stop→shot 120 ms'), findsOneWidget);
+    expect(find.text('Stop to shot 120 ms'), findsOneWidget);
     expect(find.text('Shots 60'), findsOneWidget);
     expect(find.byIcon(Icons.cancel), findsNWidgets(2));
 
+    await tab(tester, 'Rating');
     await tester.tap(find.text('1 logged').first);
     await tester.pumpAndSettle();
     expect(find.text('9100'), findsOneWidget);
@@ -39,6 +41,7 @@ void main() {
       {'kind': 'rating', 'index': 0},
     ]);
 
+    await tab(tester, 'Drills');
     await tester.tap(find.text('2 logged'));
     await tester.pumpAndSettle();
     expect(find.text('22 ✓ verified'), findsOneWidget);
@@ -63,13 +66,22 @@ void main() {
     await tester.tap(find.text('2 logged'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Delete'), findsOneWidget);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
 
     final met = stateJson(inputs: [inputJson('2026-12-16', 5, 80)]);
     await pumpScreen(tester, FakeCoach(state: met), ProgressScreen.new);
+    await tab(tester, 'Practice');
     expect(find.byIcon(Icons.check_circle), findsNWidgets(2));
 
     final none = stateJson(inputs: []);
     await pumpScreen(tester, FakeCoach(state: none), ProgressScreen.new);
+    await tab(tester, 'Practice');
     expect(find.text('No practice logs yet.'), findsOneWidget);
   });
+}
+
+Future<void> tab(WidgetTester tester, String name) async {
+  await tester.tap(find.widgetWithText(Tab, name));
+  await tester.pumpAndSettle();
 }

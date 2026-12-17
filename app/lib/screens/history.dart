@@ -5,7 +5,9 @@ library;
 import 'package:cs2_coach/data/logic.dart';
 import 'package:cs2_coach/data/state.dart';
 import 'package:cs2_coach/services/store.dart';
+import 'package:cs2_coach/ui/chart.dart';
 import 'package:cs2_coach/ui/common.dart';
+import 'package:cs2_coach/ui/fit.dart';
 import 'package:design_system/design_system.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
@@ -43,6 +45,7 @@ class PracticeSection extends StatelessWidget {
 
     return Section(
       'Practice: first shots (last 5 logs)',
+      fill: true,
       children: [
         if (logs.isEmpty)
           const Text('No practice logs yet.')
@@ -55,7 +58,7 @@ class PracticeSection extends StatelessWidget {
               stat(_counter, 'Counter-strafed'),
               Chip(
                 label: Text(
-                  'Stop→shot ${fmt(avg('median_stop_to_shot_ms'), 0)} ms',
+                  'Stop to shot ${fmt(avg('median_stop_to_shot_ms'), 0)} ms',
                 ),
               ),
               Chip(
@@ -65,51 +68,36 @@ class PracticeSection extends StatelessWidget {
               ),
             ],
           ),
-          SizedBox(height: 160, child: _chart(context)),
-          const Text('Moving (red) and counter-strafed (green), %'),
+          Expanded(child: _chart(context)),
         ],
       ],
     );
   }
 
   Widget _chart(BuildContext context) {
-    LineChartBarData line(String key, Color color) => LineChartBarData(
-      spots: [
+    final (label, every) = inOrder([for (final l in st.inputs) l.date]);
+    ChartLine line(String key, String name, Color color) => ChartLine(
+      name: name,
+      points: [
         for (final (i, l) in st.inputs.indexed)
           if (l.metric(key) case final v?) FlSpot(i.toDouble(), v),
       ],
       color: color,
-      barWidth: 2,
     );
-    return LineChart(
-      LineChartData(
-        minY: 0,
-        maxY: 100,
-        gridData: const FlGridData(drawVerticalLine: false),
-        borderData: FlBorderData(show: false),
-        titlesData: const FlTitlesData(
-          topTitles: AxisTitles(),
-          rightTitles: AxisTitles(),
-          bottomTitles: AxisTitles(),
-          leftTitles: AxisTitles(
-            sideTitles: SideTitles(showTitles: true, reservedSize: 32),
-          ),
-        ),
-        extraLinesData: ExtraLinesData(
-          horizontalLines: [
-            for (final MapEntry(:key, value: t) in st.inputTargets.entries)
-              HorizontalLine(
-                y: t.target,
-                dashArray: const [6, 4],
-                color: key == _moving ? AppPalette.danger : AppPalette.success,
-              ),
-          ],
-        ),
-        lineBarsData: [
-          line(_moving, AppPalette.danger),
-          line(_counter, AppPalette.success),
-        ],
-      ),
+    final moving = st.inputTargets[_moving];
+    return Chart(
+      lines: [
+        line(_moving, 'moving', AppPalette.danger),
+        line(_counter, 'counter-strafed', Colors.lightBlue),
+      ],
+      target: moving?.target,
+      targetName: moving == null ? null : 'moving ≤ ${fmt(moving.target)} %',
+      minY: 0,
+      maxY: 100,
+      yTitle: '% of first shots',
+      xTitle: 'practice log (number, date)',
+      xLabel: label,
+      xInterval: every,
     );
   }
 }
@@ -129,29 +117,42 @@ class LogList extends StatelessWidget {
   final List<(int, String, String)> rows;
 
   @override
-  Widget build(BuildContext context) => ExpansionTile(
-    tilePadding: EdgeInsets.zero,
-    title: Text('${rows.length} logged'),
-    children: [
-      for (final (index, date, text) in rows.reversed)
-        ListTile(
-          dense: true,
-          contentPadding: EdgeInsets.zero,
-          leading: Text(date),
-          title: Text(text),
-          trailing: index < 0
-              ? null
-              : IconButton(
-                  tooltip: 'Delete',
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: () => _delete(context, index, date, text),
-                ),
-        ),
-    ],
+  Widget build(BuildContext context) => TextButton(
+    onPressed: rows.isEmpty
+        ? null
+        : () => showSheet(context, '${rows.length} logged', [
+            SizedBox(
+              height: 340,
+              child: FitList(
+                count: rows.length,
+                extent: 48,
+                item: (sheet, i) {
+                  final (index, date, text) = rows[rows.length - 1 - i];
+                  return ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: Text(date),
+                    title: Text(text),
+                    trailing: index < 0
+                        ? null
+                        : IconButton(
+                            tooltip: 'Delete',
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () =>
+                                _delete(context, sheet, index, date, text),
+                          ),
+                  );
+                },
+              ),
+            ),
+          ]),
+    child: Text('${rows.length} logged'),
   );
 
+  /// Deletes entry [index] once confirmed, closing the [sheet] it was in.
   Future<void> _delete(
     BuildContext context,
+    BuildContext sheet,
     int index,
     String date,
     String text,
@@ -162,6 +163,7 @@ class LogList extends StatelessWidget {
       message: '$date: $text',
     );
     if (!yes || !context.mounted) return;
+    if (sheet.mounted) Navigator.of(sheet).pop();
     await runAction(
       context,
       () => store.act('delete', {'kind': kind, 'index': index}),

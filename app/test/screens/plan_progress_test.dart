@@ -24,13 +24,25 @@ void main() {
     addTearDown(tester.view.reset);
     final coach = FakeCoach();
     await pumpScreen(tester, coach, PlanScreen.new);
-    expect(find.text('Base · 9-11k'), findsOneWidget);
-    expect(find.textContaining('month 3: 11000'), findsOneWidget);
-    expect(find.text('Game week'), findsOneWidget);
+    expect(find.text('M1-3 Base 9-11k'), findsOneWidget);
+    expect(find.text('Milestones: 9k · 11k · 15k'), findsOneWidget);
+    expect(find.text('3 Game'), findsOneWidget);
     expect(find.text('Gate: 2 in a row'), findsOneWidget);
-    expect(find.textContaining('passed 2026-12-16'), findsOneWidget);
     expect(find.textContaining('last 30 · best 30'), findsOneWidget);
     expect(find.byIcon(Icons.verified), findsOneWidget);
+
+    await tester.tap(find.text('M1-3 Base 9-11k'));
+    await tester.pumpAndSettle();
+    expect(find.text('g1'), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Drill dm'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('passed 2026-12-16'), findsOneWidget);
+    expect(find.text('how dm'), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('start-date')));
     await tester.pumpAndSettle();
@@ -63,19 +75,38 @@ void main() {
       matches: [for (var i = 0; i < 12; i++) _match(i, i < 2 ? 60 : 90)],
     );
     await pumpScreen(tester, FakeCoach(state: json), ProgressScreen.new);
-    expect(find.byType(LineChart), findsNWidgets(4));
+    expect(find.byType(LineChart), findsOneWidget);
+    expect(find.text('Premier rating'), findsWidgets);
+
+    await tester.tap(find.text('Matches'));
+    await tester.pumpAndSettle();
     expect(find.textContaining('ADR: 90 (≥ 80) · before 60 ▲'), findsOne);
     expect(find.textContaining('Moving first shots: 10 (≤ 15)'), findsOne);
+    await tester.tap(find.textContaining('ADR: 90'));
+    await tester.pumpAndSettle();
+    expect(find.text('target ≥ 80'), findsOneWidget);
+    expect(find.byType(LineChart), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Drills'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LineChart), findsNWidgets(2));
     expect(find.text('Drill dm'), findsOneWidget);
-    expect(find.text('gate ≥ 20'), findsOneWidget);
-    expect(find.text('gate ≤ 10'), findsOneWidget);
+    expect(find.text('gate ≥ 20'), findsWidgets);
+    expect(find.text('gate ≤ 10'), findsWidgets);
   });
 
   testWidgets('progress with no matches and zero targets', (tester) async {
     _tall(tester);
-    final none = stateJson(matches: []);
+    final none = stateJson(matches: [], sessions: []);
     await pumpScreen(tester, FakeCoach(state: none), ProgressScreen.new);
+    await tester.tap(find.text('Matches'));
+    await tester.pumpAndSettle();
     expect(find.text('No matches yet.'), findsOneWidget);
+    await tester.tap(find.text('Drills'));
+    await tester.pumpAndSettle();
+    expect(find.text('No drill sessions yet.'), findsOneWidget);
   });
 
   testWidgets('targets of 0 and values of 0 fill the bar', (tester) async {
@@ -92,6 +123,8 @@ void main() {
       },
     };
     await pumpScreen(tester, FakeCoach(state: json), ProgressScreen.new);
+    await tester.tap(find.text('Matches'));
+    await tester.pumpAndSettle();
     final bars = tester.widgetList<LinearProgressIndicator>(
       find.byType(LinearProgressIndicator),
     );

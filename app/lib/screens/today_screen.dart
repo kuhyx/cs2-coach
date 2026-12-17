@@ -10,6 +10,7 @@ import 'package:cs2_coach/data/state.dart';
 import 'package:cs2_coach/map/replay_view.dart';
 import 'package:cs2_coach/services/store.dart';
 import 'package:cs2_coach/ui/common.dart';
+import 'package:cs2_coach/ui/fit.dart';
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -25,14 +26,17 @@ class TodayScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final st = store.state!;
     final live = st.active;
-    return ListView(
-      padding: const EdgeInsets.all(AppSpacing.sm),
-      children: [
-        if (live != null) LiveCard(store, live),
-        _drills(context, st),
-        _week(st),
-        _rating(context, st),
-      ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (live != null) LiveCard(store, live),
+          Expanded(child: _drills(context, st)),
+          _week(st),
+          _rating(context, st),
+        ],
+      ),
     );
   }
 
@@ -40,46 +44,63 @@ class TodayScreen extends StatelessWidget {
     final items = todayPlan(st.plan, st.sessions, st.today);
     final total = items.fold(0, (n, i) => n + i.minutes);
     final done = items.where((i) => i.done).length;
+    Widget row(BuildContext context, int i) {
+      final it = items[i];
+      final d = it.drill;
+      return ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: Icon(
+          it.done ? Icons.check_circle : Icons.radio_button_unchecked,
+          color: it.done ? AppPalette.success : null,
+        ),
+        title: Text(d.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text(
+          [
+            if (it.focus) 'Focus: ${d.gate}',
+            if (it.maintenance) 'Passed: warm-up',
+            d.how,
+          ].join(' · '),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        onTap: () => showSheet(context, d.name, [
+          Text('Gate: ${d.gate}'),
+          const SizedBox(height: AppSpacing.sm),
+          Text(d.how),
+          if (d.where.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(d.where, style: Theme.of(context).textTheme.bodySmall),
+          ],
+        ]),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('${it.minutes}′'),
+            IconButton(
+              key: ValueKey('start-${d.id}'),
+              tooltip: 'Start in CS2 on the PC',
+              icon: const Icon(Icons.play_circle),
+              onPressed: st.active != null
+                  ? null
+                  : () => runAction(
+                      context,
+                      () => store.act('start', {'drill': d.id}),
+                      done: 'Starting ${d.name} on the PC',
+                    ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Section(
       "Today's drills",
+      fill: true,
       trailing: Text('$done/${items.length} · $total′'),
       children: [
-        for (final it in items)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(
-              it.done ? Icons.check_circle : Icons.radio_button_unchecked,
-              color: it.done ? AppPalette.success : null,
-            ),
-            title: Text(it.drill.name),
-            subtitle: Text(
-              [
-                if (it.focus) 'Focus: ${it.drill.gate}',
-                if (it.maintenance) 'Passed: warm-up',
-                it.drill.how,
-              ].join(' · '),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('${it.minutes}′'),
-                IconButton(
-                  key: ValueKey('start-${it.drill.id}'),
-                  tooltip: 'Start in CS2 on the PC',
-                  icon: const Icon(Icons.play_circle),
-                  onPressed: st.active != null
-                      ? null
-                      : () => runAction(
-                          context,
-                          () => store.act('start', {'drill': it.drill.id}),
-                          done: 'Starting ${it.drill.name} on the PC',
-                        ),
-                ),
-              ],
-            ),
-          ),
+        Expanded(
+          child: FitList(count: items.length, extent: 60, item: row),
+        ),
       ],
     );
   }
@@ -98,18 +119,20 @@ class TodayScreen extends StatelessWidget {
       trailing: Text('Cycle ${c.cycle} · week ${c.cycleWeek + 1}'),
       children: [
         if (c.phase case final p?)
-          Text('Month ${c.month}: ${p.name} (${p.target}). ${p.goal}'),
-        const SizedBox(height: AppSpacing.sm),
-        Text('Drills ${fmt(done / 60)} / ${fmt(target / 60)} h'),
+          Text(
+            'Month ${c.month}: ${p.name} (${p.target}). ${p.goal}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        Text(
+          'Drills ${fmt(done / 60)} / ${fmt(target / 60)} h'
+          '${week == null ? '' : ' · games ${fmt(week.gamesH)} h · '
+                    'review ${fmt(week.reviewH)} h'}',
+        ),
+        const SizedBox(height: AppSpacing.xs),
         LinearProgressIndicator(
           value: target == 0 ? 0 : math.min(1, done / target),
         ),
-        const SizedBox(height: AppSpacing.sm),
-        if (week != null)
-          Text(
-            'Games ${fmt(week.gamesH)} h · review ${fmt(week.reviewH)} h · '
-            '${c.weekStart} – ${c.weekEnd}',
-          ),
       ],
     );
   }
@@ -140,11 +163,8 @@ class TodayScreen extends StatelessWidget {
       ),
       children: [
         Text(
-          last == null ? '–' : fmt(last, 0),
-          style: Theme.of(context).textTheme.displaySmall,
-        ),
-        Text(
-          'Plan today ${fmt(expect, 0)} · goal ${fmt(goal, 0)}'
+          '${last == null ? '–' : fmt(last, 0)} · '
+          'plan today ${fmt(expect, 0)} · goal ${fmt(goal, 0)}'
           '${last == null ? '' : ' · ${last >= expect ? '+' : ''}'
                     '${fmt(last - expect, 0)}'}',
         ),
@@ -168,19 +188,23 @@ class LiveCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final drill = store.state!.plan.drill(live.drill);
     final ev = live.evidence;
-    Widget check(String what, {required bool ok}) => Chip(
-      avatar: Icon(
-        ok ? Icons.check : Icons.close,
-        color: ok ? AppPalette.success : AppPalette.danger,
-      ),
-      label: Text(what),
+    Widget check(String what, {required bool ok}) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          ok ? Icons.check : Icons.close,
+          size: 16,
+          color: ok ? AppPalette.success : AppPalette.danger,
+        ),
+        Text(what),
+      ],
     );
     return Section(
       '${drill?.name ?? live.drill} · ${live.target}',
       trailing: Text(clock(ev.elapsed.toDouble())),
       children: [
         Wrap(
-          spacing: AppSpacing.xs,
+          spacing: AppSpacing.sm,
           children: [
             check('CS2', ok: ev.cs2),
             check('Game link', ok: ev.gsi),
@@ -188,13 +212,11 @@ class LiveCard extends StatelessWidget {
             check(ev.verified ? 'Verified' : 'Not verified', ok: ev.verified),
           ],
         ),
-        const SizedBox(height: AppSpacing.sm),
         Text('Active ${fmt(ev.activeMin)} / ${fmt(ev.needMin)} min'),
         LinearProgressIndicator(
           value: ev.needMin == 0 ? 1 : math.min(1, ev.activeMin / ev.needMin),
           color: ev.okTime ? AppPalette.success : null,
         ),
-        const SizedBox(height: AppSpacing.sm),
         Text(
           'Shots ${ev.shots}/${ev.needShots} · kills ${ev.kills}'
           '${ev.score == null ? '' : ' · score ${fmt(ev.score)}'}',

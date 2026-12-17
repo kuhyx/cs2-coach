@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:cs2_coach/data/moment.dart';
 import 'package:cs2_coach/map/replay_view.dart';
 import 'package:cs2_coach/services/app_player.dart';
+import 'package:cs2_coach/ui/fit.dart';
 import 'package:cs2_coach/video/moment_painter.dart';
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
@@ -86,70 +87,96 @@ class _ReviewVideoState extends State<ReviewVideo> {
     final active = activeMoments(widget.moments, _pos);
     final p = _player;
     final max = _len <= 0 ? 1.0 : _len;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AspectRatio(
-          aspectRatio: 16 / 9,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              ColoredBox(color: Colors.black, child: p.buildSurface()),
-              CustomPaint(
-                painter: MomentPainter([for (final m in active) ...m.shapes]),
-              ),
-              if (active.isNotEmpty)
-                Positioned(
-                  left: AppSpacing.sm,
-                  bottom: AppSpacing.sm,
-                  right: AppSpacing.sm,
-                  child: Text(
-                    active.map((m) => '${m.title}: ${m.text}').join('\n'),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      backgroundColor: Color(0xAA000000),
+    // The video at most 60 % of the height, so the moments still show.
+    return LayoutBuilder(
+      builder: (context, box) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: (box.maxWidth * 9 / 16).clamp(0, box.maxHeight * 0.6),
+            child: Center(
+              child: AspectRatio(
+                aspectRatio: 16 / 9,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ColoredBox(color: Colors.black, child: p.buildSurface()),
+                    CustomPaint(
+                      painter: MomentPainter([
+                        for (final m in active) ...m.shapes,
+                      ]),
                     ),
-                  ),
+                    if (active.isNotEmpty)
+                      Positioned(
+                        left: AppSpacing.sm,
+                        bottom: AppSpacing.sm,
+                        right: AppSpacing.sm,
+                        child: Text(
+                          active.map((m) => '${m.title}: ${m.text}').join('\n'),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            backgroundColor: Color(0xAA000000),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
-            ],
-          ),
-        ),
-        Row(
-          children: [
-            IconButton(
-              tooltip: _playing ? 'Pause' : 'Play',
-              icon: Icon(_playing ? Icons.pause : Icons.play_arrow),
-              onPressed: _playing ? p.pause : p.play,
+              ),
             ),
-            Expanded(
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: CustomPaint(
-                        painter: MomentTicks(widget.moments, max),
+          ),
+          Row(
+            children: [
+              IconButton(
+                tooltip: _playing ? 'Pause' : 'Play',
+                icon: Icon(_playing ? Icons.pause : Icons.play_arrow),
+                onPressed: _playing ? p.pause : p.play,
+              ),
+              Expanded(
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: CustomPaint(
+                          painter: MomentTicks(widget.moments, max),
+                        ),
                       ),
                     ),
-                  ),
-                  Slider(value: _pos.clamp(0, max), max: max, onChanged: _seek),
-                ],
+                    Slider(
+                      value: _pos.clamp(0, max),
+                      max: max,
+                      onChanged: _seek,
+                    ),
+                  ],
+                ),
               ),
-            ),
-            Text('${clock(_pos)} / ${clock(_len)}'),
-            const SizedBox(width: AppSpacing.sm),
-          ],
-        ),
-        for (final m in widget.moments)
-          ListTile(
-            dense: true,
-            selected: active.contains(m),
-            leading: Text(clock(m.seconds)),
-            title: Text(m.title),
-            subtitle: Text(m.text),
-            onTap: () => _jump(m),
+              Text('${clock(_pos)} / ${clock(_len)}'),
+              const SizedBox(width: AppSpacing.sm),
+            ],
           ),
-      ],
+          Expanded(
+            child: FitList(
+              count: widget.moments.length,
+              extent: 56,
+              item: (_, i) {
+                final m = widget.moments[i];
+                return ListTile(
+                  dense: true,
+                  selected: active.contains(m),
+                  leading: Text(clock(m.seconds)),
+                  title: Text(m.title, maxLines: 1),
+                  subtitle: Text(
+                    m.text,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onTap: () => _jump(m),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

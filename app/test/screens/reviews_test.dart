@@ -54,10 +54,6 @@ void main() {
     expect(player.headers, {'X-CS2C-App': 't'});
     expect(find.byKey(const ValueKey('surface')), findsOneWidget);
     expect(find.text('0:00 / 10:00'), findsOneWidget);
-    expect(find.text('stops'), findsOneWidget);
-    expect(find.text('wide swings'), findsOneWidget);
-    expect(find.text('crosshair'), findsOneWidget);
-    expect(find.text('dm: more reps'), findsOneWidget);
 
     player.durations
       ..add(Duration.zero)
@@ -77,6 +73,26 @@ void main() {
     await tester.tap(find.byType(Slider));
     await tester.pump();
     expect(player.calls.sublist(3, 5), ['play', 'seek 310']);
+
+    await tester.tap(find.text('Analysis'));
+    await tester.pumpAndSettle();
+    expect(find.text('stops'), findsOneWidget);
+    expect(find.text('wide swings'), findsOneWidget);
+    expect(find.text('crosshair'), findsOneWidget);
+    expect(find.text('dm: more reps'), findsOneWidget);
+    await tester.tap(find.text('Good stops.'));
+    await tester.pumpAndSettle();
+    expect(find.text('Good stops.'), findsNWidgets(2));
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('stops'));
+    await tester.pumpAndSettle();
+    expect(find.text('stops'), findsNWidgets(2));
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Changes (1)'));
+    await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'only 9 min');
     await tester.tap(find.text('With my changes'));

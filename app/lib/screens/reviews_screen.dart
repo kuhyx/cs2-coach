@@ -6,6 +6,7 @@ import 'package:cs2_coach/data/review.dart';
 import 'package:cs2_coach/services/app_player.dart';
 import 'package:cs2_coach/services/store.dart';
 import 'package:cs2_coach/ui/common.dart';
+import 'package:cs2_coach/ui/fit.dart';
 import 'package:cs2_coach/video/review_video.dart';
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
@@ -31,40 +32,42 @@ class ReviewsScreen extends StatelessWidget {
         message: 'Claude reviews each drill session after it ends.',
       );
     }
-    return ListView(
-      children: [
-        for (final r in reviews)
-          ListTile(
-            leading: Icon(
-              r.status == 'done'
-                  ? Icons.rate_review
-                  : r.status == 'pending'
-                  ? Icons.hourglass_top
-                  : Icons.error_outline,
-            ),
-            title: Text('${r.date} · ${r.drill}'),
-            subtitle: Text(
-              r.status == 'pending'
-                  ? 'Claude is reviewing this session…'
-                  : r.status == 'done'
-                  ? r.summary
-                  : 'The review failed.',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-            trailing: r.open > 0
-                ? Badge(label: Text('${r.open}'))
-                : const Icon(Icons.chevron_right),
-            onTap: r.status != 'done'
-                ? null
-                : () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => ReviewScreen(store, r.id, player),
-                    ),
-                  ),
+    return FitList(
+      count: reviews.length,
+      extent: 76,
+      item: (context, i) {
+        final r = reviews[i];
+        return ListTile(
+          leading: Icon(
+            r.status == 'done'
+                ? Icons.rate_review
+                : r.status == 'pending'
+                ? Icons.hourglass_top
+                : Icons.error_outline,
           ),
-      ],
+          title: Text('${r.date} · ${r.drill}'),
+          subtitle: Text(
+            r.status == 'pending'
+                ? 'Claude is reviewing this session…'
+                : r.status == 'done'
+                ? r.summary
+                : 'The review failed.',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          trailing: r.open > 0
+              ? Badge(label: Text('${r.open}'))
+              : const Icon(Icons.chevron_right),
+          onTap: r.status != 'done'
+              ? null
+              : () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => ReviewScreen(store, r.id, player),
+                  ),
+                ),
+        );
+      },
     );
   }
 }
@@ -92,49 +95,84 @@ class ReviewScreen extends StatelessWidget {
         orElse: () => Review(id: id, drill: '', date: '', status: 'gone'),
       );
       final api = store.api;
-      return Scaffold(
-        appBar: AppBar(title: Text('${r.date} · ${r.drill}')),
-        body: ListView(
-          padding: const EdgeInsets.all(AppSpacing.sm),
-          children: [
-            if (r.hasVideo)
-              ReviewVideo(
-                player: player,
-                uri: api.video(r.id),
-                headers: api.config.headers,
-                moments: r.moments,
-                length: r.videoSeconds,
+      final notes = [
+        for (final t in r.right) (Icons.thumb_up, AppPalette.success, t),
+        for (final t in r.wrong) (Icons.thumb_down, AppPalette.danger, t),
+        for (final t in r.improve) (Icons.trending_up, AppPalette.accent, t),
+        for (final t in r.next) (Icons.fitness_center, null, t),
+      ];
+      return DefaultTabController(
+        length: 3,
+        child: Scaffold(
+          appBar: AppBar(
+            title: Text('${r.date} · ${r.drill}'),
+            bottom: TabBar(
+              tabs: [
+                const Tab(text: 'Video'),
+                const Tab(text: 'Analysis'),
+                Tab(text: 'Changes (${r.changes.length})'),
+              ],
+            ),
+          ),
+          body: TabBarView(
+            physics: const NeverScrollableScrollPhysics(),
+            children: [
+              if (r.hasVideo)
+                ReviewVideo(
+                  player: player,
+                  uri: api.video(r.id),
+                  headers: api.config.headers,
+                  moments: r.moments,
+                  length: r.videoSeconds,
+                )
+              else
+                const Center(child: Text('No video of this session.')),
+              Section(
+                'Summary',
+                fill: true,
+                children: [
+                  InkWell(
+                    onTap: () =>
+                        showSheet(context, 'Summary', [Text(r.summary)]),
+                    child: Text(
+                      r.summary,
+                      maxLines: 5,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Expanded(
+                    child: FitList(
+                      count: notes.length,
+                      extent: 64,
+                      item: (context, i) {
+                        final (icon, color, text) = notes[i];
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(icon, color: color),
+                          title: Text(
+                            text,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onTap: () =>
+                              showSheet(context, r.drill, [Text(text)]),
+                        );
+                      },
+                    ),
+                  ),
+                ],
               ),
-            Section('Summary', children: [Text(r.summary)]),
-            _list('Right', r.right, Icons.thumb_up, AppPalette.success),
-            _list('Wrong', r.wrong, Icons.thumb_down, AppPalette.danger),
-            _list('Improve', r.improve, Icons.trending_up, AppPalette.accent),
-            _list('Drills next', r.next, Icons.fitness_center, null),
-            for (final c in r.changes) _ChangeCard(store, c),
-          ],
+              FitList(
+                count: r.changes.length,
+                extent: 360,
+                item: (_, i) => _ChangeCard(store, r.changes[i]),
+              ),
+            ],
+          ),
         ),
       );
     },
   );
-
-  static Widget _list(
-    String title,
-    List<String> items,
-    IconData icon,
-    Color? color,
-  ) => items.isEmpty
-      ? const SizedBox.shrink()
-      : Section(
-          title,
-          children: [
-            for (final t in items)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(icon, color: color),
-                title: Text(t),
-              ),
-          ],
-        );
 }
 
 class _ChangeCard extends StatefulWidget {

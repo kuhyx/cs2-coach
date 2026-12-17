@@ -8,7 +8,9 @@ import 'package:cs2_coach/data/logic.dart';
 import 'package:cs2_coach/data/state.dart';
 import 'package:cs2_coach/screens/history.dart';
 import 'package:cs2_coach/services/store.dart';
+import 'package:cs2_coach/ui/chart.dart';
 import 'package:cs2_coach/ui/common.dart';
+import 'package:cs2_coach/ui/fit.dart';
 import 'package:design_system/design_system.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,48 +28,97 @@ class ProgressScreen extends StatelessWidget {
     final st = store.state!;
     final scheme = Theme.of(context).colorScheme;
     final weak = weaknesses(st.matches, st.matchTargets);
-    return ListView(
-      padding: const EdgeInsets.all(AppSpacing.sm),
-      children: [
-        Section(
-          'Premier rating',
-          trailing: const Text('you · plan'),
-          children: [
-            SizedBox(height: 200, child: _ratingChart(st, scheme)),
-            LogList(store, 'rating', [
-              for (final r in st.ratings) (r.index, r.date, fmt(r.rating, 0)),
-            ]),
-          ],
-        ),
-        PracticeSection(st),
-        Section(
-          'Match metrics (last 10 matches)',
-          children: [
-            if (weak.isEmpty) const Text('No matches yet.'),
-            for (final w in weak) _weakness(w),
-          ],
-        ),
-        for (final d in st.plan.drills)
-          if (st.sessions.any((s) => s.drill == d.id))
-            Section(
-              d.name,
-              trailing: Text('gate ${d.higher ? '≥' : '≤'} ${fmt(d.target)}'),
+    final drills = [
+      for (final d in st.plan.drills)
+        if (st.sessions.any((s) => s.drill == d.id)) d,
+    ];
+    Widget fill(Widget w) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+      child: w,
+    );
+    return DefaultTabController(
+      length: 4,
+      child: Column(
+        children: [
+          const TabBar(
+            tabs: [
+              Tab(text: 'Rating'),
+              Tab(text: 'Practice'),
+              Tab(text: 'Matches'),
+              Tab(text: 'Drills'),
+            ],
+          ),
+          Expanded(
+            child: TabBarView(
+              physics: const NeverScrollableScrollPhysics(),
               children: [
-                SizedBox(height: 120, child: _drillChart(d, st, scheme)),
-                LogList(store, 'session', [
-                  for (final s in st.sessions)
-                    if (s.drill == d.id)
-                      (
-                        s.index,
-                        s.date,
-                        '${fmt(s.value)}${s.verified ? ' ✓ verified' : ''}',
+                fill(
+                  Section(
+                    'Premier rating',
+                    fill: true,
+                    children: [
+                      Expanded(child: _ratingChart(st, scheme)),
+                      LogList(store, 'rating', [
+                        for (final r in st.ratings)
+                          (r.index, r.date, fmt(r.rating, 0)),
+                      ]),
+                    ],
+                  ),
+                ),
+                fill(PracticeSection(st)),
+                fill(
+                  Section(
+                    'Match metrics (last 10 matches)',
+                    fill: true,
+                    children: [
+                      if (weak.isEmpty) const Text('No matches yet.'),
+                      Expanded(
+                        child: FitList(
+                          count: weak.length,
+                          extent: 44,
+                          item: (context, i) => InkWell(
+                            onTap: () => _metricSheet(context, weak[i], st),
+                            child: _weakness(weak[i]),
+                          ),
+                        ),
                       ),
-                ]),
+                    ],
+                  ),
+                ),
+                fill(
+                  drills.isEmpty
+                      ? const Center(child: Text('No drill sessions yet.'))
+                      : FitList(
+                          count: drills.length,
+                          extent: 250,
+                          item: (_, i) => _drill(drills[i], st, scheme),
+                        ),
+                ),
               ],
             ),
-      ],
+          ),
+        ],
+      ),
     );
   }
+
+  Widget _drill(Drill d, CoachState st, ColorScheme scheme) => Section(
+    d.name,
+    fill: true,
+    trailing: Text('gate ${d.higher ? '≥' : '≤'} ${fmt(d.target)}'),
+    children: [
+      Expanded(child: _drillChart(d, st, scheme)),
+      LogList(store, 'session', [
+        for (final s in st.sessions)
+          if (s.drill == d.id)
+            (
+              s.index,
+              s.date,
+              '${fmt(s.value)}${s.verified ? ' ✓ verified' : ''}',
+            ),
+      ]),
+    ],
+  );
 
   static Widget _ratingChart(CoachState st, ColorScheme scheme) {
     final start = dayNumber(st.plan.startDate);
@@ -78,83 +129,86 @@ class ProgressScreen extends StatelessWidget {
       for (var d = 0.0; d < end + 7; d += 7)
         FlSpot(d, expectedRating(st.plan, isoFromDay(start + d.round()))),
     ];
-    return LineChart(
-      LineChartData(
-        minX: 0,
-        maxX: end + 7,
-        gridData: const FlGridData(drawVerticalLine: false),
-        borderData: FlBorderData(show: false),
-        titlesData: const FlTitlesData(
-          topTitles: AxisTitles(),
-          rightTitles: AxisTitles(),
-          leftTitles: AxisTitles(
-            sideTitles: SideTitles(showTitles: true, reservedSize: 48),
-          ),
-          bottomTitles: AxisTitles(
-            axisNameWidget: Text('days since the start'),
-            sideTitles: SideTitles(
-              showTitles: true,
-              reservedSize: 24,
-              interval: 7,
-            ),
-          ),
+    return Chart(
+      lines: [
+        ChartLine(
+          name: 'plan',
+          points: plan,
+          color: scheme.onSurfaceVariant,
+          dashed: true,
         ),
-        lineBarsData: [
-          LineChartBarData(
-            spots: plan,
-            color: scheme.onSurfaceVariant,
-            dashArray: const [6, 4],
-            dotData: const FlDotData(show: false),
-          ),
-          LineChartBarData(spots: mine, color: scheme.primary, barWidth: 3),
-        ],
-      ),
+        ChartLine(name: 'you', points: mine, color: scheme.primary),
+      ],
+      yTitle: 'Premier rating',
+      xTitle: 'date (weekly)',
+      xLabel: (d) => monthDay(isoFromDay(start + d.round())),
+      xInterval: 7,
+      minX: 0,
+      maxX: end + 7,
     );
   }
 
   static Widget _drillChart(Drill d, CoachState st, ColorScheme scheme) {
-    final mine = [
-      for (final (i, s) in st.sessions.where((s) => s.drill == d.id).indexed)
-        FlSpot(i.toDouble(), s.value),
-    ];
-    return LineChart(
-      LineChartData(
-        gridData: const FlGridData(drawVerticalLine: false),
-        borderData: FlBorderData(show: false),
-        titlesData: const FlTitlesData(
-          topTitles: AxisTitles(),
-          rightTitles: AxisTitles(),
-          bottomTitles: AxisTitles(),
-          leftTitles: AxisTitles(
-            sideTitles: SideTitles(showTitles: true, reservedSize: 40),
-          ),
+    final mine = st.sessions.where((s) => s.drill == d.id).toList();
+    final (label, every) = inOrder([for (final s in mine) s.date]);
+    return Chart(
+      lines: [
+        ChartLine(
+          name: 'you',
+          points: [
+            for (final (i, s) in mine.indexed) FlSpot(i.toDouble(), s.value),
+          ],
+          color: scheme.primary,
+          dot: (y) => d.passes(y) ? AppPalette.success : AppPalette.danger,
         ),
-        extraLinesData: ExtraLinesData(
-          horizontalLines: [
-            HorizontalLine(
-              y: d.target,
-              color: AppPalette.success,
-              dashArray: const [6, 4],
+      ],
+      target: d.target,
+      higher: d.higher,
+      targetName: 'gate ${d.higher ? '≥' : '≤'} ${fmt(d.target)}',
+      yTitle: d.metric.replaceAll('_', ' ').replaceAll('pct', '%'),
+      xTitle: 'session (number, date)',
+      xLabel: label,
+      xInterval: every,
+    );
+  }
+
+  /// [w]'s every match in order against its target.
+  static Future<void> _metricSheet(
+    BuildContext context,
+    Weakness w,
+    CoachState st,
+  ) {
+    final t = w.target;
+    final played = [
+      for (final m in st.matches)
+        if (m.metric(w.key) case final v?) (m.date, v),
+    ];
+    final (label, every) = inOrder([for (final (d, _) in played) d]);
+    return showSheet(context, t.label, [
+      SizedBox(
+        height: 300,
+        child: Chart(
+          lines: [
+            ChartLine(
+              name: 'you, each match',
+              points: [
+                for (final (i, (_, v)) in played.indexed)
+                  FlSpot(i.toDouble(), v),
+              ],
+              color: Theme.of(context).colorScheme.primary,
             ),
           ],
+          target: t.target,
+          higher: t.higher,
+          targetName: 'target ${t.higher ? '≥' : '≤'} ${fmt(t.target)}',
+          minY: 0,
+          yTitle: t.label,
+          xTitle: 'match, oldest to newest (number, date)',
+          xLabel: label,
+          xInterval: every,
         ),
-        lineBarsData: [
-          LineChartBarData(
-            spots: mine,
-            color: scheme.primary,
-            barWidth: 2,
-            dotData: FlDotData(
-              getDotPainter: (spot, _, _, _) => FlDotCirclePainter(
-                radius: 3,
-                color: d.passes(spot.y)
-                    ? AppPalette.success
-                    : AppPalette.danger,
-              ),
-            ),
-          ),
-        ],
       ),
-    );
+    ]);
   }
 
   static Widget _weakness(Weakness w) {
@@ -170,11 +224,13 @@ class ProgressScreen extends StatelessWidget {
         ? ''
         : ' · before ${fmt(before)}${better ? ' ▲' : ''}';
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             '${t.label}: ${fmt(w.value)} '
             '(${t.higher ? '≥' : '≤'} ${fmt(t.target)})$trend',
           ),

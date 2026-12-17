@@ -35,15 +35,30 @@ void main() {
     await tester.tap(find.text('Mirage · 13-11-– · ADR 94'));
     await tester.pumpAndSettle();
     expect(find.text('Mirage · 2026-12-15'), findsOneWidget);
-    expect(find.text('HS'), findsOneWidget);
     expect(find.text('Drill: strafe'), findsOneWidget);
     expect(find.text('no drill'), findsOneWidget);
+    await tester.tap(find.text('no drill'));
+    await tester.pumpAndSettle();
+    expect(find.text('To fix'), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(InkWell).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Verdict'), findsNWidgets(3));
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Numbers'));
+    await tester.pumpAndSettle();
     expect(find.text('K/D 1.18'), findsOneWidget);
     expect(find.text('Rounds 19'), findsOneWidget);
     expect(find.text('35.3 (≤ 15)'), findsOneWidget);
     expect(find.text('94.1 (≥ 80)'), findsOneWidget);
     expect(find.text('Openings'), findsNothing);
-    expect(find.text('B × 3'), findsOneWidget);
+
+    await tester.tap(find.text('Rounds'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('B × 3'), findsOneWidget);
     await tester.tap(find.text('lost opening duel'));
     await tester.pumpAndSettle();
     final view = tester.widget<ReplayView>(find.byType(ReplayView));
@@ -61,7 +76,9 @@ void main() {
     await pumpScreen(tester, coach, MatchesScreen.new);
     await tester.tap(find.byType(ListTile));
     await tester.pumpAndSettle();
-    expect(find.text('Rounds to look at'), findsNothing);
-    expect(find.text('Where you died'), findsNothing);
+    await tester.tap(find.text('Rounds'));
+    await tester.pumpAndSettle();
+    expect(find.text('No round stood out.'), findsOneWidget);
+    expect(find.textContaining('Where you died'), findsNothing);
   });
 }

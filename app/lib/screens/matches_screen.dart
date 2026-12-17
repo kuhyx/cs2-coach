@@ -7,6 +7,7 @@ import 'package:cs2_coach/data/state.dart';
 import 'package:cs2_coach/map/match_map.dart';
 import 'package:cs2_coach/services/store.dart';
 import 'package:cs2_coach/ui/common.dart';
+import 'package:cs2_coach/ui/fit.dart';
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -47,30 +48,36 @@ class MatchesScreen extends StatelessWidget {
         ],
       );
     }
-    return ListView(
+    Widget row(BuildContext context, int i) {
+      final m = matches[i];
+      return ListTile(
+        leading: CircleAvatar(child: Text(mapCode(m.map))),
+        title: Text(
+          '${mapName(m.map)} · ${fmt(m.metric('kills'), 0)}-'
+          '${fmt(m.metric('deaths'), 0)}-${fmt(m.metric('assists'), 0)}'
+          ' · ADR ${fmt(m.metric('adr'), 0)}',
+        ),
+        subtitle: Text(
+          '${m.date} · ${m.summary}',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => MatchScreen(store: store, match: m),
+          ),
+        ),
+      );
+    }
+
+    return Column(
       children: [
         fetch,
-        for (final m in matches)
-          ListTile(
-            leading: CircleAvatar(child: Text(mapCode(m.map))),
-            title: Text(
-              '${mapName(m.map)} · ${fmt(m.metric('kills'), 0)}-'
-              '${fmt(m.metric('deaths'), 0)}-${fmt(m.metric('assists'), 0)}'
-              ' · ADR ${fmt(m.metric('adr'), 0)}',
-            ),
-            subtitle: Text(
-              '${m.date} · ${m.summary}',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(
-                builder: (_) => MatchScreen(store: store, match: m),
-              ),
-            ),
-          ),
+        Expanded(
+          child: FitList(count: matches.length, extent: 76, item: row),
+        ),
       ],
     );
   }
@@ -93,12 +100,12 @@ class MatchScreen extends StatefulWidget {
 
 class _MatchScreenState extends State<MatchScreen>
     with SingleTickerProviderStateMixin {
-  late final _tabs = TabController(length: 2, vsync: this);
+  late final _tabs = TabController(length: 4, vsync: this);
   int _round = 1;
 
   void _show(int round) {
     setState(() => _round = round);
-    _tabs.animateTo(1);
+    _tabs.animateTo(3);
   }
 
   @override
@@ -115,8 +122,11 @@ class _MatchScreenState extends State<MatchScreen>
         title: Text('${mapName(m.map)} · ${m.date}'),
         bottom: TabBar(
           controller: _tabs,
+          labelPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
           tabs: const [
-            Tab(text: 'Report'),
+            Tab(text: 'Verdict'),
+            Tab(text: 'Numbers'),
+            Tab(text: 'Rounds'),
             Tab(text: 'Map'),
           ],
         ),
@@ -125,93 +135,154 @@ class _MatchScreenState extends State<MatchScreen>
         controller: _tabs,
         physics: const NeverScrollableScrollPhysics(),
         children: [
-          _report(context, m),
+          _verdict(context, m),
+          _numbers(m),
+          _rounds(m),
           MatchMap(store: widget.store, id: m.id, map: m.map, round: _round),
         ],
       ),
     );
   }
 
-  Widget _report(BuildContext context, MatchSummary m) {
-    final targets = widget.store.state!.matchTargets;
+  static Widget _pad(Widget child) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+    child: child,
+  );
+
+  Widget _verdict(BuildContext context, MatchSummary m) {
+    final items = [
+      for (final g in m.good) (true, g, ''),
+      for (final (text, drill) in m.bad) (false, text, drill),
+    ];
+    return _pad(
+      Section(
+        'Verdict',
+        fill: true,
+        children: [
+          InkWell(
+            onTap: () => showSheet(context, 'Verdict', [Text(m.summary)]),
+            child: Text(
+              m.summary,
+              maxLines: 4,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          Expanded(
+            child: FitList(
+              count: items.length,
+              extent: 76,
+              item: (context, i) {
+                final (good, text, drill) = items[i];
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    good ? Icons.thumb_up : Icons.warning,
+                    color: good ? AppPalette.success : AppPalette.danger,
+                  ),
+                  title: Text(
+                    text,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: drill.isEmpty ? null : Text('Drill: $drill'),
+                  onTap: () => showSheet(context, good ? 'Good' : 'To fix', [
+                    Text(text),
+                    if (drill.isNotEmpty) Text('Drill: $drill'),
+                  ]),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _numbers(MatchSummary m) {
+    final targets = [
+      for (final MapEntry(:key, value: t)
+          in widget.store.state!.matchTargets.entries)
+        if (m.metric(key) case final v?) (t, v),
+    ];
     Widget stat(String label, String key, [int digits = 1]) =>
         Chip(label: Text('$label ${fmt(m.metric(key), digits)}'));
-    return ListView(
-      padding: const EdgeInsets.all(AppSpacing.sm),
-      children: [
-        Section(
-          'Verdict',
-          children: [
-            Text(m.summary),
-            for (final g in m.good)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.thumb_up, color: AppPalette.success),
-                title: Text(g),
-              ),
-            for (final (text, drill) in m.bad)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.warning, color: AppPalette.danger),
-                title: Text(text),
-                subtitle: drill.isEmpty ? null : Text('Drill: $drill'),
-              ),
-          ],
-        ),
-        Section(
-          'Numbers',
-          children: [
-            Wrap(
-              spacing: AppSpacing.xs,
-              runSpacing: AppSpacing.xs,
-              children: [
-                stat('Rounds', 'rounds', 0),
-                stat('K/D', 'kd', 2),
-                stat('ADR', 'adr'),
-                stat('HS %', 'hs_pct'),
-              ],
-            ),
-            for (final MapEntry(:key, value: t) in targets.entries)
-              if (m.metric(key) case final v?)
-                ListTile(
+    return _pad(
+      Section(
+        'Numbers',
+        fill: true,
+        children: [
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            children: [
+              stat('Rounds', 'rounds', 0),
+              stat('K/D', 'kd', 2),
+              stat('ADR', 'adr'),
+              stat('HS %', 'hs_pct'),
+            ],
+          ),
+          Expanded(
+            child: FitList(
+              count: targets.length,
+              extent: 44,
+              item: (_, i) {
+                final (t, v) = targets[i];
+                final ok = t.gap(v) <= 0;
+                return ListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
                   leading: Icon(
-                    t.gap(v) <= 0 ? Icons.check_circle : Icons.cancel,
-                    color: t.gap(v) <= 0
-                        ? AppPalette.success
-                        : AppPalette.danger,
+                    ok ? Icons.check_circle : Icons.cancel,
+                    color: ok ? AppPalette.success : AppPalette.danger,
                   ),
-                  title: Text(t.label),
+                  title: Text(
+                    t.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   trailing: Text(
                     '${fmt(v)} (${t.higher ? '≥' : '≤'} ${fmt(t.target)})',
                   ),
-                ),
-          ],
-        ),
-        if (m.flagged.isNotEmpty)
-          Section(
-            'Rounds to look at',
-            children: [
-              for (final (round, place, why) in m.flagged)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: CircleAvatar(child: Text('$round')),
-                  title: Text(why),
-                  subtitle: Text(place),
-                  trailing: const Icon(Icons.map),
-                  onTap: () => _show(round),
-                ),
-            ],
+                );
+              },
+            ),
           ),
-        if (m.deathPlaces.isNotEmpty)
-          Section(
-            'Where you died',
-            children: [
-              for (final (place, n) in m.deathPlaces) Text('$place × $n'),
-            ],
-          ),
-      ],
+        ],
+      ),
     );
   }
+
+  Widget _rounds(MatchSummary m) => _pad(
+    Section(
+      'Rounds to look at',
+      fill: true,
+      children: [
+        if (m.flagged.isEmpty) const Text('No round stood out.'),
+        Expanded(
+          child: FitList(
+            count: m.flagged.length,
+            extent: 64,
+            item: (_, i) {
+              final (round, place, why) = m.flagged[i];
+              return ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: CircleAvatar(child: Text('$round')),
+                title: Text(why, maxLines: 2, overflow: TextOverflow.ellipsis),
+                subtitle: Text(place, maxLines: 1),
+                trailing: const Icon(Icons.map),
+                onTap: () => _show(round),
+              );
+            },
+          ),
+        ),
+        if (m.deathPlaces.isNotEmpty)
+          Text(
+            'Where you died: '
+            '${[for (final (p, n) in m.deathPlaces) '$p × $n'].join(' · ')}',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+      ],
+    ),
+  );
 }

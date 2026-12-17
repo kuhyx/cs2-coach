@@ -18,7 +18,13 @@ void main() {
     expect(find.text('2/3 · 25′'), findsOneWidget);
     expect(find.text('Drill week'), findsOneWidget);
     expect(find.textContaining('Month 1: Base'), findsOneWidget);
-    expect(find.text('9100'), findsOneWidget);
+    expect(find.textContaining('9100 · plan today'), findsOneWidget);
+    await tester.tap(find.text('Drill peeks'));
+    await tester.pumpAndSettle();
+    expect(find.text('Gate: gate peeks'), findsOneWidget);
+    expect(find.text('where peeks'), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('start-peeks')));
     await settle(tester);
     expect(lastPost(coach), [
@@ -57,10 +63,12 @@ void main() {
       };
     await pumpScreen(tester, FakeCoach(state: json), TodayScreen.new);
     expect(find.text('This week'), findsOneWidget);
-    expect(find.text('–'), findsOneWidget);
+    expect(find.textContaining('– · plan today'), findsOneWidget);
   });
 
   testWidgets('the live card finishes and aborts', (tester) async {
+    tester.view.physicalSize = const Size(1000, 3000);
+    addTearDown(tester.view.reset);
     final coach = FakeCoach(state: stateJson(active: liveJson()));
     await pumpScreen(tester, coach, TodayScreen.new);
     expect(find.text('Drill strafe · '), findsNothing);
