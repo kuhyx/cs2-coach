@@ -135,11 +135,17 @@ class TimingsTest(unittest.TestCase):
             opts = td.test_stage(Path(tmp), 1)
             rs = json.loads((opts["folder"] / "t_de_dust2.json").read_text())
         self.assertEqual(([r["par_s"] for r in rs], opts["per_route"], opts["still"]), ([4.0], 1, 1))
-        still = {"result": "no_move", "ok": False, "secs": 3.0}
-        self.assertTrue(all(ok for _, ok in td.test_checks([still, {"result": "on pace", "ok": True, "secs": 4.1}])))
+        walk = {"move": ["WALK/WALK", "WALK/WALK"], "walk_u": 110.0}
+        still = {"result": "no_move", "ok": False, "secs": 3.0, **walk, "walk_u": 0.0}
+        good = {"result": "on pace", "ok": True, "secs": 4.1, **walk}
+        self.assertTrue(all(ok for _, ok in td.test_checks([still, good])))
+        stuck = dict(td.test_checks([still, {**good, "move": ["WALK/WALK", "NONE/NONE"], "walk_u": 0.0}]))
+        self.assertFalse(stuck["unfrozen: MoveType WALK on the first run tick and 0.5 s in"])
+        self.assertFalse(stuck["the pushed bot walked out of its spawn in 0.5 s"])
+        self.assertTrue(stuck["a run reached its place on pace"])
         self.assertFalse(any(ok for _, ok in td.test_checks([])))
         checks = dict(td.test_checks([still, {"result": "timeout", "ok": False, "secs": 14.1},
-                                      {"result": "on pace", "ok": True, "secs": 4.1}]))
+                                      good]))
         self.assertFalse(checks["standing still paused the run (no_move), no timeout"])
         self.assertFalse(dict(td.test_checks([still]))["a run reached its place on pace"])
 

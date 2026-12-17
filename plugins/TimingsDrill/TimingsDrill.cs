@@ -6,7 +6,12 @@
 // you in the route's place (your pawn's LastPlaceName) or you are within the radius of
 // where you entered it in the match. On pace: at most par_s + tol_s (par: the route at
 // 250 u/s). Self-test: the bot playing you is moved along the route's path (DrillCore's
-// Path16), which arrives at par.
+// Path16), which arrives at par. For the first DriveS it is pushed (a velocity, Game.Push)
+// rather than teleported, so a freeze that never came off leaves it at the spawn.
+//
+// Unfrozen check: each run row keeps the pawn's MoveType/m_nActualMoveType on the first run
+// tick and DriveS in ("move": ["WALK/WALK", "WALK/WALK"]) and how far it got by then (walk_u).
+// A Freeze(false) that left him frozen shows there, even when a teleport still got him there.
 //
 // Never moved (StillU from the spawn pose StillS into the run): no timeout but a "no_move" row,
 // not counted; he is frozen again and the run starts over. Two in a row end the session ("afk"):
@@ -29,14 +34,15 @@ public sealed class TimingsDrill : BasePlugin
     public override string ModuleAuthor => "cs2-coach";
     public override string ModuleDescription => "Your routes from spawn, timed against the fastest walk";
 
-    const float PauseS = 3f, StillS = 3f, StillU = 50f;
+    const float PauseS = 3f, StillS = 3f, StillU = 50f, DriveS = 0.5f;
 
     enum Phase { Idle, Count, Run, Pause, Done }
 
     Drill<Session> _d = null!;
     Tally? _tally;
     Phase _phase = Phase.Idle;
-    float _countStart, _runStart, _far;
+    float _countStart, _runStart, _far, _walkU;
+    readonly List<string> _move = new();   // MoveType/ActualMoveType: first run tick, DriveS in
     int _noMoves;   // no_move rows in a row
     bool _pendingStart;
     string _ended = "";
@@ -109,7 +115,8 @@ public sealed class TimingsDrill : BasePlugin
             if (CountLeft > 0) return;
             Game.Freeze(me, false);
             _runStart = now;
-            _far = 0;
+            _far = _walkU = 0;
+            _move.Clear();
             _phase = Phase.Run;
             _d.Flash("GO", 1f);
             _d.Trace("go");
@@ -118,8 +125,14 @@ public sealed class TimingsDrill : BasePlugin
         var t = now - _runStart;
         // Self-test: the bot stands still once before each of its first test_still runs (a no_move).
         var still = _tally!.Runs < (_d.Session?.TestStill ?? 0) && _noMoves == 0;
-        if (_d.Test && !still) Game.Move(me, Path16.At(r.Path, t));
         var pawn = me.PlayerPawn.Value;
+        if (pawn != null && (_move.Count == 0 || (_move.Count == 1 && t >= DriveS))) Sample(pawn, r, t);
+        if (_d.Test && !still)
+        {
+            var q = Path16.At(r.Path, t);
+            if (t < DriveS) Game.Push(me, q.Vx, q.Vy);   // walks only if really unfrozen
+            else Game.Move(me, q);
+        }
         if (pawn?.AbsOrigin is { } o) _far = Math.Max(_far, r.FromStart(o.X, o.Y, o.Z));
         if (pawn?.AbsOrigin is { } a && r.Arrived(pawn.LastPlaceName, a.X, a.Y, a.Z))
         {
@@ -130,16 +143,29 @@ public sealed class TimingsDrill : BasePlugin
         else if (t > r.MaxS) EndRun(t, timeout: true);
     }
 
+    /// <summary>MoveType/ActualMoveType now (WALK/WALK: free to move); at DriveS also how far he got.</summary>
+    void Sample(CCSPlayerPawn pawn, Route r, float t)
+    {
+        static string N(MoveType_t m) => m.ToString().Replace("MOVETYPE_", "");
+        _move.Add($"{N(pawn.MoveType)}/{N(pawn.ActualMoveType)}");
+        if (_move.Count == 2 && pawn.AbsOrigin is { } o) _walkU = r.FromStart(o.X, o.Y, o.Z);
+        _d.Trace($"move type {t:0.00}s into the run: {_move[^1]}" + (_move.Count == 2 ? $", {_walkU:0}u from the start" : ""));
+    }
+
+    Dictionary<string, object?> RunRow(Route r, float secs, bool ok, string result) => new()
+    {
+        ["route"] = _tally!.Current + 1, ["label"] = r.Label, ["place"] = r.Place, ["secs"] = Math.Round(secs, 2),
+        ["par_s"] = r.ParS, ["tol_s"] = r.TolS, ["match_s"] = r.MatchS, ["ok"] = ok, ["result"] = result,
+        ["move"] = _move.ToArray(), ["walk_u"] = Math.Round(_walkU, 1),
+    };
+
     void NoMove(CCSPlayerController me, float secs)
     {
         if (_tally == null || Current is not { } r) return;
         _noMoves++;
-        _d.Row(new Dictionary<string, object?>
-        {
-            ["route"] = _tally.Current + 1, ["label"] = r.Label, ["place"] = r.Place, ["secs"] = Math.Round(secs, 2),
-            ["par_s"] = r.ParS, ["tol_s"] = r.TolS, ["match_s"] = r.MatchS, ["ok"] = false, ["result"] = "no_move",
-            ["far_u"] = Math.Round(_far, 1),
-        });
+        var row = RunRow(r, secs, false, "no_move");
+        row["far_u"] = Math.Round(_far, 1);
+        _d.Row(row);
         _d.Trace($"no move: {_far:0.0}u from the start in {secs:0.00}s, {_noMoves} in a row");
         Game.Freeze(me, true);
         if (_noMoves >= 2 || _d.TimeUp())
@@ -158,11 +184,7 @@ public sealed class TimingsDrill : BasePlugin
         var ok = !timeout && r.OnPace(secs);
         var result = timeout ? "timeout" : ok ? "on pace" : "slow";
         _noMoves = 0;
-        _d.Row(new Dictionary<string, object?>
-        {
-            ["route"] = _tally.Current + 1, ["label"] = r.Label, ["place"] = r.Place, ["secs"] = Math.Round(secs, 2),
-            ["par_s"] = r.ParS, ["tol_s"] = r.TolS, ["match_s"] = r.MatchS, ["ok"] = ok, ["result"] = result,
-        });
+        _d.Row(RunRow(r, secs, ok, result));
         _tally.Record(ok);
         _d.Trace($"run end: {result} in {secs:0.00}s (par {r.ParS}s)");
         _d.Flash(timeout ? "Time out" : $"{secs:0.00}s · par {r.ParS:0.0}s · {(ok ? "ON PACE" : $"{secs - r.ParS:0.0}s slow")}", PauseS);

@@ -86,6 +86,15 @@ public static class Game
         Utilities.SetStateChanged(pawn, "CBaseEntity", "m_MoveType");
     }
 
+    /// <summary>Set the pawn's ground velocity (keep its vertical part): the game's own movement
+    /// carries it on, so it goes nowhere while frozen (unlike a teleport).</summary>
+    public static void Push(CCSPlayerController c, float vx, float vy)
+    {
+        var pawn = c.PlayerPawn.Value;
+        if (pawn?.AbsVelocity is not { } v) return;
+        pawn.Teleport(null, null, new Vector3(vx, vy, v.Z));
+    }
+
     /// <summary>A-D only: drop the part of the pawn's ground velocity along its view (W/S),
     /// keep the sideways and vertical parts. True when there was some to drop.</summary>
     public static bool SideOnly(CCSPlayerController c, float slack = 5f)

@@ -20,11 +20,13 @@ until his place is the target place or he is within the radius. Rows in
 csgo/timingsdrill/results.jsonl:
 
     {"t", "session", "map", "route", "label", "place", "secs", "par_s", "ok",
-     "result": "on pace|slow|timeout|no_move"}
+     "result": "on pace|slow|timeout|no_move", "move": ["WALK/WALK", "WALK/WALK"], "walk_u"}
     {"t", "session", "map", "event": "complete|timeup|afk", "runs", "routes"}
 
 "no_move": he was still within 50 u of the spawn pose 3 s into the run (frozen or away);
 no run, it starts over. Two in a row end the session: "afk" (review 1797511349).
+"move": his pawn's MoveType/m_nActualMoveType on the run's first tick and 0.5 s in, "walk_u"
+how far from the spawn he was 0.5 s in: anything but WALK there is a freeze that never came off.
 
 score() gives timings_recalled: the routes he ran on pace (at most par_s + tol_s).
 That measures routes on pace more than recall. True recall (he calls the time in chat
@@ -161,17 +163,26 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
 
 def test_stage(tmp: Path, n: int) -> dict:
     """The `n` shortest routes of TEST_MAP into tmp/timings/; one run each, one lap. The
-    plugin moves the bot playing him along each route's path, at par, but the first run
-    starts with the bot standing still once (a no_move, then the run again)."""
+    plugin moves the bot playing him along each route's path, at par (pushed for its first
+    0.5 s, so it walks only if the freeze came off), but the first run starts with the bot
+    standing still once (a no_move, then the run again)."""
     rs = sorted(test_spots(spot_file(TEST_MAP), routes), key=lambda r: r["par_s"])[:n]
     (tmp / "timings").mkdir(exist_ok=True)
     spot_file(TEST_MAP, tmp / "timings").write_text(json.dumps(rs))
     return {"folder": tmp / "timings", "laps": 1, "per_route": 1, "still": 1}
 
 
+WALK = "WALK/WALK"
+PUSH_U = 30.0              # the pushed bot is ~100 u out by 0.5 s; a frozen one stays at 0
+
+
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
     runs = [r for r in reps if "ok" in r and r.get("result") != "no_move"]
-    return [("a run reached its place on pace", any(r["ok"] for r in runs)),
+    tried = [r for r in reps if "ok" in r]
+    return [("unfrozen: MoveType WALK on the first run tick and 0.5 s in",
+             bool(tried) and all(r.get("move") == [WALK, WALK] for r in tried)),
+            ("the pushed bot walked out of its spawn in 0.5 s", bool(runs) and all(r.get("walk_u", 0) >= PUSH_U for r in runs)),
+            ("a run reached its place on pace", any(r["ok"] for r in runs)),
             ("standing still paused the run (no_move), no timeout",
              any(r.get("result") == "no_move" for r in reps) and all(r.get("result") != "timeout" for r in reps)),
             ("every run was timed", bool(runs) and all(isinstance(r.get("secs"), (int, float)) for r in runs))]
