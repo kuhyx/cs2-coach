@@ -12,7 +12,7 @@ void main() {
   group('CoachConfig', () {
     test('the phone takes the build defines', () {
       final c = CoachConfig.fromEnvironment(desktop: false);
-      expect(c.baseUrl, 'http://10.8.0.1:8765');
+      expect(c.baseUrl, 'https://cs2.kuhy.duckdns.org');
       expect(c.token, '');
     });
 

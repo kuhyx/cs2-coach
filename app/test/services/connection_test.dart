@@ -27,10 +27,27 @@ void main() {
     expect([c.baseUrl, c.token], ['http://10.8.0.1:8765', 'abc']);
   });
 
+  test(
+    "app-v0.1.0's WireGuard or LAN address moves to the public one",
+    () async {
+      for (final old in ['http://10.8.0.1:8765', 'http://192.168.1.43:8765']) {
+        SharedPreferences.setMockInitialValues({
+          'coach_host': old,
+          'coach_token': 'abc',
+        });
+        final c = await loadConfig(
+          const CoachConfig(baseUrl: publicUrl, token: ''),
+        );
+        expect([c.baseUrl, c.token], [publicUrl, 'abc']);
+      }
+    },
+  );
+
   test('addresses as typed', () {
     expect(baseUrlOf('10.8.0.1'), 'http://10.8.0.1:8765');
     expect(baseUrlOf(' http://pc:9000/ '), 'http://pc:9000');
-    expect(baseUrlOf('https://coach.lan'), 'https://coach.lan:8765');
+    expect(baseUrlOf('https://cs2.kuhy.duckdns.org'), publicUrl);
+    expect(baseUrlOf('pc'), 'http://pc:8765');
     expect(baseUrlOf('  '), isNull);
     expect(baseUrlOf('http:///x'), isNull);
     expect(baseUrlOf('http://[::1'), isNull);

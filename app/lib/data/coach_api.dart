@@ -24,7 +24,7 @@ class CoachConfig {
   }) {
     const host = String.fromEnvironment(
       'CS2C_HOST',
-      defaultValue: 'http://10.8.0.1:8765',
+      defaultValue: 'https://cs2.kuhy.duckdns.org',
     );
     const token = String.fromEnvironment('CS2C_TOKEN');
     final onDesktop = desktop ?? Platform.isLinux;

@@ -188,16 +188,26 @@ class _HomeShellState extends State<HomeShell> {
                 icon: Icons.cloud_off,
                 title: 'The coach is out of reach',
                 message:
-                    'The phone reaches it over WireGuard or the home LAN; '
-                    'the PC must be on.',
+                    'The phone reaches it at cs2.kuhy.duckdns.org from any '
+                    'network; the PC must be on.',
               ),
             ),
-            Text('${_store.error}'),
+            Text('${_store.api.config.baseUrl}: ${_store.error}'),
             Padding(
               padding: const EdgeInsets.all(AppSpacing.md),
-              child: FilledButton(
-                onPressed: _store.refresh,
-                child: const Text('Retry'),
+              child: Wrap(
+                spacing: AppSpacing.sm,
+                children: [
+                  OutlinedButton(
+                    key: const ValueKey('connect-retry'),
+                    onPressed: () => connectCoach(context, _store),
+                    child: const Text('Change address'),
+                  ),
+                  FilledButton(
+                    onPressed: _store.refresh,
+                    child: const Text('Retry'),
+                  ),
+                ],
               ),
             ),
           ],

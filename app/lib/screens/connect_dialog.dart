@@ -77,7 +77,7 @@ class _ConnectDialogState extends State<ConnectDialog> {
             keyboardType: TextInputType.url,
             decoration: const InputDecoration(
               labelText: 'Address',
-              helperText: 'WireGuard 10.8.0.1, or the PC on the home LAN',
+              helperText: 'cs2.kuhy.duckdns.org from anywhere',
             ),
           ),
           TextField(

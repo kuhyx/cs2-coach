@@ -78,6 +78,11 @@ void main() {
     await store.refresh();
     await tester.pump();
     expect(find.text('The coach is out of reach'), findsOneWidget);
+    await tester.tap(find.text('Change address'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('coach-address')), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
     coach.failing.clear();
     await tester.tap(find.text('Retry'));
     await tester.pump();
