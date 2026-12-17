@@ -59,8 +59,9 @@ def make_vars(root: tk.Misc) -> SharedVars:
 
 def fill_vars(shared: SharedVars, verdict: Verdict) -> None:
     """Show ``verdict``'s numbers."""
-    shared.minutes.set(f"{verdict.minutes} / {verdict.quota} min")
-    shared.fraction.set(min(verdict.minutes / max(verdict.quota, 1), 1.0))
+    bank = f"  (+{verdict.banked} banked)" if verdict.banked else ""
+    shared.minutes.set(f"{verdict.minutes} / {verdict.quota} min{bank}")
+    shared.fraction.set(min(verdict.paid / max(verdict.quota, 1), 1.0))
 
 
 def say(shared: SharedVars, text: str, *, error: bool = False) -> None:

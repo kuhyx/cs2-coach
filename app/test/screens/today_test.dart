@@ -52,6 +52,26 @@ void main() {
     ]);
   });
 
+  testWidgets('the next days play ahead, done on their day', (tester) async {
+    tester.view.physicalSize = const Size(1000, 3000);
+    addTearDown(tester.view.reset);
+    final coach = FakeCoach();
+    await pumpScreen(tester, coach, TodayScreen.new);
+    await tester.tap(find.byKey(const ValueKey('ahead')));
+    await tester.pumpAndSettle();
+    expect(find.text('Play ahead'), findsOneWidget);
+    expect(find.text('Thu 17 Dec'), findsOneWidget);
+    expect(find.text('Tue 22 Dec'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('ahead-2026-12-17-dm')));
+    await tester.pump();
+    expect(find.textContaining('Starting Drill dm for Thu 17 Dec'), findsOne);
+    await settle(tester);
+    expect(lastPost(coach), [
+      'start',
+      {'drill': 'dm', 'day': '2026-12-17'},
+    ]);
+  });
+
   testWidgets('before the start; a rating is logged', (tester) async {
     final coach = FakeCoach(state: stateJson(today: '2026-12-01'));
     await pumpScreen(tester, coach, TodayScreen.new);

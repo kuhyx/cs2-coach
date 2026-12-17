@@ -1,0 +1,95 @@
+/// The next days' drills, to play ahead (kuhy, 2026-12-17: "do drills that
+/// are scheduled for future, doing them so should grant me the time/credits in
+/// future automatically"). A session started here is done on its plan day;
+/// the lock banks its minutes for the days after.
+library;
+
+import 'package:cs2_coach/data/logic.dart';
+import 'package:cs2_coach/data/state.dart';
+import 'package:cs2_coach/services/store.dart';
+import 'package:cs2_coach/ui/common.dart';
+import 'package:cs2_coach/ui/fit.dart';
+import 'package:material_ui/material_ui.dart';
+
+const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/// "Fri 18 Dec" style label of an ISO day.
+String dayLabel(String iso) {
+  final d = DateTime.parse(iso);
+  const months = 'JanFebMarAprMayJunJulAugSepOctNovDec';
+  final m = months.substring((d.month - 1) * 3, d.month * 3);
+  return '${_weekdays[d.weekday - 1]} ${d.day} $m';
+}
+
+/// The play-ahead button for the drills header: opens the next days' drills.
+class AheadButton extends StatelessWidget {
+  /// The button over [store]'s state.
+  const new(this.store, {super.key});
+
+  /// The coach.
+  final CoachStore store;
+
+  @override
+  Widget build(BuildContext context) {
+    final st = store.state!;
+    final days = aheadPlan(st.plan, st.sessions, st.today);
+    return IconButton(
+      key: const ValueKey('ahead'),
+      tooltip: "Play ahead: the next days' drills",
+      icon: const Icon(Icons.calendar_month),
+      onPressed: days.isEmpty
+          ? null
+          : () => showSheet(context, 'Play ahead', [
+              const Text(
+                'Done here, a drill is done on its day; '
+                'its minutes are banked for the days after.',
+              ),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      for (final (day, items) in days)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Row(
+                            children: [
+                              SizedBox(width: 96, child: Text(dayLabel(day))),
+                              Expanded(
+                                child: Wrap(
+                                  spacing: 8,
+                                  runSpacing: 4,
+                                  children: [
+                                    for (final it in items)
+                                      _chip(context, st, day, it),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ]),
+    );
+  }
+
+  Widget _chip(BuildContext context, CoachState st, String day, TodayItem it) =>
+      ActionChip(
+        key: ValueKey('ahead-$day-${it.drill.id}'),
+        tooltip: 'Play it now for ${dayLabel(day)}',
+        avatar: const Icon(Icons.play_arrow),
+        label: Text('${it.drill.name} ${it.minutes}′'),
+        onPressed: st.active != null
+            ? null
+            : () async {
+                Navigator.pop(context);
+                await runAction(
+                  context,
+                  () => store.act('start', {'drill': it.drill.id, 'day': day}),
+                  done: 'Starting ${it.drill.name} for ${dayLabel(day)}',
+                );
+              },
+      );
+}

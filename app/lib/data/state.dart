@@ -184,6 +184,7 @@ class Session {
     this.verified = false,
     this.map = '',
     this.index = -1,
+    this.forDay = '',
   });
 
   /// Reads one session.
@@ -194,6 +195,7 @@ class Session {
     verified: j['verified'] == true,
     map: str(j['map']),
     index: int0(j['_i'], -1),
+    forDay: str(j['for']),
   );
 
   /// The drill's id.
@@ -213,6 +215,12 @@ class Session {
 
   /// Its index in tracker.json (for delete).
   final int index;
+
+  /// The later plan day it was played for ('' when for [date]).
+  final String forDay;
+
+  /// The plan day it counts for: [forDay], else the day played.
+  String get planDay => forDay.isEmpty ? date : forDay;
 }
 
 /// A rating entered by kuhy.

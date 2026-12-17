@@ -26,6 +26,13 @@ QUOTA_MINUTES: Final = MappingProxyType({WORKDAYS: 40, EDGE_DAYS: 80, WEEKEND: 1
 plan's 9 verifiable hours a week (drills + matches; demo review is not
 verifiable): 3*40 + 2*80 + 2*130 = 540 min."""
 
+BANK_FROM: Final = date(2026, 12, 17)
+"""The first day whose minutes over its quota are banked for the days after (kuhy,
+2026-12-17: "do drills that are scheduled for future ... grant me the time in future",
+like book-guard's BANK_DATE and tutor's carry bank). Days before it bank nothing."""
+BANK_CAP: Final = 540
+"""The bank holds at most one week of quotas (3*40 + 2*80 + 2*130)."""
+
 POLL_INTERVAL_MS: Final = 15_000
 """Backstop re-check while locked, in case an inotify event was missed."""
 TICK_MS: Final = 500

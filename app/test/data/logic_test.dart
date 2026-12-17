@@ -96,6 +96,28 @@ void main() {
     expect([done.single.focus, done.single.maintenance], [false, true]);
   });
 
+  test('play ahead: a session counts on its plan day, the next days list', () {
+    final daily = Plan.fromJson({
+      'start_date': '2026-12-15',
+      'drills': [drillJson('a')],
+    });
+    final s = [
+      Session.fromJson({
+        'drill': 'a',
+        'date': '2026-12-15',
+        'for': '2026-12-16',
+      }),
+    ];
+    expect(s.single.planDay, '2026-12-16');
+    expect(todayPlan(daily, s, '2026-12-15').single.done, isFalse);
+    expect(todayPlan(daily, s, '2026-12-16').single.done, isTrue);
+    final ahead = aheadPlan(daily, s, '2026-12-15');
+    expect(ahead.map((d) => d.$1), [
+      for (var n = 17; n <= 21; n++) '2026-12-$n',
+    ]);
+    expect(ahead.first.$2.single.drill.id, 'a');
+  });
+
   test('weaknesses: worst first, against the earlier window', () {
     final t = CoachState.fromJson(stateJson()).matchTargets;
     final ms = [

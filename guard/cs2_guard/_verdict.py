@@ -1,6 +1,7 @@
 # Copyright (c) 2026 Krzysztof Rudnicki. MIT License.
 """Today's verdict: locked until the day's verified CS2 minutes reach its quota.
 
+Minutes banked on earlier days pay what today's own minutes leave (``_bank``).
 Free and sick days never lock (the shared pools). A declared test hold stands
 the gate down (``_standdown``). A ledger or key that cannot be read keeps the
 day LOCKED (fail closed): deleting the ledger must not open the PC.
@@ -17,7 +18,7 @@ from typing import Final
 import freedays
 import sickdays
 
-from cs2_guard import _ledger, _standdown
+from cs2_guard import _bank, _ledger, _standdown
 from cs2_guard._constants import JUDGE_FROM, LEDGER, LOCK_FROM_HOUR, quota_for
 
 _logger: Final = logging.getLogger(__name__)
@@ -34,6 +35,13 @@ class Verdict:
     minutes: int = 0
     quota: int = 0
     held: bool = False
+    banked: int = 0
+    """The bank at the start of the day (minutes done ahead on earlier days)."""
+
+    @property
+    def paid(self) -> int:
+        """Today's minutes plus what the bank pays, at most the quota."""
+        return min(self.quota, self.minutes + self.banked)
 
 
 def local_today() -> datetime:
@@ -59,10 +67,13 @@ def decide(now: datetime | None = None, *, honor_hold: bool = True) -> Verdict:
     if honor_hold and _standdown.active():
         return Verdict(iso, locked=False, reason=_standdown.HOLD_REASON, quota=quota, held=True)
     try:
-        minutes = _ledger.minutes_on(day, LEDGER, KEY_FILE)
+        by_day = _ledger.minutes_by_day(LEDGER, KEY_FILE)
     except (OSError, ValueError, KeyError, TypeError):
         _logger.exception("cannot read the CS2 ledger: staying locked")
         return Verdict(iso, locked=True, reason="ledger unreadable", quota=quota)
+    minutes, banked = by_day.get(iso, 0), _bank.balance(day, by_day)
     if minutes >= quota:
-        return Verdict(iso, locked=False, reason="quota met", minutes=minutes, quota=quota)
-    return Verdict(iso, locked=True, reason="minutes owed", minutes=minutes, quota=quota)
+        return Verdict(iso, locked=False, reason="quota met", minutes=minutes, quota=quota, banked=banked)
+    if minutes + banked >= quota:
+        return Verdict(iso, locked=False, reason="paid ahead", minutes=minutes, quota=quota, banked=banked)
+    return Verdict(iso, locked=True, reason="minutes owed", minutes=minutes, quota=quota, banked=banked)

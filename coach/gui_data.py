@@ -174,7 +174,7 @@ def apply(action: str, body: dict) -> None:
     """Change the tracker or the drill session. Raises BadRequest for bad input,
     practice.PracticeError when the game state refuses it, KeyError for an unknown action."""
     if action == "start":
-        practice.start(str(body.get("drill", "")))
+        practice.start(str(body.get("drill", "")), str(body["day"]) if body.get("day") else None)
         return
     if action == "finish":
         v = body.get("value")

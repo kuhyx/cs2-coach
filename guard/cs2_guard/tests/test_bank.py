@@ -1,0 +1,71 @@
+# Copyright (c) 2026 Krzysztof Rudnicki. MIT License.
+"""The minutes bank: minutes over a day's quota pay the days after (kuhy, 2026-12-17)."""
+from __future__ import annotations
+
+from datetime import date, datetime, timedelta
+import tkinter as tk
+
+import pytest
+
+from cs2_guard import _bank, _cli
+from cs2_guard._constants import BANK_CAP, BANK_FROM
+from cs2_guard._lock_view import fill_vars, make_vars
+from cs2_guard._verdict import decide
+from cs2_guard.tests.conftest import World
+
+THU = BANK_FROM  # 2026-12-17, a Thursday: 40 min
+FRI = THU + timedelta(days=1)  # 80 min
+
+
+def at(day: date) -> datetime:
+    return datetime(day.year, day.month, day.day, 12).astimezone()
+
+
+def test_minutes_over_the_quota_pay_the_next_days_in_order(world: World) -> None:
+    world.credit(THU, 160)  # 120 over Thursday's 40
+    v = decide(at(FRI))
+    assert not v.locked and v.reason == "paid ahead" and (v.minutes, v.banked, v.paid) == (0, 120, 80)
+    sat = decide(at(FRI + timedelta(days=1)))  # Friday drew 80: 40 left for Saturday's 130
+    assert sat.locked and sat.banked == 40 and sat.paid == 40
+
+
+def test_own_minutes_go_first_and_a_short_day_draws_only_its_gap(world: World) -> None:
+    world.credit(THU, 100)
+    world.credit(FRI, 50)
+    assert decide(at(FRI)).reason == "paid ahead"  # 50 + 60 banked >= 80
+    assert decide(at(FRI + timedelta(days=1))).banked == 30
+
+
+def test_a_free_or_sick_day_banks_everything(world: World) -> None:
+    world.sick.add(THU)
+    world.credit(THU, 30)
+    assert decide(at(FRI)).banked == 30
+
+
+def test_days_before_the_bank_bank_nothing_and_the_bank_is_capped(world: World) -> None:
+    world.credit(THU - timedelta(days=1), 500)
+    assert decide(at(FRI)).banked == 0
+    world.credit(THU, 2000)
+    assert decide(at(FRI)).banked == BANK_CAP
+
+
+def test_a_bad_day_pool_counts_as_a_normal_day(monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken(day: date, **_k: object) -> bool:
+        raise OSError(day)
+
+    monkeypatch.setattr("freedays.is_free_day", broken)
+    assert _bank.asks(THU) == 40
+
+
+def test_status_and_the_lock_show_the_bank(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    world.credit(THU, 100)
+    assert _cli.main(["status", "--at", "2026-12-18T12:00"]) == 0
+    assert "locked: minutes owed (2026-12-18: 0/80 verified CS2 min, 60 banked)" in capsys.readouterr().out
+    root = tk.Tk()
+    try:
+        shared = make_vars(root)
+        fill_vars(shared, decide(at(FRI)))
+        assert shared.minutes.get() == "0 / 80 min  (+60 banked)"
+        assert shared.fraction.get() == pytest.approx(0.75)
+    finally:
+        root.destroy()

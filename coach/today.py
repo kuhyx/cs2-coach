@@ -4,13 +4,20 @@ The lock (cs2-guard) asks this module what today owes, so the dashboard and the
 lock always agree. Keep both in step: tests/test_today.py pins the same cases
 as app/test/data/logic_test.dart.
 
+Drills ahead (kuhy, 2026-12-17: "do drills that are scheduled for future, doing them so
+should grant me the time/credits in future automatically"): a session started for a later
+plan day (slot) is logged with "for": that day and is done there; its minutes count on the
+day he played them, and the lock banks what is over that day's quota (guard/_bank.py).
+
 Usage: python -m coach.today [--day YYYY-MM-DD]   (prints JSON)
 """
 from __future__ import annotations
 
 import argparse
 import json
-from datetime import date
+from datetime import date, timedelta
+
+AHEAD_DAYS = 6  # the app lists the plan this many days after today
 
 
 def passes(d: dict, v: float) -> bool:
@@ -39,7 +46,7 @@ def items(plan: dict, sessions: list[dict], day: date) -> list[dict]:
     """Daily drills, one rotating drill, and the first drill not yet passed.
 
     A passed drill shrinks to a 5-minute warm-up. `done`: a verified session
-    of that drill is logged for `day`.
+    of that drill is logged for `day` (its "for" day, else the day it was played).
     """
     need = plan.get("pass_streak", 3)
     passed = {d["id"]: gate_passed(d, sessions, need) for d in plan["drills"]}
@@ -55,8 +62,8 @@ def items(plan: dict, sessions: list[dict], day: date) -> list[dict]:
             "drill": d["id"], "name": d["name"], "icon": d.get("icon", ""),
             "minutes": min(5, d["minutes"]) if passed[d["id"]] else d["minutes"],
             "focus": d is focus, "maintenance": passed[d["id"]],
-            "done": any(s.get("drill") == d["id"] and s.get("date") == day.isoformat() and s.get("verified")
-                        for s in sessions),
+            "done": any(s.get("drill") == d["id"] and (s.get("for") or s.get("date")) == day.isoformat()
+                        and s.get("verified") for s in sessions),
         })
     return out
 
@@ -74,6 +81,34 @@ def minutes_for(drill_id: str, day: date | None = None) -> int | None:
         if it["drill"] == drill_id:
             return it["minutes"]
     return None
+
+
+def next_drill(after: str) -> str | None:
+    """Today's next drill not yet done (list order, after `after`), else None."""
+    items = [i for i in today()["items"] if not i.get("done") and i["drill"] != after]
+    return items[0]["drill"] if items else None
+
+
+def slot(drill_id: str, day: str | None = None) -> tuple[int | None, str | None]:
+    """(minutes, plan day) for a session of `drill_id` started for `day` (ISO; today when None).
+
+    Today: today's minutes (None when the drill is not on today's list) and no plan day. A later
+    day, up to AHEAD_DAYS on: that day's minutes; the drill must be on its list and not done.
+    """
+    from coach.launch import PracticeError
+    now = date.today()
+    if not day or day == now.isoformat():
+        return minutes_for(drill_id), None
+    try:
+        d = date.fromisoformat(day)
+    except ValueError:
+        raise PracticeError("ahead", f"not a day: {day!r}") from None
+    if not now < d <= now + timedelta(days=AHEAD_DAYS):
+        raise PracticeError("ahead", f"{day} is not one of the next {AHEAD_DAYS} days")
+    it = next((i for i in today(d)["items"] if i["drill"] == drill_id), None)
+    if it is None or it["done"]:
+        raise PracticeError("ahead", f"{drill_id} is {'done' if it else 'not planned'} on {day}")
+    return it["minutes"], day
 
 
 def main() -> None:

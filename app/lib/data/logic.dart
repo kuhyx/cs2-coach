@@ -176,7 +176,8 @@ class TodayItem {
 }
 
 /// The daily drills, one rotating drill and the focus; passed ones shrink
-/// to a 5-minute warm-up.
+/// to a 5-minute warm-up. A drill is done on the plan day its session was
+/// for (played ahead, or on the day).
 List<TodayItem> todayPlan(Plan plan, List<Session> sessions, String today) {
   final status = {
     for (final d in plan.drills) d.id: gateStatus(d, sessions, plan.passStreak),
@@ -194,10 +195,32 @@ List<TodayItem> todayPlan(Plan plan, List<Session> sessions, String today) {
           status[d.id]!.passed ? math.min(5, d.minutes) : d.minutes,
           focus: d == focus,
           maintenance: status[d.id]!.passed,
-          done: sessions.any((s) => s.drill == d.id && s.date == today),
+          done: sessions.any((s) => s.drill == d.id && s.planDay == today),
         ),
   ];
 }
+
+/// How many days after today the plan can be played ahead (coach/today.py
+/// AHEAD_DAYS).
+const aheadDays = 6;
+
+/// The next [aheadDays] days with drills not yet done: (ISO day, items).
+List<(String, List<TodayItem>)> aheadPlan(
+  Plan plan,
+  List<Session> sessions,
+  String today,
+) => [
+  for (var n = 1; n <= aheadDays; n++)
+    if (isoFromDay(dayNumber(today) + n) case final day
+        when todayPlan(plan, sessions, day).any((i) => !i.done))
+      (
+        day,
+        [
+          for (final i in todayPlan(plan, sessions, day))
+            if (!i.done) i,
+        ],
+      ),
+];
 
 /// The mean of [xs], null when empty.
 double? mean(Iterable<double> xs) =>

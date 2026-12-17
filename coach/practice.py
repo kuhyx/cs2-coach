@@ -10,7 +10,7 @@ coach.dmdrill), "log" (a server drill's plugin lines, or CS2's server log: coach
 line: typed, marked "typed"), "self" (typed, logged once verified).
 
 Launch, console: coach.cs2ctl. Lock rows: coach.ledger.
-CLI: python -m coach.practice --install-gsi | --start DRILL | --live | --abort
+CLI: python -m coach.practice --install-gsi | --start DRILL [--day DAY] | --live | --abort
 """
 from __future__ import annotations
 
@@ -38,6 +38,7 @@ from coach.inputs import input_events
 from coach.launch import PracticeError, one_start
 from coach.launch import launch as _launch
 from coach.launch import target as _target
+from coach.today import next_drill
 from coach.paths import ROOT
 from coach.session_math import SAMPLE_GAP  # noqa: F401
 from coach.session_math import gsi_sample as _sample
@@ -125,21 +126,22 @@ def _drill(drill_id: str) -> dict:
     raise PracticeError("drill")
 
 
-def start(drill_id: str) -> dict:
+def start(drill_id: str, day: str | None = None) -> dict:
     with one_start(DATA / "starting.lock", drill_id):
-        return _start(drill_id)
+        return _start(drill_id, day)
 
 
-def _start(drill_id: str) -> dict:
+def _start(drill_id: str, day: str | None = None) -> dict:  # day: today.slot
     with LOCK:
         a = _load_active()
         if a:
             raise PracticeError("busy", a["drill"])
         d = _drill(drill_id)
         t = _target(d)
+        mins, ahead = today.slot(d["id"], day)
         # after a crash today: its minutes left, from its spot (history.resume)
-        minutes, opts = history.resume(d["id"], today.minutes_for(d["id"]) or d["minutes"], t.get("map"),
-                                       date.today().isoformat())
+        minutes, opts = (mins, {}) if ahead else history.resume(d["id"], mins or d["minutes"], t.get("map"),
+                                                                date.today().isoformat())
     # Server drills: the server takes a while to load the map; GSI and the app keep going meanwhile.
     sid = peekserver.boot(t["server"], t["map"], minutes, **opts) if t.get("server") else None
     with LOCK:
@@ -154,7 +156,7 @@ def _start(drill_id: str) -> dict:
             cs2ctl.set_session_cfg(None)
             peekserver.stop()
             raise
-        a = {"drill": d["id"], "started": time.time(), "date": date.today().isoformat(), "how": how,
+        a = {"drill": d["id"], "started": time.time(), "date": date.today().isoformat(), "for": ahead, "how": how,
              "map": t["map"], "id": t["id"], "mode": t["mode"], "modes": t["modes"], "exec": t["exec"], "stage": "run",
              "cmd": t["cmd"], "server": sid, "minutes": minutes}
         _save_active(a)
@@ -276,7 +278,7 @@ def finish(value: object = None) -> dict:
         keep = ("on_map_min", "active_min", "shots", "kills", "hs", "log", "rules")
         row = {"drill": d["id"], "date": a["date"], "value": score, "verified": True,
                "map": a.get("map") or a.get("mode"), "workshop": a.get("id"),
-               "evidence": {k: ev[k] for k in keep if k in ev}}
+               "evidence": {k: ev[k] for k in keep if k in ev}} | ({"for": a["for"]} if a.get("for") else {})
         if typed and d.get("score") == "log":
             row["typed"] = True
         t["sessions"].append(row)
@@ -291,7 +293,7 @@ def live() -> dict | None:
         if not a:
             return None
         ev = a["evidence"] if a.get("stage") == "score" else evidence(a)
-        return {k: a.get(k) for k in ("drill", "started", "date", "map", "id", "mode", "how", "stage", "cfg_sent")} | {"evidence": ev, "hint": dmdrill.hint(a, ev)}
+        return {k: a.get(k) for k in ("drill", "started", "date", "for", "map", "id", "mode", "how", "stage", "cfg_sent")} | {"evidence": ev, "hint": dmdrill.hint(a, ev)}
 
 
 def tick() -> None:
@@ -355,12 +357,6 @@ def _complete(a: dict, ev: dict) -> bool:
     except PracticeError:
         return False
     return True
-
-
-def next_drill(after: str) -> str | None:
-    """Today's next drill not yet done (list order, after `after`), else None."""
-    items = [i for i in today.today()["items"] if not i.get("done") and i["drill"] != after]
-    return items[0]["drill"] if items else None
 
 
 def _advance(after: str) -> None:

@@ -8,6 +8,7 @@ import 'package:cs2_coach/data/live.dart';
 import 'package:cs2_coach/data/logic.dart';
 import 'package:cs2_coach/data/state.dart';
 import 'package:cs2_coach/map/replay_view.dart';
+import 'package:cs2_coach/screens/ahead_sheet.dart';
 import 'package:cs2_coach/services/store.dart';
 import 'package:cs2_coach/ui/common.dart';
 import 'package:cs2_coach/ui/fit.dart';
@@ -101,7 +102,10 @@ class TodayScreen extends StatelessWidget {
     return Section(
       "Today's drills",
       fill: true,
-      trailing: Text('$done/${items.length} · $total′'),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [Text('$done/${items.length} · $total′'), AheadButton(store)],
+      ),
       children: [
         Expanded(
           child: FitList(count: items.length, extent: 60, item: row),

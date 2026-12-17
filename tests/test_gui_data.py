@@ -181,7 +181,7 @@ class ApplyTest(Base):
         abort = self.patch(G.practice, "abort")
         G.apply("start", {"drill": "aim_botz"})
         G.apply("start", {})
-        self.assertEqual(start.call_args_list, [mock.call("aim_botz"), mock.call("")])
+        self.assertEqual(start.call_args_list, [mock.call("aim_botz", None), mock.call("", None)])
         for v in (None, ""):
             G.apply("finish", {"value": v})
         G.apply("finish", {})

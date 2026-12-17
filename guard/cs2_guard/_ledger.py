@@ -49,18 +49,21 @@ def verified_rows(ledger: Path, key_file: Path) -> list[dict[str, object]]:
     return out
 
 
-def minutes_on(day: date, ledger: Path, key_file: Path) -> int:
-    """Verified active minutes on ``day``, summed over sessions (one row each)."""
-    total = 0
+def minutes_by_day(ledger: Path, key_file: Path) -> dict[str, int]:
+    """Verified active minutes per day (ISO date), summed over sessions (one row each)."""
+    total: dict[str, int] = {}
     seen: set[object] = set()
     for row in verified_rows(ledger, key_file):
-        detail = row.get("detail")
-        if row.get("day") != day.isoformat() or not isinstance(detail, dict):
-            continue
-        if row.get("entry_id") in seen:
+        detail, day = row.get("detail"), row.get("day")
+        if not isinstance(detail, dict) or not isinstance(day, str) or row.get("entry_id") in seen:
             continue
         seen.add(row.get("entry_id"))
         minutes = detail.get("active_min")
         if isinstance(minutes, int) and minutes > 0:
-            total += minutes
+            total[day] = total.get(day, 0) + minutes
     return total
+
+
+def minutes_on(day: date, ledger: Path, key_file: Path) -> int:
+    """Verified active minutes on ``day``."""
+    return minutes_by_day(ledger, key_file).get(day.isoformat(), 0)

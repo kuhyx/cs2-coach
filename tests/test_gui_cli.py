@@ -91,7 +91,7 @@ class SessionCliTest(unittest.TestCase):
                 mock.patch.object(session_cli.practice, "live", return_value=None) as live, \
                 mock.patch.object(session_cli.practice, "abort", return_value=None) as abort:
             self.assertEqual(json.loads(self.run_cli("--start", "aim_botz")), {"drill": "aim_botz"})
-            start.assert_called_once_with("aim_botz")
+            start.assert_called_once_with("aim_botz", None)
             self.assertIsNone(json.loads(self.run_cli("--live")))
             live.assert_called_once_with()
             abort.assert_not_called()
