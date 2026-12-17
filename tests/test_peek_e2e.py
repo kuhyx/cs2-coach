@@ -77,9 +77,10 @@ class HelpersTest(TempTest):
         s = P._sample(E2E.gsi_post("de_nuke"))
         self.assertEqual((s["map"], s["phase"], s["me"]), ("de_nuke", "live", True))
 
-    def test_clicks_every_half_second(self) -> None:
-        self.assertEqual(list(E2E.clicks([], 10.0, 11.0)),
-                         [(10.0, "b+", "1"), (10.05, "b-", "1"), (10.5, "b+", "1"), (10.55, "b-", "1")])
+    def test_clicks_every_50_ms(self) -> None:
+        got = list(E2E.clicks([], 10.0, 11.0))
+        self.assertEqual(sum(k == "b+" for _, k, _ in got), 20)
+        self.assertEqual(got[:2], [(10.0, "b+", "1"), (10.02, "b-", "1")])
 
     def test_cleanup_removes_only_this_tests_session(self) -> None:
         d = self.tmp / "srv"
@@ -158,8 +159,10 @@ class MainTest(TempTest):
 
     def main(self, *argv: str) -> tuple[int, str]:
         out = io.StringIO()
-        with mock.patch.object(E2E.tempfile, "mkdtemp", return_value=str(self.box)), redirect_stdout(out):
+        with mock.patch.object(E2E.tempfile, "mkdtemp", return_value=str(self.box)), redirect_stdout(out), \
+                mock.patch.object(E2E.signal, "signal") as sig:
             rc = E2E.main(list(argv))
+        sig.assert_any_call(E2E.signal.SIGTERM, E2E.signal.default_int_handler)
         return rc, out.getvalue()
 
     def test_no_live_server_to_copy(self) -> None:

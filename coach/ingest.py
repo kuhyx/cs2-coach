@@ -13,7 +13,7 @@ import traceback
 from pathlib import Path
 
 from coach import (analyze, dmdrill, inputs, matchfetch, nadedrill, peekreplay, review, setups, spraydrill,
-                   strafedrill, throws, timingsdrill, utildrill, verdict, xhairreplay)
+                   strafedrill, throws, timingsdrill, tradedrill, utildrill, verdict, xhairreplay)
 from coach.inputrec import INPUTS
 from coach.paths import DEMOS, MATCHES, REPORTS, cs2_dir, steamid64
 
@@ -128,7 +128,7 @@ def main() -> None:
     for what, write in (("peek replays", peekreplay.write), ("xhair spots", xhairreplay.write),
                         ("strafe spots", strafedrill.write), ("spray spots", spraydrill.write),
                         ("nade spots", nadedrill.write), ("utility spots", utildrill.write),
-                        ("timing routes", timingsdrill.write),
+                        ("timing routes", timingsdrill.write), ("trade spots", tradedrill.write),
                         ("dm guns", dmdrill.write)):
         if files := write():
             print(f"{what}:", ", ".join(f.name for f in files))

@@ -13,8 +13,8 @@ stops the server. The drill's SelfTest (coach.serverdrills) stages its test data
 Faked: only what needs a person. GSI posts (the client on the server's map) and
 mouse clicks (the input log). Sandboxed: the coach's state (active session,
 tracker, ledger, server mark) lives in a temp dir, so kuhy's records, the lock
-and a running coach GUI never see the test. CS2 is not started, but his may run (a
-match): the server and the plugin build take only idle CPU and disk.
+and a running coach GUI never see the test. CS2 is not started; his may run (a match):
+the server and the plugin build take only idle CPU and disk.
 
 Its own server (coach.testserver, kuhy 2026-12-17: no waiting for his session to end):
 cs2-server-test/, a copy of the live server with its own port, unit, session files and
@@ -23,7 +23,7 @@ under test never reaches his game. --deploy: once every check passed, the drill'
 goes to the live server too (install.sh --plugin <Plugin>): a drill he is playing reloads
 it and goes on (same session, clock and spot), otherwise his next session has it.
 
-Exit 0 when every check passed; each check is printed.
+Exit 0 when every check passed; each check printed.
 """
 from __future__ import annotations
 
@@ -33,6 +33,7 @@ import functools
 import json
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -63,12 +64,14 @@ def gsi_post(mp: str) -> dict:
 
 
 def clicks(_paths: list[Path], lo: float, hi: float) -> Iterator[tuple[float, str, str]]:
-    """A left click every half second (the drill's shot count and active minutes)."""
+    """A left click every 50 ms (the drill's shot count and active minutes): a live_shots drill
+    (crosshair) counts only shots inside its reps, and a test session's few short reps must
+    still hold its min_shots (2 reps of ~2 s at 2 clicks/s never did: the coach never logged it)."""
     t = lo
     while t < hi:
         yield t, "b+", "1"
-        yield t + 0.05, "b-", "1"
-        t += 0.5
+        yield t + 0.02, "b-", "1"
+        t += 0.05
 
 
 def sandbox(stack: ExitStack, tmp: Path, opts: dict, minutes: float, drill: str | None = None) -> None:
@@ -106,7 +109,7 @@ def show(drill: str, r: dict) -> str:
 
 
 def play(drill: str, timeout: float, say=print) -> dict | None:
-    """Start the drill, feed GSI, tick the coach until it logs the session (or `timeout`)."""
+    """Start the drill, feed GSI, tick the coach till it logs the session (or `timeout`)."""
     a = P.start(drill)
     say(f"session {a['server']} started on {a['map']} ({a['how']})")
     if not a["server"]:
@@ -210,7 +213,7 @@ def demo_reads(demo: Path) -> bool:
 
 
 def cleanup(drill: str, sid: str | None) -> None:
-    """The plugin's session file of this test, if it is still the current one."""
+    """The plugin's session file of this test, if still the current one."""
     d = serverdrills.folder(drill)
     try:
         if sid and json.loads((d / "session.json").read_text()).get("id") == sid:
@@ -253,6 +256,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--keep", action="store_true", help="keep the temp dir and the test demo")
     ap.add_argument("--deploy", action="store_true", help="all passed: the drill's plugin to the live server too")
     args = ap.parse_args(argv)
+    for sig in (signal.SIGINT, signal.SIGTERM):  # clean stop, in background too
+        signal.signal(sig, signal.default_int_handler)
     if not testserver.sync():
         return 1
     plugin = serverdrills.DRILLS[args.drill].plugin
@@ -276,7 +281,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def run(args: argparse.Namespace) -> list[tuple[str, bool]]:
-    """The session on the test server, its checks, the cleanup."""
+    """The test server session, its checks, the cleanup."""
     tmp = Path(tempfile.mkdtemp(prefix="cs2coach-e2e-"))
     a: dict | None = None
     results: list[tuple[str, bool]] = []

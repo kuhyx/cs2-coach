@@ -1,0 +1,110 @@
+"""coach.tradedrill: trade spots from his matches, the session, score, self-test and registration."""
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from coach import gui_data, serverdrills
+from coach import tradedrill as T
+
+
+def chance(outcome: str, place: str = "LongDoors", killer_dist: int = 500, gun: str = "AK-47") -> dict:
+    return {"round": 3, "tick": 100, "place": place, "outcome": outcome,
+            "me": {"weapon": gun, "pos": [1.0, 2.0, 3.0], "ang": [0.0, 90.0]},
+            "mate": {"pos": [4.0, 5.0, 6.0], "ang": [1.0, 45.0]},
+            "killer": {"weapon": "tec9", "pos": [7.0, 8.0, 9.0], "ang": [2.0, -135.0]},
+            "dist": 300, "killer_dist": killer_dist}
+
+
+def rep(result: str, secs: float | None = 1.2, t: float = 100.0) -> dict:
+    return {"t": t, "result": result, "traded": result == "traded", "secs": secs, "cue_s": 1.5, "killer_placed": True}
+
+
+class SpotsTest(unittest.TestCase):
+    def test_a_chance_as_the_plugins_spot(self) -> None:
+        s = T.spot(chance("missed"))
+        self.assertEqual(s["label"], "Mate down at Long Doors")
+        self.assertEqual((s["me"]["weapon"], s["me"]["pos"], s["me"]["ang"]), ("weapon_ak47", [1.0, 2.0, 3.0], [0.0, 90.0]))
+        self.assertEqual((s["mate"]["weapon"], s["mate"]["pos"]), ("weapon_ak47", [4.0, 5.0, 6.0]))
+        self.assertEqual((s["killer"]["weapon"], s["killer"]["armor"], s["killer"]["helmet"]), ("weapon_tec9", 100, True))
+        self.assertEqual(T.spot(chance("missed", gun="Knife"))["me"]["weapon"], T.FALLBACK_GUN)
+
+    def test_per_map_let_go_first_then_newest(self) -> None:
+        old = {"map": "de_dust2", "trade_chances": [chance("traded", "Old"), chance("missed", "OldMiss")]}
+        new = {"map": "de_dust2", "trade_chances": [chance("mate_traded", "New"), chance("died", "NewDied"),
+                                                    chance("missed", "NewMiss")]}
+        other = {"map": "de_mirage", "trade_chances": []}
+        got = T.spots([old, new, other])
+        self.assertEqual(list(got), ["de_dust2"])
+        self.assertEqual([s["label"].removeprefix("Mate down at ") for s in got["de_dust2"]],
+                         ["New Miss", "Old Miss", "New Died", "New", "Old"])
+
+    def test_write_maps_session_and_cfg(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            files = T.write([{"map": "de_dust2", "trade_chances": [chance("missed")]}], out)
+            self.assertEqual([f.name for f in files], ["trades_de_dust2.json"])
+            self.assertIn("css_trade_again", (out / f"{T.CLIENT_CFG}.cfg").read_text())
+            self.assertEqual(T.maps(["de_mirage", "de_dust2"], out), ["de_dust2"])
+            s = T.session("de_dust2", folder=out)
+            self.assertEqual((s["wins_needed"], s["trade_s"], len(s["spots"])), (2, 5.0, 1))
+
+    def test_write_reads_his_matches(self) -> None:
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.object(T.setups, "load_matches", return_value=[{"map": "de_nuke", "trade_chances": [chance("died")]}]):
+            self.assertEqual([f.name for f in T.write(out=Path(d))], ["trades_de_nuke.json"])
+
+
+class ScoreTest(unittest.TestCase):
+    def test_traded_pct_and_median_secs_once_ended(self) -> None:
+        rs = [rep("traded", 1.0), rep("lost", 0.8), rep("traded", 2.0), rep("missed", 5.1),
+              {"t": 200.0, "event": "complete", "cleared": 2, "spots": 2}]
+        g = T.score(rs)
+        self.assertEqual((g["reps"], g["traded"], g["traded_pct"], g["secs"]), (4, 2, 50.0, 1.5))
+        self.assertEqual(g["results"], {"traded": 2, "lost": 1, "missed": 1})
+        self.assertEqual((g["complete"], g["ended"], g["cleared"]), (True, "complete", 2))
+
+    def test_too_few_reps_no_score_yet_and_windows(self) -> None:
+        self.assertIsNone(T.score([rep("traded")] * 3)["traded_pct"])
+        self.assertEqual(T.score([rep("traded")] * 10)["traded_pct"], 100.0)
+        g = T.score([rep("traded", t=100.0), rep("lost", t=900.0)], wins=[(90.0, 110.0)])
+        self.assertEqual(g["reps"], 1)
+        self.assertIsNone(T.score([])["traded_pct"])
+
+
+class SelfTestTest(unittest.TestCase):
+    def test_stage_nearest_killers_at_1_hp(self) -> None:
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as src:
+            T.write([{"map": T.TEST_MAP, "trade_chances": [chance("missed", killer_dist=900), chance("died", killer_dist=200),
+                                                           chance("traded", killer_dist=None)]}], Path(src))
+            with mock.patch.object(T, "OUT", Path(src)), \
+                    mock.patch.object(T, "spot_file", side_effect=lambda mp, folder=Path(src): folder / f"trades_{mp}.json"):
+                opts = T.test_stage(Path(d), 2)
+            ss = json.loads((Path(d) / "trades" / f"trades_{T.TEST_MAP}.json").read_text())
+        self.assertEqual(opts["wins_needed"], 1)
+        self.assertEqual([s["killer_dist"] for s in ss], [200, 900])
+        self.assertEqual({s["killer"]["health"] for s in ss}, {1})
+        self.assertEqual((ss[0]["killer"]["pos"], ss[0]["killer"]["ang"]), ([1.0, 152.0, 3.0], [0.0, 90.0]))
+
+    def test_checks(self) -> None:
+        ok = dict(T.test_checks([rep("traded"), rep("lost")]))
+        self.assertTrue(all(ok.values()))
+        bad = dict(T.test_checks([rep("lost") | {"result": "?", "killer_placed": False, "cue_s": 4.0}]))
+        self.assertFalse(any(bad.values()))
+        self.assertFalse(any(dict(T.test_checks([])).values()))
+
+
+class RegisteredTest(unittest.TestCase):
+    def test_a_server_drill_in_the_plan(self) -> None:
+        sd = serverdrills.DRILLS["trade"]
+        self.assertEqual((sd.plugin, sd.client_cfg), ("TradeDrill", T.CLIENT_CFG))
+        d = next(x for x in json.loads(gui_data.DRILLS.read_text())["drills"] if x["id"] == "trade")
+        self.assertEqual((d["metric"], d["score"], d["launch"]["server"], d["daily"]), ("traded_pct", "log", True, False))
+
+    def test_main_prints_the_files(self) -> None:
+        with mock.patch.object(T, "write", return_value=[Path("x.json")]), mock.patch("builtins.print") as p:
+            T.main()
+        p.assert_called_once_with(Path("x.json"))

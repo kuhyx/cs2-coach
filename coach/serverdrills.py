@@ -25,7 +25,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from coach import nadedrill, peekreplay, spraydrill, strafedrill, strafeflow, timingsdrill, utildrill, xhairreplay
+from coach import (nadedrill, peekreplay, spraydrill, strafedrill, strafeflow, timingsdrill, tradedrill, utildrill,
+                   xhairreplay)
 
 
 @dataclass(frozen=True)
@@ -90,6 +91,11 @@ DRILLS: dict[str, ServerDrill] = {
         client_cfg=strafeflow.CLIENT_CFG,
         selftest=SelfTest(strafeflow.TEST_MAP, strafeflow.test_stage, strafeflow.test_checks,
                           ("stop", "dir", "result", "stop_ms", "cue_speed", "streak", "event"))),
+    "trade": ServerDrill(
+        "trade", "TradeDrill", tradedrill.maps, tradedrill.session, tradedrill.score,
+        client_cfg=tradedrill.CLIENT_CFG,
+        selftest=SelfTest(tradedrill.TEST_MAP, tradedrill.test_stage, tradedrill.test_checks,
+                          ("spot", "label", "result", "secs", "cue_s", "my_hits", "killer_placed", "event"))),
 }
 
 

@@ -1,0 +1,148 @@
+"""Trade drill: a mate goes down next to him, trade his killer (plugins/TradeDrill).
+
+kuhy's matches show few trades (coach.trades: 32 chances in 3 demos, he traded 3, missed 20).
+Each chance of his matches (a mate died near him while he was alive) becomes a spot, per map,
+as data/trades/trades_<map>.json: where he, the mate and the killer stood, his gun and the
+killer's. The ones he let go (missed) or died in come first. The plugin drops the mate on a
+random cue and puts the killer where he stood; he trades him at 1 HP. Rows in
+csgo/tradedrill/results.jsonl:
+
+    {"t", "session", "map", "spot", "label", "result": "traded|lost|missed", "traded",
+     "secs" (cue to the end), "cue_s", "my_hits", "killer_placed", "match", "weapon", "killer_weapon"}
+    {"t", "session", "map", "event": "complete|timeup", "cleared", "spots"}
+
+score() gives traded_pct (the drill metric) and the median seconds to a trade.
+
+    python -m coach.tradedrill          # write data/trades/trades_<map>.json
+"""
+from __future__ import annotations
+
+import json
+import math
+from collections import Counter
+from pathlib import Path
+
+from coach import setups
+from coach.paths import ROOT
+from coach.peekreplay import FALLBACK_GUN, classname, keys_cfg, pretty
+from coach.trades import TRADE_S
+from coach.xhairscore import median
+
+OUT = ROOT / "data" / "trades"
+CLIENT_CFG = "cs2coach_tradedrill"
+WINS_NEEDED = 2
+MIN_REPS = 10                  # reps before traded_pct counts (unless the session ended)
+REACT_S = 0.4                  # the killer stands still this long after the cue
+MAX_SPOTS = 16                 # a map's spots, the worst first
+TEST_MAP = "de_dust2"
+TEST_KILLER_U = 150.0         # the self-test's killer: this far ahead of the bot playing him
+ORDER = {"missed": 0, "died": 1, "mate_traded": 2, "traded": 3}
+
+
+def spot(c: dict) -> dict:
+    """A coach.trades chance as the plugin's spot."""
+    gun = classname(c["me"].get("weapon")) or FALLBACK_GUN
+    return {
+        "label": f"Mate down at {pretty(c.get('place'))}", "outcome": c["outcome"], "react_s": REACT_S,
+        "me": {"weapon": gun, "health": 100, "armor": 0, "helmet": False, "pos": c["me"]["pos"], "ang": c["me"]["ang"]},
+        "mate": {"weapon": gun, "health": 100, "armor": 0, "helmet": False, "pos": c["mate"]["pos"],
+                 "ang": c["mate"]["ang"]},
+        "killer": {"weapon": classname(c["killer"].get("weapon")) or FALLBACK_GUN, "health": 100, "armor": 100,
+                   "helmet": True, "pos": c["killer"]["pos"], "ang": c["killer"]["ang"]},
+        "killer_dist": c.get("killer_dist"),
+    }
+
+
+def spots(matches: list[dict]) -> dict[str, list[dict]]:
+    """map -> spots: newest match first, then the ones he let go or died in first."""
+    out: dict[str, list[tuple[int, int, dict]]] = {}
+    for age, m in enumerate(reversed(matches)):
+        for c in m.get("trade_chances") or []:
+            out.setdefault(m.get("map") or "?", []).append((ORDER.get(c.get("outcome"), 4), age, spot(c)))
+    return {mp: [s for _, _, s in sorted(ss, key=lambda x: x[:2])][:MAX_SPOTS] for mp, ss in out.items()}
+
+
+def spot_file(mp: str, folder: Path = OUT) -> Path:
+    return folder / f"trades_{mp}.json"
+
+
+def client_cfg() -> str:
+    return keys_cfg("trade", "tradedrill", "trade", "this trade again")
+
+
+def write(matches: list[dict] | None = None, out: Path = OUT) -> list[Path]:
+    """data/trades/trades_<map>.json for every map with trade chances, and the client binds cfg."""
+    out.mkdir(parents=True, exist_ok=True)
+    written = []
+    for mp, ss in spots(setups.load_matches() if matches is None else matches).items():
+        f = spot_file(mp, out)
+        f.write_text(json.dumps(ss, separators=(",", ":")))
+        written.append(f)
+    (out / f"{CLIENT_CFG}.cfg").write_text(client_cfg())
+    return written
+
+
+def maps(candidates: list[str], folder: Path = OUT) -> list[str]:
+    """Those of `candidates` with trade spots."""
+    return [m for m in candidates if spot_file(m, folder).exists()]
+
+
+def session(mp: str, wins_needed: int = WINS_NEEDED, folder: Path = OUT) -> dict:
+    """The drill's part of the plugin's session.json (coach.serverdrills.write_session)."""
+    return {"wins_needed": wins_needed, "trade_s": TRADE_S, "spots": json.loads(spot_file(mp, folder).read_text())}
+
+
+def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0) -> dict:
+    """Traded % of the reps (inside the drill windows, if given) and the median seconds to a trade."""
+    def inside(r: dict) -> bool:
+        return wins is None or any(a - slack <= r.get("t", 0) <= b + slack for a, b in wins)
+    reps = [r for r in rs if "result" in r and inside(r)]
+    ends = [r for r in rs if r.get("event") in ("complete", "timeup")]
+    end = ends[-1] if ends else {}
+    traded = [r for r in reps if r.get("traded")]
+    enough = len(reps) >= MIN_REPS or bool(end)
+    return {
+        "reps": len(reps), "traded": len(traded),
+        "traded_pct": round(100 * len(traded) / len(reps), 1) if reps and enough else None,
+        "results": dict(Counter(r["result"] for r in reps)),
+        "secs": median([r["secs"] for r in traded if isinstance(r.get("secs"), (int, float))]),
+        "cleared": end.get("cleared"), "spots": end.get("spots"),
+        "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
+    }
+
+
+# ---- the headless self-test (coach.serverdrills.SelfTest, tools/peekserver/e2e.py)
+
+def in_view(s: dict, dist: float = TEST_KILLER_U) -> dict:
+    """The spot with its killer `dist` ahead of where he looks, his back to him, at 1 HP: a bot
+    playing him stands still and never swings, and his real killers stood 650+ units off,
+    behind walls (de_dust2, 2026-12-17: every rep timed out)."""
+    (x, y, z), yaw = s["me"]["pos"], s["me"]["ang"][1]
+    pos = [round(x + dist * math.cos(math.radians(yaw)), 1), round(y + dist * math.sin(math.radians(yaw)), 1), z]
+    return s | {"killer": s["killer"] | {"health": 1, "armor": 0, "helmet": False, "pos": pos, "ang": [0.0, yaw]}}
+
+
+def test_stage(tmp: Path, n: int) -> dict:
+    """`n` spots of TEST_MAP, the killer nearest first, put in view (in_view), one trade a spot."""
+    ss = sorted(json.loads(spot_file(TEST_MAP).read_text()), key=lambda s: s.get("killer_dist") or 1e9)[:n]
+    ss = [in_view(s) for s in ss]
+    (tmp / "trades").mkdir(exist_ok=True)
+    spot_file(TEST_MAP, tmp / "trades").write_text(json.dumps(ss))
+    return {"folder": tmp / "trades", "wins_needed": 1}
+
+
+def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
+    rs = [r for r in reps if "result" in r]
+    return [("every rep was judged", bool(rs) and all(r["result"] in ("traded", "lost", "missed") for r in rs)),
+            ("a rep was traded (the killer died to me)", any(r["result"] == "traded" for r in rs)),
+            ("the killer stood where he was on the cue", bool(rs) and all(r.get("killer_placed") for r in rs)),
+            ("the cue came 1-2.5 s into the rep", bool(rs) and all(0.9 <= r.get("cue_s", 0) <= 2.6 for r in rs))]
+
+
+def main() -> None:
+    for f in write():
+        print(f)
+
+
+if __name__ == "__main__":
+    main()
