@@ -111,10 +111,17 @@ class ScoreTest(unittest.TestCase):
         g = sd.score(rs)
         self.assertEqual((g["counter"], g["counter_pct"], g["parked"]), (8, 72.7, 1))
         self.assertEqual(g["stops"], {"counter": 8, "still": 1, "release": 1})
+        self.assertEqual(g["speed_stops"], {})  # rows from before the keys were read
         moved = [rep() | c for _ in range(8)] + [rep(moving=True) | {"stop": "moving", "prefire": True}] * 2
         g = sd.score(moved)
         self.assertEqual((g["moving_pct"], g["counter_pct"], g["prefires"]), (20.0, sd.COUNTER_CAP, 2))
         self.assertIsNone(sd.score([rep()] * 10)["counter_pct"])  # rows from before the stop was named
+
+    def test_counter_is_told_by_keys_and_the_speed_rule_kept_beside(self) -> None:
+        keyed = [rep() | {"stop": "counter", "speed_stop": "counter"}] * 4 + [rep() | {"stop": "release", "speed_stop": "counter"}] * 6
+        g = sd.score(keyed)  # a release that slowed fast: counter by speed, release by keys
+        self.assertEqual((g["counter_pct"], g["release_pct"]), (40.0, 60.0))
+        self.assertEqual(g["speed_stops"], {"counter": 10})
 
     def test_releases_over_a_fifth_hold_counter_pct_under_the_gate(self) -> None:
         c, rel = {"stop": "counter"}, {"stop": "release"}

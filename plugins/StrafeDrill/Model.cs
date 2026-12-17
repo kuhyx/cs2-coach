@@ -140,7 +140,7 @@ public sealed class Tally
         (ReactScale < 1f ? $" · bot reacts in {React(s):0.00}s" : "");
 
     public string Footer(double secondsLeft) =>
-        $"counter-strafed {Pct(_counter)} · moving {Pct(_moving)} · released {Pct(_release)} of {_shots} · {DrillKit.Clock(secondsLeft)} left";
+        $"counter-strafed (A/D taps) {Pct(_counter)} · moving {Pct(_moving)} · released {Pct(_release)} of {_shots} · {DrillKit.Clock(secondsLeft)} left";
 
     string Pct(int n) => _shots > 0 ? $"{100 * n / _shots}%" : "-";
 }

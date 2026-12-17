@@ -49,16 +49,29 @@ public sealed partial class StrafeDrill
         Game.Place(bot, s.Killer);
     }
 
-    /// <summary>Self-test: the bot playing me strafes left-right across the line to him; once he
-    /// shows, every other rep it stops dead first (a counter-strafe), so both outcomes show.</summary>
+    PlayerButtons _testKeys;  // self-test: the A/D keys the bot playing me holds (it is moved, not keyed)
+    float? _testStopAt;
+    const float TestTapS = 0.08f;
+
+    /// <summary>Self-test: the bot playing me strafes left-right across the line to him, holding A
+    /// or D; once he shows, it stops dead first with a tap of the other key (a counter-strafe) at
+    /// every other spot, taking turns each lap (each spot once: the bot can stand stuck at one), so
+    /// both outcomes show; at the fight it lets go.</summary>
     void TestStrafe(CCSPlayerController me, Spot s, float t)
     {
         if (s.Me.Pos is not { Length: 3 } p || s.Me.Ang is not { Length: 2 } a) return;
-        var stop = _phase == Phase.Live && _tally!.Reps % 2 == 0;
+        var lap = _tally!.Reps / Math.Max(1, _d.Session?.Spots.Count ?? 1);
+        var stop = _phase == Phase.Live && (lap + _tally.Current) % 2 == 0;
         var yaw = a[1] * MathF.PI / 180f;
         var dir = MathF.Sin(t * MathF.PI / 0.6f) >= 0 ? 1f : -1f;   // flip every 0.6 s
         var v = stop ? 0f : StrafeSpeed * dir;
-        if (_phase == Phase.Live && stop && Game.Speed(me) < 1f) return;
+        if (stop)
+        {
+            _testStopAt ??= t;
+            _testKeys = t - _testStopAt < TestTapS ? (_side > 0 ? PlayerButtons.Moveright : PlayerButtons.Moveleft) : 0;
+            if (Game.Speed(me) < 1f) return;
+        }
+        else _testKeys = dir > 0 ? PlayerButtons.Moveleft : PlayerButtons.Moveright;  // +dir: to his left
         var off = 40f * MathF.Sin(t * MathF.PI / 0.6f);
         Game.Move(me, new Pose(p[0] - MathF.Sin(yaw) * off, p[1] + MathF.Cos(yaw) * off, p[2], a[1], a[0],
             -MathF.Sin(yaw) * v, MathF.Cos(yaw) * v, 0));

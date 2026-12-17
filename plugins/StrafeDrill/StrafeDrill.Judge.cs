@@ -1,5 +1,7 @@
 // StrafeDrill's judging: how he stopped before his first shot, parking, the close pistol rule,
 // and the rep's result row (session review picks 1797508443-0..6, kuhy 2026-12-17).
+// A counter-strafe is told by his keys (review 1797518682-0): the speed rule alone called a
+// release that slowed fast a counter (shots at 58 to 64 u/s), 39 % against 14.8 % in his key log.
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using DrillCore;
@@ -9,7 +11,8 @@ namespace StrafeDrill;
 public sealed partial class StrafeDrill
 {
     const float HistS = 0.3f;      // speed kept this long before each shot
-    const float CounterS = 0.15f;  // above the limit this recently: a counter-strafe
+    const float CounterS = 0.15f;  // the other key pressed this recently: a counter-strafe
+    const float TapGraceS = 0.05f; // ...while above the limit, or this soon after (a tick or two)
     const float TapS = 0.06f;      // close pistol: a shot this soon after moving is on the move
     const float ParkS = 1.5f;      // stood still this long once he was due: the rep is 'parked'
     const float PrefireS = 0.12f;  // a first hit faster than this is a memorized timing
@@ -17,6 +20,12 @@ public sealed partial class StrafeDrill
 
     readonly Queue<(float T, float V)> _hist = new();
     string? _stop;  // the first shot: counter, release, still, or moving
+    string? _speedStop;  // the same by speed alone (the rule before 1797518682-0), for the row
+    PlayerButtons _keys;  // A/D held at the last tick
+    int _side;  // his way at the last tick above the limit: +1 left (A), -1 right (D)
+    float? _fastAt, _tapAt;  // last above the limit; last press of the other key while that fast
+    int _taps;
+    double? _tapMs;
     float _stillS;
     int _dmgDealt, _dmgTaken, _startHp = 100;
     int? _firstDmg;
@@ -24,20 +33,46 @@ public sealed partial class StrafeDrill
     void ResetJudge(CCSPlayerController me, Spot s)
     {
         _hist.Clear();
-        _stop = null;
+        _stop = _speedStop = null;
+        _keys = _testKeys = 0;
+        _side = _taps = 0;
+        _fastAt = _tapAt = _testStopAt = null;
+        _tapMs = null;
         _stillS = _walkOff = 0;
         _dmgDealt = _dmgTaken = 0;
         _firstDmg = null;
         _startHp = s.Me.Health > 0 ? s.Me.Health : 100;
     }
 
-    /// <summary>His speed now, kept for the last HistS.</summary>
-    float Sample(CCSPlayerController me, float now)
+    /// <summary>His speed now, kept for the last HistS; and his A/D keys: a press of the key
+    /// against his way while above the limit (or TapGraceS after) is a counter tap.</summary>
+    float Sample(CCSPlayerController me, float limit, float now)
     {
         var v = Game.Speed(me);
         _hist.Enqueue((now, v));
         while (_hist.Count > 0 && now - _hist.Peek().T > HistS) _hist.Dequeue();
+        if (v > limit) (_fastAt, _side) = (now, Sideways(me) >= 0 ? 1 : -1);
+        var keys = _d.Test ? _testKeys : Keys(me);
+        var other = _side > 0 ? PlayerButtons.Moveright : PlayerButtons.Moveleft;
+        if ((keys & ~_keys & other) != 0 && now - _fastAt <= TapGraceS)
+        {
+            _tapAt = now;
+            _taps++;
+        }
+        _keys = keys;
         return v;
+    }
+
+    /// <summary>A and D as held now (the pawn's buttons).</summary>
+    static PlayerButtons Keys(CCSPlayerController me) => me.Pawn.Value?.MovementServices is { } m
+        ? (PlayerButtons)m.Buttons.ButtonStates[0] & (PlayerButtons.Moveleft | PlayerButtons.Moveright) : 0;
+
+    /// <summary>His speed to his left (A), units/s; to the right is negative.</summary>
+    static float Sideways(CCSPlayerController me)
+    {
+        if (me.PlayerPawn.Value is not { AbsVelocity: { } v } pawn) return 0;
+        var yaw = pawn.EyeAngles.Y * MathF.PI / 180f;
+        return -v.X * MathF.Sin(yaw) + v.Y * MathF.Cos(yaw);
     }
 
     /// <summary>He was due but stands still: the bot waits 0.2 s more; parked over ParkS, the rep fails.</summary>
@@ -48,12 +83,14 @@ public sealed partial class StrafeDrill
         if ((_stillS += dt) > ParkS) EndRep("parked");
     }
 
-    /// <summary>Counter: above the limit within CounterS before the shot; release: only earlier in
-    /// the HistS window; still: never; moving: above the limit at the shot.</summary>
+    /// <summary>Moving: above the limit at the shot; still: not above it in the last HistS;
+    /// counter: the other key tapped within CounterS before the shot; release: else, however fast
+    /// he slowed. _speedStop: the old rule (counter: above the limit within CounterS).</summary>
     string StopKind(float limit, float speed, float now)
     {
-        if (speed > limit) return "moving";
-        return LastFast(limit) is not { } f ? "still" : now - f <= CounterS ? "counter" : "release";
+        _tapMs = _tapAt is { } t ? Math.Round((now - t) * 1000) : null;
+        _speedStop = speed > limit ? "moving" : LastFast(limit) is not { } f ? "still" : now - f <= CounterS ? "counter" : "release";
+        return _speedStop is "moving" or "still" ? _speedStop : now - _tapAt <= CounterS ? "counter" : "release";
     }
 
     float? LastFast(float limit)
@@ -87,7 +124,8 @@ public sealed partial class StrafeDrill
         {
             ["spot"] = _tally.Current + 1, ["label"] = s.Label, ["result"] = result, ["won"] = won,
             ["speed"] = _speed is { } sp ? Math.Round(sp, 1) : null, ["limit"] = s.Limit, ["moving"] = moving,
-            ["stop"] = _stop, ["react_s"] = react, ["prefire"] = prefire, ["head"] = _head,
+            ["stop"] = _stop, ["speed_stop"] = _speedStop, ["tap_ms"] = _tapMs, ["taps"] = _taps,
+            ["react_s"] = react, ["prefire"] = prefire, ["head"] = _head,
             ["dmg_taken"] = _dmgTaken, ["dmg_dealt"] = _dmgDealt, ["first_hit_dmg"] = _firstDmg,
             ["saw"] = _seenAt != null, ["bot_hp_end"] = bot?.PlayerPawn.Value?.Health,
             ["bot_react_s"] = Math.Round(_tally.React(s), 3), ["weight"] = Math.Round(_tally.Weight(_tally.Current), 2),
@@ -116,6 +154,6 @@ public sealed partial class StrafeDrill
 
     string Shot(bool? moving) => _speed is not { } x ? "no shot" : $"shot at {x:0} u/s: " + (moving == true ? "MOVING" : _stop switch
     {
-        "counter" => "COUNTER-STRAFED", "release" => "RELEASED, too slow: tap the other key", _ => "STILL: strafe, then stop",
+        "counter" => "COUNTER-STRAFED", "release" => "RELEASED: tap the other key, then shoot", _ => "STILL: strafe, then stop",
     });
 }

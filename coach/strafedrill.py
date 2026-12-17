@@ -9,11 +9,16 @@ from the demo trace (16 a second) to where the killer stood at contact, then fig
 after the killer's reaction time (at once if it sees him on the way).
 The plugin reads his speed at his first shot. Moving means faster than MOVING_FRACTION
 of the gun's top speed (the same rule as coach.analyze, so the drill and his demos agree).
+It reads his A/D keys too: a counter-strafe is a press of the key against his way (while
+above the limit) at most 150 ms before the shot (review 1797518682-0: by speed alone a
+release that slowed fast passed, 39 % counter against 14.8 % in his key log).
 
 Plugin rows in csgo/strafedrill/results.jsonl:
 
     {"t", "session", "map", "spot", "label", "result", "won", "speed": float|null, "limit",
-     "moving": bool|null, "stop": "counter|release|still|moving"|null, "react_s": float|null,
+     "moving": bool|null, "stop": "counter|release|still|moving"|null, "speed_stop" (the same
+     by speed alone, the rule before), "tap_ms": ms from the last counter tap to the shot|null,
+     "taps": counter taps in the rep, "react_s": float|null,
      "prefire", "head", "dmg_taken", "dmg_dealt", "first_hit_dmg", "saw", "bot_hp_end",
      "bot_react_s", "weight", "dist", "weapon", "secs"}
     {"t", "session", "map", "event": "complete|timeup", "reps", "spots"}
@@ -22,8 +27,8 @@ due), trade (won with half his HP gone), prefire (first hit under 0.12 s: no win
 timeout_unseen (the bot never saw him), timeout_alive (it did; nobody died).
 
 score() gives counter_pct (the drill metric, kuhy's pick 1797508443-0): of the reps with a
-first shot or parked, the share whose first shot was a counter-strafe (above the gun's
-limit in the 150 ms before it, under it at the shot). The gate also needs moving_pct
+first shot or parked, the share whose first shot was a counter-strafe (the other key
+tapped in the 150 ms before it, under the limit at the shot). The gate also needs moving_pct
 <= MOVING_MAX and release_pct <= RELEASE_MAX (a stop by letting go of the key: under the limit
 at the shot, but the slow stop that slides into a moving shot under pressure; one fired while
 still sliding is already a moving shot, the plugin reads his speed); past either, counter_pct
@@ -148,6 +153,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "counter": counter, "counter_pct": cpct if enough else None,
         "release": release, "release_pct": rpct if enough else None,
         "stops": dict(Counter(r["stop"] for r in judged if r["stop"])),
+        "speed_stops": dict(Counter(r["speed_stop"] for r in judged if r.get("speed_stop"))),
         "parked": sum(r["result"] == "parked" for r in reps),
         "prefires": sum(bool(r.get("prefire")) for r in reps),
         "speed": median([r["speed"] for r in shot if isinstance(r.get("speed"), (int, float))]),
@@ -173,6 +179,7 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
     return [("a speed was read at a first shot", any(isinstance(r.get("speed"), (int, float)) for r in reps)),
             ("the first shot was told moving or stopped", any(r.get("moving") is not None for r in reps)),
             ("how he stopped was named", any(r.get("stop") in ("counter", "release", "still", "moving") for r in reps)),
+            ("his A/D keys were read: a tap of the other key while moving", any((r.get("taps") or 0) > 0 for r in reps)),
             ("damage and the bot's health were logged", any("dmg_dealt" in r and "bot_hp_end" in r for r in reps))]
 
 

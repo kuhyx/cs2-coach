@@ -5,7 +5,7 @@
 // your gun, facing where he stood. Strafe (A-D only: W/S moves nothing). At a random moment while you move, a
 // bot with the killer's gun comes in along the killer's own path from the demo (StrafeDrill.Bot.cs)
 // to where he stood, and fights back after the killer's reaction time once he sees you. The plugin reads your speed at your first shot: above the gun's
-// accurate speed (coach.analyze rule) is a moving shot. The rep ends when one of you dies,
+// accurate speed (coach.analyze rule) is a moving shot; and your A/D keys: a counter-strafe is a tap of the other key. The rep ends when one of you dies,
 // or at once (failed) when you fire any shot on the move, kill or no kill.
 // StrafeDrill.Judge.cs (kuhy's picks 1797508443-0..6): how you stopped (counter, release, still),
 // he only comes while you move ('parked' fails), random spot order by weight (weak spots more),
@@ -159,7 +159,7 @@ public sealed partial class StrafeDrill : BasePlugin
             _warned = true;
             _d.Flash("A-D only: W and S do nothing here.", 1.5f);
         }
-        var v = Sample(me, now);
+        var v = Sample(me, s.Limit, now);
         if (_phase == Phase.Wait)
         {
             Hide(bot);
@@ -185,6 +185,7 @@ public sealed partial class StrafeDrill : BasePlugin
     void Engage(string why)
     {
         _phase = Phase.Fight;
+        _testKeys = 0;  // self-test: the bot fights on its own, its keys let go
         _d.Trace("engage: " + why);
         Server.ExecuteCommand("bot_stop 0");
     }
