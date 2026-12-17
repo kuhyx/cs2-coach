@@ -1,4 +1,4 @@
-/// The training logic the screens compute (web/src/lib/logic.ts in Dart).
+/// The training logic the screens compute (coach/today.py is its Python twin).
 library;
 
 import 'dart:math' as math;

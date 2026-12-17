@@ -1,5 +1,5 @@
 [Unit]
-Description=cs2-coach web GUI (loopback :8765)
+Description=cs2-coach API for the app (loopback :8765, phone addresses)
 
 [Service]
 WorkingDirectory=@REPO@

@@ -2,7 +2,7 @@
 
 Training + analysis tooling for the 12-month CS2 Premier plan (target: top 10 % / LE+).
 
-**Install and open:** `./run.sh`. It installs missing tools with pacman (uv, Node, pnpm, Chromium, notify-send), sets up Python 3.12/3.13 from `uv.lock`, builds `web/` when it changed, installs and starts the services in `systemd/`, adds **CS2 Coach** to the app menu, installs the daily lock (`guard/`) and cs2-shield (`shield/`, needs sudo), and opens the app. You can run it again at any time; steps with nothing to do are skipped.
+**Install and open:** `./run.sh`. It installs missing tools with pacman (uv, Node, pnpm, notify-send), sets up Python 3.12/3.13 from `uv.lock`, builds the app's Linux version (`app/`, needs `flutter`) when it changed, installs and starts the services in `systemd/`, adds **CS2 Coach** to the app menu, installs the daily lock (`guard/`) and cs2-shield (`shield/`, needs sudo), and opens the app. You can run it again at any time; steps with nothing to do are skipped.
 
 | Piece | What | Runs |
 |---|---|---|
@@ -24,7 +24,8 @@ Training + analysis tooling for the 12-month CS2 Premier plan (target: top 10 % 
 | `coach/report.py` | weekly Markdown report in `reports/` + desktop notification | `cs2-coach-report.timer` (Sun 20:00) |
 | `coach/practice.py` | ▶ on a drill starts CS2 on the drill map (Workshop map, our server or a pool map; for Deathmatch only CS2, you queue it) and runs its cfg; logs the session only if the game proves it was done (see below) | via the GUI; `python -m coach.practice --install-gsi` writes the game-state cfg into CS2 |
 | `coach/cs2ctl.py` | CS2 control for drill sessions: game-state cfg and token, the drill-cfg hook (`listenserver.cfg`), Workshop map lookup | used by `coach/practice.py` |
-| `coach/gui.py` + `web/` | the app: drills, gates, rating, matches, plan (Astro build in `web/dist`) | `cs2-coach-gui.service` on 127.0.0.1:8765; open with **CS2 Coach** in the app menu |
+| `app/` | the app, one Flutter codebase for the desktop and the phone: today, drills, gates, rating, matches (map replay, what went wrong), reviews (video with moments), plan, health | desktop: **CS2 Coach** in the app menu (`scripts/open_ui.sh` starts the Linux build `run.sh` put in `~/.local/share/cs2-coach/app`); phone: the APK from the app store or the GitHub release |
+| `coach/gui.py` + `coach/gui_app.py` | the app's JSON API; writes need the app token (`data/app_token`) | `cs2-coach-gui.service` on 127.0.0.1:8765 (and the WireGuard/LAN addresses for the phone) |
 | `guard/` | the daily lock: from 09:00 the PC stays locked until today's verified CS2 minutes are in (40 Tue–Thu, 80 Mon/Fri, 130 Sat/Sun); ▶ on the lock starts a drill through the coach. See `guard/README.md` | `cs2-guard.timer` (09:00, 09:30, 11:00, 13:00, 17:00) on the system python |
 | `shield/` | while CS2 runs, CS2 gets the cores with the big L3 cache (0-5, 12-17 on the 7900X3D) plus protected memory, and the rest of your session (tests, builds, Steam, Discord) gets the other cores, so tests can run while you play. It also keeps CS2 off SCHED_IDLE (a CS2 started from an idle shell inherits it: mouse lag) and puts its cores on the `performance` energy preference. `ananicy-cs2.sh` sets CS2 to nice -15 with the best IO priority (a pacman hook keeps that after ananicy rule updates). Everything gets all cores back when CS2 exits | `cs2-shield.service`, a root service; `shield/install.sh` copies it to `/usr/local/lib/cs2-coach` |
 | `tools/mousepoll/` | the Logitech M105 asks to be read every 10 ms; xHCI ignores usbhid's `mousepoll`, so a tiny kernel module lowers the endpoint's interval and resets the device: 1000 Hz instead of 125 Hz. A udev rule re-applies it on every plug-in and boot, and the module is rebuilt after a kernel update | `cs2-coach-mousepoll.service` (root, oneshot); `tools/mousepoll/install.sh` |
@@ -32,7 +33,7 @@ Training + analysis tooling for the 12-month CS2 Premier plan (target: top 10 % 
 | `tools/peekserver/e2e.py` | a server drill (`--drill peeks`, `xhair`, `strafe`, `spray`, `nades`, `dm` or `timings`) end to end with no player: a bot plays you (your recorded path, your gun), the plugin and the coach run for real (results, score, lock minutes, server stop); the coach's files go to a temp dir. It runs on its own server copy (`coach/testserver.py`), so it never waits for your session; `--deploy` installs the plugin on the live server after every check passes (hot reload, your spot and counts kept) | `uv run python tools/peekserver/e2e.py` (manual, ~5 min) |
 | `tools/peekserver/e2e_client.py` | It runs the drill in the real game; its fake coach gives no time | `uv run python tools/peekserver/e2e_client.py` (by hand, when no one is at the PC) |
 | `tools/peekserver/release.py` | It frees the desktop for the client test. The lock steps back for that run only and gives no minutes. The top bar shows each release. | used by `e2e_client.py` |
-| `tools/coverage.sh` + `.githooks/` | all tests (coach, guard, web, matchfetch helper) at 100 % line coverage; a commit or push that fails it is refused | git hooks (`run.sh` sets `core.hooksPath`) |
+| `tools/coverage.sh` + `.githooks/` | all tests (coach, guard, matchfetch helper, app) at 100 % line coverage; a commit or push that fails it is refused | git hooks (`run.sh` sets `core.hooksPath`) |
 
 ## Match demos (no clicking)
 
@@ -70,4 +71,4 @@ Scores: counter-strafe comes from the key log, official Deathmatch from kills wi
 
 Only lurk and rotate timings is typed: it tests memory, and the game has nothing to check it against. If a log-scored session finds no log at all, it asks for the number too, and saves the session marked as typed. A bar at the top of every page shows the running session. Sessions with an automatic score are logged on their own once you leave the map.
 
-After changing code, run `./run.sh` again. Tests: `tools/coverage.sh` runs all three suites (`tests/`, `guard/`, `web/`) and needs 100 % coverage; the git hooks run it before every commit and push.
+After changing code, run `./run.sh` again. Tests: `tools/coverage.sh` runs every suite (`tests/`, `guard/`, `tools/matchfetch/`, `app/`) and needs 100 % coverage; the git hooks run it before every commit and push.

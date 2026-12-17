@@ -5,14 +5,14 @@
 # LONGER than 1 second"): each step keeps a stamp (~/.local/state/cs2-coach/run/) and only works
 # when a file it depends on is newer, or what it installs is missing. `./run.sh --force` redoes
 # every step. Steps:
-#   1. system tools (uv, node, pnpm, chromium, notify-send, xdotool, and
+#   1. system tools (uv, node, pnpm, notify-send, xdotool, and
 #      pip + tkinter for the system python) via pacman
 #   2. Python env (.venv, Python 3.12 fetched by uv) from uv.lock; git hooks (.githooks/:
 #      commit and push need all tests passing at 100 % coverage)
-#   3. web app build (web/dist), only when web/ changed since the last build; the Steam helper
-#      for match demos (tools/matchfetch/, node packages)
-#   4. systemd user units (GUI, input recorder, ingest, weekly report); the GUI restarts only
-#      for new code, a new build or a new unit
+#   3. the app's Linux build (app/, the same Flutter app as on the phone), only when app/
+#      changed since the last build; the Steam helper for match demos (tools/matchfetch/)
+#   4. systemd user units (the app's API, input recorder, ingest, weekly report); the API
+#      restarts only for new code or a new unit
 #   5. app-menu entry "CS2 Coach"
 #   6. the daily lock (guard/, system python 3.14 + its systemd timer)
 #   7. cs2-shield (shield/): while CS2 runs it gets the V-cache cores and
@@ -43,7 +43,7 @@ fresh() {
     shift
     [[ -f "$stamp" ]] || return 1
     [[ -z "$(find "$REPO/run.sh" "$@" \( -name node_modules -o -name .venv -o -name __pycache__ \
-        -o -name .astro -o -name coverage -o -name obj -o -name bin \) -prune \
+        -o -name ephemeral -o -name coverage -o -name obj -o -name bin \) -prune \
         -o -newer "$stamp" -print -quit 2>/dev/null)" ]]
 }
 # begin NAME ... done NAME: the stamp gets the step's start time, so a change made while it ran
@@ -60,10 +60,6 @@ install_system_tools() {
     for cmd in "${!pkg_for[@]}"; do
         command -v "$cmd" >/dev/null 2>&1 || missing+=("${pkg_for[$cmd]}")
     done
-    if ! command -v chromium >/dev/null 2>&1 \
-        && ! command -v google-chrome-stable >/dev/null 2>&1; then
-        missing+=(chromium)
-    fi
     # The daily lock runs on the system python: it needs pip and tkinter there (checked again
     # once that python changes: asking it costs a third of a second).
     if ! fresh pytools "$(readlink -f /usr/bin/python3)"; then
@@ -101,7 +97,7 @@ install_python_env() {
     done_ uv
 }
 
-# node packages of DIR (web/, tools/matchfetch/) when its manifest or lockfile changed.
+# node packages of DIR (tools/matchfetch/) when its manifest or lockfile changed.
 pnpm_install() {
     local dir="$1" name="$2"
     if [[ -d "$dir/node_modules" ]] && fresh "$name" "$dir/package.json" "$dir/pnpm-lock.yaml" \
@@ -115,20 +111,29 @@ pnpm_install() {
     echo "node packages: installed"
 }
 
-# 3. Web app. Rebuild when any file under web/ (minus build output and
-# node_modules) is newer than the built index.html.
-build_web() {
-    step "Web app"
-    local web="$REPO/web" stamp="$REPO/web/dist/index.html"
-    pnpm_install "$web" pnpm-web
-    if [[ -f "$stamp" ]] && [[ -z "$(find "$web" \
-        \( -path "$web/node_modules" -o -path "$web/dist" -o -path "$web/.astro" -o -path "$web/coverage" \) -prune \
-        -o -type f -newer "$stamp" -print -quit)" ]]; then
+# 3. The app on the desktop: app/'s Linux build (kuhy, 2026-12-17: "both cs2 desktop and mobile
+# should use the same codebase"), copied to ~/.local/share/cs2-coach/app so a rebuild never pulls
+# the files from under a running window. Only when a file under app/ changed since.
+readonly APP_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/cs2-coach/app"
+build_app() {
+    step "App (Linux build of app/)"
+    local app="$REPO/app"
+    if [[ -x "$APP_HOME/cs2_coach" ]] && fresh app "$app/lib" "$app/linux" "$app/pubspec.yaml" \
+        "$app/pubspec.lock"; then
         echo "up to date"
         return
     fi
-    (cd "$web" && pnpm build)
-    RESTART_GUI=1
+    if ! command -v flutter >/dev/null 2>&1; then
+        echo "Error: no flutter on PATH (it builds the app)." >&2
+        exit 1
+    fi
+    begin app
+    (cd "$app" && flutter build linux --release)
+    rm -rf "$APP_HOME.new"
+    cp -r "$app/build/linux/x64/release/bundle" "$APP_HOME.new"
+    rm -rf "$APP_HOME"
+    mv "$APP_HOME.new" "$APP_HOME"
+    done_ app
 }
 
 # 3b. The Steam helper behind Valve's match demos (coach/matchfetch.py, tools/matchfetch/).
@@ -164,7 +169,7 @@ $(systemctl --user is-active "${ALWAYS_ON[@]}" 2>/dev/null || true)"
     if grep -qvxE 'enabled|active' <<<"$states"; then
         systemctl --user enable --quiet --now "${ALWAYS_ON[@]}"
     fi
-    # Pick up new code and the new build; the window reloads with a new token.
+    # Pick up new code and new units.
     if ((RESTART_GUI)) || ! fresh gui "$REPO/coach"; then
         begin gui
         systemctl --user restart cs2-coach-gui.service
@@ -207,12 +212,12 @@ install_desktop_entry() {
     local entry="[Desktop Entry]
 Type=Application
 Name=CS2 Coach
-Comment=Drills, progress and the year plan
+Comment=Drills, progress, matches and reviews
 Exec=$REPO/scripts/open_ui.sh
-Icon=$REPO/web/public/favicon.svg
+Icon=$REPO/app/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
 Terminal=false
 Categories=Game;
-StartupWMClass=cs2-coach"
+StartupWMClass=com.kuhy.cs2_coach"
     [[ "$(cat "$APP_DIR/cs2-coach.desktop" 2>/dev/null)" == "$entry" ]] \
         || printf '%s\n' "$entry" >"$APP_DIR/cs2-coach.desktop"
     echo "$APP_DIR/cs2-coach.desktop"
@@ -311,7 +316,7 @@ main() {
     fi
     install_system_tools
     install_python_env
-    build_web
+    build_app
     install_matchfetch
     install_units
     install_desktop_entry

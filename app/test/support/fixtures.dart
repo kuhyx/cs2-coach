@@ -85,7 +85,12 @@ Map<String, dynamic> stateJson({
           'moving_first_shots_pct': 35.3,
           'death_places': {'A': 1, 'B': 3},
           'flagged_rounds': [
-            {'round': 2, 'place': 'TRamp', 'why': 'lost opening duel'},
+            {
+              'round': 2,
+              'place': 'TRamp',
+              'why': 'lost opening duel',
+              'cmd': 'demo_gototick 12615',
+            },
           ],
           'verdict': {
             'summary': 'Mirage, 13-11',

@@ -1,8 +1,8 @@
-"""Today's drill list: the Python twin of web/src/lib/logic.ts (todayPlan, cycleInfo).
+"""Today's drill list: the Python twin of app/lib/data/logic.dart (todayPlan, cycleInfo).
 
 The lock (cs2-guard) asks this module what today owes, so the dashboard and the
 lock always agree. Keep both in step: tests/test_today.py pins the same cases
-as web/src/lib/logic.test.ts.
+as app/test/data/logic_test.dart.
 
 Usage: python -m coach.today [--day YYYY-MM-DD]   (prints JSON)
 """

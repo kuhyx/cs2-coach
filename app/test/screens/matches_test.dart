@@ -1,5 +1,6 @@
 import 'package:cs2_coach/map/replay_view.dart';
 import 'package:cs2_coach/screens/matches_screen.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -59,6 +60,26 @@ void main() {
     await tester.tap(find.text('Rounds'));
     await tester.pumpAndSettle();
     expect(find.textContaining('B × 3'), findsOneWidget);
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String?;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('copy-0')));
+    await tester.pump();
+    expect(copied, 'demo_gototick 12615');
+    expect(find.text('Copied: demo_gototick 12615'), findsOneWidget);
     await tester.tap(find.text('lost opening duel'));
     await tester.pumpAndSettle();
     final view = tester.widget<ReplayView>(find.byType(ReplayView));

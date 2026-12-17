@@ -58,7 +58,9 @@ void main() {
     expect(m.summary, 'Mirage, 13-11');
     expect(m.good, ['HS']);
     expect(m.bad, [('moving', 'strafe')]);
-    expect(m.flagged, [(2, 'TRamp', 'lost opening duel')]);
+    expect(m.flagged, [
+      (2, 'TRamp', 'lost opening duel', 'demo_gototick 12615'),
+    ]);
     expect(m.deathPlaces, [('B', 3), ('A', 1)]);
     const blank = MatchSummary({});
     expect([blank.summary, blank.good, blank.bad], ['', <String>[], isEmpty]);

@@ -10,6 +10,7 @@ import 'package:cs2_coach/services/app_player.dart';
 import 'package:cs2_coach/ui/fit.dart';
 import 'package:cs2_coach/video/moment_painter.dart';
 import 'package:design_system/design_system.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// How long the controls stay up while playing.
@@ -132,140 +133,157 @@ class _ReviewVideoState extends State<ReviewVideo> {
     // The video takes the whole screen; one moment's title on it, the next
     // moment and the controls over its bottom (kuhy, 2026-12-17: "make it
     // take ALL the space so we can see what's going on").
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => _controls ? _setControls(false) : _showControls(),
-          onHorizontalDragStart: (_) => _drag = 0,
-          onHorizontalDragUpdate: (d) => _drag += d.delta.dx,
-          onHorizontalDragEnd: (d) => _dragEnd(
-            _drag,
-            d.primaryVelocity ?? 0,
-            (dx) => dx < 0 ? widget.onSwipeLeft : widget.onSwipeAway,
-          ),
-          onVerticalDragStart: (_) => _drag = 0,
-          onVerticalDragUpdate: (d) => _drag += d.delta.dy,
-          onVerticalDragEnd: (d) => _dragEnd(
-            _drag,
-            d.primaryVelocity ?? 0,
-            (dy) => dy > 0 ? widget.onSwipeAway : null,
-          ),
-          child: ColoredBox(
-            color: Colors.black,
-            child: Center(
-              child: AspectRatio(
-                aspectRatio: 16 / 9,
-                child: LayoutBuilder(
-                  builder: (context, box) => Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      p.buildSurface(),
-                      CustomPaint(
-                        painter: MomentPainter([
-                          for (final m in active) ...m.shapes,
-                        ]),
-                      ),
-                      if (active.isNotEmpty)
-                        Positioned(
-                          top: box.maxHeight * 0.1,
-                          left: box.maxWidth * 0.2,
-                          right: box.maxWidth * 0.2,
-                          child: Center(
-                            child: GestureDetector(
-                              onTap: () {
-                                unawaited(p.pause());
-                                unawaited(
-                                  showSheet(context, active.last.title, [
-                                    Text(active.last.text),
-                                  ]),
-                                );
-                              },
-                              child: Text(
-                                active.last.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: white.copyWith(backgroundColor: shade),
+    // On the desktop the keys too: Esc leaves like a swipe away, Space
+    // plays and pauses (a mouse drag is the swipe).
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): () =>
+            widget.onSwipeAway?.call(),
+        const SingleActivator(LogicalKeyboardKey.space): () =>
+            unawaited(_playing ? p.pause() : p.play()),
+      },
+      child: Focus(
+        autofocus: true,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _controls ? _setControls(false) : _showControls(),
+              onHorizontalDragStart: (_) => _drag = 0,
+              onHorizontalDragUpdate: (d) => _drag += d.delta.dx,
+              onHorizontalDragEnd: (d) => _dragEnd(
+                _drag,
+                d.primaryVelocity ?? 0,
+                (dx) => dx < 0 ? widget.onSwipeLeft : widget.onSwipeAway,
+              ),
+              onVerticalDragStart: (_) => _drag = 0,
+              onVerticalDragUpdate: (d) => _drag += d.delta.dy,
+              onVerticalDragEnd: (d) => _dragEnd(
+                _drag,
+                d.primaryVelocity ?? 0,
+                (dy) => dy > 0 ? widget.onSwipeAway : null,
+              ),
+              child: ColoredBox(
+                color: Colors.black,
+                child: Center(
+                  child: AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: LayoutBuilder(
+                      builder: (context, box) => Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          p.buildSurface(),
+                          CustomPaint(
+                            painter: MomentPainter([
+                              for (final m in active) ...m.shapes,
+                            ]),
+                          ),
+                          if (active.isNotEmpty)
+                            Positioned(
+                              top: box.maxHeight * 0.1,
+                              left: box.maxWidth * 0.2,
+                              right: box.maxWidth * 0.2,
+                              child: Center(
+                                child: GestureDetector(
+                                  onTap: () {
+                                    unawaited(p.pause());
+                                    unawaited(
+                                      showSheet(context, active.last.title, [
+                                        Text(active.last.text),
+                                      ]),
+                                    );
+                                  },
+                                  child: Text(
+                                    active.last.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: white.copyWith(
+                                      backgroundColor: shade,
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                        ),
-                    ],
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        ),
-        if (_controls)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: ColoredBox(
-              color: shade,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (next != null)
-                    InkWell(
-                      onTap: () => _jump(next),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppSpacing.md,
-                          AppSpacing.xs,
-                          AppSpacing.md,
-                          0,
-                        ),
-                        child: Text(
-                          'Next ${clock(next.seconds)} · ${next.title}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: white,
-                        ),
-                      ),
-                    ),
-                  Row(
+            if (_controls)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: ColoredBox(
+                  color: shade,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      IconButton(
-                        tooltip: _playing ? 'Pause' : 'Play',
-                        color: Colors.white,
-                        icon: Icon(_playing ? Icons.pause : Icons.play_arrow),
-                        onPressed: _playing ? p.pause : p.play,
-                      ),
-                      Expanded(
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            Positioned.fill(
-                              child: IgnorePointer(
-                                child: CustomPaint(
-                                  painter: MomentTicks(widget.moments, max),
-                                ),
-                              ),
+                      if (next != null)
+                        InkWell(
+                          onTap: () => _jump(next),
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              AppSpacing.md,
+                              AppSpacing.xs,
+                              AppSpacing.md,
+                              0,
                             ),
-                            Slider(
-                              value: _pos.clamp(0, max),
-                              max: max,
-                              onChanged: (v) {
-                                _showControls();
-                                unawaited(_seek(v));
-                              },
+                            child: Text(
+                              'Next ${clock(next.seconds)} · ${next.title}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: white,
                             ),
-                          ],
+                          ),
                         ),
+                      Row(
+                        children: [
+                          IconButton(
+                            tooltip: _playing ? 'Pause' : 'Play',
+                            color: Colors.white,
+                            icon: Icon(
+                              _playing ? Icons.pause : Icons.play_arrow,
+                            ),
+                            onPressed: _playing ? p.pause : p.play,
+                          ),
+                          Expanded(
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                Positioned.fill(
+                                  child: IgnorePointer(
+                                    child: CustomPaint(
+                                      painter: MomentTicks(widget.moments, max),
+                                    ),
+                                  ),
+                                ),
+                                Slider(
+                                  value: _pos.clamp(0, max),
+                                  max: max,
+                                  onChanged: (v) {
+                                    _showControls();
+                                    unawaited(_seek(v));
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                          Text('${clock(_pos)} / ${clock(_len)}', style: white),
+                          const SizedBox(width: AppSpacing.md),
+                        ],
                       ),
-                      Text('${clock(_pos)} / ${clock(_len)}', style: white),
-                      const SizedBox(width: AppSpacing.md),
                     ],
                   ),
-                ],
+                ),
               ),
-            ),
-          ),
-      ],
+          ],
+        ),
+      ),
     );
   }
 }

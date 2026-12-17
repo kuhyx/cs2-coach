@@ -3,6 +3,7 @@
 library;
 
 import 'package:cs2_coach/screens/connect_dialog.dart';
+import 'package:cs2_coach/screens/health_dialog.dart';
 import 'package:cs2_coach/screens/matches_screen.dart';
 import 'package:cs2_coach/screens/plan_screen.dart';
 import 'package:cs2_coach/screens/progress_screen.dart';
@@ -97,6 +98,7 @@ class _HomeShellState extends State<HomeShell> {
                       : 'Connect Steam',
                 ),
               ),
+            ?healthButton(context, _store),
             IconButton(
               tooltip: 'Coach connection',
               icon: const Icon(Icons.settings_ethernet),

@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:cs2_coach/data/coach_api.dart';
+import 'package:cs2_coach/data/health.dart';
 import 'package:cs2_coach/data/json.dart';
 import 'package:cs2_coach/data/overview.dart';
 import 'package:cs2_coach/data/replay.dart';
@@ -47,6 +48,9 @@ class CoachStore extends ChangeNotifier {
   /// The coach's Steam token: ok, missing or expired; null when unknown.
   String? steamToken;
 
+  /// The coach's last health, null when unknown.
+  Health? coachHealth;
+
   Timer? _timer;
   bool _disposed = false;
   final _overviews = <String, Future<Map<String, Overview>>>{};
@@ -65,9 +69,12 @@ class CoachStore extends ChangeNotifier {
       errorStatus = e.status;
     }
     try {
-      steamToken = str(obj((await health())['steam'])['token']);
+      final h = await health();
+      steamToken = str(obj(h['steam'])['token']);
+      coachHealth = Health.fromJson(h);
     } on CoachApiException {
       steamToken = null;
+      coachHealth = null;
     }
     if (_disposed) return;
     notifyListeners();
@@ -84,7 +91,8 @@ class CoachStore extends ChangeNotifier {
     await refresh();
   }
 
-  /// The coach's health (/api/health): CS2, services, the Steam login.
+  /// The coach's health (/api/health): CS2, services, demos, lock releases,
+  /// the Steam login.
   Future<Map<String, dynamic>> health() => api.getJson('/api/health');
 
   /// Posts [action] with [body], then reloads; a failure is rethrown.

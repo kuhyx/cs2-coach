@@ -23,7 +23,6 @@ def _files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(gui_app, "APP_TOKEN", tmp_path / "data" / "app_token")
     monkeypatch.setattr(gui_app, "APP_HOSTS", tmp_path / "data" / "app_hosts")
     monkeypatch.setattr(gui_app, "MATCHES", tmp_path / "matches")
-    monkeypatch.setattr(gui, "DIST", tmp_path / "dist")
 
 
 @pytest.fixture
@@ -200,18 +199,18 @@ def test_send_file_stops_on_a_dropped_or_short_file(tmp_path: Path) -> None:
 def test_listen_binds_each_new_host(monkeypatch: pytest.MonkeyPatch) -> None:
     made = []
 
-    def srv(port, addr, token):
+    def srv(port, addr):
         if addr == "10.9.9.9":
             raise OSError("not up")
-        made.append((port, addr, token))
+        made.append((port, addr))
         return mock.Mock()
 
     monkeypatch.setattr(gui, "Server", srv)
     monkeypatch.setattr(gui.gui_app, "app_hosts", lambda: ["127.0.0.1", "10.8.0.1", "10.9.9.9", "192.168.1.43"])
     up: dict = {"192.168.1.43": object()}
     with mock.patch.object(gui, "threading") as th, mock.patch("builtins.print") as pr:
-        gui.listen(8765, "tok", up)
-    assert made == [(8765, "10.8.0.1", "tok")] and set(up) == {"192.168.1.43", "10.8.0.1"}
+        gui.listen(8765, up)
+    assert made == [(8765, "10.8.0.1")] and set(up) == {"192.168.1.43", "10.8.0.1"}
     th.Thread.assert_called_once_with(target=up["10.8.0.1"].serve_forever, daemon=True)
     pr.assert_called_once_with("cs2-coach app API on http://10.8.0.1:8765", flush=True)
 
@@ -225,8 +224,8 @@ def test_upkeep_listens_and_remote_hosts(monkeypatch: pytest.MonkeyPatch) -> Non
             mock.patch.object(gui.matchfetch, "upkeep"):
         t.sleep.side_effect = [None, Stop()]
         with pytest.raises(Stop):
-            gui._upkeep(8765, "tok", {})
-    listen.assert_called_once_with(8765, "tok", {})
+            gui._upkeep(8765, {})
+    listen.assert_called_once_with(8765, {})
     with mock.patch.object(gui.ThreadingHTTPServer, "__init__", return_value=None):
-        s = gui.Server(8765, "10.8.0.1", "tok")
-    assert (s.hosts, s.remote, s.token) == ({"10.8.0.1:8765"}, True, "tok")
+        s = gui.Server(8765, "10.8.0.1")
+    assert (s.hosts, s.remote) == ({"10.8.0.1:8765"}, True)

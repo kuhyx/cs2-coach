@@ -34,6 +34,13 @@
 - `data/implement_queue.md` lists the accepted ones. Claude implements them (his note wins)
   and marks each one done there.
 
+## One UI (kuhy, 2026-12-17)
+
+- The Flutter app in `app/` is the only UI, on the phone (APK) and the desktop (its Linux build,
+  `scripts/open_ui.sh`): "both cs2 desktop and mobile should use the same codebase". No web UI;
+  a new view goes into `app/` once and shows on both (wide windows get the NavigationRail).
+- `coach/gui.py` serves only the JSON API the app reads.
+
 ## Limits
 
 - Files stay at 15000 bytes or less (a commit hook checks).

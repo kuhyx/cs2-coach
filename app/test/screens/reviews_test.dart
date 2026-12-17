@@ -190,6 +190,25 @@ void main() {
     expect(find.byType(ReviewScreen), findsNothing);
   });
 
+  testWidgets('on the desktop: Space plays and pauses, Esc leaves', (
+    tester,
+  ) async {
+    final player = FakePlayer();
+    final coach = FakeCoach(state: stateJson(reviews: [reviewJson()]));
+    await pumpScreen(tester, coach, (s) => ReviewsScreen(s, () => player));
+    await tester.tap(find.text('2026-12-16 · strafe'));
+    await tester.pumpAndSettle();
+    player.calls.clear();
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    player.playings.add(true);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    expect(player.calls, ['play', 'pause']);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(ReviewScreen), findsNothing);
+  });
+
   testWidgets('an early moment seeks to 0; a gone review is empty', (
     tester,
   ) async {

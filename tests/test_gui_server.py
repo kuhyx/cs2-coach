@@ -1,16 +1,14 @@
-"""coach.gui: Host/Origin/token checks, the JSON API routes and the static files.
+"""coach.gui: Host and app-token checks and the JSON API routes (no web pages: the app is the UI).
 
 The server runs on an ephemeral 127.0.0.1 port in a thread (never the real 8765);
-web/dist, gui_data and practice are faked.
+the app token, gui_data and practice are faked.
 """
 from __future__ import annotations
 
 import http.client
 import json
-import tempfile
 import threading
 import unittest
-from pathlib import Path
 from unittest import mock
 
 from coach import gui
@@ -34,11 +32,7 @@ class ServerTest(unittest.TestCase):
         cls.thread.join(5)
 
     def setUp(self) -> None:
-        td = tempfile.TemporaryDirectory()
-        self.addCleanup(td.cleanup)
-        self.tmp = Path(td.name)
-        self.dist = self.tmp / "dist"
-        p = mock.patch.object(gui, "DIST", self.dist)
+        p = mock.patch.object(gui.gui_app, "token_ok", side_effect=lambda sent: sent == "apptok")
         p.start()
         self.addCleanup(p.stop)
 
@@ -59,7 +53,7 @@ class ServerTest(unittest.TestCase):
             c.close()
 
     def post(self, path: str, obj: object = None, raw: bytes | None = None, **headers: str) -> tuple[int, object]:
-        h = {"Origin": f"http://{self.host}", "X-CS2C-Token": self.srv.token} | headers
+        h = {"X-CS2C-App": "apptok"} | headers
         h = {k: v for k, v in h.items() if v is not None}
         body = raw if raw is not None else (None if obj is None else json.dumps(obj).encode())
         code, _h, out = self.req("POST", path, body, **h)
@@ -67,12 +61,11 @@ class ServerTest(unittest.TestCase):
 
     # --- GET -------------------------------------------------------------
 
-    def test_server_init_hosts_and_token(self) -> None:
+    def test_server_init_hosts(self) -> None:
         with mock.patch.object(gui.ThreadingHTTPServer, "__init__", return_value=None) as init:
             s = gui.Server(4321)
         init.assert_called_once_with(("127.0.0.1", 4321), gui.Handler)
         self.assertEqual(s.hosts, {"127.0.0.1:4321", "localhost:4321"})
-        self.assertGreaterEqual(len(s.token), 24)
 
     def test_wrong_host_is_refused(self) -> None:
         state = self.patch(gui.gui_data, "state")
@@ -96,58 +89,18 @@ class ServerTest(unittest.TestCase):
         code, _h, body = self.req("GET", "/api/nope")
         self.assertEqual((code, json.loads(body)), (404, {"error": "not found"}))
 
-    def test_static_without_build(self) -> None:
-        code, h, body = self.req("GET", "/")
-        self.assertEqual((code, body), (503, b"web/dist missing: run `pnpm -C web build`"))
-        self.assertEqual(h["Content-Type"], "text/plain; charset=utf-8")
-
-    def test_static_html_gets_the_token(self) -> None:
-        (self.dist / "drills").mkdir(parents=True)
-        (self.dist / "index.html").write_text("<html><head><title>x</title></head></html>")
-        (self.dist / "drills" / "index.html").write_text("<head></head><head>")
-        code, h, body = self.req("GET", "/")
-        self.assertEqual(code, 200)
-        self.assertEqual(h["Content-Type"], "text/html; charset=utf-8")
-        meta = f'<meta name="cs2c-token" content="{self.srv.token}">'.encode()
-        self.assertEqual(body, b"<html><head>" + meta + b"<title>x</title></head></html>")
-        _c, _h, body = self.req("GET", "/drills/")
-        self.assertEqual(body, b"<head>" + meta + b"</head><head>", "only the first <head> gets the token")
-
-    def test_static_assets_and_types(self) -> None:
-        (self.dist / "assets").mkdir(parents=True)
-        (self.dist / "assets" / "app.1a2b.js").write_bytes(b"js")
-        (self.dist / "logo.png").write_bytes(b"\x89PNG")
-        (self.dist / "blob.xyz").write_bytes(b"?")
-        code, h, body = self.req("GET", "/assets/app.1a2b.js")
-        self.assertEqual((code, body), (200, b"js"))
-        self.assertEqual(h["Content-Type"], "text/javascript; charset=utf-8")
-        self.assertEqual(h["Cache-Control"], "public, max-age=31536000, immutable")
-        code, h, _b = self.req("GET", "/logo.png")
-        self.assertEqual((h["Content-Type"], h["Cache-Control"]), ("image/png", "no-cache"))
-        _c, h, _b = self.req("GET", "/blob.xyz")
-        self.assertEqual(h["Content-Type"], "application/octet-stream")
-
-    def test_static_missing_and_traversal(self) -> None:
-        self.dist.mkdir()
-        (self.tmp / "secret.txt").write_text("secret")
-        code, h, body = self.req("GET", "/nope.js")
-        self.assertEqual((code, body), (404, b"not found"))
-        code, _h, body = self.req("GET", "/../secret.txt")
-        self.assertEqual((code, body), (404, b"not found"))
-        (self.dist / "404.html").write_text("<head>gone")
-        code, h, body = self.req("GET", "/../secret.txt")
-        self.assertEqual(code, 404)
-        self.assertNotIn(b"secret", body)
-        self.assertTrue(body.endswith(b"gone"))
-        self.assertIn(b"cs2c-token", body)
-        self.assertEqual(h["Content-Type"], "text/html; charset=utf-8")
+    def test_no_web_pages(self) -> None:
+        for path in ("/", "/drills/", "/index.html"):
+            code, h, body = self.req("GET", path)
+            self.assertEqual((code, json.loads(body)), (404, {"error": "not found"}))
+            self.assertEqual(h["Content-Type"], "application/json; charset=utf-8")
 
     # --- POST ------------------------------------------------------------
 
     def test_gsi_post(self) -> None:
         auth = self.patch(gui.practice, "gsi_auth_ok", return_value=False)
         on_gsi = self.patch(gui.practice, "on_gsi")
-        # CS2 sends no Origin and no X-CS2C-Token: the body carries its own token.
+        # CS2 sends no app token: the body carries its own.
         code, _h, body = self.req("POST", "/api/gsi", b'{"auth": {"token": "bad"}}')
         self.assertEqual((code, json.loads(body)), (403, {"error": "token"}))
         on_gsi.assert_not_called()
@@ -158,13 +111,11 @@ class ServerTest(unittest.TestCase):
         code, _h, body = self.req("POST", "/api/gsi", b"not json")
         self.assertEqual((code, json.loads(body)), (400, {"error": "bad json"}))
 
-    def test_origin_and_token_checks(self) -> None:
+    def test_writes_need_the_app_token(self) -> None:
         apply = self.patch(gui.gui_data, "apply")
-        self.assertEqual(self.post("/api/abort", {}, Origin=None), (403, {"error": "origin"}))
-        self.assertEqual(self.post("/api/abort", {}, Origin="http://evil.example"), (403, {"error": "origin"}))
-        self.assertEqual(self.post("/api/abort", {}, **{"X-CS2C-Token": "wrong"}), (403, {"error": "token"}))
+        self.assertEqual(self.post("/api/abort", {}, **{"X-CS2C-App": "wrong"}), (403, {"error": "app token"}))
         code, _h, body = self.req("POST", "/api/abort", b"{}", Origin=f"http://{self.host}")
-        self.assertEqual((code, json.loads(body)), (403, {"error": "token"}))
+        self.assertEqual((code, json.loads(body)), (403, {"error": "app token"}), "a page on our origin: no")
         apply.assert_not_called()
 
     def test_body_checks(self) -> None:
@@ -218,11 +169,10 @@ class MainTest(unittest.TestCase):
             srv.assert_called_once_with(9999)
             srv.return_value.serve_forever.assert_called_once_with()
             tok.assert_called_once_with()
-            listen.assert_called_once_with(9999, srv.return_value.token, {})
-            th.Thread.assert_called_once_with(target=gui._upkeep, args=(9999, srv.return_value.token, {}),
-                                              daemon=True)
+            listen.assert_called_once_with(9999, {})
+            th.Thread.assert_called_once_with(target=gui._upkeep, args=(9999, {}), daemon=True)
             th.Thread.return_value.start.assert_called_once_with()
-            pr.assert_any_call("cs2-coach GUI on http://127.0.0.1:9999", flush=True)
+            pr.assert_any_call("cs2-coach API on http://127.0.0.1:9999", flush=True)
             if "side_effect" in install:
                 tb.print_exc.assert_called_once_with()
             else:

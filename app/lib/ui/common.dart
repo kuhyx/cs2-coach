@@ -6,7 +6,7 @@ import 'package:cs2_coach/data/coach_api.dart';
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The coach's error codes in words (web/src/views/live.ts's ERR).
+/// The coach's error codes in words (coach/launch.py's PracticeError codes).
 const errorText = {
   'subscribe': 'Subscribe to the map in Steam, then start again',
   'downloading': 'The map is still downloading',

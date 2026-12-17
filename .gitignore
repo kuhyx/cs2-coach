@@ -8,7 +8,6 @@ reports/
 data/
 .coverage
 .coverage.*
-web/coverage/
 node_modules/
 # the app's data layer (lib/data, test/data) is code, not the coach's data/
 !/app/lib/data/

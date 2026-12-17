@@ -1,29 +1,16 @@
 #!/usr/bin/env bash
-# Open the CS2 Coach web UI in its own Chromium app window.
+# Open CS2 Coach on the desktop: the same Flutter app as on the phone (app/), its Linux build
+# (kuhy, 2026-12-17: "both cs2 desktop and mobile should use the same codebase").
 #
-# The server is the cs2-coach-gui user unit; this only makes
-# sure it is up and points an --app window at it. A dedicated profile keeps
-# the window free of the main browser's tabs and extensions and gives it its
-# own WM class, so i3 can treat it like a native app.
+# The coach's API is the cs2-coach-gui user unit; this makes sure it is up, then starts the
+# installed bundle (run.sh builds it into ~/.local/share/cs2-coach/app). It finds the coach on
+# 127.0.0.1:8765 with data/app_token by itself. One window: a second start raises the first.
 set -euo pipefail
 
 readonly UNIT="cs2-coach-gui"
-readonly URL="${CS2C_UI_URL:-http://127.0.0.1:8765/}"
-readonly PROFILE_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/cs2-coach/ui-profile"
-readonly WM_CLASS="cs2-coach"
+readonly URL="${CS2C_API_URL:-http://127.0.0.1:8765/api/health}"
+readonly APP="${CS2C_APP:-${XDG_DATA_HOME:-$HOME/.local/share}/cs2-coach/app/cs2_coach}"
 readonly WAIT_SECONDS=15
-
-find_browser() {
-    local candidate
-    for candidate in chromium google-chrome-stable; do
-        if command -v "$candidate" >/dev/null 2>&1; then
-            command -v "$candidate"
-            return 0
-        fi
-    done
-    echo "Error: no chromium or google-chrome-stable on PATH." >&2
-    return 1
-}
 
 # Start the unit if it is not running; Restart=always keeps it up after.
 ensure_server() {
@@ -31,7 +18,7 @@ ensure_server() {
         systemctl --user start "$UNIT"
     fi
     local waited=0
-    until curl --silent --fail --max-time 1 --output /dev/null "$URL"; do
+    until curl --silent --max-time 1 --output /dev/null "$URL"; do
         if ((waited >= WAIT_SECONDS)); then
             echo "Error: $URL did not answer within ${WAIT_SECONDS}s." >&2
             echo "Check: journalctl --user -u $UNIT -n 50" >&2
@@ -43,19 +30,17 @@ ensure_server() {
 }
 
 main() {
-    local browser
-    browser="$(find_browser)"
+    if [[ ! -x "$APP" ]]; then
+        echo "Error: $APP is missing: run ./run.sh (it builds the app)." >&2
+        return 1
+    fi
     ensure_server
-    mkdir -p "$PROFILE_DIR"
+    if pgrep -xf "$APP" >/dev/null 2>&1 && command -v xdotool >/dev/null 2>&1; then
+        xdotool search --class "^com\.kuhy\.cs2_coach$" windowactivate 2>/dev/null && { echo "Raised CS2 Coach"; return; }
+    fi
     # setsid + nohup: the window must outlive the terminal that ran run.sh.
-    setsid nohup "$browser" \
-        --app="$URL" \
-        --class="$WM_CLASS" \
-        --user-data-dir="$PROFILE_DIR" \
-        --no-first-run \
-        --no-default-browser-check \
-        >/dev/null 2>&1 &
-    echo "Opened $URL"
+    setsid nohup "$APP" >/dev/null 2>&1 &
+    echo "Opened CS2 Coach ($APP)"
 }
 
 main "$@"

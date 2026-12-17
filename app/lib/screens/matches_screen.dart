@@ -9,6 +9,7 @@ import 'package:cs2_coach/services/store.dart';
 import 'package:cs2_coach/ui/common.dart';
 import 'package:cs2_coach/ui/fit.dart';
 import 'package:design_system/design_system.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The match list.
@@ -162,6 +163,13 @@ class _MatchScreenState extends State<MatchScreen>
     );
   }
 
+  static Future<void> _copy(BuildContext context, String cmd) async {
+    await Clipboard.setData(ClipboardData(text: cmd));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text('Copied: $cmd')));
+  }
+
   static Widget _pad(Widget child) => Padding(
     padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
     child: child,
@@ -281,13 +289,25 @@ class _MatchScreenState extends State<MatchScreen>
             count: m.flagged.length,
             extent: 64,
             item: (_, i) {
-              final (round, place, why) = m.flagged[i];
+              final (round, place, why, cmd) = m.flagged[i];
               return ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: CircleAvatar(child: Text('$round')),
                 title: Text(why, maxLines: 2, overflow: TextOverflow.ellipsis),
                 subtitle: Text(place, maxLines: 1),
-                trailing: const Icon(Icons.map),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (cmd.isNotEmpty)
+                      IconButton(
+                        key: ValueKey('copy-$i'),
+                        tooltip: 'Copy "$cmd" (CS2 console, demo open)',
+                        icon: const Icon(Icons.copy, size: 20),
+                        onPressed: () => _copy(context, cmd),
+                      ),
+                    const Icon(Icons.map),
+                  ],
+                ),
                 onTap: () =>
                     _show(round, place.isEmpty ? why : '$why, at $place'),
               );

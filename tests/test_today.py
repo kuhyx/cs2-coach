@@ -1,4 +1,4 @@
-"""coach.today must match web/src/lib/logic.ts todayPlan (the lock and the dashboard agree)."""
+"""coach.today must match app/lib/data/logic.dart todayPlan (the lock and the dashboard agree)."""
 from __future__ import annotations
 
 import io

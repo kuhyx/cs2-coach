@@ -4,7 +4,6 @@
 # commit or push with a failing test or an uncovered line is refused.
 #   coach, shield, tools: pytest + coverage (fail_under = 100 in pyproject.toml)
 #   guard/: its own runner (xvfb), --cov-fail-under=100
-#   web/: vitest with v8 coverage thresholds at 100
 #   tools/matchfetch/: node --test, lib.mjs at 100 % lines, branches, functions
 #   app/: flutter test --coverage, every line of lib/ (tools/app_coverage.sh)
 set -euo pipefail
@@ -20,9 +19,6 @@ uv run --frozen --group dev coverage report
 
 echo "== guard: tests + coverage"
 (cd guard && python3 scripts/test.py)
-
-echo "== web: tests + coverage"
-pnpm -C web test
 
 echo "== matchfetch Steam helper: tests + coverage"
 pnpm -C tools/matchfetch test

@@ -300,10 +300,11 @@ class MatchSummary {
       (str(b['text']), str(b['drill'])),
   ];
 
-  /// Rounds worth a look: (round, place, why).
-  List<(int, String, String)> get flagged => [
+  /// Rounds worth a look: (round, place, why, the console command that
+  /// jumps the demo there, such as `demo_gototick 12615`).
+  List<(int, String, String, String)> get flagged => [
     for (final f in objs(raw['flagged_rounds']))
-      (int0(f['round']), str(f['place']), str(f['why'])),
+      (int0(f['round']), str(f['place']), str(f['why']), str(f['cmd'])),
   ];
 
   /// Where he died, most first.

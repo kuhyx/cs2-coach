@@ -20,6 +20,11 @@ apply_standard_settings(${BINARY_NAME})
 add_definitions(-DAPPLICATION_ID="${APPLICATION_ID}")
 
 # Add dependency libraries. Add any application-specific dependencies here.
+# The system unwinder first: libflutter_linux_gtk.so exports its own _Unwind_RaiseException, and
+# libmpv's LuaJIT (a review's video, media_kit) unwinds every Lua error with it. Flutter's one
+# can't walk LuaJIT's frames: the app crashed (SIGSEGV) as soon as a video opened. With
+# libgcc_s.so.1 ahead of libflutter in NEEDED, the symbol resolves to the system's.
+target_link_options(${BINARY_NAME} PRIVATE "LINKER:--push-state,--no-as-needed,-lgcc_s,--pop-state")
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK)
 

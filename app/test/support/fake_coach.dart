@@ -37,6 +37,18 @@ class FakeCoach {
   String steamToken = 'ok';
   Map<String, dynamic> login = {'state': 'idle'};
 
+  /// The rest of /api/health: CS2, services, demos, lock releases.
+  Map<String, dynamic> health = {
+    'cs2': {'present': true, 'ready': true, 'pct': 100},
+    'units': {
+      'cs2-coach-inputrec.service': true,
+      'cs2-coach-ingest.path': true,
+      'cs2-coach-report.timer': true,
+    },
+    'demos': 3,
+    'releases': {'active': false, 'recent': <Object>[]},
+  };
+
   late final api = CoachApi(
     const CoachConfig(baseUrl: 'http://pc:8765', token: 't'),
     client: MockClient(_handle),
@@ -59,6 +71,7 @@ class FakeCoach {
     }
     if (path == '/api/health') {
       return _json({
+        ...health,
         'steam': {'token': steamToken, 'login': login},
       });
     }
