@@ -94,7 +94,7 @@ class FileTest(unittest.TestCase):
             files = xr.write([{"map": "de_dust2", "lost_duels": [duel()]}], out)
             self.assertEqual(files, [out / "xhair_de_dust2.json"])
             self.assertEqual(xr.maps(["de_mirage", "de_dust2"], out), ["de_dust2"])
-            s = xr.session("de_dust2", out, run_len=3)
+            s = xr.session("de_dust2", out, run_len=3, rows=[])
             self.assertEqual(s["run_len"], 3)
             self.assertEqual(s["height_tol"], xr.HEIGHT_TOL)
             self.assertEqual(len(s["spots"]), 1)

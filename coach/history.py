@@ -7,7 +7,9 @@ unverified one left no trace before. One line per session end:
 
 "rules": the official deathmatch's rule report (coach.dmdrill.judge).
 why: "logged" (scored into the tracker), "match", "dropped" (abort: the player, the lock or
-the GUI), "no_queue" (a DM dropped in the menu, never queued), "stale" (past MAX_SESSION). coach.review reads it.
+the GUI), "no_queue" (a DM dropped in the menu, never queued), "crashed" (a server drill he had
+left before it ended, unverified: a crash or a disconnect; no skipped day, and resume() offers
+the rest), "stale" (past MAX_SESSION). coach.review reads it.
 """
 from __future__ import annotations
 
@@ -22,7 +24,8 @@ from coach.paths import ROOT
 
 HISTORY = ROOT / "data" / "history.jsonl"
 KEEP = ("elapsed_s", "on_map_min", "active_min", "need_min", "shots", "need_shots", "kills", "hs",
-        "seen_map", "ok_time", "ok_shots", "verified", "score", "log_lines", "rules", "wins")
+        "seen_map", "ok_time", "ok_shots", "verified", "score", "log_lines", "rules", "wins", "idle_shots")
+RESUME_MIN = 2  # a resumed session runs at least this many minutes
 log = logging.getLogger(__name__)
 
 
@@ -41,6 +44,9 @@ def record(active: Path, why: str, evidence: Callable[[dict], dict]) -> dict | N
     sid, drill = a.get("server"), a.get("drill")
     if why == "dropped" and drill == "dm" and ev and ev.get("seen_map") is False:
         why = "no_queue"  # ended in the menu: never queued (not: left a game)
+    elif why == "dropped" and sid and ev and ev.get("seen_map") and not ev.get("verified") \
+            and not (ev.get("gsi") and ev.get("on_map")):
+        why = "crashed"  # he was gone from the drill server before it ended (kuhy's 2026-12-17 Steam error)
     row = {"drill": drill, "date": a.get("date"), "started": a.get("started"), "ended": round(time.time(), 1),
            "why": why, "map": a.get("map") or a.get("mode"), "server": sid, "minutes": a.get("minutes"),
            "evidence": {k: ev[k] for k in KEEP if k in ev} if ev else None,
@@ -69,3 +75,26 @@ def load(path: Path | None = None) -> list[dict]:
         if isinstance(r, dict):
             out.append(r)
     return out
+
+
+def _crashed(drill: str, day: str, path: Path | None = None) -> dict | None:
+    """The drill's last session today, if it crashed."""
+    mine = [r for r in load(path) if r.get("drill") == drill and r.get("date") == day]
+    return mine[-1] if mine and mine[-1].get("why") == "crashed" else None
+
+
+def resume(drill: str, minutes: float, mp: str | None, day: str, path: Path | None = None) -> tuple[float, dict]:
+    """(minutes, session opts) for a new session of `drill`: after a crash today, the minutes it
+    had left and, on the same map, its last spot (start_spot); else `minutes` and none."""
+    r = _crashed(drill, day, path)
+    if r is None:
+        return minutes, {}
+    left = max(RESUME_MIN, round((r.get("minutes") or minutes) - ((r.get("evidence") or {}).get("active_min") or 0)))
+    spots = [x["spot"] for x in r.get("rows") or [] if isinstance(x.get("spot"), int)]
+    return left, {"start_spot": spots[-1]} if spots and r.get("map") == mp else {}
+
+
+def resumable(day: str, path: Path | None = None) -> dict[str, float]:
+    """drill -> the minutes left, for each drill whose last session today crashed (the app's Resume)."""
+    drills = {r.get("drill") for r in load(path) if r.get("date") == day}
+    return {str(d): resume(str(d), 0, None, day, path)[0] for d in drills if _crashed(str(d), day, path)}

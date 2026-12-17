@@ -11,7 +11,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import matchfetch, practice, sessionreview, steamlogin
+from coach import history, matchfetch, practice, sessionreview, steamlogin
 from coach.paths import DEMOS, MATCHES, REPORTS, ROOT, library_folders
 from coach.report import INPUT_TARGETS, TARGETS
 
@@ -89,6 +89,7 @@ def state() -> dict:
         },
         "today": date.today().isoformat(),
         "reviews": sessionreview.load(),
+        "resume": history.resumable(date.today().isoformat()),  # drill -> minutes left after a crash
     }
 
 

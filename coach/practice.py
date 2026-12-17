@@ -1,20 +1,15 @@
 """Drill sessions started by the app and verified by the game.
 
-Flow: start(drill) launches CS2 into the drill (map + cfg; the cfg runs through cs2ctl's
-session hook on the map load) and opens a session. Meanwhile CS2's Game State Integration
-(GSI) posts map, mode and kills to /api/gsi and coach.inputrec records keyboard/mouse.
-finish() logs the session only if the game shows the drill was really done:
+start(drill) launches CS2 into the drill (map + cfg, run by cs2ctl's session hook on the map
+load) and opens a session; GSI posts map, mode and kills to /api/gsi, coach.inputrec records
+keys. finish() logs it only if the game shows the drill was done: its map (or mode) loaded, on
+it for >= MIN_SHARE of its minutes with input (no AFK), at least min_shots first shots.
 
-  * the drill's map (or game mode) was loaded,
-  * on it for >= MIN_SHARE of its minutes, counting minutes with input only (no AFK),
-  * at least the drill's min_shots first shots / clicks.
+Scores: "input" (counter-strafe, key log), "kills_10min" (DM, GSI), "dm" (official DM rules:
+coach.dmdrill), "log" (a server drill's plugin lines, or CS2's server log: coach.gamelog; no
+line: typed, marked "typed"), "self" (typed, logged once verified).
 
-Scores: "input" (counter-strafe, from the key log), "kills_10min" (DM kills per 10 min,
-GSI), "dm" (official Deathmatch, the rules judged from GSI and the key log: coach.dmdrill),
-"log" (CS2's own server log: coach.gamelog; no line at all: typed, marked "typed"),
-"self" (the player types the result; logged only once verified).
-
-Launch and console: coach.cs2ctl. Ledger rows for the lock: coach.ledger.
+Launch, console: coach.cs2ctl. Lock rows: coach.ledger.
 CLI: python -m coach.practice --install-gsi | --start DRILL | --live | --abort
 """
 from __future__ import annotations
@@ -63,7 +58,7 @@ SWITCH_GRACE = 45.0      # a hotkey map switch not on the drill map by then: res
 LOCK = threading.RLock()
 MATCH = {"id": "match", "name": "Premier match", "minutes": 20, "min_shots": 10, "score": "none",
          "launch": {"modes": ["competitive", "premier"]}}
-"""Not a drill: a real match, verified like one (GSI mode + active input minutes), no score."""
+"""Not a drill: a real match, verified like one (GSI mode, active minutes), no score."""
 
 
 def on_gsi(body: dict) -> None:
@@ -142,9 +137,11 @@ def _start(drill_id: str) -> dict:
             raise PracticeError("busy", a["drill"])
         d = _drill(drill_id)
         t = _target(d)
-        minutes = today.minutes_for(d["id"]) or d["minutes"]
+        # after a crash today: its minutes left, from its spot (history.resume)
+        minutes, opts = history.resume(d["id"], today.minutes_for(d["id"]) or d["minutes"], t.get("map"),
+                                       date.today().isoformat())
     # Server drills: the server takes a while to load the map; GSI and the app keep going meanwhile.
-    sid = peekserver.boot(t["server"], t["map"], minutes) if t.get("server") else None
+    sid = peekserver.boot(t["server"], t["map"], minutes, **opts) if t.get("server") else None
     with LOCK:
         if (a := _load_active()):
             raise PracticeError("busy", a["drill"])
@@ -162,7 +159,8 @@ def _start(drill_id: str) -> dict:
              "cmd": t["cmd"], "server": sid, "minutes": minutes}
         _save_active(a)
         SAMPLES.write_text("")
-        recording.start()  # every session on video (coach.recording)
+        if not sid:
+            recording.start()  # every session on video; a server drill's from its first rep (follow)
         if how == "netcon" and t["exec"] and not t["cmd"]:
             a["cfg_sent"] = time.time() if cs2ctl.netcon([f"exec {t['exec']}"]) else None
             _save_active(a)
@@ -219,7 +217,7 @@ def evidence(a: dict, now: float | None = None) -> dict:
     if not a.get("server"):  # a server drill on its console fallback may score another way
         kind = d.get("console_score", kind)
     if kind == "log" and a.get("server"):  # a server drill: its plugin's result lines
-        serverdrills.evidence(a["drill"], ev, a["server"], wins, d["metric"])
+        serverdrills.evidence(a["drill"], ev, a["server"], wins, d["metric"], clicks)
     elif kind == "dm":
         ev |= dmdrill.judge(a, samples, logs, clicks, wins, on_map_s)
     elif kind == "log":
@@ -297,9 +295,9 @@ def live() -> dict | None:
 
 
 def tick() -> None:
-    """Background upkeep: auto-log finished auto-scored sessions, drop stale ones. A drill
-    logged on its full minutes, or because he left its map with CS2 still up, starts the
-    day's next drill: outside LOCK, as a server drill's boot takes a while."""
+    """Upkeep: auto-log finished auto-scored sessions, drop stale ones. A drill logged on its
+    full minutes, or as he left its map with CS2 up, starts the day's next drill (outside LOCK:
+    a server drill's boot takes a while)."""
     if (after := _tick()) is not None:
         _advance(after)
     recording.collect(peekserver.running())  # the drill server's finished demos to demos/drills/
@@ -315,6 +313,8 @@ def _tick() -> str | None:
             return None
         ev = evidence(a)
         _credit(a, ev)  # minutes count as they come, not when the player leaves the map
+        if recording.follow(a):
+            _save_active(a)
         if _relaunch_if_stuck(a, ev):
             return None
         if _complete(a, ev):
@@ -330,7 +330,7 @@ def _tick() -> str | None:
 
 
 def _relaunch_if_stuck(a: dict, ev: dict) -> bool:
-    """A hotkey switch that did not land (key unbound, CS2 not in front): restart CS2 into it."""
+    """A hotkey switch that did not land: restart CS2 into it."""
     if a.get("how") != "hotkey" or ev["seen_map"] or time.time() - a["started"] < SWITCH_GRACE:
         return False
     a["how"] = "relaunched"

@@ -1,0 +1,103 @@
+"""The xhair drill's score from the XhairReplay plugin's rep rows (coach.xhairreplay has the rows'
+shape and the session file).
+
+A run is RUN_LEN reps in a row (the session's run_len, in each row), and it is clean when every
+rep was won, every hit was on the head and the height and angle were kept. The gate
+(kuhy's picks 1797509004-4, 1797509079-4, 2026-12-17: one clean run in 15 min was too easy while
+four spots sat at about 20 %): `gate_runs` counts the clean runs only when every spot played won
+at least half of its last 6 reps and the median degrees off at first sight is at most 3 over at
+least 20 measured reps; else 0. A rep in view from its start ("start_visible") measures the
+match's view, not his: it stays out of the median.
+"""
+from __future__ import annotations
+
+RUN_LEN = 5           # reps per run
+HEIGHT_TOL = 12.0     # units above or below the head his crosshair may sit when judged
+SIDE_TOL = 15.0       # degrees to the side: further, the height does not count
+MIN_REPS = 5          # reps with a measure before a median counts (unless the session ended)
+SPOT_LAST = 6         # every spot: at least SPOT_PCT % won over its last 6 reps
+SPOT_PCT = 50.0
+GATE_DEG = 3.0        # median degrees off at most this ...
+GATE_SEEN = 20        # ... over at least this many measured reps
+
+
+def median(vals: list[float]) -> float | None:
+    vals = sorted(vals)
+    if not vals:
+        return None
+    mid = len(vals) // 2
+    return vals[mid] if len(vals) % 2 else round((vals[mid - 1] + vals[mid]) / 2, 1)
+
+
+def _num(v: object) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def height_kept(r: dict) -> bool:
+    """Height within HEIGHT_TOL and his view within SIDE_TOL sideways when judged (or not
+    judged: older rows, never seen)."""
+    if r.get("result") in ("height", "angle"):
+        return False
+    h, side = r.get("height_off"), r.get("side_off")
+    return not _num(h) or (abs(h) <= HEIGHT_TOL and not (_num(side) and abs(side) > SIDE_TOL))
+
+
+def clean(r: dict) -> bool:
+    """A rep he won with every hit on the head and the height and angle kept."""
+    return bool(r.get("won")) and r.get("hits", 0) > 0 and r.get("head_hits") == r.get("hits") and height_kept(r)
+
+
+def _mean(vals: list[float]) -> float | None:
+    return round(sum(vals) / len(vals), 1) if vals else None
+
+
+def spots(reps: list[dict]) -> dict[str, dict]:
+    """Per spot: reps, wins, % won over its last 6, bias (mean height_off, + too high), the
+    median trigger time (on his head to the shot)."""
+    by: dict[str, list[dict]] = {}
+    for r in reps:
+        by.setdefault(str(r.get("spot")), []).append(r)
+    out = {}
+    for k, rs in by.items():
+        last = rs[-SPOT_LAST:]
+        out[k] = {"label": rs[-1].get("label"), "reps": len(rs), "won": sum(bool(r.get("won")) for r in rs),
+                  "last_pct": round(100 * sum(bool(r.get("won")) for r in last) / len(last), 1),
+                  "bias": _mean([r["height_off"] for r in rs if _num(r.get("height_off"))]),
+                  "trigger_s": median([r["trigger_s"] for r in rs if _num(r.get("trigger_s"))])}
+    return out
+
+
+def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0,
+          run_len: int = RUN_LEN) -> dict:
+    """Clean runs, the gate's runs, median degrees off at first sight, the match baseline for the
+    same reps, the spots and why reps failed."""
+    def inside(r: dict) -> bool:
+        return wins is None or any(a - slack <= r.get("t", 0) <= b + slack for a, b in wins)
+    reps = [r for r in rs if "result" in r and inside(r)]
+    ends = [r for r in rs if r.get("event") in ("complete", "timeup")]
+    end = ends[-1] if ends else {}
+    run_len = next((r["run_len"] for r in reversed(reps) if _num(r.get("run_len"))), run_len)
+    runs = [reps[i:i + run_len] for i in range(0, len(reps) - run_len + 1, run_len)]
+    seen = [r for r in reps if _num(r.get("off_deg")) and not r.get("start_visible")]
+    deg = median([r["off_deg"] for r in seen])
+    hits = sum(r.get("hits", 0) for r in reps)
+    head = sum(r.get("head_hits", 0) for r in reps)
+    won = sum(bool(r.get("won")) for r in reps)
+    judged = [r for r in reps if _num(r.get("height_off")) or r.get("result") in ("height", "angle")]
+    clean_runs = sum(all(clean(r) for r in run) for run in runs) if reps else None
+    per = spots(reps)
+    spots_ok = bool(per) and all(s["last_pct"] >= SPOT_PCT for s in per.values())
+    deg_ok = deg is not None and len(seen) >= GATE_SEEN and deg <= GATE_DEG
+    results = [str(r.get("result")) for r in reps]
+    return {
+        "reps": len(reps), "won": won, "won_pct": round(100 * won / len(reps), 1) if reps else None,
+        "runs": len(runs), "run_len": run_len, "clean_runs": clean_runs,
+        "gate_runs": (clean_runs if spots_ok and deg_ok else 0) if reps else None,
+        "spots_ok": spots_ok, "deg_ok": deg_ok, "spots": per,
+        "fails": {k: results.count(k) for k in sorted(set(results)) if k != "won"},
+        "head_pct": round(100 * head / hits, 1) if hits else None,
+        "height_pct": round(100 * sum(map(height_kept, judged)) / len(judged), 1) if judged else None,
+        "seen": len(seen), "xhair_deg": deg if len(seen) >= MIN_REPS or end else None,
+        "match_deg": median([r["match_deg"] for r in seen if _num(r.get("match_deg"))]),
+        "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
+    }

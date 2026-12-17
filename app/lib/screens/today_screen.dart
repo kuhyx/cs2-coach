@@ -47,6 +47,7 @@ class TodayScreen extends StatelessWidget {
     Widget row(BuildContext context, int i) {
       final it = items[i];
       final d = it.drill;
+      final left = st.resume[d.id];
       return ListTile(
         contentPadding: EdgeInsets.zero,
         leading: Icon(
@@ -75,17 +76,21 @@ class TodayScreen extends StatelessWidget {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('${it.minutes}′'),
+            Text('${left ?? it.minutes}′'),
             IconButton(
               key: ValueKey('start-${d.id}'),
-              tooltip: 'Start in CS2 on the PC',
-              icon: const Icon(Icons.play_circle),
+              tooltip: left == null
+                  ? 'Start in CS2 on the PC'
+                  : 'Resume in CS2 on the PC: $left′ left',
+              icon: Icon(left == null ? Icons.play_circle : Icons.replay),
               onPressed: st.active != null
                   ? null
                   : () => runAction(
                       context,
                       () => store.act('start', {'drill': d.id}),
-                      done: 'Starting ${d.name} on the PC',
+                      done: left == null
+                          ? 'Starting ${d.name} on the PC'
+                          : 'Resuming ${d.name} on the PC: $left′ left',
                     ),
             ),
           ],

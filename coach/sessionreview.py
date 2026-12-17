@@ -19,7 +19,7 @@ import sys
 import time
 from pathlib import Path
 
-from coach import history, inputs, moments, peekserver, recording, video
+from coach import history, inputs, moments, peekserver, recording, serverdrills, video
 from coach.inputrec import INPUTS
 from coach.paths import ROOT, videos_dir
 
@@ -126,10 +126,12 @@ def brief(rec: dict, shots: list[dict]) -> dict:
     demo = find_demo(rec)
     wins = (rec.get("evidence") or {}).get("wins")  # on the map (older records: the whole session)
     wins = [tuple(w) for w in wins] if isinstance(wins, list) else [(rec["started"], rec["ended"])]
+    reps = serverdrills.rep_windows(rec.get("drill"), rec.get("rows") or [])  # live reps only (pick 1797509004-2)
     return {"session": rec, "drill": _drill(str(rec.get("drill"))),
             # menu and Steam clicks are no first shots (a DM never queued read as 100 % stopped)
-            "first_shots": inputs.analyze_log_window(logs, wins) if wins else None,
-            "first_shots_note": None if wins else "not measured: he was never on the drill map",
+            "first_shots": inputs.analyze_log_window(logs, reps or wins) if wins else None,
+            "first_shots_note": "not measured: he was never on the drill map" if not wins
+            else "his reps only, not shots while loading or between reps" if reps else None,
             "demo": {"file": str(demo), "numbers": demo_numbers(demo)} if demo else None,
             "frames": shots,
             "before": [{k: r.get(k) for k in ("date", "why", "minutes", "evidence")} for r in same[-5:]]}
@@ -170,18 +172,29 @@ def _write(i: str, body: dict) -> Path:
     return f
 
 
+def video_problem(rec: dict, dur: float | None) -> str | None:
+    """Why the video cannot show the session (under MIN_S, or under half his minutes on the map:
+    pick 1797509079-6, a 4.6 s video of CS2's menu), else None."""
+    on_map = ((rec.get("evidence") or {}).get("on_map_min") or 0) * 60
+    if (dur or 0) < max(MIN_S, on_map / 2):
+        return f"video rejected: {dur or 0:.0f} s of video for {on_map / 60:.1f} min on the map"
+    return None
+
+
 def review(rec: dict) -> Path:
     i = sid(rec)
     mkv = find_video(rec)
-    shots = frames(mkv, REVIEWS / i) if mkv else []
-    r = ask(prompt(brief(rec, shots)))
     dur = duration(mkv) if mkv else None
+    bad = video_problem(rec, dur) if mkv else None
+    mkv = None if bad else mkv
+    shots = frames(mkv, REVIEWS / i) if mkv else []
+    r = ask(prompt(brief(rec, shots) | ({"video_note": bad} if bad else {})))
     if r is not None:  # each drill change gets an id his pick refers to
         r["drill_changes"] = [c | {"id": f"{i}-{n}"} for n, c in
                               enumerate(c for c in r.get("drill_changes") or [] if isinstance(c, dict))]
         r["moments"] = moments.clean(r.get("moments"), dur) if mkv else []
     head = {"id": i, "drill": rec.get("drill"), "date": rec.get("date"), "started": rec.get("started"),
-            "video": str(mkv) if mkv else None, "video_s": dur, "demo": str(find_demo(rec) or "") or None, "made": time.time()}
+            "video": str(mkv) if mkv else None, "video_s": dur, "video_note": bad, "demo": str(find_demo(rec) or "") or None, "made": time.time()}
     return _write(i, head | ({"status": "done", "review": r} if r else {"status": "failed"}))
 
 

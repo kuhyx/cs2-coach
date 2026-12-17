@@ -111,9 +111,9 @@
    "where": "Local CS2 server with the XhairReplay plugin; without it, Yprac prefire: Mirage, Dust II, Inferno",
    "minutes": 15,
    "daily": true,
-   "gate": "A run (5+ kills) with every hit on the head",
-   "metric": "clean_runs",
-   "target": 1,
+   "gate": "3 clean runs (5 kills, every hit on the head, height and angle kept), every spot won 50 %+ of its last 6, median <= 3 deg off over 20+ reps",
+   "metric": "gate_runs",
+   "target": 3,
    "higher": true,
    "launch": {
     "workshop": [

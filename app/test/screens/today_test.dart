@@ -33,6 +33,25 @@ void main() {
     ]);
   });
 
+  testWidgets('a crashed drill resumes with the minutes it had left', (
+    tester,
+  ) async {
+    final coach = FakeCoach(
+      state: stateJson()..['resume'] = {'peeks': 7, 'bad': 'x'},
+    );
+    await pumpScreen(tester, coach, TodayScreen.new);
+    expect(find.text('7′'), findsOneWidget);
+    expect(find.byTooltip('Resume in CS2 on the PC: 7′ left'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('start-peeks')));
+    await tester.pump();
+    expect(find.textContaining('Resuming Drill peeks'), findsOneWidget);
+    await settle(tester);
+    expect(lastPost(coach), [
+      'start',
+      {'drill': 'peeks'},
+    ]);
+  });
+
   testWidgets('before the start; a rating is logged', (tester) async {
     final coach = FakeCoach(state: stateJson(today: '2026-12-01'));
     await pumpScreen(tester, coach, TodayScreen.new);

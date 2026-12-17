@@ -13,8 +13,8 @@
 //   - a dashed blue ring around the head: how far off his crosshair was in the match (inside
 //     the ring: better than the match);
 //   - top left, and the frame's colour: a tick, green when won with every hit on the head,
-//     yellow when won otherwise; a red cross when lost or height failed; a yellow clock on a
-//     time out.
+//     yellow when won otherwise; a red cross when lost or height or angle failed; a yellow
+//     clock on a time out, a red one when he was on the head and did not shoot ("slow").
 using System.Drawing;
 using DrillCore;
 
@@ -39,7 +39,7 @@ public static class Picture
     {
         var s = BandU / (tol > 0 ? tol : 12f);
         var outcome = result == "won" ? clean ? Color.Lime : Color.Yellow
-            : result == "timeout" ? Color.Yellow : Color.Red;
+            : result.StartsWith("timeout") ? Color.Yellow : Color.Red;
         b.Frame(-W, -H, W, H, outcome, 0.3f);
         Icon(b, result, outcome, -W + 2.5f, H - 2.5f);
 
@@ -85,7 +85,7 @@ public static class Picture
             b.Line(x - 1.3f, y, x - 0.3f, y - 1.1f, c, w);
             b.Line(x - 0.3f, y - 1.1f, x + 1.4f, y + 1.3f, c, w);
         }
-        else if (result == "timeout")
+        else if (result.StartsWith("timeout") || result == "slow")  // red when on his head with no shot
         {
             b.Circle(x, y, 1.3f, c, 0.35f, 12);
             b.Line(x, y, x, y + 0.9f, c, 0.35f);

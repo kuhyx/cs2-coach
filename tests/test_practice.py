@@ -1,7 +1,6 @@
 """Drill sessions: start -> GSI posts + key log -> verified or refused.
 
 CS2, Steam and netcon are faked; all files go to a temp dir.
-Run: .venv/bin/python -m unittest discover tests
 """
 from __future__ import annotations
 
@@ -231,9 +230,16 @@ class PracticeTest(unittest.TestCase):
         total = P.evidence(P._load_active())["active_min"]
         self.assertEqual(sum(r["detail"]["active_min"] for r in rows), total)
 
+    def test_tick_keeps_a_video_started_at_the_first_rep(self) -> None:
+        self.session("strafe", "workshop/3070244462/aim_botz", "casual", 10.5, 5)
+        self.longer()
+        with mock.patch.object(P.recording, "follow", lambda a: a.update(video=1.0) or True):
+            P.tick()
+        self.assertEqual(P._load_active()["video"], 1.0)
+
     def test_minutes_after_verify_are_topped_up(self) -> None:
         self.session("strafe", "workshop/3070244462/aim_botz", "casual", 10.5, 5)
-        self.longer()  # still short of its full minutes: the session runs on
+        self.longer()
         P.tick()
         first = json.loads(L.LEDGER.read_text())["entries"]
         ev = P.evidence(P._load_active())  # then five more minutes of play:

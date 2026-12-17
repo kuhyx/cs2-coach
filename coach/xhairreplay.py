@@ -24,10 +24,11 @@ Plugin rows in csgo/xhairreplay/results.jsonl:
      "side_off": float|null (degrees, + left of his head), "match_deg", "hits", "head_hits", "react_s": float|null, "secs"}
     {"t", "session", "map", "event": "complete|timeup", "reps", "spots"}
 
-score() works like the console version of the drill (coach.gamelog.clean_runs):
-a run is RUN_LEN reps in a row, and it is clean when every rep was won, every hit was on
-the head and the crosshair height was kept. It also gives the median degrees off at first
-sight and the share of reps with the height kept.
+Newer rows add "kind" (angle|height), "grace", "seen_t", "start_visible", "trigger_s", "shots",
+"run_len"; results add "angle", "slow" and timeout_unseen|timeout_noshot|timeout_missed.
+score(): coach.xhairscore. session() gives each spot his last 10 results there ("recent", the
+plugin draws weak spots more often) and "retired" (5 wins in a row with the height kept today),
+and a run_len of 7 once the gate is passed.
 
     python -m coach.xhairreplay          # write data/xhair/xhair_<map>.json
 """
@@ -40,6 +41,7 @@ from pathlib import Path
 from coach import setups
 from coach.paths import ROOT
 from coach.peekreplay import RIFLES, _side, keys_cfg, pretty, reaction
+from coach.xhairscore import HEIGHT_TOL, MIN_REPS, RUN_LEN, clean, height_kept, median, score  # noqa: F401
 
 OUT = ROOT / "data" / "xhair"
 CLIENT_CFG = "cs2coach_xhair"
@@ -47,9 +49,9 @@ TEST_MAP = "de_dust2"   # the self-test's map (tools/peekserver/e2e.py)
 LEAD_S = 1.5          # he starts this long before contact
 EYE = 64.0            # standing eye height over the feet
 HEAD = 64.0           # head height of a standing enemy over his feet
-RUN_LEN = 5           # reps per run (the gate: a run of 5+ kills, every hit on the head)
-HEIGHT_TOL = 12.0     # units above or below the head his crosshair may sit at first sight
-MIN_REPS = 5          # reps with a measure before a median counts (unless the session ended)
+RUN_LEN_UP = 7        # reps per run once the gate is passed
+RECENT = 10           # results per spot the plugin weighs
+RETIRE = 5            # wins in a row (height kept) that retire a spot for the day
 
 
 def aim(src: list[float], dst: list[float]) -> tuple[float, float]:
@@ -137,57 +139,43 @@ def maps(candidates: list[str], folder: Path = OUT) -> list[str]:
     return [m for m in candidates if spot_file(m, folder).exists()]
 
 
-def session(mp: str, folder: Path = OUT, run_len: int = RUN_LEN, laps: int = 0,
-            height_tol: float = HEIGHT_TOL) -> dict:
+def level_run_len() -> int:
+    """RUN_LEN_UP once the xhair gate is passed (3 sessions in a row), else RUN_LEN."""
+    from coach import today
+    from coach.gui_data import load_tracker, plan
+    d = next((d for d in plan()["drills"] if d["id"] == "xhair"), None)
+    return RUN_LEN_UP if d and today.gate_passed(d, load_tracker()["sessions"], 3) else RUN_LEN
+
+
+def past(mp: str) -> list[dict]:
+    """His earlier xhair reps on `mp`, oldest first (coach.history)."""
+    from coach import history
+    return [r | {"_date": h.get("date")} for h in history.load() if h.get("drill") == "xhair"
+            for r in h.get("rows") or [] if r.get("map") == mp and "result" in r]
+
+
+def weigh(ss: list[dict], rows: list[dict], day: str) -> list[dict]:
+    """Each spot with his last RECENT results there and whether it is retired today."""
+    out = []
+    for s in ss:
+        mine = [r for r in rows if r.get("label") == s["label"] and r.get("match_deg") == s["match_deg"]]
+        last = [r for r in mine if r.get("_date") == day][-RETIRE:]
+        out.append(s | {"recent": [bool(r.get("won")) for r in mine][-RECENT:],
+                        "retired": len(last) == RETIRE and all(r.get("won") and height_kept(r) for r in last)})
+    return out
+
+
+def session(mp: str, folder: Path = OUT, run_len: int | None = None, laps: int = 0,
+            height_tol: float = HEIGHT_TOL, start_spot: int = 0, rows: list[dict] | None = None,
+            day: str | None = None) -> dict:
     """The drill part of the plugin's session.json for map `mp`. `laps`: rounds over the
-    spots before the session is complete (0: until the time is up)."""
-    return {"run_len": run_len, "laps": laps, "height_tol": height_tol,
-            "spots": json.loads(spot_file(mp, folder).read_text())}
-
-
-def median(vals: list[float]) -> float | None:
-    vals = sorted(vals)
-    if not vals:
-        return None
-    mid = len(vals) // 2
-    return vals[mid] if len(vals) % 2 else round((vals[mid - 1] + vals[mid]) / 2, 1)
-
-
-def height_kept(r: dict) -> bool:
-    """His crosshair height within HEIGHT_TOL at first sight (or not judged: older rows, never seen)."""
-    h = r.get("height_off")
-    return r.get("result") != "height" and (not isinstance(h, (int, float)) or abs(h) <= HEIGHT_TOL)
-
-
-def clean(r: dict) -> bool:
-    """A rep he won with every hit on the head and the crosshair height kept."""
-    return bool(r.get("won")) and r.get("hits", 0) > 0 and r.get("head_hits") == r.get("hits") and height_kept(r)
-
-
-def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0,
-          run_len: int = RUN_LEN) -> dict:
-    """Clean runs, median degrees off at first sight, and the match baseline for the same reps."""
-    def inside(r: dict) -> bool:
-        return wins is None or any(a - slack <= r.get("t", 0) <= b + slack for a, b in wins)
-    reps = [r for r in rs if "result" in r and inside(r)]
-    ends = [r for r in rs if r.get("event") in ("complete", "timeup")]
-    end = ends[-1] if ends else {}
-    runs = [reps[i:i + run_len] for i in range(0, len(reps) - run_len + 1, run_len)]
-    seen = [r for r in reps if isinstance(r.get("off_deg"), (int, float))]
-    deg = median([r["off_deg"] for r in seen])
-    hits = sum(r.get("hits", 0) for r in reps)
-    head = sum(r.get("head_hits", 0) for r in reps)
-    won = sum(bool(r.get("won")) for r in reps)
-    judged = [r for r in reps if isinstance(r.get("height_off"), (int, float)) or r.get("result") == "height"]
-    return {
-        "reps": len(reps), "won": won, "won_pct": round(100 * won / len(reps), 1) if reps else None,
-        "runs": len(runs), "clean_runs": sum(all(clean(r) for r in run) for run in runs) if reps else None,
-        "head_pct": round(100 * head / hits, 1) if hits else None,
-        "height_pct": round(100 * sum(map(height_kept, judged)) / len(judged), 1) if judged else None,
-        "seen": len(seen), "xhair_deg": deg if len(seen) >= MIN_REPS or end else None,
-        "match_deg": median([r["match_deg"] for r in seen if isinstance(r.get("match_deg"), (int, float))]),
-        "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
-    }
+    spots before the session is complete (0: until the time is up). `start_spot`: the first
+    spot (1-based), a session resumed after a crash. `rows`: his earlier reps (default: history)."""
+    from datetime import date
+    ss = json.loads(spot_file(mp, folder).read_text())
+    return {"run_len": run_len or level_run_len(), "laps": laps, "height_tol": height_tol,
+            "start_spot": start_spot,
+            "spots": weigh(ss, past(mp) if rows is None else rows, day or date.today().isoformat())}
 
 
 # ---- the headless self-test (coach.serverdrills.SelfTest, tools/peekserver/e2e.py)
@@ -204,13 +192,14 @@ def test_stage(tmp: Path, n: int) -> dict:
     ss = sorted(ss, key=lambda s: (s["me"]["weapon"] not in RIFLES, s["match_deg"]))[:n]
     (tmp / "xhair").mkdir(exist_ok=True)
     spot_file(TEST_MAP, tmp / "xhair").write_text(json.dumps(ss))
-    return {"folder": tmp / "xhair", "laps": 1}
+    return {"folder": tmp / "xhair", "laps": 1, "run_len": RUN_LEN, "rows": []}
 
 
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
     return [("degrees off his head measured at first sight", any(isinstance(r.get("off_deg"), (int, float)) for r in reps)),
             ("a fight followed (hits or a kill)", any(r.get("hits") or r.get("result") == "lost" for r in reps)),
-            ("crosshair height measured", any(isinstance(r.get("height_off"), (int, float)) for r in reps))]
+            ("crosshair height measured", any(isinstance(r.get("height_off"), (int, float)) for r in reps)),
+            ("grace and first-sight time logged", any("grace" in r and "seen_t" in r for r in reps))]
 
 
 def main() -> None:

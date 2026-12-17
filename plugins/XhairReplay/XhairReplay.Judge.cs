@@ -1,0 +1,146 @@
+// XhairReplay's judging on each tick and the rep's result row (session review picks
+// 1797509004-0..4 and 1797509079-0..5, kuhy 2026-12-17): the height and angle at the spot's
+// grace, degrees off at first sight (at the grace when he was in view from the start), the
+// trigger time (on his head to the shot), why a rep timed out.
+using System.Numerics;
+using CounterStrikeSharp.API;
+using CounterStrikeSharp.API.Core;
+using DrillCore;
+
+namespace XhairReplay;
+
+public sealed partial class XhairReplay
+{
+    const float OnDeg = 2.5f;   // his crosshair this close to the head: on him
+    const float SlowS = 0.4f;   // on him this long with no shot: the rep fails as "slow"
+
+    float? _seenT, _onAt, _fireAt;  // first sight (s into the rep); on his head; the first shot after
+    bool _startVisible;             // in view on the rep's first ticks, before the grace
+
+    void OnTick()
+    {
+        if (_phase is not (Phase.Hold or Phase.Fight) || Current is not { } s) return;
+        var now = Server.CurrentTime;
+        var t = now - _repStart;
+        var me = _d.Me();
+        if (me == null)
+        {
+            _d.Trace("he left mid-rep: no result, the rep starts again when he is back");
+            Server.ExecuteCommand("bot_stop 1");
+            _phase = Phase.Pause;
+            return;
+        }
+        if (t > s.Lead + RepExtraS)
+        {
+            EndRep(_seenAt == null ? "timeout_unseen" : _shots == 0 ? "timeout_noshot" : "timeout_missed");
+            return;
+        }
+        var bot = _d.Bot();
+        if (bot == null) return;
+        if (me.PawnIsAlive && me.PlayerPawn.Value is { AbsOrigin: { } o } mp)
+            _view = new Board(new Vector3(o.X, o.Y, o.Z + (mp.ViewOffset?.Z ?? HeadZ)), mp.EyeAngles.X, mp.EyeAngles.Y);
+        if (_seenAt == null && Game.Spotted(bot, me))
+        {
+            _seenAt = now;
+            _seenT = t;
+            _startVisible = t < s.Grace;
+            if (!_startVisible) _offDeg = OffDeg(me, bot);
+            _d.Trace($"first sight at {t:0.00}s: {_offDeg}° off (match {s.MatchDeg}°){(_startVisible ? ", in view from the start" : "")}");
+        }
+        if (_startVisible && _offDeg == null && t >= s.Grace) _offDeg = OffDeg(me, bot);
+        if (_seenAt != null && _heightOff == null && t >= s.Grace && (_heightOff = Judge(me, bot)) is { } h)
+        {
+            _d.Trace($"judged at {t:0.00}s: height {h}u, side {_sideOff}° (allowed {_d.Session?.HeightTol}u)");
+            if (!_d.Test && s.Angle && Math.Abs(_sideOff ?? 0) > Aim.SideTol)
+            {
+                EndRep("angle");  // the self-test bot's view is the match's
+                return;
+            }
+            if (!_d.Test && _d.Session is { HeightTol: > 0 } ss && Math.Abs(h) > ss.HeightTol)
+            {
+                EndRep("height");
+                return;
+            }
+        }
+        if (_seenAt != null && _onAt == null && OffDeg(me, bot) < OnDeg) _onAt = Math.Max(now, GunReady());
+        if (!_d.Test && _onAt is { } on && _fireAt == null && now - on > SlowS)
+        {
+            _note = $"on his head {now - on:0.0}s, no shot: shoot";
+            EndRep("slow");
+            return;
+        }
+        if (_phase != Phase.Hold) return;
+        if (_d.Test && s.MeFrames.Count > 1) Game.Move(me, Path16.At(s.MeFrames, t));
+        if (_engageAt is { } at && now >= at) { Engage(_why); return; }
+        if (Game.Spotted(me, bot)) Arm(now + s.ReactS, "saw you");
+        else if (_seenAt != null) Arm(now + s.ReactS, "you saw him");
+    }
+
+    /// <summary>Degrees between my view and the bot's head, now.</summary>
+    static float? OffDeg(CCSPlayerController me, CCSPlayerController bot)
+    {
+        var mp = me.PlayerPawn.Value;
+        var bp = bot.PlayerPawn.Value;
+        if (mp?.AbsOrigin is not { } eye || bp?.AbsOrigin is not { } head) return null;
+        var ez = eye.Z + (mp.ViewOffset?.Z ?? HeadZ);
+        return Aim.OffDeg(eye.X, eye.Y, ez, mp.EyeAngles.X, mp.EyeAngles.Y, head.X, head.Y, head.Z + HeadZ);
+    }
+
+    /// <summary>Units my crosshair sits above (+) or below (-) the bot's head, now; also keeps
+    /// the side error (degrees and units) and his distance, for the picture.</summary>
+    float? Judge(CCSPlayerController me, CCSPlayerController bot)
+    {
+        var mp = me.PlayerPawn.Value;
+        var bp = bot.PlayerPawn.Value;
+        if (mp?.AbsOrigin is not { } o || bp?.AbsOrigin is not { } b) return null;
+        var eye = new Vector3(o.X, o.Y, o.Z + (mp.ViewOffset?.Z ?? HeadZ));
+        var head = new Vector3(b.X, b.Y, b.Z + HeadZ);
+        float pitch = mp.EyeAngles.X, yaw = mp.EyeAngles.Y;
+        _sideOff = Aim.SideOff(eye.X, eye.Y, yaw, head.X, head.Y);
+        _ground = MathF.Sqrt((head.X - eye.X) * (head.X - eye.X) + (head.Y - eye.Y) * (head.Y - eye.Y));
+        _sideU = -_ground * MathF.Tan(_sideOff.Value * MathF.PI / 180);  // SideOff: + is left
+        return Aim.HeightOff(eye.X, eye.Y, eye.Z, pitch, head.X, head.Y, head.Z);
+    }
+
+    void EndRep(string result, bool headshot = false)
+    {
+        if (_d.Session is not { } session || _tally == null || Current is not { } s) return;
+        var won = result == "won";
+        if (won && _hits == 0)
+        {
+            _hits = 1;  // a one-shot kill that logged no hurt event
+            _headHits = headshot ? 1 : 0;
+        }
+        var kept = HeightKept(session);
+        var clean = won && _hits > 0 && _headHits == _hits && kept;
+        _d.Trace($"rep end: {result}, {_offDeg}° off, hits {_headHits}/{_hits} head");
+        _d.Row(new Dictionary<string, object?>
+        {
+            ["spot"] = _tally.Current + 1, ["label"] = s.Label, ["result"] = result, ["won"] = won,
+            ["off_deg"] = _offDeg, ["height_off"] = _heightOff, ["side_off"] = _sideOff, ["match_deg"] = s.MatchDeg, ["hits"] = _hits, ["head_hits"] = _headHits,
+            ["react_s"] = _firstHitAt is { } h && _seenAt is { } v ? Math.Round(h - v, 3) : null,
+            ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2), ["weapon"] = s.Me.Weapon, ["engage"] = _why,
+            ["kind"] = s.Angle ? "angle" : "height", ["grace"] = Math.Round(s.Grace, 2),
+            ["seen_t"] = _seenT is { } st ? Math.Round(st, 2) : null, ["start_visible"] = _startVisible,
+            ["trigger_s"] = _fireAt is { } f && _onAt is { } on ? Math.Round(f - on, 3) : null,
+            ["shots"] = _shots, ["run_len"] = session.RunLen,
+        });
+        var played = _tally.Current;
+        _tally.Record(won, clean, kept, _startVisible ? null : _offDeg, _heightOff);
+        if (_note == "") _note = _tally.Bias(played);
+        Show(session, s, result, clean);
+        Server.ExecuteCommand("bot_stop 1");
+        if (_d.TimeUp() || _tally.Done(session.Laps))
+        {
+            Finish(_d.TimeUp() ? "timeup" : "complete");
+            return;
+        }
+        _phase = Phase.Pause;
+        Later(PauseS);
+    }
+
+    /// <summary>Height within the tolerance and his view within SideTol of the head sideways, or
+    /// not judged (never seen past the grace, or off).</summary>
+    bool HeightKept(Session session) => _heightOff is not { } h
+        || ((session.HeightTol <= 0 || Math.Abs(h) <= session.HeightTol) && Math.Abs(_sideOff ?? 0) <= Aim.SideTol);
+}

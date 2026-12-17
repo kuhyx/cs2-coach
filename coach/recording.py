@@ -33,6 +33,17 @@ def start() -> None:
     video.start()
 
 
+def follow(a: dict) -> bool:
+    """A server drill's video starts with his first rep (the plugin's clock.json), not at the
+    launch: a video started then held only CS2's menu and quit dialog (pick 1797509079-6).
+    Sets a["video"]; True when it started it now."""
+    if not a.get("server") or a.get("video") or not serverdrills.started(a["drill"], a["server"]):
+        return False
+    video.start()
+    a["video"] = time.time()
+    return True
+
+
 def stop() -> None:
     """The session ended: video off (the server's stop ends its demo)."""
     video.stop()

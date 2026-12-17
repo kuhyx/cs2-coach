@@ -28,6 +28,9 @@ gpu-screen-recorder -w "${mon:-screen}" -s 1920x1080 -f 30 -k h264 -encoder cpu 
 rec=$!
 # SIGTERM: a background job of a non-interactive shell ignores SIGINT
 trap 'kill -TERM $rec 2>/dev/null; wait $rec' TERM INT
-while kill -0 $rec 2>/dev/null && pgrep -x cs2 >/dev/null; do sleep 5; done
+# Until the coach's session ends (it stops the unit and removes active.json), not when CS2 exits:
+# a crash mid-session stays on video. Run by hand (no session): until CS2 exits.
+alive() { if [[ -f $active ]]; then true; else pgrep -x cs2 >/dev/null; fi; }
+while kill -0 $rec 2>/dev/null && alive; do sleep 5; done
 kill -TERM $rec 2>/dev/null || true
 wait $rec || true

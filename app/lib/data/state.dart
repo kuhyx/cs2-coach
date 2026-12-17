@@ -331,6 +331,7 @@ class CoachState {
     required this.reviews,
     this.inputs = const [],
     this.inputTargets = const {},
+    this.resume = const {},
   });
 
   /// Reads /api/app/state.
@@ -347,6 +348,10 @@ class CoachState {
     reviews: [for (final r in objs(j['reviews'])) Review.fromJson(r)],
     inputs: [for (final i in objs(j['inputs'])) InputLog(i)],
     inputTargets: _targets(obj(j['targets'])['input']),
+    resume: {
+      for (final e in obj(j['resume']).entries)
+        if (e.value is num) e.key: (e.value as num).round(),
+    },
   );
 
   /// The plan.
@@ -378,6 +383,10 @@ class CoachState {
 
   /// Practice metric -> target.
   final Map<String, Target> inputTargets;
+
+  /// Drill -> minutes left, for drills whose last session today crashed:
+  /// Start picks them up where they stopped.
+  final Map<String, int> resume;
 }
 
 /// One practice log: what the keys did at each first shot.

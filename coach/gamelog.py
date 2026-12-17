@@ -328,7 +328,7 @@ def score(metric: str, wins: list[tuple[float, float]], since: float, mapname: s
           input_evs: list[tuple[float, str, str]]) -> LogScore:
     evs, lines = events(log_files(since), wins)
     out = LogScore(lines=lines)
-    if metric == "clean_runs":
+    if metric in ("clean_runs", "gate_runs"):  # xhair's console fallback: no spots, plain clean runs
         out.detail = clean_runs(evs)
         out.score = out.detail["clean_runs"] if out.detail["runs"] else None
     elif metric == "hits_of_10":

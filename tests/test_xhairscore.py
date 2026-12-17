@@ -1,0 +1,45 @@
+"""The xhair gate (picks 1797509004-4, 1797509079-1/3/4) and the spot weights."""
+from __future__ import annotations
+
+import unittest
+
+from coach import xhairreplay as xr
+from coach import xhairscore as xs
+
+
+def rep(spot: int, won: bool = True, off: float = 2.0, **kw: object) -> dict:
+    return {"t": 1.0, "spot": spot, "label": f"s{spot}", "result": "won" if won else "lost", "won": won,
+            "hits": 1, "head_hits": 1, "off_deg": off, "height_off": -1.0, "side_off": 1.0, "run_len": 5} | kw
+
+
+class GateTest(unittest.TestCase):
+    def test_gate_needs_every_spot_and_the_median(self) -> None:
+        good = [rep(1 + i % 4) for i in range(20)]
+        g = xs.score(good)
+        self.assertEqual((g["clean_runs"], g["gate_runs"], g["spots_ok"], g["deg_ok"]), (4, 4, True, True))
+        weak = good + [rep(5, won=False, result="timeout_noshot")] * 6
+        g = xs.score(weak)
+        self.assertEqual((g["gate_runs"], g["spots_ok"], g["fails"]), (0, False, {"timeout_noshot": 6}))
+        self.assertEqual(xs.score(good[:10])["gate_runs"], 0)  # too few reps for the median
+        self.assertIsNone(xs.score([])["gate_runs"])
+
+    def test_start_visible_out_of_the_median_and_angle_not_clean(self) -> None:
+        g = xs.score([rep(1, off=17.6, start_visible=True)] + [rep(2, off=1.0)] * 5)
+        self.assertEqual(g["xhair_deg"], 1.0)
+        self.assertFalse(xs.clean(rep(1, side_off=20.0)))
+        self.assertFalse(xs.height_kept(rep(1, result="angle")))
+        self.assertEqual(xs.score([rep(1, run_len=7)] * 7)["runs"], 1)
+        self.assertEqual(xs.spots([rep(1, trigger_s=0.2), rep(1, trigger_s=0.4, height_off=-5.0)])["1"]["bias"], -3.0)
+
+
+class WeighTest(unittest.TestCase):
+    def test_recent_and_retired(self) -> None:
+        ss = [{"label": "s1", "match_deg": 10.0}, {"label": "s2", "match_deg": 5.0}]
+        rows = [rep(1, match_deg=10.0, _date="2026-12-17")] * 5 + [rep(2, won=False, match_deg=5.0, _date="2026-12-16")] * 12
+        out = xr.weigh(ss, rows, "2026-12-17")
+        self.assertEqual((out[0]["retired"], out[0]["recent"]), (True, [True] * 5))
+        self.assertEqual((out[1]["retired"], len(out[1]["recent"])), (False, 10))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -178,11 +178,12 @@ def wait_ready(drill: str, sid: str, timeout: float = READY_S, poll: float = 1.0
     return False
 
 
-def boot(drill: str, mp: str, minutes: float) -> str | None:
-    """Session file for the drill's plugin, server up on `mp`: the session id, or None if
-    the server did not report the map within READY_S (then it is stopped again)."""
+def boot(drill: str, mp: str, minutes: float, **opts: object) -> str | None:
+    """Session file for the drill's plugin (`opts`: its session's, e.g. start_spot), server up
+    on `mp`: the session id, or None if the server did not report the map within READY_S
+    (then it is stopped again)."""
     sid = f"{int(time.time())}-{mp}"
-    serverdrills.write_session(drill, mp, sid, minutes)
+    serverdrills.write_session(drill, mp, sid, minutes, **opts)
     if start(drill, mp) and wait_ready(drill, sid):
         return sid
     stop(force=True)

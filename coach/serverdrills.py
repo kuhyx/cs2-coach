@@ -45,6 +45,7 @@ class ServerDrill:
     session: Callable[..., dict]              # session(map, **opts) -> the drill's fields of session.json
     score: Callable[..., dict]                # score(rows, wins=None) -> {<metric>, "complete", "ended", "ended_t", ...}
     client_cfg: str | None = None             # the client execs it before joining (the plugin's key binds)
+    live_shots: bool = False                  # shots count only inside reps (rows' t - secs .. t)
     selftest: SelfTest | None = None
 
 
@@ -56,7 +57,7 @@ DRILLS: dict[str, ServerDrill] = {
                           ("spot", "label", "result", "head_first", "engage", "secs", "event", "cleared"))),
     "xhair": ServerDrill(
         "xhair", "XhairReplay", xhairreplay.maps, xhairreplay.session, xhairreplay.score,
-        client_cfg=xhairreplay.CLIENT_CFG,
+        client_cfg=xhairreplay.CLIENT_CFG, live_shots=True,
         selftest=SelfTest(xhairreplay.TEST_MAP, xhairreplay.test_stage, xhairreplay.test_checks,
                           ("spot", "label", "result", "off_deg", "match_deg", "hits", "head_hits", "event"))),
     "strafe": ServerDrill(
@@ -169,17 +170,42 @@ def played(rs: list[dict], ev: dict) -> bool:
     """A rep that did more than time out, and keys pressed on the map when the key log runs. The
     timings drill ran itself idle through all 18 runs on timeouts, said complete and passed with
     0 active minutes (kuhy, 2026-12-17: "I just passed lurk and rotate timings though I did not play it")."""
-    return any(r.get("result") not in (None, "timeout") for r in rs) and (ev["active_min"] > 0 or not ev["inputs"])
+    return any(not str(r.get("result")).startswith(("None", "timeout")) for r in rs) and (ev["active_min"] > 0 or not ev["inputs"])
 
 
-def evidence(drill: str, ev: dict, sid: str, wins: list[tuple[float, float]], metric: str) -> None:
+def rep_windows(drill: str | None, rs: list[dict]) -> list[tuple[float, float]]:
+    """When his reps ran (live_shots drills only; else none): a shot outside is no rep's."""
+    if not (d := DRILLS.get(str(drill))) or not d.live_shots:
+        return []
+    return [(r["t"] - r["secs"] - 0.2, r["t"] + 0.2) for r in rs
+            if isinstance(r.get("t"), (int, float)) and isinstance(r.get("secs"), (int, float))]
+
+
+def evidence(drill: str, ev: dict, sid: str, wins: list[tuple[float, float]], metric: str,
+             clicks: list[tuple[float, str, str]] | None = None) -> None:
     """coach.practice evidence for a server session, in place: score, lines, detail. A session
     the plugin calls complete meets the drill's own requirement, whatever the minutes, if he
-    played it (played())."""
+    played it (played()). A live_shots drill counts only shots inside its reps (`clicks`: his
+    mouse on the map); the rest are "idle_shots" (pick 1797509004-2: 5 shots while loading)."""
     rs = rows(drill, sid)
+    if DRILLS[drill].live_shots and clicks is not None:
+        reps = rep_windows(drill, rs)
+        live = sum(kind == "b+" and code == "1" and any(a <= t <= b for a, b in reps) for t, kind, code in clicks)
+        ev["shots"], ev["idle_shots"] = live, ev["shots"] - live
+        ev["ok_shots"] = live >= ev["need_shots"]
+        ev["verified"] = ev["seen_map"] and ev["ok_time"] and ev["ok_shots"]
     g = DRILLS[drill].score(rs, wins)
     ev["score"], ev["log_lines"], ev["log"] = g.get(metric), len(rs), g
     ev["ask_score"] = not rs
     if g["complete"] and played(rs, ev):
         ev["ok_time"] = True
         ev["verified"] = ev["seen_map"] and ev["ok_shots"]
+
+
+def started(drill: str, sid: str, dest: Path | None = None) -> bool:
+    """The plugin started session `sid`'s first rep (its clock.json)."""
+    try:
+        c = json.loads(((dest or folder(drill)) / "clock.json").read_text())
+    except (OSError, json.JSONDecodeError):
+        return False
+    return isinstance(c, dict) and c.get("session") == sid and c.get("started") is not None
