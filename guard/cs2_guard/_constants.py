@@ -63,7 +63,7 @@ MATCH: Final = "match"
 LOCK_FROM_HOUR: Final = 9
 """No lock before 09:00 (the timer's first slot, like leetcode-guard)."""
 
-COACH: Final = Path.home() / "cs2-coach"
+COACH: Final = Path.home() / "src" / "cs2-coach"
 COACH_PYTHON: Final = COACH / ".venv" / "bin" / "python"
 COACH_TIMEOUT_S: Final = 20.0
 LEDGER: Final = Path.home() / ".local" / "share" / "cs2_guard" / "ledger.json"
