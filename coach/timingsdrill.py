@@ -20,8 +20,11 @@ until his place is the target place or he is within the radius. Rows in
 csgo/timingsdrill/results.jsonl:
 
     {"t", "session", "map", "route", "label", "place", "secs", "par_s", "ok",
-     "result": "on pace|slow|timeout"}
-    {"t", "session", "map", "event": "complete|timeup", "runs", "routes"}
+     "result": "on pace|slow|timeout|no_move"}
+    {"t", "session", "map", "event": "complete|timeup|afk", "runs", "routes"}
+
+"no_move": he was still within 50 u of the spawn pose 3 s into the run (frozen or away);
+no run, it starts over. Two in a row end the session: "afk" (review 1797511349).
 
 score() gives timings_recalled: the routes he ran on pace (at most par_s + tol_s).
 That measures routes on pace more than recall. True recall (he calls the time in chat
@@ -122,18 +125,22 @@ def maps(candidates: list[str], folder: Path = OUT) -> list[str]:
     return [m for m in candidates if spot_file(m, folder).exists()]
 
 
-def session(mp: str, folder: Path = OUT, laps: int = 1, per_route: int = 2, countdown: int = COUNTDOWN) -> dict:
-    """The drill part of the plugin's session.json: `per_route` runs a route a lap."""
-    return {"laps": laps, "per_route": per_route, "countdown": countdown,
+def session(mp: str, folder: Path = OUT, laps: int = 1, per_route: int = 2, countdown: int = COUNTDOWN,
+            still: int = 0) -> dict:
+    """The drill part of the plugin's session.json: `per_route` runs a route a lap. `still`
+    (self-test): the bot stands still once before each of its first `still` runs."""
+    return {"laps": laps, "per_route": per_route, "countdown": countdown, "test_still": still,
             "routes": json.loads(spot_file(mp, folder).read_text())}
 
 
 def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0) -> dict:
-    """Routes run on pace, the share of runs on pace, and his best time per route."""
+    """Routes run on pace, the share of runs on pace, and his best time per route. A no_move
+    row is no run; "no_move" counts them."""
     def inside(r: dict) -> bool:
         return wins is None or any(a - slack <= r.get("t", 0) <= b + slack for a, b in wins)
-    runs = [r for r in rs if "ok" in r and inside(r)]
-    ends = [r for r in rs if r.get("event") in ("complete", "timeup")]
+    still = [r for r in rs if r.get("result") == "no_move" and inside(r)]
+    runs = [r for r in rs if "ok" in r and r.get("result") != "no_move" and inside(r)]
+    ends = [r for r in rs if r.get("event") in ("complete", "timeup", "afk")]
     end = ends[-1] if ends else {}
     best: dict[str, float] = {}
     for r in runs:
@@ -142,7 +149,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
             best[k] = min(best.get(k, r["secs"]), r["secs"])
     ok = [r for r in runs if r["ok"]]
     return {
-        "runs": len(runs), "on_pace": len(ok),
+        "runs": len(runs), "on_pace": len(ok), "no_move": len(still),
         "on_pace_pct": round(100 * len(ok) / len(runs), 1) if runs else None,
         "timings_recalled": len({r.get("route") for r in ok}) if runs or end else None,
         "best": best,
@@ -154,16 +161,19 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
 
 def test_stage(tmp: Path, n: int) -> dict:
     """The `n` shortest routes of TEST_MAP into tmp/timings/; one run each, one lap. The
-    plugin moves the bot playing him along each route's path, at par."""
+    plugin moves the bot playing him along each route's path, at par, but the first run
+    starts with the bot standing still once (a no_move, then the run again)."""
     rs = sorted(test_spots(spot_file(TEST_MAP), routes), key=lambda r: r["par_s"])[:n]
     (tmp / "timings").mkdir(exist_ok=True)
     spot_file(TEST_MAP, tmp / "timings").write_text(json.dumps(rs))
-    return {"folder": tmp / "timings", "laps": 1, "per_route": 1}
+    return {"folder": tmp / "timings", "laps": 1, "per_route": 1, "still": 1}
 
 
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
-    runs = [r for r in reps if "ok" in r]
+    runs = [r for r in reps if "ok" in r and r.get("result") != "no_move"]
     return [("a run reached its place on pace", any(r["ok"] for r in runs)),
+            ("standing still paused the run (no_move), no timeout",
+             any(r.get("result") == "no_move" for r in reps) and all(r.get("result") != "timeout" for r in reps)),
             ("every run was timed", bool(runs) and all(isinstance(r.get("secs"), (int, float)) for r in runs))]
 
 

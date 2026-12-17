@@ -76,6 +76,7 @@ class ReplayPeeksTest(unittest.TestCase):
         self.assertTrue(serverdrills.played(won, {"active_min": 0, "inputs": False}))
         self.assertTrue(serverdrills.played(won, {"active_min": 2, "inputs": True}))
         self.assertFalse(serverdrills.played([{"result": "timeout"}, {"event": "complete"}], {"active_min": 5, "inputs": True}))
+        self.assertFalse(serverdrills.played([{"result": "no_move"}, {"event": "afk"}], {"active_min": 5, "inputs": False}))
 
     def test_server_that_never_comes_up_falls_back_to_the_console_cfg(self) -> None:
         self.ready = False

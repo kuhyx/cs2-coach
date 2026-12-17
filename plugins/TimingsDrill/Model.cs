@@ -31,6 +31,11 @@ public sealed class Route
         return dx * dx + dy * dy + dz * dz <= Radius * Radius;
     }
 
+    /// <summary>How far (x, y, z) is from the spawn pose; no pose: as if far away.</summary>
+    public float FromStart(float x, float y, float z) => Start.Pos is { Length: >= 3 } p
+        ? MathF.Sqrt((x - p[0]) * (x - p[0]) + (y - p[1]) * (y - p[1]) + (z - p[2]) * (z - p[2]))
+        : float.MaxValue;
+
     public bool OnPace(float secs) => secs <= ParS + TolS;
 }
 
@@ -41,6 +46,8 @@ public sealed class Session : DrillSession
     /// <summary>Runs of a route before the next one.</summary>
     [JsonPropertyName("per_route")] public int PerRoute { get; set; } = 2;
     [JsonPropertyName("countdown")] public int Countdown { get; set; } = 3;
+    /// <summary>Self-test only: the bot stands still once before each of its first N runs.</summary>
+    [JsonPropertyName("test_still")] public int TestStill { get; set; }
 }
 
 /// <summary>Runs and runs on pace; which route and run come next.</summary>

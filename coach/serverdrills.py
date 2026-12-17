@@ -185,8 +185,9 @@ def rows(drill: str, sid: str, dest: Path | None = None) -> list[dict]:
 def played(rs: list[dict], ev: dict) -> bool:
     """A rep that did more than time out, and keys pressed on the map when the key log runs. The
     timings drill ran itself idle through all 18 runs on timeouts, said complete and passed with
-    0 active minutes (kuhy, 2026-12-17: "I just passed lurk and rotate timings though I did not play it")."""
-    return any(not str(r.get("result")).startswith(("None", "timeout")) for r in rs) and (ev["active_min"] > 0 or not ev["inputs"])
+    0 active minutes (kuhy, 2026-12-17: "I just passed lurk and rotate timings though I did not play it").
+    A timings run he never moved in (no_move) is no play either."""
+    return any(not str(r.get("result")).startswith(("None", "timeout", "no_move")) for r in rs) and (ev["active_min"] > 0 or not ev["inputs"])
 
 
 def rep_windows(drill: str | None, rs: list[dict]) -> list[tuple[float, float]]:

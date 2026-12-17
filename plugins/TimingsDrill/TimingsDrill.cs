@@ -8,6 +8,10 @@
 // 250 u/s). Self-test: the bot playing you is moved along the route's path (DrillCore's
 // Path16), which arrives at par.
 //
+// Never moved (StillU from the spawn pose StillS into the run): no timeout but a "no_move" row,
+// not counted; he is frozen again and the run starts over. Two in a row end the session ("afk"):
+// a frozen or away player no longer times out the whole route list (review 1797511349).
+//
 // One JSON line per run in csgo/timingsdrill/results.jsonl; coach.timingsdrill scores it
 // (routes on pace). F6 (css_timing_again) runs it again, F7 (css_timing_next) skips the route.
 using CounterStrikeSharp.API;
@@ -25,15 +29,17 @@ public sealed class TimingsDrill : BasePlugin
     public override string ModuleAuthor => "cs2-coach";
     public override string ModuleDescription => "Your routes from spawn, timed against the fastest walk";
 
-    const float PauseS = 3f;
+    const float PauseS = 3f, StillS = 3f, StillU = 50f;
 
     enum Phase { Idle, Count, Run, Pause, Done }
 
     Drill<Session> _d = null!;
     Tally? _tally;
     Phase _phase = Phase.Idle;
-    float _countStart, _runStart;
+    float _countStart, _runStart, _far;
+    int _noMoves;   // no_move rows in a row
     bool _pendingStart;
+    string _ended = "";
 
     public override void Unload(bool hotReload) => Marks.Clear();  // a reload: Marks.cs
 
@@ -103,20 +109,47 @@ public sealed class TimingsDrill : BasePlugin
             if (CountLeft > 0) return;
             Game.Freeze(me, false);
             _runStart = now;
+            _far = 0;
             _phase = Phase.Run;
             _d.Flash("GO", 1f);
             _d.Trace("go");
             return;
         }
         var t = now - _runStart;
-        if (_d.Test) Game.Move(me, Path16.At(r.Path, t));
+        // Self-test: the bot stands still once before each of its first test_still runs (a no_move).
+        var still = _tally!.Runs < (_d.Session?.TestStill ?? 0) && _noMoves == 0;
+        if (_d.Test && !still) Game.Move(me, Path16.At(r.Path, t));
         var pawn = me.PlayerPawn.Value;
-        if (pawn?.AbsOrigin is { } o && r.Arrived(pawn.LastPlaceName, o.X, o.Y, o.Z))
+        if (pawn?.AbsOrigin is { } o) _far = Math.Max(_far, r.FromStart(o.X, o.Y, o.Z));
+        if (pawn?.AbsOrigin is { } a && r.Arrived(pawn.LastPlaceName, a.X, a.Y, a.Z))
         {
-            _d.Trace($"arrived: place {pawn.LastPlaceName}, at {o.X:0},{o.Y:0},{o.Z:0}");
+            _d.Trace($"arrived: place {pawn.LastPlaceName}, at {a.X:0},{a.Y:0},{a.Z:0}");
             EndRun(t, timeout: false);
         }
+        else if (t > StillS && _far < StillU) NoMove(me, t);
         else if (t > r.MaxS) EndRun(t, timeout: true);
+    }
+
+    void NoMove(CCSPlayerController me, float secs)
+    {
+        if (_tally == null || Current is not { } r) return;
+        _noMoves++;
+        _d.Row(new Dictionary<string, object?>
+        {
+            ["route"] = _tally.Current + 1, ["label"] = r.Label, ["place"] = r.Place, ["secs"] = Math.Round(secs, 2),
+            ["par_s"] = r.ParS, ["tol_s"] = r.TolS, ["match_s"] = r.MatchS, ["ok"] = false, ["result"] = "no_move",
+            ["far_u"] = Math.Round(_far, 1),
+        });
+        _d.Trace($"no move: {_far:0.0}u from the start in {secs:0.00}s, {_noMoves} in a row");
+        Game.Freeze(me, true);
+        if (_noMoves >= 2 || _d.TimeUp())
+        {
+            Finish(_d.TimeUp() ? "timeup" : "afk");
+            return;
+        }
+        _d.Flash("You haven't moved: frozen? press F6", PauseS);
+        _phase = Phase.Pause;
+        Later(PauseS);
     }
 
     void EndRun(float secs, bool timeout)
@@ -124,6 +157,7 @@ public sealed class TimingsDrill : BasePlugin
         if (_d.Session is not { } session || _tally == null || Current is not { } r) return;
         var ok = !timeout && r.OnPace(secs);
         var result = timeout ? "timeout" : ok ? "on pace" : "slow";
+        _noMoves = 0;
         _d.Row(new Dictionary<string, object?>
         {
             ["route"] = _tally.Current + 1, ["label"] = r.Label, ["place"] = r.Place, ["secs"] = Math.Round(secs, 2),
@@ -157,6 +191,7 @@ public sealed class TimingsDrill : BasePlugin
     void Finish(string why)
     {
         _phase = Phase.Done;
+        _ended = why;
         if (_d.Me() is { } me) Game.Freeze(me, false);
         if (_d.Session is not { } s || _tally == null) return;
         _d.Row(new Dictionary<string, object?> { ["event"] = why, ["runs"] = _tally.Runs, ["routes"] = s.Routes.Count });
@@ -165,7 +200,8 @@ public sealed class TimingsDrill : BasePlugin
     string HudBody()
     {
         if (_tally == null || Current is not { } r) return "TimingsDrill: no routes on this map yet";
-        if (_phase == Phase.Done) return $"Session over · {_tally.Footer(0)}";
+        if (_phase == Phase.Done)
+            return (_ended == "afk" ? "Stopped: you didn't move in 2 runs in a row" : "Session over") + $" · {_tally.Footer(0)}";
         var now = _phase switch
         {
             Phase.Count => $"{Math.Max(1, (int)MathF.Ceiling(CountLeft))}...",

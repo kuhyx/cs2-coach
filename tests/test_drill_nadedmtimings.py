@@ -106,7 +106,7 @@ class TimingsTest(unittest.TestCase):
             self.assertEqual(td.write(None, out), [])
             self.assertEqual(td.maps(["de_dust2", "de_mirage"], out), ["de_dust2"])
             s = td.session("de_dust2", out)
-        self.assertEqual((s["laps"], s["per_route"], s["countdown"], len(s["routes"])), (1, 2, 3, 2))
+        self.assertEqual((s["laps"], s["per_route"], s["countdown"], s["test_still"], len(s["routes"])), (1, 2, 3, 0, 2))
         self.assertIn('bind "F6" "css_timing_again"', td.client_cfg())
 
     def test_score(self) -> None:
@@ -117,6 +117,14 @@ class TimingsTest(unittest.TestCase):
         g = td.score(rs)
         self.assertEqual((g["runs"], g["on_pace"], g["on_pace_pct"], g["timings_recalled"], g["best"], g["ended"]),
                          (4, 2, 50.0, 1, {"A": 4.0, "2": 9.0}, "timeup"))
+
+    def test_score_no_move_is_no_run_and_afk_ends(self) -> None:
+        """Never moved from the spawn (frozen or away): no run, no timeout; two in a row end it (afk)."""
+        still = {"t": 1, "route": 1, "label": "A", "ok": False, "secs": 3.0, "result": "no_move"}
+        g = td.score([still, {**still, "t": 2}, {"event": "afk", "t": 3}])
+        self.assertEqual((g["runs"], g["no_move"], g["on_pace_pct"], g["best"], g["complete"], g["ended"]),
+                         (0, 2, None, {}, False, "afk"))
+        self.assertEqual(td.score([still, {**still, "result": "on pace", "ok": True}])["runs"], 1)
         self.assertIsNone(td.score([], wins=[(0, 1)])["timings_recalled"])
 
     def test_selftest(self) -> None:
@@ -126,9 +134,14 @@ class TimingsTest(unittest.TestCase):
                 mock.patch.object(td.setups, "load_matches", return_value=[TMATCH]):
             opts = td.test_stage(Path(tmp), 1)
             rs = json.loads((opts["folder"] / "t_de_dust2.json").read_text())
-        self.assertEqual(([r["par_s"] for r in rs], opts["per_route"]), ([4.0], 1))
-        self.assertTrue(all(ok for _, ok in td.test_checks([{"result": "on pace", "ok": True, "secs": 4.1}])))
+        self.assertEqual(([r["par_s"] for r in rs], opts["per_route"], opts["still"]), ([4.0], 1, 1))
+        still = {"result": "no_move", "ok": False, "secs": 3.0}
+        self.assertTrue(all(ok for _, ok in td.test_checks([still, {"result": "on pace", "ok": True, "secs": 4.1}])))
         self.assertFalse(any(ok for _, ok in td.test_checks([])))
+        checks = dict(td.test_checks([still, {"result": "timeout", "ok": False, "secs": 14.1},
+                                      {"result": "on pace", "ok": True, "secs": 4.1}]))
+        self.assertFalse(checks["standing still paused the run (no_move), no timeout"])
+        self.assertFalse(dict(td.test_checks([still]))["a run reached its place on pace"])
 
 
 class MainTest(unittest.TestCase):
