@@ -12,7 +12,7 @@ const errorText = {
   'downloading': 'The map is still downloading',
   'restart': 'CS2 would not close; the coach could not move it to the drill',
   'busy': 'A drill is already running',
-  'unverified': 'Not verified yet: play the drill on its map first',
+  'unverified': 'Nothing to credit yet: no time on the map, or too few shots',
   'noscore': 'Too few shots to measure',
   'nocfg': 'No peek spots yet: download a Premier demo and scan it',
   'none': 'No drill is running',

@@ -41,7 +41,7 @@ def _read(path: Path) -> list[dict]:
 
 
 def credit(a: dict, ev: dict, already: int = 0) -> int | None:
-    """Credit the verified minutes of session `a` not yet credited; returns the new total.
+    """Credit the measured minutes of session `a` not yet credited; returns the new total.
 
     The first row of a session carries its minutes so far; while the player
     stays on, each later call appends a top-up row with only the new minutes
@@ -67,7 +67,7 @@ def credit(a: dict, ev: dict, already: int = 0) -> int | None:
             "active_min": total - already, "session_min": total, "shots": int(ev["shots"]),
             "map": a.get("map") or a.get("mode") or "", "started_at": int(a["started"]),
             "ended_at": int(datetime.now().timestamp()),
-        },
+        } | ({} if ev.get("verified", True) else {"short": True}),  # minutes only: no drill done
     }
     row["hmac"] = signature(row, key)
     LEDGER.parent.mkdir(parents=True, exist_ok=True)
@@ -82,10 +82,11 @@ def credit(a: dict, ev: dict, already: int = 0) -> int | None:
 
 
 def done(day: str, path: Path | None = None) -> set[str]:
-    """Drill ids with a correctly signed credit on `day`."""
+    """Drill ids with a correctly signed credit on `day` (a short session's minutes: not done)."""
     key = _key()
     if key is None:
         return set()
     return {r["detail"]["drill"] for r in _read(path or LEDGER)
             if r.get("kind") == "credit" and r.get("day") == day and isinstance(r.get("detail"), dict)
+            and not r["detail"].get("short")
             and isinstance(r.get("hmac"), str) and hmac.compare_digest(r["hmac"], signature(r, key))}

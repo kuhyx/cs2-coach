@@ -3,7 +3,10 @@
 start(drill) launches CS2 into the drill (map + cfg, run by cs2ctl's session hook on map load)
 and opens a session; GSI posts map, mode and kills to /api/gsi, coach.inputrec records keys.
 finish() logs it only if the game shows it was done: its map (or mode) loaded, on it for >=
-MIN_SHARE of its minutes with input (no AFK), at least min_shots first shots.
+MIN_SHARE of its minutes with input (no AFK), at least min_shots first shots. A short session
+(kuhy, 2026-12-17: "I should get those 44/72 minutes") still pays the lock its measured minutes
+(map or mode reached, min_shots fired): Finish ends it with them, but logs no drill and the day
+stays open.
 
 Scores: "input" (key log), "kills_10min" (DM, GSI), "dm" (DM rules: coach.dmdrill), "log" (a
 server plugin's lines or CS2's server log: coach.gamelog; none: typed, marked "typed"), "self"
@@ -20,7 +23,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import (cs2ctl, dmdrill, gamelog, history, leadin, ledger, peekserver, recording, serverdrills,
+from coach import (cs2ctl, dmdrill, gamelog, history, leadin, peekserver, recording, serverdrills,
                    sessionreview, today)
 from coach.cs2ctl import NETCON_PORT, gsi_auth_ok, gsi_token, install_gsi  # noqa: F401  (re-exported)
 from coach.inputrec import INPUTS
@@ -28,6 +31,8 @@ from coach.inputs import input_events
 from coach.launch import PracticeError, one_start
 from coach.launch import launch as _launch
 from coach.launch import target as _target
+from coach.session_end import credit as _credit  # noqa: F401  (re-exported: tests)
+from coach.session_end import finish
 from coach.today import next_drill
 from coach.paths import ROOT
 from coach.session_math import SAMPLE_GAP  # noqa: F401
@@ -160,6 +165,8 @@ def _start(drill_id: str, day: str | None = None, part: int | None = None) -> di
 
 def abort() -> None:
     with LOCK:
+        if (a := _load_active()) and a.get("stage") != "score":
+            _credit(a, evidence(a))  # minutes played since the last tick still count
         _save_active(None)
 
 
@@ -204,6 +211,7 @@ def evidence(a: dict, now: float | None = None) -> dict:
     ev["ok_time"] = active_min >= need_min
     ev["ok_shots"] = shots >= ev["need_shots"]
     ev["verified"] = ev["seen_map"] and ev["ok_time"] and ev["ok_shots"]
+    ev["countable"] = ev["seen_map"] and ev["ok_shots"]  # its minutes pay the lock, short or not
     kind = d.get("score", "self")
     if not a.get("server"):  # a server drill on its console fallback may score another way
         kind = d.get("console_score", kind)
@@ -219,61 +227,6 @@ def evidence(a: dict, now: float | None = None) -> dict:
         ev["score"] = _score(d | {"score": kind}, logs, wins, on_map_s, kills)
         ev["ask_score"] = kind == "self"
     return ev
-
-
-# ---- finish
-
-def _credit(a: dict, ev: dict) -> None:
-    """Signed ledger rows for the lock: the session's minutes once verified, then top-ups."""
-    had = a.get("credited_min", 0)
-    got = ledger.credit(a, ev, had) if ev["verified"] else None
-    if got is not None and got != had:
-        a["credited"], a["credited_min"] = a.get("credited") or time.time(), got
-        _save_active(a)
-
-
-def finish(value: object = None) -> dict:
-    """Log the running session if verified. Self-scored drills need `value` once verified."""
-    from coach.gui_data import BadRequest, load_tracker, save_tracker
-    with LOCK:
-        a = _load_active()
-        if not a:
-            raise PracticeError("none")
-        d = _drill(a["drill"])
-        ev = a["evidence"] if a.get("stage") == "score" else evidence(a)
-        if not ev["verified"]:
-            raise PracticeError("unverified", ev)
-        _credit(a, ev)
-        score = ev["score"]
-        learned = (ev.get("log") or {}).get("learned")
-        if learned:  # lineup spots found this session count from the next one, scored or not
-            gamelog.save_lineups(a.get("map") or "", learned)
-        typed = bool(ev.get("ask_score", d.get("score", "self") == "self"))
-        if typed:
-            if value in (None, ""):
-                a["stage"], a["evidence"] = "score", ev  # freeze the evidence, wait for the number
-                _save_active(a)
-                raise PracticeError("score", ev)
-            try:
-                score = float(value)  # type: ignore[arg-type]
-            except (TypeError, ValueError) as e:
-                raise BadRequest("value") from e
-        if d.get("score") == "none":  # a match: the ledger rows are the record
-            _save_active(None, "match")
-            return {"logged": None, "evidence": ev}
-        if score is None:
-            raise PracticeError("noscore", ev)
-        t = load_tracker()
-        keep = ("on_map_min", "active_min", "shots", "kills", "hs", "log", "rules")
-        row = {"drill": d["id"], "date": a["date"], "value": score, "verified": True,
-               "map": a.get("map") or a.get("mode"), "workshop": a.get("id"),
-               "evidence": {k: ev[k] for k in keep if k in ev}} | ({"for": a["for"]} if a.get("for") else {})
-        if typed and d.get("score") == "log":
-            row["typed"] = True
-        t["sessions"].append(row)
-        save_tracker(t)
-        _save_active(None, "logged")
-        return {"logged": score, "evidence": ev}
 
 
 def live() -> dict | None:

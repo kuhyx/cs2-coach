@@ -197,7 +197,7 @@ void main() {
     coach.postReplies['finish'] = (409, {'error': 'unverified'});
     await tester.tap(find.text('Finish'));
     await tester.pump();
-    expect(find.textContaining('Not verified yet'), findsOneWidget);
+    expect(find.textContaining('Nothing to credit yet'), findsOneWidget);
     await settle(tester);
 
     await tester.tap(find.text('Abort'));

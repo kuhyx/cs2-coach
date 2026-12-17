@@ -101,14 +101,6 @@ class PracticeTest(unittest.TestCase):
         self.assertEqual((s["drill"], s["value"], s["verified"]), ("strafe", logged, True))
         self.assertIsNone(P.live())
 
-    def test_too_short_is_refused(self) -> None:
-        self.session("strafe", "workshop/3070244462/aim_botz", "casual", 4, 5)
-        e = self.refused()
-        self.assertEqual(e.code, "unverified")
-        self.assertLess(e.detail["active_min"], e.detail["need_min"])
-        self.assertEqual(G.load_tracker()["sessions"], [])
-        self.assertEqual(L.done(time.strftime("%Y-%m-%d")), set())
-
     def test_wrong_map_is_refused(self) -> None:
         self.session("strafe", "de_mirage", "casual", 10.5, 5)
         e = self.refused()
@@ -251,11 +243,6 @@ class PracticeTest(unittest.TestCase):
         self.assertEqual(sum(r["detail"]["active_min"] for r in rows), ev["active_min"] + 5)
         P._credit(P._load_active(), {**ev, "active_min": ev["active_min"] + 5})  # nothing new: no row
         self.assertEqual(len(json.loads(L.LEDGER.read_text())["entries"]), len(rows))
-
-    def test_unverified_minutes_are_not_credited(self) -> None:
-        self.session("strafe", "workshop/3070244462/aim_botz", "casual", 3, 5)
-        P.tick()
-        self.assertFalse(L.LEDGER.exists())
 
     def test_match_counts_in_competitive_and_logs_no_score(self) -> None:
         self.t0 = time.time() - 1400

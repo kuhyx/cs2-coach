@@ -6,7 +6,8 @@ unverified one left no trace before. One line per session end:
    "evidence": {...}, "rows": [the plugin's rep lines, server drills only]}
 
 "rules": the official deathmatch's rule report (coach.dmdrill.judge).
-why: "logged" (scored into the tracker), "match", "dropped" (abort: the player, the lock or
+why: "logged" (scored into the tracker), "match", "partial" (finished short: its minutes paid
+the lock, no drill logged), "dropped" (abort: the player, the lock or
 the GUI), "no_queue" (a DM dropped in the menu, never queued), "crashed" (a server drill he had
 left before it ended, unverified: a crash or a disconnect; no skipped day, and resume() offers
 the rest), "stale" (past MAX_SESSION). coach.review reads it.
@@ -30,7 +31,7 @@ from coach.paths import ROOT
 HISTORY = ROOT / "data" / "history.jsonl"
 KEEP = ("elapsed_s", "on_map_min", "active_min", "need_min", "shots", "need_shots", "kills", "hs",
         "seen_map", "ok_time", "ok_shots", "verified", "score", "log_lines", "rules", "wins", "idle_shots",
-        "ok_reps", "why")
+        "ok_reps", "why", "countable")
 RESUME_MIN = 2  # a resumed session runs at least this many minutes
 RETRY_S = 120   # a DM start off the map shorter than this: a queue retry, no line
 RETRIES = "dm_retries.json"

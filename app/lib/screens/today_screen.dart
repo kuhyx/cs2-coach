@@ -269,7 +269,15 @@ class LiveCard extends StatelessWidget {
     if (!typed) {
       try {
         await store.act('finish', {});
-        if (context.mounted) showToast(context, 'Logged');
+        if (context.mounted) {
+          showToast(
+            context,
+            ev.verified
+                ? 'Logged'
+                : 'Ended short: ${fmt(ev.activeMin)} min credited to the lock, '
+                      'the drill stays open',
+          );
+        }
         return;
       } on CoachApiException catch (e) {
         if (!context.mounted) return;
