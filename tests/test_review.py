@@ -44,6 +44,15 @@ def test_unverified_with_nothing_known() -> None:
     assert facts[1].endswith("short of nothing known") and plan == []
 
 
+def test_no_show_streak() -> None:
+    h = [_h("dm", "logged", on_map_min=9.0), _h("dm", "no_queue", on_map_min=0.0), _h("dm", "no_queue", on_map_min=0.0)]
+    assert review.no_shows(h) == 2 and review.no_shows(h[:2]) == 1 and review.no_shows([]) == 0
+    facts, plan = review.drill(DM, h, [])
+    assert "2 starts in a row never reached the map" in facts[1] and plan[0].endswith("(queue PLAY > Deathmatch)")
+    facts, plan = review.drill(STRAFE, [_h(on_map_min=0.0), _h(on_map_min=0.0)], [])
+    assert plan[0].endswith("not more tries")
+
+
 def test_scores_streak_flat_and_progress() -> None:
     _, plan = review.drill(DM, [], [20, 26, 27, 30])
     assert "Maintenance" in plan[0]

@@ -67,6 +67,16 @@ def _short(h: list[dict]) -> tuple[list[dict], str | None]:
     return bad, (SHORT[lack.most_common(1)[0][0]] if lack else None)
 
 
+def no_shows(h: list[dict]) -> int:
+    """The latest sessions in a row that never reached the map (0 minutes on it)."""
+    n = 0
+    for x in reversed(h):
+        if (x.get("evidence") or {}).get("on_map_min") != 0:
+            break
+        n += 1
+    return n
+
+
 def drill(d: dict, h: list[dict], values: list[float]) -> tuple[list[str], list[str]]:
     """Findings and plan suggestions for one drill (`h`: its history, `values`: its logged scores)."""
     facts, plan = [], []
@@ -74,6 +84,10 @@ def drill(d: dict, h: list[dict], values: list[float]) -> tuple[list[str], list[
     why = Counter(x.get("why") for x in h)
     if h:
         facts.append(f"{len(h)} session(s) recorded: " + ", ".join(f"{n} {w}" for w, n in why.most_common()))
+    if (shows := no_shows(h)) >= 2:  # pick 1797510961-2: a pattern, not two stray drops
+        facts.append(f"{shows} starts in a row never reached the map (last one included)")
+        plan.append(f"{d['name']}: {shows} starts in a row with 0 minutes on the map. It needs a start that "
+                    "lands on a map, not more tries" + (" (queue PLAY > Deathmatch)" if d.get("id") == "dm" else ""))
     bad, lack = _short(h)
     if len(bad) >= 2 and 2 * len(bad) >= len(h):
         act = [x["evidence"]["active_min"] for x in bad if (x.get("evidence") or {}).get("active_min") is not None]
