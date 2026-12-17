@@ -81,7 +81,20 @@ class CoachApiException implements Exception {
 /// Typed access to the coach's endpoints.
 class CoachApi {
   /// An API over [client] (injected so tests can fake the server).
-  new(this.config, {http.Client? client}) : _client = client ?? http.Client();
+  new(
+    this.config, {
+    http.Client? client,
+    this.restartWait = const Duration(seconds: 10),
+    this.retryEvery = const Duration(milliseconds: 500),
+  }) : _client = client ?? http.Client();
+
+  /// How long a call waits out a coach restart (run.sh restarts it for new
+  /// code, mid-drill too): it resends while the coach refuses the connection
+  /// (or the phone's proxy answers 502/503), so the request never arrived.
+  final Duration restartWait;
+
+  /// The pause between those tries.
+  final Duration retryEvery;
 
   /// Where the coach is (changed when kuhy connects the app elsewhere).
   CoachConfig config;
@@ -121,17 +134,29 @@ class CoachApi {
   Uri video(String reviewId) => config.url('/api/video/$reviewId');
 
   Future<http.Response> _send(Future<http.Response> Function() call) async {
-    final http.Response response;
-    try {
-      response = await call();
-    } on Exception catch (error) {
-      throw CoachApiException(0, 'The coach is not reachable: $error');
-    }
+    final response = await _reach(call);
     if (response.statusCode != 200) {
       final (message, detail) = _error(response);
       throw CoachApiException(response.statusCode, message, detail);
     }
     return response;
+  }
+
+  Future<http.Response> _reach(Future<http.Response> Function() call) async {
+    final end = DateTime.now().add(restartWait);
+    while (true) {
+      try {
+        final response = await call();
+        final restarting = const {502, 503}.contains(response.statusCode);
+        if (!restarting || !DateTime.now().isBefore(end)) return response;
+      } on Exception catch (error) {
+        if (!'$error'.contains('Connection refused') ||
+            !DateTime.now().isBefore(end)) {
+          throw CoachApiException(0, 'The coach is not reachable: $error');
+        }
+      }
+      await Future<void>.delayed(retryEvery);
+    }
   }
 
   static (String, Object?) _error(http.Response response) {

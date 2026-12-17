@@ -12,7 +12,11 @@ read does too. CS2's GSI posts on loopback with its own token in the body.
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
+import os
+import signal
+import sys
 import threading
 import time
 import traceback
@@ -22,6 +26,8 @@ from urllib.parse import urlsplit
 from coach import gui_app, gui_data, matchfetch, practice
 
 MAX_BODY = 64 * 1024
+STOP_WAIT_S = 170.0  # a drill start: its server boot (peekserver.READY_S 120 s) and CS2's launch
+UPKEEP = threading.Lock()  # one upkeep round: a logged drill and the next one's start
 
 
 class Server(ThreadingHTTPServer):
@@ -161,11 +167,41 @@ def _upkeep(port: int = 0, up: dict | None = None) -> None:
         try:
             if up is not None:
                 listen(port, up)
-            practice.tick()
+            with UPKEEP:
+                practice.tick()
             practice.install_gsi()
             matchfetch.upkeep()  # a due demo fetch once CS2 is closed
         except Exception:  # noqa: BLE001 - the server must keep running
             traceback.print_exc()
+
+
+def settle(wait: float = STOP_WAIT_S, poll: float = 0.2) -> bool:
+    """Wait for the session work in flight and hold it: an upkeep round, a drill start (its
+    server boot and launch), then the session lock (a log: tracker, ledger, history). Held,
+    nothing of it is cut half done. False if one still ran after `wait` s."""
+    end = time.monotonic() + wait
+    if not UPKEEP.acquire(timeout=wait):
+        return False
+    lock = (practice.DATA / "starting.lock").open("w")  # practice.start's one_start
+    while True:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except BlockingIOError:
+            if time.monotonic() >= end:
+                return False
+            time.sleep(poll)
+    return practice.LOCK.acquire(timeout=max(0.0, end - time.monotonic()))
+
+
+def stop() -> None:
+    """systemd's stop (run.sh restarts the coach for new code, mid-drill too: kuhy, 2026-12-17:
+    "make it so that the app is resilient to being rebuilt even in the middle of a drill"). It
+    keeps serving (GSI posts count his minutes) until settle() holds the session work, then
+    exits; the session lives on disk (practice.ACTIVE) and the new coach takes it from there."""
+    print("stopping: " + ("session work settled" if settle() else "still busy, stopping anyway"), flush=True)
+    sys.stdout.flush()
+    os._exit(0)
 
 
 def main() -> None:
@@ -181,6 +217,7 @@ def main() -> None:
     gui_app.app_token()
     listen(a.port, up)
     threading.Thread(target=_upkeep, args=(a.port, up), daemon=True).start()
+    signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=stop, daemon=True).start())
     print(f"cs2-coach API on http://127.0.0.1:{a.port}", flush=True)
     srv.serve_forever()
 

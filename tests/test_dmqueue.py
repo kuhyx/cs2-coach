@@ -2,8 +2,13 @@
 from __future__ import annotations
 
 import json
+from unittest import mock
+
+import pytest
 
 from coach import dmdrill, dmqueue, launch
+
+SPAWN = dmqueue._spawn  # the real one (conftest stubs it per test)
 
 GEO = (0, 0, 3840, 2160)
 GREEN, RED, BLUE, WHITE, GREY = (11, 132, 11), (144, 39, 15), (124, 202, 238), (242, 242, 242), (96, 98, 98)
@@ -141,5 +146,29 @@ def test_launch_queues_only_valve_deathmatch(monkeypatch) -> None:
     assert started == [False, True]  # CS2 already up: leave any map first
 
 
-def test_start_runs_in_the_background() -> None:
-    dmqueue.start(1.0, False).join(2)  # conftest: run() is a no-op here
+def test_start_runs_in_the_background(monkeypatch) -> None:
+    spawned: list[list[str]] = []
+    monkeypatch.setattr(dmqueue, "_spawn", spawned.append)
+    monkeypatch.setattr(dmqueue.shutil, "which", lambda name: "/usr/bin/" + name)
+    assert dmqueue.start(1.5, True) is None and dmqueue.start(2.0, False) is None
+    assert [c[-2:] for c in spawned] == [["1.5", "--disconnect"], ["coach.dmqueue", "2.0"]]
+    assert spawned[0][:len(dmqueue.cs2ctl.OWN_SCOPE)] == dmqueue.cs2ctl.OWN_SCOPE  # outlives the coach
+    monkeypatch.setattr(dmqueue.shutil, "which", lambda name: None)
+    dmqueue.start(1.0, False).join(2)  # no systemd-run: a thread (conftest: run() is a no-op here)
+
+
+def test_spawn_detaches(monkeypatch) -> None:
+    popen = mock.Mock()
+    monkeypatch.setattr(dmqueue.subprocess, "Popen", popen)
+    SPAWN(["x"])
+    assert popen.call_args.kwargs["start_new_session"] and popen.call_args.kwargs["cwd"] == dmqueue.ROOT
+
+
+def test_main_runs_the_queue(monkeypatch) -> None:
+    ran: list[tuple[float, bool]] = []
+    monkeypatch.setattr(dmqueue, "run", lambda started, disconnect: ran.append((started, disconnect)) or "queued")
+    assert dmqueue.main(["1.5", "--disconnect"]) == "queued" and dmqueue.main(["2"]) == "queued"
+    assert ran == [(1.5, True), (2.0, False)]
+    for bad in ([], ["1", "--x"], ["1", "--disconnect", "x"]):
+        with pytest.raises(SystemExit):
+            dmqueue.main(bad)

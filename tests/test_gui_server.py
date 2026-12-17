@@ -5,10 +5,13 @@ the app token, gui_data and practice are faked.
 """
 from __future__ import annotations
 
+import fcntl
 import http.client
 import json
+import tempfile
 import threading
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from coach import gui
@@ -156,6 +159,31 @@ class MainTest(unittest.TestCase):
         t.sleep.assert_called_with(15)
         self.assertEqual((tick.call_count, inst.call_count, tb.print_exc.call_count), (2, 1, 1))
 
+    def test_settle_holds_the_session_work(self) -> None:
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(gui.practice, "DATA", Path(d)), \
+                mock.patch.object(gui, "UPKEEP", threading.Lock()), \
+                mock.patch.object(gui.practice, "LOCK", threading.RLock()):
+            self.assertTrue(gui.settle(wait=1))
+            self.assertTrue(gui.UPKEEP.locked())
+            held = threading.Event()
+            threading.Thread(target=lambda: (gui.practice.LOCK.acquire(), held.set()), daemon=True).start()
+            self.assertFalse(held.wait(0.2))  # settle() keeps it
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(gui.practice, "DATA", Path(d)), \
+                mock.patch.object(gui, "UPKEEP", threading.Lock()):
+            with (Path(d) / "starting.lock").open("w") as other:  # a drill start runs
+                fcntl.flock(other, fcntl.LOCK_EX)
+                self.assertFalse(gui.settle(wait=0.05, poll=0.01))
+            self.assertTrue(gui.UPKEEP.locked())  # as an upkeep round would hold it
+            self.assertFalse(gui.settle(wait=0.05))
+
+    def test_stop_settles_then_exits(self) -> None:
+        for settled, said in ((True, "session work settled"), (False, "still busy, stopping anyway")):
+            with mock.patch.object(gui, "settle", return_value=settled), mock.patch.object(gui.os, "_exit") as ex, \
+                    mock.patch("builtins.print") as pr:
+                gui.stop()
+            pr.assert_called_once_with("stopping: " + said, flush=True)
+            ex.assert_called_once_with(0)
+
     def test_main(self) -> None:
         for install in ({"return_value": "/cfg/gsi.cfg"}, {"side_effect": OSError("ro")}):
             with mock.patch("sys.argv", ["coach.gui", "--port", "9999"]), \
@@ -164,14 +192,16 @@ class MainTest(unittest.TestCase):
                     mock.patch.object(gui.practice, "install_gsi", **install), \
                     mock.patch.object(gui, "listen") as listen, \
                     mock.patch.object(gui.gui_app, "app_token") as tok, \
-                    mock.patch("builtins.print") as pr:
+                    mock.patch.object(gui, "signal") as sig, mock.patch("builtins.print") as pr:
                 gui.main()
+                sig.signal.call_args.args[1](15, None)  # SIGTERM: stop() in a thread, serving on
+            th.Thread.assert_called_with(target=gui.stop, daemon=True)
             srv.assert_called_once_with(9999)
             srv.return_value.serve_forever.assert_called_once_with()
             tok.assert_called_once_with()
             listen.assert_called_once_with(9999, {})
-            th.Thread.assert_called_once_with(target=gui._upkeep, args=(9999, {}), daemon=True)
-            th.Thread.return_value.start.assert_called_once_with()
+            th.Thread.assert_any_call(target=gui._upkeep, args=(9999, {}), daemon=True)
+            self.assertEqual(th.Thread.return_value.start.call_count, 2)
             pr.assert_any_call("cs2-coach API on http://127.0.0.1:9999", flush=True)
             if "side_effect" in install:
                 tb.print_exc.assert_called_once_with()

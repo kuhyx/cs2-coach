@@ -19,6 +19,10 @@
   27030, its own plugin builds), any time, even while he drills on the live one.
 - A plugin reaches the live server only through `e2e.py --drill <d> --deploy`, after every check
   passes. It hot reloads mid-session and keeps his clock, spot and counts (DrillCore/Keep.cs).
+- run.sh (new code, a rebuild) never waits for his session either (kuhy, 2026-12-17: "resilient to
+  being rebuilt even in the middle of drill"). The coach's stop waits for a drill start or log in
+  flight, the session lives on disk; the DM queue runs in its own scope; each app build gets its own
+  folder (scripts/app_builds.sh), an open window keeps its own; no window opens over CS2.
 - kuhy's locks never block agent work (kuhy, 2026-12-15). The bot e2e runs under any lock.
   The client e2e needs the desktop: it takes gatelock's agent release (`tools/peekserver/release.py`).
   The lock that holds the grab steps back for this run only, and no minutes are credited.

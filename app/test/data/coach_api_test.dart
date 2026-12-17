@@ -126,6 +126,48 @@ void main() {
       );
     });
 
+    test('a coach restart is waited out, POSTs too', () async {
+      var calls = 0;
+      final api = CoachApi(
+        config,
+        retryEvery: Duration.zero,
+        client: MockClient((r) async {
+          calls++;
+          if (calls == 1) {
+            throw const SocketException('Connection refused');
+          }
+          if (calls == 2) return http.Response('bad gateway', 502);
+          return http.Response('{"ok": true}', 200);
+        }),
+      );
+      await api.post('finish', {});
+      expect(calls, 3);
+      expect(await api.getJson('/x'), {'ok': true});
+    });
+
+    test('a restart longer than restartWait is an error', () async {
+      final refused = CoachApi(
+        config,
+        restartWait: Duration.zero,
+        client: MockClient(
+          (_) async => throw const SocketException('Connection refused'),
+        ),
+      );
+      await expectLater(
+        refused.getJson('/x'),
+        throwsA(isA<CoachApiException>().having((e) => e.status, 's', 0)),
+      );
+      final proxy = CoachApi(
+        config,
+        restartWait: Duration.zero,
+        client: MockClient((_) async => http.Response('down', 503)),
+      );
+      await expectLater(
+        proxy.getJson('/x'),
+        throwsA(isA<CoachApiException>().having((e) => e.status, 's', 503)),
+      );
+    });
+
     test('raw bytes', () async {
       final api = CoachApi(
         config,

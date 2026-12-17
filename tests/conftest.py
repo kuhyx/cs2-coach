@@ -33,6 +33,7 @@ def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(recording, "_csgo", lambda: None)
     monkeypatch.setattr(dmdrill, "_logs_dir", lambda: None)  # his CS2's local game logs
     monkeypatch.setattr(dmqueue, "run", lambda started, disconnect: "off")  # no clicks in his CS2
+    monkeypatch.setattr(dmqueue, "_spawn", lambda cmd: None)  # nor from a detached queue
     monkeypatch.setattr(dmqueue, "STATE", tmp_path / "dmqueue.json")
     # no real review job (systemd-run, claude), no writes to his reviews and choices
     monkeypatch.setattr(sessionreview, "queue", lambda rec: False)

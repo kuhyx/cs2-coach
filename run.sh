@@ -40,6 +40,7 @@ step() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
 # Step stamps: code_of, fresh, begin, done_.
 # shellcheck source=scripts/stamps.sh
 source "$REPO/scripts/stamps.sh"
+source "$REPO/scripts/app_builds.sh"
 
 # 1. System tools. Maps command -> Arch package.
 install_system_tools() {
@@ -102,14 +103,15 @@ pnpm_install() {
 }
 
 # 3. The app on the desktop: app/'s Linux build (kuhy, 2026-12-17: "both cs2 desktop and mobile
-# should use the same codebase"), copied to ~/.local/share/cs2-coach/app so a rebuild never pulls
-# the files from under a running window. Only when a file under app/ changed since.
-readonly APP_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/cs2-coach/app"
+# should use the same codebase"), each build in a folder of its own, a running window keeps its
+# files (scripts/app_builds.sh). Only when a file under app/ changed since.
 build_app() {
     step "App (Linux build of app/)"
     local app="$REPO/app"
-    if [[ -x "$APP_HOME/cs2_coach" ]] && fresh app "$app/lib" "$app/linux" "$app/pubspec.yaml" \
+    app_adopt
+    if [[ -x "$APP_BIN" ]] && fresh app "$app/lib" "$app/linux" "$app/pubspec.yaml" \
         "$app/pubspec.lock"; then
+        app_prune
         echo "up to date"
         return
     fi
@@ -119,11 +121,11 @@ build_app() {
     fi
     begin app
     (cd "$app" && flutter build linux --release)
-    rm -rf "$APP_HOME.new"
-    cp -r "$app/build/linux/x64/release/bundle" "$APP_HOME.new"
-    rm -rf "$APP_HOME"
-    mv "$APP_HOME.new" "$APP_HOME"
+    app_install "$app/build/linux/x64/release/bundle"
     done_ app
+    if pgrep -x cs2_coach >/dev/null 2>&1; then
+        echo "the open window keeps its build; the next start opens the new one"
+    fi
 }
 
 # 3b. The Steam helper behind Valve's match demos (coach/matchfetch.py, tools/matchfetch/).
@@ -330,7 +332,11 @@ main() {
     install_peekserver
     install_radar
     step "Opening CS2 Coach"
-    "$REPO/scripts/open_ui.sh"
+    if pgrep -x cs2 >/dev/null 2>&1; then  # never a window over his game (a drill, a match)
+        echo "CS2 is running: not now (the app menu's CS2 Coach opens it)"
+    else
+        "$REPO/scripts/open_ui.sh"
+    fi
 }
 
 # Sourceable for testing single steps; runs everything when executed.

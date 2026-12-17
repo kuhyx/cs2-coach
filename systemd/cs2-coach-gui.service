@@ -6,6 +6,8 @@ WorkingDirectory=@REPO@
 ExecStart=@REPO@/.venv/bin/python -m coach.gui --port 8765
 Restart=always
 RestartSec=3
+# a stop waits for the session work in flight (coach.gui.stop, STOP_WAIT_S 170)
+TimeoutStopSec=200
 
 [Install]
 WantedBy=default.target

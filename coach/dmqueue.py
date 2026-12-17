@@ -22,7 +22,9 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -181,7 +183,30 @@ def run(started: float, disconnect: bool) -> str:  # pragma: no cover - drives h
     return how
 
 
-def start(started: float, disconnect: bool) -> threading.Thread:
+def start(started: float, disconnect: bool) -> threading.Thread | None:
+    """Queue in a scope of its own: CS2 from cold takes ~50 s to its menu, and a coach restart
+    for new code (run.sh, mid-drill too) killed a queue thread in it, the state left "trying"
+    (kuhy, 2026-12-17: "resilient to being rebuilt even in the middle of a drill"). A thread
+    only without systemd-run."""
+    if shutil.which("systemd-run"):
+        _spawn([*cs2ctl.OWN_SCOPE, sys.executable, "-m", "coach.dmqueue", repr(started),
+                *(["--disconnect"] if disconnect else [])])
+        return None
     t = threading.Thread(target=run, args=(started, disconnect), daemon=True, name="dmqueue")
     t.start()
     return t
+
+
+def _spawn(cmd: list[str]) -> None:
+    subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def main(argv: list[str]) -> str:
+    """`python -m coach.dmqueue STARTED [--disconnect]`: the queue of start(), detached."""
+    if not argv or argv[1:] not in ([], ["--disconnect"]):
+        raise SystemExit("usage: python -m coach.dmqueue STARTED [--disconnect]")
+    return run(float(argv[0]), argv[1:] == ["--disconnect"])
+
+
+if __name__ == "__main__":  # pragma: no cover - the detached process
+    main(sys.argv[1:])
