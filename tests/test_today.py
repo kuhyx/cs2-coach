@@ -47,6 +47,10 @@ class TodayTest(unittest.TestCase):
         done = {i["drill"]: i["done"] for i in items(PLAN, s, date(2026, 12, 15))}
         self.assertEqual(done, {"a": True, "b": False, "r1": False})
 
+    def test_an_off_drill_is_never_planned(self) -> None:
+        plan = PLAN | {"drills": [*PLAN["drills"], drill("x", daily=False, off="retired")]}
+        self.assertNotIn("x", {i["drill"] for d in range(15, 22) for i in items(plan, [], date(2026, 12, d))})
+
     def test_week_cycle(self) -> None:
         self.assertEqual(week(PLAN, date(2026, 12, 15))["name"], "Drill week")
         self.assertEqual(week(PLAN, date(2026, 12, 29))["name"], "Game week")

@@ -68,6 +68,7 @@ class Drill {
     required this.target,
     required this.higher,
     required this.score,
+    this.off = false,
   });
 
   /// Reads one drill.
@@ -78,6 +79,7 @@ class Drill {
     where: str(j['where']),
     minutes: int0(j['minutes']),
     daily: j['daily'] == true,
+    off: j['off'] != null && j['off'] != false,
     gate: str(j['gate']),
     metric: str(j['metric']),
     target: num0(j['target']),
@@ -102,6 +104,9 @@ class Drill {
 
   /// Every day, or rotating.
   final bool daily;
+
+  /// Out of the plan (kept for its history).
+  final bool off;
 
   /// The gate to pass, in words.
   final String gate;

@@ -116,6 +116,14 @@ void main() {
       for (var n = 17; n <= 21; n++) '2026-12-$n',
     ]);
     expect(ahead.first.$2.single.drill.id, 'a');
+    final off = Plan.fromJson({
+      'start_date': '2026-12-15',
+      'drills': [
+        drillJson('a'),
+        {...drillJson('b'), 'daily': false, 'off': 'retired'},
+      ],
+    });
+    expect(todayPlan(off, s, '2026-12-15').map((i) => i.drill.id), ['a']);
   });
 
   test('weaknesses: worst first, against the earlier window', () {

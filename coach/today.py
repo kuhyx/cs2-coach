@@ -49,13 +49,14 @@ def items(plan: dict, sessions: list[dict], day: date) -> list[dict]:
     of that drill is logged for `day` (its "for" day, else the day it was played).
     """
     need = plan.get("pass_streak", 3)
-    passed = {d["id"]: gate_passed(d, sessions, need) for d in plan["drills"]}
-    focus = next((d for d in plan["drills"] if not passed[d["id"]]), None)
-    rotating = [d for d in plan["drills"] if not d.get("daily")]
+    drills = [d for d in plan["drills"] if not d.get("off")]  # "off": kept for history, never planned
+    passed = {d["id"]: gate_passed(d, sessions, need) for d in drills}
+    focus = next((d for d in drills if not passed[d["id"]]), None)
+    rotating = [d for d in drills if not d.get("daily")]
     offset = max(0, (day - date.fromisoformat(plan["start_date"])).days)
     rot = rotating[offset % len(rotating)] if rotating else None
     out = []
-    for d in plan["drills"]:
+    for d in drills:
         if not (d.get("daily") or d is rot or d is focus):
             continue
         out.append({

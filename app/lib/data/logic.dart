@@ -179,16 +179,20 @@ class TodayItem {
 /// to a 5-minute warm-up. A drill is done on the plan day its session was
 /// for (played ahead, or on the day).
 List<TodayItem> todayPlan(Plan plan, List<Session> sessions, String today) {
+  final drills = [
+    for (final d in plan.drills)
+      if (!d.off) d,
+  ];
   final status = {
-    for (final d in plan.drills) d.id: gateStatus(d, sessions, plan.passStreak),
+    for (final d in drills) d.id: gateStatus(d, sessions, plan.passStreak),
   };
-  final open = plan.drills.where((d) => !status[d.id]!.passed);
+  final open = drills.where((d) => !status[d.id]!.passed);
   final focus = open.isEmpty ? null : open.first;
-  final rotating = plan.drills.where((d) => !d.daily).toList();
+  final rotating = drills.where((d) => !d.daily).toList();
   final days = math.max(0, dayNumber(today) - dayNumber(plan.startDate));
   final rot = rotating.isEmpty ? null : rotating[days % rotating.length];
   return [
-    for (final d in plan.drills)
+    for (final d in drills)
       if (d.daily || d == rot || d == focus)
         TodayItem(
           d,
