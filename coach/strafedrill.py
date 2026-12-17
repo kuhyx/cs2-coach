@@ -18,7 +18,11 @@ Plugin rows in csgo/strafedrill/results.jsonl:
     {"t", "session", "map", "spot", "label", "result", "won", "speed": float|null, "limit",
      "moving": bool|null, "stop": "counter|release|still|moving"|null, "speed_stop" (the same
      by speed alone, the rule before), "tap_ms": ms from the last counter tap to the shot|null,
-     "taps": counter taps in the rep, "react_s": float|null,
+     "taps": counter taps in the rep, "over": u/s over the limit at the moving shot|null,
+     "early_ms": about how many ms too early it was, by how fast he was slowing in the last ticks
+     (null: not slowing; a close pistol shot too soon after moving: short of the 60 ms), "up_ms":
+     ms from letting go of the key of his way to the first shot|null (near misses, review
+     1797518682-2: fails at 75, 83.6 and 88.6 against 73.1 only said MOVING), "react_s": float|null,
      "prefire", "head", "clean": a head win under 0.5 s not from standing still (still, or a
      release at 0 u/s; only a clean win lowers the spot's weight), "shown_fast_ms": ms from his
      last speed above the limit to the bot coming in (at most 300: he only comes while kuhy
@@ -189,7 +193,16 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             ("clean wins were told, never from standing still", any("clean" in r for r in reps) and not any(
                 r.get("clean") and (r.get("stop") == "still" or (r.get("stop") == "release" and r.get("speed") == 0))
                 for r in reps)),
+            ("near misses were told: over by at a moving shot, the time from letting go at a release",
+             any("over" in r and "up_ms" in r for r in reps) and all(
+                 r.get("over") is not None for r in reps if r.get("result") == "moving" and _over(r))
+             and all(r.get("up_ms") is not None for r in reps if r.get("stop") == "release")),
             ("damage and the bot's health were logged", any("dmg_dealt" in r and "bot_hp_end" in r for r in reps))]
+
+
+def _over(r: dict) -> bool:
+    """Was the row's judged shot above the limit?"""
+    return isinstance(r.get("speed"), (int, float)) and r["speed"] > r.get("limit", 0)
 
 
 def main() -> None:

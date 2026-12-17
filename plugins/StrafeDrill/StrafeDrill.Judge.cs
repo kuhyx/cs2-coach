@@ -4,6 +4,7 @@
 // release that slowed fast a counter (shots at 58 to 64 u/s), 39 % against 14.8 % in his key log.
 // He only comes while you strafe, and a win from standing still is no clean win (1797518682-1:
 // 29.6 % still first shots; still wins in 0.183 and 0.151 s lowered their spots' weight).
+// Near misses (1797518682-2): how far over and how early a moving shot was (StrafeDrill.Miss.cs).
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using DrillCore;
@@ -44,6 +45,7 @@ public sealed partial class StrafeDrill
         _stillS = _walkOff = 0;
         _dmgDealt = _dmgTaken = 0;
         _firstDmg = null;
+        ResetMiss();
         _startHp = s.Me.Health > 0 ? s.Me.Health : 100;
     }
 
@@ -62,6 +64,7 @@ public sealed partial class StrafeDrill
             _tapAt = now;
             _taps++;
         }
+        KeyUp(keys, now);
         _keys = keys;
         return v;
     }
@@ -99,6 +102,7 @@ public sealed partial class StrafeDrill
     string StopKind(float limit, float speed, float now)
     {
         _tapMs = _tapAt is { } t ? Math.Round((now - t) * 1000) : null;
+        LetGo(now);
         _speedStop = speed > limit ? "moving" : LastFast(limit) is not { } f ? "still" : now - f <= CounterS ? "counter" : "release";
         return _speedStop is "moving" or "still" ? _speedStop : now - _tapAt <= CounterS ? "counter" : "release";
     }
@@ -115,6 +119,7 @@ public sealed partial class StrafeDrill
     {
         if (!s.ClosePistol || LastFast(s.Limit) is not { } f || now - f > TapS) return false;
         _stop = "moving";
+        TooSoonBy(now - f);
         _d.Flash("tap, then shoot", 1.5f);
         return true;
     }
@@ -137,6 +142,7 @@ public sealed partial class StrafeDrill
             ["spot"] = _tally.Current + 1, ["label"] = s.Label, ["result"] = result, ["won"] = won,
             ["speed"] = _speed is { } sp ? Math.Round(sp, 1) : null, ["limit"] = s.Limit, ["moving"] = moving,
             ["stop"] = _stop, ["speed_stop"] = _speedStop, ["tap_ms"] = _tapMs, ["taps"] = _taps,
+            ["over"] = _over, ["early_ms"] = _earlyMs, ["up_ms"] = _upMs,
             ["react_s"] = react, ["prefire"] = prefire, ["head"] = _head, ["clean"] = clean, ["shown_fast_ms"] = _shownFastMs,
             ["dmg_taken"] = _dmgTaken, ["dmg_dealt"] = _dmgDealt, ["first_hit_dmg"] = _firstDmg,
             ["saw"] = _seenAt != null, ["bot_hp_end"] = bot?.PlayerPawn.Value?.Health,
@@ -146,7 +152,7 @@ public sealed partial class StrafeDrill
         var bad = result is "lost" or "moving" or "parked" || result.StartsWith("timeout");
         _tally.Record(new Outcome(moving, _stop == "counter" && moving == false, result == "parked", won, bad,
             clean, bad && s.ClosePistol, _stop == "release" && moving == false));
-        _d.Trace($"rep end: {result}, speed {_speed}, stop {_stop}, dmg {_dmgDealt}/{_dmgTaken}");
+        _d.Trace($"rep end: {result}, speed {_speed}, stop {_stop}, over {_over}, early {_earlyMs} ms, up {_upMs} ms, dmg {_dmgDealt}/{_dmgTaken}");
         _d.Flash(Title(result) + " · " + Shot(moving), PauseS);
         Server.ExecuteCommand("bot_stop 1");
         if (_d.TimeUp() || _tally.Done(session.Laps))
@@ -164,8 +170,8 @@ public sealed partial class StrafeDrill
         "trade" => "TRADE: you took half your HP", "prefire" => "PREFIRE: wait to see him", _ => "Time",
     };
 
-    string Shot(bool? moving) => _speed is not { } x ? "no shot" : $"shot at {x:0} u/s: " + (moving == true ? "MOVING" : _stop switch
+    string Shot(bool? moving) => _speed is not { } x ? "no shot" : $"shot at {x:0} u/s: " + (moving == true ? "MOVING" + MissText() : _stop switch
     {
-        "counter" => "COUNTER-STRAFED", "release" => "RELEASED: tap the other key, then shoot", _ => "STILL: strafe, then stop",
+        "counter" => "COUNTER-STRAFED", "release" => Released(), _ => "STILL: strafe, then stop",
     });
 }

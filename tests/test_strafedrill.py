@@ -133,13 +133,26 @@ class ScoreTest(unittest.TestCase):
 
     def test_selftest_fails_a_bot_shown_to_a_still_player_or_a_still_clean_win(self) -> None:
         ok = {"result": "won", "speed": 0, "moving": False, "stop": "release", "taps": 2, "dmg_dealt": 100, "bot_hp_end": 0,
-              "clean": False, "shown_fast_ms": 300}
+              "clean": False, "shown_fast_ms": 300, "over": None, "up_ms": 180}
         names = lambda rs: [n for n, good in sd.test_checks(rs) if not good]
         self.assertEqual(names([ok]), [])
         self.assertEqual(names([ok | {"shown_fast_ms": 900}]), ["the bot came only while he strafed (above the limit in the last 0.3 s)"])
         for stood in ({"stop": "still", "speed": 40.0}, {}):  # a still win, a release at 0 u/s
             self.assertEqual(names([ok | stood | {"clean": True}]), ["clean wins were told, never from standing still"])
         self.assertEqual(names([ok | {"speed": 20.0, "clean": True}]), [])
+
+    def test_selftest_fails_a_moving_shot_or_release_without_its_near_miss(self) -> None:
+        ok = {"result": "won", "speed": 20.0, "moving": False, "stop": "release", "taps": 2, "dmg_dealt": 100,
+              "bot_hp_end": 0, "clean": False, "shown_fast_ms": 30, "over": None, "early_ms": None, "up_ms": 180}
+        moved = ok | {"result": "moving", "won": False, "speed": 88.6, "limit": 73.1, "moving": True, "stop": "moving",
+                      "over": 15.5, "early_ms": 15, "up_ms": None}
+        soon = moved | {"speed": 60.0, "limit": 81.6, "over": None, "early_ms": 20}  # close pistol, under the limit
+        names = lambda rs: [n for n, good in sd.test_checks(rs) if not good]
+        miss = "near misses were told: over by at a moving shot, the time from letting go at a release"
+        self.assertEqual(names([ok, moved, soon]), [])
+        self.assertEqual(names([ok, moved | {"over": None}]), [miss])
+        self.assertEqual(names([ok | {"up_ms": None}]), [miss])
+        self.assertEqual(names([{k: v for k, v in ok.items() if k != "over"}]), [miss])  # rows from before
 
 
 if __name__ == "__main__":

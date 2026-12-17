@@ -199,6 +199,7 @@ public sealed partial class StrafeDrill : BasePlugin
             var first = _speed == null;
             if (first || speed > s.Limit) _speed = speed;  // the shot judged: the first, or a moving one
             if (first) _stop = StopKind(s.Limit, speed, Server.CurrentTime);
+            if (speed > s.Limit) Missed(s.Limit, speed, Server.CurrentTime);  // near miss: over by, ms early
             _d.Trace($"{(first ? $"first shot ({_stop})" : "shot")} at {speed:0} u/s (limit {s.Limit})");
             if (speed > s.Limit || (first && TooSoon(s, Server.CurrentTime)))
             {
