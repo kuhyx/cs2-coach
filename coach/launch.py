@@ -8,6 +8,7 @@ from __future__ import annotations
 import contextlib
 import fcntl
 import logging
+import re
 import shutil
 import subprocess
 import sys
@@ -59,9 +60,35 @@ def _sessions_of(drill: str) -> list[dict]:
     return [s for s in load_tracker()["sessions"] if s.get("drill") == drill]
 
 
+RECENT_DECAY = 0.7  # a match weighs this much less than the next newer one
+UNPLAYED_W = 0.1    # a map none of his matches is on
+
+
+def map_weights() -> dict[str, float]:
+    """map -> its matches' weight, the newest match 1, each older one RECENT_DECAY less. kuhy,
+    2026-12-17: "drills seem to be hyperfocused on my last game ... test ALL SPOTS FROM ALL GAMES
+    so far, with more weight given most recent games but lets not skip the other ones"."""
+    from coach.setups import load_matches  # late: setups is heavy
+    ms = load_matches()
+    def played(i: int) -> tuple[int, int]:  # the match id in the demo name grows with time
+        m = re.search(r"\d{15,}", str(ms[i].get("demo") or ""))
+        return (int(m.group()) if m else 0, i)
+    w: dict[str, float] = {}
+    for rank, i in enumerate(sorted(range(len(ms)), key=played, reverse=True)):
+        if mp := ms[i].get("map"):
+            w[mp] = w.get(mp, 0) + RECENT_DECAY ** rank
+    return w
+
+
 def _pick(options: list, drill: str, key: str) -> object:
-    """Rotate: the option used least often in this drill's sessions (ties: list order)."""
+    """Rotate: maps by his matches, each map's share of this drill's sessions its weight
+    (map_weights; ties: the heavier, then list order); workshop maps, the least used."""
     used = [s.get(key) for s in _sessions_of(drill)]
+    if key == "map" and (w := map_weights()):
+        def share(o: str) -> tuple[float, float, int]:
+            ow = w.get(o, UNPLAYED_W)
+            return used.count(o) / ow, -ow, options.index(o)
+        return min(options, key=share)
     return min(options, key=lambda o: (used.count(o if key == "map" else o.get("id")), options.index(o)))
 
 

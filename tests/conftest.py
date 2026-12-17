@@ -12,6 +12,7 @@ import pytest
 
 from coach import (
     dmdrill,
+    launch,
     dmqueue,
     history,
     matchfetch,
@@ -43,3 +44,4 @@ def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(matchfetch, k, tmp_path / "mf" / k.lower())
     monkeypatch.setattr(steamlogin, "_LOGIN", {"state": "idle"})
     monkeypatch.setattr(steamlogin, "_RUN", {"n": 0})
+    monkeypatch.setattr(launch, "map_weights", lambda: {})  # not his matches (tests/test_map_pick.py)
