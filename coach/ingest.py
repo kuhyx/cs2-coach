@@ -13,7 +13,7 @@ import traceback
 from pathlib import Path
 
 from coach import (analyze, dmdrill, inputs, matchfetch, nadedrill, peekreplay, review, setups, spraydrill,
-                   strafedrill, timingsdrill, verdict, xhairreplay)
+                   strafedrill, throws, timingsdrill, utildrill, verdict, xhairreplay)
 from coach.inputrec import INPUTS
 from coach.paths import DEMOS, MATCHES, REPORTS, cs2_dir, steamid64
 
@@ -57,12 +57,14 @@ def _has_duels(report: Path) -> bool:
 
 
 def _current(report: Path) -> bool:
-    """Also the throws, round paths and kill guns the nade, timings and DM drills need."""
+    """Also the throws (with their enemies), round paths and kill guns the nade, utility, timings
+    and DM drills need."""
     try:
         m = json.loads(report.read_text())
     except (OSError, json.JSONDecodeError):
         return False
-    return _has_duels(report) and all(k in m for k in ("throws", "paths", "kill_weapons"))
+    return _has_duels(report) and all(k in m for k in ("throws", "paths", "kill_weapons")) \
+        and all("enemies" in t for t in throws.util(m["throws"]))  # coach.utildrill's bots
 
 
 def duplicates(demos: list[Path]) -> set[str]:
@@ -125,7 +127,8 @@ def main() -> None:
     # Spots for the server drills: from the duels with a trace, his throws, his rounds, his guns.
     for what, write in (("peek replays", peekreplay.write), ("xhair spots", xhairreplay.write),
                         ("strafe spots", strafedrill.write), ("spray spots", spraydrill.write),
-                        ("nade spots", nadedrill.write), ("timing routes", timingsdrill.write),
+                        ("nade spots", nadedrill.write), ("utility spots", utildrill.write),
+                        ("timing routes", timingsdrill.write),
                         ("dm guns", dmdrill.write)):
         if files := write():
             print(f"{what}:", ", ".join(f.name for f in files))

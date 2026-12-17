@@ -192,6 +192,12 @@ def analyze(demo: Path, player: str) -> dict:
     flagged = [flag(d, "untraded death next to team (nobody traded / bad spacing)") for d in untraded_with_team[:3]]
     flagged += [flag(d, "lost opening duel") for d in opening_losses[:2]]
 
+    found = throws.find(extra, fires, player)  # coach.nadedrill; with targets, coach.utildrill
+    if ut := throws.util(found):
+        pos = p.parse_ticks(throws.TICK_PROPS, ticks=sorted({throws.burst_tick(t) for t in ut}))
+        pos["steamid"] = pos["steamid"].map(_sid)
+        throws.targets(found, pos, blinds, hurts, player)
+
     k, dth = len(my_kills), len(my_deaths)
     duels = lost_duels(my_deaths, player)
     add_traces(p, duels, player, fires)  # the seconds before each one, to replay it
@@ -218,7 +224,7 @@ def analyze(demo: Path, player: str) -> dict:
         "lost_duels": duels,
         "kill_weapons": dict(Counter(str(w) for w in my_kills.weapon)),
         "first_shot_weapons": dict(Counter(first_shots.w)),
-        "throws": throws.find(extra, fires, player),                                  # coach.nadedrill
+        "throws": found,
         "paths": roundpaths.paths(p, player, extra.get("round_freeze_end"), rounds_end),  # coach.timingsdrill
     }
 

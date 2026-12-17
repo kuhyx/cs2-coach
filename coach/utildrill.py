@@ -1,0 +1,161 @@
+"""Utility drill on our own server: his match flashes, HEs and molotovs, against the enemies who stood there.
+
+coach.throws.targets keeps, for each flash, HE and molotov of his demos, the enemies alive
+near its burst (where they stood, which way they looked) and what it did ("match": enemy
+blind seconds or damage, "team": the same on his own team and himself). The throws group
+into spots like coach.nadedrill's lineups (same side and kind, bursts within LAND_R). Of a
+group, the throw with the most enemies near (then the best match result) gives the spot
+its bots and its target. A group with no enemy near is no spot: nothing to hit.
+
+The UtilityDrill plugin stands him where he threw, facing the burst, with that nade. Frozen
+T bots stand where the enemies stood, looking where they looked. He may move and throw
+from anywhere: the drill is what the nade does, not the lineup (that is the nades drill).
+The plugin sums what it did: the bots' blind seconds, or the damage on them (a molotov's
+over its whole burn); his own blindness or damage counts against it. A throw is useful at
+the spot's "need" or more (NEED). The first throw at a spot counts; F6 again, F7 next.
+Plugin rows in csgo/utilitydrill/results.jsonl:
+
+    {"t", "session", "map", "spot", "label", "nade", "first", "hit", "self", "value",
+     "need", "useful", "result": "useful|wasted", "how", "match", "secs"}
+    {"t", "session", "map", "event": "complete|timeup", "throws", "spots"}
+
+score(): useful_pct of the first throws.
+
+    python -m coach.utildrill          # write data/util/util_<map>.json
+"""
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+
+from coach import nadedrill, setups
+from coach.paths import ROOT
+from coach.peekreplay import keys_cfg, pretty
+from coach.throws import RANGE
+from coach.xhairreplay import TEST_MAP, median, test_spots
+
+OUT = ROOT / "data" / "util"
+CLIENT_CFG = "cs2coach_util"
+KINDS = ["flashbang", "hegrenade", "molotov"]
+NEED = {"flashbang": 2.0, "hegrenade": 25.0, "molotov": 20.0}   # blind seconds, damage: a useful throw
+UNIT = {"flashbang": "s blind", "hegrenade": "HP", "molotov": "HP"}
+
+
+def _best(g: list[dict]) -> dict:
+    return max(g, key=lambda t: (len(t.get("enemies") or []), (t.get("match") or {}).get("hit", 0)))
+
+
+def spot(mp: str, g: list[dict]) -> dict:
+    t = _best(g)
+    k = nadedrill.kind(t["nade"])
+    x, y, z, yaw, pitch = t["from"]
+    m = t.get("match") or {}
+    return {"map": mp, "nade": k, "weapon": nadedrill.weapon(k, t["side"]), "side": t["side"],
+            "label": f"{t['side']} {nadedrill.NAMES[k]} from {pretty(t.get('place'))}", "count": len(g),
+            "pos": [x, y, z], "ang": [pitch, yaw], "land": t["land"], "vel": t.get("vel") or [0.0, 0.0, 0.0],
+            "bots": t["enemies"], "match": m.get("hit", 0.0), "match_team": m.get("team", 0.0),
+            "need": NEED[k], "unit": UNIT[k], "round": t.get("round")}
+
+
+def spots(matches: list[dict]) -> dict[str, list[dict]]:
+    """map -> spots, the most repeated first (then flashes, HEs, molotovs)."""
+    by_map: dict[str, list[dict]] = {}
+    for m in matches:
+        if m.get("map"):
+            by_map.setdefault(m["map"], []).extend(
+                t for t in m.get("throws") or [] if t.get("nade") in RANGE and t.get("enemies"))
+    out = {}
+    for mp, ts in sorted(by_map.items()):
+        ss = sorted((spot(mp, g) for g in nadedrill.groups(ts)), key=lambda s: (-s["count"], KINDS.index(s["nade"])))
+        if ss:
+            out[mp] = ss
+    return out
+
+
+def spot_file(mp: str, folder: Path = OUT) -> Path:
+    return folder / f"util_{mp}.json"
+
+
+def write(matches: list[dict] | None = None, out: Path = OUT) -> list[Path]:
+    """data/util/util_<map>.json for every map with a throw that had enemies near."""
+    out.mkdir(parents=True, exist_ok=True)
+    written = []
+    for mp, ss in spots(setups.load_matches() if matches is None else matches).items():
+        f = spot_file(mp, out)
+        f.write_text(json.dumps(ss, separators=(",", ":")))
+        written.append(f)
+    (out / f"{CLIENT_CFG}.cfg").write_text(client_cfg())
+    return written
+
+
+def client_cfg() -> str:
+    return keys_cfg("utility", "utildrill", "util", "this spot again")
+
+
+def maps(candidates: list[str], folder: Path = OUT) -> list[str]:
+    """Those of `candidates` that have spots."""
+    return [m for m in candidates if spot_file(m, folder).exists()]
+
+
+def session(mp: str, folder: Path = OUT, laps: int = 1, per_side: int = 4, tries: int = 2) -> dict:
+    """The drill part of the plugin's session.json: the `per_side` most repeated spots of
+    each side; `tries` throws a spot (the first counts)."""
+    ss = json.loads(spot_file(mp, folder).read_text())
+    pick = [s for side in ("T", "CT") for s in [x for x in ss if x["side"] == side][:per_side]]
+    return {"laps": laps, "tries": tries, "spots": pick}
+
+
+def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0) -> dict:
+    """useful_pct of the first throws; the flashes' blind seconds and the damage."""
+    def inside(r: dict) -> bool:
+        return wins is None or any(a - slack <= r.get("t", 0) <= b + slack for a, b in wins)
+    reps = [r for r in rs if "useful" in r and inside(r)]
+    ends = [r for r in rs if r.get("event") in ("complete", "timeup")]
+    end = ends[-1] if ends else {}
+    first = [r for r in reps if r.get("first")]
+    good = sum(bool(r["useful"]) for r in first)
+
+    def of(k: str) -> float | None:
+        return median([r["value"] for r in first if r.get("nade") == k and isinstance(r.get("value"), (int, float))])
+    return {
+        "throws": len(reps), "tried": len(first), "useful": good,
+        "useful_pct": round(100 * good / len(first), 1) if first else None,
+        "flash_s": of("flashbang"), "he_dmg": of("hegrenade"), "molotov_dmg": of("molotov"),
+        "beat_match": sum(r.get("value", 0) > (r.get("match") or 0) for r in first),
+        "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
+    }
+
+
+# ---- the headless self-test (coach.serverdrills.SelfTest, tools/peekserver/e2e.py)
+
+def _replayable(s: dict) -> tuple:
+    """Spots the plugin's throw reproduces first: his match throw did something, it stood
+    still (coach.nadedrill._replayable), fewer bots (the test server's slots)."""
+    return (s["match"] <= 0, math.hypot(*(s.get("vel") or [0.0, 0.0])[:2]) > nadedrill.MOVING, len(s["bots"]))
+
+
+def test_stage(tmp: Path, n: int) -> dict:
+    """`n` spots of TEST_MAP (_replayable first) into tmp/util/; two tries a spot, one lap.
+    The plugin throws for the bot, every other first throw 20 degrees off. No HEs: one the
+    plugin spawns never bursts (UtilityDrill.Test.cs)."""
+    ss = sorted((s for s in test_spots(spot_file(TEST_MAP), spots) if s["nade"] != "hegrenade"), key=_replayable)[:n]
+    (tmp / "util").mkdir(exist_ok=True)
+    spot_file(TEST_MAP, tmp / "util").write_text(json.dumps(ss))
+    return {"folder": tmp / "util", "laps": 1, "tries": 2, "per_side": n}
+
+
+def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
+    throws = [r for r in reps if "useful" in r]
+    return [("a throw blinded or hurt a bot", any(r["hit"] > 0 for r in throws)),
+            ("every throw's burst was found", bool(throws) and all(r.get("how") != "timeout" for r in throws)),
+            ("the bots stood where the enemies did", bool(throws) and all(r.get("bots_placed") for r in throws))]
+
+
+def main() -> None:
+    for f in write():
+        print(f)
+
+
+if __name__ == "__main__":
+    main()

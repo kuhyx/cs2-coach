@@ -117,7 +117,7 @@ class FakeParser:
 
 
 class AnalyzeTest(unittest.TestCase):
-    def run_analyze(self, player: str) -> tuple[dict, mock.Mock, list]:
+    def run_analyze(self, player: str, found: list | None = None) -> tuple[dict, mock.Mock, list]:
         self.made: list[FakeParser] = []
         made = self.made
 
@@ -127,7 +127,8 @@ class AnalyzeTest(unittest.TestCase):
 
         with mock.patch.object(A, "DemoParser", side_effect=factory), \
                 mock.patch.object(A, "add_traces") as traces, \
-                mock.patch.object(A.throws, "find", return_value=[{"nade": "smokegrenade"}]) as self.find, \
+                mock.patch.object(A.throws, "find", return_value=found or [{"nade": "smokegrenade"}]) as self.find, \
+                mock.patch.object(A.throws, "targets") as self.targets, \
                 mock.patch.object(A.roundpaths, "paths", return_value=[{"round": 0}]) as self.paths:
             res = A.analyze(Path("/nowhere/match1.dem"), player)
         self.assertEqual(made[0].path, "/nowhere/match1.dem")
@@ -172,6 +173,18 @@ class AnalyzeTest(unittest.TestCase):
         parser, who, freeze, ends = self.paths.call_args.args
         self.assertEqual((parser, who, freeze, len(ends)), (self.made[0], ME, None, 10))
         json.dumps(r, default=str)  # what --save / ingest write
+
+    def test_utility_throws_get_their_targets(self) -> None:
+        flash = {"nade": "flashbang", "side": "CT", "tick": 1000, "air_s": 1.5, "land": [1.0, 2.0, 3.0]}
+        r, _, tick_calls = self.run_analyze(ME, [flash])
+        self.assertEqual(tick_calls[-1], (A.throws.TICK_PROPS, [1096]))
+        out, pos, blinds, hurts, who = self.targets.call_args.args
+        self.assertEqual((out, r["throws"], who), ([flash], [flash], ME))
+        self.assertEqual(set(pos.steamid), {ME, MATE, E1})   # steamids mapped like the events'
+        self.assertEqual((len(blinds), len(hurts)), (len(BLINDS), len(HURTS)))
+        self.targets.reset_mock()
+        self.run_analyze(ME)
+        self.targets.assert_not_called()   # a smoke only: no ticks to parse
 
     def test_other_player(self) -> None:
         r, _, _ = self.run_analyze(MATE)

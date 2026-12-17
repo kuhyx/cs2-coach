@@ -11,6 +11,11 @@ he threw, within MAX_FLIGHT ticks (first in, first out, each burst used once):
 
 `land` is None when no burst fits (a decoy in a demo with no decoy events, or the
 round ended first). coach.nadedrill groups these into lineup spots.
+
+targets() adds to each flash, HE and molotov with a burst what coach.utildrill needs:
+"enemies", the alive enemies within RANGE of the burst at its tick ([x, y, z, yaw],
+nearest first, at most BOTS), and "match", what the throw did: {"hit": enemy blind
+seconds or damage, "team": the same on his team and himself}.
 """
 from __future__ import annotations
 
@@ -23,6 +28,10 @@ BURST = {"smokegrenade": "smokegrenade_detonate", "flashbang": "flashbang_detona
          "incgrenade": "inferno_startburn", "decoy": "decoy_detonate"}
 EVENTS = sorted(set(BURST.values()))
 SIDES = {2: "T", 3: "CT"}
+RANGE = {"flashbang": 1500.0, "hegrenade": 500.0, "molotov": 400.0, "incgrenade": 400.0}
+BOTS = 3                      # the drill server's free slots: him, GOTV, three bots
+BURN_TICKS = 7 * TICKRATE     # a molotov burns about 7 s
+TICK_PROPS = ["X", "Y", "Z", "yaw", "team_num", "is_alive"]
 FIRE_PROPS = ["X", "Y", "Z", "yaw", "pitch", "velocity_X", "velocity_Y", "velocity_Z", "team_num",
               "last_place_name"]
 
@@ -77,3 +86,49 @@ def find(events: dict, fires, player: str) -> list[dict]:
             "land": land, "air_s": air,
         })
     return out
+
+
+def burst_tick(t: dict) -> int:
+    return int(t["tick"]) + round(float(t["air_s"]) * TICKRATE)
+
+
+def util(out: list[dict]) -> list[dict]:
+    """The throws targets() fills: a flash, HE or molotov with a burst and a side."""
+    return [t for t in out if t["nade"] in RANGE and t.get("land") and t.get("air_s") is not None and t.get("side")]
+
+
+def _hit(t: dict, blinds, hurts, player: str) -> dict:
+    bt, mine = burst_tick(t), 2 if t["side"] == "T" else 3
+    if t["nade"] == "flashbang":
+        df, col, ticks, kinds = blinds, "blind_duration", 4, None
+    else:
+        df, col = hurts, "dmg_health"
+        ticks, kinds = (4, {"hegrenade"}) if t["nade"] == "hegrenade" else (BURN_TICKS, {"inferno", "molotov", "incgrenade"})
+    hit = team = 0.0
+    if df is not None and len(df) and col in df.columns:
+        rows = df[(df.attacker_steamid == player) & (df.tick >= bt) & (df.tick <= bt + ticks)]
+        for r in rows.itertuples():
+            if kinds is not None and str(r.weapon) not in kinds:
+                continue
+            v = float(getattr(r, col) or 0)
+            if r.user_steamid == player or r.user_team_num == mine:
+                team += v
+            else:
+                hit += v
+    return {"hit": round(hit, 1), "team": round(team, 1)}
+
+
+def targets(out: list[dict], pos, blinds, hurts, player: str) -> None:
+    """In place (see the module doc). `pos`: parse_ticks(TICK_PROPS) at the burst ticks, steamids
+    mapped; `blinds`, `hurts`: the player_blind and player_hurt events (team_num, steamids mapped)."""
+    for t in util(out):
+        mine, bt = 2 if t["side"] == "T" else 3, burst_tick(t)
+        en = []
+        if pos is not None and len(pos):
+            snap = pos[(pos.tick == bt) & (pos.team_num != mine) & (pos.is_alive == True)]  # noqa: E712
+            for r in snap.itertuples():
+                p = [_num(r.X), _num(r.Y), _num(r.Z), _num(r.yaw)]
+                if None not in p and math.dist(p[:3], t["land"]) <= RANGE[t["nade"]]:
+                    en.append(p)
+        t["enemies"] = sorted(en, key=lambda p: math.dist(p[:3], t["land"]))[:BOTS]
+        t["match"] = _hit(t, blinds, hurts, player)

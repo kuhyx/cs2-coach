@@ -10,7 +10,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from coach import gui_data, launch, nadedrill, peekserver, serverdrills, spraydrill, strafedrill, timingsdrill, xhairreplay
+from coach import (gui_data, launch, nadedrill, peekserver, serverdrills, spraydrill, strafedrill, timingsdrill, utildrill,
+                   xhairreplay)
 from coach import practice as P
 from tests.test_xhairreplay import duel
 
@@ -42,7 +43,8 @@ class RegisteredTest(unittest.TestCase):
             self.assertEqual(xhairreplay.session("de_dust2", Path(tmp))["laps"], 0)
 
 
-NEW = {"nades": (nadedrill, "NadeDrill", "nade"), "timings": (timingsdrill, "TimingsDrill", "timing")}
+NEW = {"nades": (nadedrill, "NadeDrill", "nade"), "timings": (timingsdrill, "TimingsDrill", "timing"),
+       "util": (utildrill, "UtilityDrill", "util")}
 
 
 class NewDrillsTest(unittest.TestCase):

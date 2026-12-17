@@ -25,7 +25,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from coach import nadedrill, peekreplay, spraydrill, strafedrill, timingsdrill, xhairreplay
+from coach import nadedrill, peekreplay, spraydrill, strafedrill, timingsdrill, utildrill, xhairreplay
 
 
 @dataclass(frozen=True)
@@ -75,6 +75,11 @@ DRILLS: dict[str, ServerDrill] = {
         client_cfg=nadedrill.CLIENT_CFG,
         selftest=SelfTest(nadedrill.TEST_MAP, nadedrill.test_stage, nadedrill.test_checks,
                           ("spot", "label", "nade", "first", "result", "dist", "how", "event"))),
+    "util": ServerDrill(
+        "util", "UtilityDrill", utildrill.maps, utildrill.session, utildrill.score,
+        client_cfg=utildrill.CLIENT_CFG,
+        selftest=SelfTest(utildrill.TEST_MAP, utildrill.test_stage, utildrill.test_checks,
+                          ("spot", "label", "nade", "first", "result", "hit", "self", "match", "how", "event"))),
     "timings": ServerDrill(
         "timings", "TimingsDrill", timingsdrill.maps, timingsdrill.session, timingsdrill.score,
         client_cfg=timingsdrill.CLIENT_CFG,

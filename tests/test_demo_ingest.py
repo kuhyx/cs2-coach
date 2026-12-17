@@ -75,7 +75,9 @@ class ReportsTest(Tmp):
         self.assertFalse(I._current(f))  # missing
         full = {"lost_duels": [], "throws": [], "paths": [], "kill_weapons": {}}
         cases = [(full, True), ({"lost_duels": []}, False), (full | {"lost_duels": [{"me": {}}]}, False),
-                 ({k: v for k, v in full.items() if k != "paths"}, False)]
+                 ({k: v for k, v in full.items() if k != "paths"}, False),
+                 (full | {"throws": [{"nade": "flashbang", "side": "T", "land": [0, 0, 0], "air_s": 1.0}]}, False),
+                 (full | {"throws": [{"nade": "flashbang", "side": "T", "land": [0, 0, 0], "air_s": 1.0, "enemies": []}]}, True)]
         for report, want in cases:
             f.write_text(json.dumps(report))
             self.assertEqual(I._current(f), want, report)
@@ -127,6 +129,7 @@ class MainTest(Tmp):
                 mock.patch.object(I.spraydrill, "write", return_value=[]), \
                 mock.patch.object(I.nadedrill, "write", return_value=[Path("/x/nades_de_mirage.json")] if replays else []), \
                 mock.patch.object(I.timingsdrill, "write", return_value=[]), \
+                mock.patch.object(I.utildrill, "write", return_value=[]), \
                 mock.patch.object(I.dmdrill, "write", return_value=[Path("/x/dm.json")] if replays else []), \
                 mock.patch.object(I.inputs, "analyze_log", return_value={"moving_pct": 5.0}) as al, \
                 redirect_stdout(out), redirect_stderr(err):
