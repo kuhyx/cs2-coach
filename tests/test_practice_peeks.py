@@ -78,6 +78,22 @@ class ReplayPeeksTest(unittest.TestCase):
         self.assertFalse(serverdrills.played([{"result": "timeout"}, {"event": "complete"}], {"active_min": 5, "inputs": True}))
         self.assertFalse(serverdrills.played([{"result": "no_move"}, {"event": "afk"}], {"active_min": 5, "inputs": False}))
 
+    def test_timings_without_an_arrival_never_counts(self) -> None:
+        """Keys on the map for the whole time, every run a timeout: not verified, "no arrivals"."""
+        def ev(*results: str) -> dict:
+            rows = [{"t": 60 + i, "session": "s", "route": i, "ok": x == "on pace", "secs": 9.0, "result": x}
+                    for i, x in enumerate(results)] + [{"t": 99, "session": "s", "event": "complete"}]
+            (self.tmp / "srv" / "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+            e = {"active_min": 12, "need_min": 12.0, "inputs": True, "seen_map": True, "ok_time": True,
+                 "ok_shots": True, "verified": True}
+            serverdrills.evidence("timings", e, "s", [(0.0, 200.0)], "timings_recalled")
+            return e
+        e = ev("timeout", "timeout", "timeout")
+        self.assertEqual((e["verified"], e["ok_reps"], e["why"]), (False, False, "no arrivals"))
+        e = ev("timeout", "slow", "on pace")
+        self.assertEqual((e["verified"], e["ok_reps"], e["score"]), (True, True, 1))
+        self.assertNotIn("why", e)
+
     def test_server_that_never_comes_up_falls_back_to_the_console_cfg(self) -> None:
         self.ready = False
         a = P.start("peeks")

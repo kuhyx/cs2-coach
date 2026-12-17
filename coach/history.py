@@ -24,7 +24,8 @@ from coach.paths import ROOT
 
 HISTORY = ROOT / "data" / "history.jsonl"
 KEEP = ("elapsed_s", "on_map_min", "active_min", "need_min", "shots", "need_shots", "kills", "hs",
-        "seen_map", "ok_time", "ok_shots", "verified", "score", "log_lines", "rules", "wins", "idle_shots")
+        "seen_map", "ok_time", "ok_shots", "verified", "score", "log_lines", "rules", "wins", "idle_shots",
+        "ok_reps", "why")
 RESUME_MIN = 2  # a resumed session runs at least this many minutes
 log = logging.getLogger(__name__)
 

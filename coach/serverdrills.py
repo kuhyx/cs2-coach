@@ -47,6 +47,7 @@ class ServerDrill:
     score: Callable[..., dict]                # score(rows, wins=None) -> {<metric>, "complete", "ended", "ended_t", ...}
     client_cfg: str | None = None             # the client execs it before joining (the plugin's key binds)
     live_shots: bool = False                  # shots count only inside reps (rows' t - secs .. t)
+    gate: Callable[[dict], str | None] | None = None  # gate(score) -> why it can't count ("ok_reps")
     selftest: SelfTest | None = None
 
 
@@ -83,7 +84,7 @@ DRILLS: dict[str, ServerDrill] = {
                           ("spot", "label", "nade", "first", "result", "hit", "self", "match", "how", "event"))),
     "timings": ServerDrill(
         "timings", "TimingsDrill", timingsdrill.maps, timingsdrill.session, timingsdrill.score,
-        client_cfg=timingsdrill.CLIENT_CFG,
+        client_cfg=timingsdrill.CLIENT_CFG, gate=timingsdrill.gate,
         selftest=SelfTest(timingsdrill.TEST_MAP, timingsdrill.test_stage, timingsdrill.test_checks,
                           ("route", "label", "result", "secs", "par_s", "event"))),
     "flow": ServerDrill(
@@ -203,7 +204,8 @@ def evidence(drill: str, ev: dict, sid: str, wins: list[tuple[float, float]], me
     """coach.practice evidence for a server session, in place: score, lines, detail. A session
     the plugin calls complete meets the drill's own requirement, whatever the minutes, if he
     played it (played()). A live_shots drill counts only shots inside its reps (`clicks`: his
-    mouse on the map); the rest are "idle_shots" (pick 1797509004-2: 5 shots while loading)."""
+    mouse on the map); the rest are "idle_shots" (pick 1797509004-2: 5 shots while loading).
+    A drill's gate() can still fail it: "ok_reps" false, "why" (timings: "no arrivals")."""
     rs = rows(drill, sid)
     if DRILLS[drill].live_shots and clicks is not None:
         reps = rep_windows(drill, rs)
@@ -217,6 +219,11 @@ def evidence(drill: str, ev: dict, sid: str, wins: list[tuple[float, float]], me
     if g["complete"] and played(rs, ev):
         ev["ok_time"] = True
         ev["verified"] = ev["seen_map"] and ev["ok_shots"]
+    if gate := DRILLS[drill].gate:
+        why = gate(g)
+        ev["ok_reps"] = why is None
+        if why:
+            ev["why"], ev["verified"] = why, False
 
 
 def started(drill: str, sid: str, dest: Path | None = None) -> bool:

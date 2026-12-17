@@ -60,6 +60,17 @@ class NadeTest(unittest.TestCase):
                          (4, 2, 1, 50.0, 155.0, True))
         self.assertIsNone(nd.score([], wins=[(0, 1)])["landed_of_5"])
 
+    def test_gate_needs_an_arrival_per_3_routes(self) -> None:
+        """Review 1797511349: 18 timeouts counted as done. No arrival, or fewer than 1 per 3 routes: no."""
+        def rows(*results: str) -> list[dict]:
+            return [{"t": i, "route": i, "ok": x == "on pace", "secs": 9.0, "result": x} for i, x in enumerate(results)]
+        g = td.score(rows(*["timeout"] * 9, "no_move"))
+        self.assertEqual((g["arrivals"], g["need_arrivals"], td.gate(g)), (0, 3, "no arrivals"))
+        self.assertEqual(td.gate(td.score([])), "no arrivals")
+        self.assertEqual(td.gate(td.score(rows("slow", *["timeout"] * 5))), "1 arrivals, need 2 (1 per 3 routes)")
+        self.assertIsNone(td.gate(td.score(rows("slow", "on pace", *["timeout"] * 4))))
+        self.assertIsNone(td.gate(td.score(rows("timeout", "slow"))))
+
     def test_selftest(self) -> None:
         run = {**throw(land=(900.0, 0.0, 0.0)), "vel": [200.0, 0.0, 0.0]}
         with tempfile.TemporaryDirectory() as tmp, \

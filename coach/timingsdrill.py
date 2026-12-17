@@ -29,6 +29,10 @@ no run, it starts over. Two in a row end the session: "afk" (review 1797511349).
 how far from the spawn he was 0.5 s in: anything but WALK there is a freeze that never came off.
 
 score() gives timings_recalled: the routes he ran on pace (at most par_s + tol_s).
+gate(): a session counts only with an arrival (on pace or slow) per PER_ARRIVAL routes he ran;
+all timeouts is "no arrivals" (review 1797511349: 18 timeouts, he never moved, yet verified).
+No on-map minutes gate on top: one lap is shorter than the drill's minutes (kuhy's ~100 %
+session, 5 min on the map, counted; kuhy, 2026-12-17: "Finished ~100% success").
 That measures routes on pace more than recall. True recall (he calls the time in chat
 before the run, scored on |call - run| <= 1 s) would need a new metric.
 
@@ -52,6 +56,8 @@ RUN_SPEED = 250.0          # units/s: running with the knife or a pistol
 RADIUS = 200.0
 MIN_LEN = 500              # units (2 s running): a place this near his spawn is no route
 COUNTDOWN = 3
+PER_ARRIVAL = 3            # routes he ran per arrival a session needs (gate())
+ARRIVED = ("on pace", "slow")
 
 
 def walk(trail: list[list[float]], t_end: float, target: list[float], par: float) -> list[list[float]]:
@@ -150,13 +156,25 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
             k = r.get("label") or str(r.get("route"))
             best[k] = min(best.get(k, r["secs"]), r["secs"])
     ok = [r for r in runs if r["ok"]]
+    ran = {r.get("route") for r in runs}
     return {
         "runs": len(runs), "on_pace": len(ok), "no_move": len(still),
+        "arrivals": sum(r.get("result") in ARRIVED for r in runs), "need_arrivals": max(1, math.ceil(len(ran) / PER_ARRIVAL)),
         "on_pace_pct": round(100 * len(ok) / len(runs), 1) if runs else None,
         "timings_recalled": len({r.get("route") for r in ok}) if runs or end else None,
         "best": best,
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
     }
+
+
+def gate(g: dict) -> str | None:
+    """Why a session can't count (score()'s `g`), None if it can: no arrival at all, or fewer
+    than one per PER_ARRIVAL routes he ran."""
+    if not g["arrivals"]:
+        return "no arrivals"
+    if g["arrivals"] < g["need_arrivals"]:
+        return f"{g['arrivals']} arrivals, need {g['need_arrivals']} (1 per {PER_ARRIVAL} routes)"
+    return None
 
 
 # ---- the headless self-test (coach.serverdrills.SelfTest, tools/peekserver/e2e.py)
