@@ -142,6 +142,16 @@ class KillsAndScoreTest(unittest.TestCase):
         with mock.patch.object(SM, "analyze_log_window", return_value=None):
             self.assertIsNone(SM.score(d, [], [], 0, 0))
 
+    def test_input_counter_pct_needs_few_releases(self) -> None:
+        d = {"score": "input", "metric": "counter_pct", "min_first_shots": 2}
+        r = {"first_shots": 9, "counter_pct": 70.0, "moving_pct": 5.0, "release_pct": 25.0}
+        with mock.patch.object(SM, "analyze_log_window", return_value=r) as an:
+            self.assertEqual(SM.score(d, [Path("x")], [(0, 1)], 0, 0), SM.COUNTER_CAP)
+        self.assertEqual(an.call_args.kwargs, {"slide_ms": SM.SLIDE_MS})
+        self.assertEqual(SM.counter_gate(70.0, 5.0, 20.0), 70.0)
+        self.assertEqual(SM.counter_gate(70.0, None, 21.0), SM.COUNTER_CAP)
+        self.assertEqual(SM.counter_gate(70.0, 11.0), SM.COUNTER_CAP)
+
     def test_self_rated_has_no_measured_score(self) -> None:
         self.assertIsNone(SM.score({}, [], [], 600, 10))
 

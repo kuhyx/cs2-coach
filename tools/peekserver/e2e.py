@@ -48,7 +48,8 @@ REPO = Path(__file__).resolve().parents[2]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from coach import cs2ctl, gui_data, history, ledger, peekserver, recording, serverdrills, sessionreview, testserver, today
+from coach import (cs2ctl, gui_data, history, leadin, ledger, peekserver, recording, serverdrills, sessionreview,
+                   testserver, today)
 from coach import practice as P
 
 DRILL = "peeks"
@@ -92,6 +93,7 @@ def sandbox(stack: ExitStack, tmp: Path, opts: dict, minutes: float, drill: str 
         (P, "_input_logs", lambda since: [tmp / "inputs.csv.gz"]), (P, "input_events", clicks),
         (cs2ctl, "set_session_cfg", lambda name: None), (cs2ctl, "cs2_running", lambda: True),
         (today, "minutes_for", lambda drill, day=None: minutes), (serverdrills, "write_session", write),
+        (leadin, "_played", lambda drill, day: True),  # the drill under test, not its lead-in (flow)
         # his session history, Claude's reviews, the screen video and his drill demos stay his
         (history, "HISTORY", tmp / "history.jsonl"), (sessionreview, "queue", lambda rec: False),
         (recording, "start", lambda: None), (recording, "stop", lambda: None),

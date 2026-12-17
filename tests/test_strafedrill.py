@@ -116,5 +116,13 @@ class ScoreTest(unittest.TestCase):
         self.assertEqual((g["moving_pct"], g["counter_pct"], g["prefires"]), (20.0, sd.COUNTER_CAP, 2))
         self.assertIsNone(sd.score([rep()] * 10)["counter_pct"])  # rows from before the stop was named
 
+    def test_releases_over_a_fifth_hold_counter_pct_under_the_gate(self) -> None:
+        c, rel = {"stop": "counter"}, {"stop": "release"}
+        rs = [rep() | c for _ in range(7)] + [rep() | rel] * 2 + [rep(moving=True) | rel]
+        g = sd.score(rs)  # the moving release (a later shot moved) is a moving shot, not a release
+        self.assertEqual((g["release"], g["release_pct"], g["counter_pct"]), (2, 20.0, 70.0))
+        g = sd.score(rs + [rep() | rel])
+        self.assertEqual((g["release_pct"], g["counter_pct"], sd.RELEASE_MAX), (27.3, sd.COUNTER_CAP, 20.0))
+
 if __name__ == "__main__":
     unittest.main()

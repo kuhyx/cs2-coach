@@ -24,7 +24,10 @@ timeout_unseen (the bot never saw him), timeout_alive (it did; nobody died).
 score() gives counter_pct (the drill metric, kuhy's pick 1797508443-0): of the reps with a
 first shot or parked, the share whose first shot was a counter-strafe (above the gun's
 limit in the 150 ms before it, under it at the shot). The gate also needs moving_pct
-<= MOVING_MAX: past that, counter_pct counts at most COUNTER_CAP (session_math.counter_gate).
+<= MOVING_MAX and release_pct <= RELEASE_MAX (a stop by letting go of the key: under the limit
+at the shot, but the slow stop that slides into a moving shot under pressure; one fired while
+still sliding is already a moving shot, the plugin reads his speed); past either, counter_pct
+counts at most COUNTER_CAP (session_math.counter_gate).
 
     python -m coach.strafedrill          # write data/strafe/strafe_<map>.json
 """
@@ -38,7 +41,7 @@ from pathlib import Path
 from coach import setups
 from coach.analyze import MAX_SPEED, MOVING_FRACTION
 from coach.paths import ROOT
-from coach.session_math import COUNTER_CAP, MOVING_MAX, counter_gate
+from coach.session_math import COUNTER_CAP, MOVING_MAX, RELEASE_MAX, counter_gate
 from coach.peekreplay import RIFLES, _side, keys_cfg, pretty, reaction
 from coach.xhairreplay import TEST_MAP, _at, aim, median, test_spots
 
@@ -134,13 +137,16 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     pct = round(100 * moving / len(shot), 1) if shot else None
     judged = [r for r in reps if "stop" in r and (r.get("moving") is not None or r["result"] == "parked")]
     counter = sum(r["stop"] == "counter" and r.get("moving") is False for r in judged)
-    cpct = counter_gate(round(100 * counter / len(judged), 1) if judged else None, pct)
+    release = sum(r["stop"] == "release" and r.get("moving") is False for r in judged)
+    rpct = round(100 * release / len(judged), 1) if judged else None
+    cpct = counter_gate(round(100 * counter / len(judged), 1) if judged else None, pct, rpct)
     enough = len(shot) >= MIN_REPS or bool(end)
     return {
         "reps": len(reps), "won": won, "won_pct": round(100 * won / len(reps), 1) if reps else None,
         "shots": len(shot), "moving": moving,
         "moving_pct": pct if enough else None,
         "counter": counter, "counter_pct": cpct if enough else None,
+        "release": release, "release_pct": rpct if enough else None,
         "stops": dict(Counter(r["stop"] for r in judged if r["stop"])),
         "parked": sum(r["result"] == "parked" for r in reps),
         "prefires": sum(bool(r.get("prefire")) for r in reps),

@@ -95,7 +95,7 @@ public sealed partial class StrafeDrill
         });
         var bad = result is "lost" or "moving" or "parked" || result.StartsWith("timeout");
         _tally.Record(new Outcome(moving, _stop == "counter" && moving == false, result == "parked", won, bad,
-            won && _head == true && react < CleanS, bad && s.ClosePistol));
+            won && _head == true && react < CleanS, bad && s.ClosePistol, _stop == "release" && moving == false));
         _d.Trace($"rep end: {result}, speed {_speed}, stop {_stop}, dmg {_dmgDealt}/{_dmgTaken}");
         _d.Flash(Title(result) + " · " + Shot(moving), PauseS);
         Server.ExecuteCommand("bot_stop 1");

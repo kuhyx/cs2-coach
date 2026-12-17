@@ -36,17 +36,19 @@ public sealed class Session : DrillSession
 }
 
 /// <summary>How a rep went, for the tally. Bad: a timeout, loss, moving or parked rep.
-/// Clean: a head win under 0.5 s. Again: the same spot once more (a close pistol fail).</summary>
-public readonly record struct Outcome(bool? Moving, bool Counter, bool Parked, bool Won, bool Bad, bool Clean, bool Again);
+/// Clean: a head win under 0.5 s. Again: the same spot once more (a close pistol fail).
+/// Release: stopped by letting go of the key, not moving at the shot (the gate: at most 20 %).</summary>
+public readonly record struct Outcome(bool? Moving, bool Counter, bool Parked, bool Won, bool Bad, bool Clean, bool Again,
+    bool Release = false);
 
-/// <summary>Reps, moving and counter-strafed first shots; which spot comes next, by weight;
+/// <summary>Reps, moving, counter-strafed and released first shots; which spot comes next, by weight;
 /// how hard the bot is this lap.</summary>
 public sealed class Tally
 {
     const float ReactFloor = 0.18f, Harder = 0.8f;
     readonly int _spots;
     readonly Random _rng;
-    int _shots, _moving, _counter, _lapReps, _lapWins;
+    int _shots, _moving, _counter, _release, _lapReps, _lapWins;
     bool _again;
     List<int[]> _recent = new();  // the last two laps: [spot, bad, clean]
     public int Current { get; private set; }
@@ -78,6 +80,7 @@ public sealed class Tally
             _shots++;
             if (o.Moving == true) _moving++;
             if (o.Counter) _counter++;
+            if (o.Release) _release++;
         }
         _recent.Add(new[] { Current, o.Bad ? 1 : 0, o.Clean ? 1 : 0 });
         if (_recent.Count > 2 * _spots) _recent.RemoveAt(0);
@@ -120,12 +123,13 @@ public sealed class Tally
 
     /// <summary>Kept across a hot reload (DrillCore Keep.cs).</summary>
     public sealed record Saved(int Shots, int Moving, int Current, int Reps, int Counter = 0, float ReactScale = 1f,
-        int LapReps = 0, int LapWins = 0, bool Again = false, List<int[]>? Recent = null);
-    public Saved Save() => new(_shots, _moving, Current, Reps, _counter, ReactScale, _lapReps, _lapWins, _again, _recent);
+        int LapReps = 0, int LapWins = 0, bool Again = false, List<int[]>? Recent = null, int Release = 0);
+    public Saved Save() => new(_shots, _moving, Current, Reps, _counter, ReactScale, _lapReps, _lapWins, _again, _recent, _release);
     public void Load(Saved k)
     {
         (_shots, _moving, Current, Reps) = (k.Shots, k.Moving, Math.Clamp(k.Current, 0, _spots - 1), k.Reps);
         (_counter, ReactScale, _lapReps, _lapWins, _again) = (k.Counter, k.ReactScale, k.LapReps, k.LapWins, k.Again);
+        _release = k.Release;
         _recent = (k.Recent ?? new()).Where(r => r is { Length: 3 } && r[0] < _spots).ToList();
     }
 
@@ -136,7 +140,7 @@ public sealed class Tally
         (ReactScale < 1f ? $" · bot reacts in {React(s):0.00}s" : "");
 
     public string Footer(double secondsLeft) =>
-        $"counter-strafed {Pct(_counter)} · moving {Pct(_moving)} of {_shots} · {DrillKit.Clock(secondsLeft)} left";
+        $"counter-strafed {Pct(_counter)} · moving {Pct(_moving)} · released {Pct(_release)} of {_shots} · {DrillKit.Clock(secondsLeft)} left";
 
     string Pct(int n) => _shots > 0 ? $"{100 * n / _shots}%" : "-";
 }

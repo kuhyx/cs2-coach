@@ -12,7 +12,7 @@
 // a prefire under 0.12 s or a trade is no win, the bot gets faster while you win.
 //
 // One JSON line per rep in csgo/strafedrill/results.jsonl; coach.strafedrill scores it
-// (moving first shots %). F6 (css_strafe_again) restarts the rep, F7 (css_strafe_next) skips.
+// (counter-strafed first shots %; the footer also shows moving and released). F6 (css_strafe_again) restarts the rep, F7 (css_strafe_next) skips.
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Timers;

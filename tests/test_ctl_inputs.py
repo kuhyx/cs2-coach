@@ -38,6 +38,15 @@ class AnalyzeLogTest(unittest.TestCase):
         self.assertEqual((r["first_shots"], r["still_pct"], r["counter_of_moving_stops_pct"]), (4, 25.0, 33.3))
         self.assertEqual(r["median_stop_to_shot_ms"], 70)  # release: 100 ms; counter: 40 ms after d up
 
+    def test_a_release_still_sliding_is_moving(self) -> None:
+        lines = CLASSES + ["6000,k+,d,,", "6400,k-,d,,", "6700,b+,1,,"]  # released 300 ms before: stopped
+        r = IN.analyze_log(log(lines), slide_ms=IN.SLIDE_MS)  # the 100 ms release at 3100 still slid
+        self.assertEqual(r["counts"], {"still": 1, "moving": 2, "counter": 1, "release": 1})
+        self.assertEqual(r["median_stop_to_shot_ms"], 100)
+        w = IN.analyze_log_window([log(lines)], [(1000, 1010)], slide_ms=IN.SLIDE_MS)
+        self.assertEqual((w["moving_pct"], w["release_pct"]), (40.0, 20.0))
+        self.assertEqual(IN.analyze_log(log(lines))["counts"]["release"], 2)  # DM and the review: unchanged
+
     def test_only_shots_inside_the_windows(self) -> None:
         p = log(CLASSES)
         r = IN.analyze_log(p, [(1000.5, 2.5e3)])  # unix 1000.5 .. ; shots at 1001, 1002.1, 1003.1, 1004.4

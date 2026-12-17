@@ -5,6 +5,8 @@ For every *first* shot (mouse1 with no mouse1 in the previous 500 ms) it classif
   moving   - a movement key still held at the shot (inaccurate shot)
   counter  - strafe key released and the opposite key tapped right before the shot (correct)
   release  - key released without a counter-tap (slower stop; sliding)
+With `slide_ms` (the strafe drill's console score) a release shot sooner than that after the
+release counts as moving: friction alone has not yet slowed him to accurate speed (SLIDE_MS).
 Usage: python -m coach.inputs [LOG.csv.gz ...]   (default: newest log)
 """
 from __future__ import annotations
@@ -20,10 +22,12 @@ from coach.inputrec import INPUTS
 
 MOVE = {"w": "s", "s": "w", "a": "d", "d": "a"}
 FIRST_GAP, RECENT, COUNTER_WIN = 500, 300, 120
+SLIDE_MS = 200  # full speed to 34 % (coach.analyze's accurate speed) by friction alone:
+#                ln(1 / 0.34) / sv_friction 5.2 = 0.21 s, the same for every gun
 
 
 def analyze_log(path: Path, windows: list[tuple[float, float]] | None = None,
-                shots: list[tuple[float, str]] | None = None) -> dict:
+                shots: list[tuple[float, str]] | None = None, slide_ms: int | None = None) -> dict:
     """Classify first shots. With `windows` (unix time spans), only shots inside them count,
     and a `shots` list gets each one's (unix time, class); a log still being written is
     read up to its last flushed block."""
@@ -80,8 +84,9 @@ def analyze_log(path: Path, windows: list[tuple[float, float]] | None = None,
                 k = MOVE[pairs[0]]  # the counter key; its release = moment of stop
                 stop_to_shot.append(t - last_release.get(k, last_release[pairs[0]]))
             else:
-                hit("release")
-                stop_to_shot.append(t - max(last_release[k] for k in recent))
+                dt = t - max(last_release[k] for k in recent)
+                hit("moving" if slide_ms is not None and dt < slide_ms else "release")
+                stop_to_shot.append(dt)
     n = sum(counts.values())
     pct = {k: round(100 * v / n, 1) if n else None for k, v in counts.items()}
     return {
@@ -121,14 +126,14 @@ def input_events(paths: list[Path], lo: float, hi: float):
 
 
 def analyze_log_window(logs: list[Path], wins: list[tuple[float, float]],
-                       shots: list[tuple[float, str]] | None = None) -> dict | None:
+                       shots: list[tuple[float, str]] | None = None, slide_ms: int | None = None) -> dict | None:
     """Counter-strafe stats for first shots inside the drill windows only; a `shots` list gets
-    each one's (unix time, class), in time order."""
+    each one's (unix time, class), in time order. `slide_ms`: as in analyze_log."""
     if not logs or not wins:
         return None
     counts = {"still": 0, "moving": 0, "counter": 0, "release": 0}
     for p in logs:
-        for k, v in analyze_log(p, wins, shots)["counts"].items():
+        for k, v in analyze_log(p, wins, shots, slide_ms)["counts"].items():
             counts[k] += v
     if shots:
         shots.sort()

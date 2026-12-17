@@ -50,9 +50,10 @@ def reps(rows: list[dict]) -> dict:
         known = [r[key] for r in rs if isinstance(r.get(key), bool)]
         if known:
             out[f"{key}_pct"] = round(100 * sum(known) / len(known), 1)
-    stops = [r["stop"] == "counter" for r in rs if r.get("stop")]  # the strafe drill since 2026-12-17
+    stops = [r["stop"] for r in rs if r.get("stop")]  # the strafe drill since 2026-12-17
     if stops:
-        out["counter_pct"] = round(100 * sum(stops) / len(stops), 1)
+        out["counter_pct"] = round(100 * stops.count("counter") / len(stops), 1)
+        out["release_pct"] = round(100 * stops.count("release") / len(stops), 1)
     by: dict[str, list[bool]] = {}
     for r in rs:
         if r.get("label"):
@@ -128,7 +129,7 @@ def drill(d: dict, h: list[dict], values: list[float]) -> tuple[list[str], list[
     r = reps([row for x in h[-5:] for row in x.get("rows") or []])
     if r["n"]:
         line = f"last {r['n']} reps: " + ", ".join(f"{n} {k}" for k, n in sorted(r["results"].items(), key=lambda x: -x[1]))
-        line += "".join(f"; {k.removesuffix('_pct')} {r[k]}%" for k in ("moving_pct", "counter_pct", "head_pct") if k in r)
+        line += "".join(f"; {k.removesuffix('_pct')} {r[k]}%" for k in ("moving_pct", "counter_pct", "release_pct", "head_pct") if k in r)
         facts.append(line)
         if "worst" in r:
             w = r["worst"]

@@ -6,17 +6,21 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from coach.inputs import analyze_log_window
+from coach.inputs import SLIDE_MS, analyze_log_window
 
 SAMPLE_GAP = 30.0        # seconds; longer silence between GSI posts breaks "on map" time
 MOVING_MAX = 10.0        # the strafe gate's second rule: moving first shots % (pick 1797508443-0)
-COUNTER_CAP = 59.0       # counter_pct while more than MOVING_MAX % moved: under the gate (60)
+RELEASE_MAX = 20.0       # its third rule: released (slow, sliding) stops % (review 1797514568-4)
+COUNTER_CAP = 59.0       # counter_pct while more moved or released than that: under the gate (60)
 
 
-def counter_gate(counter_pct: float | None, moving_pct: float | None) -> float | None:
+def counter_gate(counter_pct: float | None, moving_pct: float | None,
+                 release_pct: float | None = None) -> float | None:
     """The strafe drill's metric: counter-strafed first shots %, held under the gate while
-    more than MOVING_MAX % of first shots moved (the gate needs both)."""
-    if counter_pct is None or moving_pct is None or moving_pct <= MOVING_MAX:
+    more than MOVING_MAX % of first shots moved or more than RELEASE_MAX % were released
+    stops (the gate needs all three)."""
+    if counter_pct is None or ((moving_pct is None or moving_pct <= MOVING_MAX)
+                               and (release_pct is None or release_pct <= RELEASE_MAX)):
         return counter_pct
     return min(counter_pct, COUNTER_CAP)
 
@@ -85,11 +89,11 @@ def score(d: dict, logs: list[Path], wins: list[tuple[float, float]], on_map_s: 
     if kind == "kills_10min":
         return round(kills * 600 / on_map_s, 1) if on_map_s >= 60 else None
     if kind == "input":
-        r = analyze_log_window(logs, wins)
+        r = analyze_log_window(logs, wins, slide_ms=SLIDE_MS)  # a release still sliding is moving
         if not r or r.get("first_shots", 0) < d.get("min_first_shots", 30):
             return None
         v = r.get(d["metric"])
-        return counter_gate(v, r.get("moving_pct")) if d["metric"] == "counter_pct" else v
+        return counter_gate(v, r.get("moving_pct"), r.get("release_pct")) if d["metric"] == "counter_pct" else v
     return None
 
 
