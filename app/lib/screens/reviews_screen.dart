@@ -164,7 +164,10 @@ class _ReviewScreenState extends State<ReviewScreen>
                   ],
                 ),
               ),
+        // Rebuilt on turning: its pages kept the sideways width and the
+        // swipe to Analysis landed on Changes.
         body: TabBarView(
+          key: ValueKey(full),
           controller: _tabs,
           physics: const NeverScrollableScrollPhysics(),
           children: [
