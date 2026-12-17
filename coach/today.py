@@ -54,14 +54,16 @@ def day_minutes(plan: dict, day: date) -> int | None:
     return m[day.weekday()] if len(m) == 7 else None
 
 
-def items(plan: dict, sessions: list[dict], day: date) -> list[dict]:
+def items(plan: dict, sessions: list[dict], day: date, owed: dict[str, int] | None = None) -> list[dict]:
     """Exactly one drill: the drills whose gate is still open take turns by day.
 
     Never "off" (kept for history) or "warmup" (a 5-minute lead-in, not a day's drill).
     All gates passed: every drill takes turns, as maintenance. `done`: a verified session of
     a drill (not a warm-up) is logged for `day` (its "for" day, else the day it was played):
     one drill is the day's work, so a day played on the old lists, or before a gate moved
-    the turns, stays done.
+    the turns, stays done. And the lock wants nothing more for it (`owed`, day -> minutes,
+    from coach.lockdays): a short session played ahead for Saturday is not Saturday done
+    while the lock still asks its 130 minutes. A day `owed` doesn't list counts as paid.
     """
     pool = [d for d in plan["drills"] if not d.get("off") and not d.get("warmup")]
     need = plan.get("pass_streak", 3)
@@ -74,20 +76,24 @@ def items(plan: dict, sessions: list[dict], day: date) -> list[dict]:
     lap = days // n if n % 7 == 0 else 0
     d = turns[(days + lap) % n]
     days_work = {x["id"] for x in plan["drills"] if not x.get("warmup")}  # any drill but a warm-up
+    left = (owed or {}).get(day.isoformat(), 0)
     return [{
         "drill": d["id"], "name": d["name"], "icon": d.get("icon", ""),
         "minutes": day_minutes(plan, day) or d["minutes"],
         "focus": not passed[d["id"]], "maintenance": passed[d["id"]],
-        "done": any(s.get("drill") in days_work and (s.get("for") or s.get("date")) == day.isoformat()
-                    and s.get("verified") for s in sessions),
+        "done": left == 0 and any(s.get("drill") in days_work and (s.get("for") or s.get("date"))
+                                  == day.isoformat() and s.get("verified") for s in sessions),
+        "owed": left,
     }]
 
 
 def today(day: date | None = None) -> dict:
+    from coach import lockdays
     from coach.gui_data import load_tracker, plan
     day = day or date.today()
     p = plan()
-    return {"day": day.isoformat(), "week": week(p, day), "items": items(p, load_tracker()["sessions"], day)}
+    return {"day": day.isoformat(), "week": week(p, day),
+            "items": items(p, load_tracker()["sessions"], day, lockdays.owed())}
 
 
 def minutes_for(drill_id: str, day: date | None = None) -> int | None:

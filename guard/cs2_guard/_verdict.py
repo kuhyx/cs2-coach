@@ -10,7 +10,7 @@ day LOCKED (fail closed): deleting the ledger must not open the PC.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 import logging
 from pathlib import Path
 from typing import Final
@@ -46,6 +46,11 @@ class Verdict:
 
 def local_today() -> datetime:
     return datetime.now().astimezone()
+
+
+def ahead(day: date, days: int = 7) -> list[_bank.Day]:
+    """``day`` and the days after: what each asks and still owes. A bad ledger raises."""
+    return _bank.ahead(day, _ledger.minutes_by_day(LEDGER, KEY_FILE), days)
 
 
 def decide(now: datetime | None = None, *, honor_hold: bool = True) -> Verdict:

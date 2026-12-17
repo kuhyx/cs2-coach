@@ -4,7 +4,7 @@ ran, so each commit and push (the hooks run the suite) killed it ("app id invali
 Nor can one write to his session history (coach.history.HISTORY) or his reports (coach.review),
 read his Steam token or reach Steam (coach.matchfetch: no token, so nothing to fetch), or click
 his CS2's menu (coach.dmqueue: a DM start would queue him), nor post a task to his
-todoImplementer board (coach.ideas)."""
+todoImplementer board (coach.ideas), nor ask his real lock what it is owed (coach.lockdays)."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -17,6 +17,7 @@ from coach import (
     dmqueue,
     history,
     ideas,
+    lockdays,
     matchfetch,
     peekserver,
     recording,
@@ -50,4 +51,6 @@ def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(matchfetch, k, tmp_path / "mf" / k.lower())
     monkeypatch.setattr(steamlogin, "_LOGIN", {"state": "idle"})
     monkeypatch.setattr(steamlogin, "_RUN", {"n": 0})
+    monkeypatch.setattr(lockdays, "GUARD", [str(tmp_path / "no-guard")])  # the lock can't say
+    monkeypatch.setattr(lockdays, "_CACHE", {})
     monkeypatch.setattr(launch, "map_weights", lambda: {})  # not his matches (tests/test_map_pick.py)

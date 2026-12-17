@@ -87,6 +87,28 @@ void main() {
     ]);
   });
 
+  testWidgets('a day the lock still wants minutes for is not done', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1000, 3000);
+    addTearDown(tester.view.reset);
+    final json = stateJson()
+      ..['lock'] = [
+        {'day': '2026-12-16', 'owed': 15},
+        {'day': '2026-12-17', 'owed': 130},
+        {'day': 7, 'owed': 1},
+      ];
+    final coach = FakeCoach(state: json);
+    await pumpScreen(tester, coach, TodayScreen.new);
+    expect(find.textContaining('Lock: 15′ more today'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('ahead')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byTooltip('Play it now for Thu 17 Dec: the lock still wants 130′'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('the next days play ahead, done on their day', (tester) async {
     tester.view.physicalSize = const Size(1000, 3000);
     addTearDown(tester.view.reset);

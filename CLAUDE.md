@@ -38,6 +38,10 @@
   longest, Mon/Fri shorter, Tue-Thu the shortest (the lock's quota tiers).
 - A day is done once a verified session of any drill (not a warm-up) was for it: days played
   on the old lists, or before a passed gate moved the turns, stay done.
+- ...and only once the lock owes nothing for it (kuhy, 2026-12-17: "did I already invest enough
+  time to justify no drills on ... friday?"). The coach asks the lock itself (`cs2-guard owed`,
+  `coach/lockdays.py`: quota, own minutes, bank run on past today), never a copy of its rules;
+  the app gets it as state "lock". 5 minutes played ahead for Saturday don't make Saturday done.
 
 ## Session reviews (kuhy, 2026-12-15)
 

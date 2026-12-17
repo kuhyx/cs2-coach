@@ -1,10 +1,11 @@
 # Copyright (c) 2026 Krzysztof Rudnicki. MIT License.
-"""Command line: ``lock`` (the gate) and ``status`` (the verdict, read-only)."""
+"""Command line: ``lock`` (the gate), ``status`` (the verdict) and ``owed`` (the days ahead)."""
 
 from __future__ import annotations
 
 import argparse
-from datetime import datetime
+from datetime import date, datetime
+import json
 import logging
 import sys
 from typing import TYPE_CHECKING
@@ -12,7 +13,7 @@ from typing import TYPE_CHECKING
 from kuhy_credit import credit_line
 
 from cs2_guard._gate import run_gate
-from cs2_guard._verdict import decide
+from cs2_guard._verdict import ahead, decide
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -33,6 +34,17 @@ def _cmd_status(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_owed(args: argparse.Namespace) -> int:
+    """JSON: what today and the days after still owe, for the coach's "done" (one line)."""
+    try:
+        days = ahead(args.day or date.today(), args.days)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        sys.stderr.write(f"cannot read the CS2 ledger: {exc}\n")
+        return 1
+    sys.stdout.write(json.dumps(days) + "\n")
+    return 0
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="cs2-guard", epilog=credit_line())
     subs = parser.add_subparsers(dest="command", required=True)
@@ -43,6 +55,10 @@ def _parser() -> argparse.ArgumentParser:
     status.add_argument("--at", type=datetime.fromisoformat, default=None,
                         help="judge this moment instead of now (YYYY-MM-DDTHH:MM)")
     status.set_defaults(func=_cmd_status)
+    owed = subs.add_parser("owed", help="JSON: each day's quota, minutes, bank and what it still owes")
+    owed.add_argument("--day", type=date.fromisoformat, default=None, help="the first day (today)")
+    owed.add_argument("--days", type=int, default=7)
+    owed.set_defaults(func=_cmd_owed)
     return parser
 
 

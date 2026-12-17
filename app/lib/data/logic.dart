@@ -157,6 +157,7 @@ class TodayItem {
     required this.focus,
     required this.maintenance,
     required this.done,
+    this.owed = 0,
   });
 
   /// The drill.
@@ -171,8 +172,11 @@ class TodayItem {
   /// Minutes today.
   final int minutes;
 
-  /// Logged today.
+  /// Played for this day, and the lock wants nothing more for it.
   final bool done;
+
+  /// Minutes the lock still wants for this day.
+  final int owed;
 }
 
 /// Exactly one drill a day (kuhy, 2026-12-17: "too much context switching"):
@@ -182,7 +186,15 @@ class TodayItem {
 /// minutes are [Plan.dayMinutes] for its weekday. It is done once a session of
 /// any drill but a warm-up was for that plan day (played ahead, or on the day):
 /// one drill is the day's work, so a day played on the old lists stays done.
-List<TodayItem> todayPlan(Plan plan, List<Session> sessions, String today) {
+/// And the lock wants nothing more for it ([owed], from the coach's "lock"):
+/// 5 minutes played ahead for Saturday aren't Saturday done while the lock
+/// still asks its 130 (kuhy, 2026-12-17).
+List<TodayItem> todayPlan(
+  Plan plan,
+  List<Session> sessions,
+  String today, {
+  Map<String, int> owed = const {},
+}) {
   final pool = [
     for (final d in plan.drills)
       if (!d.off && !d.warmup) d,
@@ -206,9 +218,12 @@ List<TodayItem> todayPlan(Plan plan, List<Session> sessions, String today) {
       plan.minutesOn(today) ?? d.minutes,
       focus: !passed[d.id]!,
       maintenance: passed[d.id]!,
-      done: sessions.any(
-        (s) => s.planDay == today && plan.drill(s.drill)?.warmup == false,
-      ),
+      done:
+          (owed[today] ?? 0) == 0 &&
+          sessions.any(
+            (s) => s.planDay == today && plan.drill(s.drill)?.warmup == false,
+          ),
+      owed: owed[today] ?? 0,
     ),
   ];
 }
@@ -221,15 +236,16 @@ const aheadDays = 6;
 List<(String, List<TodayItem>)> aheadPlan(
   Plan plan,
   List<Session> sessions,
-  String today,
-) => [
+  String today, {
+  Map<String, int> owed = const {},
+}) => [
   for (var n = 1; n <= aheadDays; n++)
     if (isoFromDay(dayNumber(today) + n) case final day
-        when todayPlan(plan, sessions, day).any((i) => !i.done))
+        when todayPlan(plan, sessions, day, owed: owed).any((i) => !i.done))
       (
         day,
         [
-          for (final i in todayPlan(plan, sessions, day))
+          for (final i in todayPlan(plan, sessions, day, owed: owed))
             if (!i.done) i,
         ],
       ),

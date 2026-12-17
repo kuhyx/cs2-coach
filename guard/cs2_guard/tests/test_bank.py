@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta
+import json
 import tkinter as tk
 
 import pytest
@@ -69,3 +70,33 @@ def test_status_and_the_lock_show_the_bank(world: World, capsys: pytest.CaptureF
         assert shared.fraction.get() == pytest.approx(0.75)
     finally:
         root.destroy()
+
+
+def test_ahead_runs_the_bank_on_past_today(world: World) -> None:
+    world.credit(THU, 104)  # 64 over: Friday owes 16, the weekend all of it
+    world.sick.add(FRI + timedelta(days=3))  # Monday asks nothing
+    days = _bank.ahead(THU, {THU.isoformat(): 104, FRI.isoformat(): 10}, 5)
+    assert [(d["asks"], d["minutes"], d["bank"], d["owed"]) for d in days] == [
+        (40, 104, 0, 0), (80, 10, 64, 6), (130, 0, 0, 130), (130, 0, 0, 130), (0, 0, 0, 0)]
+    assert days[0]["day"] == "2026-12-17"
+
+
+def test_owed_prints_the_days_ahead_as_json(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    world.credit(THU, 300)  # 260 over: Friday 80, Saturday 130, 50 left for Sunday
+    assert _cli.main(["owed", "--day", "2026-12-17", "--days", "4"]) == 0
+    days = json.loads(capsys.readouterr().out)
+    assert [d["owed"] for d in days] == [0, 0, 0, 80]
+
+
+def test_owed_without_a_day_starts_today(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    del world
+    assert _cli.main(["owed"]) == 0
+    days = json.loads(capsys.readouterr().out)
+    assert len(days) == 7 and days[0]["day"] == date.today().isoformat()
+
+
+def test_owed_fails_on_an_unreadable_ledger(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    world.ledger.write_text("not json")
+    assert _cli.main(["owed"]) == 1
+    out = capsys.readouterr()
+    assert out.out == "" and "cannot read the CS2 ledger" in out.err

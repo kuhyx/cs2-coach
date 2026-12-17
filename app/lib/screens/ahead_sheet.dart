@@ -32,7 +32,7 @@ class AheadButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final st = store.state!;
-    final days = aheadPlan(st.plan, st.sessions, st.today);
+    final days = aheadPlan(st.plan, st.sessions, st.today, owed: st.owed);
     return IconButton(
       key: const ValueKey('ahead'),
       tooltip: "Play ahead: the next days' drills",
@@ -41,8 +41,8 @@ class AheadButton extends StatelessWidget {
           ? null
           : () => showSheet(context, 'Play ahead', [
               const Text(
-                'Done here, a drill is done on its day; '
-                'its minutes are banked for the days after.',
+                'Its minutes are banked for the days after; a day is done '
+                'once the bank pays all the lock asks of it.',
               ),
               Flexible(
                 child: SingleChildScrollView(
@@ -78,7 +78,10 @@ class AheadButton extends StatelessWidget {
   Widget _chip(BuildContext context, CoachState st, String day, TodayItem it) =>
       ActionChip(
         key: ValueKey('ahead-$day-${it.drill.id}'),
-        tooltip: 'Play it now for ${dayLabel(day)}',
+        tooltip: [
+          'Play it now for ${dayLabel(day)}',
+          if (it.owed > 0) 'the lock still wants ${it.owed}′',
+        ].join(': '),
         avatar: const Icon(Icons.play_arrow),
         label: Text('${it.drill.name} ${it.minutes}′'),
         onPressed: st.active != null

@@ -180,6 +180,14 @@ void main() {
       for (var n = 17; n <= 21; n++) '2026-12-$n',
     ]);
     expect(ahead.first.$2.single.drill.id, 'a');
+    // the lock still wants 130 for the 16th: played ahead, not done there
+    final owed = {'2026-12-16': 130};
+    final played = todayPlan(daily, s, '2026-12-16', owed: owed).single;
+    expect((played.done, played.owed), (false, 130));
+    expect(
+      aheadPlan(daily, s, '2026-12-15', owed: owed).first.$1,
+      '2026-12-16',
+    );
     final off = Plan.fromJson({
       'start_date': '2026-12-15',
       'drills': [
