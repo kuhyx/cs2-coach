@@ -37,19 +37,9 @@ RESTART_GUI=0
 
 step() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
 
-# fresh NAME PATH...: the step NAME ran since every file under PATH (and run.sh) last changed.
-fresh() {
-    local stamp="$STAMPS/$1"
-    shift
-    [[ -f "$stamp" ]] || return 1
-    [[ -z "$(find "$REPO/run.sh" "$@" \( -name node_modules -o -name .venv -o -name __pycache__ \
-        -o -name ephemeral -o -name coverage -o -name obj -o -name bin \) -prune \
-        -o -newer "$stamp" -print -quit 2>/dev/null)" ]]
-}
-# begin NAME ... done NAME: the stamp gets the step's start time, so a change made while it ran
-# still counts as newer next time.
-begin() { mkdir -p "$STAMPS" && touch "$STAMPS/$1.new"; }
-done_() { mv -f "$STAMPS/$1.new" "$STAMPS/$1"; }
+# Step stamps: code_of, fresh, begin, done_.
+# shellcheck source=scripts/stamps.sh
+source "$REPO/scripts/stamps.sh"
 
 # 1. System tools. Maps command -> Arch package.
 install_system_tools() {
@@ -78,7 +68,7 @@ install_system_tools() {
         exit 1
     fi
     sudo pacman -S --needed --noconfirm "${missing[@]}"
-    rm -f "$STAMPS/pytools.new" "$STAMPS/pytools"
+    rm -f "$STAMPS"/pytools{,.new,.fn,.fn.new}
 }
 
 # 2. Python env. uv picks a Python inside requires-python (3.12/3.13) and
@@ -288,7 +278,8 @@ install_peekserver() {
     systemctl --user reset-failed "$PEEK_UNIT" 2>/dev/null || true
     systemd-run --user --unit="$PEEK_UNIT" --collect --quiet --property=Nice=19 \
         --property=CPUWeight=1 --property=IOWeight=1 \
-        bash -c 'touch "$1.new" && "$2" && mv -f "$1.new" "$1"' _ "$stamp" "$REPO/tools/peekserver/install.sh"
+        bash -c 'touch "$1.new" && "$2" && mv -f "$1.new" "$1" && printf "%s\n" "$3" >"$1.fn"' \
+        _ "$stamp" "$REPO/tools/peekserver/install.sh" "$(code_of install_peekserver)"
     echo "updating in the background: journalctl --user -u $PEEK_UNIT -f"
 }
 
@@ -310,7 +301,21 @@ install_radar() {
     fi
 }
 
+# A clone whose data/ links into the real checkout (kuhy's ~/src/cs2-coach) runs its run.sh:
+# else each clone re-installs the guard (25 s) and points the services at its own code.
+real_checkout() {
+    [[ -L "$REPO/data" ]] || return 1
+    local home
+    home="$(dirname "$(readlink -f "$REPO/data")")"
+    [[ "$home" != "$REPO" && -x "$home/run.sh" ]] && printf '%s\n' "$home"
+}
+
 main() {
+    local home
+    if home="$(real_checkout)"; then
+        printf '%s: data/ links to %s: running its run.sh\n' "$REPO" "$home"
+        exec "$home/run.sh" "$@"
+    fi
     if [[ "${1:-}" == "--force" ]]; then
         rm -rf "$STAMPS"
     fi
