@@ -13,6 +13,8 @@ public sealed partial class Drill<TSession>
     public string NoSession { get; init; } = "No drill session for this map (start the drill from the coach)";
     /// <summary>The drill's HUD text while a session is loaded.</summary>
     public Func<string> HudBody { get; init; } = () => "";
+    /// <summary>The HUD as big text under the crosshair (ScreenText) instead of CS2's small center text.</summary>
+    public bool BigHud { get; init; }
 
     public void Flash(string text, float s)
     {
@@ -32,7 +34,8 @@ public sealed partial class Drill<TSession>
             return;
         }
         var body = HudBody();
-        if (Server.CurrentTime < _flashUntil) body = _flash + "\n" + body;
-        me.PrintToCenter(body);
+        if (Server.CurrentTime < _flashUntil) body = body == "" ? _flash : _flash + "\n" + body;
+        if (BigHud) ScreenText.Show(me, body);
+        else if (body != "") me.PrintToCenter(body);
     }
 }

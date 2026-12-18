@@ -63,6 +63,7 @@ public sealed partial class NadeDrill : BasePlugin
     {
         CamOff();
         Marks.Clear();   // a reload: Marks.cs
+        ScreenText.Clear();
     }
 
     public override void Load(bool hotReload)
@@ -83,6 +84,7 @@ public sealed partial class NadeDrill : BasePlugin
             State = () => _tally?.Save(),
             Begin = StartRep,
             HudBody = HudBody,
+            BigHud = true,
         };
         RegisterListener<Listeners.OnTick>(OnTick);
         RegisterListener<Listeners.OnEntitySpawned>(OnSpawned);
@@ -143,7 +145,7 @@ public sealed partial class NadeDrill : BasePlugin
         _restFor = 0;
         _d.Started ??= DrillKit.Now();
         _phase = Phase.Ready;
-        _d.Flash(_tally.Try == 0 && !_shown ? "First throw: this one counts" : "Throw again", 2f);
+        _d.Flash(_tally.Try == 0 && !_shown ? "This one counts" : "Again", 2f);
         AddTimer(0.1f, () => { if (me.IsValid) me.ExecuteClientCommandFromServer($"use {s.Weapon}"); });
         if (_d.Test) AddTimer(TestThrowS, () => TestThrow(s), TimerFlags.STOP_ON_MAPCHANGE);
     }
@@ -170,6 +172,7 @@ public sealed partial class NadeDrill : BasePlugin
             return;
         }
         if (_phase is Phase.Ready && StuckNow()) return;
+        if (_phase is Phase.Ready) PillarNear();
         if (_phase != Phase.Flying || Current is not { } s) return;
         var now = Server.CurrentTime;
         var dt = now - _lastTick;
@@ -223,11 +226,11 @@ public sealed partial class NadeDrill : BasePlugin
         }
         // the help this miss brings, when the spot has a try left
         var next = !landed && _tally.Try > 0 && !session.ShowAngles ? Spot.Help(s.Stage, _tally.Misses) : _view;
-        var help = next == _view ? "" : next == "aim" ? "\nNext: on the spot" : "\nNext: the marks and the exact angles";
-        _d.Flash((how == "stuck" ? $"STUCK · {_why}"
-                  : (landed ? "LANDED" : "MISSED") + (dist is { } y ? $" · {y:0} units from the target" : " · no burst found")
+        var help = next == _view ? "" : next == "aim" ? "\nNext: on the spot" : "\nNext: marks shown";
+        _d.Flash((how == "stuck" ? "STUCK"
+                  : (landed ? "LANDED" : "MISSED") + (dist is { } y ? $" · {y:0} off" : " · no burst")
                     + (!landed && _why != "" && _view != "call" ? $"\n{_why}" : ""))
-                 + (_shown ? " (shown: does not count)" : "") + help, PauseS + (landed ? 0f : 1.5f));
+                 + (_shown ? " (shown)" : "") + help, PauseS + (landed ? 0f : 1.5f));
         _proj = null;
         if (_d.TimeUp() || _tally.Done(session.Laps))
         {
@@ -264,8 +267,9 @@ public sealed partial class NadeDrill : BasePlugin
     string HudBody()
     {
         if (_tally == null || Current is not { } s) return "NadeDrill: no lineups on this map yet";
-        if (_phase == Phase.Done) return $"Session over · {_tally.Footer(0)}";
-        var line = _view == "call" ? $"Spot {_tally.Current + 1}: {s.Callout ?? s.Label}" : _tally.Line(s);
-        return line + "\n" + s.Hint(_view, _phase == Phase.Flying, _d.Session?.Stuck(_view) ?? 0f) + "\n" + _tally.Footer(_d.SecondsLeft());
+        if (_phase == Phase.Done) return $"Done · {_tally.Footer(0)}";
+        if (_camFrom != null) return "";   // the smoke camera: nothing in its way
+        var line = _view == "call" ? $"{s.Callout ?? s.Label}" : _tally.Line(s);
+        return line + "\n" + s.Hint(_view, _phase == Phase.Flying) + " · " + _tally.Footer(_d.SecondsLeft());
     }
 }

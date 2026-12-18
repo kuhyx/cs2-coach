@@ -72,26 +72,25 @@ public sealed class Spot
         var out_ = new List<string>();
         var off = MathF.Sqrt((at[0] - p[0]) * (at[0] - p[0]) + (at[1] - p[1]) * (at[1] - p[1]));
         // a moving throw leaves the ring before the release: only a standing one is judged on it
-        if (off > 8f && Move is ("standing" or "crouching")) out_.Add($"stand on the ring ({off:0} units off)");
+        if (off > 8f && Move is ("standing" or "crouching")) out_.Add($"spot {off:0} off");
         var dp = pitch - a[0];
         var dy = ((yaw - a[1]) % 360f + 540f) % 360f - 180f;
-        if (MathF.Abs(dp) > 0.5f) out_.Add($"aim {MathF.Abs(dp):0.0}° {(dp > 0 ? "higher" : "lower")}");
-        if (MathF.Abs(dy) > 0.5f) out_.Add($"aim {MathF.Abs(dy):0.0}° {(dy > 0 ? "right" : "left")}");
+        if (MathF.Abs(dp) > 0.5f) out_.Add($"{MathF.Abs(dp):0.0}° {(dp > 0 ? "up" : "down")}");
+        if (MathF.Abs(dy) > 0.5f) out_.Add($"{MathF.Abs(dy):0.0}° {(dy > 0 ? "right" : "left")}");
         var jump = Vel is { Length: 3 } v && v[2] > 100f;
-        if (jump && vz < 50f) out_.Add("jump (a jumpthrow)");
+        if (jump && vz < 50f) out_.Add("jump");
         if (!jump && vz > 100f) out_.Add("no jump");
         return string.Join(", ", out_);
     }
 
     public Side Start(bool exact) => new() { Weapon = Weapon, Pos = Pos, Ang = exact && Ang is { Length: 2 } ? Ang : Facing };
 
-    /// <summary>The HUD's lines for this spot at `stage`; `stuckS`: no throw this long is stuck.</summary>
-    public string Hint(string stage, bool flying, float stuckS) => flying ? "in the air: the camera follows it" : stage switch
+    /// <summary>The HUD's word for this spot at `stage` (the marks show the rest).</summary>
+    public string Hint(string stage, bool flying) => flying ? "in the air" : stage switch
     {
-        "learn" => "LEARN: blue pillar = stand, yellow circle = aim, green ring = lands"
-                   + (RunEnd() != null ? ", orange line = run" : ""),
-        "call" => $"CALL: {Callout ?? Label} · go there, throw it",
-        _ => Pos == null ? "walk to the spot and throw" : "FROM MEMORY: find the aim",
+        "learn" => "LEARN",
+        "call" => "CALL: go there",
+        _ => Pos == null ? "walk there" : "FROM MEMORY",
     };
 
     /// <summary>The views from least to most help: the call alone, on the spot, the marks and angles.</summary>
@@ -207,8 +206,8 @@ public sealed class Tally
         (k.First, k.FirstLanded, Math.Clamp(k.Current, 0, _spots - 1), Math.Clamp(k.Try, 0, _tries - 1), k.Throws, k.Visits,
          Math.Clamp(k.Misses, 0, _tries));
 
-    public string Line(Spot s) => $"Spot {Current + 1}/{_spots}: {s.Label}  (throw {Try + 1}/{_tries}{(Try == 0 ? ", counts" : "")})";
+    public string Line(Spot s) => $"{Current + 1}/{_spots} {s.Label}";
 
     public string Footer(double secondsLeft) =>
-        $"first throws landed {_firstLanded}/{_first} · {DrillKit.Clock(secondsLeft)} left";
+        $"{_firstLanded}/{_first} · {DrillKit.Clock(secondsLeft)}";
 }

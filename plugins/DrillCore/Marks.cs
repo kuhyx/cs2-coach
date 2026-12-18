@@ -15,11 +15,11 @@ public static class Marks
 {
     static readonly List<CBeam> Beams = new();
 
-    /// <summary>A line from a to b.</summary>
-    public static void Line(Vector3 a, Vector3 b, Color c, float width = 0.6f)
+    /// <summary>A line from a to b (its beam, to take it away alone: Remove).</summary>
+    public static CBeam? Line(Vector3 a, Vector3 b, Color c, float width = 0.6f)
     {
         var beam = Utilities.CreateEntityByName<CBeam>("beam");
-        if (beam == null) return;
+        if (beam == null) return null;
         beam.Render = c;
         beam.Width = width;
         beam.EndWidth = width;
@@ -29,6 +29,17 @@ public static class Marks
         beam.EndPos.Z = b.Z;
         beam.DispatchSpawn();
         Beams.Add(beam);
+        return beam;
+    }
+
+    /// <summary>Take these lines away, the rest stay.</summary>
+    public static void Remove(IEnumerable<CBeam> beams)
+    {
+        foreach (var b in beams)
+        {
+            if (b.IsValid) b.Remove();
+            Beams.Remove(b);
+        }
     }
 
     /// <summary>A small 3D cross at p.</summary>
@@ -66,10 +77,16 @@ public static class Marks
     /// GOTV (the HLTV client, or a slot with no player), so the drill's demo stays readable.</summary>
     public static void OffTv(CCheckTransmitInfoList infos)
     {
-        if (Beams.Count == 0) return;
+        var text = ScreenText.Entity;
+        if (Beams.Count == 0 && text == null) return;
         foreach (var (info, player) in infos)
         {
             if (player != null && !player.IsHLTV) continue;
+            if (text != null)
+            {
+                info.TransmitEntities.Remove(text);
+                info.TransmitAlways.Remove(text);
+            }
             foreach (var b in Beams)
                 if (b.IsValid)
                 {

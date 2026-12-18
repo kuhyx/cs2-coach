@@ -28,11 +28,13 @@ public sealed partial class NadeDrill
     void DrawMarks(Spot s)
     {
         Marks.Clear();
+        _pillar = null;
+        _pillarAt = null;
         if (_view == "call") return;
         if (s.Pos is { Length: 3 } p)
         {
             var at = new Vector3(p[0], p[1], p[2]);
-            Marks.Line(at, at + new Vector3(0, 0, 90f), Color.DeepSkyBlue, 3f);
+            _pillarAt = at;   // the pillar: PillarNear, once he is out of it
             Marks.Ring(at, 8f, Color.DeepSkyBlue, 16, 2f);
             Marks.Ring(at, 16f, Color.DeepSkyBlue, 24, 1.2f);
             if (s.RunEnd() is { } r)
@@ -55,6 +57,32 @@ public sealed partial class NadeDrill
             Marks.Circle(aim, eye - aim, 9f, Color.Yellow, 24, 0.8f);
             Marks.Circle(aim, eye - aim, 0.8f, Color.Red, 8, 1.2f);
         }
+    }
+
+    const float PillarHideR = 20f, PillarShowR = 32f;   // in it: hidden; out again: back
+    CBeam? _pillar;
+    Vector3? _pillarAt;
+
+    /// <summary>The stand pillar drawn or taken away (kuhy: "while I am in the blue cone hide the
+    /// cone itself so it does not obstruct yellow target").</summary>
+    void Pillar(bool on)
+    {
+        if (on && _pillar == null && _pillarAt is { } at)
+            _pillar = Marks.Line(at, at + new Vector3(0, 0, 90f), Color.DeepSkyBlue, 3f);
+        else if (!on && _pillar is { } b)
+        {
+            Marks.Remove(new[] { b });
+            _pillar = null;
+        }
+    }
+
+    /// <summary>Each tick he may throw: the pillar hidden while he stands in it.</summary>
+    void PillarNear()
+    {
+        if (_view == "call" || _pillarAt is not { } at || _d.Me()?.PlayerPawn.Value?.AbsOrigin is not { } o) return;
+        var d = MathF.Sqrt((o.X - at.X) * (o.X - at.X) + (o.Y - at.Y) * (o.Y - at.Y));
+        if (d < PillarHideR) Pillar(false);
+        else if (d > PillarShowR) Pillar(true);
     }
 
     void ShowAngles()

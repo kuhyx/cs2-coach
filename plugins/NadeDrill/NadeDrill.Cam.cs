@@ -1,7 +1,7 @@
 // NadeDrill's smoke camera (kuhy 2026-12-18: "a 'smoke camera' that shows as it is being thrown
 // and where it lands"). A moment after the release his view leaves his body and follows the
 // grenade from behind and above (his pawn, held still with no gravity and no damage, is moved
-// each tick), its flight drawn as a white line behind it (OnTick). At the burst it rises over
+// each tick, his HUD hidden), its flight drawn as a white line behind it (OnTick). At the burst it rises over
 // the landing and looks down on it, the landing ring and the cross where it burst, for the
 // pause; then he is put back where he threw from before the next throw is placed.
 // No real camera entity: CS2 gives a live player no view but his own, so the view is his pawn.
@@ -31,6 +31,7 @@ public sealed partial class NadeDrill
             _camFrom = new Pose(p.X, p.Y, p.Z, pawn.EyeAngles.Y, pawn.EyeAngles.X, 0, 0, 0);
             Game.Freeze(me, true);
             pawn.TakesDamage = false;
+            Hide(pawn, true);
         }
         var flat = v with { Z = 0 };
         if (flat.Length() > 20f) _camDir = Vector3.Normalize(flat);
@@ -43,6 +44,17 @@ public sealed partial class NadeDrill
         if (_camFrom == null || _d.Me() is not { } me) return;
         var at = new Vector3(land[0], land[1], land[2]);
         Look(me, at - _camDir * CamLandBack + new Vector3(0, 0, CamLandUp), at);
+    }
+
+    // CS2's HIDEHUD bits: weapon selection, all, health, crosshair, radar, mini scoreboard
+    const uint HideAll = 1 | 1 << 2 | 1 << 3 | 1 << 8 | 1 << 12 | 1 << 13;
+
+    /// <summary>The game's HUD off while the camera flies (kuhy: the camera "should hide my hud");
+    /// the drill's own text goes too (HudBody).</summary>
+    static void Hide(CCSPlayerPawn pawn, bool on)
+    {
+        pawn.HideHUD = on ? HideAll : 0;
+        Utilities.SetStateChanged(pawn, "CBasePlayerPawn", "m_iHideHUD");
     }
 
     /// <summary>His eye at `eye`, looking at `at` (the pawn's origin is his feet, Throw.EyeZ under it).</summary>
@@ -62,6 +74,7 @@ public sealed partial class NadeDrill
         if (_d.Me() is not { } me || me.PlayerPawn.Value is not { } pawn) return;
         Game.Freeze(me, false);
         pawn.TakesDamage = true;
+        Hide(pawn, false);
         Game.Move(me, from);
     }
 }
