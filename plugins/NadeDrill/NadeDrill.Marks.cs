@@ -132,7 +132,8 @@ public sealed partial class NadeDrill
         if (_phase != Phase.Ready || _d.Me() is not { } me || me.PlayerPawn.Value is not { } pawn
             || s.Pos is not { Length: 3 } pos || s.Ang is not { Length: 2 } ang) return;
         var odd = _tally!.Visits % 2 == 1;
-        var wait = odd && _d.Session?.StuckS != null ? 1 : 0;
+        // a learn-stage spot's first try is on the exact angles: stuck there only puts it back
+        var wait = odd && _d.Session?.StuckS != null && s.Stage != "learn" ? 1 : 0;
         if (odd && _tally.Try < wait)
         {
             _d.Trace("test: no throw, stuck");

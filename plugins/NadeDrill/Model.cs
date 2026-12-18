@@ -107,6 +107,9 @@ public sealed class Session : DrillSession
     /// <summary>No throw this long is stuck (a miss: the next try gets more help); null: StuckS
     /// on the spot, StuckCallS from spawn. The self-test sets a short one.</summary>
     [JsonPropertyName("stuck_s")] public float? StuckS { get; set; }
+    /// <summary>A self-test's staged rows (a results.jsonl): Taught.Check runs on its session too,
+    /// with them (a real session's: its own results.jsonl).</summary>
+    [JsonPropertyName("taught_from")] public string? TaughtFrom { get; set; }
     public const float StuckSpotS = 30f, StuckCallS = 45f;
     public float Stuck(string view) => StuckS ?? (view == "call" ? StuckCallS : StuckSpotS);
 }

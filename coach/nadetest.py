@@ -22,17 +22,30 @@ def _replayable(s: dict) -> tuple:
         s["nade"] != "smokegrenade"
 
 
+LEARN, NEVER = " (learn)", " (never landed)"   # the staged copies' labels end so
+
+
 def test_stage(tmp: Path, n: int) -> dict:
     """`n` demo spots of TEST_MAP (_replayable first) into tmp/nades/; three tries a spot, one
     lap, stuck after 3 s. The plugin throws for the bot; every other spot it throws nothing first
     (stuck: the next try gets the marks), then 20 degrees off, then exact, so a landed, a missed
-    and a stuck throw show. With `n` even a copy of the first comes last at stage "learn": its first
-    visit on the exact angles, not counted (its stuck clock would only put it back on the spot)."""
+    and a stuck throw show. With `n` even a copy of the first comes next at stage "learn": its first
+    visit on the exact angles, not counted (its stuck clock would only put it back on the spot).
+    Last another copy at "aim" that taught.jsonl (staged rows from an earlier session: each other
+    spot landed, it only missed or landed on another map) has never landed: the plugin's
+    Taught.Check must put it back to "learn" when the session loads."""
     ss = sorted((s for s in test_spots(nadedrill.spot_file(TEST_MAP), nadedrill.spots) if s.get("pos")), key=_replayable)[:n]
-    learn = [{**ss[0], "label": ss[0]["label"] + " (learn)", "stage": "learn"}] if ss and n % 2 == 0 else []
+    learn = [{**ss[0], "label": ss[0]["label"] + LEARN, "stage": "learn"}] if ss and n % 2 == 0 else []
+    never = [{**ss[0], "label": ss[0]["label"] + NEVER, "stage": "aim"}] if ss else []
     (tmp / "nades").mkdir(exist_ok=True)
-    nadedrill.spot_file(TEST_MAP, tmp / "nades").write_text(json.dumps(ss + learn))
-    return {"folder": tmp / "nades", "laps": 1, "tries": 3, "every": True, "stuck": 3.0}
+    nadedrill.spot_file(TEST_MAP, tmp / "nades").write_text(json.dumps(ss + learn + never))
+    old = {"map": TEST_MAP, "session": "e2e-earlier"}
+    rows = [old | {"label": s["label"], "landed": True} for s in ss + learn] \
+        + [old | {"label": s["label"], "landed": False} for s in never] \
+        + [old | {"map": "de_other", "label": s["label"], "landed": True} for s in never]
+    taught = tmp / "nades" / "taught.jsonl"
+    taught.write_text("".join(json.dumps(r) + "\n" for r in rows) + "{\n[1]\n")
+    return {"folder": tmp / "nades", "laps": 1, "tries": 3, "every": True, "stuck": 3.0, "taught": str(taught)}
 
 
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
@@ -47,4 +60,7 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
              and bool(helped) and all(r.get("view") == "hints" for r in helped)),
             ("a learn-stage lineup's first throw was on the exact angles and did not count",
              bool(rows) and all(r.get("first") and r.get("shown") and r.get("view") == "learn"
-                 for r in rows if r.get("stage") == "learn" and r.get("first")))]
+                 for r in rows if r.get("stage") == "learn" and r.get("first"))),
+            ("a lineup staged at aim he never landed was at learn on load (Taught.Check), the ones he landed stayed",
+             any(str(r.get("label")).endswith(NEVER) for r in rows)
+             and all((r.get("stage") == "learn") == str(r.get("label")).endswith((NEVER, LEARN)) for r in rows))]

@@ -205,21 +205,22 @@ def maps(candidates: list[str], folder: Path = OUT) -> list[str]:
 
 
 def session(mp: str, folder: Path = OUT, laps: int = 1, tries: int = 20, show: bool = False,
-            every: bool = False, stuck: float | None = None) -> dict:
+            every: bool = False, stuck: float | None = None, taught: str | None = None) -> dict:
     """The drill part of the plugin's session.json: coach.nadeplan.plan()'s book lineups only
     (kuhy 2026-12-18: "my own throws are silly ... I want to learn good ones, pre prepared");
     `tries`: most throws a spot (passed: 2 blind in a row, plugin Tally.Level); `show`: start each spot on the exact angles
     (nothing counts); `every`: a staged spot file as it is, each on its spot ("aim" unless staged
     otherwise; the self-test and tools/peekserver/nadecal.py), never his real one (review
     1797593309: a session served all 94, each at "aim", 0/41); `stuck`: seconds with no throw that
-    are stuck (None: the plugin's 45 s from spawn, 30 s on the spot). "plan": how many it took."""
+    are stuck (None: the plugin's 45 s from spawn, 30 s on the spot); `taught`: the self-test's staged
+    rows, Taught.Check runs on its test session with them. "plan": how many it took."""
     from coach import nadeplan   # nadeplan imports this module
     if every and folder == OUT:
         raise ValueError("every: a staged spot file only, a real session takes nadeplan.plan()'s")
     ss = json.loads(spot_file(mp, folder).read_text())
     pick = [{**s, "stage": s.get("stage") or "aim"} for s in ss] if every else nadeplan.plan(ss, nadeplan.past_rows(mp))
     return {"laps": laps, "tries": tries, "show_angles": show, "stuck_s": stuck, "spots": pick,
-            "plan": nadeplan.counts(pick) | {"every": every}}
+            "plan": nadeplan.counts(pick) | {"every": every}} | ({"taught_from": taught} if taught else {})
 
 
 def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0) -> dict:

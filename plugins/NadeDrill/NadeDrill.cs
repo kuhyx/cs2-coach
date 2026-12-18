@@ -79,7 +79,8 @@ public sealed partial class NadeDrill : BasePlugin
             NoSession = "NadeDrill: no lineup session for this map (start the drill from the coach)",
             OnSession = _ =>
             {
-                if (_d.Session is { Test: false } ses && Taught.Check(ses, Path.Combine(_d.Dir, "results.jsonl")) is > 0 and var n)
+                if (_d.Session is { } ses && (ses.Test ? ses.TaughtFrom : Path.Combine(_d.Dir, "results.jsonl")) is { } rows
+                    && Taught.Check(ses, rows) is > 0 and var n)
                     _d.Trace($"{n} lineups he never landed: learn first");
                 _tally = _d.Session is { } s ? new Tally(s.Spots.Count, s.Tries) : null;
                 if (_tally != null && _d.Kept<Tally.Saved>() is { } k) _tally.Load(k);

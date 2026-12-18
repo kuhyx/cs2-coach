@@ -3,6 +3,8 @@
 // was a guess at one never taught: 0/41). coach.nadeplan gives "aim" or "call" only after
 // landed throws; a spot that says so with no landed row of his on this map in results.jsonl
 // (an older coach's session) is "learn": its first visit on the exact angles, not counted.
+// A test session runs it only with staged rows (Session.TaughtFrom, coach.nadetest): the e2e
+// stages a lineup at "aim" with no landed row and checks it is thrown at "learn".
 using System.Text.Json;
 
 namespace NadeDrill;

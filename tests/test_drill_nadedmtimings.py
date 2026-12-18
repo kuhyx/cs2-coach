@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 from coach import nadedrill as nd
-from coach import nadeplan, nadetest
+from coach import nadeplan
 from coach import timingsdrill as td
 
 
@@ -133,43 +133,6 @@ class NadeTest(unittest.TestCase):
         self.assertEqual((g["throws"], g["tried"], g["landed_of_5"], g["landed_pct"], g["dist"], g["complete"]),
                          (4, 2, 1, 50.0, 155.0, True))
         self.assertIsNone(nd.score([], wins=[(0, 1)])["landed_of_5"])
-
-    def test_selftest(self) -> None:
-        run = {**throw(land=(900.0, 0.0, 0.0)), "vel": [200.0, 0.0, 0.0]}
-        with tempfile.TemporaryDirectory() as tmp, \
-                mock.patch.object(nd, "spot_file", side_effect=lambda mp, folder=Path(tmp) / "none": folder / f"n_{mp}.json"), \
-                mock.patch.object(nd.setups, "load_matches", return_value=[{"map": "de_dust2", "throws": [run, *THROWS]}]), \
-                mock.patch.object(nd.gamelog, "LINEUPS", Path(tmp) / "l.json"), \
-                mock.patch.object(nd, "BOOK", Path(tmp)):
-            run = {**lineup(name="Run smoke"), "move": "running_one_step"}   # a book running throw: not replayed
-            both = {**lineup(how="throw", name="Lob smoke"), "click": "both"}   # nor a weaker throw
-            (Path(tmp) / "de_dust2-01.json").write_text(json.dumps([run, both, *GOOD["de_dust2"]]))
-            opts = nadetest.test_stage(Path(tmp), 4)
-            (Path(tmp) / "odd").mkdir()
-            odd = nadetest.test_stage(Path(tmp) / "odd", 3)
-            odd_ss = json.loads((odd["folder"] / "n_de_dust2.json").read_text())
-            ss = json.loads((opts["folder"] / "n_de_dust2.json").read_text())
-        # standing throws first (a jumpthrow, a weaker or a running one after), his habits (a
-        # target near the formula's throw) before the book's (cs2util's real burst), smokes first
-        self.assertEqual([(s["source"], s["nade"], s["count"], s.get("how")) for s in ss],
-                         [("demo", "smokegrenade", 3, None), ("demo", "molotov", 3, None),
-                          ("demo", "molotov", 3, None), ("book", "smokegrenade", 0, "throw"),
-                          ("demo", "smokegrenade", 3, None)])   # the first again, to learn (n even)
-        self.assertEqual([s.get("stage") for s in ss], [None] * 4 + ["learn"])
-        self.assertTrue(ss[-1]["label"].endswith(" (learn)"))
-        self.assertEqual([s.get("stage") for s in odd_ss], [None] * 3)   # n odd: no learn spot
-        self.assertEqual((opts["tries"], opts["every"], opts["stuck"]), (3, True, 3.0))
-        good = [{"spot": 1, "result": "landed", "landed": True, "first": True, "land": [1, 2, 3]},
-                {"spot": 2, "result": "missed", "landed": False, "first": True, "how": "stuck", "land": None, "view": "blind"},
-                {"spot": 2, "result": "missed", "landed": False, "first": False, "land": [1, 2, 3], "view": "hints"}]
-        self.assertTrue(all(ok for _, ok in nadetest.test_checks(good)))
-        self.assertFalse(any(ok for _, ok in nadetest.test_checks([])))
-        unhelped = [*good[:2], {**good[2], "view": "blind"}]   # stuck, yet the next try no more help
-        self.assertEqual([ok for _, ok in nadetest.test_checks(unhelped)], [True, True, True, False, True])
-        learn = {"spot": 3, "landed": True, "first": True, "shown": True, "view": "learn", "stage": "learn", "land": [1, 2, 3]}
-        self.assertTrue(all(ok for _, ok in nadetest.test_checks([*good, learn])))
-        counted = {**learn, "shown": False, "view": "blind"}   # a learn spot's first throw counted
-        self.assertFalse(nadetest.test_checks([*good, counted])[-1][1])
 
 
 class MainTest(unittest.TestCase):
