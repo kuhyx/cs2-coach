@@ -1,0 +1,64 @@
+// PeekReplay: a no-hit spray ends the rep, idea 1797596495-0 (review 1797596495: reps of 15, 13 and 7
+// shots with no hit, one 10.6 s long; at 1 HP a long spray only teaches him to keep holding mouse1).
+// In the fight, once he has fired SprayFar bullets with no hit on the bot while it is more than SprayFarU
+// away (SprayNear when it is closer), the rep ends as "spray_miss": a loss (Progress.Record), the
+// distance at that shot in the row ("dist", logged at his every shot), and the flash says "BURST 2-3,
+// then reset". Not for a bolt-action rifle (AWP, Scout): a shot every 1.2 s or more is no spray.
+// Self-test: once the pushed rep is done (PeekReplay.Stop.cs), the bot playing me's hits on the bot are
+// not told until a rep ended spray_miss (one of its own may come first), so the e2e sees one; on that
+// rep the bot has TestSprayHp, so a kill can't end it first (its first hit, hidden, was then told head).
+using CounterStrikeSharp.API;
+using CounterStrikeSharp.API.Core;
+using DrillCore;
+
+namespace PeekReplay;
+
+public sealed partial class PeekReplay
+{
+    const float SprayFarU = 900f;  // farther than this: SprayFar bullets with no hit end the rep
+    const int SprayFar = 5;
+    const int SprayNear = 8;       // closer
+    const string SprayMiss = "spray_miss";
+    const int TestSprayHp = 5000;  // self-test: the bot's HP on the spray rep (8 helmet headshots are ~900)
+
+    float? _dist;                  // him to the bot at his last shot of the rep (units)
+    bool _testSpray, _testSprayed; // self-test: this rep's hits are not told; a rep ended spray_miss
+
+    void ResetSpray(CCSPlayerController bot)
+    {
+        _dist = null;
+        _testSpray = _d.Test && !TestAfk && !_testPush && !_testSprayed;
+        if (!_testSpray || bot.PlayerPawn.Value is not { } pawn) return;
+        pawn.Health = TestSprayHp;  // self-test: no kill before the spray's last bullet, so the rep ends spray_miss
+        Utilities.SetStateChanged(pawn, "CBaseEntity", "m_iHealth");
+    }
+
+    /// <summary>The bullets with no hit that end a rep at this distance.</summary>
+    public static int SprayBullets(float dist) => dist > SprayFarU ? SprayFar : SprayNear;
+
+    /// <summary>His shot (OnFire, _shots counted): true if it is the last of a no-hit spray (the rep ends).</summary>
+    bool Sprayed(CCSPlayerController me, string weapon)
+    {
+        if (me.PlayerPawn.Value?.AbsOrigin is not { } a || _d.Bot()?.PlayerPawn.Value?.AbsOrigin is not { } b) return false;
+        var d = MathF.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y) + (a.Z - b.Z) * (a.Z - b.Z));
+        _dist = d;
+        if (_phase != Phase.Fight || _myHits > 0 || weapon.Contains("awp") || weapon.Contains("ssg08") || _shots < SprayBullets(d)) return false;
+        _d.Trace($"spray: {_shots} bullets, no hit, at {d:0} u: the rep ends");
+        _testSprayed = _d.Test;  // self-test: one seen, no more hits untold
+        return true;
+    }
+
+    /// <summary>Self-test: a hit not told this rep (the spray rep).</summary>
+    bool TestNoHit()
+    {
+        if (!_testSpray) return false;
+        _d.Trace("self-test: this hit is not told (a spray with no hit)");
+        return true;
+    }
+
+    /// <summary>The row's spray field.</summary>
+    Dictionary<string, object?> SprayRow() => new() { ["dist"] = _dist is { } d ? Math.Round(d, 1) : null };
+
+    /// <summary>The flash's line for a spray_miss.</summary>
+    string SprayText() => $"\n{_shots} bullets, no hit at {_dist:0} u";
+}

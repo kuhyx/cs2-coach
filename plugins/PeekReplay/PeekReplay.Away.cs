@@ -122,6 +122,7 @@ public sealed partial class PeekReplay
         "won" => moving ? "WON, first shot moving: not counted"
             : head == true ? "WON, head first" : oneShot ? "WON, one shot" : "WON, body first: not counted",
         "lost" => "LOST",
+        SprayMiss => "BURST 2-3, then reset",
         Afk => "Away: this rep doesn't count",
         "timeout_unseen" => "Time: he never showed",
         "timeout_noshot" => "Time: you never shot",

@@ -13,7 +13,7 @@ from session() here the wins needed per spot and the spots).
 The plugin appends one JSON line per rep to csgo/peekreplay/results.jsonl:
 
     {"t", "session", "map", "spot", "label", "result": "won|lost|timeout_<why>", "won",
-     "head_first": true|false|null, "counted", "my_hits", "shots", "engage", "secs",
+     "head_first": true|false|null, "counted", "my_hits", "shots", "dist", "engage", "secs",
      "away": ["idle"|"scoreboard", ...]|null, "away_s", "hp", "armor", "speed": float|null, "limit",
      "moving": bool|null, "stop": "counter|release|still|moving"|null, ...}
 "hp" and "armor" are what he started the rep with, read a tick after the plugin set them: 1 HP, no
@@ -26,6 +26,9 @@ timeout_hit (hits, no kill), timeout_afk (no key, turn or shot in its last 6 s, 
 scoreboard held: a menu or AFK; no try of the spot, the same spot again). Before a rep, no
 input for 3 s or the scoreboard held makes it wait for a movement key or a shot; its row's
 "away" and "away_s" tell those pauses.
+"spray_miss", [1797596495-0] (review 1797596495: reps of 15, 13 and 7 shots, no hit): in the fight, 5
+bullets with no hit while the bot is over 900 u away, 8 closer, end the rep, a loss ("BURST 2-3, then
+reset"; not with an AWP or Scout). "dist" is his distance to the bot at his last shot of the rep.
     {"t", "session", "map", "event": "timeup", "cleared", "spots", "lap"}
 
 Laps, [1797519465-4] (review 1797519465: all 9 spots cleared after about 4 of his 10 minutes, and spot 1

@@ -6,7 +6,8 @@
 // killer, with his gun, at 100 HP, 100 armor and a helmet (Game.Sturdy). The bot walks and looks
 // the way he did (his recorded path, interpolated to the tick) until he opened fire in
 // the match, saw you for his reaction time, heard you shoot, or got hit. Then he fights
-// for real. The rep ends when one of you dies (or after a timeout, told by its cause); the
+// for real. The rep ends when one of you dies, his spray misses (PeekReplay.Spray.cs: "spray_miss",
+// a loss) or after a timeout, told by its cause; the
 // next spot comes up on its own, once he is there (PeekReplay.Away.cs: not in a menu).
 // A spot is cleared after N wins with the first hit on the head (Model.cs Progress), the first shot
 // not on the move (PeekReplay.Stop.cs: his speed and how he stopped, in each row; PeekReplay.Sight.cs:
@@ -133,6 +134,7 @@ public sealed partial class PeekReplay : BasePlugin
         var body = Body(s.Me);  // 1 HP, no armor (PeekReplay.Hp.cs)
         Game.Equip(me, body);
         Game.Equip(bot, _d.Test ? s.Killer : Game.Sturdy(s.Killer));  // 100 HP, 100 armor (self-test: as in the match)
+        ResetSpray(bot);  // after ResetStop and the bot's Equip: PeekReplay.Spray.cs
         Game.Place(me, s.Me);
         Game.Move(bot, Path16.At(s.Frames, s.Start));
         Vitals(me, body);
@@ -200,7 +202,11 @@ public sealed partial class PeekReplay : BasePlugin
         _shots++;
         _inputAt = Server.CurrentTime;
         _shotGt ??= Server.CurrentTime;
-        if (e.Userid is { } me && Current is { } c) FirstShot(me, c, Server.CurrentTime);
+        if (e.Userid is { } me && Current is { } c)
+        {
+            FirstShot(me, c, Server.CurrentTime);
+            if (Sprayed(me, e.Weapon)) { EndRep(SprayMiss); return HookResult.Continue; }  // PeekReplay.Spray.cs
+        }
         if (_phase == Phase.Replay && Current is { } s) _engageAt ??= Server.CurrentTime + s.ReactS;
         return HookResult.Continue;
     }
@@ -208,7 +214,7 @@ public sealed partial class PeekReplay : BasePlugin
     HookResult OnHurt(EventPlayerHurt e, GameEventInfo info)
     {
         if (_phase is not (Phase.Replay or Phase.Fight)) return HookResult.Continue;
-        if (_d.IsMe(e.Attacker) && _d.IsBot(e.Userid))
+        if (_d.IsMe(e.Attacker) && _d.IsBot(e.Userid) && !TestNoHit())
         {
             _firstHead ??= TestHead(e.Hitgroup == HitgroupHead);
             if (_myHits == 0) _oneShot = e.Health <= 0;
@@ -270,8 +276,8 @@ public sealed partial class PeekReplay : BasePlugin
             ["shots"] = _shots, ["engage"] = _engageReason, ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2),
             ["weapon"] = s.Me.Weapon, ["killer_weapon"] = s.Killer.Weapon, ["away"] = aways, ["away_s"] = awayS,
             ["hp"] = _hp, ["armor"] = _armor,
-        }.Concat(StopRow(s)).Concat(SightRow()).ToDictionary(x => x.Key, x => x.Value));
-        _d.Flash(Told(result, _firstHead, _oneShot, Moving) + StopText(), 2.5f);
+        }.Concat(StopRow(s)).Concat(SightRow()).Concat(SprayRow()).ToDictionary(x => x.Key, x => x.Value));
+        _d.Flash(Told(result, _firstHead, _oneShot, Moving) + (result == SprayMiss ? SprayText() : "") + StopText(), 2.5f);
         Server.ExecuteCommand("bot_stop 1");
         var cleared = _progress.Cleared(_progress.Current);
         if (_d.TimeUp())

@@ -5,7 +5,7 @@ session is short: lap 1 needs one head-first win a spot, the later laps TEST_LAP
 plugin's clock (PLUGIN_MINUTES) runs out well before the coach's (MINUTES), so the plugin ends it on
 "timeup" before the coach logs it (the coach logs on its own active minutes: coach.practice). Those
 are the clock minutes with input (practice.evidence), so 6 of them can be in 4 min 1 s: a session
-started at :45 s had the coach log it 4.25 min in, before the plugin's timeup (its 42 s boot, 3.5 min
+started at :45 s had the coach log it 4.25 min in, before the plugin's timeup (its 42 s boot, 4 min
 and the rep in flight). The coach's MINUTES leaves that 2 min and the boot and a rep over PLUGIN_MINUTES.
 """
 from __future__ import annotations
@@ -20,9 +20,10 @@ from coach.peekreplay import AWAY, RIFLES, STOPS
 TEST_MAP = "de_dust2"
 STURDY = (300, 100)            # the bot playing me starts at this HP and armor (PeekReplay.Hp.cs)
 FAIR_RANGE = 800.0             # the bot playing me and his killer find each other within this (units)
+SPRAY_FAR_U, SPRAY_FAR, SPRAY_NEAR = 900.0, 5, 8  # PeekReplay.Spray.cs: no-hit bullets that end a rep, past / within
 TEST_LAP_WINS = 2              # head-first wins in a row after lap 1 (the real drill: LAP_WINS)
-PLUGIN_MINUTES = 3.5           # the plugin's clock: lap 1, then a bit of lap 2
-MINUTES = 7.0                  # the coach's: past the plugin's timeup (the minute count, the boot, a rep in flight)
+PLUGIN_MINUTES = 4.0           # the plugin's clock: lap 1 (longer since a no-hit spray is a miss), then a bit of lap 2
+MINUTES = 7.5                  # the coach's: past the plugin's timeup (the minute count, the boot, a rep in flight)
 
 
 def gap(spot: dict) -> float:
@@ -116,8 +117,25 @@ def times(reps: list[dict]) -> list[tuple[str, bool]]:
     ]
 
 
+SPRAYED = f"a no-hit spray ended its rep as spray_miss: {SPRAY_FAR} bullets past {SPRAY_FAR_U:.0f} u, {SPRAY_NEAR} closer, not counted"
+
+
+def sprays(reps: list[dict]) -> list[tuple[str, bool]]:
+    """A no-hit spray ends the rep (PeekReplay.Spray.cs); the plugin tells no hit of the bot playing me
+    once its pushed rep is done, until a rep ended so."""
+    shot = [r for r in reps if (r.get("shots") or 0) > 0]
+    miss = [r for r in reps if r.get("result") == "spray_miss"]
+    return [
+        ("every rep with a shot logged his distance to the bot at his last shot",
+         bool(shot) and all(isinstance(r.get("dist"), (int, float)) for r in shot)),
+        (SPRAYED,
+         bool(miss) and all(r.get("won") is False and r.get("counted") is False and r.get("my_hits") == 0
+                            and r.get("shots") == (SPRAY_FAR if (r.get("dist") or 0) > SPRAY_FAR_U else SPRAY_NEAR) for r in miss)),
+    ]
+
+
 MANY_REPS = ("a body-first win was not counted: its spot came up again",
-             "a head-first win with the first shot moving was not counted")  # checks lap 1 alone may miss
+             "a head-first win with the first shot moving was not counted", SPRAYED)  # checks lap 1 alone may miss
 
 
 def checks(reps: list[dict], more_maps: bool = False) -> list[tuple[str, bool]]:
@@ -138,6 +156,7 @@ def checks(reps: list[dict], more_maps: bool = False) -> list[tuple[str, bool]]:
                                                  and r.get("moving") is False) for _, r in wins)),
         *stops(reps),
         *times(reps),
+        *sprays(reps),
         ("the bot engaged on his own (replay -> fight)", any(r.get("engage") for r in reps)),
         ("a rep was won by a kill", any(r.get("won") for r in reps)),
         ("a first hit was told head or body", any(r.get("head_first") is not None for r in reps)),

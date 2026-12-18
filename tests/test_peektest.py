@@ -18,15 +18,16 @@ def spot(weapon: str, health: int | None, label: str = "") -> dict:
 
 def rep(spot_no: int, result: str, lap: int = 1, head: bool | None = None, **kw) -> dict:
     won = result == "won"
-    shot = {} if result in peekreplay.AWAY else {"shots": 2, "speed": 20.0, "limit": 73.1, "moving": False, "stop": "counter"}
+    shot = {} if result in peekreplay.AWAY else {"shots": 2, "speed": 20.0, "limit": 73.1, "moving": False, "stop": "counter", "dist": 600.0}
     gt = {"rep_gt": 10.0, "shot_gt": 11.5, "sight_gt": 11.0, "sight_at": [1.0, 2.0, 3.0], "sight": "trace"}
     return {"spot": spot_no, "lap": lap, "result": result, "won": won, **S, **shot, **gt,
             **({"head_first": head, "counted": head is True} if won else {"counted": False}), **kw}
 
 
-# lap 1: spot 1 afk, body-first, then head-first; spot 2 lost, then head-first. lap 2 (2 in a row): only spot 1
+SPRAY = rep(2, "spray_miss", my_hits=0, shots=8)
+# lap 1: spot 1 afk, body-first, then head-first; spot 2 a no-hit spray (a loss), then head-first. lap 2 (2 in a row): only spot 1
 LAP1 = [{**rep(1, "timeout_afk", hp=1, armor=0, away=["idle"], away_s=4.0)}, rep(1, "won", head=False, engage="saw you",
-        away=["idle"], away_s=13.1), rep(1, "won", head=True), rep(2, "lost"), rep(2, "won", head=True)]
+        away=["idle"], away_s=13.1), rep(1, "won", head=True), SPRAY, rep(2, "won", head=True)]
 MOVED = rep(1, "won", 2, True, counted=False, speed=180.5, moving=True, stop="moving")  # the pushed rep
 LAP2 = [MOVED, rep(1, "won", 2, True), rep(1, "lost", 2), rep(1, "won", 2, True), rep(1, "won", 2, True)]
 
@@ -84,13 +85,13 @@ class ChecksTest(unittest.TestCase):
         self.assertIn("only head-first or one-shot wins counted, the first shot not moving", failed([LAP1[0], {**LAP1[1], "counted": True}, *LAP1[2:]]))
         self.assertIn("away: the first rep timed out as timeout_afk (no try), the same spot waited for a key, then counted",
                       failed([LAP1[0], {**LAP1[1], "spot": 2}]))
-        self.assertEqual(len(peektest.checks([{"won": False}])), 17)
+        self.assertEqual(len(peektest.checks([{"won": False}])), 19)
         self.assertFalse(any(ok for n, ok in peektest.checks([{"won": False}]) if "lap" not in n and "no spot" not in n))
 
     def test_a_body_shot_that_killed_counts_but_only_then(self) -> None:
         awp = rep(2, "won", 1, False, one_shot=True, counted=True)
-        self.assertEqual(failed([*LAP1[:3], rep(2, "lost"), awp, *LAP2]), [])
-        self.assertEqual(failed([*LAP1[:3], rep(2, "lost"), {**awp, "counted": False}, *LAP2]),
+        self.assertEqual(failed([*LAP1[:3], SPRAY, awp, *LAP2]), [])
+        self.assertEqual(failed([*LAP1[:3], SPRAY, {**awp, "counted": False}, *LAP2]),
                          ["only head-first or one-shot wins counted, the first shot not moving",
                           "lap 2 came once every spot was cleared, with only the spots that had a miss in lap 1"])
 
@@ -153,3 +154,18 @@ class ChecksTest(unittest.TestCase):
         away = rep(1, "timeout_afk", 2, hp=1, armor=0)
         self.assertEqual(failed([*LAP1, MOVED, rep(1, "won", 2, True), rep(1, "lost", 2), away,
                                  rep(1, "won", 2, True), rep(1, "won", 2, True)]), [])
+
+
+class SprayTest(unittest.TestCase):
+    def test_a_no_hit_spray_ends_the_rep_by_its_distance(self) -> None:
+        name = "a no-hit spray ended its rep as spray_miss: 5 bullets past 900 u, 8 closer, not counted"
+        far = SPRAY | {"shots": 5, "dist": 1200.0}
+        self.assertEqual(failed([*LAP1[:3], far, *LAP1[4:], *LAP2]), [])
+        self.assertEqual(failed([*LAP1[:3], far | {"shots": 8}, *LAP1[4:], *LAP2]), [name])  # past 900 u: 5
+        self.assertEqual(failed([*LAP1[:3], SPRAY | {"shots": 5}, *LAP1[4:], *LAP2]), [name])  # within: 8
+        self.assertEqual(failed([*LAP1[:3], SPRAY | {"my_hits": 1}, *LAP1[4:], *LAP2]), [name])
+        self.assertEqual(failed([*LAP1[:3], rep(2, "lost"), *LAP1[4:], *LAP2]), [name])  # none
+
+    def test_every_rep_with_a_shot_logs_the_distance(self) -> None:
+        self.assertEqual(failed([*LAP1[:4], LAP1[4] | {"dist": None}, *LAP2]),
+                         ["every rep with a shot logged his distance to the bot at his last shot"])
