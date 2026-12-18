@@ -9,7 +9,8 @@ says them: above WARN_PCT moving "STOP before click", above WHY_PCT also his cou
 share, so he sees whether he shoots on the move (few counters) or slides out of a stop.
 Before it, from his 10th first shot, the session's running moving share, and a bell on each
 moving first shot (coach.dmrun, review 1797522104). First of all "Not your gun: buy AK/M4A1-S"
-while an off-list primary is in his hands, from spawn, before any kill is lost (coach.dmoffgun). After them "Video not recording" when the session's video stopped growing (coach.dmvideo).
+while an off-list primary is in his hands, from spawn, before any kill is lost (coach.dmoffgun). After them "Video not recording" when the session's video stopped growing (coach.dmvideo), and
+"Demo not recording: press Scroll Lock" when his CS2 has no demo of the map (coach.dmdemo).
 On the map under "tap", from his first spawn, the map's own moving target, "Map 2 target: ≤ 25 % moving · now 31 %" (coach.dmstep).
 Between maps of a block short of its minutes: queued again, "Queue now · Map 5/9 · 44/72 min" (coach.dmblock),
 then his kill rate per opening, "Kill rate: counter 31 %, release 18 %, moving 12 %" (coach.dmrate).
@@ -18,7 +19,7 @@ from __future__ import annotations
 
 import time
 
-from coach import dmblock, dmoffgun, dmqueue, dmrate, dmrun, dmstep, dmvideo, dmwarn
+from coach import dmblock, dmdemo, dmoffgun, dmqueue, dmrate, dmrun, dmstep, dmvideo, dmwarn
 from coach.dmopen import RULE_LOST  # rules["lost"] keys that are no gun
 from coach.dmwarn import RECENT_N, WARN_PCT  # his last first shots, % moving among them: warn
 
@@ -55,6 +56,7 @@ def hint(a: dict, ev: dict, now: float | None = None) -> str | None:
     rules = ev.get("rules") or {}
     if a.get("stage") == "score":  # over: no more looks, nor sounds
         return warning(rules | {"recent": None})
+    demo = dmdemo.follow(a, ev, now)  # a POV demo of each map, started, stopped, checked (coach.dmdemo)
     if gap := dmblock.watch(a, ev, now):  # back in the menu, short of his minutes: queued again
         waited, st, say = gap
         q = {"trying": QUEUEING, "queued": SEARCHING}.get(st or "", QUEUE)
@@ -63,7 +65,7 @@ def hint(a: dict, ev: dict, now: float | None = None) -> str | None:
     dmrun.bell(a["started"], rules.get("moving_n"))  # a bell on each moving first shot (coach.dmrun)
     step = dmstep.live(rules) if ev.get("on_map") else None  # the map's moving target (coach.dmstep)
     say = (dmoffgun.warn(rules, now), step, warning(rules | {"recent": dmwarn.held(a["started"], rules.get("recent"), now)}),
-           dmvideo.look(a["started"], now))  # his video growing, checked from the start (coach.dmvideo)
+           dmvideo.look(a["started"], now), demo)  # his video growing, checked from the start (coach.dmvideo)
     return " · ".join(w for w in say if w) or None
 
 
