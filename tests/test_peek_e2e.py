@@ -8,10 +8,11 @@ import contextlib
 import importlib.util
 import io
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import ExitStack, redirect_stdout
+from contextlib import ExitStack, redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -21,9 +22,10 @@ from coach import (
     history,
     ledger,
     peekreplay,
-    peektest,
     peekserver,
+    peektest,
     recording,
+    refill,
     serverdrills,
     sessionreview,
     testserver,
@@ -119,7 +121,7 @@ class MainTest(TempTest):
     def setUp(self) -> None:
         super().setUp()
         self.run = mock.Mock(return_value=mock.Mock(returncode=0))
-        for p in [mock.patch.object(E2E.subprocess, "run", self.run),
+        for p in [mock.patch.object(subprocess, "run", self.run),
                   mock.patch.object(E2E, "lock_refusal", return_value=None),
                   mock.patch.object(cs2ctl, "cs2_running", return_value=False),
                   mock.patch.object(P, "ACTIVE", self.tmp / "active.json"),
@@ -184,6 +186,18 @@ class MainTest(TempTest):
         self.assertIn("FAIL the demo can be read (demoparser2)", out)
         self.assertFalse(demo.exists())  # and the test demo
 
+    def test_more_maps_says_another_map_is_left(self) -> None:
+        def play(drill: str, timeout: float) -> dict:
+            self.assertTrue(refill.more({"id": "peeks"}, "de_dust2", "2026-12-15"))
+            return {"server": None}
+        with mock.patch.object(E2E, "play", play), \
+                mock.patch.object(E2E, "checks", return_value=[("ok", True)]) as checks, \
+                mock.patch.object(P, "abort"), mock.patch.object(peekserver, "stop"):
+            self.assertEqual(self.main("--more-maps"), (0, "PASS ok\n"))
+        self.assertIs(checks.call_args[0][6], True)
+        with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
+            self.main("--more-maps", "--drill", "xhair")
+
     def test_all_checks_pass_keep_the_temp_dir(self) -> None:
         csgo = self.tmp / "csgo"
         csgo.mkdir()
@@ -203,7 +217,7 @@ class MainTest(TempTest):
         self.assertEqual((rc, out), (0, "PASS ok\n"))
         abort.assert_not_called()
         self.assertEqual(checks.call_args[0][0], "peeks")
-        self.assertEqual(checks.call_args[0][3:], (True, True, [demo]))
+        self.assertEqual(checks.call_args[0][3:], (True, True, [demo], False))
         self.assertTrue(demo.exists())  # --keep: the test demo too
         spots = json.loads((self.box / "peeks" / f"replay_{peektest.TEST_MAP}.json").read_text())
         self.assertEqual([s["me"]["weapon"] for s in spots], ["weapon_ak47"])  # --spots 1: the rifle

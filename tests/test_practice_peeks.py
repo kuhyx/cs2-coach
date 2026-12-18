@@ -27,7 +27,7 @@ class ReplayPeeksTest(unittest.TestCase):
         self.ready = True
         self.stopped: list[bool] = []
         srv = self.tmp / "srv"
-        for p in [mock.patch.object(P, "_target", lambda d, server=True: dict(self.SERVER_T if server else self.CONSOLE_T)),
+        for p in [mock.patch.object(P, "_target", lambda d, server=True, avoid=(): dict(self.SERVER_T if server else self.CONSOLE_T)),
                   mock.patch.object(serverdrills, "write_session", lambda *a, **k: None),
                   mock.patch.object(serverdrills, "folder", lambda drill: srv),
                   mock.patch.object(peekserver, "start", lambda drill, mp: drill == "peeks"),

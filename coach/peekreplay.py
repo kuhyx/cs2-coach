@@ -32,7 +32,10 @@ Laps, [1797519465-4] (review 1797519465: all 9 spots cleared after about 4 of hi
 with 3 timeouts got the same 2 wins as Palace, won in one shot): once every spot is cleared, the next lap
 has only the spots with a miss in the last one (a loss, a timeout or a body-first win; none: all), each
 LAP_WINS head-first wins in a row (a miss starts it again). Each rep row has its "lap". So the session
-ends on "timeup" only; "complete" (all cleared, the coach logs it early) is gone for this drill.
+ends on "timeup", unless another map has duels not cleared that day (session "more_maps", coach.refill.more;
+kuhy, 2026-12-18: "I still had like solid 70 minutes left ... practicing OTHER lost duels I had on OTHER
+MAPS"): then lap 1 cleared ends it "complete", the coach logs it and starts the drill on that map for the
+day's minutes left (coach.refill.again). Laps are for the last map.
 
 Only a win with the first hit on the head, or a first hit that killed ("one_shot": an AWP body
 shot; kuhy, 2026-12-18: "I have awp so DEMANDING from me that I hit the HEAD with it to pass is
@@ -221,12 +224,12 @@ def client_cfg() -> str:
 
 
 def session(mp: str, wins_needed: int = WINS_NEEDED, folder: Path = OUT, lap_wins: int = LAP_WINS,
-            plugin_minutes: float | None = None) -> dict:
+            plugin_minutes: float | None = None, more_maps: bool = False) -> dict:
     """The drill's part of the plugin's session.json (coach.serverdrills.write_session). `plugin_minutes`:
     the plugin's clock, when not the coach's (the self-test's times up before the coach logs it)."""
     spots = [s | {"limit": limit((s.get("me") or {}).get("weapon") or FALLBACK_GUN)} for s in json.loads(replay_file(mp, folder).read_text())]
     return {"wins_needed": wins_needed, "lap_wins": lap_wins, "spots": spots} \
-        | ({"minutes": plugin_minutes} if plugin_minutes else {})
+        | ({"minutes": plugin_minutes} if plugin_minutes else {}) | ({"more_maps": True} if more_maps else {})
 
 
 def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0) -> dict:

@@ -75,21 +75,21 @@ class StateTest(FlowTest):
 
 class StartTest(FlowTest):
     def test_session_started_elsewhere_while_the_server_booted(self) -> None:
-        def boot(drill: str, mp: str, minutes: float) -> str:
+        def boot(drill: str, mp: str, minutes: float, **opts: object) -> str:
             self.active("dm")  # e.g. a second GUI request got in first
             return "sid"
-        with mock.patch.object(P, "_target", lambda d, server=True: {"map": "de_dust2", "server": "peeks"}), \
+        with mock.patch.object(P, "_target", lambda d, server=True, avoid=(): {"map": "de_dust2", "server": "peeks"}), \
                 mock.patch.object(peekserver, "boot", boot), self.assertRaises(P.PracticeError) as cm:
             P.start("peeks")
         self.assertEqual((cm.exception.code, cm.exception.detail), ("busy", "dm"))
 
     def test_a_second_start_while_one_boots_is_busy(self) -> None:
-        def boot(drill: str, mp: str, minutes: float) -> str:
+        def boot(drill: str, mp: str, minutes: float, **opts: object) -> str:
             with self.assertRaises(P.PracticeError) as cm:
                 P.start("spray")  # the lock window's start while the next-drill advance boots
             self.assertEqual((cm.exception.code, cm.exception.detail), ("busy", "spray"))
             return "sid"
-        with mock.patch.object(P, "_target", lambda d, server=True: {"map": "de_dust2", "server": "spray",
+        with mock.patch.object(P, "_target", lambda d, server=True, avoid=(): {"map": "de_dust2", "server": "spray",
                                "id": None, "mode": None, "modes": None, "exec": None, "cmd": None}), \
                 mock.patch.object(peekserver, "boot", boot):
             self.assertEqual(P.start("spray")["server"], "sid")  # the first one goes on, on the server
@@ -97,7 +97,7 @@ class StartTest(FlowTest):
     def test_cfg_sent_over_netcon_when_nothing_loads(self) -> None:
         t = {"map": None, "id": None, "mode": "deathmatch", "modes": None, "exec": "dm", "cmd": None}
         for up, sent in ((True, True), (False, False)):
-            with mock.patch.object(P, "_target", lambda d, server=True: dict(t)), \
+            with mock.patch.object(P, "_target", lambda d, server=True, avoid=(): dict(t)), \
                     mock.patch.object(P.cs2ctl, "netcon", return_value=up) as nc:
                 a = P.start("dm")
             nc.assert_called_once_with(["exec dm"])

@@ -1,0 +1,78 @@
+"""tools/peekserver/e2e.py's checks of a finished session, its test demos, and the CS2 lock a run must
+not run into (e2e_client.py too). Loaded by e2e.py, which puts the repo root on sys.path first."""
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+from datetime import datetime
+from pathlib import Path
+
+from coach import gui_data, ledger, recording, serverdrills
+
+
+def metric(drill: str) -> str:
+    """The drill's metric in drills.json."""
+    return next(d["metric"] for d in json.loads(gui_data.DRILLS.read_text())["drills"] if d["id"] == drill)
+
+
+def own_demos(since: float) -> list[Path]:
+    """The GOTV demos a test session wrote (cs2test_*.dem) since `since`."""
+    csgo = recording._csgo()
+    return sorted(f for f in csgo.glob("cs2test_*.dem") if f.stat().st_mtime >= since) if csgo else []
+
+
+def checks(drill: str, a: dict, tmp: Path, ended: bool, stopped: bool, demos: list[Path],
+           more_maps: bool = False) -> list[tuple[str, bool]]:
+    """What a finished, logged session must show (`ended`, `stopped`, `demos`: taken before the cleanup;
+    `more_maps`: peeks told another map is left, it ends "complete" after lap 1)."""
+    sd = serverdrills.DRILLS[drill]
+    st = sd.selftest
+    rs = serverdrills.rows(drill, a["server"]) if a.get("server") else []
+    reps = [r for r in rs if "result" in r]
+    tracker = json.loads((tmp / "tracker.json").read_text()) if (tmp / "tracker.json").exists() else {}
+    logged = [s for s in tracker.get("sessions", []) if s.get("drill") == drill and s.get("date") == a["date"]
+              and (s.get("evidence") or {}).get("log", {}).get("ended") is not None]
+    credit = ledger._read(tmp / "ledger.json")
+    g = sd.score(rs)
+    end = "complete" if more_maps else st.end  # type: ignore[union-attr]
+    return [
+        ("the server came up and the plugin loaded the session", bool(a.get("server"))),
+        ("reps ran and wrote result lines", bool(reps)),
+        ("a hot reload mid-session kept his spot and counts", a.get("kept") is True),
+        *(st.checks(reps, more_maps=True) if more_maps else st.checks(reps)),  # type: ignore[union-attr]
+        (f"the plugin ended the session: {end}", g["ended"] == end),
+        ("the coach logged the session (verified, scored)", bool(logged) and logged[-1]["value"] == g[metric(drill)]),
+        ("the lock got signed minutes", bool(credit)),
+        ("the session ended (no active session left)", ended),
+        ("the coach stopped the server", stopped),
+        ("GOTV recorded the session's demo", any(f.stat().st_size > DEMO_MIN_B for f in demos)),
+        ("the demo can be read (demoparser2)", bool(demos) and all(recording.readable(f) for f in demos)),
+        ("one round, its clock at 60 min: no round end, no freeze time back",
+         bool(demos) and all(recording.one_round(f) for f in demos)),
+    ]
+
+
+GUARD_UNIT = "cs2-guard.service"
+DEMO_MIN_B = 1024   # a demo with frames, not just a header
+
+
+def guard_said() -> str:
+    """The CS2 guard's latest verdict today, no level word ('' if none)."""
+    out = subprocess.run(["journalctl", "--user", "-u", GUARD_UNIT, "--since", "today", "--no-pager", "-o", "cat"],
+                         check=False, capture_output=True, text=True).stdout
+    said = [ln for ln in out.splitlines() if "locking" in ln]
+    return re.sub(r"^(DEBUG|INFO|WARNING|ERROR)\s+", "", said[-1]) if said else ""
+
+
+def lock_refusal(run_s: float, now: datetime | None = None) -> str | None:
+    """No test while the CS2 lock is up or may come in the run."""
+    said = guard_said()
+    if said.startswith("locking:"):
+        return f"the CS2 lock is up ({said}): not now"
+    if (m := re.search(r"no lock until (\d{1,2}):(\d{2})", said)):
+        now = now or datetime.now()
+        at = now.replace(hour=int(m[1]), minute=int(m[2]), second=0, microsecond=0)
+        if (at - now).total_seconds() < run_s:
+            return f"the CS2 lock may come at {m[1]}:{m[2]}, inside the run: not now"
+    return None

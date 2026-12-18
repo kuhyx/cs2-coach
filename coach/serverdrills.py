@@ -56,12 +56,13 @@ class ServerDrill:
     ready_row: bool = False                   # the plugin writes {"event": "ready"} on load (coach.pluginready)
     clock: bool = False                       # runs until its clock: "complete" pays no short minutes (but a self-test's)
     selftest: SelfTest | None = None
+    refill: bool = False                      # all cleared, minutes left: again on a map not cleared today
 
 
 DRILLS: dict[str, ServerDrill] = {
     "peeks": ServerDrill(
         "peeks", "PeekReplay", peekreplay.replay_maps, peekreplay.session, peekreplay.score,
-        client_cfg=peekreplay.CLIENT_CFG,
+        client_cfg=peekreplay.CLIENT_CFG, refill=True,
         selftest=SelfTest(peektest.TEST_MAP, peektest.stage, peektest.checks,
                           ("spot", "label", "lap", "result", "head_first", "counted", "speed", "stop", "engage", "secs", "event"),
                           minutes=peektest.MINUTES, end="timeup")),

@@ -34,6 +34,9 @@ public sealed class Session : DrillSession
     [JsonPropertyName("wins_needed")] public int WinsNeeded { get; set; } = 2;
     /// <summary>After the first lap: head-first wins in a row a spot needs (Progress.NewLap).</summary>
     [JsonPropertyName("lap_wins")] public int LapWins { get; set; } = 3;
+    /// <summary>Another map has duels not cleared today: lap 1 all cleared ends "complete", the coach
+    /// starts that map (coach.refill; kuhy, 93b6e1: "practicing OTHER lost duels I had on OTHER MAPS").</summary>
+    [JsonPropertyName("more_maps")] public bool MoreMaps { get; set; }
     [JsonPropertyName("spots")] public List<Spot> Spots { get; set; } = new();
 }
 

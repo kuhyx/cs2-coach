@@ -105,15 +105,15 @@ def cfg_ready(name: str) -> bool:
     return dest.exists()
 
 
-def target(drill: dict, server: bool = True) -> dict:
+def target(drill: dict, server: bool = True, avoid: list[str] | tuple[str, ...] = ()) -> dict:
     """What to load and how to recognise it in GSI: {cmd, map, id, mode, exec, label}.
     A drill with launch.server (coach.serverdrills: replayed peeks, ...) uses the local
-    dedicated server when it can (`server`); then t["server"] is the drill id. Otherwise
-    its console version (e.g. coach.setups' cfgs) is the fallback."""
+    dedicated server when it can (`server`), on a map not in `avoid` (cleared today); then
+    t["server"] is the drill id. Otherwise its console version (e.g. coach.setups' cfgs) is the fallback."""
     L = drill.get("launch") or {}
     t = {"exec": L.get("exec"), "mode": L.get("mode"), "modes": L.get("modes"), "map": None, "id": None, "cmd": None}
     if L.get("maps") and server and L.get("server") and (sd := serverdrills.get(drill["id"])) \
-            and (rmaps := sd.maps(L["maps"])) and peekserver.usable(sd.id):
+            and (rmaps := [m for m in sd.maps(L["maps"]) if m not in avoid]) and peekserver.usable(sd.id):
         # A server drill: the local dedicated server runs the map, the client connects to it.
         # It comes first: the workshop map or console cfg below is its fallback.
         m = _pick(rmaps, drill["id"], "map")

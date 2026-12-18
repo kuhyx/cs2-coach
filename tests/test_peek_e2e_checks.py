@@ -8,6 +8,7 @@ import dataclasses
 import importlib.util
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -53,6 +54,20 @@ class ChecksTest(TempTest):
         self.assertEqual(len(out), 12)
         self.assertTrue(all(ok for _, ok in out), out)
 
+    def test_more_maps_ends_complete_after_lap_1(self) -> None:
+        a = {"server": "sid", "date": "2026-12-15", "kept": True}
+        rows = [{"session": "sid", "spot": 1, "lap": 1, "result": "won", "won": True, "head_first": True},
+                {"session": "sid", "event": "complete", "lap": 1}]
+        seen: list = []
+        sd = serverdrills.DRILLS["peeks"]
+        own = dataclasses.replace(sd, selftest=dataclasses.replace(sd.selftest, checks=lambda reps, **kw: seen.append(kw) or []))
+        with mock.patch.object(serverdrills, "rows", return_value=rows), \
+                mock.patch.dict(serverdrills.DRILLS, {"peeks": own}):
+            out = dict(E2E.checks("peeks", a, self.tmp, True, True, [], more_maps=True))
+            self.assertTrue(out["the plugin ended the session: complete"])
+            self.assertFalse(dict(E2E.checks("peeks", a, self.tmp, True, True, []))["the plugin ended the session: timeup"])
+        self.assertEqual(seen, [{"more_maps": True}, {}])
+
     def test_nothing_happened_fails(self) -> None:
         with mock.patch.object(serverdrills, "rows") as rows:
             out = E2E.checks("peeks", {}, self.tmp, False, False, [])
@@ -72,7 +87,7 @@ class DemoTest(TempTest):
 
 class LockTest(TempTest):
     def said(self, journal: str) -> str:
-        with mock.patch.object(E2E.subprocess, "run", return_value=mock.Mock(stdout=journal)) as run:
+        with mock.patch.object(subprocess, "run", return_value=mock.Mock(stdout=journal)) as run:
             out = E2E.guard_said()
         self.assertIn(E2E.GUARD_UNIT, run.call_args[0][0])
         return out
@@ -84,7 +99,7 @@ class LockTest(TempTest):
                          "locking: minutes owed (0/40 min)")
 
     def refuse(self, said: str, run_s: float = 600) -> str | None:
-        with mock.patch.object(E2E, "guard_said", return_value=said):
+        with mock.patch.object(E2E._C, "guard_said", return_value=said):
             return E2E.lock_refusal(run_s, now=datetime(2026, 12, 15, 10, 40))
 
     def test_lock_refusal(self) -> None:

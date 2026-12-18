@@ -25,8 +25,8 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import (cs2ctl, dmdrill, gamelog, history, leadin, offline, peekserver, pluginready, recording, rejoin,
-                   serverdrills, sessionreview, today)
+from coach import (cs2ctl, dmdrill, gamelog, history, leadin, offline, peekserver, pluginready, recording, refill,
+                   rejoin, serverdrills, sessionreview, today)
 from coach.cs2ctl import NETCON_PORT, gsi_auth_ok, gsi_token, install_gsi  # noqa: F401  (re-exported)
 from coach.inputrec import INPUTS
 from coach.inputs import input_events
@@ -123,23 +123,26 @@ def _drill(drill_id: str) -> dict:
     raise PracticeError("drill")
 
 
-def start(drill_id: str, day: str | None = None, part: int | None = None) -> dict:
+def start(drill_id: str, day: str | None = None, part: int | None = None, avoid: list[str] | None = None) -> dict:
+    """`avoid`: maps not to start on (a server drill's maps cleared today, _again)."""
     with one_start(DATA / "starting.lock", drill_id):
-        return _start(drill_id, day, part)
+        return _start(drill_id, day, part, avoid or [])
 
 
-def _start(drill_id: str, day: str | None = None, part: int | None = None) -> dict:
+def _start(drill_id: str, day: str | None = None, part: int | None = None, avoid: list[str] | None = None) -> dict:
     with LOCK:
         a = _load_active()
         if a:
             raise PracticeError("busy", a["drill"])
         d, mins, ahead, then = leadin.pick(_drill, drill_id, day, part)
-        t = _target(d)
+        t = _target(d, avoid=avoid or [])
         # after a crash today: from its spot (history.resume); its minutes are the day's left
         minutes = mins if ahead else mins or d["minutes"]
         opts = {} if ahead else history.resume(d["id"], t.get("map"), date.today().isoformat())
     # Server drills: the server takes a while to load the map; GSI and the app keep going meanwhile.
     srv = t.get("server")
+    if srv and refill.more(d, t["map"], ahead or date.today().isoformat()):
+        opts |= {"more_maps": True}  # lap 1 cleared: another map (coach.refill)
     sid = peekserver.boot(srv, t["map"], minutes, **opts) if srv else None
     with LOCK:
         if (a := _load_active()):
@@ -277,7 +280,7 @@ def _tick() -> str | list | None:
                 or offline.if_stuck(a, ev, _drill, _save_active):  # a connect that did not land: again, then offline
             return None
         if _complete(a, ev):
-            return a.get("then") or a["drill"]
+            return a.get("then") or refill.again(a, ev, _drill) or a["drill"]
         if ev["verified"] and ev["seen_map"] and not ev["on_map"]:  # left the drill map (or CS2)
             try:
                 finish()

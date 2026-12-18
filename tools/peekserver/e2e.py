@@ -1,12 +1,13 @@
 """Headless end-to-end test of a server drill (default: replayed peeks): no CS2 client, no player.
 
-    uv run python tools/peekserver/e2e.py [--drill peeks] [--spots 2] [--minutes N] [--deploy]
+    uv run python tools/peekserver/e2e.py [--drill peeks] [--spots 2] [--minutes N] [--more-maps] [--deploy]
 
 It runs the real coach flow: practice.start(drill) boots the dedicated server
 (coach.peekserver), the drill's plugin loads the session, then plays it with a
 CT bot as me (session.json "test": true). For peeks: the killer's replayed path,
 the real fight, death and headshot events, result lines, spots cleared, and the end
-(SelfTest.end: "complete", peeks "timeup" after its second lap). The coach scores those lines,
+(SelfTest.end: "complete", peeks "timeup" after its second lap; with --more-maps, "complete" after its
+first: another map is left, coach.refill). The coach scores those lines,
 practice.tick() logs the session and stops the server. The drill's SelfTest (coach.serverdrills) stages its test data
 (--spots of it) and adds its own checks.
 
@@ -29,17 +30,15 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import functools
+import importlib.util
 import json
-import re
 import shutil
 import signal
-import subprocess
 import sys
 import tempfile
 import time
 from collections.abc import Iterator
 from contextlib import ExitStack
-from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
@@ -47,9 +46,27 @@ REPO = Path(__file__).resolve().parents[2]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from coach import (cs2ctl, gui_data, history, leadin, ledger, peekserver, recording, serverdrills, sessionreview,
-                   testserver, today)
+from coach import (
+    cs2ctl,
+    gui_data,
+    history,
+    leadin,
+    ledger,
+    peekserver,
+    recording,
+    refill,
+    serverdrills,
+    sessionreview,
+    testserver,
+    today,
+)
 from coach import practice as P
+
+_CSPEC = importlib.util.spec_from_file_location("peekserver_e2e_checks", Path(__file__).with_name("e2e_checks.py"))
+_C = importlib.util.module_from_spec(_CSPEC)
+_CSPEC.loader.exec_module(_C)  # type: ignore[union-attr]
+checks, own_demos, metric, guard_said, lock_refusal = _C.checks, _C.own_demos, _C.metric, _C.guard_said, _C.lock_refusal
+GUARD_UNIT, DEMO_MIN_B = _C.GUARD_UNIT, _C.DEMO_MIN_B
 
 DRILL = "peeks"
 TICK_S = 0.5
@@ -163,45 +180,6 @@ def hot_reload(drill: str, a: dict, rows: list[dict], pending: tuple[dict, float
     return pending
 
 
-def metric(drill: str) -> str:
-    """The drill's metric in drills.json."""
-    return next(d["metric"] for d in json.loads(gui_data.DRILLS.read_text())["drills"] if d["id"] == drill)
-
-
-def own_demos(since: float) -> list[Path]:
-    """The GOTV demos a test session wrote (cs2test_*.dem) since `since`."""
-    csgo = recording._csgo()
-    return sorted(f for f in csgo.glob("cs2test_*.dem") if f.stat().st_mtime >= since) if csgo else []
-
-
-def checks(drill: str, a: dict, tmp: Path, ended: bool, stopped: bool, demos: list[Path]) -> list[tuple[str, bool]]:
-    """What a finished, logged session must show (`ended`, `stopped`, `demos`: taken before the cleanup)."""
-    sd = serverdrills.DRILLS[drill]
-    st = sd.selftest
-    rs = serverdrills.rows(drill, a["server"]) if a.get("server") else []
-    reps = [r for r in rs if "result" in r]
-    tracker = json.loads((tmp / "tracker.json").read_text()) if (tmp / "tracker.json").exists() else {}
-    logged = [s for s in tracker.get("sessions", []) if s.get("drill") == drill and s.get("date") == a["date"]
-              and (s.get("evidence") or {}).get("log", {}).get("ended") is not None]
-    credit = ledger._read(tmp / "ledger.json")
-    g = sd.score(rs)
-    return [
-        ("the server came up and the plugin loaded the session", bool(a.get("server"))),
-        ("reps ran and wrote result lines", bool(reps)),
-        ("a hot reload mid-session kept his spot and counts", a.get("kept") is True),
-        *st.checks(reps),  # type: ignore[union-attr]
-        (f"the plugin ended the session: {st.end}", g["ended"] == st.end),
-        ("the coach logged the session (verified, scored)", bool(logged) and logged[-1]["value"] == g[metric(drill)]),
-        ("the lock got signed minutes", bool(credit)),
-        ("the session ended (no active session left)", ended),
-        ("the coach stopped the server", stopped),
-        ("GOTV recorded the session's demo", any(f.stat().st_size > DEMO_MIN_B for f in demos)),
-        ("the demo can be read (demoparser2)", bool(demos) and all(recording.readable(f) for f in demos)),
-        ("one round, its clock at 60 min: no round end, no freeze time back",
-         bool(demos) and all(recording.one_round(f) for f in demos)),
-    ]
-
-
 def cleanup(drill: str, sid: str | None) -> None:
     """The plugin's session file of this test, if still current."""
     d = serverdrills.folder(drill)
@@ -213,39 +191,18 @@ def cleanup(drill: str, sid: str | None) -> None:
         pass
 
 
-GUARD_UNIT = "cs2-guard.service"
-DEMO_MIN_B = 1024   # a demo with frames, not just a header
-
-
-def guard_said() -> str:
-    """The CS2 guard's latest verdict today, no level word ('' if none)."""
-    out = subprocess.run(["journalctl", "--user", "-u", GUARD_UNIT, "--since", "today", "--no-pager", "-o", "cat"],
-                         check=False, capture_output=True, text=True).stdout
-    said = [ln for ln in out.splitlines() if "locking" in ln]
-    return re.sub(r"^(DEBUG|INFO|WARNING|ERROR)\s+", "", said[-1]) if said else ""
-
-
-def lock_refusal(run_s: float, now: datetime | None = None) -> str | None:
-    """No test while the CS2 lock is up or may come in the run."""
-    said = guard_said()
-    if said.startswith("locking:"):
-        return f"the CS2 lock is up ({said}): not now"
-    if (m := re.search(r"no lock until (\d{1,2}):(\d{2})", said)):
-        now = now or datetime.now()
-        at = now.replace(hour=int(m[1]), minute=int(m[2]), second=0, microsecond=0)
-        if (at - now).total_seconds() < run_s:
-            return f"the CS2 lock may come at {m[1]}:{m[2]}, inside the run: not now"
-    return None
-
-
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--drill", default=DRILL, choices=[k for k, v in serverdrills.DRILLS.items() if v.selftest])
     ap.add_argument("--spots", type=int, default=2, help="how much test data the drill stages (peeks: spots)")
     ap.add_argument("--minutes", type=float, default=None, help="the session's (default: the drill's SelfTest.minutes)")
     ap.add_argument("--keep", action="store_true", help="keep the temp dir and the test demo")
+    ap.add_argument("--more-maps", action="store_true",
+                    help="peeks: another map is left (coach.refill), so lap 1 cleared ends it complete")
     ap.add_argument("--deploy", action="store_true", help="all passed: the drill's plugin to the live server too")
     args = ap.parse_args(argv)
+    if args.more_maps and args.drill != "peeks":
+        ap.error("--more-maps is for peeks")
     for sig in (signal.SIGINT, signal.SIGTERM):  # clean stop, in background too
         signal.signal(sig, signal.default_int_handler)
     with testserver.claimed() as slot:  # a test server of its own
@@ -287,6 +244,8 @@ def run(args: argparse.Namespace) -> list[tuple[str, bool]]:
         opts = serverdrills.DRILLS[args.drill].selftest.stage(tmp, args.spots)  # type: ignore[union-attr]
         with ExitStack() as stack:
             sandbox(stack, tmp, opts, minutes, args.drill)
+            if args.more_maps:  # the sandbox has its one map only: say another one is left
+                stack.enter_context(mock.patch.object(refill, "more", lambda d, mp, day: True))
             ended = stopped = False
             since = time.time() - 1
             try:
@@ -297,7 +256,7 @@ def run(args: argparse.Namespace) -> list[tuple[str, bool]]:
                     P.abort()
                 peekserver.stop(force=True)
             demos = own_demos(since)
-            results = checks(args.drill, a or {}, tmp, ended, stopped, demos)
+            results = checks(args.drill, a or {}, tmp, ended, stopped, demos, args.more_maps)
             for f in demos if not args.keep else []:
                 f.unlink(missing_ok=True)
     finally:

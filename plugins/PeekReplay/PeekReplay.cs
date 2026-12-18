@@ -10,8 +10,9 @@
 // next spot comes up on its own, once he is there (PeekReplay.Away.cs: not in a menu).
 // A spot is cleared after N wins with the first hit on the head (Model.cs Progress), the first shot
 // not on the move (PeekReplay.Stop.cs: his speed and how he stopped, in each row; PeekReplay.Sight.cs:
-// its game times, for the demo parser). All cleared:
-// the next lap, of the spots he missed, each N head-first wins in a row; only time up ends the session.
+// its game times, for the demo parser). All cleared: if another map has duels not cleared today (session
+// more_maps), "complete": the coach starts that map (coach.refill); else the next lap, of the spots he
+// missed, each N head-first wins in a row, until time up.
 //
 // Every rep is one JSON line in csgo/peekreplay/results.jsonl; coach.peekreplay scores it.
 // The parts every drill shares (session, ready file, result lines, test bots, HUD) are
@@ -278,7 +279,16 @@ public sealed partial class PeekReplay : BasePlugin
             Finish("timeup");
             return;
         }
-        if (!afk && !_progress.Next()) _d.Flash(_progress.NewLap(), 4f);  // the time is his: no "complete"
+        if (!afk && !_progress.Next())
+        {
+            if (_progress.Lap == 1 && _d.Session?.MoreMaps == true)
+            {
+                _d.Flash("All cleared: on to another map's duels", 6f);
+                Finish("complete");  // the coach starts the next map (coach.refill)
+                return;
+            }
+            _d.Flash(_progress.NewLap(), 4f);  // no other map left: the time is his, laps until time up
+        }
         else if (cleared) _d.Flash($"Spot cleared: {s.Label}", 2.5f);
         _phase = Phase.Pause;
         Later(PauseS);

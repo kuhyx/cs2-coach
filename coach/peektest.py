@@ -116,11 +116,18 @@ def times(reps: list[dict]) -> list[tuple[str, bool]]:
     ]
 
 
-def checks(reps: list[dict]) -> list[tuple[str, bool]]:
+MANY_REPS = ("a body-first win was not counted: its spot came up again",
+             "a head-first win with the first shot moving was not counted")  # checks lap 1 alone may miss
+
+
+def checks(reps: list[dict], more_maps: bool = False) -> list[tuple[str, bool]]:
     """What the bot's reps must show besides the generic checks. Bots hit the body first; the plugin
-    tells a spot's next first hit head once it had a body-first win (PeekReplay.cs TestHead)."""
+    tells a spot's next first hit head once it had a body-first win (PeekReplay.cs TestHead). `more_maps`
+    (e2e --more-maps): another map is left, so lap 1 cleared ends it "complete", no lap 2 (coach.refill).
+    It leaves out MANY_REPS: lap 1 may clear in a rep a spot (a push that did not take, a one-shot win), and
+    only the later laps always have them; the run without more_maps checks those."""
     wins = [(i, r) for i, r in enumerate(reps) if r.get("won")]
-    return [
+    out = [
         ("a body-first win was not counted: its spot came up again",
          any(r.get("head_first") is False and r.get("counted") is False and _later(reps, i) for i, r in wins)),
         ("a head-first win counted and cleared its spot in lap 1 (one win a spot)",
@@ -140,5 +147,7 @@ def checks(reps: list[dict]) -> list[tuple[str, bool]]:
          and reps[1].get("result") not in AWAY),
         ("rep start HP: the away rep at 1 HP, no armor (Game.Fragile, as the real drill), the rest sturdy",
          bool(reps) and all((r.get("hp"), r.get("armor")) == ((1, 0) if r.get("result") in AWAY else STURDY) for r in reps)),
-        *laps(reps),
+        *(laps(reps) if not more_maps else [
+            ("more maps: lap 1 cleared ended it, no lap 2", bool(reps) and all(r.get("lap", 1) == 1 for r in reps))]),
     ]
+    return [c for c in out if not (more_maps and c[0] in MANY_REPS)]
