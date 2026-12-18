@@ -77,7 +77,7 @@ def _free(t: float, taken: list[dict], gap: float) -> bool:
 
 
 def pick(evs: list[dict], start: float | None, dur: float, n: int = FRAMES) -> list[dict]:
-    """Up to n moments [{"t", "at", "u"}] inside the video, in time order (see the module); no
+    """Up to n moments [{"t", "at", "u": unix time, exact}] inside the video, in time order (see the module); no
     start (the video's unix time unknown): spread ones only."""
     taken: list[dict] = []
     for tier in sorted({e["tier"] for e in evs}) if start is not None else []:
@@ -85,25 +85,27 @@ def pick(evs: list[dict], start: float | None, dur: float, n: int = FRAMES) -> l
         for e in sorted((e for e in evs if e["tier"] == tier), key=lambda e: e["u"]):
             t = e["u"] - e["lead"] - start
             if 0 <= t <= dur and _free(t, taken + cand, GAP_S):
-                cand.append({"t": round(t, 2), "at": e["at"], "u": round(e["u"], 2)})
+                cand.append({"t": round(t, 2), "at": e["at"], "u": e["u"]})  # exact: keys read at it
         left = n - len(taken)
         taken += cand if len(cand) <= left else [cand[int((j + 0.5) * len(cand) / left)] for j in range(left)]
     for k in range(n):
         t = round((k + 0.5) * dur / n, 1)
         if len(taken) < n and _free(t, taken, SPREAD_GAP_S):
-            taken.append({"t": t, "at": None, "u": round(start + t, 2) if start is not None else None})
+            taken.append({"t": t, "at": None, "u": start + t if start is not None else None})
     return sorted(taken, key=lambda m: m["t"])
 
 
 def held(logs: list[Path], times: list[float]) -> list[str]:
-    """The movement keys (w a s d) down at each unix time, from the input logs."""
+    """The movement keys (w a s d) down at each unix time, from the input logs. A time that is a
+    first shot's (exact, as coach.inputs computes it) reads them at its click, with the keys
+    pressed or released before it in the same millisecond, as the shot's class does."""
     order = sorted(range(len(times)), key=times.__getitem__)
     out = [""] * len(times)
     down: set[str] = set()
     i = 0
     lo, hi = (times[order[0]] - KEYS_BACK_S, times[order[-1]]) if times else (0.0, -1.0)
     for t, kind, code in inputs.input_events(logs, lo, hi):
-        while i < len(order) and times[order[i]] < t:
+        while i < len(order) and (times[order[i]] < t or times[order[i]] == t and (kind, code) == ("b+", "1")):
             out[order[i]], i = "".join(sorted(down)), i + 1
         if code in inputs.MOVE and kind in ("k+", "k-"):
             (down.add if kind == "k+" else down.discard)(code)
@@ -156,5 +158,6 @@ def frames(mkv: Path, out: Path, dur: float | None, firsts: list[tuple[float, st
         f = out / f"f{k + 1:02d}.jpg"
         if grab(mkv, m["t"], f):
             label = shot(m["u"], start, firsts or [], stops or {}, kills, deaths, guns) if ks is not None and start is not None else None
-            shots.append({"file": str(f), "t": m["t"], "at": m["at"], "u": m["u"], "keys": ks, "shot": label})
+            u = round(m["u"], 2) if m["u"] is not None else None
+            shots.append({"file": str(f), "t": m["t"], "at": m["at"], "u": u, "keys": ks, "shot": label})
     return shots

@@ -11,6 +11,7 @@ from unittest import mock
 
 import pytest
 
+from coach import inputs
 from coach import reviewframes as R
 from coach.session_math import death_times
 
@@ -75,6 +76,19 @@ def test_held_keys_at_each_moment(tmp_path: Path) -> None:
     at = [START + 2.5, START + 0.5, START + 1.5, START + 9]
     assert R.held([p], at) == ["a", "", "aw", "d"]
     assert R.held([p], []) == []
+
+
+def test_held_keys_pressed_in_the_shots_millisecond(tmp_path: Path) -> None:
+    """Session 1797584299: a moving shot's frame read keys "" at its time rounded to 10 ms."""
+    p = log(tmp_path / "a.csv.gz", ["57104,k+,a,,", "57104,b+,1,,", "57104,k-,a,,", "58000,k+,d,,", "58000,k-,d,,"])
+    shots: list = []
+    inputs.analyze_log(p, [(START, START + 60)], shots, skip=[])
+    assert shots == [(START + 57.104, "moving")]
+    u = shots[0][0]
+    assert R.held([p], [u, START + 58.0]) == ["a", ""]  # at the click: a; a key event not a click: applied
+    with mock.patch.object(R, "grab", return_value=True):
+        f = R.frames(Path("2026-12-17_164149_dm.mkv"), tmp_path / "f", 450.0, shots, logs=[p], n=1)
+    assert f[0]["keys"] == "a" and f[0]["shot"]["class"] == "moving" and f[0]["u"] == round(u, 2)
 
 
 def test_grab_one_frame(tmp_path: Path) -> None:
