@@ -72,6 +72,11 @@ class ScoreTest(unittest.TestCase):
         laps = U.score([row(1, True, True) | {"spot": 1, "lap": 1}, row(2, False, True) | {"spot": 1, "lap": 1, "cleared": True},
                         row(3, False, False) | {"spot": 2, "lap": 2}])
         self.assertEqual((laps["laps"], laps["cleared"]), (2, 1))
+        self.assertEqual((g["self_fails"], g["self_blind_first"]), (0, 0.0))
+        selfie = U.score([row(1, True, False, value=-3.4) | {"self": 3.7, "self_fail": True},
+                          row(2, False, False) | {"self": 2.0, "self_fail": True},          # not a first throw
+                          row(3, True, True, "hegrenade", 30.0) | {"self": 5.0}])           # an HE's self is HP
+        self.assertEqual((selfie["self_fails"], selfie["self_blind_first"]), (1, 3.7))
         self.assertEqual(U.score(rs)["tried"], 4)
         empty = U.score([])
         self.assertEqual((empty["useful_pct"], empty["complete"], empty["flash_s"]), (None, False, None))
@@ -95,14 +100,24 @@ class SelfTestTest(unittest.TestCase):
             self.assertEqual((opts["tries"], opts["laps"], opts["per_side"]), (2, 2, 2))
 
     def test_checks(self) -> None:
-        base = {"how": "burst", "bots_placed": True}
+        base = {"how": "burst", "bots_placed": True, "self_fail": False}
         good = [{"nade": "flashbang", "useful": True, "hit": 2.0, "spot": 1, "lap": 1, "first": True} | base,
-                {"nade": "flashbang", "useful": False, "hit": 0.0, "how": "gone", "bots_placed": True, "spot": 1, "lap": 1},
+                {"nade": "flashbang", "useful": False, "hit": 0.0, "how": "gone", "bots_placed": True, "spot": 1, "lap": 1,
+                 "self": 3.3, "self_fail": True},
                 {"nade": "hegrenade", "useful": False, "hit": 12.0, "spot": 1, "lap": 2} | base, {"event": "complete"}]
         bad = [{"nade": "hegrenade", "useful": False, "hit": 0.0, "how": "timeout", "bots_placed": False}]
         self.assertTrue(all(ok for _, ok in U.test_checks(good)))
         self.assertFalse(any(ok for _, ok in U.test_checks(bad)))
         self.assertFalse(any(ok for _, ok in U.test_checks([])))
+
+    def test_self_fails_ok(self) -> None:
+        flash = {"nade": "flashbang", "useful": False, "self": 0.5, "self_fail": True}
+        self.assertTrue(U.self_fails_ok([flash, {"nade": "hegrenade", "useful": True, "self": 9.0, "self_fail": False}]))
+        self.assertFalse(U.self_fails_ok([flash | {"useful": True}]))                # a self-flash counted useful
+        self.assertFalse(U.self_fails_ok([flash | {"self": 0.4}]))                   # under half a second
+        self.assertFalse(U.self_fails_ok([flash | {"nade": "hegrenade"}]))           # only a flash
+        self.assertFalse(U.self_fails_ok([{"nade": "flashbang", "useful": False}]))  # an old row: no self_fail
+        self.assertFalse(U.self_fails_ok([]))
 
     def test_requeued(self) -> None:
         def r(spot: int, lap: int, first: bool = False, useful: bool = False, cleared: bool = False) -> dict:

@@ -303,7 +303,7 @@
   {
    "id": "util",
    "name": "Utility on enemies",
-   "how": "On our server, the flashes, HEs and molotovs you threw in your matches, against bots standing where the enemies stood when it burst, looking where they looked. You start where you threw, facing the burst; move and throw as you like. A flash counts the seconds it blinds them (blinding yourself counts against), an HE or molotov the damage. The first throw at a spot counts. It runs the full minutes: after the last spot, the spots not yet useful twice in a row come back, the ones whose first throw was wasted first. F6 = again, F7 = next spot",
+   "how": "On our server, the flashes, HEs and molotovs you threw in your matches, against bots standing where the enemies stood when it burst, looking where they looked. You start where you threw, facing the burst; move and throw as you like. A flash counts the seconds it blinds them; one that blinds you half a second or more is wasted (SELF-FLASHED). An HE or molotov counts the damage (yours counts against). The first throw at a spot counts. It runs the full minutes: after the last spot, the spots not yet useful twice in a row come back, the ones whose first throw was wasted first. F6 = again, F7 = next spot",
    "where": "Local CS2 server with the UtilityDrill plugin; without it, exec prac and throw your match utility",
    "minutes": 15,
    "daily": false,

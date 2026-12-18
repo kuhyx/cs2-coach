@@ -12,15 +12,17 @@ T bots stand where the enemies stood, looking where they looked. He may move and
 from anywhere: the drill is what the nade does, not the lineup (that is the nades drill).
 The plugin sums what it did: the bots' blind seconds, or the damage on them (a molotov's
 over its whole burn); his own blindness or damage counts against it. A throw is useful at
-the spot's "need" or more (NEED). The first throw at a spot counts; F6 again, F7 next.
+the spot's "need" or more (NEED); a flash that blinded him SELF_FAIL_S or more is wasted
+whatever it did, its own fail ("self_fail"; review 1797520807: 9.1 s self-blind on first throws). The first throw at a spot counts; F6 again, F7 next.
 It runs until the clock (review 1797520807: 5 spots, one lap, over after 2 of 15 minutes):
 after the last spot, another lap of the spots not cleared (useful twice in a row), those
 whose first throw was wasted first; all cleared, all again. Only a self-test has laps.
 Plugin rows in csgo/utilitydrill/results.jsonl:
 
     {"t", "session", "map", "spot", "label", "nade", "first", "hit", "self", "value",
-     "need", "useful", "result": "useful|wasted", "how", "match", "secs", "lap", "streak", "cleared"}
-    {"t", "session", "map", "event": "complete|timeup", "throws", "spots", "laps", "cleared", "test"}
+     "need", "useful", "self_fail", "result": "useful|wasted", "how", "match", "secs", "lap", "streak", "cleared"}
+    {"t", "session", "map", "event": "complete|timeup", "throws", "spots", "laps", "cleared",
+     "self_blind_first", "test"}
 
 score(): useful_pct of the first throws.
 
@@ -43,6 +45,7 @@ CLIENT_CFG = "cs2coach_util"
 KINDS = ["flashbang", "hegrenade", "molotov"]
 NEED = {"flashbang": 2.0, "hegrenade": 25.0, "molotov": 20.0}   # blind seconds, damage: a useful throw
 UNIT = {"flashbang": "s blind", "hegrenade": "HP", "molotov": "HP"}
+SELF_FAIL_S = 0.5   # a flash that blinds him this long is wasted (plugin Effect.SelfFailS)
 
 
 def _best(g: list[dict]) -> dict:
@@ -127,6 +130,8 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "flash_s": of("flashbang"), "he_dmg": of("hegrenade"), "molotov_dmg": of("molotov"),
         "beat_match": sum(r.get("value", 0) > (r.get("match") or 0) for r in first),
         "laps": max((r.get("lap") or 1 for r in reps), default=0),
+        "self_fails": sum(bool(r.get("self_fail")) for r in first),
+        "self_blind_first": round(sum(r.get("self") or 0 for r in first if r.get("nade") == "flashbang"), 1),
         "cleared": len({r.get("spot") for r in reps if r.get("cleared")}),
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
     }
@@ -180,7 +185,15 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
              bool(kinds) and all(any(r["hit"] > 0 for r in throws if r["nade"] == k) for k in kinds)),
             ("every throw's burst was found", bool(throws) and all(r.get("how") != "timeout" for r in throws)),
             ("the bots stood where the enemies did", bool(throws) and all(r.get("bots_placed") for r in throws)),
-            ("lap 2: the spots not cleared, a wasted one first", requeued(throws))]
+            ("lap 2: the spots not cleared, a wasted one first", requeued(throws)),
+            ("a self-flash is its own fail", self_fails_ok(throws))]
+
+
+def self_fails_ok(throws: list[dict]) -> bool:
+    """Every row says self_fail, and it is a wasted flash that blinded him SELF_FAIL_S or more."""
+    return bool(throws) and all("self_fail" in r for r in throws) and all(
+        r["nade"] == "flashbang" and r.get("self", 0) >= SELF_FAIL_S and not r["useful"]
+        for r in throws if r["self_fail"])
 
 
 def main() -> None:

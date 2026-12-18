@@ -49,9 +49,12 @@ public sealed class Session : DrillSession
     public int BotsNeeded => Math.Min(3, Spots.Count == 0 ? 0 : Spots.Max(s => s.Bots.Count));
 }
 
-/// <summary>What one throw did: on the bots (hit) and on him (self).</summary>
+/// <summary>What one throw did: on the bots (hit) and on him (self). A flash that blinded him
+/// SelfFailS or more is wasted whatever it did to them, its own fail (review 1797520807: 9.1 s
+/// of self-blind on first throws; "wasted -3.4" read like a bad aim, not his own flash).</summary>
 public sealed class Effect
 {
+    public const float SelfFailS = 0.5f;
     public float Hit { get; private set; }
     public float Self { get; private set; }
 
@@ -62,10 +65,14 @@ public sealed class Effect
     }
 
     public float Value => Hit - Self;
-    public bool Useful(Spot s) => Value >= s.Need;
+    public bool SelfFail(Spot s) => s.Flash && Self >= SelfFailS;
+    public bool Useful(Spot s) => Value >= s.Need && !SelfFail(s);
 
+    /// <summary>The result: a self-flash on a line of its own first (center text has no colors;
+    /// the chat gets it in red, UtilityDrill.EndThrow).</summary>
     public string Line(Spot s) =>
-        $"{(Useful(s) ? "USEFUL" : "WASTED")} · {Hit:0.#} {s.Unit}" + (Self > 0 ? $" (on you: {Self:0.#})" : "")
+        (SelfFail(s) ? $"SELF-FLASHED {Self:0.#} s\n" : "")
+        + $"{(Useful(s) ? "USEFUL" : "WASTED")} · {Hit:0.#} {s.Unit}" + (Self > 0 && !SelfFail(s) ? $" (on you: {Self:0.#})" : "")
         + $" · match: {s.Match:0.#}" + (s.MatchTeam > 0 ? $" (on your team: {s.MatchTeam:0.#})" : "");
 }
 
@@ -108,6 +115,7 @@ public sealed class Tally
     public const int ClearRun = 2;
     readonly int _spots, _tries;
     int _first, _firstUseful, _at;
+    float _selfFirst;
     int[] _streak, _order;
     bool[] _seen, _wasted, _cleared;
     public int Current => _order[_at];
@@ -132,13 +140,18 @@ public sealed class Tally
     public bool Cleared => _cleared[Current];
     public int ClearedCount => _cleared.Count(c => c);
 
-    public void Record(bool useful)
+    /// <summary>The flashes' self-blind seconds on first throws (the footer).</summary>
+    public float SelfBlindFirst => _selfFirst;
+
+    /// <summary>A throw: useful or not, and his own blind seconds (a flash's; 0 else).</summary>
+    public void Record(bool useful, float selfBlind = 0f)
     {
         var i = Current;
         Throws++;
         if (!_seen[i])
         {
             _seen[i] = true;
+            _selfFirst += selfBlind;
             _wasted[i] = !useful;
             _first++;
             if (useful) _firstUseful++;
@@ -163,9 +176,9 @@ public sealed class Tally
 
     /// <summary>Kept across a hot reload (DrillCore Keep.cs).</summary>
     public sealed record Saved(int First, int FirstUseful, int At, int Try, int Throws, int Visits, int Lap,
-        int[] Order, int[] Streak, bool[] Seen, bool[] Wasted, bool[] Cleared);
+        int[] Order, int[] Streak, bool[] Seen, bool[] Wasted, bool[] Cleared, float SelfFirst = 0f);
     public Saved Save() => new(_first, _firstUseful, _at, Try, Throws, Visits, Lap,
-        _order.ToArray(), _streak.ToArray(), _seen.ToArray(), _wasted.ToArray(), _cleared.ToArray());
+        _order.ToArray(), _streak.ToArray(), _seen.ToArray(), _wasted.ToArray(), _cleared.ToArray(), _selfFirst);
     public void Load(Saved k)
     {
         if (k.Order is not { Length: > 0 } o || o.Any(i => i < 0 || i >= _spots) || k.Streak?.Length != _spots
@@ -173,11 +186,13 @@ public sealed class Tally
         (_first, _firstUseful, Try, Throws, Visits, Lap) = (k.First, k.FirstUseful, Math.Clamp(k.Try, 0, _tries - 1), k.Throws, k.Visits, Math.Max(1, k.Lap));
         (_order, _at) = (o.ToArray(), Math.Clamp(k.At, 0, o.Length - 1));
         (_streak, _seen, _wasted, _cleared) = (k.Streak.ToArray(), k.Seen.ToArray(), k.Wasted.ToArray(), k.Cleared.ToArray());
+        _selfFirst = Math.Max(0f, k.SelfFirst);
     }
 
     public string Line(Spot s) => $"Spot {Current + 1}/{_spots}: {s.Label}  (throw {Try + 1}/{_tries}{(Counts ? ", counts" : "")})"
         + (Lap > 1 ? $" · lap {Lap}" : "") + (Streak > 0 ? $" · useful {Streak} in a row" : "");
 
     public string Footer(double secondsLeft) =>
-        $"first throws useful {_firstUseful}/{_first} · cleared {ClearedCount}/{_spots} (useful {ClearRun} in a row) · {DrillKit.Clock(secondsLeft)} left";
+        $"first throws useful {_firstUseful}/{_first}" + (_selfFirst > 0 ? $" · self-blind {_selfFirst:0.#} s" : "")
+        + $" · cleared {ClearedCount}/{_spots} (useful {ClearRun} in a row) · {DrillKit.Clock(secondsLeft)} left";
 }
