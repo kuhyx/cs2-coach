@@ -17,7 +17,7 @@ def spot(weapon: str, health: int | None, label: str = "") -> dict:
 
 
 def rep(spot_no: int, result: str, lap: int = 1, head: bool | None = None, **kw) -> dict:
-    won = result == "won"
+    won = result in ("won", peekreplay.WON_MOVING)
     shot = {} if result in peekreplay.AWAY else {"shots": 2, "speed": 20.0, "limit": 73.1, "moving": False, "stop": "counter", "dist": 600.0}
     gt = {"rep_gt": 10.0, "shot_gt": 11.5, "sight_gt": 11.0, "sight_at": [1.0, 2.0, 3.0], "sight": "trace",
           "leash_u": 48.0, "bot_off": 30.5, "dmg_dealt": 127 if won else 0, "bot_hp_end": 0 if won else 100,
@@ -30,7 +30,7 @@ SPRAY = rep(2, "spray_miss", my_hits=0, shots=8)
 # lap 1: spot 1 afk, body-first, then head-first; spot 2 a no-hit spray (a loss), then head-first. lap 2 (2 in a row): only spot 1
 LAP1 = [{**rep(1, "timeout_afk", hp=1, armor=0, away=["idle"], away_s=4.0)}, rep(1, "won", head=False, engage="saw you",
         away=["idle"], away_s=13.1), rep(1, "won", head=True, run=2), SPRAY, rep(2, "won", head=True)]  # missed: again (2/3)
-MOVED = rep(1, "won", 2, True, counted=False, speed=180.5, moving=True, stop="moving")  # the pushed rep
+MOVED = rep(1, peekreplay.WON_MOVING, 2, True, counted=False, speed=180.5, moving=True, stop="moving")  # the pushed rep
 HINTED = [rep(1, "won", 2, True, counted=False, hint=True)] * 2  # after 2 losses in a row (PeekReplay.Hint.cs)
 LAP2 = [MOVED, rep(1, "won", 2, True), rep(1, "lost", 2), rep(1, "lost", 2), *HINTED, rep(1, "won", 2, True), rep(1, "won", 2, True)]
 
@@ -89,7 +89,7 @@ class ChecksTest(unittest.TestCase):
         self.assertIn("only head-first or one-shot wins counted, the first shot not moving, no hint", failed([LAP1[0], {**LAP1[1], "counted": True}, *LAP1[2:]]))
         self.assertIn("away: the first rep timed out as timeout_afk (no try), the same spot waited for a key, then counted",
                       failed([LAP1[0], {**LAP1[1], "spot": 2}]))
-        self.assertEqual(len(peektest.checks([{"won": False}])), 26)
+        self.assertEqual(len(peektest.checks([{"won": False}])), 27)
         self.assertFalse(any(ok for n, ok in peektest.checks([{"won": False}]) if "lap" not in n and "no spot" not in n))
 
     def test_a_body_shot_that_killed_counts_but_only_then(self) -> None:
@@ -102,7 +102,7 @@ class ChecksTest(unittest.TestCase):
     def test_the_stop_on_every_rep(self) -> None:
         logged = "every rep with a shot logged his speed at the first shot, the gun's limit and how he stopped"
         told = "moving = his first shot over the gun's limit, and only then was the stop moving"
-        moved = "a head-first win with the first shot moving was not counted"
+        moved = peektest.MOVED
         counted = "only head-first or one-shot wins counted, the first shot not moving, no hint"
         self.assertEqual(failed([*LAP1, *LAP2[1:]]), [moved])  # no moving win
         self.assertEqual(failed([*LAP1[:4], {**LAP1[4], "stop": None}, *LAP2]), [logged])  # an old plugin

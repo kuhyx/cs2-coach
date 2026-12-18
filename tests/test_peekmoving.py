@@ -1,0 +1,39 @@
+"""A peek win opened by a moving shot doesn't clear a spot (PeekReplay FirstStop.cs, "won_moving"): the gate,
+the review's worst spot and the e2e's check of the rule (review 1797597201)."""
+from __future__ import annotations
+
+from coach import peekreplay, peektest, review
+from coach.peekreplay import WON_MOVING
+
+RULE = (f"a win was {WON_MOVING} exactly when its first shot moved or was released under "
+        f"{peektest.RELEASE_MIN_MS} ms after the stop")
+
+
+def win(t: int, stop: str, ms: int | None, result: str = "won", label: str = "A") -> dict:
+    """A head-first win under the limit (a release or counter stop `ms` before the shot)."""
+    return {"t": t, "session": "s1", "label": label, "result": result, "won": True, "head_first": True,
+            "speed": 40.0, "limit": 73.1, "moving": stop == "moving", "stop": stop, "stop_ms": ms}
+
+
+def rule(reps: list[dict]) -> bool:
+    return dict(peektest.stops(reps))[RULE]
+
+
+def test_a_won_moving_release_is_not_head_first_in_the_gate() -> None:
+    rs = [win(i, "counter", 150) for i in range(8)] + [win(8, "release", 47, WON_MOVING), win(9, "release", 120)]
+    g = peekreplay.score(rs)
+    assert (g["won"], g["head_first"], g["head_first_pct"], g["hit_head_pct"]) == (10, 9, 90.0, 100.0)
+    assert g["moving"] == 0  # under the limit: not "moving", still not head first
+
+
+def test_the_rule_on_the_rows() -> None:
+    assert rule([win(1, "release", 47, WON_MOVING), win(2, "release", 80), win(3, "counter", 30)])
+    assert rule([{**win(1, "moving", None, WON_MOVING), "speed": 180.0}])
+    assert not rule([win(1, "release", 47)])  # too soon after the stop, yet counted as a win
+    assert not rule([win(1, "release", 120, WON_MOVING)])  # a stop long enough, told moving
+    assert not rule([{"result": "lost", "won": False}])  # no win to judge
+
+
+def test_a_won_moving_rep_fails_its_spot_in_the_review() -> None:
+    r = review.reps([win(1, "release", 47, WON_MOVING, "B"), win(2, "counter", 150, label="B"), win(3, "counter", 150)])
+    assert r["worst"] == {"label": "B", "failed": 1, "of": 2} and r["results"][WON_MOVING] == 1

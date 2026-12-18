@@ -191,7 +191,7 @@ public sealed partial class PeekReplay : BasePlugin
         {
             _seenSince = null;
         }
-        if (_d.Test && s.MeFrames.Count > 1) Game.Move(me, Path16.At(s.MeFrames, t));
+        if (_d.Test && s.MeFrames.Count > 1) Game.Move(me, TestHold(Path16.At(s.MeFrames, t)));
         Game.Move(bot, Path16.At(s.Frames, t));
     }
 
@@ -247,6 +247,7 @@ public sealed partial class PeekReplay : BasePlugin
     {
         if (_progress == null || Current is not { } s) return;
         var won = result == "won";
+        if (won && Moving) result = WonMoving;  // a win opened on the move (PeekReplay.Stop.cs)
         var afk = result == Afk;  // no try of the spot: the same spot again, once he is back
         _d.Trace($"rep end: {result}");
         _firstHead ??= won ? headshot : null;  // a one-shot kill logs its hurt first; this is a fallback
@@ -264,7 +265,7 @@ public sealed partial class PeekReplay : BasePlugin
             ["weapon"] = s.Me.Weapon, ["killer_weapon"] = s.Killer.Weapon, ["away"] = aways, ["away_s"] = awayS,
             ["hp"] = _hp, ["armor"] = _armor, ["hint"] = _hint, ["run"] = _progress.Run,
         }.Concat(StopRow(s)).Concat(SightRow()).Concat(SprayRow()).Concat(LeashRow()).Concat(DuelRow(_d.Bot())).ToDictionary(x => x.Key, x => x.Value));
-        _d.Flash(Told(result, _firstHead, _oneShot, Moving) + (result == SprayMiss ? SprayText() : "") + DuelText() + StopText() + (afk ? "" : HintText()), 2.5f);
+        _d.Flash(Told(result, _firstHead, _oneShot) + (result == SprayMiss ? SprayText() : "") + DuelText() + StopText() + (afk ? "" : HintText()), 2.5f);
         Server.ExecuteCommand("bot_stop 1");
         var cleared = _progress.Cleared(_progress.Current);
         if (TestCovered(_progress.Lap, _progress.Current) || _d.TimeUp())

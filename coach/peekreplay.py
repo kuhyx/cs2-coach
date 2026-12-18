@@ -12,10 +12,10 @@ csgo/peekreplay/session.json (coach.serverdrills writes it: session id, minutes,
 from session() here the wins needed per spot and the spots).
 The plugin appends one JSON line per rep to csgo/peekreplay/results.jsonl:
 
-    {"t", "session", "map", "spot", "label", "result": "won|lost|timeout_<why>", "won",
+    {"t", "session", "map", "spot", "label", "result": "won|won_moving|lost|timeout_<why>", "won",
      "head_first": true|false|null, "counted", "my_hits", "shots", "dist", "engage", "secs",
      "away": ["idle"|"scoreboard", ...]|null, "away_s", "hp", "armor", "speed": float|null, "limit",
-     "moving": bool|null, "stop": "counter|release|still|moving"|null, "hint", "run",
+     "moving": bool|null, "stop": "counter|release|still|moving"|null, "stop_ms", "hint", "run",
      "dmg_dealt", "bot_hp_end", "saw_t", "first_shot_t", "bot_first_shot_t" (coach.peekduel), ...}
 "hint": the rep showed where the fight was (PeekReplay.Hint.cs), so a win of it is not "counted".
 "run": its spot's try in a row; a miss brings the spot again at once, up to 3 (Model.cs Progress.Next).
@@ -53,10 +53,12 @@ The stop on every rep, [1797519465-5] (review 1797519465: his key log said 46.7 
 10 % moving, but nothing tied that to the reps): "speed" is his speed at his first shot of the rep,
 "limit" his gun's accurate speed (limit(), in each spot of the session), "moving" whether it was
 faster, "stop" how he stopped (plugins/PeekReplay/PeekReplay.Stop.cs, as the strafe drill: counter,
-release, still or moving). A moving first shot can't be head first: its win doesn't clear the spot.
+release, still or moving; "stop_ms" from the stop to the shot). A moving first shot can't be head first: its
+win doesn't clear the spot. Nor one released under 80 ms before it, [1797597201-0] (review 1797597201: 30.4 %
+of first shots moving, 1.3 % counter-strafed, every head-first win counted): such a win is "won_moving".
 
 score() reads those lines back: duel win %, head-first % (the drill gate: of all
-reps, won, lost or timed out, the first hit was on the head and the first shot not on the move;
+reps, won, lost or timed out, the first hit was on the head and the first shot not on the move, no won_moving;
 a duel he never took counts against it, [1797519465-0]). moving_pct (of the reps with a shot) is
 in the gate too, as the strafe drill's: past MOVING_MAX, head_first_pct counts at most HEAD_CAP. Reps whose result is in AWAY (a timeout from
 a menu or AFK) are left out of every count, as "away". hit_head_pct keeps the old number, of
@@ -77,12 +79,14 @@ from coach import setups
 from coach.analyze import MAX_SPEED, MOVING_FRACTION
 from coach.paths import ROOT
 from coach.session_math import MOVING_MAX
+from coach.weapons import classname
 
 OUT = ROOT / "data" / "peeks"
 CLIENT_CFG = "cs2coach_peekreplay"
 WINS_NEEDED = 2
 LAP_WINS = 3                   # after the first lap: head-first wins in a row a spot needs
 MIN_REPS = 10                  # reps needed for a head-first score (as gamelog.PEEK_MIN_COUNT)
+WON_MOVING = "won_moving"     # a win opened on the move (PeekReplay FirstStop.cs): not head first
 AWAY = {"timeout_afk"}         # results of a rep he was not there for (menu, AFK): no rep at all
 HEAD_CAP = 59.0                # head_first_pct while more than MOVING_MAX % of first shots moved: under the gate
 STOPS = ("counter", "release", "still", "moving")
@@ -92,37 +96,10 @@ FALLBACK_GUN = "weapon_ak47"
 RIFLES = {"weapon_ak47", "weapon_m4a1", "weapon_m4a1_silencer", "weapon_sg556", "weapon_aug", "weapon_famas",
           "weapon_galilar", "weapon_awp"}
 
-# Display names (demoparser's active_weapon_name) -> CS2 classnames.
-WEAPONS = {
-    "AK-47": "ak47", "M4A4": "m4a1", "M4A1-S": "m4a1_silencer", "AWP": "awp", "SSG 08": "ssg08",
-    "SG 553": "sg556", "AUG": "aug", "FAMAS": "famas", "Galil AR": "galilar", "G3SG1": "g3sg1",
-    "SCAR-20": "scar20", "MP9": "mp9", "MAC-10": "mac10", "MP7": "mp7", "MP5-SD": "mp5sd",
-    "UMP-45": "ump45", "P90": "p90", "PP-Bizon": "bizon", "Nova": "nova", "XM1014": "xm1014",
-    "MAG-7": "mag7", "Sawed-Off": "sawedoff", "M249": "m249", "Negev": "negev",
-    "Glock-18": "glock", "USP-S": "usp_silencer", "P2000": "hkp2000", "P250": "p250",
-    "Five-SeveN": "fiveseven", "Tec-9": "tec9", "CZ75-Auto": "cz75a", "Desert Eagle": "deagle",
-    "R8 Revolver": "revolver", "Dual Berettas": "elite", "Zeus x27": "taser",
-}
-_BY_KEY = {re.sub(r"[^a-z0-9]", "", k.lower()): v for k, v in WEAPONS.items()}
-_CLASSES = set(WEAPONS.values())
-
 
 def limit(weapon: str) -> float:
     """Speed (units/s) above which a shot with `weapon` (weapon_ classname) counts as moving."""
     return round(MAX_SPEED.get(weapon.removeprefix("weapon_"), 230) * MOVING_FRACTION, 1)
-
-
-def classname(name: str | None) -> str | None:
-    """'AK-47' / 'ak47' / 'weapon_ak47' -> 'weapon_ak47'; None for knives, nades and unknowns."""
-    if not name:
-        return None
-    n = name.strip()
-    if n.lower().startswith("weapon_"):
-        n = n[7:]
-    if n.lower() in _CLASSES:
-        return "weapon_" + n.lower()
-    hit = _BY_KEY.get(re.sub(r"[^a-z0-9]", "", n.lower()))
-    return "weapon_" + hit if hit else None
 
 
 def pretty(place: str | None) -> str:
@@ -249,7 +226,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     hit = [r for r in reps if r.get("head_first") is not None]
     shot = [r for r in reps if r.get("moving") is not None]  # rows before the stop was logged: none
     moving = sum(bool(r["moving"]) for r in shot)
-    head = sum(bool(r["head_first"]) and r.get("moving") is not True for r in hit)
+    head = sum(bool(r["head_first"]) and r.get("moving") is not True and r["result"] != WON_MOVING for r in hit)
     end = ends[-1] if ends else {}
     complete = end.get("event") == "complete"
     # Enough reps, or the plugin ended the session (time up; before laps, all cleared too): score what there is.

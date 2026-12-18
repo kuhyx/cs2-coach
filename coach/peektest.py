@@ -17,7 +17,7 @@ import math
 from pathlib import Path
 
 from coach import peekduel, peekreplay
-from coach.peekreplay import AWAY, RIFLES, STOPS
+from coach.peekreplay import AWAY, RIFLES, STOPS, WON_MOVING
 
 TEST_MAP = "de_dust2"
 STURDY = (300, 100)            # the bot playing me starts at this HP and armor (PeekReplay.Hp.cs)
@@ -28,6 +28,8 @@ PLUGIN_MINUTES = 5.0           # the plugin's clock (game time), a cap: it ends 
 TIMESCALE = 6.0                # the game this many times faster: 5 game minutes in 50 s
 MINUTES = 1.0                  # the coach's: the e2e logs on the plugin's end row (e2e.py sandbox)
 HINT_REPS, HINT_AFTER = 2, 2   # PeekReplay Model.cs Progress: hinted reps, after a timeout_unseen or this many LOSSES in a row
+RELEASE_MIN_MS = 80            # FirstStop.ReleaseMinS: a release shot sooner after the stop is on the move
+MOVED = f"a head-first win with the first shot moving was {WON_MOVING}, not counted"
 BLOCK = 3                      # Progress.Block: a miss serves its spot again at once, up to this many tries in a row
 
 
@@ -99,15 +101,18 @@ def stops(reps: list[dict]) -> list[tuple[str, bool]]:
     """His stop on every rep (PeekReplay.Stop.cs): the plugin pushes the bot playing me sideways until a rep
     of it is won, and tells that rep's first hit head."""
     shot = [r for r in reps if (r.get("shots") or 0) > 0]
+    won = [r for r in reps if r.get("won")]
     return [
         ("every rep with a shot logged his speed at the first shot, the gun's limit and how he stopped",
          bool(shot) and all(isinstance(r.get("speed"), (int, float)) and (r.get("limit") or 0) > 0
                             and r.get("stop") in STOPS for r in shot)),
         ("moving = his first shot over the gun's limit, and only then was the stop moving",
          bool(shot) and all(r.get("moving") is ((r.get("speed") or 0) > (r.get("limit") or 0)) is (r.get("stop") == "moving") for r in shot)),
-        ("a head-first win with the first shot moving was not counted",
-         any(r.get("won") and r.get("head_first") is True and r.get("moving") is True and r.get("counted") is False
-             for r in reps)),
+        (MOVED, any(r.get("result") == WON_MOVING and r.get("head_first") is True and r.get("moving") is True
+                    and r.get("counted") is False for r in reps)),
+        (f"a win was {WON_MOVING} exactly when its first shot moved or was released under {RELEASE_MIN_MS} ms after the stop",
+         bool(won) and all((r["result"] == WON_MOVING) is (r.get("stop") == "moving" or r.get("stop") == "release"
+                                                           and (r.get("stop_ms") or 0) < RELEASE_MIN_MS) for r in won)),
     ]
 
 
@@ -197,8 +202,7 @@ def blocks(reps: list[dict]) -> list[tuple[str, bool]]:
     return [(BLOCKED, seen and ok)]
 
 
-MANY_REPS = ("a body-first win was not counted: its spot came up again",
-             "a head-first win with the first shot moving was not counted", SPRAYED, HINTED, BLOCKED)  # checks lap 1 alone may miss
+MANY_REPS = ("a body-first win was not counted: its spot came up again", MOVED, SPRAYED, HINTED, BLOCKED)  # checks lap 1 alone may miss
 
 
 def checks(reps: list[dict], more_maps: bool = False) -> list[tuple[str, bool]]:
@@ -216,7 +220,7 @@ def checks(reps: list[dict], more_maps: bool = False) -> list[tuple[str, bool]]:
              for i, r in wins)),
         ("only head-first or one-shot wins counted, the first shot not moving, no hint",
          bool(wins) and all(r.get("counted") is ((r.get("head_first") is True or r.get("one_shot") is True)
-                                                 and r.get("moving") is False and not r.get("hint")) for _, r in wins)),
+                                                 and r.get("result") == "won" and not r.get("hint")) for _, r in wins)),
         *stops(reps),
         *times(reps),
         *sprays(reps),
