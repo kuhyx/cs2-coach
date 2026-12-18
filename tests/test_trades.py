@@ -52,6 +52,11 @@ class ChancesTest(unittest.TestCase):
         self.assertEqual(c["me"], {"weapon": "AK-47", "pos": [0.0, 0.0, 1.0], "ang": [0.5, 10.0]})
         self.assertEqual(c["killer"], {"weapon": "ak47", "pos": [100.0, 0.0, 1.0], "ang": [2.0, 90.0]})
         self.assertEqual(c["mate"], {"pos": [100.0, 0.0, 1.0], "ang": [2.0, 90.0]})
+        self.assertFalse(c["headshot"])
+
+    def test_the_kills_headshot(self) -> None:
+        deaths = pd.DataFrame([death(100, MATE, KILLER) | {"headshot": True}])
+        self.assertTrue(T.chances(Parser([me(99)]), deaths, ME)[0]["headshot"])
 
     def test_nothing_to_find(self) -> None:
         self.assertEqual(T.chances(Parser([]), pd.DataFrame(), ME), [])

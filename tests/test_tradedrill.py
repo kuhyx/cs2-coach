@@ -20,7 +20,8 @@ def chance(outcome: str, place: str = "LongDoors", killer_dist: int = 500, gun: 
 
 
 def rep(result: str, secs: float | None = 1.2, t: float = 100.0) -> dict:
-    return {"t": t, "result": result, "traded": result == "traded", "secs": secs, "cue_s": 1.5, "killer_placed": True}
+    return {"t": t, "result": result, "traded": result == "traded", "secs": secs, "cue_s": 1.5, "killer_placed": True,
+            "mate_feed": "tec9", "killer_weapon": "weapon_tec9"}
 
 
 class SpotsTest(unittest.TestCase):
@@ -31,6 +32,8 @@ class SpotsTest(unittest.TestCase):
         self.assertEqual((s["mate"]["weapon"], s["mate"]["pos"]), ("weapon_ak47", [4.0, 5.0, 6.0]))
         self.assertEqual((s["killer"]["weapon"], s["killer"]["armor"], s["killer"]["helmet"]), ("weapon_tec9", 100, True))
         self.assertEqual(T.spot(chance("missed", gun="Knife"))["me"]["weapon"], T.FALLBACK_GUN)
+        self.assertFalse(s["headshot"])
+        self.assertTrue(T.spot(chance("missed") | {"headshot": True})["headshot"])
 
     def test_per_map_let_go_first_then_newest(self) -> None:
         old = {"map": "de_dust2", "trade_chances": [chance("traded", "Old"), chance("missed", "OldMiss")]}
@@ -92,7 +95,8 @@ class SelfTestTest(unittest.TestCase):
     def test_checks(self) -> None:
         ok = dict(T.test_checks([rep("traded"), rep("lost")]))
         self.assertTrue(all(ok.values()))
-        bad = dict(T.test_checks([rep("lost") | {"result": "?", "killer_placed": False, "cue_s": 4.0}]))
+        bad = dict(T.test_checks([rep("lost") | {"result": "?", "killer_placed": False, "cue_s": 4.0,
+                                                    "mate_feed": "suicide"}]))
         self.assertFalse(any(bad.values()))
         self.assertFalse(any(dict(T.test_checks([])).values()))
 

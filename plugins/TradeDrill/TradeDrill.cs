@@ -4,10 +4,10 @@
 // trade chances of his matches (coach.trades: a mate died near him while he was alive). Each rep:
 // you stand where you stood, with your gun at 1 HP, no armor (Game.Fragile); a CT bot (your mate)
 // stands where he fell; the killer, an expert T bot with his gun, waits out of sight. After a
-// random 1-2.5 s the mate drops ("TRADE!"), the killer stands where he stood when he shot him,
-// looking where he looked, and after his reaction time he fights for real. The rep ends when you
-// kill him (traded), he kills you (lost) or TradeS pass (missed); the next spot comes up on its
-// own. A spot is cleared after N trades; all cleared (or time up) ends the session.
+// random 1-2.5 s the killer stands where he stood when he shot him, looking where he looked, the
+// mate drops as his kill ("TRADE!", the killfeed shows the killer's gun), and after his reaction
+// time the killer fights for real. The rep ends when you kill him (traded), he kills you (lost) or
+// TradeS pass (missed); the next spot comes up on its own. A spot is cleared after N trades; all cleared (or time up) ends the session.
 //
 // Every rep is one JSON line in csgo/tradedrill/results.jsonl; coach.tradedrill scores it.
 // F6 (css_trade_again) restarts the current rep, F7 (css_trade_next) skips the spot.
@@ -64,6 +64,7 @@ public sealed partial class TradeDrill : BasePlugin
         RegisterListener<Listeners.OnTick>(OnTick);
         RegisterEventHandler<EventPlayerHurt>(OnHurt);
         RegisterEventHandler<EventPlayerDeath>(OnDeath);
+        LoadDeath();
         AddCommand("css_trade_again", "TradeDrill: this rep again", (p, _) => Restart(skip: false));
         AddCommand("css_trade_next", "TradeDrill: next spot", (p, _) => Restart(skip: true));
         _d.Load(hotReload);
@@ -128,6 +129,8 @@ public sealed partial class TradeDrill : BasePlugin
         _cueT = null;
         _myHits = 0;
         _placed = false;
+        _mateKill = false;
+        _mateFeed = null;
         _d.Started ??= DrillKit.Now();
         _phase = Phase.Wait;
         AddTimer(0.1f, () => { if (me.IsValid) me.ExecuteClientCommandFromServer($"use {s.Me.Weapon}"); });
@@ -156,7 +159,8 @@ public sealed partial class TradeDrill : BasePlugin
         else if (_phase == Phase.Live && _cueT is { } t && _d.Session is { } ses && now - t > ses.TradeS) EndRep("missed");
     }
 
-    /// <summary>The mate drops; the killer is where he stood, and fights after his reaction time.</summary>
+    /// <summary>The killer stands where he stood and the mate drops as his kill (TradeDrill.Death.cs);
+    /// the killer fights after his reaction time.</summary>
     void Cue()
     {
         if (Current is not { } s || Mate() is not { } mate || Killer() is not { } killer)
@@ -164,10 +168,10 @@ public sealed partial class TradeDrill : BasePlugin
             Restart(skip: false);
             return;
         }
-        Game.Freeze(mate, false);
-        mate.CommitSuicide(false, true);
         Game.Freeze(killer, false);
         Game.Place(killer, s.Killer);
+        Game.Freeze(mate, false);
+        KillMate(mate);
         var o = killer.PlayerPawn.Value?.AbsOrigin;
         _placed = o != null && s.Killer.Pos is { Length: 3 } p
             && MathF.Sqrt((o.X - p[0]) * (o.X - p[0]) + (o.Y - p[1]) * (o.Y - p[1])) < PlacedU;
@@ -186,6 +190,7 @@ public sealed partial class TradeDrill : BasePlugin
 
     HookResult OnDeath(EventPlayerDeath e, GameEventInfo info)
     {
+        if (IsMate(e.Userid)) _mateFeed = IsKiller(e.Attacker) ? e.Weapon : "suicide";  // as the killfeed shows it
         if (_phase is not (Phase.Wait or Phase.Live) || e.Userid == null || IsMate(e.Userid)) return HookResult.Continue;
         if (_phase == Phase.Live && _d.IsMe(e.Userid)) EndRep("lost");
         else if (_phase == Phase.Live && IsKiller(e.Userid) && _d.IsMe(e.Attacker)) EndRep("traded");
@@ -204,6 +209,7 @@ public sealed partial class TradeDrill : BasePlugin
             ["spot"] = _progress.Current + 1, ["label"] = s.Label, ["result"] = result, ["traded"] = traded,
             ["secs"] = _cueT is { } t ? Math.Round(Server.CurrentTime - t, 2) : null,
             ["cue_s"] = Math.Round(_cueAt - _repStart, 2), ["my_hits"] = _myHits, ["killer_placed"] = _placed,
+            ["mate_feed"] = _mateFeed,
             ["match"] = s.Outcome, ["weapon"] = s.Me.Weapon, ["killer_weapon"] = s.Killer.Weapon,
         });
         _d.Flash(traded ? "TRADED" : result == "lost" ? "LOST" : "Too slow: no trade", 2.5f);

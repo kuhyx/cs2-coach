@@ -7,7 +7,7 @@ death), the killer's gun and kuhy's, and what came of it in TRADE_S:
 
     {"round", "tick", "place", "outcome": "traded|mate_traded|died|missed",
      "me": {"weapon", "pos": [x, y, z], "ang": [pitch, yaw]}, "mate": {"pos", "ang"},
-     "killer": {"weapon", "pos", "ang"}, "dist", "killer_dist"}
+     "killer": {"weapon", "pos", "ang"}, "headshot" (his kill of the mate), "dist", "killer_dist"}
 
 traded: he killed the killer; mate_traded: another mate did; died: the killer killed him too;
 missed: the killer lived.
@@ -76,6 +76,7 @@ def chances(parser, deaths: pd.DataFrame, player: str) -> list[dict]:
             "me": {"weapon": str(m.active_weapon_name), "pos": me[0], "ang": me[1]},
             "mate": {"pos": mate[0], "ang": mate[1]},
             "killer": {"weapon": str(r.weapon), "pos": killer[0], "ang": killer[1]},
+            "headshot": bool(getattr(r, "headshot", False)),
             "dist": round(dist), "killer_dist": round(math.hypot(m.X - r.attacker_X, m.Y - r.attacker_Y)),
         })
     return out

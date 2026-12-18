@@ -3,12 +3,15 @@
 kuhy's matches show few trades (coach.trades: 32 chances in 3 demos, he traded 3, missed 20).
 Each chance of his matches (a mate died near him while he was alive) becomes a spot, per map,
 as data/trades/trades_<map>.json: where he, the mate and the killer stood, his gun and the
-killer's. The ones he let go (missed) or died in come first. The plugin drops the mate on a
-random cue and puts the killer where he stood; he trades him at 1 HP. Rows in
+killer's. The ones he let go (missed) or died in come first. The plugin puts the killer where
+he stood on a random cue and drops the mate as his kill (the killfeed shows the killer's gun, a
+headshot if the match's kill was one); he trades him at 1 HP. Rows in
 csgo/tradedrill/results.jsonl:
 
     {"t", "session", "map", "spot", "label", "result": "traded|lost|missed", "traded",
-     "secs" (cue to the end), "cue_s", "my_hits", "killer_placed", "match", "weapon", "killer_weapon"}
+     "secs" (cue to the end), "cue_s", "my_hits", "killer_placed",
+     "mate_feed" (the mate's death in the killfeed: the killer's gun, "ak47", or "suicide"), "match",
+     "weapon", "killer_weapon"}
     {"t", "session", "map", "event": "complete|timeup", "cleared", "spots"}
 
 score() gives traded_pct (the drill metric) and the median seconds to a trade.
@@ -44,6 +47,7 @@ def spot(c: dict) -> dict:
     gun = classname(c["me"].get("weapon")) or FALLBACK_GUN
     return {
         "label": f"Mate down at {pretty(c.get('place'))}", "outcome": c["outcome"], "react_s": REACT_S,
+        "headshot": bool(c.get("headshot")),
         "me": {"weapon": gun, "health": 100, "armor": 0, "helmet": False, "pos": c["me"]["pos"], "ang": c["me"]["ang"]},
         "mate": {"weapon": gun, "health": 100, "armor": 0, "helmet": False, "pos": c["mate"]["pos"],
                  "ang": c["mate"]["ang"]},
@@ -136,6 +140,8 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
     return [("every rep was judged", bool(rs) and all(r["result"] in ("traded", "lost", "missed") for r in rs)),
             ("a rep was traded (the killer died to me)", any(r["result"] == "traded" for r in rs)),
             ("the killer stood where he was on the cue", bool(rs) and all(r.get("killer_placed") for r in rs)),
+            ("the mate died to the killer's gun, no suicide in the killfeed",
+             bool(rs) and all(r.get("mate_feed") == str(r.get("killer_weapon")).removeprefix("weapon_") for r in rs)),
             ("the cue came 1-2.5 s into the rep", bool(rs) and all(0.9 <= r.get("cue_s", 0) <= 2.6 for r in rs))]
 
 

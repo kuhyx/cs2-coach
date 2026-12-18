@@ -15,6 +15,8 @@ public sealed class Spot
     [JsonPropertyName("mate")] public Side Mate { get; set; } = new();
     [JsonPropertyName("killer")] public Side Killer { get; set; } = new();
     /// <summary>The killer stands still this long after the cue: then he fights (bot_stop 0).</summary>
+    /// <summary>The match's kill of the mate was a headshot: so is the killfeed's (TradeDrill.Death.cs).</summary>
+    [JsonPropertyName("headshot")] public bool Headshot { get; set; }
     [JsonPropertyName("react_s")] public float ReactS { get; set; } = 0.4f;
 }
 
