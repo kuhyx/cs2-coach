@@ -64,7 +64,7 @@ def verdict(m: dict) -> dict:
     if _ok(m, "util_dmg_per_round") is False and _ok(m, "enemies_flashed_per_round") is False:
         bad.append({"text": f"Utility damage {m['util_dmg_per_round']:.0f} per round, "
                             f"{m['enemies_flashed_per_round']:.2f} enemies flashed per round. "
-                            "Throw a flash or a molly before you peek.", "drill": "nades"})
+                            "Throw a flash or a molly before you peek.", "drill": "flashes"})
         short.append("not using utility")
     places = sorted((m.get("death_places") or {}).items(), key=lambda x: -x[1])[:TOP_PLACES]
     if places:

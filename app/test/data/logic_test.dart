@@ -120,6 +120,19 @@ void main() {
     expect(todayPlan(onlyWarm, const [], '2026-12-15'), isEmpty);
   });
 
+  test('a drill swapped in or out from a day leaves the days before it', () {
+    // kuhy, 2026-12-18: lineups and utility give way to smokes from 12-19
+    final p = Plan.fromJson({
+      'start_date': '2026-12-15',
+      'drills': [
+        {...drillJson('nades'), 'until': '2026-12-18'},
+        {...drillJson('smokes'), 'from': '2026-12-19'},
+      ],
+    });
+    String on(String day) => todayPlan(p, const [], day).single.drill.id;
+    expect([on('2026-12-18'), on('2026-12-19')], ['nades', 'smokes']);
+  });
+
   test('the day sets the minutes: weekend longest, Tue-Thu shortest', () {
     final p = Plan.fromJson({
       'start_date': '2026-12-15',

@@ -219,7 +219,8 @@ def maps(candidates: list[str], folder: Path = OUT) -> list[str]:
 
 
 def session(mp: str, folder: Path = OUT, laps: int = 1, tries: int = 20, show: bool = False,
-            every: bool = False, stuck: float | None = None, taught: str | None = None) -> dict:
+            every: bool = False, stuck: float | None = None, taught: str | None = None,
+            only: tuple[str, ...] | None = None) -> dict:
     """The drill part of the plugin's session.json: coach.nadeplan.plan()'s book lineups only
     (kuhy 2026-12-18: "my own throws are silly ... I want to learn good ones, pre prepared");
     `tries`: most throws a spot, a ceiling (at least LADDER on a real session; the plugin moves a
@@ -228,11 +229,12 @@ def session(mp: str, folder: Path = OUT, laps: int = 1, tries: int = 20, show: b
     otherwise; the self-test and tools/peekserver/nadecal.py), never his real one (review
     1797593309: a session served all 94, each at "aim", 0/41); `stuck`: seconds with no throw that
     are stuck (None: the plugin's 45 s from spawn, 30 s on the spot); `taught`: the self-test's staged
-    rows, Taught.Check runs on its test session with them. "plan": how many it took."""
+    rows, Taught.Check runs on its test session with them. `only`: these nades' lineups (coach.nadefresh.KINDS).
+    "plan": how many it took."""
     from coach import nadeplan, nadesuspect   # nadeplan imports this module
     if every and folder == OUT:
         raise ValueError("every: a staged spot file only, a real session takes nadeplan.plan()'s")
-    ss = json.loads(spot_file(mp, folder).read_text())
+    ss = [s for s in json.loads(spot_file(mp, folder).read_text()) if not only or s.get("nade") in only]
     rows = [] if every else nadeplan.past_rows(mp)
     pick = [{**s, "stage": s.get("stage") or "aim"} for s in ss] if every else nadesuspect.mark(nadeplan.plan(ss, rows), rows)
     return {"laps": laps, "tries": tries if every else max(tries, LADDER), "show_angles": show, "stuck_s": stuck, "spots": pick,

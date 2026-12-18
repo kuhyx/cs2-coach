@@ -70,6 +70,8 @@ class Drill {
     required this.score,
     this.off = false,
     this.warmup = false,
+    this.fromDay = '',
+    this.untilDay = '',
     this.weeklyDay,
     this.weeklyMinutes = 0,
     this.leadIn = '',
@@ -85,6 +87,8 @@ class Drill {
     daily: j['daily'] == true,
     off: j['off'] != null && j['off'] != false,
     warmup: j['warmup'] == true,
+    fromDay: str(j['from']),
+    untilDay: str(j['until']),
     weeklyDay: j['weekly'] is Map<String, dynamic>
         ? int0(obj(j['weekly'])['weekday'])
         : null,
@@ -120,6 +124,18 @@ class Drill {
 
   /// A short daily lead-in (flow before strafe), never the focus drill.
   final bool warmup;
+
+  /// Its first plan day (ISO date), '' for always: a drill swapped in from
+  /// tomorrow leaves today's pick as it was.
+  final String fromDay;
+
+  /// Its last plan day (ISO date), '' for no end.
+  final String untilDay;
+
+  /// Live on [day] (ISO date): on or after [fromDay], on or before [untilDay].
+  bool liveOn(String day) =>
+      (fromDay.isEmpty || fromDay.compareTo(day) <= 0) &&
+      (untilDay.isEmpty || day.compareTo(untilDay) <= 0);
 
   /// Its own day every week (0 = Monday), null when it takes turns.
   final int? weeklyDay;

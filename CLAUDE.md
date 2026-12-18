@@ -72,6 +72,11 @@
 - Rule DM starts with the flow too (review 1797520982, 2026-12-18: straight into DM at 4.3 %
   counter-strafes): its 40 stops, then DM for the rest of the 90 min. DM is never locked behind
   another session: one drill a day, DM every Sunday.
+- A drill swapped in or out takes effect from a later day: drills.json "from" / "until" (ISO), so
+  today's pick never moves under him. Nades are learned from good lineups, one kind per drill
+  (kuhy, 2026-12-18: "right now in this utility I am just throwing random nades and not learning
+  anything"): smokes, flashes, mollies (molotov + HE), all on the NadeDrill plugin
+  (`coach/nadefresh.py` KINDS); "nades" (all kinds) and "util" (his match throws) ended 2026-12-18.
 
 ## Session reviews (kuhy, 2026-12-15)
 

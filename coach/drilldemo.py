@@ -49,8 +49,10 @@ def _when(f: Path) -> float | None:
 
 
 def _names(drill: str) -> set[str]:
+    """Its demo names: its id, its plugin's and the ids of the drills sharing the plugin (a
+    smokes session's demo was named cs2coach_nades_..., drill_of() takes the first)."""
     d = serverdrills.get(drill)
-    return {drill} | ({d.plugin.lower()} if d else set())
+    return {drill} | ({d.plugin.lower()} | {k for k, v in serverdrills.DRILLS.items() if v.plugin == d.plugin} if d else set())
 
 
 def find(rec: dict, now: float | None = None) -> Path | None:

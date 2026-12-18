@@ -73,9 +73,12 @@ def pick(plan: dict, sessions: list[dict], day: date) -> tuple[dict, int, dict[s
     A drill with its own weekday ("weekly", kuhy 2026-12-17: Rule DM "EVERY WEEK ALWAYS,
     constantly in rotation not swapped/changed") has that day, at its own minutes, gate passed
     or not; on the other days the drills whose gate is still open take turns. Never "off" (kept
-    for history) or "warmup" (a 5-minute lead-in, not a day's drill). All gates passed: every
-    drill takes turns, as maintenance."""
-    live = [d for d in plan["drills"] if not d.get("off") and not d.get("warmup")]
+    for history) or "warmup" (a 5-minute lead-in, not a day's drill), nor before its "from" or
+    after its "until" day (ISO dates: a drill swapped in or out from tomorrow, so today's pick
+    stays put). All gates passed: every drill takes turns, as maintenance."""
+    iso = day.isoformat()
+    live = [d for d in plan["drills"] if not d.get("off") and not d.get("warmup")
+            and d.get("from", iso) <= iso <= d.get("until", iso)]
     fixed = {w[0]: (d, w[1]) for d in live if (w := weekly(d))}
     pool = [d for d in live if not weekly(d)]
     need = plan.get("pass_streak", 3)

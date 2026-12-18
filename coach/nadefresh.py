@@ -12,6 +12,19 @@ from pathlib import Path
 
 from coach import nadedrill
 
+# kuhy, 2026-12-18: "Instead of [the] utility on enemies drill ... separate drills just for learning
+# smokes, separate for learning nice flashes and separate for learning all other nades, right now in
+# this utility I am just throwing random nades and not learning anything". Each is the lineups
+# drill (the NadeDrill plugin, its folder and its progress per lineup) on one kind of nade; "nades"
+# is all of them (from 2026-12-19 off the rotation, as is "util", drills/drills.json "until").
+KINDS: dict[str, tuple[str, ...] | None] = {
+    "nades": None, "smokes": ("smokegrenade",), "flashes": ("flashbang",), "mollies": ("molotov", "hegrenade")}
+
+
+def of(drill: str):
+    """session() for one of KINDS: only its nades' lineups."""
+    return lambda mp, **opts: session(mp, only=KINDS[drill], **opts)
+
 
 def sources() -> list[Path]:
     """What a spot file is built from: the book and the code that writes it."""

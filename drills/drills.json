@@ -181,6 +181,7 @@
   },
   {
    "id": "nades",
+   "until": "2026-12-18",
    "name": "Lineups",
    "how": "On our server, good lineups (cs2util.com's) as on a nade training map, then past it. LEARN: you stand in the blue ring on the exact angles, the yellow cross is where the crosshair goes, the green ring is where it lands, the HUD says how to throw it (jumpthrow, crouch, right click). Only throws standing or crouched for now: lineups thrown on the move (hold W, run steps) wait until those are mastered. AIM: on the spot facing the target, find the aim yourself. CALL: from spawn, the HUD only says the call (\"Smoke: Window\"): go there and throw it. A miss says why (off the ring, aim off by so many degrees, no jump). The first throw at a spot counts once you know the lineup (AIM, CALL); a new one's is a preview. A lineup moves on once passed (2 blind in a row; after a miss: 2 with the marks, 2 with the marks for 3 s, 2 blind) or after 3 misses in a row. Stuck? It helps on its own: a miss, or 45 s from spawn (30 s on the spot) with no throw, puts the next try on the spot, then on the exact angles with the marks. F8 = the angles now (that throw does not count), F6 = again, F7 = next spot",
    "where": "Local CS2 server with the NadeDrill plugin; without it, exec prac + Yprac lineups, Z = rethrow (the coach learns each spot from your last throw)",
@@ -241,6 +242,7 @@
   },
   {
    "id": "util",
+   "until": "2026-12-18",
    "name": "Utility on enemies",
    "how": "On our server, the flashes, HEs and molotovs you threw in your matches, against bots standing where the enemies stood when it burst, looking where they looked. You start where you threw, facing the burst; move and throw as you like. A flash counts the seconds it blinds them; one that blinds you half a second or more is wasted (SELF-FLASHED). After each throw the HUD gives one word and one number (USEFUL 2.4 s); a wasted one says why: MOVING 143 u/s (a moving throw carries your speed) or where it burst. An HE or molotov counts the damage (yours counts against). The first throw at a spot counts. After a throw, the next try shows the target: a green ring where your match one burst, red dots at their eyes, orange where yours burst, and a wasted throw says how far off you were (340 u short-left). It runs the full minutes: after the last spot, the spots not yet useful twice in a row come back, the ones whose first throw was wasted first. The spots farthest behind your match throw come first, and a spot where your last throw did under 90 % of a useful match throw comes twice a lap (ONCE MORE: behind your match) until you beat it. F6 = again, F7 = next spot, F8 = your match angles (that throw does not count)",
    "where": "Local CS2 server with the UtilityDrill plugin; without it, exec prac and throw your match utility",
@@ -249,6 +251,66 @@
    "gate": "60% of first throws useful (flash: 2 s blind, HE: 25 HP, molotov: 20 HP)",
    "metric": "useful_pct",
    "target": 60,
+   "higher": true,
+   "launch": {
+    "maps": ["de_mirage", "de_dust2", "de_inferno"],
+    "exec": "prac",
+    "server": true
+   },
+   "score": "log",
+   "min_shots": 5
+  },
+  {
+   "id": "smokes",
+   "from": "2026-12-19",
+   "name": "Smoke lineups",
+   "how": "SMOKES ONLY: the book's smoke lineups (cs2util.com's) for your maps, one call at a time (\"Smoke: Window\"), as on a nade training map, then past it. LEARN: you stand in the blue ring on the exact angles, the yellow cross is where the crosshair goes, the green ring is where it lands, the HUD says how to throw it (jumpthrow, crouch, right click). Only throws standing or crouched for now: lineups thrown on the move (hold W, run steps) wait until those are mastered. AIM: on the spot facing the target, find the aim yourself. CALL: from spawn, the HUD only says the call (\"Smoke: Window\"): go there and throw it. A miss says why (off the ring, aim off by so many degrees, no jump). The first throw at a spot counts. A lineup moves on once passed (2 blind in a row; after a miss: 2 with the marks, 2 with the marks for 3 s, 2 blind) or after 3 misses in a row. Stuck? It helps on its own: a miss, or 45 s from spawn (30 s on the spot) with no throw, puts the next try on the spot, then on the exact angles with the marks. F8 = the angles now (that throw does not count), F6 = again, F7 = next spot",
+   "where": "Local CS2 server with the NadeDrill plugin; without it, exec prac + Yprac lineups",
+   "minutes": 20,
+   "daily": false,
+   "gate": "5/5 land on the first throw",
+   "metric": "landed_of_5",
+   "target": 5,
+   "higher": true,
+   "launch": {
+    "maps": ["de_mirage", "de_dust2", "de_inferno"],
+    "exec": "prac",
+    "server": true
+   },
+   "score": "log",
+   "min_shots": 5
+  },
+  {
+   "id": "flashes",
+   "from": "2026-12-19",
+   "name": "Flash lineups",
+   "how": "FLASHES ONLY: the book's flash lineups (cs2util.com's), each named by what it flashes (\"Flash: Long A Anti-Push\", \"Flash: Ramp\"), so you know who it is for; the green ring is where it must pop. LEARN: you stand in the blue ring on the exact angles, the yellow cross is where the crosshair goes, the green ring is where it lands, the HUD says how to throw it (jumpthrow, crouch, right click). Only throws standing or crouched for now: lineups thrown on the move (hold W, run steps) wait until those are mastered. AIM: on the spot facing the target, find the aim yourself. CALL: from spawn, the HUD only says the call (\"Flash: Long A Anti-Push\"): go there and throw it. A miss says why (off the ring, aim off by so many degrees, no jump). The first throw at a spot counts. A lineup moves on once passed (2 blind in a row; after a miss: 2 with the marks, 2 with the marks for 3 s, 2 blind) or after 3 misses in a row. Stuck? It helps on its own: a miss, or 45 s from spawn (30 s on the spot) with no throw, puts the next try on the spot, then on the exact angles with the marks. F8 = the angles now (that throw does not count), F6 = again, F7 = next spot",
+   "where": "Local CS2 server with the NadeDrill plugin; without it, exec prac + Yprac lineups",
+   "minutes": 20,
+   "daily": false,
+   "gate": "5/5 land on the first throw",
+   "metric": "landed_of_5",
+   "target": 5,
+   "higher": true,
+   "launch": {
+    "maps": ["de_mirage", "de_dust2", "de_inferno"],
+    "exec": "prac",
+    "server": true
+   },
+   "score": "log",
+   "min_shots": 5
+  },
+  {
+   "id": "mollies",
+   "from": "2026-12-19",
+   "name": "Molotov and HE lineups",
+   "how": "MOLOTOVS AND HEs: the book's molotov and HE lineups (cs2util.com's), each named by the spot it clears (\"Molotov: Default\", \"Molotov: Coffins\"); the green ring is where it must land. LEARN: you stand in the blue ring on the exact angles, the yellow cross is where the crosshair goes, the green ring is where it lands, the HUD says how to throw it (jumpthrow, crouch, right click). Only throws standing or crouched for now: lineups thrown on the move (hold W, run steps) wait until those are mastered. AIM: on the spot facing the target, find the aim yourself. CALL: from spawn, the HUD only says the call (\"Molotov: Default\"): go there and throw it. A miss says why (off the ring, aim off by so many degrees, no jump). The first throw at a spot counts. A lineup moves on once passed (2 blind in a row; after a miss: 2 with the marks, 2 with the marks for 3 s, 2 blind) or after 3 misses in a row. Stuck? It helps on its own: a miss, or 45 s from spawn (30 s on the spot) with no throw, puts the next try on the spot, then on the exact angles with the marks. F8 = the angles now (that throw does not count), F6 = again, F7 = next spot",
+   "where": "Local CS2 server with the NadeDrill plugin; without it, exec prac + Yprac lineups",
+   "minutes": 20,
+   "daily": false,
+   "gate": "5/5 land on the first throw",
+   "metric": "landed_of_5",
+   "target": 5,
    "higher": true,
    "launch": {
     "maps": ["de_mirage", "de_dust2", "de_inferno"],

@@ -53,7 +53,7 @@ class VerdictTest(unittest.TestCase):
                   util_dmg_per_round=1.0, enemies_flashed_per_round=0.1,
                   death_places={"Ramp": 1, "Outside": 4, "Heaven": 2})
         v = V.verdict(m)
-        self.assertEqual([b["drill"] for b in v["bad"]], ["strafe", "peeks", "timings", "nades", "peeks"])
+        self.assertEqual([b["drill"] for b in v["bad"]], ["strafe", "peeks", "timings", "flashes", "peeks"])
         self.assertIn("40% of your first shots", v["bad"][0]["text"])
         self.assertIn("Opening duels: 1 won, 4 lost.", v["bad"][1]["text"])
         self.assertIn("5 deaths nobody traded back (22% of your deaths were traded)", v["bad"][2]["text"])

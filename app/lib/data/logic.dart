@@ -197,7 +197,8 @@ class TodayItem {
 /// pick). A drill with its own weekday ([Drill.weeklyDay]: Rule DM every
 /// Sunday, 90′, "EVERY WEEK ALWAYS ... not swapped") has that day at its own
 /// minutes; on the other days the drills whose gate is still open take turns
-/// (all passed: every drill, as maintenance), never an off or warm-up one. As
+/// (all passed: every drill, as maintenance), never an off or warm-up one, nor
+/// one before its [Drill.fromDay] or after its [Drill.untilDay]. As
 /// many of them as rotation days a week (or a multiple): each lap moves on a
 /// day, so no drill keeps one weekday's length. The day's minutes are
 /// [Plan.dayMinutes] for its weekday.
@@ -208,7 +209,7 @@ class TodayItem {
 ) {
   final live = [
     for (final d in plan.drills)
-      if (!d.off && !d.warmup) d,
+      if (!d.off && !d.warmup && d.liveOn(day)) d,
   ];
   final fixed = {for (final d in live) ?d.weeklyDay: d};
   final pool = [

@@ -18,6 +18,7 @@ from __future__ import annotations
 import statistics
 
 from coach import nadeframes, nadereview
+from coach.nadefresh import KINDS
 from coach.reviewframes import FRAMES
 
 UTIL_NOTE = "utility drill: throws are judged in rows (release speed, air, self-flash)"
@@ -77,6 +78,7 @@ def events(rows: list, n: int = FRAMES) -> list[dict]:
 
 
 GRENADE = {"nades": (nadereview.NOTE, nadereview.throws, nadeframes.events), "util": (UTIL_NOTE, releases, events)}
+GRENADE |= {k: GRENADE["nades"] for k in KINDS}   # smokes, flashes, mollies: the lineups drill on one kind
 
 
 def note(drill: object) -> str | None:
