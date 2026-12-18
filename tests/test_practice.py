@@ -81,7 +81,7 @@ class PracticeTest(unittest.TestCase):
                                  "state": {"round_killhs": 0}}})
         rows = [json.loads(x) for x in P.SAMPLES.read_text().splitlines()]
         for i, s in enumerate(rows):  # spread the posts over the simulated time
-            s["t"] = self.t0 + 5 + i * 10
+            s["t"] = self.t0 + 3.9 + i * 10  # 0.5 s after a first shot (dmopen.OPENING_S)
         P.SAMPLES.write_text("".join(json.dumps(s) + "\n" for s in rows))
 
     def refused(self, value: object = None) -> P.PracticeError:

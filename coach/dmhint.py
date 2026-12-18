@@ -12,9 +12,9 @@ from __future__ import annotations
 import time
 
 from coach import dmqueue
+from coach.dmopen import RULE_LOST  # rules["lost"] keys that are no gun
 from coach.report import TARGETS
 
-MOVING = "moving first shot"  # rules["lost"]: tap kills opened on the move
 RECENT_N = 20                 # his last first shots the live warning looks at
 WARN_PCT = TARGETS["moving_first_shots_pct"][0]  # % moving among them: warn
 WHY_PCT = 25.0                # % moving: show his counter-strafe share as well
@@ -54,7 +54,7 @@ def warning(rules: dict) -> str | None:
     his guns and he only found out afterwards). Off-list gun kills, sprays past the burst, then
     (under "tap") too many of his last first shots on the move."""
     say = []
-    if lost := {g: k for g, k in (rules.get("lost") or {}).items() if g not in ("not headshots", MOVING)}:
+    if lost := {g: k for g, k in (rules.get("lost") or {}).items() if g not in RULE_LOST}:
         guns = ", ".join(g.removeprefix("weapon_") for g in lost)
         say.append(f"Not your gun ({guns}): {sum(lost.values())} kills not counted")
     if any(c.get("ok") is False and c.get("what", "").startswith("bursts") for c in rules.get("checks") or []):

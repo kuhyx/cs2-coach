@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from coach import dmhint, history
+from coach import dmhint, dmopen, history
 
 
 class HintTest(unittest.TestCase):
@@ -35,7 +35,7 @@ class WarningTest(unittest.TestCase):
                  "checks": [{"what": "bursts past 5 bullets (%)", "ok": False}, {"what": "your guns (% of kills)", "ok": False}]}
         self.assertEqual(dmhint.hint(a, ev | {"rules": rules}),
                          "Not your gun (knife, deagle): 3 kills not counted · Spray past 5 bullets: tap or burst")
-        self.assertIsNone(dmhint.warning({"lost": {"not headshots": 4, dmhint.MOVING: 3}, "checks": [{"what": "bursts past 5 bullets (%)", "ok": None}]}))
+        self.assertIsNone(dmhint.warning({"lost": {"not headshots": 4} | {k: 3 for k in dmopen.LOST.values()}, "checks": [{"what": "bursts past 5 bullets (%)", "ok": None}]}))
 
 
 class MovingTest(unittest.TestCase):

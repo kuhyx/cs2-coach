@@ -54,13 +54,6 @@ class SetupTest(unittest.TestCase):
 
 
 class JudgeTest(unittest.TestCase):
-    def test_gun_kills_go_to_the_gun_in_his_hands(self) -> None:
-        ss = [s(0, 0), s(1, 1, 1), s(2, 3, 1, "weapon_glock"), s(3, 3, None), s(4, 4, None, None),
-              s(5, 9, 5, me=False), s(6, 10, 0, mode="casual"), s(7, None), s(8, 2, 0), s(9, 3, 0)]
-        self.assertEqual(dm.gun_kills(A, ss), {"weapon_ak47": [2, 1, 0], "weapon_glock": [2, 0, 0], "?": [1, 0, 0]})
-        shots = [(0.5, "still"), (1.5, "moving"), (8.5, "counter")]  # each kill: the last first shot before it
-        self.assertEqual(dm.gun_kills(A, ss, shots), {"weapon_ak47": [2, 1, 0], "weapon_glock": [2, 0, 2], "?": [1, 0, 1]})
-
     def test_bursts_count_long_holds_of_guns_that_fire_while_held(self) -> None:
         clicks = [(1.0, "b+", "1"), (1.2, "b-", "1"),            # AK, a tap
                   (2.0, "b+", "1"), (2.6, "b-", "1"),            # AK, a spray

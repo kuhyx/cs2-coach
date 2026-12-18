@@ -27,8 +27,9 @@ BURST_MAX bullets). Headshots far under 40 %: "hs" (only headshot kills
 count, no spray past BURST_MAX). Either way: his own guns.
 
 judge() gives the session's score, kills_10min (kills with his guns, headshot kills only
-under "hs", only kills opened from a stop under "tap", per 10 live minutes in DM), and "rules": each check with its value, its limit and
-whether he kept it. coach.history keeps it per session, coach.review reports it.
+under "hs", under "tap" only kills whose fight he opened still or counter-strafed (coach.dmopen;
+the rest in rules["lost"] by opening), per 10 live minutes in DM), and "rules": each check with
+its value, its limit and whether he kept it. coach.history keeps it per session, coach.review reports it.
 Under "tap" also his counter-strafed share of the stops from movement (review 1797514568:
 released stops pass the rule but slide into moving shots): "info" (not in "kept") until
 counter_hard() finds HARD_AFTER DM sessions in a row with moving first shots kept.
@@ -46,8 +47,9 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from coach import history, paths, setups
-from coach.dmhint import MOVING, hint, recent  # noqa: F401  (hint: practice.live)
+from coach import dmopen, history, paths, setups
+from coach.dmhint import hint, recent  # noqa: F401  (hint: practice.live)
+from coach.dmopen import gun_kills  # noqa: F401  (tests, test_dm_retries)
 from coach.dmrule import HARD_AFTER, MOVING_CHECK, counter_hard, pick, rule  # noqa: F401
 from coach.inputs import analyze_log_window
 from coach.paths import ROOT
@@ -125,29 +127,6 @@ def load(folder: Path | None = None) -> dict:
 
 # ---- judging a session from GSI and the input log
 
-def gun_kills(a: dict, samples: list[dict], shots: list[tuple[float, str]] | None = None) -> dict[str, list[int]]:
-    """{gun: [kills, headshot kills, kills opened on the move]} in DM: each rise of the GSI
-    counters goes to the gun in his hands in that post (GSI posts within half a second of the
-    kill), and to the last first shot before it (`shots`: (unix time, class), in time order)."""
-    out: dict[str, list[int]] = {}
-    prev: tuple[int, int] | None = None
-    ts = [t for t, _ in shots or []]
-    for s in samples:
-        k, h = s.get("kills"), s.get("rhs")
-        if not s.get("me") or not on_live(a, s) or not isinstance(k, int):
-            prev = None
-            continue
-        h = h if isinstance(h, int) else 0
-        if prev is not None and k > prev[0]:
-            c = out.setdefault(str(s.get("gun") or "?"), [0, 0, 0])
-            c[0] += k - prev[0]
-            c[1] += max(0, h - prev[1])
-            i = bisect.bisect_right(ts, s["t"])  # no first shot logged before it: not judged
-            c[2] += k - prev[0] if i and shots[i - 1][1] == "moving" else 0
-        prev = (k, h)
-    return out
-
-
 def bursts(clicks: list[tuple[float, str, str]], samples: list[dict]) -> tuple[int, int]:
     """(bursts, sprays): mouse1 holds with a gun that fires while held, and those held past
     SPRAY_S."""
@@ -220,10 +199,10 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     mine = set(d["guns"])
     shots: list[tuple[float, str]] = []
     first = analyze_log_window(logs, wins, shots) or {}
-    by = gun_kills(a, samples, shots)
+    by = gun_kills(a, samples, shots, clicks)
     kills = sum(k for k, *_ in by.values())
-    own = [by[g] for g in by if g in mine]  # under "tap" a kill counts only opened from a stop
-    counted = sum(h if d["rule"] == "hs" else k - mv for k, h, mv in own)
+    own = [by[g] for g in by if g in mine]  # under "tap" a kill counts only opened still or counter (dmopen)
+    n_counted = sum(h for _, h, _ in own) if d["rule"] == "hs" else dmopen.counted(own)
     n, long = bursts(clicks, samples)
     checks = [_check("your guns (% of kills)", _pct(sum(k for k, *_ in own), kills), GUNS_MIN, True),
               _check("bursts past 5 bullets (%)", _pct(long, n), SPRAY_MAX, False)]
@@ -236,18 +215,18 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     judged = [c["ok"] for c in checks if c["ok"] is not None and not c.get("info")]
     local = local_games(wins, logs_dir)
     checks.append(_check("offline games (bots, not Valve's DM)", local, 0, False))
-    rules = {"rule": d["rule"], "guns": d["guns"], "kills": kills, "counted": counted,
+    rules = {"rule": d["rule"], "guns": d["guns"], "kills": kills, "counted": n_counted,
              "by_gun": {g: c[0] for g, c in by.items()}, "first_shots": first.get("first_shots", 0),
              "bursts": n, "moving_pct": first.get("moving_pct"), "checks": checks, "kept": False if local else all(judged) if judged else None}
     per10 = SECS / on_map_s if on_map_s >= MIN_SECS and not local else None
-    score = round(counted * per10, 1) if per10 else None
+    score = round(n_counted * per10, 1) if per10 else None
     # the gap to the gate split into skill and rules (kuhy's picks 1797510961-3, 1797511038-3)
     rules["raw_10min"] = round(kills * per10, 1) if per10 else None
     rules["lost"] = {g: c[0] for g, c in by.items() if g not in mine}  # off-list guns
     if d["rule"] == "hs" and (body := sum(k - h for k, h, _ in own)):
         rules["lost"]["not headshots"] = body
-    if d["rule"] == "tap" and (moving := sum(mv for *_, mv in own)):
-        rules["lost"][MOVING] = moving
+    if d["rule"] == "tap":
+        rules["lost"] |= dmopen.lost(own)
     if d["rule"] == "tap" and (last := recent(shots)):  # the live warning's window (coach.dmhint)
         rules["recent"] = last
     return {"score": score, "ask_score": False, "rules": rules}
