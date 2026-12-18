@@ -6,8 +6,9 @@
 // looked. You may move and throw from anywhere. The plugin sums what the nade did: the
 // bots' blind seconds (player_blind) or the damage on them (player_hurt; a molotov's over
 // its whole burn), minus the same on you; a flash that blinds you 0.5 s or more is wasted
-// (Effect.SelfFail). The first throw at a spot counts. F6 (css_util_again) re-places you,
-// F7 (css_util_next) skips. It runs until the clock: laps
+// (Effect.SelfFail). The first throw at a spot counts; after a throw the next try shows the
+// match target and how far off he was (UtilityDrill.Show.cs). F6 (css_util_again) re-places
+// you, F7 (css_util_next) skips, F8 (css_util_show) his match angles. It runs until the clock: laps
 // of the spots not cleared, wasted first throws first (Model.cs Tally).
 //
 // The throw is the projectile appearing (OnEntitySpawned). Self-test: the plugin spawns the
@@ -94,6 +95,7 @@ public sealed partial class UtilityDrill : BasePlugin
         TestTraces();
         AddCommand("css_util_again", "UtilityDrill: this spot again", (p, _) => Restart(skip: false));
         AddCommand("css_util_next", "UtilityDrill: next spot", (p, _) => Restart(skip: true));
+        AddCommand("css_util_show", "UtilityDrill: your match angles (this throw does not count)", (p, _) => ShowAngles());
         _d.Load(hotReload);
     }
 
@@ -138,12 +140,19 @@ public sealed partial class UtilityDrill : BasePlugin
         _goneAt = null;
         _fx = new Effect();
         _land = null;
-        (_release, _eyesOff) = (null, 0f);
+        (_release, _eyesOff, _shown) = (null, 0f, false);
+        if (_tally.Try == 0)
+        {
+            _target = false;   // a new spot: its target goes (Show.cs)
+            Marks.Clear();
+        }
+        else if (!_target) DrawTarget(s, null);   // a retry after a hot reload: drawn again
         _d.Started ??= DrillKit.Now();
         _phase = Phase.Ready;
-        _d.Flash((_tally.Counts ? "First throw: this one counts · " : _tally.Try == 0 ? $"Lap {_tally.Lap}, again · " : "Throw again · ") + s.Goal, 2.5f);
+        _d.Flash((_tally.Counts ? "First throw: this one counts · " : _tally.Try == 0 ? $"Lap {_tally.Lap}, again · "
+                  : "Throw again: green = your match burst · ") + s.Goal, 2.5f);
         AddTimer(0.1f, () => { if (me.IsValid) me.ExecuteClientCommandFromServer($"use {s.Weapon}"); });
-        if (_d.Test) AddTimer(TestThrowS, () => TestThrow(s), TimerFlags.STOP_ON_MAPCHANGE);
+        if (_d.Test) TestRep(s);
     }
 
     void Later(float s)
@@ -174,17 +183,6 @@ public sealed partial class UtilityDrill : BasePlugin
         _release = Released(_d.Me()?.PlayerPawn.Value);
         _phase = Phase.Flying;
         _d.Trace($"thrown: {proj.DesignerName} after {_thrownAt - _repStart:0.0}s, bots in place {_placed}, {_release?.Line}");
-    }
-
-    /// <summary>How he released it: ground speed, in the air, crouched, eye angles (null: no pawn).</summary>
-    static Release? Released(CCSPlayerPawn? pawn)
-    {
-        if (pawn is not { IsValid: true, AbsVelocity: { } v }) return null;
-        var flags = (PlayerFlags)pawn.Flags;
-        var duck = flags.HasFlag(PlayerFlags.FL_DUCKING)
-                   || pawn.MovementServices is { } ms && new CCSPlayer_MovementServices(ms.Handle).DuckAmount >= 0.5f;
-        return new Release(MathF.Sqrt(v.X * v.X + v.Y * v.Y), !flags.HasFlag(PlayerFlags.FL_ONGROUND), duck,
-                           pawn.EyeAngles.X, pawn.EyeAngles.Y);
     }
 
     HookResult Burst(string kind, float x, float y, float z)
@@ -242,10 +240,11 @@ public sealed partial class UtilityDrill : BasePlugin
     void EndThrow(string how)
     {
         if (_d.Session is not { } session || _tally == null || Current is not { } s) return;
-        var first = _tally.Counts;
+        var first = _tally.Counts && !_shown;
+        var miss = Miss.Of(s, _land);
         var useful = _fx.Useful(s);
         var selfFail = _fx.SelfFail(s);
-        var streak = useful ? _tally.Streak + 1 : 0;
+        var streak = _shown ? _tally.Streak : useful ? _tally.Streak + 1 : 0;
         _d.Row(new Dictionary<string, object?>
         {
             ["spot"] = _tally.Current + 1, ["label"] = s.Label, ["nade"] = s.Fire ? "molotov" : s.Nade, ["first"] = first,
@@ -254,10 +253,11 @@ public sealed partial class UtilityDrill : BasePlugin
             ["match"] = s.Match, ["bots"] = s.Bots.Count, ["bots_placed"] = _placed, ["eyes_off"] = Math.Round(_eyesOff),
             ["land"] = _land?.Select(c => Math.Round(c, 1)).ToArray(), ["release"] = _release?.Row(), ["secs"] = Math.Round(_thrownAt - _repStart, 2),
             ["lap"] = _tally.Lap, ["streak"] = streak, ["cleared"] = streak >= Tally.ClearRun,
+            ["try"] = _tally.Try + 1, ["shown"] = _shown, ["target"] = _target, ["land_off"] = miss?.Row(),
         });
-        _tally.Record(useful, s.Flash ? _fx.Self : 0f);
+        _tally.Record(useful, s.Flash ? _fx.Self : 0f, _shown);
         _d.Trace($"throw end ({how}): hit {_fx.Hit:0.#}, self {_fx.Self:0.#}, {(useful ? "useful" : "wasted")}");
-        _d.Flash((how == "burst" ? _fx.Line(s) : "NO BURST · " + _fx.Line(s)) + ReleaseHint(), PauseS);
+        _d.Flash((how == "burst" ? _fx.Line(s) : "NO BURST · " + _fx.Line(s)) + ReleaseHint() + (miss is { } m ? "\n" + m.Line : ""), PauseS);
         if (selfFail) _d.Me()?.PrintToChat($" {ChatColors.Red}SELF-FLASHED {_fx.Self:0.#} s{ChatColors.Default}: wasted, look away as it pops");
         _proj = null;
         if (_d.TimeUp() || _tally.Done(session.Laps))
@@ -266,6 +266,7 @@ public sealed partial class UtilityDrill : BasePlugin
             return;
         }
         _phase = Phase.Pause;
+        if (_tally.Try > 0) Teach(s);
         Later(PauseS);
     }
 
@@ -292,9 +293,6 @@ public sealed partial class UtilityDrill : BasePlugin
                                                  ["self_blind_first"] = Math.Round(_tally.SelfBlindFirst, 1), ["test"] = _d.Test });
     }
 
-    /// <summary>"· thrown moving 143 u/s" on the HUD after the throw (the speed the nade took 1.25 x of).</summary>
-    string ReleaseHint() => _release is { } r ? " · thrown " + r.Line : "";
-
     string HudBody()
     {
         if (_tally == null || Current is not { } s) return "UtilityDrill: no utility spots on this map yet";
@@ -303,7 +301,7 @@ public sealed partial class UtilityDrill : BasePlugin
         {
             Phase.Flying => "in the air..." + ReleaseHint(),
             Phase.Counting => (s.Fire ? $"burning: {_fx.Hit:0} HP so far" : "...") + ReleaseHint(),
-            _ => $"{s.Bots.Count} enemies stood here in the match · {s.Goal}",
+            _ => (_shown ? "match angles: does not count · " : "") + $"{s.Bots.Count} enemies stood here in the match · {s.Goal}",
         };
         return _tally.Line(s) + "\n" + hint + "\n" + _tally.Footer(_d.SecondsLeft());
     }

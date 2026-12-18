@@ -162,12 +162,15 @@ public sealed class Tally
     /// <summary>The flashes' self-blind seconds on first throws (the footer).</summary>
     public float SelfBlindFirst => _selfFirst;
 
-    /// <summary>A throw: useful or not, and his own blind seconds (a flash's; 0 else).</summary>
-    public void Record(bool useful, float selfBlind = 0f)
+    /// <summary>A throw: useful or not, and his own blind seconds (a flash's; 0 else). `shown`
+    /// (F8, on his match angles) counts nowhere: a first throw shown leaves the spot no first.</summary>
+    public void Record(bool useful, float selfBlind = 0f, bool shown = false)
     {
         var i = Current;
         Throws++;
-        if (!_seen[i])
+        if (shown)
+            _seen[i] = true;
+        else if (!_seen[i])
         {
             _seen[i] = true;
             _selfFirst += selfBlind;
@@ -175,7 +178,7 @@ public sealed class Tally
             _first++;
             if (useful) _firstUseful++;
         }
-        _streak[i] = useful ? _streak[i] + 1 : 0;
+        if (!shown) _streak[i] = useful ? _streak[i] + 1 : 0;
         if (_streak[i] >= ClearRun) _cleared[i] = true;
         if (++Try >= _tries) Skip();
     }

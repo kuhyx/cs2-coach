@@ -23,16 +23,20 @@ scattered 575-870 units): ground speed, in the air, crouched, eye pitch and yaw;
 says "thrown moving 143 u/s". score() counts the first throws released moving.
 "eyes_off" is how far a bot looked off its placed yaw at the burst, degrees (the most of the
 spot's bots): a flash blinds by where the eyes look, so over EYES_OFF its scores are wrong.
+After a throw the next try at the spot shows the match target and how far off he was; F8 his
+match angles, that throw not counted ("try", "shown", "target", "land_off": coach.utiltarget).
 Plugin rows in csgo/utilitydrill/results.jsonl:
 
     {"t", "session", "map", "spot", "label", "nade", "first", "hit", "self", "value",
      "need", "useful", "self_fail", "result": "useful|wasted", "how", "match", "bots",
      "bots_placed", "eyes_off", "land",
-     "release": {"speed", "air", "duck", "pitch", "yaw"}, "secs", "lap", "streak", "cleared"}
+     "release": {"speed", "air", "duck", "pitch", "yaw"}, "secs", "lap", "streak", "cleared",
+     "try", "shown", "target", "land_off": {"u", "long", "left", "up"}}
     {"t", "session", "map", "event": "complete|timeup", "throws", "spots", "laps", "cleared",
      "self_blind_first", "test"}
 
-score(): useful_pct of the first throws; moving_first, release_speed (median u/s).
+score(): useful_pct of the first throws; moving_first, release_speed (median u/s);
+land_off_first, land_off_retry (median units off the match burst).
 
     python -m coach.utildrill          # write data/util/util_<map>.json
 """
@@ -42,7 +46,7 @@ import json
 import math
 from pathlib import Path
 
-from coach import nadedrill, setups
+from coach import nadedrill, setups, utiltarget
 from coach.paths import ROOT
 from coach.peekreplay import keys_cfg, pretty
 from coach.throws import RANGE
@@ -106,7 +110,9 @@ def write(matches: list[dict] | None = None, out: Path = OUT) -> list[Path]:
 
 
 def client_cfg() -> str:
-    return keys_cfg("utility", "utildrill", "util", "this spot again")
+    return (keys_cfg("utility", "utildrill", "util", "this spot again")
+            + 'bind "F8" "css_util_show"\n'
+            + 'echo "[cs2-coach] utility: F8 = your match angles (that throw does not count)"\n')
 
 
 def maps(candidates: list[str], folder: Path = OUT) -> list[str]:
@@ -146,7 +152,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "moving_first": sum(v > nadedrill.MOVING for v in speeds), "release_speed": median(speeds),
         "cleared": len({r.get("spot") for r in reps if r.get("cleared")}),
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
-    }
+    } | utiltarget.score(reps)
 
 
 # ---- the headless self-test (coach.serverdrills.SelfTest, tools/peekserver/e2e.py)
@@ -201,7 +207,7 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             ("a self-flash is its own fail", self_fails_ok(throws)),
             ("every throw says how he released it", released(throws)),
             ("the bots looked where the enemies did", bool(throws) and all(r.get("eyes_off", 360) <= EYES_OFF
-                                                                          for r in throws))]
+                                                                          for r in throws))] + utiltarget.checks(throws)
 
 
 def released(throws: list[dict]) -> bool:

@@ -16,6 +16,7 @@ public sealed partial class UtilityDrill
 {
     const float TestThrowS = 1f;    // the plugin throws this long after the bot is placed
     const float TestOffDeg = 20f;
+    const int ShowVisit = 2;        // the self-test presses F8 at this spot visit's first throw
     const string HeCreateSig = "55 4C 89 C1 48 89 E5 41 57 49 89 FF 41 56 49 89 D6";
     const string MolotovCreateSig =
         "55 48 8D 05 ? ? ? ? 48 89 E5 41 57 41 56 41 55 41 54 49 89 FC 53 48 81 EC ? ? ? ? 4C 8D 35 ? ? ? ?";
@@ -77,6 +78,14 @@ public sealed partial class UtilityDrill
     void FireTrace(Spot s, float x, float y, float z) =>
         _d.Trace($"fire at {x:0},{y:0},{z:0} (match land {string.Join(",", s.Land.Select(c => $"{c:0}") ?? [])}); bots at "
             + string.Join(" ", Bots().Select(b => b.PlayerPawn.Value?.AbsOrigin is { } o ? $"{o.X:0},{o.Y:0},{o.Z:0}" : "?")));
+
+    /// <summary>The bot's throw after TestThrowS; the first throw of the third spot (lap 1) on
+    /// F8's match angles first, so that throw does not count.</summary>
+    void TestRep(Spot s)
+    {
+        if (_tally!.Visits == ShowVisit && _tally.Try == 0) AddTimer(TestThrowS / 2, ShowAngles, TimerFlags.STOP_ON_MAPCHANGE);
+        AddTimer(TestThrowS, () => TestThrow(s), TimerFlags.STOP_ON_MAPCHANGE);
+    }
 
     /// <summary>CS:GO's throw from the spot with his match velocity; the first throw of every
     /// other spot TestOffDeg off in yaw (only the one that counts: a later lap's are exact).</summary>

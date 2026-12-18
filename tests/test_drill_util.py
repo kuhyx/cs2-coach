@@ -107,10 +107,14 @@ class SelfTestTest(unittest.TestCase):
     def test_checks(self) -> None:
         base = {"how": "burst", "bots_placed": True, "self_fail": False, "eyes_off": 2.0,
                 "release": {"speed": 0.0, "air": False, "duck": False, "pitch": -10.0, "yaw": 45.0}}
-        good = [{"nade": "flashbang", "useful": True, "hit": 2.0, "spot": 1, "lap": 1, "first": True} | base,
+        off = {"land": [1.0, 2.0, 3.0], "land_off": {"u": 300.0, "long": -250.0, "left": 160.0, "up": 0.0}}
+        good = [{"nade": "flashbang", "useful": True, "hit": 2.0, "spot": 1, "lap": 1, "first": True, "try": 1,
+                 "target": False} | base | off,
                 {"nade": "flashbang", "useful": False, "hit": 0.0, "how": "gone", "bots_placed": True, "spot": 1, "lap": 1,
-                 "self": 3.3, "self_fail": True, "release": base["release"], "eyes_off": 10.0},
-                {"nade": "hegrenade", "useful": False, "hit": 12.0, "spot": 1, "lap": 2} | base, {"event": "complete"}]
+                 "self": 3.3, "self_fail": True, "release": base["release"], "eyes_off": 10.0, "try": 2, "target": True,
+                 "land_off": off["land_off"] | {"u": 40.0}},
+                {"nade": "hegrenade", "useful": False, "hit": 12.0, "spot": 1, "lap": 2, "try": 1, "shown": True,
+                 "target": True} | base, {"event": "complete"}]
         bad = [{"nade": "hegrenade", "useful": False, "hit": 0.0, "how": "timeout", "bots_placed": False}]
         self.assertTrue(all(ok for _, ok in U.test_checks(good)))
         self.assertFalse(any(ok for _, ok in U.test_checks(bad)))
