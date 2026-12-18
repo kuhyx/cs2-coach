@@ -91,6 +91,7 @@ class SelfTestTest(unittest.TestCase):
             staged = json.loads(real(U.TEST_MAP, opts["folder"]).read_text())
             self.assertEqual([s["land"][0] for s in staged], [900.0, 3000.0])
             self.assertEqual(staged[0]["bots"][0][:3], staged[0]["land"])  # a bot in the molotov's fire
+            self.assertEqual(staged[1]["bots"][0][:3], staged[1]["land"])  # and one where the HE bursts
             self.assertEqual((opts["tries"], opts["laps"], opts["per_side"]), (2, 2, 2))
 
     def test_checks(self) -> None:

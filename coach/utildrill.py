@@ -150,10 +150,12 @@ def test_stage(tmp: Path, n: int) -> dict:
     for s in ranked:
         first.setdefault(s["nade"], s)
     ss = (list(first.values()) + [s for s in ranked if s not in first.values()])[:n]
-    # His match enemies may stand clear of the fire (Long Doors: 4 HP in the match), and the
-    # plugin pins its bots: one of the molotov's bots stands where it landed, so fire damage shows.
+    # His match enemies may stand at the edge of it (Long Doors' fire: 4 HP; the Bombsite B HE:
+    # 2 HP at 290 u, the replay's burst 62 u off, 353 u from him: out of its reach), and the
+    # plugin pins its bots: one of the molotov's and the HE's bots stands where it landed.
+    near = [first[k] for k in ("molotov", "hegrenade") if k in first]
     ss = [s | {"bots": [[*s["land"], s["bots"][0][3]], *s["bots"][1:]]}
-          if s is first.get("molotov") and s.get("land") and s.get("bots") else s for s in ss]
+          if any(s is x for x in near) and s.get("land") and s.get("bots") else s for s in ss]
     (tmp / "util").mkdir(exist_ok=True)
     spot_file(TEST_MAP, tmp / "util").write_text(json.dumps(ss))
     return {"folder": tmp / "util", "laps": 2, "tries": 2, "per_side": n}

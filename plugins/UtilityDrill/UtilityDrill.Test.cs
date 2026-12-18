@@ -44,8 +44,8 @@ public sealed partial class UtilityDrill
         }
     }
 
-    /// <summary>Self-test traces: every hurt while a throw is live, and where an HE burst
-    /// against the bots (why a throw did nothing).</summary>
+    /// <summary>Self-test traces: every hurt and blind while a throw is live, and where an HE
+    /// or a flash burst against the bots, their eyes too (why a throw did nothing).</summary>
     void TestTraces()
     {
         RegisterEventHandler<EventPlayerHurt>((e, _) =>
@@ -54,13 +54,22 @@ public sealed partial class UtilityDrill
                 _d.Trace($"hurt: {e.Userid?.PlayerName} by {e.Attacker?.PlayerName} with {e.Weapon}: {e.DmgHealth}");
             return HookResult.Continue;
         });
-        RegisterEventHandler<EventHegrenadeDetonate>((e, _) =>
+        RegisterEventHandler<EventPlayerBlind>((e, _) =>
         {
-            if (_d.Test)
-                _d.Trace($"HE burst at {e.X:0},{e.Y:0},{e.Z:0}; bots at " + string.Join(" ", Bots().Select(b =>
-                    b.PlayerPawn.Value?.AbsOrigin is { } o ? $"{o.X:0},{o.Y:0},{o.Z:0}" : "?")));
+            if (_d.Test && Live)
+                _d.Trace($"blind: {e.Userid?.PlayerName} by {e.Attacker?.PlayerName}: {e.BlindDuration:0.0}s");
             return HookResult.Continue;
         });
+        RegisterEventHandler<EventHegrenadeDetonate>((e, _) => BurstTrace("HE", e.X, e.Y, e.Z));
+        RegisterEventHandler<EventFlashbangDetonate>((e, _) => BurstTrace("flash", e.X, e.Y, e.Z));
+    }
+
+    HookResult BurstTrace(string what, float x, float y, float z)
+    {
+        if (_d.Test)
+            _d.Trace($"{what} burst at {x:0},{y:0},{z:0}; bots at " + string.Join(" ", Bots().Select(b =>
+                b.PlayerPawn.Value is { AbsOrigin: { } o } p ? $"{o.X:0},{o.Y:0},{o.Z:0} eyes {p.EyeAngles.X:0},{p.EyeAngles.Y:0}" : "?")));
+        return HookResult.Continue;
     }
 
     /// <summary>Where the fire started (Burst calls it: no inferno_startburn read, DrillCore.Fires).</summary>
