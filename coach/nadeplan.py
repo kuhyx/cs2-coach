@@ -1,0 +1,97 @@
+"""The lineups drill's schedule: where he is with each book lineup and which a session takes.
+
+As on a nade training map (Yprac Hub, Nade Arena: a ring where to stand, a mark where to aim,
+a ring where it lands, how to throw it), then past them, kuhy 2026-12-18: "I want to master
+nades to the point where someone goes 'throw smoke to smoke out this position' and I can just
+do it". Each lineup goes learn -> aim -> call (stage(), from the NadeDrill plugin's rows in
+results.jsonl); plan() picks a session's SESSION_SPOTS: the ones under way, NEW_SPOTS new ones,
+REVIEW mastered ones.
+"""
+from __future__ import annotations
+
+import json
+from collections import Counter
+
+from coach.nadedrill import NAMES, ORDER
+
+SESSION_SPOTS = 12  # book lineups in one session (a map has up to ~100: plan() picks them)
+NEW_SPOTS = 3       # never-thrown lineups a session takes on (a map's first session: SESSION_SPOTS)
+REVIEW = 2          # mastered lineups a session reviews
+LEARN_LANDS = 2     # lands with the marks before he aims on his own
+AIM_SESSIONS = 2    # sessions whose first unaided throw landed before it is only called
+MASTERED = 2        # calls landed first throw: mastered
+DIFFICULTY = ["easy", "medium", "hard"]
+
+
+def past_rows(mp: str) -> list[dict]:
+    """The plugin's rows on `mp` so far (its results.jsonl keeps every session's)."""
+    from coach import serverdrills   # serverdrills imports this module
+    try:
+        lines = (serverdrills.folder("nades") / "results.jsonl").read_text().splitlines()
+    except OSError:
+        return []
+    out = []
+    for ln in lines:
+        try:
+            r = json.loads(ln)
+        except ValueError:
+            continue
+        if isinstance(r, dict) and r.get("map") == mp and r.get("label"):
+            out.append(r)
+    return out
+
+
+def stage(rows: list[dict]) -> tuple[str, int]:
+    """Where he is with one lineup, from its rows (oldest first), as on a nade training map and
+    then past it: "learn" (stand ring, aim cross, landing ring, how to throw; LEARN_LANDS lands),
+    "aim" (placed on its spot, the aim his own; AIM_SESSIONS sessions whose first throw landed),
+    "call" (only the call, "Smoke: Window": he walks there from spawn and throws). A call whose
+    first throw missed sends it back to "aim" until one lands. Returns (stage, call sessions
+    landed since): MASTERED of them is mastered (only a review now and then)."""
+    st, n = "learn", 0
+    for r in rows:
+        rs, first = r.get("stage") or "aim", r.get("first") and not r.get("shown")
+        if st == "learn":
+            n += bool(r.get("landed"))
+            st, n = ("aim", 0) if n >= LEARN_LANDS else (st, n)
+        elif st == "aim" and first and rs != "learn":
+            n += bool(r.get("landed"))
+            st, n = ("call", 0) if n >= AIM_SESSIONS else (st, n)
+        elif st == "call" and first and rs == "call":
+            st, n = (st, n + 1) if r.get("landed") else ("aim", AIM_SESSIONS - 1)
+    return st, n
+
+
+def plan(ss: list[dict], rows: list[dict], size: int = SESSION_SPOTS, new: int = NEW_SPOTS) -> list[dict]:
+    """A session's book lineups, each with its "stage" (and "callout" text): the ones under way
+    first (calls, then aims, then learns; the least recently thrown first), then up to `new`
+    never thrown (a call he has no lineup for yet first, so a session teaches more calls; then
+    easy first, the book's order: smokes, flashes, molotovs, HEs; with none under way, as many
+    as fit: a 20-minute session of 3 would be thin), then
+    REVIEW mastered ones (the longest unthrown); `size` in all."""
+    by: dict[str, list[dict]] = {}
+    for r in rows:
+        by.setdefault(r["label"], []).append(r)
+    last = {k: max((r.get("t") or 0) for r in v) for k, v in by.items()}
+    diff = {d: i for i, d in enumerate(DIFFICULTY)}
+    book = [s for s in ss if s.get("source") == "book"]
+    going, fresh, done = [], [], []
+    for i, s in enumerate(book):
+        st, n = stage(by.get(s["label"], []))
+        x = {**s, "stage": st, "callout": f"{NAMES[s['nade']].capitalize()}: {s.get('callout') or s['label']}"}
+        if s["label"] not in by:
+            fresh.append((diff.get(s.get("difficulty") or "", 1), ORDER.index(s["nade"]), i, x))
+        elif st == "call" and n >= MASTERED:
+            done.append((last[s["label"]], i, x))
+        else:
+            going.append((["call", "aim", "learn"].index(st), last[s["label"]], i, x))
+    pick = [x for *_, x in sorted(going, key=lambda t: t[:3])][:size]
+    calls = Counter(x["callout"] for *_, x in going + done)
+    ranked = []
+    for *_, x in sorted(fresh, key=lambda t: t[:3]):
+        ranked.append((calls[x["callout"]], len(ranked), x))
+        calls[x["callout"]] += 1
+    room = size - len(pick)
+    pick += [x for *_, x in sorted(ranked, key=lambda t: t[:2])][:max(0, min(new, room) if going else room)]
+    pick += [x for *_, x in sorted(done, key=lambda t: t[:2])][:max(REVIEW, size - len(pick))]
+    return pick

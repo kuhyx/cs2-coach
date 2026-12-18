@@ -1,0 +1,1 @@
+Curated lineups of cs2util.com (tools/lineups_import.py; kuhy 2026-12-18: learn good lineups, not his random ones; "put ALL good lineups there are"). pos/ang: setpos/setang; how: jumpthrow or throw; move: standing, W, running_one_step, ...; click: left, right or both; land: where it burst in cs2util's own recording (worldCoordinates.effectPosition).

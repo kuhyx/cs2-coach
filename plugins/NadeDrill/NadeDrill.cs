@@ -1,11 +1,16 @@
-// NadeDrill: the lineups you threw in your matches, thrown from memory, on a local server.
+// NadeDrill: good lineups (cs2util's, drills/lineups/) learned as on a nade training map,
+// then thrown from memory, then on a call alone, on a local server.
 //
-// The coach writes csgo/nadedrill/session.json (coach.nadedrill: map, spots, tries, laps).
-// Each spot: you stand where you threw from in the match, level, facing where it burst,
-// with that nade. The aim is yours to find. The plugin reads where it bursts (the
-// detonate events; a molotov's fire start) and how far that is from the match burst. The
-// first throw at a spot counts; F8 (css_nade_show) puts your view on the exact angles and
-// that throw does not count. F6 (css_nade_again) re-places you, F7 (css_nade_next) skips.
+// The coach writes csgo/nadedrill/session.json (coach.nadedrill, coach.nadeplan: map, spots,
+// tries, laps). Each spot has a stage. learn: you stand on the spot on the exact angles, with
+// the stand ring (blue), the aim cross (yellow) and the landing ring (green) drawn and how to
+// throw it on the HUD. aim: on the spot facing the target, the aim yours (landing ring only).
+// call: at your side's spawn with only the call ("Smoke: Window"); walk there and throw it.
+// The plugin reads where it bursts (the detonate events; a molotov's fire, DrillCore.Fires)
+// and how far that is from the lineup's burst; a miss says why (off the ring, the aim off by
+// so many degrees, no jump). The first throw at a spot counts; F8 (css_nade_show) puts your
+// view on the exact angles and that throw does not count. F6 (css_nade_again) re-places you,
+// F7 (css_nade_next) skips.
 //
 // The throw is the projectile appearing (OnEntitySpawned), not weapon_fire: a grenade's
 // weapon_fire may come at the pin pull. Self-test: no bot can aim a lineup, so the plugin
@@ -18,11 +23,13 @@ using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Timers;
 using CounterStrikeSharp.API.Modules.Utils;
+using System.Drawing;
+using Vector3 = System.Numerics.Vector3;
 using DrillCore;
 
 namespace NadeDrill;
 
-public sealed class NadeDrill : BasePlugin
+public sealed partial class NadeDrill : BasePlugin
 {
     public override string ModuleName => "NadeDrill";
     public override string ModuleVersion => "1.0.0";
@@ -46,6 +53,7 @@ public sealed class NadeDrill : BasePlugin
     float[]? _lastPos;
     CBaseCSGrenadeProjectile? _proj;
     bool _shown, _pendingStart;
+    string _view = "aim", _why = "";   // this throw's view (learn/aim/call); what went wrong at the release
 
     public override void Unload(bool hotReload) => Marks.Clear();  // a reload: Marks.cs
 
@@ -108,10 +116,16 @@ public sealed class NadeDrill : BasePlugin
             Later(0.3f);
             return;
         }
-        _shown = session.ShowAngles;
+        // learn: the marks and the exact angles; aim: on the spot, the aim his own; call: only the
+        // call, from his side's spawn (a call's retries are taught: the marks again).
+        _view = session.ShowAngles ? "learn" : s.Stage == "call" && _tally.Try > 0 ? "learn" : s.Stage;
+        _shown = _view == "learn";
+        _why = "";
         var start = s.Start(_shown);
         Game.Equip(me, start);
-        Game.Place(me, start);   // no pos (a practice lineup): he walks there
+        if (_view == "call" && Spawn(s) is { } sp) Game.Place(me, sp);
+        else Game.Place(me, start);   // no pos (a practice lineup): he walks there
+        DrawMarks(s);
         _repStart = _lastTick = Server.CurrentTime;
         _proj = null;
         _lastPos = null;
@@ -129,85 +143,6 @@ public sealed class NadeDrill : BasePlugin
         if (_pendingStart) return;
         _pendingStart = true;
         AddTimer(s, StartRep, TimerFlags.STOP_ON_MAPCHANGE);
-    }
-
-    void ShowAngles()
-    {
-        if (_phase != Phase.Ready || Current is not { Pos: not null, Ang: not null } s || _d.Me() is not { } me) return;
-        Game.Place(me, s.Start(exact: true));
-        _shown = true;
-        _d.Flash("Exact angles: this throw does not count", 2f);
-    }
-
-    /// <summary>His projectile appears: that is the throw (the self-test spawns its own).</summary>
-    void OnSpawned(CEntityInstance ent)
-    {
-        if (_d.Test || _phase != Phase.Ready || !ent.DesignerName.EndsWith("_projectile")) return;
-        var proj = new CBaseCSGrenadeProjectile(ent.Handle);
-        Server.NextFrame(() =>
-        {
-            // Thrower is set after the spawn; the drill has one player, so an unset one is his.
-            if (_phase != Phase.Ready || !proj.IsValid || !proj.DesignerName.EndsWith("_projectile")) return;
-            var mine = _d.Me()?.PlayerPawn.Value is not { } pawn || !proj.Thrower.IsValid || proj.Thrower.Index == pawn.Index;
-            if (mine) Thrown(proj);
-        });
-    }
-
-    void Thrown(CBaseCSGrenadeProjectile proj)
-    {
-        _proj = proj;
-        _thrownAt = _lastTick = Server.CurrentTime;
-        _phase = Phase.Flying;
-        _d.Trace($"thrown: {proj.DesignerName} after {_thrownAt - _repStart:0.0}s");
-    }
-
-    /// <summary>Self-test: the CS:GO throw from the spot with his recorded velocity; the first
-    /// throw of every other spot TestOffDeg off in yaw.</summary>
-    void TestThrow(Spot s)
-    {
-        if (_phase != Phase.Ready || _d.Me() is not { } me || me.PlayerPawn.Value is not { } pawn
-            || s.Pos is not { Length: 3 } pos || s.Ang is not { Length: 2 } ang) return;
-        var off = _tally!.Visits % 2 == 1 && _tally.Try == 0 ? TestOffDeg : 0f;
-        var (src, vel) = Throw.From(pos, ang[0], ang[1] + off, s.Vel);
-        var proj = Utilities.CreateEntityByName<CBaseCSGrenadeProjectile>(Throw.Projectile(s.Nade));
-        if (proj == null)
-        {
-            _d.Trace("could not create " + Throw.Projectile(s.Nade));
-            return;
-        }
-        // As practice plugins do it (MatchZy): initial values, Teleport with the velocity,
-        // spawn, then InitializeSpawnFromWorld (the input that arms a grenade spawned by name).
-        proj.InitialPosition.X = src[0]; proj.InitialPosition.Y = src[1]; proj.InitialPosition.Z = src[2];
-        proj.InitialVelocity.X = vel[0]; proj.InitialVelocity.Y = vel[1]; proj.InitialVelocity.Z = vel[2];
-        proj.Elasticity = 0.33f;
-        // Spawned by name it falls at full gravity (a thrown one: 0.4); the actual scale is the one used.
-        proj.GravityScale = proj.ActualGravityScale = Throw.Gravity;
-        proj.IsLive = false;
-        proj.Teleport(new Vector(src[0], src[1], src[2]), new QAngle(0, 0, 0), new Vector(vel[0], vel[1], vel[2]));
-        proj.DispatchSpawn();
-        if (s.Weapon == "weapon_incgrenade") new CMolotovProjectile(proj.Handle).IsIncGrenade = true;
-        proj.AcceptInput("InitializeSpawnFromWorld", pawn, pawn);
-        proj.TeamNum = pawn.TeamNum;
-        proj.Thrower.Raw = me.PlayerPawn.Raw;
-        proj.OriginalThrower.Raw = me.PlayerPawn.Raw;
-        proj.OwnerEntity.Raw = me.PlayerPawn.Raw;
-        // Timed nades: make sure the fuse is lit (smokes and decoys burst once at rest).
-        var fuse = s.Nade switch { "hegrenade" or "flashbang" => 1.5f, "molotov" => 2f, _ => 0f };
-        var now = Server.CurrentTime;
-        if (fuse > 0 && (proj.DetonateTime <= now || proj.DetonateTime > now + 5f)) proj.DetonateTime = now + fuse;
-        _d.Trace($"test throw {s.Nade}{(off != 0 ? $" {off} deg off" : "")}: vel {vel[0]:0},{vel[1]:0},{vel[2]:0}");
-        Thrown(proj);
-        AddTimer(0.1f, () =>
-        {
-            if (_proj != proj) return;   // burst or deleted already
-            var v = proj.AbsVelocity;
-            _d.Trace($"projectile after 0.1s: at {proj.AbsOrigin}, vel {v.X:0},{v.Y:0},{v.Z:0}, detonate at {proj.DetonateTime - Server.CurrentTime:0.0}s, gravity {proj.GravityScale}/{proj.ActualGravityScale}");
-            if (MathF.Abs(v.X) + MathF.Abs(v.Y) + MathF.Abs(v.Z) < 1f)
-            {
-                _d.Trace("no velocity: teleport it again with the throw velocity");
-                proj.Teleport(null, null, new System.Numerics.Vector3(vel[0], vel[1], vel[2]));
-            }
-        }, TimerFlags.STOP_ON_MAPCHANGE);
     }
 
     HookResult Burst(string kind, float x, float y, float z)
@@ -256,12 +191,15 @@ public sealed class NadeDrill : BasePlugin
             ["spot"] = _tally.Current + 1, ["label"] = s.Label, ["nade"] = s.Nade, ["first"] = first, ["shown"] = _shown,
             ["land"] = land?.Select(c => Math.Round(c, 1)).ToArray(), ["dist"] = dist is { } x ? Math.Round(x, 1) : null,
             ["landed"] = landed, ["result"] = landed ? "landed" : "missed", ["how"] = how,
-            ["secs"] = Math.Round(_thrownAt - _repStart, 2),
+            ["secs"] = Math.Round(_thrownAt - _repStart, 2), ["stage"] = s.Stage, ["view"] = _view,
+            ["why"] = landed ? null : _why,
         });
         _tally.Record(first && !_shown, landed);
         _d.Trace($"throw end ({how}): {(landed ? "landed" : "missed")}, {dist:0} units off");
-        _d.Flash((landed ? "LANDED" : "MISSED") + (dist is { } y ? $" · {y:0} units from the match burst" : " · no burst found")
-                 + (_shown ? " (shown: does not count)" : ""), PauseS);
+        if (land != null) Marks.Cross(new Vector3(land[0], land[1], land[2]), landed ? Color.LimeGreen : Color.Red, 12f);
+        _d.Flash((landed ? "LANDED" : "MISSED") + (dist is { } y ? $" · {y:0} units from the target" : " · no burst found")
+                 + (!landed && _why != "" && _view != "call" ? $"\n{_why}" : "")
+                 + (_shown ? " (shown: does not count)" : ""), PauseS + (landed ? 0f : 1.5f));
         _proj = null;
         if (_d.TimeUp() || _tally.Done(session.Laps))
         {
@@ -290,6 +228,7 @@ public sealed class NadeDrill : BasePlugin
     {
         _phase = Phase.Done;
         if (_d.Session is not { } s || _tally == null) return;
+        Marks.Clear();
         _d.Row(new Dictionary<string, object?> { ["event"] = why, ["throws"] = _tally.Throws, ["spots"] = s.Spots.Count });
     }
 
@@ -297,7 +236,7 @@ public sealed class NadeDrill : BasePlugin
     {
         if (_tally == null || Current is not { } s) return "NadeDrill: no lineups on this map yet";
         if (_phase == Phase.Done) return $"Session over · {_tally.Footer(0)}";
-        var hint = _phase == Phase.Flying ? "in the air..." : s.Pos == null ? "walk to the spot and throw" : "F8: exact angles (does not count)";
-        return _tally.Line(s) + "\n" + hint + "\n" + _tally.Footer(_d.SecondsLeft());
+        var line = _view == "call" ? $"Spot {_tally.Current + 1}: {s.Callout ?? s.Label}" : _tally.Line(s);
+        return line + "\n" + s.Hint(_view, _phase == Phase.Flying) + "\n" + _tally.Footer(_d.SecondsLeft());
     }
 }

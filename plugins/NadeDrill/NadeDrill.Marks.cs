@@ -1,0 +1,116 @@
+// NadeDrill's marks and placing: a call's spawn, the training-map marks, F8's exact angles,
+// and the self-test's throw (CS:GO's throw formula, Model.cs Throw). The rest: NadeDrill.cs.
+using CounterStrikeSharp.API;
+using CounterStrikeSharp.API.Core;
+using CounterStrikeSharp.API.Modules.Timers;
+using CounterStrikeSharp.API.Modules.Utils;
+using System.Drawing;
+using Vector3 = System.Numerics.Vector3;
+using DrillCore;
+
+namespace NadeDrill;
+
+public sealed partial class NadeDrill
+{
+    /// <summary>A call starts at his side's spawn: the lineup's weapon, facing as the spawn does.</summary>
+    static Side? Spawn(Spot s)
+    {
+        var name = s.SideName == "T" ? "info_player_terrorist" : "info_player_counterterrorist";
+        if (Utilities.FindAllEntitiesByDesignerName<CBaseEntity>(name).FirstOrDefault() is not { AbsOrigin: { } o } e) return null;
+        return new Side { Weapon = s.Weapon, Pos = new[] { o.X, o.Y, o.Z }, Ang = new[] { 0f, e.AbsRotation?.Y ?? 0f } };
+    }
+
+    /// <summary>The training-map marks for this view: learn has the stand ring (blue), the aim
+    /// cross (yellow) and the landing ring (green); aim the two rings; a call none.</summary>
+    void DrawMarks(Spot s)
+    {
+        Marks.Clear();
+        if (_view == "call") return;
+        if (s.Pos is { Length: 3 } p) Marks.Ring(new Vector3(p[0], p[1], p[2]), 12f, Color.DeepSkyBlue);
+        Marks.Ring(new Vector3(s.Land[0], s.Land[1], s.Land[2]), s.Radius, Color.LimeGreen, 32);
+        if (_view == "learn" && s.AimPoint() is { } a) Marks.Cross(new Vector3(a[0], a[1], a[2]), Color.Yellow, 2f);
+    }
+
+    void ShowAngles()
+    {
+        if (_phase != Phase.Ready || Current is not { Pos: not null, Ang: not null } s || _d.Me() is not { } me) return;
+        Game.Place(me, s.Start(exact: true));
+        _shown = true;
+        _view = "learn";
+        DrawMarks(s);
+        _d.Flash("Exact angles: this throw does not count", 2f);
+    }
+
+    /// <summary>His projectile appears: that is the throw (the self-test spawns its own).</summary>
+    void OnSpawned(CEntityInstance ent)
+    {
+        if (_d.Test || _phase != Phase.Ready || !ent.DesignerName.EndsWith("_projectile")) return;
+        var proj = new CBaseCSGrenadeProjectile(ent.Handle);
+        Server.NextFrame(() =>
+        {
+            // Thrower is set after the spawn; the drill has one player, so an unset one is his.
+            if (_phase != Phase.Ready || !proj.IsValid || !proj.DesignerName.EndsWith("_projectile")) return;
+            var mine = _d.Me()?.PlayerPawn.Value is not { } pawn || !proj.Thrower.IsValid || proj.Thrower.Index == pawn.Index;
+            if (mine) Thrown(proj);
+        });
+    }
+
+    void Thrown(CBaseCSGrenadeProjectile proj)
+    {
+        _proj = proj;
+        _thrownAt = _lastTick = Server.CurrentTime;
+        _phase = Phase.Flying;
+        if (_d.Me()?.PlayerPawn.Value is { AbsOrigin: { } o } pawn && Current is { } s)
+            _why = s.Why(new[] { o.X, o.Y, o.Z }, pawn.EyeAngles.X, pawn.EyeAngles.Y, pawn.AbsVelocity.Z);
+        _d.Trace($"thrown: {proj.DesignerName} after {_thrownAt - _repStart:0.0}s");
+    }
+
+    /// <summary>Self-test: the CS:GO throw from the spot with his recorded velocity; the first
+    /// throw of every other spot TestOffDeg off in yaw.</summary>
+    void TestThrow(Spot s)
+    {
+        if (_phase != Phase.Ready || _d.Me() is not { } me || me.PlayerPawn.Value is not { } pawn
+            || s.Pos is not { Length: 3 } pos || s.Ang is not { Length: 2 } ang) return;
+        var off = _tally!.Visits % 2 == 1 && _tally.Try == 0 ? TestOffDeg : 0f;
+        var (src, vel) = Throw.From(pos, ang[0], ang[1] + off, s.Vel);
+        var proj = Utilities.CreateEntityByName<CBaseCSGrenadeProjectile>(Throw.Projectile(s.Nade));
+        if (proj == null)
+        {
+            _d.Trace("could not create " + Throw.Projectile(s.Nade));
+            return;
+        }
+        // As practice plugins do it (MatchZy): initial values, Teleport with the velocity,
+        // spawn, then InitializeSpawnFromWorld (the input that arms a grenade spawned by name).
+        proj.InitialPosition.X = src[0]; proj.InitialPosition.Y = src[1]; proj.InitialPosition.Z = src[2];
+        proj.InitialVelocity.X = vel[0]; proj.InitialVelocity.Y = vel[1]; proj.InitialVelocity.Z = vel[2];
+        proj.Elasticity = 0.33f;
+        // Spawned by name it falls at full gravity (a thrown one: 0.4); the actual scale is the one used.
+        proj.GravityScale = proj.ActualGravityScale = Throw.Gravity;
+        proj.IsLive = false;
+        proj.Teleport(new Vector(src[0], src[1], src[2]), new QAngle(0, 0, 0), new Vector(vel[0], vel[1], vel[2]));
+        proj.DispatchSpawn();
+        if (s.Weapon == "weapon_incgrenade") new CMolotovProjectile(proj.Handle).IsIncGrenade = true;
+        proj.AcceptInput("InitializeSpawnFromWorld", pawn, pawn);
+        proj.TeamNum = pawn.TeamNum;
+        proj.Thrower.Raw = me.PlayerPawn.Raw;
+        proj.OriginalThrower.Raw = me.PlayerPawn.Raw;
+        proj.OwnerEntity.Raw = me.PlayerPawn.Raw;
+        // Timed nades: make sure the fuse is lit (smokes and decoys burst once at rest).
+        var fuse = s.Nade switch { "hegrenade" or "flashbang" => 1.5f, "molotov" => 2f, _ => 0f };
+        var now = Server.CurrentTime;
+        if (fuse > 0 && (proj.DetonateTime <= now || proj.DetonateTime > now + 5f)) proj.DetonateTime = now + fuse;
+        _d.Trace($"test throw {s.Nade}{(off != 0 ? $" {off} deg off" : "")}: vel {vel[0]:0},{vel[1]:0},{vel[2]:0}");
+        Thrown(proj);
+        AddTimer(0.1f, () =>
+        {
+            if (_proj != proj) return;   // burst or deleted already
+            var v = proj.AbsVelocity;
+            _d.Trace($"projectile after 0.1s: at {proj.AbsOrigin}, vel {v.X:0},{v.Y:0},{v.Z:0}, detonate at {proj.DetonateTime - Server.CurrentTime:0.0}s, gravity {proj.GravityScale}/{proj.ActualGravityScale}");
+            if (MathF.Abs(v.X) + MathF.Abs(v.Y) + MathF.Abs(v.Z) < 1f)
+            {
+                _d.Trace("no velocity: teleport it again with the throw velocity");
+                proj.Teleport(null, null, new System.Numerics.Vector3(vel[0], vel[1], vel[2]));
+            }
+        }, TimerFlags.STOP_ON_MAPCHANGE);
+    }
+}

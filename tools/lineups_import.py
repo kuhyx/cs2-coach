@@ -1,4 +1,4 @@
-"""drills/lineups.json from cs2util.com: every curated lineup of each map, with where it bursts.
+"""drills/lineups/ from cs2util.com: every curated lineup of each map, with where it bursts.
 
     uv run python tools/lineups_import.py [de_mirage ...]      # default: MAPS
 
@@ -30,6 +30,10 @@ from coach import nadedrill  # noqa: E402
 
 SITE = "https://www.cs2util.com"
 MAPS = ["de_mirage", "de_dust2", "de_inferno", "de_ancient", "de_anubis", "de_nuke", "de_overpass", "de_train"]
+# cs2util's setpos is CS2's getpos: the EYE, not the feet (a Mirage T spawn lineup at z -103.97,
+# the floor -167.97; his own demo throw from that spot 64.0 lower). The drill wants the origin.
+EYE_Z = {"crouching": 46.0}   # a crouched eye; standing (any other movement): EYE_Z_STAND
+EYE_Z_STAND = 64.0
 TYPES = {"smoke": "smokegrenade", "molotov": "molotov", "flash": "flashbang", "grenade": "hegrenade"}
 DELAY = 5.0
 ABOUT = ("Curated lineups of cs2util.com (tools/lineups_import.py; kuhy 2026-12-18: learn good lineups, "
@@ -72,13 +76,26 @@ def entry(mp: str, p: dict) -> dict | None:
     side = {"t": "T", "ct": "CT"}.get(p.get("team", ""))
     if not side:
         return None
-    name = ((p.get("translations") or {}).get("en") or {}).get("name") or p["positionId"]
-    return {"id": f"{mp[3:]}-{p['type']}-{p['positionId']}", "side": side, "nade": nade, "name": name.strip(),
+    en = (p.get("translations") or {}).get("en") or {}
+    name = (en.get("name") or p["positionId"]).strip()
+    return {"id": f"{mp[3:]}-{p['type']}-{p['positionId']}", "side": side, "nade": nade, "name": name,
+            "target": p.get("hotspotId") or p["positionId"], "callout": callout(name, p.get("areas")),
+            "instruction": (en.get("instruction") or "").strip(),
             "how": "jumpthrow" if p.get("needJump") else "throw", "move": p.get("movement") or "standing",
             "click": p.get("mouseButton") or "left", "difficulty": p.get("difficulty"),
-            "pos": [round(x, 2), round(y, 2), round(z, 2)], "ang": [round(pitch, 2), round(yaw, 2)],
+            "pos": [round(x, 2), round(y, 2), round(z - EYE_Z.get(p.get("movement") or "", EYE_Z_STAND), 2)], "ang": [round(pitch, 2), round(yaw, 2)],
             "land": [round(eff["x"], 1), round(eff["y"], 1), round(eff["z"], 1)],
             "src": f"{SITE}/{mp[3:]}/{p['type']}/{p['positionId']}"}
+
+
+def callout(name: str, areas: object = None) -> str:
+    """What a teammate would call: the target, "Window" of "Window Smoke From T Spawn"."""
+    head = re.split(r"\s+from\s+", name, maxsplit=1, flags=re.I)[0]
+    head = re.sub(r"\s*\b(smokes?|flash(bang)?|pop ?flash|molly|molotov|incendiary|he|grenade|nade|one[- ]way|fast|instant)\b\s*", " ", head, flags=re.I)
+    head = " ".join(re.sub(r"\d+$", "", head).split())
+    if not head and isinstance(areas, list) and areas and isinstance(areas[0], str):
+        head = areas[0]
+    return (head or name)[:1].upper() + (head or name)[1:]
 
 
 def unique_names(es: list[dict]) -> None:
@@ -101,6 +118,12 @@ def load_map(mp: str, get=fetch, wait=time.sleep) -> list[dict]:
     order = list(TYPES.values())
     out.sort(key=lambda e: (order.index(e["nade"]), e["side"] != "T"))
     unique_names(out)
+    short: dict[tuple, str] = {}   # one call a target: the shortest of its lineups' ("Window", not "Fast Window")
+    for e in out:
+        k = (e["nade"], e["target"])
+        short[k] = min(short.get(k, e["callout"]), e["callout"], key=len)
+    for e in out:
+        e["callout"] = short[(e["nade"], e["target"])]
     return out
 
 
@@ -109,12 +132,9 @@ def main(argv: list[str] | None = None, f: Path | None = None) -> int:
     ap.add_argument("maps", nargs="*", default=MAPS)
     args = ap.parse_args(argv)
     f = f or nadedrill.BOOK
-    try:
-        book = json.loads(f.read_text())
-    except (OSError, ValueError):
-        book = {}
-    book["_about"] = ABOUT
     from tools.peekserver.nadecal import save
+    f.mkdir(parents=True, exist_ok=True)
+    (f / "README.md").write_text(ABOUT + "\n")
     for i, mp in enumerate(args.maps):
         if i:
             time.sleep(DELAY)
@@ -122,11 +142,10 @@ def main(argv: list[str] | None = None, f: Path | None = None) -> int:
         if not es:
             print(f"{mp}: no lineups read, kept as it was")
             continue
-        book[mp] = es
         by = {k: sum(e["nade"] == k for e in es) for k in TYPES.values()}
         print(f"{mp}: {len(es)} lineups ({', '.join(f'{n} {nadedrill.NAMES[k]}' for k, n in by.items())})", flush=True)
         # Saved map by map: a run cut short keeps the maps it got.
-        save({"_about": ABOUT, **dict(sorted((k, v) for k, v in book.items() if k != "_about"))}, f)
+        save({mp: es}, f)
     return 0
 
 

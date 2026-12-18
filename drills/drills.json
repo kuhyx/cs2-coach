@@ -228,7 +228,7 @@
   {
    "id": "nades",
    "name": "Lineups",
-   "how": "On our server, standard smoke lineups (the throw is in the spot name: jumpthrow or stand still, left click), then the lineups you threw 3+ times in matches, from memory: you stand on the spot, facing where it bursts, with that nade. New lineup: F8 first to see the angles. The plugin reads where it bursts; the first throw at a spot counts. F8 = exact angles (that throw does not count), F6 = again, F7 = next spot",
+   "how": "On our server, good lineups (cs2util.com's) as on a nade training map, then past it. LEARN: you stand in the blue ring on the exact angles, the yellow cross is where the crosshair goes, the green ring is where it lands, the HUD says how to throw it (jumpthrow, hold W, crouch, right click). AIM: on the spot facing the target, find the aim yourself. CALL: from spawn, the HUD only says the call (\"Smoke: Window\"): go there and throw it. A miss says why (off the ring, aim off by so many degrees, no jump). The first throw at a spot counts. F8 = exact angles (that throw does not count), F6 = again, F7 = next spot",
    "where": "Local CS2 server with the NadeDrill plugin; without it, exec prac + Yprac lineups, Z = rethrow (the coach learns each spot from your last throw)",
    "minutes": 20,
    "daily": false,

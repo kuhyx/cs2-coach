@@ -1,4 +1,4 @@
-"""Where each book lineup (drills/lineups.json) bursts on our server: the test server throws it.
+"""Where each book lineup (drills/lineups/) bursts on our server: the test server throws it.
 
     uv run python tools/peekserver/nadecal.py de_mirage [--minutes 20]
 
@@ -48,7 +48,7 @@ def stage(mp: str, book: dict):
     def put(tmp: Path, n: int) -> dict:
         (tmp / "nades").mkdir(exist_ok=True)
         nadedrill.spot_file(mp, tmp / "nades").write_text(json.dumps(staged(mp, book)))
-        return {"folder": tmp / "nades", "laps": 1, "tries": 2, "per_side": 0}
+        return {"folder": tmp / "nades", "laps": 1, "tries": 2, "every": True}
     return put
 
 
@@ -78,19 +78,26 @@ def apply(mp: str, book: dict, got: dict[str, list[float]], say=print) -> int:
     return n
 
 
-def save(book: dict, f: Path) -> None:
-    """drills/lineups.json, one lineup a line."""
-    lines = ["{"]
-    keys = list(book)
-    for i, k in enumerate(keys):
-        end = "," if i < len(keys) - 1 else ""
-        if not isinstance(book[k], list):
-            lines.append(f" {json.dumps(k)}: {json.dumps(book[k])}{end}")
+CHUNK = 12000   # bytes: a book file stays under the commit guard's 15000
+
+
+def save(book: dict, folder: Path) -> None:
+    """drills/lineups/: each map's lineups in files of at most CHUNK bytes (<map>-01.json, ...),
+    one lineup a line; a saved map's old files go first."""
+    folder.mkdir(parents=True, exist_ok=True)
+    for mp, es in book.items():
+        if not isinstance(es, list):
             continue
-        lines.append(f" {json.dumps(k)}: [")
-        lines += [f"  {json.dumps(e)}" + ("," if j < len(book[k]) - 1 else "") for j, e in enumerate(book[k])]
-        lines.append(f" ]{end}")
-    f.write_text("\n".join(lines + ["}"]) + "\n")
+        for old in folder.glob(f"{mp}-*.json"):
+            old.unlink()
+        chunks: list[list[str]] = [[]]
+        for e in es:
+            line = json.dumps(e)
+            if chunks[-1] and sum(len(x) + 4 for x in chunks[-1]) + len(line) > CHUNK:
+                chunks.append([])
+            chunks[-1].append(line)
+        for i, c in enumerate(chunks, 1):
+            (folder / f"{mp}-{i:02d}.json").write_text("[\n" + ",\n".join(f" {x}" for x in c) + "\n]\n")
 
 
 def main(argv: list[str] | None = None, f: Path | None = None) -> int:
@@ -99,7 +106,7 @@ def main(argv: list[str] | None = None, f: Path | None = None) -> int:
     ap.add_argument("--minutes", type=float, default=20)
     args = ap.parse_args(argv)
     f = f or nadedrill.BOOK
-    book = json.loads(f.read_text())
+    book = nadedrill.load_book(f)
     if not book.get(args.map):
         print(f"no book lineups on {args.map}")
         return 1
@@ -117,7 +124,7 @@ def main(argv: list[str] | None = None, f: Path | None = None) -> int:
         e2e.main(["--drill", DRILL, "--minutes", str(args.minutes)])
     n = apply(args.map, book, bursts(rows))
     if n:
-        save(book, f)
+        save({args.map: book[args.map]}, f)
     print(f"{n} of {len(book[args.map])} lineups on {args.map} got their burst")
     return 0 if n == len(book[args.map]) else 1
 

@@ -26,7 +26,53 @@ public sealed class Spot
         ? new[] { 0f, MathF.Atan2(Land[1] - p[1], Land[0] - p[0]) * 180f / MathF.PI }
         : new[] { 0f, 0f };
 
+    /// <summary>coach.nadedrill.stage: "learn" (the marks, the exact angles), "aim" (on the spot,
+    /// facing the target, the aim his own), "call" (only the call: he walks there from spawn).</summary>
+    [JsonPropertyName("stage")] public string Stage { get; set; } = "aim";
+    /// <summary>What a teammate would call: "Smoke: Window".</summary>
+    [JsonPropertyName("callout")] public string? Callout { get; set; }
+    /// <summary>cs2util's own steps, when it has them ("Hold W and run forward, then ...").</summary>
+    [JsonPropertyName("instruction")] public string? Instruction { get; set; }
+    /// <summary>cs2util's movement: "standing", "crouching", "W", "running_one_step", ...</summary>
+    [JsonPropertyName("move")] public string Move { get; set; } = "standing";
+
+    /// <summary>Where the crosshair goes: a point `d` units along the lineup's angles from the eye.</summary>
+    public float[]? AimPoint(float d = 200f)
+    {
+        if (Pos is not { Length: 3 } p || Ang is not { Length: 2 } a) return null;
+        float pr = a[0] * MathF.PI / 180f, yr = a[1] * MathF.PI / 180f;
+        return new[] { p[0] + d * MathF.Cos(pr) * MathF.Cos(yr), p[1] + d * MathF.Cos(pr) * MathF.Sin(yr), p[2] + Throw.EyeZ - d * MathF.Sin(pr) };
+    }
+
+    /// <summary>Why a throw from the lineup's spot went wrong: his place, angles and jump at the
+    /// release against the lineup's (Nade Arena tells the same); "" when none stands out.</summary>
+    public string Why(float[] at, float pitch, float yaw, float vz)
+    {
+        if (Pos is not { Length: 3 } p || Ang is not { Length: 2 } a) return "";
+        var out_ = new List<string>();
+        var off = MathF.Sqrt((at[0] - p[0]) * (at[0] - p[0]) + (at[1] - p[1]) * (at[1] - p[1]));
+        // a moving throw leaves the ring before the release: only a standing one is judged on it
+        if (off > 8f && Move is ("standing" or "crouching")) out_.Add($"stand on the ring ({off:0} units off)");
+        var dp = pitch - a[0];
+        var dy = ((yaw - a[1]) % 360f + 540f) % 360f - 180f;
+        if (MathF.Abs(dp) > 0.5f) out_.Add($"aim {MathF.Abs(dp):0.0}° {(dp > 0 ? "higher" : "lower")}");
+        if (MathF.Abs(dy) > 0.5f) out_.Add($"aim {MathF.Abs(dy):0.0}° {(dy > 0 ? "right" : "left")}");
+        var jump = Vel is { Length: 3 } v && v[2] > 100f;
+        if (jump && vz < 50f) out_.Add("jump (a jumpthrow)");
+        if (!jump && vz > 100f) out_.Add("no jump");
+        return string.Join(", ", out_);
+    }
+
     public Side Start(bool exact) => new() { Weapon = Weapon, Pos = Pos, Ang = exact && Ang is { Length: 2 } ? Ang : Facing };
+
+    /// <summary>The HUD's lines for this spot at `stage`.</summary>
+    public string Hint(string stage, bool flying) => flying ? "in the air..." : stage switch
+    {
+        "learn" => "LEARN: stand in the ring, crosshair on the cross, throw it into the ring"
+                   + (string.IsNullOrEmpty(Instruction) ? "" : "\n" + Instruction),
+        "call" => $"CALL: {Callout ?? Label}. Go and throw it, no marks (F8: show me)",
+        _ => Pos == null ? "walk to the spot and throw" : "FROM MEMORY: find the aim (F8: show it, does not count)",
+    };
 }
 
 public sealed class Session : DrillSession

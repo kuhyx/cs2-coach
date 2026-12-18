@@ -39,6 +39,16 @@ public static class Marks
         Line(p - new Vector3(0, 0, size), p + new Vector3(0, 0, size), c);
     }
 
+    /// <summary>A flat ring of radius r around p (a nade drill's stand spot or landing zone).</summary>
+    public static void Ring(Vector3 p, float r, Color c, int n = 24, float width = 0.8f)
+    {
+        for (var i = 0; i < n; i++)
+        {
+            float a0 = MathF.Tau * i / n, a1 = MathF.Tau * (i + 1) / n;
+            Line(p + new Vector3(r * MathF.Cos(a0), r * MathF.Sin(a0), 2), p + new Vector3(r * MathF.Cos(a1), r * MathF.Sin(a1), 2), c, width);
+        }
+    }
+
     /// <summary>CheckTransmit listener (Drill.Load registers it): the beams are not sent to
     /// GOTV (the HLTV client, or a slot with no player), so the drill's demo stays readable.</summary>
     public static void OffTv(CCheckTransmitInfoList infos)
