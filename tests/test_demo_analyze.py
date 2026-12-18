@@ -174,6 +174,18 @@ class AnalyzeTest(unittest.TestCase):
         self.assertEqual((parser, who, freeze, len(ends)), (self.made[0], ME, None, 10))
         json.dumps(r, default=str)  # what --save / ingest write
 
+    def test_minutes_run_to_the_last_round_end(self) -> None:
+        self.assertEqual(self.run_analyze(ME)[0]["minutes"], 0)  # the fake's rounds end by tick 10
+        orig = FakeParser.parse_event
+        for ticks, want in (([64 * 60 * 5, 64 * 60 * 27 + 1000], 27), ([], 0)):
+            ends = pd.DataFrame({"tick": ticks, "is_warmup_period": [False] * len(ticks)}, dtype=int)
+
+            def event(fake, name, player=None, other=None, ends=ends):
+                return ends.copy() if name == "round_end" else orig(fake, name, player, other)
+
+            with mock.patch.object(FakeParser, "parse_event", event):
+                self.assertEqual(self.run_analyze(ME)[0]["minutes"], want)
+
     def test_utility_throws_get_their_targets(self) -> None:
         flash = {"nade": "flashbang", "side": "CT", "tick": 1000, "air_s": 1.5, "land": [1.0, 2.0, 3.0]}
         r, _, tick_calls = self.run_analyze(ME, [flash])

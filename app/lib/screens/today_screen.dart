@@ -154,6 +154,12 @@ class TodayScreen extends StatelessWidget {
         .where((e) => e.key.compareTo(c.weekEnd) <= 0)
         .fold(0, (n, e) => n + e.value.values.fold(0, (a, b) => a + b));
     final target = (week?.drillsH ?? 0) * 60;
+    // every match the coach fetched counts, Premier or not (kuhy, 2026-12-18:
+    // "regular ranked ones, the ones on mirage and de dust 2")
+    final games = st.matches
+        .where((m) => m.date.compareTo(c.weekStart) >= 0)
+        .where((m) => m.date.compareTo(c.weekEnd) <= 0)
+        .fold(0, (n, m) => n + m.minutes);
     return Section(
       c.started ? (week?.name ?? 'This week') : 'Starts in ${c.daysToStart} d',
       trailing: Text('Cycle ${c.cycle} · week ${c.cycleWeek + 1}'),
@@ -166,7 +172,8 @@ class TodayScreen extends StatelessWidget {
           ),
         Text(
           'Drills ${fmt(done / 60)} / ${fmt(target / 60)} h'
-          '${week == null ? '' : ' · games ${fmt(week.gamesH)} h · '
+          '${week == null ? '' : ' · games ${fmt(games / 60)} / '
+                    '${fmt(week.gamesH)} h · '
                     'review ${fmt(week.reviewH)} h'}',
         ),
         const SizedBox(height: AppSpacing.xs),

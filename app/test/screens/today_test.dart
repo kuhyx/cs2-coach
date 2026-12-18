@@ -65,6 +65,22 @@ void main() {
     expect(find.textContaining('Drills 1.5 / 6 h'), findsOneWidget);
   });
 
+  testWidgets("the week counts its games' minutes, Premier or not", (
+    tester,
+  ) async {
+    // kuhy, 2026-12-18: "regular ranked ones, the ones on mirage and de dust 2"
+    final json = stateJson()
+      ..['matches'] = [
+        {'_id': 'a', '_date': '2026-12-14', 'map': 'de_dust2', 'minutes': 35},
+        {'_id': 'b', '_date': '2026-12-15', 'map': 'de_dust2', 'minutes': 33},
+        {'_id': 'c', '_date': '2026-12-15', 'map': 'de_mirage', 'minutes': 27},
+        {'_id': 'd', '_date': '2026-12-21', 'map': 'de_inferno'},
+        {'_id': 'e', '_date': '2026-12-22', 'map': 'de_nuke', 'minutes': 40},
+      ];
+    await pumpScreen(tester, FakeCoach(state: json), TodayScreen.new);
+    expect(find.textContaining('games 1 / 3 h'), findsOneWidget);
+  });
+
   testWidgets('a crashed drill resumes with the minutes it had left', (
     tester,
   ) async {

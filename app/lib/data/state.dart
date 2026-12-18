@@ -367,6 +367,9 @@ class MatchSummary {
   /// Rounds played.
   int get rounds => int0(raw['rounds']);
 
+  /// Its length in minutes (coach/analyze.py), 0 when unknown.
+  int get minutes => int0(raw['minutes']);
+
   /// [key] as a number, null when missing.
   double? metric(String key) => numOrNull(raw[key]);
 

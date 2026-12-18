@@ -213,7 +213,9 @@ def analyze(demo: Path, player: str) -> dict:
     add_traces(p, duels, player, fires)  # the seconds before each one, to replay it
     return {
         "demo": demo.name, "map": header.get("map_name"), "player": player, "name": me_name,
-        "rounds": n_rounds, "kills": k, "deaths": dth, "assists": assists,
+        "rounds": n_rounds, "kills": k,
+        # its length to the last round's end, for the week's game hours (the app's Today)
+        "minutes": round(int(rounds_end.tick.max()) / TICKRATE / 60) if len(rounds_end) else 0, "deaths": dth, "assists": assists,
         "kd": round(k / max(dth, 1), 2),
         "adr": round(dmg_total / n_rounds, 1),
         "hs_pct": round(100 * my_kills.headshot.sum() / max(k, 1), 1),
