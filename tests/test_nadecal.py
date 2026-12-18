@@ -61,6 +61,16 @@ class NadecalTest(unittest.TestCase):
                                 "  T Jungle (jumpthrow): 2000 from its radar spot  << FAR, not kept: check it by hand",
                                 "  no burst: T Stairs (stand still, left click)"])
 
+    def test_apply_keeps_an_imported_burst(self) -> None:
+        """A lineup of tools/lineups_import.py (no "approx") keeps cs2util's burst: only compared."""
+        e = {k: v for k, v in lineup("Window").items() if k != "approx"} | {"land": [1000.0, 0.0, 0.0]}
+        book = {"de_mirage": [e, {**e, "name": "Jungle", "how": "jumpthrow"}]}
+        said: list[str] = []
+        self.assertEqual(CAL.apply("de_mirage", book, CAL.bursts(ROWS), said.append), 1)
+        self.assertEqual([x["land"] for x in book["de_mirage"]], [[1000.0, 0.0, 0.0]] * 2)
+        self.assertEqual(said, ["  T Window (stand still, left click): 10 from cs2util's burst",
+                                "  T Jungle (jumpthrow): 2000 from cs2util's burst  << FAR: check it by hand"])
+
     def test_save_one_lineup_a_line(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             f = Path(tmp) / "b.json"

@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 from coach import nadedrill as nd
+from coach import serverdrills as nd_serverdrills
 from coach import timingsdrill as td
 
 
@@ -66,16 +67,52 @@ class NadeTest(unittest.TestCase):
         self.assertEqual(nd.book_spot("de_dust2", lineup(land=None), [1.0, 2.0, 3.0])["land"], [1.0, 2.0, 3.0])
 
     def test_the_real_book(self) -> None:
-        """drills/lineups.json: every lineup has what the drill and nadecal need."""
+        """drills/lineups.json (tools/lineups_import.py): every lineup has what the drill needs,
+        all of the drill's maps have dozens, and a spot's label (its rows go by it) is unique."""
         book = nd.load_book()
-        self.assertTrue({"de_mirage", "de_dust2"} <= set(book))
+        self.assertTrue({"de_mirage", "de_dust2", "de_inferno"} <= set(book))
         for mp, es in book.items():
-            self.assertEqual(len({e["name"] for e in es}), len(es), mp)
-            for e in es:
-                self.assertEqual(nd.book_spot(mp, e, [0.0, 0.0, 0.0])["nade"], "smokegrenade")
+            spots = [nd.book_spot(mp, e) for e in es]
+            self.assertEqual(len({s["label"] for s in spots}), len(es), mp)
+            self.assertGreater(sum(s["nade"] == "smokegrenade" for s in spots), 20, mp)
+            for e, s in zip(es, spots):
+                self.assertIn(s["nade"], nd.ORDER)
                 self.assertIn(e["side"], ("T", "CT"))
-                self.assertEqual((len(e["pos"]), len(e["ang"]), len(e["approx"])), (3, 2, 2))
-                self.assertTrue(e["land"] is None or len(e["land"]) == 3)
+                self.assertEqual((len(e["pos"]), len(e["ang"]), len(e["land"])), (3, 2, 3))
+
+    def test_how_text(self) -> None:
+        self.assertEqual(nd.how_text({"how": "throw"}), "stand still, left click")
+        self.assertEqual(nd.how_text({"how": "jumpthrow", "move": "standing", "click": "left"}), "jumpthrow")
+        self.assertEqual(nd.how_text({"how": "jumpthrow", "move": "W", "click": "left"}), "hold W, jumpthrow")
+        self.assertEqual(nd.how_text({"how": "throw", "move": "standing", "click": "right"}), "stand still, throw, right click")
+        self.assertEqual(nd.how_text({"how": "throw", "move": "running", "click": "left"}), "run, throw")
+
+    def test_a_lineup_only_its_video_explains_is_left_out(self) -> None:
+        e = {"land": [0, 0, 0], "how": "throw"}
+        self.assertTrue(nd.teachable(e))
+        self.assertTrue(nd.teachable({**e, "move": "running_two_steps"}))
+        self.assertFalse(nd.teachable({**e, "move": "other"}))
+        self.assertFalse(nd.teachable({**e, "land": None}))
+
+    def test_past_rows(self) -> None:
+        """The plugin's results.jsonl: the map's rows with a label; a broken line or none at all, skipped."""
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(nd_serverdrills, "folder", return_value=Path(tmp)):
+                self.assertEqual(nd.past_rows("de_mirage"), [])   # no file yet
+                (Path(tmp) / "results.jsonl").write_text("\n".join([
+                    json.dumps({"map": "de_mirage", "label": "a", "first": True}), "{broken",
+                    json.dumps({"map": "de_dust2", "label": "b"}), json.dumps({"map": "de_mirage", "event": "complete"}),
+                    json.dumps([1])]))
+                self.assertEqual(nd.past_rows("de_mirage"), [{"map": "de_mirage", "label": "a", "first": True}])
+
+    def test_rotation_offers_the_unlanded_first(self) -> None:
+        def s(label, src="book", diff="medium"):
+            return {"label": label, "source": src, "difficulty": diff, "side": "T"}
+        ss = [s("a"), s("b"), s("c", diff="easy"), s("mine", "demo")]
+        rows = [{"label": "a", "first": True, "landed": True}, {"label": "b", "first": True, "landed": False},
+                {"label": "c", "first": True, "shown": True, "landed": True}]  # shown: not landed by himself
+        self.assertEqual([x["label"] for x in nd.rotation(ss, rows)], ["c", "b", "a", "mine"])
+        self.assertEqual([x["label"] for x in nd.rotation(ss, [])], ["c", "a", "b", "mine"])
 
     def test_files_session_cfg(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(nd.setups, "load_matches", return_value=[]):

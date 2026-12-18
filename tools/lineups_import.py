@@ -1,0 +1,134 @@
+"""drills/lineups.json from cs2util.com: every curated lineup of each map, with where it bursts.
+
+    uv run python tools/lineups_import.py [de_mirage ...]      # default: MAPS
+
+kuhy 2026-12-18: "can't you put ALL good lineups there are?" The map's list pages
+(cs2util.com/<map>/<smoke|flash|molotov|grenade>) carry its curated ("official") lineups,
+not the community uploads: where to stand (setpos), the angles (setang), the throw (a jump
+or not, the movement: standing, W, a step or two, ...; the mouse button) and where it
+burst when cs2util recorded it in game (worldCoordinates.effectPosition). That burst is
+the lineup's target ("land"): the throw simulator (tools/peekserver/nadecal.py) cannot
+throw a running or a right-click lineup, and it missed 16 of 24 standing ones.
+
+robots.txt asks for 5 s between requests: one map's four lists take 20 s.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+from coach import nadedrill  # noqa: E402
+
+SITE = "https://www.cs2util.com"
+MAPS = ["de_mirage", "de_dust2", "de_inferno", "de_ancient", "de_anubis", "de_nuke", "de_overpass", "de_train"]
+TYPES = {"smoke": "smokegrenade", "molotov": "molotov", "flash": "flashbang", "grenade": "hegrenade"}
+DELAY = 5.0
+ABOUT = ("Curated lineups of cs2util.com (tools/lineups_import.py; kuhy 2026-12-18: learn good lineups, "
+         "not his random ones; \"put ALL good lineups there are\"). pos/ang: setpos/setang; how: jumpthrow or "
+         "throw; move: standing, W, running_one_step, ...; click: left, right or both; land: where it burst "
+         "in cs2util's own recording (worldCoordinates.effectPosition).")
+
+
+def fetch(url: str) -> str:
+    req = urllib.request.Request(url, headers={"User-Agent": "cs2-coach lineups import (personal practice tool)"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return r.read().decode("utf-8")
+
+
+def payload(html: str) -> str:
+    """The page's React data: its self.__next_f.push([1, "..."]) strings, joined."""
+    return "".join(json.loads(s) for s in re.findall(r'self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)', html))
+
+
+def positions(html: str) -> list[dict]:
+    """The list page's lineups (its "positions" array)."""
+    text = payload(html)
+    i = text.find('"positions":[')
+    if i < 0:
+        return []
+    return json.JSONDecoder().raw_decode(text, i + len('"positions":'))[0]
+
+
+def entry(mp: str, p: dict) -> dict | None:
+    """A cs2util lineup as a book lineup; None when it lacks a setpos/setang or its burst."""
+    wc = p.get("worldCoordinates")
+    eff = wc.get("effectPosition") if isinstance(wc, dict) else None   # "$undefined": none recorded
+    eff = eff if isinstance(eff, dict) and all(isinstance(eff.get(c), (int, float)) for c in "xyz") else None
+    pos = p.get("pos")
+    m = re.match(r"setpos\s+(\S+)\s+(\S+)\s+(\S+);\s*setang\s+(\S+)\s+(\S+)", pos if isinstance(pos, str) else "")
+    nade = TYPES.get(p.get("type", ""))
+    if p.get("isHidden") or p.get("isDeleted") or not (m and eff and nade):
+        return None
+    x, y, z, pitch, yaw = (float(v) for v in m.groups())
+    side = {"t": "T", "ct": "CT"}.get(p.get("team", ""))
+    if not side:
+        return None
+    name = ((p.get("translations") or {}).get("en") or {}).get("name") or p["positionId"]
+    return {"id": f"{mp[3:]}-{p['type']}-{p['positionId']}", "side": side, "nade": nade, "name": name.strip(),
+            "how": "jumpthrow" if p.get("needJump") else "throw", "move": p.get("movement") or "standing",
+            "click": p.get("mouseButton") or "left", "difficulty": p.get("difficulty"),
+            "pos": [round(x, 2), round(y, 2), round(z, 2)], "ang": [round(pitch, 2), round(yaw, 2)],
+            "land": [round(eff["x"], 1), round(eff["y"], 1), round(eff["z"], 1)],
+            "src": f"{SITE}/{mp[3:]}/{p['type']}/{p['positionId']}"}
+
+
+def unique_names(es: list[dict]) -> None:
+    """Two lineups of one name (another spawn spot, say) get a number: the drill's rows go by label."""
+    seen: dict[tuple, int] = {}
+    for e in es:
+        k = (e["side"], e["name"].lower())
+        seen[k] = seen.get(k, 0) + 1
+        if seen[k] > 1:
+            e["name"] = f"{e['name']} ({seen[k]})"
+
+
+def load_map(mp: str, get=fetch, wait=time.sleep) -> list[dict]:
+    out: list[dict] = []
+    for i, t in enumerate(TYPES):
+        if i:
+            wait(DELAY)
+        ps = positions(get(f"{SITE}/{mp[3:]}/{t}"))
+        out += [e for p in ps if (e := entry(mp, p))]
+    order = list(TYPES.values())
+    out.sort(key=lambda e: (order.index(e["nade"]), e["side"] != "T"))
+    unique_names(out)
+    return out
+
+
+def main(argv: list[str] | None = None, f: Path | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("maps", nargs="*", default=MAPS)
+    args = ap.parse_args(argv)
+    f = f or nadedrill.BOOK
+    try:
+        book = json.loads(f.read_text())
+    except (OSError, ValueError):
+        book = {}
+    book["_about"] = ABOUT
+    from tools.peekserver.nadecal import save
+    for i, mp in enumerate(args.maps):
+        if i:
+            time.sleep(DELAY)
+        es = load_map(mp)
+        if not es:
+            print(f"{mp}: no lineups read, kept as it was")
+            continue
+        book[mp] = es
+        by = {k: sum(e["nade"] == k for e in es) for k in TYPES.values()}
+        print(f"{mp}: {len(es)} lineups ({', '.join(f'{n} {nadedrill.NAMES[k]}' for k, n in by.items())})", flush=True)
+        # Saved map by map: a run cut short keeps the maps it got.
+        save({"_about": ABOUT, **dict(sorted((k, v) for k, v in book.items() if k != "_about"))}, f)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

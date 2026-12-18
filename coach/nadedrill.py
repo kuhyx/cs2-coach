@@ -1,9 +1,11 @@
 """Lineups drill on our own server: good lineups, and his own habits, thrown from memory.
 
-First the book (drills/lineups.json): standard smokes of each map, kuhy 2026-12-18: "would it
-not be better to learn good ones? My nade throws are basically random". Each has where to
-stand, the exact angles, the throw (a standing left click or a jumpthrow) and where it bursts
-on our server (tools/peekserver/nadecal.py throws it there; one with no burst yet is left out).
+First the book (drills/lineups.json): every curated lineup of cs2util.com for each map
+(tools/lineups_import.py), kuhy 2026-12-18: "would it not be better to learn good ones? My nade
+throws are basically random", "can't you put ALL good lineups there are?". Each has where to
+stand, the exact angles, the throw (a jump or not, the movement, the mouse button) and where
+it bursts (cs2util's own in-game recording; one with no burst is left out). A session gets
+BOOK_PER_SIDE of them a side: those he has not landed yet first (rotation()).
 
 Then his own: coach.analyze keeps each throw of his demos (coach.throws: where he stood
 and aimed, his velocity, where it burst). The throws of one map are grouped: same side,
@@ -50,6 +52,27 @@ BOOK = ROOT / "drills" / "lineups.json"
 HABIT = 3           # match throws at one spot: from this many on it is his lineup, fewer were improvised
 JUMP_VZ = 280.0     # u/s up at a jumpthrow's release (his demo jumpthrows: 227 to 278)
 HOW = {"jumpthrow": "jumpthrow", "throw": "stand still, left click"}
+MOVES = {"W": "hold W", "running_one_step": "run one step", "running_two_steps": "run two steps",
+         "walking_one_step": "walk one step", "walking_two_steps": "walk two steps", "crouching": "crouch",
+         "running_left": "hold A", "running_right": "hold D", "running": "run"}
+CLICKS = {"right": "right click", "both": "left+right click"}
+BOOK_PER_SIDE = 8   # book lineups a side in one session (a map has up to ~100: they rotate)
+DIFFICULTY = ["easy", "medium", "hard"]
+
+
+def teachable(e: dict) -> bool:
+    """A book lineup the drill can teach: it has a burst, and a movement the label can say
+    (cs2util's "other", a movement only its video shows, is left out)."""
+    return bool(e.get("land")) and (e.get("move") or "standing") in ("standing", *MOVES)
+
+
+def how_text(e: dict) -> str:
+    """How a book lineup is thrown: "stand still, left click", "hold W, jumpthrow, right click", ..."""
+    move, click = MOVES.get(e.get("move") or "standing"), CLICKS.get(e.get("click") or "left")
+    if not move and not click:
+        return HOW[e["how"]]
+    parts = [move or "stand still", "jumpthrow" if e["how"] == "jumpthrow" else "throw"]
+    return ", ".join(parts + ([click] if click else []))
 
 
 def kind(nade: str) -> str:
@@ -108,10 +131,10 @@ def book_spot(mp: str, e: dict, land: list[float] | None = None) -> dict:
     """A book lineup as a spot; `land`: the target instead of its burst (nadecal stages it so)."""
     k = kind(e["nade"])
     return {"map": mp, "nade": k, "weapon": weapon(k, e["side"]), "side": e["side"],
-            "label": f"{e['side']} {e['name']} ({HOW[e['how']]})", "count": 0, "pos": e["pos"], "ang": e["ang"],
+            "label": f"{e['side']} {e['name']} ({how_text(e)})", "count": 0, "pos": e["pos"], "ang": e["ang"],
             "land": land or e["land"], "radius": gamelog.LAND_R[k],
             "vel": [0.0, 0.0, JUMP_VZ if e["how"] == "jumpthrow" else 0.0], "air": None,
-            "source": "book", "id": e["id"], "how": e["how"], "learned": False}
+            "source": "book", "id": e["id"], "how": e["how"], "difficulty": e.get("difficulty"), "learned": False}
 
 
 def spots(matches: list[dict], book: dict | None = None, good: dict | None = None) -> dict[str, list[dict]]:
@@ -126,7 +149,7 @@ def spots(matches: list[dict], book: dict | None = None, good: dict | None = Non
     out: dict[str, list[dict]] = {}
     for mp in sorted(set(by_map) | set(book) | set(good)):
         known = book.get(mp) or []
-        ss = [book_spot(mp, e) for e in good.get(mp, []) if e.get("land")]
+        ss = [book_spot(mp, e) for e in good.get(mp, []) if teachable(e)]
         ss += sorted((spot(mp, g, known) for g in groups(by_map.get(mp, [])) if len(g) >= HABIT),
                      key=lambda s: (-s["count"], ORDER.index(s["nade"])))
         for b in known:
@@ -169,15 +192,51 @@ def maps(candidates: list[str], folder: Path = OUT) -> list[str]:
     return [m for m in candidates if spot_file(m, folder).exists()]
 
 
+def past_rows(mp: str) -> list[dict]:
+    """The plugin's rows on `mp` so far (its results.jsonl keeps every session's)."""
+    from coach import serverdrills   # serverdrills imports this module
+    try:
+        lines = (serverdrills.folder("nades") / "results.jsonl").read_text().splitlines()
+    except OSError:
+        return []
+    out = []
+    for ln in lines:
+        try:
+            r = json.loads(ln)
+        except ValueError:
+            continue
+        if isinstance(r, dict) and r.get("map") == mp and r.get("label"):
+            out.append(r)
+    return out
+
+
+def rotation(ss: list[dict], rows: list[dict]) -> list[dict]:
+    """The book's spots in the order a session offers them: never landed (a first throw, angles
+    not shown) before landed, then the least thrown, then the easiest; the rest keep their order."""
+    landed: dict[str, int] = {}
+    thrown: dict[str, int] = {}
+    for r in rows:
+        thrown[r["label"]] = thrown.get(r["label"], 0) + 1
+        if r.get("first") and not r.get("shown") and r.get("landed"):
+            landed[r["label"]] = landed.get(r["label"], 0) + 1
+    book = [s for s in ss if s.get("source") == "book"]
+    rank = {id(s): i for i, s in enumerate(book)}
+    diff = {d: i for i, d in enumerate(DIFFICULTY)}
+    book.sort(key=lambda s: (landed.get(s["label"], 0) > 0, thrown.get(s["label"], 0),
+                             diff.get(s.get("difficulty") or "", 1), rank[id(s)]))
+    return book + [s for s in ss if s.get("source") != "book"]
+
+
 def session(mp: str, folder: Path = OUT, laps: int = 1, per_side: int = 5, tries: int = 3,
             show: bool = False) -> dict:
-    """The drill part of the plugin's session.json: every book lineup of each side, then his
-    habits up to `per_side` a side, topped up with practice lineups; `tries` throws a spot (the first counts);
+    """The drill part of the plugin's session.json: BOOK_PER_SIDE book lineups of each side (in
+    rotation()'s order: the ones he has not landed first), then his habits up to `per_side` a side, topped up with practice lineups; `tries` throws a spot (the first counts);
     `show`: start each spot on the exact angles (a walkthrough, nothing counts)."""
     ss = json.loads(spot_file(mp, folder).read_text())
+    ss = rotation(ss, past_rows(mp))
     pick = []
     for side in ("T", "CT"):
-        good = [x for x in ss if x["side"] == side and x.get("source") == "book"]
+        good = [x for x in ss if x["side"] == side and x.get("source") == "book"][:BOOK_PER_SIDE]
         pick += good + [x for x in ss if x["side"] == side and x.get("source") != "book"][:max(0, per_side - len(good))]
     pick += [s for s in ss if s["side"] is None][:max(0, 2 * per_side - len(pick))]
     return {"laps": laps, "tries": tries, "show_angles": show, "spots": pick}

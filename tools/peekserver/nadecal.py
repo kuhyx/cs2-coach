@@ -9,6 +9,9 @@ nadedrill.JUMP_VZ up); the first throw of every other spot goes 20 degrees off, 
 second never does. That second throw's burst becomes the lineup's "land", which the drill
 aims him at (coach.nadedrill leaves a lineup with no "land" out). A burst further than
 FAR from its radar spot is not kept (the lineup stays out) and is printed: check it by hand.
+
+The book now comes from tools/lineups_import.py with cs2util's recorded bursts as "land";
+this simulator cannot throw running or right-click lineups, so it is only a cross-check.
 """
 from __future__ import annotations
 
@@ -33,7 +36,12 @@ FAR = 400.0   # units (2D) from the radar spot: the radar spots are rough, more 
 
 def staged(mp: str, book: dict) -> list[dict]:
     """The map's book lineups as spots, each aimed at its radar spot."""
-    return [nadedrill.book_spot(mp, e, [*e["approx"], e["pos"][2]]) for e in book.get(mp, [])]
+    return [nadedrill.book_spot(mp, e, [*aim(e), e["pos"][2]]) for e in book.get(mp, [])]
+
+
+def aim(e: dict) -> list[float]:
+    """Its radar spot; a lineup of tools/lineups_import.py has none: its recorded burst."""
+    return list(e.get("approx") or e["land"][:2])
 
 
 def stage(mp: str, book: dict):
@@ -50,15 +58,20 @@ def bursts(rows: list[dict]) -> dict[str, list[float]]:
 
 
 def apply(mp: str, book: dict, got: dict[str, list[float]], say=print) -> int:
-    """Sets the bursts into `book` (one FAR from its radar spot: none); returns how many lineups got one."""
+    """Sets the bursts into `book` (one FAR from its radar spot: none; an imported lineup keeps
+    cs2util's burst, only compared); returns how many burst within FAR."""
     n = 0
     for e, s in zip(book.get(mp, []), staged(mp, book)):
         land = got.get(s["label"])
         if not land:
             say(f"  no burst: {s['label']}")
             continue
-        d = math.dist(land[:2], e["approx"])
+        d = math.dist(land[:2], aim(e))
         far = d > FAR
+        if "approx" not in e:   # cs2util's recorded burst (tools/lineups_import.py): only compared
+            say(f"  {s['label']}: {d:.0f} from cs2util's burst" + ("  << FAR: check it by hand" if far else ""))
+            n += not far
+            continue
         e["land"] = None if far else [round(c, 1) for c in land]
         n += not far
         say(f"  {s['label']}: {d:.0f} from its radar spot" + ("  << FAR, not kept: check it by hand" if far else ""))
