@@ -1,12 +1,11 @@
 """coach.strafeflow: the A-D flow drill's session, score, self-test, registration and plan entry."""
 from __future__ import annotations
 
-import json
 import unittest
 import unittest.mock
 from pathlib import Path
 
-from coach import gui_data, serverdrills
+from coach import drillplan, gui_data, serverdrills
 from coach import strafeflow as F
 
 
@@ -147,7 +146,7 @@ class RegisteredTest(unittest.TestCase):
         assert sd is not None and sd.selftest is not None
         self.assertEqual((sd.plugin, sd.client_cfg, sd.selftest.map), ("StrafeFlow", None, "de_dust2"))
         self.assertEqual((sd.maps, sd.session, sd.score, sd.gate), (F.maps, F.session, F.score, F.gate))
-        plan = [d for d in json.loads(gui_data.DRILLS.read_text())["drills"] if not d.get("off")]
+        plan = [d for d in drillplan.read(gui_data.DRILLS)["drills"] if not d.get("off")]
         ids = [d["id"] for d in plan]
         self.assertEqual(ids.index("flow") + 1, ids.index("strafe"))
         flow = plan[ids.index("flow")]

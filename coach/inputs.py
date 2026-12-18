@@ -26,6 +26,7 @@ import statistics
 import sys
 from pathlib import Path
 
+from coach import drillplan
 from coach.inputrec import INPUTS
 from coach.paths import ROOT
 
@@ -42,7 +43,7 @@ def no_shot_windows() -> list[tuple[float, float]]:
     """(start, end) of every recorded session, dropped ones too, of a drill without shooting."""
     from coach import history  # history -> serverdrills -> session_math -> inputs
     try:
-        quiet = {d["id"] for d in json.loads(DRILLS.read_text())["drills"] if d.get("min_shots") == 0}
+        quiet = {d["id"] for d in drillplan.read(DRILLS)["drills"] if d.get("min_shots") == 0}
     except (OSError, ValueError, KeyError, TypeError):
         return []
     return [(r["started"], r["ended"]) for r in history.load()

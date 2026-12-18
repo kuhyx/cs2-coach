@@ -61,7 +61,7 @@ import statistics
 from collections import Counter
 from pathlib import Path
 
-from coach import setups, strafedrill
+from coach import drillplan, setups, strafedrill
 from coach.gamelog import SPRAY_MIN_BULLETS, SPRAY_MIN_COUNT
 from coach.paths import ROOT
 from coach.peekreplay import keys_cfg
@@ -125,7 +125,7 @@ def maps(candidates: list[str], folder: Path = OUT) -> list[str]:
 
 def need(drills: Path = DRILLS) -> int:
     """The sprays a session needs to verify (drills.json min_shots), for the HUD's "sprays 3/20"."""
-    return next((d.get("min_shots", 0) for d in json.loads(drills.read_text())["drills"] if d["id"] == "spray"), 0)
+    return next((d.get("min_shots", 0) for d in drillplan.read(drills)["drills"] if d["id"] == "spray"), 0)
 
 
 def session(mp: str, folder: Path = OUT, laps: int = 0, per_spot: int = SPRAYS_PER_SPOT, carry: dict | None = None) -> dict:

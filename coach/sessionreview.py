@@ -20,7 +20,7 @@ import sys
 import time
 from pathlib import Path
 
-from coach import dmdemoread, drilldemo, drillframes, history, ideas, inputs, moments, peekserver, recording, reviewframes, serverdrills, throwreview, video
+from coach import dmdemoread, drilldemo, drillframes, drillplan, history, ideas, inputs, moments, peekserver, recording, reviewframes, serverdrills, throwreview, video
 from coach.inputrec import INPUTS
 from coach.paths import ROOT, videos_dir
 
@@ -82,7 +82,7 @@ def demo_numbers(demo: Path | None) -> dict | None:
 
 def _drill(drill: str) -> dict | None:
     try:
-        return next((d for d in json.loads(DRILLS.read_text())["drills"] if d["id"] == drill), None)
+        return next((d for d in drillplan.read(DRILLS)["drills"] if d["id"] == drill), None)
     except (OSError, ValueError, KeyError):
         return None
 

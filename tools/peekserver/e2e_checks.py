@@ -8,12 +8,12 @@ import subprocess
 from datetime import datetime
 from pathlib import Path
 
-from coach import gui_data, ledger, recording, serverdrills
+from coach import drillplan, gui_data, ledger, recording, serverdrills
 
 
 def metric(drill: str) -> str:
     """The drill's metric in drills.json."""
-    return next(d["metric"] for d in json.loads(gui_data.DRILLS.read_text())["drills"] if d["id"] == drill)
+    return next(d["metric"] for d in drillplan.read(gui_data.DRILLS)["drills"] if d["id"] == drill)
 
 
 def own_demos(since: float) -> list[Path]:

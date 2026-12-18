@@ -1,0 +1,27 @@
+{
+ "id": "trade",
+ "name": "Trade your mate",
+ "how": "A mate fell near you in a match: you stand there at 1 HP. On cue he drops (TRADE!), his killer where he stood. A spot starts slow, he fights after 1 s; a trade brings full speed, 0.4 s (3 misses: slow). Kill him in 5 s, stopped, gun out (moving/knife: no trade). A miss repeats at once, up to 3 tries; one you keep missing shows a red line where he'll be. 2 full-speed trades clear a spot. F6 again, F7 next spot",
+ "where": "Local CS2 server with the TradeDrill plugin; without it, a retake or deathmatch, staying close to a teammate and swinging the moment he dies",
+ "minutes": 10,
+ "daily": false,
+ "note": "2026-12-17: his matches show few trades (3 traded of 32 chances in 3 demos, 20 let go)",
+ "gate": "Traded >= 60 % of reps",
+ "metric": "traded_pct",
+ "target": 60,
+ "higher": true,
+ "launch": {
+  "maps": [
+   "de_mirage",
+   "de_dust2",
+   "de_inferno",
+   "de_ancient",
+   "de_anubis",
+   "de_nuke"
+  ],
+  "exec": "prac",
+  "server": true
+ },
+ "score": "log",
+ "min_shots": 20
+}

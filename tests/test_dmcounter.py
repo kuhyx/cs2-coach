@@ -2,11 +2,10 @@
 score under the gate (review 1797520982)."""
 from __future__ import annotations
 
-import json
 import unittest
 
 from coach import dmcounter as dc
-from coach.paths import ROOT
+from coach import drillplan
 
 
 class DmCounterTest(unittest.TestCase):
@@ -17,7 +16,7 @@ class DmCounterTest(unittest.TestCase):
         self.assertNotIn("info", dc.check(4.3))
 
     def test_gate_holds_the_score_under_the_dm_gate(self) -> None:
-        dm = next(d for d in json.loads((ROOT / "drills" / "drills.json").read_text())["drills"] if d["id"] == "dm")
+        dm = next(d for d in drillplan.read()["drills"] if d["id"] == "dm")
         self.assertTrue(dc.KILLS_CAP < dm["target"] and dm["higher"])
         broke, kept = [dc.check(4.3)], [dc.check(40.0)]
         self.assertEqual(dc.gate(36.6, broke), dc.KILLS_CAP)

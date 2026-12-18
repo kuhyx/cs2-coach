@@ -11,7 +11,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from unittest import mock
 
-from coach import drilldemo, drillframes, nadedrill, nadefresh, serverdrills, throwreview, today
+from coach import drilldemo, drillframes, drillplan, nadedrill, nadefresh, serverdrills, throwreview, today
 
 
 def lineup(nade: str, i: int) -> dict:
@@ -40,7 +40,7 @@ class Kinds(unittest.TestCase):
                 sd.session("de_mirage", laps=1)
             s.assert_called_once_with("de_mirage", only=nadefresh.KINDS[k], laps=1)
         self.assertTrue({"smokes", "flashes", "mollies", "nades", "util"} <= set(throwreview.GRENADE))
-        drills = {d["id"]: d for d in json.loads((Path(__file__).parents[1] / "drills" / "drills.json").read_text())["drills"]}
+        drills = {d["id"]: d for d in drillplan.read()["drills"]}
         self.assertTrue(all(drills[k]["launch"]["server"] for k in ("smokes", "flashes", "mollies")))
 
     def test_frames_and_demos_of_a_kind_are_the_lineups_drills(self) -> None:
@@ -60,7 +60,7 @@ class Days(unittest.TestCase):
 
     def test_the_real_plan_keeps_today(self) -> None:
         """The swap leaves 2026-12-18 (a Lineups day, played) as it was."""
-        plan = json.loads((Path(__file__).parents[1] / "drills" / "drills.json").read_text())
+        plan = drillplan.read()
         old = plan | {"drills": [x for x in plan["drills"] if not x.get("from")]}
         old = old | {"drills": [{k: v for k, v in x.items() if k != "until"} for x in old["drills"]]}
         day = date(2026, 12, 18)

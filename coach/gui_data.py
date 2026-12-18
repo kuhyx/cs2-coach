@@ -11,7 +11,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import history, lockdays, matchfetch, practice, sessionreview, steamlogin
+from coach import drillplan, history, lockdays, matchfetch, practice, sessionreview, steamlogin
 from coach.paths import DEMOS, MATCHES, REPORTS, ROOT, library_folders
 from coach.report import INPUT_TARGETS, TARGETS
 
@@ -59,7 +59,7 @@ def _day(ts: float) -> str:
 
 
 def plan() -> dict:
-    p = json.loads(DRILLS.read_text())
+    p = drillplan.read(DRILLS)
     s = load_tracker()["settings"]
     if s.get("start_date"):
         p["start_date"] = s["start_date"]

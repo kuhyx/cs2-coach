@@ -1,0 +1,37 @@
+{
+ "id": "strafe",
+ "name": "Counter-strafe: flow, then taps",
+ "how": "PART 2, SHOOT (after the flow): at your duel spots, strafe A-D, he appears while you move; tap the other key to stop, then shoot.\nThe HUD: the task, the clock, your last result: COUNTER 90 ms, RELEASED, MOVING +12 u/s, STILL, PARKED or NO SHOT. The rest is in the review.\nPART 3, W (the second half, once the A-D gate passed): walk W at him at far spots, tap S, shoot. F6 = again, F7 = next spot",
+ "where": "Local CS2 server with the StrafeDrill plugin; without it, Aim Botz + exec warmup",
+ "minutes": 10,
+ "daily": true,
+ "gate": "Counter-strafed first shots >= 60 % (and moving <= 10 %, released stops <= 20 %)",
+ "metric": "counter_pct",
+ "target": 60,
+ "higher": true,
+ "launch": {
+  "workshop": [
+   {
+    "id": 3070244462,
+    "map": "aim_botz"
+   }
+  ],
+  "exec": "warmup",
+  "maps": [
+   "de_mirage",
+   "de_dust2",
+   "de_inferno",
+   "de_ancient",
+   "de_anubis",
+   "de_nuke",
+   "de_cache"
+  ],
+  "server": true
+ },
+ "score": "log",
+ "min_shots": 30,
+ "min_first_shots": 30,
+ "console_score": "input",
+ "lead_in": "flow",
+ "note_lead_in": "2026-12-17, kuhy: \"Counter-strafe flow ... merge it together with counter-strafe taps\": Start runs the flow (its 5 min) first, then the taps for the rest of the day"
+}

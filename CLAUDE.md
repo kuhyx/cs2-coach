@@ -113,5 +113,7 @@
 ## Limits
 
 - Files stay at 15000 bytes or less (a commit hook checks).
+- The plan is drills/drills.json with each drill in its own drills/drill/<id>.json (its "drills"
+  list holds the ids, in order); read it only through `coach.drillplan.read()`.
 - `tools/coverage.sh` must pass: every suite at 100 % line coverage.
 - Never touch the Steam client's CS2 files outside `cfg/` (VAC).

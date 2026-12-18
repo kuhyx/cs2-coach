@@ -12,7 +12,7 @@ from unittest import mock
 
 from coach import (gui_data, launch, nadedrill, peekserver, serverdrills, spraydrill, strafedrill, timingsdrill, utildrill,
                    xhairreplay)
-from coach import nadefresh, nadetest
+from coach import drillplan, nadefresh, nadetest
 from coach import practice as P
 from tests.test_xhairreplay import duel
 
@@ -64,7 +64,7 @@ class NewDrillsTest(unittest.TestCase):
         self.assertIn('bind "F8" "css_nade_show"', nadedrill.client_cfg())
 
     def test_every_server_drill_in_drills_json_scores_from_its_plugin(self) -> None:
-        plan = {d["id"]: d for d in json.loads(gui_data.DRILLS.read_text())["drills"]}
+        plan = {d["id"]: d for d in drillplan.read(gui_data.DRILLS)["drills"]}
         for drill, sd in serverdrills.DRILLS.items():
             d = plan[drill]
             self.assertTrue(d["launch"]["server"], drill)

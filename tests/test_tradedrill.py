@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from coach import gui_data, serverdrills
+from coach import drillplan, gui_data, serverdrills
 from coach import tradedrill as T
 
 
@@ -124,7 +124,7 @@ class RegisteredTest(unittest.TestCase):
         sd = serverdrills.DRILLS["trade"]
         self.assertEqual((sd.plugin, sd.client_cfg), ("TradeDrill", T.CLIENT_CFG))
         self.assertTrue(sd.selftest.rows)  # type: ignore[union-attr]  # its checks see the late_kill rows
-        d = next(x for x in json.loads(gui_data.DRILLS.read_text())["drills"] if x["id"] == "trade")
+        d = next(x for x in drillplan.read(gui_data.DRILLS)["drills"] if x["id"] == "trade")
         self.assertEqual((d["metric"], d["score"], d["launch"]["server"], d["daily"]), ("traded_pct", "log", True, False))
 
     def test_main_prints_the_files(self) -> None:

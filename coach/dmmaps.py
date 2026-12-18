@@ -28,7 +28,7 @@ from collections import Counter
 from collections.abc import Callable
 from datetime import date
 
-from coach import dmbursts, history, today
+from coach import dmbursts, drillplan, history, today
 from coach.dmopen import gun_kills
 from coach.paths import ROOT
 
@@ -102,7 +102,7 @@ def score(a: dict, samples: list[dict], shots: list[tuple[float, str]], clicks: 
 
 def _weekly_dm() -> tuple[int, int] | None:
     try:
-        ds = json.loads(DRILLS.read_text())["drills"]
+        ds = drillplan.read(DRILLS)["drills"]
     except (OSError, json.JSONDecodeError, KeyError):
         return None
     return next((w for d in ds if d.get("id") == "dm" and (w := today.weekly(d))), None)
