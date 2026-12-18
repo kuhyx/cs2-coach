@@ -41,7 +41,7 @@ import math
 from collections import Counter
 from pathlib import Path
 
-from coach import setups, tradeband, tradehint, tradeknife, tradestage, tradestop
+from coach import setups, tradeband, tradehint, tradeknife, tradeready, tradestage, tradestop
 from coach.paths import ROOT
 from coach.peekreplay import FALLBACK_GUN, classname, keys_cfg, limit, pretty
 from coach.trades import TRADE_S
@@ -165,7 +165,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     return {"folder": tmp / "trades", "wins_needed": 1}
 
 
-TEST_FIELDS = ("spot", "label", "result", "run", "stage", "hint", "saw_s", "secs", "cue_s", "my_hits", "killer_placed", "knifed", "stop", "speed", "killer_armor", "band", "event", "late_s")
+TEST_FIELDS = ("spot", "label", "result", "run", "stage", "hint", "saw_s", "secs", "cue_s", "my_hits", "killer_placed", "knifed", "ready_s", "stop", "speed", "killer_armor", "band", "event", "late_s")
 BLOCK = 3                      # tries of a spot in a row (Model.cs Progress.Block)
 REPEATED = "a missed spot came again at once, its run one more, up to 3 tries"
 LATE = "a kill just after a miss was logged late_kill, 0 < late_s <= 2"
@@ -203,7 +203,7 @@ def test_checks(rows: list[dict]) -> list[tuple[str, bool]]:
             (REPEATED, blocks(rs)), (tradehint.CHECK, tradehint.hint_ok(rs)),
             (tradestage.CHECK, tradestage.ladder_ok(rs)), (tradeknife.CHECK, tradeknife.knife_ok(rs)),
             (ARMOR, bool(rs) and all(r.get("killer_armor") == 0 and r.get("killer_helmet") is False for r in rs)),
-            (tradeband.CHECK, tradeband.bands_ok(rs)),
+            (tradeband.CHECK, tradeband.bands_ok(rs)), (tradeready.CHECK, tradeready.ready_ok(rs)),
             (LATE, any(r.get("event") == "late_kill" and 0 < r.get("late_s", 0) <= 2 for r in rows)), *tradestop.checks(rs)]
 
 

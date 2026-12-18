@@ -112,6 +112,7 @@ class SelfTestTest(unittest.TestCase):
             r |= {"band": r["spot"] - 1, "open": 0 if r is reps[0] else 1}
         for i, r in enumerate(x for x in reps if "result" in x):
             r["knifed"] = i == 2
+        reps[0]["ready_s"] = 2.0  # the first rep waited for the bot's input (coach.tradeready)
         ok = dict(T.test_checks(reps))
         self.assertTrue(all(ok.values()))
         self.assertFalse(dict(T.test_checks([rep("traded") | {"saw_s": None}]))[

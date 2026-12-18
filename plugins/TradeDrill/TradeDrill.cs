@@ -13,6 +13,7 @@
 // 3 tries in a row ("again 2/3", Model.cs Progress.Next); a trade or the 3rd try moves on to the next spot. A spot is
 // cleared after N trades; all cleared (or time up) ends the session. The knife out is no trade (TradeDrill.Knife.cs),
 // nor a kill opened by a shot on the move (traded_moving, TradeDrill.Stop.cs).
+// The first rep since he joined waits for his input (TradeDrill.Ready.cs).
 //
 // Every rep is one JSON line in csgo/tradedrill/results.jsonl; coach.tradedrill scores it.
 // F6 (css_trade_again) restarts the current rep, F7 (css_trade_next) skips the spot.
@@ -73,6 +74,7 @@ public sealed partial class TradeDrill : BasePlugin
         LoadDeath();
         LoadLate();
         LoadTest();
+        LoadReady(hotReload);
         AddCommand("css_trade_again", "TradeDrill: this rep again", (p, _) => Restart(skip: false));
         AddCommand("css_trade_next", "TradeDrill: next spot", (p, _) => Restart(skip: true));
         _d.Load(hotReload);
@@ -133,8 +135,7 @@ public sealed partial class TradeDrill : BasePlugin
         Game.Freeze(mate, true);
         Game.Equip(killer, s.Killer);
         Hide(killer);
-        _repStart = Server.CurrentTime;
-        _cueAt = _repStart + CueMinS + (float)_rng.NextDouble() * (CueMaxS - CueMinS);
+        Arm(Server.CurrentTime);  // TradeDrill.Ready.cs: the rep's clock, or the first one waits for him
         _cueT = null;
         _myHits = 0;
         ResetLate();
@@ -173,7 +174,8 @@ public sealed partial class TradeDrill : BasePlugin
             NoKnife(cur, now);  // TradeDrill.Knife.cs
             SampleStop(cur, now);  // TradeDrill.Stop.cs
         }
-        if (_phase == Phase.Wait && now >= _cueAt) Cue();
+        if (_phase == Phase.Wait) WaitInput(now);
+        if (_phase == Phase.Wait && now >= _cueAt && !_waiting) Cue();
         else if (_phase == Phase.Live && _cueT is { } t && _d.Session is { } ses && now - t > ses.TradeS) EndRep(Missed());
         else if (_phase == Phase.Live) Watch();  // TradeDrill.Late.cs
     }
@@ -239,7 +241,7 @@ public sealed partial class TradeDrill : BasePlugin
         {
             ["spot"] = _progress.Current + 1, ["label"] = s.Label, ["result"] = result, ["traded"] = traded, ["run"] = _progress.Run, ["stage"] = stage, ["band"] = s.Band, ["open"] = open, ["knifed"] = _knifed,
             ["secs"] = _cueT is { } t ? Math.Round(Server.CurrentTime - t, 2) : null,
-            ["cue_s"] = Math.Round(_cueAt - _repStart, 2), ["my_hits"] = _myHits, ["killer_placed"] = _placed,
+            ["cue_s"] = Math.Round(_cueAt - _repStart, 2), ["ready_s"] = _readyS, ["my_hits"] = _myHits, ["killer_placed"] = _placed,
             ["mate_feed"] = _mateFeed, ["hint"] = _hint, ["killer_place"] = _progress.Places[_progress.Current],
             ["match"] = s.Outcome, ["weapon"] = s.Me.Weapon, ["killer_weapon"] = s.Killer.Weapon,
         }).Concat(StopRow(s)).ToDictionary(kv => kv.Key, kv => kv.Value));
@@ -294,7 +296,7 @@ public sealed partial class TradeDrill : BasePlugin
             return _progress.Done
                 ? $"All {_progress.Count} spots cleared: session complete"
                 : $"Time's up: {_progress.ClearedCount}/{_progress.Count} spots cleared";
-        var hint = _phase == Phase.Wait ? "\nYour mate is about to go down: trade him" + (_hint ? "\n" + Hud(Current!) : "") : "";
+        var hint = _phase != Phase.Wait ? "" : _waiting && _inputAt == null ? "\nReady: move to start" : "\nYour mate is about to go down: trade him" + (_hint ? "\n" + Hud(Current!) : "");
         return _progress.Line(Current!.Label) + hint + "\n" + _progress.Footer(_d.SecondsLeft());
     }
 }
