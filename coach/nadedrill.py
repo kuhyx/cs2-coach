@@ -6,21 +6,19 @@ do it ... the point is to increase utility usage".
 The book (drills/lineups/): every curated lineup of cs2util.com (tools/lineups_import.py), kuhy:
 "would it not be better to learn good ones?", "can't you put ALL good lineups there are?": where
 to stand, the exact angles, the throw (jump, movement, mouse button) and where it bursts
-(cs2util's recording). Each goes learn -> aim -> call; coach.nadeplan picks a session's.
+(cs2util's recording). Only throws standing or crouched for now (teachable). Each goes
+learn -> aim -> call; coach.nadeplan picks a session's.
 
-His own throws are not offered (kuhy: "my own throws are silly ... not rehearsed"); the spot
-files still carry them for the self-test: his demo throws (coach.throws) grouped by side, kind
-and burst within gamelog.LAND_R, HABIT or more a spot (groups(), spot()). A spot of
-data/lineups.json (console practice, coach.gamelog) no spot matches has "pos": null.
+His own throws are not offered (kuhy: "my own throws are silly"); the spot files keep them
+for the self-test: demo throws (coach.throws) grouped by side, kind and burst within
+gamelog.LAND_R, HABIT or more a spot. A data/lineups.json spot no spot matches: "pos": null.
 
-The NadeDrill plugin, by the spot's stage: learn stands him on the spot on the exact angles
-with the marks drawn; aim stands him there facing the target (the aim his own, the landing
-ring only); call puts him at his side's spawn with only the call on the HUD. It gives him
-the nade and reads where it bursts. The first throw at a spot is the one that counts. A miss
-says why (off the stand ring, the aim off by so many degrees, no jump). Stuck is seen, not asked
-for: a miss, or 45 s from spawn / 30 s on the spot with no throw (a "stuck" row, a missed
-throw), gives the next try one step more help (call -> on the spot -> marks and exact angles).
-F8 (css_nade_show) shows the angles at once; that throw does not count. Plugin rows in
+NadeDrill, by stage: learn stands him on the spot on the exact angles, marks drawn; aim
+there facing the target (his own aim, landing ring only); call at his side's spawn, only the
+call on the HUD. It gives the nade, reads the burst; the first throw at a spot counts. A miss
+says why (off the ring, aim off by N degrees, no jump). A miss, or 45 s from spawn / 30 s on
+the spot with no throw ("stuck" row, a miss), gives the next try more help (call -> on the
+spot -> marks and exact angles). F8: the angles now, that throw does not count. Rows in
 csgo/nadedrill/results.jsonl:
 
     {"t", "session", "map", "spot", "label", "nade", "first", "shown",
@@ -51,7 +49,7 @@ ORDER = ["smokegrenade", "molotov", "flashbang", "hegrenade"]     # decoys are n
 MOVING = 10.0   # u/s: a throw faster than this is a running one
 NAMES = {"smokegrenade": "smoke", "molotov": "molotov", "flashbang": "flash", "hegrenade": "HE"}
 BOOK = ROOT / "drills" / "lineups"   # <map>-<nn>.json: a list of lineups each, in order
-HABIT = 3           # match throws at one spot: from this many on it is his lineup, fewer were improvised
+HABIT = 3           # match throws at one spot: from this many on it is his lineup
 JUMP_VZ = 280.0     # u/s up at a jumpthrow's release (his demo jumpthrows: 227 to 278)
 HOW = {"jumpthrow": "jumpthrow", "throw": "stand still, left click"}
 MOVES = {"W": "hold W", "running_one_step": "run one step", "running_two_steps": "run two steps",
@@ -60,10 +58,14 @@ MOVES = {"W": "hold W", "running_one_step": "run one step", "running_two_steps":
 CLICKS = {"right": "right click", "both": "left+right click"}
 
 
+BASIC = ("standing", "crouching")  # taught for now: standing or crouched, thrown or jumpthrown
+
+
 def teachable(e: dict) -> bool:
-    """A book lineup the drill can teach: it has a burst, and a movement the label can say
-    (cs2util's "other", a movement only its video shows, is left out)."""
-    return bool(e.get("land")) and (e.get("move") or "standing") in ("standing", *MOVES)
+    """A book lineup with a burst, thrown standing or crouched (kuhy, 2026-12-18: hold W
+    jumpthrows are "way too complicated", first master jump, regular, crouch and crouch jump
+    throws). Throws on the move wait, as does cs2util's "other" (only its video shows it)."""
+    return bool(e.get("land")) and (e.get("move") or "standing") in BASIC
 
 
 def how_text(e: dict) -> str:
@@ -243,7 +245,7 @@ def _replayable(s: dict) -> tuple:
     formula, a jump JUMP_VZ up); his habits before the book (that formula is not CS2's: a book
     lineup's target is cs2util's real burst, 94 and 151 units from the formula's on Dust2,
     e2e 2026-12-18; a habit's target is near his own throw's), the fewest throws first, then smokes."""
-    moving = math.hypot(*(s.get("vel") or [0.0, 0.0])[:2]) > MOVING or s.get("move", "standing") not in ("standing", "crouching")
+    moving = math.hypot(*(s.get("vel") or [0.0, 0.0])[:2]) > MOVING or s.get("move", "standing") not in BASIC
     return moving, s.get("how") == "jumpthrow" or s.get("click", "left") != "left", s.get("source") == "book", s["count"], \
         s["nade"] != "smokegrenade"
 

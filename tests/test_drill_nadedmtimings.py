@@ -95,10 +95,12 @@ class NadeTest(unittest.TestCase):
         self.assertEqual(nd.how_text({"how": "throw", "move": "standing", "click": "right"}), "stand still, throw, right click")
         self.assertEqual(nd.how_text({"how": "throw", "move": "running", "click": "left"}), "run, throw")
 
-    def test_a_lineup_only_its_video_explains_is_left_out(self) -> None:
+    def test_only_standing_and_crouched_lineups_are_taught(self) -> None:
         e = {"land": [0, 0, 0], "how": "throw"}
         self.assertTrue(nd.teachable(e))
-        self.assertTrue(nd.teachable({**e, "move": "running_two_steps"}))
+        self.assertTrue(nd.teachable({**e, "move": "crouching", "how": "jumpthrow"}))
+        self.assertFalse(nd.teachable({**e, "move": "W", "how": "jumpthrow"}))
+        self.assertFalse(nd.teachable({**e, "move": "running_two_steps"}))
         self.assertFalse(nd.teachable({**e, "move": "other"}))
         self.assertFalse(nd.teachable({**e, "land": None}))
 
