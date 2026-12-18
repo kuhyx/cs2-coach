@@ -127,7 +127,7 @@ class ScoreTest(unittest.TestCase):
         self.assertEqual(g["xhair_deg"], 3.0)
         self.assertEqual(g["match_deg"], 20.0)
         self.assertEqual(g["head_pct"], 90.0)
-        self.assertEqual(g["won_pct"], 100.0)
+        self.assertEqual(g["won_pct"], 90.0)  # the kill with no head hit is a spray (idea 1797519772-4)
         self.assertFalse(g["complete"])
 
     def test_few_reps_no_median_until_the_end(self) -> None:

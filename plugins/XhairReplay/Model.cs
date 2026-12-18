@@ -65,6 +65,15 @@ public static class Aim
     public static float OnDeg(float dist) => dist <= 0 ? OnMax
         : Math.Clamp(MathF.Atan((HeadR + Hair) / dist) * 180 / MathF.PI, OnMin, OnMax);
 
+    /// <summary>A kill in more shots than this is a spray, no win (idea 1797519772-4).</summary>
+    public const int SprayShots = 3;
+
+    /// <summary>A rep's result: a kill ("won") stays won only in SprayShots shots or fewer with
+    /// his first hit on the head (`firstHead`), else "won_spray" (spot 1 of review 1797519772 was
+    /// "won" in 17, 5 and 16 shots, which lowered its weight and hid the problem).</summary>
+    public static string Kill(string result, int shots, bool? firstHead) =>
+        result == "won" && (shots > SprayShots || firstHead != true) ? "won_spray" : result;
+
     /// <summary>Seen this soon into the rep: he is in view at its start, a flick rep.</summary>
     public const float FlickS = 0.1f;
 

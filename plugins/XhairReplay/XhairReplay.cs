@@ -19,6 +19,8 @@
 // ("start_visible": the match's start view, left out of the median). Seen in its first 0.1 s, the
 // rep tests a flick, not placement (kind "flick"): its grace is 0.25 s plus 1 s per 120 degrees
 // his view starts off the head, never less than the spot's.
+// A kill in more than 3 shots, or whose first hit was not on the head, is no win: "won_spray",
+// a loss for the spot's weight, on an orange board (idea 1797519772-4).
 // The rep ends when one of you dies or after a timeout; the next spot comes up on its own, drawn
 // by weakness (Model.cs Tally: his wins over the spot's last 10 reps; 5 in a row retire it).
 // He leaves mid-rep (a crash): no result; the rep starts again when he is back, and a new
@@ -134,6 +136,7 @@ public sealed partial class XhairReplay : BasePlugin
         _seenT = _onAt = _fireAt = _onDeg = null;
         _startVisible = false;
         _startOff = null;
+        _firstHead = null;
         _grace = s.Grace;
         _spottedHidden = 0;
         _view = null;
@@ -208,6 +211,7 @@ public sealed partial class XhairReplay : BasePlugin
         {
             _hits++;
             if (e.Hitgroup == HitgroupHead) _headHits++;
+            _firstHead ??= e.Hitgroup == HitgroupHead;
             _firstHitAt ??= Server.CurrentTime;
             if (_phase == Phase.Hold) Engage("got hit");
         }

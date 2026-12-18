@@ -40,6 +40,8 @@ spot's; score() keeps it out of the spots' last 6 (and, being start_visible, the
 Since idea 1797519772-3: "draw_s" (seconds from the equip until his gun was out, when the rep's
 clock started; 4 s at most), react_s counts from first sight or the gun out, whichever is later,
 and a height spot fails "angle" past SIDE_TOL too (before, only an angle spot did).
+Since idea 1797519772-4: "first_head" (his first hit on the head), and a kill in over 3 shots or
+with its first hit off the head is result "won_spray", "won" false (coach.xhairscore.won).
 score(): coach.xhairscore. session() gives each spot his last 10 results there ("recent", the
 plugin draws weak spots more often) and "retired" (5 wins in a row with the height kept today),
 and a run_len of 7 once the gate is passed.
@@ -55,7 +57,7 @@ from pathlib import Path
 from coach import setups
 from coach.paths import ROOT
 from coach.peekreplay import RIFLES, _side, keys_cfg, pretty, reaction
-from coach.xhairscore import HEIGHT_TOL, MIN_REPS, RUN_LEN, clean, height_kept, median, score  # noqa: F401
+from coach.xhairscore import HEIGHT_TOL, MIN_REPS, RUN_LEN, clean, height_kept, kills_ok, median, score, won  # noqa: F401
 
 OUT = ROOT / "data" / "xhair"
 CLIENT_CFG = "cs2coach_xhair"
@@ -174,8 +176,8 @@ def weigh(ss: list[dict], rows: list[dict], day: str) -> list[dict]:
     for s in ss:
         mine = [r for r in rows if r.get("label") == s["label"] and r.get("match_deg") == s["match_deg"]]
         last = [r for r in mine if r.get("_date") == day][-RETIRE:]
-        out.append(s | {"recent": [bool(r.get("won")) for r in mine][-RECENT:],
-                        "retired": len(last) == RETIRE and all(r.get("won") and height_kept(r) for r in last)})
+        out.append(s | {"recent": [won(r) for r in mine][-RECENT:],
+                        "retired": len(last) == RETIRE and all(won(r) and height_kept(r) for r in last)})
     return out
 
 
@@ -246,7 +248,8 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
              and all(_flick_ok(r) for r in reps if "kind" in r)),
             ("the clock started with his gun out (draw_s logged, under the 4 s cap)", _drawn(reps)),
             ("a flick from over 30 degrees off gets the longer grace (the turned spot)",
-             any(r.get("kind") == "flick" and (r.get("start_off") or 0) > 30 and r.get("grace", 0) > 0.5 for r in reps))]
+             any(r.get("kind") == "flick" and (r.get("start_off") or 0) > 30 and r.get("grace", 0) > 0.5 for r in reps)),
+            ("shots and first hit logged; a kill is won only in 3 shots or fewer, the first hit on his head", kills_ok(reps))]
 
 
 def _drawn(reps: list[dict]) -> bool:

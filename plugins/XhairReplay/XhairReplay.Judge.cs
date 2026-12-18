@@ -8,6 +8,8 @@
 // Aim.FlickGrace from how far off he starts; the coach keeps it out of the spot check and median.
 // The view more than Aim.SideTol to the side at the grace fails every spot as "angle", height
 // spots too; react_s counts from first sight or his gun out, the later (idea 1797519772-3).
+// A kill is "won" only in Aim.SprayShots shots or fewer with the first hit on his head; else
+// "won_spray", a loss for the spot's weight and streak, on an orange board (idea 1797519772-4).
 using System.Numerics;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
@@ -24,6 +26,7 @@ public sealed partial class XhairReplay
     bool _startVisible;             // in view on the rep's first ticks, before the grace
     float? _startOff;               // a flick rep (seen within Aim.FlickS): degrees off his head then
     float _grace;                   // this rep's grace: the spot's, longer for a big flick
+    bool? _firstHead;               // his first hit on the bot was on the head; null: no hit yet
     int _spottedHidden;             // ticks the radar had him seen while his head was out of sight
     string _sight = "trace";        // what said seen: "trace", or "spotted" where there is none
 
@@ -151,12 +154,15 @@ public sealed partial class XhairReplay
     void EndRep(string result, bool headshot = false)
     {
         if (_d.Session is not { } session || _tally == null || Current is not { } s) return;
-        var won = result == "won";
-        if (won && _hits == 0)
+        if (result == "won" && _hits == 0)
         {
             _hits = 1;  // a one-shot kill that logged no hurt event
             _headHits = headshot ? 1 : 0;
+            _firstHead = headshot;
         }
+        result = Aim.Kill(result, _shots, _firstHead);
+        var won = result == "won";
+        if (result == "won_spray") _note = $"{_shots} shots, first hit {(_firstHead == true ? "head" : "body")}: a spray kill is no win";
         var kept = HeightKept(session);
         var clean = won && _hits > 0 && _headHits == _hits && kept;
         _d.Trace($"rep end: {result}, {_offDeg}° off, hits {_headHits}/{_hits} head");
@@ -172,7 +178,7 @@ public sealed partial class XhairReplay
             ["seen_t"] = _seenT is { } st ? Math.Round(st, 2) : null, ["start_visible"] = _startVisible,
             ["trigger_s"] = _fireAt is { } f && _onAt is { } on ? Math.Round(f - on, 3) : null,
             ["on_deg"] = _onDeg is { } od ? Math.Round(od, 2) : null,
-            ["shots"] = _shots, ["run_len"] = session.RunLen, ["sight"] = _sight,
+            ["shots"] = _shots, ["first_head"] = _firstHead, ["run_len"] = session.RunLen, ["sight"] = _sight,
             ["spotted_not_visible"] = Math.Round(_spottedHidden * Server.TickInterval, 2),
         });
         var played = _tally.Current;

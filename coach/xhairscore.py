@@ -10,6 +10,12 @@ least 20 measured reps; else 0. A rep in view from its start ("start_visible") m
 match's view, not his: it stays out of the median. A rep seen in its first 0.1 s (kind "flick",
 idea 1797519772-2) tests a flick, not placement: it stays out of the spots' last 6 too, and a spot
 with only flick reps is not held to SPOT_PCT ("last_pct" None).
+
+A spray kill is no win (idea 1797519772-4: spot 1's three wins took 17, 5 and 16 shots): a kill
+counts as won only in SPRAY_SHOTS shots or fewer with the first hit on his head. The plugin logs
+any other kill as "won_spray", "won" false; won() judges older rows the same way by their
+"shots" and head_hits (no head hit at all: the first was not), for the score and the spots'
+recent lists (coach.xhairreplay.weigh).
 """
 from __future__ import annotations
 
@@ -21,6 +27,7 @@ SPOT_LAST = 6         # every spot: at least SPOT_PCT % won over its last 6 reps
 SPOT_PCT = 50.0
 GATE_DEG = 3.0        # median degrees off at most this ...
 GATE_SEEN = 20        # ... over at least this many measured reps
+SPRAY_SHOTS = 3       # a kill in more shots than this is a spray, no win
 
 
 def median(vals: list[float]) -> float | None:
@@ -44,9 +51,35 @@ def height_kept(r: dict) -> bool:
     return not _num(h) or (abs(h) <= HEIGHT_TOL and not (_num(side) and abs(side) > SIDE_TOL))
 
 
+def spray(r: dict) -> bool:
+    """A kill in more than SPRAY_SHOTS shots or with its first hit off the head: no win."""
+    if r.get("result") != "won":
+        return r.get("result") == "won_spray"
+    first = r.get("first_head", not (r.get("hits", 0) > 0 and r.get("head_hits") == 0))
+    return (_num(r.get("shots")) and r["shots"] > SPRAY_SHOTS) or first is not True
+
+
+def won(r: dict) -> bool:
+    """A rep he won: a kill, and no spray."""
+    return bool(r.get("won")) and not spray(r)
+
+
+def kills_ok(reps: list[dict]) -> bool:
+    """The self-test's check: every rep logs its shots and whether its first hit was on the head
+    (None exactly when he never hit), and a kill is "won" exactly when it took SPRAY_SHOTS shots
+    or fewer with the first hit on his head (else "won_spray", won false). A bot run may have no
+    kill at all, so the rule holds for every kill there is."""
+    rs = [r for r in reps if "result" in r]
+    return bool(rs) and all("first_head" in r and _num(r.get("shots")) and (r["first_head"] is None) == (not r.get("hits"))
+                            and bool(r.get("won")) == (r["result"] == "won")
+                            and (r["result"] not in ("won", "won_spray")
+                                 or (r["result"] == "won") == (r["shots"] <= SPRAY_SHOTS and r["first_head"] is True))
+                            for r in rs)
+
+
 def clean(r: dict) -> bool:
     """A rep he won with every hit on the head and the height and angle kept."""
-    return bool(r.get("won")) and r.get("hits", 0) > 0 and r.get("head_hits") == r.get("hits") and height_kept(r)
+    return won(r) and r.get("hits", 0) > 0 and r.get("head_hits") == r.get("hits") and height_kept(r)
 
 
 def _mean(vals: list[float]) -> float | None:
@@ -62,8 +95,8 @@ def spots(reps: list[dict]) -> dict[str, dict]:
     out = {}
     for k, rs in by.items():
         last = [r for r in rs if r.get("kind") != "flick"][-SPOT_LAST:]
-        out[k] = {"label": rs[-1].get("label"), "reps": len(rs), "won": sum(bool(r.get("won")) for r in rs),
-                  "last_pct": round(100 * sum(bool(r.get("won")) for r in last) / len(last), 1) if last else None,
+        out[k] = {"label": rs[-1].get("label"), "reps": len(rs), "won": sum(map(won, rs)),
+                  "last_pct": round(100 * sum(map(won, last)) / len(last), 1) if last else None,
                   "bias": _mean([r["height_off"] for r in rs if _num(r.get("height_off"))]),
                   "trigger_s": median([r["trigger_s"] for r in rs if _num(r.get("trigger_s"))])}
     return out
@@ -84,7 +117,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     deg = median([r["off_deg"] for r in seen])
     hits = sum(r.get("hits", 0) for r in reps)
     head = sum(r.get("head_hits", 0) for r in reps)
-    won = sum(bool(r.get("won")) for r in reps)
+    wins = sum(map(won, reps))
     judged = [r for r in reps if _num(r.get("height_off")) or r.get("result") in ("height", "angle")]
     clean_runs = sum(all(clean(r) for r in run) for run in runs) if reps else None
     per = spots(reps)
@@ -92,7 +125,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     deg_ok = deg is not None and len(seen) >= GATE_SEEN and deg <= GATE_DEG
     results = [str(r.get("result")) for r in reps]
     return {
-        "reps": len(reps), "won": won, "won_pct": round(100 * won / len(reps), 1) if reps else None,
+        "reps": len(reps), "won": wins, "won_pct": round(100 * wins / len(reps), 1) if reps else None,
         "runs": len(runs), "run_len": run_len, "clean_runs": clean_runs,
         "gate_runs": (clean_runs if spots_ok and deg_ok else 0) if reps else None,
         "spots_ok": spots_ok, "deg_ok": deg_ok, "spots": per,
