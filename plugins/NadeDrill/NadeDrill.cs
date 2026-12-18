@@ -54,6 +54,7 @@ public sealed partial class NadeDrill : BasePlugin
     Phase _phase = Phase.Idle;
     float _repStart, _thrownAt, _restFor, _lastTick;
     float? _goneAt;
+    double? _releaseT;   // unix time of the release (the review's crosshair frame); none when stuck
     float[]? _lastPos, _trail;
     CBaseCSGrenadeProjectile? _proj;
     bool _shown, _pendingStart;
@@ -227,6 +228,7 @@ public sealed partial class NadeDrill : BasePlugin
             ["landed"] = landed, ["result"] = landed ? "landed" : "missed", ["how"] = how,
             ["secs"] = Math.Round(_thrownAt - _repStart, 2), ["stage"] = s.Stage, ["view"] = _view,
             ["why"] = landed ? null : _why, ["level"] = level, ["passed"] = passed,
+            ["release_t"] = _releaseT is { } r ? Math.Round(r, 3) : null,
         });
         _d.Trace($"throw end ({how}): {(landed ? "landed" : "missed")}, {dist:0} units off");
         if (land != null)

@@ -52,17 +52,18 @@ class SelfTest(unittest.TestCase):
         self.assertEqual({r["map"] for r in rows if r["label"] == ss[-1]["label"]}, {"de_dust2", "de_other"})
 
     def test_checks(self) -> None:
+        rel = {"t": 100.0, "release_t": 98.5}   # the release 1.5 s before the burst
         def row(label: str, level: str, landed: bool, passed: bool = False, **k: object) -> dict:
             return {"spot": 5, "label": label, "stage": "aim", "landed": landed, "first": level == "blind",
-                    "land": [1, 2, 3], "view": level, "level": level, "passed": passed} | k
+                    "land": [1, 2, 3], "view": level, "level": level, "passed": passed, **rel} | k
         good = [{"spot": 1, "label": "A", "stage": "aim", "result": "landed", "landed": True, "first": True, "land": [1, 2, 3],
-                 "level": "blind", "passed": False},
+                 "level": "blind", "passed": False, **rel},
                 {"spot": 2, "label": "B", "stage": "aim", "result": "missed", "landed": False, "first": True, "how": "stuck",
-                 "land": None, "view": "blind", "level": "blind", "passed": False},
+                 "land": None, "view": "blind", "level": "blind", "passed": False, "t": 90.0, "release_t": None},
                 {"spot": 2, "label": "B", "stage": "aim", "result": "missed", "landed": False, "first": False, "land": [1, 2, 3],
-                 "view": "hints", "level": "hints", "passed": False},
+                 "view": "hints", "level": "hints", "passed": False, **rel},
                 {"spot": 3, "label": "A" + nadetest.NEVER, "landed": True, "first": True, "shown": True, "view": "learn",
-                 "stage": "learn", "land": [1, 2, 3], "level": "blind", "passed": False}]
+                 "stage": "learn", "land": [1, 2, 3], "level": "blind", "passed": False, **rel}]
         # up the ladder: a missed blind throw, 2 with the marks, 2 with them for 3 s, a blind test of 2
         climb = [row("C", "blind", False), *[row("C", lv, True) for lv in ("hints", "hints", "fade", "fade", "test")],
                  row("C", "test", True, True)]
@@ -71,7 +72,7 @@ class SelfTest(unittest.TestCase):
         self.assertTrue(all(ok for _, ok in nadetest.test_checks(good)))
         self.assertFalse(any(ok for _, ok in nadetest.test_checks([])))
         unhelped = [*good[:2], {**good[2], "view": "blind"}, *good[3:]]   # stuck, yet the next try no more help
-        self.assertEqual([ok for _, ok in nadetest.test_checks(unhelped)], [True] * 3 + [False] + [True] * 5)
+        self.assertEqual([ok for _, ok in nadetest.test_checks(unhelped)], [True] * 3 + [False] + [True] * 6)
         learn = {**good[3], "spot": 4, "label": "A" + nadetest.LEARN}
         self.assertTrue(all(ok for _, ok in nadetest.test_checks([*good, learn])))
         counted = {**learn, "shown": False, "view": "blind"}   # a learn spot's first throw counted
@@ -90,3 +91,6 @@ class SelfTest(unittest.TestCase):
         self.assertFalse(nadetest.test_checks([*good[:4], *climb, *skip[:-1], row("D", "fade", False)])[8][1])
         ceiling = [row("D", "blind", False), *[row("D", "hints", False)] * (nadetest.TRIES - 1)]   # the ceiling, not the run
         self.assertFalse(nadetest.test_checks([*good[:4], *climb, *ceiling])[8][1])
+        for bad in ({**good[0], "release_t": None}, {**good[0], "release_t": 101.0}):   # none, or after the burst
+            self.assertFalse(nadetest.test_checks([bad, *good[1:]])[9][1])
+        self.assertFalse(nadetest.test_checks([good[0], {**good[1], "release_t": 89.0}, *good[2:]])[9][1])   # stuck: none

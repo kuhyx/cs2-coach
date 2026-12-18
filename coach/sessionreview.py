@@ -20,7 +20,7 @@ import sys
 import time
 from pathlib import Path
 
-from coach import drilldemo, history, ideas, inputs, moments, peekserver, recording, reviewframes, serverdrills, video
+from coach import drilldemo, history, ideas, inputs, moments, nadeframes, peekserver, recording, reviewframes, serverdrills, video
 from coach.inputrec import INPUTS
 from coach.paths import ROOT, videos_dir
 
@@ -168,7 +168,8 @@ def review(rec: dict) -> Path:
     b = brief(rec, firsts, stops) | ({"video_note": bad} if bad else {})
     ev = rec.get("evidence") or {}  # at his duels (review 1797522104), each with its shot (1797584299)
     b["frames"] = reviewframes.frames(mkv, REVIEWS / i, dur, firsts, ev.get("deaths_t"), _logs(rec), stops=stops,
-                                      kills=ev.get("kills_t"), guns=ev.get("guns_t")) if mkv else []
+                                      kills=ev.get("kills_t"), guns=ev.get("guns_t"),
+                                      evs=nadeframes.events(rec.get("rows") or []) if rec.get("drill") == "nades" else None) if mkv else []
     prior = ideas.earlier(load(), _done(), skip=i)  # no repeats of earlier ideas, none against them
     r = ask(prompt(b) + ideas.context(prior))
     if r is not None:  # each drill change gets an id his pick refers to

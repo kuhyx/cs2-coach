@@ -58,6 +58,7 @@ public sealed partial class NadeDrill
             return;
         }
         _thrownAt = Server.CurrentTime;
+        _releaseT = null;
         _why = $"no throw in {secs:0} s";
         EndThrow(null, "stuck");
     }

@@ -118,6 +118,7 @@ public sealed partial class NadeDrill
     {
         _proj = proj;
         _thrownAt = _lastTick = Server.CurrentTime;
+        _releaseT = DrillKit.Now();
         _phase = Phase.Flying;
         if (_d.Me()?.PlayerPawn.Value is { AbsOrigin: { } o } pawn && Current is { } s)
             _why = s.Why(new[] { o.X, o.Y, o.Z }, pawn.EyeAngles.X, pawn.EyeAngles.Y, pawn.AbsVelocity.Z);

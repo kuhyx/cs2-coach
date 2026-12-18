@@ -80,4 +80,7 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             ("every throw says its level and whether the spot passed",
              bool(rows) and all(r.get("level") in ("blind", "hints", "fade", "test") and "passed" in r for r in rows)),
             ("a spot that missed its blind throw passed after the marks, the marks for 3 s and a blind test", bool(climbed)),
-            ("a spot with 3 misses in a row at one level moved on, unpassed", bool(skipped))]
+            ("a spot with 3 misses in a row at one level moved on, unpassed", bool(skipped)),
+            ("every throw logged its release before its burst, a stuck one none (the review's crosshair frame)",
+             bool(throws) and all(isinstance(r.get("release_t"), (int, float)) and 0 < r["t"] - r["release_t"] < 60 for r in throws)
+             and all(r.get("release_t") is None for r in rows if r.get("how") == "stuck"))]

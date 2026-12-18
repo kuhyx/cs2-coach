@@ -122,7 +122,8 @@ def test_review_queue_choices(env: Path, monkeypatch: pytest.MonkeyPatch) -> Non
         f = S.review(REC | {"evidence": {"deaths_t": [T0 + 70], "kills_t": [T0 + 51], "guns_t": [[T0, "ak47"]]}})
     assert '"f01.jpg"' in ask.call_args[0][0]  # the frames in the brief
     assert grabs[0][1:5] == (S.REVIEWS / f"{int(T0)}", 600.0, [(T0 + 50, "moving")], [T0 + 70])  # at his duels
-    assert grabs[0][-1] == {"stops": {T0 + 50: 90}, "kills": [T0 + 51], "guns": [[T0, "ak47"]]}  # each frame's shot
+    assert grabs[0][-1] == {"stops": {T0 + 50: 90}, "kills": [T0 + 51], "guns": [[T0, "ak47"]],
+                            "evs": None}  # each frame's shot; at his duels, not the nade drill's moments
     r = json.loads(f.read_text())
     assert (r["status"], r["video"], r["review"]["drill_changes"][0]["id"]) == ("done", str(env / "v.mkv"), f"{int(T0)}-0")
     assert r["video_s"] == 600.0 and [m["title"] for m in r["review"]["moments"]] == ["peek"]

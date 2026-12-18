@@ -9,8 +9,8 @@ frames() takes them at moments from the input log and GSI, in tiers:
 At most FRAMES: tier 0 first, then tier 1; a tier with more moments than frames left gets them
 spread over the session, and a moment under GAP_S from a taken one shares its frame. Frames left
 over go to times spread over the video, as before (a drill without shooting has no moments).
-Moments are generic ({"u": unix time, "lead": s before it, "at": what it shows, "tier"}), so
-other kinds (a nade's release) can join events().
+Moments are generic ({"u": unix time, "lead": s before it, "at": what it shows, "tier"}): a drill
+can give its own instead of events() (the lineups drill: coach.nadeframes, release and burst).
 
 Each frame: {"file", "t": seconds into the video (Claude's moments cite it), "at": what it shows
 (None: a spread frame), "u": the moment's unix time (the shot, the death; a spread frame's own),
@@ -143,14 +143,15 @@ def grab(mkv: Path, t: float, f: Path) -> bool:
 
 def frames(mkv: Path, out: Path, dur: float | None, firsts: list[tuple[float, str]] | None = None,
            deaths: list | None = None, logs: list[Path] | None = None, n: int = FRAMES,
-           stops: dict | None = None, kills: list | None = None, guns: list | None = None) -> list[dict]:
+           stops: dict | None = None, kills: list | None = None, guns: list | None = None,
+           evs: list[dict] | None = None) -> list[dict]:
     """The review's frames of the video (see the module); [] without its length. `stops`: each
     stopped first shot's stop to shot ms by its time; `kills`, `guns`: GSI's (history's kills_t,
-    guns_t; None: not saved)."""
+    guns_t; None: not saved); `evs`: the drill's own moments, in place of events()."""
     if not dur:
         return []
     start = video_start(mkv, dur)
-    picks = pick(events(firsts or [], deaths or []), start, dur, n)
+    picks = pick(events(firsts or [], deaths or []) if evs is None else evs, start, dur, n)
     keys: list = held(logs, [m["u"] for m in picks]) if logs and start is not None else [None] * len(picks)
     out.mkdir(parents=True, exist_ok=True)
     shots = []
