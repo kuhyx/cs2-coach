@@ -2,7 +2,7 @@
 all 12 frames fell 0.49-2.48 s after a rep had ended, shots at dead bots, a no-scoped AWP and 4
 knife swings, and none showed a real duel).
 
-A rep is a row with "won" (a duel: peeks, strafe, xhair, trade), its unix "t" (the rep's end)
+A rep is a row with "won" (a duel: peeks, strafe, xhair; trade rows have none: coach.tradeframes), its unix "t" (the rep's end)
 and "secs" (its length): [t - secs, t]. events() gives coach.reviewframes moments, one per rep at
 his first shot in it (from the input log, the first one whose gun, from GSI, is no knife; the
 frame LEAD_S before it when he moved, his strafe key still down), in tiers:

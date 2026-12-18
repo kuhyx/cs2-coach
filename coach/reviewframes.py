@@ -76,15 +76,17 @@ def _free(t: float, taken: list[dict], gap: float) -> bool:
     return all(abs(t - m["t"]) >= gap for m in taken)
 
 
-def pick(evs: list[dict], start: float | None, dur: float, n: int = FRAMES, spread: bool = True) -> list[dict]:
+def pick(evs: list[dict], start: float | None, dur: float, n: int = FRAMES, spread: bool = True,
+         gap: float = GAP_S) -> list[dict]:
     """Up to n moments [{"t", "at", "u": unix time, exact}] inside the video, in time order (see the module); no
-    start (the video's unix time unknown): spread ones only. `spread` False: no spread ones (coach.repframes)."""
+    start (the video's unix time unknown): spread ones only. `spread` False: no spread ones (coach.repframes);
+    `gap`: moments closer share a frame (the trade drill's cue and shot: coach.tradeframes)."""
     taken: list[dict] = []
     for tier in sorted({e["tier"] for e in evs}) if start is not None else []:
         cand: list[dict] = []
         for e in sorted((e for e in evs if e["tier"] == tier), key=lambda e: e["u"]):
             t = e["u"] - e["lead"] - start
-            if 0 <= t <= dur and _free(t, taken + cand, GAP_S):
+            if 0 <= t <= dur and _free(t, taken + cand, gap):
                 cand.append({"t": round(t, 2), "at": e["at"], "u": e["u"]})  # exact: keys read at it
         left = n - len(taken)
         taken += cand if len(cand) <= left else [cand[int((j + 0.5) * len(cand) / left)] for j in range(left)]
@@ -144,15 +146,15 @@ def grab(mkv: Path, t: float, f: Path) -> bool:
 def frames(mkv: Path, out: Path, dur: float | None, firsts: list[tuple[float, str]] | None = None,
            deaths: list | None = None, logs: list[Path] | None = None, n: int = FRAMES,
            stops: dict | None = None, kills: list | None = None, guns: list | None = None,
-           evs: list[dict] | None = None, spread: bool = True) -> list[dict]:
+           evs: list[dict] | None = None, spread: bool = True, gap: float = GAP_S) -> list[dict]:
     """The review's frames of the video (see the module); [] without its length. `stops`: each
     stopped first shot's stop to shot ms by its time; `kills`, `guns`: GSI's (history's kills_t,
     guns_t; None: not saved); `evs`: the drill's own moments, in place of events(); `spread` False: no
-    frames spread over the video (a duel drill's: coach.repframes)."""
+    frames spread over the video (a duel drill's: coach.repframes); `gap`: see pick()."""
     if not dur:
         return []
     start = video_start(mkv, dur)
-    picks = pick(events(firsts or [], deaths or []) if evs is None else evs, start, dur, n, spread)
+    picks = pick(events(firsts or [], deaths or []) if evs is None else evs, start, dur, n, spread, gap)
     keys: list = held(logs, [m["u"] for m in picks]) if logs and start is not None else [None] * len(picks)
     out.mkdir(parents=True, exist_ok=True)
     shots = []
