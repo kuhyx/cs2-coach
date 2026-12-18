@@ -38,8 +38,8 @@ csgo/nadedrill/results.jsonl:
      "pictured": degrees his view was put back on the exact angles in a counted miss's picture before it|null}
     {"t", "session", "map", "event": "complete|timeup", "throws", "spots"}
 
-score() gives landed_of_5 like coach.gamelog.landed: of the first throws (not shown),
-how many burst within the spot's radius, at most 5; and passed_spots, the spots passed.
+score() gives landed_of_5: of the last 5 first throws (not shown) that test his memory
+(coach.nadescore), how many burst within the spot's radius; and passed_spots, the spots passed.
 
     python -m coach.nadedrill          # write data/nades/nades_<map>.json
 """
@@ -50,7 +50,7 @@ import math
 import statistics
 from pathlib import Path
 
-from coach import gamelog, setups
+from coach import gamelog, nadescore, setups
 from coach.paths import ROOT
 from coach.peekreplay import keys_cfg, pretty
 from coach.xhairreplay import median
@@ -240,7 +240,7 @@ def session(mp: str, folder: Path = OUT, laps: int = 1, tries: int = 20, show: b
 
 
 def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0) -> dict:
-    """landed_of_5 of the first throws, how far they burst from the target, passed_spots."""
+    """landed_of_5 of the last 5 tests (coach.nadescore), how far the firsts burst, passed_spots."""
     def inside(r: dict) -> bool:
         return wins is None or any(a - slack <= r.get("t", 0) <= b + slack for a, b in wins)
     reps = [r for r in rs if "landed" in r and inside(r)]
@@ -250,12 +250,11 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     hit = sum(bool(r["landed"]) for r in first)
     return {
         "throws": len(reps), "tried": len(first), "landed": hit,
-        "landed_of_5": min(5, hit) if first else None,
         "landed_pct": round(100 * hit / len(first), 1) if first else None,
         "passed_spots": len({(r.get("session"), r.get("spot")) for r in reps if r.get("passed")}),
         "dist": median([r["dist"] for r in first if isinstance(r.get("dist"), (int, float))]),
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
-    }
+    } | nadescore.firsts(reps, first)
 
 
 def main() -> None:

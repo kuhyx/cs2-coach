@@ -1,0 +1,36 @@
+"""Which first throws of a lineups session test his memory (review 1797595598: its score 1 was
+min(5, lands) over 10 first throws, 9 of them lineups he had never seen, thrown blind; "1" looked
+close to the gate and was really 1/10, and a blind guess at a picture he has never seen is not
+the skill the gate tests).
+
+A first throw (not shown, not target_suspect: coach.nadedrill.score's "first") is a test only if
+its lineup had reached "aim" or "call" before this session: the row's "stage", which the plugin
+was given by coach.nadeplan.plan() at the session's start from nadeplan.stage() over his past
+rows (NadeDrill's Taught.Check sends a never-landed one back to "learn" on load). Read off the
+row, not off results.jsonl again at the end: a self-test's or a later re-score's past rows are
+another server's. A row from before stages counts as "aim", as in nadeplan.stage().
+
+landed_of_5 (the gate, 5/5) is the lands among the session's last LAST tests; the tests and all
+first throws are told apart, "tests 1/1, all firsts 1/10". A first throw of a lineup still at
+"learn" is a "preview": counted apart, never in the gate.
+"""
+from __future__ import annotations
+
+TESTS = ("aim", "call")
+LAST = 5
+
+
+def tested(r: dict) -> bool:
+    return (r.get("stage") or "aim") in TESTS
+
+
+def firsts(reps: list[dict], first: list[dict]) -> dict:
+    """`reps`: the session's throws; `first`: its counted first throws, oldest first."""
+    tests = [r for r in first if tested(r)]
+    hit, all_hit = sum(bool(r["landed"]) for r in tests), sum(bool(r["landed"]) for r in first)
+    preview = [r for r in reps if r.get("first") and not r.get("suspect") and not tested(r)]
+    return {
+        "landed_of_5": sum(bool(r["landed"]) for r in tests[-LAST:]) if tests else None,
+        "tests": len(tests), "tests_landed": hit, "preview": len(preview),
+        "firsts": f"tests {hit}/{len(tests)}, all firsts {all_hit}/{len(first)}",
+    }
