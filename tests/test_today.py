@@ -66,21 +66,21 @@ class TodayTest(unittest.TestCase):
         self.assertEqual([ids_of(plan, d)[0] for d in range(15, 22)], [f"d{i}" for i in range(7)])
         self.assertEqual([ids_of(plan, d)[0] for d in range(22, 29)], [f"d{(i + 1) % 7}" for i in range(7)])
 
-    def test_done_needs_a_verified_session_of_the_day(self) -> None:
-        s = [{"drill": "a", "date": "2026-12-15", "value": 1, "verified": True},
-             {"drill": "b", "date": "2026-12-16", "value": 1}]
-        self.assertTrue(items(PLAN, s, date(2026, 12, 15))[0]["done"])
-        self.assertFalse(items(PLAN, s, date(2026, 12, 16))[0]["done"])
+    def test_done_needs_the_days_minutes_played(self) -> None:
+        # a verified session alone is not (kuhy 2026-12-18: "did I really do 90 minutes of them?")
+        s = [{"drill": "b", "date": "2026-12-16", "value": 1, "verified": True}]
+        self.assertTrue(items(PLAN, s, date(2026, 12, 15), played={"2026-12-15": {"a": 10}})[0]["done"])
+        self.assertFalse(items(PLAN, s, date(2026, 12, 16), played={"2026-12-16": {"b": 14}})[0]["done"])
 
     def test_only_the_days_own_drill_does_it(self) -> None:
         # kuhy 2026-12-18: Saturday's Peek your lost duels read done from a Rule DM session for it
         plan = PLAN | {"drills": [drill("w", warmup=True), *PLAN["drills"]]}
-        s = [{"drill": "r1", "date": "2026-12-15", "for": "2026-12-16", "value": 1, "verified": True},
-             {"drill": "w", "date": "2026-12-17", "value": 1, "verified": True}]
-        self.assertEqual([(i["drill"], i["done"]) for d in (16, 17) for i in items(plan, s, date(2026, 12, d))],
+        s = [{"drill": "r1", "date": "2026-12-15", "for": "2026-12-16", "value": 1, "verified": True}]
+        week = {"2026-12-16": {"a": 50, "w": 50}, "2026-12-17": {"w": 50}}  # r1 is only played for the 16th
+        self.assertEqual([(i["drill"], i["done"]) for d in (16, 17) for i in items(plan, s, date(2026, 12, d), played=week)],
                          [("b", False), ("r1", False)])
-        s.append({"drill": "b", "date": "2026-12-15", "for": "2026-12-16", "value": 1, "verified": True})
-        self.assertTrue(items(plan, s, date(2026, 12, 16))[0]["done"])
+        week["2026-12-15"] = {"b": 15}
+        self.assertTrue(items(plan, s, date(2026, 12, 16), played=week)[0]["done"])
 
     def test_an_off_drill_is_never_planned(self) -> None:
         plan = PLAN | {"drills": [*PLAN["drills"], drill("x", daily=False, off="retired")]}
@@ -120,15 +120,22 @@ class TodayTest(unittest.TestCase):
         self.assertEqual((tue["drill"], tue["played"], tue["drilled"]), ("b", 15, True))
 
     def test_a_drilled_day_is_drilled_while_the_lock_still_wants_minutes(self) -> None:
-        # kuhy 2026-12-18: Rule DM 88' played for Sunday (logged), still offered at 46': "90/90' done"
+        # kuhy 2026-12-18: Rule DM played for Sunday, still offered at 46': "90/90' done"
         plan = PLAN | {"drills": [*PLAN["drills"], drill("dm", weekly={"weekday": 6, "minutes": 90})]}
         sun = date(2026, 12, 20)
         s = [{"drill": "dm", "date": "2026-12-18", "for": "2026-12-20", "value": 30, "verified": True}]
-        it, = items(plan, s, sun, {"2026-12-20": 130}, {"2026-12-20": {"dm": 88}})
-        self.assertEqual((it["drilled"], it["done"], it["owed"], it["played"], it["full"]), (True, False, 130, 88, 90))
-        it, = items(plan, s, sun, {"2026-12-20": 0})
+        it, = items(plan, s, sun, {"2026-12-20": 130}, {"2026-12-17": {"dm": 2}, "2026-12-20": {"dm": 88}})
+        self.assertEqual((it["drilled"], it["done"], it["owed"], it["played"], it["full"]), (True, False, 130, 90, 90))
+        it, = items(plan, s, sun, {"2026-12-20": 0}, {"2026-12-20": {"dm": 90}})
         self.assertEqual((it["drilled"], it["done"]), (True, True))
         self.assertFalse(items(plan, [], sun)[0]["drilled"])
+
+    def test_a_session_for_the_day_short_of_its_minutes_is_not_drilled(self) -> None:
+        # kuhy 2026-12-18: "88/90' done, so is it DONE or is it 88/90 with 2 minutes remaining?"
+        plan = PLAN | {"drills": [*PLAN["drills"], drill("dm", weekly={"weekday": 6, "minutes": 90})]}
+        s = [{"drill": "dm", "date": "2026-12-18", "for": "2026-12-20", "value": 30, "verified": True}]
+        it, = items(plan, s, date(2026, 12, 20), {"2026-12-20": 0}, {"2026-12-20": {"dm": 88}})
+        self.assertEqual((it["drilled"], it["done"], it["played"], it["minutes"]), (False, False, 88, 5))
 
     def test_as_many_drills_as_rotation_days_move_on_each_lap(self) -> None:
         plan = PLAN | {"drills": [*(drill(f"d{i}") for i in range(6)), drill("w", weekly={"weekday": 6, "minutes": 9})]}

@@ -122,7 +122,8 @@ def played(path: Path | None = None) -> dict[str, dict[str, int]]:
     out: dict[str, dict[str, int]] = {}
     for r in load(path):
         ev = r.get("evidence") or {}
-        if r.get("why") in PAID and ev.get("countable") and (day := r.get("for") or r.get("date")):
+        # a row from before "countable" (2026-12-17): verified, as coach.session_end credits it
+        if r.get("why") in PAID and ev.get("countable", ev.get("verified")) and (day := r.get("for") or r.get("date")):
             mins = out.setdefault(str(day), {})
             mins[str(r.get("drill"))] = mins.get(str(r.get("drill")), 0) + int(ev.get("active_min") or 0)
     return out

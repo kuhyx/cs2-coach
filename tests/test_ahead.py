@@ -33,7 +33,8 @@ class SlotTest(unittest.TestCase):
         (tmp / "tracker.json").write_text(json.dumps({"sessions": [  # r1, played on the 16th for the 17th
             {"drill": "r1", "date": "2026-12-16", "for": "2026-12-17", "value": 1, "verified": True}]}))
         for p in (mock.patch.object(G, "DRILLS", tmp / "drills.json"), mock.patch.object(G, "DATA", tmp / "tracker.json"),
-                  mock.patch.object(T, "date", Wed)):
+                  mock.patch.object(T, "date", Wed),  # its 10 minutes, paid for the 17th
+                  mock.patch("coach.history.played", return_value={"2026-12-17": {"r1": 10}})):
             p.start()
             self.addCleanup(p.stop)
 

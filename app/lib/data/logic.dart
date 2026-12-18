@@ -250,9 +250,10 @@ List<String> weekDays(Plan plan, String day) {
 /// -> minutes): the drill's minutes in the plan week, whatever day they were
 /// for, fill its days of that week in order; this day's share comes off its
 /// minutes, at least [minLeft] left (kuhy: Rule DM 90′, 44 played: 46′).
-/// Drilled: a session of this drill is for [day] (played ahead, or on the
-/// day), or its minutes are all played: not offered again ("I see rule
-/// deathmatch as already done ... 90/90′ done"). Done: drilled, and the lock
+/// Drilled: its minutes are all played, not offered again ("I see rule
+/// deathmatch as already done ... 90/90′ done"); a session for the day short
+/// of them is not ("88/90′ done, so is it DONE or is it 88/90 with 2 minutes
+/// remaining?"). Done: drilled, and the lock
 /// wants nothing more for it ([owed], from the coach's "lock"): 5 minutes
 /// played ahead for Saturday aren't Saturday done while the lock still asks
 /// its 130 (kuhy, 2026-12-17).
@@ -276,9 +277,7 @@ List<TodayItem> todayPlan(
     }
   }
   final paid = math.min(pool, minutes);
-  final drilled =
-      paid >= minutes ||
-      sessions.any((s) => s.planDay == today && s.drill == d.id);
+  final drilled = paid >= minutes;
   return [
     TodayItem(
       d,

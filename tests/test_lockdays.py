@@ -53,11 +53,11 @@ def test_the_lock_missing() -> None:
 
 def test_a_day_played_ahead_is_done_only_once_the_lock_is_paid() -> None:
     s = [{"drill": "b", "date": "2026-12-15", "for": "2026-12-16", "value": 1, "verified": True}]
-    day = date(2026, 12, 16)
-    assert [(i["done"], i["owed"]) for i in T.items(PLAN, s, day, {"2026-12-16": 130})] == [(False, 130)]
-    assert [(i["done"], i["owed"]) for i in T.items(PLAN, s, day, {"2026-12-16": 0})] == [(True, 0)]
-    assert [(i["done"], i["owed"]) for i in T.items(PLAN, s, day, None)] == [(True, 0)]
-    assert [i["done"] for i in T.items(PLAN, [], day, {"2026-12-16": 0})] == [False]  # paid, no drill
+    day, b = date(2026, 12, 16), {"2026-12-16": {"b": 15}}  # its 15 minutes played
+    assert [(i["done"], i["owed"]) for i in T.items(PLAN, s, day, {"2026-12-16": 130}, b)] == [(False, 130)]
+    assert [(i["done"], i["owed"]) for i in T.items(PLAN, s, day, {"2026-12-16": 0}, b)] == [(True, 0)]
+    assert [(i["done"], i["owed"]) for i in T.items(PLAN, s, day, None, b)] == [(True, 0)]
+    assert [i["done"] for i in T.items(PLAN, s, day, {"2026-12-16": 0})] == [False]  # paid, no drill minutes
 
 
 def test_today_asks_the_lock(monkeypatch: pytest.MonkeyPatch) -> None:

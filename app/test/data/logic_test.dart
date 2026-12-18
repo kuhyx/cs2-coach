@@ -252,10 +252,16 @@ void main() {
       }),
     ];
     expect(s.single.planDay, '2026-12-16');
-    expect(todayPlan(daily, s, '2026-12-15').single.done, isFalse);
-    expect(todayPlan(daily, s, '2026-12-16').single.done, isTrue);
+    // the session alone is not done (kuhy 2026-12-18: "is it DONE or is it
+    // 88/90 with 2 minutes remaining?"); 20 minutes this week: the 15th's
+    // 10, then the 16th's
+    final p16 = {
+      '2026-12-16': {'a': 20},
+    };
+    expect(todayPlan(daily, s, '2026-12-16').single.done, isFalse);
+    expect(todayPlan(daily, s, '2026-12-16', played: p16).single.done, isTrue);
     // the 16th is done, still listed (kuhy 2026-12-18: "a checkmark")
-    final ahead = aheadPlan(daily, s, '2026-12-15');
+    final ahead = aheadPlan(daily, s, '2026-12-15', played: p16);
     expect(ahead.map((d) => d.$1), [
       for (var n = 16; n <= 21; n++) '2026-12-$n',
     ]);
@@ -265,7 +271,13 @@ void main() {
     );
     // the lock still wants 130 for the 16th: played ahead, not done there
     final owed = {'2026-12-16': 130};
-    final played = todayPlan(daily, s, '2026-12-16', owed: owed).single;
+    final played = todayPlan(
+      daily,
+      s,
+      '2026-12-16',
+      owed: owed,
+      played: p16,
+    ).single;
     expect((played.done, played.owed), (false, 130));
     // kuhy 2026-12-18: Rule DM 88′ played for Sunday, the lock still wants
     // 130 there: drilled, its full minutes kept for "90/90′ done"
@@ -286,7 +298,13 @@ void main() {
       todayPlan(daily, s, '2026-12-17', owed: owed).single.drilled,
       isFalse,
     );
-    final ahead2 = aheadPlan(daily, s, '2026-12-15', owed: owed).first;
+    final ahead2 = aheadPlan(
+      daily,
+      s,
+      '2026-12-15',
+      owed: owed,
+      played: p16,
+    ).first;
     expect((ahead2.$1, ahead2.$2.single.drilled), ('2026-12-16', true));
     final off = Plan.fromJson({
       'start_date': '2026-12-15',

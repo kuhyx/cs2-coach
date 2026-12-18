@@ -130,7 +130,7 @@ void main() {
   testWidgets('a day drilled ahead shows done, the lock still owed', (
     tester,
   ) async {
-    // kuhy 2026-12-18: Rule DM 88′ played for Sunday, still offered at 46′
+    // kuhy 2026-12-18: Rule DM played for Sunday, still offered at 46′
     tester.view.physicalSize = const Size(1000, 3000);
     addTearDown(tester.view.reset);
     final json = stateJson()
@@ -139,7 +139,7 @@ void main() {
         {'day': '2026-12-17', 'owed': 130},
       ]
       ..['played'] = {
-        '2026-12-17': {'peeks': 8},
+        '2026-12-17': {'peeks': 10},
       };
     (json['sessions'] as List).add({
       'drill': 'peeks',
@@ -153,7 +153,7 @@ void main() {
     await pumpScreen(tester, coach, TodayScreen.new);
     await tester.tap(find.byKey(const ValueKey('ahead')));
     await tester.pumpAndSettle();
-    expect(find.text('Drill peeks 8/10′ done'), findsOneWidget);
+    expect(find.text('Drill peeks 10/10′ done'), findsOneWidget);
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('ahead-2026-12-17-peeks')),
