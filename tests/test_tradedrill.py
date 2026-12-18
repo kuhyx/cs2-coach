@@ -71,7 +71,7 @@ class ScoreTest(unittest.TestCase):
         g = T.score(rs)
         self.assertEqual((g["reps"], g["traded"], g["traded_pct"], g["secs"]), (4, 2, 50.0, 1.5))
         self.assertEqual(g["results"], {"traded": 2, "lost": 1, "missed_unseen": 1})
-        self.assertEqual((g["saw_s"], g["late_kills"]), (0.5, 1))
+        self.assertEqual((g["saw_s"], g["late_kills"], g["knifed"]), (0.5, 1, 0))
         self.assertEqual(T.score(rs, wins=[(300.0, 400.0)])["late_kills"], 0)
         self.assertEqual((g["complete"], g["ended"], g["cleared"]), (True, "complete", 2))
 
@@ -106,6 +106,8 @@ class SelfTestTest(unittest.TestCase):
                 rep("traded") | {"spot": 2, "run": 1, "hint": False, "stage": 1}]
         for r in reps[:4]:
             r["stage"] = 0
+        for i, r in enumerate(x for x in reps if "result" in x):
+            r["knifed"] = i == 2
         ok = dict(T.test_checks(reps))
         self.assertTrue(all(ok.values()))
         self.assertFalse(dict(T.test_checks([rep("traded") | {"saw_s": None}]))[

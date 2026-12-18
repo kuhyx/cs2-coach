@@ -11,18 +11,20 @@ holding 1 s; a trade brings full speed (coach.tradestage). Rows in
 csgo/tradedrill/results.jsonl:
 
     {"t", "session", "map", "spot", "label", "traded", "result": "traded|lost|missed_unseen (never saw
-     him)|missed_noshot (saw him, no shot)|missed_late (shot, no kill in time)" ("missed" before),
+     him)|missed_noshot (saw him, no shot)|missed_late (shot, no kill in time)|knifed (killed him
+     in a knifed rep: no trade)" ("missed" before),
      "secs" (cue to the end), "cue_s", "my_hits", "killer_placed", "dmg_dealt", "killer_hp_end",
      "saw_s" (cue to the killer first spotted by him), "first_shot_s" (cue to his first shot),
      "mate_feed" (the mate's death in the killfeed: the killer's gun, "ak47", or "suicide"), "match",
      "weapon", "killer_weapon", "run" (its spot's try in a row: a miss brings the spot again at once, up to
      3, plugins/TradeDrill/Model.cs Progress.Next), "hint" (the killer's mark showed, coach.tradehint),
-     "killer_place" (his place name, "" until the spot's first cue), "stage" (0 slow, 1 full speed)}
+     "killer_place" (his place name, "" until the spot's first cue), "stage" (0 slow, 1 full speed),
+     "knifed" (the knife out over 0.3 s in the rep, coach.tradeknife)}
     {"t", "session", "map", "event": "late_kill", "spot", "late_s"}  (he killed him within 2 s of a miss)
     {"t", "session", "map", "event": "complete|timeup", "cleared", "spots"}
 
 score() gives traded_pct (the drill metric, full-speed reps only), the median seconds to a full-speed
-trade and to seeing the killer (saw_s), the slow stage's trades apart, and the late kills.
+trade and to seeing the killer (saw_s), the slow stage's trades apart, the late kills and the knifed reps.
 
     python -m coach.tradedrill          # write data/trades/trades_<map>.json
 """
@@ -33,7 +35,7 @@ import math
 from collections import Counter
 from pathlib import Path
 
-from coach import setups, tradehint, tradestage
+from coach import setups, tradehint, tradeknife, tradestage
 from coach.paths import ROOT
 from coach.peekreplay import FALLBACK_GUN, classname, keys_cfg, pretty
 from coach.trades import TRADE_S
@@ -125,7 +127,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "results": dict(Counter(r["result"] for r in reps)),
         "secs": median([r["secs"] for r in traded if isinstance(r.get("secs"), (int, float))]),
         "saw_s": median([r["saw_s"] for r in reps if isinstance(r.get("saw_s"), (int, float))]),
-        "late_kills": len(late),
+        "late_kills": len(late), "knifed": tradeknife.knifed(reps),
         "cleared": end.get("cleared"), "spots": end.get("spots"),
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
     }
@@ -151,7 +153,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     return {"folder": tmp / "trades", "wins_needed": 1}
 
 
-TEST_FIELDS = ("spot", "label", "result", "run", "stage", "hint", "saw_s", "secs", "cue_s", "my_hits", "killer_placed", "event", "late_s")
+TEST_FIELDS = ("spot", "label", "result", "run", "stage", "hint", "saw_s", "secs", "cue_s", "my_hits", "killer_placed", "knifed", "event", "late_s")
 BLOCK = 3                      # tries of a spot in a row (Model.cs Progress.Block)
 REPEATED = "a missed spot came again at once, its run one more, up to 3 tries"
 LATE = "a kill just after a miss was logged late_kill, 0 < late_s <= 2"
@@ -174,7 +176,7 @@ def blocks(rs: list[dict]) -> bool:
 def test_checks(rows: list[dict]) -> list[tuple[str, bool]]:
     """Every row of the self-test (serverdrills SelfTest rows=True): its reps and its late_kill rows."""
     rs = [r for r in rows if "result" in r]
-    judged = ("traded", "lost", "missed_unseen", "missed_noshot", "missed_late")
+    judged = ("traded", "lost", "missed_unseen", "missed_noshot", "missed_late", "knifed")
     return [("every rep was judged", bool(rs) and all(r["result"] in judged for r in rs)),
             ("a rep was traded (the killer died to me)", any(r["result"] == "traded" for r in rs)),
             ("a trade logged when I first saw and shot the killer, and my damage",
@@ -186,7 +188,7 @@ def test_checks(rows: list[dict]) -> list[tuple[str, bool]]:
              bool(rs) and all(r.get("mate_feed") == str(r.get("killer_weapon")).removeprefix("weapon_") for r in rs)),
             ("the cue came 1-2.5 s into the rep", bool(rs) and all(0.9 <= r.get("cue_s", 0) <= 2.6 for r in rs)),
             (REPEATED, blocks(rs)), (tradehint.CHECK, tradehint.hint_ok(rs)),
-            (tradestage.CHECK, tradestage.ladder_ok(rs)),
+            (tradestage.CHECK, tradestage.ladder_ok(rs)), (tradeknife.CHECK, tradeknife.knife_ok(rs)),
             (LATE, any(r.get("event") == "late_kill" and 0 < r.get("late_s", 0) <= 2 for r in rows))]
 
 
