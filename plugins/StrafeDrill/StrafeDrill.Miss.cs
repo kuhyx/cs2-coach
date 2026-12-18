@@ -25,7 +25,8 @@ public sealed partial class StrafeDrill
     void KeyUp(PlayerButtons keys, float now)
     {
         var way = WayKey(_side);
-        if (_side != 0 && (_keys & ~keys & way) != 0) _upAt = now;
+        var line = WayKey(1) | WayKey(-1);  // else: none of his way's keys left held (his way read off the other key, bot e2e 2026-12-18)
+        if (_side != 0 && ((_keys & ~keys & way) != 0 || _upAt == null && (_keys & line) != 0 && (keys & line) == 0)) _upAt = now;
     }
 
     /// <summary>The first shot: ms since he let go of his key (null while he still holds it).</summary>
