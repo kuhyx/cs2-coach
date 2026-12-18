@@ -1,0 +1,121 @@
+"""coach.dmmaps (review 1797531901, idea 0): every DM map scored on its own, rules["maps"], and
+the weekly block's maps of 9 minutes or more, rules["weekly"]."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from coach import dmdrill, dmmaps, history
+
+A = {"drill": "dm", "mode": "deathmatch"}
+
+
+def s(t: float, kills: int | None, phase: str = "live", mp: str = "de_dust2", hs: int = 0) -> dict:
+    return {"t": t, "map": mp, "mode": "deathmatch", "phase": phase, "me": True, "kills": kills, "rhs": hs,
+            "gun": "weapon_ak47"}
+
+
+def test_split_joins_a_short_gap_and_breaks_on_a_map_change() -> None:
+    ss = [s(0, 0), s(100, 5), s(102, 5), s(200, 9), s(205, 9, "gameover"), s(220, 0), s(300, 4)]
+    assert dmmaps.split(ss, [(0, 100), (102, 205), (220, 300)]) == [[(0, 100), (102, 205)], [(220, 300)]]
+    other = [s(0, 0), s(100, 5), s(110, 5, mp="de_mirage"), s(200, 6, mp="de_mirage")]
+    assert dmmaps.split(other, [(0, 100), (110, 200)]) == [[(0, 100)], [(110, 200)]]
+    back = [s(0, 0), s(100, 5), s(110, 1), s(200, 6)]  # a new server: his kills counter went back
+    assert dmmaps.split(back, [(0, 100), (110, 200)]) == [[(0, 100)], [(110, 200)]]
+    blind = [s(0, None), s(100, None), s(110, None), s(200, None)]  # no kills counter: one map
+    assert dmmaps.split(blind, [(0, 100), (110, 200)]) == [[(0, 100), (110, 200)]]
+    assert dmmaps.split([], [(0, 100), (110, 200)]) == [[(0, 100), (110, 200)]]
+    assert dmmaps.split([], []) == []
+
+
+def test_first_shot_shares() -> None:
+    shots = [(1, "moving"), (2, "counter"), (3, "release"), (4, "still")]
+    assert dmmaps.first(shots) == {"first_shots": 4, "moving_pct": 25.0, "release_pct": 25.0,
+                                   "counter_of_moving_stops_pct": 33.3}
+    assert dmmaps.first([]) == {"first_shots": 0, "moving_pct": None, "release_pct": None,
+                                "counter_of_moving_stops_pct": None}
+
+
+def judge(ss: list[dict], wins: list, shots: list, tmp: Path, monkeypatch: pytest.MonkeyPatch,
+          a: dict = A, rule: str = "tap", local: int = 0) -> dict:
+    (tmp / "dm.json").write_text(json.dumps({"guns": ["weapon_ak47"], "rule": rule}))
+
+    def window(logs: list, w: list, out: list, slide: int) -> dict:
+        out += shots
+        return dmmaps.first(shots)
+    monkeypatch.setattr(dmdrill, "analyze_log_window", window)
+    monkeypatch.setattr(dmdrill, "local_games", lambda w, d: local)
+    return dmdrill.judge(a, ss, [Path("x.csv.gz")], [], wins, 900, tmp, tmp)["rules"]
+
+
+TWO = [s(0, 0), s(300, 10, hs=6), s(305, 10, "gameover"), s(320, 0), s(600, 8, hs=2)]
+
+
+def test_each_map_judged_on_its_own(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    shots = [(float(t), "moving" if t < 245 else "counter") for t in range(240, 300)]  # map 1: 5 of 60 moving
+    shots += [(float(t), "moving" if t < 570 else "counter") for t in range(540, 600)]  # map 2: 30 of 60
+    r = judge(TWO, [(0, 305), (320, 600)], shots, tmp_path, monkeypatch)
+    m1, m2 = r["maps"]
+    assert (m1["start"], m1["end"], m1["min"], m1["kills"], m1["counted"], m1["hs"]) == (0, 305, 5.1, 10, 10, 6)
+    assert (m1["moving_pct"], m1["counter_of_moving_stops_pct"], m1["release_pct"], m1["kept"]) == (8.3, 91.7, 0.0, True)
+    assert (m2["kills"], m2["counted"], m2["moving_pct"], m2["kept"]) == (8, 8, 50.0, False)
+    assert "weekly" not in r  # no plan day: not the weekly block
+    line = dmdrill.report(r)
+    assert line.endswith("; maps kept 1/2: 8/50 % moving")
+    hs = judge(TWO, [(0, 305), (320, 600)], shots, tmp_path, monkeypatch, rule="hs")
+    assert dmmaps.line(hs) == "; maps kept 1/2: 60/25 % hs"
+
+
+def test_unjudged_and_offline_maps(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    quiet = [s(0, 0), s(300, 0), s(305, 0, "gameover"), s(320, 0), s(600, 0)]
+    r = judge(quiet, [(0, 305), (320, 600)], [], tmp_path, monkeypatch)
+    assert [m["kept"] for m in r["maps"]] == [None, None]
+    assert dmmaps.line(r) == "; maps kept 0/2: -/- % moving"
+    assert dmmaps.line({"rule": "hs", "maps": [{"kills": 0, "hs": 0}] * 2}) == "; maps kept 0/2: -/- % hs"
+    off = judge(TWO, [(0, 305), (320, 600)], [], tmp_path, monkeypatch, local=1)
+    assert [m["kept"] for m in off["maps"]] == [False, False]
+    one = judge(TWO[:3], [(0, 305)], [], tmp_path, monkeypatch)
+    assert len(one["maps"]) == 1 and dmmaps.line(one) == ""  # one map: the session's line says it all
+
+
+def _drills(tmp: Path, monkeypatch: pytest.MonkeyPatch, weekly: dict | None) -> None:
+    f = tmp / "drills.json"
+    f.write_text(json.dumps({"drills": [{"id": "flow"}, {"id": "dm"} | ({"weekly": weekly} if weekly else {})]}))
+    monkeypatch.setattr(dmmaps, "DRILLS", f)
+
+
+def test_weekly_block_counts_maps_of_nine_minutes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _drills(tmp_path, monkeypatch, {"weekday": 6, "minutes": 90})
+    sunday = A | {"for": "2026-12-20", "date": "2026-12-17", "started": 1000}
+    earlier = [{"drill": "dm", "for": "2026-12-20", "started": 10, "evidence": {"rules": {"maps": [
+        {"min": 10.4, "kept": True}, {"min": 10.5, "kept": False}, {"min": 3.0, "kept": True}]}}},
+        {"drill": "dm", "date": "2026-12-20", "started": 20, "evidence": {"rules": {}}},
+        {"drill": "dm", "date": "2026-12-20", "started": 30},
+        {"drill": "dm", "for": "2026-12-13", "started": 40, "evidence": {"rules": {"maps": [{"min": 10, "kept": True}]}}},
+        {"drill": "strafe", "date": "2026-12-20", "started": 50},
+        {"drill": "dm", "for": "2026-12-20", "started": 2000, "evidence": {"rules": {"maps": [{"min": 10, "kept": True}]}}}]
+    history.HISTORY.write_text("".join(json.dumps(h) + "\n" for h in earlier))
+    maps = [{"min": 9.0, "kept": True}, {"min": 8.9, "kept": True}]
+    assert dmmaps.weekly(sunday, maps) == {"of": 9, "played": 3, "kept": 2}
+    assert dmmaps.line({"weekly": {"of": 9, "played": 4, "kept": 0}}) == "; weekly: 4 of 9 maps played, 0 kept"
+    assert dmmaps.weekly(A | {"date": "2026-12-20", "started": 1500}, []) == {"of": 9, "played": 2, "kept": 1}
+    assert dmmaps.weekly(A | {"date": "2026-12-19"}, maps) is None  # Saturday: no block
+    assert dmmaps.weekly(A, maps) is None
+    r = judge(TWO, [(0, 305), (320, 600)], [], tmp_path, monkeypatch, a=sunday)
+    assert r["weekly"] == {"of": 9, "played": 2, "kept": 1}
+    assert dmdrill.report(r).endswith("; weekly: 2 of 9 maps played, 1 kept")
+
+
+def test_no_weekly_without_its_plan(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    sunday = A | {"date": "2026-12-20"}
+    _drills(tmp_path, monkeypatch, None)
+    assert dmmaps.weekly(sunday, []) is None
+    monkeypatch.setattr(dmmaps, "DRILLS", tmp_path / "none.json")
+    assert dmmaps.weekly(sunday, []) is None
+    assert dmmaps._weekly_dm() is None
+
+
+def test_the_real_plan_has_the_sunday_block() -> None:
+    assert dmmaps._weekly_dm() == (6, 90)

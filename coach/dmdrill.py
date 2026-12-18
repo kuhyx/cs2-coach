@@ -37,6 +37,7 @@ holds the score under the gate (coach.dmcounter; review 1797520982). A first sho
 FAST_RELEASE_MS of letting go of the key, no counter-tap, is a moving one: the rifle still slides
 (review 1797522104). The report line has his median stop to shot, all, counter and release,
 and his moving first shots on W/S and on A/D apart (review 1797522606).
+Each DM map is also judged on its own, rules["maps"], and the weekly block's maps (coach.dmmaps).
 
     python -m coach.dmdrill          # write data/dm/dm.json
 
@@ -50,7 +51,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from coach import dmbursts, dmcounter, dmgun, dmoffgun, dmopen, dmspots, history, paths, setups
+from coach import dmbursts, dmcounter, dmgun, dmmaps, dmoffgun, dmopen, dmspots, history, paths, setups
 from coach.dmhint import hint, recent  # noqa: F401  (hint: practice.live)
 from coach.dmopen import gun_kills  # noqa: F401  (tests, test_dm_retries)
 from coach.dmrule import HARD_AFTER, MOVING_CHECK, counter_hard, moving, pick, rule  # noqa: F401
@@ -165,6 +166,21 @@ def _check(what: str, value: float | None, limit: float, higher: bool) -> dict:
     return {"what": what, "value": value, "limit": limit, "higher": higher, "ok": ok}
 
 
+def _checks(rule: str, mine: set[str], by: dict, first: dict, bc: dict) -> tuple[list[dict], int, int]:
+    """The rule's checks (but offline games), the kills and the counted ones: of a session or a map."""
+    kills = sum(k for k, *_ in by.values())
+    own = [by[g] for g in by if g in mine]  # under "tap" a kill counts only opened still or counter (dmopen)
+    n_counted = sum(h for _, h, _ in own) if rule == "hs" else dmopen.counted(own)
+    checks = [_check("your guns (% of kills)", _pct(sum(k for k, *_ in own), kills), GUNS_MIN, True),
+              _check("bursts past 5 bullets (%)", _pct(bc["long_bursts"], bc["bursts"]), SPRAY_MAX, False) | dmbursts.check(bc)]
+    if rule == "tap":
+        checks.append(moving(_check(MOVING_CHECK, first.get("moving_pct"), MOVING_MAX, False), first.get("first_shots", 0)))
+        checks.append(dmcounter.check(first.get("counter_of_moving_stops_pct")))
+    else:
+        checks.append(_check("headshot kills (%)", _pct(sum(c[1] for c in by.values()), kills), HS_MIN, True))
+    return checks, kills, n_counted
+
+
 def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[float, str, str]],
           wins: list[tuple[float, float]], on_map_s: float, folder: Path | None = None,
           logs_dir: Path | None = None) -> dict:
@@ -174,20 +190,13 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     shots: list[tuple[float, str]] = []
     first = analyze_log_window(logs, wins, shots, FAST_RELEASE_MS) or {}
     by = gun_kills(a, samples, shots, clicks)
-    kills = sum(k for k, *_ in by.values())
     gun, mine = dmgun.pick(by, d["guns"])  # one rifle a session, his first rifle kill's (coach.dmgun)
-    own = [by[g] for g in by if g in mine]  # under "tap" a kill counts only opened still or counter (dmopen)
-    n_counted = sum(h for _, h, _ in own) if d["rule"] == "hs" else dmopen.counted(own)
+    own = [by[g] for g in by if g in mine]
     bc = dmbursts.count(clicks, samples, wins)  # presses, bursts, bullets... (coach.dmbursts)
-    checks = [_check("your guns (% of kills)", _pct(sum(k for k, *_ in own), kills), GUNS_MIN, True),
-              _check("bursts past 5 bullets (%)", _pct(bc["long_bursts"], bc["bursts"]), SPRAY_MAX, False) | dmbursts.check(bc)]
-    if d["rule"] == "tap":
-        checks.append(moving(_check(MOVING_CHECK, first.get("moving_pct"), MOVING_MAX, False), first.get("first_shots", 0)))
-        checks.append(dmcounter.check(first.get("counter_of_moving_stops_pct")))
-    else:
-        checks.append(_check("headshot kills (%)", _pct(sum(c[1] for c in by.values()), kills), HS_MIN, True))
+    checks, kills, n_counted = _checks(d["rule"], mine, by, first, bc)
     judged = [c["ok"] for c in checks if c["ok"] is not None]
     local = local_games(wins, logs_dir)
+    maps = dmmaps.score(a, samples, shots, clicks, wins, lambda b, f, c: _checks(d["rule"], mine, b, f, c), bool(local))
     checks.append(_check("offline games (bots, not Valve's DM)", local, 0, False))
     rules = {"rule": d["rule"], "guns": d["guns"], "gun": gun, "kills": kills, "counted": n_counted,
              "by_gun": {g: c[0] for g, c in by.items()}, "first_shots": first.get("first_shots", 0),
@@ -209,6 +218,9 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
         rules["moving_n"] = sum(c == "moving" for _, c in shots)
         if last := recent(shots):
             rules["recent"] = last
+    rules["maps"] = maps  # each DM map on its own, and the weekly block's maps (coach.dmmaps)
+    if (week := dmmaps.weekly(a, maps)) is not None:
+        rules["weekly"] = week
     if hand := dmoffgun.in_hand(a, samples):  # the gun in his hands now: the spawn warning (coach.dmoffgun)
         rules["in_hand"] = hand
     return {"score": score, "ask_score": False, "rules": rules,
@@ -232,7 +244,7 @@ def report(rules: dict) -> str:
         out += f"; raw {raw}/10min"
     if lost := rules.get("lost"):  # which rule took the kills away
         out += f"; lost {sum(lost.values())} to: " + ", ".join(f"{g.removeprefix('weapon_')} {k}" for g, k in lost.items())
-    return out + dmcounter.line(rules)
+    return out + dmcounter.line(rules) + dmmaps.line(rules)
 
 
 def main() -> None:
