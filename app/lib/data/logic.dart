@@ -196,31 +196,20 @@ class TodayItem {
 /// least this many minutes left.
 const minLeft = 5;
 
-/// Exactly one drill a day (kuhy, 2026-12-17: "too much context switching").
-/// A drill with its own weekday ([Drill.weeklyDay]: Rule DM every Sunday, 90′,
-/// "EVERY WEEK ALWAYS ... not swapped") has that day at its own minutes; on
-/// the other days the drills whose gate is still open take turns (all passed:
-/// every drill, as maintenance), never an off or warm-up one. As many of them
-/// as rotation days a week (or a multiple): each lap moves on a day, so no
-/// drill keeps one weekday's length. The day's
-/// minutes are [Plan.dayMinutes] for its weekday. It is done once a session of
-/// any drill but a warm-up was for that plan day (played ahead, or on the day):
-/// one drill is the day's work, so a day played on the old lists stays done.
-/// And the lock wants nothing more for it ([owed], from the coach's "lock"):
-/// 5 minutes played ahead for Saturday aren't Saturday done while the lock
-/// still asks its 130 (kuhy, 2026-12-17). [played] (day -> drill -> minutes
-/// sessions paid for it) comes off its minutes, at least [minLeft] left
-/// (kuhy: Rule DM 90′ ahead, 44 played: 46′). [TodayItem.drilled]: its drill
-/// is logged for that day, so it is not offered again even while the lock
-/// still wants minutes (kuhy, 2026-12-18: Rule DM 88′ played for Sunday, still
-/// offered at 46′: "I see rule deathmatch as already done ... 90/90′ done").
-List<TodayItem> todayPlan(
+/// Exactly one drill a day (kuhy, 2026-12-17: "too much context switching"):
+/// [day]'s drill, its minutes and every live drill's gate (coach/today.py
+/// pick). A drill with its own weekday ([Drill.weeklyDay]: Rule DM every
+/// Sunday, 90′, "EVERY WEEK ALWAYS ... not swapped") has that day at its own
+/// minutes; on the other days the drills whose gate is still open take turns
+/// (all passed: every drill, as maintenance), never an off or warm-up one. As
+/// many of them as rotation days a week (or a multiple): each lap moves on a
+/// day, so no drill keeps one weekday's length. The day's minutes are
+/// [Plan.dayMinutes] for its weekday.
+(Drill, int, Map<String, bool>)? pickDrill(
   Plan plan,
   List<Session> sessions,
-  String today, {
-  Map<String, int> owed = const {},
-  Map<String, Map<String, int>> played = const {},
-}) {
+  String day,
+) {
   final live = [
     for (final d in plan.drills)
       if (!d.off && !d.warmup) d,
@@ -238,23 +227,58 @@ List<TodayItem> todayPlan(
       if (!passed[d.id]!) d,
   ];
   final turns = open.isEmpty ? pool : open;
-  final Drill d;
-  final int minutes;
-  if (fixed[weekday0(today)] case final w?) {
-    (d, minutes) = (w, w.weeklyMinutes);
-  } else if (turns.isNotEmpty) {
-    final n = turns.length;
-    final r = rotationIndex(plan.startDate, today, fixed.keys.toSet());
-    final lap = n % (7 - fixed.length) == 0 ? r ~/ n : 0;
-    d = turns[(r + lap) % n];
-    minutes = plan.minutesOn(today) ?? d.minutes;
-  } else {
-    return [];
+  if (fixed[weekday0(day)] case final w?) return (w, w.weeklyMinutes, passed);
+  if (turns.isEmpty) return null;
+  final n = turns.length;
+  final r = rotationIndex(plan.startDate, day, fixed.keys.toSet());
+  final lap = n % (7 - fixed.length) == 0 ? r ~/ n : 0;
+  final d = turns[(r + lap) % n];
+  return (d, plan.minutesOn(day) ?? d.minutes, passed);
+}
+
+/// The 7 days of the plan week [day] falls in (coach/today.py week_days).
+List<String> weekDays(Plan plan, String day) {
+  final start = dayNumber(plan.startDate);
+  final first = start + ((dayNumber(day) - start) / 7).floor() * 7;
+  return [for (var k = 0; k < 7; k++) isoFromDay(first + k)];
+}
+
+/// [day]'s one drill ([pickDrill]). Only that drill's own minutes count for
+/// it (kuhy, 2026-12-18: "if I did drill A minutes for given week (no matter
+/// on what day) I should only be granted drill A minutes"; Saturday's Peek
+/// your lost duels read done from a Rule DM session). [played] (day -> drill
+/// -> minutes): the drill's minutes in the plan week, whatever day they were
+/// for, fill its days of that week in order; this day's share comes off its
+/// minutes, at least [minLeft] left (kuhy: Rule DM 90′, 44 played: 46′).
+/// Drilled: a session of this drill is for [day] (played ahead, or on the
+/// day), or its minutes are all played: not offered again ("I see rule
+/// deathmatch as already done ... 90/90′ done"). Done: drilled, and the lock
+/// wants nothing more for it ([owed], from the coach's "lock"): 5 minutes
+/// played ahead for Saturday aren't Saturday done while the lock still asks
+/// its 130 (kuhy, 2026-12-17).
+List<TodayItem> todayPlan(
+  Plan plan,
+  List<Session> sessions,
+  String today, {
+  Map<String, int> owed = const {},
+  Map<String, Map<String, int>> played = const {},
+}) {
+  final got = pickDrill(plan, sessions, today);
+  if (got == null) return [];
+  final (d, minutes, passed) = got;
+  final week = weekDays(plan, today);
+  var pool = week.fold(0, (n, x) => n + (played[x]?[d.id] ?? 0));
+  for (final x in week.takeWhile((x) => x != today)) {
+    // its earlier days this week take theirs first
+    if (pickDrill(plan, sessions, x) case (final e, final m, _)
+        when e.id == d.id) {
+      pool -= math.min(pool, m);
+    }
   }
-  final paid = played[today]?[d.id] ?? 0;
-  final drilled = sessions.any(
-    (s) => s.planDay == today && plan.drill(s.drill)?.warmup == false,
-  );
+  final paid = math.min(pool, minutes);
+  final drilled =
+      paid >= minutes ||
+      sessions.any((s) => s.planDay == today && s.drill == d.id);
   return [
     TodayItem(
       d,

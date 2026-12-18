@@ -78,8 +78,9 @@ void main() {
     );
     final today = todayPlan(p, s, '2026-12-16').single;
     expect([today.focus, today.maintenance, today.minutes], [true, false, 10]);
-    // one drill is the day's work: strafe and dm, played on the 16th, do it
-    expect(today.done, isTrue);
+    // only the day's own drill does it (kuhy 2026-12-18: Saturday's Peek
+    // your lost duels read done from a Rule DM session): not strafe or dm
+    expect(today.done, isFalse);
     expect(todayPlan(p, s, '2026-12-17').single.done, isFalse);
     final warmPlan = Plan.fromJson({
       'start_date': '2026-12-15',
@@ -222,7 +223,7 @@ void main() {
         '2026-12-20',
         played: {
           '2026-12-20': {'dm': paid, 'a': 30},
-          '2026-12-19': {'dm': 50},
+          '2026-12-22': {'dm': 50},
         },
       ).single;
       expect((it.minutes, it.played), (left, paid));
@@ -279,7 +280,7 @@ void main() {
     ).single;
     expect(
       (sun.drilled, sun.done, sun.owed, sun.played, sun.full),
-      (true, false, 130, 88, 10),
+      (true, false, 130, 10, 10),
     );
     expect(
       todayPlan(daily, s, '2026-12-17', owed: owed).single.drilled,

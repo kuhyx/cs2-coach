@@ -68,26 +68,14 @@ def rotation_index(start: date, day: date, fixed: set[int]) -> int:
     return days // 7 * (7 - len(fixed)) + rest
 
 
-def items(plan: dict, sessions: list[dict], day: date, owed: dict[str, int] | None = None,
-          played: dict[str, dict[str, int]] | None = None) -> list[dict]:
-    """Exactly one drill: a drill with its own weekday ("weekly", kuhy 2026-12-17: Rule DM "EVERY
-    WEEK ALWAYS, constantly in rotation not swapped/changed") has that day, at its own minutes,
-    gate passed or not; on the other days the drills whose gate is still open take turns.
+def pick(plan: dict, sessions: list[dict], day: date) -> tuple[dict, int, dict[str, bool]] | None:
+    """`day`'s one drill, its minutes and every live drill's gate (passed or not); None: no drill.
 
-    Never "off" (kept for history) or "warmup" (a 5-minute lead-in, not a day's drill).
-    All gates passed: every drill takes turns, as maintenance. `done`: a verified session of
-    a drill (not a warm-up) is logged for `day` (its "for" day, else the day it was played):
-    one drill is the day's work, so a day played on the old lists, or before a gate moved
-    the turns, stays done. And the lock wants nothing more for it (`owed`, day -> minutes,
-    from coach.lockdays): a short session played ahead for Saturday is not Saturday done
-    while the lock still asks its 130 minutes. A day `owed` doesn't list counts as paid.
-    `played` (coach.history.played: day -> drill -> minutes): sessions already paid for the
-    day's drill come off its minutes, at least MIN_LEFT left (kuhy: 90' Rule DM, 44 played: 46').
-    `drilled`: the drill is logged for the day (kuhy, 2026-12-18: Rule DM 88' played for Sunday,
-    still offered at 46'; "I see rule deathmatch as already done ... 90/90' done"): no session
-    for it again, even while the lock still wants minutes (any drill pays those). `full`: the
-    day's minutes before any played.
-    """
+    A drill with its own weekday ("weekly", kuhy 2026-12-17: Rule DM "EVERY WEEK ALWAYS,
+    constantly in rotation not swapped/changed") has that day, at its own minutes, gate passed
+    or not; on the other days the drills whose gate is still open take turns. Never "off" (kept
+    for history) or "warmup" (a 5-minute lead-in, not a day's drill). All gates passed: every
+    drill takes turns, as maintenance."""
     live = [d for d in plan["drills"] if not d.get("off") and not d.get("warmup")]
     fixed = {w[0]: (d, w[1]) for d in live if (w := weekly(d))}
     pool = [d for d in live if not weekly(d)]
@@ -96,21 +84,53 @@ def items(plan: dict, sessions: list[dict], day: date, owed: dict[str, int] | No
     turns = [d for d in pool if not passed[d["id"]]] or pool
     if day.weekday() in fixed:
         d, minutes = fixed[day.weekday()]
-    elif turns:
-        n, r = len(turns), rotation_index(date.fromisoformat(plan["start_date"]), day, set(fixed))
-        # n a multiple of the rotation days a week: each drill would keep its weekday (and its
-        # length) forever, so each lap moves on one
-        lap = r // n if n % (7 - len(fixed)) == 0 else 0
-        d = turns[(r + lap) % n]
-        minutes = day_minutes(plan, day) or d["minutes"]
-    else:
+        return d, minutes, passed
+    if not turns:
+        return None
+    n, r = len(turns), rotation_index(date.fromisoformat(plan["start_date"]), day, set(fixed))
+    # n a multiple of the rotation days a week: each drill would keep its weekday (and its
+    # length) forever, so each lap moves on one
+    lap = r // n if n % (7 - len(fixed)) == 0 else 0
+    d = turns[(r + lap) % n]
+    return d, day_minutes(plan, day) or d["minutes"], passed
+
+
+def week_days(plan: dict, day: date) -> list[date]:
+    """The 7 days of the plan week `day` falls in (weeks run from "start_date")."""
+    start = date.fromisoformat(plan["start_date"])
+    first = start + timedelta(days=(day - start).days // 7 * 7)
+    return [first + timedelta(days=k) for k in range(7)]
+
+
+def items(plan: dict, sessions: list[dict], day: date, owed: dict[str, int] | None = None,
+          played: dict[str, dict[str, int]] | None = None) -> list[dict]:
+    """Exactly one drill (pick). Only that drill's own minutes count for it (kuhy, 2026-12-18:
+    "if I did drill A minutes for given week (no matter on what day) I should only be granted
+    drill A minutes"; Saturday's Peek your lost duels read done from a Rule DM session).
+
+    `played` (coach.history.played: plan day -> drill -> active minutes): the drill's minutes in
+    the plan week, whatever day they were played for, fill its days of that week in order;
+    `played` is this day's share, off its minutes, at least MIN_LEFT left (kuhy: 90' Rule DM, 44
+    played: 46'). `full`: the day's minutes. `drilled`: a verified session of this drill is
+    logged for `day` (its "for" day, else the day it was played), or its minutes are all
+    played: not offered again (kuhy: "I see rule deathmatch as already done ... 90/90' done").
+    `done`: drilled, and the lock wants nothing more for the day (`owed`, day -> minutes, from
+    coach.lockdays; a day `owed` doesn't list counts as paid): 5 minutes played ahead for
+    Saturday are not Saturday done while the lock still asks its 130.
+    """
+    got = pick(plan, sessions, day)
+    if not got:
         return []
-    days_work = {x["id"] for x in plan["drills"] if not x.get("warmup")}  # any drill but a warm-up
-    iso = day.isoformat()
+    d, minutes, passed = got
+    iso, week = day.isoformat(), week_days(plan, day)
+    pool = sum((played or {}).get(x.isoformat(), {}).get(d["id"], 0) for x in week)
+    for x in week[:week.index(day)]:  # its earlier days this week take theirs first
+        if (p := pick(plan, sessions, x)) and p[0]["id"] == d["id"]:
+            pool -= min(pool, p[1])
+    paid = min(pool, minutes)
+    drilled = paid >= minutes or any(s.get("drill") == d["id"] and (s.get("for") or s.get("date")) == iso
+                                     and s.get("verified") for s in sessions)
     left = (owed or {}).get(iso, 0)
-    paid = (played or {}).get(iso, {}).get(d["id"], 0)
-    drilled = any(s.get("drill") in days_work and (s.get("for") or s.get("date")) == iso and s.get("verified")
-                  for s in sessions)
     return [{
         "drill": d["id"], "name": d["name"], "icon": d.get("icon", ""),
         "minutes": max(MIN_LEFT, minutes - paid) if paid else minutes, "played": paid, "full": minutes,

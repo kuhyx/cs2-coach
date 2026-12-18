@@ -72,12 +72,15 @@ class TodayTest(unittest.TestCase):
         self.assertTrue(items(PLAN, s, date(2026, 12, 15))[0]["done"])
         self.assertFalse(items(PLAN, s, date(2026, 12, 16))[0]["done"])
 
-    def test_any_drill_played_for_the_day_does_it_but_a_warmup(self) -> None:
+    def test_only_the_days_own_drill_does_it(self) -> None:
+        # kuhy 2026-12-18: Saturday's Peek your lost duels read done from a Rule DM session for it
         plan = PLAN | {"drills": [drill("w", warmup=True), *PLAN["drills"]]}
         s = [{"drill": "r1", "date": "2026-12-15", "for": "2026-12-16", "value": 1, "verified": True},
              {"drill": "w", "date": "2026-12-17", "value": 1, "verified": True}]
         self.assertEqual([(i["drill"], i["done"]) for d in (16, 17) for i in items(plan, s, date(2026, 12, d))],
-                         [("b", True), ("r1", False)])
+                         [("b", False), ("r1", False)])
+        s.append({"drill": "b", "date": "2026-12-15", "for": "2026-12-16", "value": 1, "verified": True})
+        self.assertTrue(items(plan, s, date(2026, 12, 16))[0]["done"])
 
     def test_an_off_drill_is_never_planned(self) -> None:
         plan = PLAN | {"drills": [*PLAN["drills"], drill("x", daily=False, off="retired")]}
@@ -101,9 +104,20 @@ class TodayTest(unittest.TestCase):
         plan = PLAN | {"drills": [*PLAN["drills"], drill("dm", weekly={"weekday": 6, "minutes": 90})]}
         sun = date(2026, 12, 20)
         for paid, left in ((0, 90), (44, 46), (88, 5)):
-            it, = items(plan, [], sun, played={"2026-12-20": {"dm": paid, "a": 30}, "2026-12-19": {"dm": 50}})
-            self.assertEqual((it["minutes"], it["played"]), (left, paid))
+            it, = items(plan, [], sun, played={"2026-12-20": {"dm": paid, "a": 30}, "2026-12-22": {"dm": 50}})
+            self.assertEqual((it["minutes"], it["played"], it["drilled"]), (left, paid, False))
         self.assertEqual(items(plan, [], sun)[0]["played"], 0)
+
+    def test_a_drills_minutes_count_for_it_any_day_of_the_week(self) -> None:
+        # kuhy 2026-12-18: "if I did drill A minutes for given week (no matter on what day) I
+        # should only be granted drill A minutes": a's days this week (15 and 19, 10' each) fill
+        # in order; b's minutes and next week's never count for a
+        week = {"2026-12-17": {"a": 7, "b": 50}, "2026-12-21": {"a": 6}, "2026-12-22": {"a": 99}}
+        mon, fri = (items(PLAN, [], date(2026, 12, d), played=week)[0] for d in (15, 19))
+        self.assertEqual([(i["drill"], i["played"], i["minutes"], i["drilled"]) for i in (mon, fri)],
+                         [("a", 10, 5, True), ("a", 3, 7, False)])
+        tue, = items(PLAN, [], date(2026, 12, 16), played=week)   # b's own 50, at most its 15
+        self.assertEqual((tue["drill"], tue["played"], tue["drilled"]), ("b", 15, True))
 
     def test_a_drilled_day_is_drilled_while_the_lock_still_wants_minutes(self) -> None:
         # kuhy 2026-12-18: Rule DM 88' played for Sunday (logged), still offered at 46': "90/90' done"

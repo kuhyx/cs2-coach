@@ -15,7 +15,7 @@ void main() {
     expect(find.text('Drill dm'), findsNothing);
     expect(find.textContaining('Focus: gate nades'), findsOneWidget);
     expect(find.text("Today's drill"), findsOneWidget);
-    expect(find.text('1/1 · 10′'), findsOneWidget);
+    expect(find.text('0/1 · 10′'), findsOneWidget);
     expect(find.text('Drill week'), findsOneWidget);
     expect(find.textContaining('Month 1: Base'), findsOneWidget);
     expect(find.textContaining('9100 · plan today'), findsOneWidget);
@@ -123,7 +123,8 @@ void main() {
     expect(find.textContaining('3′ already played'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('ahead')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('(4′ played)'), findsOneWidget);
+    // peeks' own minutes this week, the 16th's 3 too, go to its day
+    expect(find.textContaining('(7′ played)'), findsOneWidget);
   });
 
   testWidgets('a day drilled ahead shows done, the lock still owed', (
@@ -138,7 +139,7 @@ void main() {
         {'day': '2026-12-17', 'owed': 130},
       ]
       ..['played'] = {
-        '2026-12-17': {'peeks': 88},
+        '2026-12-17': {'peeks': 8},
       };
     (json['sessions'] as List).add({
       'drill': 'peeks',
@@ -152,7 +153,7 @@ void main() {
     await pumpScreen(tester, coach, TodayScreen.new);
     await tester.tap(find.byKey(const ValueKey('ahead')));
     await tester.pumpAndSettle();
-    expect(find.text('Drill peeks 10/10′ done'), findsOneWidget);
+    expect(find.text('Drill peeks 8/10′ done'), findsOneWidget);
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('ahead-2026-12-17-peeks')),

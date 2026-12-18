@@ -93,7 +93,7 @@ class AheadButton extends StatelessWidget {
           child: Chip(
             key: ValueKey('ahead-$day-${it.drill.id}'),
             avatar: const Icon(Icons.check_circle),
-            label: Text('${it.drill.name} ${it.full}/${it.full}′ done'),
+            label: Text('${it.drill.name} ${it.played}/${it.full}′ done'),
           ),
         )
       : ActionChip(
