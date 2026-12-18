@@ -2,11 +2,10 @@
 
 A bot plays me (PeekReplay session "test": true) on TEST_MAP, sturdy (STURDY: PeekReplay.Hp.cs). The
 session is short: lap 1 needs one head-first win a spot, the later laps TEST_LAP_WINS in a row, and the
-plugin's clock (PLUGIN_MINUTES) runs out well before the coach's (MINUTES), so the plugin ends it on
-"timeup" before the coach logs it (the coach logs on its own active minutes: coach.practice). Those
-are the clock minutes with input (practice.evidence), so 6 of them can be in 4 min 1 s: a session
-started at :45 s had the coach log it 4.25 min in, before the plugin's timeup (its 42 s boot, 4 min
-and the rep in flight). The coach's MINUTES leaves that 2 min and the boot and a rep over PLUGIN_MINUTES.
+plugin's clock (PLUGIN_MINUTES, in game time) ends it on "timeup". The game runs TIMESCALE times faster
+(host_timescale; kuhy 2026-12-18: "the entire thing should not take longer than 1 minute"), so those
+minutes take PLUGIN_MINUTES / TIMESCALE on the wall. The coach's MINUTES are one active minute: in the
+e2e sandbox it logs only once the plugin wrote its end row (tools/peekserver/e2e.py), not on its minutes.
 """
 from __future__ import annotations
 
@@ -22,8 +21,9 @@ STURDY = (300, 100)            # the bot playing me starts at this HP and armor 
 FAIR_RANGE = 800.0             # the bot playing me and his killer find each other within this (units)
 SPRAY_FAR_U, SPRAY_FAR, SPRAY_NEAR = 900.0, 5, 8  # PeekReplay.Spray.cs: no-hit bullets that end a rep, past / within
 TEST_LAP_WINS = 2              # head-first wins in a row after lap 1 (the real drill: LAP_WINS)
-PLUGIN_MINUTES = 4.0           # the plugin's clock: lap 1 (longer since a no-hit spray is a miss), then a bit of lap 2
-MINUTES = 7.5                  # the coach's: past the plugin's timeup (the minute count, the boot, a rep in flight)
+PLUGIN_MINUTES = 4.0           # the plugin's clock (game time): lap 1 (longer since a no-hit spray is a miss), then a bit of lap 2
+TIMESCALE = 6.0                # the game this many times faster: 4 game minutes in 40 s
+MINUTES = 1.0                  # the coach's: the e2e logs on the plugin's end row (e2e.py sandbox)
 
 
 def gap(spot: dict) -> float:

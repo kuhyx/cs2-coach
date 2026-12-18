@@ -58,11 +58,11 @@ class PickTest(unittest.TestCase):
             staged = json.loads((Path(tmp) / "peeks" / f"replay_{peektest.TEST_MAP}.json").read_text())
         self.assertEqual([s["me"]["weapon"] for s in staged], ["weapon_ak47"])
 
-    def test_the_plugin_ends_it_before_the_coach_logs_it(self) -> None:
+    def test_the_plugin_ends_it_on_its_clock_in_game_time_fast(self) -> None:
         st = serverdrills.DRILLS["peeks"].selftest
-        self.assertEqual((st.end, st.minutes), ("timeup", peektest.MINUTES))
-        # the coach may log after MINUTES - 2 (clock minutes with input); then the boot and a rep in flight
-        self.assertGreaterEqual(peektest.MINUTES - 2 - peektest.PLUGIN_MINUTES, 1.25)
+        self.assertEqual((st.end, st.minutes, st.timescale), ("timeup", peektest.MINUTES, peektest.TIMESCALE))
+        # the plugin's minutes on the wall: well under the e2e's minute (kuhy: "not longer than 1 minute")
+        self.assertLessEqual(peektest.PLUGIN_MINUTES * 60 / peektest.TIMESCALE, 40)
 
 
 class ChecksTest(unittest.TestCase):

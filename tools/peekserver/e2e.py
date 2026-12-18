@@ -71,6 +71,7 @@ GUARD_UNIT, DEMO_MIN_B = _C.GUARD_UNIT, _C.DEMO_MIN_B
 DRILL = "peeks"
 TICK_S = 0.5
 RELOAD_TICK_S = 0.25  # until the hot reload (a rep's marks are up 2.5 s)
+SLACK_S = 120  # the run's timeout past the coach's minutes: the boot, and a plugin clock past them (peeks)
 BUILD = ["nice", "-n", "19", "ionice", "-c", "3"]  # the plugin build yields to his running CS2
 
 
@@ -100,10 +101,12 @@ def sandbox(stack: ExitStack, tmp: Path, opts: dict, minutes: float, drill: str 
         shutil.copy(gui_data.DATA, tmp / "tracker.json")
     (tmp / "hmac.key").write_bytes(b"e2e-test-key")
     write = functools.partial(serverdrills.write_session, test=True, **opts)
+    done = P._complete  # logs only once the plugin ended it (its end row): not on the coach's few test minutes
     for target, name, value in [
         (P, "DATA", tmp), (P, "ACTIVE", tmp / "active.json"), (P, "SAMPLES", tmp / "active_samples.jsonl"),
         (gui_data, "DATA", tmp / "tracker.json"), (ledger, "LEDGER", tmp / "ledger.json"),
         (ledger, "KEY_FILE", tmp / "hmac.key"), (peekserver, "MARK", tmp / "peekserver.json"),
+        (P, "_complete", lambda a, ev: (ev.get("log") or {}).get("ended") is not None and done(a, ev)),
         (P, "_launch", lambda t: "e2e"), (P, "_advance", lambda after: None),
         (P, "_input_logs", lambda since: [tmp / "inputs.csv.gz"]), (P, "input_events", clicks),
         (cs2ctl, "set_session_cfg", lambda name: None), (cs2ctl, "cs2_running", lambda: True),
@@ -249,7 +252,7 @@ def run(args: argparse.Namespace) -> list[tuple[str, bool]]:
             ended = stopped = False
             since = time.time() - 1
             try:
-                a = play(args.drill, minutes * 60 + 60)
+                a = play(args.drill, minutes * 60 + SLACK_S)
                 ended, stopped = not P.ACTIVE.exists(), not peekserver.running()
             finally:
                 if P.ACTIVE.exists():

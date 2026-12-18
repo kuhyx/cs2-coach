@@ -13,20 +13,55 @@ REPO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
 cd "$REPO"
 COVERAGE_FILE="$(mktemp -t cs2coach-cov.XXXXXX)"
 export COVERAGE_FILE
-trap 'rm -f "$COVERAGE_FILE"' EXIT
+LOGS="$(mktemp -d -t cs2coach-suites.XXXXXX)"
+trap 'rm -rf "$COVERAGE_FILE" "$LOGS"' EXIT
 
-echo "== coach: tests + coverage"
-uv run --frozen --group dev coverage run -m pytest -q -p no:cacheprovider tests
-uv run --frozen --group dev coverage report
+# Only the suites the change touches, all at once (kuhy, 2026-12-18: "the entire thing should not take
+# longer than 1 minute"; the app's flutter suite alone took a minute on a plugin change). The change: the
+# index against HEAD, and the commits not on the upstream yet (a push). Shared files, no upstream or
+# COVERAGE_ALL=1: every suite.
+changed="$( { git diff --cached --name-only HEAD 2>/dev/null; git diff --name-only HEAD 2>/dev/null;
+              git diff --name-only '@{upstream}...HEAD' 2>/dev/null || echo ALL; } | sort -u)"
+all=0
+[[ -z "$changed" ]] && all=1  # nothing changed (a run by hand): every suite
+[[ "${COVERAGE_ALL:-0}" == 1 ]] && all=1
+grep -qxE 'ALL|pyproject\.toml|uv\.lock|tools/coverage\.sh|tools/app_coverage\.sh|\.githooks/.*' <<<"$changed" && all=1
+touches() { [[ $all == 1 ]] || grep -qE "$1" <<<"$changed"; }
 
-echo "== guard: tests + coverage"
-(cd guard && python3 scripts/test.py)
+suites=()
+touches '^(coach|tests|tools|shield|plugins|drills|cfg|scripts|data)/|^[^/]+\.py$' && suites+=(coach)
+touches '^guard/' && suites+=(guard)
+touches '^tools/matchfetch/' && suites+=(matchfetch)
+touches '^(app|drills)/' && suites+=(app)
 
-echo "== matchfetch Steam helper: tests + coverage"
-pnpm -C tools/matchfetch test
+run_suite() {
+    case "$1" in
+        coach) uv run --frozen --group dev coverage run -m pytest -q -p no:cacheprovider tests \
+                   && uv run --frozen --group dev coverage report ;;
+        guard) (cd guard && python3 scripts/test.py) ;;
+        matchfetch) pnpm -C tools/matchfetch test ;;
+        app) tools/app_coverage.sh ;;
+    esac
+}
 
-echo "== app: tests + coverage"
-tools/app_coverage.sh
+echo "== suites: ${suites[*]:-none} (the change touches only these)"
+declare -A pid
+for su in "${suites[@]}"; do
+    run_suite "$su" > "$LOGS/$su.log" 2>&1 &
+    pid[$su]=$!
+done
+fail=0
+for su in "${suites[@]}"; do
+    if wait "${pid[$su]}"; then
+        echo "== $su: passed"
+        tail -n 3 "$LOGS/$su.log"
+    else
+        echo "== $su: FAILED"
+        cat "$LOGS/$su.log"
+        fail=1
+    fi
+done
+[[ $fail == 0 ]] || exit 1
 
 # Passed: the tree under test is the index's when nothing tracked is unstaged.
 if git diff --quiet 2>/dev/null; then

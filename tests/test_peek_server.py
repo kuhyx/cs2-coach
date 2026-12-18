@@ -177,6 +177,24 @@ class LifecycleTest(ServerBase):
             self.assertFalse(peekserver.end_demo(wait=0.05, poll=0.01))  # no answer: stopped anyway
         self.assertFalse(flag.exists())
 
+    def test_end_demo_needs_no_answer_once_the_plugin_ended_the_session(self) -> None:
+        peekserver.MARK.parent.mkdir()
+        peekserver.MARK.write_text(json.dumps({"drill": "peeks"}))
+        d = serverdrills.folder("peeks")
+        d.mkdir(parents=True)
+        self.assertFalse(peekserver.ended("peeks"))  # no session
+        (d / "session.json").write_text(json.dumps({"id": "s1"}))
+        (d / "results.jsonl").write_text(json.dumps({"session": "s1", "result": "won"}) + "\n"
+                                          + json.dumps({"session": "s0", "event": "timeup"}) + "\n")
+        self.assertFalse(peekserver.ended("peeks"))  # another session's end
+        with (d / "results.jsonl").open("a") as f:
+            f.write(json.dumps({"session": "s1", "event": "timeup"}) + "\n")
+        with mock.patch.object(peekserver, "running", return_value=True), \
+                mock.patch.object(peekserver.time, "sleep") as sleep:
+            self.assertTrue(peekserver.end_demo())  # its demo ended with that row: no wait for an answer
+        sleep.assert_not_called()
+        self.assertFalse((d / "stop.json").exists())
+
     def test_args_run_gotv_for_the_demo(self) -> None:
         a = peekserver.args("de_dust2")
         self.assertEqual(a[a.index("+tv_enable") + 1], "1")

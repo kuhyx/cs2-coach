@@ -116,6 +116,16 @@ class SandboxTest(TempTest):
             E2E.sandbox(stack, box, {}, 8)
             self.assertFalse((box / "tracker.json").exists())
 
+    def test_the_coach_logs_only_once_the_plugin_ended_it(self) -> None:
+        done = mock.Mock(return_value=True)
+        with mock.patch.object(P, "_complete", done), ExitStack() as stack:
+            E2E.sandbox(stack, self.tmp, {}, 1)
+            self.assertFalse(P._complete({}, {"log": {"ended": None}}))  # its few test minutes in, the plugin on
+            self.assertFalse(P._complete({}, {}))
+            done.assert_not_called()
+            self.assertTrue(P._complete({}, {"log": {"ended": "timeup"}}))
+            done.assert_called_once_with({}, {"log": {"ended": "timeup"}})
+
 
 class MainTest(TempTest):
     def setUp(self) -> None:
@@ -165,7 +175,7 @@ class MainTest(TempTest):
 
     def test_failed_run_aborts_stops_and_reports(self) -> None:
         def play(drill: str, timeout: float) -> dict:
-            self.assertEqual((drill, timeout), ("peeks", 2 * 60 + 60))
+            self.assertEqual((drill, timeout), ("peeks", 2 * 60 + E2E.SLACK_S))
             P.ACTIVE.write_text("{}")  # the session never ended (P.ACTIVE is the sandbox's here)
             demo.write_bytes(b"demo")
             return {"server": "sid", "date": "2026-12-15", "map": "de_dust2"}
@@ -206,7 +216,7 @@ class MainTest(TempTest):
 
         def play(drill: str, timeout: float) -> dict:
             demo.write_bytes(b"demo")  # GOTV during the run
-            self.assertEqual(timeout, peektest.MINUTES * 60 + 60)  # no --minutes: the drill's own
+            self.assertEqual(timeout, peektest.MINUTES * 60 + E2E.SLACK_S)  # no --minutes: the drill's own
             # on the test server: its own tree, port and unit
             self.assertEqual((serverdrills.TREE, peekserver.PORT, peekserver.UNIT),
                              (testserver.TREE, testserver.PORT, testserver.UNIT))

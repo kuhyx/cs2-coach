@@ -9,7 +9,9 @@
 // Time left: his minutes less the active ones before that minute, less the time since it began
 // (as if he plays on: the clock runs smoothly, and goes back up once an idle minute is not
 // counted). Time up: the coach counts them all. No file for this session, a stale one (the coach
-// gone) or a self-test (no key log): the wall clock from the first rep, as before.
+// gone) or a self-test (no key log): the wall clock from the first rep, as before; a self-test's in game
+// time (Server.CurrentTime: its host_timescale, the e2e under a minute, kuhy 2026-12-18; a loaded test
+// server runs slower than that, so not the wall clock times it).
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -58,5 +60,6 @@ public sealed partial class Drill<TSession>
 
     public double SecondsLeft() => Counted() is { } p
         ? Session!.Minutes * 60 - 60.0 * p.Before - (DrillKit.Now() - 60.0 * p.Minute)
-        : (Session?.Minutes ?? 0) * 60 - (Started is { } t0 ? DrillKit.Now() - t0 : 0);
+        : (Session?.Minutes ?? 0) * 60 - (Started is not { } t0 ? 0
+            : Test && _startedGt is { } g ? CounterStrikeSharp.API.Server.CurrentTime - g : DrillKit.Now() - t0);
 }

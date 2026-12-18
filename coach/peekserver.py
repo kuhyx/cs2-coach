@@ -204,6 +204,12 @@ def stop(force: bool = False) -> None:
     MARK.unlink(missing_ok=True)
 
 
+def ended(drill: str) -> bool:
+    """The plugin wrote its session's end row ("complete", "timeup"), which ended the GOTV demo."""
+    sid = serverdrills._ready(drill, name="session.json").get("id")
+    return bool(sid) and any(r.get("event") in ("complete", "timeup") for r in serverdrills.rows(drill, str(sid)))
+
+
 def end_demo(wait: float = DEMO_STOP_S, poll: float = 0.25) -> bool:
     """Before the server stops: the drill's plugin ends its GOTV demo (it polls for stop.json,
     runs tv_stoprecord and removes the file), else the demo is cut off unfinished."""
@@ -214,6 +220,8 @@ def end_demo(wait: float = DEMO_STOP_S, poll: float = 0.25) -> bool:
         return False
     if not running():
         return False
+    if ended(drill):
+        return True  # it ended the demo with its end row (Drill.Row): after it, it may not answer (19 s)
     flag.write_text("{}")
     end = time.time() + wait
     while flag.exists() and time.time() < end:

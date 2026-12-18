@@ -44,11 +44,15 @@ public sealed partial class Drill<TSession> where TSession : DrillSession
         set
         {
             _started = value;
+            _startedGt = value is null ? null : Server.CurrentTime;
             if (value is { } t && Session is { } s)
-                File.WriteAllText(Path.Combine(Dir, "clock.json"), JsonSerializer.Serialize(new { session = s.Id, started = t }));
+                File.WriteAllText(Path.Combine(Dir, "clock.json"),
+                    JsonSerializer.Serialize(new { session = s.Id, started = t, started_gt = _startedGt }));
         }
     }
     double? _started;
+    /// <summary>Server.CurrentTime then: a self-test's clock counts game time (Played.cs).</summary>
+    double? _startedGt;
 
     /// <summary>The drill's server commands, run after DrillKit.ServerCommands.</summary>
     public string[] DrillCommands { get; init; } = Array.Empty<string>();
@@ -82,17 +86,22 @@ public sealed partial class Drill<TSession> where TSession : DrillSession
     void Reloaded()
     {
         Setup(Server.MapName, false);
-        if (Session is not { } s || Test) return;
+        if (Session is not { } s) return;
         try
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(Dir, "clock.json")));
             if (doc.RootElement.GetProperty("session").GetString() == s.Id)
+            {
                 _started = doc.RootElement.GetProperty("started").GetDouble();
+                if (doc.RootElement.TryGetProperty("started_gt", out var gt) && gt.ValueKind == JsonValueKind.Number)
+                    _startedGt = gt.GetDouble();
+            }
         }
         catch (Exception ex) when (ex is IOException or JsonException or KeyNotFoundException or InvalidOperationException)
         {
             // no clock yet: it starts with the first rep
         }
+        if (Test) return;  // its bot goes on by itself (Setup's StartTest); its clock kept too, as his
         _p.AddTimer(2.5f, () =>
         {
             if (Me() == null) return;  // nobody in: OnConnect starts it
