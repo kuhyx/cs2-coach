@@ -97,6 +97,7 @@ class NadecalTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, \
                 mock.patch.object(CAL.e2e, "main", e2e_main), \
                 mock.patch.object(CAL.e2e, "checks", return_value=[]), \
+                mock.patch.object(CAL.nadeplan, "past_rows", return_value=[]), \
                 mock.patch.object(serverdrills, "rows", return_value=ROWS), redirect_stdout(io.StringIO()) as out:
             f = Path(tmp) / "b"
             CAL.save(BOOK, f)

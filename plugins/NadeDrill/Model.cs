@@ -5,7 +5,7 @@ using DrillCore;
 namespace NadeDrill;
 
 /// <summary>One lineup (written by coach.nadedrill): where he threw from, how he aimed, where it burst.</summary>
-public sealed class Spot
+public sealed partial class Spot
 {
     [JsonPropertyName("nade")] public string Nade { get; set; } = "smokegrenade";   // smokegrenade|molotov|flashbang|hegrenade
     [JsonPropertyName("weapon")] public string Weapon { get; set; } = "weapon_smokegrenade";
@@ -64,9 +64,9 @@ public sealed class Spot
         return new[] { p[0] + len * MathF.Cos(y), p[1] + len * MathF.Sin(y), p[2] };
     }
 
-    /// <summary>Why a throw from the lineup's spot went wrong: his place, angles and jump at the
-    /// release against the lineup's (Nade Arena tells the same); "" when none stands out.</summary>
-    public string Why(float[] at, float pitch, float yaw, float vz)
+    /// <summary>Why a throw from the lineup's spot went wrong: his place, angles, jump and button at the
+    /// release against the lineup's (Nade Arena tells the same; Release.cs); "" when none stands out.</summary>
+    public string Why(float[] at, float pitch, float yaw, float vz, float? jumpMs = null, string? click = null)
     {
         if (Pos is not { Length: 3 } p || Ang is not { Length: 2 } a) return "";
         var out_ = new List<string>();
@@ -80,9 +80,7 @@ public sealed class Spot
         if (MathF.Abs(dp) > 0.5f) aim.Add($"{MathF.Abs(dp):0.0}° {(dp > 0 ? "higher" : "lower")}");
         if (MathF.Abs(dy) > 0.5f) aim.Add($"{MathF.Abs(dy):0.0}° {(dy > 0 ? "right" : "left")}");
         if (aim.Count > 0) out_.Add("aim " + string.Join(", ", aim));
-        var jump = Vel is { Length: 3 } v && v[2] > 100f;
-        if (jump && vz < 50f) out_.Add("jump");
-        if (!jump && vz > 100f) out_.Add("no jump");
+        out_.AddRange(Release.Parts(this, vz, jumpMs, click));
         return string.Join(", ", out_);
     }
 

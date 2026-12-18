@@ -125,7 +125,8 @@ public sealed partial class NadeDrill
         if (_d.Me()?.PlayerPawn.Value is { AbsOrigin: { } o } pawn && Current is { } s)
         {
             DriftAt(pawn);
-            _why = s.Why(new[] { o.X, o.Y, o.Z }, pawn.EyeAngles.X, pawn.EyeAngles.Y, pawn.AbsVelocity.Z);
+            ReleaseAt(s, pawn.AbsVelocity.Z);   // Release.cs
+            _why = s.Why(new[] { o.X, o.Y, o.Z }, pawn.EyeAngles.X, pawn.EyeAngles.Y, _vz, _jumpMs, _clickName);
         }
         _d.Trace($"thrown: {proj.DesignerName} after {_thrownAt - _repStart:0.0}s");
     }

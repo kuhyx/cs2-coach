@@ -9,7 +9,8 @@
 // call: at your side's spawn with only the call ("Smoke: Window"); walk there and throw it.
 // The plugin reads where his own throw bursts (its detonate event, a molotov its fire: NadeDrill.Own.cs)
 // and how far that is from the lineup's burst; a miss says why (off the ring, the aim off by
-// so many degrees, no jump; from the exact angles, how far his mouse moved: Drift.cs). The first throw at a spot counts. Stuck is seen, not asked for:
+// so many degrees, no jump, the release off the jump, the button: Release.cs; from the exact angles,
+// how far his mouse moved: Drift.cs; a target_suspect spot does not count). The first throw at a spot counts. Stuck is seen, not asked for:
 // a miss, or no throw in Session.Stuck (45 s from spawn, 30 s on the spot: a "stuck" row, a
 // missed throw), sends the spot to the marks (Tally.Level: blind -> hints -> fade -> test ->
 // passed; Tally.MissesToSkip misses in a row at one level move it on); stalled with the marks shown, it puts you back on the exact angles.
@@ -140,6 +141,7 @@ public sealed partial class NadeDrill : BasePlugin
                                       TimerFlags.STOP_ON_MAPCHANGE);
         _shown = _view == "learn";
         _why = "";
+        KeysStart();   // Release.cs
         ClearForThrow();
         var start = s.Start(_shown);
         Game.Equip(me, start);
@@ -155,7 +157,7 @@ public sealed partial class NadeDrill : BasePlugin
         _restFor = 0;
         _d.Started ??= DrillKit.Now();
         _phase = Phase.Ready;
-        _d.Flash(_tally.Try > 0 ? "Again" : _shown ? "New lineup: learn it on the exact angles" : "This one counts", 2f);
+        _d.Flash(_tally.Try > 0 ? "Again" : _shown ? "New lineup: learn it on the exact angles" : s.TargetSuspect ? "Target suspect: this one does not count" : "This one counts", 2f);
         AddTimer(0.1f, () => { if (me.IsValid) me.ExecuteClientCommandFromServer($"use {s.Weapon}"); });
         if (_d.Test) AddTimer(TestThrowS, () => TestThrow(s), TimerFlags.STOP_ON_MAPCHANGE);
     }
@@ -174,6 +176,7 @@ public sealed partial class NadeDrill : BasePlugin
             Finish("timeup");
             return;
         }
+        if (_phase is Phase.Ready) Keys(Server.CurrentTime);   // Release.cs
         if (_phase is Phase.Ready && StuckNow()) return;
         if (_phase is Phase.Ready) PillarNear();
         if (_phase != Phase.Flying || Current is not { } s) return;
@@ -211,7 +214,7 @@ public sealed partial class NadeDrill : BasePlugin
         var landed = dist is { } d && d <= s.Radius;
         var first = _tally.Try == 0;
         var (spot, level) = (_tally.Current + 1, _tally.Level);   // before Record moves on: this throw's spot and rung
-        var passed = _tally.Record(first && !_shown, landed, _shown);
+        var passed = _tally.Record(first && !_shown && !s.TargetSuspect, landed, _shown);
         _d.Row(new Dictionary<string, object?>
         {
             ["spot"] = spot, ["label"] = s.Label, ["nade"] = s.Nade, ["first"] = first, ["shown"] = _shown,
@@ -221,7 +224,8 @@ public sealed partial class NadeDrill : BasePlugin
             ["why"] = landed ? null : _why, ["level"] = level, ["passed"] = passed,
             ["release_t"] = _releaseT is { } r ? Math.Round(r, 3) : null,
             ["paused_s"] = PausedS(), ["drift"] = _drift?.Select(c => Math.Round(c, 1)).ToArray(),
-            ["foreign_bursts"] = _foreign, ["leftover_smoke"] = _left,
+            ["foreign_bursts"] = _foreign, ["leftover_smoke"] = _left, ["suspect"] = s.TargetSuspect,
+            ["jump_ms"] = _jumpMs is { } jm ? Math.Round(jm) : null, ["click"] = _clickName, ["vz"] = Math.Round(_vz),
         });
         _d.Trace($"throw end ({how}): {(landed ? "landed" : "missed")}, {dist:0} units off");
         if (land != null)
@@ -277,6 +281,6 @@ public sealed partial class NadeDrill : BasePlugin
         if (_camFrom != null) return "";   // the smoke camera: nothing in its way
         if (_awayFrom != null) return AwayHud(Server.CurrentTime) + " · " + _tally.Footer(_d.SecondsLeft());
         var line = _view == "call" ? $"{s.Callout ?? s.Label}" : _tally.Line(s);
-        return line + "\n" + s.Hint(_view, _phase == Phase.Flying) + " · " + _tally.Footer(_d.SecondsLeft());
+        return line + "\n" + s.Hint(_view, _phase == Phase.Flying) + " · " + _tally.Footer(_d.SecondsLeft()) + s.Suspect;
     }
 }

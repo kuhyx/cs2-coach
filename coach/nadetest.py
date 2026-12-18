@@ -26,6 +26,8 @@ TRIES = 20   # nadedrill.session()'s: a ceiling, the ladder moves a spot on
 THROW_S, BOARD_S, RESTART_S = 1.0, 0.5, 10.0   # the plugin's TestThrowS, TestBoardS, RestartS (NadeDrill.Stuck.cs)
 DRIFT = 2.0   # the plugin's TestDriftDeg (Drift.cs): the bot's view moved down on a throw from the exact angles
 LEARN, NEVER, CLIMB = " (learn)", " (never landed)", " (climb)"   # the staged copies' labels end so
+SUSPECT = " (suspect)"   # the last spot's label, staged target_suspect (coach.nadesuspect)
+JUMP_MS = 60.0   # the plugin's TestJumpMs (Release.cs): a jumpthrow lineup's throw released this long after the jump
 
 
 def test_stage(tmp: Path, n: int) -> dict:
@@ -38,14 +40,19 @@ def test_stage(tmp: Path, n: int) -> dict:
     also has a smoke of his burst at his feet first (NadeDrill.Own.cs): not the throw's, whose
     flight is read on (a smoke the self-test spawns never bursts, it ends at rest). The second is a copy of the first at
     "aim", CLIMB: only a habit's exact throw lands (a book lineup's target is cs2util's real burst,
-    94 units from the formula's on Dust2, e2e 2026-12-18), and the ladder needs 6 landed in a row.
+    94 units from the formula's on Dust2, e2e 2026-12-18), and the ladder needs 6 landed in a row;
+    it is staged a left-click jumpthrow, which the plugin's bot releases JUMP_MS after its jump with
+    a right click (its why says both). With 2+ spots the last is staged target_suspect, SUSPECT.
     With `n` even a copy of the first comes next at stage "learn": its first visit on the exact
     angles, not counted (its stuck clock would only put it back on the spot).
     Last another copy at "aim" that taught.jsonl (staged rows from an earlier session: each other
     spot landed, it only missed or landed on another map) has never landed: the plugin's
     Taught.Check must put it back to "learn" when the session loads."""
     ss = sorted((s for s in test_spots(nadedrill.spot_file(TEST_MAP), nadedrill.spots) if s.get("pos")), key=_replayable)[:n]
-    ss = ss[:1] + [{**ss[0], "label": ss[0]["label"] + CLIMB, "stage": "aim"}] + ss[1:] if ss else []
+    if len(ss) > 1:   # the e2e stages 2
+        ss[-1] = {**ss[-1], "label": ss[-1]["label"] + SUSPECT, "target_suspect": True}
+    climb = {"label": ss[0]["label"] + CLIMB, "stage": "aim", "how": "jumpthrow", "click": "left"} if ss else {}
+    ss = ss[:1] + [{**ss[0], **climb}] + ss[1:] if ss else []
     learn = [{**ss[0], "label": ss[0]["label"] + LEARN, "stage": "learn"}] if ss and n % 2 == 0 else []
     never = [{**ss[0], "label": ss[0]["label"] + NEVER, "stage": "aim"}] if ss else []
     (tmp / "nades").mkdir(exist_ok=True)
@@ -101,4 +108,18 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             ("a throw from the exact angles logged his mouse's drift at the release, one he aimed himself none",
              any(r.get("shown") for r in throws)
              and all(r.get("drift") == [DRIFT, 0.0] for r in throws if r.get("shown"))
-             and all(r.get("drift") is None for r in rows if r.get("view") not in ("learn", "hints")))]
+             and all(r.get("drift") is None for r in rows if r.get("view") not in ("learn", "hints"))),
+            *release_checks(throws, rows)]
+
+
+def release_checks(throws: list[dict], rows: list[dict]) -> list[tuple[str, bool]]:
+    """Release.cs's: the jump's timing and the button against the lineup's; a target_suspect spot."""
+    climb = [r for r in throws if str(r.get("label")).endswith(CLIMB)]
+    sus = [r for r in rows if str(r.get("label")).endswith(SUSPECT)]
+    return [("a jumpthrow lineup's throw logged its release after the jump and the button, its miss's why said both",
+             bool(climb) and all(r.get("jump_ms") == JUMP_MS and r.get("click") == "right" for r in climb)
+             and any(f"released {JUMP_MS:.0f} ms after the jump" in (r.get("why") or "")
+                     and "right click, the lineup: left click" in (r.get("why") or "") for r in climb if not r["landed"])
+             and any(r.get("jump_ms") is None and r.get("click") is None for r in throws)),
+            ("a target_suspect spot's rows said suspect, no other's",
+             bool(sus) and all(r.get("suspect") is str(r.get("label")).endswith(SUSPECT) for r in rows))]

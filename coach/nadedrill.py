@@ -30,7 +30,9 @@ csgo/nadedrill/results.jsonl:
      "foreign_bursts": bursts of the same kind in the flight not of his throw (left alone),
      "leftover_smoke": grenades/smokes/fires still there 0.5 s after the clear before it (cleared again),
      "drift": [dpitch, dyaw] his view moved from the exact angles he was put on to the release
-              (pitch + down, yaw + left; null: he aimed himself)}
+              (pitch + down, yaw + left; null: he aimed himself),
+     "jump_ms": his release less his jump press, "click": left|right|both, "vz": up at the release,
+     "suspect": a target_suspect spot's throw, not counted (coach.nadesuspect)}
     {"t", "session", "map", "event": "complete|timeup", "throws", "spots"}
 
 score() gives landed_of_5 like coach.gamelog.landed: of the first throws (not shown),
@@ -224,11 +226,12 @@ def session(mp: str, folder: Path = OUT, laps: int = 1, tries: int = 20, show: b
     1797593309: a session served all 94, each at "aim", 0/41); `stuck`: seconds with no throw that
     are stuck (None: the plugin's 45 s from spawn, 30 s on the spot); `taught`: the self-test's staged
     rows, Taught.Check runs on its test session with them. "plan": how many it took."""
-    from coach import nadeplan   # nadeplan imports this module
+    from coach import nadeplan, nadesuspect   # nadeplan imports this module
     if every and folder == OUT:
         raise ValueError("every: a staged spot file only, a real session takes nadeplan.plan()'s")
     ss = json.loads(spot_file(mp, folder).read_text())
-    pick = [{**s, "stage": s.get("stage") or "aim"} for s in ss] if every else nadeplan.plan(ss, nadeplan.past_rows(mp))
+    rows = [] if every else nadeplan.past_rows(mp)
+    pick = [{**s, "stage": s.get("stage") or "aim"} for s in ss] if every else nadesuspect.mark(nadeplan.plan(ss, rows), rows)
     return {"laps": laps, "tries": tries if every else max(tries, LADDER), "show_angles": show, "stuck_s": stuck, "spots": pick,
             "plan": nadeplan.counts(pick) | {"every": every}} | ({"taught_from": taught} if taught else {})
 
@@ -240,7 +243,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     reps = [r for r in rs if "landed" in r and inside(r)]
     ends = [r for r in rs if r.get("event") in ("complete", "timeup")]
     end = ends[-1] if ends else {}
-    first = [r for r in reps if r.get("first") and not r.get("shown")]
+    first = [r for r in reps if r.get("first") and not r.get("shown") and not r.get("suspect")]
     hit = sum(bool(r["landed"]) for r in first)
     return {
         "throws": len(reps), "tried": len(first), "landed": hit,

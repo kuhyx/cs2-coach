@@ -49,7 +49,7 @@ def stage(rows: list[dict]) -> tuple[str, int]:
     first throw missed sends it back to "aim" until one lands. Returns (stage, call sessions
     landed since): MASTERED of them is mastered (only a review now and then)."""
     st, n = "learn", 0
-    for r in rows:
+    for r in (r for r in rows if not r.get("suspect")):   # a suspect target's throws don't count (coach.nadesuspect)
         rs, first = r.get("stage") or "aim", r.get("first") and not r.get("shown")
         if st == "learn":
             n += bool(r.get("landed"))

@@ -11,7 +11,9 @@ aims him at (coach.nadedrill leaves a lineup with no "land" out). A burst furthe
 FAR from its radar spot is not kept (the lineup stays out) and is printed: check it by hand.
 
 The book now comes from tools/lineups_import.py with cs2util's recorded bursts as "land";
-this simulator cannot throw running or right-click lineups, so it is only a cross-check.
+this simulator cannot throw running or right-click lineups, so it is only a cross-check. Except
+for a lineup coach.nadesuspect flags target_suspect (his throws there burst together, off its
+target, nothing wrong in their why): its burst here becomes its target, staged again.
 """
 from __future__ import annotations
 
@@ -27,7 +29,7 @@ REPO = Path(__file__).resolve().parents[2]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from coach import nadedrill, serverdrills
+from coach import nadedrill, nadeplan, nadesuspect, serverdrills
 from tools.peekserver import e2e
 
 DRILL = "nades"
@@ -57,9 +59,9 @@ def bursts(rows: list[dict]) -> dict[str, list[float]]:
     return {r["label"]: r["land"] for r in rows if "landed" in r and not r.get("first") and r.get("land")}
 
 
-def apply(mp: str, book: dict, got: dict[str, list[float]], say=print) -> int:
+def apply(mp: str, book: dict, got: dict[str, list[float]], say=print, suspects: set[str] | None = None) -> int:
     """Sets the bursts into `book` (one FAR from its radar spot: none; an imported lineup keeps
-    cs2util's burst, only compared); returns how many burst within FAR."""
+    cs2util's burst, only compared, unless its label is in `suspects`); returns how many burst within FAR."""
     n = 0
     for e, s in zip(book.get(mp, []), staged(mp, book)):
         land = got.get(s["label"])
@@ -68,6 +70,11 @@ def apply(mp: str, book: dict, got: dict[str, list[float]], say=print) -> int:
             continue
         d = math.dist(land[:2], aim(e))
         far = d > FAR
+        if s["label"] in (suspects or set()) and not far:   # a suspect target: staged again
+            e["land"] = [round(c, 1) for c in land]
+            say(f"  {s['label']}: target suspect, {d:.0f} from cs2util's burst: staged again here")
+            n += 1
+            continue
         if "approx" not in e:   # cs2util's recorded burst (tools/lineups_import.py): only compared
             say(f"  {s['label']}: {d:.0f} from cs2util's burst" + ("  << FAR: check it by hand" if far else ""))
             n += not far
@@ -122,7 +129,9 @@ def main(argv: list[str] | None = None, f: Path | None = None) -> int:
     with mock.patch.dict(serverdrills.DRILLS, {DRILL: dataclasses.replace(sd, selftest=test)}), \
             mock.patch.object(e2e, "checks", keep):
         e2e.main(["--drill", DRILL, "--minutes", str(args.minutes)])
-    n = apply(args.map, book, bursts(rows))
+    sus = nadesuspect.labels([nadedrill.book_spot(args.map, e) for e in book[args.map] if e.get("land")],
+                             nadeplan.past_rows(args.map))
+    n = apply(args.map, book, bursts(rows), suspects=sus)
     if n:
         save({args.map: book[args.map]}, f)
     print(f"{n} of {len(book[args.map])} lineups on {args.map} got their burst")

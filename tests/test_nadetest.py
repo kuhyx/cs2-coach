@@ -34,13 +34,17 @@ class SelfTest(unittest.TestCase):
         # standing throws first (a jumpthrow, a weaker or a running one after), his habits (a
         # target near the formula's throw) before the book's (cs2util's real burst), smokes first
         self.assertEqual([(s["source"], s["nade"], s["count"], s.get("how")) for s in ss],
-                         [("demo", "smokegrenade", 3, None), ("demo", "smokegrenade", 3, None), ("demo", "molotov", 3, None),
+                         [("demo", "smokegrenade", 3, None), ("demo", "smokegrenade", 3, "jumpthrow"), ("demo", "molotov", 3, None),
                           ("demo", "molotov", 3, None), ("book", "smokegrenade", 0, "throw"),
                           ("demo", "smokegrenade", 3, None), ("demo", "smokegrenade", 3, None)])
         # the first again to learn (n even), and again at "aim" with no landed row: Taught.Check's
         # the second the first again at "aim" to climb the ladder (only a habit's exact throw lands)
         self.assertEqual([s.get("stage") for s in ss], [None, "aim", None, None, None, "learn", "aim"])
         self.assertEqual(ss[1]["label"], ss[0]["label"] + nadetest.CLIMB)
+        self.assertEqual(ss[1]["click"], "left")   # the bot right-clicks it (Release.cs)
+        # the last of the n spots target_suspect (2+), no other
+        self.assertEqual([i for i, s in enumerate(ss) if s.get("target_suspect")], [4])
+        self.assertTrue(ss[4]["label"].endswith(nadetest.SUSPECT) and odd_ss[3]["label"].endswith(nadetest.SUSPECT))
         self.assertTrue(ss[-2]["label"].endswith(nadetest.LEARN) and ss[-1]["label"].endswith(nadetest.NEVER))
         self.assertEqual([s.get("stage") for s in odd_ss], [None, "aim", None, None, "aim"])   # n odd: no learn spot
         self.assertEqual((opts["tries"], opts["every"], opts["stuck"]), (nadetest.TRIES, True, 3.0))
@@ -51,7 +55,8 @@ class SelfTest(unittest.TestCase):
         self.assertEqual(landed, {s["label"] for s in ss[:-1]})   # every spot but the never-landed one
         self.assertEqual({r["map"] for r in rows if r["label"] == ss[-1]["label"]}, {"de_dust2", "de_other"})
 
-    def test_checks(self) -> None:
+    @mock.patch.object(nadetest, "release_checks", return_value=[])   # tests/test_nadesuspect.py
+    def test_checks(self, _: mock.Mock) -> None:
         rel = {"t": 100.0, "release_t": 98.5, "leftover_smoke": 0}   # the release 1.5 s before the burst; the clear left none
         def row(label: str, level: str, landed: bool, passed: bool = False, **k: object) -> dict:
             return {"spot": 5, "label": label, "stage": "aim", "landed": landed, "first": level == "blind",
