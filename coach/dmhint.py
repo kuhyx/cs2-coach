@@ -8,13 +8,14 @@ coach.dmwarn.held (a look every 30 s, a sound as it comes on, review 1797520982)
 says them: above WARN_PCT moving "STOP before click", above WHY_PCT also his counter-strafe
 share, so he sees whether he shoots on the move (few counters) or slides out of a stop.
 Before it, from his 10th first shot, the session's running moving share, and a bell on each
-moving first shot (coach.dmrun, review 1797522104). After them "Video not recording" when the session's video stopped growing (coach.dmvideo).
+moving first shot (coach.dmrun, review 1797522104). First of all "Not your gun: buy AK/M4A1-S"
+while an off-list primary is in his hands, from spawn, before any kill is lost (coach.dmoffgun). After them "Video not recording" when the session's video stopped growing (coach.dmvideo).
 """
 from __future__ import annotations
 
 import time
 
-from coach import dmqueue, dmrun, dmvideo, dmwarn
+from coach import dmoffgun, dmqueue, dmrun, dmvideo, dmwarn
 from coach.dmopen import RULE_LOST  # rules["lost"] keys that are no gun
 from coach.dmwarn import RECENT_N, WARN_PCT  # his last first shots, % moving among them: warn
 
@@ -52,7 +53,7 @@ def hint(a: dict, ev: dict, now: float | None = None) -> str | None:
     if a.get("stage") == "score":  # over: no more looks, nor sounds
         return warning(rules | {"recent": None})
     dmrun.bell(a["started"], rules.get("moving_n"))  # a bell on each moving first shot (coach.dmrun)
-    say = (warning(rules | {"recent": dmwarn.held(a["started"], rules.get("recent"), now)}),
+    say = (dmoffgun.warn(rules, now), warning(rules | {"recent": dmwarn.held(a["started"], rules.get("recent"), now)}),
            dmvideo.look(a["started"], now))  # his video growing, checked from the start (coach.dmvideo)
     return " · ".join(w for w in say if w) or None
 
