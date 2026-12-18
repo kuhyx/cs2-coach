@@ -22,6 +22,7 @@
 // Sound cues as well as text, the last stop's ms in color, a trend at the end (StrafeFlow.Cues.cs).
 // Two paces: "cue" (the above, reaction work) and "self", no cues: his own A-D, each stop judged
 // from his counter tap, the streak alone in big text (review 1797522918, StrafeFlow.Self.cs).
+// The cue alone in big color text, the stats small; the strafe axis locked at Begin (StrafeFlow.Axis.cs).
 using System.Text.Json.Serialization;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
@@ -83,7 +84,6 @@ public sealed partial class StrafeFlow : BasePlugin
     float _nextAt, _stopAt, _cueSpeed, _peak;
     float? _underAt;
     int _dir = 1;  // +1: D (right), -1: A (left)
-    float _cx, _cy;
     bool _centered, _pending;
     int _spawns, _begun = -1;  // his spawns seen; the spawn the running reps were begun on
     string _last = "";
@@ -162,7 +162,7 @@ public sealed partial class StrafeFlow : BasePlugin
             me.ExecuteClientCommandFromServer($"use {s.Weapon}");
             Dry(me);  // a frame after the equip: the given guns are set up by then
         });
-        if (me.PlayerPawn.Value?.AbsOrigin is { } o && !_centered) (_cx, _cy, _centered) = (o.X, o.Y, true);
+        if (!_centered) Center(me);  // the start and its axis, once (StrafeFlow.Axis.cs)
         Say(Self(s) ? SelfIntro : "A-D only, no shooting. Hold the key shown; on STOP, stop dead: tap the other key. Listen: a beep to run, a beep to STOP.", 3f, Server.CurrentTime);
         _d.Trace($"begin: me {me.PlayerName}, {_n.Stops} stops so far");
         _judgedAt = null;  // the first cue has no gap
@@ -182,15 +182,6 @@ public sealed partial class StrafeFlow : BasePlugin
         _nextAt = until;
     }
 
-    /// <summary>He is this far right (+) or left (-) of where he started, along his view.</summary>
-    static (float Off, float Rx, float Ry) Offset(CCSPlayerPawn pawn, float cx, float cy)
-    {
-        var yaw = pawn.EyeAngles.Y * MathF.PI / 180f;
-        float rx = MathF.Sin(yaw), ry = -MathF.Cos(yaw);
-        var o = pawn.AbsOrigin!;
-        return ((o.X - cx) * rx + (o.Y - cy) * ry, rx, ry);
-    }
-
     void OnTick()
     {
         if (_phase is Phase.Idle or Phase.Done || _d.Session is not { } s) return;
@@ -202,6 +193,7 @@ public sealed partial class StrafeFlow : BasePlugin
         if (!OnGun(me, s, now)) return;  // off the gun: back on it, the cue running then not judged
         var v = Game.Speed(me);
         if (_d.Test) TestMove(pawn, s, now);
+        Axis(pawn, s, now);  // his view off the locked axis
         if (Self(s)) { SelfTick(me, s, now, v); return; }  // his own pace, no cues
         Watch(me, now);  // his A/D: the counter press after STOP
         switch (_phase)
@@ -230,6 +222,7 @@ public sealed partial class StrafeFlow : BasePlugin
                 else if (now - _stopAt > LateS) Judge(s, now, "late", null);
                 break;
         }
+        BigCue(me);  // the cue alone, big, in color
     }
 
     void Judge(Session s, float now, string result, float? stopS)
@@ -259,6 +252,7 @@ public sealed partial class StrafeFlow : BasePlugin
             ["sounds"] = _sounds, ["weapon"] = Held(me),
         };
         KeyRow(row);
+        AxisRow(row, self);
         SelfRow(row, self);
         _d.Row(row);
         if (!self) Track(s, clean);  // his last stops at this level: up a level?
@@ -279,16 +273,15 @@ public sealed partial class StrafeFlow : BasePlugin
     string HudBody()
     {
         if (_d.Session is not { } s || Self(s) && _phase != Phase.Done) return "";  // self: the streak alone, big
-        var cue = _phase switch
+        var cue = _phase switch  // the cue itself is big, alone (BigCue)
         {
-            Phase.Move => _dir > 0 ? "D  >>>" : "<<<  A",
-            Phase.Stop => "STOP",
+            Phase.Move or Phase.Stop => "",
             Phase.Done => "Session over" + TrendLine(),
             _ => _last,
         };
         var pct = _n.Stops > 0 ? $" ({100 * _n.Clean / _n.Stops} %)" : "";
         var missed = (_n.Missed > 0 ? $" · cue missed {_n.Missed}" : "") + (_n.Off > 0 ? $" · off the gun {_n.Off}" : "");
         var left = s.Stops > 0 ? $"{Math.Max(0, s.Stops - _n.Stops)} stops · " : "";
-        return $"{cue}\nFlow {_n.Streak} · {L.Title} best {_n.Bests[_n.Level]} · clean {_n.Clean}/{_n.Stops}{pct}{missed}\n{left}{DrillKit.Clock(_d.SecondsLeft())} left";
+        return $"{cue}{(cue == "" ? "" : "\n")}Flow {_n.Streak} · {L.Title} best {_n.Bests[_n.Level]} · clean {_n.Clean}/{_n.Stops}{pct}{missed}\n{left}{DrillKit.Clock(_d.SecondsLeft())} left{Still()}";
     }
 }

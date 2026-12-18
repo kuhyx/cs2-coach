@@ -86,6 +86,9 @@ OFF = {"t": 101.0, "result": "wrong_weapon", "weapon": "weapon_knife", "phase": 
        "level": 1, "clean": False}
 
 
+TURNED = {"t": 103.0, "event": "turned", "yaw_off": 20, "after": 7, "turns": 1, "level": 2}
+
+
 def played() -> list[dict]:
     """The self-test's 12 stops as the plugin plays them: its first cue missed (MISS), then run;
     fast after stop 2, a cue off the AK after stop 3 (OFF), chain after stop 5."""
@@ -100,9 +103,12 @@ def played() -> list[dict]:
         out.append({**stop(res, streak, 480 if res == "let_go" else 266, shots=int(i >= 2)), "level": lv, "dir": "DA"[i % 2],
                     "level_best": best[lv], "gap_ms": None if i == 0 else 16 if lv == 2 else 716, "sounds": 2,
                     "react_ms": 250, "decel_ms": 16 if res == "clean" else 230, "counter": res == "clean", "keys": True,
-                    "stop": i + 1, "weapon": "weapon_ak47"})
+                    "stop": i + 1, "weapon": "weapon_ak47", "yaw_off": 20 if 7 <= i < 10 else 0, "turns": int(i >= 7),
+                    "cue_big": "STOP #ff0000"})
         if i == 2:  # its knife on the next cue: not judged (coach.strafeflowweapon)
             out.append(OFF)
+        if i == 6:  # it turns off the axis (coach.strafeflowaxis)
+            out.append(TURNED)
     return out[:-1] + own() + out[-1:]  # its self-paced stops come after them; the cue ones last here, for good[-1]
 
 
@@ -113,7 +119,7 @@ def own(streak: int = 0) -> list[dict]:
         streak = streak + 1 if res == "clean" else 0
         out.append({**stop(res, streak, 16 if res == "clean" else 230), "pace": "self", "short": int(i > 0), "peak": 215,
                     "cue_speed": 215, "sounds": None, "gap_ms": None, "react_ms": None, "keys": True, "weapon": "weapon_ak47",
-                    "level": 0, "stop": 13 + i})
+                    "level": 0, "stop": 13 + i, "yaw_off": 0, "turns": 1, "cue_big": None})
     return out
 
 

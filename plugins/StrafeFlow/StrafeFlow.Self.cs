@@ -56,8 +56,7 @@ public sealed partial class StrafeFlow
         var keys = Keys(me);
         var tapped = _run != 0 && (keys & ~_keys & KeyOf(-_run)) != 0;
         _keys = keys;
-        ScreenText.Show(me, $"{_n.Streak}");
-        ScreenText.Follow();
+        Big(me, $"{_n.Streak}", System.Drawing.Color.White);  // the cue pace's big cue was green or red
         if (_phase == Phase.Rest) { if (now >= _nextAt) Free(now); return; }
         if (_phase == Phase.Stop) Judging(s, now, v);
         else if (_run != 0)

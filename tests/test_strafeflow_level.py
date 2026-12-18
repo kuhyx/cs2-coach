@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 
 from coach import serverdrills
 from coach import strafeflow as F
+from coach import strafeflowaxis as A
 from tests.test_strafeflow import played, stop
 
 
@@ -88,7 +89,8 @@ class LevelChecksTest(unittest.TestCase):
         self.assertEqual(self.failed(good), [])
         no_chain = self.failed([r for r in good if r["level"] < 2])
         self.assertEqual(no_chain, ["80 % clean took him up to fast, then chain",
-                                    "chain cues came straight after the stop, no rest"])
+                                    "chain cues came straight after the stop, no rest",
+                                    *[n for n, _ in A.test_checks([])][:2]])  # its turn was in chain
         self.assertIn("80 % clean took him up to fast, then chain", self.failed(good[::-1]))
 
     def test_streak_best_and_rest_per_level(self) -> None:

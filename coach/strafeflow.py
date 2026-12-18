@@ -38,12 +38,11 @@ best streak per level name.
 Scored by stops, not minutes (review 1797520644: need_min 4.0 of 5 for a warm-up, so one slow
 launch failed it): a session is SESSION_STOPS judged stops, the plugin says complete after the
 last one and the coach logs it then. gate(): fewer judged stops never count, whatever the minutes.
-The plugin's clock (its minutes, a cap) runs from his first cue, not from the launch.
+The plugin's clock (a cap) runs from his first cue, not the launch.
 
 Sound cues as well as text (review 1797520644: reading the center text adds reaction time to
-stop_ms; plugins/StrafeFlow/StrafeFlow.Cues.cs): a beep on each cue, the HUD drawn on the cue's own
-tick, the last stop's ms in color, and on the end screen his ms to stop per TREND_EVERY stops
-(trend_ms(): the plugin's end row and score() give the same).
+stop_ms; plugins/StrafeFlow/StrafeFlow.Cues.cs): a beep on each cue, the last stop's ms in color,
+on the end screen his ms to stop per TREND_EVERY stops (trend_ms(), as the end row and score()).
 
 Timed from his keys, not the cue (review 1797522918; plugins/StrafeFlow/StrafeFlow.Keys.cs): the
 0.15 s from STOP held his reaction (~0.2-0.25 s), so no human stop was clean (his 110: 0). Now
@@ -52,7 +51,7 @@ of the run key is "let_go". react_ms and decel_ms are apart in each row and scor
 Buttons unread ("keys": false): from the cue with REACT_MS more (normal 0.45 s), as standard().
 STOP only once he is at speed; a cue never run on is no stop, "cue_missed" (coach.strafeflowmiss).
 The AK only: a cue he was off it for is no stop, "off_weapon" (coach.strafeflowweapon).
-His own pace (the default) or cued: "pace" (coach.strafeflowself).
+His own pace (the default) or cued: "pace" (coach.strafeflowself). Big cue, locked axis: strafeflowaxis.
 """
 from __future__ import annotations
 
@@ -61,6 +60,7 @@ from collections import Counter
 from pathlib import Path
 
 from coach.analyze import MAX_SPEED
+from coach.strafeflowaxis import test_checks as axis_checks
 from coach.strafeflowmiss import missed, test_checks as miss_checks
 from coach.strafeflowself import PACE, TEST_SELF, self_paced, test_checks as self_checks
 from coach.strafeflowweapon import off, test_checks as weapon_checks
@@ -207,7 +207,7 @@ TEST_UP = 2  # the self-test's level up: 2 clean stops of 2
 TEST_REACT_MS = 250  # the self-test bot's reaction to STOP (StrafeFlow.Keys.cs TestReactS)
 RESULTS = ("clean", "slow", "let_go", "overshoot", "late", "early")
 TEST_FIELDS = ("stop", "missed", "off", "weapon", "level", "dir", "result", "stop_ms", "react_ms", "decel_ms", "cue_speed", "gap_ms", "sounds",
-               "streak", "pace", "short", "event")
+               "streak", "pace", "short", "event", "yaw_off", "cue_big")
 
 
 def test_stage(tmp: Path, n: int) -> dict:
@@ -251,4 +251,4 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             ("an attack press was counted as a shot", any(r.get("shots", 0) >= 1 for r in rs)),
             ("every cue played its sound (run and STOP)", bool(rs) and all(r.get("sounds") == 2 for r in rs)),
             *_levels_ok(rs), *miss_checks([r for r in reps if "result" in r and not off(r)]),
-            *weapon_checks(reps, WEAPON), *self_checks(own, MAX_SPEED["ak47"])]
+            *weapon_checks(reps, WEAPON), *self_checks(own, MAX_SPEED["ak47"]), *axis_checks(own)]

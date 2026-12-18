@@ -106,6 +106,7 @@ public sealed partial class StrafeFlow
     void TestMove(CCSPlayerPawn pawn, Session s, float now)
     {
         if (Self(s)) { SelfBot(pawn, s, now); return; }  // its own pace (StrafeFlow.Self.cs)
+        TestTurn(pawn);  // off the axis for a few stops (StrafeFlow.Axis.cs)
         if (TestSkips()) { _testKeys = 0; return; }  // its first cue: missed (StrafeFlow.Miss.cs)
         var (_, rx, ry) = Offset(pawn, _cx, _cy);
         var reacted = _phase == Phase.Stop && now - _stopAt >= TestReactS;
