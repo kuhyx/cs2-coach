@@ -78,15 +78,22 @@ class ScoreTest(unittest.TestCase):
     def test_only_whole_magazines_count(self) -> None:
         rs = [spray(h) | {"result": "spray", "speed": 0.4, "perfect": h == 9} for h in (5, 7, 9, 8, 6)]
         rs += [{"t": 100.0, "weapon": "weapon_ak47", "result": "released", "bullets": 14, "hits": 9},
-               spray(10) | {"result": "burst"}, spray(0, bullets=25) | {"result": "blocked", "short": 25}]
+               spray(10) | {"result": "burst"}, spray(0, bullets=25) | {"result": "blocked", "short": 25, "held_off": 2}]
         g = sp.score(rs)
-        self.assertEqual((g["sprays"], g["hits_of_10"], g["released"], g["perfect"], g["blocked"]), (5, 7, 1, 1, 1))
+        self.assertEqual((g["sprays"], g["hits_of_10"], g["released"], g["perfect"], g["blocked"], g["held_off"]), (5, 7, 1, 1, 1, 2))
         self.assertEqual(g["speed"], {"weapon_ak47": 0.4})
 
     def test_spot_sight_check(self) -> None:
         full = {"result": "spray", "hits": 3}
         for sight, ok in (("clear", True), ("door", True), ("nudged", True), ("blocked", False), ("untraced", False), (None, False)):
             self.assertEqual(dict(sp.test_checks([full | {"sight": sight}]))["its spot's line of sight to the bot was traced and found"], ok)
+
+    def test_held_off_check(self) -> None:
+        name = "a hold from too close was held off before its first bullet"
+        for row, ok in (({"result": "spray", "held_off": 1}, True), ({"result": "released", "held_off": 2}, True),
+                        ({"result": "moved", "held_off": 1}, False), ({"result": "spray", "held_off": 0}, False),
+                        ({"result": "spray"}, False)):
+            self.assertEqual(dict(sp.test_checks([row]))[name], ok, row)
 
     def test_few_sprays_until_the_end(self) -> None:
         rs = [spray(8), spray(6)]

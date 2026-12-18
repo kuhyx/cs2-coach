@@ -18,6 +18,7 @@ public sealed partial class SprayDrill
     string _sight = "untraced";
     float _nudge;
     int _doors;
+    Vector3? _at;  // his feet after a nudge (null: the spot's own)
     readonly HashSet<int> _blind = new();  // spots of this session with no sight to the bot
 
     /// <summary>The spots skipped for no sight (none when every spot is so: he plays them all).</summary>
@@ -27,6 +28,7 @@ public sealed partial class SprayDrill
     /// (a door removed) or was skipped.</summary>
     bool Look(CCSPlayerController me, CCSPlayerController bot, Spot s, Tally tally)
     {
+        _at = null;
         if (s.Me.Pos is not { Length: 3 } m || s.Killer.Pos is not { Length: 3 } k
             || me.PlayerPawn.Value is not { } mp || bot.PlayerPawn.Value is not { } bp)
         {
@@ -48,6 +50,7 @@ public sealed partial class SprayDrill
                 Later(0.2f);  // the trace again once the door is gone
                 return false;
             case "nudged" when look.Feet is { } f:
+                _at = f;
                 var (pitch, yaw) = Patterns.Angles(f with { Z = f.Z + 64f }, chest);
                 Game.Place(me, new Side { Pos = new[] { f.X, f.Y, f.Z }, Ang = new[] { pitch, yaw } });
                 return true;

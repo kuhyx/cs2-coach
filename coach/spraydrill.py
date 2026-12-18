@@ -4,7 +4,7 @@ Each lost duel with a demo trace gives a spot: where he stood when the killer op
 fire, facing where the killer stood, so the bot is as far away as the real fight was
 (MIN_DIST at least: up close every bullet hits; kuhy). His gun from that duel, if it
 sprays (rifles, SMGs, machine guns); else the rifle he used most. The SprayDrill plugin
-keeps the bot still and alive; a spray from closer than 80 % of the spot's distance does not count. A rep is a whole magazine in one hold
+keeps the bot still and alive; from closer than 80 % of the spot's distance his gun does not fire. A rep is a whole magazine in one hold
 (he reloads himself). The plugin learns each gun's pattern from his bullets and draws the
 path his crosshair has to trace, shows his spray against it with the fix per ten bullets,
 and runs in slow motion: each gun starts at time scale 0.3 and goes up 0.1 per perfect
@@ -14,7 +14,7 @@ Plugin rows in csgo/spraydrill/results.jsonl:
 
     {"t", "session", "map", "spot", "label", "dist", "weapon", "result": "spray|released|partial|moved|blocked",
      "bullets", "mag", "hits", "tens", "miss", "guide", "speed", "perfect", "within", "sight", "nudge", "short",
-     "hits_of_10" (spray only)}
+     "line", "held_off", "hits_of_10" (spray only)}
     {"t", "session", "map", "event": "complete|timeup", "sprays", "spots"}
     {"t", "session", "map", "event": "blocked", "spot", "label", "dist", "weapon"}
 
@@ -25,8 +25,16 @@ the spot is skipped with an "event": "blocked" row, unless every spot is), untra
 the server). A spray most of whose bullets flew at the chest but stopped 32 u or more short of
 it ("short" of them) is "blocked": something was in between, not a 0-hit spray.
 
+Too close (idea 1797521996-1, plugins/SprayDrill/SprayDrill.Close.cs): "moved" reps are stopped
+before they are fired. The "line" (u, eye to chest) is 80 % of the spot's distance (300 u at
+least, 16 u ahead of his eye on the spot at most), a red arc on the floor around the bot. Past
+it his gun does not fire and the HUD says "TOO CLOSE: back up ... / F6"; a hold started there
+stays held off until he lets go. "held_off": such holds since the last row. Crossing it
+mid-spray ends the spray as "moved".
+
 score() gives hits_of_10: the median over whole-magazine sprays, hits scaled to 10
-bullets, once SPRAY_MIN_COUNT are in; also released sprays, perfect ones and his speed per gun.
+bullets, once SPRAY_MIN_COUNT are in; also released sprays, perfect ones, holds held off from too
+close and his speed per gun.
 
     python -m coach.spraydrill          # write data/spray/spray_<map>.json
 """
@@ -120,7 +128,8 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "hits_of_10": statistics.median(per) if per and (len(per) >= SPRAY_MIN_COUNT or end) else None,
         "per_gun": {g: statistics.median(v) for g, v in by_gun.items()}, "per_spray": per[-20:],
         "released": sum(r.get("result") == "released" for r in mine),
-        "blocked": sum(r.get("result") == "blocked" for r in mine), "perfect": sum(bool(r.get("perfect")) for r in reps),
+        "blocked": sum(r.get("result") == "blocked" for r in mine), "held_off": sum(r.get("held_off", 0) for r in mine),
+        "perfect": sum(bool(r.get("perfect")) for r in reps),
         "speed": {r["weapon"]: r["speed"] for r in reps if "speed" in r and "weapon" in r},
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
     }
@@ -141,7 +150,10 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
     full = [r for r in reps if r.get("result") == "spray"]
     return [("a whole magazine in one hold was counted, bullet by bullet", bool(full)),
             ("its hits on the head or torso were counted", any(r.get("hits", 0) > 0 for r in full)),
-            ("its spot's line of sight to the bot was traced and found", any(r.get("sight") in SIGHTED for r in full))]
+            ("its spot's line of sight to the bot was traced and found", any(r.get("sight") in SIGHTED for r in full)),
+            # the first rep starts past the line: held off, its hold fired nothing (else a "moved" row would carry it)
+            ("a hold from too close was held off before its first bullet",
+             any(r.get("held_off", 0) > 0 and r.get("result") != "moved" for r in reps))]
 
 
 def main() -> None:

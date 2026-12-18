@@ -3,8 +3,8 @@
 // The coach writes csgo/spraydrill/session.json (coach.spraydrill: map, spots, minutes).
 // Each spot: you stand where you stood when a killer opened fire on you in a match, facing
 // where he stood, with the gun you had (or your main spray gun). A bot stands there, still,
-// knife only, unkillable. A spray from closer than 80 % of the spot's distance is not
-// scored (walking up to him made every bullet hit; kuhy).
+// knife only, unkillable. From closer than 80 % of the spot's distance the gun does not fire
+// (walking up to him made every bullet hit; kuhy): SprayDrill.Close.cs.
 //
 // A rep is one full magazine in one hold (kuhy): let go early, "released"; part-empty,
 // "partial". He reloads (R); only the reserve is kept full. Each bullet is traced: the plugin
@@ -36,7 +36,6 @@ public sealed partial class SprayDrill : BasePlugin
     const float PauseS = 2f;
     const float ShowS = 8f;          // a spray's result stays this long (or until the next spray)
     const float ChestZ = 48f;        // the chest over a standing player's feet: what the guide aims at
-    const float KeepShare = 0.8f, KeepMinU = 300f;  // a spray from closer than this share of the spot distance (or 300 u): not scored
     const float PerfectU = 10f;      // every bullet this close to the chest (at his distance): a perfect spray
     const float SlowStart = 0.3f, SlowStep = 0.1f;  // the time scale a gun starts at, and the step up per perfect spray
     const int TestMag = 8;           // self-test: the bot playing me does not hold a whole magazine
@@ -67,7 +66,9 @@ public sealed partial class SprayDrill : BasePlugin
             OnSession = _ =>
             {
                 _tally = _d.Session is { } s ? new Tally(s.Spots.Count, s.PerSpot) : null;
-                if (_tally != null && _d.Kept<Tally.Saved>() is { } k) _tally.Load(k);
+                var k = _tally != null ? _d.Kept<Tally.Saved>() : null;
+                if (k != null) _tally!.Load(k);
+                _testPast = _d.Test && k == null;  // self-test: the first rep from past the line
                 _phase = Phase.Idle;
             },
             State = () => _tally?.Save(),
@@ -118,8 +119,9 @@ public sealed partial class SprayDrill : BasePlugin
         Game.Place(me, s.Me);
         Game.Place(bot, s.Killer);
         if (!Look(me, bot, s, _tally!)) return;  // line of sight to him: SprayDrill.Sight.cs
+        SetLine(s, _at);  // too close: SprayDrill.Close.cs
         Game.Freeze(bot, true);  // he stays put
-        Game.Freeze(me, false);  // free to step out (spot 1: the door hid him; kuhy); a spray from too close is not scored
+        Game.Freeze(me, false);  // free to step out (spot 1: the door hid him; kuhy), but not closer
         // Self-test: the bot playing me needs its AI to shoot; the target cannot move or shoot.
         Server.ExecuteCommand(_d.Test ? "bot_stop 0" : "bot_stop 1");
         _shots.Clear();
@@ -157,6 +159,7 @@ public sealed partial class SprayDrill : BasePlugin
     /// <summary>The green path for this spot's gun, if its pattern is known.</summary>
     bool Guide()
     {
+        DrawLine();
         if (Current is not { } s || View() is not { } v || Chest() is not { } c) return false;
         if (_patterns.Get(s.Weapon, Mag()) is not { } offs) return false;
         Patterns.DrawGuide(v.Eye, c, offs, Track());
@@ -185,8 +188,7 @@ public sealed partial class SprayDrill : BasePlugin
             Marks.Clear();
             Guide();
         }
-        if (Current is { } cur && Chest() is { } ch && Vector3.Distance(v.Eye, ch) < Math.Min(cur.Dist, Math.Max(KeepMinU, cur.Dist * KeepShare)))
-            _moved = true;  // walked up to him: up close every bullet hits
+        if (Close(v.Eye)) _moved = true;  // walked up to him: up close every bullet hits
         _shots.Add(new Shot(v.Eye, v.Pitch, v.Yaw, null));
         _hit.Add(false);
         _lastShot = now;
@@ -225,6 +227,7 @@ public sealed partial class SprayDrill : BasePlugin
     void OnTick()
     {
         if (_phase == Phase.Ready && _shots.Count > 0 && Server.CurrentTime - _lastShot > GapS) EndSpray();
+        if (_phase == Phase.Ready) Hold();
     }
 
     void EndSpray()
@@ -255,8 +258,9 @@ public sealed partial class SprayDrill : BasePlugin
             ["tens"] = Enumerable.Range(0, (shots.Count + 9) / 10).Select(b => hitList.Skip(b * 10).Take(10).Count(h => h)).ToList(),
             ["miss"] = miss, ["guide"] = guide, ["speed"] = _scale, ["perfect"] = perfect,
             ["within"] = Chest() is { } wc ? Patterns.Within(shots, wc, PerfectU) : 0,
-            ["sight"] = _sight, ["nudge"] = _nudge, ["short"] = shortN,
+            ["sight"] = _sight, ["nudge"] = _nudge, ["short"] = shortN, ["line"] = MathF.Round(_line), ["held_off"] = _heldOff,
         };
+        _heldOff = 0;
         if (result == "spray") row["hits_of_10"] = (int)Math.Round(hits * 10.0 / _mag, MidpointRounding.ToEven);
         _d.Row(row);
         _d.Trace($"spray: {result}, {hits}/{n} on target, mag {_mag}");
@@ -269,7 +273,7 @@ public sealed partial class SprayDrill : BasePlugin
             "released" => $"Released at bullet {n}/{_mag}: hold the whole magazine. Reload (R), again{learnt}",
             "blocked" => BlockedText(shortN, shots.Count),
             "partial" => $"{n} bullets: start with a full magazine. Reload (R) first",
-            _ => $"Too close: spray from {Math.Max(KeepMinU, s.Dist * KeepShare):0}+ u away (he is {s.Dist:0} u off your spot). F6 = back on it",
+            _ => $"Too close: spray from {_line:0}+ u away, behind the red line (he is {s.Dist:0} u off your spot). F6 = back on it",
         }, ShowS * _scale);
         if (result != "spray") return;
         if (perfect && !_d.Test) SetScale(_patterns.SetSpeed(s.Weapon, Math.Min(1f, _scale + SlowStep)));
@@ -287,7 +291,11 @@ public sealed partial class SprayDrill : BasePlugin
     void Again(bool skip)
     {
         if (_phase is Phase.Done or Phase.Idle || _tally == null) return;
-        if (skip) _tally.Skip();
+        if (skip)
+        {
+            _tally.Skip();
+            _heldOff = 0;
+        }
         _phase = Phase.Pause;
         Later(0.2f);
     }
@@ -299,12 +307,5 @@ public sealed partial class SprayDrill : BasePlugin
         SetScale(1f);
         if (_d.Session is not { } s || _tally == null) return;
         _d.Row(new Dictionary<string, object?> { ["event"] = why, ["sprays"] = _tally.Sprays, ["spots"] = s.Spots.Count });
-    }
-
-    string HudBody()
-    {
-        if (_tally == null || Current is not { } s) return "SprayDrill: no lost duels with a trace on this map yet";
-        if (_phase == Phase.Done) return $"Session over · {_tally.Footer(0)}";
-        return _tally.Line(s) + $"\nOne hold, the whole magazine; green = where your crosshair goes · speed {_scale:0.0#}\n" + _tally.Footer(_d.SecondsLeft());
     }
 }
