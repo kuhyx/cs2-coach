@@ -22,7 +22,9 @@ const gamesHow =
     'keys or mouse). The lock asks for game minutes on its own, which drills '
     "can't pay: 1.5 h of the week's 3 h by Saturday night, the rest on "
     "Sunday (Monday if Sunday falls short). This count is each match's "
-    'length, from its demo, fetched after the match.';
+    'length, from its demo, fetched after the match. Only matches Valve '
+    'lists as yours count: one the coach missed live is added from that '
+    'list, and a demo you watch or a game you host (bots) is taken back.';
 
 /// How review hours are filled.
 const reviewHow =

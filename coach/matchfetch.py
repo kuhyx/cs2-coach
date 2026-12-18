@@ -40,6 +40,7 @@ IDLE = ["nice", "-n", "19", "ionice", "-c", "3"]
 MIN_GAP = 20 * 60        # the ingest path unit fires often: the GC at most this often, unless due
 KICK_GAP = 5 * 60        # upkeep starts the ingest service at most this often
 FETCH_LIMIT = 120        # s, the helper's GC run (it gives up after 60 s itself)
+LIST_FULL = 8            # the GC lists his last 8 matches: fewer, and the list holds every one he played
 MODES = {"competitive", "premier", "scrimcomp2v2"}  # GC matches with a demo
 INGEST = "cs2-coach-ingest.service"
 SHARE_DICT = "ABCDEFGHJKLMNOPQRSTUVWXYZabcdefhijkmnopqrstuvwxyz23456789"
@@ -206,6 +207,10 @@ def _gc(req: dict, out: dict) -> bool:
                 return False
         elif "matches" in row:
             for m in row["matches"]:
+                if m.get("matchid") and m.get("time"):  # Valve's record of a real match (coach.gamecredit)
+                    out.setdefault("valve", {})[m["matchid"]] = {
+                        "matchid": m["matchid"], "time": m["time"],
+                        "demo": demo_name(m["url"]).removesuffix(".dem") if m.get("url") else ""}
                 if not (m["matchid"] and m["url"]):
                     continue
                 name = demo_name(m["url"])
@@ -241,6 +246,7 @@ def fetch(force: bool = False, share: dict | None = None) -> dict:
         codes = list(st.get("codes", []))
     out: dict = {"new": []}
     ok = _gc({"token": tok}, out)
+    own = [m["time"] for m in out.get("valve", {}).values()] if ok and "seen" in out else None
     done = []
     for c in codes if ok else []:
         if not _gc({"token": token(), "share": c}, out):
@@ -255,6 +261,9 @@ def fetch(force: bool = False, share: dict | None = None) -> dict:
             st["expired"] = True
         if "busy" not in out:
             st.pop("pending", None)
+        if own:  # his own list came: how far back it reaches (all he played if short; none: a hiccup)
+            st["valve_seen"] = {"at": time.time(), "oldest": min(own) if len(own) >= LIST_FULL else 0}
+        st["valve"] = st.get("valve", {}) | out.pop("valve", {})
         st["result"] = out | {"at": time.time()}
         save_state(st)
     return out

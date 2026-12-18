@@ -77,3 +77,15 @@ def test_an_unreadable_pool_judges_a_normal_day(monkeypatch, caplog, pool: str) 
 def test_a_broken_ledger_shape_stays_locked(world: World) -> None:
     world.ledger.write_text(json.dumps({"no entries": []}))
     assert decide().reason == "ledger unreadable"
+
+
+def test_a_void_row_takes_minutes_back(world: World, tmp_path) -> None:
+    """cs2-coach voids a live "match" Valve's match list never had (coach.gamecredit)."""
+    key = tmp_path / "k"
+    key.write_bytes(KEY)
+    void = row(DAY, 25, "void:m", drill="match")
+    void["kind"] = "void"
+    void["hmac"] = _ledger.signature(void, KEY)
+    world.ledger.write_text(json.dumps({"entries": [row(DAY, 20, "m", drill="match"), row(DAY, 9, "s"), void]}))
+    assert _ledger.minutes_by_day(world.ledger, key, "match") == {DAY.isoformat(): 0}  # never below 0
+    assert _ledger.minutes_on(DAY, world.ledger, key) == 4

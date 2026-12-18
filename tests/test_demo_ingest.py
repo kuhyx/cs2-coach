@@ -122,6 +122,7 @@ class MainTest(Tmp):
         with mock.patch.object(I, "collect") as collect, mock.patch.object(I, "steamid64", return_value=player), \
                 mock.patch.object(I.analyze, "analyze", side_effect=fake_analyze) as an, \
                 mock.patch.object(I, "add_verdicts") as av, \
+                mock.patch.object(I.gamecredit, "settle", return_value={"credited": {"1": 33}}), \
                 mock.patch.object(I.setups, "write", return_value=setups or []), \
                 mock.patch.object(I.setups, "deploy", return_value="deployed") as deploy, \
                 mock.patch.object(I.peekreplay, "write", return_value=replays or []), \
@@ -162,6 +163,7 @@ class MainTest(Tmp):
         self.assertIn("xhair spots: xhair_de_mirage.json", out)
         self.assertIn("nade spots: nades_de_mirage.json", out)
         self.assertIn("dm guns: dm.json", out)
+        self.assertIn("game minutes: {'credited': {'1': 33}}", out)
         al.assert_not_called()  # no inputs dir
         self.assertTrue(self.input_reports.is_dir())
 

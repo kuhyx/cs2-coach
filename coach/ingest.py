@@ -12,7 +12,7 @@ import subprocess
 import traceback
 from pathlib import Path
 
-from coach import (analyze, dmdrill, inputs, matchfetch, nadedrill, peekreplay, review, setups, spraydrill,
+from coach import (analyze, dmdrill, gamecredit, inputs, matchfetch, nadedrill, peekreplay, review, setups, spraydrill,
                    strafedrill, throws, timingsdrill, tradedrill, utildrill, verdict, xhairreplay)
 from coach.inputrec import INPUTS
 from coach.paths import DEMOS, MATCHES, REPORTS, cs2_dir, steamid64
@@ -122,6 +122,7 @@ def main() -> None:
             print("FAILED", demo.name)
             traceback.print_exc()
     add_verdicts(fresh)
+    print("game minutes:", gamecredit.settle())  # Valve's matches pay the lock; a "match" it never had is voided
     files = setups.write()  # peek spots from every lost duel so far
     if files:
         print("peek setups:", ", ".join(f.name for f in files), "->", setups.deploy(files))

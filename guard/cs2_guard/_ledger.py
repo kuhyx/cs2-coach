@@ -29,8 +29,13 @@ def signature(row: dict[str, object], key: bytes) -> str:
     return hmac.new(key, payload.encode(), hashlib.sha256).hexdigest()
 
 
+KINDS: Final = ("credit", "void")
+"""A ``void`` row takes back a credited session's ``active_min`` (cs2-coach
+``coach.gamecredit``: a "match" Valve's match list never had, kuhy 2026-12-18)."""
+
+
 def verified_rows(ledger: Path, key_file: Path) -> list[dict[str, object]]:
-    """Every signed ``credit`` row. A missing ledger is no rows; no key raises."""
+    """Every signed ``credit`` or ``void`` row. A missing ledger is no rows; no key raises."""
     key = key_file.read_bytes().strip()
     if not key:
         raise ValueError(f"empty key {key_file}")
@@ -39,7 +44,7 @@ def verified_rows(ledger: Path, key_file: Path) -> list[dict[str, object]]:
     rows = json.loads(ledger.read_text(encoding="utf-8"))["entries"]
     out = []
     for row in rows:
-        if not isinstance(row, dict) or row.get("kind") != "credit":
+        if not isinstance(row, dict) or row.get("kind") not in KINDS:
             continue
         stored = row.get("hmac")
         if isinstance(stored, str) and hmac.compare_digest(stored, signature(row, key)):
@@ -50,7 +55,8 @@ def verified_rows(ledger: Path, key_file: Path) -> list[dict[str, object]]:
 
 
 def minutes_by_day(ledger: Path, key_file: Path, drill: str | None = None) -> dict[str, int]:
-    """Verified active minutes per day (ISO date), summed over sessions (one row each).
+    """Verified active minutes per day (ISO date), summed over sessions (one row each), less
+    the minutes ``void`` rows take back (a day never goes below 0).
 
     ``drill``: only that session's rows (``MATCH``: the game minutes, ``_games``).
     """
@@ -65,7 +71,8 @@ def minutes_by_day(ledger: Path, key_file: Path, drill: str | None = None) -> di
         seen.add(row.get("entry_id"))
         minutes = detail.get("active_min")
         if isinstance(minutes, int) and minutes > 0:
-            total[day] = total.get(day, 0) + minutes
+            sign = -1 if row.get("kind") == "void" else 1
+            total[day] = max(0, total.get(day, 0) + sign * minutes)
     return total
 
 

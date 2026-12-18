@@ -1,4 +1,5 @@
-"""Signed credit rows for the CS2 lock (cs2-guard), one per verified session plus top-ups.
+"""Signed credit rows for the CS2 lock (cs2-guard), one per verified session plus top-ups;
+"void" rows take a session's minutes back (a "match" Valve never had, coach.gamecredit).
 
 Same shape and signature as every other guard's ledger (earned_time reads them
 all with one reader): {"entries": [row, ...]}, each row HMAC-SHA256 signed
@@ -69,16 +70,43 @@ def credit(a: dict, ev: dict, already: int = 0) -> int | None:
             "ended_at": int(datetime.now().timestamp()),
         } | ({} if ev.get("verified", True) else {"short": True}),  # minutes only: no drill done
     }
+    _append(row, key)
+    return total
+
+
+def _append(row: dict, key: bytes) -> bool:
+    """Sign `row` and add it unless a row with its entry_id is there. True if it was added."""
     row["hmac"] = signature(row, key)
     LEDGER.parent.mkdir(parents=True, exist_ok=True)
     with open(LEDGER.with_suffix(".lock"), "w") as lk:
         fcntl.flock(lk, fcntl.LOCK_EX)
         rows = _read(LEDGER)
-        if not any(r.get("entry_id") == row["entry_id"] for r in rows):
-            tmp = LEDGER.with_suffix(".tmp")
-            tmp.write_text(json.dumps({"entries": [*rows, row]}, indent=1))
-            tmp.replace(LEDGER)
-    return total
+        if any(r.get("entry_id") == row["entry_id"] for r in rows):
+            return False
+        tmp = LEDGER.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"entries": [*rows, row]}, indent=1))
+        tmp.replace(LEDGER)
+    return True
+
+
+def signed() -> list[dict]:
+    """Every row whose signature checks (credits and voids); none without the key."""
+    key = _key()
+    if key is None:
+        return []
+    return [r for r in _read(LEDGER) if isinstance(r.get("hmac"), str) and isinstance(r.get("detail"), dict)
+            and hmac.compare_digest(r["hmac"], signature(r, key))]
+
+
+def add(entry_id: str, kind: str, day: str, detail: dict) -> bool:
+    """One signed row of `kind` ("credit": minutes paid; "void": minutes taken back, the lock
+    subtracts them) with `detail` (drill, active_min, ...). False if it was there or no key."""
+    key = _key()
+    if key is None:
+        return False
+    row = {"entry_id": entry_id, "kind": kind, "day": day, "created_at": datetime.now().astimezone().isoformat(),
+           "amount": int(kind == "credit"), "device": socket.gethostname(), "detail": detail}
+    return _append(row, key)
 
 
 def done(day: str, path: Path | None = None) -> set[str]:

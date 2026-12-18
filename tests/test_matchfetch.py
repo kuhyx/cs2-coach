@@ -234,9 +234,18 @@ def test_fetch_downloads_new_demos_and_queued_codes(gc: mock.Mock) -> None:
     assert gc.reqs == [("matches", {"token": "t"}), ("matches", {"token": "t2", "share": {"matchId": "9"}})]
     st = M.load_state()
     assert M.token() == "t2" and "pending" not in st and "codes" not in st and st["result"]["new"] == out["new"]
+    # Valve's record of each real match (coach.gamecredit), and how far back his own list reaches
+    assert st["valve"]["new"] == {"matchid": "new", "time": 1, "demo": "new_r"}
+    assert st["valve"]["nourl"]["demo"] == "" and "" not in st["valve"] and "c" in st["valve"]
+    assert st["valve_seen"]["oldest"] == 0  # fewer than LIST_FULL: every match he played
     assert M.fetch() == {"skip": "recent"}  # the GC at most every MIN_GAP unless due
     gc.runs = [[{"matches": []}]]
     assert M.fetch(force=True) == {"new": [], "seen": 0}
+    assert M.load_state()["valve_seen"] == st["valve_seen"]  # an empty list judges nothing
+    gc.runs = [[{"matches": [{**match(str(i), ""), "time": 100 + i} for i in range(M.LIST_FULL)]}]]
+    M.fetch(force=True)
+    st = M.load_state()
+    assert st["valve_seen"]["oldest"] == 100 and len(st["valve"]) == 5 + M.LIST_FULL
 
 
 def test_fetch_busy_keeps_it_due(gc: mock.Mock) -> None:

@@ -42,6 +42,18 @@ class LedgerTest(unittest.TestCase):
         self.assertEqual(first["detail"]["map"], "de_mirage")
         self.assertEqual(first["hmac"], L.signature(first, b"secret"))
 
+    def test_add_signs_credits_and_voids_once(self) -> None:
+        self.assertTrue(L.add("void:x", "void", "2026-12-15", {"drill": "match", "active_min": 3}))
+        self.assertFalse(L.add("void:x", "void", "2026-12-15", {"drill": "match", "active_min": 9}))
+        L.credit(A, {"active_min": 4, "shots": 1})
+        rows = self.rows()
+        self.assertEqual([(r["kind"], r["amount"]) for r in rows], [("void", 0), ("credit", 1)])
+        self.ledger.write_text(json.dumps({"entries": [*rows, {**rows[0], "entry_id": "forged"}, {**rows[1], "detail": 1}]}))
+        self.assertEqual(L.signed(), rows)
+        with mock.patch.object(L, "KEY_FILE", self.tmp / "none"):
+            self.assertFalse(L.add("y", "credit", "2026-12-15", {}))
+            self.assertEqual(L.signed(), [])
+
     def test_same_row_twice_is_written_once(self) -> None:
         L.credit(A, {"active_min": 4, "shots": 1})
         L.credit(A, {"active_min": 5, "shots": 1})
