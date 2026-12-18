@@ -117,9 +117,9 @@ public sealed partial class PeekReplay
     string AwayHud() => $"PAUSED ({(_awayWhy == "idle" ? "no input" : "scoreboard open")}): the rep waits for you.\n" +
         "Move (W/A/S/D) or shoot to start it";
 
-    static string Told(string result, bool? head) => result switch
+    static string Told(string result, bool? head, bool oneShot) => result switch
     {
-        "won" => head == true ? "WON, head first" : "WON, body first: not counted",
+        "won" => head == true ? "WON, head first" : oneShot ? "WON, one shot" : "WON, body first: not counted",
         "lost" => "LOST",
         Afk => "Away: this rep doesn't count",
         "timeout_unseen" => "Time: he never showed",

@@ -27,9 +27,11 @@ input for 3 s or the scoreboard held makes it wait for a movement key or a shot;
 "away" and "away_s" tell those pauses.
     {"t", "session", "map", "event": "complete|timeup", "cleared", "spots"}
 
-Only a win with the first hit on the head ("counted") goes toward clearing a spot, [1797519465-2]
-(review 1797519465: Connector vs CTSpawn was cleared with 2 body-first wins); the HUD tells a
-body-first one "WON, body first: not counted".
+Only a win with the first hit on the head, or a first hit that killed ("one_shot": an AWP body
+shot; kuhy, 2026-12-18: "I have awp so DEMANDING from me that I hit the HEAD with it to pass is
+stupid"), goes toward clearing a spot ("counted"), [1797519465-2] (review 1797519465: Connector vs
+CTSpawn was cleared with 2 body-first wins); the HUD tells a body-first one "WON, body first: not
+counted".
 
 score() reads those lines back: duel win %, head-first % (the drill gate: of all
 reps, won, lost or timed out, the first hit was on the head; a duel he never took
@@ -268,7 +270,8 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
          any(r.get("head_first") is False and r.get("counted") is False and _later(reps, i) for i, r in wins)),
         ("a head-first win counted and cleared its spot (one win a spot)",
          any(r.get("head_first") is True and r.get("counted") is True and not _later(reps, i) for i, r in wins)),
-        ("only head-first wins counted", bool(wins) and all(r.get("counted") is (r.get("head_first") is True) for _, r in wins)),
+        ("only head-first or one-shot wins counted",
+         bool(wins) and all(r.get("counted") is (r.get("head_first") is True or r.get("one_shot") is True) for _, r in wins)),
         ("the bot engaged on his own (replay -> fight)", any(r.get("engage") for r in reps)),
         ("a rep was won by a kill", any(r.get("won") for r in reps)),
         ("a first hit was told head or body", any(r.get("head_first") is not None for r in reps)),

@@ -45,6 +45,7 @@ public sealed partial class PeekReplay : BasePlugin
     float? _seenSince, _engageAt;
     string? _engageReason;
     bool? _firstHead;
+    bool _oneShot;  // his first hit killed: an AWP body shot is as good as a head (kuhy, 2026-12-18)
     int _myHits;
     bool _pendingStart;
 
@@ -133,6 +134,7 @@ public sealed partial class PeekReplay : BasePlugin
         _seenSince = _engageAt = null;
         _engageReason = null;
         _firstHead = null;
+        _oneShot = false;
         _myHits = 0;
         _d.Started ??= DrillKit.Now();
         _phase = Phase.Replay;
@@ -200,6 +202,7 @@ public sealed partial class PeekReplay : BasePlugin
         if (_d.IsMe(e.Attacker) && _d.IsBot(e.Userid))
         {
             _firstHead ??= e.Hitgroup == HitgroupHead || TestHead();
+            if (_myHits == 0) _oneShot = e.Health <= 0;
             _myHits++;
             if (_phase == Phase.Replay) Engage("got hit");
         }
@@ -232,18 +235,18 @@ public sealed partial class PeekReplay : BasePlugin
         var afk = result == Afk;  // no try of the spot: the same spot again, once he is back
         _d.Trace($"rep end: {result}");
         _firstHead ??= won ? headshot : null;  // a one-shot kill logs its hurt first; this is a fallback
-        var counted = !afk && _progress.Record(won, _firstHead);  // only a head-first win counts
+        var counted = !afk && _progress.Record(won, _firstHead == true || _oneShot);  // head first or one shot
         if (afk && _d.Test) _testAway = 1;
         var (aways, awayS) = Aways();
         _d.Row(new Dictionary<string, object?>
         {
             ["spot"] = _progress.Current + 1,
-            ["label"] = s.Label, ["result"] = result, ["won"] = won, ["head_first"] = _firstHead, ["counted"] = counted, ["my_hits"] = _myHits,
+            ["label"] = s.Label, ["result"] = result, ["won"] = won, ["head_first"] = _firstHead, ["one_shot"] = _oneShot, ["counted"] = counted, ["my_hits"] = _myHits,
             ["shots"] = _shots, ["engage"] = _engageReason, ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2),
             ["weapon"] = s.Me.Weapon, ["killer_weapon"] = s.Killer.Weapon, ["away"] = aways, ["away_s"] = awayS,
             ["hp"] = _hp, ["armor"] = _armor,
         });
-        _d.Flash(Told(result, _firstHead), 2.5f);
+        _d.Flash(Told(result, _firstHead, _oneShot), 2.5f);
         Server.ExecuteCommand("bot_stop 1");
         var cleared = _progress.Cleared(_progress.Current);
         if (_d.TimeUp() || !afk && !_progress.Next())

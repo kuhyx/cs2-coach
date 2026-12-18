@@ -35,7 +35,9 @@ public sealed class Session : DrillSession
 
 /// <summary>Wins and tries per spot; which spot comes next; the HUD line. Only a win whose first hit was
 /// on the head counts toward clearing (review 1797519465: Connector vs CTSpawn was cleared with 2
-/// body-first wins, while the drill's gate is head-first %); a body-first win is kept apart (Body).</summary>
+/// body-first wins, while the drill's gate is head-first %); a body-first win is kept apart (Body).
+/// A first hit that killed counts too (kuhy, 2026-12-18, with an AWP: "DEMANDING from me that I hit
+/// the HEAD with it to pass is stupid").</summary>
 public sealed class Progress
 {
     readonly int _need;
@@ -67,13 +69,13 @@ public sealed class Progress
     public int ClearedCount => Enumerable.Range(0, Count).Count(Cleared);
     public bool Done => Count > 0 && ClearedCount == Count;
 
-    /// <summary>A rep of the current spot; true if it counts as a win (won, first hit on the head).</summary>
-    public bool Record(bool won, bool? firstHead)
+    /// <summary>A rep of the current spot; true if it counts as a win (won, first hit on the head or a kill).</summary>
+    public bool Record(bool won, bool clean)
     {
         Tries[Current]++;
-        if (won && firstHead == true) Wins[Current]++;
+        if (won && clean) Wins[Current]++;
         else if (won) Body[Current]++;
-        return won && firstHead == true;
+        return won && clean;
     }
 
     /// <summary>Round robin over the spots not cleared yet, after the current one. False when all are cleared.</summary>
@@ -92,9 +94,9 @@ public sealed class Progress
     }
 
     public string Line(string label) =>
-        $"Spot {Current + 1}/{Count}: {label}  head-first wins {Wins[Current]}/{Tries[Current]}" +
+        $"Spot {Current + 1}/{Count}: {label}  head-first or one-shot wins {Wins[Current]}/{Tries[Current]}" +
         (Body[Current] > 0 ? $" (+{Body[Current]} body first, not counted)" : "");
 
     public string Footer(double secondsLeft) =>
-        $"need {_need} head-first wins a spot · cleared {ClearedCount}/{Count} · {DrillKit.Clock(secondsLeft)} left";
+        $"need {_need} head-first or one-shot wins a spot · cleared {ClearedCount}/{Count} · {DrillKit.Clock(secondsLeft)} left";
 }

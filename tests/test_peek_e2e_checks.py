@@ -70,13 +70,16 @@ class PeekChecksTest(unittest.TestCase):
         self.assertTrue(all(ok for _, ok in peekreplay.test_checks(good)))
         failed = lambda rs: [n for n, ok in peekreplay.test_checks(rs) if not ok]  # noqa: E731
         self.assertEqual(failed(good[:2] + [{**good[2], "counted": False}]),  # a head-first win not counted
-                         ["a head-first win counted and cleared its spot (one win a spot)", "only head-first wins counted"])
+                         ["a head-first win counted and cleared its spot (one win a spot)", "only head-first or one-shot wins counted"])
         self.assertEqual(failed(good[:2]), ["a body-first win was not counted: its spot came up again",
                                             "a head-first win counted and cleared its spot (one win a spot)"])
         self.assertEqual(failed([*good, {"spot": 1, "result": "lost", **sturdy}]),  # the counted win did not clear it
                          ["a head-first win counted and cleared its spot (one win a spot)"])
         self.assertEqual(failed([good[0], {**good[1], "counted": True}, good[2]]),  # a body-first win counted
-                         ["a body-first win was not counted: its spot came up again", "only head-first wins counted"])
+                         ["a body-first win was not counted: its spot came up again", "only head-first or one-shot wins counted"])
+        awp = {"spot": 2, "result": "won", "won": True, "head_first": False, "one_shot": True, "counted": True, **sturdy}
+        self.assertEqual(failed([*good, awp]), [])  # a body shot that killed (an AWP) counts
+        self.assertEqual(failed([*good, {**awp, "counted": False}]), ["only head-first or one-shot wins counted"])
         self.assertFalse(peekreplay.test_checks([good[0], {**good[1], "spot": 2}])[-2][1])  # the afk rep moved on
         self.assertFalse(any(ok for _, ok in peekreplay.test_checks([{"won": False}])))
         hp = "rep start HP: the away rep at 1 HP, no armor (Game.Fragile, as the real drill), the rest sturdy"
