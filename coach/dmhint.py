@@ -1,22 +1,21 @@
 """Rule deathmatch, live: what he has to do now, for the lock's strip (cs2-guard's _strip shows
 the live "hint"). In the menu: queue. On the map: the rule he is breaking right now.
 
-Under "tap" that includes his last RECENT_N first shots (review 1797514568: 26.2 % of his first
-shots were on the move and he only learned it after 11.6 minutes, too late to correct).
-coach.dmdrill.judge puts their shares in rules["recent"] (recent()), warning() reads them:
-above WARN_PCT moving it says so, above WHY_PCT also his counter-strafe share, so he sees
-whether he shoots on the move (few counters) or slides out of a stop (counters, still moving).
+Under "tap" that includes his last RECENT_N (15) first shots (review 1797514568: 26.2 % of his
+first shots were on the move and he only learned it after 11.6 minutes, too late to correct).
+coach.dmdrill.judge puts their shares in rules["recent"] (recent()); hint() takes them through
+coach.dmwarn.held (a look every 30 s, a sound as it comes on, review 1797520982), warning()
+says them: above WARN_PCT moving "STOP before click", above WHY_PCT also his counter-strafe
+share, so he sees whether he shoots on the move (few counters) or slides out of a stop.
 """
 from __future__ import annotations
 
 import time
 
-from coach import dmqueue
+from coach import dmqueue, dmwarn
 from coach.dmopen import RULE_LOST  # rules["lost"] keys that are no gun
-from coach.report import TARGETS
+from coach.dmwarn import RECENT_N, WARN_PCT  # his last first shots, % moving among them: warn
 
-RECENT_N = 20                 # his last first shots the live warning looks at
-WARN_PCT = TARGETS["moving_first_shots_pct"][0]  # % moving among them: warn
 WHY_PCT = 25.0                # % moving: show his counter-strafe share as well
 
 QUEUE = "Queue now in CS2: PLAY > Deathmatch"
@@ -42,11 +41,15 @@ def hint(a: dict, ev: dict, now: float | None = None) -> str | None:
     that failed to load (kuhy, 2026-12-17: "clicked start but it failed to load the map")."""
     if a.get("drill") != "dm":
         return None
+    now = now or time.time()
     if not ev.get("seen_map"):
-        if (now or time.time()) - a["started"] >= NO_QUEUE_S:
+        if now - a["started"] >= NO_QUEUE_S:
             return NO_QUEUE
         return {"trying": QUEUEING, "queued": SEARCHING}.get(dmqueue.state(a["started"]) or "", QUEUE)
-    return warning(ev.get("rules") or {})
+    rules = ev.get("rules") or {}
+    if a.get("stage") == "score":  # over: no more looks, nor sounds
+        return warning(rules | {"recent": None})
+    return warning(rules | {"recent": dmwarn.held(a["started"], rules.get("recent"), now)})
 
 
 def warning(rules: dict) -> str | None:
@@ -61,5 +64,5 @@ def warning(rules: dict) -> str | None:
         say.append("Spray past 5 bullets: tap or burst")
     if (mv := (rules.get("recent") or {}).get("moving_pct")) is not None and mv > WARN_PCT:
         why = f" (counter-strafed {rules['recent']['counter_pct']:.0f} %)" if mv > WHY_PCT else ""
-        say.append(f"Moving first shots {mv:.0f} %: tap the opposite key, then click{why}")
+        say.append(f"STOP before click: moving {mv:.0f} %{why}")
     return " · ".join(say) or None

@@ -120,9 +120,9 @@ class JudgeTest(unittest.TestCase):
         self.assertNotIn("held_from", out["rules"])
 
     def test_tap_keeps_the_last_first_shots_for_the_live_warning(self) -> None:
-        shots = [(i, "still") for i in range(10)] + [(10 + i, "moving" if i < 6 else "counter" if i < 8 else "still") for i in range(20)]
+        shots = [(i, "still") for i in range(10)] + [(10 + i, "moving" if i < 6 else "counter" if i < 8 else "still") for i in range(15)]
         r = self.judge(None, [s(0, 0)], [], shots=shots)["rules"]
-        self.assertEqual(r["recent"], {"n": 20, "moving_pct": 30.0, "counter_pct": 10.0})
+        self.assertEqual(r["recent"], {"n": 15, "moving_pct": 40.0, "counter_pct": 13.3})
         r = self.judge({"guns": ["weapon_ak47"], "rule": "hs"}, [s(0, 0)], [], shots=shots)["rules"]
         self.assertNotIn("recent", r)  # under "hs" no moving warning
 
