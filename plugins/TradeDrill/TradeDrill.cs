@@ -9,7 +9,7 @@
 // time the killer fights for real. The rep ends when you kill him (traded), he kills you (lost) or
 // TradeS pass (missed_unseen|missed_noshot|missed_late, TradeDrill.Late.cs). A spot he keeps missing shows where the
 // killer will be (TradeDrill.Hint.cs). Each spot starts slow, the killer holding 1 s after the cue; a trade brings
-// full speed (his react_s), 3 non-trades in a row there slow again; only full-speed trades clear (Model.cs Progress). A miss serves its spot again at once, up to
+// full speed (his react_s), 3 non-trades in a row there slow again; only full-speed trades clear (Model.cs Progress); near to far, Model.Band.cs. A miss serves its spot again at once, up to
 // 3 tries in a row ("again 2/3", Model.cs Progress.Next); a trade or the 3rd try moves on to the next spot. A spot is
 // cleared after N trades; all cleared (or time up) ends the session. The knife out is no trade (TradeDrill.Knife.cs),
 // nor a kill opened by a shot on the move (traded_moving, TradeDrill.Stop.cs).
@@ -58,7 +58,8 @@ public sealed partial class TradeDrill : BasePlugin
             NoSession = "TradeDrill: no trade session for this map (start the drill from the coach)",
             OnSession = _ =>
             {
-                _progress = _d.Session == null ? null : new Progress(_d.Session.Spots.Count, _d.Session.WinsNeeded);
+                _progress = _d.Session == null ? null : new Progress(_d.Session.Spots.Count, _d.Session.WinsNeeded,
+                    _d.Session.Spots.Select(x => x.Band).ToArray(), _d.Session.Bands.ToArray());
                 if (_progress != null && _d.Kept<Progress.Saved>() is { } k) _progress.Load(k);
                 _phase = Phase.Idle;
             },
@@ -232,11 +233,11 @@ public sealed partial class TradeDrill : BasePlugin
         var traded = result == "traded";
         _d.Trace($"rep end: {result}");
         HideHint();
-        var stage = _progress.StageNow;
+        var (stage, open) = (_progress.StageNow, _progress.Open);
         _progress.Record(traded, result, _sawS);
         _d.Row(LateFields(result).Concat(new Dictionary<string, object?>
         {
-            ["spot"] = _progress.Current + 1, ["label"] = s.Label, ["result"] = result, ["traded"] = traded, ["run"] = _progress.Run, ["stage"] = stage, ["knifed"] = _knifed,
+            ["spot"] = _progress.Current + 1, ["label"] = s.Label, ["result"] = result, ["traded"] = traded, ["run"] = _progress.Run, ["stage"] = stage, ["band"] = s.Band, ["open"] = open, ["knifed"] = _knifed,
             ["secs"] = _cueT is { } t ? Math.Round(Server.CurrentTime - t, 2) : null,
             ["cue_s"] = Math.Round(_cueAt - _repStart, 2), ["my_hits"] = _myHits, ["killer_placed"] = _placed,
             ["mate_feed"] = _mateFeed, ["hint"] = _hint, ["killer_place"] = _progress.Places[_progress.Current],
@@ -247,7 +248,7 @@ public sealed partial class TradeDrill : BasePlugin
             "traded" => "TRADED", "lost" => "LOST", "missed_unseen" => "Too slow: never saw him",
             "missed_noshot" => "Too slow: saw him, no shot",
             "knifed" => "KNIFED: not a trade, keep your gun out", TradedMoving => MovingText(), _ => "Too slow: no trade",
-        } + StopText() + HintText() + StageText(), 2.5f);
+        } + StopText() + HintText() + StageText() + _progress.OpenedText, 2.5f);
         Server.ExecuteCommand("bot_stop 1");
         TestLate();
         var cleared = _progress.Cleared(_progress.Current);

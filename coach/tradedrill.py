@@ -7,7 +7,8 @@ killer's; only the chances where he or the killer saw the other in the match (co
 "seen_s"), the rest were no trade he could make. The ones he let go (missed) or died in come first. The plugin puts the killer where
 he stood on a random cue and drops the mate as his kill (the killfeed shows the killer's gun, a
 headshot if the match's kill was one); he trades him at 1 HP. Each spot starts slow, the killer
-holding 1 s; a trade brings full speed (coach.tradestage). Rows in
+holding 1 s; a trade brings full speed (coach.tradestage). A session serves the spots near to far, a farther band of
+killer distance once 2 spots of the nearer are at full speed (coach.tradeband). Rows in
 csgo/tradedrill/results.jsonl:
 
     {"t", "session", "map", "spot", "label", "traded", "result": "traded|lost|missed_unseen (never saw
@@ -22,7 +23,8 @@ csgo/tradedrill/results.jsonl:
      "killer_place" (his place name, "" until the spot's first cue), "stage" (0 slow, 1 full speed),
      "knifed" (the knife out over 0.3 s in the rep, coach.tradeknife), "speed", "limit", "moving", "stop",
      "stop_ms" (his first shot after the cue, coach.tradestop), "killer_armor", "killer_helmet" (the
-     killer's as he fought: a 63 dmg USP hit that left him alive was a head hit his helmet took)}
+     killer's as he fought: a 63 dmg USP hit that left him alive was a head hit his helmet took), "band",
+     "open" (coach.tradeband)}
     {"t", "session", "map", "event": "late_kill", "spot", "late_s"}  (he killed him within 2 s of a miss)
     {"t", "session", "map", "event": "complete|timeup", "cleared", "spots"}
 
@@ -39,7 +41,7 @@ import math
 from collections import Counter
 from pathlib import Path
 
-from coach import setups, tradehint, tradeknife, tradestage, tradestop
+from coach import setups, tradeband, tradehint, tradeknife, tradestage, tradestop
 from coach.paths import ROOT
 from coach.peekreplay import FALLBACK_GUN, classname, keys_cfg, limit, pretty
 from coach.trades import TRADE_S
@@ -108,9 +110,10 @@ def maps(candidates: list[str], folder: Path = OUT) -> list[str]:
 
 
 def session(mp: str, wins_needed: int = WINS_NEEDED, folder: Path = OUT) -> dict:
-    """The drill's part of the plugin's session.json (coach.serverdrills.write_session); each spot with his gun's limit."""
-    ss = [s | {"limit": limit(s["me"]["weapon"])} for s in json.loads(spot_file(mp, folder).read_text())]
-    return {"wins_needed": wins_needed, "trade_s": TRADE_S, "spots": ss}
+    """The drill's part of the plugin's session.json (coach.serverdrills.write_session); each spot with his gun's
+    limit, near to far in bands (coach.tradeband)."""
+    ss = [s | {"limit": limit(s["me"]["weapon"])} for s in tradeband.banded(json.loads(spot_file(mp, folder).read_text()))]
+    return {"wins_needed": wins_needed, "trade_s": TRADE_S, "spots": ss, "bands": list(tradeband.LABELS)}
 
 
 def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0) -> dict:
@@ -151,15 +154,16 @@ def in_view(s: dict, dist: float = TEST_KILLER_U) -> dict:
 
 
 def test_stage(tmp: Path, n: int) -> dict:
-    """`n` spots of TEST_MAP, the killer nearest first, put in view (in_view), one trade a spot."""
+    """`n` spots of TEST_MAP, the killer nearest first, put in view (in_view), one band each (coach.tradeband), one
+    trade a spot."""
     ss = sorted(json.loads(spot_file(TEST_MAP).read_text()), key=lambda s: s.get("killer_dist") or 1e9)[:n]
-    ss = [in_view(s) for s in ss]
+    ss = tradeband.test_spots([in_view(s) for s in ss])
     (tmp / "trades").mkdir(exist_ok=True)
     spot_file(TEST_MAP, tmp / "trades").write_text(json.dumps(ss))
     return {"folder": tmp / "trades", "wins_needed": 1}
 
 
-TEST_FIELDS = ("spot", "label", "result", "run", "stage", "hint", "saw_s", "secs", "cue_s", "my_hits", "killer_placed", "knifed", "stop", "speed", "killer_armor", "event", "late_s")
+TEST_FIELDS = ("spot", "label", "result", "run", "stage", "hint", "saw_s", "secs", "cue_s", "my_hits", "killer_placed", "knifed", "stop", "speed", "killer_armor", "band", "event", "late_s")
 BLOCK = 3                      # tries of a spot in a row (Model.cs Progress.Block)
 REPEATED = "a missed spot came again at once, its run one more, up to 3 tries"
 LATE = "a kill just after a miss was logged late_kill, 0 < late_s <= 2"
@@ -197,6 +201,7 @@ def test_checks(rows: list[dict]) -> list[tuple[str, bool]]:
             (REPEATED, blocks(rs)), (tradehint.CHECK, tradehint.hint_ok(rs)),
             (tradestage.CHECK, tradestage.ladder_ok(rs)), (tradeknife.CHECK, tradeknife.knife_ok(rs)),
             (ARMOR, bool(rs) and all(r.get("killer_armor") == 0 and r.get("killer_helmet") is False for r in rs)),
+            (tradeband.CHECK, tradeband.bands_ok(rs)),
             (LATE, any(r.get("event") == "late_kill" and 0 < r.get("late_s", 0) <= 2 for r in rows)), *tradestop.checks(rs)]
 
 

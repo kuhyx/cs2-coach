@@ -4,6 +4,9 @@
 // second rep is a sure miss: the bots stay stopped through its window (no fight); TestLateS after it
 // the killer drops as his kill, the death event rewritten as the mate's is (TradeDrill.Death.cs), and
 // OnDeath logs it as any late kill. The miss also brings its spot again at once (Progress.Next).
+// The staged miss counts as unseen (Watch skips it, missed_unseen, no saw_s), so it brings the spot's hints
+// (Progress.Record): the self-test's killers stand 150 u in view and the bot spots them in under HintSawS on
+// every rep, so no real rep of the nearest spot, served first since the bands (coach.tradeband), brings one.
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Timers;
 

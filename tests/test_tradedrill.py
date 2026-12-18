@@ -95,7 +95,7 @@ class SelfTestTest(unittest.TestCase):
                 opts = T.test_stage(Path(d), 2)
             ss = json.loads((Path(d) / "trades" / f"trades_{T.TEST_MAP}.json").read_text())
         self.assertEqual(opts["wins_needed"], 1)
-        self.assertEqual([s["killer_dist"] for s in ss], [200, 900])
+        self.assertEqual([s["killer_dist"] for s in ss], [150.0, 1000.0])  # nearest first, one band each
         self.assertEqual({s["killer"]["health"] for s in ss}, {1})
         self.assertEqual((ss[0]["killer"]["pos"], ss[0]["killer"]["ang"]), ([1.0, 152.0, 3.0], [0.0, 90.0]))
 
@@ -108,6 +108,8 @@ class SelfTestTest(unittest.TestCase):
                 rep("traded") | {"spot": 2, "run": 1, "hint": False, "stage": 1}]
         for r in reps[:4]:
             r["stage"] = 0
+        for r in reps:
+            r |= {"band": r["spot"] - 1, "open": 0 if r is reps[0] else 1}
         for i, r in enumerate(x for x in reps if "result" in x):
             r["knifed"] = i == 2
         ok = dict(T.test_checks(reps))

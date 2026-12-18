@@ -32,11 +32,12 @@ public sealed partial class TradeDrill
 
     float SinceCue() => _cueT is { } t ? MathF.Round(Server.CurrentTime - t, 2) : 0f;
 
-    /// <summary>Live, each tick: the first one the killer is spotted by him (and his armor, once).</summary>
+    /// <summary>Live, each tick: the first one the killer is spotted by him (not on the self-test's staged miss,
+    /// TradeDrill.Test.cs), and his armor, once.</summary>
     void Watch()
     {
         if (Killer() is { } killer) NoteArmor(killer);  // TradeDrill.Armor.cs
-        if (_sawS == null && _d.Me() is { } me && Killer() is { } k && Game.Spotted(k, me)) _sawS = SinceCue();
+        if (_sawS == null && !_testMiss && _d.Me() is { } me && Killer() is { } k && Game.Spotted(k, me)) _sawS = SinceCue();
     }
 
     HookResult OnFire(EventWeaponFire e, GameEventInfo info)
