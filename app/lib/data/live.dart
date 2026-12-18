@@ -61,6 +61,16 @@ class Evidence {
 
   /// The coach wants a typed result.
   bool get askScore => _b('ask_score');
+
+  /// A DM block's maps played (coach/dmmaps.py): "5/9" of the weekly block,
+  /// else the session's maps of 9 minutes or more, "2".
+  String get dmMaps {
+    final rules = obj(raw['rules']);
+    final week = obj(rules['weekly']);
+    if (week.isNotEmpty) return '${int0(week['played'])}/${int0(week['of'])}';
+    final maps = objs(rules['maps']).where((m) => num0(m['min']) * 60 >= 540);
+    return '${maps.length}';
+  }
 }
 
 /// A drill session in progress.

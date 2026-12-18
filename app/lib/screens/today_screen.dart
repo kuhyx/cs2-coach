@@ -294,6 +294,19 @@ class LiveCard extends StatelessWidget {
     final typed =
         (ev.askScore || drill?.score == 'self' || live.stage == 'score') &&
         ev.verified;
+    // A short DM block ends only once he confirms it (review 1797531901):
+    // Finish next to the map's end is no slip that costs his Sunday.
+    if (!typed && !ev.verified && live.drill == 'dm') {
+      final yes = await confirmDestructive(
+        context,
+        title: 'End block?',
+        message:
+            '${fmt(ev.activeMin, 0)}/${fmt(ev.needMin, 0)} min, '
+            '${ev.dmMaps} maps',
+        confirmLabel: 'End block',
+      );
+      if (!yes || !context.mounted) return;
+    }
     if (!typed) {
       try {
         await store.act('finish', {});
