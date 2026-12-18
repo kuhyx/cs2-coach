@@ -1,0 +1,72 @@
+"""Rule DM's flow warm-up after a broken rule (review 1797522104, idea 4: the rule was broken three
+times on the same day, moving first shots 26 -> 38 -> 41 %, while kills cleared the gate easily: the
+limit is stopping under pressure, not skill).
+
+Rule DM already starts with the counter-strafe flow (drills.json "lead_in", coach.leadin), once a
+plan day. again(): when his last judged DM broke the rule on moving first shots (its MOVING_CHECK
+failed), the next DM start runs the flow again first, for AGAIN_MIN minutes, unless a flow that day
+was MIN_CLEAN % clean or one was played since that DM (it was offered, he played it: DM is never
+locked behind another session, CLAUDE.md, so no gate on the flow's clean %, only the offer).
+
+pairing(): each DM line in data/history.jsonl gets evidence "warmup", the flow that ended at most
+WARM_MIN minutes before the DM started ({"clean_pct", "min_before"}; None: none), so the review
+can compare his moving first shots with and without it (compare(), coach.review).
+"""
+from __future__ import annotations
+
+import statistics
+
+from coach.dmrule import MOVING_CHECK
+
+MIN_CLEAN = 70.0   # a flow this clean that day: no flow again before DM
+AGAIN_MIN = 3      # the flow again after a broken DM: its minutes (a cap; its 40 stops take ~1.5)
+WARM_MIN = 20      # a flow ended at most this long before a DM started is its warm-up
+
+
+def _flows(h: list[dict]) -> list[dict]:
+    """His verified flow sessions, oldest first."""
+    return [r for r in h if r.get("drill") == "flow" and (r.get("evidence") or {}).get("verified")]
+
+
+def _broke_moving(h: list[dict]) -> dict | None:
+    """His last judged DM session, if it broke the rule on moving first shots."""
+    judged = [r for r in h if r.get("drill") == "dm" and ((r.get("evidence") or {}).get("rules") or {}).get("kept") is not None]
+    if not judged or (rules := judged[-1]["evidence"]["rules"])["kept"] is not False:
+        return None
+    return judged[-1] if any(c.get("what") == MOVING_CHECK and c.get("ok") is False for c in rules.get("checks") or []) else None
+
+
+def again(h: list[dict], day: str) -> bool:
+    """Should this DM start run the flow first again (`h`: the history, `day`: today)?"""
+    if not (dm := _broke_moving(h)):
+        return False
+    flows = [r for r in _flows(h) if r.get("date") == day]
+    if any((r["evidence"].get("score") or 0) >= MIN_CLEAN for r in flows):
+        return False
+    return not any((r.get("ended") or 0) > (dm.get("ended") or 0) for r in flows)
+
+
+def pairing(h: list[dict], started: object) -> dict | None:
+    """The flow warming up a DM that started at `started`: its clean % and minutes before (None: none)."""
+    if not isinstance(started, (int, float)):
+        return None
+    near = [r for r in _flows(h) if isinstance(e := r.get("ended"), (int, float)) and 0 <= started - e <= WARM_MIN * 60]
+    if not near:
+        return None
+    return {"clean_pct": near[-1]["evidence"].get("score"), "min_before": round((started - near[-1]["ended"]) / 60, 1)}
+
+
+def compare(h: list[dict]) -> list[str]:
+    """The review's line: his DM moving first shots after a flow warm-up and without one, over the
+    DM sessions that recorded it ([]: none did)."""
+    rows = [(r["evidence"]["warmup"], mv) for r in h if r.get("drill") == "dm" and "warmup" in (r.get("evidence") or {})
+            and isinstance(mv := (r["evidence"].get("rules") or {}).get("moving_pct"), (int, float))]
+    if not rows:
+        return []
+
+    def say(vals: list[float]) -> str:
+        return f"{statistics.fmean(vals):.1f} % ({len(vals)} sessions)" if vals else "none yet"
+    warm = [mv for w, mv in rows if w]
+    clean = [w["clean_pct"] for w, _ in rows if w and isinstance(w.get("clean_pct"), (int, float))]
+    flow = f", the flow {statistics.fmean(clean):.0f} % clean" if clean else ""
+    return [f"moving first shots after a flow warm-up {say(warm)}{flow}; without {say([mv for w, mv in rows if not w])}"]

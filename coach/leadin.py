@@ -3,14 +3,15 @@
 kuhy, 2026-12-17: "Counter-strafe flow ... merge it together with counter-strafe taps". Start
 on strafe runs the flow first, for the flow's own minutes; when it is logged, coach.practice
 starts the taps for what is left of the day's minutes (the session's "then"). The flow already
-logged for that plan day (or a part start, `part`): straight to the drill itself.
+logged for that plan day (or a part start, `part`): straight to the drill itself. Rule DM after
+a DM that broke the rule on moving first shots: the flow again, for its AGAIN_MIN (coach.dmwarmup).
 """
 from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import date
 
-from coach import today
+from coach import dmwarmup, history, today
 
 
 def pick(drill: Callable[[str], dict], drill_id: str, day: str | None,
@@ -23,13 +24,18 @@ def pick(drill: Callable[[str], dict], drill_id: str, day: str | None,
     mins, ahead = today.slot(d["id"], day)
     if part:
         return d, part, ahead, None
-    if not d.get("lead_in") or _played(d["lead_in"], ahead or date.today().isoformat()):
+    if not d.get("lead_in"):
         return d, mins, ahead, None
     lead = drill(d["lead_in"])
-    rest = (mins or d["minutes"]) - lead["minutes"]  # the two add up to the day's minutes left, exactly
+    lead_min = lead["minutes"]
+    if _played(d["lead_in"], ahead or date.today().isoformat()):
+        if d["id"] != "dm" or not dmwarmup.again(history.load(), date.today().isoformat()):
+            return d, mins, ahead, None
+        lead_min = dmwarmup.AGAIN_MIN  # the last DM broke the rule on moving first shots
+    rest = (mins or d["minutes"]) - lead_min  # the two add up to the day's minutes left, exactly
     if rest <= 0:  # no more left than the lead-in's: the drill itself
         return d, mins, ahead, None
-    return lead, lead["minutes"], ahead, [d["id"], day, rest]  # coach.practice: start(*then)
+    return lead, lead_min, ahead, [d["id"], day, rest]  # coach.practice: start(*then)
 
 
 def _played(drill_id: str, plan_day: str) -> bool:

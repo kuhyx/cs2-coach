@@ -7,7 +7,8 @@ unverified one left no trace before. One line per session end:
    "evidence": {...}, "rows": [the plugin's rep lines, server drills only]}
 
 "rules": the official deathmatch's rule report (coach.dmdrill.judge); "moving_at": where he fired
-his moving first shots in it (coach.dmspots, for coach.strafeseed).
+his moving first shots in it (coach.dmspots, for coach.strafeseed); "warmup": the flow just before
+a DM (coach.dmwarmup.pairing, review 1797522104).
 why: "logged" (scored into the tracker), "match", "partial" (finished short: its minutes paid
 the lock, no drill logged), "dropped" (abort: the player, the lock or
 the GUI), "no_queue" (a DM dropped in the menu, never queued), "no_server" / "no_join" /
@@ -38,7 +39,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from coach import dmqueue, serverdrills
+from coach import dmqueue, dmwarmup, serverdrills
 from coach.paths import ROOT
 
 HISTORY = ROOT / "data" / "history.jsonl"
@@ -84,6 +85,8 @@ def record(active: Path, why: str, evidence: Callable[[dict], dict]) -> dict | N
            "why": why, "map": a.get("map") or a.get("mode"), "server": sid, "minutes": a.get("minutes"),
            "evidence": {k: ev[k] for k in KEEP if k in ev} if ev else None,
            "rows": serverdrills.rows(drill, sid) if sid and serverdrills.get(drill) else []}
+    if drill == "dm" and row["evidence"] is not None:  # the flow before it, if any (coach.dmwarmup)
+        row["evidence"]["warmup"] = dmwarmup.pairing(load(), a.get("started"))
     if q:
         row["queue_state"] = q
         log.info("history: DM off the map (%s), queue %s", why, q)

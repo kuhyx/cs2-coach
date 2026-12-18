@@ -18,7 +18,7 @@ import statistics
 from collections import Counter
 from datetime import date, timedelta
 
-from coach import dmdrill, dmgun, history, peekreplay
+from coach import dmdrill, dmgun, dmwarmup, history, peekreplay
 from coach.paths import MATCHES, REPORTS
 
 RECENT_DAYS = 7
@@ -140,6 +140,7 @@ def drill(d: dict, h: list[dict], values: list[float]) -> tuple[list[str], list[
         facts.append(f"rules kept in {sum(r.get('kept') is True for r in rs)} of the last {len(rs)} sessions")
         facts += [f"{_day(x)}: {dmdrill.report(x['evidence']['rules'])}" for x in judged]
         facts += dmgun.per_gun(h)  # every scored session, compared on the same rifle
+        facts += dmwarmup.compare(h)  # with the flow just before it and without (review 1797522104)
         broke = Counter(c["what"] for r in rs for c in r.get("checks") or [] if c.get("ok") is False and not c.get("info"))
         if broke:
             what, n = broke.most_common(1)[0]
