@@ -8,6 +8,8 @@
 // the coach reports it apart as "cue missed". At speed and slower again by STOP (he let go before
 // it) is a judged stop, "early", not clean.
 // Self-test: the bot ignores the session's first cue, so the cue comes again once (a no_move row).
+// The missed cue's way is kept until its stop is judged (Saved.Again): a hot reload (or a cue cut off
+// the gun, StrafeFlow.Weapon.cs) before then cues that way again.
 using CounterStrikeSharp.API.Core;
 
 namespace StrafeFlow;
@@ -15,22 +17,22 @@ namespace StrafeFlow;
 public sealed partial class StrafeFlow
 {
     const float MissS = 2f;  // not at speed this long after the cue: the cue again
-    bool _missed;            // a no_move row was written since he last reached speed
 
     /// <summary>Not at speed by MissS: a no_move row (once until he reaches speed), the same cue again.</summary>
     void Missed(float now)
     {
-        if (!_missed)
+        if (_n.Again == 0)  // a no_move row once until that cue's stop is judged (Saved.Again, over a hot reload too)
         {
             _n.Missed++;
             _d.Row(new Dictionary<string, object?>
             {
                 ["result"] = "no_move", ["dir"] = Name(_dir), ["peak"] = Math.Round(_peak), ["missed"] = _n.Missed,
                 ["after"] = _n.Stops, ["level"] = _n.Level, ["name"] = L.Name, ["clean"] = false,
+                ["weapon"] = Held(_d.Me()),
             });
             _d.Trace($"cue missed ({Name(_dir)}, peak {_peak:0} u/s) after stop {_n.Stops}");
         }
-        _missed = true;
+        _n.Again = _dir;
         Say($"NO MOVE: hold {Name(_dir)} until STOP", 1.5f, now);
         Go(now);
     }

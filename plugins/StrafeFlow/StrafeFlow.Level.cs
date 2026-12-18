@@ -60,7 +60,7 @@ public sealed partial class StrafeFlow
     void Cue(CCSPlayerPawn pawn, float now)
     {
         var off = Offset(pawn, _cx, _cy).Off;
-        _dir = L.Chain && MathF.Abs(off) < ChainFarU ? -_dir
+        _dir = _n.Again != 0 ? _n.Again : L.Chain && MathF.Abs(off) < ChainFarU ? -_dir
             : MathF.Abs(off) < 40f ? (_rng.Next(2) == 0 ? -1 : 1) : off > 0 ? -1 : 1;
         _gapMs = _judgedAt is { } j ? (int)Math.Round((now - j) * 1000) : null;
         Go(now);
@@ -84,7 +84,6 @@ public sealed partial class StrafeFlow
     {
         if (_atSpeed || v < AtSpeed * s.Top) return;
         _atSpeed = true;
-        _missed = false;
         _stopAt = now + Run();
     }
 

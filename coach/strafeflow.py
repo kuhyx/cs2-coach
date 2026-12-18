@@ -14,13 +14,15 @@ csgo/strafeflow/results.jsonl:
      "gap_ms": from the last judgement to this cue (null: the first since the begin; ~0 in chain),
      "sounds": how many of its two cues' sounds the engine played (2: the run beep and the STOP beep),
      "react_ms": STOP to his first A/D event, "decel_ms": his counter press (else the run key's
-     release) to under the limit, "counter": he pressed the counter key, "keys": his A/D were read}
+     release) to under the limit, "counter": he pressed the counter key, "keys": his A/D were read,
+     "weapon": what he held}
     {"t", "session", "map", "event": "level", "level", "name", "stop", "level_best"}   up a level
     {"t", "session", "map", "result": "no_move", ...}   a missed cue, no stop (coach.strafeflowmiss)
+    {"t", "session", "map", "result": "wrong_weapon", ...}   off the AK, no stop (coach.strafeflowweapon)
     {"t", "session", "map", "event": "shot", "shot", "phase": "rest|move|stop", "weapon", "ammo"}
                  an attack press (review 1797520644: he fired in a no-shooting drill; now his
                  rifle is empty, his knife gone, and the HUD flashes "NO SHOOTING: A/D only")
-    {"t", "session", "map", "event": "complete|timeup", "stops", "clean", "best", "missed", "trend_ms"}
+    {"t", "session", "map", "event": "complete|timeup", "stops", "clean", "best", "missed", "off_weapon", "trend_ms"}
     {"t", "session", "map", "event": "ready"}   first, once it loads with the session (coach.pluginready)
 
 score() gives clean_pct (the drill metric), best_streak (his flow) and shots (presses).
@@ -49,6 +51,7 @@ clean is a counter-key press, then under the limit within the level's time of it
 of the run key is "let_go". react_ms and decel_ms are apart in each row and score()'s medians.
 Buttons unread ("keys": false): from the cue with REACT_MS more (normal 0.45 s), as standard().
 STOP only once he is at speed; a cue never run on is no stop, "cue_missed" (coach.strafeflowmiss).
+The AK only: a cue he was off it for is no stop, "off_weapon" (coach.strafeflowweapon).
 """
 from __future__ import annotations
 
@@ -58,6 +61,7 @@ from pathlib import Path
 
 from coach.analyze import MAX_SPEED
 from coach.strafeflowmiss import missed, test_checks as miss_checks
+from coach.strafeflowweapon import off, test_checks as weapon_checks
 from coach.strafedrill import limit
 from coach.xhairscore import median
 
@@ -146,7 +150,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     and his decel apart), his shots, his missed cues apart."""
     def inside(r: dict) -> bool:
         return wins is None or any(a - slack <= r.get("t", 0) <= b + slack for a, b in wins)
-    stops = [r for r in rs if "result" in r and not missed(r) and inside(r)]
+    stops = [r for r in rs if "result" in r and not missed(r) and not off(r) and inside(r)]
     ends = [r for r in rs if r.get("event") in ("complete", "timeup")]
     end = ends[-1] if ends else {}
     clean = sum(standard(r) for r in stops)
@@ -172,6 +176,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "trend_ms": trend_ms(stops),
         "shots": sum(r.get("event") == "shot" and inside(r) for r in rs),
         "cue_missed": sum(missed(r) and inside(r) for r in rs),
+        "off_weapon": sum(off(r) and inside(r) for r in rs),
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
     }
 
@@ -199,7 +204,7 @@ def gate(g: dict) -> str | None:
 TEST_UP = 2  # the self-test's level up: 2 clean stops of 2
 TEST_REACT_MS = 250  # the self-test bot's reaction to STOP (StrafeFlow.Keys.cs TestReactS)
 RESULTS = ("clean", "slow", "let_go", "overshoot", "late", "early")
-TEST_FIELDS = ("stop", "missed", "level", "dir", "result", "stop_ms", "react_ms", "decel_ms", "cue_speed", "gap_ms", "sounds",
+TEST_FIELDS = ("stop", "missed", "off", "weapon", "level", "dir", "result", "stop_ms", "react_ms", "decel_ms", "cue_speed", "gap_ms", "sounds",
                "streak", "event")
 
 
@@ -229,7 +234,7 @@ def _levels_ok(rs: list[dict]) -> list[tuple[str, bool]]:
 
 
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
-    rs = [r for r in reps if "result" in r and not missed(r)]
+    rs = [r for r in reps if "result" in r and not missed(r) and not off(r)]
     return [("every stop was judged", bool(rs) and all(r["result"] in RESULTS for r in rs)),
             ("a dead stop was clean", any(r["result"] == "clean" for r in rs)),
             ("letting go was not clean", any(r["result"] in ("let_go", "slow", "late") for r in rs)),
@@ -241,4 +246,5 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             ("nothing to shoot at any stop: rifle empty, no knife", bool(rs) and all(r.get("dry") is True for r in rs)),
             ("an attack press was counted as a shot", any(r.get("shots", 0) >= 1 for r in rs)),
             ("every cue played its sound (run and STOP)", bool(rs) and all(r.get("sounds") == 2 for r in rs)),
-            *_levels_ok(rs), *miss_checks([r for r in reps if "result" in r])]
+            *_levels_ok(rs), *miss_checks([r for r in reps if "result" in r and not off(r)]),
+            *weapon_checks(reps, WEAPON)]

@@ -81,9 +81,13 @@ class GateTest(unittest.TestCase):
 MISS = {"t": 99.0, "result": "no_move", "dir": "D", "peak": 0, "missed": 1, "after": 0, "level": 0, "clean": False}
 
 
+OFF = {"t": 101.0, "result": "wrong_weapon", "weapon": "weapon_knife", "phase": "move", "dir": "A", "off": 1, "after": 3,
+       "level": 1, "clean": False}
+
+
 def played() -> list[dict]:
     """The self-test's 12 stops as the plugin plays them: its first cue missed (MISS), then run;
-    fast after stop 2, chain after stop 5."""
+    fast after stop 2, a cue off the AK after stop 3 (OFF), chain after stop 5."""
     out, streak, best = [MISS], 0, {0: 0, 1: 0, 2: 0}
     for i in range(12):
         lv = 0 if i < 2 else 1 if i < 5 else 2
@@ -94,7 +98,10 @@ def played() -> list[dict]:
         best[lv] = max(best[lv], streak)
         out.append({**stop(res, streak, 480 if res == "let_go" else 266, shots=int(i >= 2)), "level": lv, "dir": "DA"[i % 2],
                     "level_best": best[lv], "gap_ms": None if i == 0 else 16 if lv == 2 else 716, "sounds": 2,
-                    "react_ms": 250, "decel_ms": 16 if res == "clean" else 230, "counter": res == "clean", "keys": True})
+                    "react_ms": 250, "decel_ms": 16 if res == "clean" else 230, "counter": res == "clean", "keys": True,
+                    "stop": i + 1, "weapon": "weapon_ak47"})
+        if i == 2:  # its knife on the next cue: not judged (coach.strafeflowweapon)
+            out.append(OFF)
     return out
 
 

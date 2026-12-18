@@ -15,6 +15,7 @@
 // reps begin as soon as he is on CT and alive in a live round (his team change, his spawn), not on
 // DrillCore's fixed timer after the join, and the first cue comes FirstCueS after the opening flash.
 // No shooting: an empty rifle, no knife, a row per attack press (StrafeFlow.NoShot.cs).
+// The AK only: off it, he is put back on it and the cue running then is not judged (StrafeFlow.Weapon.cs).
 // By stops, not minutes (review 1797520644): the session is its Stops judged stops (coach: 40), then
 // complete; its minutes are only a cap, and that clock (clock.json) starts at his first cue.
 // Harder once he's consistent (review 1797520644): levels normal, fast, chain (StrafeFlow.Level.cs).
@@ -51,6 +52,8 @@ public sealed class Saved
     public List<bool> Window { get; set; } = new();  // his last stops at this level: clean?
     public List<int?> Ms { get; set; } = new();  // each stop's ms to stop (null: never under), the end's trend
     public int Missed { get; set; }  // cues he never reached speed on (no_move rows, StrafeFlow.Miss.cs)
+    public int Again { get; set; }  // a missed cue's way (+1 D, -1 A) until its stop is judged, kept over a hot reload
+    public int Off { get; set; }  // cues cut: he was off the gun (wrong_weapon rows, StrafeFlow.Weapon.cs)
 }
 
 public sealed partial class StrafeFlow : BasePlugin
@@ -142,6 +145,7 @@ public sealed partial class StrafeFlow : BasePlugin
         if (!me.PawnIsAlive) { me.Respawn(); Later(); return; }
         if (_phase != Phase.Idle && _begun == _spawns) return;  // already begun on this spawn (OnSpawn, then Go)
         _begun = _spawns;
+        _reArmAt = Server.CurrentTime + 0.3f;  // the equip's own `use` first (StrafeFlow.Weapon.cs)
         Game.Equip(me, Game.Fragile(new Side { Weapon = s.Weapon }));
         AddTimer(0.1f, () =>
         {
@@ -186,6 +190,7 @@ public sealed partial class StrafeFlow : BasePlugin
         var now = Server.CurrentTime;
         Game.SideOnly(me);  // A-D only: W/S does nothing here
         Shots(me);
+        if (!OnGun(me, s, now)) return;  // off the gun: back on it, the cue running then not judged
         var v = Game.Speed(me);
         if (_d.Test) TestMove(pawn, s, now);
         Watch(me, now);  // his A/D: the counter press after STOP
@@ -220,6 +225,7 @@ public sealed partial class StrafeFlow : BasePlugin
     void Judge(Session s, float now, string result, float? stopS)
     {
         var clean = result == "clean";
+        _n.Again = 0;  // a missed cue, run and judged (StrafeFlow.Miss.cs)
         _n.Stops++;
         if (clean) _n.Clean++;
         _n.Streak = clean ? _n.Streak + 1 : 0;
@@ -239,7 +245,7 @@ public sealed partial class StrafeFlow : BasePlugin
             ["limit"] = s.Limit, ["streak"] = _n.Streak, ["best"] = _n.Best,
             ["shots"] = _n.Shots, ["dry"] = me != null && Ammo(me) == 0,
             ["level"] = lv, ["name"] = L.Name, ["level_best"] = _n.Bests[lv], ["gap_ms"] = _gapMs,
-            ["sounds"] = _sounds,
+            ["sounds"] = _sounds, ["weapon"] = Held(me),
         };
         KeyRow(row);
         _d.Row(row);
@@ -253,7 +259,7 @@ public sealed partial class StrafeFlow : BasePlugin
     {
         if (_phase == Phase.Done) return;
         _phase = Phase.Done;
-        _d.Row(new Dictionary<string, object?> { ["event"] = why, ["stops"] = _n.Stops, ["clean"] = _n.Clean, ["best"] = _n.Best, ["missed"] = _n.Missed, ["trend_ms"] = Trend() });
+        _d.Row(new Dictionary<string, object?> { ["event"] = why, ["stops"] = _n.Stops, ["clean"] = _n.Clean, ["best"] = _n.Best, ["missed"] = _n.Missed, ["off_weapon"] = _n.Off, ["trend_ms"] = Trend() });
     }
 
     string HudBody()
@@ -267,7 +273,7 @@ public sealed partial class StrafeFlow : BasePlugin
             _ => _last,
         };
         var pct = _n.Stops > 0 ? $" ({100 * _n.Clean / _n.Stops} %)" : "";
-        var missed = _n.Missed > 0 ? $" · cue missed {_n.Missed}" : "";
+        var missed = (_n.Missed > 0 ? $" · cue missed {_n.Missed}" : "") + (_n.Off > 0 ? $" · off the gun {_n.Off}" : "");
         var left = s.Stops > 0 ? $"{Math.Max(0, s.Stops - _n.Stops)} stops · " : "";
         return $"{cue}\nFlow {_n.Streak} · {L.Title} best {_n.Bests[_n.Level]} · clean {_n.Clean}/{_n.Stops}{pct}{missed}\n{left}{DrillKit.Clock(_d.SecondsLeft())} left";
     }
