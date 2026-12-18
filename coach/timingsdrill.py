@@ -134,9 +134,10 @@ def maps(candidates: list[str], folder: Path = OUT) -> list[str]:
 
 
 def session(mp: str, folder: Path = OUT, laps: int = 1, per_route: int = 2, countdown: int = COUNTDOWN,
-            still: int = 0) -> dict:
+            still: int = 0, start_spot: int = 0) -> dict:
     """The drill part of the plugin's session.json: `per_route` runs a route a lap. `still`
-    (self-test): the bot stands still once before each of its first `still` runs."""
+    (self-test): the bot stands still once before each of its first `still` runs. `start_spot`
+    (coach.history.resume) is ignored: its rows name a "route", no "spot", and the drill is off his plan (f3de70a)."""
     return {"laps": laps, "per_route": per_route, "countdown": countdown, "test_still": still,
             "routes": json.loads(spot_file(mp, folder).read_text())}
 

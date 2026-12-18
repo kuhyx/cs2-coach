@@ -46,6 +46,9 @@ public sealed class Session : DrillSession
     [JsonPropertyName("spots")] public List<Spot> Spots { get; set; } = new();
     /// <summary>The bands' names, "< 900 u" (coach.tradeband.LABELS); none: no band on the HUD.</summary>
     [JsonPropertyName("bands")] public List<string> Bands { get; set; } = new();
+    /// <summary>The first spot, 1-based (0: the first): a session resumed after a crash today on this map starts at
+    /// the crashed one's last spot (coach.history.resume), as PeekReplay does; the round robin goes on from there.</summary>
+    [JsonPropertyName("start_spot")] public int StartSpot { get; set; }
 }
 
 /// <summary>Trades and tries per spot; which spot comes next; the HUD line. A miss (lost, missed_*)
@@ -75,8 +78,9 @@ public sealed partial class Progress
     public readonly int[] Stage, Fails;
     public int Moved { get; private set; }
 
-    public Progress(int spots, int winsNeeded, int[]? bands = null, string[]? names = null)
+    public Progress(int spots, int winsNeeded, int[]? bands = null, string[]? names = null, int start = 0)
     {
+        Current = Math.Clamp(start, 0, Math.Max(0, spots - 1));
         _need = Math.Max(1, winsNeeded);
         Wins = new int[spots];
         Tries = new int[spots];
@@ -88,6 +92,8 @@ public sealed partial class Progress
         Band = bands?.Length == spots ? bands : new int[spots];
         Names = names ?? Array.Empty<string>();
         Open = spots > 0 ? Band.Min() : 0;
+        // a resumed crash (Session.StartSpot): his band then was open, else Next would leave it after one rep
+        if (spots > 0) Open = Math.Max(Open, Band[Current]);
         Widen();
     }
 

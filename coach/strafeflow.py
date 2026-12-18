@@ -117,9 +117,11 @@ def standing(rs: list[dict]) -> tuple[int, list[int]]:
 
 
 def session(mp: str, stops: int = SESSION_STOPS, weapon: str = WEAPON, level: int | None = None,
-            bests: list[int] | None = None, up: int = UP_STOPS, pace: str = PACE, self_after: int = 0) -> dict:
+            bests: list[int] | None = None, up: int = UP_STOPS, pace: str = PACE, self_after: int = 0,
+            start_spot: int = 0) -> dict:
     """The drill part of session.json. `stops`: complete after this many (0: when time is up).
-    `level`, `bests`: his own from the past rows unless given (the self-test's)."""
+    `level`, `bests`: his own from the past rows unless given (the self-test's). `start_spot`
+    (coach.history.resume) is ignored: the flow has no spots, its stops are counted where he stands."""
     if level is None or bests is None:
         was, best = standing(past_rows())
         level, bests = was if level is None else level, best if bests is None else bests

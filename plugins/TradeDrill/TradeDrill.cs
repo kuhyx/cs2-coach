@@ -59,7 +59,7 @@ public sealed partial class TradeDrill : BasePlugin
             OnSession = _ =>
             {
                 _progress = _d.Session == null ? null : new Progress(_d.Session.Spots.Count, _d.Session.WinsNeeded,
-                    _d.Session.Spots.Select(x => x.Band).ToArray(), _d.Session.Bands.ToArray());
+                    _d.Session.Spots.Select(x => x.Band).ToArray(), _d.Session.Bands.ToArray(), _d.Session.StartSpot - 1);
                 if (_progress != null && _d.Kept<Progress.Saved>() is { } k) _progress.Load(k);
                 _phase = Phase.Idle;
             },

@@ -109,11 +109,13 @@ def maps(candidates: list[str], folder: Path = OUT) -> list[str]:
     return [m for m in candidates if spot_file(m, folder).exists()]
 
 
-def session(mp: str, wins_needed: int = WINS_NEEDED, folder: Path = OUT) -> dict:
+def session(mp: str, wins_needed: int = WINS_NEEDED, folder: Path = OUT, start_spot: int = 0) -> dict:
     """The drill's part of the plugin's session.json (coach.serverdrills.write_session); each spot with his gun's
-    limit, near to far in bands (coach.tradeband)."""
+    limit, near to far in bands (coach.tradeband). `start_spot`: 1-based, a crash resumed (coach.history.resume):
+    the plugin starts there with its band open, as peeks do (ae29201); the banded order is the same each time."""
     ss = [s | {"limit": limit(s["me"]["weapon"])} for s in tradeband.banded(json.loads(spot_file(mp, folder).read_text()))]
-    return {"wins_needed": wins_needed, "trade_s": TRADE_S, "spots": ss, "bands": list(tradeband.LABELS)}
+    out = {"wins_needed": wins_needed, "trade_s": TRADE_S, "spots": ss, "bands": list(tradeband.LABELS)}
+    return out | ({"start_spot": start_spot} if start_spot else {})
 
 
 def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0) -> dict:

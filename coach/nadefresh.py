@@ -22,8 +22,11 @@ KINDS: dict[str, tuple[str, ...] | None] = {
 
 
 def of(drill: str):
-    """session() for one of KINDS: only its nades' lineups."""
-    return lambda mp, **opts: session(mp, only=KINDS[drill], **opts)
+    """session() for one of KINDS: only its nades' lineups. `start_spot` is named (tests/test_resume_opts.py) and
+    ignored, as session() does."""
+    def kind(mp: str, start_spot: int = 0, **opts) -> dict:
+        return session(mp, only=KINDS[drill], **opts)
+    return kind
 
 
 def sources() -> list[Path]:
@@ -42,9 +45,12 @@ def stale(mp: str, folder: Path | None = None, srcs: list[Path] | None = None) -
     return at < newest or not isinstance(ss, list) or not all(isinstance(s, dict) and nadedrill.teachable(s) for s in ss)
 
 
-def session(mp: str, **opts) -> dict:
+def session(mp: str, start_spot: int = 0, **opts) -> dict:
     """nadedrill.session(), the spot files written again first when `mp`'s is stale (not for
-    `every`: a staged file, the self-test's and nadecal's, is kept as staged)."""
+    `every`: a staged file, the self-test's and nadecal's, is kept as staged). `start_spot`
+    (coach.history.resume after a crash) is ignored: nadeplan.plan() orders the lineups again from
+    the plugin's rows, the crashed session's throws too, so it already goes on where he stopped and
+    the crashed plan's index would point at another lineup."""
     if not opts.get("every") and stale(mp, opts.get("folder")):
         nadedrill.write(out=opts.get("folder") or nadedrill.OUT)
     return nadedrill.session(mp, **opts)

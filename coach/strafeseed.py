@@ -102,9 +102,12 @@ def maps(candidates: list[str], folder: Path = strafedrill.OUT) -> list[str]:
     return [m for m in candidates if m in strafedrill.maps([m], folder) or (folder == strafedrill.OUT and seeds(m))]
 
 
-def session(mp: str, folder: Path = strafedrill.OUT, laps: int = 0, w_block: bool | None = None) -> dict:
+def session(mp: str, folder: Path = strafedrill.OUT, laps: int = 0, w_block: bool | None = None,
+            start_spot: int = 0) -> dict:
     """strafedrill.session plus the map's seeds (only the real drill, folder OUT), and "w_block": the
-    W reps as the session's second half, once his A-D gate passed (None: ask the tracker)."""
+    W reps as the session's second half, once his A-D gate passed (None: ask the tracker). `start_spot`
+    (coach.history.resume after a crash) is ignored: the plugin draws each spot at random by its weight
+    (StrafeDrill Model.cs Tally), so there is no order to go on from."""
     f = strafedrill.spot_file(mp, folder)
     ss = json.loads(f.read_text()) if f.exists() else []
     real = folder == strafedrill.OUT
