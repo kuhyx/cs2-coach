@@ -16,7 +16,7 @@ import subprocess
 import time
 from collections.abc import Callable
 
-from coach import serverdrills
+from coach import pluginbuild, serverdrills
 
 READY_S = 15.0  # s on the drill map with no ready row: the plugin is not running
 
@@ -42,7 +42,10 @@ def evidence(a: dict, ev: dict, now: float) -> dict:
 
 
 def warn(a: dict, ev: dict, save: Callable[[dict], None]) -> bool:
-    """Once per session: the desktop notification that the plugin is not running. True if sent."""
+    """Once per session: the desktop notification that the plugin is not running, or runs an old build
+    (coach.pluginbuild: "OLD PLUGIN"). True if sent."""
+    if pluginbuild.warn(a, ev, save, _send):
+        return True
     if not ev.get("no_plugin") or a.get("no_plugin_t") or not (sd := checked(a["drill"])):
         return False
     a["no_plugin_t"] = time.time()

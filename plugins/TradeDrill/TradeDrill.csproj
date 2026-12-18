@@ -16,6 +16,10 @@
     <Compile Include="../PeekReplay/FirstStop.cs" Link="PeekReplay/FirstStop.cs" />
   </ItemGroup>
   <ItemGroup>
+    <!-- install.sh's -p:DrillBuild (coach.pluginbuild): the build its ready row names (TradeDrill.Build.cs). -->
+    <AssemblyMetadata Include="DrillBuild" Value="$(DrillBuild)" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="CounterStrikeSharp.API" Version="$(CssVersion)">
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>

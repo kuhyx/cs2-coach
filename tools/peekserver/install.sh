@@ -119,7 +119,7 @@ css_version() { sed 's/^v//' "$STAMPS/css"; }
 # One plugin: rebuilt when CounterStrikeSharp, its sources, DrillCore's or a file its .csproj links from
 # another plugin (PeekReplay/FirstStop.cs in TradeDrill) changed.
 build_plugin() {
-    local proj="$1" src name out ver want stamp build tested
+    local proj="$1" src name out ver want stamp build tested id
     src="$(dirname "$proj")"
     name="$(basename "$proj" .csproj)"
     out="$CSGO/addons/counterstrikesharp/plugins/$name"
@@ -140,8 +140,9 @@ build_plugin() {
     else
         say "$name plugin: building against CounterStrikeSharp $ver"
         build="$BASE/build${TREE:+-$TREE}/$name"
+        id="$(cd "$REPO" && python3 -m coach.pluginbuild "$name")"  # its ready row's build (coach.pluginbuild)
         DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 \
-            dotnet build "$proj" -c Release -p:CssVersion="$ver" -o "$build" -v quiet -nologo
+            dotnet build "$proj" -c Release -p:CssVersion="$ver" -p:DrillBuild="$id" -o "$build" -v quiet -nologo
     fi
     mkdir -p "$out" "$CSGO/${name,,}"  # the drill's data folder (session, ready, results)
     cp "$build/$name.dll" "$out/"

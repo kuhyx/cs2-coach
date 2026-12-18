@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from coach import drillplan, gui_data, serverdrills
+from coach import drillplan, gui_data, pluginbuild, serverdrills
 from coach import tradedrill as T
 
 
@@ -120,7 +120,7 @@ class SelfTestTest(unittest.TestCase):
                  for res, run in (("traded", 1), ("lost", 1), ("traded", 2), ("traded", 1))]
         reps += [rep("traded") | {"spot": 1, "lap": 3, "run": 1, "hint": False, "stage": 1, "band": 0, "open": 1,
                                   "knifed": False}, {"event": "timeup", "lap": 3}]
-        ok = dict(T.test_checks(reps))
+        ok = dict(T.test_checks(reps + [{"event": "ready", "build": pluginbuild.source_id("TradeDrill")}]))  # coach.pluginbuild
         self.assertTrue(all(ok.values()))
         self.assertFalse(dict(T.test_checks([rep("traded") | {"saw_s": None}]))[
             "a trade logged when I first saw and shot the killer, and my damage"])

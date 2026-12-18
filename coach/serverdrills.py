@@ -27,8 +27,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from coach import (nadedrill, nadefresh, nadetest, peekfollow, peekrecent, peekreplay, peektest, spraydrill, strafedrill, strafeflow, strafeseed,
-                   timingsdrill, tradedrill, utildrill, xhairreplay)
+from coach import (nadedrill, nadefresh, nadetest, peekfollow, peekrecent, peekreplay, peektest, pluginbuild, spraydrill, strafedrill,
+                   strafeflow, strafeseed, timingsdrill, tradedrill, utildrill, xhairreplay)
 from coach.serverplay import live, played, short, windows
 
 
@@ -237,7 +237,8 @@ def evidence(drill: str, ev: dict, sid: str, wins: list[tuple[float, float]], me
     coach.serverplay.live). A score with "shots_of" counts its reps as the shots (spray: whole
     sprays, not clicks), "clicks" the mouse.
     A drill's gate() can still fail it: "ok_reps" false, "why" (timings: "no arrivals")."""
-    rs = [r for r in rows(drill, sid) if r.get("event") != "ready"]  # its plugin up (coach.pluginready): no rep
+    al = rows(drill, sid)
+    rs = [r for r in al if r.get("event") != "ready"]  # its plugin up: no rep
     g = DRILLS[drill].score(rs, wins)
     if DRILLS[drill].live_shots and clicks is not None:
         live(ev, rs, clicks, DRILLS[drill].row_shots)
@@ -258,6 +259,7 @@ def evidence(drill: str, ev: dict, sid: str, wins: list[tuple[float, float]], me
         ev["ok_reps"] = why is None
         if why:
             ev["why"], ev["verified"] = why, False
+    pluginbuild.judge(DRILLS[drill].plugin, al, ev)
 
 
 def started(drill: str, sid: str, dest: Path | None = None) -> bool:

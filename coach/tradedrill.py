@@ -25,6 +25,7 @@ csgo/tradedrill/results.jsonl:
      "stop_ms" (his first shot after the cue, coach.tradestop), "killer_armor", "killer_helmet" (the
      killer's as he fought: a 63 dmg USP hit that left him alive was a head hit his helmet took), "band",
      "open" (coach.tradeband), "lap" (coach.tradelap)}
+    {"t", "session", "map", "event": "ready", "build"}  (on each load: coach.pluginbuild)
     {"t", "session", "map", "event": "late_kill", "lap", "spot", "late_s"}  (he killed him within 2 s of a miss)
     {"t", "session", "map", "event": "timeup" ("complete" before laps, coach.tradelap), "lap", "cleared", "spots"}
 
@@ -42,7 +43,7 @@ import math
 from collections import Counter
 from pathlib import Path
 
-from coach import setups, tradeband, tradefloor, tradehint, tradeknife, tradelap, tradeready, tradestage, tradestop
+from coach import pluginbuild, setups, tradeband, tradefloor, tradehint, tradeknife, tradelap, tradeready, tradestage, tradestop
 from coach.paths import ROOT
 from coach.peekreplay import FALLBACK_GUN, classname, keys_cfg, limit, pretty
 from coach.trades import TRADE_S
@@ -123,7 +124,7 @@ def session(mp: str, wins_needed: int = WINS_NEEDED, folder: Path = OUT, start_s
 def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0) -> dict:
     """Traded % of the full-speed reps (inside the drill windows, if given), held under the gate while a spot
     is under its floor (coach.tradefloor), the median seconds to such a trade; the slow stage's trades and
-    reps apart (coach.tradestage)."""
+    reps apart (coach.tradestage), "no_ladder" if no rep had a stage."""
     def inside(r: dict) -> bool:
         return wins is None or any(a - slack <= r.get("t", 0) <= b + slack for a, b in wins)
     reps = [r for r in rs if "result" in r and inside(r)]
@@ -143,6 +144,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "secs": median([r["secs"] for r in traded if isinstance(r.get("secs"), (int, float))]),
         "saw_s": median([r["saw_s"] for r in reps if isinstance(r.get("saw_s"), (int, float))]),
         "late_kills": len(late), "knifed": tradeknife.knifed(reps), "laps": tradelap.score(reps),
+        "no_ladder": tradestage.no_ladder(reps),
         "cleared": end.get("cleared"), "spots": end.get("spots"),
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
     } | tradestop.stop_score(reps) | tradefloor.gate(pct, top)  # the per-spot floor
@@ -173,6 +175,7 @@ TEST_FIELDS = ("spot", "lap", "label", "result", "run", "stage", "hint", "saw_s"
 BLOCK = 3                      # tries of a spot in a row (Model.cs Progress.Block)
 REPEATED = "a missed spot came again at once, its run one more, up to 3 tries"
 LATE = "a kill just after a miss was logged late_kill, 0 < late_s <= 2"
+BUILD = "its ready row named the build of these sources (coach.pluginbuild)"
 ARMOR = "every rep logged the killer's armor and helmet as the spot gave them (the self-test's: none, in_view)"
 
 
@@ -209,7 +212,7 @@ def test_checks(rows: list[dict]) -> list[tuple[str, bool]]:
             (ARMOR, bool(rs) and all(r.get("killer_armor") == 0 and r.get("killer_helmet") is False for r in rs)),
             (tradeband.CHECK, tradeband.bands_ok(rs)), (tradeready.CHECK, tradeready.ready_ok(rs)),
             (LATE, any(r.get("event") == "late_kill" and 0 < r.get("late_s", 0) <= 2 for r in rows)), *tradestop.checks(rs),
-            *tradelap.checks(rows)]
+            *tradelap.checks(rows), (BUILD, pluginbuild.current("TradeDrill", rows))]
 
 
 def main() -> None:

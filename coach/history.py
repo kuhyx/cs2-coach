@@ -17,7 +17,8 @@ was up but he never joined, or he joined and left before CS2 showed the map; evi
 "server_ready", "ready_t", "joined", "joined_t", review 1797519256; "rejoins": the CS2 restarts into
 the server before it, coach.rejoin; "offline_t": when it moved on to its offline version,
 coach.offline), "no_plugin" (on the drill map, unverified, its plugin never ran: coach.pluginready;
-its minutes still paid the lock), "crashed" (a server drill he had
+its minutes still paid the lock), "stale_plugin" (unverified, the server ran an old build of its plugin:
+coach.pluginbuild), "crashed" (a server drill he had
 left before it ended, unverified: a crash or a disconnect; no skipped day, and resume() offers
 the rest), "stale" (past MAX_SESSION). coach.review reads it.
 
@@ -48,7 +49,7 @@ HISTORY = ROOT / "data" / "history.jsonl"
 KEEP = ("elapsed_s", "on_map_min", "active_min", "need_min", "shots", "need_shots", "kills", "hs",
         "seen_map", "ok_time", "ok_shots", "verified", "score", "log_lines", "rules", "wins", "idle_shots",
         "ok_reps", "why", "countable", "server_ready", "ready_t", "joined", "joined_t", "rejoins",
-        "offline_t", "no_plugin", "deaths_t", "plan", "kills_t", "guns_t", "moving_at",
+        "offline_t", "no_plugin", "stale_plugin", "deaths_t", "plan", "kills_t", "guns_t", "moving_at",
         "credited_min", "open_min", "shots_of", "clicks")  # a complete session short of its minutes (coach.serverplay.short)
 RETRY_S = 120   # a DM start off the map shorter than this: a queue retry, no line
 RETRIES = "dm_retries.json"
@@ -78,6 +79,8 @@ def record(active: Path, why: str, evidence: Callable[[dict], dict]) -> dict | N
         why = "no_queue"  # ended in the menu: never queued (not: left a game)
     elif why in ("dropped", "partial") and ev and ev.get("no_plugin") and not ev.get("verified"):
         why = "no_plugin"  # on the map, the drill's plugin never ran (coach.pluginready): not his attempt
+    elif why in ("dropped", "partial") and ev and ev.get("stale_plugin") and not ev.get("verified"):
+        why = "stale_plugin"  # its plugin an old build (coach.pluginbuild): not his attempt either
     elif why == "dropped" and ev and ev.get("seen_map") is False and "server_ready" in ev:
         why = "no_server" if not ev["server_ready"] else "quit_before_map" if ev.get("joined") else "no_join"
     elif why == "dropped" and sid and ev and ev.get("seen_map") and not ev.get("verified") \

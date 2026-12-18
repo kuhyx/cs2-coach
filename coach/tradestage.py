@@ -6,6 +6,8 @@ react_s (0.4 s, today's drill). A trade goes a stage up, DOWN non-trades in a ro
 stays at 1 HP, no armor, on every stage (kuhy, 2026-12-17: "ALWAYS make me have LOWEST POSSIBLE HP"), so the
 review's 100 HP stages are left out. Only TOP trades clear a spot and count in traded_pct (coach.tradedrill
 score: "slow_traded" of "slow_reps" apart). Each rep row logs "stage" (a row without one: TOP, the old drill).
+A session whose reps all lack it ran without the ladder (review 1797609176: a plugin build from before it, spot 9
+cleared in 2 reps): its score says "no_ladder" (no_ladder()). Its reps still count at full speed, as they ran.
 """
 from __future__ import annotations
 
@@ -19,6 +21,11 @@ def stage(r: dict) -> int:
     """A rep row's stage."""
     s = r.get("stage")
     return s if isinstance(s, int) else TOP
+
+
+def no_ladder(reps: list[dict]) -> bool:
+    """No rep row has a "stage": the plugin that ran them had no ladder."""
+    return bool(reps) and not any("stage" in r for r in reps)
 
 
 def full(reps: list[dict]) -> list[dict]:

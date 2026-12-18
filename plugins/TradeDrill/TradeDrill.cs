@@ -64,6 +64,7 @@ public sealed partial class TradeDrill : BasePlugin
                     _d.Session.LapWins, _d.Session.LapPct);
                 if (_progress != null && _d.Kept<Progress.Saved>() is { } k) _progress.Load(k);
                 _phase = Phase.Idle;
+                ReadyRow();  // the build that runs (TradeDrill.Build.cs)
             },
             State = () => _progress?.Save(),
             Begin = StartRep,
