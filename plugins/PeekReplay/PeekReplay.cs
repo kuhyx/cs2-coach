@@ -120,7 +120,10 @@ public sealed partial class PeekReplay : BasePlugin
 
     void Place(CCSPlayerController me, CCSPlayerController bot, Spot s)
     {
-        Game.Equip(me, Game.Fragile(s.Me));
+        // His real rep is 1 HP, no armor (kuhy). The bot playing him is sturdy: at 1 HP the killer (aimed at
+        // him, already firing) won nearly every test duel in a second before he shot, and no spot was cleared.
+        Game.Equip(me, _d.Test ? new Side { Weapon = s.Me.Weapon, Health = 300, Armor = 100, Helmet = true, Pos = s.Me.Pos, Ang = s.Me.Ang }
+                               : Game.Fragile(s.Me));
         Game.Equip(bot, s.Killer);
         Game.Place(me, s.Me);
         Game.Move(bot, Path16.At(s.Frames, s.Start));

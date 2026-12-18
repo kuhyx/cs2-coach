@@ -222,9 +222,20 @@ def pct(n: int, of: int) -> float | None:
 
 # ---- the headless self-test (coach.serverdrills.SelfTest, tools/peekserver/e2e.py)
 
+FAIR_RANGE = 800.0  # the bot playing me and his killer find each other within this (units)
+
+
+def gap(spot: dict) -> float:
+    """How far apart the two stood when the duel ended (0 for a spot with no paths)."""
+    me, killer = spot.get("me_frames"), spot.get("frames")
+    return math.dist(me[-1][1:3], killer[-1][1:3]) if me and killer else 0.0
+
+
 def pick(spots: list[dict], n: int) -> list[dict]:
-    """The `n` spots a bot playing me can win (all real duels): I had a rifle, the killer was hurt."""
-    return sorted(spots, key=lambda s: (s["me"]["weapon"] not in RIFLES, s["killer"].get("health") or 100))[:n]
+    """The `n` spots a bot playing me can win (all real duels): I had a rifle, the killer was hurt,
+    and they ended up close: bots 1500 units apart never saw each other (timeout_unseen, 2026-12-18)."""
+    return sorted(spots, key=lambda s: (s["me"]["weapon"] not in RIFLES, gap(s) > FAIR_RANGE,
+                                        s["killer"].get("health") or 100))[:n]
 
 
 def test_stage(tmp: Path, n: int) -> dict:

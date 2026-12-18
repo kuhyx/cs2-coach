@@ -58,6 +58,12 @@ class HelpersTest(TempTest):
               spot("weapon_m4a1", 40, "hurt"), spot("weapon_awp", 70, "awp")]
         self.assertEqual([s["label"] for s in peekreplay.pick(ss, 3)], ["hurt", "awp", "full"])
 
+    def test_pick_keeps_duels_the_bots_can_see_apart_last(self) -> None:
+        def far(label: str, metres: float) -> dict:
+            return {**spot("weapon_ak47", 10, label), "me_frames": [[0, 0, 0, 0]], "frames": [[0, metres, 0, 0]]}
+        ss = [far("far", 1500), far("near", 600), spot("weapon_ak47", 50, "no path")]
+        self.assertEqual([s["label"] for s in peekreplay.pick(ss, 3)], ["near", "no path", "far"])
+
     def test_stage_puts_the_winnable_spots_in_the_temp_dir(self) -> None:
         src = self.tmp / "src"
         src.mkdir()
