@@ -15,7 +15,7 @@ Faked: only what needs a person. GSI posts (the client on the server's map) and
 mouse clicks (the input log). Sandboxed: the coach's state (active session,
 tracker, ledger, server mark) lives in a temp dir, so kuhy's records, the lock
 and a running coach GUI never see the test. CS2 is not started; his may run (a match):
-the server and the build take only idle CPU and disk.
+then the server and the build take only idle CPU and disk, else the server its fair share.
 
 Its own server (coach.testserver, kuhy 2026-12-17: no waiting for his session): a free
 slot's cs2-server-test<n>/, a copy of the live server with its own port, unit, session files
@@ -101,6 +101,7 @@ def sandbox(stack: ExitStack, tmp: Path, opts: dict, minutes: float, drill: str 
         shutil.copy(gui_data.DATA, tmp / "tracker.json")
     (tmp / "hmac.key").write_bytes(b"e2e-test-key")
     write = functools.partial(serverdrills.write_session, test=True, **opts)
+    his_cs2 = cs2ctl.cs2_running()  # before the sandbox says it runs
     done = P._complete  # logs only once the plugin ended it (its end row): not on the coach's few test minutes
     for target, name, value in [
         (P, "DATA", tmp), (P, "ACTIVE", tmp / "active.json"), (P, "SAMPLES", tmp / "active_samples.jsonl"),
@@ -116,8 +117,9 @@ def sandbox(stack: ExitStack, tmp: Path, opts: dict, minutes: float, drill: str 
         (history, "HISTORY", tmp / "history.jsonl"), (sessionreview, "queue", lambda rec: False),
         (recording, "start", lambda: None), (recording, "stop", lambda: None),
         (recording, "DRILL_DEMOS", tmp / "drill_demos"),
-        # next to his running CS2 (kuhy, 2026-12-15): the server takes only idle CPU and disk
-        (peekserver, "unit_command", functools.partial(peekserver.unit_command, idle=True)),
+        # next to his running CS2 (kuhy, 2026-12-15) the server takes only idle CPU and disk; else its fair
+        # share, so other work can't starve it (kuhy, 2026-12-18: "make it so it is fast even under heavy load")
+        (peekserver, "unit_command", functools.partial(peekserver.unit_command, idle=his_cs2)),
     ]:
         stack.enter_context(mock.patch.object(target, name, value))
 
