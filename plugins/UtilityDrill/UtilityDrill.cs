@@ -6,7 +6,8 @@
 // looked. You may move and throw from anywhere. The plugin sums what the nade did: the
 // bots' blind seconds (player_blind) or the damage on them (player_hurt; a molotov's over
 // its whole burn), minus the same on you. The first throw at a spot counts. F6
-// (css_util_again) re-places you, F7 (css_util_next) skips.
+// (css_util_again) re-places you, F7 (css_util_next) skips. It runs until the clock: laps
+// of the spots not cleared, wasted first throws first (Model.cs Tally).
 //
 // The throw is the projectile appearing (OnEntitySpawned). Self-test: the plugin spawns the
 // projectile for the bot (UtilityDrill.Test.cs), the first throw of every other spot 20
@@ -137,7 +138,7 @@ public sealed partial class UtilityDrill : BasePlugin
         _land = null;
         _d.Started ??= DrillKit.Now();
         _phase = Phase.Ready;
-        _d.Flash((_tally.Try == 0 ? "First throw: this one counts · " : "Throw again · ") + s.Goal, 2.5f);
+        _d.Flash((_tally.Counts ? "First throw: this one counts · " : _tally.Try == 0 ? $"Lap {_tally.Lap}, again · " : "Throw again · ") + s.Goal, 2.5f);
         AddTimer(0.1f, () => { if (me.IsValid) me.ExecuteClientCommandFromServer($"use {s.Weapon}"); });
         if (_d.Test) AddTimer(TestThrowS, () => TestThrow(s), TimerFlags.STOP_ON_MAPCHANGE);
     }
@@ -259,8 +260,9 @@ public sealed partial class UtilityDrill : BasePlugin
     void EndThrow(string how)
     {
         if (_d.Session is not { } session || _tally == null || Current is not { } s) return;
-        var first = _tally.Try == 0;
+        var first = _tally.Counts;
         var useful = _fx.Useful(s);
+        var streak = useful ? _tally.Streak + 1 : 0;
         _d.Row(new Dictionary<string, object?>
         {
             ["spot"] = _tally.Current + 1, ["label"] = s.Label, ["nade"] = s.Fire ? "molotov" : s.Nade, ["first"] = first,
@@ -268,8 +270,9 @@ public sealed partial class UtilityDrill : BasePlugin
             ["need"] = s.Need, ["useful"] = useful, ["result"] = useful ? "useful" : "wasted", ["how"] = how,
             ["match"] = s.Match, ["bots"] = s.Bots.Count, ["bots_placed"] = _placed,
             ["land"] = _land?.Select(c => Math.Round(c, 1)).ToArray(), ["secs"] = Math.Round(_thrownAt - _repStart, 2),
+            ["lap"] = _tally.Lap, ["streak"] = streak, ["cleared"] = streak >= Tally.ClearRun,
         });
-        _tally.Record(first, useful);
+        _tally.Record(useful);
         _d.Trace($"throw end ({how}): hit {_fx.Hit:0.#}, self {_fx.Self:0.#}, {(useful ? "useful" : "wasted")}");
         _d.Flash(how == "burst" ? _fx.Line(s) : "NO BURST · " + _fx.Line(s), PauseS);
         _proj = null;
@@ -300,7 +303,8 @@ public sealed partial class UtilityDrill : BasePlugin
     {
         _phase = Phase.Done;
         if (_d.Session is not { } s || _tally == null) return;
-        _d.Row(new Dictionary<string, object?> { ["event"] = why, ["throws"] = _tally.Throws, ["spots"] = s.Spots.Count });
+        _d.Row(new Dictionary<string, object?> { ["event"] = why, ["throws"] = _tally.Throws, ["spots"] = s.Spots.Count,
+                                                 ["laps"] = _tally.Lap, ["cleared"] = _tally.ClearedCount, ["test"] = _d.Test });
     }
 
     string HudBody()

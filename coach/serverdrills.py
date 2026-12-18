@@ -53,6 +53,7 @@ class ServerDrill:
     live_shots: bool = False                  # shots count only inside reps (rows' t - secs .. t)
     gate: Callable[[dict], str | None] | None = None  # gate(score) -> why it can't count ("ok_reps")
     ready_row: bool = False                   # the plugin writes {"event": "ready"} on load (coach.pluginready)
+    clock: bool = False                       # runs until its clock: "complete" pays no short minutes (but a self-test's)
     selftest: SelfTest | None = None
 
 
@@ -85,7 +86,7 @@ DRILLS: dict[str, ServerDrill] = {
                           ("spot", "label", "nade", "first", "result", "dist", "how", "event"), 4.0)),
     "util": ServerDrill(
         "util", "UtilityDrill", utildrill.maps, utildrill.session, utildrill.score,
-        client_cfg=utildrill.CLIENT_CFG,
+        client_cfg=utildrill.CLIENT_CFG, clock=True,
         selftest=SelfTest(utildrill.TEST_MAP, utildrill.test_stage, utildrill.test_checks,
                           ("spot", "label", "nade", "first", "result", "hit", "self", "match", "how", "event"))),
     "timings": ServerDrill(
@@ -233,7 +234,8 @@ def evidence(drill: str, ev: dict, sid: str, wins: list[tuple[float, float]], me
              clicks: list[tuple[float, str, str]] | None = None) -> None:
     """coach.practice evidence for a server session, in place: score, lines, detail. A session
     the plugin calls complete meets the drill's own requirement, whatever the minutes, if he
-    played it (played()). A live_shots drill counts only shots inside its reps (`clicks`: his
+    played it (played()); a clock drill's only in a self-test (review 1797520807: the
+    utility drill said complete after 2 of its 15 minutes and logged verified). A live_shots drill counts only shots inside its reps (`clicks`: his
     mouse on the map); the rest are "idle_shots" (pick 1797509004-2: 5 shots while loading).
     A drill's gate() can still fail it: "ok_reps" false, "why" (timings: "no arrivals")."""
     rs = [r for r in rows(drill, sid) if r.get("event") != "ready"]  # its plugin up (coach.pluginready): no rep
@@ -246,7 +248,7 @@ def evidence(drill: str, ev: dict, sid: str, wins: list[tuple[float, float]], me
     g = DRILLS[drill].score(rs, wins)
     ev["score"], ev["log_lines"], ev["log"] = g.get(metric), len(rs), g
     ev["ask_score"] = not rs
-    if g["complete"] and played(rs, ev):
+    if g["complete"] and played(rs, ev) and (not DRILLS[drill].clock or any(r.get("test") for r in rs)):
         ev["ok_time"] = True
         ev["verified"] = ev["seen_map"] and ev["ok_shots"]
     if gate := DRILLS[drill].gate:

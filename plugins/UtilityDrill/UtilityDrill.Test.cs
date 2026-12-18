@@ -69,12 +69,12 @@ public sealed partial class UtilityDrill
             + string.Join(" ", Bots().Select(b => b.PlayerPawn.Value?.AbsOrigin is { } o ? $"{o.X:0},{o.Y:0},{o.Z:0}" : "?")));
 
     /// <summary>CS:GO's throw from the spot with his match velocity; the first throw of every
-    /// other spot TestOffDeg off in yaw.</summary>
+    /// other spot TestOffDeg off in yaw (only the one that counts: a later lap's are exact).</summary>
     void TestThrow(Spot s)
     {
         if (_phase != Phase.Ready || _d.Me() is not { } me || me.PlayerPawn.Value is not { } pawn
             || s.Pos is not { Length: 3 } pos || s.Ang is not { Length: 2 } ang) return;
-        var off = _tally!.Visits % 2 == 1 && _tally.Try == 0 ? TestOffDeg : 0f;
+        var off = _tally!.Visits % 2 == 1 && _tally.Counts ? TestOffDeg : 0f;
         var (src, vel) = Throw.From(pos, ang[0], ang[1] + off, s.Vel);
         var factory = FromFactory(s, pawn, src, vel);
         var proj = factory ?? Utilities.CreateEntityByName<CBaseCSGrenadeProjectile>(Throw.Projectile(s.Nade));

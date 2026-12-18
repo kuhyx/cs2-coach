@@ -9,6 +9,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
+from coach import serverdrills
 from coach import utildrill as U
 
 
@@ -49,7 +50,7 @@ class SpotsTest(unittest.TestCase):
             self.assertEqual((Path(tmp) / f"{U.CLIENT_CFG}.cfg").read_text(), U.client_cfg())
             self.assertEqual(U.maps(["de_mirage", "de_dust2"], Path(tmp)), ["de_dust2"])
             s = U.session("de_dust2", Path(tmp), per_side=1)
-            self.assertEqual((s["laps"], s["tries"]), (1, 2))
+            self.assertEqual((s["laps"], s["tries"]), (0, 2))   # until the clock
             self.assertEqual([(x["side"], x["nade"]) for x in s["spots"]], [("T", "flashbang"), ("CT", "molotov")])
             with mock.patch.object(U.setups, "load_matches", return_value=[]):
                 self.assertEqual(U.write(out=Path(tmp)), [])
@@ -67,6 +68,10 @@ class ScoreTest(unittest.TestCase):
         self.assertEqual((g["throws"], g["tried"], g["useful"], g["useful_pct"]), (4, 3, 2, 66.7))
         self.assertEqual((g["flash_s"], g["he_dmg"], g["molotov_dmg"], g["beat_match"]), (3.0, 10.0, 40.0, 2))
         self.assertEqual((g["complete"], g["ended"], g["ended_t"]), (True, "complete", 20))
+        self.assertEqual((g["laps"], g["cleared"]), (1, 0))
+        laps = U.score([row(1, True, True) | {"spot": 1, "lap": 1}, row(2, False, True) | {"spot": 1, "lap": 1, "cleared": True},
+                        row(3, False, False) | {"spot": 2, "lap": 2}])
+        self.assertEqual((laps["laps"], laps["cleared"]), (2, 1))
         self.assertEqual(U.score(rs)["tried"], 4)
         empty = U.score([])
         self.assertEqual((empty["useful_pct"], empty["complete"], empty["flash_s"]), (None, False, None))
@@ -86,16 +91,45 @@ class SelfTestTest(unittest.TestCase):
             staged = json.loads(real(U.TEST_MAP, opts["folder"]).read_text())
             self.assertEqual([s["land"][0] for s in staged], [900.0, 3000.0])
             self.assertEqual(staged[0]["bots"][0][:3], staged[0]["land"])  # a bot in the molotov's fire
-            self.assertEqual((opts["tries"], opts["laps"], opts["per_side"]), (2, 1, 2))
+            self.assertEqual((opts["tries"], opts["laps"], opts["per_side"]), (2, 2, 2))
 
     def test_checks(self) -> None:
-        good = [{"nade": "flashbang", "useful": True, "hit": 2.0, "how": "burst", "bots_placed": True},
-                {"nade": "flashbang", "useful": False, "hit": 0.0, "how": "gone", "bots_placed": True},
-                {"nade": "hegrenade", "useful": False, "hit": 12.0, "how": "burst", "bots_placed": True}, {"event": "complete"}]
+        base = {"how": "burst", "bots_placed": True}
+        good = [{"nade": "flashbang", "useful": True, "hit": 2.0, "spot": 1, "lap": 1, "first": True} | base,
+                {"nade": "flashbang", "useful": False, "hit": 0.0, "how": "gone", "bots_placed": True, "spot": 1, "lap": 1},
+                {"nade": "hegrenade", "useful": False, "hit": 12.0, "spot": 1, "lap": 2} | base, {"event": "complete"}]
         bad = [{"nade": "hegrenade", "useful": False, "hit": 0.0, "how": "timeout", "bots_placed": False}]
         self.assertTrue(all(ok for _, ok in U.test_checks(good)))
         self.assertFalse(any(ok for _, ok in U.test_checks(bad)))
         self.assertFalse(any(ok for _, ok in U.test_checks([])))
+
+    def test_requeued(self) -> None:
+        def r(spot: int, lap: int, first: bool = False, useful: bool = False, cleared: bool = False) -> dict:
+            return {"spot": spot, "lap": lap, "first": first, "useful": useful, "cleared": cleared}
+        one = [r(1, 1, True, True), r(1, 1, useful=True, cleared=True), r(2, 1, True), r(2, 1, useful=True),
+               r(3, 1, True, True), r(3, 1)]
+        self.assertTrue(U.requeued(one + [r(2, 2), r(2, 2), r(3, 2), r(3, 2)]))   # the wasted spot 2 first
+        self.assertFalse(U.requeued(one + [r(3, 2), r(2, 2)]))                    # wasted spot 2 not first
+        self.assertFalse(U.requeued(one + [r(2, 2), r(3, 2), r(1, 2)]))           # cleared spot 1 came back
+        self.assertFalse(U.requeued(one + [r(2, 2, first=True), r(3, 2)]))        # counted again
+        self.assertFalse(U.requeued(one))                                         # no lap 2
+        every = [r(1, 1, True, True), r(1, 1, useful=True, cleared=True)]
+        self.assertTrue(U.requeued(every + [r(1, 2)]))                            # all cleared: all again
+
+
+class ClockTest(unittest.TestCase):
+    def test_complete_pays_no_short_minutes_but_in_a_self_test(self) -> None:
+        """Review 1797520807: one lap of 5 spots said complete after 2 of 15 minutes, logged verified."""
+        def ev(drill: str, end: dict) -> dict:
+            e = {"active_min": 3, "need_min": 12.0, "inputs": True, "seen_map": True, "ok_time": False,
+                 "ok_shots": True, "verified": False}
+            rs = [row(10, True, False) | {"result": "wasted", "session": "s"}, {"t": 20, "session": "s"} | end]
+            with mock.patch.object(serverdrills, "rows", return_value=rs):
+                serverdrills.evidence(drill, e, "s", [(0.0, 50.0)], "useful_pct")
+            return e
+        self.assertEqual([ev("util", {"event": "complete"})[k] for k in ("ok_time", "verified")], [False, False])
+        self.assertEqual([ev("util", {"event": "complete", "test": True})[k] for k in ("ok_time", "verified")], [True, True])
+        self.assertEqual([ev("nades", {"event": "complete"})[k] for k in ("ok_time", "verified")], [True, True])
 
 
 class MainTest(unittest.TestCase):

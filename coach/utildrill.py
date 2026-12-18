@@ -13,11 +13,14 @@ from anywhere: the drill is what the nade does, not the lineup (that is the nade
 The plugin sums what it did: the bots' blind seconds, or the damage on them (a molotov's
 over its whole burn); his own blindness or damage counts against it. A throw is useful at
 the spot's "need" or more (NEED). The first throw at a spot counts; F6 again, F7 next.
+It runs until the clock (review 1797520807: 5 spots, one lap, over after 2 of 15 minutes):
+after the last spot, another lap of the spots not cleared (useful twice in a row), those
+whose first throw was wasted first; all cleared, all again. Only a self-test has laps.
 Plugin rows in csgo/utilitydrill/results.jsonl:
 
     {"t", "session", "map", "spot", "label", "nade", "first", "hit", "self", "value",
-     "need", "useful", "result": "useful|wasted", "how", "match", "secs"}
-    {"t", "session", "map", "event": "complete|timeup", "throws", "spots"}
+     "need", "useful", "result": "useful|wasted", "how", "match", "secs", "lap", "streak", "cleared"}
+    {"t", "session", "map", "event": "complete|timeup", "throws", "spots", "laps", "cleared", "test"}
 
 score(): useful_pct of the first throws.
 
@@ -98,9 +101,9 @@ def maps(candidates: list[str], folder: Path = OUT) -> list[str]:
     return [m for m in candidates if spot_file(m, folder).exists()]
 
 
-def session(mp: str, folder: Path = OUT, laps: int = 1, per_side: int = 4, tries: int = 2) -> dict:
+def session(mp: str, folder: Path = OUT, laps: int = 0, per_side: int = 4, tries: int = 2) -> dict:
     """The drill part of the plugin's session.json: the `per_side` most repeated spots of
-    each side; `tries` throws a spot (the first counts)."""
+    each side; `tries` throws a spot (the first counts); `laps` 0: until the clock."""
     ss = json.loads(spot_file(mp, folder).read_text())
     pick = [s for side in ("T", "CT") for s in [x for x in ss if x["side"] == side][:per_side]]
     return {"laps": laps, "tries": tries, "spots": pick}
@@ -123,6 +126,8 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "useful_pct": round(100 * good / len(first), 1) if first else None,
         "flash_s": of("flashbang"), "he_dmg": of("hegrenade"), "molotov_dmg": of("molotov"),
         "beat_match": sum(r.get("value", 0) > (r.get("match") or 0) for r in first),
+        "laps": max((r.get("lap") or 1 for r in reps), default=0),
+        "cleared": len({r.get("spot") for r in reps if r.get("cleared")}),
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
     }
 
@@ -137,8 +142,9 @@ def _replayable(s: dict) -> tuple:
 
 def test_stage(tmp: Path, n: int) -> dict:
     """`n` spots of TEST_MAP into tmp/util/: the most _replayable of each kind first (a flash,
-    an HE, a molotov: each scored on the server), then the rest; two tries a spot, one lap.
-    The plugin throws for the bot, every other first throw 20 degrees off."""
+    an HE, a molotov: each scored on the server), then the rest; two tries a spot, two laps
+    (the second: the spots not cleared). The plugin throws for the bot, every other first
+    throw 20 degrees off."""
     ranked = sorted(test_spots(spot_file(TEST_MAP), spots), key=_replayable)
     first: dict[str, dict] = {}
     for s in ranked:
@@ -150,7 +156,18 @@ def test_stage(tmp: Path, n: int) -> dict:
           if s is first.get("molotov") and s.get("land") and s.get("bots") else s for s in ss]
     (tmp / "util").mkdir(exist_ok=True)
     spot_file(TEST_MAP, tmp / "util").write_text(json.dumps(ss))
-    return {"folder": tmp / "util", "laps": 1, "tries": 2, "per_side": n}
+    return {"folder": tmp / "util", "laps": 2, "tries": 2, "per_side": n}
+
+
+def requeued(throws: list[dict]) -> bool:
+    """Lap 2 took the spots lap 1 did not clear (all of them, if lap 1 cleared all), a
+    wasted first throw's spot first, and no throw of it counted as a first throw."""
+    one, two = ([r for r in throws if r.get("lap") == k] for k in (1, 2))
+    spots = {r["spot"] for r in one}
+    left = spots - {r["spot"] for r in one if r.get("cleared")} or spots
+    wasted = {r["spot"] for r in one if r.get("first") and not r.get("useful")} & left
+    return bool(two) and {r["spot"] for r in two} == left and (not wasted or two[0]["spot"] in wasted) \
+        and not any(r.get("first") for r in two)
 
 
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
@@ -160,7 +177,8 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             (f"each kind ({', '.join(kinds)}) blinded or hurt a bot",
              bool(kinds) and all(any(r["hit"] > 0 for r in throws if r["nade"] == k) for k in kinds)),
             ("every throw's burst was found", bool(throws) and all(r.get("how") != "timeout" for r in throws)),
-            ("the bots stood where the enemies did", bool(throws) and all(r.get("bots_placed") for r in throws))]
+            ("the bots stood where the enemies did", bool(throws) and all(r.get("bots_placed") for r in throws)),
+            ("lap 2: the spots not cleared, a wasted one first", requeued(throws))]
 
 
 def main() -> None:

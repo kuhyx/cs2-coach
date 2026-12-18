@@ -99,31 +99,52 @@ public static class Throw
     }
 }
 
-/// <summary>Throws, first throws useful; which spot and try come next.</summary>
+/// <summary>Throws, first throws useful; which spot and try come next. The session runs until
+/// the clock (review 1797520807: 5 spots, one lap, over after 2 of 15 minutes): after the last
+/// spot of a lap, a lap of the spots not cleared (useful ClearRun times in a row), those whose
+/// first throw was wasted first; all cleared, all of them again. Laps > 0 (a self-test) ends it.</summary>
 public sealed class Tally
 {
+    public const int ClearRun = 2;
     readonly int _spots, _tries;
-    int _first, _firstUseful;
-    public int Current { get; private set; }
+    int _first, _firstUseful, _at;
+    int[] _streak, _order;
+    bool[] _seen, _wasted, _cleared;
+    public int Current => _order[_at];
     public int Try { get; private set; }
     public int Throws { get; private set; }
     /// <summary>Spots finished (all tries thrown or skipped), over all laps.</summary>
     public int Visits { get; private set; }
+    public int Lap { get; private set; } = 1;
 
     public Tally(int spots, int tries)
     {
         _spots = Math.Max(1, spots);
         _tries = Math.Max(1, tries);
+        _streak = new int[_spots];
+        (_seen, _wasted, _cleared) = (new bool[_spots], new bool[_spots], new bool[_spots]);
+        _order = Enumerable.Range(0, _spots).ToArray();
     }
 
-    public void Record(bool counts, bool useful)
+    /// <summary>The next throw at the current spot is its first of the session: it counts.</summary>
+    public bool Counts => !_seen[Current];
+    public int Streak => _streak[Current];
+    public bool Cleared => _cleared[Current];
+    public int ClearedCount => _cleared.Count(c => c);
+
+    public void Record(bool useful)
     {
+        var i = Current;
         Throws++;
-        if (counts)
+        if (!_seen[i])
         {
+            _seen[i] = true;
+            _wasted[i] = !useful;
             _first++;
             if (useful) _firstUseful++;
         }
+        _streak[i] = useful ? _streak[i] + 1 : 0;
+        if (_streak[i] >= ClearRun) _cleared[i] = true;
         if (++Try >= _tries) Skip();
     }
 
@@ -131,19 +152,32 @@ public sealed class Tally
     {
         Try = 0;
         Visits++;
-        Current = (Current + 1) % _spots;
+        if (++_at < _order.Length) return;
+        Lap++;
+        if (_cleared.All(c => c)) Array.Clear(_cleared);   // all cleared: all again
+        _order = Enumerable.Range(0, _spots).Where(i => !_cleared[i]).OrderBy(i => _wasted[i] ? 0 : 1).ToArray();
+        _at = 0;
     }
 
-    public bool Done(int laps) => laps > 0 && Visits >= laps * _spots;
+    public bool Done(int laps) => laps > 0 && Lap > laps;
 
     /// <summary>Kept across a hot reload (DrillCore Keep.cs).</summary>
-    public sealed record Saved(int First, int FirstUseful, int Current, int Try, int Throws, int Visits);
-    public Saved Save() => new(_first, _firstUseful, Current, Try, Throws, Visits);
-    public void Load(Saved k) => (_first, _firstUseful, Current, Try, Throws, Visits) =
-        (k.First, k.FirstUseful, Math.Clamp(k.Current, 0, _spots - 1), Math.Clamp(k.Try, 0, _tries - 1), k.Throws, k.Visits);
+    public sealed record Saved(int First, int FirstUseful, int At, int Try, int Throws, int Visits, int Lap,
+        int[] Order, int[] Streak, bool[] Seen, bool[] Wasted, bool[] Cleared);
+    public Saved Save() => new(_first, _firstUseful, _at, Try, Throws, Visits, Lap,
+        _order.ToArray(), _streak.ToArray(), _seen.ToArray(), _wasted.ToArray(), _cleared.ToArray());
+    public void Load(Saved k)
+    {
+        if (k.Order is not { Length: > 0 } o || o.Any(i => i < 0 || i >= _spots) || k.Streak?.Length != _spots
+            || k.Seen?.Length != _spots || k.Wasted?.Length != _spots || k.Cleared?.Length != _spots) return;
+        (_first, _firstUseful, Try, Throws, Visits, Lap) = (k.First, k.FirstUseful, Math.Clamp(k.Try, 0, _tries - 1), k.Throws, k.Visits, Math.Max(1, k.Lap));
+        (_order, _at) = (o.ToArray(), Math.Clamp(k.At, 0, o.Length - 1));
+        (_streak, _seen, _wasted, _cleared) = (k.Streak.ToArray(), k.Seen.ToArray(), k.Wasted.ToArray(), k.Cleared.ToArray());
+    }
 
-    public string Line(Spot s) => $"Spot {Current + 1}/{_spots}: {s.Label}  (throw {Try + 1}/{_tries}{(Try == 0 ? ", counts" : "")})";
+    public string Line(Spot s) => $"Spot {Current + 1}/{_spots}: {s.Label}  (throw {Try + 1}/{_tries}{(Counts ? ", counts" : "")})"
+        + (Lap > 1 ? $" · lap {Lap}" : "") + (Streak > 0 ? $" · useful {Streak} in a row" : "");
 
     public string Footer(double secondsLeft) =>
-        $"first throws useful {_firstUseful}/{_first} · {DrillKit.Clock(secondsLeft)} left";
+        $"first throws useful {_firstUseful}/{_first} · cleared {ClearedCount}/{_spots} (useful {ClearRun} in a row) · {DrillKit.Clock(secondsLeft)} left";
 }
