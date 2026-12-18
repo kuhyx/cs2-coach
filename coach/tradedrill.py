@@ -15,7 +15,8 @@ csgo/tradedrill/results.jsonl:
      "saw_s" (cue to the killer first spotted by him), "first_shot_s" (cue to his first shot),
      "mate_feed" (the mate's death in the killfeed: the killer's gun, "ak47", or "suicide"), "match",
      "weapon", "killer_weapon", "run" (its spot's try in a row: a miss brings the spot again at once, up to
-     3, plugins/TradeDrill/Model.cs Progress.Next)}
+     3, plugins/TradeDrill/Model.cs Progress.Next), "hint" (the killer's mark showed, coach.tradehint),
+     "killer_place" (his place name, "" until the spot's first cue)}
     {"t", "session", "map", "event": "late_kill", "spot", "late_s"}  (he killed him within 2 s of a miss)
     {"t", "session", "map", "event": "complete|timeup", "cleared", "spots"}
 
@@ -31,7 +32,7 @@ import math
 from collections import Counter
 from pathlib import Path
 
-from coach import setups
+from coach import setups, tradehint
 from coach.paths import ROOT
 from coach.peekreplay import FALLBACK_GUN, classname, keys_cfg, pretty
 from coach.trades import TRADE_S
@@ -145,7 +146,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     return {"folder": tmp / "trades", "wins_needed": 1}
 
 
-TEST_FIELDS = ("spot", "label", "result", "run", "secs", "cue_s", "my_hits", "killer_placed", "event", "late_s")
+TEST_FIELDS = ("spot", "label", "result", "run", "hint", "saw_s", "secs", "cue_s", "my_hits", "killer_placed", "event", "late_s")
 BLOCK = 3                      # tries of a spot in a row (Model.cs Progress.Block)
 REPEATED = "a missed spot came again at once, its run one more, up to 3 tries"
 LATE = "a kill just after a miss was logged late_kill, 0 < late_s <= 2"
@@ -179,7 +180,7 @@ def test_checks(rows: list[dict]) -> list[tuple[str, bool]]:
             ("the mate died to the killer's gun, no suicide in the killfeed",
              bool(rs) and all(r.get("mate_feed") == str(r.get("killer_weapon")).removeprefix("weapon_") for r in rs)),
             ("the cue came 1-2.5 s into the rep", bool(rs) and all(0.9 <= r.get("cue_s", 0) <= 2.6 for r in rs)),
-            (REPEATED, blocks(rs)),
+            (REPEATED, blocks(rs)), (tradehint.CHECK, tradehint.hint_ok(rs)),
             (LATE, any(r.get("event") == "late_kill" and 0 < r.get("late_s", 0) <= 2 for r in rows))]
 
 

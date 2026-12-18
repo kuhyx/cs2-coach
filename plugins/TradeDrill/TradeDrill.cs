@@ -7,7 +7,8 @@
 // random 1-2.5 s the killer stands where he stood when he shot him, looking where he looked, the
 // mate drops as his kill ("TRADE!", the killfeed shows the killer's gun), and after his reaction
 // time the killer fights for real. The rep ends when you kill him (traded), he kills you (lost) or
-// TradeS pass (missed_unseen|missed_noshot|missed_late, TradeDrill.Late.cs). A miss serves its spot again at once, up to
+// TradeS pass (missed_unseen|missed_noshot|missed_late, TradeDrill.Late.cs). A spot he keeps missing shows where the
+// killer will be (TradeDrill.Hint.cs). A miss serves its spot again at once, up to
 // 3 tries in a row ("again 2/3", Model.cs Progress.Next); a trade or the 3rd try moves on to the next spot. A spot is
 // cleared after N trades; all cleared (or time up) ends the session.
 //
@@ -138,6 +139,7 @@ public sealed partial class TradeDrill : BasePlugin
         _mateFeed = null;
         _d.Started ??= DrillKit.Now();
         _phase = Phase.Wait;
+        Hint(s);  // TradeDrill.Hint.cs: where the killer will be, on a hinted rep
         AddTimer(0.1f, () => { if (me.IsValid) me.ExecuteClientCommandFromServer($"use {s.Me.Weapon}"); });
     }
 
@@ -174,8 +176,10 @@ public sealed partial class TradeDrill : BasePlugin
             Restart(skip: false);
             return;
         }
+        HideHint();
         Game.Freeze(killer, false);
         Game.Place(killer, s.Killer);
+        NotePlace();
         Game.Freeze(mate, false);
         KillMate(mate);
         var o = killer.PlayerPawn.Value?.AbsOrigin;
@@ -215,20 +219,21 @@ public sealed partial class TradeDrill : BasePlugin
         if (_progress == null || Current is not { } s) return;
         var traded = result == "traded";
         _d.Trace($"rep end: {result}");
-        _progress.Record(traded);
+        HideHint();
+        _progress.Record(traded, result, _sawS);
         _d.Row(LateFields(result).Concat(new Dictionary<string, object?>
         {
             ["spot"] = _progress.Current + 1, ["label"] = s.Label, ["result"] = result, ["traded"] = traded, ["run"] = _progress.Run,
             ["secs"] = _cueT is { } t ? Math.Round(Server.CurrentTime - t, 2) : null,
             ["cue_s"] = Math.Round(_cueAt - _repStart, 2), ["my_hits"] = _myHits, ["killer_placed"] = _placed,
-            ["mate_feed"] = _mateFeed,
+            ["mate_feed"] = _mateFeed, ["hint"] = _hint, ["killer_place"] = _progress.Places[_progress.Current],
             ["match"] = s.Outcome, ["weapon"] = s.Me.Weapon, ["killer_weapon"] = s.Killer.Weapon,
         }).ToDictionary(kv => kv.Key, kv => kv.Value));
         _d.Flash(result switch
         {
             "traded" => "TRADED", "lost" => "LOST", "missed_unseen" => "Too slow: never saw him",
             "missed_noshot" => "Too slow: saw him, no shot", _ => "Too slow: no trade",
-        }, 2.5f);
+        } + HintText(), 2.5f);
         Server.ExecuteCommand("bot_stop 1");
         TestLate();
         var cleared = _progress.Cleared(_progress.Current);
@@ -246,6 +251,7 @@ public sealed partial class TradeDrill : BasePlugin
     {
         if (_phase is Phase.Done or Phase.Idle || _progress == null) return;
         Server.ExecuteCommand("bot_stop 1");
+        HideHint();
         if (skip && !_progress.Next(skip: true)) return;
         _phase = Phase.Pause;
         Later(0.2f);
@@ -265,7 +271,7 @@ public sealed partial class TradeDrill : BasePlugin
             return _progress.Done
                 ? $"All {_progress.Count} spots cleared: session complete"
                 : $"Time's up: {_progress.ClearedCount}/{_progress.Count} spots cleared";
-        var hint = _phase == Phase.Wait ? "\nYour mate is about to go down: trade him" : "";
+        var hint = _phase == Phase.Wait ? "\nYour mate is about to go down: trade him" + (_hint ? "\n" + Hud(Current!) : "") : "";
         return _progress.Line(Current!.Label) + hint + "\n" + _progress.Footer(_d.SecondsLeft());
     }
 }

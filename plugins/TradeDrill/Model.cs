@@ -18,6 +18,20 @@ public sealed class Spot
     /// <summary>The match's kill of the mate was a headshot: so is the killfeed's (TradeDrill.Death.cs).</summary>
     [JsonPropertyName("headshot")] public bool Headshot { get; set; }
     [JsonPropertyName("react_s")] public float ReactS { get; set; } = 0.4f;
+
+    /// <summary>The hint's HUD line, "killer: Long Doors, 1580 u, front-left": his place (if known), how far
+    /// from where he stands, and which way from where he looks at the start.</summary>
+    public string KillerLine(string place)
+    {
+        if (Me.Pos is not { Length: 3 } a || Killer.Pos is not { Length: 3 } b) return "";
+        float dx = b[0] - a[0], dy = b[1] - a[1];
+        var rel = MathF.Atan2(dy, dx) * 180f / MathF.PI - (Me.Ang is { Length: 2 } g ? g[1] : 0f);
+        rel = ((rel % 360f) + 540f) % 360f - 180f;  // -180..180, + is to his left
+        var (deg, side) = (MathF.Abs(rel), rel > 0 ? "left" : "right");
+        var dir = deg <= 30 ? "front" : deg <= 75 ? $"front-{side}" : deg <= 105 ? side : deg <= 150 ? $"back-{side}" : "behind";
+        var dist = MathF.Round(MathF.Sqrt(dx * dx + dy * dy) / 10f) * 10f;
+        return "killer: " + (place != "" ? place + ", " : "") + $"{dist:0} u, {dir}";
+    }
 }
 
 /// <summary>session.json: the common part (DrillCore.DrillSession) plus the spots and trades needed.</summary>
@@ -30,29 +44,39 @@ public sealed class Session : DrillSession
 
 /// <summary>Trades and tries per spot; which spot comes next; the HUD line. A miss (lost, missed_*)
 /// brings its spot again at once, up to Block tries in a row (review 1797606066: in spot order a missed
-/// spot came back about 140 s later; the peeks drill's blocks, PeekReplay Model.cs).</summary>
+/// spot came back about 140 s later; the peeks drill's blocks, PeekReplay Model.cs). Hints: where the killer
+/// will be (review 1797606066, TradeDrill.Hint.cs).</summary>
 public sealed class Progress
 {
     public const int Block = 3;
+    public const int HintReps = 2, HintRow = 2;
+    public const float HintSawS = 1f;
     readonly int _need;
     public readonly int[] Wins, Tries;
     public int Current { get; private set; }
     /// <summary>The current spot's try in a row (its block).</summary>
     public int Run { get; private set; } = 1;
     bool _again;
+    /// <summary>Per spot: its hinted reps left, its non-trades in a row, the killer's place (TradeDrill.Hint.cs).</summary>
+    public readonly int[] Hints, Row;
+    public readonly string[] Places;
 
     public Progress(int spots, int winsNeeded)
     {
         _need = Math.Max(1, winsNeeded);
         Wins = new int[spots];
         Tries = new int[spots];
+        Hints = new int[spots];
+        Row = new int[spots];
+        Places = Enumerable.Repeat("", spots).ToArray();
     }
 
     public int Count => Wins.Length;
 
     /// <summary>Kept across a hot reload (DrillCore Keep.cs); a build before blocks keeps none: run 1.</summary>
-    public sealed record Saved(int[] Wins, int[] Tries, int Current, int Run = 1);
-    public Saved Save() => new(Wins.ToArray(), Tries.ToArray(), Current, Run);
+    public sealed record Saved(int[] Wins, int[] Tries, int Current, int Run = 1, int[]? Hints = null, int[]? Row = null,
+        string[]? Places = null);
+    public Saved Save() => new(Wins.ToArray(), Tries.ToArray(), Current, Run, Hints.ToArray(), Row.ToArray(), Places.ToArray());
     public void Load(Saved k)
     {
         if (k.Wins.Length != Count || k.Tries.Length != Count) return;
@@ -60,16 +84,30 @@ public sealed class Progress
         k.Tries.CopyTo(Tries, 0);
         Current = Math.Clamp(k.Current, 0, Math.Max(0, Count - 1));
         Run = Math.Clamp(k.Run, 1, Block);
+        if (k.Hints?.Length == Count) k.Hints.CopyTo(Hints, 0);
+        if (k.Row?.Length == Count) k.Row.CopyTo(Row, 0);
+        if (k.Places?.Length == Count) k.Places.CopyTo(Places, 0);
     }
     public bool Cleared(int i) => Wins[i] >= _need;
     public int ClearedCount => Enumerable.Range(0, Count).Count(Cleared);
     public bool Done => Count > 0 && ClearedCount == Count;
 
-    public void Record(bool won)
+    /// <summary>The current spot's rep is hinted: the killer's mark through its Wait.</summary>
+    public bool Hinted => Count > 0 && Hints[Current] > 0;
+
+    /// <summary>A rep's end: its result and when he first saw the killer (s after the cue, null never). A hinted
+    /// rep uses one up. Seen in under HintSawS: no hints after it (he knows where); else a missed_unseen or
+    /// missed_noshot, or HintRow non-trades in a row, bring HintReps hinted reps of the spot.</summary>
+    public void Record(bool won, string result = "", float? sawS = null)
     {
-        Tries[Current]++;
-        if (won) Wins[Current]++;
+        var i = Current;
+        Tries[i]++;
+        if (won) Wins[i]++;
         _again = !won;
+        if (Hints[i] > 0) Hints[i]--;
+        Row[i] = won ? 0 : Row[i] + 1;
+        if (sawS < HintSawS) Hints[i] = 0;
+        else if (result is "missed_unseen" or "missed_noshot" || Row[i] >= HintRow) Hints[i] = HintReps;
     }
 
     /// <summary>After a miss, the same spot again until its Block-th try in a row (not on a skip, F7). Else round
