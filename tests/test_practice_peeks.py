@@ -40,7 +40,7 @@ class ReplayPeeksTest(unittest.TestCase):
     def results(self, reps: int, complete: bool = False) -> None:
         a = P._load_active()
         rows = [{"t": a["started"] + 60 + i, "session": a["server"], "result": "won" if i % 2 else "lost",
-                 "won": bool(i % 2), "head_first": i % 4 == 1} for i in range(reps)]
+                 "won": bool(i % 2), "head_first": i % 4 == 1, "secs": 0.8, "shots": 6} for i in range(reps)]  # 6 bullets a rep
         if complete:
             rows.append({"t": a["started"] + 90, "session": a["server"], "event": "complete", "cleared": 3, "spots": 3})
         (self.tmp / "srv" / "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))

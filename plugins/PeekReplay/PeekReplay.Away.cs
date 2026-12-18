@@ -115,7 +115,7 @@ public sealed partial class PeekReplay
     }
 
     string AwayHud() => $"PAUSED ({(_awayWhy == "idle" ? "no input" : "scoreboard open")}): the rep waits for you.\n" +
-        "Move (W/A/S/D) or shoot to start it";
+        "Move (W/A/S/D) or click to start it";
 
     string Told(string result, bool? head, bool oneShot) => result switch
     {

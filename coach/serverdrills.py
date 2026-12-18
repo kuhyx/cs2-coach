@@ -29,7 +29,7 @@ from pathlib import Path
 
 from coach import (nadedrill, nadetest, peekreplay, peektest, spraydrill, strafedrill, strafeflow, strafeseed, timingsdrill,
                    tradedrill, utildrill, xhairreplay)
-from coach.serverplay import played, short
+from coach.serverplay import live, played, short, windows
 
 
 @dataclass(frozen=True)
@@ -54,6 +54,7 @@ class ServerDrill:
     score: Callable[..., dict]                # score(rows, wins=None) -> {<metric>, "complete", "ended", "ended_t", ...}
     client_cfg: str | None = None             # the client execs it before joining (the plugin's key binds)
     live_shots: bool = False                  # shots count only inside reps (rows' t - secs .. t)
+    row_shots: bool = False                   # live_shots: shots are its rows' "shots" (bullets), not clicks
     gate: Callable[[dict], str | None] | None = None  # gate(score) -> why it can't count ("ok_reps")
     ready_row: bool = False                   # the plugin writes {"event": "ready"} on load (coach.pluginready)
     clock: bool = False                       # runs until its clock: "complete" pays no short minutes (but a self-test's)
@@ -64,9 +65,9 @@ class ServerDrill:
 DRILLS: dict[str, ServerDrill] = {
     "peeks": ServerDrill(
         "peeks", "PeekReplay", peekreplay.replay_maps, peekreplay.session, peekreplay.score,
-        client_cfg=peekreplay.CLIENT_CFG, refill=True,
+        client_cfg=peekreplay.CLIENT_CFG, refill=True, live_shots=True, row_shots=True,
         selftest=SelfTest(peektest.TEST_MAP, peektest.stage, peektest.checks,
-                          ("spot", "label", "lap", "result", "head_first", "counted", "hint", "run", "speed", "stop", "engage", "dmg_dealt", "bot_hp_end", "secs", "event"),
+                          ("spot", "label", "lap", "result", "head_first", "counted", "hint", "run", "speed", "stop", "engage", "dmg_dealt", "bot_hp_end", "secs", "idle", "event"),
                           peektest.TIMESCALE, peektest.MINUTES, "timeup")),
     "xhair": ServerDrill(
         "xhair", "XhairReplay", xhairreplay.maps, xhairreplay.session, xhairreplay.score,
@@ -220,10 +221,7 @@ def rows(drill: str, sid: str, dest: Path | None = None) -> list[dict]:
 
 def rep_windows(drill: str | None, rs: list[dict]) -> list[tuple[float, float]]:
     """When his reps ran (live_shots drills only; else none): a shot outside is no rep's."""
-    if not (d := DRILLS.get(str(drill))) or not d.live_shots:
-        return []
-    return [(r["t"] - r["secs"] - 0.2, r["t"] + 0.2) for r in rs
-            if isinstance(r.get("t"), (int, float)) and isinstance(r.get("secs"), (int, float))]
+    return windows(rs) if (d := DRILLS.get(str(drill))) and d.live_shots else []
 
 
 def evidence(drill: str, ev: dict, sid: str, wins: list[tuple[float, float]], metric: str,
@@ -233,17 +231,14 @@ def evidence(drill: str, ev: dict, sid: str, wins: list[tuple[float, float]], me
     played it (played()); a clock drill's only in a self-test (review 1797520807: the
     utility drill said complete after 2 of its 15 minutes and logged verified). Short of its
     minutes, it credits only those and the rest stays open (short(), review 1797597201). A
-    live_shots drill counts only shots inside its reps (`clicks`: his mouse on the map); the
-    rest are "idle_shots" (pick 1797509004-2: 5 shots while loading). A score with "shots_of"
-    counts its reps as the shots (spray: whole sprays, not clicks), "clicks" the mouse.
+    live_shots drill counts only shots inside its reps (`clicks`: his mouse on the map;
+    coach.serverplay.live). A score with "shots_of" counts its reps as the shots (spray: whole
+    sprays, not clicks), "clicks" the mouse.
     A drill's gate() can still fail it: "ok_reps" false, "why" (timings: "no arrivals")."""
     rs = [r for r in rows(drill, sid) if r.get("event") != "ready"]  # its plugin up (coach.pluginready): no rep
     g = DRILLS[drill].score(rs, wins)
     if DRILLS[drill].live_shots and clicks is not None:
-        reps = rep_windows(drill, rs)
-        live = sum(kind == "b+" and code == "1" and any(a <= t <= b for a, b in reps) for t, kind, code in clicks)
-        ev["shots"], ev["idle_shots"] = live, ev["shots"] - live
-        ev["ok_shots"] = live >= ev["need_shots"]
+        live(ev, rs, clicks, DRILLS[drill].row_shots)
     if "shots_of" in g:  # spray: sprays, not clicks; complete: every rep it planned
         ev |= {"clicks": ev["shots"], "shots": g["sprays"], "shots_of": g["shots_of"]}
         ev["ok_shots"] = g["sprays"] >= ev["need_shots"] or g["complete"]

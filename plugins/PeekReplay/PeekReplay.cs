@@ -21,6 +21,7 @@
 // A miss (a loss, a body-first win, a timeout) serves its spot again at once, up to 3 tries in a row (Model.cs Progress.Next).
 // After a timeout_unseen or 2 losses in a row on a spot, its next 2 reps show where the fight was (PeekReplay.Hint.cs).
 // F6 (css_peek_again) restarts the current rep, F7 (css_peek_next) skips the spot.
+// No shooting between reps: his weapons held safe outside reps (PeekReplay.Safety.cs).
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Commands;
@@ -67,6 +68,7 @@ public sealed partial class PeekReplay : BasePlugin
             {
                 _progress = _d.Session == null ? null : new Progress(_d.Session.Spots.Count, _d.Session.WinsNeeded, _d.Session.LapWins);
                 if (_progress != null && _d.Kept<Progress.Saved>() is { } k) _progress.Load(k);
+                _safety = new Safety();
                 _phase = Phase.Idle;
             },
             State = () => _progress?.Save(),
@@ -135,6 +137,7 @@ public sealed partial class PeekReplay : BasePlugin
         ResetSight();  // PeekReplay.Sight.cs
         ResetDuel();   // PeekReplay.Duel.cs
         ResetLeash();  // PeekReplay.Leash.cs
+        _idleRow = _safety.Take(me);  // before his fresh gun (PeekReplay.Safety.cs)
         var body = Body(s.Me);  // 1 HP, no armor (PeekReplay.Hp.cs)
         Game.Equip(me, body);
         Game.Equip(bot, _d.Test ? s.Killer : Game.Sturdy(s.Killer));  // 100 HP, 100 armor (self-test: as in the match)
@@ -155,6 +158,7 @@ public sealed partial class PeekReplay : BasePlugin
 
     void OnTick()
     {
+        if (_phase is not (Phase.Replay or Phase.Fight)) Unarmed();  // PeekReplay.Safety.cs
         if (_phase == Phase.Done || Current is not { } s) return;
         var now = Server.CurrentTime;
         var me = _d.Me();
@@ -206,6 +210,7 @@ public sealed partial class PeekReplay : BasePlugin
 
     HookResult OnFire(EventWeaponFire e, GameEventInfo info)
     {
+        IdleFire(e);
         if (_phase is (Phase.Replay or Phase.Fight) && _d.IsBot(e.Userid)) BotFired(e.Weapon, Server.CurrentTime);
         if (_phase is not (Phase.Replay or Phase.Fight) || !_d.IsMe(e.Userid) || e.Weapon.Contains("knife")) return HookResult.Continue;
         _shots++;
@@ -264,7 +269,7 @@ public sealed partial class PeekReplay : BasePlugin
             ["shots"] = _shots, ["engage"] = _engageReason, ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2),
             ["weapon"] = s.Me.Weapon, ["killer_weapon"] = s.Killer.Weapon, ["away"] = aways, ["away_s"] = awayS,
             ["hp"] = _hp, ["armor"] = _armor, ["hint"] = _hint, ["run"] = _progress.Run,
-        }.Concat(StopRow(s)).Concat(SightRow()).Concat(SprayRow()).Concat(LeashRow()).Concat(DuelRow(_d.Bot())).ToDictionary(x => x.Key, x => x.Value));
+        }.Concat(StopRow(s)).Concat(SightRow()).Concat(SprayRow()).Concat(LeashRow()).Concat(DuelRow(_d.Bot())).Concat(_idleRow).ToDictionary(x => x.Key, x => x.Value));
         _d.Flash(Told(result, _firstHead, _oneShot) + (result == SprayMiss ? SprayText() : "") + DuelText() + StopText() + (afk ? "" : HintText()), 2.5f);
         Server.ExecuteCommand("bot_stop 1");
         var cleared = _progress.Cleared(_progress.Current);
@@ -302,6 +307,6 @@ public sealed partial class PeekReplay : BasePlugin
         _phase = Phase.Done;
         if (_progress == null) return;
         _d.Row(new Dictionary<string, object?> { ["event"] = why, ["cleared"] = _progress.ClearedCount, ["spots"] = _progress.Count,
-            ["lap"] = _progress.Lap });
+            ["lap"] = _progress.Lap, ["idle"] = _safety.Total });
     }
 }

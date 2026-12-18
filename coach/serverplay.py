@@ -1,4 +1,5 @@
-"""What a server drill session the plugin calls complete counts for (coach.serverdrills.evidence).
+"""What a server drill session the plugin calls complete counts for, and a live_shots drill's
+shots (coach.serverdrills.evidence).
 
 Split out of coach.serverdrills (file size).
 """
@@ -20,3 +21,22 @@ def short(ev: dict) -> dict:
     ok_time and verified, and read as the whole block done). {} when its minutes are all in."""
     rest = round(ev["need_min"] - ev["active_min"], 1)
     return {"credited_min": ev["active_min"], "open_min": rest} if rest > 0 else {}
+
+
+def windows(rs: list[dict]) -> list[tuple[float, float]]:
+    """When his reps ran: each row's t - secs .. t, 0.2 s either side (a shot outside is no rep's)."""
+    return [(r["t"] - r["secs"] - 0.2, r["t"] + 0.2) for r in rs
+            if isinstance(r.get("t"), (int, float)) and isinstance(r.get("secs"), (int, float))]
+
+
+def live(ev: dict, rs: list[dict], clicks: list[tuple[float, str, str]], row_shots: bool = False) -> None:
+    """A live_shots drill's shots, in place: his clicks inside its reps (windows()); the rest are
+    "idle_shots" (pick 1797509004-2: 5 shots while loading). `row_shots`: its shots are the bullets
+    its rows count, "shots" (peeks, idea 1797596495-4: the key log's 412 shots, only 167 bullets
+    in reps, the rest in pauses and menus)."""
+    reps = windows(rs)
+    n = sum(kind == "b+" and code == "1" and any(a <= t <= b for a, b in reps) for t, kind, code in clicks)
+    ev["shots"], ev["idle_shots"] = n, ev["shots"] - n
+    if row_shots:
+        ev["shots"] = sum(int(r.get("shots") or 0) for r in rs if "result" in r)
+    ev["ok_shots"] = ev["shots"] >= ev["need_shots"]

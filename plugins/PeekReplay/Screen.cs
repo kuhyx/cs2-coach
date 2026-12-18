@@ -11,6 +11,6 @@ public sealed partial class PeekReplay
                 ? $"Time's up: {_progress.ClearedCount}/{_progress.Count} spots cleared"
                 : $"Time's up in lap {_progress.Lap}: {_progress.LapCleared}/{_progress.LapCount} of its spots cleared";
         var line = _progress.Line(Current!.Label) + "\n" + _progress.Footer(_d.SecondsLeft());
-        return _phase == Phase.Wait ? AwayHud() + "\n" + line : line;
+        return (_phase == Phase.Wait ? AwayHud() + "\n" + line : line) + IdleHud();  // PeekReplay.Safety.cs
     }
 }

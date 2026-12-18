@@ -2,8 +2,9 @@
 from __future__ import annotations
 
 import unittest
+from unittest import mock
 
-from coach import safety
+from coach import peektest, safety, serverdrills
 from coach import xhairreplay as xr
 
 
@@ -31,6 +32,29 @@ class SafetyTest(unittest.TestCase):
         ours = [n for n in names if "between reps" in n]
         self.assertEqual(len(ours), 2)
         self.assertTrue(all(names[n] for n in ours))
+
+
+class PeeksTest(unittest.TestCase):
+    """The peek drill (idea 1797596495-4): its self-test checks the held pauses; its shots are its
+    reps' bullets, its first shots windowed to its reps (coach.sessionreview reads rep_windows)."""
+
+    def test_in_peek_checks(self) -> None:
+        names = [n for n, ok in peektest.checks([rep(), rep(idle=1), rep(armed=True)]) if "between reps" in n and not ok]
+        self.assertEqual(names, [safety.checks([])[0][0]])  # a later rep began armed
+
+    def test_shots_are_the_rows_bullets(self) -> None:
+        rows = [{"t": 110.0, "secs": 5.0, "result": "won", "shots": 6}, {"t": 130.0, "secs": 4.0, "result": "lost", "shots": 25},
+                {"t": 131.0, "event": "timeup", "idle": 3}]
+        self.assertEqual(serverdrills.rep_windows("peeks", rows), [(104.8, 110.2), (125.8, 130.2)])
+        clicks = [(100.0, "b+", "1"), (106.0, "b+", "1"), (120.0, "b+", "1"), (128.0, "b+", "1"), (128.5, "b+", "2")]
+        ev = {"shots": 4, "need_shots": 30, "seen_map": True, "ok_time": True}
+        with mock.patch.object(serverdrills, "rows", return_value=rows):
+            serverdrills.evidence("peeks", ev, "s", [(0.0, 200.0)], "head_first_pct", clicks)
+        self.assertEqual((ev["shots"], ev["idle_shots"], ev["ok_shots"]), (31, 2, True))
+        ev = {"shots": 4, "need_shots": 32, "seen_map": True, "ok_time": True}
+        with mock.patch.object(serverdrills, "rows", return_value=rows):
+            serverdrills.evidence("peeks", ev, "s", [(0.0, 200.0)], "head_first_pct", clicks)
+        self.assertEqual((ev["shots"], ev["ok_shots"], ev["verified"]), (31, False, False))
 
 
 if __name__ == "__main__":

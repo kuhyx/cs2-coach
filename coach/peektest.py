@@ -16,7 +16,7 @@ import json
 import math
 from pathlib import Path
 
-from coach import peekduel, peekreplay
+from coach import peekduel, peekreplay, safety
 from coach.peekreplay import AWAY, RIFLES, STOPS, WON_MOVING
 
 TEST_MAP = "de_dust2"
@@ -228,6 +228,7 @@ def checks(reps: list[dict], more_maps: bool = False) -> list[tuple[str, bool]]:
         *hints(reps),
         *blocks(reps),
         *peekduel.checks(reps),
+        *safety.checks(reps),  # no shooting between reps (PeekReplay.Safety.cs)
         ("the bot engaged on his own (replay -> fight)", any(r.get("engage") for r in reps)),
         ("a rep was won by a kill", any(r.get("won") for r in reps)),
         ("a first hit was told head or body", any(r.get("head_first") is not None for r in reps)),
