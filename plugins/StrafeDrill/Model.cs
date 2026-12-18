@@ -38,18 +38,19 @@ public sealed class Session : DrillSession
 /// <summary>How a rep went, for the tally. Bad: a timeout, loss, moving or parked rep.
 /// Clean: a win under 0.5 s whose first hit was on the head, not from standing still (still, or a release at 0 u/s). Again: the same spot once more (a close pistol fail;
 /// a moving one adds to the Streak).
-/// Release: stopped by letting go of the key, not moving at the shot (the gate: at most 20 %).</summary>
+/// Release: stopped by letting go of the key, not moving at the shot (the gate: at most 20 %).
+/// Forward: a W rep (W/S keys, StrafeDrill.Forward.cs); its counters are kept apart too.</summary>
 public readonly record struct Outcome(bool? Moving, bool Counter, bool Parked, bool Won, bool Bad, bool Clean, bool Again,
-    bool Release = false);
+    bool Release = false, bool Forward = false);
 
-/// <summary>Reps, moving, counter-strafed and released first shots; which spot comes next, by weight;
+/// <summary>Reps, moving, counter-strafed (A/D and W/S apart too) and released first shots; which spot comes next, by weight;
 /// how hard the bot is this lap.</summary>
 public sealed class Tally
 {
     const float ReactFloor = 0.18f, Harder = 0.8f;
     readonly int _spots;
     readonly Random _rng;
-    int _shots, _moving, _counter, _release, _lapReps, _lapWins;
+    int _shots, _moving, _counter, _release, _lapReps, _lapWins, _shotsW, _counterW;  // ...W: of the W reps
     bool _again;
     List<int[]> _recent = new();  // the last two laps: [spot, bad, clean]
     public int Current { get; private set; }
@@ -84,6 +85,7 @@ public sealed class Tally
             if (o.Moving == true) _moving++;
             if (o.Counter) _counter++;
             if (o.Release) _release++;
+            if (o.Forward) (_shotsW, _counterW) = (_shotsW + 1, _counterW + (o.Counter ? 1 : 0));
         }
         _recent.Add(new[] { Current, o.Bad ? 1 : 0, o.Clean ? 1 : 0 });
         if (_recent.Count > 2 * _spots) _recent.RemoveAt(0);
@@ -131,13 +133,15 @@ public sealed class Tally
 
     /// <summary>Kept across a hot reload (DrillCore Keep.cs).</summary>
     public sealed record Saved(int Shots, int Moving, int Current, int Reps, int Counter = 0, float ReactScale = 1f,
-        int LapReps = 0, int LapWins = 0, bool Again = false, List<int[]>? Recent = null, int Release = 0, int Streak = 0);
-    public Saved Save() => new(_shots, _moving, Current, Reps, _counter, ReactScale, _lapReps, _lapWins, _again, _recent, _release, Streak);
+        int LapReps = 0, int LapWins = 0, bool Again = false, List<int[]>? Recent = null, int Release = 0, int Streak = 0,
+        int ShotsW = 0, int CounterW = 0);
+    public Saved Save() => new(_shots, _moving, Current, Reps, _counter, ReactScale, _lapReps, _lapWins, _again, _recent, _release, Streak,
+        _shotsW, _counterW);
     public void Load(Saved k)
     {
         (_shots, _moving, Current, Reps) = (k.Shots, k.Moving, Math.Clamp(k.Current, 0, _spots - 1), k.Reps);
         (_counter, ReactScale, _lapReps, _lapWins, _again) = (k.Counter, k.ReactScale, k.LapReps, k.LapWins, k.Again);
-        (_release, Streak) = (k.Release, k.Again ? k.Streak : 0);
+        (_release, Streak, _shotsW, _counterW) = (k.Release, k.Again ? k.Streak : 0, k.ShotsW, k.CounterW);
         _recent = (k.Recent ?? new()).Where(r => r is { Length: 3 } && r[0] < _spots).ToList();
     }
 
@@ -148,7 +152,9 @@ public sealed class Tally
         (ReactScale < 1f ? $" · bot reacts in {React(s):0.00}s" : "");
 
     public string Footer(double secondsLeft) =>
-        $"counter-strafed (A/D taps) {Pct(_counter)} · moving {Pct(_moving)} · released {Pct(_release)} of {_shots} · {DrillKit.Clock(secondsLeft)} left";
+        $"counter-strafed {Pct(_counter)} (A/D {Pct(_counter - _counterW, _shots - _shotsW)}, W/S {Pct(_counterW, _shotsW)})" +
+        $" · moving {Pct(_moving)} · released {Pct(_release)} of {_shots} · {DrillKit.Clock(secondsLeft)} left";
 
-    string Pct(int n) => _shots > 0 ? $"{100 * n / _shots}%" : "-";
+    string Pct(int n) => Pct(n, _shots);
+    static string Pct(int n, int of) => of > 0 ? $"{100 * n / of}%" : "-";
 }

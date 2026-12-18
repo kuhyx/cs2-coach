@@ -57,7 +57,7 @@ public sealed partial class StrafeDrill
     /// <summary>Self-test: the bot playing me strafes left-right across the line to him, holding A
     /// or D; once he shows, it stops dead first with a tap of the other key (a counter-strafe) at
     /// every other spot, taking turns each lap (each spot once), so both outcomes show (a close
-    /// pistol spot: once the streak breaks); at the fight it lets go. It floats TestLiftZ over the spot: he only comes while it strafes.</summary>
+    /// pistol spot: once the streak breaks; a W rep: forward and back, always the S tap); at the fight it lets go. It floats TestLiftZ over the spot: he only comes while it strafes.</summary>
     void TestStrafe(CCSPlayerController me, Spot s, float t)
     {
         if (s.Me.Pos is not { Length: 3 } p || s.Me.Ang is not { Length: 2 } a) return;
@@ -69,12 +69,12 @@ public sealed partial class StrafeDrill
         if (stop)
         {
             _testStopAt ??= t;
-            _testKeys = t - _testStopAt < TestTapS ? (_side > 0 ? PlayerButtons.Moveright : PlayerButtons.Moveleft) : 0;
+            _testKeys = t - _testStopAt < TestTapS ? WayKey(-_side) : 0;
             if (Game.Speed(me) < 1f) return;
         }
-        else _testKeys = dir > 0 ? PlayerButtons.Moveleft : PlayerButtons.Moveright;  // +dir: to his left
+        else _testKeys = WayKey(dir > 0 ? 1 : -1);  // +dir: to his left (a W rep: forward)
         var off = 40f * MathF.Sin(t * MathF.PI / 0.6f);
-        Game.Move(me, new Pose(p[0] - MathF.Sin(yaw) * off, p[1] + MathF.Cos(yaw) * off, p[2] + TestLiftZ, a[1], a[0],
-            -MathF.Sin(yaw) * v, MathF.Cos(yaw) * v, 0));
+        var (ux, uy) = _fwd ? (MathF.Cos(yaw), MathF.Sin(yaw)) : (-MathF.Sin(yaw), MathF.Cos(yaw));
+        Game.Move(me, new Pose(p[0] + ux * off, p[1] + uy * off, p[2] + TestLiftZ, a[1], a[0], ux * v, uy * v, 0));
     }
 }

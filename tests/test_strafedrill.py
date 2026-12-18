@@ -7,8 +7,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from coach import strafedrill as sd
+from coach import strafedrill as sd, strafekinds as sk
 from tests.test_xhairreplay import duel
+
+W = sk.checks([])[0][0]  # the W rep's check: tests/test_strafekinds.py
 
 
 class LimitTest(unittest.TestCase):
@@ -136,7 +138,7 @@ class ScoreTest(unittest.TestCase):
         ok = {"result": "won", "speed": 0, "moving": False, "stop": "release", "taps": 2, "dmg_dealt": 100, "bot_hp_end": 0,
               "clean": False, "shown_fast_ms": 300, "over": None, "up_ms": 180, "away": ["idle", "scoreboard"], "away_s": 4.6,
               "long": True, "first_hit": "chest", "streak": 2, "held_s": 1.0}
-        names = lambda rs: [n for n, good in sd.test_checks(rs) if not good]
+        names = lambda rs: [n for n, good in sd.test_checks(rs) if not good and n != W]
         self.assertEqual(names([ok]), [])
         self.assertEqual(names([ok | {"shown_fast_ms": 900}]), ["the bot came only while he strafed (above the limit in the last 0.3 s)"])
         for stood in ({"stop": "still", "speed": 40.0}, {}):  # a still win, a release at 0 u/s
@@ -148,7 +150,7 @@ class ScoreTest(unittest.TestCase):
               "clean": False, "shown_fast_ms": 30, "over": None, "up_ms": None, "away": ["idle", "scoreboard"], "away_s": 4.6,
               "long": True, "first_hit": "chest", "streak": 2, "held_s": 1.0}
         first = "the first bullet's place was logged at a long spot, and a clean win only with a head first hit"
-        names = lambda rs: [n for n, good in sd.test_checks(rs) if not good]
+        names = lambda rs: [n for n, good in sd.test_checks(rs) if not good and n != W]
         self.assertEqual(names([ok, ok | {"long": False, "first_hit": "head", "clean": True}]), [])
         self.assertEqual(names([ok | {"long": False}]), [first])  # only mid range hits
         self.assertEqual(names([ok | {"first_hit": None}]), [first])  # no hit at the long spot
@@ -168,14 +170,14 @@ class ScoreTest(unittest.TestCase):
               "clean": False, "shown_fast_ms": 300, "over": None, "up_ms": 120, "long": True, "first_hit": "head",
               "streak": 2, "held_s": 1.0}
         away = "away paused the rep, not a row: no input for 3 s, then the scoreboard (the first rep's row tells both)"
-        names = lambda rs: [n for n, good in sd.test_checks(rs) if not good]
+        names = lambda rs: [n for n, good in sd.test_checks(rs) if not good and n != W]
         both = ok | {"away": ["idle", "scoreboard"], "away_s": 5.0}
         self.assertEqual(names([both, ok | {"away": None, "away_s": None}]), [])
         self.assertEqual(names([both | {"result": "timeout_unseen"}]), [])  # the rep played after them may time out
         self.assertEqual(names([ok | {"result": "timeout_unseen", "away": None}, both]), [away])  # a row for the paused try
         self.assertEqual(names([ok | {"away": ["idle"], "away_s": 4.0}]), [away])  # no scoreboard pause
         self.assertEqual(names([both | {"away_s": None}]), [away])
-        self.assertEqual(names([]), [n for n, _ in sd.test_checks([])])
+        self.assertEqual(names([]), [n for n, _ in sd.test_checks([]) if n != W])
 
     def test_selftest_fails_a_moving_shot_or_release_without_its_near_miss(self) -> None:
         ok = {"result": "won", "speed": 20.0, "moving": False, "stop": "release", "taps": 2, "dmg_dealt": 100,
@@ -184,7 +186,7 @@ class ScoreTest(unittest.TestCase):
         moved = ok | {"result": "moving", "won": False, "speed": 88.6, "limit": 73.1, "moving": True, "stop": "moving",
                       "over": 15.5, "early_ms": 15, "up_ms": None}
         soon = moved | {"speed": 60.0, "limit": 81.6, "over": None, "early_ms": 20}  # close pistol, under the limit
-        names = lambda rs: [n for n, good in sd.test_checks(rs) if not good]
+        names = lambda rs: [n for n, good in sd.test_checks(rs) if not good and n != W]
         miss = "near misses were told: over by at a moving shot, the time from letting go at a release"
         self.assertEqual(names([ok, moved, soon]), [])
         self.assertEqual(names([ok, moved | {"over": None}]), [miss])
@@ -198,7 +200,7 @@ class ScoreTest(unittest.TestCase):
         fail = ok | {"result": "moving", "won": False, "moving": True, "stop": "moving", "speed": 123.0, "limit": 81.6,
                      "over": 41.4, "up_ms": None, "trail": [212, 190, 160, 131, 123]}
         reps = [fail | {"streak": 0}, fail | {"streak": 1}, ok | {"streak": 2, "held_s": 1.0}]
-        names = lambda rs: [n for n, good in sd.test_checks(rs) if not good]
+        names = lambda rs: [n for n, good in sd.test_checks(rs) if not good and n != W]
         broke = "a close pistol streak was broken: 2 moving fails in a row, then a rep held back, the trail logged"
         self.assertEqual(names(reps), [])
         self.assertEqual(names(reps[:2]), [broke])  # never held

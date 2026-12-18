@@ -2,7 +2,7 @@
 
 Each lost duel with a demo trace gives a spot: where he stood when the killer opened
 fire, where the killer stood, and their guns. The StrafeDrill plugin puts him on his
-spot with his gun and tells him to strafe (A-D). At a random moment while he moves, a
+spot with his gun and tells him to strafe (A-D; or walk W at 400+ units). At a random moment while he moves, a
 bot comes in where his killer came from: it starts where the killer was up to WALK_S
 before contact (out of the action, no spawn next to him) and walks the killer's own path
 from the demo trace (16 a second) to where the killer stood at contact, then fights back
@@ -15,7 +15,7 @@ release that slowed fast passed, 39 % counter against 14.8 % in his key log).
 
 Plugin rows in csgo/strafedrill/results.jsonl:
 
-    {"t", "session", "map", "spot", "label", "result", "won", "speed": float|null, "limit",
+    {"t", "session", "map", "spot", "label", "kind": "ad"|"w" (a W rep, coach.strafekinds), "result", "won", "speed", "limit",
      "moving": bool|null, "stop": "counter|release|still|moving"|null, "speed_stop" (the same
      by speed alone, the rule before), "tap_ms": ms from the last counter tap to the shot|null,
      "taps": counter taps in the rep, "over": u/s over the limit at the moving shot|null,
@@ -62,7 +62,7 @@ import math
 from collections import Counter
 from pathlib import Path
 
-from coach import setups
+from coach import setups, strafekinds
 from coach.paths import ROOT
 from coach.session_math import COUNTER_CAP, MOVING_MAX, RELEASE_MAX, counter_gate
 from coach.peekreplay import RIFLES, _side, keys_cfg, limit, pretty, reaction
@@ -168,7 +168,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "moving_pct": pct if enough else None,
         "counter": counter, "counter_pct": cpct if enough else None,
         "release": release, "release_pct": rpct if enough else None,
-        "stops": dict(Counter(r["stop"] for r in judged if r["stop"])),
+        **strafekinds.split(judged, enough), "stops": dict(Counter(r["stop"] for r in judged if r["stop"])),
         "speed_stops": dict(Counter(r["speed_stop"] for r in judged if r.get("speed_stop"))),
         "parked": sum(r["result"] == "parked" for r in reps),
         "prefires": sum(bool(r.get("prefire")) for r in reps),
@@ -222,7 +222,8 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
              any((r.get("streak") or 0) >= 2 and r.get("held_s") for r in reps)
              and all(bool(r.get("held_s")) == ((r.get("streak") or 0) >= 2) for r in reps)
              and all(r.get("trail") for r in reps if r.get("result") == "moving" and _close(r))),
-            ("damage and the bot's health were logged", any("dmg_dealt" in r and "bot_hp_end" in r for r in reps))]
+            ("damage and the bot's health were logged", any("dmg_dealt" in r and "bot_hp_end" in r for r in reps)),
+            *strafekinds.checks(reps)]
 
 
 def _close(r: dict) -> bool:

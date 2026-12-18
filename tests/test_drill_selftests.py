@@ -107,7 +107,8 @@ class ChecksTest(unittest.TestCase):
                             "clean": False, "shown_fast_ms": 16, "long": True, "first_hit": "chest",
                             "over": None, "up_ms": None, "away": ["idle", "scoreboard"], "away_s": 4.6,
                             "streak": 2, "held_s": 1.0},
-                           {"result": "parked", "shown_fast_ms": None}],
+                           {"result": "parked", "shown_fast_ms": None},
+                           {"result": "won", "kind": "w", "taps": 1, "stop": "counter", "moving": False, "dist": 871}],
                 "spray": [{"result": "spray", "bullets": 10, "hits": 7, "hits_of_10": 7, "sight": "nudged"}]}
         bad = {"xhair": [{"result": "timeout", "off_deg": None, "hits": 0}],
                "strafe": [{"result": "timeout", "speed": None, "moving": None}],

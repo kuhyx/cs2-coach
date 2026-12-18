@@ -2,7 +2,7 @@
 //
 // The coach writes csgo/strafedrill/session.json (coach.strafedrill: map, spots, minutes).
 // Each rep: you stand where you stood when a killer opened fire on you in a match, with
-// your gun, facing where he stood. Strafe (A-D only: W/S moves nothing). At a random moment while you move, a
+// your gun, facing where he stood. Strafe (A-D only: W/S moves nothing; a W rep at far spots: W only, S stops, StrafeDrill.Forward.cs). At a random moment while you move, a
 // bot with the killer's gun comes in along the killer's own path from the demo (StrafeDrill.Bot.cs)
 // to where he stood, and fights back after the killer's reaction time once he sees you. The plugin reads your speed at your first shot: above the gun's
 // accurate speed (coach.analyze rule) is a moving shot; and your A/D keys: a counter-strafe is a tap of the other key. The rep ends when one of you dies,
@@ -124,6 +124,7 @@ public sealed partial class StrafeDrill : BasePlugin
         _head = null;
         _missing = _warned = false;
         ResetJudge(me, s);
+        _fwd = PickForward(s);  // a W rep (StrafeDrill.Forward.cs)
         ResetAway(_repStart);
         _d.Started ??= DrillKit.Now();
         _phase = Phase.Wait;
@@ -159,11 +160,7 @@ public sealed partial class StrafeDrill : BasePlugin
             _missing = true;
             return;
         }
-        if (Game.SideOnly(me) && !_warned)  // the drill is A-D: W/S is taken out of his speed
-        {
-            _warned = true;
-            _d.Flash("A-D only: W and S do nothing here.", 1.5f);
-        }
+        OneLine(me);  // A-D: W/S is taken out of his speed; a W rep: A/D (StrafeDrill.Forward.cs)
         var v = Sample(me, s.Limit, now);
         if (_phase == Phase.Wait)
         {
@@ -172,9 +169,9 @@ public sealed partial class StrafeDrill : BasePlugin
             if (Away(me, now)) return;  // no input for 3 s, or the scoreboard: the rep waits
             if (v > s.Limit) _movedS += dt;
             if (_appearAt == null && (_movedS >= MoveNeedS || now - _repStart > WaitS))
-                _appearAt = now + (float)(_heldS ?? 0) + AppearMinS + (float)_rng.NextDouble() * (AppearMaxS - AppearMinS);
+                _appearAt = now + (float)(_heldS ?? 0) + AppearMinS + (float)_rng.NextDouble() * ((_fwd ? ForwardAppearMaxS : AppearMaxS) - AppearMinS);
             if (_appearAt is not { } at || now < at) return;
-            if (LastFast(s.Limit) is { } f) Appear(bot, s, now - f);  // only while you strafe: above the limit in the last 0.3 s
+            if (Strafing(s.Limit, now) is { } ago) Appear(bot, s, ago);  // only while you strafe: above the limit in the last 0.3 s (W rep: forward)
             else Parked(now);
             return;
         }

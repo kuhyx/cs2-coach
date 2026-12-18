@@ -59,9 +59,9 @@ public sealed partial class StrafeDrill
         var v = Game.Speed(me);
         _hist.Enqueue((now, v));
         while (_hist.Count > 0 && now - _hist.Peek().T > HistS) _hist.Dequeue();
-        if (v > limit) (_fastAt, _side) = (now, Sideways(me) >= 0 ? 1 : -1);
+        if (v > limit) (_fastAt, _side) = (now, Way(me) >= 0 ? 1 : -1);
         var keys = _d.Test ? _testKeys : Keys(me);
-        var other = _side > 0 ? PlayerButtons.Moveright : PlayerButtons.Moveleft;
+        var other = WayKey(-_side);
         if ((keys & ~_keys & other) != 0 && now - _fastAt <= TapGraceS)
         {
             _tapAt = now;
@@ -72,9 +72,9 @@ public sealed partial class StrafeDrill
         return v;
     }
 
-    /// <summary>A and D as held now (the pawn's buttons).</summary>
+    /// <summary>A, D, W and S as held now (the pawn's buttons).</summary>
     static PlayerButtons Keys(CCSPlayerController me) => me.Pawn.Value?.MovementServices is { } m
-        ? (PlayerButtons)m.Buttons.ButtonStates[0] & (PlayerButtons.Moveleft | PlayerButtons.Moveright) : 0;
+        ? (PlayerButtons)m.Buttons.ButtonStates[0] & (PlayerButtons.Moveleft | PlayerButtons.Moveright | PlayerButtons.Forward | PlayerButtons.Back) : 0;
 
     /// <summary>His speed to his left (A), units/s; to the right is negative.</summary>
     static float Sideways(CCSPlayerController me)
@@ -98,7 +98,7 @@ public sealed partial class StrafeDrill
     void Parked(float now)
     {
         _appearAt = now + 0.2f;
-        if (_stillAt == null) _d.Flash("Keep strafing", 1f);
+        if (_stillAt == null) _d.Flash(_fwd ? "Keep walking forward (W)" : "Keep strafing", 1f);
         if (now - (_stillAt ??= now) > ParkS && _inputAt >= _stillAt) EndRep("parked");
     }
 
@@ -146,7 +146,7 @@ public sealed partial class StrafeDrill
         var clean = won && _head == true && react < CleanS && !stood;  // _head: the first hit's, a body-first win keeps its weight
         _d.Row(new Dictionary<string, object?>
         {
-            ["spot"] = _tally.Current + 1, ["label"] = s.Label, ["result"] = result, ["won"] = won,
+            ["spot"] = _tally.Current + 1, ["label"] = s.Label, ["kind"] = Kind, ["result"] = result, ["won"] = won,
             ["speed"] = _speed is { } sp ? Math.Round(sp, 1) : null, ["limit"] = s.Limit, ["moving"] = moving,
             ["stop"] = _stop, ["speed_stop"] = _speedStop, ["tap_ms"] = _tapMs, ["taps"] = _taps,
             ["over"] = _over, ["early_ms"] = _earlyMs, ["up_ms"] = _upMs,
@@ -160,7 +160,7 @@ public sealed partial class StrafeDrill
         });
         var bad = result is "lost" or "moving" or "parked" || result.StartsWith("timeout");
         _tally.Record(new Outcome(moving, _stop == "counter" && moving == false, result == "parked", won, bad,
-            clean, bad && s.ClosePistol, _stop == "release" && moving == false));
+            clean, bad && s.ClosePistol, _stop == "release" && moving == false, _fwd));
         TestLeave(s);  // self-test: a close spot is left once held, or with no streak
         _d.Trace($"rep end: {result}, speed {_speed}, stop {_stop}, over {_over}, early {_earlyMs} ms, up {_upMs} ms, first hit {FirstHit}, dmg {_dmgDealt}/{_dmgTaken}, streak {_tally.Streak}, held {_heldS}");
         _d.Flash(Title(result) + " · " + Shot(moving) + FirstText(s, won), PauseS);
