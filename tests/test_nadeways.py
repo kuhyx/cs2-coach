@@ -45,8 +45,8 @@ class WaysTest(unittest.TestCase):
     def test_plan_one_way_at_a_time(self) -> None:
         """Of a landing spot only the easiest not yet mastered, under way or new; it says "1 of 3 ways";
         once mastered it is a review and the next unlocks, a harder one under way waits till then."""
-        jump, cart, under = s("jump", [0, 0, 0], "jumpthrow"), s("cart", [10, 0, 0]), s("under", [20, 0, 0], move="crouching")
-        lone = s("lone", [900, 0, 0], callout="Mid")
+        jump, cart, under = s("jump", [0, 0, 0], "jumpthrow"), s("cart", [10, 0, 0]), s("under", [20, 0, 0], diff="hard")
+        lone = s("lone", [900, 0, 0], callout="Mid")   # all standing: no technique locked (coach.nadetech)
         book = [jump, cart, under, lone]
         got = P.plan(book, rows("jump", "learn"))
         self.assertEqual([(x["label"], x["plan"], x["callout"]) for x in got],

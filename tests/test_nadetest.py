@@ -52,6 +52,7 @@ class SelfTest(unittest.TestCase):
                          (ss[0]["label"] + nadetest.WRONG, 2000, ss[0]["land"][1:]))
         self.assertEqual(ss[2]["set"]["siblings"], [{"label": ss[0]["label"], "call": ss[0]["label"].upper(), "land": None}])
         self.assertEqual(ss[2]["ways"], [1, 2])
+        self.assertEqual(ss[2]["technique"], "standing throws, 1/3 at call")
         self.assertTrue(ss[-3]["label"].endswith(nadetest.LEARN) and ss[-2]["label"].endswith(nadetest.NEVER))
         self.assertEqual((ss[-1]["label"], ss[-1]["move"]), (ss[0]["label"] + nadetest.MOVED, "running_one_step"))
         self.assertEqual([s.get("stage") for s in odd_ss], [None, "aim", None, None, None, "aim", None])   # n odd: no learn spot

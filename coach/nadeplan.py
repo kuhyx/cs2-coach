@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 from collections import Counter
 
-from coach import nadesets, nadeways
+from coach import nadesets, nadetech, nadeways
 from coach.nadedrill import NAMES, ORDER
 
 SESSION_SPOTS = 12  # book lineups in one session (a map has up to ~100: plan() picks them)
@@ -66,15 +66,18 @@ def stage(rows: list[dict]) -> tuple[str, int]:
 def plan(ss: list[dict], rows: list[dict], size: int = SESSION_SPOTS, new: int = NEW_SPOTS) -> list[dict]:
     """A session's book lineups, each with its "stage" (and "callout" text): the ones under way
     first (calls, then aims, then learns; the least recently thrown first), then up to `new`
-    never thrown (a call he has no lineup for yet first, so a session teaches more calls; then
-    easy first, the book's order: smokes, flashes, molotovs, HEs; with none under way, as many
-    as fit: a 20-minute session of 3 would be thin), then
+    never thrown (by technique in kuhy's order, only up to the one unlocked, coach.nadetech;
+    then a call he has no lineup for yet first, so a session teaches more calls; then easy
+    first, the book's order: smokes, flashes, molotovs, HEs; with none under way, as many as
+    fit: a 20-minute session of 3 would be thin), then
     REVIEW mastered ones (the longest unthrown); `size` in all. Each says which it is ("plan":
     going, new or review; the session's evidence counts them, review 1797593309). A lineup under
     way brings its set (coach.nadesets: the others thrown from its spot) right after it, whole
     or not at all; the new ones it brings count as new. Of the lineups that land on one spot
     (coach.nadeways) only the mastered and the easiest not yet mastered are served, its callout
-    "Smoke: Window, 1 of 6 ways"; the others wait, a set's sibling among them too."""
+    "Smoke: Window, 1 of 6 ways"; the others wait, a set's sibling among them too, as does a
+    never-thrown one of a locked technique. Each carries the current "technique" while one is
+    locked ("standing throws, 1/3 at call")."""
     by: dict[str, list[dict]] = {}
     for r in rows:
         by.setdefault(r["label"], []).append(r)
@@ -84,15 +87,16 @@ def plan(ss: list[dict], rows: list[dict], size: int = SESSION_SPOTS, new: int =
     going, fresh, done = [], [], []
     sets, each, at = nadesets.tags(book), {}, {s["label"]: stage(by.get(s["label"], [])) for s in book}
     wait, ways = nadeways.ways(book, {k for k, (st, n) in at.items() if st == "call" and n >= MASTERED})
+    tk, tech = nadetech.current(book, {k: st for k, (st, _) in at.items()}, wait)
     for i, s in enumerate(book):
-        if s["label"] in wait:
+        if s["label"] in wait or (s["label"] not in by and nadetech.of(s) > tk):
             continue
         st, n = at[s["label"]]
         x = {**s, "stage": st, "callout": f"{NAMES[s['nade']].capitalize()}: {s.get('callout') or s['label']}"} \
             | ({"set": sets[s["label"]]} if s["label"] in sets else {}) \
             | ({"ways": ways[s["label"]]} if s["label"] in ways else {})
         if s["label"] not in by:
-            fresh.append((diff.get(s.get("difficulty") or "", 1), ORDER.index(s["nade"]), i, x))
+            fresh.append((nadetech.of(s), diff.get(s.get("difficulty") or "", 1), ORDER.index(s["nade"]), i, x))
             each[s["label"]] = x | {"plan": "new"}
         elif st == "call" and n >= MASTERED:
             done.append((last[s["label"]], i, x))
@@ -104,15 +108,15 @@ def plan(ss: list[dict], rows: list[dict], size: int = SESSION_SPOTS, new: int =
     have = {x["label"] for x in pick}
     calls = Counter(x["callout"] for *_, x in going + done)
     ranked = []
-    for *_, x in sorted(fresh, key=lambda t: t[:3]):
-        ranked.append((calls[x["callout"]], len(ranked), x))
+    for *_, x in sorted(fresh, key=lambda t: t[:4]):
+        ranked.append((nadetech.of(x), calls[x["callout"]], len(ranked), x))
         calls[x["callout"]] += 1
     room, took = size - len(pick), sum(x["plan"] == "new" for x in pick)
-    pick += [x | {"plan": "new"} for *_, x in sorted(ranked, key=lambda t: t[:2])
+    pick += [x | {"plan": "new"} for *_, x in sorted(ranked, key=lambda t: t[:3])
              if x["label"] not in have][:max(0, min(new - took, room) if going else room)]
     pick += [x | {"plan": "review"} for *_, x in sorted(done, key=lambda t: t[:2])
              if x["label"] not in have][:max(REVIEW, size - len(pick))]
-    return [nadeways.call(x) for x in pick]
+    return [nadeways.call(x) | ({"technique": tech} if tech else {}) for x in pick]
 
 
 def counts(pick: list[dict]) -> dict:

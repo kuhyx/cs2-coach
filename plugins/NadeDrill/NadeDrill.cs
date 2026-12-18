@@ -287,6 +287,6 @@ public sealed partial class NadeDrill : BasePlugin
         if (_camFrom != null) return "";   // the smoke camera: nothing in its way
         if (PictureHud() is { } pic) return pic;
         if (_awayFrom != null) return AwayHud(Server.CurrentTime) + " · " + _tally.Footer(_d.SecondsLeft());
-        return Head(s) + "\n" + s.Hint(_view, _phase == Phase.Flying) + " · " + _tally.Footer(_d.SecondsLeft()) + s.Suspect;
+        return Head(s) + "\n" + s.Hint(_view, _phase == Phase.Flying) + " · " + _tally.Footer(_d.SecondsLeft()) + s.Suspect + TechLine(s);
     }
 }
