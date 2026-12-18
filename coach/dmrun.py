@@ -5,7 +5,8 @@ number while he played).
 
 From his RUN_N-th first shot under "tap" the lock's strip says "Moving first shots N % (≤ 15)",
 N over the whole session so far (rules["moving_pct"], coach.dmdrill.judge), and adds ": stop
-before you click" while N is over WARN_PCT (unless the last-15 warning says STOP already).
+before you click" while N is over WARN_PCT (unless the strip names his fault already, coach.dmfault).
+On the map it gives way to the map's own target line with its "now" (coach.dmstep, coach.dmhint).
 Each time his moving first shots grew (rules["moving_n"]) a short bell plays: the lock asks
 `coach.practice --live` every 5 s, so it comes within about 5 s of the shot, one bell a poll.
 Each call is a process of its own (the app's gui another), so the count heard lives in

@@ -11,7 +11,8 @@ Deathmatch passes FAST_RELEASE_MS. Stop to shot has a median over all stops and 
 counter and release stops (a release counted as moving still counts there), to show the slide.
 Moving first shots are split by key (review 1797522606: running into a fight on W is not shooting
 mid-strafe, and the fixes differ): "ad" if an A/D key moved him (held, or, for a fast release, the
-key let go last; a diagonal W+A is A/D: it needs the strafe's counter-tap too), else "ws".
+key let go last; a diagonal W+A is A/D: it needs the strafe's counter-tap too), else "ws"; a
+`moved_at` dict gets each moving one's key by its unix time (coach.dmfault, the strip's fault).
 A click during a session of a drill without shooting (min_shots 0: flow, timings; the knife out)
 is no first shot, in every count (review 1797515461: 14 knife swings read as 92.9 % moving).
 Usage: python -m coach.inputs [LOG.csv.gz ...]   (default: newest log)
@@ -52,7 +53,7 @@ def no_shot_windows() -> list[tuple[float, float]]:
 def analyze_log(path: Path, windows: list[tuple[float, float]] | None = None,
                 shots: list[tuple[float, str]] | None = None, slide_ms: int | None = None,
                 skip: list[tuple[float, float]] | None = None, stops: dict[str, list[int]] | None = None,
-                stop_at: dict[float, int] | None = None) -> dict:
+                stop_at: dict[float, int] | None = None, moved_at: dict[float, str] | None = None) -> dict:
     """Classify first shots. With `windows` (unix time spans), only shots inside them count,
     and a `shots` list gets each one's (unix time, class), a `stop_at` dict each stopped one's
     stop to shot ms by its unix time (the review's frames); a log still being written is
@@ -74,7 +75,9 @@ def analyze_log(path: Path, windows: list[tuple[float, float]] | None = None,
     def hit(c: str, ms: int | None = None, how: str = "counter", moved: str = "") -> None:
         counts[c] += 1
         if c == "moving":
-            keys["ad" if set(moved) & {"a", "d"} else "ws"] += 1
+            keys[key := "ad" if set(moved) & {"a", "d"} else "ws"] += 1
+            if moved_at is not None and u is not None:
+                moved_at[u] = key
         if shots is not None and u is not None:
             shots.append((u, c))
         if ms is not None:
@@ -185,9 +188,9 @@ def input_events(paths: list[Path], lo: float, hi: float):
 
 def analyze_log_window(logs: list[Path], wins: list[tuple[float, float]],
                        shots: list[tuple[float, str]] | None = None, slide_ms: int | None = None,
-                       stop_at: dict[float, int] | None = None) -> dict | None:
+                       stop_at: dict[float, int] | None = None, moved_at: dict[float, str] | None = None) -> dict | None:
     """Counter-strafe stats for first shots inside the drill windows only; a `shots` list gets
-    each one's (unix time, class), in time order. `slide_ms`, `stop_at`: as in analyze_log."""
+    each one's (unix time, class), in time order. `slide_ms`, `stop_at`, `moved_at`: as in analyze_log."""
     if not logs or not wins:
         return None
     counts = {"still": 0, "moving": 0, "counter": 0, "release": 0}
@@ -195,7 +198,7 @@ def analyze_log_window(logs: list[Path], wins: list[tuple[float, float]],
     stops: dict[str, list[int]] = {}
     keys = {"ws": 0, "ad": 0}
     for p in logs:
-        one = analyze_log(p, wins, shots, slide_ms, skip, stops, stop_at)
+        one = analyze_log(p, wins, shots, slide_ms, skip, stops, stop_at, moved_at)
         for k, v in one["counts"].items():
             counts[k] += v
         for k, v in one["moving_keys"].items():

@@ -61,12 +61,12 @@ class JudgeTest(unittest.TestCase):
             if setup:
                 (Path(tmp) / "dm.json").write_text(json.dumps(setup))
             first = None if moving is None else {"first_shots": n, "moving_pct": moving, "counter_of_moving_stops_pct": counter}
-            def window(logs: list, wins: list, out: list, slide: int) -> dict | None:
+            def window(logs: list, wins: list, out: list, slide: int, moved_at: dict) -> dict | None:
                 out += shots or []
                 return first
             with mock.patch.object(dm, "analyze_log_window", side_effect=window) as an:
                 out = dm.judge(A, ss, [Path("x.csv.gz")], clicks, [(0, 600)], on_map_s, Path(tmp), Path(tmp))
-            an.assert_called_once_with([Path("x.csv.gz")], [(0, 600)], shots or [], dm.FAST_RELEASE_MS)
+            an.assert_called_once_with([Path("x.csv.gz")], [(0, 600)], shots or [], dm.FAST_RELEASE_MS, moved_at=mock.ANY)
         return out
 
     def test_tap_rule(self) -> None:
@@ -118,7 +118,7 @@ class JudgeTest(unittest.TestCase):
     def test_tap_keeps_the_last_first_shots_for_the_live_warning(self) -> None:
         shots = [(i, "still") for i in range(10)] + [(10 + i, "moving" if i < 6 else "counter" if i < 8 else "still") for i in range(15)]
         r = self.judge(None, [s(0, 0)], [], shots=shots)["rules"]
-        self.assertEqual(r["recent"], {"n": 15, "moving_pct": 40.0, "counter_pct": 13.3})
+        self.assertEqual(r["recent"], {"n": 20, "moving_pct": 30.0, "counter_pct": 10.0, "fault": "ad", "fault_n": 6})
         self.assertEqual(r["moving_n"], 6)  # the session's moving first shots: a bell each (coach.dmrun)
         r = self.judge({"guns": ["weapon_ak47"], "rule": "hs"}, [s(0, 0)], [], shots=shots)["rules"]
         self.assertNotIn("recent", r)  # under "hs" no moving warning

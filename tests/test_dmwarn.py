@@ -10,21 +10,24 @@ from coach import dmwarn
 PLAY = dmwarn._play  # the real one (conftest silences it for every test)
 
 
-def mv(pct: float) -> dict:
-    return {"n": 15, "moving_pct": pct, "counter_pct": 10.0}
+def mv(pct: float, fault: str = "ad") -> dict:
+    """A window whose named fault is pct % of its 20 first shots."""
+    return {"n": 20, "moving_pct": pct, "counter_pct": 10.0, "fault": fault, "fault_n": round(pct / 5)}
 
 
 class HeldTest(unittest.TestCase):
     def test_a_look_every_thirty_seconds(self) -> None:
         with mock.patch.object(dmwarn, "_play") as play:
-            self.assertIsNone(dmwarn.held(1.0, None, 10.0))  # fewer than 15 first shots
+            self.assertIsNone(dmwarn.held(1.0, None, 10.0))  # fewer than 20 first shots
             self.assertIsNone(dmwarn.held(1.0, mv(50.0), 39.0))  # no look yet
             self.assertEqual(dmwarn.held(1.0, mv(50.0), 40.0), mv(50.0))
             self.assertEqual(dmwarn.held(1.0, mv(30.0), 70.0), mv(30.0))  # still on: no second sound
             self.assertEqual(play.call_count, 1)
             self.assertIsNone(dmwarn.held(1.0, mv(15.0), 100.0))  # at 15 %: cleared
-            self.assertEqual(dmwarn.held(2.0, mv(16.0), 101.0), mv(16.0))  # a new session: at once
+            self.assertEqual(dmwarn.held(2.0, mv(20.0), 101.0), mv(20.0))  # a new session: at once
             self.assertEqual(play.call_count, 2)
+            self.assertEqual(dmwarn.held(2.0, mv(20.0, "release"), 131.0), mv(20.0, "release"))  # another fault
+            self.assertEqual(play.call_count, 3)
 
     def test_a_broken_state_starts_over(self) -> None:
         dmwarn.STATE.write_text("[")

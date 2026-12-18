@@ -35,8 +35,11 @@ def test_moving_by_key() -> None:
 
 
 def test_window_adds_every_log() -> None:
-    w = IN.analyze_log_window([log(LINES), log(LINES[:2])], [(1000, 1010)], slide_ms=IN.FAST_RELEASE_MS)
+    moved: dict[float, str] = {}
+    w = IN.analyze_log_window([log(LINES), log(LINES[:2])], [(1000, 1010)], slide_ms=IN.FAST_RELEASE_MS, moved_at=moved)
     assert (w["first_shots"], w["moving_ws_pct"], w["moving_ad_pct"]) == (8, 37.5, 37.5)
+    # each moving first shot's key by its time, for the strip's fault (coach.dmfault)
+    assert moved == {1001.1: "ws", 1002.1: "ad", 1003.1: "ad", 1004.24: "ws", 1005.25: "ad"}
 
 
 def test_judge_and_report() -> None:

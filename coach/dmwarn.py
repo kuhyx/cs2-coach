@@ -1,12 +1,12 @@
-"""Rule deathmatch, live: the moving warning on a rolling window (review 1797520982: he found out
+"""Rule deathmatch, live: the warning on a rolling window (review 1797520982: he found out
 only after 10 minutes, yet the habit forms within the session, and his moving rate rose all day).
 
-Every EVERY_S it looks at the moving share of his last RECENT_N first shots (rules["recent"],
-coach.dmhint.recent from coach.dmdrill.judge). Over WARN_PCT the lock's strip says
-"STOP before click: last 15 moving N %" (coach.dmhint.warning) and a short sound plays as it comes on;
-it holds until the next look and clears once he is at or under WARN_PCT again. The lock asks
-`coach.practice --live` every 5 s, each call a process of its own (the app's gui another), so
-the last look lives in data/dmwarn.json, keyed by the session's start.
+Every EVERY_S it looks at his last RECENT_N first shots (rules["recent"], coach.dmhint.recent from
+coach.dmdrill.judge). While their dominant fault is over WARN_PCT (coach.dmfault, review 1797584299:
+it was "STOP before click: last 15 moving N %") the lock's strip names it and a short sound plays
+as it comes on or changes; it holds until the next look and clears once no fault is over WARN_PCT.
+The lock asks `coach.practice --live` every 5 s, each call a process of its own (the app's gui
+another), so the last look lives in data/dmwarn.json, keyed by the session's start.
 """
 from __future__ import annotations
 
@@ -14,11 +14,11 @@ import json
 import subprocess
 from pathlib import Path
 
+from coach import dmfault
 from coach.paths import ROOT
-from coach.report import TARGETS
 
-RECENT_N = 15                 # his last first shots the live warning looks at
-WARN_PCT = TARGETS["moving_first_shots_pct"][0]  # % moving among them: warn
+RECENT_N = dmfault.N          # his last first shots the live warning looks at (20)
+WARN_PCT = dmfault.WARN_PCT   # % of them: a fault over it warns
 EVERY_S = 30.0                # a look at most this often: no flicker, one sound per turn on
 STATE = ROOT / "data" / "dmwarn.json"
 SOUND = Path("/usr/share/sounds/freedesktop/stereo/dialog-warning.oga")
@@ -43,14 +43,14 @@ def _play(sound: Path = SOUND) -> None:
 
 
 def held(started: float, recent: dict | None, now: float) -> dict | None:
-    """The window warned on now (rules["recent"] of the last look, over WARN_PCT), else None.
-    A new look every EVERY_S, or at once in a new session; the sound as the warning comes on."""
+    """The window warned on now (rules["recent"] of the last look, its fault over WARN_PCT), else
+    None. A new look every EVERY_S, or at once in a new session; the sound as a fault comes on or changes."""
     s = _load()
     same = s.get("started") == started
     if same and now - float(s.get("t") or 0) < EVERY_S:
         return s.get("on")
-    on = recent if recent and recent["moving_pct"] > WARN_PCT else None
-    if on and not (same and s.get("on")):
+    on = recent if dmfault.shown(recent) else None
+    if on and not (same and (s.get("on") or {}).get("fault") == on["fault"]):
         _play()
     STATE.parent.mkdir(parents=True, exist_ok=True)
     STATE.write_text(json.dumps({"started": started, "t": now, "on": on}))

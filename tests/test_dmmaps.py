@@ -42,7 +42,7 @@ def judge(ss: list[dict], wins: list, shots: list, tmp: Path, monkeypatch: pytes
           a: dict = A, rule: str = "tap", local: int = 0) -> dict:
     (tmp / "dm.json").write_text(json.dumps({"guns": ["weapon_ak47"], "rule": rule}))
 
-    def window(logs: list, w: list, out: list, slide: int) -> dict:
+    def window(logs: list, w: list, out: list, slide: int, moved_at: dict) -> dict:
         out += shots
         return dmmaps.first(shots)
     monkeypatch.setattr(dmdrill, "analyze_log_window", window)

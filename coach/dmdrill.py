@@ -190,7 +190,8 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     A local game in it (offline, bots) breaks "official server" and leaves no score."""
     d = load(folder)
     shots: list[tuple[float, str]] = []
-    first = analyze_log_window(logs, wins, shots, FAST_RELEASE_MS) or {}
+    moved: dict[float, str] = {}  # a moving one's key (coach.dmfault)
+    first = analyze_log_window(logs, wins, shots, FAST_RELEASE_MS, moved_at=moved) or {}
     by = gun_kills(a, samples, shots, clicks)
     gun, mine = dmgun.pick(by, d["guns"])  # one rifle a session, his first rifle kill's (coach.dmgun)
     own = [by[g] for g in by if g in mine]
@@ -224,7 +225,7 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
         rules["lost"] |= dmopen.lost(own)
     if d["rule"] == "tap":  # the live warnings (coach.dmhint): his moving first shots, his last ones
         rules["moving_n"] = sum(c == "moving" for _, c in shots)
-        if last := recent(shots):
+        if last := recent(shots, moved):
             rules["recent"] = last
     if d["rule"] == "tap":  # each map's moving target, stepping down from his last session (coach.dmstep)
         dmstep.mark(maps, dmstep.last(a, past), bool(local))
