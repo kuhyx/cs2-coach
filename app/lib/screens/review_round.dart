@@ -5,17 +5,18 @@
 library;
 
 import 'package:cs2_coach/data/logic.dart';
+import 'package:cs2_coach/data/round_guide.dart';
 import 'package:cs2_coach/data/state.dart';
+import 'package:cs2_coach/screens/round_guide_view.dart';
 import 'package:cs2_coach/services/store.dart';
 import 'package:cs2_coach/ui/common.dart';
 import 'package:design_system/design_system.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The review of one flagged moment of [match].
 class ReviewRoundScreen extends StatefulWidget {
   /// Reviews the moment at [tick] (round [round], at [place], flagged for
-  /// [why]; [cmd] jumps the demo there).
+  /// [why]; [cmd] jumps the demo there; [guide]: its stops and questions).
   const new({
     required this.store,
     required this.match,
@@ -24,6 +25,7 @@ class ReviewRoundScreen extends StatefulWidget {
     required this.why,
     required this.cmd,
     required this.tick,
+    this.guide,
     super.key,
   });
 
@@ -47,6 +49,9 @@ class ReviewRoundScreen extends StatefulWidget {
 
   /// Its tick.
   final int tick;
+
+  /// Its guided review, null when the coach has no trace of the duel.
+  final RoundGuide? guide;
 
   @override
   State<ReviewRoundScreen> createState() => _ReviewRoundState();
@@ -110,28 +115,21 @@ class _ReviewRoundState extends State<ReviewRoundScreen> {
             '${m.date} → Watch.',
           ),
           const Text(
-            '2. Press ~ and paste the command; the demo jumps to '
-            '5 s before it.',
+            '2. Press ~ and paste each command below into the console.',
           ),
-          if (w.cmd.isNotEmpty)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                key: const ValueKey('copy-cmd'),
-                onPressed: () async {
-                  await Clipboard.setData(ClipboardData(text: w.cmd));
-                  if (context.mounted) showToast(context, 'Copied: ${w.cmd}');
-                },
-                icon: const Icon(Icons.copy),
-                label: Text(w.cmd),
-              ),
+          if (w.guide case final g?)
+            RoundGuideView(guide: g)
+          else ...[
+            if (w.cmd.isNotEmpty)
+              CopyCommand(w.cmd, id: const ValueKey('copy-cmd')),
+            const Text(
+              'It jumps to 5 s before it. Watch it twice, once from your '
+              "view and once from the killer's: where was your team, did "
+              'you stop before shooting, what utility could have helped?',
             ),
-          const Text(
-            '3. Watch it twice, once from your view and once from '
-            "the killer's: where was your team, did you stop before "
-            'shooting, what utility could have helped?',
-          ),
-          const Text('4. Write what you will do instead next time.'),
+          ],
+          const SizedBox(height: AppSpacing.md),
+          const Text('3. Write what you will do instead next time.'),
           const SizedBox(height: AppSpacing.sm),
           for (final n in earlier) Text('Last time: $n'),
           TextField(

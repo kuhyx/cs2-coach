@@ -342,6 +342,7 @@ class _MatchScreenState extends State<MatchScreen>
                         why: why,
                         cmd: cmd,
                         tick: tick,
+                        guide: m.guides[i],
                       ),
                     ),
                   ),

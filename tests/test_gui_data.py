@@ -77,7 +77,7 @@ class GuiDataTest(Base):
                         "ratings": [{"date": "2026-12-15", "rating": 12000}]})
         ts = time.mktime(date(2026, 12, 15).timetuple()) + 3600
         self.write("matches", "m2.json", {"kills": 20}, ts + 86400)
-        self.write("matches", "m1.json", {"kills": 10}, ts)
+        self.write("matches", "m1.json", {"kills": 10, "flagged_rounds": [{"tick": 5}]}, ts)
         self.write("matches", "broken.json", "{nope", ts)
         self.write("inputs", "i1.json", {"counter_strafe": 0.8}, ts)
         self.live.return_value = {"drill": "a"}
@@ -87,6 +87,7 @@ class GuiDataTest(Base):
         self.assertEqual([(m["_id"], m["kills"], m["_date"]) for m in s["matches"]],
                          [("m1", 10, "2026-12-15"), ("m2", 20, "2026-12-16")])
         self.assertEqual([(i["_id"], i["_date"]) for i in s["inputs"]], [("i1", "2026-12-15")])
+        self.assertEqual(s["matches"][0]["flagged_rounds"], [{"tick": 5, "guide": None}])  # coach.roundguide
         self.assertEqual(s["active"], {"drill": "a"})
         # Analyzed later, played earlier: dated (and ordered) by the demo.
         (self.tmp / "demos").mkdir()

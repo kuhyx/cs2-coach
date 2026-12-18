@@ -4,6 +4,7 @@ library;
 import 'package:cs2_coach/data/json.dart';
 import 'package:cs2_coach/data/live.dart';
 import 'package:cs2_coach/data/review.dart';
+import 'package:cs2_coach/data/round_guide.dart';
 import 'package:cs2_coach/data/round_review.dart';
 
 /// One week of the 3-week cycle: hours of drills, games and review.
@@ -391,6 +392,12 @@ class MatchSummary {
   List<(int, String, String, String)> get flagged => [
     for (final f in objs(raw['flagged_rounds']))
       (int0(f['round']), str(f['place']), str(f['why']), str(f['cmd'])),
+  ];
+
+  /// Each flagged round's guided review (coach/roundguide.py), null: none.
+  List<RoundGuide?> get guides => [
+    for (final f in objs(raw['flagged_rounds']))
+      RoundGuide.fromJson(f['guide']),
   ];
 
   /// The flagged moments' ticks, each once (a death can be flagged twice).
