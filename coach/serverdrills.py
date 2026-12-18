@@ -166,6 +166,22 @@ def joined(drill: str, sid: str, dest: Path | None = None) -> bool:
     return r.get("session") == sid and r.get("joined") is True
 
 
+def seen_at(drill: str, sid: str, dest: Path | None = None) -> float | None:
+    """When the plugin last wrote ready.json for session `sid` (map up, or a player joining)."""
+    t = (r := _ready(drill, dest)).get("t")
+    return float(t) if r.get("session") == sid and isinstance(t, (int, float)) else None
+
+
+def presence(a: dict) -> dict:
+    """Whether the server drill session's server was ready and he joined, each with when
+    (review 1797519256: "dropped" off the map lumped a server never up, no connect and a quit).
+    "ready_t" is set at its start (None: the server never came up), "joined_t" by the first tick
+    that saw him in (else ready.json's time, once he is in)."""
+    sid, ready_t = a.get("server"), a.get("ready_t")
+    joined_t = a.get("joined_t") or (seen_at(a["drill"], sid) if sid and joined(a["drill"], sid) else None)
+    return {"server_ready": ready_t is not None, "ready_t": ready_t, "joined": joined_t is not None, "joined_t": joined_t}
+
+
 def rows(drill: str, sid: str, dest: Path | None = None) -> list[dict]:
     """The plugin's result lines of session `sid`."""
     try:

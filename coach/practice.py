@@ -137,11 +137,12 @@ def _start(drill_id: str, day: str | None = None, part: int | None = None) -> di
         minutes, opts = (mins, {}) if ahead else history.resume(d["id"], mins or d["minutes"], t.get("map"),
                                                                 date.today().isoformat())
     # Server drills: the server takes a while to load the map; GSI and the app keep going meanwhile.
-    sid = peekserver.boot(t["server"], t["map"], minutes, **opts) if t.get("server") else None
+    srv = t.get("server")
+    sid = peekserver.boot(srv, t["map"], minutes, **opts) if srv else None
     with LOCK:
         if (a := _load_active()):
             raise PracticeError("busy", a["drill"])
-        if t.get("server") and sid is None:
+        if srv and sid is None:
             t = _target(d, server=False)  # the server would not come up: the console version
         cs2ctl.set_session_cfg(t["exec"])  # before the launch: the map load runs it
         try:
@@ -153,6 +154,8 @@ def _start(drill_id: str, day: str | None = None, part: int | None = None) -> di
         a = {"drill": d["id"], "started": time.time(), "date": date.today().isoformat(), "for": ahead, "how": how,
              "map": t["map"], "id": t["id"], "mode": t["mode"], "modes": t["modes"], "exec": t["exec"], "stage": "run",
              "cmd": t["cmd"], "server": sid, "minutes": minutes, "then": then}
+        if srv:  # a server drill: when its server was up (None: never), for history's reasons
+            a["ready_t"] = (serverdrills.seen_at(srv, sid) or a["started"]) if sid else None
         _save_active(a)
         SAMPLES.write_text("")
         if not sid:
@@ -215,6 +218,8 @@ def evidence(a: dict, now: float | None = None) -> dict:
     kind = d.get("score", "self")
     if not a.get("server"):  # a server drill on its console fallback may score another way
         kind = d.get("console_score", kind)
+    if "ready_t" in a:  # a server drill: its server up, him in (history's no_server, no_join)
+        ev |= serverdrills.presence(a)
     if kind == "log" and a.get("server"):  # a server drill: its plugin's result lines
         serverdrills.evidence(a["drill"], ev, a["server"], wins, d["metric"], clicks)
     elif kind == "dm":
@@ -256,7 +261,9 @@ def _tick() -> str | list | None:
             return None
         ev = evidence(a)
         _credit(a, ev)  # minutes count as they come, not when the player leaves the map
-        if recording.follow(a):
+        if (first := ev.get("joined_t") and not a.get("joined_t")):
+            a["joined_t"] = ev["joined_t"]  # his first join kept, not a rejoin's or a hot reload's
+        if recording.follow(a) or first:
             _save_active(a)
         if _relaunch_if_stuck(a, ev):
             return None

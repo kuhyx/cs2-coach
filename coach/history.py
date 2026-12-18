@@ -9,7 +9,10 @@ unverified one left no trace before. One line per session end:
 "rules": the official deathmatch's rule report (coach.dmdrill.judge).
 why: "logged" (scored into the tracker), "match", "partial" (finished short: its minutes paid
 the lock, no drill logged), "dropped" (abort: the player, the lock or
-the GUI), "no_queue" (a DM dropped in the menu, never queued), "crashed" (a server drill he had
+the GUI), "no_queue" (a DM dropped in the menu, never queued), "no_server" / "no_join" /
+"quit_before_map" (a server drill dropped before he was on its map: its server never came up, it
+was up but he never joined, or he joined and left before CS2 showed the map; evidence
+"server_ready", "ready_t", "joined", "joined_t", review 1797519256), "crashed" (a server drill he had
 left before it ended, unverified: a crash or a disconnect; no skipped day, and resume() offers
 the rest), "stale" (past MAX_SESSION). coach.review reads it.
 
@@ -32,10 +35,11 @@ from coach.paths import ROOT
 HISTORY = ROOT / "data" / "history.jsonl"
 KEEP = ("elapsed_s", "on_map_min", "active_min", "need_min", "shots", "need_shots", "kills", "hs",
         "seen_map", "ok_time", "ok_shots", "verified", "score", "log_lines", "rules", "wins", "idle_shots",
-        "ok_reps", "why", "countable")
+        "ok_reps", "why", "countable", "server_ready", "ready_t", "joined", "joined_t")
 RESUME_MIN = 2  # a resumed session runs at least this many minutes
 RETRY_S = 120   # a DM start off the map shorter than this: a queue retry, no line
 RETRIES = "dm_retries.json"
+OFF_MAP = ("no_server", "no_join", "quit_before_map")  # a server drill dropped before its map, by why
 log = logging.getLogger(__name__)
 
 
@@ -57,6 +61,8 @@ def record(active: Path, why: str, evidence: Callable[[dict], dict]) -> dict | N
         return None
     if why == "dropped" and drill == "dm" and ev and ev.get("seen_map") is False:
         why = "no_queue"  # ended in the menu: never queued (not: left a game)
+    elif why == "dropped" and ev and ev.get("seen_map") is False and "server_ready" in ev:
+        why = "no_server" if not ev["server_ready"] else "quit_before_map" if ev.get("joined") else "no_join"
     elif why == "dropped" and sid and ev and ev.get("seen_map") and not ev.get("verified") \
             and not (ev.get("gsi") and ev.get("on_map")):
         why = "crashed"  # he was gone from the drill server before it ended (kuhy's 2026-12-17 Steam error)
