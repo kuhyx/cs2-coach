@@ -87,6 +87,33 @@ class SpotTest(unittest.TestCase):
         self.assertEqual([s["label"] for s in out["de_dust2"]], ["Long A vs Long Doors", "Mid vs Long Doors"])
 
 
+class FairTest(unittest.TestCase):
+    @staticmethod
+    def at(kx: float, ky: float, kz: float, frames: bool = True) -> dict:
+        return {"me": {"pos": [9999.0, 0.0, 0.0]}, "killer": {"pos": [kx, ky, kz]},
+                "me_frames": [[0.0, 9999.0, 0.0, 0.0, 0.0, 0.0], [1.5, 0.0, 0.0, 0.0, 0.0, 0.0]] if frames else []}
+
+    def test_near_and_steep_spots_out(self) -> None:
+        self.assertTrue(xr.fair(self.at(200.0, 0.0, 0.0)))     # from where he stood at contact
+        self.assertFalse(xr.fair(self.at(98.0, 0.0, -3.0)))    # Lower Tunnel vs Lower Tunnel
+        self.assertFalse(xr.fair(self.at(152.0, 0.0, 225.0)))  # Under A vs Under A
+        self.assertFalse(xr.fair(self.at(548.0, 0.0, 255.0)))  # CT Spawn vs A site: 25 degrees up
+        self.assertTrue(xr.fair(self.at(2081.0, 0.0, 185.0)))  # Mid Doors vs Long A: 5 degrees
+        self.assertFalse(xr.fair(self.at(9999.0, 100.0, 0.0, frames=False)))  # no path: his start
+
+    def test_spots_and_session_leave_them_out(self) -> None:
+        near = duel()
+        for f in near["trace"]["frames"]:
+            f["killer"][1] = 150.0
+        self.assertEqual(xr.spots([{"map": "de_dust2", "lost_duels": [near]}]), {})
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            xr.write([{"map": "de_dust2", "lost_duels": [duel()]}], out)
+            f = xr.spot_file("de_dust2", out)
+            f.write_text(json.dumps(json.loads(f.read_text()) + [self.at(98.0, 0.0, 0.0)]))  # a file from before
+            self.assertEqual(len(xr.session("de_dust2", out, run_len=3, rows=[])["spots"]), 1)
+
+
 class FileTest(unittest.TestCase):
     def test_write_maps_session(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

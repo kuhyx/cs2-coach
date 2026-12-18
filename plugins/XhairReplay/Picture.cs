@@ -2,11 +2,13 @@
 // far too small, "should not be shown as text but full graphical"). XhairReplay hangs it on a
 // Board in front of his view for the pause after each rep, about a third of the screen wide.
 //
-// One scale for all of it (the band is 4 board units each side of the head), as he saw it at
-// the bot's distance when crosshair height was judged:
-//   - the bot: a green head (the target) on silver shoulders;
-//   - the band his crosshair must stay in: two dark green lines, height_tol above and below
-//     the head;
+// One scale for all of it, as he saw it at the bot's distance when crosshair height was judged
+// (every part in the same units at that distance, so in his view's degrees; the wider side of the
+// band is BandU board units from the head, kuhy 2026-12-18: "feels like bullshit and not where I
+// hold it at all", the band was a flat 12 units at any range):
+//   - the bot: a green head (the target) on silver shoulders and body;
+//   - the band his crosshair must be in (Aim.Band: wider at range, a sniper's reaching down the
+//     body): two bright green lines, the zone between them hatched;
 //   - his crosshair where it was then: green when height and side were kept, red when not;
 //     past the edge of the board it sits on the edge;
 //   - a yellow arrow from it to the head: the way to move it;
@@ -27,34 +29,45 @@ public static class Picture
     const float HeadR = Aim.HeadR;   // a head's radius, world units
     const float Shoulders = 8f;      // shoulders below the head's middle, world units
     const float ShoulderW = 9f;      // half the shoulders' width, world units
-    const float BandU = 4f;          // the band: board units each side of the head
-    const float Arm = 1.3f, Gap = 0.5f;  // the crosshair's arms
-    static readonly Color BandColor = Color.FromArgb(0, 120, 0);
+    const float BandU = 6f;          // the band's wider side: board units from the head
+    const float Arm = 1.5f, Gap = 0.5f;  // the crosshair's arms
+    static readonly Color BandColor = Color.FromArgb(0, 230, 0), Hatch = Color.FromArgb(0, 150, 0);
+
+    /// <summary>Board units per world unit at the bot: the band's wider side BandU from the head
+    /// (no band: as a 12-unit one).</summary>
+    public static float Scale((float Lo, float Hi)? band) =>
+        BandU / (band is { } b && Math.Max(b.Hi, -b.Lo) > 0 ? Math.Max(b.Hi, -b.Lo) : 12f);
 
     /// <param name="height">crosshair above (+) or below (-) his head, units; null: not judged</param>
     /// <param name="sideU">crosshair right (+) or left (-) of his head, units at his distance</param>
     /// <param name="ground">his distance along the ground then, units (for the match ring)</param>
+    /// <param name="band">the height band he was judged by (units under, over the head); null: none</param>
     /// <param name="ok">height and side kept</param>
     public static void Draw(Board b, string result, bool clean, float? height, float? sideU,
-        float? ground, float matchDeg, float tol, bool ok)
+        float? ground, float matchDeg, (float Lo, float Hi)? band, bool ok)
     {
-        var s = BandU / (tol > 0 ? tol : 12f);
+        var s = Scale(band);
         var outcome = result == "won" ? clean ? Color.Lime : Color.Yellow
             : result == "won_spray" ? Color.Orange
             : result.StartsWith("timeout") ? Color.Yellow : Color.Red;
-        b.Frame(-W, -H, W, H, outcome, 0.3f);
+        b.Frame(-W, -H, W, H, outcome, 0.5f);
         Icon(b, result, outcome, -W + 2.5f, H - 2.5f);
 
-        if (tol > 0)
-            foreach (var y in new[] { BandU, -BandU })
-                b.Line(-W + 0.5f, y, W - 0.5f, y, BandColor, 0.15f);
+        if (band is { } bd)
+        {
+            float top = Math.Min(bd.Hi * s, H - 0.5f), bottom = Math.Max(bd.Lo * s, -H + 0.5f);
+            for (var y = bottom + 1f; y < top - 0.5f; y += 1f)
+                b.Line(-W + 4.5f, y, W - 0.5f, y, Hatch, 0.08f);
+            foreach (var y in new[] { top, bottom })
+                b.Line(-W + 0.5f, y, W - 0.5f, y, BandColor, 0.3f);
+        }
 
         var r = HeadR * s;
         float sy = -Shoulders * s, sx = ShoulderW * s;
-        b.Line(0, -r, 0, sy, Color.Silver);
-        b.Line(-sx, sy, sx, sy, Color.Silver);
-        b.Line(-sx, sy, -sx * 0.8f, -H, Color.Silver);
-        b.Line(sx, sy, sx * 0.8f, -H, Color.Silver);
+        b.Line(0, -r, 0, sy, Color.Silver, 0.4f);
+        b.Line(-sx, sy, sx, sy, Color.Silver, 0.4f);
+        b.Line(-sx, sy, -sx * 0.8f, -H, Color.Silver, 0.4f);
+        b.Line(sx, sy, sx * 0.8f, -H, Color.Silver, 0.4f);
         b.Circle(0, 0, r, Color.Lime, 0.35f);
 
         if (ground is { } g && matchDeg > 0)
@@ -67,10 +80,10 @@ public static class Picture
         var cx = Math.Clamp((sideU ?? 0) * s, -W + 2f, W - 2f);
         var cy = Math.Clamp(h * s, -H + 2f, H - 2f);
         var c = ok ? Color.Lime : Color.Red;
-        b.Line(cx - Gap - Arm, cy, cx - Gap, cy, c, 0.4f);
-        b.Line(cx + Gap, cy, cx + Gap + Arm, cy, c, 0.4f);
-        b.Line(cx, cy - Gap - Arm, cx, cy - Gap, c, 0.4f);
-        b.Line(cx, cy + Gap, cx, cy + Gap + Arm, c, 0.4f);
+        b.Line(cx - Gap - Arm, cy, cx - Gap, cy, c, 0.5f);
+        b.Line(cx + Gap, cy, cx + Gap + Arm, cy, c, 0.5f);
+        b.Line(cx, cy - Gap - Arm, cx, cy - Gap, c, 0.5f);
+        b.Line(cx, cy + Gap, cx, cy + Gap + Arm, c, 0.5f);
 
         var d = MathF.Sqrt(cx * cx + cy * cy);
         const float start = Gap + Arm + 0.4f;

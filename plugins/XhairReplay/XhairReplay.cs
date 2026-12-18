@@ -10,9 +10,11 @@
 // counted from when your gun can fire (a slow draw, like the CZ75's, is not held against you);
 // react_s, his first hit, counts from first sight or the gun out, whichever is later.
 // Crosshair height is judged then too, no earlier than the spot's grace into the rep (a rep starts
-// with the match's view: 0.5 s, up to 1.3 s for a big turn): more than the session's height_tol
-// units above or below his head ends the rep at once as FAILED (result "height"); his view more
-// than 15 degrees to the side then fails it as "angle", on every spot. A spot he was more than 30
+// with the match's view: 0.5 s, up to 1.3 s for a big turn), every tick from then on: his crosshair
+// out of the band (Aim.Band: the session's height_tol units or 1 degree at his distance, the wider;
+// an AWP's or Scout's reaching 24 units further down the body) for 0.15 s on end ends the rep as
+// FAILED (result "height"), and so does his view more than 15 degrees to the side ("angle"), on
+// every spot; in the band once, it is kept. A spot he was more than 30
 // degrees off in the match is about the angle: the bot waits a second there before it may fight. On his
 // head (2.5 degrees) for 0.4 s with no shot fails it as "slow"; a time out says why: never seen,
 // no shot, or missed. Once seen, his head out of sight 1 s after his first shot ends the rep as
@@ -72,6 +74,7 @@ public sealed partial class XhairReplay : BasePlugin
     float? _sideU, _ground;  // when height was judged: crosshair right of the head, his distance
     Board? _view;            // his view on the last tick he was alive: the picture hangs there
     string _why = "", _note = "";
+    string _played = "";     // the HUD line of the spot just played, for the pause
     int _hits, _headHits, _shots;
     bool _pendingStart;
 
@@ -140,7 +143,7 @@ public sealed partial class XhairReplay : BasePlugin
         Game.Place(me, s.Me);
         Game.Place(bot, s.Killer);
         _seenAt = _engageAt = _firstHitAt = _offDeg = _heightOff = _sideOff = _sideU = _ground = null;
-        _seenT = _onAt = _fireAt = _onDeg = _lastSeenAt = _shotAt = null;
+        _seenT = _onAt = _fireAt = _onDeg = _lastSeenAt = _shotAt = _outSince = null;
         _startVisible = false;
         _startOff = null;
         _firstHead = null;
@@ -173,7 +176,7 @@ public sealed partial class XhairReplay : BasePlugin
     {
         if (_view is not { } v) return;
         var ok = HeightKept(session) && Math.Abs(_sideOff ?? 0) <= 3f;
-        Picture.Draw(v, result, clean, _heightOff, _sideU, _ground, s.MatchDeg, session.HeightTol, ok);
+        Picture.Draw(v, result, clean, _heightOff, _sideU, _ground, s.MatchDeg, session.HeightTol > 0 ? Band(session) : null, ok);
     }
 
     void Arm(float at, string why)
@@ -259,6 +262,7 @@ public sealed partial class XhairReplay : BasePlugin
         if (_tally == null || Current is not { } s) return "XhairReplay: no lost duels with a trace on this map yet";
         if (_phase == Phase.Done) return $"Session over · {_tally.Footer(0)}";
         var note = _phase == Phase.Pause && _note != "" ? _note + "\n" : "";
-        return note + _tally.Line(s) + "\n" + _tally.Footer(_d.SecondsLeft());
+        var line = _phase == Phase.Pause && _played != "" ? _played : _tally.Line(s);
+        return note + line + "\n" + _tally.Footer(_d.SecondsLeft());
     }
 }

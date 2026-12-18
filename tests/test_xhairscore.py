@@ -32,6 +32,22 @@ class GateTest(unittest.TestCase):
         self.assertEqual(xs.score([rep(1, run_len=7)] * 7)["runs"], 1)
         self.assertEqual(xs.spots([rep(1, trigger_s=0.2), rep(1, trigger_s=0.4, height_off=-5.0)])["1"]["bias"], -3.0)
 
+    def test_height_kept_by_the_logged_band(self) -> None:
+        # the plugin's band (Aim.Band): 1 degree at range, a sniper's reaching 24 u lower
+        self.assertTrue(xs.height_kept(rep(1, height_off=-30.0, tol_lo=-36.0, tol_hi=12.0)))
+        self.assertTrue(xs.height_kept(rep(1, height_off=30.0, tol_lo=-38.3, tol_hi=38.3)))
+        self.assertFalse(xs.height_kept(rep(1, height_off=13.0, tol_lo=-36.0, tol_hi=12.0)))
+        self.assertFalse(xs.height_kept(rep(1, height_off=-30.0)))  # a row from before: 12 u flat
+        self.assertTrue(xs.height_kept(rep(1, height_off=-11.0, tol_lo=None, tol_hi=None)))
+
+    def test_band_matches_the_plugin(self) -> None:
+        src = (xr.ROOT / "plugins" / "XhairReplay" / "Model.cs").read_text()
+        for line in ("public const float TolDeg = 1f;", "public const float SniperLowU = 24f;",
+                     "public const float OutS = 0.15f;", 'weapon is "weapon_awp" or "weapon_ssg08"'):
+            self.assertIn(line, src)
+        self.assertIn('public float HeightTol { get; set; } = 12f;', src)
+        self.assertEqual(xs.HEIGHT_TOL, 12.0)
+
     def test_flick_reps_out_of_the_spot_check(self) -> None:
         good = [rep(1 + i % 4) for i in range(20)]
         flicks = [rep(1, won=False, result="height", kind="flick", start_visible=True, start_off=47.3)] * 6

@@ -59,6 +59,36 @@ public static class Aim
     public const float AngleDeg = 30f;
     /// <summary>Height counts only while his view is this close to the head sideways.</summary>
     public const float SideTol = 15f;
+    /// <summary>The height band at range: never tighter than this many degrees (kuhy, 2026-12-18: a flat
+    /// 12 units was 0.3 degrees at 2193 units, smaller than the head; 22 of 88 height fails were under 1 degree).</summary>
+    public const float TolDeg = 1f;
+    /// <summary>A sniper's band reaches this much lower: an AWP or Scout body shot kills (kuhy, 2026-12-18:
+    /// "AWP especially seems to never work").</summary>
+    public const float SniperLowU = 24f;
+
+    /// <summary>The height band (units below, above the head) at `ground` units: the session's tolerance
+    /// or TolDeg there, the wider; a sniper's reaches SniperLowU lower.</summary>
+    public static (float Lo, float Hi) Band(float tol, float? ground, string weapon)
+    {
+        var t = Math.Max(tol, ground is { } g ? g * MathF.Tan(TolDeg * MathF.PI / 180) : tol);
+        return (-(t + (weapon is "weapon_awp" or "weapon_ssg08" ? SniperLowU : 0)), t);
+    }
+
+    /// <summary>Out of the band (height or side) this long on end, from the grace on, fails the rep: a
+    /// view still turning onto him or a twitch is no fail (kuhy, 2026-12-18: "sometimes I fail by just moving").</summary>
+    public const float OutS = 0.15f;
+
+    /// <summary>Why a rep failed on height or side, for the HUD: "crosshair 19u LOW (the band: 15u under
+    /// to 15u over his head)"; side first, as height counts only facing him.</summary>
+    public static string Why(float height, float sideOff, (float Lo, float Hi)? band)
+    {
+        if (Math.Abs(sideOff) > SideTol)
+            return $"crosshair {Math.Abs(sideOff):0}° {(sideOff > 0 ? "LEFT" : "RIGHT")} of him (at most {SideTol:0}°): face him";
+        if (band is not { } b) return "";
+        var way = height < b.Lo ? $"{-height:0}u LOW" : $"{height:0}u HIGH";
+        return $"crosshair {way} for {OutS:0.00}s (the band: {-b.Lo:0}u under to {b.Hi:0}u over his head)";
+    }
+
     /// <summary>A head's radius, world units.</summary>
     public const float HeadR = 4.5f;
     const float Hair = 3f, OnMin = 0.4f, OnMax = 2.5f;

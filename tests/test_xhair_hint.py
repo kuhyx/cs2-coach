@@ -57,7 +57,7 @@ class RuleTest(unittest.TestCase):
 
     def test_stage_makes_the_first_spot_weak(self) -> None:
         s = {"label": "x", "match_deg": 3.0, "me": {"weapon": "weapon_ak47", "pos": [0, 0, 0], "ang": [0, 0]},
-             "killer": {"pos": [100, 0, 0]}, "me_frames": [[0, 0, 0, 0, 0, 0]]}
+             "killer": {"pos": [300, 0, 0]}, "me_frames": [[0, 0, 0, 0, 0, 0]]}
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(xr, "test_spots", return_value=[s]):
             opts = xr.test_stage(Path(tmp), 1)
             self.assertEqual(len(opts["rows"]), 6)

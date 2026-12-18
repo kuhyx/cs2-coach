@@ -10,11 +10,13 @@ head, neck and shoulder, 2 of 3 clear (plugins/XhairReplay/Sight.cs; the radar's
 a server without traces). The bot then fights back after the killer's own reaction time, counted from when
 his gun can fire (the CZ75's slow draw is not held against him).
 
-Crosshair height is judged at first sight too (no earlier than 0.5 s into the rep, as a rep
-starts with the match's view): his crosshair more than HEIGHT_TOL units above or below the
-bot's head, at the bot's distance, ends the rep at once as failed (result "height"), kill or
-no kill; his view more than SIDE_TOL (15) degrees to the side of the head then fails it as
-"angle", on every spot. After each rep the plugin hangs a picture in front of his view, no words: the bot's
+Crosshair height is judged from first sight on (no earlier than the grace, 0.5 s into the rep,
+as a rep starts with the match's view), every tick: his crosshair out of the band for 0.15 s on
+end fails the rep (result "height"), kill or no kill; in it once, it is kept. The band is
+HEIGHT_TOL units above and below the bot's head or 1 degree at his distance, the wider; an AWP's
+or Scout's reaches 24 units further down (a body shot kills). His view more than SIDE_TOL (15)
+degrees to the side of the head as long fails it as "angle", on every spot. Spots nearer than
+MIN_GROUND or steeper than MAX_STEEP_DEG are left out (fair()). After each rep the plugin hangs a picture in front of his view, no words: the bot's
 head, the height band, his crosshair, an arrow to the head, the match's miss as a ring, and
 won or lost (plugins/XhairReplay/Picture.cs).
 
@@ -46,6 +48,7 @@ Since idea 1797519772-5: after test_after_s of training up to test_laps test lap
 different spots drawn evenly, rows "test" (lap), "test_rep", "test_len"; the gate counts clean laps.
 Since idea 1797519772-6: "hidden_s", and a dead rep ends early (coach.xhairscore.dead_ok).
 Since idea 1797519772-7: "hint", the rep showed the head-height line (coach.xhairhint).
+Since 2026-12-18: "tol_lo", "tol_hi" (the band judged by, units under/over the head) and "ground".
 score(): coach.xhairscore. session() gives each spot his last 10 results there ("recent", the
 plugin draws weak spots more often) and "retired" (5 wins in a row with the height kept today),
 and a run_len of 7 once the gate is passed.
@@ -73,6 +76,8 @@ HEAD = 64.0           # head height of a standing enemy over his feet
 RUN_LEN_UP = 7        # reps per run once the gate is passed
 RECENT = 10           # results per spot the plugin weighs
 RETIRE = 5            # wins in a row (height kept) that retire a spot for the day
+MIN_GROUND = 200.0    # a spot nearer than this (units along the ground) is no crosshair-height spot
+MAX_STEEP_DEG = 20.0  # nor one whose killer is more than this above or below him
 
 
 def aim(src: list[float], dst: list[float]) -> tuple[float, float]:
@@ -124,13 +129,25 @@ def spot(d: dict, mp: str) -> dict | None:
     }
 
 
+def fair(s: dict) -> bool:
+    """A spot that trains crosshair height (kuhy, 2026-12-18: "the examples I train are stupid
+    sometimes"): the killer at least MIN_GROUND units away along the ground at contact, where a
+    flat band is a few degrees, not most of the screen (Lower Tunnel at 98 u, Bombsite B vs Hole
+    at 161 u), and no more than MAX_STEEP_DEG above or below him (Under A vs Under A: 225 u up at
+    152 u, 56 degrees, a look straight up, not a placement)."""
+    me = s["me_frames"][-1][1:4] if s.get("me_frames") else s["me"]["pos"]
+    k = s["killer"]["pos"]
+    ground = math.hypot(k[0] - me[0], k[1] - me[1])
+    return ground >= MIN_GROUND and math.degrees(math.atan2(abs(k[2] - me[2]), ground)) <= MAX_STEEP_DEG
+
+
 def spots(matches: list[dict]) -> dict[str, list[dict]]:
     """map -> spots, the worst crosshair placement in the match first."""
     out: dict[str, list[dict]] = {}
     for m in matches:
         mp = m.get("map")
         for d in m.get("lost_duels") or []:
-            if mp and (s := spot(d, mp)):
+            if mp and (s := spot(d, mp)) and fair(s):
                 out.setdefault(mp, []).append(s)
     return {mp: sorted(ss, key=lambda s: -s["match_deg"]) for mp, ss in out.items()}
 
@@ -193,7 +210,7 @@ def session(mp: str, folder: Path = OUT, run_len: int | None = None, laps: int =
     spots before the session is complete (0: until the time is up). `start_spot`: the first
     spot (1-based), a session resumed after a crash. `rows`: his earlier reps (default: history)."""
     from datetime import date
-    ss = json.loads(spot_file(mp, folder).read_text())
+    ss = [s for s in json.loads(spot_file(mp, folder).read_text()) if fair(s)]  # a file written before fair()
     return {"run_len": run_len or level_run_len(), "laps": laps, "height_tol": height_tol,
             "start_spot": start_spot, "test_after_s": test_after_s, "test_laps": TEST_LAPS,
             "spots": weigh(ss, past(mp) if rows is None else rows, day or date.today().isoformat())}
@@ -212,7 +229,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     (start_spot 1): a rifle spot turned TURN degrees away from the head (turned()), a flick rep
     whose start offset earns a grace over the spot's 0.5 s. Its test lap starts at once (test_after_s 0)
     after that first rep: every spot once."""
-    all_ss = test_spots(spot_file(TEST_MAP), spots)
+    all_ss = [s for s in test_spots(spot_file(TEST_MAP), spots) if fair(s)]  # session() leaves the others out
     ss = sorted(all_ss, key=lambda s: (s["me"]["weapon"] not in RIFLES, s["match_deg"]))[:n]
     first = turned(all_ss)
     (tmp / "xhair").mkdir(exist_ok=True)

@@ -13,6 +13,10 @@
 // Seen once, his head out of sight Aim.HiddenShotS after a shot ends the rep "timeout_missed",
 // Aim.HiddenNoShotS with no shot "timeout_noshot"; RepExtraS caps the rest (idea 1797519772-6).
 // "hint": the rep showed the head-height line (Hint.cs, idea 1797519772-7).
+// Height and side are judged from the grace on, each tick, not at one instant (kuhy, 2026-12-18:
+// "sometimes I fail by just moving, or when I am not moving at all"): in the band once, kept;
+// out of it Aim.OutS on end, failed, with a note that says how far and which way. The band is
+// Aim.Band: the session's units or 1 degree at his distance, the wider; a sniper's reaches lower.
 using System.Numerics;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
@@ -33,6 +37,7 @@ public sealed partial class XhairReplay
     int _spottedHidden;             // ticks the radar had him seen while his head was out of sight
     string _sight = "trace";        // what said seen: "trace", or "spotted" where there is none
     float? _lastSeenAt, _shotAt;    // his head last in sight; his first shot (the dead clock)
+    float? _outSince;               // judging: his crosshair out of the band since then (null: not out)
 
     /// <summary>The dead clock (idea 1797519772-6): seconds his head has been out of sight, from
     /// the later of the last sight and his first shot; null while never seen.</summary>
@@ -99,17 +104,22 @@ public sealed partial class XhairReplay
             return;
         }
         if (_startVisible && _offDeg == null && t >= _grace) _offDeg = OffDeg(me, bot);
-        if (_seenAt != null && _heightOff == null && t >= _grace && (_heightOff = Judge(me, bot)) is { } h)
+        if (_seenAt != null && _heightOff == null && t >= _grace && Judge(me, bot) is { } h)
         {
-            _d.Trace($"judged at {t:0.00}s: height {h}u, side {_sideOff}° (allowed {_d.Session?.HeightTol}u)");
-            if (!_d.Test && Math.Abs(_sideOff ?? 0) > Aim.SideTol)
+            var sideOk = Math.Abs(_sideOff ?? 0) <= Aim.SideTol;
+            var band = _d.Session is { HeightTol: > 0 } ss ? Aim.Band(ss.HeightTol, _ground, s.Me.Weapon) : ((float, float)?)null;
+            var heightOk = band is not (var lo, var hi) || (h >= lo && h <= hi);
+            if (_d.Test || (sideOk && heightOk))
             {
-                EndRep("angle");  // the self-test bot's view is the match's
-                return;
+                _heightOff = h;  // in the band (or a test lap's bot): kept
+                _d.Trace($"judged at {t:0.00}s: height {h}u, side {_sideOff}° (band {band}){(_outSince is { } os ? $", in after {now - os:0.00}s out" : "")}");
             }
-            if (!_d.Test && _d.Session is { HeightTol: > 0 } ss && Math.Abs(h) > ss.HeightTol)
+            else if ((_outSince ??= now) is var since && now - since >= Aim.OutS)
             {
-                EndRep("height");
+                _heightOff = h;  // out of the band OutS on end: failed
+                _d.Trace($"judged at {t:0.00}s: height {h}u, side {_sideOff}° (band {band}), out since {since - _repStart:0.00}s");
+                _note = Aim.Why(h, _sideOff ?? 0, band);
+                EndRep(sideOk ? "height" : "angle");
                 return;
             }
         }
@@ -197,10 +207,14 @@ public sealed partial class XhairReplay
             ["spotted_not_visible"] = Math.Round(_spottedHidden * Server.TickInterval, 2),
             ["hidden_s"] = Hidden(Server.CurrentTime) is { } hs ? Math.Round(hs, 2) : null,
             ["hint"] = _hint,
+            ["tol_lo"] = _heightOff != null ? Math.Round(Band(session).Lo, 1) : null,  // the band it was judged by
+            ["tol_hi"] = _heightOff != null ? Math.Round(Band(session).Hi, 1) : null,
+            ["ground"] = _ground is { } gd ? Math.Round(gd) : null,
         };
         foreach (var (key, val) in _tally.Test.Row()) row[key] = val;  // a test lap's (TestLap.cs)
         _d.Row(row);
         var played = _tally.Current;
+        _played = _tally.Line(s);  // the pause's HUD tells this spot, not the next one
         _tally.Record(won, clean, kept, _startVisible ? null : _offDeg, _heightOff, _hint);
         HideHint();
         if (_note == "") _note = _tally.Bias(played);
@@ -219,5 +233,8 @@ public sealed partial class XhairReplay
     /// <summary>Height within the tolerance and his view within SideTol of the head sideways, or
     /// not judged (never seen past the grace, or off).</summary>
     bool HeightKept(Session session) => _heightOff is not { } h
-        || ((session.HeightTol <= 0 || Math.Abs(h) <= session.HeightTol) && Math.Abs(_sideOff ?? 0) <= Aim.SideTol);
+        || ((session.HeightTol <= 0 || (Band(session) is var (lo, hi) && h >= lo && h <= hi)) && Math.Abs(_sideOff ?? 0) <= Aim.SideTol);
+
+    /// <summary>This rep's height band, at the distance it was judged at.</summary>
+    (float Lo, float Hi) Band(Session session) => Aim.Band(session.HeightTol, _ground, Current?.Me.Weapon ?? "");
 }

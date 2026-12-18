@@ -62,7 +62,9 @@ def height_kept(r: dict) -> bool:
     if r.get("result") in ("height", "angle"):
         return False
     h, side = r.get("height_off"), r.get("side_off")
-    return not _num(h) or (abs(h) <= HEIGHT_TOL and not (_num(side) and abs(side) > SIDE_TOL))
+    lo, hi = r.get("tol_lo"), r.get("tol_hi")  # the band the plugin judged by (wider at range, lower for a sniper)
+    lo, hi = (lo, hi) if _num(lo) and _num(hi) else (-HEIGHT_TOL, HEIGHT_TOL)
+    return not _num(h) or (lo <= h <= hi and not (_num(side) and abs(side) > SIDE_TOL))
 
 
 def spray(r: dict) -> bool:
