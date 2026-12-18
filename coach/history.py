@@ -33,10 +33,12 @@ no queue ran for it. The log says it too.
 """
 from __future__ import annotations
 
+import fcntl
 import json
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from coach import dmqueue, dmwarmup, serverdrills, spraydrill
@@ -95,14 +97,45 @@ def record(active: Path, why: str, evidence: Callable[[dict], dict]) -> dict | N
     if drill == "dm" and (r := _pending()).get("date") == a.get("date") and r.get("n"):
         row |= {"queue_retries": r["n"], "queue_retry_s": r.get("s")} | ({"queue_retry_states": r["q"]} if r.get("q") else {})
     try:
-        HISTORY.parent.mkdir(parents=True, exist_ok=True)
-        with HISTORY.open("a") as f:
+        with locked(), HISTORY.open("a") as f:  # never while rewrite() writes the file again
             f.write(json.dumps(row, separators=(",", ":")) + "\n")
         if drill == "dm":
             HISTORY.with_name(RETRIES).unlink(missing_ok=True)  # taken (or another day's)
     except OSError:
         log.exception("history: cannot write %s", HISTORY)
     return row
+
+
+@contextmanager
+def locked() -> Iterator[None]:
+    """data/history.lock held (flock, as coach.ledger's): an append (record) and a rewrite never
+    cross, so a session line appended while the file is written again is not lost."""
+    HISTORY.parent.mkdir(parents=True, exist_ok=True)
+    with open(HISTORY.with_suffix(".lock"), "w") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        yield
+
+
+def rewrite(rec: dict) -> bool:
+    """Session `rec`'s line (same drill and start) written again as `rec` (coach.dmdemoread's demos):
+    under locked(), the file read again, a temp file, then os.replace; False: no such line."""
+    with locked():
+        try:
+            lines = HISTORY.read_text().splitlines()
+        except OSError:
+            return False
+        for i, line in enumerate(lines):
+            try:
+                r = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(r, dict) and r.get("started") == rec.get("started") and r.get("drill") == rec.get("drill"):
+                lines[i] = json.dumps(rec, separators=(",", ":"))
+                tmp = HISTORY.with_suffix(".tmp")
+                tmp.write_text("\n".join(lines) + "\n")
+                tmp.replace(HISTORY)
+                return True
+    return False
 
 
 def _retry_s(drill: object, ev: dict | None) -> float | None:

@@ -127,9 +127,7 @@ def test_attach_nothing(tmp_path: Path) -> None:
         r = rec()
         assert R.attach(r, []) == 1  # no history line to write: still in the review's session
     assert r["evidence"]["rules"]["maps"][0]["demo"]["moving_pct"] is None
-    assert R._store(r) is False
-    history.HISTORY.write_text("[]\n")
-    assert R._store(r) is False
+    assert history.rewrite(r) is False
 
 
 def test_the_review_attaches_it(tmp_path: Path) -> None:

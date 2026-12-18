@@ -19,11 +19,10 @@ A demo's game time is put on the unix clock by its name's time (its start), then
 (the demo's against GSI's kills_t, within KILL_S). Each map gets "demo": {"files", "first_shots",
 "moving_pct", "release_moving": [moving, of key-log releases], "pitch_err_med" (|deg|), "deaths",
 "wall_deaths" (died with |pitch_err| >= WALL_DEG), "cols", "shots": a row per first shot}, and the
-session's line in data/history.jsonl is written again with it.
+session's line in data/history.jsonl is written again with it (coach.history.rewrite, under its lock).
 """
 from __future__ import annotations
 
-import json
 import math
 import shutil
 import statistics
@@ -176,26 +175,5 @@ def attach(rec: dict, logs: list[Path], wait: float = WAIT_S) -> int:
     for i, (files, rows) in got.items():
         maps[i]["demo"] = summary(files, rows)
     if got:
-        _store(rec)
+        history.rewrite(rec)  # under history's lock: no line appended meanwhile is lost
     return sum(len(f) for f, _ in got.values())
-
-
-def _store(rec: dict) -> bool:
-    """The session's history line written again, with its maps' demos."""
-    f = history.HISTORY
-    try:
-        lines = f.read_text().splitlines()
-    except OSError:
-        return False
-    for i, line in enumerate(lines):
-        try:
-            r = json.loads(line)
-        except ValueError:
-            continue
-        if isinstance(r, dict) and r.get("started") == rec.get("started") and r.get("drill") == rec.get("drill"):
-            lines[i] = json.dumps(rec, separators=(",", ":"))
-            tmp = f.with_suffix(".tmp")
-            tmp.write_text("\n".join(lines) + "\n")
-            tmp.replace(f)
-            return True
-    return False
