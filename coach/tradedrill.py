@@ -3,7 +3,8 @@
 kuhy's matches show few trades (coach.trades: 32 chances in 3 demos, he traded 3, missed 20).
 Each chance of his matches (a mate died near him while he was alive) becomes a spot, per map,
 as data/trades/trades_<map>.json: where he, the mate and the killer stood, his gun and the
-killer's. The ones he let go (missed) or died in come first. The plugin puts the killer where
+killer's; only the chances where he or the killer saw the other in the match (coach.trades
+"seen_s"), the rest were no trade he could make. The ones he let go (missed) or died in come first. The plugin puts the killer where
 he stood on a random cue and drops the mate as his kill (the killfeed shows the killer's gun, a
 headshot if the match's kill was one); he trades him at 1 HP. Rows in
 csgo/tradedrill/results.jsonl:
@@ -58,10 +59,11 @@ def spot(c: dict) -> dict:
 
 
 def spots(matches: list[dict]) -> dict[str, list[dict]]:
-    """map -> spots: newest match first, then the ones he let go or died in first."""
+    """map -> spots: newest match first, then the ones he let go or died in first; only the ones
+    with sight (seen_s), none from a report older than it."""
     out: dict[str, list[tuple[int, int, dict]]] = {}
     for age, m in enumerate(reversed(matches)):
-        for c in m.get("trade_chances") or []:
+        for c in (c for c in m.get("trade_chances") or [] if c.get("seen_s") is not None):
             out.setdefault(m.get("map") or "?", []).append((ORDER.get(c.get("outcome"), 4), age, spot(c)))
     return {mp: [s for _, _, s in sorted(ss, key=lambda x: x[:2])][:MAX_SPOTS] for mp, ss in out.items()}
 

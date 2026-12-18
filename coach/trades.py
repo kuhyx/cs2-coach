@@ -7,10 +7,16 @@ death), the killer's gun and kuhy's, and what came of it in TRADE_S:
 
     {"round", "tick", "place", "outcome": "traded|mate_traded|died|missed",
      "me": {"weapon", "pos": [x, y, z], "ang": [pitch, yaw]}, "mate": {"pos", "ang"},
-     "killer": {"weapon", "pos", "ang"}, "headshot" (his kill of the mate), "dist", "killer_dist"}
+     "killer": {"weapon", "pos", "ang"}, "headshot" (his kill of the mate), "seen_s", "dist", "killer_dist"}
 
 traded: he killed the killer; mate_traded: another mate did; died: the killer killed him too;
 missed: the killer lived.
+
+seen_s: the seconds from the mate's death until he or the killer first had the other spotted (the
+engine's spotted flag: in view and line of sight), in TRADE_S; None when neither ever saw the other,
+no trade he could have made (kuhy, 2026-12-18: "are you POSITIVE I am actually supposed to trade
+there": of his 32 chances, 20 were such, killers 650-2300 u off behind walls). The flag shows up
+late, after a fast trade's kill too, so the window runs SIGHT_LAG_S past the first death of the two.
 """
 from __future__ import annotations
 
@@ -22,6 +28,8 @@ TICKRATE = 64
 TRADE_S = 5.0                 # as coach.analyze.TRADE_WINDOW
 NEAR = 1000.0                 # units from kuhy to the mate's body
 NOT_GUNS = ("knife", "bayonet", "grenade", "flashbang", "molotov", "decoy", "c4", "taser", "inferno", "world")
+SIGHT_STEP = 4                # ticks between the spotted samples
+SIGHT_LAG_S = 0.5             # the spotted flag comes this late (in a 0.4 s trade, only after the kill)
 _ME = ["X", "Y", "Z", "yaw", "pitch", "team_num", "is_alive", "active_weapon_name"]
 
 
@@ -41,6 +49,31 @@ def outcome(deaths: pd.DataFrame, tick: int, killer: str, player: str) -> str:
     return "missed"
 
 
+def _ids(v: object) -> set[str]:
+    """approximate_spotted_by's steam ids (a list or array; NaN or None when missing)."""
+    return {str(x) for x in v} if v is not None and not isinstance(v, float) else set()
+
+
+def sight(parser, deaths: pd.DataFrame, cand: pd.DataFrame, player: str) -> dict[int, float]:
+    """The chance's tick -> seen_s, for the chances where he or the killer saw the other."""
+    wins = {}
+    for r in cand.itertuples():
+        t, killer = int(r.tick), r.attacker_steamid
+        gone = deaths[(deaths.tick > t) & (deaths.tick <= t + TRADE_S * TICKRATE) & deaths.user_steamid.isin([killer, player])]
+        end = (int(gone.tick.min()) if len(gone) else int(t + TRADE_S * TICKRATE)) + int(SIGHT_LAG_S * TICKRATE)
+        wins[t] = (killer, range(t, end + 1, SIGHT_STEP))
+    df = parser.parse_ticks(["approximate_spotted_by"], players=None, ticks=sorted({x for _, w in wins.values() for x in w}))
+    if df is None or "approximate_spotted_by" not in df:  # an empty frame has no columns either
+        return {}
+    by = {(int(r.tick), str(r.steamid)): _ids(r.approximate_spotted_by) for r in df.itertuples()}
+    out = {}
+    for t, (killer, w) in wins.items():
+        seen = next((x for x in w if player in by.get((x, killer), ()) or killer in by.get((x, player), ())), None)
+        if seen is not None:
+            out[t] = round((seen - t) / TICKRATE, 2)
+    return out
+
+
 def chances(parser, deaths: pd.DataFrame, player: str) -> list[dict]:
     """The trade chances of a match. `deaths`: coach.analyze's player_death frame (steam ids
     as strings, user_/attacker_ X Y Z yaw pitch team_num last_place_name)."""
@@ -56,6 +89,7 @@ def chances(parser, deaths: pd.DataFrame, player: str) -> list[dict]:
     if pos is None or not len(pos):
         return []
     me_at = {int(r.tick): r for r in pos.itertuples()}
+    seen = sight(parser, deaths, cand, player)
     out = []
     for r in cand.itertuples():
         m = me_at.get(int(r.tick) - 1)
@@ -76,7 +110,7 @@ def chances(parser, deaths: pd.DataFrame, player: str) -> list[dict]:
             "me": {"weapon": str(m.active_weapon_name), "pos": me[0], "ang": me[1]},
             "mate": {"pos": mate[0], "ang": mate[1]},
             "killer": {"weapon": str(r.weapon), "pos": killer[0], "ang": killer[1]},
-            "headshot": bool(getattr(r, "headshot", False)),
+            "headshot": bool(getattr(r, "headshot", False)), "seen_s": seen.get(int(r.tick)),
             "dist": round(dist), "killer_dist": round(math.hypot(m.X - r.attacker_X, m.Y - r.attacker_Y)),
         })
     return out

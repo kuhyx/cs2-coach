@@ -18,11 +18,17 @@ def death(tick: int, user: str, att: str | None, weapon: str = "ak47", ut: int =
 
 
 class Parser:
-    def __init__(self, rows: list[dict]) -> None:
-        self.rows = rows
+    """`rows`: his poses; `spots`: {"tick", "steamid", "approximate_spotted_by"} (the sight)."""
+    def __init__(self, rows: list[dict], spots: list[dict] | None = None) -> None:
+        self.rows, self.spots = rows, spots or []
 
     def parse_ticks(self, props, players, ticks):  # noqa: ANN001
-        return pd.DataFrame([r for r in self.rows if r["tick"] in ticks])
+        rows = self.spots if props == ["approximate_spotted_by"] else self.rows
+        return pd.DataFrame([r for r in rows if r["tick"] in ticks])
+
+
+def spot(tick: int, who: str, by: object) -> dict:
+    return {"tick": tick, "steamid": int(who), "approximate_spotted_by": by}
 
 
 def me(tick: int, alive: bool = True, team: int = 3, x: float = 0.0) -> dict:
@@ -45,8 +51,13 @@ class ChancesTest(unittest.TestCase):
         ])
         rows = [me(99), me(399), me(699), me(999), me(1299), me(1599), me(1899, alive=False), me(2199, team=2),
                 me(2799), {**me(3099), "X": None}]
-        got = T.chances(Parser(rows), deaths, ME)
+        spots = [spot(180, KILLER, [int(ME)]),           # he saw him just after the trade: the flag's lag
+                 spot(400, ME, [int(KILLER)]),           # the killer saw him
+                 spot(700, KILLER, float("nan")), spot(704, KILLER, []),  # nobody saw anybody
+                 spot(1356, KILLER, [int(ME)])]          # past the window (TRADE_S and the lag)
+        got = T.chances(Parser(rows, spots), deaths, ME)
         self.assertEqual([c["outcome"] for c in got], ["traded", "died", "mate_traded", "missed"])
+        self.assertEqual([c["seen_s"] for c in got], [1.25, 0.0, None, None])
         c = got[0]
         self.assertEqual((c["round"], c["tick"], c["place"], c["dist"], c["killer_dist"]), (4, 100, "LongDoors", 100, 100))
         self.assertEqual(c["me"], {"weapon": "AK-47", "pos": [0.0, 0.0, 1.0], "ang": [0.5, 10.0]})
@@ -56,7 +67,7 @@ class ChancesTest(unittest.TestCase):
 
     def test_the_kills_headshot(self) -> None:
         deaths = pd.DataFrame([death(100, MATE, KILLER) | {"headshot": True}])
-        self.assertTrue(T.chances(Parser([me(99)]), deaths, ME)[0]["headshot"])
+        self.assertTrue(T.chances(Parser([me(99)]), deaths, ME)[0]["headshot"])  # no sight rows: seen_s None
 
     def test_nothing_to_find(self) -> None:
         self.assertEqual(T.chances(Parser([]), pd.DataFrame(), ME), [])

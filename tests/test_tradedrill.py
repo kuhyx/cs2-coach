@@ -16,7 +16,7 @@ def chance(outcome: str, place: str = "LongDoors", killer_dist: int = 500, gun: 
             "me": {"weapon": gun, "pos": [1.0, 2.0, 3.0], "ang": [0.0, 90.0]},
             "mate": {"pos": [4.0, 5.0, 6.0], "ang": [1.0, 45.0]},
             "killer": {"weapon": "tec9", "pos": [7.0, 8.0, 9.0], "ang": [2.0, -135.0]},
-            "dist": 300, "killer_dist": killer_dist}
+            "dist": 300, "killer_dist": killer_dist, "seen_s": 0.5}
 
 
 def rep(result: str, secs: float | None = 1.2, t: float = 100.0) -> dict:
@@ -39,7 +39,8 @@ class SpotsTest(unittest.TestCase):
         old = {"map": "de_dust2", "trade_chances": [chance("traded", "Old"), chance("missed", "OldMiss")]}
         new = {"map": "de_dust2", "trade_chances": [chance("mate_traded", "New"), chance("died", "NewDied"),
                                                     chance("missed", "NewMiss")]}
-        other = {"map": "de_mirage", "trade_chances": []}
+        other = {"map": "de_mirage", "trade_chances": [chance("missed") | {"seen_s": None},
+                                                       {k: v for k, v in chance("missed").items() if k != "seen_s"}]}
         got = T.spots([old, new, other])
         self.assertEqual(list(got), ["de_dust2"])
         self.assertEqual([s["label"].removeprefix("Mate down at ") for s in got["de_dust2"]],

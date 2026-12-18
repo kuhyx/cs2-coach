@@ -77,7 +77,8 @@ class ReportsTest(Tmp):
         cases = [(full, True), ({"lost_duels": []}, False), ({k: v for k, v in full.items() if k != "trade_chances"}, False), (full | {"lost_duels": [{"me": {}}]}, False),
                  ({k: v for k, v in full.items() if k != "paths"}, False),
                  (full | {"throws": [{"nade": "flashbang", "side": "T", "land": [0, 0, 0], "air_s": 1.0}]}, False),
-                 (full | {"throws": [{"nade": "flashbang", "side": "T", "land": [0, 0, 0], "air_s": 1.0, "enemies": []}]}, True)]
+                 (full | {"throws": [{"nade": "flashbang", "side": "T", "land": [0, 0, 0], "air_s": 1.0, "enemies": []}]}, True),
+                 (full | {"trade_chances": [{"outcome": "missed"}]}, False), (full | {"trade_chances": [{"seen_s": None}]}, True)]
         for report, want in cases:
             f.write_text(json.dumps(report))
             self.assertEqual(I._current(f), want, report)
