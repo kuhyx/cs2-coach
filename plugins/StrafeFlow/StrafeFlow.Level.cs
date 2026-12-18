@@ -13,6 +13,7 @@
 // him on his last level and gives his all-time best streak per level (Session.Bests); each stop row
 // says its level, its name, that level's best ("level_best") and the gap from the last judgement
 // to its cue ("gap_ms": ~0 in chain).
+using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using DrillCore;
 
@@ -67,6 +68,7 @@ public sealed partial class StrafeFlow
         _peak = 0;
         _atSpeed = false;
         _stopAt = now + (L.FromSpeed ? NoMoveS : Run());
+        Cued(false, now);
     }
 
     /// <summary>Move: fast and chain time his run from when he first reaches speed.</summary>
@@ -92,8 +94,8 @@ public sealed partial class StrafeFlow
             ["event"] = "level", ["level"] = _n.Level, ["name"] = L.Name, ["stop"] = _n.Stops,
             ["level_best"] = _n.Bests[_n.Level],
         });
-        _d.Flash(L.Chain ? "LEVEL UP: CHAIN. No rest: STOP, then straight the other way."
-            : $"LEVEL UP: {L.Name.ToUpperInvariant()}. Stop within {L.StopS * 1000:0} ms, shorter runs.", 3f);
+        Say(L.Chain ? "LEVEL UP: CHAIN. No rest: STOP, then straight the other way."
+            : $"LEVEL UP: {L.Name.ToUpperInvariant()}. Stop within {L.StopS * 1000:0} ms, shorter runs.", 3f, Server.CurrentTime);
         _d.Trace($"level {_n.Level} ({L.Name}) after stop {_n.Stops}");
     }
 }

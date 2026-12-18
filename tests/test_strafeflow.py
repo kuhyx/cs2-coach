@@ -89,7 +89,7 @@ def played() -> list[dict]:
         streak = streak + 1 if res == "clean" else 0
         best[lv] = max(best[lv], streak)
         out.append({**stop(res, streak, 240 if res == "slow" else 30, shots=int(i >= 2)), "level": lv,
-                    "level_best": best[lv], "gap_ms": None if i == 0 else 16 if lv == 2 else 716})
+                    "level_best": best[lv], "gap_ms": None if i == 0 else 16 if lv == 2 else 716, "sounds": 2})
     return out
 
 

@@ -9,12 +9,13 @@ time (normal 0.15 s) and stays under it. Plugin rows in csgo/strafeflow/results.
      "clean", "stop_ms": int|null, "cue_speed", "peak", "limit", "streak", "best": the session's,
      "shots": his attack presses so far, "dry": he had nothing to shoot (rifle empty, no knife),
      "level": 0-2, "name": LEVELS[level], "level_best": his all-time best streak at the level,
-     "gap_ms": from the last judgement to this cue (null: the first since the begin; ~0 in chain)}
+     "gap_ms": from the last judgement to this cue (null: the first since the begin; ~0 in chain),
+     "sounds": how many of its two cues' sounds the engine played (2: the run beep and the STOP beep)}
     {"t", "session", "map", "event": "level", "level", "name", "stop", "level_best"}   up a level
     {"t", "session", "map", "event": "shot", "shot", "phase": "rest|move|stop", "weapon", "ammo"}
                  an attack press (review 1797520644: he fired in a no-shooting drill; now his
                  rifle is empty, his knife gone, and the HUD flashes "NO SHOOTING: A/D only")
-    {"t", "session", "map", "event": "complete|timeup", "stops", "clean", "best"}
+    {"t", "session", "map", "event": "complete|timeup", "stops", "clean", "best", "trend_ms"}
     {"t", "session", "map", "event": "ready"}   first, once it loads with the session (coach.pluginready)
 
 score() gives clean_pct (the drill metric), best_streak (his flow) and shots (presses).
@@ -31,6 +32,11 @@ Scored by stops, not minutes (review 1797520644: need_min 4.0 of 5 for a warm-up
 launch failed it): a session is SESSION_STOPS judged stops, the plugin says complete after the
 last one and the coach logs it then. gate(): fewer judged stops never count, whatever the minutes.
 The plugin's clock (its minutes, a cap) runs from his first cue, not from the launch.
+
+Sound cues as well as text (review 1797520644: reading the center text adds reaction time to
+stop_ms; plugins/StrafeFlow/StrafeFlow.Cues.cs): a beep on each cue, the HUD drawn on the cue's own
+tick, the last stop's ms in color, and on the end screen his ms to stop per TREND_EVERY stops
+(trend_ms(): the plugin's end row and score() give the same).
 """
 from __future__ import annotations
 
@@ -50,6 +56,7 @@ MIN_STOPS = SESSION_STOPS  # stops before clean_pct counts (unless the session e
 LEVELS = ("normal", "fast", "chain")
 UP_STOPS = 20        # up a level: his last this many stops at a level >= 80 % clean
 STANDARD_MS = 150    # clean_pct's stop time, whatever the level
+TREND_EVERY = 10     # the end screen's trend: the median ms to stop of each this many stops
 CLIENT_CFG = None    # nothing to bind: A and D are his own keys
 
 
@@ -138,9 +145,20 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "level": max([level_of(r) for r in stops] + ups, default=0),
         "results": dict(Counter(r["result"] for r in stops)),
         "stop_ms": median([r["stop_ms"] for r in stops if isinstance(r.get("stop_ms"), (int, float))]),
+        "trend_ms": trend_ms(stops),
         "shots": sum(r.get("event") == "shot" and inside(r) for r in rs),
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
     }
+
+
+def trend_ms(stops: list[dict]) -> list[int | None]:
+    """The median ms to stop of each TREND_EVERY stops in turn (None: none of them stopped), as the
+    plugin's end screen shows it (an even count: the middle two's mean, rounded down)."""
+    out: list[int | None] = []
+    for i in range(0, len(stops), TREND_EVERY):
+        m = median([r["stop_ms"] for r in stops[i:i + TREND_EVERY] if isinstance(r.get("stop_ms"), int)])
+        out.append(None if m is None else int(m))
+    return out
 
 
 def gate(g: dict) -> str | None:
@@ -190,4 +208,5 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             ("clean stops in a row made a streak", any(r.get("streak", 0) >= 2 for r in rs)),
             ("nothing to shoot at any stop: rifle empty, no knife", bool(rs) and all(r.get("dry") is True for r in rs)),
             ("an attack press was counted as a shot", any(r.get("shots", 0) >= 1 for r in rs)),
+            ("every cue played its sound (run and STOP)", bool(rs) and all(r.get("sounds") == 2 for r in rs)),
             *_levels_ok(rs)]

@@ -17,6 +17,7 @@
 // By stops, not minutes (review 1797520644): the session is its Stops judged stops (coach: 40), then
 // complete; its minutes are only a cap, and that clock (clock.json) starts at his first cue.
 // Harder once he's consistent (review 1797520644): levels normal, fast, chain (StrafeFlow.Level.cs).
+// Sound cues as well as text, the last stop's ms in color, a trend at the end (StrafeFlow.Cues.cs).
 using System.Text.Json.Serialization;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
@@ -47,6 +48,7 @@ public sealed class Saved
     public int Level { get; set; }
     public int[] Bests { get; set; } = new int[3];  // best streak per level, all-time
     public List<bool> Window { get; set; } = new();  // his last stops at this level: clean?
+    public List<int?> Ms { get; set; } = new();  // each stop's ms to stop (null: never under), the end's trend
 }
 
 public sealed partial class StrafeFlow : BasePlugin
@@ -101,6 +103,8 @@ public sealed partial class StrafeFlow : BasePlugin
         _d.Load(hotReload);
     }
 
+    public override void Unload(bool hotReload) => Marks.Clear();  // the colored ms sign: Marks.cs
+
     /// <summary>He spawned: begin now if the round is live (else DrillCore's Go waits for it).</summary>
     HookResult OnSpawn(EventPlayerSpawn e, GameEventInfo info)
     {
@@ -144,7 +148,7 @@ public sealed partial class StrafeFlow : BasePlugin
             Dry(me);  // a frame after the equip: the given guns are set up by then
         });
         if (me.PlayerPawn.Value?.AbsOrigin is { } o && !_centered) (_cx, _cy, _centered) = (o.X, o.Y, true);
-        _d.Flash("A-D only, no shooting. Hold the key shown; on STOP, stop dead: tap the other key.", 3f);
+        Say("A-D only, no shooting. Hold the key shown; on STOP, stop dead: tap the other key. Listen: a beep to run, a beep to STOP.", 3f, Server.CurrentTime);
         _d.Trace($"begin: me {me.PlayerName}, {_n.Stops} stops so far");
         _judgedAt = null;  // the first cue has no gap
         Rest(Server.CurrentTime + FirstCueS);
@@ -194,6 +198,7 @@ public sealed partial class StrafeFlow : BasePlugin
                 _phase = Phase.Stop;
                 _cueSpeed = v;
                 _underAt = null;
+                Cued(true, now);
                 break;
             case Phase.Stop:
                 if (_underAt == null && v <= s.Limit) _underAt = now;
@@ -217,6 +222,8 @@ public sealed partial class StrafeFlow : BasePlugin
         var lv = _n.Level;
         _n.Bests[lv] = Math.Max(_n.Bests[lv], _n.Streak);
         var ms = stopS is { } t ? (int?)Math.Round(t * 1000) : null;
+        _n.Ms.Add(ms);
+        Sign(result, ms);
         var me = _d.Me();
         _last = result switch
         {
@@ -233,6 +240,7 @@ public sealed partial class StrafeFlow : BasePlugin
             ["limit"] = s.Limit, ["streak"] = _n.Streak, ["best"] = _n.Best,
             ["shots"] = _n.Shots, ["dry"] = me != null && Ammo(me) == 0,
             ["level"] = lv, ["name"] = L.Name, ["level_best"] = _n.Bests[lv], ["gap_ms"] = _gapMs,
+            ["sounds"] = _sounds,
         });
         Track(s, clean);  // his last stops at this level: up a level?
         _judgedAt = now;
@@ -244,7 +252,7 @@ public sealed partial class StrafeFlow : BasePlugin
     {
         if (_phase == Phase.Done) return;
         _phase = Phase.Done;
-        _d.Row(new Dictionary<string, object?> { ["event"] = why, ["stops"] = _n.Stops, ["clean"] = _n.Clean, ["best"] = _n.Best });
+        _d.Row(new Dictionary<string, object?> { ["event"] = why, ["stops"] = _n.Stops, ["clean"] = _n.Clean, ["best"] = _n.Best, ["trend_ms"] = Trend() });
     }
 
     /// <summary>Self-test: the bot runs on the cue and stops dead, or every third stop just lets go.</summary>
@@ -264,7 +272,7 @@ public sealed partial class StrafeFlow : BasePlugin
         {
             Phase.Move => _dir > 0 ? "D  >>>" : "<<<  A",
             Phase.Stop => "STOP",
-            Phase.Done => "Session over",
+            Phase.Done => "Session over" + TrendLine(),
             _ => _last,
         };
         var pct = _n.Stops > 0 ? $" ({100 * _n.Clean / _n.Stops} %)" : "";

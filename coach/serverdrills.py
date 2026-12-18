@@ -100,7 +100,7 @@ DRILLS: dict[str, ServerDrill] = {
         "flow", "StrafeFlow", strafeflow.maps, strafeflow.session, strafeflow.score,
         client_cfg=strafeflow.CLIENT_CFG, ready_row=True, gate=strafeflow.gate,
         selftest=SelfTest(strafeflow.TEST_MAP, strafeflow.test_stage, strafeflow.test_checks,
-                          ("stop", "level", "dir", "result", "stop_ms", "cue_speed", "gap_ms", "streak", "event"))),
+                          ("stop", "level", "dir", "result", "stop_ms", "cue_speed", "gap_ms", "sounds", "streak", "event"))),
     "trade": ServerDrill(
         "trade", "TradeDrill", tradedrill.maps, tradedrill.session, tradedrill.score,
         client_cfg=tradedrill.CLIENT_CFG,
