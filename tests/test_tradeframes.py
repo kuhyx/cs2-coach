@@ -62,9 +62,9 @@ def test_plan_by_drill() -> None:
     ev = {"deaths_t": [103.5, 108.0], "guns_t": None}
     trade = D.plan({"drill": "trade", "rows": [rep(103.0, "lost", 3.0)], "evidence": ev}, [])
     assert trade == {"deaths": [103.5], "evs": TF.events([rep(103.0, "lost", 3.0)], []), "spread": False,
-                     "gap": TF.GAP_S}
+                     "gap": TF.GAP_S, "reps": []}  # no "weapon" in these rows
     old = D.plan({"drill": "trade", "evidence": ev}, [])  # no rows: the old moments
-    assert old == {"deaths": ev["deaths_t"], "evs": None, "spread": True, "gap": R.GAP_S}
+    assert old == {"deaths": ev["deaths_t"], "evs": None, "spread": True, "gap": R.GAP_S, "reps": []}
     assert D.plan({"drill": "nades"}, [])["evs"] == [] and D.plan({"drill": "nades"}, [])["spread"] is True
 
 

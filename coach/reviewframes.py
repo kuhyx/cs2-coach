@@ -17,9 +17,11 @@ Each frame: {"file", "t": seconds into the video (Claude's moments cite it), "at
 "keys": the movement keys down then, from the input log ("" none, None no log), "shot": its first
 shot (review 1797584299: the coach had to guess whether he was stopped, released or moving)}.
 "shot" is the first shot nearest the frame's moment within NEAR_S: {"t": its second in the video,
-"class": still / counter / release / moving, "stop_to_shot_ms" (stopped ones), "gun": in his hands
-(GSI), "kill", "death": one followed within AFTER_S (None: not saved for this session)}; "no shot"
-if none was; None without an input log or the video's start.
+"class": still / counter / release / moving, "stop_to_shot_ms" (stopped ones), "gun": in his hands,
+"kill", "death": one followed within AFTER_S (None: not saved for this session)}; "no shot" if none
+was; None without an input log or the video's start. The gun: inside a rep, its row's "weapon"
+(review 1797609737: GSI still said the AK-47 at two Under A shots taken with the USP-S its row
+had), with "gun_gsi" GSI's when that differs; outside every rep, GSI's.
 """
 from __future__ import annotations
 
@@ -120,16 +122,26 @@ def _after(u: float, times: list | None) -> bool | None:
     return None if times is None else any(u < x <= u + AFTER_S for x in times)
 
 
+def weapons(rows: list[dict]) -> list[tuple[float, float, str]]:
+    """(cue, end, gun) of each rep row with its "weapon": [t - secs, t] (the duel and trade drills)."""
+    num = (int, float)
+    return [(r["t"] - r["secs"], r["t"], r["weapon"]) for r in rows if isinstance(r.get("weapon"), str)
+            and isinstance(r.get("t"), num) and isinstance(r.get("secs"), num)]
+
+
 def shot(u: float, start: float, firsts: list[tuple[float, str]], stops: dict, kills: list | None,
-         deaths: list | None, guns: list | None) -> dict | str:
-    """The first shot nearest u (unix time) within NEAR_S, labelled (see the module), or "no shot"."""
+         deaths: list | None, guns: list | None, reps: list | None = None) -> dict | str:
+    """The first shot nearest u (unix time) within NEAR_S, labelled (see the module), or "no shot";
+    `reps`: weapons(), the gun of a shot inside one."""
     near = min((f for f in firsts if abs(f[0] - u) <= NEAR_S), key=lambda f: abs(f[0] - u), default=None)
     if near is None:
         return "no shot"
     s, c = near
     gun = [g for t, g in guns or [] if t <= s]
-    return {"t": round(s - start, 2), "class": c, "stop_to_shot_ms": stops.get(s),
-            "gun": gun[-1] if gun else None, "kill": _after(s, kills), "death": _after(s, deaths)}
+    gsi = gun[-1] if gun else None
+    row = next((w for a, b, w in reps or [] if a <= s <= b), None)
+    return {"t": round(s - start, 2), "class": c, "stop_to_shot_ms": stops.get(s), "gun": row or gsi,
+            "kill": _after(s, kills), "death": _after(s, deaths)} | ({"gun_gsi": gsi} if row and gsi != row else {})
 
 
 def grab(mkv: Path, t: float, f: Path) -> bool:
@@ -146,11 +158,12 @@ def grab(mkv: Path, t: float, f: Path) -> bool:
 def frames(mkv: Path, out: Path, dur: float | None, firsts: list[tuple[float, str]] | None = None,
            deaths: list | None = None, logs: list[Path] | None = None, n: int = FRAMES,
            stops: dict | None = None, kills: list | None = None, guns: list | None = None,
-           evs: list[dict] | None = None, spread: bool = True, gap: float = GAP_S) -> list[dict]:
+           evs: list[dict] | None = None, spread: bool = True, gap: float = GAP_S,
+           reps: list | None = None) -> list[dict]:
     """The review's frames of the video (see the module); [] without its length. `stops`: each
     stopped first shot's stop to shot ms by its time; `kills`, `guns`: GSI's (history's kills_t,
     guns_t; None: not saved); `evs`: the drill's own moments, in place of events(); `spread` False: no
-    frames spread over the video (a duel drill's: coach.repframes); `gap`: see pick()."""
+    frames spread over the video (a duel drill's: coach.repframes); `gap`: see pick(); `reps`: weapons()."""
     if not dur:
         return []
     start = video_start(mkv, dur)
@@ -161,7 +174,7 @@ def frames(mkv: Path, out: Path, dur: float | None, firsts: list[tuple[float, st
     for k, (m, ks) in enumerate(zip(picks, keys)):
         f = out / f"f{k + 1:02d}.jpg"
         if grab(mkv, m["t"], f):
-            label = shot(m["u"], start, firsts or [], stops or {}, kills, deaths, guns) if ks is not None and start is not None else None
+            label = shot(m["u"], start, firsts or [], stops or {}, kills, deaths, guns, reps) if ks is not None and start is not None else None
             u = round(m["u"], 2) if m["u"] is not None else None
             shots.append({"file": str(f), "t": m["t"], "at": m["at"], "u": u, "keys": ks, "shot": label})
     return shots
