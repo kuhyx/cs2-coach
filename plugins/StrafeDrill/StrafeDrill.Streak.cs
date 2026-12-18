@@ -67,27 +67,39 @@ public sealed partial class StrafeDrill
     {
         if (s.Me.Ang is not { Length: 2 } a) return;
         var yaw = a[1] * MathF.PI / 180f;
-        var v = StrafeSpeed * (MathF.Sin(t * MathF.PI / 0.6f) >= 0 ? 1f : -1f);
+        var v = s.Limit * 1.3f * (MathF.Sin(t * MathF.PI / 0.6f) >= 0 ? 1f : -1f);
         _testKeys = v > 0 ? PlayerButtons.Moveleft : PlayerButtons.Moveright;
         Game.Push(me, -MathF.Sin(yaw) * v, MathF.Cos(yaw) * v);
     }
 
-    /// <summary>Self-test: a close pistol spot it is still on (a fail repeats it) is left (F7)
-    /// after the held rep, or a rep there with no streak (no moving shot), so it can't take all
-    /// the reps; once held, it is not played again (its fails' weight drew it 7 of 12 times and
-    /// left the long spot unplayed, bot e2e).</summary>
+    /// <summary>Self-test, after a rep (any spot): the close pistol spot is played until its
+    /// streak breaks (at most TestTries reps: the bot playing me fires on the move or not by its
+    /// own AI, mostly only in the first second, so 2 in a row is not every visit; bot e2e), the
+    /// held rep is its last (it drew 7 of 12 reps and left the long spot unplayed).</summary>
     void TestLeave(Spot s)
     {
-        if (!_d.Test || !s.ClosePistol) return;
-        _testBroke |= _heldS != null;
-        if (Current == s && (_heldS != null || _tally!.Streak == 0)) _tally!.Skip();
+        if (!_d.Test || _d.Session is not { } session || _tally == null) return;
+        if (s.ClosePistol) { _testBroke |= _heldS != null; _testTries++; }
+        if (s.Dist >= LongDist) _testLong = true;
+        var close = session.Spots.FindIndex(x => x.ClosePistol);
+        if (close < 0 || Current is not { } now) return;
+        if (_testBroke)
+        {
+            if (now.ClosePistol) _tally.Skip();
+            if (!_testLong && session.Spots.FindIndex(x => x.Dist >= LongDist) is var far and >= 0) _tally.Go(far);  // its first bullet's check
+        }
+        else if (_testTries < TestTries) _tally.Go(close);
     }
 
     bool _testBroke;  // self-test: the streak was broken once
+    bool _testLong;   // self-test: a long spot was played
+    int _testTries;   // self-test: reps at the close pistol spot
 
-    /// <summary>Self-test, a rep starts: not at the close pistol spot again once its streak broke.</summary>
+    /// <summary>Self-test, the first rep: the close pistol spot.</summary>
     void TestOnce()
     {
-        if (_d.Test && _testBroke && Current is { ClosePistol: true }) _tally!.Skip();
+        if (_d.Test && _tally is { Reps: 0 } && _d.Session is { } se && se.Spots.FindIndex(x => x.ClosePistol) is var c and >= 0) _tally.Go(c);
     }
+
+    const int TestTries = 6;
 }

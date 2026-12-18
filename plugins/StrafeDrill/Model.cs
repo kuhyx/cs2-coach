@@ -101,6 +101,9 @@ public sealed class Tally
         Next();
     }
 
+    /// <summary>The self-test plays this spot next.</summary>
+    public void Go(int spot) => Current = Math.Clamp(spot, 0, _spots - 1);
+
     public void Skip()
     {
         _again = false;

@@ -187,8 +187,8 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
 # ---- the headless self-test (coach.serverdrills.SelfTest, tools/peekserver/e2e.py)
 
 def test_stage(tmp: Path, n: int) -> dict:
-    """`n` near spots of TEST_MAP with a rifle into tmp/strafe/; three laps, then the session
-    completes. Two, as one spot can give no shot: at Long Doors the two bots never fire across
+    """`n` near spots of TEST_MAP with a rifle into tmp/strafe/; four laps, then the session
+    completes. Several, as one spot can give no shot: at Long Doors the two bots never fire across
     the doors (a timeout every run), and at the next spot the bot playing me may die before he
     fires (bot e2e 5/9 on 2026-12-15). A second lap gives that spot a second try. Plus the
     nearest long spot (LONG units or more, a rifle first): where its first bullet landed; and
@@ -201,7 +201,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     close = [] if any(map(_close, near)) else sorted(filter(_close, every), key=lambda s: s["dist"])[:1]
     (tmp / "strafe").mkdir(exist_ok=True)
     spot_file(TEST_MAP, tmp / "strafe").write_text(json.dumps(near + far + close))
-    return {"folder": tmp / "strafe", "laps": 3}
+    return {"folder": tmp / "strafe", "laps": 4}
 
 
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
