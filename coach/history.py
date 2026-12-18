@@ -119,16 +119,22 @@ PAID = ("partial", "dropped", "stale", "logged")  # countable: minutes credited 
 
 
 def played(path: Path | None = None) -> dict[str, dict[str, int]]:
-    """plan day -> drill -> active minutes its sessions paid the lock, short or logged (kuhy,
+    """plan day -> drill -> minutes its sessions paid the lock, short or logged (kuhy,
     2026-12-17: Rule DM 90' ahead, 44 played: "I expected it to see less minutes"; 2026-12-18:
-    44 more, logged, and it still read 44' played)."""
+    44 more, logged, and it still read 44' played). A short session pays its active minutes; a
+    logged one, its minutes in full: it was finished, active 80 % of them (practice.MIN_SHARE),
+    so 47' logged with 38 active left the day 9' short, a 9' session 1' short, then 5' (MIN_LEFT)
+    again and again (kuhy, 2026-12-18: "once I FINISH those n minutes it should take care of the
+    drill")."""
     out: dict[str, dict[str, int]] = {}
     for r in load(path):
         ev = r.get("evidence") or {}
         # a row from before "countable" (2026-12-17): verified, as coach.session_end credits it
         if r.get("why") in PAID and ev.get("countable", ev.get("verified")) and (day := r.get("for") or r.get("date")):
-            mins = out.setdefault(str(day), {})
-            mins[str(r.get("drill"))] = mins.get(str(r.get("drill")), 0) + int(ev.get("active_min") or 0)
+            mins, got = out.setdefault(str(day), {}), int(ev.get("active_min") or 0)
+            if r.get("why") == "logged":
+                got = max(got, int(r.get("minutes") or 0))
+            mins[str(r.get("drill"))] = mins.get(str(r.get("drill")), 0) + got
     return out
 
 

@@ -67,9 +67,12 @@ def test_played_sums_the_minutes_sessions_paid_per_plan_day(tmp_path: Path) -> N
             {"drill": "a", "date": "2026-12-18", "why": "dropped", "evidence": None},
             # from before "countable" (kuhy's 5' of peeks on Dec 17 read 0): verified, credited
             {"drill": "p", "date": "2026-12-17", "why": "logged", "evidence": {"verified": True, "active_min": 5}},
-            {"drill": "p", "date": "2026-12-17", "why": "dropped", "evidence": {"verified": False, "active_min": 2}}]
+            {"drill": "p", "date": "2026-12-17", "why": "dropped", "evidence": {"verified": False, "active_min": 2}},
+            # finished: its minutes in full, not the 80 % active it needed (kuhy's 47' lineups, 38 active)
+            {"drill": "n", "date": "2026-12-18", "why": "logged", "minutes": 47, "evidence": ok | {"active_min": 38}},
+            {"drill": "n", "date": "2026-12-18", "why": "dropped", "minutes": 50, "evidence": ok | {"active_min": 3}}]
     p.write_text("".join(json.dumps(r) + "\n" for r in rows))
-    assert history.played(p) == {"2026-12-20": {"dm": 47}, "2026-12-18": {"a": 51}, "2026-12-17": {"p": 5}}
+    assert history.played(p) == {"2026-12-20": {"dm": 47}, "2026-12-18": {"a": 51, "n": 50}, "2026-12-17": {"p": 5}}
 
 
 def test_records_the_plan_day(tmp_path: Path) -> None:
