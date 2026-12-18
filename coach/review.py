@@ -121,7 +121,8 @@ def drill(d: dict, h: list[dict], values: list[float]) -> tuple[list[str], list[
         if lack == "active minutes":
             plan.append(f"{d['name']}: sessions stop before {d.get('minutes')} min count. Shorten the block, or find what ends them")
         elif lack == "shots":
-            plan.append(f"{d['name']}: {d.get('min_shots')} shots is more than a session reaches. Lower min_shots or fire more per rep")
+            unit = (bad[-1].get("evidence") or {}).get("shots_of", "shots")  # spray counts sprays (idea 1797521996-3)
+            plan.append(f"{d['name']}: {d.get('min_shots')} {unit} is more than a session reaches. Lower min_shots or fire more per rep")
         elif lack:
             plan.append(f"{d['name']}: the map was never reached. A launch problem, not practice")
     if values and target is not None:

@@ -233,16 +233,20 @@ def evidence(drill: str, ev: dict, sid: str, wins: list[tuple[float, float]], me
     utility drill said complete after 2 of its 15 minutes and logged verified). Short of its
     minutes, it credits only those and the rest stays open (short(), review 1797597201). A
     live_shots drill counts only shots inside its reps (`clicks`: his mouse on the map); the
-    rest are "idle_shots" (pick 1797509004-2: 5 shots while loading).
+    rest are "idle_shots" (pick 1797509004-2: 5 shots while loading). A score with "shots_of"
+    counts its reps as the shots (spray: whole sprays, not clicks), "clicks" the mouse.
     A drill's gate() can still fail it: "ok_reps" false, "why" (timings: "no arrivals")."""
     rs = [r for r in rows(drill, sid) if r.get("event") != "ready"]  # its plugin up (coach.pluginready): no rep
+    g = DRILLS[drill].score(rs, wins)
     if DRILLS[drill].live_shots and clicks is not None:
         reps = rep_windows(drill, rs)
         live = sum(kind == "b+" and code == "1" and any(a <= t <= b for a, b in reps) for t, kind, code in clicks)
         ev["shots"], ev["idle_shots"] = live, ev["shots"] - live
         ev["ok_shots"] = live >= ev["need_shots"]
-        ev["verified"] = ev["seen_map"] and ev["ok_time"] and ev["ok_shots"]
-    g = DRILLS[drill].score(rs, wins)
+    if "shots_of" in g:  # spray: sprays, not clicks; complete: every rep it planned
+        ev |= {"clicks": ev["shots"], "shots": g["sprays"], "shots_of": g["shots_of"]}
+        ev["ok_shots"] = g["sprays"] >= ev["need_shots"] or g["complete"]
+    ev["verified"] = ev["seen_map"] and ev["ok_time"] and ev["ok_shots"]
     ev["score"], ev["log_lines"], ev["log"] = g.get(metric), len(rs), g
     ev["ask_score"] = not rs
     if (s := _ready(drill, name="session.json")).get("id") == sid and "plan" in s:

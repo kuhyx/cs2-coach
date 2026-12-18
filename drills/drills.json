@@ -153,7 +153,7 @@
     "server": true
    },
    "score": "log",
-   "min_shots": 30
+   "min_shots": 20
   },
   {
    "id": "dm",

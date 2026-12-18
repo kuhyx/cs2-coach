@@ -261,7 +261,7 @@ class LiveCard extends StatelessWidget {
           color: ev.okTime ? AppPalette.success : null,
         ),
         Text(
-          'Shots ${ev.shots}/${ev.needShots} · kills ${ev.kills}'
+          '${ev.shotsLabel} ${ev.shots}/${ev.needShots} · kills ${ev.kills}'
           '${ev.score == null ? '' : ' · score ${fmt(ev.score)}'}',
         ),
         if (live.stage == 'score')

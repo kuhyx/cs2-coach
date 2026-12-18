@@ -38,6 +38,11 @@ whole-magazine sprays, of his hits among the first 10 bullets ("tens"[0] on rows
 it), once SPRAY_MIN_COUNT are in. hits_of_10, the whole magazine's hits scaled to 10, stays as
 the control; also released sprays, perfect ones, holds held off from too close and his speed.
 
+Sprays, not clicks (idea 1797521996-3): "sprays" (whole-magazine sprays; moved, released and
+blocked ones don't count) are the session's shots against min_shots ("shots_of": "sprays"), 20
+in drills.json: at speed 0.3 a spray and its result take ~20 s, so 30 filled all 10 minutes.
+The session's "need" is that number, for the HUD's "sprays 3/20".
+
     python -m coach.spraydrill          # write data/spray/spray_<map>.json
 """
 from __future__ import annotations
@@ -54,6 +59,7 @@ from coach.peekreplay import keys_cfg
 from coach.xhairreplay import TEST_MAP, test_spots
 
 OUT = ROOT / "data" / "spray"
+DRILLS = ROOT / "drills" / "drills.json"
 CLIENT_CFG = "cs2coach_spray"
 TEST_SHOW = ("spot", "label", "result", "bullets", "hits", "hits_first10", "hits_of_10", "sight", "short", "line", "held_off", "event")  # e2e
 SPRAYS_PER_SPOT = 3
@@ -108,9 +114,14 @@ def maps(candidates: list[str], folder: Path = OUT) -> list[str]:
     return [m for m in candidates if spot_file(m, folder).exists()]
 
 
+def need(drills: Path = DRILLS) -> int:
+    """The sprays a session needs to verify (drills.json min_shots), for the HUD's "sprays 3/20"."""
+    return next((d.get("min_shots", 0) for d in json.loads(drills.read_text())["drills"] if d["id"] == "spray"), 0)
+
+
 def session(mp: str, folder: Path = OUT, laps: int = 0, per_spot: int = SPRAYS_PER_SPOT) -> dict:
     """The drill part of the plugin's session.json for map `mp`."""
-    return {"laps": laps, "per_spot": per_spot, "spots": json.loads(spot_file(mp, folder).read_text())}
+    return {"laps": laps, "per_spot": per_spot, "need": need(), "spots": json.loads(spot_file(mp, folder).read_text())}
 
 
 def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0) -> dict:
@@ -130,7 +141,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         by_gun.setdefault(r.get("weapon") or "?", []).append(f)
     enough = bool(per) and (len(per) >= SPRAY_MIN_COUNT or bool(end))
     return {
-        "sprays": len(per),
+        "sprays": len(per), "shots_of": "sprays",  # the session's shots (serverdrills.evidence)
         "hits_first10": statistics.median(per) if enough else None,
         "hits_of_10": statistics.median(mag) if enough else None,
         "per_gun": {g: statistics.median(v) for g, v in by_gun.items()}, "per_spray": per[-20:], "per_spray_mag": mag[-20:],

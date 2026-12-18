@@ -28,6 +28,13 @@ class Evidence {
   /// Shots needed.
   int get needShots => int0(raw['need_shots']);
 
+  /// What counts as a shot: 'Shots' (clicks), or the coach's `shots_of`,
+  /// 'Sprays' in the spray drill (whole sprays, not clicks).
+  String get shotsLabel => switch (raw['shots_of']) {
+    final String s when s.isNotEmpty => s[0].toUpperCase() + s.substring(1),
+    _ => 'Shots',
+  };
+
   /// Kills.
   int get kills => int0(raw['kills']);
 

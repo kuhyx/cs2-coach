@@ -22,21 +22,24 @@ public sealed class Session : DrillSession
     [JsonPropertyName("spots")] public List<Spot> Spots { get; set; } = new();
     [JsonPropertyName("laps")] public int Laps { get; set; }
     [JsonPropertyName("per_spot")] public int PerSpot { get; set; } = 3;
+    /// <summary>The sprays a session needs to verify (drills.json min_shots; idea 1797521996-3).</summary>
+    [JsonPropertyName("need")] public int Need { get; set; }
 }
 
 /// <summary>Full sprays per spot and over the session; which spot comes next.</summary>
 public sealed class Tally
 {
-    readonly int _spots, _perSpot;
+    readonly int _spots, _perSpot, _need;
     readonly List<int> _scores = new();
     int _here;
     public int Current { get; private set; }
     public int Sprays => _scores.Count;
 
-    public Tally(int spots, int perSpot)
+    public Tally(int spots, int perSpot, int need = 0)
     {
         _spots = Math.Max(1, spots);
         _perSpot = Math.Max(1, perSpot);
+        _need = need;
     }
 
     /// <summary>A whole-magazine spray's scores on its row: "hits_first10", the gate's (his hits among
@@ -82,6 +85,7 @@ public sealed class Tally
 
     public string Line(Spot s) => $"Spot {Current + 1}/{_spots}: {s.Label}  ({s.Dist:0} units, {s.Weapon[7..]})  spray {_here + 1}/{_perSpot}";
 
+    /// <summary>"sprays 3/20": his whole sprays against the session's need, how far from a verified session.</summary>
     public string Footer(double secondsLeft) =>
-        $"first 10 bullets: median {(Median is { } m ? $"{m:0}/10" : "-")} over {Sprays} sprays · {DrillKit.Clock(secondsLeft)} left";
+        $"first 10 bullets: median {(Median is { } m ? $"{m:0}/10" : "-")} · sprays {Sprays}{(_need > 0 ? $"/{_need}" : "")} · {DrillKit.Clock(secondsLeft)} left";
 }

@@ -90,6 +90,9 @@ void main() {
       [3, true, true, true, false, true],
     );
     expect([e.verified, e.score, e.askScore], [true, 12.5, true]);
+    expect(e.shotsLabel, 'Shots');
+    expect(const Evidence({'shots_of': 'sprays'}).shotsLabel, 'Sprays');
+    expect(const Evidence({'shots_of': ''}).shotsLabel, 'Shots');
     expect(Live.fromJson({'mode': 'dm'}).target, 'dm');
     expect(l.block, '');
     expect(
