@@ -62,6 +62,7 @@ from pathlib import Path
 
 from coach.analyze import MAX_SPEED
 from coach.strafeflowaxis import test_checks as axis_checks
+from coach.strafeflowlevel import LEVELS, level_of, test_checks as level_checks
 from coach.strafeflowmiss import missed, test_checks as miss_checks
 from coach.strafeflowself import PACE, TEST_SELF, self_paced, test_checks as self_checks
 from coach.strafeflowsync import faults, gate as sync_gate, test_checks as sync_checks
@@ -74,7 +75,6 @@ WEAPON = "weapon_ak47"
 TEST_STOPS = 18       # room for both level ups
 SESSION_STOPS = 40   # a session: this many judged stops, then complete
 MIN_STOPS = SESSION_STOPS  # stops before clean_pct counts (unless it ended)
-LEVELS = ("normal", "fast", "chain")
 UP_STOPS = 20        # up a level: his last this many stops at a level >= 80 % clean
 STANDARD_MS = 150    # clean_pct's stop time, whatever the level
 REACT_MS = 300       # his buttons unread: timed from the cue, with this more for his reaction
@@ -103,12 +103,6 @@ def past_rows() -> list[dict]:
         if isinstance(r, dict):
             out.append(r)
     return out
-
-
-def level_of(r: dict) -> int:
-    """A row's level (rows from before the levels: normal)."""
-    lv = r.get("level")
-    return min(max(lv, 0), len(LEVELS) - 1) if isinstance(lv, int) else 0
 
 
 def standing(rs: list[dict]) -> tuple[int, list[int]]:
@@ -219,22 +213,6 @@ def test_stage(tmp: Path, n: int) -> dict:
             "self_after": TEST_STOPS}
 
 
-def _levels_ok(rs: list[dict]) -> list[tuple[str, bool]]:
-    """Each level reached in turn, its streak started over, its best kept, chain with no rest."""
-    lv = [level_of(r) for r in rs]
-    firsts = [r for i, r in enumerate(rs) if i and lv[i] != lv[i - 1]]
-    chain = [r.get("gap_ms") for r in rs if level_of(r) == 2]
-    rested = [r["gap_ms"] for r in rs if level_of(r) < 2 and isinstance(r.get("gap_ms"), int)]
-    kept = all(r.get("level_best") == max(q.get("streak", 0) for q in rs[:i + 1] if level_of(q) == level_of(r))
-               for i, r in enumerate(rs))
-    return [("80 % clean took him up to fast, then chain", lv == sorted(lv) and set(lv) == {0, 1, 2}),
-            ("his streak started over at each level up", bool(firsts) and all(r.get("streak", 0) <= 1 for r in firsts)),
-            ("his best streak was kept per level", bool(rs) and kept),
-            ("chain cues came straight after the stop, no rest",
-             bool(chain) and all(isinstance(g, int) and g <= 100 for g in chain)),
-            ("normal and fast cues kept their rest", bool(rested) and all(g >= 600 for g in rested))]
-
-
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
     own, reps = reps, [r for r in reps if not self_paced(r)]
     rs = [r for r in reps if "result" in r and not missed(r) and not off(r)]
@@ -249,5 +227,5 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             ("nothing to shoot at any stop: rifle empty, no knife", bool(rs) and all(r.get("dry") is True for r in rs)),
             ("an attack press was counted as a shot", any(r.get("shots", 0) >= 1 for r in rs)),
             ("every cue played its sound (run and STOP)", bool(rs) and all(r.get("sounds") == 2 for r in rs)),
-            *_levels_ok(rs), *miss_checks([r for r in reps if "result" in r and not off(r)]),
+            *level_checks(rs), *miss_checks([r for r in reps if "result" in r and not off(r)]),
             *weapon_checks(reps, WEAPON), *self_checks(own, MAX_SPEED["ak47"]), *axis_checks(own), *sync_checks(own)]
