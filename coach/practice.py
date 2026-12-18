@@ -23,7 +23,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import (cs2ctl, dmdrill, gamelog, history, leadin, peekserver, recording, rejoin, serverdrills,
+from coach import (cs2ctl, dmdrill, gamelog, history, leadin, offline, peekserver, recording, rejoin, serverdrills,
                    sessionreview, today)
 from coach.cs2ctl import NETCON_PORT, gsi_auth_ok, gsi_token, install_gsi  # noqa: F401  (re-exported)
 from coach.inputrec import INPUTS
@@ -265,7 +265,8 @@ def _tick() -> str | list | None:
             a["joined_t"] = ev["joined_t"]  # his first join kept, not a rejoin's or a hot reload's
         if recording.follow(a) or first:
             _save_active(a)
-        if _relaunch_if_stuck(a, ev) or rejoin.if_stuck(a, ev, _save_active):  # a connect that did not land
+        if _relaunch_if_stuck(a, ev) or rejoin.if_stuck(a, ev, _save_active) \
+                or offline.if_stuck(a, ev, _drill, _save_active):  # a connect that did not land: again, then offline
             return None
         if _complete(a, ev):
             return a.get("then") or a["drill"]
@@ -281,7 +282,7 @@ def _tick() -> str | list | None:
 
 def _relaunch_if_stuck(a: dict, ev: dict) -> bool:
     """A hotkey switch that did not land: restart CS2 into it."""
-    if a.get("how") != "hotkey" or ev["seen_map"] or time.time() - a["started"] < SWITCH_GRACE:
+    if a.get("how") != "hotkey" or ev["seen_map"] or time.time() - max(a["started"], a.get("offline_t") or 0) < SWITCH_GRACE:
         return False
     a["how"] = "relaunched"
     _save_active(a)

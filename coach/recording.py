@@ -68,8 +68,10 @@ def collect(server_up: bool = False, now: float | None = None) -> list[Path]:
 
 def kept(rec: dict, demo: Path) -> Path | None:
     """The session's demo, or None once deleted: a session with no rep row and no shot
-    (pick 1797519256-2: its numbers are all null, noise for the review)."""
-    if rec.get("rows") or (rec.get("evidence") or {}).get("shots"):
+    (pick 1797519256-2: its numbers are all null, noise for the review), or one that moved
+    to its offline version (coach.offline: his shots are offline, the server's demo saw none)."""
+    ev = rec.get("evidence") or {}
+    if rec.get("rows") or (ev.get("shots") and not ev.get("offline_t")):  # offline: the server's, menu only
         return demo
     demo.unlink(missing_ok=True)
     return None

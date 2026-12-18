@@ -180,7 +180,8 @@ def presence(a: dict) -> dict:
     sid, ready_t = a.get("server"), a.get("ready_t")
     joined_t = a.get("joined_t") or (seen_at(a["drill"], sid) if sid and joined(a["drill"], sid) else None)
     return {"server_ready": ready_t is not None, "ready_t": ready_t, "joined": joined_t is not None, "joined_t": joined_t,
-            "rejoins": a.get("rejoins", 0)}  # CS2 restarts into the server (coach.rejoin)
+            "rejoins": a.get("rejoins", 0),  # CS2 restarts into the server (coach.rejoin)
+            "offline_t": a.get("offline_t")}  # when it moved to its offline version (coach.offline)
 
 
 def rows(drill: str, sid: str, dest: Path | None = None) -> list[dict]:

@@ -102,9 +102,9 @@ class PeeksRejoinTest(unittest.TestCase):
         P.tick()
         self.back(rejoin.RESTART_S)
         P.tick()
-        self.back(rejoin.RESTART_S)
+        self.back(rejoin.RESTART_S - 1)
         P.tick()
-        self.assertEqual(self.restarts, [{"server": "peeks"}] * 2)
+        self.assertEqual(self.restarts, [{"server": "peeks"}] * 2)  # no third (then: coach.offline)
         self.assertEqual(P._load_active()["how"], "steam")
         P.abort()
         row = history.load()[-1]
