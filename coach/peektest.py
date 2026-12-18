@@ -3,7 +3,7 @@
 A bot plays me (PeekReplay session "test": true) on TEST_MAP, sturdy (STURDY: PeekReplay.Hp.cs). The
 session is short: lap 1 needs one head-first win a spot, the later laps TEST_LAP_WINS in a row. The
 plugin ends it on "timeup" once every case it stages was played (PeekReplay.Test.cs TestCovered: the away
-rep, a body-first win, the pushed win, a spray, a pistol spam, a gun swap, a no_followup, a block repeat of a missed spot, a later lap's win, miss and
+rep, a body-first win, the pushed win, a spray, a pistol spam, a gun swap, a no_followup, an exposed win, a block repeat of a missed spot, a later lap's win, miss and
 one more rep at a spot), its clock (PLUGIN_MINUTES,
 in game time) only a cap, so a bot slow to win still gets there. The game runs TIMESCALE times faster
 (host_timescale; kuhy 2026-12-18: "the entire thing should not take longer than 1 minute"), so those
@@ -16,7 +16,7 @@ import json
 import math
 from pathlib import Path
 
-from coach import peekduel, peekfollow, peekgun, peekjitter, peekreplay, safety
+from coach import peekduel, peekexpose, peekfollow, peekgun, peekjitter, peekleash, peekreplay, safety
 from coach.peekreplay import AWAY, RIFLES, STOPS, WON_MOVING
 
 TEST_MAP = "de_dust2"
@@ -144,17 +144,6 @@ def sprays(reps: list[dict]) -> list[tuple[str, bool]]:
     ]
 
 
-LEASH_SLACK = 16.0             # past the leash before a pull: one tick's step of a running bot is ~4 u
-
-
-def leash(reps: list[dict]) -> list[tuple[str, bool]]:
-    """The killer stays at the duel once it starts (PeekReplay.Leash.cs; kuhy: "the bot keeps on escaping me")."""
-    fought = [r for r in reps if r.get("engage")]
-    return [("the killer stayed at the duel: every engaged rep logged how far he got, never past the leash",
-             bool(fought) and all(isinstance(r.get("bot_off"), (int, float)) and isinstance(r.get("leash_u"), (int, float))
-                                  and r["bot_off"] <= r["leash_u"] + LEASH_SLACK for r in fought))]
-
-
 LOSSES = ("lost", "spray_miss", *peekfollow.LOSSES)  # any other rep (a win, a timeout) ends a spot's losses in a row
 HINTED = (f"after a timeout_unseen or {HINT_AFTER} losses (lost, spray_miss, pistol_spam, no_followup) in a row on a spot, its next {HINT_REPS} reps were hinted, "
           "and only those; none counted")
@@ -202,7 +191,8 @@ def blocks(reps: list[dict]) -> list[tuple[str, bool]]:
     return [(BLOCKED, seen and ok)]
 
 
-MANY_REPS = ("a body-first win was not counted: its spot came up again", MOVED, SPRAYED, HINTED, BLOCKED, peekjitter.VARIED, *peekfollow.MANY, peekgun.SWAPPED)  # checks lap 1 alone may miss
+MANY_REPS = ("a body-first win was not counted: its spot came up again", MOVED, SPRAYED, HINTED, BLOCKED, peekjitter.VARIED, *peekfollow.MANY, peekgun.SWAPPED,
+             peekexpose.STAGED)  # checks lap 1 alone may miss
 
 
 def checks(reps: list[dict], more_maps: bool = False) -> list[tuple[str, bool]]:
@@ -224,13 +214,14 @@ def checks(reps: list[dict], more_maps: bool = False) -> list[tuple[str, bool]]:
         *stops(reps),
         *times(reps),
         *sprays(reps),
-        *leash(reps),
+        *peekleash.checks(reps),  # PeekReplay.Leash.cs
         *hints(reps),
         *blocks(reps),
         *peekduel.checks(reps),
         *peekjitter.checks(reps),  # varied timing once a spot is won (PeekReplay.Jitter.cs)
         *peekfollow.checks(reps),  # pistols: one tap at range, a head hit followed up (Pistol.cs, Follow.cs)
         *peekgun.checks(reps),  # the rep's gun kept up (PeekReplay.Gun.cs)
+        *peekexpose.checks(reps),  # an AWPer's view (PeekReplay.Expose.cs)
         *safety.checks(reps),  # no shooting between reps (PeekReplay.Safety.cs)
         ("the bot engaged on his own (replay -> fight)", any(r.get("engage") for r in reps)),
         ("a rep was won by a kill", any(r.get("won") for r in reps)),

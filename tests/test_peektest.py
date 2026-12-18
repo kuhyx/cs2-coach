@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from coach import peekpistol, peekreplay, peektest, serverdrills
+from coach import peekexpose, peekleash, peekpistol, peekreplay, peektest, serverdrills
 
 S = dict(zip(("hp", "armor"), peektest.STURDY))
 
@@ -17,14 +17,15 @@ def spot(weapon: str, health: int | None, label: str = "") -> dict:
 
 
 def rep(spot_no: int, result: str, lap: int = 1, head: bool | None = None, **kw) -> dict:
-    won = result in ("won", peekreplay.WON_MOVING)
+    won = result in ("won", peekreplay.WON_MOVING, peekexpose.WON_EXPOSED)
     shot = {} if result in peekreplay.AWAY else {"shots": 2, "speed": 20.0, "limit": 73.1, "moving": False, "stop": "counter", "dist": 600.0, "tap_gap_ms": 450}
     gt = {"rep_gt": 10.0, "shot_gt": 11.5, "sight_gt": 11.0, "sight_at": [1.0, 2.0, 3.0], "sight": "trace",
           "leash_u": 48.0, "bot_off": 30.5, "dmg_dealt": 127 if won else 0, "bot_hp_end": 0 if won else 100,
           "saw_t": 0.9, "first_shot_t": 1.5 if shot else None, "bot_first_shot_t": 1.3,
           "varied": False, "jitter_s": 0.0, "hold_s": 0.0, "react_s": 0.3}  # the replay's own timing (coach.peekjitter)
     idle = {"idle": 0, "idle_fired": 0, "idle_armed": False}  # a held pause before it (coach.safety)
-    gun = {"swapped": False, "rearms": 0, "off_gun": None, "rearm_s": None, "bot_hp_after": None, "followup_s": None}  # peekgun, peekfollow
+    gun = {"swapped": False, "rearms": 0, "off_gun": None, "rearm_s": None, "bot_hp_after": None, "followup_s": None,
+           "exposed_s": None}  # peekgun, peekfollow, peekexpose (no AWPer)
     return {"spot": spot_no, "lap": lap, "result": result, "won": won, **S, **shot, **gt, **idle, **gun,
             **({"head_first": head, "counted": head is True} if won else {"counted": False}), **kw}
 
@@ -38,8 +39,9 @@ MOVED = rep(1, peekreplay.WON_MOVING, 2, True, counted=False, speed=180.5, movin
 HINTED = [rep(1, "won", 2, True, counted=False, hint=True)] * 2  # after 2 losses in a row (PeekReplay.Hint.cs)
 SPAM = rep(1, peekpistol.SPAM, 2, my_hits=0, tap_gap_ms=104, test_pistol=True, **V)  # the staged pistol rep (a loss)
 FOLLOW = {"head_first": True, "bot_hp_after": 3, "test_follow": True}  # the staged no_followup (coach.peekfollow)
+EXPOSED = rep(1, peekexpose.WON_EXPOSED, 2, True, counted=False, exposed_s=0.4, test_expose=True)  # the staged AWP rep
 SWAP = {"swapped": True, "rearms": 1, "off_gun": "weapon_knife", "rearm_s": 0.11, "test_swap": True}  # the staged swap
-LAP2 = [MOVED, rep(1, "won", 2, True, **V), rep(1, "no_followup", 2, **V, **SWAP, **FOLLOW), SPAM, *HINTED, rep(1, "won", 2, True),
+LAP2 = [MOVED, rep(1, "won", 2, True, **V), rep(1, "no_followup", 2, **V, **SWAP, **FOLLOW), SPAM, *HINTED, EXPOSED, rep(1, "won", 2, True),
         rep(1, "won", 2, True, **V)]  # 2 losses in a row: the replay's timing until the next counted win
 
 
@@ -98,7 +100,7 @@ class ChecksTest(unittest.TestCase):
         self.assertIn("only head-first or one-shot wins counted, the first shot not moving, no hint", failed([LAP1[0], {**LAP1[1], "counted": True}, *LAP1[2:]]))
         self.assertIn("away: the first rep timed out as timeout_afk (no try), the same spot waited for a key, then counted",
                       failed([LAP1[0], {**LAP1[1], "spot": 2}]))
-        self.assertEqual(len(peektest.checks([{"won": False}])), 37)
+        self.assertEqual(len(peektest.checks([{"won": False}])), 40)
         self.assertFalse(any(ok for n, ok in peektest.checks([{"won": False}]) if "lap" not in n and "no spot" not in n))
 
     def test_a_body_shot_that_killed_counts_but_only_then(self) -> None:
@@ -124,7 +126,7 @@ class ChecksTest(unittest.TestCase):
         self.assertEqual(failed([*LAP1[:1], {**LAP1[1], "bot_off": 300.0}, *LAP1[2:], *LAP2]), [name])  # he got away
         self.assertEqual(failed([*LAP1[:1], {**LAP1[1], "bot_off": None}, *LAP1[2:], *LAP2]), [name])  # an old plugin
         self.assertEqual(failed([*LAP1[:1], {**LAP1[1], "bot_off": 62.0}, *LAP1[2:], *LAP2]), [])  # a tick's step past
-        self.assertIn(name, [n for n, ok in peektest.leash([{**r, "engage": None} for r in LAP1]) if not ok])  # no fight
+        self.assertIn(name, [n for n, ok in peekleash.checks([{**r, "engage": None} for r in LAP1]) if not ok])  # no fight
 
     def test_the_rep_start_hp_is_read(self) -> None:
         hp = "rep start HP: the away rep at 1 HP, no armor (Game.Fragile, as the real drill), the rest sturdy"
@@ -179,7 +181,7 @@ class ChecksTest(unittest.TestCase):
     def test_an_away_rep_in_a_run_neither_counts_nor_breaks_it(self) -> None:
         away = rep(1, "timeout_afk", 2, hp=1, armor=0)
         self.assertEqual(failed([*LAP1, MOVED, rep(1, "won", 2, True, **V), rep(1, "no_followup", 2, **V, **SWAP, **FOLLOW), away, SPAM,
-                                 *HINTED, away, rep(1, "won", 2, True), rep(1, "won", 2, True, **V)]), [])  # nor breaks 2 losses in a row
+                                 *HINTED, away, EXPOSED, rep(1, "won", 2, True), rep(1, "won", 2, True, **V)]), [])  # nor breaks 2 losses in a row
 
 
 class SprayTest(unittest.TestCase):
