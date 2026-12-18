@@ -14,8 +14,8 @@ csgo/tradedrill/results.jsonl:
     {"t", "session", "map", "spot", "label", "traded", "result": "traded|lost|missed_unseen (never saw
      him)|missed_noshot (saw him, no shot)|missed_late (shot, no kill in time)|knifed (killed him
      in a knifed rep: no trade)|traded_moving (killed him, his first shot on the move: no trade,
-     coach.tradestop)" ("missed" before),
-     "secs" (cue to the end), "cue_s", "my_hits", "killer_placed", "dmg_dealt", "killer_hp_end",
+     coach.tradestop)|void (the killer died by another hand: not counted, coach.tradevoid)" ("missed" before),
+     "secs" (cue to the end), "cue_s", "my_hits", "killer_placed", "dmg_dealt", "killer_hp_end" (null: dead),
      "saw_s" (cue to the killer first spotted by him), "first_shot_s" (cue to his first shot),
      "mate_feed" (the mate's death in the killfeed: the killer's gun, "ak47", or "suicide"), "match",
      "weapon", "killer_weapon", "run" (its spot's try in a row: a miss brings the spot again at once, up to
@@ -24,7 +24,7 @@ csgo/tradedrill/results.jsonl:
      "knifed" (the knife out over 0.3 s in the rep, coach.tradeknife), "speed", "limit", "moving", "stop",
      "stop_ms" (his first shot after the cue, coach.tradestop), "killer_armor", "killer_helmet" (the
      killer's as he fought: a 63 dmg USP hit that left him alive was a head hit his helmet took), "band",
-     "open" (coach.tradeband), "lap" (coach.tradelap)}
+     "open" (coach.tradeband), "lap" (coach.tradelap), "killer_died_by" (a void rep's {"by", "weapon", "s"}, else null)}
     {"t", "session", "map", "event": "ready", "build"}  (on each load: coach.pluginbuild)
     {"t", "session", "map", "event": "late_kill", "lap", "spot", "late_s"}  (he killed him within 2 s of a miss)
     {"t", "session", "map", "event": "timeup" ("complete" before laps, coach.tradelap), "lap", "cleared", "spots"}
@@ -32,7 +32,8 @@ csgo/tradedrill/results.jsonl:
 score() gives traded_pct (the drill metric, full-speed reps only; held under the gate while a spot with 4+ of
 them is under 34 %, coach.tradefloor), the median seconds to a full-speed
 trade and to seeing the killer (saw_s), the slow stage's trades apart, the late kills, the knifed reps and
-counter_pct and moving_pct of his first shots (coach.tradestop), traded_pct for each lap (coach.tradelap).
+counter_pct and moving_pct of his first shots (coach.tradestop), traded_pct for each lap (coach.tradelap);
+void reps count nowhere but "void".
 
     python -m coach.tradedrill          # write data/trades/trades_<map>.json
 """
@@ -43,7 +44,7 @@ import math
 from collections import Counter
 from pathlib import Path
 
-from coach import pluginbuild, setups, tradeband, tradefloor, tradehint, tradeknife, tradelap, tradeready, tradestage, tradestop
+from coach import pluginbuild, setups, tradeband, tradefloor, tradehint, tradeknife, tradelap, tradeready, tradestage, tradestop, tradevoid
 from coach.paths import ROOT
 from coach.peekreplay import FALLBACK_GUN, classname, keys_cfg, limit, pretty
 from coach.trades import TRADE_S
@@ -128,6 +129,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     def inside(r: dict) -> bool:
         return wins is None or any(a - slack <= r.get("t", 0) <= b + slack for a, b in wins)
     reps = [r for r in rs if "result" in r and inside(r)]
+    void, reps = tradevoid.voided(reps), tradevoid.counted(reps)
     ends = [r for r in rs if r.get("event") in ("complete", "timeup")]
     end = ends[-1] if ends else {}
     top = tradestage.full(reps)
@@ -143,7 +145,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "results": dict(Counter(r["result"] for r in reps)),
         "secs": median([r["secs"] for r in traded if isinstance(r.get("secs"), (int, float))]),
         "saw_s": median([r["saw_s"] for r in reps if isinstance(r.get("saw_s"), (int, float))]),
-        "late_kills": len(late), "knifed": tradeknife.knifed(reps), "laps": tradelap.score(reps),
+        "late_kills": len(late), "knifed": tradeknife.knifed(reps), "laps": tradelap.score(reps), "void": void,
         "no_ladder": tradestage.no_ladder(reps),
         "cleared": end.get("cleared"), "spots": end.get("spots"),
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
@@ -171,7 +173,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     return {"folder": tmp / "trades", "wins_needed": 1}
 
 
-TEST_FIELDS = ("spot", "lap", "label", "result", "run", "stage", "hint", "saw_s", "secs", "cue_s", "my_hits", "killer_placed", "knifed", "ready_s", "stop", "speed", "killer_armor", "band", "event", "late_s")
+TEST_FIELDS = ("spot", "lap", "label", "result", "run", "stage", "hint", "saw_s", "secs", "cue_s", "my_hits", "killer_placed", "knifed", "ready_s", "stop", "speed", "killer_armor", "band", "killer_died_by", "event", "late_s")
 BLOCK = 3                      # tries of a spot in a row (Model.cs Progress.Block)
 REPEATED = "a missed spot came again at once, its run one more, up to 3 tries"
 LATE = "a kill just after a miss was logged late_kill, 0 < late_s <= 2"
@@ -194,15 +196,16 @@ def blocks(rs: list[dict]) -> bool:
 
 
 def test_checks(rows: list[dict]) -> list[tuple[str, bool]]:
-    """Every row of the self-test (serverdrills SelfTest rows=True): its reps and its late_kill rows."""
-    rs = [r for r in rows if "result" in r]
+    """Every row of the self-test (serverdrills SelfTest rows=True): its reps (the counted ones; its void one apart,
+    coach.tradevoid) and its late_kill rows."""
+    rs = tradevoid.counted([r for r in rows if "result" in r])
     judged = ("traded", "lost", "missed_unseen", "missed_noshot", "missed_late", "knifed", tradestop.TRADED_MOVING)
     return [("every rep was judged", bool(rs) and all(r["result"] in judged for r in rs)),
             ("a rep was traded (the killer died to me)", any(r["result"] == "traded" for r in rs)),
             ("a trade logged when I first saw and shot the killer, and my damage",
              any(r["result"] == "traded" and isinstance(r.get("saw_s"), (int, float))
                  and isinstance(r.get("first_shot_s"), (int, float)) and r.get("dmg_dealt", 0) > 0
-                 and r.get("killer_hp_end") == 0 for r in rs)),
+                 and r.get("killer_hp_end") is None for r in rs)),
             ("the killer stood where he was on the cue", bool(rs) and all(r.get("killer_placed") for r in rs)),
             ("the mate died to the killer's gun, no suicide in the killfeed",
              bool(rs) and all(r.get("mate_feed") == str(r.get("killer_weapon")).removeprefix("weapon_") for r in rs)),
@@ -212,7 +215,8 @@ def test_checks(rows: list[dict]) -> list[tuple[str, bool]]:
             (ARMOR, bool(rs) and all(r.get("killer_armor") == 0 and r.get("killer_helmet") is False for r in rs)),
             (tradeband.CHECK, tradeband.bands_ok(rs)), (tradeready.CHECK, tradeready.ready_ok(rs)),
             (LATE, any(r.get("event") == "late_kill" and 0 < r.get("late_s", 0) <= 2 for r in rows)), *tradestop.checks(rs),
-            *tradelap.checks(rows), (BUILD, pluginbuild.current("TradeDrill", rows))]
+            *tradelap.checks(tradevoid.counted(rows)), (BUILD, pluginbuild.current("TradeDrill", rows)),
+            (tradevoid.CHECK, tradevoid.void_ok(rows))]
 
 
 def main() -> None:

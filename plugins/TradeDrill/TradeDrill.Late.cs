@@ -2,7 +2,7 @@
 // came 0.45-1.38 s after the rep ended "missed" and were lost, the rows could not tell "never
 // found him" from "found him late"). Each rep row gets saw_s (the first tick the killer is
 // spotted by him, Game.Spotted), first_shot_s (his first shot), both seconds after the cue,
-// dmg_dealt and killer_hp_end; a miss says why: missed_unseen (never saw him), missed_noshot
+// dmg_dealt and killer_hp_end (null when his pawn is dead); a miss says why: missed_unseen (never saw him), missed_noshot
 // (saw him, no shot) or missed_late (shot, no kill in time). A kill of the killer within LateS
 // of a miss is logged {event: "late_kill", spot, late_s} and flashed "LATE by 0.4 s: not a trade".
 using CounterStrikeSharp.API;
@@ -28,6 +28,7 @@ public sealed partial class TradeDrill
         _sawS = _shotS = null;
         _dmgDealt = 0;
         ResetArmor();  // TradeDrill.Armor.cs
+        ResetVoid();  // TradeDrill.Void.cs
     }
 
     float SinceCue() => _cueT is { } t ? MathF.Round(Server.CurrentTime - t, 2) : 0f;
@@ -63,7 +64,7 @@ public sealed partial class TradeDrill
         return new Dictionary<string, object?>
         {
             ["saw_s"] = _sawS, ["first_shot_s"] = _shotS, ["dmg_dealt"] = _dmgDealt,
-            ["killer_hp_end"] = k?.PawnIsAlive == true ? k.PlayerPawn.Value?.Health : 0,
+            ["killer_hp_end"] = k != null && Alive(k) ? k.PlayerPawn.Value?.Health : null,  // a dead pawn's is no reading (Void.cs)
         }.Concat(ArmorFields()).ToDictionary(kv => kv.Key, kv => kv.Value);
     }
 

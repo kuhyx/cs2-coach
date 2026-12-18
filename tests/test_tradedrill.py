@@ -22,7 +22,7 @@ def chance(outcome: str, place: str = "LongDoors", killer_dist: int = 500, gun: 
 def rep(result: str, secs: float | None = 1.2, t: float = 100.0) -> dict:
     return {"t": t, "result": result, "traded": result == "traded", "secs": secs, "cue_s": 1.5, "killer_placed": True,
             "mate_feed": "tec9", "killer_weapon": "weapon_tec9", "saw_s": 0.5, "first_shot_s": 0.7, "dmg_dealt": 1,
-            "killer_hp_end": 0 if result == "traded" else 1, "speed": 3.0, "limit": 73.1, "moving": False, "stop": "still",
+            "killer_hp_end": None if result == "traded" else 1, "speed": 3.0, "limit": 73.1, "moving": False, "stop": "still",
             "killer_armor": 0, "killer_helmet": False}
 
 
@@ -103,10 +103,11 @@ class SelfTestTest(unittest.TestCase):
         late = {"event": "late_kill", "spot": 2, "late_s": 0.5}
         reps = [rep("traded") | {"spot": 1, "run": 1, "hint": False}, rep("traded_moving") | {"spot": 2, "run": 1, "hint": False, "speed": 150.0, "moving": True, "stop": "moving"},
                 rep("missed_noshot") | {"spot": 2, "run": 2, "hint": False, "saw_s": 1.5},
+                rep("void") | {"spot": 2, "run": 3, "hint": True, "killer_hp_end": None, "killer_died_by": {"by": "self"}},
                 rep("traded") | {"spot": 2, "run": 3, "hint": True}, late,
                 rep("traded") | {"spot": 1, "run": 1, "hint": False, "stage": 1},
                 rep("traded") | {"spot": 2, "run": 1, "hint": False, "stage": 1}]
-        for r in reps[:4]:
+        for r in reps[:5]:
             r["stage"] = 0
         for r in reps:
             r |= {"band": r["spot"] - 1, "open": 0 if r is reps[0] else 1}

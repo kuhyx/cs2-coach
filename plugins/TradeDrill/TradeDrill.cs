@@ -12,7 +12,7 @@
 // full speed (his react_s), 3 non-trades in a row there slow again; only full-speed trades clear (Model.cs Progress); near to far, Model.Band.cs. A miss serves its spot again at once, up to
 // 3 tries in a row ("again 2/3", Model.cs Progress.Next); a trade or the 3rd try moves on to the next spot. A spot is
 // cleared after N trades; all cleared brings a lap of the weak spots (Model.Lap.cs), only the time up ends it. The knife out is no trade (TradeDrill.Knife.cs),
-// nor a kill opened by a shot on the move (traded_moving, TradeDrill.Stop.cs).
+// nor a kill opened by a shot on the move (traded_moving, TradeDrill.Stop.cs); his killer dead by another hand: void (Void.cs).
 // The first rep since he joined waits for his input (TradeDrill.Ready.cs).
 //
 // Every rep is one JSON line in csgo/tradedrill/results.jsonl; coach.tradedrill scores it.
@@ -205,6 +205,7 @@ public sealed partial class TradeDrill : BasePlugin
         _d.Flash("TRADE!", 1.5f);
         _d.Trace($"cue: killer placed {_placed}");
         var staged = TestMiss();  // TradeDrill.Test.cs: the bots stay stopped, a sure miss
+        TestVoid(killer);  // TradeDrill.Void.cs
         AddTimer(_progress!.ReactS(s.ReactS), () => { if (_phase != Phase.Live || staged) return; _fight = true; Server.ExecuteCommand("bot_stop 0"); }, TimerFlags.STOP_ON_MAPCHANGE);
     }
 
@@ -222,6 +223,7 @@ public sealed partial class TradeDrill : BasePlugin
     {
         if (IsMate(e.Userid)) _mateFeed = IsKiller(e.Attacker) ? e.Weapon : "suicide";  // as the killfeed shows it
         if (LateKill(e)) return HookResult.Continue;  // after a miss: logged, not a trade
+        if (KillerDied(e)) return HookResult.Continue;  // TradeDrill.Void.cs
         if (_phase is not (Phase.Wait or Phase.Live) || e.Userid == null || IsMate(e.Userid)) return HookResult.Continue;
         if (_phase == Phase.Live && _d.IsMe(e.Userid)) EndRep("lost");
         else if (_phase == Phase.Live && IsKiller(e.Userid) && _d.IsMe(e.Attacker)) EndRep("traded");
@@ -232,13 +234,14 @@ public sealed partial class TradeDrill : BasePlugin
     void EndRep(string result)
     {
         if (_progress == null || Current is not { } s) return;
+        result = Voided(result);
         if (_knifed && result == "traded") result = "knifed";  // the knife out: no trade
         result = Moved(result);  // a shot on the move: no trade
         var traded = result == "traded";
         _d.Trace($"rep end: {result}");
         HideHint();
         var (stage, open) = (_progress.StageNow, _progress.Open);
-        _progress.Record(traded, result, _sawS);
+        if (result != Void) _progress.Record(traded, result, _sawS);
         _d.Row(LateFields(result).Concat(new Dictionary<string, object?>
         {
             ["spot"] = _progress.Current + 1, ["lap"] = _progress.Lap, ["label"] = s.Label, ["result"] = result, ["traded"] = traded, ["run"] = _progress.Run, ["stage"] = stage, ["band"] = s.Band, ["open"] = open, ["knifed"] = _knifed,
@@ -246,8 +249,8 @@ public sealed partial class TradeDrill : BasePlugin
             ["cue_s"] = Math.Round(_cueAt - _repStart, 2), ["ready_s"] = _readyS, ["my_hits"] = _myHits, ["killer_placed"] = _placed,
             ["mate_feed"] = _mateFeed, ["hint"] = _hint, ["killer_place"] = _progress.Places[_progress.Current],
             ["match"] = s.Outcome, ["weapon"] = s.Me.Weapon, ["killer_weapon"] = s.Killer.Weapon,
-        }).Concat(StopRow(s)).ToDictionary(kv => kv.Key, kv => kv.Value));
-        _d.Flash(result switch
+        }).Concat(StopRow(s)).Concat(VoidRow()).ToDictionary(kv => kv.Key, kv => kv.Value));
+        _d.Flash(result == Void ? VoidText() : result switch
         {
             "traded" => "TRADED", "lost" => "LOST", "missed_unseen" => "Too slow: never saw him",
             "missed_noshot" => "Too slow: saw him, no shot",
@@ -261,8 +264,11 @@ public sealed partial class TradeDrill : BasePlugin
             Finish("timeup");
             return;
         }
-        if (!_progress.Next()) _d.Flash(_progress.NewLap(), 4f);  // never "complete": the block's time is his
-        else if (cleared) _d.Flash($"Spot cleared: {s.Label}", 2.5f);
+        if (result != Void)  // void: the same spot and try again
+        {
+            if (!_progress.Next()) _d.Flash(_progress.NewLap(), 4f);  // never "complete": the block's time is his
+            else if (cleared) _d.Flash($"Spot cleared: {s.Label}", 2.5f);
+        }
         _phase = Phase.Pause;
         Later(PauseS);
     }
