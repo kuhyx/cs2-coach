@@ -49,7 +49,7 @@ import math
 from collections import Counter
 from pathlib import Path
 
-from coach import (pluginbuild, setups, tradeband, tradefloor, tradefollow, tradehint, tradeknife, tradelap, tradeready,
+from coach import (pluginbuild, setups, tradeband, tradefloor, tradefollow, tradehint, tradeknife, tradelap, tradepark, tradeready,
                    tradestage, tradestop, tradeswing, tradevoid)
 from coach.paths import ROOT
 from coach.peekreplay import FALLBACK_GUN, classname, keys_cfg, limit, pretty
@@ -118,13 +118,14 @@ def maps(candidates: list[str], folder: Path = OUT) -> list[str]:
     return [m for m in candidates if spot_file(m, folder).exists()]
 
 
-def session(mp: str, wins_needed: int = WINS_NEEDED, folder: Path = OUT, start_spot: int = 0) -> dict:
+def session(mp: str, wins_needed: int = WINS_NEEDED, folder: Path = OUT, start_spot: int = 0,
+            park_reps: int = tradepark.PARK_REPS) -> dict:
     """The drill's part of the plugin's session.json (coach.serverdrills.write_session); each spot with his gun's
     limit, near to far in bands (coach.tradeband). `start_spot`: 1-based, a crash resumed (coach.history.resume):
     the plugin starts there with its band open, as peeks do (ae29201); the banded order is the same each time."""
     ss = [s | {"limit": limit(s["me"]["weapon"])} for s in tradeband.banded(json.loads(spot_file(mp, folder).read_text()))]
     out = {"wins_needed": wins_needed, "trade_s": TRADE_S, "spots": ss, "bands": list(tradeband.LABELS),
-           "lap_wins": tradelap.LAP_WINS, "lap_pct": tradelap.WEAK_PCT}
+           "lap_wins": tradelap.LAP_WINS, "lap_pct": tradelap.WEAK_PCT, "park_reps": park_reps}
     return out | ({"start_spot": start_spot} if start_spot else {})
 
 
@@ -179,29 +180,13 @@ def test_stage(tmp: Path, n: int) -> dict:
     ss[:1] = [s | {"probes": tradeswing.probes(real)} for s in ss[:1]]
     (tmp / "trades").mkdir(exist_ok=True)
     spot_file(TEST_MAP, tmp / "trades").write_text(json.dumps(ss))
-    return {"folder": tmp / "trades", "wins_needed": 1}
+    return {"folder": tmp / "trades", "wins_needed": 1, "park_reps": tradepark.TEST_PARK}
 
 
-TEST_FIELDS = ("spot", "lap", "label", "result", "run", "stage", "hint", "saw_s", "secs", "cue_s", "my_hits", "killer_placed", "knifed", "ready_s", "stop", "speed", "killer_armor", "band", "killer_died_by", "followup_s", "los_from_start", "swing_u", "event", "late_s")
-BLOCK = 3                      # tries of a spot in a row (Model.cs Progress.Block)
-REPEATED = "a missed spot came again at once, its run one more, up to 3 tries"
+TEST_FIELDS = ("spot", "lap", "parked", "label", "result", "run", "stage", "hint", "saw_s", "secs", "cue_s", "my_hits", "killer_placed", "knifed", "ready_s", "stop", "speed", "killer_armor", "band", "killer_died_by", "followup_s", "los_from_start", "swing_u", "event", "late_s")
 LATE = "a kill just after a miss was logged late_kill, 0 < late_s <= 2"
 BUILD = "its ready row named the build of these sources (coach.pluginbuild)"
 ARMOR = "every rep logged the killer's armor and helmet as the spot gave them (the self-test's: none, in_view)"
-
-
-def blocks(rs: list[dict]) -> bool:
-    """Progress.Next's rule replayed on the reps: after a miss short of BLOCK tries in a row the next rep is the
-    same spot, its run one more; else its run is 1. One repeat must be seen (TradeDrill.Test.cs stages a miss)."""
-    prev: dict | None = None
-    run, ok, seen = 0, True, False
-    for r in rs:
-        again = prev is not None and not prev.get("traded") and run < BLOCK
-        run = run + 1 if again else 1
-        ok &= (not again or r.get("spot") == prev["spot"]) and r.get("run") == run  # type: ignore[index]
-        seen |= again
-        prev = r
-    return seen and ok
 
 
 def test_checks(rows: list[dict]) -> list[tuple[str, bool]]:
@@ -219,13 +204,14 @@ def test_checks(rows: list[dict]) -> list[tuple[str, bool]]:
             ("the mate died to the killer's gun, no suicide in the killfeed",
              bool(rs) and all(r.get("mate_feed") == str(r.get("killer_weapon")).removeprefix("weapon_") for r in rs)),
             ("the cue came 1-2.5 s into the rep", bool(rs) and all(0.9 <= r.get("cue_s", 0) <= 2.6 for r in rs)),
-            (REPEATED, blocks(rs)), (tradehint.CHECK, tradehint.hint_ok(rs)),
+            (tradepark.REPEATED, tradepark.blocks(rs, tradepark.TEST_PARK)), (tradehint.CHECK, tradehint.hint_ok(rs)),
             (tradestage.CHECK, tradestage.ladder_ok(rs)), (tradeknife.CHECK, tradeknife.knife_ok(rs)),
             (ARMOR, bool(rs) and all(r.get("killer_armor") == 0 and r.get("killer_helmet") is False for r in rs)),
             (tradeband.CHECK, tradeband.bands_ok(rs)), (tradeready.CHECK, tradeready.ready_ok(rs)),
             (LATE, any(r.get("event") == "late_kill" and 0 < r.get("late_s", 0) <= 2 for r in rows)), *tradestop.checks(rs),
-            *tradelap.checks(tradevoid.counted(rows)), (BUILD, pluginbuild.current("TradeDrill", rows)),
-            (tradevoid.CHECK, tradevoid.void_ok(rows)), *tradefollow.checks(rs), *tradeswing.checks(rows)]
+            *tradelap.checks(tradevoid.counted(rows)), *tradepark.checks(tradevoid.counted(rows)),
+            (BUILD, pluginbuild.current("TradeDrill", rows)), (tradevoid.CHECK, tradevoid.void_ok(rows)), *tradefollow.checks(rs),
+            *tradeswing.checks(rows)]
 
 
 def main() -> None:

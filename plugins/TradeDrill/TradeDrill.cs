@@ -11,9 +11,9 @@
 // killer will be (Hint.cs). Each spot starts slow, the killer holding 1 s after the cue; a trade brings
 // full speed (his react_s), 3 non-trades in a row there slow again; only full-speed trades clear (Model.cs Progress); near to far, Model.Band.cs. A miss serves its spot again at once, up to
 // 3 tries in a row ("again 2/3", Model.cs Progress.Next); a trade or the 3rd try moves on to the next spot. A spot is
-// cleared after N trades; all cleared brings a lap of the weak spots (Model.Lap.cs), only the time up ends it. The knife out is no trade (Knife.cs),
+// cleared after N trades; then laps of weak and parked spots (Model.Lap.cs, .Park.cs) till time's up. The knife out is no trade (Knife.cs),
 // nor a kill opened by a shot on the move (traded_moving, Stop.cs); his killer dead by another hand: void (Void.cs).
-// The first rep since he joined waits for his input (Ready.cs).
+// His first rep since he joined waits for his input (Ready.cs).
 //
 // Every rep is one JSON line in csgo/tradedrill/results.jsonl; coach.tradedrill scores it.
 // F6 (css_trade_again) restarts the current rep, F7 (css_trade_next) skips the spot.
@@ -61,7 +61,7 @@ public sealed partial class TradeDrill : BasePlugin
             {
                 _progress = _d.Session == null ? null : new Progress(_d.Session.Spots.Count, _d.Session.WinsNeeded,
                     _d.Session.Spots.Select(x => x.Band).ToArray(), _d.Session.Bands.ToArray(), _d.Session.StartSpot - 1,
-                    _d.Session.LapWins, _d.Session.LapPct);
+                    _d.Session.LapWins, _d.Session.LapPct, _d.Session.ParkReps);
                 if (_progress != null && _d.Kept<Progress.Saved>() is { } k) _progress.Load(k);
                 _phase = Phase.Idle;
                 ReadyRow();  // the build that runs (Build.cs)
@@ -250,13 +250,13 @@ public sealed partial class TradeDrill : BasePlugin
             ["cue_s"] = Math.Round(_cueAt - _repStart, 2), ["ready_s"] = _readyS, ["my_hits"] = _myHits, ["killer_placed"] = _placed,
             ["mate_feed"] = _mateFeed, ["hint"] = _hint, ["killer_place"] = _progress.Places[_progress.Current],
             ["match"] = s.Outcome, ["weapon"] = s.Me.Weapon, ["killer_weapon"] = s.Killer.Weapon,
-        }).Concat(StopRow(s)).Concat(VoidRow()).ToDictionary(kv => kv.Key, kv => kv.Value));
+        }).Concat(StopRow(s)).Concat(VoidRow(result)).ToDictionary(kv => kv.Key, kv => kv.Value));
         _d.Flash(result == Void ? VoidText() : result switch
         {
             "traded" => "TRADED", "lost" => "LOST", LostHit => FollowText(), "missed_unseen" => "Too slow: never saw him",
             "missed_noshot" => "Too slow: saw him, no shot",
             "knifed" => "KNIFED: not a trade, keep your gun out", TradedMoving => MovingText(), _ => "Too slow: no trade",
-        } + (result == LostHit ? "" : StopText()) + HintText() + StageText() + _progress.OpenedText, 2.5f);
+        } + (result == LostHit ? "" : StopText()) + HintText() + StageText() + _progress.OpenedText + _progress.ParkText(s.Label), 2.5f);
         Server.ExecuteCommand("bot_stop 1");
         TestLate();
         var cleared = _progress.Cleared(_progress.Current);

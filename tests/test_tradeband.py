@@ -50,6 +50,8 @@ class CheckTest(unittest.TestCase):
         self.assertTrue(B.bands_ok(good))
         self.assertFalse(B.bands_ok(good[:2]))  # no farther band served
         self.assertFalse(B.bands_ok([rep(0, 0), rep(1, 1)]))  # opened after a non-trade
+        parked = [rep(0, 0) | {"spot": 1}, rep(1, 1) | {"spot": 2}, rep(0, 1) | {"spot": 1, "parked": True}]
+        self.assertTrue(B.bands_ok(parked))  # opened after the rep that parked its spot (coach.tradepark)
         self.assertFalse(B.bands_ok([rep(0, 0, True), rep(2, 1)]))  # a band not open yet
         self.assertFalse(B.bands_ok([rep(0, 1), rep(1, 1)]))  # started past the nearest
         self.assertFalse(B.bands_ok([rep(0, 0, True), rep(1, 1, True), rep(0, 0)]))  # closed again
@@ -63,8 +65,8 @@ class PluginTest(unittest.TestCase):
     def test_the_rule_is_the_plugins(self) -> None:
         cs = (ROOT / "plugins" / "TradeDrill" / "Model.Band.cs").read_text()
         self.assertIn(f"Unlock = {B.UNLOCK};", cs)
-        self.assertIn("Cleared(i) || Stage[i] >= Top", cs)
-        self.assertIn("if (!Cleared(i) && Band[i] <= Open)", (ROOT / "plugins" / "TradeDrill" / "Model.cs").read_text())
+        self.assertIn("Done(i) || Stage[i] >= Top", cs)  # cleared or parked (Model.Park.cs)
+        self.assertIn("if (!Done(i) && Band[i] <= Open)", (ROOT / "plugins" / "TradeDrill" / "Model.cs").read_text())
         main = (ROOT / "plugins" / "TradeDrill" / "TradeDrill.cs").read_text()
         self.assertIn('["band"] = s.Band, ["open"] = open', main)
 

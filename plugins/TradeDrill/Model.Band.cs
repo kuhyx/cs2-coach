@@ -15,8 +15,8 @@ public sealed partial class Progress
     public int Open { get; private set; }
     public bool Opened { get; private set; }
 
-    /// <summary>Spots of band b cleared or at full speed.</summary>
-    int Up(int b) => Enumerable.Range(0, Count).Count(i => Band[i] == b && (Cleared(i) || Stage[i] >= Top));
+    /// <summary>Spots of band b cleared, parked (Model.Park.cs: else a parked near spot would hold the far ones shut) or at full speed.</summary>
+    int Up(int b) => Enumerable.Range(0, Count).Count(i => Band[i] == b && (Done(i) || Stage[i] >= Top));
 
     int Need(int b) => Math.Min(Unlock, Band.Count(x => x == b));
 

@@ -29,15 +29,15 @@ public sealed partial class Progress
         else if (!won) Streak[i] = 0;
     }
 
-    /// <summary>Every spot of this lap cleared: the next lap, of the spots traded under LapPct % this session (none:
-    /// all), the nearest first. Returns the title flash that tells it.</summary>
+    /// <summary>Every spot of this lap cleared or parked: the next lap, of the spots parked or traded under LapPct % this
+    /// session (none: all), a parked one first, else the nearest. Returns the title flash that tells it.</summary>
     public string NewLap()
     {
-        var weak = Enumerable.Range(0, Count).Where(i => Traded[i] * 100 < _lapPct * Tries[i]).ToArray();
+        var weak = Enumerable.Range(0, Count).Where(i => Parked[i] || Traded[i] * 100 < _lapPct * Tries[i]).ToArray();
         var next = weak.Length > 0 ? weak : Enumerable.Range(0, Count).ToArray();
         Lap++;
         for (var i = 0; i < Count; i++) (In[i], Streak[i]) = (next.Contains(i), 0);
-        (Current, Run, _again) = (next[0], 1, false);
+        (Current, Run, _again) = (Unpark(next), 1, false);
         return $"LAP {Lap}: " + (weak.Length > 0 ? $"your {weak.Length} weak spots (under {_lapPct}% traded)" : "every spot again")
             + $"\n{_lapNeed} trades in a row clear one";
     }

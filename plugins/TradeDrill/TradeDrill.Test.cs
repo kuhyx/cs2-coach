@@ -7,9 +7,10 @@
 // The staged miss counts as unseen (Watch skips it, missed_unseen, no saw_s), so it brings the spot's hints
 // (Progress.Record): the self-test's killers stand 150 u in view and the bot spots them in under HintSawS on
 // every rep, so no real rep of the nearest spot, served first since the bands (coach.tradeband), brings one.
-// Laps (Model.Lap.cs, coach.tradelap): the two misses leave the second spot traded 2 of 4, under 60 %, so lap 2
-// holds it alone; there the rep after its first trade is a sure miss too (a run starts again); the session
-// ends "timeup" once a rep of lap 3 (every spot: none under 60 % by then) was played (TestCovered).
+// Laps (Model.Lap.cs, coach.tradelap): the test parks a spot after 3 reps of a lap (park_reps, coach.tradepark,
+// Model.Park.cs), so the two misses and one more rep park the second spot, and lap 2 opens with it, alone (1 of 3
+// traded, under 60 %); there the rep after its first trade is a sure miss too (a run starts again), so its third rep
+// parks it again; the session ends "timeup" once a rep of lap 3 (it alone, parked) was played (TestCovered).
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Timers;
 

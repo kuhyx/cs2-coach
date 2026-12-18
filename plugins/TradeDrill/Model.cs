@@ -45,6 +45,8 @@ public sealed class Session : DrillSession
     /// <summary>After lap 1: full-speed trades in a row a spot needs; spots traded under lap_pct % go in (Model.Lap.cs).</summary>
     [JsonPropertyName("lap_wins")] public int LapWins { get; set; } = 2;
     [JsonPropertyName("lap_pct")] public int LapPct { get; set; } = 60;
+    /// <summary>A spot's reps in a lap before it is parked till the next one (Model.Park.cs).</summary>
+    [JsonPropertyName("park_reps")] public int ParkReps { get; set; } = 8;
     [JsonPropertyName("trade_s")] public float TradeS { get; set; } = 5f;
     [JsonPropertyName("spots")] public List<Spot> Spots { get; set; } = new();
     /// <summary>The bands' names, "< 900 u" (coach.tradeband.LABELS); none: no band on the HUD.</summary>
@@ -61,7 +63,7 @@ public sealed class Session : DrillSession
 /// SlowReactS after the cue, Top his spot's react_s (0.4 s); a trade goes up, Down non-trades in a row at a stage go
 /// down. He stays at 1 HP on both (kuhy, 2026-12-17: "ALWAYS make me have LOWEST POSSIBLE HP"). Only Top trades
 /// count toward clearing a spot. Spots near to far, a band at a time (Model.Band.cs). Laps of the weak spots until
-/// the time is up (Model.Lap.cs).</summary>
+/// the time is up (Model.Lap.cs). A spot not cleared in ParkReps reps of a lap waits for the next (Model.Park.cs).</summary>
 public sealed partial class Progress
 {
     public const int Block = 3;
@@ -83,7 +85,7 @@ public sealed partial class Progress
     public int Moved { get; private set; }
 
     public Progress(int spots, int winsNeeded, int[]? bands = null, string[]? names = null, int start = 0, int lapWins = 2,
-        int lapPct = 60)
+        int lapPct = 60, int park = 8)
     {
         Current = Math.Clamp(start, 0, Math.Max(0, spots - 1));
         _need = Math.Max(1, winsNeeded);
@@ -91,6 +93,7 @@ public sealed partial class Progress
         Traded = new int[spots];
         Streak = new int[spots];
         In = Enumerable.Repeat(true, spots).ToArray();
+        (LapReps, Parked, Back, _park) = (new int[spots], new bool[spots], new bool[spots], Math.Max(1, park));
         Wins = new int[spots];
         Tries = new int[spots];
         Hints = new int[spots];
@@ -111,9 +114,10 @@ public sealed partial class Progress
     /// <summary>Kept across a hot reload (DrillCore Keep.cs); a build before blocks keeps none: run 1.</summary>
     public sealed record Saved(int[] Wins, int[] Tries, int Current, int Run = 1, int[]? Hints = null, int[]? Row = null,
         string[]? Places = null, int[]? Stage = null, int[]? Fails = null, int Open = 0, int Lap = 1, int[]? Traded = null,
-        int[]? Streak = null, bool[]? In = null);
+        int[]? Streak = null, bool[]? In = null, int[]? LapReps = null, bool[]? Parked = null, bool[]? Back = null);
     public Saved Save() => new(Wins.ToArray(), Tries.ToArray(), Current, Run, Hints.ToArray(), Row.ToArray(), Places.ToArray(),
-        Stage.ToArray(), Fails.ToArray(), Open, Lap, Traded.ToArray(), Streak.ToArray(), In.ToArray());
+        Stage.ToArray(), Fails.ToArray(), Open, Lap, Traded.ToArray(), Streak.ToArray(), In.ToArray(),
+        LapReps.ToArray(), Parked.ToArray(), Back.ToArray());
     public void Load(Saved k)
     {
         if (k.Wins.Length != Count || k.Tries.Length != Count) return;
@@ -128,6 +132,7 @@ public sealed partial class Progress
         if (k.Fails?.Length == Count) k.Fails.CopyTo(Fails, 0);
         Open = Math.Max(Open, k.Open);
         LoadLap(k);
+        LoadPark(k);
         Widen();
     }
 
@@ -147,6 +152,7 @@ public sealed partial class Progress
         Tries[i]++;
         if (won && Stage[i] == Top) Wins[i]++;
         Tally(i, won);
+        Park(i);
         Moved = won ? (Stage[i] < Top ? 1 : 0) : ++Fails[i] >= Down && Stage[i] > 0 ? -1 : 0;
         if (won || Moved != 0) (Stage[i], Fails[i]) = (Stage[i] + Moved, 0);
         _again = !won;
@@ -158,10 +164,10 @@ public sealed partial class Progress
     }
 
     /// <summary>After a miss, the same spot again until its Block-th try in a row (not on a skip, F7). Else round
-    /// robin over the spots not cleared yet (in this lap) in the open bands, after the current one. False when all are cleared.</summary>
+    /// robin over the spots not cleared yet (in this lap) nor parked in the open bands, after the current one. False when all are done.</summary>
     public bool Next(bool skip = false)
     {
-        var again = _again && !skip && Run < Block && !Cleared(Current);
+        var again = _again && !skip && Run < Block && !Done(Current);
         _again = false;
         if (again)
         {
@@ -172,7 +178,7 @@ public sealed partial class Progress
         for (var k = 1; k <= Count; k++)
         {
             var i = (Current + k) % Count;
-            if (!Cleared(i) && Band[i] <= Open)
+            if (!Done(i) && Band[i] <= Open)
             {
                 Current = i;
                 return true;

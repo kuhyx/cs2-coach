@@ -5,7 +5,9 @@ trades after 8 losses. The peeks drill's laps (idea 1797519465-4) ported: the se
 "complete". Once every spot of a lap is cleared, the next lap holds the spots traded under WEAK_PCT % of their
 reps this session (any stage; none: every spot), the nearest first (coach.tradeband's order), and each needs
 LAP_WINS full-speed trades in a row (a non-trade starts its run again). Every row logs its "lap" (a row without
-one: lap 1), and coach.tradedrill.score reports traded_pct for each lap ("laps").
+one: lap 1), and coach.tradedrill.score reports traded_pct for each lap ("laps"). A spot parked in a lap
+(coach.tradepark: not cleared in its cap of reps) is done for that lap and opens the next; its first row there
+logs "parked".
 """
 from __future__ import annotations
 
@@ -15,10 +17,11 @@ from coach import tradestage
 
 LAP_WINS = 2      # full-speed trades in a row a spot needs after lap 1
 WEAK_PCT = 60     # spots traded under this % of their reps go into the next lap (the drill's gate)
-CAME = f"laps 2 and 3 came once every spot was cleared, with the spots traded under {WEAK_PCT} % (none: all), the nearest first"
+CAME = (f"laps 2 and 3 came once every spot was cleared or parked, with the parked ones and those traded under {WEAK_PCT} % "
+        "(none: all), a parked one first, else the nearest")
 ONE = f"in a later lap one trade did not clear a spot ({LAP_WINS} in a row)"
 BROKE = "in a later lap a miss after a trade started the spot's run again"
-RUNS = f"later laps by the rule: no spot played on after {LAP_WINS} trades in a row, a lap over once all were"
+RUNS = f"later laps by the rule: no spot played on after {LAP_WINS} trades in a row, a lap over once all were or were parked"
 ENDED = "every row logged its lap, and the plugin ended it timeup, never complete"
 
 
@@ -50,11 +53,14 @@ def checks(rows: list[dict]) -> list[tuple[str, bool]]:
     laps = sorted({lap(r) for r in reps})
     spots = {r.get("spot") for r in reps}
     came, one, broke, runs = len(laps) >= 3, False, False, len(laps) > 1
+    def parked(k: int) -> set:  # the spots parked in lap k: their first row of lap k + 1 says so
+        return {r.get("spot") for r in reps if lap(r) == k + 1 and r.get("parked")}
     for k in laps[1:]:
-        want = weak([r for r in reps if lap(r) < k]) or spots
+        want = (weak([r for r in reps if lap(r) < k]) | parked(k - 1)) or spots
         this = [r for r in reps if lap(r) == k]
         got = {r.get("spot") for r in this}
-        came &= got <= want and this[0].get("spot") == min(want) and (k == laps[-1] or got == want)
+        first = bool(this[0].get("parked")) if parked(k - 1) else this[0].get("spot") == min(want)
+        came &= got <= want and first and (k == laps[-1] or got == want)
         run: dict = {}
         for r in this:
             n = run.get(r.get("spot"), 0)
@@ -65,7 +71,7 @@ def checks(rows: list[dict]) -> list[tuple[str, bool]]:
             elif not r.get("traded"):
                 broke |= n > 0
                 run[r.get("spot")] = 0
-        runs &= k == laps[-1] or all(run.get(s, 0) >= LAP_WINS for s in got)
+        runs &= k == laps[-1] or all(run.get(s, 0) >= LAP_WINS or s in parked(k) for s in got)
     ends = [r for r in rows if r.get("event") in ("complete", "timeup")]
     logged = [r for r in rows if "result" in r or r.get("event") in ("late_kill", "complete", "timeup")]
     return [(CAME, came), (ONE, one), (BROKE, broke), (RUNS, runs),

@@ -5,6 +5,7 @@ from __future__ import annotations
 import unittest
 
 from coach import tradedrill as T
+from coach import tradepark as P
 
 
 def rep(spot: int, result: str, run: int | None) -> dict:
@@ -18,26 +19,26 @@ def late(rows: list[dict]) -> bool:
 
 class BlockTest(unittest.TestCase):
     def test_a_miss_brings_its_spot_again_until_a_trade(self) -> None:
-        self.assertTrue(T.blocks([rep(1, "missed_unseen", 1), rep(1, "lost", 2), rep(1, "traded", 3),
+        self.assertTrue(P.blocks([rep(1, "missed_unseen", 1), rep(1, "lost", 2), rep(1, "traded", 3),
                                   rep(2, "traded", 1)]))
-        self.assertTrue(T.blocks([rep(1, "traded", 1), rep(2, "missed_late", 1), rep(2, "traded", 2),
+        self.assertTrue(P.blocks([rep(1, "traded", 1), rep(2, "missed_late", 1), rep(2, "traded", 2),
                                   rep(1, "lost", 1)]))
 
     def test_the_third_try_moves_on(self) -> None:
         three = [rep(1, "lost", 1), rep(1, "missed_noshot", 2), rep(1, "lost", 3)]
-        self.assertTrue(T.blocks([*three, rep(2, "lost", 1), rep(2, "traded", 2)]))
-        self.assertFalse(T.blocks([*three, rep(1, "lost", 4)]))  # a 4th try in a row
-        self.assertTrue(T.blocks([*three, rep(1, "traded", 1)]))  # the only spot left: a new block
+        self.assertTrue(P.blocks([*three, rep(2, "lost", 1), rep(2, "traded", 2)]))
+        self.assertFalse(P.blocks([*three, rep(1, "lost", 4)]))  # a 4th try in a row
+        self.assertTrue(P.blocks([*three, rep(1, "traded", 1)]))  # the only spot left: a new block
 
     def test_moving_on_after_a_miss_or_a_wrong_run_fails(self) -> None:
-        self.assertFalse(T.blocks([rep(1, "lost", 1), rep(2, "traded", 1)]))  # left the spot
-        self.assertFalse(T.blocks([rep(1, "lost", 1), rep(1, "traded", 1)]))  # its run not counted on
-        self.assertFalse(T.blocks([rep(1, "traded", 1), rep(2, "lost", 2), rep(2, "traded", 3)]))  # a trade ends a block
+        self.assertFalse(P.blocks([rep(1, "lost", 1), rep(2, "traded", 1)]))  # left the spot
+        self.assertFalse(P.blocks([rep(1, "lost", 1), rep(1, "traded", 1)]))  # its run not counted on
+        self.assertFalse(P.blocks([rep(1, "traded", 1), rep(2, "lost", 2), rep(2, "traded", 3)]))  # a trade ends a block
 
     def test_no_repeat_seen_fails(self) -> None:
-        self.assertFalse(T.blocks([]))
-        self.assertFalse(T.blocks([rep(1, "traded", 1), rep(2, "traded", 1)]))
-        self.assertFalse(T.blocks([rep(1, "lost", None), rep(1, "traded", None)]))  # an old plugin: no run logged
+        self.assertFalse(P.blocks([]))
+        self.assertFalse(P.blocks([rep(1, "traded", 1), rep(2, "traded", 1)]))
+        self.assertFalse(P.blocks([rep(1, "lost", None), rep(1, "traded", None)]))  # an old plugin: no run logged
 
 
 class LateTest(unittest.TestCase):

@@ -5,7 +5,7 @@ reps, yet in outcome order they came up as early as the easy ones. coach.tradedr
 by band of killer_dist (< 900, 900 to 1400, > 1400 u; no distance: the last band), the ones he let go in the match
 ("missed") first within a band, then the nearer first, and gives each spot its "band" (0 the nearest). The plugin
 serves a band only once UNLOCK spots of the band before it (all of them, if it has fewer) are cleared or have
-reached full speed (coach.tradestage TOP, the review's "stage 2": the ladder has 2 stages since its HP stages were
+reached full speed (or are parked, coach.tradepark; coach.tradestage TOP, the review's "stage 2": the ladder has 2 stages since its HP stages were
 left out). The farthest band served so far, "open", never closes again. Each rep row logs its spot's "band" and
 the "open" band at its start; the HUD footer shows the spot's band.
 """
@@ -40,11 +40,15 @@ def test_spots(spots: list[dict]) -> list[dict]:
 
 def bands_ok(reps: list[dict]) -> bool:
     """Every rep's band open at its start; the open band starts at the nearest served, rises only right after a
-    trade, never falls; and a farther band was served (the self-test opens one)."""
+    trade or a rep that parked its spot (its next rep came back "parked"), never falls; and a farther band was
+    served (the self-test opens one)."""
     rs = [r for r in reps if "result" in r]
     if not rs or not all(isinstance(r.get("band"), int) and isinstance(r.get("open"), int) for r in rs):
         return False
-    rises = all(b["open"] == a["open"] or (b["open"] > a["open"] and a.get("traded")) for a, b in zip(rs, rs[1:]))
+    def parked(i: int) -> bool:
+        return next((bool(r.get("parked")) for r in rs[i + 1:] if r.get("spot") == rs[i].get("spot")), False)
+    rises = all(b["open"] == a["open"] or (b["open"] > a["open"] and (a.get("traded") or parked(i)))
+                for i, (a, b) in enumerate(zip(rs, rs[1:])))
     first = min(r["band"] for r in rs)
     return rises and all(r["band"] <= r["open"] for r in rs) and rs[0]["open"] == first and any(
         r["band"] > first for r in rs)
