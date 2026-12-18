@@ -61,14 +61,12 @@ public sealed partial class UtilityDrill
                     b.PlayerPawn.Value?.AbsOrigin is { } o ? $"{o.X:0},{o.Y:0},{o.Z:0}" : "?")));
             return HookResult.Continue;
         });
-        RegisterEventHandler<EventInfernoStartburn>((e, _) =>
-        {
-            if (_d.Test)
-                _d.Trace($"fire at {e.X:0},{e.Y:0},{e.Z:0} (match land {string.Join(",", Current?.Land.Select(c => $"{c:0}") ?? [])}); bots at "
-                    + string.Join(" ", Bots().Select(b => b.PlayerPawn.Value?.AbsOrigin is { } o ? $"{o.X:0},{o.Y:0},{o.Z:0}" : "?")));
-            return HookResult.Continue;
-        });
     }
+
+    /// <summary>Where the fire started (Burst calls it: no inferno_startburn read, DrillCore.Fires).</summary>
+    void FireTrace(Spot s, float x, float y, float z) =>
+        _d.Trace($"fire at {x:0},{y:0},{z:0} (match land {string.Join(",", s.Land.Select(c => $"{c:0}") ?? [])}); bots at "
+            + string.Join(" ", Bots().Select(b => b.PlayerPawn.Value?.AbsOrigin is { } o ? $"{o.X:0},{o.Y:0},{o.Z:0}" : "?")));
 
     /// <summary>CS:GO's throw from the spot with his match velocity; the first throw of every
     /// other spot TestOffDeg off in yaw.</summary>

@@ -82,7 +82,7 @@ public sealed class NadeDrill : BasePlugin
         RegisterEventHandler<EventSmokegrenadeDetonate>((e, _) => Burst("smokegrenade", e.X, e.Y, e.Z));
         RegisterEventHandler<EventFlashbangDetonate>((e, _) => Burst("flashbang", e.X, e.Y, e.Z));
         RegisterEventHandler<EventHegrenadeDetonate>((e, _) => Burst("hegrenade", e.X, e.Y, e.Z));
-        RegisterEventHandler<EventInfernoStartburn>((e, _) => Burst("molotov", e.X, e.Y, e.Z));
+        RegisterListener<Listeners.OnEntitySpawned>(ent => Fires.OnSpawned(ent, (x, y, z) => Burst("molotov", x, y, z)));
         RegisterEventHandler<EventDecoyDetonate>((e, _) => Burst("decoy", e.X, e.Y, e.Z));
         AddCommand("css_nade_again", "NadeDrill: this spot again", (p, _) => Restart(skip: false));
         AddCommand("css_nade_next", "NadeDrill: next spot", (p, _) => Restart(skip: true));

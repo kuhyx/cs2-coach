@@ -80,7 +80,7 @@ public sealed partial class UtilityDrill : BasePlugin
         });
         RegisterEventHandler<EventFlashbangDetonate>((e, _) => Burst("flashbang", e.X, e.Y, e.Z));
         RegisterEventHandler<EventHegrenadeDetonate>((e, _) => Burst("hegrenade", e.X, e.Y, e.Z));
-        RegisterEventHandler<EventInfernoStartburn>((e, _) => Burst("molotov", e.X, e.Y, e.Z));
+        RegisterListener<Listeners.OnEntitySpawned>(ent => Fires.OnSpawned(ent, (x, y, z) => Burst("molotov", x, y, z)));
         RegisterEventHandler<EventInfernoExpire>((e, _) =>
         {
             if (_phase == Phase.Counting && Current is { Fire: true }) _countUntil = Server.CurrentTime;
@@ -197,6 +197,7 @@ public sealed partial class UtilityDrill : BasePlugin
     {
         if (_phase == Phase.Flying && Current is { } s && (s.Fire ? "molotov" : s.Nade) == kind)
         {
+            if (_d.Test && kind == "molotov") FireTrace(s, x, y, z);
             _land = new[] { x, y, z };
             _phase = Phase.Counting;
             _countUntil = Server.CurrentTime + (s.Fire ? BurnS : SettleS);
