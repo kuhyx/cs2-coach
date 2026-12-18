@@ -39,6 +39,11 @@ class Suspect(unittest.TestCase):
         old = [{**a, "dist": 300.0}, {**b, "dist": 300.0}]
         self.assertEqual(S.clean(SPOT, old), [])
         self.assertTrue(S.suspect(SPOT, [{**a, "dist": a["dist"] + S.SAME}, b]))
+        # back off the wall in front of him (the plugin's Bounce.cs): the wall stopped them, no target
+        back = [{**a, "result": "bounced"}, {**b, "result": "bounced"}]
+        self.assertEqual(S.clean(SPOT, back), [])
+        self.assertFalse(S.suspect(SPOT, back))
+        self.assertTrue(S.suspect(SPOT, [{**a, "result": "missed"}, b]))
 
     def test_mark_and_labels(self) -> None:
         rows = [miss([1150.0, 0.0, 0.0]), miss([1150.0, 1.0, 0.0])]

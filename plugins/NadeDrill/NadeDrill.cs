@@ -10,7 +10,7 @@
 // The plugin reads where his own throw bursts (its detonate event, a molotov its fire: NadeDrill.Own.cs)
 // and how far that is from the lineup's burst; a miss says why (off the ring, the aim off by
 // so many degrees, no jump, the release off the jump, the button: Release.cs; from the exact angles,
-// how far his mouse moved: Drift.cs; a target_suspect spot does not count). The first throw at a spot counts. Stuck is seen, not asked for:
+// how far his mouse moved: Drift.cs; a target_suspect spot does not count; one back off the wall in front: Bounce.cs). The first throw at a spot counts. Stuck is seen, not asked for:
 // a miss, or no throw in Session.Stuck (45 s from spawn, 30 s on the spot: a "stuck" row, a
 // missed throw), sends the spot to the marks (Tally.Level: blind -> hints -> fade -> test ->
 // passed; Tally.MissesToSkip misses in a row at one level move it on); stalled with the marks shown, it puts you back on the exact angles.
@@ -195,6 +195,7 @@ public sealed partial class NadeDrill : BasePlugin
                 _trail = new[] { o.X, o.Y, o.Z };
             }
             _lastPos = new[] { o.X, o.Y, o.Z };
+            BounceTick(p.Bounces, _lastPos);   // Bounce.cs
             var v = p.AbsVelocity;
             CamFollow(new Vector3(o.X, o.Y, o.Z), new Vector3(v.X, v.Y, v.Z));
             _restFor = v.X * v.X + v.Y * v.Y + v.Z * v.Z < 25f ? _restFor + dt : 0f;
@@ -224,7 +225,7 @@ public sealed partial class NadeDrill : BasePlugin
         {
             ["spot"] = spot, ["label"] = s.Label, ["nade"] = s.Nade, ["first"] = first, ["shown"] = _shown,
             ["land"] = land?.Select(c => Math.Round(c, 1)).ToArray(), ["dist"] = dist is { } x ? Math.Round(x, 1) : null,
-            ["landed"] = landed, ["result"] = landed ? "landed" : wrong != null ? "wrong_lineup" : "missed", ["how"] = how,
+            ["landed"] = landed, ["result"] = Result(landed, land, s), ["bounce_at"] = _back, ["how"] = how,
             ["secs"] = Math.Round(_thrownAt - _repStart, 2), ["stage"] = s.Stage, ["view"] = _view,
             ["why"] = landed ? null : _why, ["level"] = level, ["passed"] = passed,
             ["release_t"] = _releaseT is { } r ? Math.Round(r, 3) : null,

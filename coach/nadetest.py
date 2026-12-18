@@ -7,7 +7,7 @@ import math
 import re
 from pathlib import Path
 
-from coach import nadedrill, nadesets
+from coach import nadebounce, nadedrill, nadesets
 from coach.xhairreplay import TEST_MAP, test_spots
 
 
@@ -56,7 +56,8 @@ def test_stage(tmp: Path, n: int) -> dict:
     Last another copy at "aim" that taught.jsonl (staged rows from an earlier session: each other
     spot landed, it only missed or landed on another map) has never landed: the plugin's
     Taught.Check must put it back to "learn" when the session loads. Then a copy thrown on the
-    move, MOVED (a stale spot file's, review 1797595598): the plugin drops it on load."""
+    move, MOVED (a stale spot file's, review 1797595598): the plugin drops it on load. Last a copy
+    thrown at the floor, coach.nadebounce's BOUNCE: every throw of it bounces back (Bounce.cs)."""
     ss = sorted((s for s in test_spots(nadedrill.spot_file(TEST_MAP), nadedrill.spots) if s.get("pos")), key=_replayable)[:n]
     if len(ss) > 1:   # the e2e stages 2
         ss[-1] = {**ss[-1], "label": ss[-1]["label"] + SUSPECT, "target_suspect": True}
@@ -69,10 +70,11 @@ def test_stage(tmp: Path, n: int) -> dict:
     learn = [{**ss[0], "label": ss[0]["label"] + LEARN, "stage": "learn"}] if ss and n % 2 == 0 else []
     never = [{**ss[0], "label": ss[0]["label"] + NEVER, "stage": "aim"}] if ss else []
     moved = [{**ss[0], "label": ss[0]["label"] + MOVED, "move": "running_one_step"}] if ss else []
+    bounce = [nadebounce.stage(ss[0])] if ss else []
     (tmp / "nades").mkdir(exist_ok=True)
-    nadedrill.spot_file(TEST_MAP, tmp / "nades").write_text(json.dumps(ss + learn + never + moved))
+    nadedrill.spot_file(TEST_MAP, tmp / "nades").write_text(json.dumps(ss + learn + never + moved + bounce))
     old = {"map": TEST_MAP, "session": "e2e-earlier"}
-    rows = [old | {"label": s["label"], "landed": True} for s in ss + learn] \
+    rows = [old | {"label": s["label"], "landed": True} for s in ss + learn + bounce] \
         + [old | {"label": s["label"], "landed": False} for s in never] \
         + [old | {"map": "de_other", "label": s["label"], "landed": True} for s in never]
     taught = tmp / "nades" / "taught.jsonl"
@@ -125,7 +127,8 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
              any(r.get("shown") for r in throws)
              and all(r.get("drift") == [DRIFT, 0.0] for r in throws if r.get("shown"))
              and all(r.get("drift") is None for r in rows if r.get("view") not in ("learn", "hints"))),
-            *release_checks(throws, rows), *picture_checks(rows), *moving_checks(reps, rows)]
+            *release_checks(throws, rows), *picture_checks(rows), *moving_checks(reps, rows),
+            *nadebounce.checks(rows)]
 
 
 def release_checks(throws: list[dict], rows: list[dict]) -> list[tuple[str, bool]]:

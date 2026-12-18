@@ -123,6 +123,7 @@ public sealed partial class NadeDrill
         _thrownAt = _lastTick = Server.CurrentTime;
         _releaseT = DrillKit.Now();
         _phase = Phase.Flying;
+        BounceFrom(_d.Me()?.PlayerPawn.Value?.AbsOrigin);   // Bounce.cs
         if (_d.Me()?.PlayerPawn.Value is { AbsOrigin: { } o } pawn && Current is { } s)
         {
             DriftAt(pawn);

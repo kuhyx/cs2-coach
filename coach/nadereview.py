@@ -7,17 +7,22 @@ throws() counts the session's throws, its blind first throws and blind lands, an
 signed aim error of the misses, read from each miss's why ("aim 3.7° higher, 6.3° right", a
 correction; before review 1797593309 "3.7° up, 6.3° right": the plugin writes an angle only past
 0.5 degrees, so a miss without one reads 0 there), and how far his mouse moved on the throws
-from the exact angles (the rows' "drift", [dpitch, dyaw]: pitch + down, yaw + left).
+from the exact angles (the rows' "drift", [dpitch, dyaw]: pitch + down, yaw + left),
+and per lineup how many throws bounced back off the wall or roof in front of him ("bounced",
+label -> count; review 1797595598: 10 of 13 hold-W window smokes burst in T spawn, the why only
+"17.2° down" or "jump").
 """
 from __future__ import annotations
 
 import re
+from collections import Counter
 
 NOTE = "grenade drill: throws are judged in rows (release, jump, aim)"
 ANGLE = re.compile(r"(\d+(?:\.\d+)?)° (up|down|higher|lower|right|left)")
 SIGN = {"up": 1.0, "higher": 1.0, "down": -1.0, "lower": -1.0, "right": 1.0, "left": -1.0}
 DRIFT = 0.5   # degrees: the plugin's Drift.Max, more is his mouse
-MISSED = ("missed", "wrong_lineup")   # a miss; wrong_lineup: on a sibling's target (coach.nadesets)
+MISSED = ("missed", "wrong_lineup", "bounced")   # a miss; wrong_lineup: on a sibling's target (coach.nadesets);
+# bounced: back off the wall in front of him (the plugin's Bounce.cs, review 1797595598)
 
 
 def _aim(why: str) -> tuple[float, float]:
@@ -40,6 +45,7 @@ def throws(rows: list[dict]) -> dict:
     return {"throws": len(rs), "blind_first_throws": len(firsts),
             "blind_first_landed": sum(bool(r.get("landed")) for r in firsts),
             "wrong_lineups": sum(r["result"] == "wrong_lineup" for r in rs),
+            "bounced": dict(Counter(str(r.get("label", r["spot"])) for r in rs if r["result"] == "bounced")),
             "blind_throws": len(blind), "blind_lands": sum(bool(r.get("landed")) for r in blind),
             "aimed_misses": len(aims), "mean_dpitch": mean(0), "mean_dyaw": mean(1),
             "sign": "corrections, over the aimed misses' why: mean_dpitch > 0 aim higher (up), mean_dyaw > 0 aim right",

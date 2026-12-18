@@ -41,6 +41,11 @@ def test_throws_counts_blind_throws_and_the_misses_mean_aim() -> None:
     # a set's wrong lineup (coach.nadesets) is a miss: counted, its aim read after "you threw ..."
     wrong = N.throws([row(7, True, "blind", "wrong_lineup", "you threw MID DOORS, aim 2.0° higher")])
     assert (wrong["wrong_lineups"], wrong["aimed_misses"], wrong["mean_dpitch"], got["wrong_lineups"]) == (1, 1, 2.0, 0)
+    assert got["bounced"] == {}
+    # back off the wall in front of him (the plugin's Bounce.cs): a miss, counted per lineup
+    back = N.throws([row(8, True, "blind", "bounced", "17.2° down, jump", label="T Window", bounce_at=[1.0, 2.0, 3.0]),
+                     row(8, False, "blind", "bounced", "", label="T Window"), row(9, True, "blind", "bounced", "")])
+    assert (back["bounced"], back["aimed_misses"], back["mean_dpitch"]) == ({"T Window": 2, "9": 1}, 3, round(-17.2 / 3, 1))
     none = N.throws([row(1, True, "hints", "landed")])
     assert (none["aimed_misses"], none["mean_dpitch"], none["mean_dyaw"], none["blind_first_throws"]) == (0, None, None, 0)
     assert (none["exact_angle_throws"], none["drifted"], none["max_drift"]) == (0, 0, None)

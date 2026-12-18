@@ -4,9 +4,10 @@
 
 A book lineup is "target_suspect" once 2+ of his throws there with an empty why (the plugin's
 Spot.Why found nothing wrong, Release.cs) burst within NEAR of each other but off its ring
-(more than its radius from its target). Only throws at its current target count: a row's "dist"
-was measured from the target of its day, so one whose burst is not that far from today's target
-was thrown at another one (tools/peekserver/nadecal.py staged it again since). The plugin shows
+(more than its radius from its target), never a throw that bounced back off the wall in front of
+him (result "bounced", the plugin's Bounce.cs: the wall stopped it, not the target). Only throws
+at its current target count: a row's "dist" was measured from the target of its day, so one
+whose burst is not that far from today's target was thrown at another one (tools/peekserver/nadecal.py staged it again since). The plugin shows
 it on the HUD and its throws do not count (the row's "suspect": coach.nadedrill.score and
 coach.nadeplan.stage leave them out) until nadecal stages its target again.
 
@@ -29,7 +30,7 @@ def clean(s: dict, rows: list[dict]) -> list[dict]:
     out = []
     for r in rows:
         land, dist = r.get("land"), r.get("dist")
-        if r.get("label") != s.get("label") or r.get("why") != "" or r.get("landed") is not False \
+        if r.get("label") != s.get("label") or r.get("why") != "" or r.get("landed") is not False or r.get("result") == "bounced" \
                 or not isinstance(land, list) or len(land) != 3 or not isinstance(dist, (int, float)):
             continue
         if dist > s["radius"] and abs(math.dist(land, s["land"]) - dist) <= SAME:

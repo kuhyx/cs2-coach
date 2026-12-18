@@ -22,7 +22,7 @@ spot -> marks and exact angles). F8: the angles now, that throw does not count. 
 csgo/nadedrill/results.jsonl:
 
     {"t", "session", "map", "spot", "label", "nade", "first", "shown",
-     "land": [x, y, z] | null, "dist", "landed", "result": "landed|missed|wrong_lineup", "secs", "how": "stuck"|...,
+     "land": [x, y, z] | null, "dist", "landed", "result": "landed|missed|wrong_lineup|bounced", "secs", "how": "stuck"|...,
      "stage": "learn|aim|call", "view": the marks shown on this throw, "why": a miss's reason,
      "level": blind|hints|fade|test (the plugin's Tally.Level at the throw), "passed": the spot passed,
      "release_t": unix time of the release (null: stuck; coach.nadeframes),
@@ -34,6 +34,7 @@ csgo/nadedrill/results.jsonl:
      "jump_ms": his release less his jump press, "click": left|right|both, "vz": up at the release,
      "suspect": a target_suspect spot's throw, not counted (coach.nadesuspect),
      "wrong_lineup": the set's sibling a missed first throw burst on (coach.nadesets)|null,
+     "bounce_at": [x, y, z] where a "bounced" miss hit the wall in front (Bounce.cs)|null,
      "rushed": seconds of counted throws under 4 s taken back before this one|null,
      "pictured": degrees his view was put back on the exact angles in a counted miss's picture before it|null}
     {"t", "session", "map", "event": "complete|timeup", "throws", "spots"}
