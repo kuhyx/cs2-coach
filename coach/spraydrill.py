@@ -53,6 +53,7 @@ from coach.xhairreplay import TEST_MAP, test_spots
 
 OUT = ROOT / "data" / "spray"
 CLIENT_CFG = "cs2coach_spray"
+TEST_SHOW = ("spot", "label", "result", "bullets", "hits", "hits_of_10", "sight", "short", "line", "held_off", "event")  # e2e
 SPRAYS_PER_SPOT = 3
 MIN_DIST = 300.0  # units: closer, the bot fills the screen and every bullet hits
 FALLBACK = "weapon_ak47"
