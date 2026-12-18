@@ -82,7 +82,7 @@ def laps(reps: list[dict], need: int = TEST_LAP_WINS) -> list[tuple[str, bool]]:
     return [
         ("lap 2 came once every spot was cleared, with only the spots that had a miss in lap 1",
          bool(later) and all(reps[i].get("counted") for i in last.values())
-         and {r.get("spot") for _, r in later if r["lap"] == 2} <= missed),
+         and {r.get("spot") for _, r in later if r["lap"] == 2} <= (missed or spots)),  # no miss: all (Progress.NewLap)
         (f"lap 2: one head-first win did not clear a spot ({need} in a row)",
          any(r.get("counted") and _later(reps, i) for i, r in later)),
         ("lap 2: a miss after a head-first win started the spot's run again", broke),

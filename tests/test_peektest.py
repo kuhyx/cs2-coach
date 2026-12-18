@@ -134,6 +134,12 @@ class ChecksTest(unittest.TestCase):
         names = failed([*LAP1, rep(3, "won", 2, True)])
         self.assertIn("lap 2 came once every spot was cleared, with only the spots that had a miss in lap 1", names)
 
+    def test_lap_1_with_no_miss_brings_every_spot_into_lap_2(self) -> None:
+        clean = [LAP1[0], rep(1, "won", head=True), rep(2, "won", head=True)]  # Progress.NewLap: no miss, all
+        name = "lap 2 came once every spot was cleared, with only the spots that had a miss in lap 1"
+        self.assertNotIn(name, [n for n, ok in peektest.laps([*clean, rep(1, "won", 2, True), rep(2, "lost", 2)]) if not ok])
+        self.assertIn(name, [n for n, ok in peektest.laps([*clean, rep(3, "won", 2, True)]) if not ok])
+
     def test_lap_2_before_a_spot_was_cleared_fails(self) -> None:
         names = failed([*LAP1[:4], *LAP2])  # spot 2 never cleared in lap 1
         self.assertIn("lap 2 came once every spot was cleared, with only the spots that had a miss in lap 1", names)
