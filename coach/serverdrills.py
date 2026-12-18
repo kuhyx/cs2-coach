@@ -29,6 +29,7 @@ from pathlib import Path
 
 from coach import (nadedrill, nadetest, peekreplay, peektest, spraydrill, strafedrill, strafeflow, strafeseed, timingsdrill,
                    tradedrill, utildrill, xhairreplay)
+from coach.serverplay import played, short
 
 
 @dataclass(frozen=True)
@@ -216,14 +217,6 @@ def rows(drill: str, sid: str, dest: Path | None = None) -> list[dict]:
     return out
 
 
-def played(rs: list[dict], ev: dict) -> bool:
-    """A rep that did more than time out, and keys pressed on the map when the key log runs. The
-    timings drill ran itself idle through all 18 runs on timeouts, said complete and passed with
-    0 active minutes (kuhy, 2026-12-17: "I just passed lurk and rotate timings though I did not play it").
-    A timings run he never moved in (no_move) is no play either."""
-    return any(not str(r.get("result")).startswith(("None", "timeout", "no_move")) for r in rs) and (ev["active_min"] > 0 or not ev["inputs"])
-
-
 def rep_windows(drill: str | None, rs: list[dict]) -> list[tuple[float, float]]:
     """When his reps ran (live_shots drills only; else none): a shot outside is no rep's."""
     if not (d := DRILLS.get(str(drill))) or not d.live_shots:
@@ -237,8 +230,10 @@ def evidence(drill: str, ev: dict, sid: str, wins: list[tuple[float, float]], me
     """coach.practice evidence for a server session, in place: score, lines, detail. A session
     the plugin calls complete meets the drill's own requirement, whatever the minutes, if he
     played it (played()); a clock drill's only in a self-test (review 1797520807: the
-    utility drill said complete after 2 of its 15 minutes and logged verified). A live_shots drill counts only shots inside its reps (`clicks`: his
-    mouse on the map); the rest are "idle_shots" (pick 1797509004-2: 5 shots while loading).
+    utility drill said complete after 2 of its 15 minutes and logged verified). Short of its
+    minutes, it credits only those and the rest stays open (short(), review 1797597201). A
+    live_shots drill counts only shots inside its reps (`clicks`: his mouse on the map); the
+    rest are "idle_shots" (pick 1797509004-2: 5 shots while loading).
     A drill's gate() can still fail it: "ok_reps" false, "why" (timings: "no arrivals")."""
     rs = [r for r in rows(drill, sid) if r.get("event") != "ready"]  # its plugin up (coach.pluginready): no rep
     if DRILLS[drill].live_shots and clicks is not None:
@@ -253,6 +248,7 @@ def evidence(drill: str, ev: dict, sid: str, wins: list[tuple[float, float]], me
     if (s := _ready(drill, name="session.json")).get("id") == sid and "plan" in s:
         ev["plan"] = s["plan"]   # which spots it took (review 1797593309: the whole 94-lineup file)
     if g["complete"] and played(rs, ev) and (not DRILLS[drill].clock or any(r.get("test") for r in rs)):
+        ev |= short(ev)
         ev["ok_time"] = True
         ev["verified"] = ev["seen_map"] and ev["ok_shots"]
     if gate := DRILLS[drill].gate:
