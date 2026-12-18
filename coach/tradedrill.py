@@ -21,7 +21,8 @@ csgo/tradedrill/results.jsonl:
      3, plugins/TradeDrill/Model.cs Progress.Next), "hint" (the killer's mark showed, coach.tradehint),
      "killer_place" (his place name, "" until the spot's first cue), "stage" (0 slow, 1 full speed),
      "knifed" (the knife out over 0.3 s in the rep, coach.tradeknife), "speed", "limit", "moving", "stop",
-     "stop_ms" (his first shot after the cue, coach.tradestop)}
+     "stop_ms" (his first shot after the cue, coach.tradestop), "killer_armor", "killer_helmet" (the
+     killer's as he fought: a 63 dmg USP hit that left him alive was a head hit his helmet took)}
     {"t", "session", "map", "event": "late_kill", "spot", "late_s"}  (he killed him within 2 s of a miss)
     {"t", "session", "map", "event": "complete|timeup", "cleared", "spots"}
 
@@ -58,6 +59,7 @@ ORDER = {"missed": 0, "died": 1, "mate_traded": 2, "traded": 3}
 def spot(c: dict) -> dict:
     """A coach.trades chance as the plugin's spot."""
     gun = classname(c["me"].get("weapon")) or FALLBACK_GUN
+    # the killer at 100 HP, 100 armor and a helmet, whatever he had in the match (kuhy, 2026-12-18, 7115864)
     return {
         "label": f"Mate down at {pretty(c.get('place'))}", "outcome": c["outcome"], "react_s": REACT_S,
         "headshot": bool(c.get("headshot")),
@@ -157,10 +159,11 @@ def test_stage(tmp: Path, n: int) -> dict:
     return {"folder": tmp / "trades", "wins_needed": 1}
 
 
-TEST_FIELDS = ("spot", "label", "result", "run", "stage", "hint", "saw_s", "secs", "cue_s", "my_hits", "killer_placed", "knifed", "stop", "speed", "event", "late_s")
+TEST_FIELDS = ("spot", "label", "result", "run", "stage", "hint", "saw_s", "secs", "cue_s", "my_hits", "killer_placed", "knifed", "stop", "speed", "killer_armor", "event", "late_s")
 BLOCK = 3                      # tries of a spot in a row (Model.cs Progress.Block)
 REPEATED = "a missed spot came again at once, its run one more, up to 3 tries"
 LATE = "a kill just after a miss was logged late_kill, 0 < late_s <= 2"
+ARMOR = "every rep logged the killer's armor and helmet as the spot gave them (the self-test's: none, in_view)"
 
 
 def blocks(rs: list[dict]) -> bool:
@@ -193,6 +196,7 @@ def test_checks(rows: list[dict]) -> list[tuple[str, bool]]:
             ("the cue came 1-2.5 s into the rep", bool(rs) and all(0.9 <= r.get("cue_s", 0) <= 2.6 for r in rs)),
             (REPEATED, blocks(rs)), (tradehint.CHECK, tradehint.hint_ok(rs)),
             (tradestage.CHECK, tradestage.ladder_ok(rs)), (tradeknife.CHECK, tradeknife.knife_ok(rs)),
+            (ARMOR, bool(rs) and all(r.get("killer_armor") == 0 and r.get("killer_helmet") is False for r in rs)),
             (LATE, any(r.get("event") == "late_kill" and 0 < r.get("late_s", 0) <= 2 for r in rows)), *tradestop.checks(rs)]
 
 

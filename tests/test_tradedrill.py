@@ -22,7 +22,8 @@ def chance(outcome: str, place: str = "LongDoors", killer_dist: int = 500, gun: 
 def rep(result: str, secs: float | None = 1.2, t: float = 100.0) -> dict:
     return {"t": t, "result": result, "traded": result == "traded", "secs": secs, "cue_s": 1.5, "killer_placed": True,
             "mate_feed": "tec9", "killer_weapon": "weapon_tec9", "saw_s": 0.5, "first_shot_s": 0.7, "dmg_dealt": 1,
-            "killer_hp_end": 0 if result == "traded" else 1, "speed": 3.0, "limit": 73.1, "moving": False, "stop": "still"}
+            "killer_hp_end": 0 if result == "traded" else 1, "speed": 3.0, "limit": 73.1, "moving": False, "stop": "still",
+            "killer_armor": 0, "killer_helmet": False}
 
 
 class SpotsTest(unittest.TestCase):
@@ -114,9 +115,10 @@ class SelfTestTest(unittest.TestCase):
         self.assertFalse(dict(T.test_checks([rep("traded") | {"saw_s": None}]))[
             "a trade logged when I first saw and shot the killer, and my damage"])
         bad = dict(T.test_checks([rep("lost") | {"result": "?", "killer_placed": False, "cue_s": 4.0,
-                                                    "mate_feed": "suicide", "stop": None}]))
+                                                    "mate_feed": "suicide", "stop": None, "killer_armor": 100}]))
         self.assertFalse(any(bad.values()))
         self.assertFalse(any(dict(T.test_checks([])).values()))
+        self.assertFalse(dict(T.test_checks([rep("traded") | {"killer_helmet": None}]))[T.ARMOR])  # not logged
 
 
 class RegisteredTest(unittest.TestCase):

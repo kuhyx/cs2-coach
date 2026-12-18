@@ -27,13 +27,15 @@ public sealed partial class TradeDrill
     {
         _sawS = _shotS = null;
         _dmgDealt = 0;
+        ResetArmor();  // TradeDrill.Armor.cs
     }
 
     float SinceCue() => _cueT is { } t ? MathF.Round(Server.CurrentTime - t, 2) : 0f;
 
-    /// <summary>Live, each tick: the first one the killer is spotted by him.</summary>
+    /// <summary>Live, each tick: the first one the killer is spotted by him (and his armor, once).</summary>
     void Watch()
     {
+        if (Killer() is { } killer) NoteArmor(killer);  // TradeDrill.Armor.cs
         if (_sawS == null && _d.Me() is { } me && Killer() is { } k && Game.Spotted(k, me)) _sawS = SinceCue();
     }
 
@@ -61,7 +63,7 @@ public sealed partial class TradeDrill
         {
             ["saw_s"] = _sawS, ["first_shot_s"] = _shotS, ["dmg_dealt"] = _dmgDealt,
             ["killer_hp_end"] = k?.PawnIsAlive == true ? k.PlayerPawn.Value?.Health : 0,
-        };
+        }.Concat(ArmorFields()).ToDictionary(kv => kv.Key, kv => kv.Value);
     }
 
     /// <summary>He killed the killer after the rep ended missed: logged, flashed, not a trade.</summary>
