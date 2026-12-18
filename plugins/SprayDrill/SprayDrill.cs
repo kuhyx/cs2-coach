@@ -36,7 +36,7 @@ public sealed partial class SprayDrill : BasePlugin
     const float PauseS = 2f;
     const float ShowS = 8f;          // a spray's result stays this long (or until the next spray)
     const float ChestZ = 48f;        // the chest over a standing player's feet: what the guide aims at
-    const float PerfectU = 10f;      // every bullet this close to the chest (at his distance): a perfect spray
+    const float PerfectU = 10f;      // every bullet in the angle this spans at the spot's distance: a perfect spray
     const float SlowStart = 0.3f, SlowStep = 0.1f;  // the time scale a gun starts at, and the step up per perfect spray
     const int TestMag = 8;           // self-test: the bot playing me does not hold a whole magazine
     const int BotHealth = 10000;     // the bot never dies (refilled on every hit)
@@ -245,7 +245,9 @@ public sealed partial class SprayDrill : BasePlugin
         var clip = Gun()?.Clip1 ?? 0;
         var shortN = Short(shots);
         var result = Sight.Blocked(shortN, shots) ? "blocked" : _moved ? "moved" : n >= _mag ? "spray" : clip > 0 ? "released" : "partial";
-        var perfect = result == "spray" && Chest() is { } pc && Patterns.Within(shots, pc, PerfectU) == shots.Count;
+        var cone = Patterns.Cone(PerfectU, s.Dist);  // an angle from his eye (idea 1797521996-4); a whole magazine only
+        int? within = result == "spray" && Chest() is { } wc ? Patterns.Within(shots, wc, cone) : null;
+        var perfect = within == shots.Count;
         var miss = new List<float[]>();
         var advice = Chest() is { } c ? Patterns.Advice(shots, hitList, c, miss) : "";
         Marks.Clear();
@@ -256,11 +258,11 @@ public sealed partial class SprayDrill : BasePlugin
             ["spot"] = _tally.Current + 1, ["label"] = s.Label, ["result"] = result, ["dist"] = s.Dist, ["weapon"] = s.Weapon,
             ["bullets"] = Math.Min(n, _mag), ["mag"] = _mag, ["hits"] = hits,
             ["tens"] = Enumerable.Range(0, (shots.Count + 9) / 10).Select(b => hitList.Skip(b * 10).Take(10).Count(h => h)).ToList(),
-            ["miss"] = miss, ["guide"] = guide, ["speed"] = _scale, ["perfect"] = perfect,
-            ["within"] = Chest() is { } wc ? Patterns.Within(shots, wc, PerfectU) : 0,
+            ["miss"] = miss, ["guide"] = guide, ["speed"] = _scale,
             ["sight"] = _sight, ["nudge"] = _nudge, ["short"] = shortN, ["line"] = MathF.Round(_line), ["held_off"] = _heldOff,
         };
         _heldOff = 0;
+        if (within != null) { row["perfect"] = perfect; row["within"] = within; row["cone"] = MathF.Round(cone, 2); }
         var first10 = result == "spray" ? Tally.Score(row, hitList, _mag) : 0;
         _d.Row(row);
         _d.Trace($"spray: {result}, {hits}/{n} on target, mag {_mag}");
@@ -269,7 +271,7 @@ public sealed partial class SprayDrill : BasePlugin
         {
             "spray" when perfect && _scale >= 1f => $"PERFECT at full speed: {_mag}/{_mag}\n{advice}",
             "spray" when perfect => $"PERFECT: speed {_scale:0.0#} -> {Math.Min(1f, _scale + SlowStep):0.0#}\n{advice}",
-            "spray" => $"{row["within"]}/{_mag} within {PerfectU:0}u of the chest at speed {_scale:0.0#}: all {_mag} to go faster\n{advice}{learnt}",
+            "spray" => $"{within}/{_mag} within {cone:0.0#}° of the chest at speed {_scale:0.0#}: all {_mag} to go faster\n{advice}{learnt}",
             "released" => $"Released at bullet {n}/{_mag}: hold the whole magazine. Reload (R), again{learnt}",
             "blocked" => BlockedText(shortN, shots.Count),
             "partial" => $"{n} bullets: start with a full magazine. Reload (R) first",

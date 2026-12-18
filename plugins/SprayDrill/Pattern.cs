@@ -63,10 +63,15 @@ public sealed class Patterns
         try { File.WriteAllText(_path, JsonSerializer.Serialize(_m)); } catch (IOException) { }
     }
 
-    /// <summary>Bullets whose point at the target's distance is within `u` units of it.</summary>
-    public static int Within(IReadOnlyList<Shot> shots, Vector3 target, float u) =>
-        shots.Count(s => s.Impact is { } p
-            && Vector3.Distance(s.Eye + Vector3.Normalize(p - s.Eye) * Vector3.Distance(s.Eye, target), target) <= u);
+    /// <summary>Bullets that left his eye within `deg` degrees of the line from his eye to the target:
+    /// an angle, so a spray from nearer the bot is judged no looser (idea 1797521996-4).</summary>
+    public static int Within(IReadOnlyList<Shot> shots, Vector3 target, float deg) =>
+        shots.Count(s => s.Impact is { } p && Deg(p - s.Eye, target - s.Eye) <= deg);
+
+    /// <summary>The angle `u` units span at `dist` units, degrees: the perfect cone of a spot.</summary>
+    public static float Cone(float u, float dist) => MathF.Atan2(u, MathF.Max(dist, 1f)) * 180 / MathF.PI;
+
+    static float Deg(Vector3 a, Vector3 b) => MathF.Atan2(Vector3.Cross(a, b).Length(), Vector3.Dot(a, b)) * 180 / MathF.PI;
 
     /// <summary>The learned offsets of the first `n` bullets, or null while some are unknown.</summary>
     public List<Vector2>? Get(string weapon, int n) =>

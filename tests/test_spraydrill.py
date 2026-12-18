@@ -109,6 +109,14 @@ class ScoreTest(unittest.TestCase):
                         ({"result": "spray"}, False)):
             self.assertEqual(dict(sp.test_checks([row]))[name], ok, row)
 
+    def test_angle_check(self) -> None:
+        name = "its bullets were judged in degrees from his eye (cone, within), other reps not"
+        full = {"result": "spray", "bullets": 30, "within": 12, "perfect": False, "cone": 1.36}
+        for rows, ok in (([full], True), ([full, {"result": "moved"}], True), ([full | {"cone": 0}], False),
+                         ([full | {"within": 31}], False), ([{k: v for k, v in full.items() if k != "within"}], False),
+                         ([full, {"result": "moved", "within": 25, "perfect": False}], False)):
+            self.assertEqual(dict(sp.test_checks(rows))[name], ok, rows)
+
     def test_few_sprays_until_the_end(self) -> None:
         rs = [spray(8), spray(6)]
         self.assertIsNone(sp.score(rs)["hits_first10"])

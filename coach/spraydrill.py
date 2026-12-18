@@ -8,13 +8,14 @@ keeps the bot still and alive; from closer than 80 % of the spot's distance his 
 (he reloads himself). The plugin learns each gun's pattern from his bullets and draws the
 path his crosshair has to trace, shows his spray against it with the fix per ten bullets,
 and runs in slow motion: each gun starts at time scale 0.3 and goes up 0.1 per perfect
-spray (every bullet within 10 u of the chest) until full speed (kuhy's ladder).
+spray (every bullet within the angle 10 u spans at the spot's distance, from his eye: 1.36 deg
+at 421 u; idea 1797521996-4) until full speed (kuhy's ladder).
 
 Plugin rows in csgo/spraydrill/results.jsonl:
 
     {"t", "session", "map", "spot", "label", "dist", "weapon", "result": "spray|released|partial|moved|blocked",
-     "bullets", "mag", "hits", "tens", "miss", "guide", "speed", "perfect", "within", "sight", "nudge", "short",
-     "line", "held_off", "hits_first10", "hits_of_10" (both spray only)}
+     "bullets", "mag", "hits", "tens", "miss", "guide", "speed", "sight", "nudge", "short", "line", "held_off",
+     "hits_first10", "hits_of_10", "perfect", "within", "cone" (deg; these five spray only)}
     {"t", "session", "map", "event": "complete|timeup", "sprays", "spots"}
     {"t", "session", "map", "event": "blocked", "spot", "label", "dist", "weapon"}
 
@@ -61,7 +62,7 @@ from coach.xhairreplay import TEST_MAP, test_spots
 OUT = ROOT / "data" / "spray"
 DRILLS = ROOT / "drills" / "drills.json"
 CLIENT_CFG = "cs2coach_spray"
-TEST_SHOW = ("spot", "label", "result", "bullets", "hits", "hits_first10", "hits_of_10", "sight", "short", "line", "held_off", "event")  # e2e
+TEST_SHOW = ("spot", "label", "result", "bullets", "hits", "hits_first10", "hits_of_10", "sight", "short", "line", "held_off", "within", "cone", "event")  # e2e
 SPRAYS_PER_SPOT = 3
 MIN_DIST = 300.0  # units: closer, the bot fills the screen and every bullet hits
 FALLBACK = "weapon_ak47"
@@ -173,7 +174,10 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             ("its spot's line of sight to the bot was traced and found", any(r.get("sight") in SIGHTED for r in full)),
             # the first rep starts past the line: held off, its hold fired nothing (else a "moved" row would carry it)
             ("a hold from too close was held off before its first bullet",
-             any(r.get("held_off", 0) > 0 and r.get("result") != "moved" for r in reps))]
+             any(r.get("held_off", 0) > 0 and r.get("result") != "moved" for r in reps)),
+            ("its bullets were judged in degrees from his eye (cone, within), other reps not",
+             any(0 < r.get("cone", 0) < 45 and 0 <= r.get("within", -1) <= r.get("bullets", 0) for r in full)
+             and not any("within" in r or "perfect" in r for r in reps if r.get("result") != "spray"))]
 
 
 def main() -> None:
