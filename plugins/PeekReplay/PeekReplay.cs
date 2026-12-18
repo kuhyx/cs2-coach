@@ -10,7 +10,7 @@
 // ("spray_miss", PeekReplay.Spray.cs), he spams a pistol at range ("pistol_spam", PeekReplay.Pistol.cs;
 // no_followup: Follow.cs; all losses) or after a timeout, told by its cause; the
 // next spot comes up on its own, once he is there (PeekReplay.Away.cs: not in a menu).
-// A spot is cleared after N wins with the first hit on the head (Model.cs Progress), the first shot
+// A spot is cleared by N wins with the first hit on the head in its last 3 reps (Recent.cs), the first shot
 // not on the move (PeekReplay.Stop.cs: his speed and how he stopped, in each row; PeekReplay.Sight.cs:
 // its game times, for the demo parser). All cleared: if another map has duels not cleared today (session
 // more_maps), "complete": the coach starts that map (coach.refill); else the next lap, of the spots he

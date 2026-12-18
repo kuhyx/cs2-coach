@@ -35,7 +35,7 @@ bullets with no hit while the bot is over 900 u away, 8 closer, end the rep, a l
 reset"; not with an AWP or Scout). "dist" is his distance to the bot at his last shot of the rep.
 "pistol_spam" (a loss) and "tap_gap_ms": a pistol at range, one tap then the reset (coach.peekpistol).
 "swapped", "rearms", "off_gun", "rearm_s": off the match gun he is put back on it, and its win is not counted (coach.peekgun).
-    {"t", "session", "map", "event": "timeup", "cleared", "spots", "lap"}
+    {"t", "session", "map", "event": "timeup", "cleared", "spots", "lap", "cleared_after"}
 
 Laps, [1797519465-4] (review 1797519465: all 9 spots cleared after about 4 of his 10 minutes, and spot 1
 with 3 timeouts got the same 2 wins as Palace, won in one shot): once every spot is cleared, the next lap
@@ -67,8 +67,7 @@ a duel he never took counts against it, [1797519465-0]). moving_pct (of the reps
 in the gate too, as the strafe drill's: past MOVING_MAX, head_first_pct counts at most HEAD_CAP. Reps whose result is in AWAY (a timeout from
 a menu or AFK) are left out of every count, as "away". hit_head_pct keeps the old number, of
 the reps where I hit him only (as the console version). It scores after MIN_REPS
-reps, or once the plugin ended the session (time up), so a
-session always gets a number when it ends.
+reps, or once the plugin ended the session: a session always gets a number.
 
     python -m coach.peekreplay          # write data/peeks/replay_<map>.json
 """

@@ -27,8 +27,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from coach import (nadedrill, nadefresh, nadetest, peekfollow, peekreplay, peektest, spraydrill, strafedrill, strafeflow, strafeseed, timingsdrill,
-                   tradedrill, utildrill, xhairreplay)
+from coach import (nadedrill, nadefresh, nadetest, peekfollow, peekrecent, peekreplay, peektest, spraydrill, strafedrill, strafeflow, strafeseed,
+                   timingsdrill, tradedrill, utildrill, xhairreplay)
 from coach.serverplay import live, played, short, windows
 
 
@@ -66,9 +66,9 @@ DRILLS: dict[str, ServerDrill] = {
     "peeks": ServerDrill(
         "peeks", "PeekReplay", peekreplay.replay_maps, peekreplay.session, peekfollow.score,
         client_cfg=peekreplay.CLIENT_CFG, refill=True, live_shots=True, row_shots=True,
-        selftest=SelfTest(peektest.TEST_MAP, peektest.stage, peektest.checks,
+        selftest=SelfTest(peektest.TEST_MAP, peektest.stage, peekrecent.checks,
                           ("spot", "label", "lap", "result", "head_first", "counted", "hint", "run", "speed", "stop", "engage", "dmg_dealt", "bot_hp_end", "secs", "idle", "event"),
-                          peektest.TIMESCALE, peektest.MINUTES, "timeup")),
+                          peektest.TIMESCALE, peektest.MINUTES, "timeup", rows=True)),
     "xhair": ServerDrill(
         "xhair", "XhairReplay", xhairreplay.maps, xhairreplay.session, xhairreplay.score,
         client_cfg=xhairreplay.CLIENT_CFG, live_shots=True,

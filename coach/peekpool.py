@@ -6,7 +6,8 @@ duel of the map (most deaths first, then the most recent; coach.setups), and a s
 POOL of them that are not retired. A spot is retired for RETIRE_DAYS days once it was "clean" in
 CLEAN_IN_A_ROW sessions in a row (its own last ones, from coach.history; a crashed one is
 left out): cleared, WINS_NEEDED counted wins, and every rep of it counted (no loss, no timeout, no
-body-first or moving win, no hinted one; a rep he was away for is none). His next lost duels take the
+body-first or moving win, no hinted one; a rep he was away for is none), so cleared at its WINS_NEEDED-th rep
+by the recent record (its "cleared_after", coach.peekrecent). His next lost duels take the
 free slots. Every RECHECK_EVERY-th session (of his peek sessions with reps) ends with RECHECK retired spots
 of the map, the longest retired first ("recheck"): clean again, it stays retired 7 more days; else it is
 back in the pool. A map with every spot retired is no session's (replay_maps), so the drill moves on to
