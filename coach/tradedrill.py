@@ -14,7 +14,8 @@ csgo/tradedrill/results.jsonl:
     {"t", "session", "map", "spot", "label", "traded", "result": "traded|lost|missed_unseen (never saw
      him)|missed_noshot (saw him, no shot)|missed_late (shot, no kill in time)|knifed (killed him
      in a knifed rep: no trade)|traded_moving (killed him, his first shot on the move: no trade,
-     coach.tradestop)|void (the killer died by another hand: not counted, coach.tradevoid)" ("missed" before),
+     coach.tradestop)|void (the killer died by another hand: not counted, coach.tradevoid)|lost_hit (died with no
+     shot within 0.25 s of a hit that left him alive, coach.tradefollow)" ("missed" before),
      "secs" (cue to the end), "cue_s", "my_hits", "killer_placed", "dmg_dealt", "killer_hp_end" (null: dead),
      "saw_s" (cue to the killer first spotted by him), "first_shot_s" (cue to his first shot),
      "mate_feed" (the mate's death in the killfeed: the killer's gun, "ak47", or "suicide"), "match",
@@ -24,7 +25,9 @@ csgo/tradedrill/results.jsonl:
      "knifed" (the knife out over 0.3 s in the rep, coach.tradeknife), "speed", "limit", "moving", "stop",
      "stop_ms" (his first shot after the cue, coach.tradestop), "killer_armor", "killer_helmet" (the
      killer's as he fought: a 63 dmg USP hit that left him alive was a head hit his helmet took), "band",
-     "open" (coach.tradeband), "lap" (coach.tradelap), "killer_died_by" (a void rep's {"by", "weapon", "s"}, else null)}
+     "open" (coach.tradeband), "lap" (coach.tradelap), "killer_died_by" (a void rep's {"by", "weapon", "s"}, else null),
+     "killer_hp_after", "followup_s" (his first hit that left the killer alive: the HP after it, the time to his
+     next shot, coach.tradefollow; "test_follow" on the self-test)}
     {"t", "session", "map", "event": "ready", "build"}  (on each load: coach.pluginbuild)
     {"t", "session", "map", "event": "late_kill", "lap", "spot", "late_s"}  (he killed him within 2 s of a miss)
     {"t", "session", "map", "event": "timeup" ("complete" before laps, coach.tradelap), "lap", "cleared", "spots"}
@@ -32,8 +35,8 @@ csgo/tradedrill/results.jsonl:
 score() gives traded_pct (the drill metric, full-speed reps only; held under the gate while a spot with 4+ of
 them is under 34 %, coach.tradefloor), the median seconds to a full-speed
 trade and to seeing the killer (saw_s), the slow stage's trades apart, the late kills, the knifed reps and
-counter_pct and moving_pct of his first shots (coach.tradestop), traded_pct for each lap (coach.tradelap);
-void reps count nowhere but "void".
+counter_pct and moving_pct of his first shots (coach.tradestop), traded_pct for each lap (coach.tradelap), the lost_hit
+reps apart (coach.tradefollow); void reps count nowhere but "void".
 
     python -m coach.tradedrill          # write data/trades/trades_<map>.json
 """
@@ -44,7 +47,8 @@ import math
 from collections import Counter
 from pathlib import Path
 
-from coach import pluginbuild, setups, tradeband, tradefloor, tradehint, tradeknife, tradelap, tradeready, tradestage, tradestop, tradevoid
+from coach import (pluginbuild, setups, tradeband, tradefloor, tradefollow, tradehint, tradeknife, tradelap, tradeready,
+                   tradestage, tradestop, tradevoid)
 from coach.paths import ROOT
 from coach.peekreplay import FALLBACK_GUN, classname, keys_cfg, limit, pretty
 from coach.trades import TRADE_S
@@ -149,7 +153,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "no_ladder": tradestage.no_ladder(reps),
         "cleared": end.get("cleared"), "spots": end.get("spots"),
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
-    } | tradestop.stop_score(reps) | tradefloor.gate(pct, top)  # the per-spot floor
+    } | tradestop.stop_score(reps) | tradefollow.follow_score(reps) | tradefloor.gate(pct, top)  # the per-spot floor
 
 
 # ---- the headless self-test (coach.serverdrills.SelfTest, tools/peekserver/e2e.py)
@@ -173,7 +177,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     return {"folder": tmp / "trades", "wins_needed": 1}
 
 
-TEST_FIELDS = ("spot", "lap", "label", "result", "run", "stage", "hint", "saw_s", "secs", "cue_s", "my_hits", "killer_placed", "knifed", "ready_s", "stop", "speed", "killer_armor", "band", "killer_died_by", "event", "late_s")
+TEST_FIELDS = ("spot", "lap", "label", "result", "run", "stage", "hint", "saw_s", "secs", "cue_s", "my_hits", "killer_placed", "knifed", "ready_s", "stop", "speed", "killer_armor", "band", "killer_died_by", "followup_s", "event", "late_s")
 BLOCK = 3                      # tries of a spot in a row (Model.cs Progress.Block)
 REPEATED = "a missed spot came again at once, its run one more, up to 3 tries"
 LATE = "a kill just after a miss was logged late_kill, 0 < late_s <= 2"
@@ -199,7 +203,7 @@ def test_checks(rows: list[dict]) -> list[tuple[str, bool]]:
     """Every row of the self-test (serverdrills SelfTest rows=True): its reps (the counted ones; its void one apart,
     coach.tradevoid) and its late_kill rows."""
     rs = tradevoid.counted([r for r in rows if "result" in r])
-    judged = ("traded", "lost", "missed_unseen", "missed_noshot", "missed_late", "knifed", tradestop.TRADED_MOVING)
+    judged = ("traded", "lost", "missed_unseen", "missed_noshot", "missed_late", "knifed", tradestop.TRADED_MOVING, tradefollow.LOST_HIT)
     return [("every rep was judged", bool(rs) and all(r["result"] in judged for r in rs)),
             ("a rep was traded (the killer died to me)", any(r["result"] == "traded" for r in rs)),
             ("a trade logged when I first saw and shot the killer, and my damage",
@@ -216,7 +220,7 @@ def test_checks(rows: list[dict]) -> list[tuple[str, bool]]:
             (tradeband.CHECK, tradeband.bands_ok(rs)), (tradeready.CHECK, tradeready.ready_ok(rs)),
             (LATE, any(r.get("event") == "late_kill" and 0 < r.get("late_s", 0) <= 2 for r in rows)), *tradestop.checks(rs),
             *tradelap.checks(tradevoid.counted(rows)), (BUILD, pluginbuild.current("TradeDrill", rows)),
-            (tradevoid.CHECK, tradevoid.void_ok(rows))]
+            (tradevoid.CHECK, tradevoid.void_ok(rows)), *tradefollow.checks(rs)]
 
 
 def main() -> None:
