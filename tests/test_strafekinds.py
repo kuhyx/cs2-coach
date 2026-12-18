@@ -2,8 +2,9 @@
 from __future__ import annotations
 
 import unittest
+from unittest import mock
 
-from coach import strafedrill as sd, strafekinds as sk
+from coach import gui_data, strafedrill as sd, strafekinds as sk
 
 
 def rep(kind: str | None, stop: str, moving: bool | None = False, **kw) -> dict:
@@ -29,7 +30,7 @@ class SplitTest(unittest.TestCase):
 
 
 class CheckTest(unittest.TestCase):
-    def test_a_w_rep_with_an_s_tap_at_a_far_spot_beside_a_d_reps(self) -> None:
+    def test_a_w_rep_with_an_s_tap_at_a_far_spot_after_a_d_reps(self) -> None:
         w = rep("w", "counter", taps=1, dist=871)
         bad = lambda rs: not sk.checks(rs)[0][1]
         self.assertFalse(bad([rep(None, "counter"), w]))
@@ -38,7 +39,18 @@ class CheckTest(unittest.TestCase):
         self.assertTrue(bad([rep("ad", "counter"), w | {"taps": 0}]))  # no S tap read
         self.assertTrue(bad([rep("ad", "counter"), w | {"stop": None}]))  # no first shot
         self.assertTrue(bad([rep("ad", "counter"), w, w | {"dist": 264}]))  # a W rep too close
+        self.assertTrue(bad([rep("ad", "counter"), w, rep("ad", "counter")]))  # an A-D rep after the W block began
         self.assertIn(sk.checks([])[0][0], [n for n, _ in sd.test_checks([])])
+
+
+
+class UnlockedTest(unittest.TestCase):
+    def test_w_block_once_the_a_d_gate_passed(self) -> None:
+        day = lambda d, v: {"drill": "strafe", "date": d, "value": v}
+        for sessions, want in (([day("2026-12-01", 70), day("2026-12-02", 65), day("2026-12-03", 61)], True),
+                               ([day("2026-12-01", 70), day("2026-12-02", 40), day("2026-12-03", 61)], False), ([], False)):
+            with mock.patch.object(gui_data, "load_tracker", lambda: {"sessions": sessions, "settings": {}}):
+                self.assertEqual(sk.unlocked(), want)
 
 
 if __name__ == "__main__":

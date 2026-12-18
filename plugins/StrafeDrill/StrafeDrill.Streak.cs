@@ -22,13 +22,8 @@ public sealed partial class StrafeDrill
 
     bool Breaking => _tally is { Streak: >= StreakN } && Current is { ClosePistol: true };
 
-    /// <summary>A rep starts: held while the streak lasts; the start flash says why.</summary>
-    string HoldRep()
-    {
-        _heldS = Breaking ? HoldS : null;
-        return _heldS == null ? StartText
-            : $"{_tally!.Streak} moving in a row: he comes {HoldS:0} s later. Strafe, tap to stop, then shoot.";
-    }
+    /// <summary>A rep starts: held while the streak lasts (the row's held_s; nothing on the HUD).</summary>
+    void HoldRep() => _heldS = Breaking ? HoldS : null;
 
     /// <summary>A moving shot at a close pistol spot: his speed every TrailStepS over the last
     /// HistS (the speed history), the shot's own last.</summary>
@@ -47,10 +42,6 @@ public sealed partial class StrafeDrill
         _trail = trail.ToArray();
     }
 
-    /// <summary>The HUD line while the streak lasts (empty otherwise).</summary>
-    string StreakHud(Spot s) => !Breaking ? ""
-        : $"\n{_tally!.Streak} MOVING IN A ROW · your last 0.3 s: " + (_trail is { Length: > 0 } t ? string.Join(" > ", t) : "-") +
-          $" u/s (limit {s.Limit:0})\nHe comes {HoldS:0} s later: strafe, tap the other key, then shoot";
 
     /// <summary>Self-test, at a close pistol spot: the bot playing me keeps strafing into the shot
     /// until the streak breaks, then stops with a tap.</summary>
@@ -82,7 +73,7 @@ public sealed partial class StrafeDrill
         if (s.ClosePistol) { _testBroke |= _heldS != null; _testTries++; }
         if (s.Dist >= LongDist) _testLong = true;
         var close = session.Spots.FindIndex(x => x.ClosePistol);
-        if (close < 0 || Current is not { } now) return;
+        if (close < 0 || _wBlock || Current is not { } now) return;  // the W block draws its own far spots
         if (_testBroke)
         {
             if (now.ClosePistol) _tally.Skip();

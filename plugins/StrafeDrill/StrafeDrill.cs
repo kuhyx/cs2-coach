@@ -2,7 +2,7 @@
 //
 // The coach writes csgo/strafedrill/session.json (coach.strafedrill: map, spots, minutes).
 // Each rep: you stand where you stood when a killer opened fire on you in a match, with
-// your gun, facing where he stood. Strafe (A-D only: W/S moves nothing; a W rep at far spots: W only, S stops, StrafeDrill.Forward.cs). At a random moment while you move, a
+// your gun, facing where he stood. Strafe (A-D only: W/S moves nothing; the W block, W only, S stops, StrafeDrill.Forward.cs). At a random moment while you move, a
 // bot with the killer's gun comes in along the killer's own path from the demo (StrafeDrill.Bot.cs)
 // to where he stood, and fights back after the killer's reaction time once he sees you. The plugin reads your speed at your first shot: above the gun's
 // accurate speed (coach.analyze rule) is a moving shot; and your A/D keys: a counter-strafe is a tap of the other key. The rep ends when one of you dies,
@@ -50,7 +50,7 @@ public sealed partial class StrafeDrill : BasePlugin
     float? _appearAt, _shownAt, _seenAt, _engageAt, _firstHitAt;
     float? _speed;
     bool? _head;
-    bool _pendingStart, _missing, _warned, _arrived;
+    bool _pendingStart, _missing, _arrived;
     float _walkOff;  // he enters this far along the killer's path (up to 30 %)
 
     public override void Unload(bool hotReload) => Marks.Clear();  // a reload: Marks.cs
@@ -66,6 +66,7 @@ public sealed partial class StrafeDrill : BasePlugin
                 _tally = _d.Session is { } s ? new Tally(s.Spots.Count, null, s.Spots.Select(x => x.Start).ToArray()) : null;
                 if (_tally != null && _d.Kept<Tally.Saved>() is { } k) _tally.Load(k);
                 _phase = Phase.Idle;
+                _wBlock = false;  // Block() takes it up again at the next rep
             },
             State = () => _tally?.Save(),
             Begin = StartRep,
@@ -86,6 +87,7 @@ public sealed partial class StrafeDrill : BasePlugin
     {
         _pendingStart = false;
         TestOnce();  // self-test: the close pistol spot once (StrafeDrill.Streak.cs)
+        Block();  // the W block: the session's second half (StrafeDrill.Forward.cs)
         if (_phase == Phase.Done || Current is not { } s) return;
         var me = _d.Me();
         var bot = _d.Bot();
@@ -124,13 +126,14 @@ public sealed partial class StrafeDrill : BasePlugin
         _movedS = 0;
         _appearAt = _shownAt = _seenAt = _engageAt = _firstHitAt = _speed = null;
         _head = null;
-        _missing = _warned = false;
+        _missing = false;
         ResetJudge(me, s);
         _fwd = PickForward(s);  // a W rep (StrafeDrill.Forward.cs)
         ResetAway(_repStart);
+        if (_d.Started == null) _d.Flash("PART 2: now SHOOT. Strafe A-D, tap the other key, then shoot", 4f);  // the title card
         _d.Started ??= DrillKit.Now();
         _phase = Phase.Wait;
-        _d.Flash(HoldRep(), 2f);  // 2 close pistol moving fails in a row: he comes later (StrafeDrill.Streak.cs)
+        HoldRep();  // 2 close pistol moving fails in a row: he comes later (StrafeDrill.Streak.cs)
         AddTimer(0.1f, () => { if (me.IsValid) me.ExecuteClientCommandFromServer($"use {s.Me.Weapon}"); });
     }
 
@@ -268,7 +271,7 @@ public sealed partial class StrafeDrill : BasePlugin
     {
         if (_tally == null || Current is not { } s) return "StrafeDrill: no lost duels with a trace on this map yet";
         if (_phase == Phase.Done) return $"Session over · {_tally.Footer(0)}";
-        if (_phase == Phase.Away) return _tally.Line(s) + "\n" + AwayHud();
-        return _tally.Line(s) + StreakHud(s) + "\n" + _tally.Footer(_d.SecondsLeft());
+        if (_phase == Phase.Away) return AwayHud();
+        return $"{Task} · {DrillKit.Clock(_d.SecondsLeft())} left" + (_result == "" ? "" : "\n" + _result);  // 1 instruction, 1 result
     }
 }

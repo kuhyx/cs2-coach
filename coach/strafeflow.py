@@ -21,7 +21,7 @@ csgo/strafeflow/results.jsonl:
     {"t", "session", "map", "result": "wrong_weapon", ...}   off the AK, no stop (coach.strafeflowweapon)
     {"t", "session", "map", "event": "shot", "shot", "phase": "rest|move|stop", "weapon", "ammo"}
                  an attack press (review 1797520644: he fired in a no-shooting drill; now his
-                 rifle is empty, his knife gone, and the HUD flashes "NO SHOOTING: A/D only")
+                 rifle is empty, his knife gone; his PART 1 title card says no shooting, the row and trace log each click)
     {"t", "session", "map", "event": "complete|timeup", "stops", "clean", "best", "missed", "off_weapon", "trend_ms"}
     {"t", "session", "map", "event": "ready"}   first, once it loads with the session (coach.pluginready)
 

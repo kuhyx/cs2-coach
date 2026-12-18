@@ -86,20 +86,15 @@ public sealed partial class StrafeFlow
     }
 
     /// <summary>What the HUD says after the stop.</summary>
-    string Said(string result, int? ms)
+    string Said(string result, int? ms) => result switch  // one word + one number (kuhy, 2026-12-18: "I get easily confused")
     {
-        string run = Name(_dir), other = Name(-_dir), react = _reactMs is { } r ? $" (reaction {r} ms)" : "";
-        return result switch
-        {
-            "clean" => $"CLEAN {_decelMs ?? ms} ms{(_decelMs != null ? " from your tap" : "")}{react}",
-            "slow" when _decelMs is { } d => $"SLOW {d} ms from your tap: let go of {run} as you tap {other}",
-            "slow" => $"SLOW {ms} ms: tap the other key, don't just let go",
-            "let_go" => $"LET GO: tap {other} to stop dead, don't just let go of {run}",
-            "overshoot" => "OVERSHOOT: tap the other key shorter",
-            "late" => "LATE: stop as soon as you hear STOP",
-            _ => $"EARLY: you slowed before STOP, hold {run} until you hear it",
-        };
-    }
+        "clean" => $"CLEAN {_decelMs ?? ms} ms",
+        "slow" => $"SLOW {_decelMs ?? ms} ms",
+        "let_go" => "LET GO",
+        "overshoot" => "OVERSHOOT",
+        "late" => "LATE",
+        _ => "EARLY",
+    };
 
     /// <summary>Self-test: the bot runs on the cue, keeps running TestReactS after STOP, then taps
     /// the counter key and stops dead, or every third stop only lets go. It runs in place.</summary>

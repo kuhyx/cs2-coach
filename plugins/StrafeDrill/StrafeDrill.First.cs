@@ -34,7 +34,4 @@ public sealed partial class StrafeDrill
 
     string? FirstHit => _firstGroup is { } g ? Place(g) : null;
 
-    /// <summary>The flash's line at a long spot: "first bullet: CHEST" (a body-first win: no clean win).</summary>
-    string FirstText(Spot s, bool won) => s.Dist < LongDist || FirstHit is not { } f ? ""
-        : $"\nfirst bullet: {f.ToUpperInvariant()}" + (won && f != "head" ? " (no clean win: aim a head higher)" : "");
 }

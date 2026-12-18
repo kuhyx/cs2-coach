@@ -42,7 +42,7 @@ public sealed partial class StrafeFlow
             ["clean"] = false,
         });
         _d.Trace($"off the gun ({held}) in {_phase} after stop {_n.Stops}: not judged");
-        Say("AK ONLY: back on the AK, this one doesn't count", 2f, now);
+        _last = "AK ONLY";  // the result line, not a flash
         Rest(now + OffRestS);
         return false;
     }

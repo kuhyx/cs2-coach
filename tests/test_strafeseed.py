@@ -125,7 +125,9 @@ class SeedsTest(unittest.TestCase):
         other = self.tmp / "other"
         self.assertEqual(ss.maps(["de_inferno"], other), [])
         self.assertEqual(len(ss.session("de_inferno", self.out)["spots"]), 1)
-        self.assertEqual(ss.session("de_dust2", self.out, 2), {"laps": 2, "spots": [{"map": "de_dust2"}]})
+        with mock.patch("coach.strafekinds.unlocked", return_value=False):  # his A-D gate not passed: no W block
+            self.assertEqual(ss.session("de_dust2", self.out, 2), {"laps": 2, "spots": [{"map": "de_dust2"}], "w_block": False})
+        self.assertTrue(ss.session("de_dust2", self.out, w_block=True)["w_block"])
         self.assertEqual(ss.session("de_inferno", other)["spots"], [])
         strafedrill.spot_file("de_inferno", other.mkdir() or other).write_text("[]")
         self.assertEqual(ss.session("de_inferno", other)["spots"], [])

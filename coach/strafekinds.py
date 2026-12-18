@@ -5,7 +5,8 @@ only trained A/D stops. StrafeDrill now also plays W reps (StrafeDrill.Forward.c
 says W, he walks forward at the killer, the bot comes in ahead, and the counter-strafe is a tap
 of S. Each row has "kind": "ad" (strafe A-D, the counter A or D) or "w" (walk W, the counter S);
 rows from before have none and were A-D. Both count in the same counter_pct; score() adds the
-two counter rates apart.
+two counter rates apart. Never mixed (kuhy, 2026-12-18: "I get easily confused"): W reps come only
+as the W block, a session's second half, once his A-D gate passed (unlocked(): session "w_block").
 """
 from __future__ import annotations
 
@@ -28,9 +29,21 @@ def split(judged: list[dict], enough: bool) -> dict:
     return out
 
 
+def unlocked() -> bool:
+    """His A-D gate passed (coach.today.gate_passed, the plan's pass_streak): W reps from now on."""
+    from coach import today
+    from coach.gui_data import load_tracker, plan
+    p = plan()
+    d = next(x for x in p["drills"] if x["id"] == "strafe")
+    return today.gate_passed(d, load_tracker()["sessions"], p.get("pass_streak", 3))
+
+
 def checks(reps: list[dict]) -> list[tuple[str, bool]]:
-    """The self-test's: at its far spot a W rep, judged by W/S (an S tap while walking forward)."""
+    """The self-test's: at its far spot a W rep, judged by W/S (an S tap while walking forward), and
+    the W reps a block after the A-D ones, never mixed (in row order)."""
     w = [r for r in reps if r.get("kind") == "w"]
-    return [("a forward-peek (W) rep was played at a far spot, an S tap read, and A-D reps kept",
+    first = next((i for i, r in enumerate(reps) if r.get("kind") == "w"), len(reps))
+    return [("a forward-peek (W) rep was played at a far spot, an S tap read, after the A-D reps as a block",
              any((r.get("taps") or 0) > 0 and r.get("stop") for r in w)
-             and all(r.get("dist", 0) >= 400 for r in w) and any(kind(r) == "ad" for r in reps))]
+             and all(r.get("dist", 0) >= 400 for r in w) and any(kind(r) == "ad" for r in reps)
+             and not any(kind(r) == "ad" for r in reps[first:]))]

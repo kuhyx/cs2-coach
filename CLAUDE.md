@@ -41,6 +41,12 @@
 - Releases are only for an agent's own test. Claude never lifts or weakens a lock because kuhy
   asks to use the PC, and never starts a release ahead of a lock.
 - Never run `git stash`: other agents share the tree.
+- The HUD budget (kuhy, 2026-12-18: "I get easily confused when I run them, not sure what to do"):
+  in game a drill shows one instruction line (its block's task, the clock) and one result line, one
+  word + one number (COUNTER 90 ms, MOVING +12 u/s); a title card flash only when the task changes.
+  One task per block, never mixed (the counter-strafe drill: PART 1 flow, PART 2 A-D, PART 3 W).
+  A change that adds something he must notice in game removes or replaces one; the detail goes to
+  the rows and the review (`coach/ideas.py` HUD tells the idea task so).
 
 ## One drill a day (kuhy, 2026-12-17)
 

@@ -31,7 +31,7 @@ public sealed partial class StrafeFlow
     const float TestStillS = 0.8f;    // then this long stopped
     const float TestTapS = 0.1f;      // its counter tap this long
     const float TestShortTop = 0.5f;  // its short run at this share of Top
-    const string SelfIntro = "Your own pace, no cues, no shooting: run A or D, then stop dead by tapping the other key. The number is your clean streak.";
+    const string SelfIntro = "PART 1: MOVE ONLY, no shooting. Run A or D, tap the other key to stop dead. The number: clean stops in a row";
 
     int _run;                          // the run key held alone last (+1 D, -1 A, 0 none yet)
     float _botAt = -1f;                // self-test: its run began then

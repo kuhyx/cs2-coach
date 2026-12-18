@@ -65,7 +65,7 @@ public sealed partial class StrafeFlow
                 ["event"] = "shot", ["shot"] = _n.Shots, ["phase"] = _phase.ToString().ToLowerInvariant(),
                 ["weapon"] = w?.DesignerName, ["ammo"] = Ammo(me),
             });
-            Say(NoShooting, 2f, Server.CurrentTime);
+            _d.Trace(NoShooting);  // off the HUD: PART 1 already says it (his guns are empty)
             _d.Trace($"shot {_n.Shots} in {_phase}: {Ammo(me)} rounds");
         }
         _attack = attack;

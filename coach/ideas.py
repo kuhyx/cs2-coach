@@ -147,7 +147,12 @@ def body(n: int, par: int = 1) -> str:
             "already, or undone or replaced by a later one; kuhy's own words (CLAUDE.md, commit messages) win. "
             "Then implement it with its tests (100 % coverage), commit and push, naming [<id>] in the commit "
             "message: that marks it done. An idea you drop gets a commit message line 'Skip [<id>]: why' (an "
-            "empty commit is fine).")
+            "empty commit is fine). " + HUD)
+
+
+HUD = ("The HUD budget (kuhy, 2026-12-18: \"I get easily confused when I run them\"): a drill shows one instruction "
+       "line and one result line (one word + one number) while he plays. An idea that adds something he must notice "
+       "in game removes or replaces one; detail goes to the rows and the review, never another line or flash.")
 
 
 def _state() -> dict:

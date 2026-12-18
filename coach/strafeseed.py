@@ -25,7 +25,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from coach import history, strafedrill
+from coach import history, strafedrill, strafekinds
 from coach.peekreplay import RIFLES, classname, limit
 
 DAYS = 30           # DM sessions this recent
@@ -102,18 +102,21 @@ def maps(candidates: list[str], folder: Path = strafedrill.OUT) -> list[str]:
     return [m for m in candidates if m in strafedrill.maps([m], folder) or (folder == strafedrill.OUT and seeds(m))]
 
 
-def session(mp: str, folder: Path = strafedrill.OUT, laps: int = 0) -> dict:
-    """strafedrill.session plus the map's seeds (only the real drill, folder OUT)."""
+def session(mp: str, folder: Path = strafedrill.OUT, laps: int = 0, w_block: bool | None = None) -> dict:
+    """strafedrill.session plus the map's seeds (only the real drill, folder OUT), and "w_block": the
+    W reps as the session's second half, once his A-D gate passed (None: ask the tracker)."""
     f = strafedrill.spot_file(mp, folder)
     ss = json.loads(f.read_text()) if f.exists() else []
-    return {"laps": laps, "spots": ss + (seeds(mp) if folder == strafedrill.OUT else [])}
+    real = folder == strafedrill.OUT
+    return {"laps": laps, "spots": ss + (seeds(mp) if real else []),
+            "w_block": strafekinds.unlocked() if w_block is None else w_block}
 
 
 def test_stage(tmp: Path, n: int) -> dict:
     """strafedrill.test_stage plus one seed: at the staged spot with the longest view (a match
     start's view can meet a wall 30 u away: bot e2e 2026-12-18), looking at its killer's eyes,
     with no killer place."""
-    opts = strafedrill.test_stage(tmp, n)
+    opts = strafedrill.test_stage(tmp, n) | {"w_block": True}
     f = strafedrill.spot_file(strafedrill.TEST_MAP, opts["folder"])
     ss = json.loads(f.read_text())
     src = max(ss, key=lambda s: s.get("dist") or 0)

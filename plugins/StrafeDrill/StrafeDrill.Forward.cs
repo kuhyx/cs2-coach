@@ -4,8 +4,8 @@
 // the bot comes in ahead only while he walks forward, and the counter-strafe is a tap of S.
 // It is judged as an A-D rep (the same limit, counter, release, still, moving) and counts in the
 // same counter-strafed %; the HUD footer and coach.strafedrill's score tell A/D and W/S apart.
-// Only at spots ForwardMinDist or more (nearer, a forward walk runs into him) and about one rep
-// in three there; in the self-test every rep at such a spot (the long spot), with an S tap.
+// Never mixed with A-D reps (kuhy, 2026-12-18: "I get easily confused"): the W block, the second half
+// of a session once his A-D gate passed, at spots ForwardMinDist or more (nearer, a forward walk runs into him).
 using System.Numerics;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
@@ -16,13 +16,33 @@ namespace StrafeDrill;
 public sealed partial class StrafeDrill
 {
     const float ForwardMinDist = 400f;  // a W rep only at a spot this far or more
-    const double ForwardShare = 1.0 / 3; // ...about this share of its reps
     const float ForwardAppearMaxS = 1.5f; // he comes sooner: a long forward walk ends in the killer's lap
 
-    bool _fwd;  // this rep is a W rep: W/S keys and his speed along his view
+    bool _fwd;     // this rep is a W rep: W/S keys and his speed along his view
+    bool _wBlock;  // the W block is on: every rep a W rep, at the far spots only
 
-    /// <summary>A new rep: a W rep or an A-D one.</summary>
-    bool PickForward(Spot s) => s.Dist >= ForwardMinDist && !s.ClosePistol && (_d.Test || _rng.NextDouble() < ForwardShare);
+    /// <summary>A new rep: a W rep in the W block, else an A-D one (never mixed in a block).</summary>
+    bool PickForward(Spot s) => _wBlock && Far(s);
+
+    static bool Far(Spot s) => s.Dist >= ForwardMinDist && !s.ClosePistol;
+
+    /// <summary>The W block (kuhy, 2026-12-18: one task per block): the session's second half (by laps
+    /// when it has laps, else by its clock), only once his A-D gate passed (the session's w_block) and
+    /// with a far spot. A title card at the switch; from then on only the far spots are drawn.</summary>
+    void Block()
+    {
+        if (_wBlock || _d.Session is not { WBlock: true } se || _tally == null || !se.Spots.Any(Far)) return;
+        var half = se.Laps > 0 ? _tally.Reps >= se.Laps * se.Spots.Count / 2 : _d.SecondsLeft() <= se.Minutes * 30;
+        if (!half) return;
+        _wBlock = true;
+        _tally.Only = se.Spots.Select(Far).ToArray();
+        if (!Far(se.Spots[_tally.Current])) _tally.Skip();
+        _d.Flash("PART 3: W. Walk forward at him, tap S to stop, then shoot", 4f);
+        _d.Row(new Dictionary<string, object?> { ["event"] = "w_block", ["reps"] = _tally.Reps });
+    }
+
+    /// <summary>The HUD's one instruction line for the block.</summary>
+    string Task => _wBlock ? "W: walk forward, tap S, shoot" : "Strafe A-D, tap the other key, shoot";
 
     string Kind => _fwd ? "w" : "ad";
 
@@ -55,16 +75,14 @@ public sealed partial class StrafeDrill
         return true;
     }
 
-    /// <summary>Every tick of a rep: the keys off its line do nothing; the first time it says so.</summary>
+    /// <summary>Every tick of a rep: the keys off its line do nothing (the block's line says which keys).</summary>
     void OneLine(CCSPlayerController me)
     {
-        if (!(_fwd ? ForwardOnly(me) : Game.SideOnly(me)) || _warned) return;
-        _warned = true;
-        _d.Flash(_fwd ? "W rep: A and D do nothing here." : "A-D only: W and S do nothing here.", 1.5f);
+        if (_fwd) ForwardOnly(me);
+        else Game.SideOnly(me);
     }
 
     /// <summary>He was above the limit `ago` s back; in a W rep only on his way forward.</summary>
     float? Strafing(float limit, float now) => LastFast(limit) is { } f && (!_fwd || _side > 0) ? now - f : null;
 
-    string StartText => _fwd ? "W: walk forward. He comes in ahead: tap S, then shoot." : "Strafe (A-D). He comes in when you move.";
 }

@@ -98,7 +98,6 @@ public sealed partial class StrafeDrill
     void Parked(float now)
     {
         _appearAt = now + 0.2f;
-        if (_stillAt == null) _d.Flash(_fwd ? "Keep walking forward (W)" : "Keep strafing", 1f);
         if (now - (_stillAt ??= now) > ParkS && _inputAt >= _stillAt) EndRep("parked");
     }
 
@@ -126,7 +125,6 @@ public sealed partial class StrafeDrill
         if (!s.ClosePistol || LastFast(s.Limit) is not { } f || now - f > TapS) return false;
         _stop = "moving";
         TooSoonBy(now - f);
-        _d.Flash("tap, then shoot", 1.5f);
         return true;
     }
 
@@ -163,7 +161,7 @@ public sealed partial class StrafeDrill
             clean, bad && s.ClosePistol, _stop == "release" && moving == false, _fwd));
         TestLeave(s);  // self-test: a close spot is left once held, or with no streak
         _d.Trace($"rep end: {result}, speed {_speed}, stop {_stop}, over {_over}, early {_earlyMs} ms, up {_upMs} ms, first hit {FirstHit}, dmg {_dmgDealt}/{_dmgTaken}, streak {_tally.Streak}, held {_heldS}");
-        _d.Flash(Title(result) + " · " + Shot(moving) + FirstText(s, won), PauseS);
+        _result = Result(result, moving);  // one word + one number, kept on the HUD until the next rep ends
         Server.ExecuteCommand("bot_stop 1");
         if (_d.TimeUp() || _tally.Done(session.Laps))
         {
@@ -174,14 +172,11 @@ public sealed partial class StrafeDrill
         Later(PauseS);
     }
 
-    static string Title(string result) => result switch
-    {
-        "won" => "WON", "lost" => "LOST", "moving" => "FAILED", "parked" => "PARKED: keep strafing",
-        "trade" => "TRADE: you took half your HP", "prefire" => "PREFIRE: wait to see him", _ => "Time",
-    };
+    string _result = "";  // the last rep's result line
 
-    string Shot(bool? moving) => _speed is not { } x ? "no shot" : $"shot at {x:0} u/s: " + (moving == true ? "MOVING" + MissText() : _stop switch
-    {
-        "counter" => "COUNTER-STRAFED", "release" => Released(), _ => "STILL: strafe, then stop",
-    });
+    /// <summary>The HUD's result line: one word and one number (the plan, kuhy 2026-12-18: "I get easily
+    /// confused"). Over/early, the first bullet, prefire or trade stay in the row and the review.</summary>
+    string Result(string result, bool? moving) => _speed is not { } x ? (result == "parked" ? "PARKED" : "NO SHOT")
+        : moving == true ? (_over is { } o ? $"MOVING +{o:0} u/s" : "MOVING")
+        : _stop switch { "counter" => _tapMs is { } t ? $"COUNTER {t:0} ms" : "COUNTER", "release" => "RELEASED", _ => "STILL" };
 }

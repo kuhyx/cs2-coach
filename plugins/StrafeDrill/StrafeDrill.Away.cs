@@ -80,8 +80,7 @@ public sealed partial class StrafeDrill
         return r;
     }
 
-    string AwayHud() => $"PAUSED ({(_awayWhy == "idle" ? "no input" : "scoreboard open")}): the rep and the clock wait.\n" +
-        "Strafe (A-D) to go on · " + DrillKit.Clock(_awayLeft) + " left";
+    string AwayHud() => $"PAUSED: {(_fwd ? "walk W" : "strafe A-D")} to go on · {DrillKit.Clock(_awayLeft)} left";
 
     /// <summary>Input: a key held (not the scoreboard) or his view turned; board: the scoreboard
     /// held. His buttons, or in the self-test the bot playing me's.</summary>

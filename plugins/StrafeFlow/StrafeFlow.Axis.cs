@@ -61,7 +61,7 @@ public sealed partial class StrafeFlow
         if (_away || off < TurnDeg || Self(s)) return;
         _away = true;
         _turns++;
-        Say(StillSay, 2.5f, now);
+        _d.Trace(StillSay);  // off the HUD: one instruction line, one result line (kuhy, 2026-12-18)
         _d.Row(new Dictionary<string, object?> { ["event"] = "turned", ["yaw_off"] = MathF.Round(_yawOff), ["after"] = _n.Stops, ["turns"] = _turns, ["level"] = _n.Level });
     }
 

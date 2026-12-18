@@ -57,16 +57,4 @@ public sealed partial class StrafeDrill
         return from is { } f ? (f.V - speed) / (now - f.T) : 0;
     }
 
-    /// <summary>The flash after MOVING or for a release.</summary>
-    string MissText() => (_over, _earlyMs) switch
-    {
-        ({ } o, { } e) => $", over by {o:0.#} u/s, about {e:0} ms early: shoot a beat later",
-        ({ } o, null) => $", over by {o:0.#} u/s: you were not stopping, stop, then shoot",
-        (null, { } e) => $" (close pistol), about {e:0} ms early: tap, then shoot a beat later",
-        _ => "",
-    };
-
-    string Released() => _upMs is { } u
-        ? $"RELEASED {u:0} ms after letting go: tap the other key, then shoot"
-        : "RELEASED: tap the other key, then shoot";
 }

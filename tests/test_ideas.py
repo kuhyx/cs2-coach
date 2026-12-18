@@ -70,6 +70,7 @@ def test_earlier_fates_context_and_left(monkeypatch: pytest.MonkeyPatch) -> None
     assert "Work 6 at once" in I.listing(todo, par=6) and "spray: 0-0, 2-1, 3-0" in I.listing(todo, par=6)
     assert "6 at once" in I.body(3, 6) and "Work on 6 ideas at once" in I.body(3, 6) and "one lane per drill or plugin" in I.body(3, 6)
     assert "1 at once" in I.body(3) and "Work on 1 ideas at once" in I.body(3)
+    assert I.HUD in I.body(3)  # the HUD budget: one instruction line, one result line (kuhy, 2026-12-18)
 
 
 class Resp(io.BytesIO):

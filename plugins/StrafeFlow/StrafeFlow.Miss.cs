@@ -33,7 +33,7 @@ public sealed partial class StrafeFlow
             _d.Trace($"cue missed ({Name(_dir)}, peak {_peak:0} u/s) after stop {_n.Stops}");
         }
         _n.Again = _dir;
-        Say($"NO MOVE: hold {Name(_dir)} until STOP", 1.5f, now);
+        _last = "NO MOVE";  // the result line, not a flash
         Go(now);
     }
 

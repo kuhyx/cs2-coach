@@ -39,6 +39,7 @@ public sealed class Session : DrillSession
     [JsonPropertyName("spots")] public List<Spot> Spots { get; set; } = new();
     /// <summary>Rounds over all spots before the session is complete; 0: until the time is up.</summary>
     [JsonPropertyName("laps")] public int Laps { get; set; }
+    [JsonPropertyName("w_block")] public bool WBlock { get; set; }  // a W block in the second half (his A-D gate passed)
 }
 
 /// <summary>How a rep went, for the tally. Bad: a timeout, loss, moving or parked rep.
@@ -62,6 +63,8 @@ public sealed class Tally
     bool _again;
     List<int[]> _recent = new();  // the last two laps: [spot, bad, clean]
     public int Current { get; private set; }
+    /// <summary>The spots drawn now (null: all): the W block's far ones (StrafeDrill.Forward.cs).</summary>
+    public bool[]? Only { get; set; }
     public int Reps { get; private set; }
     /// <summary>Moving fails in a row at this close pistol spot (it repeats them): 2 or more breaks the streak (StrafeDrill.Streak.cs).</summary>
     public int Streak { get; private set; }
@@ -141,7 +144,7 @@ public sealed class Tally
     void Next()
     {
         if (_again || _spots == 1) return;
-        var w = Enumerable.Range(0, _spots).Select(i => i == Current ? 0f : Weight(i)).ToArray();
+        var w = Enumerable.Range(0, _spots).Select(i => i == Current || Only?[i] == false ? 0f : Weight(i)).ToArray();
         var x = (float)_rng.NextDouble() * w.Sum();
         for (var i = 0; i < _spots; i++)
         {
@@ -170,10 +173,6 @@ public sealed class Tally
     }
 
     public bool Done(int laps) => laps > 0 && Reps >= laps * _spots;
-
-    public string Line(Spot s) =>
-        $"Spot {Current + 1}/{_spots}: {s.Label}  ({s.Dist:0} units) · weight {Weight(Current):0.##}" +
-        (ReactScale < 1f ? $" · bot reacts in {React(s):0.00}s" : "");
 
     public string Footer(double secondsLeft) =>
         $"counter-strafed {Pct(_counter)} (A/D {Pct(_counter - _counterW, _shots - _shotsW)}, W/S {Pct(_counterW, _shotsW)})" +
