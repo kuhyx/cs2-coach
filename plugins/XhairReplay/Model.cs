@@ -85,6 +85,17 @@ public static class Aim
     /// (idea 1797519772-2: 47 degrees off on Mirage spot 8 had 0.5 s), never less than the spot's.</summary>
     public static float FlickGrace(float spotGrace, float startOff) => Math.Max(spotGrace, 0.25f + startOff / 120f);
 
+    /// <summary>Seen once, his head out of sight this long ends the rep (idea 1797519772-6: Mirage
+    /// spot 6 ran 9 time-outs of 7.45 s, mostly shots at a box): with a shot, timed from the later
+    /// of the last sight and his first shot; with none, from the last sight.</summary>
+    public const float HiddenShotS = 1f, HiddenNoShotS = 2f;
+
+    /// <summary>The time-out once his head has been out of sight `hiddenS` (the dead clock), else
+    /// null: "timeout_missed" after a shot, "timeout_noshot" with none.</summary>
+    public static string? Dead(int shots, float hiddenS) => shots > 0
+        ? (hiddenS >= HiddenShotS ? "timeout_missed" : null)
+        : (hiddenS >= HiddenNoShotS ? "timeout_noshot" : null);
+
     /// <summary>Degrees between a view (pitch, yaw) from `eye` and the point `head`: the yaw and
     /// pitch errors combined, the same measure as coach.xhairreplay.off_deg.</summary>
     public static float OffDeg(float ex, float ey, float ez, float pitch, float yaw, float hx, float hy, float hz)

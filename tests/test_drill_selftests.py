@@ -103,9 +103,9 @@ class ChecksTest(unittest.TestCase):
     def test_checks_pass_on_good_reps_only(self) -> None:
         good = {"xhair": [{"result": "won", "off_deg": 4.2, "height_off": -3.0, "hits": 2, "grace": 0.5, "seen_t": 0.7, "sight": "trace", "on_deg": 0.62,
                           "kind": "height", "draw_s": 0.62, "won": True, "shots": 2, "first_head": True,
-                          "spot": 1, "test": 1, "test_rep": 1, "test_len": 2},
+                          "spot": 1, "test": 1, "test_rep": 1, "test_len": 2, "hidden_s": 0.0},
                          {"result": "won_spray", "kind": "flick", "seen_t": 0.0, "start_off": 60.4, "grace": 0.75, "draw_s": 0.9,
-                          "won": False, "shots": 9, "hits": 3, "first_head": True, "spot": 2, "test": 1, "test_rep": 2, "test_len": 2}],
+                          "won": False, "shots": 9, "hits": 3, "first_head": True, "spot": 2, "test": 1, "test_rep": 2, "test_len": 2, "hidden_s": 0.4}],
                 "strafe": [{"result": "lost", "speed": 12.0, "moving": False, "stop": "counter", "taps": 1, "dmg_dealt": 0, "bot_hp_end": 100,
                             "clean": False, "shown_fast_ms": 16, "long": True, "first_hit": "chest",
                             "over": None, "up_ms": None, "away": ["idle", "scoreboard"], "away_s": 4.6,

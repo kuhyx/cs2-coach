@@ -20,6 +20,12 @@ counts as won only in SPRAY_SHOTS shots or fewer with the first hit on his head.
 any other kill as "won_spray", "won" false; won() judges older rows the same way by their
 "shots" and head_hits (no head hit at all: the first was not), for the score and the spots'
 recent lists (coach.xhairreplay.weigh).
+
+A dead rep ends early (idea 1797519772-6: Mirage spot 6 ran 9 time-outs of 7.45 s, mostly shots
+at a box): once seen, his head out of sight HIDDEN_SHOT_S after his first shot (timed from the
+later of the last sight and that shot) ends it "timeout_missed", HIDDEN_NOSHOT_S with no shot
+"timeout_noshot"; the 6 s cap past contact stays for the rest. Rows log that dead clock at the
+rep's end as "hidden_s" (null: never seen).
 """
 from __future__ import annotations
 
@@ -34,6 +40,8 @@ GATE_SEEN = 20        # ... over at least this many measured reps
 SPRAY_SHOTS = 3       # a kill in more shots than this is a spray, no win
 TEST_AFTER_S = 660    # active seconds of weighted training before the test laps
 TEST_LAPS = 3         # test laps a session at most
+HIDDEN_SHOT_S = 1.0   # seen, then his head out of sight this long after a shot: "timeout_missed"
+HIDDEN_NOSHOT_S = 2.0  # ... this long with no shot: "timeout_noshot"
 
 
 def median(vals: list[float]) -> float | None:
@@ -81,6 +89,29 @@ def kills_ok(reps: list[dict]) -> bool:
                             and (r["result"] not in ("won", "won_spray")
                                  or (r["result"] == "won") == (r["shots"] <= SPRAY_SHOTS and r["first_head"] is True))
                             for r in rs)
+
+
+def drawn_ok(reps: list[dict]) -> bool:
+    """The self-test's check: every rep logged its draw, each one ended by the gun coming out, not
+    the cap (4 s)."""
+    ds = [r.get("draw_s") for r in reps if "result" in r]
+    return bool(ds) and all(_num(d) and d < 4 for d in ds)
+
+
+def dead_ok(reps: list[dict]) -> bool:
+    """The self-test's check: a rep he saw logs its dead clock "hidden_s" (one never seen: none),
+    and no rep went on with his head out of sight past HIDDEN_SHOT_S after a shot, HIDDEN_NOSHOT_S
+    with none (a tick's slack). A bot run may lose sight of the head never, so it demands no
+    early end, only a seen rep."""
+    rs = [r for r in reps if "result" in r]
+    return any(_num(r.get("seen_t")) for r in rs) and all(map(_dead_row_ok, rs))
+
+
+def _dead_row_ok(r: dict) -> bool:
+    h = r.get("hidden_s", "")
+    if not _num(r.get("seen_t")):
+        return h is None
+    return _num(h) and 0 <= h <= (HIDDEN_SHOT_S if r.get("shots") else HIDDEN_NOSHOT_S) + 0.1
 
 
 def clean(r: dict) -> bool:

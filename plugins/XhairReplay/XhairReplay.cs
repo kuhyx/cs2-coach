@@ -15,10 +15,12 @@
 // than 15 degrees to the side then fails it as "angle", on every spot. A spot he was more than 30
 // degrees off in the match is about the angle: the bot waits a second there before it may fight. On his
 // head (2.5 degrees) for 0.4 s with no shot fails it as "slow"; a time out says why: never seen,
-// no shot, or missed. A bot seen on the rep's first tick takes its degrees off at the grace
-// ("start_visible": the match's start view, left out of the median). Seen in its first 0.1 s, the
-// rep tests a flick, not placement (kind "flick"): its grace is 0.25 s plus 1 s per 120 degrees
-// his view starts off the head, never less than the spot's.
+// no shot, or missed. Once seen, his head out of sight 1 s after his first shot ends the rep as
+// missed, 2 s with no shot as no shot; 6 s past contact is the cap (idea 1797519772-6). A bot
+// seen on the rep's first tick takes its degrees off at the grace ("start_visible": the match's
+// start view, left out of the median). Seen in its first 0.1 s, the rep tests a flick, not
+// placement (kind "flick"): its grace is 0.25 s plus 1 s per 120 degrees his view starts off the
+// head, never less than the spot's.
 // A kill in more than 3 shots, or whose first hit was not on the head, is no win: "won_spray",
 // a loss for the spot's weight, on an orange board (idea 1797519772-4).
 // The rep ends when one of you dies or after a timeout; the next spot comes up on its own, drawn
@@ -51,7 +53,7 @@ public sealed partial class XhairReplay : BasePlugin
     public override string ModuleAuthor => "cs2-coach";
     public override string ModuleDescription => "Crosshair placement where you lost duels: degrees off his head at first sight";
 
-    const float RepExtraS = 6f;     // a rep may run this long after contact
+    const float RepExtraS = 6f;     // a rep may run this long after contact (out of sight: Aim.Dead)
     const float PauseS = 2.5f;      // between reps: the result stays on screen
     const float HeadZ = 64f;        // a standing player's head over his feet
     const float AngleDelayS = 1f;   // an angle spot: the bot fights no sooner than this into the rep
@@ -136,7 +138,7 @@ public sealed partial class XhairReplay : BasePlugin
         Game.Place(me, s.Me);
         Game.Place(bot, s.Killer);
         _seenAt = _engageAt = _firstHitAt = _offDeg = _heightOff = _sideOff = _sideU = _ground = null;
-        _seenT = _onAt = _fireAt = _onDeg = null;
+        _seenT = _onAt = _fireAt = _onDeg = _lastSeenAt = _shotAt = null;
         _startVisible = false;
         _startOff = null;
         _firstHead = null;
@@ -202,6 +204,7 @@ public sealed partial class XhairReplay : BasePlugin
             return HookResult.Continue;
         var now = Server.CurrentTime;
         _shots++;
+        _shotAt ??= now;
         if (_onAt is { } on && _fireAt == null && now >= on) _fireAt = now;
         if (_phase == Phase.Hold) Arm(now + s.ReactS, "heard you");
         return HookResult.Continue;

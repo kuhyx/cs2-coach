@@ -44,6 +44,7 @@ Since idea 1797519772-4: "first_head" (his first hit on the head), and a kill in
 with its first hit off the head is result "won_spray", "won" false (coach.xhairscore.won).
 Since idea 1797519772-5: after test_after_s of training up to test_laps test laps of run_len
 different spots drawn evenly, rows "test" (lap), "test_rep", "test_len"; the gate counts clean laps.
+Since idea 1797519772-6: "hidden_s", and a dead rep ends early (coach.xhairscore.dead_ok).
 score(): coach.xhairscore. session() gives each spot his last 10 results there ("recent", the
 plugin draws weak spots more often) and "retired" (5 wins in a row with the height kept today),
 and a run_len of 7 once the gate is passed.
@@ -59,8 +60,8 @@ from pathlib import Path
 from coach import setups
 from coach.paths import ROOT
 from coach.peekreplay import RIFLES, _side, keys_cfg, pretty, reaction
-from coach.xhairscore import (HEIGHT_TOL, MIN_REPS, RUN_LEN, TEST_AFTER_S, TEST_LAPS, clean, height_kept, kills_ok,  # noqa: F401
-                              laps_ok, median, score, won)
+from coach.xhairscore import (HEIGHT_TOL, MIN_REPS, RUN_LEN, TEST_AFTER_S, TEST_LAPS, clean, dead_ok, drawn_ok,  # noqa: F401
+                              height_kept, kills_ok, laps_ok, median, score, won)
 
 OUT = ROOT / "data" / "xhair"
 CLIENT_CFG = "cs2coach_xhair"
@@ -251,17 +252,12 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
              any(isinstance(d := r.get("on_deg"), (int, float)) and 0.4 <= d <= 2.5 for r in reps)),
             ("a rep seen in its first 0.1 s is a flick, with its own grace", any("kind" in r for r in reps)
              and all(_flick_ok(r) for r in reps if "kind" in r)),
-            ("the clock started with his gun out (draw_s logged, under the 4 s cap)", _drawn(reps)),
+            ("the clock started with his gun out (draw_s logged, under the 4 s cap)", drawn_ok(reps)),
             ("a flick from over 30 degrees off gets the longer grace (the turned spot)",
              any(r.get("kind") == "flick" and (r.get("start_off") or 0) > 30 and r.get("grace", 0) > 0.5 for r in reps)),
             ("shots and first hit logged; a kill is won only in 3 shots or fewer, the first hit on his head", kills_ok(reps)),
-            ("a test lap: different spots drawn evenly, numbered, played whole (at most 3)", laps_ok(reps))]
-
-
-def _drawn(reps: list[dict]) -> bool:
-    """Every rep logged its draw, each one ended by the gun coming out, not the cap."""
-    ds = [r.get("draw_s") for r in reps if "result" in r]
-    return bool(ds) and all(isinstance(d, (int, float)) and d < 4 for d in ds)
+            ("a test lap: different spots drawn evenly, numbered, played whole (at most 3)", laps_ok(reps)),
+            ("his head out of sight 1 s after a shot (2 s with none) ends the rep", dead_ok(reps))]
 
 
 def _flick_ok(r: dict) -> bool:

@@ -10,6 +10,8 @@
 // spots too; react_s counts from first sight or his gun out, the later (idea 1797519772-3).
 // A kill is "won" only in Aim.SprayShots shots or fewer with the first hit on his head; else
 // "won_spray", a loss for the spot's weight and streak, on an orange board (idea 1797519772-4).
+// Seen once, his head out of sight Aim.HiddenShotS after a shot ends the rep "timeout_missed",
+// Aim.HiddenNoShotS with no shot "timeout_noshot"; RepExtraS caps the rest (idea 1797519772-6).
 using System.Numerics;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
@@ -29,6 +31,11 @@ public sealed partial class XhairReplay
     bool? _firstHead;               // his first hit on the bot was on the head; null: no hit yet
     int _spottedHidden;             // ticks the radar had him seen while his head was out of sight
     string _sight = "trace";        // what said seen: "trace", or "spotted" where there is none
+    float? _lastSeenAt, _shotAt;    // his head last in sight; his first shot (the dead clock)
+
+    /// <summary>The dead clock (idea 1797519772-6): seconds his head has been out of sight, from
+    /// the later of the last sight and his first shot; null while never seen.</summary>
+    float? Hidden(float now) => _lastSeenAt is { } ls ? now - Math.Max(ls, _shotAt ?? ls) : null;
 
     /// <summary>His head in my sight now: the line-of-sight traces, else the radar's spotting.
     /// Counts the ticks the two disagree (spotted, head not visible) for the rep's row.</summary>
@@ -82,6 +89,13 @@ public sealed partial class XhairReplay
             if (t < Aim.FlickS && (_startOff = OffDeg(me, bot)) is { } so) _grace = Aim.FlickGrace(s.Grace, so);
             _d.Trace($"first sight at {t:0.00}s: {_offDeg}° off (match {s.MatchDeg}°){(_startVisible ? ", in view from the start" : "")}" +
                      (_startOff is { } f ? $", a flick from {f}°, grace {_grace:0.00}s" : ""));
+        }
+        if (sees) _lastSeenAt = now;
+        if (Hidden(now) is { } hid && Aim.Dead(_shots, hid) is { } dead)
+        {
+            _d.Trace($"head out of sight {hid:0.00}s at {t:0.00}s, {_shots} shots: {dead}");
+            EndRep(dead);
+            return;
         }
         if (_startVisible && _offDeg == null && t >= _grace) _offDeg = OffDeg(me, bot);
         if (_seenAt != null && _heightOff == null && t >= _grace && (_heightOff = Judge(me, bot)) is { } h)
@@ -180,6 +194,7 @@ public sealed partial class XhairReplay
             ["on_deg"] = _onDeg is { } od ? Math.Round(od, 2) : null,
             ["shots"] = _shots, ["first_head"] = _firstHead, ["run_len"] = session.RunLen, ["sight"] = _sight,
             ["spotted_not_visible"] = Math.Round(_spottedHidden * Server.TickInterval, 2),
+            ["hidden_s"] = Hidden(Server.CurrentTime) is { } hs ? Math.Round(hs, 2) : null,
         };
         foreach (var (key, val) in _tally.Test.Row()) row[key] = val;  // a test lap's (TestLap.cs)
         _d.Row(row);
