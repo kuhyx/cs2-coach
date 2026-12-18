@@ -3,37 +3,28 @@ thrown from memory, then on a call alone ("Smoke: Window"), kuhy 2026-12-18: "I 
 nades to the point where someone goes 'throw smoke to smoke out this position' and I can just
 do it ... the point is to increase utility usage".
 
-First the book (drills/lineups/, a map's lineups in files of a few dozen): every curated lineup of cs2util.com for each map
-(tools/lineups_import.py), kuhy 2026-12-18: "would it not be better to learn good ones? My nade
-throws are basically random", "can't you put ALL good lineups there are?". Each has where to
-stand, the exact angles, the throw (a jump or not, the movement, the mouse button) and where
-it bursts (cs2util's own in-game recording; one with no burst is left out). Each lineup goes
-learn -> aim -> call (coach.nadeplan), as on a nade training map (Yprac, Nade Arena: a ring where to
-stand, a mark where to aim, a ring where it lands, how to throw it) and then past them: from
-memory, then on the call alone. coach.nadeplan picks a session's.
+The book (drills/lineups/): every curated lineup of cs2util.com (tools/lineups_import.py), kuhy:
+"would it not be better to learn good ones?", "can't you put ALL good lineups there are?": where
+to stand, the exact angles, the throw (jump, movement, mouse button) and where it bursts
+(cs2util's recording). Each goes learn -> aim -> call; coach.nadeplan picks a session's.
 
-His own throws are no longer offered (kuhy: "my own throws are silly, they are made up on the
-spot, not rehearsed"); the spot files still carry them (the self-test throws them). Those
-come from coach.analyze, each throw of his demos (coach.throws: where he stood
-and aimed, his velocity, where it burst). The throws of one map are grouped: same side,
-same kind (an incgrenade counts as a molotov), bursts within gamelog.LAND_R of the
-group's first one. Only a group of HABIT throws or more is a spot (fewer: an improvised
-throw, not worth repeating). A spot's target is the mean burst; its throw is the one that
-burst nearest to it; the most repeated come first.
-
-A spot of data/lineups.json (learned in console practice, coach.gamelog) that no spot
-matches is added with no throw position ("pos": null): he walks there from spawn.
+His own throws are not offered (kuhy: "my own throws are silly ... not rehearsed"); the spot
+files still carry them for the self-test: his demo throws (coach.throws) grouped by side, kind
+and burst within gamelog.LAND_R, HABIT or more a spot (groups(), spot()). A spot of
+data/lineups.json (console practice, coach.gamelog) no spot matches has "pos": null.
 
 The NadeDrill plugin, by the spot's stage: learn stands him on the spot on the exact angles
 with the marks drawn; aim stands him there facing the target (the aim his own, the landing
 ring only); call puts him at his side's spawn with only the call on the HUD. It gives him
-the nade and reads where it bursts. The first throw at a spot is the one that counts. F8
-(css_nade_show) puts his view on the exact angles; that throw does not count. A miss says
-why (off the stand ring, the aim off by so many degrees, no jump). Plugin rows in
+the nade and reads where it bursts. The first throw at a spot is the one that counts. A miss
+says why (off the stand ring, the aim off by so many degrees, no jump). Stuck is seen, not asked
+for: a miss, or 45 s from spawn / 30 s on the spot with no throw (a "stuck" row, a missed
+throw), gives the next try one step more help (call -> on the spot -> marks and exact angles).
+F8 (css_nade_show) shows the angles at once; that throw does not count. Plugin rows in
 csgo/nadedrill/results.jsonl:
 
     {"t", "session", "map", "spot", "label", "nade", "first", "shown",
-     "land": [x, y, z] | null, "dist", "landed", "result": "landed|missed", "secs",
+     "land": [x, y, z] | null, "dist", "landed", "result": "landed|missed", "secs", "how": "stuck"|...,
      "stage": "learn|aim|call", "view": the marks shown on this throw, "why": a miss's reason}
     {"t", "session", "map", "event": "complete|timeup", "throws", "spots"}
 
@@ -198,7 +189,7 @@ def write(matches: list[dict] | None = None, out: Path = OUT, book: dict | None 
 def client_cfg() -> str:
     return (keys_cfg("lineups", "nadedrill", "nade", "this spot again")
             + 'bind "F8" "css_nade_show"\n'
-            + 'echo "[cs2-coach] lineups: F8 = show the angles (that throw does not count)"\n')
+            + 'echo "[cs2-coach] lineups: stuck? help comes on its own; F8 = the angles now (that throw does not count)"\n')
 
 
 def maps(candidates: list[str], folder: Path = OUT) -> list[str]:
@@ -207,16 +198,17 @@ def maps(candidates: list[str], folder: Path = OUT) -> list[str]:
 
 
 def session(mp: str, folder: Path = OUT, laps: int = 1, tries: int = 3, show: bool = False,
-            every: bool = False) -> dict:
+            every: bool = False, stuck: float | None = None) -> dict:
     """The drill part of the plugin's session.json: coach.nadeplan.plan()'s book lineups only
     (kuhy 2026-12-18: "my own throws are silly ... I want to learn good ones, pre prepared");
     `tries` throws a spot (the first counts); `show`: start each spot on the exact angles
     (nothing counts); `every`: the spot file as it is, each on its spot (the self-test and
-    tools/peekserver/nadecal.py stage their own)."""
+    tools/peekserver/nadecal.py stage their own); `stuck`: seconds with no throw that are stuck
+    (None: the plugin's 45 s from spawn, 30 s on the spot)."""
     from coach import nadeplan   # nadeplan imports this module
     ss = json.loads(spot_file(mp, folder).read_text())
     pick = [{**s, "stage": "aim"} for s in ss] if every else nadeplan.plan(ss, nadeplan.past_rows(mp))
-    return {"laps": laps, "tries": tries, "show_angles": show, "spots": pick}
+    return {"laps": laps, "tries": tries, "show_angles": show, "stuck_s": stuck, "spots": pick}
 
 
 def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0) -> dict:
@@ -252,20 +244,26 @@ def _replayable(s: dict) -> tuple:
 
 
 def test_stage(tmp: Path, n: int) -> dict:
-    """`n` demo spots of TEST_MAP (_replayable first) into tmp/nades/; two tries a spot, one
-    lap. The plugin throws for the bot, every other first throw 20 degrees off, so both a
-    landed and a missed throw show."""
+    """`n` demo spots of TEST_MAP (_replayable first) into tmp/nades/; three tries a spot, one
+    lap, stuck after 3 s. The plugin throws for the bot; every other spot it throws nothing first
+    (stuck: the next try gets the marks), then 20 degrees off, then exact, so a landed, a missed
+    and a stuck throw show."""
     ss = sorted((s for s in test_spots(spot_file(TEST_MAP), spots) if s.get("pos")), key=_replayable)[:n]
     (tmp / "nades").mkdir(exist_ok=True)
     spot_file(TEST_MAP, tmp / "nades").write_text(json.dumps(ss))
-    return {"folder": tmp / "nades", "laps": 1, "tries": 2, "every": True}
+    return {"folder": tmp / "nades", "laps": 1, "tries": 3, "every": True, "stuck": 3.0}
 
 
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
-    throws = [r for r in reps if "landed" in r]
+    rows = [r for r in reps if "landed" in r]
+    throws = [r for r in rows if r.get("how") != "stuck"]
+    helped = [b for a, b in zip(rows, rows[1:]) if a.get("how") == "stuck" and b.get("spot") == a.get("spot")]
     return [("a first throw landed on the target", any(r.get("first") and r["landed"] for r in throws)),
             ("a throw missed", any(not r["landed"] for r in throws)),
-            ("every throw's burst was found", bool(throws) and all(r.get("land") for r in throws))]
+            ("every throw's burst was found", bool(throws) and all(r.get("land") for r in throws)),
+            ("a stuck spot (no throw) was a missed first throw, the next try had the marks",
+             any(r.get("first") and not r["landed"] for r in rows if r.get("how") == "stuck")
+             and bool(helped) and all(r.get("view") == "learn" for r in helped))]
 
 
 def main() -> None:

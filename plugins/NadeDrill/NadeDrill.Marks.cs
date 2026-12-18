@@ -65,13 +65,21 @@ public sealed partial class NadeDrill
         _d.Trace($"thrown: {proj.DesignerName} after {_thrownAt - _repStart:0.0}s");
     }
 
-    /// <summary>Self-test: the CS:GO throw from the spot with his recorded velocity; the first
-    /// throw of every other spot TestOffDeg off in yaw.</summary>
+    /// <summary>Self-test: the CS:GO throw from the spot with his recorded velocity. Every other
+    /// spot: with a stuck_s set, no first throw (stuck: the next try gets the marks), then a throw
+    /// TestOffDeg off in yaw, then exact.</summary>
     void TestThrow(Spot s)
     {
         if (_phase != Phase.Ready || _d.Me() is not { } me || me.PlayerPawn.Value is not { } pawn
             || s.Pos is not { Length: 3 } pos || s.Ang is not { Length: 2 } ang) return;
-        var off = _tally!.Visits % 2 == 1 && _tally.Try == 0 ? TestOffDeg : 0f;
+        var odd = _tally!.Visits % 2 == 1;
+        var wait = odd && _d.Session?.StuckS != null ? 1 : 0;
+        if (odd && _tally.Try < wait)
+        {
+            _d.Trace("test: no throw, stuck");
+            return;
+        }
+        var off = odd && _tally.Try == wait ? TestOffDeg : 0f;
         var (src, vel) = Throw.From(pos, ang[0], ang[1] + off, s.Vel);
         var proj = Utilities.CreateEntityByName<CBaseCSGrenadeProjectile>(Throw.Projectile(s.Nade));
         if (proj == null)

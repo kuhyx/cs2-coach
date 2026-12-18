@@ -8,9 +8,12 @@
 // call: at your side's spawn with only the call ("Smoke: Window"); walk there and throw it.
 // The plugin reads where it bursts (the detonate events; a molotov's fire, DrillCore.Fires)
 // and how far that is from the lineup's burst; a miss says why (off the ring, the aim off by
-// so many degrees, no jump). The first throw at a spot counts; F8 (css_nade_show) puts your
-// view on the exact angles and that throw does not count. F6 (css_nade_again) re-places you,
-// F7 (css_nade_next) skips.
+// so many degrees, no jump). The first throw at a spot counts. Stuck is seen, not asked for:
+// a miss, or no throw in Session.Stuck (45 s from spawn, 30 s on the spot: a "stuck" row, a
+// missed throw), gives the next try one step more help (Spot.Help: call -> on the spot ->
+// marks and exact angles); stalled with the marks shown, it puts you back on the exact angles.
+// F8 (css_nade_show) shows the angles at once (that throw does not count). F6
+// (css_nade_again) re-places you, F7 (css_nade_next) skips.
 //
 // The throw is the projectile appearing (OnEntitySpawned), not weapon_fire: a grenade's
 // weapon_fire may come at the pin pull. Self-test: no bot can aim a lineup, so the plugin
@@ -117,8 +120,8 @@ public sealed partial class NadeDrill : BasePlugin
             return;
         }
         // learn: the marks and the exact angles; aim: on the spot, the aim his own; call: only the
-        // call, from his side's spawn (a call's retries are taught: the marks again).
-        _view = session.ShowAngles ? "learn" : s.Stage == "call" && _tally.Try > 0 ? "learn" : s.Stage;
+        // call, from his side's spawn. Each miss at the spot so far: one step more help.
+        _view = session.ShowAngles ? "learn" : Spot.Help(s.Stage, _tally.Misses);
         _shown = _view == "learn";
         _why = "";
         var start = s.Start(_shown);
@@ -127,6 +130,7 @@ public sealed partial class NadeDrill : BasePlugin
         else Game.Place(me, start);   // no pos (a practice lineup): he walks there
         DrawMarks(s);
         _repStart = _lastTick = Server.CurrentTime;
+        StuckStart(_repStart);
         _proj = null;
         _lastPos = null;
         _goneAt = null;
@@ -159,6 +163,7 @@ public sealed partial class NadeDrill : BasePlugin
             Finish("timeup");
             return;
         }
+        if (_phase is Phase.Ready && StuckNow()) return;
         if (_phase != Phase.Flying || Current is not { } s) return;
         var now = Server.CurrentTime;
         var dt = now - _lastTick;
@@ -197,9 +202,13 @@ public sealed partial class NadeDrill : BasePlugin
         _tally.Record(first && !_shown, landed);
         _d.Trace($"throw end ({how}): {(landed ? "landed" : "missed")}, {dist:0} units off");
         if (land != null) Marks.Cross(new Vector3(land[0], land[1], land[2]), landed ? Color.LimeGreen : Color.Red, 12f);
-        _d.Flash((landed ? "LANDED" : "MISSED") + (dist is { } y ? $" · {y:0} units from the target" : " · no burst found")
-                 + (!landed && _why != "" && _view != "call" ? $"\n{_why}" : "")
-                 + (_shown ? " (shown: does not count)" : ""), PauseS + (landed ? 0f : 1.5f));
+        // the help this miss brings, when the spot has a try left
+        var next = !landed && _tally.Try > 0 && !session.ShowAngles ? Spot.Help(s.Stage, _tally.Misses) : _view;
+        var help = next == _view ? "" : next == "aim" ? "\nNext: on the spot" : "\nNext: the marks and the exact angles";
+        _d.Flash((how == "stuck" ? $"STUCK · {_why}"
+                  : (landed ? "LANDED" : "MISSED") + (dist is { } y ? $" · {y:0} units from the target" : " · no burst found")
+                    + (!landed && _why != "" && _view != "call" ? $"\n{_why}" : ""))
+                 + (_shown ? " (shown: does not count)" : "") + help, PauseS + (landed ? 0f : 1.5f));
         _proj = null;
         if (_d.TimeUp() || _tally.Done(session.Laps))
         {
@@ -237,6 +246,6 @@ public sealed partial class NadeDrill : BasePlugin
         if (_tally == null || Current is not { } s) return "NadeDrill: no lineups on this map yet";
         if (_phase == Phase.Done) return $"Session over · {_tally.Footer(0)}";
         var line = _view == "call" ? $"Spot {_tally.Current + 1}: {s.Callout ?? s.Label}" : _tally.Line(s);
-        return line + "\n" + s.Hint(_view, _phase == Phase.Flying) + "\n" + _tally.Footer(_d.SecondsLeft());
+        return line + "\n" + s.Hint(_view, _phase == Phase.Flying, _d.Session?.Stuck(_view) ?? 0f) + "\n" + _tally.Footer(_d.SecondsLeft());
     }
 }

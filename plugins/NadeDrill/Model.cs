@@ -65,14 +65,26 @@ public sealed class Spot
 
     public Side Start(bool exact) => new() { Weapon = Weapon, Pos = Pos, Ang = exact && Ang is { Length: 2 } ? Ang : Facing };
 
-    /// <summary>The HUD's lines for this spot at `stage`.</summary>
-    public string Hint(string stage, bool flying) => flying ? "in the air..." : stage switch
+    /// <summary>The HUD's lines for this spot at `stage`; `stuckS`: no throw this long is stuck.</summary>
+    public string Hint(string stage, bool flying, float stuckS) => flying ? "in the air..." : stage switch
     {
         "learn" => "LEARN: stand in the ring, crosshair on the cross, throw it into the ring"
                    + (string.IsNullOrEmpty(Instruction) ? "" : "\n" + Instruction),
-        "call" => $"CALL: {Callout ?? Label}. Go and throw it, no marks (F8: show me)",
-        _ => Pos == null ? "walk to the spot and throw" : "FROM MEMORY: find the aim (F8: show it, does not count)",
+        "call" => $"CALL: {Callout ?? Label}. Go there and throw it, no marks\n(a miss or {stuckS:0} s with no throw: you get the spot)",
+        _ => Pos == null ? "walk to the spot and throw"
+            : $"FROM MEMORY: find the aim\n(a miss or {stuckS:0} s with no throw: you get the angles)",
     };
+
+    /// <summary>The views from least to most help: the call alone, on the spot, the marks and angles.</summary>
+    public static readonly string[] Views = { "call", "aim", "learn" };
+
+    /// <summary>The view for this try: the stage's, one step more help for each miss at the spot
+    /// so far (kuhy: being stuck "should be figured out by the map and fixed on its own").</summary>
+    public static string Help(string stage, int misses)
+    {
+        var i = Array.IndexOf(Views, stage);
+        return Views[Math.Min(Views.Length - 1, (i < 0 ? 1 : i) + Math.Max(0, misses))];
+    }
 }
 
 public sealed class Session : DrillSession
@@ -83,6 +95,11 @@ public sealed class Session : DrillSession
     [JsonPropertyName("tries")] public int Tries { get; set; } = 3;
     /// <summary>A walkthrough: every throw starts on the exact angles (nothing counts).</summary>
     [JsonPropertyName("show_angles")] public bool ShowAngles { get; set; }
+    /// <summary>No throw this long is stuck (a miss: the next try gets more help); null: StuckS
+    /// on the spot, StuckCallS from spawn. The self-test sets a short one.</summary>
+    [JsonPropertyName("stuck_s")] public float? StuckS { get; set; }
+    public const float StuckSpotS = 30f, StuckCallS = 45f;
+    public float Stuck(string view) => StuckS ?? (view == "call" ? StuckCallS : StuckSpotS);
 }
 
 public static class Throw
@@ -130,6 +147,8 @@ public sealed class Tally
     int _first, _firstLanded;
     public int Current { get; private set; }
     public int Try { get; private set; }
+    /// <summary>Misses at this spot on this visit: each one more help (Spot.Help).</summary>
+    public int Misses { get; private set; }
     public int Throws { get; private set; }
     /// <summary>Spots finished (all tries thrown or skipped), over all laps.</summary>
     public int Visits { get; private set; }
@@ -148,12 +167,14 @@ public sealed class Tally
             _first++;
             if (landed) _firstLanded++;
         }
+        if (!landed) Misses++;
         if (++Try >= _tries) Skip();
     }
 
     public void Skip()
     {
         Try = 0;
+        Misses = 0;
         Visits++;
         Current = (Current + 1) % _spots;
     }
@@ -161,10 +182,11 @@ public sealed class Tally
     public bool Done(int laps) => laps > 0 && Visits >= laps * _spots;
 
     /// <summary>Kept across a hot reload (DrillCore Keep.cs).</summary>
-    public sealed record Saved(int First, int FirstLanded, int Current, int Try, int Throws, int Visits);
-    public Saved Save() => new(_first, _firstLanded, Current, Try, Throws, Visits);
-    public void Load(Saved k) => (_first, _firstLanded, Current, Try, Throws, Visits) =
-        (k.First, k.FirstLanded, Math.Clamp(k.Current, 0, _spots - 1), Math.Clamp(k.Try, 0, _tries - 1), k.Throws, k.Visits);
+    public sealed record Saved(int First, int FirstLanded, int Current, int Try, int Throws, int Visits, int Misses = 0);
+    public Saved Save() => new(_first, _firstLanded, Current, Try, Throws, Visits, Misses);
+    public void Load(Saved k) => (_first, _firstLanded, Current, Try, Throws, Visits, Misses) =
+        (k.First, k.FirstLanded, Math.Clamp(k.Current, 0, _spots - 1), Math.Clamp(k.Try, 0, _tries - 1), k.Throws, k.Visits,
+         Math.Clamp(k.Misses, 0, _tries));
 
     public string Line(Spot s) => $"Spot {Current + 1}/{_spots}: {s.Label}  (throw {Try + 1}/{_tries}{(Try == 0 ? ", counts" : "")})";
 

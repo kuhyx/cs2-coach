@@ -111,7 +111,7 @@ class NadeTest(unittest.TestCase):
             every = nd.session("de_dust2", out, every=True)["spots"]   # the self-test's: all, on the spot
             self.assertEqual([x["stage"] for x in every], ["aim"] * len(every))
             self.assertGreater(len(every), 2)
-            self.assertEqual((s["laps"], s["tries"], s["show_angles"]), (1, 3, False))
+            self.assertEqual((s["laps"], s["tries"], s["show_angles"], s["stuck_s"]), (1, 3, False, None))
         self.assertIn('bind "F8" "css_nade_show"', nd.client_cfg())
 
     def test_score(self) -> None:
@@ -140,11 +140,14 @@ class NadeTest(unittest.TestCase):
         self.assertEqual([(s["source"], s["nade"], s["count"], s.get("how")) for s in ss],
                          [("demo", "smokegrenade", 3, None), ("demo", "molotov", 3, None),
                           ("demo", "molotov", 3, None), ("book", "smokegrenade", 0, "throw")])
-        self.assertEqual((opts["tries"], opts["every"]), (2, True))
-        good = [{"result": "landed", "landed": True, "first": True, "land": [1, 2, 3]},
-                {"result": "missed", "landed": False, "first": True, "land": [1, 2, 3]}]
+        self.assertEqual((opts["tries"], opts["every"], opts["stuck"]), (3, True, 3.0))
+        good = [{"spot": 1, "result": "landed", "landed": True, "first": True, "land": [1, 2, 3]},
+                {"spot": 2, "result": "missed", "landed": False, "first": True, "how": "stuck", "land": None, "view": "aim"},
+                {"spot": 2, "result": "missed", "landed": False, "first": False, "land": [1, 2, 3], "view": "learn"}]
         self.assertTrue(all(ok for _, ok in nd.test_checks(good)))
         self.assertFalse(any(ok for _, ok in nd.test_checks([])))
+        unhelped = [*good[:2], {**good[2], "view": "aim"}]   # stuck, yet the next try no more help
+        self.assertEqual([ok for _, ok in nd.test_checks(unhelped)], [True, True, True, False])
 
 
 class MainTest(unittest.TestCase):
