@@ -39,6 +39,7 @@ FAST_RELEASE_MS of letting go of the key, no counter-tap, is a moving one: the r
 and his moving first shots on W/S and on A/D apart (review 1797522606).
 Each DM map is also judged on its own, rules["maps"], and the weekly block's maps (coach.dmmaps);
 under "tap" each map has a moving target that steps down (coach.dmstep). Kills per opening: coach.dmrate.
+Under "tap" his headshots against his baseline: coach.dmhs.
 
     python -m coach.dmdrill          # write data/dm/dm.json
 
@@ -52,7 +53,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from coach import dmbursts, dmcounter, dmgun, dmmaps, dmoffgun, dmopen, dmrate, dmspots, dmstep, history, paths, setups
+from coach import dmbursts, dmcounter, dmgun, dmhs, dmmaps, dmoffgun, dmopen, dmrate, dmspots, dmstep, history, paths, setups
 from coach.dmhint import hint, recent  # noqa: F401  (hint: practice.live)
 from coach.dmopen import gun_kills  # noqa: F401  (tests, test_dm_retries)
 from coach.dmrule import HARD_AFTER, MOVING_CHECK, counter_hard, moving, pick, rule  # noqa: F401
@@ -195,6 +196,10 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     own = [by[g] for g in by if g in mine]
     bc = dmbursts.count(clicks, samples, wins)  # presses, bursts, bullets... (coach.dmbursts)
     checks, kills, n_counted = _checks(d["rule"], mine, by, first, bc)
+    past, tap = history.load(), d["rule"] == "tap"
+    hs = {"hs_pct": dmhs.pct(own)} | ({"hs_baseline": dmhs.baseline(a, past)} if tap else {})
+    if tap:  # his headshots, next to the counter-strafe check (coach.dmhs)
+        checks.append(dmhs.check(hs["hs_pct"], hs["hs_baseline"], dmhs.hard(a, past)))
     judged = [c["ok"] for c in checks if c["ok"] is not None]
     local = local_games(wins, logs_dir)
     maps = dmmaps.score(a, samples, shots, clicks, wins, lambda b, f, c: _checks(d["rule"], mine, b, f, c), bool(local))
@@ -205,7 +210,7 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
              "by_gun": {g: c[0] for g, c in by.items()}, "first_shots": first.get("first_shots", 0),
              **bc, "moving_pct": first.get("moving_pct"), **{k: first.get(k) for k in ("moving_ws_pct", "moving_ad_pct")},
              "stop_to_shot_ms": first.get("median_stop_to_shot_ms"), "counter_stop_ms": first.get("median_counter_stop_ms"),
-             "release_stop_ms": first.get("median_release_stop_ms"), "checks": checks, "kept": False if local else all(judged) if judged else None, **opened}
+             "release_stop_ms": first.get("median_release_stop_ms"), "checks": checks, "kept": False if local else all(judged) if judged else None, **opened, **hs}
     per10 = SECS / on_map_s if on_map_s >= MIN_SECS and not local else None
     raw = round(n_counted * per10, 1) if per10 else None
     if (score := dmcounter.gate(raw, checks)) != raw:  # counter-strafes broken: under the gate
@@ -222,7 +227,7 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
         if last := recent(shots):
             rules["recent"] = last
     if d["rule"] == "tap":  # each map's moving target, stepping down from his last session (coach.dmstep)
-        dmstep.mark(maps, dmstep.last(a, history.load()), bool(local))
+        dmstep.mark(maps, dmstep.last(a, past), bool(local))
     rules["maps"] = maps  # each DM map on its own, and the weekly block's maps (coach.dmmaps)
     if (week := dmmaps.weekly(a, maps)) is not None:
         rules["weekly"] = week
@@ -250,7 +255,7 @@ def report(rules: dict) -> str:
         out += f"; raw {raw}/10min"
     if lost := rules.get("lost"):  # which rule took the kills away
         out += f"; lost {sum(lost.values())} to: " + ", ".join(f"{g.removeprefix('weapon_')} {k}" for g, k in lost.items())
-    return out + dmrate.line(rules) + dmcounter.line(rules) + dmmaps.line(rules) + dmstep.line(rules)
+    return out + dmhs.line(rules) + dmrate.line(rules) + dmcounter.line(rules) + dmmaps.line(rules) + dmstep.line(rules)
 
 
 def main() -> None:
