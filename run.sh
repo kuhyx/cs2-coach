@@ -21,8 +21,8 @@
 #   8. the peek server (tools/peekserver/): a CS2 dedicated server of its own (~70 GB the
 #      first time), Metamod + CounterStrikeSharp, the drill plugins. Updated in the background
 #      (cs2-coach-peekserver-update, idle priority) every 6 h or when plugins/ changed
-#   9. open the app window (not with --no-open: cs2-coach-sync.timer's scripts/sync_main.sh
-#      runs it for each new origin/main, so what the idea lanes push is live within minutes)
+#   9. open the app window (not with --no-open: scripts/sync_main.sh, which tools/ship.py starts
+#      after each push, runs it for each new origin/main, so what the idea lanes push is live at once)
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
@@ -31,8 +31,7 @@ readonly UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 readonly APP_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 readonly STAMPS="${XDG_STATE_HOME:-$HOME/.local/state}/cs2-coach/run"
 readonly ALWAYS_ON=(cs2-coach-gui.service cs2-coach-inputrec.service
-    cs2-coach-ingest.path cs2-coach-ingest.timer cs2-coach-report.timer cs2-coach-ideas.timer
-    cs2-coach-sync.timer)
+    cs2-coach-ingest.path cs2-coach-ingest.timer cs2-coach-report.timer cs2-coach-ideas.timer)
 readonly PEEK_UNIT=cs2-coach-peekserver-update.service
 readonly PEEK_EVERY_MIN=360
 RESTART_GUI=0

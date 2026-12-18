@@ -9,8 +9,9 @@ touches (plugins/<plugin>/, coach.serverdrills.DRILLS; plugins/DrillCore/ is all
 its own test server slot. Once all passed: git pull --rebase, then git push to the branch's upstream
 (a worktree branch todo/x that tracks origin/main pushes HEAD:main; a bare push refuses that). Anything
 failed: no push (a passed commit stays local, fix and push it). Pushed: it starts cs2-coach-sync.service
-at once (scripts/sync_main.sh), so kuhy's checkout takes the push and installs it within seconds, not at the
-timer's next run (kuhy, 2026-12-18: "can't it happen simply every time a new feature gets added?"). Its logs: <the worktree's git dir>/ship/
+at once (scripts/sync_main.sh), so kuhy's checkout takes the push and installs it within seconds; there is no
+timer (kuhy, 2026-12-18: "either there is a new feature and we act on it, or there is nothing and we do
+nothing"). Its logs: <the worktree's git dir>/ship/
 <what>.log, so ships in parallel worktrees never write the same file. Run it in the background
 (CLAUDE.md: never block longer than a minute).
 """
