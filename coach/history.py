@@ -23,6 +23,11 @@ A DM start that never reached the map and ended within RETRY_S writes no line (r
 1797514568: five such drops, 6 to 75 s, before one real session): it is a queue retry, kept in
 RETRIES next to the history until the day's next DM line, which carries them as
 "queue_retries" (how many) and "queue_retry_s" (their seconds).
+
+Each DM start off the map says how the coach's queue stood as he left (coach.dmqueue.state,
+review 1797520982: four drops 26 to 75 s and no telling a failed queue from his quit): a
+"no_queue" line has "queue_state", the retries "queue_retry_states" ({state: how many}); "none":
+no queue ran for it. The log says it too.
 """
 from __future__ import annotations
 
@@ -32,7 +37,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from coach import serverdrills
+from coach import dmqueue, serverdrills
 from coach.paths import ROOT
 
 HISTORY = ROOT / "data" / "history.jsonl"
@@ -59,10 +64,12 @@ def record(active: Path, why: str, evidence: Callable[[dict], dict]) -> dict | N
         log.exception("history: no evidence for %s", a.get("drill"))
         ev = None
     sid, drill = a.get("server"), a.get("drill")
+    q = _queue(a) if drill == "dm" and ev and ev.get("seen_map") is False else None
     if (secs := _retry_s(drill, ev)) is not None:
-        _retried(a.get("date"), secs)
+        log.info("history: DM queue retry, %.0f s in the menu, queue %s", secs, q)
+        _retried(a.get("date"), secs, q or "none")
         return None
-    if why == "dropped" and drill == "dm" and ev and ev.get("seen_map") is False:
+    if why == "dropped" and q:
         why = "no_queue"  # ended in the menu: never queued (not: left a game)
     elif why in ("dropped", "partial") and ev and ev.get("no_plugin") and not ev.get("verified"):
         why = "no_plugin"  # on the map, the drill's plugin never ran (coach.pluginready): not his attempt
@@ -75,10 +82,13 @@ def record(active: Path, why: str, evidence: Callable[[dict], dict]) -> dict | N
            "why": why, "map": a.get("map") or a.get("mode"), "server": sid, "minutes": a.get("minutes"),
            "evidence": {k: ev[k] for k in KEEP if k in ev} if ev else None,
            "rows": serverdrills.rows(drill, sid) if sid and serverdrills.get(drill) else []}
+    if q:
+        row["queue_state"] = q
+        log.info("history: DM off the map (%s), queue %s", why, q)
     if isinstance(then := a.get("then"), list) and then:
         row["lead_of"] = then[0]  # a lead-in: its minutes count for the drill after it (played)
     if drill == "dm" and (r := _pending()).get("date") == a.get("date") and r.get("n"):
-        row |= {"queue_retries": r["n"], "queue_retry_s": r.get("s")}
+        row |= {"queue_retries": r["n"], "queue_retry_s": r.get("s")} | ({"queue_retry_states": r["q"]} if r.get("q") else {})
     try:
         HISTORY.parent.mkdir(parents=True, exist_ok=True)
         with HISTORY.open("a") as f:
@@ -98,6 +108,13 @@ def _retry_s(drill: object, ev: dict | None) -> float | None:
     return None
 
 
+def _queue(a: dict) -> str:
+    """How the coach's DM queue stood for this session (coach.dmqueue.state): 'queued' (searching:
+    he left), 'trying' (still clicking), 'timeout' / 'aspect' / 'error' (it failed), 'none'."""
+    started = a.get("started")
+    return (dmqueue.state(float(started)) if isinstance(started, (int, float)) else None) or "none"
+
+
 def _pending() -> dict:
     """The queue retries not yet on a DM line: {"date", "n", "s"} ({}: none)."""
     try:
@@ -107,11 +124,13 @@ def _pending() -> dict:
     return r if isinstance(r, dict) else {}
 
 
-def _retried(day: object, secs: float) -> None:
-    """One more queue retry today (another day's are dropped)."""
+def _retried(day: object, secs: float, q: str) -> None:
+    """One more queue retry today, with its queue state (another day's are dropped)."""
     r = _pending()
     r = r if r.get("date") == day else {"date": day, "n": 0, "s": 0}
     r["n"], r["s"] = int(r.get("n") or 0) + 1, round(float(r.get("s") or 0) + secs)
+    qs = q0 if isinstance(q0 := r.get("q"), dict) else {}
+    r["q"] = qs | {q: int(qs.get(q) or 0) + 1}
     try:
         HISTORY.parent.mkdir(parents=True, exist_ok=True)
         HISTORY.with_name(RETRIES).write_text(json.dumps(r))

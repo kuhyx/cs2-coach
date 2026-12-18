@@ -72,6 +72,21 @@ def _short(h: list[dict]) -> tuple[list[dict], str | None]:
     return bad, (SHORT[lack.most_common(1)[0][0]] if lack else None)
 
 
+QUEUE = {"queued": "searching (he left)", "trying": "still clicking (queue never got through)",
+         "timeout": "queue timed out", "aspect": "queue failed (not 16:9)", "error": "queue failed (error)",
+         "none": "no queue ran"}  # coach.dmqueue.state, as coach.history keeps it
+
+
+def queue_states(h: list[dict]) -> Counter[str]:
+    """The coach's DM queue state as each start off the map ended: its retries and no_queue lines."""
+    qs: Counter[str] = Counter()
+    for x in h:
+        qs.update({str(k): int(n) for k, n in (x.get("queue_retry_states") or {}).items()})
+        if x.get("queue_state"):
+            qs[str(x["queue_state"])] += 1
+    return qs
+
+
 def no_shows(h: list[dict]) -> int:
     """The latest sessions in a row that never reached the map (0 minutes on it)."""
     n = 0
@@ -92,6 +107,8 @@ def drill(d: dict, h: list[dict], values: list[float]) -> tuple[list[str], list[
     if retries := sum(x.get("queue_retries") or 0 for x in h):  # DM starts dropped off the map (coach.history)
         secs = sum(x.get("queue_retry_s") or 0 for x in h)
         facts.append(f"{retries} queue retries before them ({secs} s), none recorded as a session")
+    if qs := queue_states(h):  # review 1797520982: a failed queue, or did he quit?
+        facts.append("DM starts left in the menu, by the coach's queue: " + ", ".join(f"{n} {QUEUE.get(k, k)}" for k, n in qs.most_common()))
     if (shows := no_shows(h)) >= 2:  # pick 1797510961-2: a pattern, not two stray drops
         facts.append(f"{shows} starts in a row never reached the map (last one included)")
         plan.append(f"{d['name']}: {shows} starts in a row with 0 minutes on the map. It needs a start that "

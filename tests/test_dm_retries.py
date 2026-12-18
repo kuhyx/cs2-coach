@@ -27,7 +27,7 @@ def _retries() -> Path:
 def test_short_drops_off_the_map_leave_no_line_and_ride_on_the_real_session(tmp_path: Path) -> None:
     for secs in (6, 75, 64, 31, 26):  # his five drops before session 1797514568
         assert _end(tmp_path, {"seen_map": False, "elapsed_s": secs}) is None
-    assert history.load() == [] and json.loads(_retries().read_text()) == {"date": DAY, "n": 5, "s": 202}
+    assert history.load() == [] and json.loads(_retries().read_text()) == {"date": DAY, "n": 5, "s": 202, "q": {"none": 5}}
     row = _end(tmp_path, {"seen_map": True, "elapsed_s": 885, "verified": True}, "logged")
     assert row is not None and (row["queue_retries"], row["queue_retry_s"]) == (5, 202)
     assert [r.get("queue_retries") for r in history.load()] == [5] and not _retries().exists()
