@@ -24,6 +24,7 @@ def _replayable(s: dict) -> tuple:
 
 TRIES = 20   # nadedrill.session()'s: a ceiling, the ladder moves a spot on
 THROW_S, BOARD_S, RESTART_S = 1.0, 0.5, 10.0   # the plugin's TestThrowS, TestBoardS, RestartS (NadeDrill.Stuck.cs)
+DRIFT = 2.0   # the plugin's TestDriftDeg (Drift.cs): the bot's view moved down on a throw from the exact angles
 LEARN, NEVER, CLIMB = " (learn)", " (never landed)", " (climb)"   # the staged copies' labels end so
 
 
@@ -96,4 +97,8 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             ("a smoke of his bursting at his feet mid-throw was not his throw's: foreign_bursts on its row, its flight read on",
              any((r.get("foreign_bursts") or 0) >= 1 and r.get("how") != "burst" and r.get("land") for r in throws)),
             ("every row says what the clear before it left (leftover_smoke), none left",
-             bool(rows) and all(r.get("leftover_smoke") == 0 for r in rows))]
+             bool(rows) and all(r.get("leftover_smoke") == 0 for r in rows)),
+            ("a throw from the exact angles logged his mouse's drift at the release, one he aimed himself none",
+             any(r.get("shown") for r in throws)
+             and all(r.get("drift") == [DRIFT, 0.0] for r in throws if r.get("shown"))
+             and all(r.get("drift") is None for r in rows if r.get("view") not in ("learn", "hints")))]

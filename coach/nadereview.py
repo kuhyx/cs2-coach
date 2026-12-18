@@ -4,23 +4,26 @@ first shots, 82.4 % still, 0 % counter on a drill that fires no gun: those were 
 and knife swings, numbers that look like a strafe result and mean nothing here).
 
 throws() counts the session's throws, its blind first throws and blind lands, and the mean
-signed aim error of the misses, read from each miss's why ("3.7° up, 6.3° right": the plugin
-writes an angle only past 0.5 degrees, so a miss without one reads 0 there).
+signed aim error of the misses, read from each miss's why ("aim 3.7° higher, 6.3° right", a
+correction; before review 1797593309 "3.7° up, 6.3° right": the plugin writes an angle only past
+0.5 degrees, so a miss without one reads 0 there), and how far his mouse moved on the throws
+from the exact angles (the rows' "drift", [dpitch, dyaw]: pitch + down, yaw + left).
 """
 from __future__ import annotations
 
 import re
 
 NOTE = "grenade drill: throws are judged in rows (release, jump, aim)"
-ANGLE = re.compile(r"(\d+(?:\.\d+)?)° (up|down|right|left)")
-SIGN = {"up": 1.0, "down": -1.0, "right": 1.0, "left": -1.0}
+ANGLE = re.compile(r"(\d+(?:\.\d+)?)° (up|down|higher|lower|right|left)")
+SIGN = {"up": 1.0, "higher": 1.0, "down": -1.0, "lower": -1.0, "right": 1.0, "left": -1.0}
+DRIFT = 0.5   # degrees: the plugin's Drift.Max, more is his mouse
 
 
 def _aim(why: str) -> tuple[float, float]:
     """(dpitch, dyaw) of a miss's why: up and right positive."""
     d = {"pitch": 0.0, "yaw": 0.0}
     for deg, word in ANGLE.findall(why):
-        d["pitch" if word in ("up", "down") else "yaw"] = SIGN[word] * float(deg)
+        d["yaw" if word in ("right", "left") else "pitch"] = SIGN[word] * float(deg)
     return d["pitch"], d["yaw"]
 
 
@@ -32,8 +35,12 @@ def throws(rows: list[dict]) -> dict:
     aims = [_aim(r["why"]) for r in rs if r["result"] == "missed" and isinstance(r.get("why"), str)
             and r.get("how") != "stuck"]  # a stuck row was never thrown
     mean = (lambda i: round(sum(a[i] for a in aims) / len(aims), 1)) if aims else (lambda i: None)
+    drift = [r["drift"] for r in rs if isinstance(r.get("drift"), list) and len(r["drift"]) == 2]
     return {"throws": len(rs), "blind_first_throws": len(firsts),
             "blind_first_landed": sum(bool(r.get("landed")) for r in firsts),
             "blind_throws": len(blind), "blind_lands": sum(bool(r.get("landed")) for r in blind),
             "aimed_misses": len(aims), "mean_dpitch": mean(0), "mean_dyaw": mean(1),
-            "sign": "mean_dpitch > 0: up, mean_dyaw > 0: right, over the aimed misses' why"}
+            "sign": "corrections, over the aimed misses' why: mean_dpitch > 0 aim higher (up), mean_dyaw > 0 aim right",
+            "exact_angle_throws": len(drift), "drifted": sum(max(map(abs, d)) > DRIFT for d in drift),
+            "max_drift": max((round(max(map(abs, d)), 1) for d in drift), default=None),
+            "drift_sign": "drift [dpitch, dyaw]: his view's move from the exact angles to the release, pitch + down, yaw + left"}

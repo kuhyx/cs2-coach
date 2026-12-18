@@ -16,7 +16,7 @@ gamelog.LAND_R, HABIT or more a spot. A data/lineups.json spot no spot matches: 
 NadeDrill, by stage: learn stands him on the spot on the exact angles, marks drawn; aim
 there facing the target (his own aim, landing ring only); call at his side's spawn, only the
 call on the HUD. It gives the nade, reads the burst; the first throw at a spot counts. A miss
-says why (off the ring, aim off by N degrees, no jump). A miss, or 45 s from spawn / 30 s on
+says why (off the ring, "aim 3.9° higher", no jump). A miss, or 45 s from spawn / 30 s on
 the spot with no throw ("stuck" row, a miss), gives the next try more help (call -> on the
 spot -> marks and exact angles). F8: the angles now, that throw does not count. Rows in
 csgo/nadedrill/results.jsonl:
@@ -28,7 +28,9 @@ csgo/nadedrill/results.jsonl:
      "release_t": unix time of the release (null: stuck; coach.nadeframes),
      "paused_s": seconds paused since the last row (no input 3 s, the scoreboard; not in "secs")|null,
      "foreign_bursts": bursts of the same kind in the flight not of his throw (left alone),
-     "leftover_smoke": grenades/smokes/fires still there 0.5 s after the clear before it (cleared again)}
+     "leftover_smoke": grenades/smokes/fires still there 0.5 s after the clear before it (cleared again),
+     "drift": [dpitch, dyaw] his view moved from the exact angles he was put on to the release
+              (pitch + down, yaw + left; null: he aimed himself)}
     {"t", "session", "map", "event": "complete|timeup", "throws", "spots"}
 
 score() gives landed_of_5 like coach.gamelog.landed: of the first throws (not shown),

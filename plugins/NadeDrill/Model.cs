@@ -75,8 +75,11 @@ public sealed class Spot
         if (off > 8f && Move is ("standing" or "crouching")) out_.Add($"spot {off:0} off");
         var dp = pitch - a[0];
         var dy = ((yaw - a[1]) % 360f + 540f) % 360f - 180f;
-        if (MathF.Abs(dp) > 0.5f) out_.Add($"{MathF.Abs(dp):0.0}° {(dp > 0 ? "up" : "down")}");
-        if (MathF.Abs(dy) > 0.5f) out_.Add($"{MathF.Abs(dy):0.0}° {(dy > 0 ? "right" : "left")}");
+        // a correction, the verb on it (review 1797593309: "3.9° up" read as where he aimed): "aim 3.9° higher, 1.2° right"
+        var aim = new List<string>();
+        if (MathF.Abs(dp) > 0.5f) aim.Add($"{MathF.Abs(dp):0.0}° {(dp > 0 ? "higher" : "lower")}");
+        if (MathF.Abs(dy) > 0.5f) aim.Add($"{MathF.Abs(dy):0.0}° {(dy > 0 ? "right" : "left")}");
+        if (aim.Count > 0) out_.Add("aim " + string.Join(", ", aim));
         var jump = Vel is { Length: 3 } v && v[2] > 100f;
         if (jump && vz < 50f) out_.Add("jump");
         if (!jump && vz > 100f) out_.Add("no jump");

@@ -9,7 +9,7 @@
 // call: at your side's spawn with only the call ("Smoke: Window"); walk there and throw it.
 // The plugin reads where his own throw bursts (its detonate event, a molotov its fire: NadeDrill.Own.cs)
 // and how far that is from the lineup's burst; a miss says why (off the ring, the aim off by
-// so many degrees, no jump). The first throw at a spot counts. Stuck is seen, not asked for:
+// so many degrees, no jump; from the exact angles, how far his mouse moved: Drift.cs). The first throw at a spot counts. Stuck is seen, not asked for:
 // a miss, or no throw in Session.Stuck (45 s from spawn, 30 s on the spot: a "stuck" row, a
 // missed throw), sends the spot to the marks (Tally.Level: blind -> hints -> fade -> test ->
 // passed; Tally.MissesToSkip misses in a row at one level move it on); stalled with the marks shown, it puts you back on the exact angles.
@@ -145,6 +145,7 @@ public sealed partial class NadeDrill : BasePlugin
         Game.Equip(me, start);
         if (_view == "call" && Spawn(s) is { } sp) Game.Place(me, sp);
         else Game.Place(me, start);   // no pos (a practice lineup): he walks there
+        (_placed, _drift) = (_shown && start.Pos != null ? start.Ang : null, null);   // Drift.cs
         DrawMarks(s);
         _repStart = _lastTick = Server.CurrentTime;
         StuckStart(_repStart);
@@ -219,7 +220,7 @@ public sealed partial class NadeDrill : BasePlugin
             ["secs"] = Math.Round(_thrownAt - _repStart, 2), ["stage"] = s.Stage, ["view"] = _view,
             ["why"] = landed ? null : _why, ["level"] = level, ["passed"] = passed,
             ["release_t"] = _releaseT is { } r ? Math.Round(r, 3) : null,
-            ["paused_s"] = PausedS(),
+            ["paused_s"] = PausedS(), ["drift"] = _drift?.Select(c => Math.Round(c, 1)).ToArray(),
             ["foreign_bursts"] = _foreign, ["leftover_smoke"] = _left,
         });
         _d.Trace($"throw end ({how}): {(landed ? "landed" : "missed")}, {dist:0} units off");
@@ -234,7 +235,7 @@ public sealed partial class NadeDrill : BasePlugin
         var help = passed ? "\nPASSED: next lineup" : _tally.Try == 0 ? "\nNext lineup" : "\n" + _tally.Next();
         _d.Flash((how == "stuck" ? "STUCK"
                   : (landed ? "LANDED" : "MISSED") + (dist is { } y ? $" · {y:0} off" : " · no burst")
-                    + (!landed && _why != "" && _view != "call" ? $"\n{_why}" : ""))
+                    + (Note(landed) is { Length: > 0 } n ? $"\n{n}" : ""))
                  + (_shown ? " (shown)" : "") + help, PauseS + (landed ? 0f : 1.5f));
         _proj = null;
         if (_d.TimeUp() || _tally.Done(session.Laps))

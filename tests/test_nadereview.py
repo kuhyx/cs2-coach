@@ -22,6 +22,9 @@ ROWS = [row(1, True, "blind", "missed", "3.7° up, 6.3° right, jump"),
         row(2, False, "blind", "landed"),
         row(3, True, "blind", "landed"),
         row(4, True, "call", "missed", "spot 40 off"),          # aim within 0.5 degrees: 0, 0
+        row(6, True, "learn", "missed", "aim 3.9° higher, 1.1° left", shown=True, drift=[3.9, -0.4]),  # since review 1797593309
+        row(6, False, "learn", "landed", shown=True, drift=[0.2, -0.3]),
+        row(6, False, "learn", "landed", shown=True, drift="bad"),
         row(5, False, "blind", "missed", "no throw in 30 s", how="stuck"),  # never thrown
         {"event": "complete", "throws": 7, "spots": 5}, "junk"]
 
@@ -29,11 +32,15 @@ ROWS = [row(1, True, "blind", "missed", "3.7° up, 6.3° right, jump"),
 def test_throws_counts_blind_throws_and_the_misses_mean_aim() -> None:
     got = N.throws(ROWS)
     assert {k: got[k] for k in ("throws", "blind_first_throws", "blind_first_landed", "blind_throws", "blind_lands")} \
-        == {"throws": 7, "blind_first_throws": 3, "blind_first_landed": 1, "blind_throws": 5, "blind_lands": 2}
-    assert (got["aimed_misses"], got["mean_dpitch"], got["mean_dyaw"]) == (3, round((3.7 - 44.3) / 3, 1), -1.2)
-    assert "up" in got["sign"] and "right" in got["sign"]
+        == {"throws": 10, "blind_first_throws": 3, "blind_first_landed": 1, "blind_throws": 5, "blind_lands": 2}
+    # the new wording ("aim 3.9° higher", a correction) reads as the old one ("3.7° up")
+    assert (got["aimed_misses"], got["mean_dpitch"], got["mean_dyaw"]) == (4, round((3.7 - 44.3 + 3.9) / 4, 1), -1.2)
+    assert "up" in got["sign"] and "right" in got["sign"] and "higher" in got["sign"]
+    assert (got["exact_angle_throws"], got["drifted"], got["max_drift"]) == (2, 1, 3.9)
+    assert "down" in got["drift_sign"] and "left" in got["drift_sign"]
     none = N.throws([row(1, True, "hints", "landed")])
     assert (none["aimed_misses"], none["mean_dpitch"], none["mean_dyaw"], none["blind_first_throws"]) == (0, None, None, 0)
+    assert (none["exact_angle_throws"], none["drifted"], none["max_drift"]) == (0, 0, None)
 
 
 def test_brief_reports_no_gun_first_shots_for_the_grenade_drill(env: Path) -> None:  # noqa: F811

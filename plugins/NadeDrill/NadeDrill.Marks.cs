@@ -94,7 +94,7 @@ public sealed partial class NadeDrill
     {
         if (_phase != Phase.Ready || Current is not { Pos: not null, Ang: not null } s || _d.Me() is not { } me) return;
         Game.Place(me, s.Start(exact: true));
-        _shown = true;
+        (_shown, _placed) = (true, s.Ang);
         _view = "learn";
         DrawMarks(s);
         _d.Flash("Exact angles: this throw does not count", 2f);
@@ -123,7 +123,10 @@ public sealed partial class NadeDrill
         _releaseT = DrillKit.Now();
         _phase = Phase.Flying;
         if (_d.Me()?.PlayerPawn.Value is { AbsOrigin: { } o } pawn && Current is { } s)
+        {
+            DriftAt(pawn);
             _why = s.Why(new[] { o.X, o.Y, o.Z }, pawn.EyeAngles.X, pawn.EyeAngles.Y, pawn.AbsVelocity.Z);
+        }
         _d.Trace($"thrown: {proj.DesignerName} after {_thrownAt - _repStart:0.0}s");
     }
 

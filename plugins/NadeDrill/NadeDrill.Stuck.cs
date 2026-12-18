@@ -140,7 +140,11 @@ public sealed partial class NadeDrill
         StuckStart(Server.CurrentTime);
         if (_view is "learn" or "hints")
         {
-            if (_d.Me() is { } me && s.Pos != null) Game.Place(me, s.Start(exact: true));
+            if (_d.Me() is { } me && s.Pos != null)
+            {
+                Game.Place(me, s.Start(exact: true));
+                _placed = s.Ang;   // his mouse's drift from here (Drift.cs)
+            }
             _d.Flash("Back on the spot, on the exact angles: crosshair on the yellow cross", 3f);
             return;
         }

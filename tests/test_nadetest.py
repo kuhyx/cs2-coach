@@ -63,7 +63,7 @@ class SelfTest(unittest.TestCase):
                 {"spot": 2, "label": "B", "stage": "aim", "result": "missed", "landed": False, "first": False, "land": [1, 2, 3],
                  "view": "hints", "level": "hints", "passed": False, **rel},
                 {"spot": 3, "label": "A" + nadetest.NEVER, "landed": True, "first": True, "shown": True, "view": "learn",
-                 "stage": "learn", "land": [1, 2, 3], "level": "blind", "passed": False, **rel}]
+                 "stage": "learn", "land": [1, 2, 3], "level": "blind", "passed": False, "drift": [nadetest.DRIFT, 0.0], **rel}]
         # up the ladder: a missed blind throw, 2 with the marks, 2 with them for 3 s, a blind test of 2
         climb = [row("C", "blind", False), *[row("C", lv, True) for lv in ("hints", "hints", "fade", "fade", "test")],
                  row("C", "test", True, True)]
@@ -74,7 +74,7 @@ class SelfTest(unittest.TestCase):
         self.assertTrue(all(ok for _, ok in nadetest.test_checks(good)))
         self.assertFalse(any(ok for _, ok in nadetest.test_checks([])))
         unhelped = [*good[:2], {**good[2], "view": "blind"}, *good[3:]]   # stuck, yet the next try no more help
-        self.assertEqual([ok for _, ok in nadetest.test_checks(unhelped)], [True] * 3 + [False] + [True] * 10)
+        self.assertEqual([ok for _, ok in nadetest.test_checks(unhelped)], [True] * 3 + [False] + [True] * 11)
         learn = {**good[3], "spot": 4, "label": "A" + nadetest.LEARN}
         self.assertTrue(all(ok for _, ok in nadetest.test_checks([*good, learn])))
         counted = {**learn, "shown": False, "view": "blind"}   # a learn spot's first throw counted
@@ -104,3 +104,9 @@ class SelfTest(unittest.TestCase):
         self.assertFalse(nadetest.test_checks([{**good[0], "how": "burst"}, *good[1:]])[12][1])   # the stray was taken
         self.assertFalse(nadetest.test_checks([*good[:3], {**good[3], "leftover_smoke": 1}, *good[4:]])[13][1])
         self.assertFalse(nadetest.test_checks([{k: v for k, v in r.items() if k != "leftover_smoke"} for r in good])[13][1])
+        # drift: on the exact angles the bot's view moved DRIFT down; a throw he aimed himself has none
+        self.assertFalse(nadetest.test_checks([*good[:3], {**good[3], "drift": None}, *good[4:]])[14][1])
+        self.assertFalse(nadetest.test_checks([*good[:3], {**good[3], "drift": [0.0, 0.0]}, *good[4:]])[14][1])
+        self.assertFalse(nadetest.test_checks([{**good[0], "drift": [0.0, 0.0]}, *good[1:]])[14][1])
+        self.assertTrue(nadetest.test_checks([*good[:2], {**good[2], "drift": [0.3, 0.0]}, *good[3:]])[14][1])   # put back at hints
+        self.assertFalse(nadetest.test_checks([*good[:3], *good[4:]])[14][1])   # no throw from the exact angles
