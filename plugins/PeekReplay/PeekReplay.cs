@@ -6,8 +6,8 @@
 // killer, with his gun, at 100 HP, 100 armor and a helmet (Game.Sturdy). The bot walks and looks
 // the way he did (his recorded path, interpolated to the tick) until he opened fire in
 // the match, saw you for his reaction time, heard you shoot, or got hit. Then he fights
-// for real. The rep ends when one of you dies, his spray misses (PeekReplay.Spray.cs: "spray_miss",
-// a loss) or after a timeout, told by its cause; the
+// for real, on a leash at his spot (PeekReplay.Leash.cs). The rep ends when one of you dies, his spray misses
+// (PeekReplay.Spray.cs: "spray_miss", a loss) or after a timeout, told by its cause; the
 // next spot comes up on its own, once he is there (PeekReplay.Away.cs: not in a menu).
 // A spot is cleared after N wins with the first hit on the head (Model.cs Progress), the first shot
 // not on the move (PeekReplay.Stop.cs: his speed and how he stopped, in each row; PeekReplay.Sight.cs:
@@ -131,6 +131,7 @@ public sealed partial class PeekReplay : BasePlugin
         RepAway(_repStart);
         ResetStop();
         ResetSight();  // PeekReplay.Sight.cs
+        ResetLeash();  // PeekReplay.Leash.cs
         var body = Body(s.Me);  // 1 HP, no armor (PeekReplay.Hp.cs)
         Game.Equip(me, body);
         Game.Equip(bot, _d.Test ? s.Killer : Game.Sturdy(s.Killer));  // 100 HP, 100 armor (self-test: as in the match)
@@ -166,6 +167,7 @@ public sealed partial class PeekReplay : BasePlugin
         if (me == null || bot == null) return;
         _seen = _seen || Game.Spotted(me, bot) || Game.Spotted(bot, me);
         FirstSight(me, bot, now);  // PeekReplay.Sight.cs
+        if (_phase == Phase.Fight) Leash(bot);  // he stays at the duel (PeekReplay.Leash.cs)
         if (_phase != Phase.Replay) return;
         var t = s.Start + (now - _repStart);
         if (TestAfk)
@@ -192,6 +194,7 @@ public sealed partial class PeekReplay : BasePlugin
     {
         _phase = Phase.Fight;
         _engageReason = why;
+        Anchor(_d.Bot());
         _d.Trace("engage: " + why);
         Server.ExecuteCommand("bot_stop 0");
     }
@@ -276,7 +279,7 @@ public sealed partial class PeekReplay : BasePlugin
             ["shots"] = _shots, ["engage"] = _engageReason, ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2),
             ["weapon"] = s.Me.Weapon, ["killer_weapon"] = s.Killer.Weapon, ["away"] = aways, ["away_s"] = awayS,
             ["hp"] = _hp, ["armor"] = _armor,
-        }.Concat(StopRow(s)).Concat(SightRow()).Concat(SprayRow()).ToDictionary(x => x.Key, x => x.Value));
+        }.Concat(StopRow(s)).Concat(SightRow()).Concat(SprayRow()).Concat(LeashRow()).ToDictionary(x => x.Key, x => x.Value));
         _d.Flash(Told(result, _firstHead, _oneShot, Moving) + (result == SprayMiss ? SprayText() : "") + StopText(), 2.5f);
         Server.ExecuteCommand("bot_stop 1");
         var cleared = _progress.Cleared(_progress.Current);

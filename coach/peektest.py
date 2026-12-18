@@ -134,6 +134,17 @@ def sprays(reps: list[dict]) -> list[tuple[str, bool]]:
     ]
 
 
+LEASH_SLACK = 16.0             # past the leash before a pull: one tick's step of a running bot is ~4 u
+
+
+def leash(reps: list[dict]) -> list[tuple[str, bool]]:
+    """The killer stays at the duel once it starts (PeekReplay.Leash.cs; kuhy: "the bot keeps on escaping me")."""
+    fought = [r for r in reps if r.get("engage")]
+    return [("the killer stayed at the duel: every engaged rep logged how far he got, never past the leash",
+             bool(fought) and all(isinstance(r.get("bot_off"), (int, float)) and isinstance(r.get("leash_u"), (int, float))
+                                  and r["bot_off"] <= r["leash_u"] + LEASH_SLACK for r in fought))]
+
+
 MANY_REPS = ("a body-first win was not counted: its spot came up again",
              "a head-first win with the first shot moving was not counted", SPRAYED)  # checks lap 1 alone may miss
 
@@ -157,6 +168,7 @@ def checks(reps: list[dict], more_maps: bool = False) -> list[tuple[str, bool]]:
         *stops(reps),
         *times(reps),
         *sprays(reps),
+        *leash(reps),
         ("the bot engaged on his own (replay -> fight)", any(r.get("engage") for r in reps)),
         ("a rep was won by a kill", any(r.get("won") for r in reps)),
         ("a first hit was told head or body", any(r.get("head_first") is not None for r in reps)),

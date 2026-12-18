@@ -19,7 +19,8 @@ def spot(weapon: str, health: int | None, label: str = "") -> dict:
 def rep(spot_no: int, result: str, lap: int = 1, head: bool | None = None, **kw) -> dict:
     won = result == "won"
     shot = {} if result in peekreplay.AWAY else {"shots": 2, "speed": 20.0, "limit": 73.1, "moving": False, "stop": "counter", "dist": 600.0}
-    gt = {"rep_gt": 10.0, "shot_gt": 11.5, "sight_gt": 11.0, "sight_at": [1.0, 2.0, 3.0], "sight": "trace"}
+    gt = {"rep_gt": 10.0, "shot_gt": 11.5, "sight_gt": 11.0, "sight_at": [1.0, 2.0, 3.0], "sight": "trace",
+          "leash_u": 48.0, "bot_off": 30.5}
     return {"spot": spot_no, "lap": lap, "result": result, "won": won, **S, **shot, **gt,
             **({"head_first": head, "counted": head is True} if won else {"counted": False}), **kw}
 
@@ -85,7 +86,7 @@ class ChecksTest(unittest.TestCase):
         self.assertIn("only head-first or one-shot wins counted, the first shot not moving", failed([LAP1[0], {**LAP1[1], "counted": True}, *LAP1[2:]]))
         self.assertIn("away: the first rep timed out as timeout_afk (no try), the same spot waited for a key, then counted",
                       failed([LAP1[0], {**LAP1[1], "spot": 2}]))
-        self.assertEqual(len(peektest.checks([{"won": False}])), 19)
+        self.assertEqual(len(peektest.checks([{"won": False}])), 20)
         self.assertFalse(any(ok for n, ok in peektest.checks([{"won": False}]) if "lap" not in n and "no spot" not in n))
 
     def test_a_body_shot_that_killed_counts_but_only_then(self) -> None:
@@ -105,6 +106,13 @@ class ChecksTest(unittest.TestCase):
         self.assertEqual(failed([*LAP1[:4], {**LAP1[4], "speed": 90.0}, *LAP2]), [told])  # over the limit, told counter
         self.assertEqual(failed([*LAP1, {**MOVED, "counted": True}, *LAP2[1:]]), [counted, moved, "later laps by the rule: no spot played on after 2 head-first wins in a row"])
         self.assertEqual(failed([*LAP1, {**MOVED, "speed": None}, *LAP2[1:]]), [logged, told])
+
+    def test_the_killer_on_a_leash_is_read(self) -> None:
+        name = "the killer stayed at the duel: every engaged rep logged how far he got, never past the leash"
+        self.assertEqual(failed([*LAP1[:1], {**LAP1[1], "bot_off": 300.0}, *LAP1[2:], *LAP2]), [name])  # he got away
+        self.assertEqual(failed([*LAP1[:1], {**LAP1[1], "bot_off": None}, *LAP1[2:], *LAP2]), [name])  # an old plugin
+        self.assertEqual(failed([*LAP1[:1], {**LAP1[1], "bot_off": 62.0}, *LAP1[2:], *LAP2]), [])  # a tick's step past
+        self.assertIn(name, [n for n, ok in peektest.leash([{**r, "engage": None} for r in LAP1]) if not ok])  # no fight
 
     def test_the_rep_start_hp_is_read(self) -> None:
         hp = "rep start HP: the away rep at 1 HP, no armor (Game.Fragile, as the real drill), the rest sturdy"
