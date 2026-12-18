@@ -40,6 +40,7 @@ public sealed partial class TradeDrill
     /// <summary>Wait and Live, each tick: his velocity, view and keys (FirstStop.Sample).</summary>
     void SampleStop(Spot s, float now)
     {
+        TestAim(s);  // TradeDrill.TestAim.cs: the self-test's bot looks at the killer
         if (_d.Me() is not { } me) return;
         if (_d.Test && _fight && _first.Speed == null) TestMove(me);
         if (me.PlayerPawn.Value is not { AbsVelocity: { } v } pawn) return;
