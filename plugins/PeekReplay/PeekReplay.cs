@@ -236,31 +236,6 @@ public sealed partial class PeekReplay : BasePlugin
         return HookResult.Continue;
     }
 
-    /// <summary>Self-test only: bots aim at the stomach (no first hit of a bot in the e2e logs was on the
-    /// head), so after a spot's body-first win (not counted) the bot playing me's next first hit there is
-    /// told head, and that win clears it. After the first lap, a spot's first hit after its first
-    /// head-first win in the lap is told body once, so the e2e sees a miss start its run again.
-    /// The real drill always takes the hit's own group.</summary>
-    bool TestHead(bool head)
-    {
-        if (!_d.Test || _progress is not { } p) return head;
-        if (_testPush)
-        {
-            _d.Trace("self-test: the pushed rep's first hit is told head (a head-first win on the move)");
-            return true;
-        }
-        if (p.Lap > 1 && p.Streak[p.Current] == 1 && _testBroke.Add((p.Lap, p.Current)))
-        {
-            _d.Trace("self-test: this first hit is told body (a miss after a head-first win in this lap)");
-            return false;
-        }
-        if (p.Body[p.Current] == 0) return head;
-        _d.Trace("self-test: this first hit is told head (the spot had a body-first win)");
-        return true;
-    }
-
-    readonly HashSet<(int, int)> _testBroke = new();  // self-test: (lap, spot) whose run TestHead broke
-
     void EndRep(string result, bool headshot = false)
     {
         if (_progress == null || Current is not { } s) return;
@@ -283,7 +258,7 @@ public sealed partial class PeekReplay : BasePlugin
         _d.Flash(Told(result, _firstHead, _oneShot, Moving) + (result == SprayMiss ? SprayText() : "") + StopText(), 2.5f);
         Server.ExecuteCommand("bot_stop 1");
         var cleared = _progress.Cleared(_progress.Current);
-        if (_d.TimeUp())
+        if (TestCovered(_progress.Lap, _progress.Current) || _d.TimeUp())
         {
             Finish("timeup");
             return;

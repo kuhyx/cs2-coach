@@ -1,8 +1,10 @@
 """The replayed peek drill's headless self-test (coach.serverdrills.SelfTest, tools/peekserver/e2e.py).
 
 A bot plays me (PeekReplay session "test": true) on TEST_MAP, sturdy (STURDY: PeekReplay.Hp.cs). The
-session is short: lap 1 needs one head-first win a spot, the later laps TEST_LAP_WINS in a row, and the
-plugin's clock (PLUGIN_MINUTES, in game time) ends it on "timeup". The game runs TIMESCALE times faster
+session is short: lap 1 needs one head-first win a spot, the later laps TEST_LAP_WINS in a row. The
+plugin ends it on "timeup" once every case it stages was played (PeekReplay.Test.cs TestCovered: the away
+rep, the pushed win, a spray, a later lap's win, miss and one more rep at a spot), its clock (PLUGIN_MINUTES,
+in game time) only a cap, so a bot slow to win still gets there. The game runs TIMESCALE times faster
 (host_timescale; kuhy 2026-12-18: "the entire thing should not take longer than 1 minute"), so those
 minutes take PLUGIN_MINUTES / TIMESCALE on the wall. The coach's MINUTES are one active minute: in the
 e2e sandbox it logs only once the plugin wrote its end row (tools/peekserver/e2e.py), not on its minutes.
@@ -21,8 +23,8 @@ STURDY = (300, 100)            # the bot playing me starts at this HP and armor 
 FAIR_RANGE = 800.0             # the bot playing me and his killer find each other within this (units)
 SPRAY_FAR_U, SPRAY_FAR, SPRAY_NEAR = 900.0, 5, 8  # PeekReplay.Spray.cs: no-hit bullets that end a rep, past / within
 TEST_LAP_WINS = 2              # head-first wins in a row after lap 1 (the real drill: LAP_WINS)
-PLUGIN_MINUTES = 4.0           # the plugin's clock (game time): lap 1 (longer since a no-hit spray is a miss), then a bit of lap 2
-TIMESCALE = 6.0                # the game this many times faster: 4 game minutes in 40 s
+PLUGIN_MINUTES = 5.0           # the plugin's clock (game time), a cap: it ends once every case was played
+TIMESCALE = 6.0                # the game this many times faster: 5 game minutes in 50 s
 MINUTES = 1.0                  # the coach's: the e2e logs on the plugin's end row (e2e.py sandbox)
 
 

@@ -1,0 +1,46 @@
+// PeekReplay's self-test laps (session "test": true; coach.peektest). Bots aim at the stomach, so the
+// plugin tells some first hits head or body (TestHead) for the e2e to see lap 1 and lap 2's rules, and
+// ends the session once every case it stages has been played (TestCovered), not on a fixed clock.
+using DrillCore;
+
+namespace PeekReplay;
+
+public sealed partial class PeekReplay
+{
+    /// <summary>Self-test only: bots aim at the stomach (no first hit of a bot in the e2e logs was on the
+    /// head), so after a spot's body-first win (not counted) the bot playing me's next first hit there is
+    /// told head, and that win clears it. After the first lap, a spot's first hit after its first
+    /// head-first win in the lap is told body once, so the e2e sees a miss start its run again.
+    /// The real drill always takes the hit's own group.</summary>
+    bool TestHead(bool head)
+    {
+        if (!_d.Test || _progress is not { } p) return head;
+        if (_testPush)
+        {
+            _d.Trace("self-test: the pushed rep's first hit is told head (a head-first win on the move)");
+            return true;
+        }
+        if (p.Lap > 1 && p.Streak[p.Current] == 1 && _testBroke.Add((p.Lap, p.Current)))
+        {
+            _d.Trace("self-test: this first hit is told body (a miss after a head-first win in this lap)");
+            return false;
+        }
+        if (p.Body[p.Current] == 0) return head;
+        _d.Trace("self-test: this first hit is told head (the spot had a body-first win)");
+        return true;
+    }
+
+    readonly HashSet<(int, int)> _testBroke = new();  // self-test: (lap, spot) whose run TestHead broke
+    readonly Dictionary<(int, int), int> _testAfterBroke = new();  // self-test: reps ended there since it broke
+
+    /// <summary>Self-test: every case it stages has been played, so its time is up (kuhy, 2026-12-18:
+    /// "the entire thing should not take longer than 1 minute"; the clock, PLUGIN_MINUTES, is only a
+    /// cap). The away rep, the pushed moving win, a no-hit spray, and in a later lap a spot's
+    /// head-first win, a miss after it (TestHead) and one more rep there (coach.peektest.laps).</summary>
+    bool TestCovered(int lap, int spot)
+    {
+        if (!_d.Test || !_testBroke.Contains((lap, spot))) return false;
+        var n = _testAfterBroke[(lap, spot)] = _testAfterBroke.GetValueOrDefault((lap, spot)) + 1;
+        return n >= 2 && _testAway == 2 && _testMoved && _testSprayed;
+    }
+}
