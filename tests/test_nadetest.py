@@ -7,9 +7,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from coach import nadebias, nadebounce, nadetest
 from coach import nadedrill as nd
-from coach import nadebias, nadebounce, nadeidle, nadetest
+from coach import nadebias, nadebounce, nadeidle, naderetest, nadetest
 from tests.test_drill_nadedmtimings import GOOD, THROWS, lineup, throw
 
 
@@ -67,6 +66,7 @@ class SelfTest(unittest.TestCase):
         self.assertEqual({r["map"] for r in rows if r["label"] == ss[-3]["label"]}, {"de_dust2", "de_other"})
 
     @mock.patch.object(nadebias, "checks", return_value=[])   # tests/test_nadebias.py
+    @mock.patch.object(naderetest, "checks", return_value=[])   # tests/test_naderetest.py
     @mock.patch.object(nadebounce, "checks", return_value=[])   # tests/test_nadebounce.py
     @mock.patch.object(nadeidle, "checks", return_value=[])   # tests/test_nadeidle.py
     @mock.patch.object(nadetest, "moving_checks", return_value=[])   # tests/test_nadefresh.py
@@ -89,7 +89,7 @@ class SelfTest(unittest.TestCase):
         climb = [row("C", "blind", False), *[row("C", lv, True) for lv in ("hints", "hints", "fade", "fade", "test")],
                  row("C", "test", True, True)]
         skip = [row("D", "blind", False), *[row("D", "hints", False)] * 3]   # 3 misses in a row at hints
-        good += climb + skip
+        good += climb + skip + [row("C", "retest", True, view="blind", retest=True)]   # C's retest: no part of its ladder
         good[0] |= {"paused_s": 0.5, "secs": 0.52, "foreign_bursts": 1}   # the scoreboard a moment: it went on; a stray burst
         good[2] |= {"paused_s": 10.6, "secs": 1.01}   # idle past RESTART_S: the throw again
         self.assertTrue(all(ok for _, ok in nadetest.test_checks(good)))

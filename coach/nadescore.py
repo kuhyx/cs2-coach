@@ -20,6 +20,8 @@ Under LAST tests the session can't reach the gate (review 1797596074: a 5-minute
 "why" "under 5 first throws", and its value neither passes the gate nor breaks its streak
 (coach.today.gate_passed, app logic.dart gateStatus). The plugin's HUD says "first throws 3/5
 needed" in place of the score until then (NadeDrill Tally.Score, the same tests).
+A retest (NadeDrill Retest.cs, review 1797596074: a spot landed twice with the marks, thrown blind
+again 2 spots later) is no first throw and no test: "retests" counts its lands apart, "2/3".
 """
 from __future__ import annotations
 
@@ -34,6 +36,12 @@ def tested(r: dict) -> bool:
     return (r.get("stage") or "aim") in TESTS
 
 
+def retests(reps: list[dict]) -> str | None:
+    """"2/3": the retests (not shown) landed of thrown; None without one."""
+    rt = [r for r in reps if r.get("retest") and not r.get("shown")]
+    return f"{sum(bool(r.get('landed')) for r in rt)}/{len(rt)}" if rt else None
+
+
 def firsts(reps: list[dict], first: list[dict]) -> dict:
     """`reps`: the session's throws; `first`: its counted first throws, oldest first."""
     tests = [r for r in first if tested(r)]
@@ -42,6 +50,6 @@ def firsts(reps: list[dict], first: list[dict]) -> dict:
     return {
         "landed_of_5": sum(bool(r["landed"]) for r in tests[-LAST:]) if tests else None,
         "tests": len(tests), "tests_landed": hit, "preview": len(preview),
-        "firsts": f"tests {hit}/{len(tests)}, all firsts {all_hit}/{len(first)}",
+        "firsts": f"tests {hit}/{len(tests)}, all firsts {all_hit}/{len(first)}", "retests": retests(reps),
     } | ({"countable": True} if len(tests) >= LAST else {"countable": False, "why": SHORT}) \
         | nadebias.score(reps)

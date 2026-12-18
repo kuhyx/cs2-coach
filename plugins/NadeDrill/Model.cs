@@ -156,7 +156,7 @@ public static class Throw
 }
 
 /// <summary>Throws, first throws landed; which spot and try come next.</summary>
-public sealed class Tally
+public sealed partial class Tally
 {
     readonly int _spots, _tries;
     int _first, _firstLanded, _tests;
@@ -192,9 +192,14 @@ public sealed class Tally
     /// <summary>A throw: `shown` (on the exact angles) moves no level. True when the spot is passed.
     /// The spot moves on once passed, after MissesToSkip misses in a row at one level, or at the
     /// session's tries (a ceiling).</summary>
-    public bool Record(bool counts, bool landed, bool shown = false, bool test = false)
+    public bool Record(bool counts, bool landed, bool shown = false, bool test = false, float now = 0f)
     {
         Throws++;
+        if (Retesting)
+        {
+            RetestDone(landed, shown);   // Retest.cs
+            return false;
+        }
         if (counts)
         {
             _first++;
@@ -214,6 +219,7 @@ public sealed class Tally
             else if (Streak >= InARow)
             {
                 passed = Level is "blind" or "test";
+                if (Level == "hints") QueueRetest(Current, now);   // landed twice with help: Retest.cs
                 (Level, Streak) = (Level == "hints" ? "fade" : "test", 0);
             }
             if (Level != was) MissRun = 0;
@@ -224,6 +230,11 @@ public sealed class Tally
 
     public void Skip()
     {
+        if (Retesting)
+        {
+            RetestDone(false, true);   // skipped: back where the session was, not counted
+            return;
+        }
         Try = 0;
         Misses = MissRun = 0;
         (Level, Streak) = ("blind", 0);
@@ -231,19 +242,7 @@ public sealed class Tally
         Current = (Current + 1) % _spots;
     }
 
-    public bool Done(int laps) => laps > 0 && Visits >= laps * _spots;
-
-    /// <summary>Kept across a hot reload (DrillCore Keep.cs).</summary>
-    public sealed record Saved(int First, int FirstLanded, int Current, int Try, int Throws, int Visits, int Misses = 0,
-                               string Level = "blind", int Streak = 0, int MissRun = 0, double IdleS = 0, int Tests = -1);
-    public Saved Save() => new(_first, _firstLanded, Current, Try, Throws, Visits, Misses, Level, Streak, MissRun, IdleS, _tests);
-    public void Load(Saved k) => (_first, _firstLanded, Current, Try, Throws, Visits, Misses, Level, Streak, MissRun, IdleS, _tests) =
-        (k.First, k.FirstLanded, Math.Clamp(k.Current, 0, _spots - 1), Math.Clamp(k.Try, 0, _tries - 1), k.Throws, k.Visits,
-         Math.Clamp(k.Misses, 0, _tries), k.Level ?? "blind", k.Streak, Math.Clamp(k.MissRun, 0, MissesToSkip - 1), k.IdleS,
-         k.Tests < 0 ? k.First : k.Tests);   // saved before Tests: its counted first throws
-
-    /// <summary>The session's seconds with no input (Idle.cs), kept with the rest.</summary>
-    public double IdleS { get; set; }
+    public bool Done(int laps) => Ended(laps) && _due.Count == 0 && !Retesting;
 
     /// <summary>This throw's view: blind and test are blind (a call-stage lineup's blind is the
     /// call, from spawn; a learn-stage one's first try is on the exact angles, not counted),
@@ -251,7 +250,7 @@ public sealed class Tally
     public string View(Spot s) => Level switch
     {
         "blind" => s.Stage switch { "call" => "call", "learn" when Try == 0 => "learn", _ => "blind" },
-        "test" => "blind", _ => Level,
+        "test" or "retest" => "blind", _ => Level,
     };
 
     /// <summary>What comes next, for the result's flash.</summary>

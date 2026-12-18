@@ -12,7 +12,9 @@ writes an angle only past 0.5 degrees, so a miss without one reads 0 there), and
 from the exact angles (the rows' "drift", [dpitch, dyaw]: pitch + down, yaw + left),
 and per lineup how many throws bounced back off the wall or roof in front of him ("bounced",
 label -> count; review 1797595598: 10 of 13 hold-W window smokes burst in T spawn, the why only
-"17.2° down" or "jump"), and the session's seconds with no input (coach.nadeidle).
+"17.2° down" or "jump"), the session's seconds with no input (coach.nadeidle); and the retests apart,
+"retests": "2/3" (a spot landed twice with the marks thrown blind again later in the session, NadeDrill
+Retest.cs, review 1797596074; None: none).
 """
 from __future__ import annotations
 
@@ -20,6 +22,7 @@ import re
 from collections import Counter
 
 from coach import nadeidle
+from coach.nadescore import retests
 
 NOTE = "grenade drill: throws are judged in rows (release, jump, aim)"
 ANGLE = re.compile(r"(\d+(?:\.\d+)?)° (?:more )?(up|down|higher|lower|right|left)", re.IGNORECASE)
@@ -53,7 +56,7 @@ def throws(rows: list[dict]) -> dict:
             "blind_first_landed": sum(bool(r.get("landed")) for r in firsts),
             "wrong_lineups": sum(r["result"] == "wrong_lineup" for r in rs),
             "bounced": dict(Counter(str(r.get("label", r["spot"])) for r in rs if r["result"] == "bounced")),
-            "blind_throws": len(blind), "blind_lands": sum(bool(r.get("landed")) for r in blind),
+            "retests": retests(rs), "blind_throws": len(blind), "blind_lands": sum(bool(r.get("landed")) for r in blind),
             "aimed_misses": len(aims), "mean_dpitch": mean(0), "mean_dyaw": mean(1),
             "sign": "corrections, over the aimed misses (dpitch, dyaw, else the why): mean_dpitch > 0 aim higher (up), mean_dyaw > 0 aim right",
             "exact_angle_throws": len(drift), "drifted": sum(max(map(abs, d)) > DRIFT for d in drift),

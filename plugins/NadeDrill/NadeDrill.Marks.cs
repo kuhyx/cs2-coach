@@ -148,7 +148,7 @@ public sealed partial class NadeDrill
             return;
         }
         if (TestWait(s)) return;
-        var k = _tally!.Visits % 4;
+        var k = _tally!.Retesting ? 0 : _tally.Visits % 4;   // a retest (Retest.cs): exact, it lands
         var odd = k % 2 == 1;
         var test = _d.Session?.StuckS != null;
         // a learn-stage spot's first try is on the exact angles: stuck there only puts it back

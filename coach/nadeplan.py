@@ -47,10 +47,12 @@ def stage(rows: list[dict]) -> tuple[str, int]:
     then past it: "learn" (stand pillar, run line, aim circle, landing ring; LEARN_LANDS lands),
     "aim" (placed on its spot, the aim his own; AIM_SESSIONS sessions whose first throw landed),
     "call" (only the call, "Smoke: Window": he walks there from spawn and throws). A call whose
-    first throw missed sends it back to "aim" until one lands. Returns (stage, call sessions
+    first throw missed sends it back to "aim" until one lands. A retest (a blind throw later in the
+    session, "retest": true) moves no stage. Returns (stage, call sessions
     landed since): MASTERED of them is mastered (only a review now and then)."""
     st, n = "learn", 0
-    for r in (r for r in rows if not r.get("suspect")):   # a suspect target's throws don't count (coach.nadesuspect)
+    # a suspect target's throws don't count (coach.nadesuspect), nor a retest's (NadeDrill Retest.cs, review 1797596074)
+    for r in (r for r in rows if not r.get("suspect") and not r.get("retest")):
         rs, first = r.get("stage") or "aim", r.get("first") and not r.get("shown")
         if st == "learn":
             n += bool(r.get("landed"))

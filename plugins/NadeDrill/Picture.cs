@@ -98,7 +98,7 @@ public sealed partial class NadeDrill
     bool Rushed(CBaseCSGrenadeProjectile proj)
     {
         var secs = Server.CurrentTime - _repStart;
-        if (_tally is not { Try: 0 } || _shown || Current is not { TargetSuspect: false } || secs >= Think) return false;
+        if (_tally is not { Try: 0, Retesting: false } || _shown || Current is not { TargetSuspect: false } || secs >= Think) return false;
         _rushed.Add(Math.Round(secs, 2));
         proj.Remove();
         _d.Trace($"too fast: thrown {secs:0.0}s after the start, this throw again");
@@ -119,7 +119,7 @@ public sealed partial class NadeDrill
     /// <summary>Self-test: after a throw taken back, the bot waits out Think before it throws again.</summary>
     bool TestWait(Spot s)
     {
-        if (_rushed.Count == 0 || _tally is not { Try: 0 } || Server.CurrentTime - _repStart >= Think) return false;
+        if (_rushed.Count == 0 || _tally is not { Try: 0, Retesting: false } || Server.CurrentTime - _repStart >= Think) return false;
         var rep = _rep;
         AddTimer(Think, () => { if (rep == _rep) TestThrow(s); }, TimerFlags.STOP_ON_MAPCHANGE);
         return true;

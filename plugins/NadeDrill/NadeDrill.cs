@@ -10,7 +10,7 @@
 // The plugin reads where his own throw bursts (its detonate event, a molotov its fire: NadeDrill.Own.cs)
 // and how far that is from the lineup's burst; a miss says why (off the ring, the aim off by
 // so many degrees, no jump, the release off the jump, the button: Release.cs; from the exact angles,
-// how far his mouse moved: Drift.cs; a target_suspect spot does not count; one back off the wall in front: Bounce.cs). The first throw at a spot counts. Stuck is seen, not asked for:
+// how far his mouse moved: Drift.cs; a target_suspect spot does not count; one back off the wall in front: Bounce.cs). The first throw at a spot counts (a retest later: Retest.cs). Stuck is seen, not asked for:
 // a miss, or no throw in Session.Stuck (45 s from spawn, 30 s on the spot: a "stuck" row, a
 // missed throw), sends the spot to the marks (Tally.Level: blind -> hints -> fade -> test ->
 // passed; Tally.MissesToSkip misses in a row at one level move it on); stalled with the marks shown, it puts you back on the exact angles.
@@ -123,7 +123,7 @@ public sealed partial class NadeDrill : BasePlugin
     {
         _pendingStart = false;
         CamOff();
-        if (_phase == Phase.Done || Current is not { } s || _d.Session is not { } session) return;
+        if (_phase == Phase.Done || RetestWait() || Current is not { } s || _d.Session is not { } session) return;
         var me = _d.Me();
         _d.Trace($"start throw: spot {_tally!.Current + 1} try {_tally.Try + 1}, me {me?.PlayerName}/{me?.Team}");
         if (me == null) return;
@@ -159,7 +159,7 @@ public sealed partial class NadeDrill : BasePlugin
         _restFor = 0;
         _d.Started ??= DrillKit.Now();
         _phase = Phase.Ready;
-        _d.Flash((_tally.Try > 0 ? "Again" : _shown ? "New lineup: learn it on the exact angles" : s.TargetSuspect ? "Target suspect: this one does not count" : "This one counts") + (SetCall(s) is { Length: > 0 } c ? "\n" + c : ""), 2f);
+        _d.Flash(StartWord(s) + (SetCall(s) is { Length: > 0 } c ? "\n" + c : ""), 2f);
         AddTimer(0.1f, () => { if (me.IsValid) me.ExecuteClientCommandFromServer($"use {s.Weapon}"); });
         if (_d.Test) AddTimer(TestThrowS, () => TestThrow(s), TimerFlags.STOP_ON_MAPCHANGE);
     }
@@ -216,14 +216,15 @@ public sealed partial class NadeDrill : BasePlugin
         if (_d.Session is not { } session || _tally == null || Current is not { } s) return;
         float? dist = land != null ? Throw.Dist(land, s.Land) : null;
         var landed = dist is { } d && d <= s.Radius;
-        var first = _tally.Try == 0;
+        var retest = _tally.Retesting;   // Retest.cs: not a first throw, counts nowhere
+        var first = _tally.Try == 0 && !retest;
         var (spot, level) = (_tally.Current + 1, _tally.Level);   // before Record moves on: this throw's spot and rung
-        var wrong = Wrong(s, land, landed, first);   // Sets.cs
+        var wrong = Wrong(s, land, landed, first || retest);   // Sets.cs
         var counts = first && !_shown && !s.TargetSuspect;
-        var passed = _tally.Record(counts, landed, _shown, s.Stage != "learn");   // a test: coach.nadescore.tested
+        var passed = _tally.Record(counts, landed, _shown, s.Stage != "learn", Server.CurrentTime);   // a test: coach.nadescore.tested
         _d.Row(Aimed(new Dictionary<string, object?>
         {
-            ["spot"] = spot, ["label"] = s.Label, ["nade"] = s.Nade, ["first"] = first, ["shown"] = _shown,
+            ["spot"] = spot, ["label"] = s.Label, ["nade"] = s.Nade, ["first"] = first, ["retest"] = retest, ["shown"] = _shown,
             ["land"] = land?.Select(c => Math.Round(c, 1)).ToArray(), ["dist"] = dist is { } x ? Math.Round(x, 1) : null,
             ["landed"] = landed, ["result"] = Result(landed, land, s), ["bounce_at"] = _back, ["how"] = how,
             ["secs"] = Math.Round(_thrownAt - _repStart, 2), ["stage"] = s.Stage, ["view"] = _view,
@@ -255,7 +256,7 @@ public sealed partial class NadeDrill : BasePlugin
             return;
         }
         _phase = Phase.Pause;
-        After(s, counts && !landed);   // a counted miss: its picture first (Picture.cs)
+        After(s, (counts || retest && !_shown) && !landed);   // a counted miss: its picture first (Picture.cs)
     }
 
     void Restart(bool skip)
@@ -288,6 +289,6 @@ public sealed partial class NadeDrill : BasePlugin
         if (_camFrom != null) return "";   // the smoke camera: nothing in its way
         if (PictureHud() is { } pic) return pic;
         if (_awayFrom != null) return AwayHud(Server.CurrentTime);   // Idle.cs
-        return Head(s) + "\n" + s.Hint(_view, _phase == Phase.Flying) + " · " + _tally.Footer(_d.SecondsLeft()) + s.Suspect + LastLine(s);
+        return Head(s) + "\n" + HintOf(s) + " · " + _tally.Footer(_d.SecondsLeft()) + s.Suspect + LastLine(s);
     }
 }

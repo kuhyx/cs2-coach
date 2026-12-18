@@ -21,7 +21,7 @@ the spot with no throw ("stuck" row, a miss), gives the next try more help (call
 spot -> marks and exact angles). F8: the angles now, that throw does not count. Rows in
 csgo/nadedrill/results.jsonl:
 
-    {"t", "session", "map", "spot", "label", "nade", "first", "shown",
+    {"t", "session", "map", "spot", "label", "nade", "first", "retest", "shown",
      "land": [x, y, z] | null, "dist", "landed", "result": "landed|missed|wrong_lineup|bounced", "secs", "how": "stuck"|...,
      "stage": "learn|aim|call", "view": the marks shown on this throw, "why": a miss's reason,
      "level": blind|hints|fade|test (the plugin's Tally.Level at the throw), "passed": the spot passed,

@@ -7,7 +7,7 @@ import math
 import re
 from pathlib import Path
 
-from coach import nadebias, nadebounce, nadedrill, nadeidle, nadesets
+from coach import nadebias, nadebounce, nadedrill, nadeidle, naderetest, nadesets
 from coach.xhairreplay import TEST_MAP, test_spots
 
 
@@ -89,7 +89,8 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
     throws = [r for r in rows if r.get("how") != "stuck"]
     by: dict[str, list[dict]] = {}
     for r in rows:
-        by.setdefault(str(r.get("label")), []).append(r)
+        if not r.get("retest"):   # a spot's later retest (Retest.cs) is no part of its ladder
+            by.setdefault(str(r.get("label")), []).append(r)
     climbed = [rs for rs in by.values() if not rs[0]["landed"] and rs[0].get("level") == "blind"
                and rs[-1].get("passed") and rs[-1].get("level") == "test" and {"hints", "fade"} <= {r.get("level") for r in rs}]
     skipped = [rs for rs in by.values() if 3 <= len(rs) < TRIES and not any(r.get("passed") or r["landed"] for r in rs[-3:])
@@ -108,7 +109,7 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
              any(str(r.get("label")).endswith(NEVER) for r in rows)
              and all((r.get("stage") == "learn") == str(r.get("label")).endswith((NEVER, LEARN)) for r in rows)),
             ("every throw says its level and whether the spot passed",
-             bool(rows) and all(r.get("level") in ("blind", "hints", "fade", "test") and "passed" in r for r in rows)),
+             bool(rows) and all(r.get("level") in ("blind", "hints", "fade", "test", "retest") and "passed" in r for r in rows)),
             ("a spot that missed its blind throw passed after the marks, the marks for 3 s and a blind test", bool(climbed)),
             ("a spot with 3 misses in a row at one level moved on, unpassed", bool(skipped)),
             ("every throw logged its release before its burst, a stuck one none (the review's crosshair frame)",
@@ -129,7 +130,8 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
              and all(r.get("drift") == [DRIFT, 0.0] for r in throws if r.get("shown"))
              and all(r.get("drift") is None for r in rows if r.get("view") not in ("learn", "hints"))),
             *release_checks(throws, rows), *picture_checks(rows), *moving_checks(reps, rows),
-            *nadebounce.checks(rows), *nadeidle.checks(reps, BOARD_S, RESTART_S), *nadebias.checks(rows)]
+            *nadebounce.checks(rows), *nadeidle.checks(reps, BOARD_S, RESTART_S), *nadebias.checks(rows),
+            *naderetest.checks(rows)]
 
 
 def release_checks(throws: list[dict], rows: list[dict]) -> list[tuple[str, bool]]:
@@ -151,9 +153,9 @@ def release_checks(throws: list[dict], rows: list[dict]) -> list[tuple[str, bool
 
 
 def picture_checks(rows: list[dict]) -> list[tuple[str, bool]]:
-    """Picture.cs's: a counted miss's picture before the next throw, a counted throw too soon taken back."""
+    """Picture.cs's: a counted (or retest's, Retest.cs) miss's picture before the next throw, a counted throw too soon taken back."""
     after = [b for a, b in zip(rows, rows[1:])
-             if a.get("first") and not a.get("shown") and not a.get("suspect") and not a["landed"]]
+             if (a.get("first") and not a.get("suspect") or a.get("retest")) and not a.get("shown") and not a["landed"]]
     rushed = [r for r in rows if r.get("rushed")]
     return [("after a counted miss its picture held his view on the exact angles: the next row's pictured, no other's",
              bool(after) and all(isinstance(b.get("pictured"), (int, float)) and b["pictured"] >= 0 for b in after)
