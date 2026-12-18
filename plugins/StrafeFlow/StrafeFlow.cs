@@ -71,6 +71,8 @@ public sealed class StrafeFlow : BasePlugin
                 _n = _d.Kept<Saved>() ?? new Saved();
                 _phase = Phase.Idle;
                 _centered = false;
+                // Loaded with a session: the coach knows the drill runs (coach.pluginready; none: it warns him)
+                _d.Row(new Dictionary<string, object?> { ["event"] = "ready" });
             },
             State = () => _n,
             Begin = Begin,

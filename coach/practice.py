@@ -23,8 +23,8 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import (cs2ctl, dmdrill, gamelog, history, leadin, offline, peekserver, recording, rejoin, serverdrills,
-                   sessionreview, today)
+from coach import (cs2ctl, dmdrill, gamelog, history, leadin, offline, peekserver, pluginready, recording, rejoin,
+                   serverdrills, sessionreview, today)
 from coach.cs2ctl import NETCON_PORT, gsi_auth_ok, gsi_token, install_gsi  # noqa: F401  (re-exported)
 from coach.inputrec import INPUTS
 from coach.inputs import input_events
@@ -220,6 +220,7 @@ def evidence(a: dict, now: float | None = None) -> dict:
         kind = d.get("console_score", kind)
     if "ready_t" in a:  # a server drill: its server up, him in (history's no_server, no_join)
         ev |= serverdrills.presence(a)
+    ev |= pluginready.evidence(a, ev, now)  # on the map, its plugin not running (history's no_plugin)
     if kind == "log" and a.get("server"):  # a server drill: its plugin's result lines
         serverdrills.evidence(a["drill"], ev, a["server"], wins, d["metric"], clicks)
     elif kind == "dm":
@@ -265,6 +266,7 @@ def _tick() -> str | list | None:
             a["joined_t"] = ev["joined_t"]  # his first join kept, not a rejoin's or a hot reload's
         if recording.follow(a) or first:
             _save_active(a)
+        pluginready.warn(a, ev, _save_active)  # on the map without the drill: he hears it now
         if _relaunch_if_stuck(a, ev) or rejoin.if_stuck(a, ev, _save_active) \
                 or offline.if_stuck(a, ev, _drill, _save_active):  # a connect that did not land: again, then offline
             return None

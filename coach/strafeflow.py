@@ -8,6 +8,7 @@ stays under it. Plugin rows in csgo/strafeflow/results.jsonl:
     {"t", "session", "map", "stop", "dir": "A|D", "result": "clean|slow|overshoot|late|no_move",
      "clean", "stop_ms": int|null, "cue_speed", "peak", "limit", "streak", "best"}
     {"t", "session", "map", "event": "complete|timeup", "stops", "clean", "best"}
+    {"t", "session", "map", "event": "ready"}   first, once it loads with the session (coach.pluginready)
 
 score() gives clean_pct (the drill metric) and best_streak (his flow).
 """

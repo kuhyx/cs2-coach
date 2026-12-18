@@ -9,7 +9,8 @@ results. They talk through files in the server's game/csgo/<plugin lowercased>/:
     ready.json     the plugin, once the map is up: {"session", "map", "t", "joined"}
                    ("joined" turns true when a player is in)
     results.jsonl  the plugin: a line per rep {"t", "session", "map", ...} and a last line
-                   {"t", "session", "map", "event": "complete" | "timeup", ...}
+                   {"t", "session", "map", "event": "complete" | "timeup", ...}; a ready_row
+                   plugin's first line {"t", "session", "map", "event": "ready"} (coach.pluginready)
 
 A new drill: its plugin, its coach module, one ServerDrill in DRILLS, and in
 drills/drills.json `"launch": {"maps": [...], "server": true}` with `"score": "log"`.
@@ -51,6 +52,7 @@ class ServerDrill:
     client_cfg: str | None = None             # the client execs it before joining (the plugin's key binds)
     live_shots: bool = False                  # shots count only inside reps (rows' t - secs .. t)
     gate: Callable[[dict], str | None] | None = None  # gate(score) -> why it can't count ("ok_reps")
+    ready_row: bool = False                   # the plugin writes {"event": "ready"} on load (coach.pluginready)
     selftest: SelfTest | None = None
 
 
@@ -93,7 +95,7 @@ DRILLS: dict[str, ServerDrill] = {
                           ("route", "label", "result", "secs", "par_s", "event"))),
     "flow": ServerDrill(
         "flow", "StrafeFlow", strafeflow.maps, strafeflow.session, strafeflow.score,
-        client_cfg=strafeflow.CLIENT_CFG,
+        client_cfg=strafeflow.CLIENT_CFG, ready_row=True,
         selftest=SelfTest(strafeflow.TEST_MAP, strafeflow.test_stage, strafeflow.test_checks,
                           ("stop", "dir", "result", "stop_ms", "cue_speed", "streak", "event"))),
     "trade": ServerDrill(
@@ -234,7 +236,7 @@ def evidence(drill: str, ev: dict, sid: str, wins: list[tuple[float, float]], me
     played it (played()). A live_shots drill counts only shots inside its reps (`clicks`: his
     mouse on the map); the rest are "idle_shots" (pick 1797509004-2: 5 shots while loading).
     A drill's gate() can still fail it: "ok_reps" false, "why" (timings: "no arrivals")."""
-    rs = rows(drill, sid)
+    rs = [r for r in rows(drill, sid) if r.get("event") != "ready"]  # its plugin up (coach.pluginready): no rep
     if DRILLS[drill].live_shots and clicks is not None:
         reps = rep_windows(drill, rs)
         live = sum(kind == "b+" and code == "1" and any(a <= t <= b for a, b in reps) for t, kind, code in clicks)

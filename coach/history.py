@@ -14,7 +14,8 @@ the GUI), "no_queue" (a DM dropped in the menu, never queued), "no_server" / "no
 was up but he never joined, or he joined and left before CS2 showed the map; evidence
 "server_ready", "ready_t", "joined", "joined_t", review 1797519256; "rejoins": the CS2 restarts into
 the server before it, coach.rejoin; "offline_t": when it moved on to its offline version,
-coach.offline), "crashed" (a server drill he had
+coach.offline), "no_plugin" (on the drill map, unverified, its plugin never ran: coach.pluginready;
+its minutes still paid the lock), "crashed" (a server drill he had
 left before it ended, unverified: a crash or a disconnect; no skipped day, and resume() offers
 the rest), "stale" (past MAX_SESSION). coach.review reads it.
 
@@ -38,7 +39,7 @@ HISTORY = ROOT / "data" / "history.jsonl"
 KEEP = ("elapsed_s", "on_map_min", "active_min", "need_min", "shots", "need_shots", "kills", "hs",
         "seen_map", "ok_time", "ok_shots", "verified", "score", "log_lines", "rules", "wins", "idle_shots",
         "ok_reps", "why", "countable", "server_ready", "ready_t", "joined", "joined_t", "rejoins",
-        "offline_t")
+        "offline_t", "no_plugin")
 RESUME_MIN = 2  # a resumed session runs at least this many minutes
 RETRY_S = 120   # a DM start off the map shorter than this: a queue retry, no line
 RETRIES = "dm_retries.json"
@@ -64,6 +65,8 @@ def record(active: Path, why: str, evidence: Callable[[dict], dict]) -> dict | N
         return None
     if why == "dropped" and drill == "dm" and ev and ev.get("seen_map") is False:
         why = "no_queue"  # ended in the menu: never queued (not: left a game)
+    elif why in ("dropped", "partial") and ev and ev.get("no_plugin") and not ev.get("verified"):
+        why = "no_plugin"  # on the map, the drill's plugin never ran (coach.pluginready): not his attempt
     elif why == "dropped" and ev and ev.get("seen_map") is False and "server_ready" in ev:
         why = "no_server" if not ev["server_ready"] else "quit_before_map" if ev.get("joined") else "no_join"
     elif why == "dropped" and sid and ev and ev.get("seen_map") and not ev.get("verified") \
@@ -115,7 +118,7 @@ def _retried(day: object, secs: float) -> None:
         log.exception("history: cannot write %s", RETRIES)
 
 
-PAID = ("partial", "dropped", "stale", "logged")  # countable: minutes credited (logged: the drill too)
+PAID = ("partial", "dropped", "stale", "logged", "no_plugin")  # countable: minutes credited (logged: the drill too)
 
 
 def played(path: Path | None = None) -> dict[str, dict[str, int]]:
