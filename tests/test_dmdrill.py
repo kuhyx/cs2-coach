@@ -65,8 +65,7 @@ class JudgeTest(unittest.TestCase):
         self.assertEqual(dm.bursts([(0.1, "b+", "1"), (0.9, "b-", "1")], ss), (1, 1))  # before any post: counted
 
     def judge(self, setup: dict | None, ss: list[dict], clicks: list, on_map_s: float = 600.0,
-              moving: float | None = 30.0, shots: list | None = None, counter: float | None = None,
-              past: list | None = None) -> dict:
+              moving: float | None = 30.0, shots: list | None = None, counter: float | None = None) -> dict:
         with tempfile.TemporaryDirectory() as tmp:
             if setup:
                 (Path(tmp) / "dm.json").write_text(json.dumps(setup))
@@ -75,7 +74,7 @@ class JudgeTest(unittest.TestCase):
                 out += shots or []
                 return first
             with mock.patch.object(dm, "analyze_log_window", side_effect=window) as an:
-                out = dm.judge(A, ss, [Path("x.csv.gz")], clicks, [(0, 600)], on_map_s, Path(tmp), Path(tmp), past)
+                out = dm.judge(A, ss, [Path("x.csv.gz")], clicks, [(0, 600)], on_map_s, Path(tmp), Path(tmp))
             an.assert_called_once_with([Path("x.csv.gz")], [(0, 600)], shots or [])
         return out
 
@@ -105,29 +104,20 @@ class JudgeTest(unittest.TestCase):
         self.assertEqual(r["checks"][2]["what"], "first shots on the move (%)")  # still the rule's gate
         self.assertNotIn("recent", r)  # 4 first shots: too few for the live warning
 
-    def test_counter_strafed_stops_are_info_until_three_sessions_kept_moving(self) -> None:
-        def dm_(ok: bool | None, drill: str = "dm", verified: bool = True) -> dict:
-            return {"drill": drill, "evidence": {"verified": verified, "rules": {"checks": [
-                {"what": "your guns (% of kills)", "ok": True}, {"what": dm.MOVING_CHECK, "ok": ok}]}}}
-        stage1 = [dm_(True), dm_(True), dm_(False), dm_(True), dm_(None), dm_(True), dm_(True, "strafe"),
-                  dm_(True, verified=False), {"drill": "dm"}]
-        self.assertFalse(dm.counter_hard(stage1))  # 2 in a row; unmeasured, other drills, unverified: skipped
-        self.assertTrue(dm.counter_hard([*stage1, dm_(True), dm_(False)]))  # 3 in a row once: hard from then on
-        ss = [s(0, 0), s(1, 4)]
-        r = self.judge(None, ss, [], moving=10.0, counter=13.5, past=stage1)["rules"]
-        c = r["checks"][3]
-        self.assertEqual((c["what"], c["value"], c["limit"], c["ok"], c["info"]),
-                         ("counter-strafed stops (% of stops from movement)", 13.5, 30.0, False, True))
-        self.assertTrue(r["kept"])  # informational: not part of the rule yet
-        self.assertIn("counter-strafed stops (% of stops from movement) 13.5 (info, target >= 30.0)", dm.report(r))
-        r = self.judge(None, ss, [], moving=10.0, counter=13.5, past=[*stage1, dm_(True)])["rules"]
-        self.assertNotIn("info", r["checks"][3])
-        self.assertFalse(r["kept"])  # stage 2: a hard check
+    def test_counter_strafed_stops_are_a_hard_check(self) -> None:
+        """Review 1797520982: no "info" stage any more, whatever his history (counter_hard: pick)."""
+        ss = [s(0, 0), s(1, 30)]
+        out = self.judge(None, ss, [], moving=10.0, counter=13.5)
+        r = out["rules"]
+        self.assertEqual(r["checks"][3], {"what": "counter-strafed stops (% of stops from movement)", "value": 13.5,
+                                          "limit": 30.0, "higher": True, "ok": False})
+        self.assertFalse(r["kept"])
+        self.assertEqual((out["score"], r["held_from"]), (24.9, 30.0))  # held under the gate (25)
         self.assertIn("(% of stops from movement) 13.5 (BROKE, >= 30.0)", dm.report(r))
-        self.assertTrue(self.judge(None, ss, [], moving=10.0, counter=31.0, past=[*stage1, dm_(True)])["rules"]["kept"])
-        with mock.patch.object(dm.history, "load", return_value=[]) as load:  # his history by default
-            self.assertTrue(self.judge(None, ss, [], moving=10.0)["rules"]["kept"])
-        load.assert_called_once_with()
+        self.assertTrue(dm.report(r).endswith("; score 30.0 held at 24.9 (counter-strafed stops under 30.0)"))
+        out = self.judge(None, ss, [], moving=10.0, counter=31.0)
+        self.assertEqual((out["score"], out["rules"]["kept"]), (30.0, True))
+        self.assertNotIn("held_from", out["rules"])
 
     def test_tap_keeps_the_last_first_shots_for_the_live_warning(self) -> None:
         shots = [(i, "still") for i in range(10)] + [(10 + i, "moving" if i < 6 else "counter" if i < 8 else "still") for i in range(20)]
@@ -164,6 +154,8 @@ class JudgeTest(unittest.TestCase):
             out = dm.judge(A, ss, [log], [], [(100.0, 110.0)], 600.0, Path(tmp), Path(tmp))
         self.assertEqual((out["rules"]["first_shots"], out["rules"]["checks"][2]["value"]), (2, 50.0))
         self.assertEqual(out["rules"]["checks"][3]["value"], 50.0)  # 1 counter of 2 stops from movement
+        self.assertEqual(out["rules"]["stop_to_shot_ms"], 70)  # the counter's d up 70 ms before the shot
+        self.assertIn("; median stop to shot 70 ms", dm.report(out["rules"]))
         self.assertEqual((out["rules"]["counted"], out["rules"]["lost"]), (1, {"moving first shot": 1}))
 
 

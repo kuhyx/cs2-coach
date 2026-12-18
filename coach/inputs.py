@@ -45,11 +45,11 @@ def no_shot_windows() -> list[tuple[float, float]]:
 
 def analyze_log(path: Path, windows: list[tuple[float, float]] | None = None,
                 shots: list[tuple[float, str]] | None = None, slide_ms: int | None = None,
-                skip: list[tuple[float, float]] | None = None) -> dict:
+                skip: list[tuple[float, float]] | None = None, stops: list[int] | None = None) -> dict:
     """Classify first shots. With `windows` (unix time spans), only shots inside them count,
     and a `shots` list gets each one's (unix time, class); a log still being written is
     read up to its last flushed block. Clicks inside `skip` (default: no_shot_windows()) are
-    no shots, only counted as "no_shot_clicks"."""
+    no shots, only counted as "no_shot_clicks". A `stops` list gets each stop's ms to the shot."""
     skip = no_shot_windows() if skip is None else skip
     quiet = 0
     anchor: tuple[float, int] | None = None
@@ -112,6 +112,8 @@ def analyze_log(path: Path, windows: list[tuple[float, float]] | None = None,
                 dt = t - max(last_release[k] for k in recent)
                 hit("moving" if slide_ms is not None and dt < slide_ms else "release")
                 stop_to_shot.append(dt)
+    if stops is not None:
+        stops += stop_to_shot
     n = sum(counts.values())
     pct = {k: round(100 * v / n, 1) if n else None for k, v in counts.items()}
     return {
@@ -159,8 +161,9 @@ def analyze_log_window(logs: list[Path], wins: list[tuple[float, float]],
         return None
     counts = {"still": 0, "moving": 0, "counter": 0, "release": 0}
     skip = no_shot_windows()
+    stops: list[int] = []
     for p in logs:
-        for k, v in analyze_log(p, wins, shots, slide_ms, skip)["counts"].items():
+        for k, v in analyze_log(p, wins, shots, slide_ms, skip, stops)["counts"].items():
             counts[k] += v
     if shots:
         shots.sort()
@@ -169,7 +172,8 @@ def analyze_log_window(logs: list[Path], wins: list[tuple[float, float]],
         return None
     moved = counts["counter"] + counts["release"] + counts["moving"]  # his stops from movement
     return {"first_shots": n, **{f"{k}_pct": round(100 * v / n, 1) for k, v in counts.items()},
-            "counter_of_moving_stops_pct": round(100 * counts["counter"] / moved, 1) if moved else None}
+            "counter_of_moving_stops_pct": round(100 * counts["counter"] / moved, 1) if moved else None,
+            "median_stop_to_shot_ms": statistics.median(stops) if stops else None}
 
 
 def main() -> None:

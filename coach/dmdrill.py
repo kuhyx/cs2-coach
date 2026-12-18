@@ -30,9 +30,9 @@ judge() gives the session's score, kills_10min (kills with his guns, headshot ki
 under "hs", under "tap" only kills whose fight he opened still or counter-strafed (coach.dmopen;
 the rest in rules["lost"] by opening), per 10 live minutes in DM), and "rules": each check with
 its value, its limit and whether he kept it. coach.history keeps it per session, coach.review reports it.
-Under "tap" also his counter-strafed share of the stops from movement (review 1797514568:
-released stops pass the rule but slide into moving shots): "info" (not in "kept") until
-counter_hard() finds HARD_AFTER DM sessions in a row with moving first shots kept.
+Under "tap" also his counter-strafed share of the stops from movement, a hard check that, broken,
+holds the score under the gate (coach.dmcounter; review 1797520982). The report line has his
+median stop to shot too.
 
     python -m coach.dmdrill          # write data/dm/dm.json
 
@@ -47,7 +47,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from coach import dmopen, history, paths, setups
+from coach import dmcounter, dmopen, history, paths, setups
 from coach.dmhint import hint, recent  # noqa: F401  (hint: practice.live)
 from coach.dmopen import gun_kills  # noqa: F401  (tests, test_dm_retries)
 from coach.dmrule import HARD_AFTER, MOVING_CHECK, counter_hard, pick, rule  # noqa: F401
@@ -72,7 +72,6 @@ MOVING_MAX = TARGETS["moving_first_shots_pct"][0]   # % first shots on the move
 HS_MIN = TARGETS["hs_pct"][0]                        # % headshot kills
 SPRAY_MAX = 10.0              # % of his bursts that may run long
 GUNS_MIN = 80.0               # % of his kills with his guns
-COUNTER_MIN = 30.0            # % counter-strafed of his stops from movement (counter, release, moving)
 LOCAL_LEAD_S = 60             # a local game's log starts at its map load, before GSI says DM
 STAMP = re.compile(r"^(\d{4}_\d{2}_\d{2}_\d{6})(?:_\d+)?\.log$")
 
@@ -192,7 +191,7 @@ def _check(what: str, value: float | None, limit: float, higher: bool) -> dict:
 
 def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[float, str, str]],
           wins: list[tuple[float, float]], on_map_s: float, folder: Path | None = None,
-          logs_dir: Path | None = None, past: list[dict] | None = None) -> dict:
+          logs_dir: Path | None = None) -> dict:
     """The session's score and rule report (evidence keys "score", "ask_score", "rules").
     A local game in it (offline, bots) breaks "official server" and leaves no score."""
     d = load(folder)
@@ -208,18 +207,20 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
               _check("bursts past 5 bullets (%)", _pct(long, n), SPRAY_MAX, False)]
     if d["rule"] == "tap":
         checks.append(_check(MOVING_CHECK, first.get("moving_pct"), MOVING_MAX, False))
-        cs = _check("counter-strafed stops (% of stops from movement)", first.get("counter_of_moving_stops_pct"), COUNTER_MIN, True)
-        checks.append(cs if counter_hard(history.load() if past is None else past) else cs | {"info": True})
+        checks.append(dmcounter.check(first.get("counter_of_moving_stops_pct")))
     else:
         checks.append(_check("headshot kills (%)", _pct(sum(c[1] for c in by.values()), kills), HS_MIN, True))
-    judged = [c["ok"] for c in checks if c["ok"] is not None and not c.get("info")]
+    judged = [c["ok"] for c in checks if c["ok"] is not None]
     local = local_games(wins, logs_dir)
     checks.append(_check("offline games (bots, not Valve's DM)", local, 0, False))
     rules = {"rule": d["rule"], "guns": d["guns"], "kills": kills, "counted": n_counted,
              "by_gun": {g: c[0] for g, c in by.items()}, "first_shots": first.get("first_shots", 0),
-             "bursts": n, "moving_pct": first.get("moving_pct"), "checks": checks, "kept": False if local else all(judged) if judged else None}
+             "bursts": n, "moving_pct": first.get("moving_pct"),
+             "stop_to_shot_ms": first.get("median_stop_to_shot_ms"), "checks": checks, "kept": False if local else all(judged) if judged else None}
     per10 = SECS / on_map_s if on_map_s >= MIN_SECS and not local else None
-    score = round(n_counted * per10, 1) if per10 else None
+    raw = round(n_counted * per10, 1) if per10 else None
+    if (score := dmcounter.gate(raw, checks)) != raw:  # counter-strafes broken: under the gate
+        rules["held_from"] = raw
     # the gap to the gate split into skill and rules (kuhy's picks 1797510961-3, 1797511038-3)
     rules["raw_10min"] = round(kills * per10, 1) if per10 else None
     rules["lost"] = {g: c[0] for g, c in by.items() if g not in mine}  # off-list guns
@@ -247,7 +248,7 @@ def report(rules: dict) -> str:
         out += f"; raw {raw}/10min"
     if lost := rules.get("lost"):  # which rule took the kills away
         out += f"; lost {sum(lost.values())} to: " + ", ".join(f"{g.removeprefix('weapon_')} {k}" for g, k in lost.items())
-    return out
+    return out + dmcounter.line(rules)
 
 
 def main() -> None:

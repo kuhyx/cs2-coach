@@ -78,5 +78,15 @@ class SetupTest(unittest.TestCase):
             self.assertNotIn("dm", dmdrill.load(Path(tmp) / "none")["why"])  # the default: no history read
 
 
+    def test_tap_stage_needs_three_kept_sessions_in_a_row(self) -> None:
+        def dm_(ok: bool | None, drill: str = "dm", verified: bool = True) -> dict:
+            return {"drill": drill, "evidence": {"verified": verified, "rules": {"checks": [
+                {"what": "your guns (% of kills)", "ok": True}, {"what": dmrule.MOVING_CHECK, "ok": ok}]}}}
+        stage1 = [dm_(True), dm_(True), dm_(False), dm_(True), dm_(None), dm_(True), dm_(True, "strafe"),
+                  dm_(True, verified=False), {"drill": "dm"}]
+        self.assertFalse(dmrule.counter_hard(stage1))  # 2 in a row; unmeasured, other drills, unverified: skipped
+        self.assertTrue(dmrule.counter_hard([*stage1, dm_(True), dm_(False)]))  # 3 in a row once: passed for good
+
+
 if __name__ == "__main__":
     unittest.main()

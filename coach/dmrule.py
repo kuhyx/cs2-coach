@@ -16,7 +16,7 @@ import statistics
 
 from coach.report import TARGETS
 
-HARD_AFTER = 3                # DM sessions in a row with moving first shots kept: the counter check counts
+HARD_AFTER = 3                # DM sessions in a row with moving first shots kept: past the tap stage
 MOVING_CHECK = "first shots on the move (%)"
 RECENT = 3                    # his last DM sessions that measured a habit: its DM value
 HABITS = ("moving_first_shots_pct", "hs_pct")

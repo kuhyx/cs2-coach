@@ -69,8 +69,8 @@ class JudgeTest(unittest.TestCase):
             clicks = [(100.4, "b+", "1"), (100.45, "b-", "1"), (103.45, "b+", "1"), (103.5, "b-", "1"),
                       (106.0, "b+", "1"), (106.05, "b-", "1")]
             ss = [s(100.0, 0), s(100.6, 1), s(103.7, 2), s(106.3, 3), s(109.0, 4)]  # the last: no shot near it
-            out = dmdrill.judge(A, ss, [log], clicks, [(100.0, 110.0)], 600.0, Path(tmp), Path(tmp), [])
+            out = dmdrill.judge(A, ss, [log], clicks, [(100.0, 110.0)], 600.0, Path(tmp), Path(tmp))
         r = out["rules"]
         self.assertEqual((r["kills"], r["counted"], out["score"], r["raw_10min"]), (4, 2, 2.0, 4.0))
         self.assertEqual(r["lost"], {"released stop (slid)": 1, "no shot within 1.5 s": 1})
-        self.assertTrue(dmdrill.report(r).endswith("lost 2 to: released stop (slid) 1, no shot within 1.5 s 1"))
+        self.assertTrue(dmdrill.report(r).endswith("lost 2 to: released stop (slid) 1, no shot within 1.5 s 1; median stop to shot 85 ms"))  # 100 and 70 ms

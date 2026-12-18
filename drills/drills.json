@@ -206,7 +206,7 @@
   {
    "id": "dm",
    "name": "Rule Deathmatch",
-   "how": "Valve's Deathmatch on official servers, against real people: the coach starts CS2 and queues Deathmatch for you (if it cannot: Play > Deathmatch > GO). Keep your rule with your own guns: tap (stop, then at most 5 bullets) or headshot only (at most 5 bullets). The coach watches your guns per kill, your headshots, first shots on the move and bursts past 5 bullets, and reports whether you kept the rule",
+   "how": "Valve's Deathmatch on official servers, against real people: the coach starts CS2 and queues Deathmatch for you (if it cannot: Play > Deathmatch > GO). Keep your rule with your own guns: tap (stop, at least 30 % of stops counter-strafed, then at most 5 bullets) or headshot only (at most 5 bullets). The coach watches your guns per kill, your headshots, first shots on the move, counter-strafed stops and bursts past 5 bullets, and reports whether you kept the rule",
    "where": "Official Deathmatch (matchmaking): the coach starts CS2 and queues it",
    "minutes": 10,
    "daily": true,

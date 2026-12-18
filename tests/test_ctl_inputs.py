@@ -96,7 +96,9 @@ class WindowTest(unittest.TestCase):
         r = IN.analyze_log_window([p, p], [(1000, 1010)])
         self.assertEqual((r["first_shots"], r["moving_pct"]), (8, 25.0))
         self.assertEqual(r["counter_of_moving_stops_pct"], 33.3)  # counter of counter, release, moving
-        self.assertIsNone(IN.analyze_log_window([log(["1000,b+,1,,"])], [(1000, 1010)])["counter_of_moving_stops_pct"])  # still only
+        self.assertEqual(r["median_stop_to_shot_ms"], 70)  # 100, 40 ms from each log
+        still = IN.analyze_log_window([log(["1000,b+,1,,"])], [(1000, 1010)])  # still only
+        self.assertEqual((still["counter_of_moving_stops_pct"], still["median_stop_to_shot_ms"]), (None, None))
 
     def test_shot_times_in_order(self) -> None:
         shots: list = []
