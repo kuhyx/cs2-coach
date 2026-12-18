@@ -47,6 +47,10 @@ public sealed class Session : DrillSession
     /// <summary>The first spot, 1-based (0: drawn by weight): a session resumed after a crash
     /// starts where the crashed one was.</summary>
     [JsonPropertyName("start_spot")] public int StartSpot { get; set; }
+    /// <summary>Active seconds of training by weight before the test laps (TestLap.cs).</summary>
+    [JsonPropertyName("test_after_s")] public float TestAfterS { get; set; } = 660f;
+    /// <summary>Test laps per session: run_len different spots each, drawn evenly.</summary>
+    [JsonPropertyName("test_laps")] public int TestLaps { get; set; } = 3;
 }
 
 public static class Aim
@@ -110,13 +114,12 @@ public static class Aim
     }
 }
 
-/// <summary>Reps and clean runs over the session; which spot comes next, by weakness.</summary>
+/// <summary>Reps over the session; which spot comes next, by weakness, or in a test lap evenly.</summary>
 public sealed class Tally
 {
     const int Window = 10, RetireWins = 5;
     const float Floor = 0.1f;
     readonly IReadOnlyList<Spot> _s;
-    readonly int _runLen;
     readonly Random _rng;
     readonly List<bool> _clean = new();
     readonly List<float> _deg = new();
@@ -124,12 +127,15 @@ public sealed class Tally
     List<int> _streak;             // per spot: wins in a row with the height kept, this session
     List<List<float>> _height;     // per spot: height_off this session (+ too high)
     public int Current { get; private set; }
+    public TestLaps Test { get; }
 
-    public Tally(IReadOnlyList<Spot> spots, int runLen, int startSpot = 0, Random? rng = null)
+    /// <param name="elapsed">the session's active seconds so far (the test laps start after testAfterS)</param>
+    public Tally(IReadOnlyList<Spot> spots, int runLen, int startSpot = 0, Random? rng = null,
+        Func<double>? elapsed = null, double testAfterS = 660, int testLaps = 3)
     {
         _s = spots.Count > 0 ? spots : new[] { new Spot() };
-        _runLen = Math.Max(1, runLen);
         _rng = rng ?? new Random();
+        Test = new TestLaps(runLen, testAfterS, testLaps, elapsed ?? (() => 0), _rng);
         _recent = _s.Select(s => s.Recent.TakeLast(Window).ToList()).ToList();
         _streak = _s.Select(_ => 0).ToList();
         _height = _s.Select(_ => new List<float>()).ToList();
@@ -139,7 +145,6 @@ public sealed class Tally
 
     int Spots => _s.Count;
     public int Reps => _clean.Count;
-    public int CleanRuns => Enumerable.Range(0, Reps / _runLen).Count(r => _clean.Skip(r * _runLen).Take(_runLen).All(c => c));
     public float? Median => _deg.Count == 0 ? null : _deg.OrderBy(d => d).ElementAt(_deg.Count / 2);
 
     public bool Retired(int i) => _s[i].Retired || _streak[i] >= RetireWins;
@@ -159,15 +164,25 @@ public sealed class Tally
         if (r.Count > Window) r.RemoveAt(0);
         _streak[Current] = won && heightKept ? _streak[Current] + 1 : 0;
         if (height is { } h) _height[Current].Add(h);
+        Test.Played(clean);
         Next();
     }
 
-    public void Skip() => Next();
+    public void Skip()
+    {
+        Test.Played(false);
+        Next();
+    }
 
-    /// <summary>The next spot drawn by weight, never the one just played; when every other spot
-    /// is retired, any of them.</summary>
+    /// <summary>The next spot: a test lap's, else drawn by weight, never the one just played; when
+    /// every other spot is retired, any of them.</summary>
     void Next()
     {
+        if (Test.Pick(Spots, Retired, Current) is { } t)
+        {
+            Current = t;
+            return;
+        }
         if (Spots == 1)
         {
             Current = 0;
@@ -198,8 +213,8 @@ public sealed class Tally
 
     /// <summary>Kept across a hot reload (DrillCore Keep.cs).</summary>
     public sealed record Saved(List<bool> Clean, List<float> Deg, int Current, List<List<bool>>? Recent = null,
-        List<int>? Streak = null, List<List<float>>? Height = null);
-    public Saved Save() => new(_clean.ToList(), _deg.ToList(), Current, _recent, _streak, _height);
+        List<int>? Streak = null, List<List<float>>? Height = null, TestLaps.Saved? Laps = null);
+    public Saved Save() => new(_clean.ToList(), _deg.ToList(), Current, _recent, _streak, _height, Test.Save());
     public void Load(Saved k)
     {
         _clean.AddRange(k.Clean);
@@ -208,14 +223,15 @@ public sealed class Tally
         if (k.Recent?.Count == Spots) _recent = k.Recent;
         if (k.Streak?.Count == Spots) _streak = k.Streak;
         if (k.Height?.Count == Spots) _height = k.Height;
+        Test.Load(k.Laps, Spots);
     }
 
-    /// <summary>Done after `laps` rounds over the spots (0: never, the time ends it).</summary>
-    public bool Done(int laps) => laps > 0 && Reps >= laps * Spots;
+    /// <summary>Done after `laps` rounds over the spots (0: never, the time ends it), never inside a test lap.</summary>
+    public bool Done(int laps) => laps > 0 && Reps >= laps * Spots && Test.Between;
 
-    public string Line(Spot s) => $"Spot {Current + 1}/{Spots}: {s.Label}  (in the match: {s.MatchDeg:0}° off" +
+    public string Line(Spot s) => Test.Head() + $"Spot {Current + 1}/{Spots}: {s.Label}  (in the match: {s.MatchDeg:0}° off" +
         (s.Angle ? ", turn to him first)" : ")") + (Bias(Current) is { Length: > 0 } b ? $"\n{b}" : "");
 
     public string Footer(double secondsLeft) =>
-        $"median {(Median is { } m ? $"{m:0.0}°" : "-")} · clean runs {CleanRuns} · {DrillKit.Clock(secondsLeft)} left";
+        $"median {(Median is { } m ? $"{m:0.0}°" : "-")} · {Test.Foot()} · {DrillKit.Clock(secondsLeft)} left";
 }

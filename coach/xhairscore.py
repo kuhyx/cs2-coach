@@ -2,9 +2,13 @@
 shape and the session file).
 
 A run is RUN_LEN reps in a row (the session's run_len, in each row), and it is clean when every
-rep was won, every hit was on the head and the height and angle were kept. The gate
+rep was won, every hit was on the head and the height and angle were kept. The gate counts test
+laps, not those runs (idea 1797519772-5: the weighted rotation put a weak spot in almost every
+block, 0 of 32 clean): after TEST_AFTER_S of training the plugin plays up to TEST_LAPS laps of
+run_len different spots drawn evenly (rows "test", "test_rep", "test_len"); a lap is clean when
+it played all its test_len reps and each was clean. The gate
 (kuhy's picks 1797509004-4, 1797509079-4, 2026-12-17: one clean run in 15 min was too easy while
-four spots sat at about 20 %): `gate_runs` counts the clean runs only when every spot played won
+four spots sat at about 20 %): `gate_runs` counts the clean test laps only when every spot played won
 at least half of its last 6 reps and the median degrees off at first sight is at most 3 over at
 least 20 measured reps; else 0. A rep in view from its start ("start_visible") measures the
 match's view, not his: it stays out of the median. A rep seen in its first 0.1 s (kind "flick",
@@ -28,6 +32,8 @@ SPOT_PCT = 50.0
 GATE_DEG = 3.0        # median degrees off at most this ...
 GATE_SEEN = 20        # ... over at least this many measured reps
 SPRAY_SHOTS = 3       # a kill in more shots than this is a spray, no win
+TEST_AFTER_S = 660    # active seconds of weighted training before the test laps
+TEST_LAPS = 3         # test laps a session at most
 
 
 def median(vals: list[float]) -> float | None:
@@ -82,6 +88,31 @@ def clean(r: dict) -> bool:
     return won(r) and r.get("hits", 0) > 0 and r.get("head_hits") == r.get("hits") and height_kept(r)
 
 
+def laps(reps: list[dict]) -> list[list[dict]]:
+    """The test laps' rows, lap by lap (by session and lap number), in order."""
+    by: dict[tuple, list[dict]] = {}
+    for r in reps:
+        if _num(r.get("test")):
+            by.setdefault((r.get("session"), r["test"]), []).append(r)
+    return list(by.values())
+
+
+def lap_clean(lap: list[dict]) -> bool:
+    """Every one of the lap's test_len reps played, each clean."""
+    return len(lap) == lap[0].get("test_len") and all(map(clean, lap))
+
+
+def laps_ok(reps: list[dict]) -> bool:
+    """The self-test's check: a test lap was played, and every lap is at most TEST_LAPS, its spots
+    all different, its reps numbered 1..test_len in order, a full lap played (the self-test's
+    session ends after a lap, not inside one)."""
+    ls = laps(reps)
+    return bool(ls) and all(
+        len({r.get("spot") for r in lap}) == len(lap) == lap[0].get("test_len")
+        and [r.get("test_rep") for r in lap] == list(range(1, len(lap) + 1)) and 1 <= lap[0]["test"] <= TEST_LAPS
+        for lap in ls)
+
+
 def _mean(vals: list[float]) -> float | None:
     return round(sum(vals) / len(vals), 1) if vals else None
 
@@ -120,6 +151,8 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     wins = sum(map(won, reps))
     judged = [r for r in reps if _num(r.get("height_off")) or r.get("result") in ("height", "angle")]
     clean_runs = sum(all(clean(r) for r in run) for run in runs) if reps else None
+    tests = laps(reps)
+    clean_laps = sum(map(lap_clean, tests))
     per = spots(reps)
     spots_ok = bool(per) and all(s["last_pct"] is None or s["last_pct"] >= SPOT_PCT for s in per.values())
     deg_ok = deg is not None and len(seen) >= GATE_SEEN and deg <= GATE_DEG
@@ -127,7 +160,8 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     return {
         "reps": len(reps), "won": wins, "won_pct": round(100 * wins / len(reps), 1) if reps else None,
         "runs": len(runs), "run_len": run_len, "clean_runs": clean_runs,
-        "gate_runs": (clean_runs if spots_ok and deg_ok else 0) if reps else None,
+        "test_laps": len(tests), "clean_laps": clean_laps,
+        "gate_runs": (clean_laps if spots_ok and deg_ok else 0) if reps else None,
         "spots_ok": spots_ok, "deg_ok": deg_ok, "spots": per,
         "fails": {k: results.count(k) for k in sorted(set(results)) if k != "won"},
         "head_pct": round(100 * head / hits, 1) if hits else None,

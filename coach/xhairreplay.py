@@ -42,6 +42,8 @@ clock started; 4 s at most), react_s counts from first sight or the gun out, whi
 and a height spot fails "angle" past SIDE_TOL too (before, only an angle spot did).
 Since idea 1797519772-4: "first_head" (his first hit on the head), and a kill in over 3 shots or
 with its first hit off the head is result "won_spray", "won" false (coach.xhairscore.won).
+Since idea 1797519772-5: after test_after_s of training up to test_laps test laps of run_len
+different spots drawn evenly, rows "test" (lap), "test_rep", "test_len"; the gate counts clean laps.
 score(): coach.xhairscore. session() gives each spot his last 10 results there ("recent", the
 plugin draws weak spots more often) and "retired" (5 wins in a row with the height kept today),
 and a run_len of 7 once the gate is passed.
@@ -57,7 +59,8 @@ from pathlib import Path
 from coach import setups
 from coach.paths import ROOT
 from coach.peekreplay import RIFLES, _side, keys_cfg, pretty, reaction
-from coach.xhairscore import HEIGHT_TOL, MIN_REPS, RUN_LEN, clean, height_kept, kills_ok, median, score, won  # noqa: F401
+from coach.xhairscore import (HEIGHT_TOL, MIN_REPS, RUN_LEN, TEST_AFTER_S, TEST_LAPS, clean, height_kept, kills_ok,  # noqa: F401
+                              laps_ok, median, score, won)
 
 OUT = ROOT / "data" / "xhair"
 CLIENT_CFG = "cs2coach_xhair"
@@ -183,14 +186,14 @@ def weigh(ss: list[dict], rows: list[dict], day: str) -> list[dict]:
 
 def session(mp: str, folder: Path = OUT, run_len: int | None = None, laps: int = 0,
             height_tol: float = HEIGHT_TOL, start_spot: int = 0, rows: list[dict] | None = None,
-            day: str | None = None) -> dict:
+            day: str | None = None, test_after_s: float = TEST_AFTER_S) -> dict:
     """The drill part of the plugin's session.json for map `mp`. `laps`: rounds over the
     spots before the session is complete (0: until the time is up). `start_spot`: the first
     spot (1-based), a session resumed after a crash. `rows`: his earlier reps (default: history)."""
     from datetime import date
     ss = json.loads(spot_file(mp, folder).read_text())
     return {"run_len": run_len or level_run_len(), "laps": laps, "height_tol": height_tol,
-            "start_spot": start_spot,
+            "start_spot": start_spot, "test_after_s": test_after_s, "test_laps": TEST_LAPS,
             "spots": weigh(ss, past(mp) if rows is None else rows, day or date.today().isoformat())}
 
 
@@ -205,13 +208,15 @@ def test_stage(tmp: Path, n: int) -> dict:
     """`n` spots of TEST_MAP into tmp/xhair/, the ones a bot sees at once (he looked near the
     killer in the match), with a rifle; one lap so the session completes. Played first
     (start_spot 1): a rifle spot turned TURN degrees away from the head (turned()), a flick rep
-    whose start offset earns a grace over the spot's 0.5 s."""
+    whose start offset earns a grace over the spot's 0.5 s. Its test lap starts at once (test_after_s 0)
+    after that first rep: every spot once."""
     all_ss = test_spots(spot_file(TEST_MAP), spots)
     ss = sorted(all_ss, key=lambda s: (s["me"]["weapon"] not in RIFLES, s["match_deg"]))[:n]
     first = turned(all_ss)
     (tmp / "xhair").mkdir(exist_ok=True)
     spot_file(TEST_MAP, tmp / "xhair").write_text(json.dumps([first, *ss] if first else ss))
-    return {"folder": tmp / "xhair", "laps": 1, "run_len": RUN_LEN, "rows": [], "start_spot": 1 if first else 0}
+    return {"folder": tmp / "xhair", "laps": 1, "run_len": RUN_LEN, "rows": [], "start_spot": 1 if first else 0,
+            "test_after_s": 0}
 
 
 TURN = 60.0   # degrees the self-test's flick spot starts turned away from the head
@@ -249,7 +254,8 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             ("the clock started with his gun out (draw_s logged, under the 4 s cap)", _drawn(reps)),
             ("a flick from over 30 degrees off gets the longer grace (the turned spot)",
              any(r.get("kind") == "flick" and (r.get("start_off") or 0) > 30 and r.get("grace", 0) > 0.5 for r in reps)),
-            ("shots and first hit logged; a kill is won only in 3 shots or fewer, the first hit on his head", kills_ok(reps))]
+            ("shots and first hit logged; a kill is won only in 3 shots or fewer, the first hit on his head", kills_ok(reps)),
+            ("a test lap: different spots drawn evenly, numbered, played whole (at most 3)", laps_ok(reps))]
 
 
 def _drawn(reps: list[dict]) -> bool:

@@ -166,7 +166,7 @@ public sealed partial class XhairReplay
         var kept = HeightKept(session);
         var clean = won && _hits > 0 && _headHits == _hits && kept;
         _d.Trace($"rep end: {result}, {_offDeg}° off, hits {_headHits}/{_hits} head");
-        _d.Row(new Dictionary<string, object?>
+        var row = new Dictionary<string, object?>
         {
             ["spot"] = _tally.Current + 1, ["label"] = s.Label, ["result"] = result, ["won"] = won,
             ["off_deg"] = _offDeg, ["height_off"] = _heightOff, ["side_off"] = _sideOff, ["match_deg"] = s.MatchDeg, ["hits"] = _hits, ["head_hits"] = _headHits,
@@ -180,7 +180,9 @@ public sealed partial class XhairReplay
             ["on_deg"] = _onDeg is { } od ? Math.Round(od, 2) : null,
             ["shots"] = _shots, ["first_head"] = _firstHead, ["run_len"] = session.RunLen, ["sight"] = _sight,
             ["spotted_not_visible"] = Math.Round(_spottedHidden * Server.TickInterval, 2),
-        });
+        };
+        foreach (var (key, val) in _tally.Test.Row()) row[key] = val;  // a test lap's (TestLap.cs)
+        _d.Row(row);
         var played = _tally.Current;
         _tally.Record(won, clean, kept, _startVisible ? null : _offDeg, _heightOff);
         if (_note == "") _note = _tally.Bias(played);

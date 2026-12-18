@@ -23,12 +23,14 @@
 // a loss for the spot's weight, on an orange board (idea 1797519772-4).
 // The rep ends when one of you dies or after a timeout; the next spot comes up on its own, drawn
 // by weakness (Model.cs Tally: his wins over the spot's last 10 reps; 5 in a row retire it).
+// After 11 min of that, up to 3 test laps of run_len different spots drawn evenly (TestLap.cs,
+// idea 1797519772-5): only a clean lap counts for the gate; the HUD says TEST.
 // He leaves mid-rep (a crash): no result; the rep starts again when he is back, and a new
 // session after a crash starts at the crashed one's spot (start_spot).
 //
 // One JSON line per rep in csgo/xhairreplay/results.jsonl, written as the rep ends;
-// coach.xhairreplay scores it (median degrees off, clean runs: RunLen reps won with every hit on
-// the head, height and angle kept; every spot's wins). XhairReplay.Judge.cs: the tick's judging.
+// coach.xhairreplay scores it (median degrees off, clean test laps: every rep won with every hit
+// on the head, height and angle kept; every spot's wins). XhairReplay.Judge.cs: the tick's judging.
 // After each rep, until the next starts, a picture in front of his view shows what went wrong,
 // with no words (Picture.cs): the bot's head, the height band, his crosshair when height was
 // judged, an arrow to the head, the match's miss, and won or lost.
@@ -83,7 +85,8 @@ public sealed partial class XhairReplay : BasePlugin
             NoSession = "XhairReplay: no crosshair session for this map (start the drill from the coach)",
             OnSession = _ =>
             {
-                _tally = _d.Session is { } s ? new Tally(s.Spots, s.RunLen, s.StartSpot) : null;
+                _tally = _d.Session is { } s ? new Tally(s.Spots, s.RunLen, s.StartSpot,
+                    elapsed: () => s.Minutes * 60 - _d.SecondsLeft(), testAfterS: s.TestAfterS, testLaps: s.TestLaps) : null;
                 if (_tally != null && _d.Kept<Tally.Saved>() is { } k) _tally.Load(k);
                 _phase = Phase.Idle;
             },

@@ -14,9 +14,10 @@ def rep(spot: int, won: bool = True, off: float = 2.0, **kw: object) -> dict:
 
 class GateTest(unittest.TestCase):
     def test_gate_needs_every_spot_and_the_median(self) -> None:
-        good = [rep(1 + i % 4) for i in range(20)]
-        g = xs.score(good)
-        self.assertEqual((g["clean_runs"], g["gate_runs"], g["spots_ok"], g["deg_ok"]), (4, 4, True, True))
+        good = [rep(1 + i % 4) for i in range(10)] + [rep(1 + i % 4, test=1 + i // 4, test_rep=1 + i % 4, test_len=4) for i in range(10)]
+        g = xs.score(good)  # 2 whole test laps of 4, the third cut short; the training runs don't count
+        self.assertEqual((g["clean_runs"], g["test_laps"], g["clean_laps"], g["gate_runs"], g["spots_ok"], g["deg_ok"]),
+                         (4, 3, 2, 2, True, True))
         weak = good + [rep(5, won=False, result="timeout_noshot")] * 6
         g = xs.score(weak)
         self.assertEqual((g["gate_runs"], g["spots_ok"], g["fails"]), (0, False, {"timeout_noshot": 6}))
