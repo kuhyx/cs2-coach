@@ -20,7 +20,7 @@ import sys
 import time
 from pathlib import Path
 
-from coach import history, ideas, inputs, moments, peekserver, recording, serverdrills, video
+from coach import history, ideas, inputs, moments, peekserver, recording, reviewframes, serverdrills, video
 from coach.inputrec import INPUTS
 from coach.paths import ROOT, videos_dir
 
@@ -31,7 +31,6 @@ VIDEOS = videos_dir()
 DRILLS = ROOT / "drills" / "drills.json"
 CLAUDE = Path.home() / ".local" / "bin" / "claude"
 MIN_S = 60          # a shorter session gets no review
-FRAMES = 12
 WAIT_S = 90         # for the video and the server to stop
 CLAUDE_S = 1200
 CHOICES = ("implement", "change", "skip")
@@ -69,36 +68,6 @@ def find_demo(rec: dict) -> Path | None:
     return recording.kept(rec, hits[-1]) if hits else None
 
 
-def duration(mkv: Path) -> float | None:
-    """The video's length in seconds (ffprobe); None if unreadable."""
-    try:
-        return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
-                                     str(mkv)], capture_output=True, text=True, timeout=60, check=False).stdout)
-    except (OSError, ValueError, subprocess.TimeoutExpired):
-        return None
-
-
-def frames(mkv: Path, out: Path, n: int = FRAMES) -> list[dict]:
-    """n frames spread over the video, 960 px wide, each with its time:
-    [{"file", "t": seconds into the video}] (Claude's moments cite these t)."""
-    dur = duration(mkv)
-    if not dur:
-        return []
-    out.mkdir(parents=True, exist_ok=True)
-    shots = []
-    for k in range(n):
-        t, f = round((k + 0.5) * dur / n, 1), out / f"f{k + 1:02d}.jpg"
-        try:  # -ss before -i: a keyframe seek, no decoding of the whole video
-            subprocess.run(["nice", "-n", "19", "ffmpeg", "-loglevel", "error", "-y", "-ss", str(t), "-i", str(mkv),
-                            "-frames:v", "1", "-vf", "scale=960:-1", str(f)], capture_output=True, timeout=120,
-                           check=False)
-        except (OSError, subprocess.TimeoutExpired):
-            continue
-        if f.is_file():
-            shots.append({"file": str(f), "t": t})
-    return shots
-
-
 def demo_numbers(demo: Path | None) -> dict | None:
     """His shooting in the demo (coach.analyze), the parts a drill has; None if unreadable."""
     if demo is None:
@@ -120,10 +89,15 @@ def _drill(drill: str) -> dict | None:
         return None
 
 
-def brief(rec: dict, shots: list[dict]) -> dict:
-    """Everything Claude gets about the session."""
-    logs = sorted(f for f in INPUTS.glob("*.csv.gz") if f.stat().st_mtime >= rec["started"] - 60) \
+def _logs(rec: dict) -> list[Path]:
+    return sorted(f for f in INPUTS.glob("*.csv.gz") if f.stat().st_mtime >= rec["started"] - 60) \
         if INPUTS.exists() else []
+
+
+def brief(rec: dict, firsts: list[tuple[float, str]] | None = None) -> dict:
+    """Everything Claude gets about the session but its frames; `firsts` gets each first shot's
+    (unix time, class), for the frames (coach.reviewframes)."""
+    logs = _logs(rec)
     same = [r for r in history.load() if r.get("drill") == rec.get("drill") and r.get("started") != rec.get("started")]
     demo = find_demo(rec)
     wins = (rec.get("evidence") or {}).get("wins")  # on the map (older records: the whole session)
@@ -133,19 +107,18 @@ def brief(rec: dict, shots: list[dict]) -> dict:
     knife = (d or {}).get("min_shots") == 0  # no shooting: a click is a knife swing (1797515461-6)
     return {"session": rec, "drill": d,
             # menu and Steam clicks are no first shots (a DM never queued read as 100 % stopped)
-            "first_shots": inputs.analyze_log_window(logs, reps or wins) if wins and not knife else None,
+            "first_shots": inputs.analyze_log_window(logs, reps or wins, firsts) if wins and not knife else None,
             "first_shots_note": "not measured: he was never on the drill map" if not wins
             else "knife, not counted: a drill without shooting" if knife
             else "his reps only, not shots while loading or between reps" if reps else None,
             "demo": {"file": str(demo), "numbers": demo_numbers(demo)} if demo else None,
-            "frames": shots,
             "before": [{k: r.get(k) for k in ("date", "why", "minutes", "evidence")} for r in same[-5:]]}
 
 
 def prompt(b: dict) -> str:
     return ("You are kuhy's CS2 coach. Review the practice session below. The rows are the drill "
             "plugin's reps; first_shots is his key log (moving vs stopped first shots); frames are "
-            "stills of his screen video (file, t): Read them. You may read the repo (plugins/, coach/, drills/) "
+            "stills of his screen video (file, t; at: the moment it shows, keys: movement keys he held): Read them. You may read the repo (plugins/, coach/, drills/) "
             "to see how the drill works. Say what he did right, what he did wrong, what to improve, "
             "which drills to do next, and concrete changes to the DRILLS themselves (rules, maps, "
             "scoring, systems) that would train him better. Be specific, cite numbers. "
@@ -189,12 +162,15 @@ def video_problem(rec: dict, dur: float | None) -> str | None:
 def review(rec: dict) -> Path:
     i = sid(rec)
     mkv = find_video(rec)
-    dur = duration(mkv) if mkv else None
+    dur = reviewframes.duration(mkv) if mkv else None
     bad = video_problem(rec, dur) if mkv else None
     mkv = None if bad else mkv
-    shots = frames(mkv, REVIEWS / i) if mkv else []
+    firsts: list[tuple[float, str]] = []
+    b = brief(rec, firsts) | ({"video_note": bad} if bad else {})
+    deaths = (rec.get("evidence") or {}).get("deaths_t") or []  # at his duels (review 1797522104)
+    b["frames"] = reviewframes.frames(mkv, REVIEWS / i, dur, firsts, deaths, _logs(rec)) if mkv else []
     prior = ideas.earlier(load(), _done(), skip=i)  # no repeats of earlier ideas, none against them
-    r = ask(prompt(brief(rec, shots) | ({"video_note": bad} if bad else {})) + ideas.context(prior))
+    r = ask(prompt(b) + ideas.context(prior))
     if r is not None:  # each drill change gets an id his pick refers to
         new = ideas.dedupe([c for c in r.get("drill_changes") or [] if isinstance(c, dict)], prior)
         r["drill_changes"] = [c | {"id": f"{i}-{n}"} for n, c in enumerate(new)]

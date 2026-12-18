@@ -49,30 +49,6 @@ def test_video_and_demo_found_by_their_time_stamps(env: Path) -> None:
     assert S.find_demo(shot) is None and not (env / "demos" / "cs2coach_spraydrill_20261215_200010.dem").exists()
 
 
-def test_frames_from_ffmpeg(env: Path) -> None:
-    seeks = []
-
-    def run(cmd, **_):
-        if cmd[0] == "ffprobe":
-            return done("600.0\n")
-        t = cmd[cmd.index("-ss") + 1]
-        seeks.append(t)
-        if t == "125.0":
-            raise subprocess.TimeoutExpired(cmd, 1)
-        if t != "175.0":  # ffmpeg made no file
-            Path(cmd[-1]).touch()
-        return done()
-    with mock.patch.object(S.subprocess, "run", side_effect=run):
-        shots = S.frames(env / "v.mkv", env / "f")
-    assert seeks[:3] == ["25.0", "75.0", "125.0"] and len(seeks) == 12
-    assert shots[:2] == [{"file": str(env / "f" / "f01.jpg"), "t": 25.0}, {"file": str(env / "f" / "f02.jpg"), "t": 75.0}]
-    assert len(shots) == 10
-    with mock.patch.object(S.subprocess, "run", return_value=done("N/A")):
-        assert S.frames(env / "v.mkv", env / "g") == []
-    with mock.patch.object(S.subprocess, "run", side_effect=OSError):
-        assert S.duration(env / "v.mkv") is None
-
-
 def test_demo_numbers(env: Path) -> None:
     assert S.demo_numbers(None) is None
     with mock.patch("coach.analyze.analyze", return_value={"kills": 3, "adr": 1}), \
@@ -93,10 +69,11 @@ def test_brief_and_prompt(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     (env / "demos" / "cs2coach_spraydrill_20261215_200010.dem").touch()
     monkeypatch.setattr(S, "demo_numbers", lambda d: {"kills": 1})
     with mock.patch.object(S.inputs, "analyze_log_window", return_value={"moving_pct": 9}) as an:
-        b = S.brief(REC, [{"file": str(env / "f01.jpg"), "t": 2.0}])
-    assert an.call_args[0][1] == [(T0, T0 + 600)]
+        firsts: list = []
+        b = S.brief(REC, firsts)
+    assert an.call_args[0][1] == [(T0, T0 + 600)] and an.call_args[0][2] is firsts  # the frames' first shots
     assert (b["first_shots"], b["demo"]["numbers"], len(b["before"])) == ({"moving_pct": 9}, {"kills": 1}, 1)
-    assert b["frames"] == [{"file": str(env / "f01.jpg"), "t": 2.0}]
+    assert "frames" not in b  # review() adds them
     with mock.patch.object(S.inputs, "analyze_log_window", return_value={"moving_pct": 1}) as an:
         assert S.brief(REC | {"evidence": {"wins": [[T0 + 5, T0 + 99]]}}, [])["first_shots"] == {"moving_pct": 1}
         assert an.call_args[0][1] == [(T0 + 5, T0 + 99)]  # only on the map, not menu clicks
@@ -128,14 +105,20 @@ def test_ask_reads_the_json_in_claudes_answer() -> None:
 
 
 def test_review_queue_choices(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(S, "brief", lambda rec, shots: {"shots": shots})
+    def brief(rec: dict, firsts: list) -> dict:
+        firsts.append((T0 + 50, "moving"))
+        return {}
+    grabs = []
+    monkeypatch.setattr(S, "brief", brief)
     monkeypatch.setattr(S, "find_video", lambda rec: env / "v.mkv")
-    monkeypatch.setattr(S, "frames", lambda mkv, out: [{"file": str(out / "f01.jpg"), "t": 1.0}])
-    monkeypatch.setattr(S, "duration", lambda mkv: 600.0)
+    monkeypatch.setattr(S.reviewframes, "frames", lambda *a: grabs.append(a) or [{"file": "f01.jpg", "t": 1.0}])
+    monkeypatch.setattr(S.reviewframes, "duration", lambda mkv: 600.0)
     answer = ANSWER | {"moments": [{"t": 700, "title": "late"}, {"t": 30, "title": "peek", "shapes": [
         {"kind": "rect", "x": 0.4, "y": 0.4, "w": 0.2, "h": 0.1}]}]}
-    with mock.patch.object(S, "ask", return_value=json.loads(json.dumps(answer))):
-        f = S.review(REC)
+    with mock.patch.object(S, "ask", return_value=json.loads(json.dumps(answer))) as ask:
+        f = S.review(REC | {"evidence": {"deaths_t": [T0 + 70]}})
+    assert '"f01.jpg"' in ask.call_args[0][0]  # the frames in the brief
+    assert grabs[0][1:5] == (S.REVIEWS / f"{int(T0)}", 600.0, [(T0 + 50, "moving")], [T0 + 70])  # at his duels
     r = json.loads(f.read_text())
     assert (r["status"], r["video"], r["review"]["drill_changes"][0]["id"]) == ("done", str(env / "v.mkv"), f"{int(T0)}-0")
     assert r["video_s"] == 600.0 and [m["title"] for m in r["review"]["moments"]] == ["peek"]

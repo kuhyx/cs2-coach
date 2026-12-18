@@ -1,0 +1,133 @@
+"""The stills of his screen video that Claude's session review reads, taken at his duels
+(review 1797522104: 12 frames 37.5 s apart showed the menu, walking and respawns, and none of
+the 27 moving first shots the review was about).
+
+frames() takes them at moments from the input log and GSI, in tiers:
+  0  a first shot fired while moving     LEAD_S (0.2 s) before it: the strafe key still down
+  1  a counter-strafed first shot        at the shot
+  1  a death (GSI: history's deaths_t)   DEATH_LEAD_S before the GSI post
+At most FRAMES: tier 0 first, then tier 1; a tier with more moments than frames left gets them
+spread over the session, and a moment under GAP_S from a taken one shares its frame. Frames left
+over go to times spread over the video, as before (a drill without shooting has no moments).
+Moments are generic ({"u": unix time, "lead": s before it, "at": what it shows, "tier"}), so
+other kinds (a nade's release) can join events().
+
+Each frame: {"file", "t": seconds into the video (Claude's moments cite it), "at": what it shows
+(None: a spread frame), "u": the moment's unix time (the shot, the death; a spread frame's own),
+"keys": the movement keys down then, from the input log ("" none, None no log)}.
+"""
+from __future__ import annotations
+
+import subprocess
+import time
+from pathlib import Path
+
+from coach import inputs
+
+FRAMES = 12
+LEAD_S = 0.2          # before a moving first shot: his strafe key still down, the enemy in view
+DEATH_LEAD_S = 0.3    # GSI posts its death a moment after it
+GAP_S = 1.0           # two moments closer than this share a frame
+SPREAD_GAP_S = 5.0    # a spread frame keeps this far from a moment's
+START_SLACK_S = 3.0   # the recorder starts within this of its file name's stamp
+KEYS_BACK_S = 60.0    # input log read before the first moment, for keys held into it
+SHOTS = {"moving": (LEAD_S, f"{LEAD_S} s before a first shot fired while moving", 0),
+         "counter": (0.0, "a counter-strafed first shot", 1)}
+
+
+def duration(mkv: Path) -> float | None:
+    """The video's length in seconds (ffprobe); None if unreadable."""
+    try:
+        return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                                     str(mkv)], capture_output=True, text=True, timeout=60, check=False).stdout)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None
+
+
+def video_start(mkv: Path, dur: float) -> float | None:
+    """The unix time of the video's first frame: its file's last write less its length (the
+    recorder starts 0.4-0.9 s after the stamp in its name), else that stamp; None without one."""
+    try:
+        stamp = time.mktime(time.strptime(mkv.name[:17], "%Y-%m-%d_%H%M%S"))
+    except ValueError:
+        return None
+    try:
+        s = mkv.stat().st_mtime - dur
+    except OSError:
+        return stamp
+    return s if stamp <= s <= stamp + START_SLACK_S else stamp
+
+
+def events(firsts: list[tuple[float, str]], deaths: list) -> list[dict]:
+    """The moments worth a frame: first shots ((unix time, class) from coach.inputs) and deaths."""
+    out = [{"u": u, "lead": SHOTS[c][0], "at": SHOTS[c][1], "tier": SHOTS[c][2]} for u, c in firsts if c in SHOTS]
+    return out + [{"u": float(u), "lead": DEATH_LEAD_S, "at": "his death", "tier": 1} for u in deaths
+                  if isinstance(u, (int, float)) and not isinstance(u, bool)]
+
+
+def _free(t: float, taken: list[dict], gap: float) -> bool:
+    return all(abs(t - m["t"]) >= gap for m in taken)
+
+
+def pick(evs: list[dict], start: float | None, dur: float, n: int = FRAMES) -> list[dict]:
+    """Up to n moments [{"t", "at", "u"}] inside the video, in time order (see the module); no
+    start (the video's unix time unknown): spread ones only."""
+    taken: list[dict] = []
+    for tier in sorted({e["tier"] for e in evs}) if start is not None else []:
+        cand: list[dict] = []
+        for e in sorted((e for e in evs if e["tier"] == tier), key=lambda e: e["u"]):
+            t = e["u"] - e["lead"] - start
+            if 0 <= t <= dur and _free(t, taken + cand, GAP_S):
+                cand.append({"t": round(t, 2), "at": e["at"], "u": round(e["u"], 2)})
+        left = n - len(taken)
+        taken += cand if len(cand) <= left else [cand[int((j + 0.5) * len(cand) / left)] for j in range(left)]
+    for k in range(n):
+        t = round((k + 0.5) * dur / n, 1)
+        if len(taken) < n and _free(t, taken, SPREAD_GAP_S):
+            taken.append({"t": t, "at": None, "u": round(start + t, 2) if start is not None else None})
+    return sorted(taken, key=lambda m: m["t"])
+
+
+def held(logs: list[Path], times: list[float]) -> list[str]:
+    """The movement keys (w a s d) down at each unix time, from the input logs."""
+    order = sorted(range(len(times)), key=times.__getitem__)
+    out = [""] * len(times)
+    down: set[str] = set()
+    i = 0
+    lo, hi = (times[order[0]] - KEYS_BACK_S, times[order[-1]]) if times else (0.0, -1.0)
+    for t, kind, code in inputs.input_events(logs, lo, hi):
+        while i < len(order) and times[order[i]] < t:
+            out[order[i]], i = "".join(sorted(down)), i + 1
+        if code in inputs.MOVE and kind in ("k+", "k-"):
+            (down.add if kind == "k+" else down.discard)(code)
+    for j in order[i:]:
+        out[j] = "".join(sorted(down))
+    return out
+
+
+def grab(mkv: Path, t: float, f: Path) -> bool:
+    """One frame at t seconds, 960 px wide, into f."""
+    try:  # -ss before -i: a keyframe seek, no decoding of the whole video
+        subprocess.run(["nice", "-n", "19", "ffmpeg", "-loglevel", "error", "-y", "-ss", str(t), "-i", str(mkv),
+                        "-frames:v", "1", "-vf", "scale=960:-1", str(f)], capture_output=True, timeout=120,
+                       check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return f.is_file()
+
+
+def frames(mkv: Path, out: Path, dur: float | None, firsts: list[tuple[float, str]] | None = None,
+           deaths: list | None = None, logs: list[Path] | None = None, n: int = FRAMES) -> list[dict]:
+    """The review's frames of the video (see the module); [] without its length."""
+    if not dur:
+        return []
+    start = video_start(mkv, dur)
+    picks = pick(events(firsts or [], deaths or []), start, dur, n)
+    keys: list = held(logs, [m["u"] for m in picks]) if logs and start is not None else [None] * len(picks)
+    out.mkdir(parents=True, exist_ok=True)
+    shots = []
+    for k, (m, ks) in enumerate(zip(picks, keys)):
+        f = out / f"f{k + 1:02d}.jpg"
+        if grab(mkv, m["t"], f):
+            shots.append({"file": str(f), "t": m["t"], "at": m["at"], "u": m["u"], "keys": ks})
+    return shots

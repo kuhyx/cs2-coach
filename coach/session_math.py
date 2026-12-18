@@ -84,6 +84,26 @@ def kill_counts(a: dict, samples: list[dict]) -> tuple[int, int]:
     return kills, hs
 
 
+def death_times(a: dict, samples: list[dict]) -> list[float]:
+    """When he died on target (the review's frames at deaths, coach.reviewframes): the GSI post
+    after his last own one before his deaths counter rose. That post is the death itself, or the
+    view leaving him for the one he watches until he respawns."""
+    out: list[float] = []
+    deaths: int | None = None
+    after: float | None = None
+    for s in samples:
+        d = s.get("deaths")
+        if not on_live(a, s):
+            deaths = None
+        elif not (s.get("me") and isinstance(d, int)):
+            after = s["t"] if after is None else after
+        else:
+            if deaths is not None and d > deaths:
+                out.append(round(after if after is not None else s["t"], 2))
+            deaths, after = d, None
+    return out
+
+
 def score(d: dict, logs: list[Path], wins: list[tuple[float, float]], on_map_s: float, kills: int) -> float | None:
     kind = d.get("score", "self")
     if kind == "kills_10min":
