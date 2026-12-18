@@ -40,6 +40,7 @@
 // judged, an arrow to the head, the match's miss, and won or lost.
 // A spot under 30 % won over its last 6 reps shows a faint line at the bot's head height for the
 // first 0.5 s of its next 3 reps, off once 2 of its last 3 are won (Hint.cs, idea 1797519772-7).
+// No shooting between reps: his weapons held safe outside reps (XhairReplay.Safety.cs, idea 1797519772-8).
 // F6 (css_xhair_again) restarts the rep, F7 (css_xhair_next) skips the spot.
 using System.Numerics;
 using CounterStrikeSharp.API;
@@ -96,6 +97,7 @@ public sealed partial class XhairReplay : BasePlugin
                     elapsed: () => s.Minutes * 60 - _d.SecondsLeft(), testAfterS: s.TestAfterS, testLaps: s.TestLaps) : null;
                 if (_tally != null && _d.Kept<Tally.Saved>() is { } k) _tally.Load(k);
                 _phase = Phase.Idle;
+                _safety = new Safety();
             },
             State = () => _tally?.Save(),
             Begin = StartRep,
@@ -138,6 +140,7 @@ public sealed partial class XhairReplay : BasePlugin
             Later(0.3f);
             return;
         }
+        _idleRow = _safety.Take(me);  // the pause's idle clicks, before his fresh gun (XhairReplay.Safety.cs)
         Game.Equip(me, Game.Fragile(s.Me));
         Game.Equip(bot, _d.Test ? s.Killer : Game.Sturdy(s.Killer));  // 100 HP, 100 armor (self-test: as in the match)
         Game.Place(me, s.Me);
@@ -207,6 +210,7 @@ public sealed partial class XhairReplay : BasePlugin
     /// the first once his crosshair is on the head ends the trigger time.</summary>
     HookResult OnFire(EventWeaponFire e, GameEventInfo info)
     {
+        IdleFire(e);
         if (_phase is not (Phase.Hold or Phase.Fight) || !_d.IsMe(e.Userid) || e.Weapon.Contains("knife") || Current is not { } s)
             return HookResult.Continue;
         var now = Server.CurrentTime;
@@ -254,14 +258,14 @@ public sealed partial class XhairReplay : BasePlugin
     {
         _phase = Phase.Done;
         if (_d.Session is not { } s || _tally == null) return;
-        _d.Row(new Dictionary<string, object?> { ["event"] = why, ["reps"] = _tally.Reps, ["spots"] = s.Spots.Count });
+        _d.Row(new Dictionary<string, object?> { ["event"] = why, ["reps"] = _tally.Reps, ["spots"] = s.Spots.Count, ["idle"] = _safety.Total });
     }
 
     string HudBody()
     {
         if (_tally == null || Current is not { } s) return "XhairReplay: no lost duels with a trace on this map yet";
         if (_phase == Phase.Done) return $"Session over · {_tally.Footer(0)}";
-        var note = _phase == Phase.Pause && _note != "" ? _note + "\n" : "";
+        var note = (_phase == Phase.Pause && _note != "" ? _note + "\n" : "") + IdleHud();
         var line = _phase == Phase.Pause && _played != "" ? _played : _tally.Line(s);
         return note + line + "\n" + _tally.Footer(_d.SecondsLeft());
     }

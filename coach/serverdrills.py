@@ -72,7 +72,7 @@ DRILLS: dict[str, ServerDrill] = {
         "xhair", "XhairReplay", xhairreplay.maps, xhairreplay.session, xhairreplay.score,
         client_cfg=xhairreplay.CLIENT_CFG, live_shots=True,
         selftest=SelfTest(xhairreplay.TEST_MAP, xhairreplay.test_stage, xhairreplay.test_checks,
-                          ("spot", "label", "result", "hint", "off_deg", "match_deg", "hits", "head_hits", "hidden_s", "event"))),
+                          ("spot", "label", "result", "hint", "off_deg", "match_deg", "hits", "head_hits", "hidden_s", "idle", "event"))),
     "strafe": ServerDrill(
         "strafe", "StrafeDrill", strafeseed.maps, strafeseed.session, strafedrill.score,
         client_cfg=strafedrill.CLIENT_CFG,

@@ -49,6 +49,7 @@ different spots drawn evenly, rows "test" (lap), "test_rep", "test_len"; the gat
 Since idea 1797519772-6: "hidden_s", and a dead rep ends early (coach.xhairscore.dead_ok).
 Since idea 1797519772-7: "hint", the rep showed the head-height line (coach.xhairhint).
 Since 2026-12-18: "tol_lo", "tol_hi" (the band judged by, units under/over the head) and "ground".
+Since idea 1797519772-8: "idle", "idle_fired", "idle_armed", its pause held safe (coach.safety).
 score(): coach.xhairscore. session() gives each spot his last 10 results there ("recent", the
 plugin draws weak spots more often) and "retired" (5 wins in a row with the height kept today),
 and a run_len of 7 once the gate is passed.
@@ -64,6 +65,7 @@ from pathlib import Path
 from coach import setups, xhairhint
 from coach.paths import ROOT
 from coach.peekreplay import RIFLES, _side, keys_cfg, pretty, reaction
+from coach.xhairchecks import test_checks  # noqa: F401  (coach.serverdrills reads it here)
 from coach.xhairscore import (HEIGHT_TOL, MIN_REPS, RUN_LEN, TEST_AFTER_S, TEST_LAPS, clean, dead_ok, drawn_ok,  # noqa: F401
                               flick_ok, height_kept, kills_ok, laps_ok, median, score, won)
 
@@ -258,24 +260,6 @@ def turned(ss: list[dict]) -> dict | None:
     pitch, yaw = s["me"]["ang"]
     return s | {"label": f"{s['label']} (turned)", "me": s["me"] | {"ang": [pitch, wrap(yaw + TURN)]},
                 "me_frames": [[*f[:4], wrap(f[4] + TURN), *f[5:]] for f in s["me_frames"]]}
-
-
-def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
-    return [("degrees off his head measured at first sight", any(isinstance(r.get("off_deg"), (int, float)) for r in reps)),
-            ("a fight followed (hits or a kill)", any(r.get("hits") or r.get("result") == "lost" for r in reps)),
-            ("crosshair height measured", any(isinstance(r.get("height_off"), (int, float)) for r in reps)),
-            ("grace and first-sight time logged", any("grace" in r and "seen_t" in r for r in reps)),
-            ("first sight from line-of-sight traces, not the radar", any(r.get("sight") == "trace" for r in reps)),
-            ("on his head scaled with his distance (0.4 to 2.5 degrees)",
-             any(isinstance(d := r.get("on_deg"), (int, float)) and 0.4 <= d <= 2.5 for r in reps)),
-            ("a rep seen in its first 0.1 s is a flick, with its own grace", any("kind" in r for r in reps)
-             and all(flick_ok(r) for r in reps if "kind" in r)),
-            ("the clock started with his gun out (draw_s logged, under the 4 s cap)", drawn_ok(reps)),
-            ("a flick from over 30 degrees off gets the longer grace (the turned spot)",
-             any(r.get("kind") == "flick" and (r.get("start_off") or 0) > 30 and r.get("grace", 0) > 0.5 for r in reps)),
-            ("shots and first hit logged; a kill is won only in 3 shots or fewer, the first hit on his head", kills_ok(reps)),
-            ("a test lap: different spots drawn evenly, numbered, played whole (at most 3)", laps_ok(reps)),
-            ("his head out of sight 1 s after a shot (2 s with none) ends the rep", dead_ok(reps)), *xhairhint.checks(reps)]
 
 
 def main() -> None:
