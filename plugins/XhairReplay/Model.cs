@@ -65,6 +65,13 @@ public static class Aim
     public static float OnDeg(float dist) => dist <= 0 ? OnMax
         : Math.Clamp(MathF.Atan((HeadR + Hair) / dist) * 180 / MathF.PI, OnMin, OnMax);
 
+    /// <summary>Seen this soon into the rep: he is in view at its start, a flick rep.</summary>
+    public const float FlickS = 0.1f;
+
+    /// <summary>A flick rep's grace: 0.25 s plus 1 s per 120 degrees his view starts off the head
+    /// (idea 1797519772-2: 47 degrees off on Mirage spot 8 had 0.5 s), never less than the spot's.</summary>
+    public static float FlickGrace(float spotGrace, float startOff) => Math.Max(spotGrace, 0.25f + startOff / 120f);
+
     /// <summary>Degrees between a view (pitch, yaw) from `eye` and the point `head`: the yaw and
     /// pitch errors combined, the same measure as coach.xhairreplay.off_deg.</summary>
     public static float OffDeg(float ex, float ey, float ez, float pitch, float yaw, float hx, float hy, float hz)

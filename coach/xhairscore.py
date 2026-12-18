@@ -7,7 +7,9 @@ rep was won, every hit was on the head and the height and angle were kept. The g
 four spots sat at about 20 %): `gate_runs` counts the clean runs only when every spot played won
 at least half of its last 6 reps and the median degrees off at first sight is at most 3 over at
 least 20 measured reps; else 0. A rep in view from its start ("start_visible") measures the
-match's view, not his: it stays out of the median.
+match's view, not his: it stays out of the median. A rep seen in its first 0.1 s (kind "flick",
+idea 1797519772-2) tests a flick, not placement: it stays out of the spots' last 6 too, and a spot
+with only flick reps is not held to SPOT_PCT ("last_pct" None).
 """
 from __future__ import annotations
 
@@ -52,16 +54,16 @@ def _mean(vals: list[float]) -> float | None:
 
 
 def spots(reps: list[dict]) -> dict[str, dict]:
-    """Per spot: reps, wins, % won over its last 6, bias (mean height_off, + too high), the
+    """Per spot: reps, wins, % won over its last 6 placement reps (None: flicks only), bias (mean height_off, + too high), the
     median trigger time (on his head to the shot)."""
     by: dict[str, list[dict]] = {}
     for r in reps:
         by.setdefault(str(r.get("spot")), []).append(r)
     out = {}
     for k, rs in by.items():
-        last = rs[-SPOT_LAST:]
+        last = [r for r in rs if r.get("kind") != "flick"][-SPOT_LAST:]
         out[k] = {"label": rs[-1].get("label"), "reps": len(rs), "won": sum(bool(r.get("won")) for r in rs),
-                  "last_pct": round(100 * sum(bool(r.get("won")) for r in last) / len(last), 1),
+                  "last_pct": round(100 * sum(bool(r.get("won")) for r in last) / len(last), 1) if last else None,
                   "bias": _mean([r["height_off"] for r in rs if _num(r.get("height_off"))]),
                   "trigger_s": median([r["trigger_s"] for r in rs if _num(r.get("trigger_s"))])}
     return out
@@ -86,7 +88,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     judged = [r for r in reps if _num(r.get("height_off")) or r.get("result") in ("height", "angle")]
     clean_runs = sum(all(clean(r) for r in run) for run in runs) if reps else None
     per = spots(reps)
-    spots_ok = bool(per) and all(s["last_pct"] >= SPOT_PCT for s in per.values())
+    spots_ok = bool(per) and all(s["last_pct"] is None or s["last_pct"] >= SPOT_PCT for s in per.values())
     deg_ok = deg is not None and len(seen) >= GATE_SEEN and deg <= GATE_DEG
     results = [str(r.get("result")) for r in reps]
     return {

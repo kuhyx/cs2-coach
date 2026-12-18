@@ -32,6 +32,9 @@ Since idea 1797519772-0: "sight" (trace|spotted: what said he saw the head) and
 Since idea 1797519772-1: "on_deg", how close to the head's middle counts as on his head at his
 distance, atan((head radius 4.5 + 3) / distance) within 0.4..2.5 degrees (a flat 2.5 before);
 the 0.4 s "slow" clock starts only once his head is visible and the crosshair within on_deg.
+Since idea 1797519772-2: a rep seen in its first 0.1 s has kind "flick" and "start_off" (degrees
+his view was off the head then); its "grace" is 0.25 s + start_off / 120, never less than the
+spot's; score() keeps it out of the spots' last 6 (and, being start_visible, the median).
 score(): coach.xhairscore. session() gives each spot his last 10 results there ("recent", the
 plugin draws weak spots more often) and "retired" (5 wins in a row with the height kept today),
 and a run_len of 7 once the gate is passed.
@@ -208,7 +211,17 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             ("grace and first-sight time logged", any("grace" in r and "seen_t" in r for r in reps)),
             ("first sight from line-of-sight traces, not the radar", any(r.get("sight") == "trace" for r in reps)),
             ("on his head scaled with his distance (0.4 to 2.5 degrees)",
-             any(isinstance(d := r.get("on_deg"), (int, float)) and 0.4 <= d <= 2.5 for r in reps))]
+             any(isinstance(d := r.get("on_deg"), (int, float)) and 0.4 <= d <= 2.5 for r in reps)),
+            ("a rep seen in its first 0.1 s is a flick, with its own grace", any("kind" in r for r in reps)
+             and all(_flick_ok(r) for r in reps if "kind" in r))]
+
+
+def _flick_ok(r: dict) -> bool:
+    """kind "flick" exactly when seen before 0.1 s, its grace 0.25 s + 1 s per 120 degrees off."""
+    st, off, flick = r.get("seen_t"), r.get("start_off"), r.get("kind") == "flick"
+    if not (isinstance(st, (int, float)) and st < 0.1):
+        return not flick
+    return flick and isinstance(off, (int, float)) and r.get("grace", 0) >= round(0.25 + off / 120, 2) - 0.01
 
 
 def main() -> None:

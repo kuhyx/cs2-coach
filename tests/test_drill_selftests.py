@@ -101,7 +101,8 @@ class StageTest(unittest.TestCase):
 
 class ChecksTest(unittest.TestCase):
     def test_checks_pass_on_good_reps_only(self) -> None:
-        good = {"xhair": [{"result": "won", "off_deg": 4.2, "height_off": -3.0, "hits": 2, "grace": 0.5, "seen_t": 0.7, "sight": "trace", "on_deg": 0.62}],
+        good = {"xhair": [{"result": "won", "off_deg": 4.2, "height_off": -3.0, "hits": 2, "grace": 0.5, "seen_t": 0.7, "sight": "trace", "on_deg": 0.62,
+                          "kind": "height"}],
                 "strafe": [{"result": "lost", "speed": 12.0, "moving": False, "stop": "counter", "taps": 1, "dmg_dealt": 0, "bot_hp_end": 100,
                             "clean": False, "shown_fast_ms": 16, "long": True, "first_hit": "chest",
                             "over": None, "up_ms": None, "away": ["idle", "scoreboard"], "away_s": 4.6,
@@ -120,6 +121,14 @@ class ChecksTest(unittest.TestCase):
         self.assertTrue(on)
         self.assertFalse(dict(xhairreplay.test_checks([{"on_deg": 3.0}, {"on_deg": 0.2}]))[
             "on his head scaled with his distance (0.4 to 2.5 degrees)"])
+
+    def test_xhair_flick_check(self) -> None:
+        name = "a rep seen in its first 0.1 s is a flick, with its own grace"
+        flick = {"kind": "flick", "seen_t": 0.0, "start_off": 47.3, "grace": 0.64}
+        self.assertTrue(dict(xhairreplay.test_checks([flick, {"kind": "height", "seen_t": 0.3}, {"kind": "angle"}]))[name])
+        for bad in ({**flick, "grace": 0.5}, {**flick, "kind": "height"}, {**flick, "start_off": None},
+                    {"kind": "flick", "seen_t": 0.2}):
+            self.assertFalse(dict(xhairreplay.test_checks([bad]))[name], bad)
 
 
 class LaunchTest(unittest.TestCase):

@@ -31,6 +31,14 @@ class GateTest(unittest.TestCase):
         self.assertEqual(xs.score([rep(1, run_len=7)] * 7)["runs"], 1)
         self.assertEqual(xs.spots([rep(1, trigger_s=0.2), rep(1, trigger_s=0.4, height_off=-5.0)])["1"]["bias"], -3.0)
 
+    def test_flick_reps_out_of_the_spot_check(self) -> None:
+        good = [rep(1 + i % 4) for i in range(20)]
+        flicks = [rep(1, won=False, result="height", kind="flick", start_visible=True, start_off=47.3)] * 6
+        g = xs.score(good + flicks + [rep(5, won=False, kind="flick", start_visible=True)] * 3)
+        self.assertEqual((g["spots_ok"], g["spots"]["1"]["last_pct"], g["spots"]["5"]["last_pct"]), (True, 100.0, None))
+        self.assertEqual((g["spots"]["1"]["reps"], g["seen"]), (11, 20))
+        self.assertFalse(xs.score(good + [rep(1, won=False, result="height", kind="height")] * 6)["spots_ok"])
+
 
 class WeighTest(unittest.TestCase):
     def test_recent_and_retired(self) -> None:

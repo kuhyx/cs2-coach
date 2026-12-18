@@ -4,6 +4,8 @@
 // trigger time (on his head to the shot), why a rep timed out. "Seen" is his eye's line of sight
 // to the head (Sight.cs, idea 1797519772-0), the radar's Game.Spotted only where there is no trace.
 // "On his head" is the head plus a hair at his distance (Aim.OnDeg, idea 1797519772-1), not 2.5°.
+// Seen within Aim.FlickS of the start: a flick rep (kind "flick", idea 1797519772-2), its grace
+// Aim.FlickGrace from how far off he starts; the coach keeps it out of the spot check and median.
 using System.Numerics;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
@@ -18,6 +20,8 @@ public sealed partial class XhairReplay
     float? _seenT, _onAt, _fireAt;  // first sight (s into the rep); on his head; the first shot after
     float? _onDeg;                  // how close counts as on his head, at his distance then
     bool _startVisible;             // in view on the rep's first ticks, before the grace
+    float? _startOff;               // a flick rep (seen within Aim.FlickS): degrees off his head then
+    float _grace;                   // this rep's grace: the spot's, longer for a big flick
     int _spottedHidden;             // ticks the radar had him seen while his head was out of sight
     string _sight = "trace";        // what said seen: "trace", or "spotted" where there is none
 
@@ -65,10 +69,12 @@ public sealed partial class XhairReplay
             _seenT = t;
             _startVisible = t < s.Grace;
             if (!_startVisible) _offDeg = OffDeg(me, bot);
-            _d.Trace($"first sight at {t:0.00}s: {_offDeg}° off (match {s.MatchDeg}°){(_startVisible ? ", in view from the start" : "")}");
+            if (t < Aim.FlickS && (_startOff = OffDeg(me, bot)) is { } so) _grace = Aim.FlickGrace(s.Grace, so);
+            _d.Trace($"first sight at {t:0.00}s: {_offDeg}° off (match {s.MatchDeg}°){(_startVisible ? ", in view from the start" : "")}" +
+                     (_startOff is { } f ? $", a flick from {f}°, grace {_grace:0.00}s" : ""));
         }
-        if (_startVisible && _offDeg == null && t >= s.Grace) _offDeg = OffDeg(me, bot);
-        if (_seenAt != null && _heightOff == null && t >= s.Grace && (_heightOff = Judge(me, bot)) is { } h)
+        if (_startVisible && _offDeg == null && t >= _grace) _offDeg = OffDeg(me, bot);
+        if (_seenAt != null && _heightOff == null && t >= _grace && (_heightOff = Judge(me, bot)) is { } h)
         {
             _d.Trace($"judged at {t:0.00}s: height {h}u, side {_sideOff}° (allowed {_d.Session?.HeightTol}u)");
             if (!_d.Test && s.Angle && Math.Abs(_sideOff ?? 0) > Aim.SideTol)
@@ -153,7 +159,8 @@ public sealed partial class XhairReplay
             ["off_deg"] = _offDeg, ["height_off"] = _heightOff, ["side_off"] = _sideOff, ["match_deg"] = s.MatchDeg, ["hits"] = _hits, ["head_hits"] = _headHits,
             ["react_s"] = _firstHitAt is { } h && _seenAt is { } v ? Math.Round(h - v, 3) : null,
             ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2), ["weapon"] = s.Me.Weapon, ["engage"] = _why,
-            ["kind"] = s.Angle ? "angle" : "height", ["grace"] = Math.Round(s.Grace, 2),
+            ["kind"] = _startOff != null ? "flick" : s.Angle ? "angle" : "height", ["grace"] = Math.Round(_grace, 2),
+            ["start_off"] = _startOff,
             ["seen_t"] = _seenT is { } st ? Math.Round(st, 2) : null, ["start_visible"] = _startVisible,
             ["trigger_s"] = _fireAt is { } f && _onAt is { } on ? Math.Round(f - on, 3) : null,
             ["on_deg"] = _onDeg is { } od ? Math.Round(od, 2) : null,
