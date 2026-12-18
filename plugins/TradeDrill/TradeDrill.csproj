@@ -12,6 +12,8 @@
   <ItemGroup>
     <!-- The part every drill plugin shares (session, ready file, result lines, test bots, HUD). -->
     <Compile Include="../DrillCore/*.cs" Link="DrillCore/%(Filename)%(Extension)" />
+    <!-- His stop at the first shot, as the peeks drill judges it (TradeDrill.Stop.cs). -->
+    <Compile Include="../PeekReplay/FirstStop.cs" Link="PeekReplay/FirstStop.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="CounterStrikeSharp.API" Version="$(CssVersion)">

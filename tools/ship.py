@@ -4,7 +4,8 @@ same time": one after the other, commit + e2e + push took about 65 s, side by si
     uv run python tools/ship.py -m MESSAGE [--drill trade ...] [--deploy]
 
 Commits what is staged. The drills: --drill, else every server drill whose plugin the staged change
-touches (plugins/<plugin>/, coach.serverdrills.DRILLS; plugins/DrillCore/ is all of them). git commit
+touches (plugins/<plugin>/, coach.serverdrills.DRILLS; plugins/DrillCore/ is all of them; a file another
+plugin's .csproj links, as TradeDrill links PeekReplay/FirstStop.cs, is that plugin's too). git commit
 (its hook runs tools/coverage.sh) and one tools/peekserver/e2e.py per drill start together, each e2e on
 its own test server slot. Once all passed: git pull --rebase, then git push to the branch's upstream
 (a worktree branch todo/x that tracks origin/main pushes HEAD:main; a bare push refuses that). Anything
@@ -30,6 +31,8 @@ def drills_touched(paths: list[str]) -> list[str]:
     """The self-tested drills whose plugin a path is in (DrillCore: all of them)."""
     tested = {d.plugin: k for k, d in serverdrills.DRILLS.items() if d.selftest}
     plugins = {p.split("/")[1] for p in paths if p.startswith("plugins/") and p.count("/") >= 2}
+    plugins |= {proj.parent.name for proj in (REPO / "plugins").glob("*/*.csproj") for p in paths
+                if p.startswith("plugins/") and f'Include="../{p.removeprefix("plugins/")}"' in proj.read_text()}
     if "DrillCore" in plugins:
         return sorted(tested.values())
     return sorted(tested[p] for p in plugins if p in tested)

@@ -22,7 +22,7 @@ def chance(outcome: str, place: str = "LongDoors", killer_dist: int = 500, gun: 
 def rep(result: str, secs: float | None = 1.2, t: float = 100.0) -> dict:
     return {"t": t, "result": result, "traded": result == "traded", "secs": secs, "cue_s": 1.5, "killer_placed": True,
             "mate_feed": "tec9", "killer_weapon": "weapon_tec9", "saw_s": 0.5, "first_shot_s": 0.7, "dmg_dealt": 1,
-            "killer_hp_end": 0 if result == "traded" else 1}
+            "killer_hp_end": 0 if result == "traded" else 1, "speed": 3.0, "limit": 73.1, "moving": False, "stop": "still"}
 
 
 class SpotsTest(unittest.TestCase):
@@ -56,6 +56,7 @@ class SpotsTest(unittest.TestCase):
             self.assertEqual(T.maps(["de_mirage", "de_dust2"], out), ["de_dust2"])
             s = T.session("de_dust2", folder=out)
             self.assertEqual((s["wins_needed"], s["trade_s"], len(s["spots"])), (2, 5.0, 1))
+            self.assertEqual(s["spots"][0]["limit"], T.limit("weapon_ak47"))
 
     def test_write_reads_his_matches(self) -> None:
         with tempfile.TemporaryDirectory() as d, \
@@ -99,7 +100,7 @@ class SelfTestTest(unittest.TestCase):
 
     def test_checks(self) -> None:
         late = {"event": "late_kill", "spot": 2, "late_s": 0.5}
-        reps = [rep("traded") | {"spot": 1, "run": 1, "hint": False}, rep("lost") | {"spot": 2, "run": 1, "hint": False},
+        reps = [rep("traded") | {"spot": 1, "run": 1, "hint": False}, rep("traded_moving") | {"spot": 2, "run": 1, "hint": False, "speed": 150.0, "moving": True, "stop": "moving"},
                 rep("missed_noshot") | {"spot": 2, "run": 2, "hint": False, "saw_s": 1.5},
                 rep("traded") | {"spot": 2, "run": 3, "hint": True}, late,
                 rep("traded") | {"spot": 1, "run": 1, "hint": False, "stage": 1},
@@ -113,7 +114,7 @@ class SelfTestTest(unittest.TestCase):
         self.assertFalse(dict(T.test_checks([rep("traded") | {"saw_s": None}]))[
             "a trade logged when I first saw and shot the killer, and my damage"])
         bad = dict(T.test_checks([rep("lost") | {"result": "?", "killer_placed": False, "cue_s": 4.0,
-                                                    "mate_feed": "suicide"}]))
+                                                    "mate_feed": "suicide", "stop": None}]))
         self.assertFalse(any(bad.values()))
         self.assertFalse(any(dict(T.test_checks([])).values()))
 

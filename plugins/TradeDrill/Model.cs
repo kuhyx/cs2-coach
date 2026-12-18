@@ -18,6 +18,8 @@ public sealed class Spot
     /// <summary>The match's kill of the mate was a headshot: so is the killfeed's (TradeDrill.Death.cs).</summary>
     [JsonPropertyName("headshot")] public bool Headshot { get; set; }
     [JsonPropertyName("react_s")] public float ReactS { get; set; } = 0.4f;
+    /// <summary>His gun's accurate speed (coach.peekreplay.limit): a first shot faster is moving (TradeDrill.Stop.cs).</summary>
+    [JsonPropertyName("limit")] public float Limit { get; set; }
 
     /// <summary>The hint's HUD line, "killer: Long Doors, 1580 u, front-left": his place (if known), how far
     /// from where he stands, and which way from where he looks at the start.</summary>

@@ -25,6 +25,7 @@ class ShipTest(unittest.TestCase):
     def test_drills_touched(self) -> None:
         self.assertEqual(S.drills_touched(["plugins/TradeDrill/TradeDrill.cs", "coach/x.py", "plugins/README.md"]), ["trade"])
         self.assertEqual(S.drills_touched(["plugins/Nope/A.cs"]), [])
+        self.assertEqual(S.drills_touched(["plugins/PeekReplay/FirstStop.cs"]), ["peeks", "trade"])  # TradeDrill links it
         alld = S.drills_touched(["plugins/DrillCore/Keep.cs"])
         self.assertIn("trade", alld)
         self.assertGreater(len(alld), 3)

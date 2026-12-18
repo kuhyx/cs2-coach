@@ -116,7 +116,8 @@ patch_gameinfo() {
 
 css_version() { sed 's/^v//' "$STAMPS/css"; }
 
-# One plugin: rebuilt when CounterStrikeSharp, its sources or DrillCore's changed.
+# One plugin: rebuilt when CounterStrikeSharp, its sources, DrillCore's or a file its .csproj links from
+# another plugin (PeekReplay/FirstStop.cs in TradeDrill) changed.
 build_plugin() {
     local proj="$1" src name out ver want stamp build tested
     src="$(dirname "$proj")"
@@ -124,7 +125,8 @@ build_plugin() {
     out="$CSGO/addons/counterstrikesharp/plugins/$name"
     ver="$(css_version)"
     want="$ver:$( (cd "$src" && find . \( -path ./obj -o -path ./bin \) -prune -o \( -name '*.cs' -o -name '*.csproj' \) -print | sort | xargs cat
-                  cat "$REPO"/plugins/DrillCore/*.cs) | sha1sum | cut -c1-12)"
+                  cat "$REPO"/plugins/DrillCore/*.cs
+                  sed -n 's|.*Include="\(\.\./[A-Za-z]*/[^"*]*\.cs\)".*|\1|p' "$(basename "$proj")" | xargs -r cat) | sha1sum | cut -c1-12)"
     stamp="plugin-${TREE:+$TREE-}$name"  # each tree has its own build of each plugin
     if stamp_is "$stamp" "$want" && [[ -f "$out/$name.dll" ]]; then
         say "$name plugin: built (current)"
