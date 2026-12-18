@@ -21,7 +21,8 @@ def rep(spot_no: int, result: str, lap: int = 1, head: bool | None = None, **kw)
     shot = {} if result in peekreplay.AWAY else {"shots": 2, "speed": 20.0, "limit": 73.1, "moving": False, "stop": "counter", "dist": 600.0}
     gt = {"rep_gt": 10.0, "shot_gt": 11.5, "sight_gt": 11.0, "sight_at": [1.0, 2.0, 3.0], "sight": "trace",
           "leash_u": 48.0, "bot_off": 30.5, "dmg_dealt": 127 if won else 0, "bot_hp_end": 0 if won else 100,
-          "saw_t": 0.9, "first_shot_t": 1.5 if shot else None, "bot_first_shot_t": 1.3}
+          "saw_t": 0.9, "first_shot_t": 1.5 if shot else None, "bot_first_shot_t": 1.3,
+          "varied": False, "jitter_s": 0.0, "hold_s": 0.0, "react_s": 0.3}  # the replay's own timing (coach.peekjitter)
     idle = {"idle": 0, "idle_fired": 0, "idle_armed": False}  # a held pause before it (coach.safety)
     return {"spot": spot_no, "lap": lap, "result": result, "won": won, **S, **shot, **gt, **idle,
             **({"head_first": head, "counted": head is True} if won else {"counted": False}), **kw}
@@ -31,9 +32,11 @@ SPRAY = rep(2, "spray_miss", my_hits=0, shots=8)
 # lap 1: spot 1 afk, body-first, then head-first; spot 2 a no-hit spray (a loss), then head-first. lap 2 (2 in a row): only spot 1
 LAP1 = [{**rep(1, "timeout_afk", hp=1, armor=0, away=["idle"], away_s=4.0)}, rep(1, "won", head=False, engage="saw you",
         away=["idle"], away_s=13.1, idle=1), rep(1, "won", head=True, run=2), SPRAY, rep(2, "won", head=True)]  # missed: again (2/3)
-MOVED = rep(1, peekreplay.WON_MOVING, 2, True, counted=False, speed=180.5, moving=True, stop="moving")  # the pushed rep
+V = {"varied": True, "jitter_s": -0.31, "hold_s": 0.62, "react_s": 0.274}  # a spot with a counted win (coach.peekjitter)
+MOVED = rep(1, peekreplay.WON_MOVING, 2, True, counted=False, speed=180.5, moving=True, stop="moving", **V)  # the pushed rep
 HINTED = [rep(1, "won", 2, True, counted=False, hint=True)] * 2  # after 2 losses in a row (PeekReplay.Hint.cs)
-LAP2 = [MOVED, rep(1, "won", 2, True), rep(1, "lost", 2), rep(1, "lost", 2), *HINTED, rep(1, "won", 2, True), rep(1, "won", 2, True)]
+LAP2 = [MOVED, rep(1, "won", 2, True, **V), rep(1, "lost", 2, **V), rep(1, "lost", 2, **V), *HINTED, rep(1, "won", 2, True),
+        rep(1, "won", 2, True, **V)]  # 2 losses in a row: the replay's timing until the next counted win
 
 
 def failed(reps: list[dict]) -> list[str]:
@@ -90,7 +93,7 @@ class ChecksTest(unittest.TestCase):
         self.assertIn("only head-first or one-shot wins counted, the first shot not moving, no hint", failed([LAP1[0], {**LAP1[1], "counted": True}, *LAP1[2:]]))
         self.assertIn("away: the first rep timed out as timeout_afk (no try), the same spot waited for a key, then counted",
                       failed([LAP1[0], {**LAP1[1], "spot": 2}]))
-        self.assertEqual(len(peektest.checks([{"won": False}])), 29)
+        self.assertEqual(len(peektest.checks([{"won": False}])), 31)
         self.assertFalse(any(ok for n, ok in peektest.checks([{"won": False}]) if "lap" not in n and "no spot" not in n))
 
     def test_a_body_shot_that_killed_counts_but_only_then(self) -> None:
@@ -170,8 +173,8 @@ class ChecksTest(unittest.TestCase):
 
     def test_an_away_rep_in_a_run_neither_counts_nor_breaks_it(self) -> None:
         away = rep(1, "timeout_afk", 2, hp=1, armor=0)
-        self.assertEqual(failed([*LAP1, MOVED, rep(1, "won", 2, True), rep(1, "lost", 2), away, rep(1, "lost", 2), *HINTED,
-                                 away, rep(1, "won", 2, True), rep(1, "won", 2, True)]), [])  # nor breaks 2 losses in a row
+        self.assertEqual(failed([*LAP1, MOVED, rep(1, "won", 2, True, **V), rep(1, "lost", 2, **V), away, rep(1, "lost", 2, **V),
+                                 *HINTED, away, rep(1, "won", 2, True), rep(1, "won", 2, True, **V)]), [])  # nor breaks 2 losses in a row
 
 
 class SprayTest(unittest.TestCase):

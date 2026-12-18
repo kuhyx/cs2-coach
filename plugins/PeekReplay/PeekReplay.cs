@@ -22,6 +22,7 @@
 // After a timeout_unseen or 2 losses in a row on a spot, its next 2 reps show where the fight was (PeekReplay.Hint.cs).
 // F6 (css_peek_again) restarts the current rep, F7 (css_peek_next) skips the spot.
 // No shooting between reps: his weapons held safe outside reps (PeekReplay.Safety.cs).
+// Once a spot has a counted win, the killer's timing varies (PeekReplay.Jitter.cs).
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Commands;
@@ -143,7 +144,8 @@ public sealed partial class PeekReplay : BasePlugin
         Game.Equip(bot, _d.Test ? s.Killer : Game.Sturdy(s.Killer));  // 100 HP, 100 armor (self-test: as in the match)
         ResetSpray(bot);  // after ResetStop and the bot's Equip: PeekReplay.Spray.cs
         Game.Place(me, s.Me);
-        Game.Move(bot, Path16.At(s.Frames, s.Start));
+        Vary(s);
+        Game.Move(bot, KillerAt(s, _repStart));
         Vitals(me, body);
         _seenSince = _engageAt = null;
         _engageReason = null;
@@ -166,7 +168,7 @@ public sealed partial class PeekReplay : BasePlugin
         if (_phase == Phase.Wait) Waiting(keys, now);
         if (_phase is not (Phase.Replay or Phase.Fight)) return;
         if (me != null) Sample(me, s, keys, now);  // his speed and keys: how he stops (PeekReplay.Stop.cs)
-        if (now - _repStart > s.End - s.Start + RepExtraS)
+        if (now - _repStart > _timing.Cap(s, RepExtraS))
         {
             EndRep(Timeout(now));
             return;
@@ -178,10 +180,10 @@ public sealed partial class PeekReplay : BasePlugin
         BotSaw(me, bot, now);      // PeekReplay.Duel.cs
         if (_phase == Phase.Fight) Leash(bot);  // he stays at the duel (PeekReplay.Leash.cs)
         if (_phase != Phase.Replay) return;
-        var t = s.Start + (now - _repStart);
+        var t = PathT(s, now);
         if (TestAfk)
         {
-            Game.Move(bot, Path16.At(s.Frames, t));  // self-test: the bot playing me is away, nobody engages
+            Game.Move(bot, KillerAt(s, now));  // self-test: the bot playing me is away, nobody engages
             return;
         }
         if (t >= s.EngageT - BotLeadS) { Engage("his shot"); return; }
@@ -189,14 +191,14 @@ public sealed partial class PeekReplay : BasePlugin
         if (Game.Spotted(me, bot))
         {
             _seenSince ??= now;
-            if (now - _seenSince >= s.ReactS) { Engage("saw you"); return; }
+            if (now - _seenSince >= _timing.ReactS) { Engage("saw you"); return; }
         }
         else
         {
             _seenSince = null;
         }
         if (_d.Test && s.MeFrames.Count > 1) Game.Move(me, TestHold(Path16.At(s.MeFrames, t)));
-        Game.Move(bot, Path16.At(s.Frames, t));
+        Game.Move(bot, KillerAt(s, now));
     }
 
     void Engage(string why)
@@ -221,7 +223,7 @@ public sealed partial class PeekReplay : BasePlugin
             FirstShot(me, c, Server.CurrentTime);
             if (Sprayed(me, e.Weapon)) { EndRep(SprayMiss); return HookResult.Continue; }  // PeekReplay.Spray.cs
         }
-        if (_phase == Phase.Replay && Current is { } s) _engageAt ??= Server.CurrentTime + s.ReactS;
+        if (_phase == Phase.Replay && Current is { } s) _engageAt ??= Server.CurrentTime + _timing.ReactS;
         return HookResult.Continue;
     }
 
@@ -269,7 +271,7 @@ public sealed partial class PeekReplay : BasePlugin
             ["shots"] = _shots, ["engage"] = _engageReason, ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2),
             ["weapon"] = s.Me.Weapon, ["killer_weapon"] = s.Killer.Weapon, ["away"] = aways, ["away_s"] = awayS,
             ["hp"] = _hp, ["armor"] = _armor, ["hint"] = _hint, ["run"] = _progress.Run,
-        }.Concat(StopRow(s)).Concat(SightRow()).Concat(SprayRow()).Concat(LeashRow()).Concat(DuelRow(_d.Bot())).Concat(_idleRow).ToDictionary(x => x.Key, x => x.Value));
+        }.Concat(StopRow(s)).Concat(SightRow()).Concat(SprayRow()).Concat(LeashRow()).Concat(TimingRow()).Concat(DuelRow(_d.Bot())).Concat(_idleRow).ToDictionary(x => x.Key, x => x.Value));
         _d.Flash(Told(result, _firstHead, _oneShot) + (result == SprayMiss ? SprayText() : "") + DuelText() + StopText() + (afk ? "" : HintText()), 2.5f);
         Server.ExecuteCommand("bot_stop 1");
         var cleared = _progress.Cleared(_progress.Current);

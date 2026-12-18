@@ -64,6 +64,7 @@ public sealed class Progress
     public readonly int[] Wins, Tries, Body, Streak;  // Streak: head-first wins in a row, this lap
     public readonly int[] Hints, Lost;                 // hinted reps left; losses in a row (both across laps)
     public readonly bool[] In, Miss;                   // In this lap; a miss in this lap
+    public readonly bool[] Steady;  // lost twice in a row: the replay's own timing until its next counted win (PeekReplay.Jitter.cs)
     public int Current { get; private set; }
     public int Lap { get; private set; } = 1;
     /// <summary>The current spot's try in a row (its block); the last rep recorded was a miss.</summary>
@@ -82,6 +83,7 @@ public sealed class Progress
         Lost = new int[spots];
         In = Enumerable.Repeat(true, spots).ToArray();
         Miss = new bool[spots];
+        Steady = new bool[spots];
     }
 
     public int Count => Wins.Length;
@@ -90,9 +92,9 @@ public sealed class Progress
     /// <summary>Kept across a hot reload (DrillCore Keep.cs); a build before laps keeps none of them.</summary>
     public sealed record Saved(int[] Wins, int[] Tries, int Current, int[]? Body = null,
         int Lap = 1, int[]? Streak = null, bool[]? In = null, bool[]? Miss = null, int[]? Hints = null, int[]? Lost = null,
-        int Run = 1, bool Again = false);
+        int Run = 1, bool Again = false, bool[]? Steady = null);
     public Saved Save() => new(Wins.ToArray(), Tries.ToArray(), Current, Body.ToArray(), Lap, Streak.ToArray(),
-        In.ToArray(), Miss.ToArray(), Hints.ToArray(), Lost.ToArray(), Run, _again);
+        In.ToArray(), Miss.ToArray(), Hints.ToArray(), Lost.ToArray(), Run, _again, Steady.ToArray());
     public void Load(Saved k)
     {
         if (k.Wins.Length != Count || k.Tries.Length != Count) return;
@@ -111,6 +113,7 @@ public sealed class Progress
             k.In.CopyTo(In, 0);
             k.Miss.CopyTo(Miss, 0);
         }
+        if (k.Steady?.Length == Count) k.Steady.CopyTo(Steady, 0);  // a build before varied timing: none
         Current = Math.Clamp(k.Current, 0, Math.Max(0, Count - 1));
         Run = Math.Clamp(k.Run, 1, Block);  // a build before blocks: 1, no repeat
         _again = k.Again;
@@ -125,6 +128,8 @@ public sealed class Progress
     public bool Hint => Count > 0 && Hints[Current] > 0;
     /// <summary>The last rep recorded brought its spot's hints.</summary>
     public bool NewHint { get; private set; }
+    /// <summary>The current spot's next rep varies the killer's timing: it has a counted win and is not Steady.</summary>
+    public bool Varied => Count > 0 && Wins[Current] > 0 && !Steady[Current];
 
     /// <summary>A rep of the current spot; true if it counts as a win (won, first hit on the head or a kill, no hint).
     /// Anything else is a miss: the spot goes into the next lap, and its run this lap starts again.
@@ -134,6 +139,7 @@ public sealed class Progress
         Tries[Current]++;
         if (hinted && Hints[Current] > 0) Hints[Current]--;
         Lost[Current] = lost ? Lost[Current] + 1 : 0;
+        Steady[Current] |= Lost[Current] >= HintAfter;  // twice in a row (HintAfter): relearn it on the replay's timing
         NewHint = unseen || Lost[Current] >= HintAfter;
         if (NewHint)
         {
@@ -144,6 +150,7 @@ public sealed class Progress
         {
             Wins[Current]++;
             Streak[Current]++;
+            Steady[Current] = false;
             _again = false;
             return true;
         }
@@ -201,7 +208,7 @@ public sealed class Progress
         ? $"Spot {Current + 1}/{Count}: {label}  head-first or one-shot wins {Wins[Current]}/{Tries[Current]}" +
           (Body[Current] > 0 ? $" (+{Body[Current]} body first or moving, not counted)" : "")
         : $"Lap {Lap}, spot {Current + 1}/{Count}: {label}  head-first or one-shot wins in a row {Streak[Current]}/{Need}")
-        + (Run > 1 ? $"  again {Run}/{Block}" : "")
+        + (Run > 1 ? $"  again {Run}/{Block}" : "") + (Varied ? "  timing varied" : "")
         + (Hint ? "  hint: the marks show where the fight was, a win here doesn't count" : "");
 
     public string Footer(double secondsLeft) => (Lap == 1

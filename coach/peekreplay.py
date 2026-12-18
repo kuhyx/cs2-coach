@@ -19,6 +19,7 @@ The plugin appends one JSON line per rep to csgo/peekreplay/results.jsonl:
      "dmg_dealt", "bot_hp_end", "saw_t", "first_shot_t", "bot_first_shot_t" (coach.peekduel), ...}
 "hint": the rep showed where the fight was (PeekReplay.Hint.cs), so a win of it is not "counted".
 "run": its spot's try in a row; a miss brings the spot again at once, up to 3 (Model.cs Progress.Next).
+"varied", "jitter_s", "hold_s", "react_s": the killer's timing, varied once a spot has a counted win (coach.peekjitter).
 "hp" and "armor" are what he started the rep with, read a tick after the plugin set them: 1 HP, no
 armor (Game.Fragile), [1797519465-3] (review 1797519465 saw 100 HP and armor on his HUD: that session
 still ran the plugin from before Game.Fragile).
