@@ -46,6 +46,12 @@ public static class Game
     public static Side Fragile(Side s) =>
         new() { Weapon = s.Weapon, Health = 1, Armor = 0, Helmet = false, Pos = s.Pos, Ang = s.Ang };
 
+    /// <summary>The side at full health, full armor and a helmet: an enemy bot, whatever its match
+    /// health was (kuhy, 2026-12-18: "make bots have MAX HP AND ARMOR POSSIBLE on competitive (so I
+    /// believe 100 on both) ALWAYS EVEN if the original scenario did NOT have my enemy have max hp/armor").</summary>
+    public static Side Sturdy(Side s) =>
+        new() { Weapon = s.Weapon, Health = 100, Armor = 100, Helmet = true, Pos = s.Pos, Ang = s.Ang };
+
     /// <summary>Stand the player where the side says, looking the way it says, at rest.</summary>
     public static void Place(CCSPlayerController c, Side s)
     {

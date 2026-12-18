@@ -127,7 +127,7 @@ public sealed partial class XhairReplay : BasePlugin
             return;
         }
         Game.Equip(me, Game.Fragile(s.Me));
-        Game.Equip(bot, s.Killer);
+        Game.Equip(bot, _d.Test ? s.Killer : Game.Sturdy(s.Killer));  // 100 HP, 100 armor (self-test: as in the match)
         Game.Place(me, s.Me);
         Game.Place(bot, s.Killer);
         _seenAt = _engageAt = _firstHitAt = _offDeg = _heightOff = _sideOff = _sideU = _ground = null;

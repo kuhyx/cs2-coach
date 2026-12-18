@@ -20,13 +20,13 @@ public sealed partial class StrafeDrill
         HitgroupHead => "head", 2 => "chest", 3 => "stomach", 4 or 5 => "arm", 6 or 7 => "leg", 8 => "neck", _ => "body",
     };
 
-    /// <summary>The killer's gun, health and armor. Self-test, at a long spot: his knife only, so
+    /// <summary>The killer's gun, at 100 HP, 100 armor and a helmet (Game.Sturdy). Self-test, at a long spot: his knife only, so
     /// the bot playing me (1 HP) lands the first hit there; with his gun he won every long rep
     /// (bot e2e: BDoors vs Mid Doors at 871, lost twice, no hit). At a close pistol spot: no
     /// weapon at all (StrafeDrill.Streak.cs), the knife won there before a shot.</summary>
     void Arm(CCSPlayerController bot, Spot s)
     {
-        Game.Equip(bot, s.Killer);
+        Game.Equip(bot, _d.Test ? s.Killer : Game.Sturdy(s.Killer));  // 100 HP, 100 armor (self-test: as in the match)
         if (!_d.Test || (s.Dist < LongDist && !s.ClosePistol)) return;
         bot.RemoveWeapons();
         if (!s.ClosePistol) bot.GiveNamedItem("weapon_knife");

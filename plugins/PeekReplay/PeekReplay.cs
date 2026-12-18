@@ -3,7 +3,7 @@
 // The coach writes csgo/peekreplay/session.json (map, spots, wins needed, minutes) and
 // starts the server. Each rep: you stand where you stood 4 s before you died, with your
 // gun at 1 HP, no armor (Game.Fragile, checked a tick later: PeekReplay.Hp.cs); one expert bot is the
-// killer, with his gun, health and armor. The bot walks and looks
+// killer, with his gun, at 100 HP, 100 armor and a helmet (Game.Sturdy). The bot walks and looks
 // the way he did (his recorded path, interpolated to the tick) until he opened fire in
 // the match, saw you for his reaction time, heard you shoot, or got hit. Then he fights
 // for real. The rep ends when one of you dies (or after a timeout, told by its cause); the
@@ -131,7 +131,7 @@ public sealed partial class PeekReplay : BasePlugin
         ResetSight();  // PeekReplay.Sight.cs
         var body = Body(s.Me);  // 1 HP, no armor (PeekReplay.Hp.cs)
         Game.Equip(me, body);
-        Game.Equip(bot, s.Killer);
+        Game.Equip(bot, _d.Test ? s.Killer : Game.Sturdy(s.Killer));  // 100 HP, 100 armor (self-test: as in the match)
         Game.Place(me, s.Me);
         Game.Move(bot, Path16.At(s.Frames, s.Start));
         Vitals(me, body);
