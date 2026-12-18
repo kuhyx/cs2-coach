@@ -213,11 +213,11 @@ def settle(wait: float = WAIT_S, poll: float = 2.0) -> None:
     recording.collect(peekserver.running(), time.time() + recording.SETTLE_S)
 
 
-def load() -> list[dict]:
-    """Every review, newest first, each drill change with his choice ("choice", "note")."""
-    dec = decisions()
+def load(folder: Path | None = None) -> list[dict]:
+    """Every review (of `folder`, else REVIEWS), newest first, each drill change with his choice."""
+    dec, folder = decisions(), folder or REVIEWS
     out = []
-    for f in sorted(REVIEWS.glob("*.json"), reverse=True) if REVIEWS.exists() else []:
+    for f in sorted(folder.glob("*.json"), reverse=True) if folder.exists() else []:
         try:
             r = json.loads(f.read_text())
         except (OSError, ValueError):

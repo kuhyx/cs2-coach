@@ -21,6 +21,7 @@ from coach import (
     dmrun,
     dmvideo,
     dmwarn,
+    lanes,
     launch,
     dmqueue,
     history,
@@ -68,6 +69,7 @@ def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(ideas, "marks", dict)  # not his repo's commit marks
     for k in ("REVIEWS", "DECISIONS", "QUEUE"):
         monkeypatch.setattr(sessionreview, k, tmp_path / "reviews" / k.lower())
+    monkeypatch.setattr(lanes, "REVIEWS", tmp_path / "main" / "reviews")  # not his reviews (coach.lanes.count)
     monkeypatch.setattr(recording, "DRILL_DEMOS", tmp_path / "drill_demos")
     monkeypatch.setattr(matchfetch, "DATA", tmp_path / "mf")  # his Steam token, the fetch state
     for k in ("TOKEN", "STATE", "ACTIVE"):

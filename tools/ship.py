@@ -9,7 +9,10 @@ plugin's .csproj links, as TradeDrill links PeekReplay/FirstStop.cs, is that plu
 (its hook runs tools/coverage.sh) and one tools/peekserver/e2e.py per drill start together, each e2e on
 its own test server slot. Once all passed: git pull --rebase, then git push to the branch's upstream
 (a worktree branch todo/x that tracks origin/main pushes HEAD:main; a bare push refuses that). Anything
-failed: no push (a passed commit stays local, fix and push it). Pushed: kuhy's checkout takes it within
+failed: no push (a passed commit stays local, fix and push it). --deploy holds each deployed plugin's lock
+(deploy_lock: <git common dir>/ship-locks/<Plugin>.lock, shared by every worktree) from before the e2e until
+after the push, and a branch behind its upstream commits and rebases first, the e2e after: so two agents
+on one plugin take turns and each deploy is built on the other's pushed change, never over it. Pushed: kuhy's checkout takes it within
 seconds (.githooks/reference-transaction starts scripts/sync_main.sh). Its logs: <the worktree's git dir>/ship/
 <what>.log, so ships in parallel worktrees never write the same file. Run it in the background
 (CLAUDE.md: never block longer than a minute).
@@ -17,8 +20,11 @@ seconds (.githooks/reference-transaction starts scripts/sync_main.sh). Its logs:
 from __future__ import annotations
 
 import argparse
+import fcntl
 import subprocess
 import sys
+from collections.abc import Iterator
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -88,12 +94,60 @@ def run_all(cmds: dict[str, list[str]], say=print) -> bool:
     return ok
 
 
+def plugins(drills: list[str]) -> list[str]:
+    """The plugins these drills' e2e would deploy, sorted (the locks' order: no two ships deadlock)."""
+    return sorted({serverdrills.DRILLS[d].plugin for d in drills if d in serverdrills.DRILLS})
+
+
+@contextmanager
+def deploy_lock(plugin: str, say=print) -> Iterator[None]:
+    """The plugin's deploy lock, held till the block ends; says so when another ship holds it."""
+    d = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir") or "/tmp") / "ship-locks"
+    d.mkdir(parents=True, exist_ok=True)
+    with open(d / f"{plugin}.lock", "w") as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            say(f"waiting: another ship is deploying {plugin}")
+            fcntl.flock(f, fcntl.LOCK_EX)
+        yield
+
+
+def behind() -> bool:
+    """The upstream has commits this branch lacks (fetched first); False with no upstream."""
+    subprocess.run(["git", "fetch", "-q"], cwd=REPO, check=False)
+    return subprocess.run(["git", "merge-base", "--is-ancestor", "@{u}", "HEAD"], cwd=REPO, check=False,
+                          capture_output=True).returncode == 1
+
+
+def ship(cmds: dict[str, list[str]], deploy: bool, say=print) -> bool:
+    """Commit and e2e at once, then push; a deploy under its plugins' locks, on a branch up to date."""
+    if not deploy or len(cmds) == 1:
+        return run_all(cmds, say) and push(say)
+    with ExitStack() as locks:
+        for p in plugins([n.removeprefix("e2e-") for n in cmds if n != "commit"]):
+            locks.enter_context(deploy_lock(p, say))
+        if behind():
+            say("behind the upstream: commit and rebase first, then the e2e on the rebased tree")
+            if not (run_all({"commit": cmds["commit"]}, say) and rebase(say)):
+                return False
+            return run_all({k: v for k, v in cmds.items() if k != "commit"}, say) and push(say)
+        return run_all(cmds, say) and push(say)
+
+
+def rebase(say=print) -> bool:
+    ok = subprocess.run(["git", "pull", "--rebase", "-q"], cwd=REPO, check=False).returncode == 0
+    if not ok:
+        say("git pull --rebase -q failed: not pushed")
+    return ok
+
+
 def push(say=print) -> bool:
-    for cmd in (["git", "pull", "--rebase", "-q"], None):
-        cmd = cmd or push_cmd()
-        if subprocess.run(cmd, cwd=REPO, check=False).returncode != 0:
-            say(f"{' '.join(cmd)} failed: not pushed")
-            return False
+    if not rebase(say):
+        return False
+    if subprocess.run(cmd := push_cmd(), cwd=REPO, check=False).returncode != 0:
+        say(f"{' '.join(cmd)} failed: not pushed")
+        return False
     say("pushed")
     return True
 
@@ -110,7 +164,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     drills = a.drill if a.drill is not None else drills_touched(files)
     print("commit + e2e at once:", ", ".join(drills) or "no drill touched, commit only")
-    return 0 if run_all(jobs(a.message, drills, a.deploy)) and push() else 1
+    return 0 if ship(jobs(a.message, drills, a.deploy), a.deploy) else 1
 
 
 if __name__ == "__main__":

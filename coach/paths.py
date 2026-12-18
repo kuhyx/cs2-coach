@@ -8,6 +8,19 @@ ROOT = Path(__file__).resolve().parent.parent
 DEMOS = ROOT / "demos"
 MATCHES = ROOT / "reports" / "matches"
 REPORTS = ROOT / "reports"
+
+
+def main_root(root: Path = ROOT) -> Path:
+    """kuhy's checkout, where data/ lives: `root` itself, or for a linked worktree (its .git a file,
+    "gitdir: <main>/.git/worktrees/<name>") <main>. The ideas task's agents work in worktrees with no data/."""
+    try:
+        line = (root / ".git").read_text()
+    except OSError:  # a directory: the main checkout
+        return root
+    gitdir = Path(line.removeprefix("gitdir:").strip())
+    return gitdir.parents[2] if gitdir.parent.name == "worktrees" and gitdir.parents[1].name == ".git" else root
+
+
 STEAM_CANDIDATES = [
     Path.home() / ".local/share/Steam",
     Path.home() / ".steam/steam",

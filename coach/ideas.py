@@ -16,7 +16,7 @@ The task loops (kuhy: "pick oldest idea, work on it until completion, clear cont
 ALL OF THEM are implemented"): `python -m coach.ideas next` gives the oldest idea left (new reviews add some
 while it works), a fresh subagent implements it, then the next, until it prints NONE. Since 2026-12-18 that
 many at once as the most ideas any one review had (coach.lanes: kuhy's "as many ideas in parallel as were most
-requested in one implement note"), one lane per drill, `next <drill>` for a lane.
+requested in one implement note"), a lane per drill for the order, `next <drill>` for a lane.
 """
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ MODEL = "claude-opus-5-5"
 TASK = ROOT / "data" / "ideas_task.json"  # {"task": the board card, "told": the ideas it knows of}
 LIST = f"cd {ROOT} && uv run --frozen python -m coach.ideas list"  # every idea left
 NEXT = f"cd {ROOT} && uv run --frozen python -m coach.ideas next"  # the oldest one only (`next <drill>`: of a lane)
-TITLE = ("Session-review ideas: implement them all, several at once (a lane per drill), oldest first, "
+TITLE = ("Session-review ideas: implement them all, several at once (several per drill too), oldest first, "
          "a fresh subagent per idea, until none is left")
 NONE = "No idea left: every one is done or skipped."
 NUDGE_S = 2 * 3600  # a task stopped with ideas left: told to keep going at most this often
@@ -123,7 +123,7 @@ def left(reviews: list[dict], done: dict[str, str]) -> list[dict]:
 def listing(todo: list[dict], first: bool = False, par: int = 1) -> str:
     """The list the board task works from (`first`: the oldest idea only): each idea in full, his note too."""
     out = [f"{len(todo)} ideas left, oldest first. Review files: {ROOT}/data/reviews/<review id>.json",
-           f"Work {par} at once, a subagent each. Lanes (one per drill, oldest first): "
+           f"Work {par} at once, a subagent each, several per lane too. Lanes (one per drill, oldest first): "
            + "; ".join(f"{d}: {', '.join(i)}" for d, i in lanes.lanes(todo).items()), ""]
     for c in todo[:1] if first else todo:
         out += [f"## [{c['id']}] {c.get('drill')}: {c.get('title')}", f"Change: {c.get('change')}",
@@ -230,7 +230,7 @@ def ensure() -> str:
             _call(f"/api/task/{st['task']}/send", tok, {"text": (
                 f"{len(ids)} ideas still open" + (f", new ones at the end of the list: {', '.join(new)}" if new
                                                   else "") +
-                f". Keep going, {par} ideas at once (one lane per drill), one fresh subagent per idea, "
+                f". Keep going, {par} ideas at once (several of one drill too: keep all {par} busy), one fresh subagent per idea, "
                 f"until `{NEXT}` prints: {NONE}")})
             how = "told"
         else:
