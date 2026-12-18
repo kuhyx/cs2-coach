@@ -224,8 +224,13 @@ public sealed class Tally
          Math.Clamp(k.Misses, 0, _tries), k.Level ?? "blind", k.Streak);
 
     /// <summary>This throw's view: blind and test are blind (a call-stage lineup's blind is the
-    /// call, from spawn), hints and fade as they say.</summary>
-    public string View(Spot s) => Level switch { "blind" => s.Stage == "call" ? "call" : "blind", "test" => "blind", _ => Level };
+    /// call, from spawn; a learn-stage one's first try is on the exact angles, not counted),
+    /// hints and fade as they say.</summary>
+    public string View(Spot s) => Level switch
+    {
+        "blind" => s.Stage switch { "call" => "call", "learn" when Try == 0 => "learn", _ => "blind" },
+        "test" => "blind", _ => Level,
+    };
 
     /// <summary>What comes next, for the result's flash.</summary>
     public string Next() => Level switch

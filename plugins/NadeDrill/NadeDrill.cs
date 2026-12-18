@@ -79,6 +79,8 @@ public sealed partial class NadeDrill : BasePlugin
             NoSession = "NadeDrill: no lineup session for this map (start the drill from the coach)",
             OnSession = _ =>
             {
+                if (_d.Session is { Test: false } ses && Taught.Check(ses, Path.Combine(_d.Dir, "results.jsonl")) is > 0 and var n)
+                    _d.Trace($"{n} lineups he never landed: learn first");
                 _tally = _d.Session is { } s ? new Tally(s.Spots.Count, s.Tries) : null;
                 if (_tally != null && _d.Kept<Tally.Saved>() is { } k) _tally.Load(k);
                 _phase = Phase.Idle;
@@ -153,7 +155,7 @@ public sealed partial class NadeDrill : BasePlugin
         _restFor = 0;
         _d.Started ??= DrillKit.Now();
         _phase = Phase.Ready;
-        _d.Flash(_tally.Try == 0 && !_shown ? "This one counts" : "Again", 2f);
+        _d.Flash(_tally.Try > 0 ? "Again" : _shown ? "New lineup: learn it on the exact angles" : "This one counts", 2f);
         AddTimer(0.1f, () => { if (me.IsValid) me.ExecuteClientCommandFromServer($"use {s.Weapon}"); });
         if (_d.Test) AddTimer(TestThrowS, () => TestThrow(s), TimerFlags.STOP_ON_MAPCHANGE);
     }

@@ -41,7 +41,7 @@ from pathlib import Path
 from coach import gamelog, setups
 from coach.paths import ROOT
 from coach.peekreplay import keys_cfg, pretty
-from coach.xhairreplay import TEST_MAP, median, test_spots
+from coach.xhairreplay import median
 
 OUT = ROOT / "data" / "nades"
 CLIENT_CFG = "cs2coach_nades"
@@ -209,13 +209,17 @@ def session(mp: str, folder: Path = OUT, laps: int = 1, tries: int = 20, show: b
     """The drill part of the plugin's session.json: coach.nadeplan.plan()'s book lineups only
     (kuhy 2026-12-18: "my own throws are silly ... I want to learn good ones, pre prepared");
     `tries`: most throws a spot (passed: 2 blind in a row, plugin Tally.Level); `show`: start each spot on the exact angles
-    (nothing counts); `every`: the spot file as it is, each on its spot (the self-test and
-    tools/peekserver/nadecal.py stage their own); `stuck`: seconds with no throw that are stuck
-    (None: the plugin's 45 s from spawn, 30 s on the spot)."""
+    (nothing counts); `every`: a staged spot file as it is, each on its spot ("aim" unless staged
+    otherwise; the self-test and tools/peekserver/nadecal.py), never his real one (review
+    1797593309: a session served all 94, each at "aim", 0/41); `stuck`: seconds with no throw that
+    are stuck (None: the plugin's 45 s from spawn, 30 s on the spot). "plan": how many it took."""
     from coach import nadeplan   # nadeplan imports this module
+    if every and folder == OUT:
+        raise ValueError("every: a staged spot file only, a real session takes nadeplan.plan()'s")
     ss = json.loads(spot_file(mp, folder).read_text())
-    pick = [{**s, "stage": "aim"} for s in ss] if every else nadeplan.plan(ss, nadeplan.past_rows(mp))
-    return {"laps": laps, "tries": tries, "show_angles": show, "stuck_s": stuck, "spots": pick}
+    pick = [{**s, "stage": s.get("stage") or "aim"} for s in ss] if every else nadeplan.plan(ss, nadeplan.past_rows(mp))
+    return {"laps": laps, "tries": tries, "show_angles": show, "stuck_s": stuck, "spots": pick,
+            "plan": nadeplan.counts(pick) | {"every": every}}
 
 
 def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0) -> dict:
@@ -234,43 +238,6 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "dist": median([r["dist"] for r in first if isinstance(r.get("dist"), (int, float))]),
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
     }
-
-
-# ---- the headless self-test (coach.serverdrills.SelfTest, tools/peekserver/e2e.py)
-
-def _replayable(s: dict) -> tuple:
-    """Spots the plugin's throw reproduces first: a standing throw (a running one moves on
-    for the ~0.2 s between weapon_fire and the release, unrecorded; a book lineup's "move" says
-    it), then a jumpthrow or a right or both-button one (the plugin throws CS:GO's full-strength
-    formula, a jump JUMP_VZ up); his habits before the book (that formula is not CS2's: a book
-    lineup's target is cs2util's real burst, 94 and 151 units from the formula's on Dust2,
-    e2e 2026-12-18; a habit's target is near his own throw's), the fewest throws first, then smokes."""
-    moving = math.hypot(*(s.get("vel") or [0.0, 0.0])[:2]) > MOVING or s.get("move", "standing") not in BASIC
-    return moving, s.get("how") == "jumpthrow" or s.get("click", "left") != "left", s.get("source") == "book", s["count"], \
-        s["nade"] != "smokegrenade"
-
-
-def test_stage(tmp: Path, n: int) -> dict:
-    """`n` demo spots of TEST_MAP (_replayable first) into tmp/nades/; three tries a spot, one
-    lap, stuck after 3 s. The plugin throws for the bot; every other spot it throws nothing first
-    (stuck: the next try gets the marks), then 20 degrees off, then exact, so a landed, a missed
-    and a stuck throw show."""
-    ss = sorted((s for s in test_spots(spot_file(TEST_MAP), spots) if s.get("pos")), key=_replayable)[:n]
-    (tmp / "nades").mkdir(exist_ok=True)
-    spot_file(TEST_MAP, tmp / "nades").write_text(json.dumps(ss))
-    return {"folder": tmp / "nades", "laps": 1, "tries": 3, "every": True, "stuck": 3.0}
-
-
-def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
-    rows = [r for r in reps if "landed" in r]
-    throws = [r for r in rows if r.get("how") != "stuck"]
-    helped = [b for a, b in zip(rows, rows[1:]) if a.get("how") == "stuck" and b.get("spot") == a.get("spot")]
-    return [("a first throw landed on the target", any(r.get("first") and r["landed"] for r in throws)),
-            ("a throw missed", any(not r["landed"] for r in throws)),
-            ("every throw's burst was found", bool(throws) and all(r.get("land") for r in throws)),
-            ("a stuck spot (no throw) was a missed first throw, the next try had the marks",
-             any(r.get("first") and not r["landed"] for r in rows if r.get("how") == "stuck")
-             and bool(helped) and all(r.get("view") == "hints" for r in helped))]
 
 
 def main() -> None:

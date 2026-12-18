@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 from coach import nadedrill as nd
-from coach import nadeplan
+from coach import nadeplan, nadetest
 from coach import timingsdrill as td
 
 
@@ -115,9 +115,13 @@ class NadeTest(unittest.TestCase):
             with mock.patch.object(nadeplan, "past_rows", return_value=[]):
                 s = nd.session("de_dust2", out)
             self.assertEqual([(x["side"], x["source"], x["stage"]) for x in s["spots"]], [("T", "book", "learn")] * 2)
-            every = nd.session("de_dust2", out, every=True)["spots"]   # the self-test's: all, on the spot
-            self.assertEqual([x["stage"] for x in every], ["aim"] * len(every))
-            self.assertGreater(len(every), 2)
+            self.assertEqual(s["plan"], {"spots": 2, "going": 0, "new": 2, "review": 0, "every": False})
+            every = nd.session("de_dust2", out, every=True)   # the self-test's: all, on the spot
+            self.assertEqual([x["stage"] for x in every["spots"]], ["aim"] * len(every["spots"]))
+            self.assertGreater(len(every["spots"]), 2)
+            self.assertEqual(every["plan"], {"spots": len(every["spots"]), "going": 0, "new": 0, "review": 0, "every": True})
+            with self.assertRaises(ValueError):   # review 1797593309: never his real spot file
+                nd.session("de_dust2", every=True)
             self.assertEqual((s["laps"], s["tries"], s["show_angles"], s["stuck_s"]), (1, 20, False, None))
         self.assertIn('bind "F8" "css_nade_show"', nd.client_cfg())
 
@@ -140,21 +144,32 @@ class NadeTest(unittest.TestCase):
             run = {**lineup(name="Run smoke"), "move": "running_one_step"}   # a book running throw: not replayed
             both = {**lineup(how="throw", name="Lob smoke"), "click": "both"}   # nor a weaker throw
             (Path(tmp) / "de_dust2-01.json").write_text(json.dumps([run, both, *GOOD["de_dust2"]]))
-            opts = nd.test_stage(Path(tmp), 4)
+            opts = nadetest.test_stage(Path(tmp), 4)
+            (Path(tmp) / "odd").mkdir()
+            odd = nadetest.test_stage(Path(tmp) / "odd", 3)
+            odd_ss = json.loads((odd["folder"] / "n_de_dust2.json").read_text())
             ss = json.loads((opts["folder"] / "n_de_dust2.json").read_text())
         # standing throws first (a jumpthrow, a weaker or a running one after), his habits (a
         # target near the formula's throw) before the book's (cs2util's real burst), smokes first
         self.assertEqual([(s["source"], s["nade"], s["count"], s.get("how")) for s in ss],
                          [("demo", "smokegrenade", 3, None), ("demo", "molotov", 3, None),
-                          ("demo", "molotov", 3, None), ("book", "smokegrenade", 0, "throw")])
+                          ("demo", "molotov", 3, None), ("book", "smokegrenade", 0, "throw"),
+                          ("demo", "smokegrenade", 3, None)])   # the first again, to learn (n even)
+        self.assertEqual([s.get("stage") for s in ss], [None] * 4 + ["learn"])
+        self.assertTrue(ss[-1]["label"].endswith(" (learn)"))
+        self.assertEqual([s.get("stage") for s in odd_ss], [None] * 3)   # n odd: no learn spot
         self.assertEqual((opts["tries"], opts["every"], opts["stuck"]), (3, True, 3.0))
         good = [{"spot": 1, "result": "landed", "landed": True, "first": True, "land": [1, 2, 3]},
                 {"spot": 2, "result": "missed", "landed": False, "first": True, "how": "stuck", "land": None, "view": "blind"},
                 {"spot": 2, "result": "missed", "landed": False, "first": False, "land": [1, 2, 3], "view": "hints"}]
-        self.assertTrue(all(ok for _, ok in nd.test_checks(good)))
-        self.assertFalse(any(ok for _, ok in nd.test_checks([])))
+        self.assertTrue(all(ok for _, ok in nadetest.test_checks(good)))
+        self.assertFalse(any(ok for _, ok in nadetest.test_checks([])))
         unhelped = [*good[:2], {**good[2], "view": "blind"}]   # stuck, yet the next try no more help
-        self.assertEqual([ok for _, ok in nd.test_checks(unhelped)], [True, True, True, False])
+        self.assertEqual([ok for _, ok in nadetest.test_checks(unhelped)], [True, True, True, False, True])
+        learn = {"spot": 3, "landed": True, "first": True, "shown": True, "view": "learn", "stage": "learn", "land": [1, 2, 3]}
+        self.assertTrue(all(ok for _, ok in nadetest.test_checks([*good, learn])))
+        counted = {**learn, "shown": False, "view": "blind"}   # a learn spot's first throw counted
+        self.assertFalse(nadetest.test_checks([*good, counted])[-1][1])
 
 
 class MainTest(unittest.TestCase):

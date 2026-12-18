@@ -55,9 +55,31 @@ class PlanTest(unittest.TestCase):
                          [("calling", "call"), ("aiming", "aim"), ("learning", "learn"), ("new2", "learn"),
                           ("new1", "learn"), ("new4", "learn"), ("older", "call"), ("old", "call")])
         self.assertEqual(got[0]["callout"], "Smoke: CALLING")
+        self.assertEqual([x["plan"] for x in got], ["going"] * 3 + ["new"] * 3 + ["review"] * 2)
+        self.assertEqual(P.counts(got), {"spots": 8, "going": 3, "new": 3, "review": 2})
         self.assertEqual([x["label"] for x in P.plan(ss, past, size=4, new=3)],
                          ["calling", "aiming", "learning", "new2", "older", "old"])   # mastered: REVIEW always
         fresh = [x["label"] for x in P.plan(ss, [], size=4, new=1)]
         self.assertEqual(fresh, ["new2", "new1", "new4", "learning"])   # none under way: as many as fit
         same = [{**s("w1"), "callout": "WINDOW"}, {**s("w2"), "callout": "WINDOW"}, s("jungle")]
         self.assertEqual([x["label"] for x in P.plan(same, [], size=2)], ["w1", "jungle"])   # one a call first
+
+
+class EvidenceTest(unittest.TestCase):
+    def test_the_session_plan_goes_into_the_evidence(self) -> None:
+        """Review 1797593309: a session served the whole 94-lineup file; its evidence says what it took."""
+        from coach import history
+        plan = {"spots": 12, "going": 7, "new": 3, "review": 2, "every": False}
+
+        def ev(body: dict) -> dict:
+            e = {"seen_map": True, "ok_time": True, "ok_shots": True, "verified": True}
+            with tempfile.TemporaryDirectory() as tmp:
+                (Path(tmp) / "session.json").write_text(json.dumps(body))
+                with mock.patch.object(serverdrills, "folder", return_value=Path(tmp)), \
+                        mock.patch.object(serverdrills, "rows", return_value=[{"t": 1, "landed": True, "first": True}]):
+                    serverdrills.evidence("nades", e, "s", [(0.0, 5.0)], "landed_of_5")
+            return e
+        self.assertEqual(ev({"id": "s", "plan": plan})["plan"], plan)
+        self.assertNotIn("plan", ev({"id": "other", "plan": plan}))   # another session's file
+        self.assertNotIn("plan", ev({"id": "s"}))
+        self.assertIn("plan", history.KEEP)

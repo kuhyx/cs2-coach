@@ -11,7 +11,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from coach import nadedrill, serverdrills
+from coach import nadedrill, nadetest, serverdrills
 
 REPO = Path(__file__).resolve().parents[1]
 _SPEC = importlib.util.spec_from_file_location("nadecal", REPO / "tools" / "peekserver" / "nadecal.py")
@@ -103,7 +103,7 @@ class NadecalTest(unittest.TestCase):
             self.assertEqual(CAL.main(["de_mirage", "--minutes", "5"], f), 1)   # Stairs got none
             self.assertEqual(nadedrill.load_book(f)["de_mirage"][0]["land"], [1010.0, 0.0, 5.0])
             self.assertEqual(seen, {"argv": ["--drill", "nades", "--minutes", "5.0"], "map": "de_mirage"})
-            self.assertEqual(serverdrills.DRILLS["nades"].selftest.map, nadedrill.TEST_MAP)   # put back
+            self.assertEqual(serverdrills.DRILLS["nades"].selftest.map, nadetest.TEST_MAP)   # put back
             self.assertIn("1 of 3 lineups on de_mirage got their burst", out.getvalue())
             self.assertEqual(CAL.main(["de_nuke"], f), 1)
             with mock.patch.object(serverdrills, "rows", return_value=[]):

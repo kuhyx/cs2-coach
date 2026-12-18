@@ -26,7 +26,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from coach import (nadedrill, peekreplay, peektest, spraydrill, strafedrill, strafeflow, timingsdrill, tradedrill, utildrill,
+from coach import (nadedrill, nadetest, peekreplay, peektest, spraydrill, strafedrill, strafeflow, timingsdrill, tradedrill, utildrill,
                    xhairreplay)
 
 
@@ -82,7 +82,7 @@ DRILLS: dict[str, ServerDrill] = {
     "nades": ServerDrill(
         "nades", "NadeDrill", nadedrill.maps, nadedrill.session, nadedrill.score,
         client_cfg=nadedrill.CLIENT_CFG,
-        selftest=SelfTest(nadedrill.TEST_MAP, nadedrill.test_stage, nadedrill.test_checks,
+        selftest=SelfTest(nadetest.TEST_MAP, nadetest.test_stage, nadetest.test_checks,
                           ("spot", "label", "nade", "first", "result", "dist", "how", "event"), 4.0)),
     "util": ServerDrill(
         "util", "UtilityDrill", utildrill.maps, utildrill.session, utildrill.score,
@@ -155,9 +155,9 @@ def _timescale(drill: str) -> float:
     return st.timescale if st else 1.0
 
 
-def _ready(drill: str, dest: Path | None = None) -> dict:
+def _ready(drill: str, dest: Path | None = None, name: str = "ready.json") -> dict:
     try:
-        r = json.loads(((dest or folder(drill)) / "ready.json").read_text())
+        r = json.loads(((dest or folder(drill)) / name).read_text())
     except (OSError, json.JSONDecodeError):
         return {}
     return r if isinstance(r, dict) else {}
@@ -248,6 +248,8 @@ def evidence(drill: str, ev: dict, sid: str, wins: list[tuple[float, float]], me
     g = DRILLS[drill].score(rs, wins)
     ev["score"], ev["log_lines"], ev["log"] = g.get(metric), len(rs), g
     ev["ask_score"] = not rs
+    if (s := _ready(drill, name="session.json")).get("id") == sid and "plan" in s:
+        ev["plan"] = s["plan"]   # which spots it took (review 1797593309: the whole 94-lineup file)
     if g["complete"] and played(rs, ev) and (not DRILLS[drill].clock or any(r.get("test") for r in rs)):
         ev["ok_time"] = True
         ev["verified"] = ev["seen_map"] and ev["ok_shots"]

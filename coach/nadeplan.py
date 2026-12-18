@@ -68,7 +68,8 @@ def plan(ss: list[dict], rows: list[dict], size: int = SESSION_SPOTS, new: int =
     never thrown (a call he has no lineup for yet first, so a session teaches more calls; then
     easy first, the book's order: smokes, flashes, molotovs, HEs; with none under way, as many
     as fit: a 20-minute session of 3 would be thin), then
-    REVIEW mastered ones (the longest unthrown); `size` in all."""
+    REVIEW mastered ones (the longest unthrown); `size` in all. Each says which it is ("plan":
+    going, new or review; the session's evidence counts them, review 1797593309)."""
     by: dict[str, list[dict]] = {}
     for r in rows:
         by.setdefault(r["label"], []).append(r)
@@ -85,13 +86,19 @@ def plan(ss: list[dict], rows: list[dict], size: int = SESSION_SPOTS, new: int =
             done.append((last[s["label"]], i, x))
         else:
             going.append((["call", "aim", "learn"].index(st), last[s["label"]], i, x))
-    pick = [x for *_, x in sorted(going, key=lambda t: t[:3])][:size]
+    pick = [x | {"plan": "going"} for *_, x in sorted(going, key=lambda t: t[:3])][:size]
     calls = Counter(x["callout"] for *_, x in going + done)
     ranked = []
     for *_, x in sorted(fresh, key=lambda t: t[:3]):
         ranked.append((calls[x["callout"]], len(ranked), x))
         calls[x["callout"]] += 1
     room = size - len(pick)
-    pick += [x for *_, x in sorted(ranked, key=lambda t: t[:2])][:max(0, min(new, room) if going else room)]
-    pick += [x for *_, x in sorted(done, key=lambda t: t[:2])][:max(REVIEW, size - len(pick))]
+    pick += [x | {"plan": "new"} for *_, x in sorted(ranked, key=lambda t: t[:2])][:max(0, min(new, room) if going else room)]
+    pick += [x | {"plan": "review"} for *_, x in sorted(done, key=lambda t: t[:2])][:max(REVIEW, size - len(pick))]
     return pick
+
+
+def counts(pick: list[dict]) -> dict:
+    """How many spots a session took, and of them how many under way, new, review (plan()'s "plan")."""
+    n = Counter(x.get("plan") for x in pick)
+    return {"spots": len(pick), "going": n["going"], "new": n["new"], "review": n["review"]}
