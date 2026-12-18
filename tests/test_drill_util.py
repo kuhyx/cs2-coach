@@ -77,6 +77,11 @@ class ScoreTest(unittest.TestCase):
                           row(2, False, False) | {"self": 2.0, "self_fail": True},          # not a first throw
                           row(3, True, True, "hegrenade", 30.0) | {"self": 5.0}])           # an HE's self is HP
         self.assertEqual((selfie["self_fails"], selfie["self_blind_first"]), (1, 3.7))
+        self.assertEqual((g["moving_first"], g["release_speed"]), (0, None))
+        rel = U.score([row(1, True, False) | {"release": {"speed": 143.0}}, row(2, True, True) | {"release": {"speed": 4.0}},
+                       row(3, False, False) | {"release": {"speed": 250.0}},              # not a first throw
+                       row(4, True, False) | {"release": None}, row(5, True, True) | {"release": {}}])  # old rows
+        self.assertEqual((rel["moving_first"], rel["release_speed"]), (1, 73.5))
         self.assertEqual(U.score(rs)["tried"], 4)
         empty = U.score([])
         self.assertEqual((empty["useful_pct"], empty["complete"], empty["flash_s"]), (None, False, None))
@@ -100,10 +105,11 @@ class SelfTestTest(unittest.TestCase):
             self.assertEqual((opts["tries"], opts["laps"], opts["per_side"]), (2, 2, 2))
 
     def test_checks(self) -> None:
-        base = {"how": "burst", "bots_placed": True, "self_fail": False}
+        base = {"how": "burst", "bots_placed": True, "self_fail": False,
+                "release": {"speed": 0.0, "air": False, "duck": False, "pitch": -10.0, "yaw": 45.0}}
         good = [{"nade": "flashbang", "useful": True, "hit": 2.0, "spot": 1, "lap": 1, "first": True} | base,
                 {"nade": "flashbang", "useful": False, "hit": 0.0, "how": "gone", "bots_placed": True, "spot": 1, "lap": 1,
-                 "self": 3.3, "self_fail": True},
+                 "self": 3.3, "self_fail": True, "release": base["release"]},
                 {"nade": "hegrenade", "useful": False, "hit": 12.0, "spot": 1, "lap": 2} | base, {"event": "complete"}]
         bad = [{"nade": "hegrenade", "useful": False, "hit": 0.0, "how": "timeout", "bots_placed": False}]
         self.assertTrue(all(ok for _, ok in U.test_checks(good)))
@@ -118,6 +124,13 @@ class SelfTestTest(unittest.TestCase):
         self.assertFalse(U.self_fails_ok([flash | {"nade": "hegrenade"}]))           # only a flash
         self.assertFalse(U.self_fails_ok([{"nade": "flashbang", "useful": False}]))  # an old row: no self_fail
         self.assertFalse(U.self_fails_ok([]))
+
+    def test_released(self) -> None:
+        rel = {"speed": 143.0, "air": True, "duck": False, "pitch": -5.0, "yaw": 90.0}
+        self.assertTrue(U.released([{"release": rel}, {"release": rel | {"air": False}}]))
+        self.assertFalse(U.released([{"release": rel}, {"release": {"speed": 3.0}}]))   # no air, duck, angles
+        self.assertFalse(U.released([{"release": None}]))                               # no pawn at the throw
+        self.assertFalse(U.released([]))
 
     def test_requeued(self) -> None:
         def r(spot: int, lap: int, first: bool = False, useful: bool = False, cleared: bool = False) -> dict:

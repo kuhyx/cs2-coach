@@ -76,6 +76,25 @@ public sealed class Effect
         + $" · match: {s.Match:0.#}" + (s.MatchTeam > 0 ? $" (on your team: {s.MatchTeam:0.#})" : "");
 }
 
+/// <summary>How he released a throw, read as the projectile appears (review 1797520807: 57% of
+/// first actions moving, the nade takes 1.25 x his velocity, landings scattered 575-870 units):
+/// his ground speed, in the air, crouched, his eye angles. The row's "release"; the HUD says it.</summary>
+public sealed record Release(float Speed, bool Air, bool Duck, float Pitch, float Yaw)
+{
+    public const float MovingU = 10f;   // coach.nadedrill.MOVING: faster is a running throw
+
+    public bool Moving => Speed > MovingU;
+
+    /// <summary>"moving 143 u/s, in the air, crouched" or "still".</summary>
+    public string Line => (Moving ? $"moving {Speed:0} u/s" : "still") + (Air ? ", in the air" : "") + (Duck ? ", crouched" : "");
+
+    public Dictionary<string, object> Row() => new()
+    {
+        ["speed"] = Math.Round(Speed, 1), ["air"] = Air, ["duck"] = Duck,
+        ["pitch"] = Math.Round(Pitch, 1), ["yaw"] = Math.Round(Yaw, 1),
+    };
+}
+
 public static class Throw
 {
     public const float Speed = 675f;   // CS:GO: 750 * 0.9 at full strength (left click)
