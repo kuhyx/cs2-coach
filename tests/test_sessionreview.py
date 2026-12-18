@@ -77,7 +77,10 @@ def test_brief_and_prompt(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         stops: dict = {}
         b = S.brief(REC, firsts, stops)
     assert an.call_args[0][1] == [(T0, T0 + 600)] and an.call_args[0][2] is firsts  # the frames' first shots
-    assert an.call_args[1]["stop_at"] is stops
+    assert an.call_args[1]["stop_at"] is stops and an.call_args[1]["slide_ms"] is None
+    with mock.patch.object(S.inputs, "analyze_log_window", return_value={}) as an:
+        S.brief(REC | {"drill": "dm"}, [])
+    assert an.call_args[1]["slide_ms"] == S.inputs.FAST_RELEASE_MS == 80  # as dmdrill.judge: a fast release is moving
     assert (b["first_shots"], b["demo"]["numbers"], len(b["before"])) == ({"moving_pct": 9}, {"kills": 1}, 1)
     assert "frames" not in b  # review() adds them
     with mock.patch.object(S.inputs, "analyze_log_window", return_value={"moving_pct": 1}) as an:

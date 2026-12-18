@@ -106,7 +106,8 @@ def brief(rec: dict, firsts: list[tuple[float, str]] | None = None, stops: dict 
     nades = rec.get("drill") == "nades"  # no gun: clicks are throws and knife swings (1797596074-5)
     return {"session": rec, "drill": d,
             # menu and Steam clicks are no first shots (a DM never queued read as 100 % stopped)
-            "first_shots": inputs.analyze_log_window(logs, reps or wins, firsts, stop_at=stops)
+            "first_shots": inputs.analyze_log_window(logs, reps or wins, firsts, stop_at=stops,  # DM's own cutoff (fc81917)
+                                                     slide_ms=inputs.FAST_RELEASE_MS if rec.get("drill") == "dm" else None)
             if wins and not knife and not nades else None,
             "first_shots_note": nadereview.NOTE if nades else "not measured: he was never on the drill map" if not wins
             else "knife, not counted: a drill without shooting" if knife
