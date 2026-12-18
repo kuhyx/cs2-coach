@@ -52,6 +52,7 @@ of the run key is "let_go". react_ms and decel_ms are apart in each row and scor
 Buttons unread ("keys": false): from the cue with REACT_MS more (normal 0.45 s), as standard().
 STOP only once he is at speed; a cue never run on is no stop, "cue_missed" (coach.strafeflowmiss).
 The AK only: a cue he was off it for is no stop, "off_weapon" (coach.strafeflowweapon).
+His own pace (the default) or cued: "pace" (coach.strafeflowself).
 """
 from __future__ import annotations
 
@@ -61,6 +62,7 @@ from pathlib import Path
 
 from coach.analyze import MAX_SPEED
 from coach.strafeflowmiss import missed, test_checks as miss_checks
+from coach.strafeflowself import PACE, TEST_SELF, self_paced, test_checks as self_checks
 from coach.strafeflowweapon import off, test_checks as weapon_checks
 from coach.strafedrill import limit
 from coach.xhairscore import median
@@ -108,9 +110,9 @@ def level_of(r: dict) -> int:
 
 
 def standing(rs: list[dict]) -> tuple[int, list[int]]:
-    """His level now (his last stop's, or the last level up) and his best streak per level."""
+    """His level now (his last cued stop's, or the last level up) and his best streak per level."""
     level, bests = 0, [0] * len(LEVELS)
-    for r in rs:
+    for r in (r for r in rs if not self_paced(r)):
         if "result" in r or r.get("event") == "level":
             level = level_of(r)
         if "result" in r and isinstance(r.get("streak"), int):
@@ -119,7 +121,7 @@ def standing(rs: list[dict]) -> tuple[int, list[int]]:
 
 
 def session(mp: str, stops: int = SESSION_STOPS, weapon: str = WEAPON, level: int | None = None,
-            bests: list[int] | None = None, up: int = UP_STOPS) -> dict:
+            bests: list[int] | None = None, up: int = UP_STOPS, pace: str = PACE, self_after: int = 0) -> dict:
     """The drill part of session.json. `stops`: complete after this many (0: when time is up).
     `level`, `bests`: his own from the past rows unless given (the self-test's)."""
     if level is None or bests is None:
@@ -127,7 +129,7 @@ def session(mp: str, stops: int = SESSION_STOPS, weapon: str = WEAPON, level: in
         level, bests = was if level is None else level, best if bests is None else bests
     return {"weapon": weapon, "limit": limit(weapon),
             "top": MAX_SPEED.get(weapon.removeprefix("weapon_"), 230), "stops": stops,
-            "level": level, "bests": list(bests), "up": up}
+            "level": level, "bests": list(bests), "up": up, "pace": pace} | ({"self_after": self_after} if self_after else {})
 
 
 def standard(r: dict) -> bool:
@@ -158,18 +160,18 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     bests: dict[str, int] = {}
     was = None
     for r in stops:
-        lv = level_of(r)
+        lv = "self" if self_paced(r) else LEVELS[level_of(r)]
         run = run + 1 if r.get("clean") and lv == was else int(bool(r.get("clean")))
         was = lv
         best = max(best, run)
-        bests[LEVELS[lv]] = max(bests.get(LEVELS[lv], 0), run)
+        bests[lv] = max(bests.get(lv, 0), run)
     ups = [level_of(r) for r in rs if r.get("event") == "level" and inside(r)]
     enough = len(stops) >= MIN_STOPS or bool(end)
     return {
         "stops": len(stops), "clean": clean,
         "clean_pct": round(100 * clean / len(stops), 1) if stops and enough else None,
         "best_streak": best, "bests": bests,
-        "level": max([level_of(r) for r in stops] + ups, default=0),
+        "level": max([level_of(r) for r in stops if not self_paced(r)] + ups, default=0),
         "results": dict(Counter(r["result"] for r in stops)),
         "stop_ms": _median(stops, "stop_ms"), "react_ms": _median(stops, "react_ms"),
         "decel_ms": _median(stops, "decel_ms"),
@@ -205,7 +207,7 @@ TEST_UP = 2  # the self-test's level up: 2 clean stops of 2
 TEST_REACT_MS = 250  # the self-test bot's reaction to STOP (StrafeFlow.Keys.cs TestReactS)
 RESULTS = ("clean", "slow", "let_go", "overshoot", "late", "early")
 TEST_FIELDS = ("stop", "missed", "off", "weapon", "level", "dir", "result", "stop_ms", "react_ms", "decel_ms", "cue_speed", "gap_ms", "sounds",
-               "streak", "event")
+               "streak", "pace", "short", "event")
 
 
 def test_stage(tmp: Path, n: int) -> dict:
@@ -213,8 +215,9 @@ def test_stage(tmp: Path, n: int) -> dict:
     The plugin runs the bot playing him on each cue; TEST_REACT_MS after STOP it taps the counter
     key and stops dead, except every third stop where it just lets go (let_go); it "holds" attack through the rest after the second stop
     (one shot). It ignores the first cue (a no_move, coach.strafeflowmiss). So clean, clean: fast
-    after stop 2; slow, clean, clean: chain after stop 5."""
-    return {"stops": TEST_STOPS, "level": 0, "bests": [0] * len(LEVELS), "up": TEST_UP}
+    after stop 2; slow, clean, clean: chain after stop 5. Then TEST_SELF stops at its own pace (coach.strafeflowself)."""
+    return {"stops": TEST_STOPS + TEST_SELF, "level": 0, "bests": [0] * len(LEVELS), "up": TEST_UP, "pace": "cue",
+            "self_after": TEST_STOPS}
 
 
 def _levels_ok(rs: list[dict]) -> list[tuple[str, bool]]:
@@ -234,6 +237,7 @@ def _levels_ok(rs: list[dict]) -> list[tuple[str, bool]]:
 
 
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
+    own, reps = reps, [r for r in reps if not self_paced(r)]
     rs = [r for r in reps if "result" in r and not missed(r) and not off(r)]
     return [("every stop was judged", bool(rs) and all(r["result"] in RESULTS for r in rs)),
             ("a dead stop was clean", any(r["result"] == "clean" for r in rs)),
@@ -247,4 +251,4 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             ("an attack press was counted as a shot", any(r.get("shots", 0) >= 1 for r in rs)),
             ("every cue played its sound (run and STOP)", bool(rs) and all(r.get("sounds") == 2 for r in rs)),
             *_levels_ok(rs), *miss_checks([r for r in reps if "result" in r and not off(r)]),
-            *weapon_checks(reps, WEAPON)]
+            *weapon_checks(reps, WEAPON), *self_checks(own, MAX_SPEED["ak47"])]

@@ -22,7 +22,8 @@ class SessionTest(unittest.TestCase):
             s = F.session("de_dust2")
             self.assertEqual(F.session("de_dust2", stops=12)["stops"], 12)
         self.assertEqual((s["weapon"], s["top"], s["stops"]), ("weapon_ak47", 215, F.SESSION_STOPS))
-        self.assertEqual((s["level"], s["bests"], s["up"]), (0, [0, 0, 0], 20))
+        self.assertEqual((s["level"], s["bests"], s["up"], s["pace"]), (0, [0, 0, 0], 20, "self"))
+        self.assertNotIn("self_after", s)
         self.assertEqual(F.SESSION_STOPS, 40)
         self.assertLess(s["limit"], s["top"] / 2)
 
@@ -102,13 +103,25 @@ def played() -> list[dict]:
                     "stop": i + 1, "weapon": "weapon_ak47"})
         if i == 2:  # its knife on the next cue: not judged (coach.strafeflowweapon)
             out.append(OFF)
+    return out[:-1] + own() + out[-1:]  # its self-paced stops come after them; the cue ones last here, for good[-1]
+
+
+def own(streak: int = 0) -> list[dict]:
+    """The self-test's self-paced stops: clean, (a short run), let_go, clean, clean, let_go, clean."""
+    out = []
+    for i, res in enumerate(("clean", "let_go", "clean", "clean", "let_go", "clean")):
+        streak = streak + 1 if res == "clean" else 0
+        out.append({**stop(res, streak, 16 if res == "clean" else 230), "pace": "self", "short": int(i > 0), "peak": 215,
+                    "cue_speed": 215, "sounds": None, "gap_ms": None, "react_ms": None, "keys": True, "weapon": "weapon_ak47",
+                    "level": 0, "stop": 13 + i})
     return out
 
 
 class SelfTestTest(unittest.TestCase):
     def test_stage_and_checks(self) -> None:
         self.assertEqual(F.test_stage(Path("/nonexistent"), 2),
-                         {"stops": F.TEST_STOPS, "level": 0, "bests": [0, 0, 0], "up": 2})
+                         {"stops": F.TEST_STOPS + 6, "level": 0, "bests": [0, 0, 0], "up": 2, "pace": "cue",
+                          "self_after": F.TEST_STOPS})
         good = played()
         self.assertTrue(all(ok for _, ok in F.test_checks(good)), F.test_checks(good))
         armed = [*good[:-1], {**good[-1], "dry": False, "shots": 0}]

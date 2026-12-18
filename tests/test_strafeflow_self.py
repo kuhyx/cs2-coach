@@ -1,0 +1,60 @@
+"""coach.strafeflowself: the flow at his own pace, no cues (review 1797522918)."""
+from __future__ import annotations
+
+import unittest
+import unittest.mock
+
+from coach import strafeflow as F
+from coach import strafeflowself as S
+from tests.test_strafeflow import own, played, stop
+
+TOP = 215
+
+
+class SessionTest(unittest.TestCase):
+    def test_his_own_pace_by_default_the_cues_on_request(self) -> None:
+        with unittest.mock.patch.object(F, "past_rows", return_value=[]):
+            self.assertEqual(F.session("de_dust2")["pace"], "self")
+            cued = F.session("de_dust2", pace="cue", self_after=18)
+        self.assertEqual((cued["pace"], cued["self_after"]), ("cue", 18))
+
+
+class ScoreTest(unittest.TestCase):
+    def test_self_stops_count_but_have_no_level(self) -> None:
+        rs = [{**stop("clean", 1), "level": 1}, {**stop("clean", 2), "level": 1}, *own()]
+        g = F.score(rs)
+        self.assertEqual((g["stops"], g["clean"], g["level"]), (8, 6, 1))
+        self.assertEqual(g["bests"], {"fast": 2, "self": 2})  # a run starts over at the pace change
+        self.assertEqual(F.standing(rs), (1, [0, 2, 0]))
+        self.assertEqual(F.standing(own()), (0, [0, 0, 0]))
+        self.assertTrue(S.self_paced(own()[0]))
+        self.assertFalse(S.self_paced(stop("clean", 1)))
+
+
+class SelfChecksTest(unittest.TestCase):
+    def failed(self, rs: list[dict]) -> list[str]:
+        return [name for name, ok in S.test_checks(rs, TOP) if not ok]
+
+    def test_the_self_test_s_own_stops(self) -> None:
+        good = own(4)
+        self.assertEqual(self.failed(good), [])
+        self.assertEqual(self.failed(played()), [])
+        judged = "self pace: his own stops were judged, no cue"
+        clean = "self pace: a dead stop after a run at speed was clean, timed from the tap"
+        let_go = "self pace: letting go was not clean (let_go)"
+        short = "self pace: a short run was not judged"
+        streak = "self pace: clean stops in a row made the streak"
+        self.assertEqual(self.failed(good[:-1]), [judged])
+        self.assertEqual(self.failed([{**r, "sounds": 2} if i == 0 else r for i, r in enumerate(good)]), [judged])
+        self.assertEqual(self.failed([{**r, "stop_ms": 160} if r["clean"] else r for r in good]), [clean])
+        self.assertEqual(self.failed([{**r, "cue_speed": 150} if r["clean"] else r for r in good]), [clean])
+        self.assertEqual(self.failed([{**r, "result": "slow"} if r["result"] == "let_go" else r for r in good]), [let_go])
+        self.assertEqual(self.failed([{**r, "short": 2} if i == 5 else r for i, r in enumerate(good)]), [short])
+        self.assertEqual(self.failed([{**r, "peak": 150} if i == 2 else r for i, r in enumerate(good)]), [short])
+        self.assertEqual(self.failed([{**r, "streak": 5} if i == 2 else r for i, r in enumerate(good)]), [streak])
+        self.assertEqual(self.failed([{**r, "streak": 1} if r["clean"] else r for r in good]), [streak])
+        self.assertEqual(self.failed([stop("clean", 1)]), [judged, clean, let_go, short, streak])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -39,7 +39,7 @@ public sealed partial class StrafeFlow
     /// <summary>His A/D now: after STOP the counter key's press and the run key's release.</summary>
     void Watch(CCSPlayerController me, float now)
     {
-        var keys = _d.Test ? _testKeys : me.Pawn.Value?.MovementServices is { } m ? (PlayerButtons)m.Buttons.ButtonStates[0] & AD : 0;
+        var keys = Keys(me);
         if (_phase == Phase.Move && keys != 0) _keysSeen = true;
         if (_phase == Phase.Stop)
         {
@@ -48,6 +48,10 @@ public sealed partial class StrafeFlow
         }
         _keys = keys;
     }
+
+    /// <summary>His A/D held now (the self-test: its bot's).</summary>
+    PlayerButtons Keys(CCSPlayerController me) =>
+        _d.Test ? _testKeys : me.Pawn.Value?.MovementServices is { } m ? (PlayerButtons)m.Buttons.ButtonStates[0] & AD : 0;
 
     /// <summary>STOP: no key event yet.</summary>
     void Armed() => _counterAt = _releaseAt = null;
@@ -101,6 +105,7 @@ public sealed partial class StrafeFlow
     /// the counter key and stops dead, or every third stop only lets go. It runs in place.</summary>
     void TestMove(CCSPlayerPawn pawn, Session s, float now)
     {
+        if (Self(s)) { SelfBot(pawn, s, now); return; }  // its own pace (StrafeFlow.Self.cs)
         if (TestSkips()) { _testKeys = 0; return; }  // its first cue: missed (StrafeFlow.Miss.cs)
         var (_, rx, ry) = Offset(pawn, _cx, _cy);
         var reacted = _phase == Phase.Stop && now - _stopAt >= TestReactS;

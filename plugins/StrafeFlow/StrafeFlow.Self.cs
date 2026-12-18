@@ -1,0 +1,151 @@
+// StrafeFlow: his own pace, no cues (review 1797522918: he asked for the "flow of counter strafe ... how
+// long I can keep it up", and his 27 peak-0 stops look like his own A-D rhythm run against the cue
+// timer). Session "pace": "self" (the coach's default); "cue" keeps the cued drill for reaction work.
+// No A/D or STOP cue, no beep, no rest: each time he runs A or D and taps the other key, that stop is
+// judged from the tap:
+//   clean      under the limit within SelfStopS (0.15 s) of the tap, and still under SelfHoldS (0.1 s)
+//              later, before his next strafe
+//   slow       under, but later than SelfStopS
+//   overshoot  over the limit again before SelfHoldS
+//   late       not under LateS after the tap
+//   let_go     under the limit with no counter tap: he only let go of the run key
+// A stop needs a run at AtSpeed x Top (0.8) since the last one; a counter tap from a slower run
+// (still over the limit) is a short run, not judged (Saved.Short, the row's "short"). Streak and
+// best as in cue mode; no levels, no level window, no colored sign. The HUD is the streak alone, as
+// big text under the crosshair (DrillCore.ScreenText); the end screen stays. Each stop row says
+// "pace" ("cue" or "self"); in a self row react_ms, gap_ms, sounds and level_best are null.
+// Self-test: the session's "self_after" switches it to self pace after that many (cue) stops. Its bot
+// runs TestRunS at Top, taps the counter key and stops dead; every third run it only lets go, and its
+// second run is a short one at TestShortTop x Top.
+using CounterStrikeSharp.API.Core;
+using DrillCore;
+using Vector3 = System.Numerics.Vector3;
+
+namespace StrafeFlow;
+
+public sealed partial class StrafeFlow
+{
+    const float SelfStopS = 0.15f;    // under the limit this soon after his tap: clean
+    const float SelfHoldS = 0.1f;     // and still under it this long
+    const float TestRunS = 0.6f;      // self-test: each run this long at speed
+    const float TestStillS = 0.8f;    // then this long stopped
+    const float TestTapS = 0.1f;      // its counter tap this long
+    const float TestShortTop = 0.5f;  // its short run at this share of Top
+    const string SelfIntro = "Your own pace, no cues, no shooting: run A or D, then stop dead by tapping the other key. The number is your clean streak.";
+
+    int _run;                          // the run key held alone last (+1 D, -1 A, 0 none yet)
+    float _botAt = -1f;                // self-test: its run began then
+    int _botRun, _botDir = 1;          // self-test: its runs so far, this run's way
+
+    /// <summary>His own pace: the session's, or the self-test's after its cue stops.</summary>
+    bool Self(Session s) => s.Pace == "self" || s.SelfAfter > 0 && _n.Stops >= s.SelfAfter;
+
+    /// <summary>His next run is his own: nothing running.</summary>
+    void Free(float now)
+    {
+        _phase = Phase.Move;
+        _d.Started ??= DrillKit.Now();  // the clock from his first run, as from the first cue
+        _peak = 0;
+        _underAt = _counterAt = _releaseAt = null;
+        _keysSeen = true;
+    }
+
+    /// <summary>A tick at his own pace: his run, his counter tap, the stop judged from it.</summary>
+    void SelfTick(CCSPlayerController me, Session s, float now, float v)
+    {
+        var keys = Keys(me);
+        var tapped = _run != 0 && (keys & ~_keys & KeyOf(-_run)) != 0;
+        _keys = keys;
+        ScreenText.Show(me, $"{_n.Streak}");
+        ScreenText.Follow();
+        if (_phase == Phase.Rest) { if (now >= _nextAt) Free(now); return; }
+        if (_phase == Phase.Stop) Judging(s, now, v);
+        else if (_run != 0)
+        {
+            _peak = MathF.Max(_peak, v);
+            _releaseAt = (keys & KeyOf(_run)) != 0 ? null : _releaseAt ?? now;
+            var fast = _peak >= AtSpeed * s.Top;
+            if (tapped && fast) Tap(now, v);
+            else if (tapped && v > s.Limit) Short();
+            else if (fast && v <= s.Limit) LetGo(s, now);
+        }
+        if (keys == KeyOf(1) || keys == KeyOf(-1)) _run = keys == KeyOf(1) ? 1 : -1;
+    }
+
+    /// <summary>His counter tap after a run at speed: the stop is timed from it.</summary>
+    void Tap(float now, float v)
+    {
+        _phase = Phase.Stop;
+        _dir = _run;
+        _stopAt = now;
+        _counterAt = now;
+        _cueSpeed = v;
+        _underAt = null;
+    }
+
+    /// <summary>A counter tap from a run under AtSpeed: not judged.</summary>
+    void Short()
+    {
+        _n.Short++;
+        _d.Trace($"short run ({_peak:0} u/s): not judged, {_n.Short} so far");
+        _peak = 0;
+    }
+
+    /// <summary>Under the limit with no counter tap: let_go, timed from the run key's release.</summary>
+    void LetGo(Session s, float now)
+    {
+        _dir = _run;
+        _stopAt = _releaseAt ?? now;
+        _underAt = now;
+        _cueSpeed = _peak;
+        Judge(s, now, "let_go", now - _stopAt);
+    }
+
+    /// <summary>After his tap: clean, slow, overshoot or late.</summary>
+    void Judging(Session s, float now, float v)
+    {
+        if (_underAt == null && v <= s.Limit) _underAt = now;
+        if (_underAt is { } u)
+        {
+            if (v > s.Limit) Judge(s, now, "overshoot", u - _stopAt);
+            else if (now - u >= SelfHoldS) Judge(s, now, u - _stopAt <= SelfStopS ? "clean" : "slow", u - _stopAt);
+        }
+        else if (now - _stopAt > LateS) Judge(s, now, "late", null);
+    }
+
+    /// <summary>The stop row's pace; a self row has no cue, so no reaction, gap, sounds or level best.</summary>
+    void SelfRow(Dictionary<string, object?> row, bool self)
+    {
+        row["pace"] = self ? "self" : "cue";
+        if (!self) return;
+        row["react_ms"] = row["gap_ms"] = row["sounds"] = row["level_best"] = null;
+        row["short"] = _n.Short;
+    }
+
+    /// <summary>Self-test at its own pace: runs TestRunS each way in turn, then a dead stop on a
+    /// counter tap, or every third run a let-go; its second run is a short one.</summary>
+    void SelfBot(CCSPlayerPawn pawn, Session s, float now)
+    {
+        if (_phase == Phase.Rest) { _testKeys = 0; return; }
+        if (_botAt < 0 || now - _botAt >= TestRunS + TestStillS)
+        {
+            if (_botAt >= 0) _botRun++;
+            (_botAt, _botDir, _pin) = (now, -_botDir, null);
+        }
+        var t = now - _botAt;
+        if (t < TestRunS)
+        {
+            var (_, rx, ry) = Offset(pawn, _cx, _cy);
+            var o = pawn.AbsOrigin!;
+            var speed = (_botRun == 1 ? TestShortTop : 1f) * s.Top * _botDir;
+            _testKeys = KeyOf(_botDir);
+            _pin ??= new Vector3(o.X, o.Y, o.Z);
+            pawn.Teleport(_pin, null, new Vector3(rx * speed, ry * speed, 0));
+            return;
+        }
+        _pin = null;
+        if (_botRun % 3 == 2) { _testKeys = 0; return; }  // lets go: it slows on its own
+        _testKeys = t < TestRunS + TestTapS ? KeyOf(-_botDir) : 0;
+        pawn.Teleport(null, null, Vector3.Zero);
+    }
+}

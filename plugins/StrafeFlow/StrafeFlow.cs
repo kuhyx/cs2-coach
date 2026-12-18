@@ -20,6 +20,8 @@
 // complete; its minutes are only a cap, and that clock (clock.json) starts at his first cue.
 // Harder once he's consistent (review 1797520644): levels normal, fast, chain (StrafeFlow.Level.cs).
 // Sound cues as well as text, the last stop's ms in color, a trend at the end (StrafeFlow.Cues.cs).
+// Two paces: "cue" (the above, reaction work) and "self", no cues: his own A-D, each stop judged
+// from his counter tap, the streak alone in big text (review 1797522918, StrafeFlow.Self.cs).
 using System.Text.Json.Serialization;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
@@ -38,6 +40,8 @@ public sealed class Session : DrillSession
     [JsonPropertyName("level")] public int Level { get; set; }             // the level he starts on (his last)
     [JsonPropertyName("bests")] public int[] Bests { get; set; } = new int[3];  // his all-time best streak per level
     [JsonPropertyName("up")] public int Up { get; set; } = 20;             // a level up: his last Up stops >= 80 % clean
+    [JsonPropertyName("pace")] public string Pace { get; set; } = "cue";   // "cue" or "self" (StrafeFlow.Self.cs)
+    [JsonPropertyName("self_after")] public int SelfAfter { get; set; }    // self-test: self pace after this many stops
 }
 
 public sealed class Saved
@@ -54,6 +58,7 @@ public sealed class Saved
     public int Missed { get; set; }  // cues he never reached speed on (no_move rows, StrafeFlow.Miss.cs)
     public int Again { get; set; }  // a missed cue's way (+1 D, -1 A) until its stop is judged, kept over a hot reload
     public int Off { get; set; }  // cues cut: he was off the gun (wrong_weapon rows, StrafeFlow.Weapon.cs)
+    public int Short { get; set; }  // self pace: runs under speed, not judged (StrafeFlow.Self.cs)
 }
 
 public sealed partial class StrafeFlow : BasePlugin
@@ -108,7 +113,11 @@ public sealed partial class StrafeFlow : BasePlugin
         _d.Load(hotReload);
     }
 
-    public override void Unload(bool hotReload) => Marks.Clear();  // the colored ms sign: Marks.cs
+    public override void Unload(bool hotReload)
+    {
+        Marks.Clear();  // the colored ms sign: Marks.cs
+        ScreenText.Clear();  // self pace's streak
+    }
 
     /// <summary>He spawned: begin now if the round is live (else DrillCore's Go waits for it).</summary>
     HookResult OnSpawn(EventPlayerSpawn e, GameEventInfo info)
@@ -154,7 +163,7 @@ public sealed partial class StrafeFlow : BasePlugin
             Dry(me);  // a frame after the equip: the given guns are set up by then
         });
         if (me.PlayerPawn.Value?.AbsOrigin is { } o && !_centered) (_cx, _cy, _centered) = (o.X, o.Y, true);
-        Say("A-D only, no shooting. Hold the key shown; on STOP, stop dead: tap the other key. Listen: a beep to run, a beep to STOP.", 3f, Server.CurrentTime);
+        Say(Self(s) ? SelfIntro : "A-D only, no shooting. Hold the key shown; on STOP, stop dead: tap the other key. Listen: a beep to run, a beep to STOP.", 3f, Server.CurrentTime);
         _d.Trace($"begin: me {me.PlayerName}, {_n.Stops} stops so far");
         _judgedAt = null;  // the first cue has no gap
         Rest(Server.CurrentTime + FirstCueS);
@@ -193,6 +202,7 @@ public sealed partial class StrafeFlow : BasePlugin
         if (!OnGun(me, s, now)) return;  // off the gun: back on it, the cue running then not judged
         var v = Game.Speed(me);
         if (_d.Test) TestMove(pawn, s, now);
+        if (Self(s)) { SelfTick(me, s, now, v); return; }  // his own pace, no cues
         Watch(me, now);  // his A/D: the counter press after STOP
         switch (_phase)
         {
@@ -225,17 +235,18 @@ public sealed partial class StrafeFlow : BasePlugin
     void Judge(Session s, float now, string result, float? stopS)
     {
         var clean = result == "clean";
+        var self = Self(s);  // before this stop counts: the self-test's switch comes after it
         _n.Again = 0;  // a missed cue, run and judged (StrafeFlow.Miss.cs)
         _n.Stops++;
         if (clean) _n.Clean++;
         _n.Streak = clean ? _n.Streak + 1 : 0;
         _n.Best = Math.Max(_n.Best, _n.Streak);
         var lv = _n.Level;
-        _n.Bests[lv] = Math.Max(_n.Bests[lv], _n.Streak);
+        if (!self) _n.Bests[lv] = Math.Max(_n.Bests[lv], _n.Streak);
         var ms = stopS is { } t ? (int?)Math.Round(t * 1000) : null;
         _n.Ms.Add(ms);
         Timed();
-        Sign(result, result == "let_go" ? null : _decelMs ?? ms);
+        if (!self) Sign(result, result == "let_go" ? null : _decelMs ?? ms);
         var me = _d.Me();
         _last = Said(result, ms);
         var row = new Dictionary<string, object?>
@@ -248,23 +259,26 @@ public sealed partial class StrafeFlow : BasePlugin
             ["sounds"] = _sounds, ["weapon"] = Held(me),
         };
         KeyRow(row);
+        SelfRow(row, self);
         _d.Row(row);
-        Track(s, clean);  // his last stops at this level: up a level?
+        if (!self) Track(s, clean);  // his last stops at this level: up a level?
         _judgedAt = now;
         if (s.Stops > 0 && _n.Stops >= s.Stops) { Finish("complete"); return; }
-        Rest(now + L.RestS);
+        if (Self(s)) Free(now);  // his own pace: the next run is his
+        else Rest(now + L.RestS);
     }
 
     void Finish(string why)
     {
         if (_phase == Phase.Done) return;
         _phase = Phase.Done;
+        ScreenText.Clear();  // the end screen in the center text
         _d.Row(new Dictionary<string, object?> { ["event"] = why, ["stops"] = _n.Stops, ["clean"] = _n.Clean, ["best"] = _n.Best, ["missed"] = _n.Missed, ["off_weapon"] = _n.Off, ["trend_ms"] = Trend() });
     }
 
     string HudBody()
     {
-        if (_d.Session is not { } s) return "";
+        if (_d.Session is not { } s || Self(s) && _phase != Phase.Done) return "";  // self: the streak alone, big
         var cue = _phase switch
         {
             Phase.Move => _dir > 0 ? "D  >>>" : "<<<  A",
