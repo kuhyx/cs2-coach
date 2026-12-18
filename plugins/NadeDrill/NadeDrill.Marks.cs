@@ -116,6 +116,7 @@ public sealed partial class NadeDrill
 
     void Thrown(CBaseCSGrenadeProjectile proj)
     {
+        Unpause(Server.CurrentTime);   // thrown with the scoreboard up: the pause is over
         _proj = proj;
         _thrownAt = _lastTick = Server.CurrentTime;
         _releaseT = DrillKit.Now();
@@ -133,6 +134,11 @@ public sealed partial class NadeDrill
     {
         if (_phase != Phase.Ready || _d.Me() is not { } me || me.PlayerPawn.Value is not { } pawn
             || s.Pos is not { Length: 3 } pos || s.Ang is not { Length: 2 } ang) return;
+        if (TestIdle)
+        {
+            _d.Trace("test: idle, no throw (paused)");
+            return;
+        }
         var k = _tally!.Visits % 4;
         var odd = k % 2 == 1;
         var test = _d.Session?.StuckS != null;

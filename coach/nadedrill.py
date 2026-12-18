@@ -25,7 +25,8 @@ csgo/nadedrill/results.jsonl:
      "land": [x, y, z] | null, "dist", "landed", "result": "landed|missed", "secs", "how": "stuck"|...,
      "stage": "learn|aim|call", "view": the marks shown on this throw, "why": a miss's reason,
      "level": blind|hints|fade|test (the plugin's Tally.Level at the throw), "passed": the spot passed,
-     "release_t": unix time of the release (null: stuck; coach.nadeframes)}
+     "release_t": unix time of the release (null: stuck; coach.nadeframes),
+     "paused_s": seconds paused since the last row (no input 3 s, the scoreboard; not in "secs")|null}
     {"t", "session", "map", "event": "complete|timeup", "throws", "spots"}
 
 score() gives landed_of_5 like coach.gamelog.landed: of the first throws (not shown),

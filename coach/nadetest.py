@@ -23,12 +23,14 @@ def _replayable(s: dict) -> tuple:
 
 
 TRIES = 20   # nadedrill.session()'s: a ceiling, the ladder moves a spot on
+THROW_S, BOARD_S, RESTART_S = 1.0, 0.5, 10.0   # the plugin's TestThrowS, TestBoardS, RestartS (NadeDrill.Stuck.cs)
 LEARN, NEVER, CLIMB = " (learn)", " (never landed)", " (climb)"   # the staged copies' labels end so
 
 
 def test_stage(tmp: Path, n: int) -> dict:
     """`n` demo spots of TEST_MAP (_replayable first) into tmp/nades/; a real session's tries, one
-    lap, stuck after 3 s. The plugin throws for the bot; every other spot it throws nothing first
+    lap, stuck after 3 s. The plugin throws for the bot (its first throw paused BOARD_S by the
+    scoreboard, its second idle past RESTART_S, no throw, so it starts again); every other spot it throws nothing first
     (stuck: the next try gets the marks), then 20 degrees off, then exact, so a landed, a missed
     and a stuck throw show, and the spot passes up the whole ladder; every fourth always 20
     degrees off: 3 misses in a row at one level move it on. The second is a copy of the first at
@@ -83,4 +85,9 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             ("a spot with 3 misses in a row at one level moved on, unpassed", bool(skipped)),
             ("every throw logged its release before its burst, a stuck one none (the review's crosshair frame)",
              bool(throws) and all(isinstance(r.get("release_t"), (int, float)) and 0 < r["t"] - r["release_t"] < 60 for r in throws)
-             and all(r.get("release_t") is None for r in rows if r.get("how") == "stuck"))]
+             and all(r.get("release_t") is None for r in rows if r.get("how") == "stuck")),
+            ("the scoreboard paused a throw a moment, it went on: paused_s on its row, not in its secs",
+             any(BOARD_S / 2 <= (r.get("paused_s") or 0) < RESTART_S and r.get("secs", THROW_S) <= THROW_S - BOARD_S / 2
+                 for r in throws)),
+            ("no input past RESTART_S paused a throw, back it started again: no row for it, paused_s on the next",
+             any((r.get("paused_s") or 0) >= RESTART_S and r.get("secs", RESTART_S) < 2 * THROW_S for r in throws))]

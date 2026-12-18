@@ -69,10 +69,12 @@ class SelfTest(unittest.TestCase):
                  row("C", "test", True, True)]
         skip = [row("D", "blind", False), *[row("D", "hints", False)] * 3]   # 3 misses in a row at hints
         good += climb + skip
+        good[0] |= {"paused_s": 0.5, "secs": 0.52}   # the scoreboard a moment: it went on, the clock without it
+        good[2] |= {"paused_s": 10.6, "secs": 1.01}   # idle past RESTART_S: the throw again
         self.assertTrue(all(ok for _, ok in nadetest.test_checks(good)))
         self.assertFalse(any(ok for _, ok in nadetest.test_checks([])))
         unhelped = [*good[:2], {**good[2], "view": "blind"}, *good[3:]]   # stuck, yet the next try no more help
-        self.assertEqual([ok for _, ok in nadetest.test_checks(unhelped)], [True] * 3 + [False] + [True] * 6)
+        self.assertEqual([ok for _, ok in nadetest.test_checks(unhelped)], [True] * 3 + [False] + [True] * 8)
         learn = {**good[3], "spot": 4, "label": "A" + nadetest.LEARN}
         self.assertTrue(all(ok for _, ok in nadetest.test_checks([*good, learn])))
         counted = {**learn, "shown": False, "view": "blind"}   # a learn spot's first throw counted
@@ -94,3 +96,7 @@ class SelfTest(unittest.TestCase):
         for bad in ({**good[0], "release_t": None}, {**good[0], "release_t": 101.0}):   # none, or after the burst
             self.assertFalse(nadetest.test_checks([bad, *good[1:]])[9][1])
         self.assertFalse(nadetest.test_checks([good[0], {**good[1], "release_t": 89.0}, *good[2:]])[9][1])   # stuck: none
+        self.assertFalse(nadetest.test_checks([{**good[0], "secs": 1.02}, *good[1:]])[10][1])   # the pause stayed in secs
+        self.assertFalse(nadetest.test_checks([{**good[0], "paused_s": None}, *good[1:]])[10][1])
+        self.assertFalse(nadetest.test_checks([*good[:2], {**good[2], "secs": 11.6}, *good[3:]])[11][1])   # not started again
+        self.assertFalse(nadetest.test_checks([*good[:2], {**good[2], "paused_s": 4.0}, *good[3:]])[11][1])

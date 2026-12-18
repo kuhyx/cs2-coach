@@ -13,6 +13,7 @@
 // a miss, or no throw in Session.Stuck (45 s from spawn, 30 s on the spot: a "stuck" row, a
 // missed throw), sends the spot to the marks (Tally.Level: blind -> hints -> fade -> test ->
 // passed; Tally.MissesToSkip misses in a row at one level move it on); stalled with the marks shown, it puts you back on the exact angles.
+// No input for 3 s or the scoreboard pauses the throw (its clocks; a long pause starts it again).
 // F8 (css_nade_show) shows the angles at once (that throw does not count). F6
 // (css_nade_again) re-places you, F7 (css_nade_next) skips.
 //
@@ -229,6 +230,7 @@ public sealed partial class NadeDrill : BasePlugin
             ["secs"] = Math.Round(_thrownAt - _repStart, 2), ["stage"] = s.Stage, ["view"] = _view,
             ["why"] = landed ? null : _why, ["level"] = level, ["passed"] = passed,
             ["release_t"] = _releaseT is { } r ? Math.Round(r, 3) : null,
+            ["paused_s"] = PausedS(),
         });
         _d.Trace($"throw end ({how}): {(landed ? "landed" : "missed")}, {dist:0} units off");
         if (land != null)
@@ -282,6 +284,7 @@ public sealed partial class NadeDrill : BasePlugin
         if (_tally == null || Current is not { } s) return "NadeDrill: no lineups on this map yet";
         if (_phase == Phase.Done) return $"Done · {_tally.Footer(0)}";
         if (_camFrom != null) return "";   // the smoke camera: nothing in its way
+        if (_awayFrom != null) return AwayHud(Server.CurrentTime) + " · " + _tally.Footer(_d.SecondsLeft());
         var line = _view == "call" ? $"{s.Callout ?? s.Label}" : _tally.Line(s);
         return line + "\n" + s.Hint(_view, _phase == Phase.Flying) + " · " + _tally.Footer(_d.SecondsLeft());
     }
