@@ -1,18 +1,24 @@
-"""Lineups drill on our own server: the nades kuhy threw in his matches, thrown from memory.
+"""Lineups drill on our own server: good lineups, and his own habits, thrown from memory.
 
-coach.analyze keeps each throw of his demos (coach.throws: where he stood and aimed,
-his velocity, where it burst). Here the throws of one map become spots: same side,
+First the book (drills/lineups.json): standard smokes of each map, kuhy 2026-12-18: "would it
+not be better to learn good ones? My nade throws are basically random". Each has where to
+stand, the exact angles, the throw (a standing left click or a jumpthrow) and where it bursts
+on our server (tools/peekserver/nadecal.py throws it there; one with no burst yet is left out).
+
+Then his own: coach.analyze keeps each throw of his demos (coach.throws: where he stood
+and aimed, his velocity, where it burst). The throws of one map are grouped: same side,
 same kind (an incgrenade counts as a molotov), bursts within gamelog.LAND_R of the
-group's first one. A spot's target is the mean burst; its throw is the one that burst
-nearest to it. The most repeated spots come first: those are his real lineups.
+group's first one. Only a group of HABIT throws or more is a spot (fewer: an improvised
+throw, not worth repeating). A spot's target is the mean burst; its throw is the one that
+burst nearest to it; the most repeated come first.
 
-A spot of data/lineups.json (learned in console practice, coach.gamelog) that no demo
-throw matches is added with no throw position ("pos": null): he walks there from spawn.
+A spot of data/lineups.json (learned in console practice, coach.gamelog) that no spot
+matches is added with no throw position ("pos": null): he walks there from spawn.
 
 The NadeDrill plugin stands him on the spot facing the target (the aim is his to find:
 from memory), gives him the nade and reads where it bursts. The first throw at a spot
-is the one that counts. F8 (css_nade_show) puts his view on the exact angles; that
-throw does not count. Plugin rows in csgo/nadedrill/results.jsonl:
+is the one that counts. F8 (css_nade_show) puts his view on the exact angles (how a book
+lineup is learned); that throw does not count. Plugin rows in csgo/nadedrill/results.jsonl:
 
     {"t", "session", "map", "spot", "label", "nade", "first", "shown",
      "land": [x, y, z] | null, "dist", "landed", "result": "landed|missed", "secs"}
@@ -40,6 +46,10 @@ CLIENT_CFG = "cs2coach_nades"
 ORDER = ["smokegrenade", "molotov", "flashbang", "hegrenade"]     # decoys are no lineups
 MOVING = 10.0   # u/s: a throw faster than this is a running one
 NAMES = {"smokegrenade": "smoke", "molotov": "molotov", "flashbang": "flash", "hegrenade": "HE"}
+BOOK = ROOT / "drills" / "lineups.json"
+HABIT = 3           # match throws at one spot: from this many on it is his lineup, fewer were improvised
+JUMP_VZ = 280.0     # u/s up at a jumpthrow's release (his demo jumpthrows: 227 to 278)
+HOW = {"jumpthrow": "jumpthrow", "throw": "stand still, left click"}
 
 
 def kind(nade: str) -> str:
@@ -85,18 +95,40 @@ def spot(mp: str, g: list[dict], book: list[dict]) -> dict:
             "learned": _known(book, k, land)}
 
 
-def spots(matches: list[dict], book: dict | None = None) -> dict[str, list[dict]]:
-    """map -> spots, the most repeated first; then the practice lineups no throw matches."""
+def load_book(f: Path | None = None) -> dict[str, list[dict]]:
+    """map -> the book's lineups (drills/lineups.json)."""
+    try:
+        b = json.loads((f or BOOK).read_text())
+    except (OSError, ValueError):
+        return {}
+    return {k: v for k, v in b.items() if not k.startswith("_")}
+
+
+def book_spot(mp: str, e: dict, land: list[float] | None = None) -> dict:
+    """A book lineup as a spot; `land`: the target instead of its burst (nadecal stages it so)."""
+    k = kind(e["nade"])
+    return {"map": mp, "nade": k, "weapon": weapon(k, e["side"]), "side": e["side"],
+            "label": f"{e['side']} {e['name']} ({HOW[e['how']]})", "count": 0, "pos": e["pos"], "ang": e["ang"],
+            "land": land or e["land"], "radius": gamelog.LAND_R[k],
+            "vel": [0.0, 0.0, JUMP_VZ if e["how"] == "jumpthrow" else 0.0], "air": None,
+            "source": "book", "id": e["id"], "how": e["how"], "learned": False}
+
+
+def spots(matches: list[dict], book: dict | None = None, good: dict | None = None) -> dict[str, list[dict]]:
+    """map -> spots: the book's (`good`) first, then his habits, the most repeated first; then the
+    practice lineups (`book`) no spot matches."""
     book = gamelog.load_lineups() if book is None else book
+    good = load_book() if good is None else good
     by_map: dict[str, list[dict]] = {}
     for m in matches:
         if m.get("map"):
             by_map.setdefault(m["map"], []).extend(m.get("throws") or [])
     out: dict[str, list[dict]] = {}
-    for mp in sorted(set(by_map) | set(book)):
+    for mp in sorted(set(by_map) | set(book) | set(good)):
         known = book.get(mp) or []
-        ss = sorted((spot(mp, g, known) for g in groups(by_map.get(mp, []))),
-                    key=lambda s: (-s["count"], ORDER.index(s["nade"])))
+        ss = [book_spot(mp, e) for e in good.get(mp, []) if e.get("land")]
+        ss += sorted((spot(mp, g, known) for g in groups(by_map.get(mp, [])) if len(g) >= HABIT),
+                     key=lambda s: (-s["count"], ORDER.index(s["nade"])))
         for b in known:
             k = kind(b.get("nade", ""))
             if k in ORDER and not any(s["nade"] == k and math.dist(s["land"], b["pos"]) <= s["radius"] for s in ss):
@@ -113,11 +145,12 @@ def spot_file(mp: str, folder: Path = OUT) -> Path:
     return folder / f"nades_{mp}.json"
 
 
-def write(matches: list[dict] | None = None, out: Path = OUT, book: dict | None = None) -> list[Path]:
-    """data/nades/nades_<map>.json for every map with throws or practice lineups."""
+def write(matches: list[dict] | None = None, out: Path = OUT, book: dict | None = None,
+          good: dict | None = None) -> list[Path]:
+    """data/nades/nades_<map>.json for every map with book lineups, habits or practice lineups."""
     out.mkdir(parents=True, exist_ok=True)
     written = []
-    for mp, ss in spots(setups.load_matches() if matches is None else matches, book).items():
+    for mp, ss in spots(setups.load_matches() if matches is None else matches, book, good).items():
         f = spot_file(mp, out)
         f.write_text(json.dumps(ss, separators=(",", ":")))
         written.append(f)
@@ -138,11 +171,14 @@ def maps(candidates: list[str], folder: Path = OUT) -> list[str]:
 
 def session(mp: str, folder: Path = OUT, laps: int = 1, per_side: int = 5, tries: int = 3,
             show: bool = False) -> dict:
-    """The drill part of the plugin's session.json: the `per_side` most repeated spots of each
-    side, topped up with practice lineups; `tries` throws a spot (the first counts);
+    """The drill part of the plugin's session.json: every book lineup of each side, then his
+    habits up to `per_side` a side, topped up with practice lineups; `tries` throws a spot (the first counts);
     `show`: start each spot on the exact angles (a walkthrough, nothing counts)."""
     ss = json.loads(spot_file(mp, folder).read_text())
-    pick = [s for side in ("T", "CT") for s in [x for x in ss if x["side"] == side][:per_side]]
+    pick = []
+    for side in ("T", "CT"):
+        good = [x for x in ss if x["side"] == side and x.get("source") == "book"]
+        pick += good + [x for x in ss if x["side"] == side and x.get("source") != "book"][:max(0, per_side - len(good))]
     pick += [s for s in ss if s["side"] is None][:max(0, 2 * per_side - len(pick))]
     return {"laps": laps, "tries": tries, "show_angles": show, "spots": pick}
 
@@ -169,8 +205,9 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
 
 def _replayable(s: dict) -> tuple:
     """Spots the plugin's throw reproduces first: a standing throw (a running one moves on
-    for the ~0.2 s between weapon_fire and the release, unrecorded), of one throw (the
-    target of more is their mean burst, not his throw's), then smokes."""
+    for the ~0.2 s between weapon_fire and the release, unrecorded), a book lineup (count 0:
+    its burst is this very throw's, nadecal) before his habits (their target is the mean
+    burst of several, not the throw's), the fewest throws first, then smokes."""
     return math.hypot(*(s.get("vel") or [0.0, 0.0])[:2]) > MOVING, s["count"], s["nade"] != "smokegrenade"
 
 

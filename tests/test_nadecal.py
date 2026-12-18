@@ -1,0 +1,105 @@
+"""tools/peekserver/nadecal.py: the book lineups' bursts from the test server's throws."""
+from __future__ import annotations
+
+import importlib.util
+import io
+import json
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+from coach import nadedrill, serverdrills
+
+REPO = Path(__file__).resolve().parents[1]
+_SPEC = importlib.util.spec_from_file_location("nadecal", REPO / "tools" / "peekserver" / "nadecal.py")
+CAL = importlib.util.module_from_spec(_SPEC)
+with mock.patch.object(sys, "path", [p for p in sys.path if Path(p or ".").resolve() != REPO]):
+    _SPEC.loader.exec_module(CAL)
+
+
+def lineup(name: str, how: str = "throw", approx=(1000, 0)) -> dict:
+    return {"id": name, "side": "T", "nade": "smokegrenade", "name": name, "how": how,
+            "pos": [0.0, 0.0, 64.0], "ang": [-20.0, 0.0], "approx": list(approx), "land": None}
+
+
+BOOK = {"_about": "x", "de_mirage": [lineup("Window"), lineup("Jungle", "jumpthrow"), lineup("Stairs")]}
+
+
+def row(label: str, first: bool, land) -> dict:
+    return {"label": label, "first": first, "land": land, "landed": True, "result": "landed"}
+
+
+ROWS = [row("T Window (stand still, left click)", True, [1.0, 0.0, 0.0]),
+        row("T Window (stand still, left click)", False, [1010.04, 0.0, 5.0]),
+        row("T Jungle (jumpthrow)", False, [3000.0, 0.0, 0.0]),
+        row("T Stairs (stand still, left click)", False, None), {"event": "complete"}]
+
+
+class NadecalTest(unittest.TestCase):
+    def test_staged_aims_at_the_radar_spot(self) -> None:
+        ss = CAL.staged("de_mirage", BOOK)
+        self.assertEqual([s["land"] for s in ss], [[1000, 0, 64.0]] * 3)
+        self.assertEqual(ss[1]["vel"], [0.0, 0.0, nadedrill.JUMP_VZ])
+        self.assertEqual(CAL.staged("de_nuke", BOOK), [])
+        with tempfile.TemporaryDirectory() as tmp:
+            opts = CAL.stage("de_mirage", BOOK)(Path(tmp), 2)
+            self.assertEqual(len(json.loads((opts["folder"] / "nades_de_mirage.json").read_text())), 3)
+            self.assertEqual((opts["tries"], opts["laps"], opts["per_side"]), (2, 1, 0))
+
+    def test_bursts_and_apply(self) -> None:
+        got = CAL.bursts(ROWS)
+        self.assertEqual(sorted(got), ["T Jungle (jumpthrow)", "T Window (stand still, left click)"])
+        book = json.loads(json.dumps(BOOK))
+        said: list[str] = []
+        self.assertEqual(CAL.apply("de_mirage", book, got, said.append), 2)
+        self.assertEqual([e["land"] for e in book["de_mirage"]], [[1010.0, 0.0, 5.0], [3000.0, 0.0, 0.0], None])
+        self.assertEqual(said, ["  T Window (stand still, left click): 10 from its radar spot",
+                                "  T Jungle (jumpthrow): 2000 from its radar spot  << FAR: check it by hand",
+                                "  no burst: T Stairs (stand still, left click)"])
+
+    def test_save_one_lineup_a_line(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "b.json"
+            CAL.save({**BOOK, "de_dust2": [lineup("Xbox")]}, f)
+            self.assertEqual(json.loads(f.read_text()), {**BOOK, "de_dust2": [lineup("Xbox")]})
+            self.assertEqual(len(f.read_text().splitlines()), 11)
+
+    def test_main_runs_the_selftest_on_the_map_and_saves(self) -> None:
+        seen = {}
+
+        def e2e_main(argv):
+            sd = serverdrills.DRILLS["nades"]
+            seen["argv"], seen["map"] = argv, sd.selftest.map
+            CAL.e2e.checks("nades", {"server": "sid"}, None)
+            CAL.e2e.checks("nades", {}, None)
+            return 1
+
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(CAL.e2e, "main", e2e_main), \
+                mock.patch.object(CAL.e2e, "checks", return_value=[]), \
+                mock.patch.object(serverdrills, "rows", return_value=ROWS), redirect_stdout(io.StringIO()) as out:
+            f = Path(tmp) / "b.json"
+            f.write_text(json.dumps(BOOK))
+            self.assertEqual(CAL.main(["de_mirage", "--minutes", "5"], f), 1)   # Stairs got none
+            self.assertEqual(json.loads(f.read_text())["de_mirage"][0]["land"], [1010.0, 0.0, 5.0])
+            self.assertEqual(seen, {"argv": ["--drill", "nades", "--minutes", "5.0"], "map": "de_mirage"})
+            self.assertEqual(serverdrills.DRILLS["nades"].selftest.map, nadedrill.TEST_MAP)   # put back
+            self.assertIn("2 of 3 lineups on de_mirage got their burst", out.getvalue())
+            self.assertEqual(CAL.main(["de_nuke"], f), 1)
+            with mock.patch.object(serverdrills, "rows", return_value=[]):
+                f.write_text(json.dumps(BOOK))
+                self.assertEqual(CAL.main(["de_mirage"], f), 1)
+                self.assertIsNone(json.loads(f.read_text())["de_mirage"][0]["land"])   # nothing to save
+            with mock.patch.object(serverdrills, "rows", return_value=[
+                    row(f"T {n} (stand still, left click)", False, [1.0, 0.0, 0.0]) for n in ("Window", "Stairs")]
+                    + [row("T Jungle (jumpthrow)", False, [1.0, 0.0, 0.0])]):
+                self.assertEqual(CAL.main(["de_mirage"], f), 0)
+            with mock.patch.object(nadedrill, "BOOK", f):
+                self.assertEqual(CAL.main(["de_mirage"]), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

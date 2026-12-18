@@ -16,39 +16,82 @@ def throw(nade="smokegrenade", land=(100.0, 0.0, 0.0), side="T", x=0.0, place="L
             "land": list(land) if land else None, "air_s": 2.0}
 
 
-THROWS = [throw(), throw(land=(140.0, 0.0, 0.0), x=5.0), throw(land=(400.0, 0.0, 0.0)), throw(land=None),
-          throw("decoy"), throw("incgrenade", side="CT"), throw("molotov", side="T"), throw("flashbang", side="CT")]
+THROWS = [throw(), throw(land=(140.0, 0.0, 0.0), x=5.0), throw(land=(120.0, 0.0, 0.0), x=9.0), throw(land=(400.0, 0.0, 0.0)),
+          throw(land=None), throw("decoy"), *[throw("incgrenade", side="CT")] * 3, *[throw("molotov", side="T")] * 3,
+          throw("flashbang", side="CT")]
 BOOK = {"de_dust2": [{"nade": "smokegrenade", "pos": [120.0, 0.0, 0.0]}, {"nade": "hegrenade", "pos": [9e3, 0, 0]},
                      {"nade": "decoy", "pos": [0, 0, 0]}],
         "de_nuke": [{"nade": "flashbang", "pos": [0, 0, 0]}]}
 
 
+def lineup(side="T", how="jumpthrow", land=(5e3, 0.0, 0.0), name="Xbox smoke") -> dict:
+    return {"id": name.lower(), "side": side, "nade": "smokegrenade", "name": name, "how": how,
+            "pos": [1.0, 2.0, 3.0], "ang": [-10.0, 90.0], "approx": [4e3, 0], "land": list(land) if land else None}
+
+
+GOOD = {"de_dust2": [lineup(), lineup("CT", "throw", name="Mid smoke"), lineup(land=None, name="Raw")],
+        "de_vertigo": [lineup(name="Ramp smoke")]}
+
+
 class NadeTest(unittest.TestCase):
     def test_spots(self) -> None:
-        out = nd.spots([{"map": "de_dust2", "throws": THROWS}, {"throws": THROWS}, {"map": "de_inferno"}], BOOK)
-        self.assertEqual(sorted(out), ["de_dust2", "de_nuke"])
+        out = nd.spots([{"map": "de_dust2", "throws": THROWS}, {"throws": THROWS}, {"map": "de_inferno"}], BOOK, GOOD)
+        self.assertEqual(sorted(out), ["de_dust2", "de_nuke", "de_vertigo"])
         ss = out["de_dust2"]
-        first = ss[0]
-        self.assertEqual((first["nade"], first["count"], first["land"], first["learned"]), ("smokegrenade", 2, [120.0, 0.0, 0.0], True))
-        self.assertEqual((first["pos"], first["ang"], first["label"]), ([0.0, 0.0, 0.0], [-10.0, 45.0], "T smoke from Long Doors"))
-        self.assertEqual([(s["nade"], s["side"], s["weapon"]) for s in ss[1:4]],
-                         [("smokegrenade", "T", "weapon_smokegrenade"), ("molotov", "CT", "weapon_incgrenade"),
-                          ("molotov", "T", "weapon_molotov")])
+        # the book first (one with no burst yet left out), aimed and thrown as the book says
+        self.assertEqual([(s["source"], s["side"], s["label"]) for s in ss[:2]],
+                         [("book", "T", "T Xbox smoke (jumpthrow)"), ("book", "CT", "CT Mid smoke (stand still, left click)")])
+        self.assertEqual((ss[0]["vel"], ss[1]["vel"], ss[0]["pos"], ss[0]["ang"], ss[0]["land"]),
+                         ([0.0, 0.0, nd.JUMP_VZ], [0.0, 0.0, 0.0], [1.0, 2.0, 3.0], [-10.0, 90.0], [5e3, 0.0, 0.0]))
+        # then his habits (3 throws or more; the 1-throw smoke at 400 and the flash were improvised)
+        first = ss[2]
+        self.assertEqual((first["nade"], first["count"], first["land"], first["learned"]), ("smokegrenade", 3, [120.0, 0.0, 0.0], True))
+        self.assertEqual((first["pos"], first["ang"], first["label"]), ([9.0, 0.0, 0.0], [-10.0, 45.0], "T smoke from Long Doors"))
+        self.assertEqual([(s["nade"], s["side"], s["weapon"]) for s in ss[3:5]],
+                         [("molotov", "CT", "weapon_incgrenade"), ("molotov", "T", "weapon_molotov")])
         self.assertEqual((ss[-1]["source"], ss[-1]["pos"], ss[-1]["nade"]), ("lineups", None, "hegrenade"))
         self.assertEqual(len(ss), 6)
-        with mock.patch.object(nd.gamelog, "LINEUPS", Path("/nonexistent/lineups.json")):
-            self.assertEqual(list(nd.spots([{"map": "de_dust2", "throws": THROWS[:1]}])), ["de_dust2"])
+        with mock.patch.object(nd.gamelog, "LINEUPS", Path("/nonexistent/lineups.json")), \
+                mock.patch.object(nd, "BOOK", Path("/nonexistent/book.json")):
+            self.assertEqual(list(nd.spots([{"map": "de_dust2", "throws": THROWS[:3]}])), ["de_dust2"])
+
+    def test_load_book(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "b.json"
+            f.write_text(json.dumps({"_about": "x", **GOOD}))
+            self.assertEqual(nd.load_book(f), GOOD)
+            f.write_text("{")
+            self.assertEqual(nd.load_book(f), {})
+        self.assertEqual(nd.load_book(Path("/nonexistent")), {})
+        self.assertEqual(nd.book_spot("de_dust2", lineup(land=None), [1.0, 2.0, 3.0])["land"], [1.0, 2.0, 3.0])
+
+    def test_the_real_book(self) -> None:
+        """drills/lineups.json: every lineup has what the drill and nadecal need."""
+        book = nd.load_book()
+        self.assertTrue({"de_mirage", "de_dust2"} <= set(book))
+        for mp, es in book.items():
+            self.assertEqual(len({e["name"] for e in es}), len(es), mp)
+            for e in es:
+                self.assertEqual(nd.book_spot(mp, e, [0.0, 0.0, 0.0])["nade"], "smokegrenade")
+                self.assertIn(e["side"], ("T", "CT"))
+                self.assertEqual((len(e["pos"]), len(e["ang"]), len(e["approx"])), (3, 2, 2))
+                self.assertTrue(e["land"] is None or len(e["land"]) == 3)
 
     def test_files_session_cfg(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(nd.setups, "load_matches", return_value=[]):
             out = Path(tmp)
-            self.assertEqual(nd.write([{"map": "de_dust2", "throws": THROWS}], out, BOOK)[0], out / "nades_de_dust2.json")
-            self.assertEqual(nd.write(None, out, {}), [])
+            self.assertEqual(nd.write([{"map": "de_dust2", "throws": THROWS}], out, BOOK, {})[0], out / "nades_de_dust2.json")
+            self.assertEqual(nd.write(None, out, {}, {}), [])
             self.assertEqual(nd.maps(["de_dust2", "de_mirage"], out), ["de_dust2"])
             s = nd.session("de_dust2", out, per_side=1)
             self.assertEqual([x["side"] for x in s["spots"]], ["T", "CT"])
             self.assertEqual((s["laps"], s["tries"], s["show_angles"]), (1, 3, False))
             self.assertEqual(len(nd.session("de_dust2", out, per_side=2)["spots"]), 4)  # topped up with practice
+            # every book lineup of a side, habits only up to per_side
+            nd.write([{"map": "de_dust2", "throws": THROWS}], out, BOOK, {"de_dust2": [lineup(), lineup(name="B")]})
+            s = nd.session("de_dust2", out, per_side=2)
+            self.assertEqual([(x["side"], x["source"]) for x in s["spots"]],
+                             [("T", "book"), ("T", "book"), ("CT", "demo"), (None, "lineups")])
         self.assertIn('bind "F8" "css_nade_show"', nd.client_cfg())
 
     def test_score(self) -> None:
@@ -76,12 +119,16 @@ class NadeTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, \
                 mock.patch.object(nd, "spot_file", side_effect=lambda mp, folder=Path(tmp) / "none": folder / f"n_{mp}.json"), \
                 mock.patch.object(nd.setups, "load_matches", return_value=[{"map": "de_dust2", "throws": [run, *THROWS]}]), \
-                mock.patch.object(nd.gamelog, "LINEUPS", Path(tmp) / "l.json"):
-            opts = nd.test_stage(Path(tmp), 3)
+                mock.patch.object(nd.gamelog, "LINEUPS", Path(tmp) / "l.json"), \
+                mock.patch.object(nd, "BOOK", Path(tmp) / "b.json"):
+            (Path(tmp) / "b.json").write_text(json.dumps(GOOD))
+            opts = nd.test_stage(Path(tmp), 4)
             ss = json.loads((opts["folder"] / "n_de_dust2.json").read_text())
-        # standing single throws first (smokes before others), then the mean of two; the running one last
-        self.assertEqual([(s["nade"], s["count"]) for s in ss], [("smokegrenade", 1), ("molotov", 1), ("molotov", 1)])
-        self.assertEqual((opts["tries"], opts["per_side"]), (2, 3))
+        # the book's first (its burst is this very throw's), then his habits, smokes first
+        self.assertEqual([(s["source"], s["nade"], s["count"]) for s in ss],
+                         [("book", "smokegrenade", 0), ("book", "smokegrenade", 0), ("demo", "smokegrenade", 3),
+                          ("demo", "molotov", 3)])
+        self.assertEqual((opts["tries"], opts["per_side"]), (2, 4))
         good = [{"result": "landed", "landed": True, "first": True, "land": [1, 2, 3]},
                 {"result": "missed", "landed": False, "first": True, "land": [1, 2, 3]}]
         self.assertTrue(all(ok for _, ok in nd.test_checks(good)))
