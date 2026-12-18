@@ -28,7 +28,8 @@ csgo/tradedrill/results.jsonl:
     {"t", "session", "map", "event": "late_kill", "spot", "late_s"}  (he killed him within 2 s of a miss)
     {"t", "session", "map", "event": "complete|timeup", "cleared", "spots"}
 
-score() gives traded_pct (the drill metric, full-speed reps only), the median seconds to a full-speed
+score() gives traded_pct (the drill metric, full-speed reps only; held under the gate while a spot with 4+ of
+them is under 34 %, coach.tradefloor), the median seconds to a full-speed
 trade and to seeing the killer (saw_s), the slow stage's trades apart, the late kills, the knifed reps and
 counter_pct and moving_pct of his first shots (coach.tradestop).
 
@@ -41,7 +42,7 @@ import math
 from collections import Counter
 from pathlib import Path
 
-from coach import setups, tradeband, tradehint, tradeknife, tradeready, tradestage, tradestop
+from coach import setups, tradeband, tradefloor, tradehint, tradeknife, tradeready, tradestage, tradestop
 from coach.paths import ROOT
 from coach.peekreplay import FALLBACK_GUN, classname, keys_cfg, limit, pretty
 from coach.trades import TRADE_S
@@ -119,8 +120,9 @@ def session(mp: str, wins_needed: int = WINS_NEEDED, folder: Path = OUT, start_s
 
 
 def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0) -> dict:
-    """Traded % of the full-speed reps (inside the drill windows, if given), the median seconds to such a
-    trade; the slow stage's trades and reps apart (coach.tradestage)."""
+    """Traded % of the full-speed reps (inside the drill windows, if given), held under the gate while a spot
+    is under its floor (coach.tradefloor), the median seconds to such a trade; the slow stage's trades and
+    reps apart (coach.tradestage)."""
     def inside(r: dict) -> bool:
         return wins is None or any(a - slack <= r.get("t", 0) <= b + slack for a, b in wins)
     reps = [r for r in rs if "result" in r and inside(r)]
@@ -131,17 +133,18 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     traded = [r for r in top if r.get("traded")]
     late = [r for r in rs if r.get("event") == "late_kill" and inside(r)]
     enough = len(top) >= MIN_REPS or bool(end)
+    pct = round(100 * len(traded) / len(top), 1) if top and enough else None
     return {
         "reps": len(reps), "traded": len(traded), "full_reps": len(top),
         "slow_reps": len(slow), "slow_traded": sum(bool(r.get("traded")) for r in slow),
-        "traded_pct": round(100 * len(traded) / len(top), 1) if top and enough else None,
+        "traded_pct": pct,
         "results": dict(Counter(r["result"] for r in reps)),
         "secs": median([r["secs"] for r in traded if isinstance(r.get("secs"), (int, float))]),
         "saw_s": median([r["saw_s"] for r in reps if isinstance(r.get("saw_s"), (int, float))]),
         "late_kills": len(late), "knifed": tradeknife.knifed(reps),
         "cleared": end.get("cleared"), "spots": end.get("spots"),
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
-    } | tradestop.stop_score(reps)
+    } | tradestop.stop_score(reps) | tradefloor.gate(pct, top)  # the per-spot floor
 
 
 # ---- the headless self-test (coach.serverdrills.SelfTest, tools/peekserver/e2e.py)

@@ -6,7 +6,7 @@
  "minutes": 10,
  "daily": false,
  "note": "2026-12-17: his matches show few trades (3 traded of 32 chances in 3 demos, 20 let go)",
- "gate": "Traded >= 60 % of reps",
+ "gate": "Traded >= 60 % of full-speed reps, and >= 34 % on every spot with 4+ of them",
  "metric": "traded_pct",
  "target": 60,
  "higher": true,

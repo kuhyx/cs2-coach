@@ -18,7 +18,7 @@ import statistics
 from collections import Counter
 from datetime import date, timedelta
 
-from coach import dmdrill, dmgun, dmwarmup, history, peekreplay
+from coach import dmdrill, dmgun, dmwarmup, history, peekreplay, tradedrill, tradefloor
 from coach.paths import MATCHES, REPORTS
 
 RECENT_DAYS = 7
@@ -147,6 +147,8 @@ def drill(d: dict, h: list[dict], values: list[float]) -> tuple[list[str], list[
         if broke:
             what, n = broke.most_common(1)[0]
             plan.append(f"{d['name']}: the rule you break most is {what} ({n} of {len(rs)} sessions). Slow down for it")
+    if d.get("id") == "trade":  # its spots under the gate's per-spot floor, session by session (coach.tradefloor)
+        facts += [f"{_day(x)}: {ln}" for x in h[-5:] if (ln := tradefloor.line(tradedrill.score(x.get("rows") or [])))]
     r = reps([row for x in h[-5:] for row in x.get("rows") or []])
     if r["n"]:
         line = f"last {r['n']} reps: " + ", ".join(f"{n} {k}" for k, n in sorted(r["results"].items(), key=lambda x: -x[1]))
