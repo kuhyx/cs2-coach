@@ -72,7 +72,7 @@
   {
    "id": "flow",
    "name": "Counter-strafe flow",
-   "how": "On our server, no shooting, no bots: hold A or D as the screen says, and on STOP stop dead by tapping the other key. Clean = under the rifle's accurate speed within 0.15 s and staying there. Keep the clean streak going. A session is 40 stops (the clock starts at your first cue); it ends after the 40th",
+   "how": "On our server, no shooting, no bots: hold A or D as the screen says, and on STOP stop dead by tapping the other key. Clean = under the rifle's accurate speed within 0.15 s and staying there. Keep the clean streak going. A session is 40 stops (the clock starts at your first cue); it ends after the 40th. 16 of your last 20 clean takes you up a level: fast (0.12 s, shorter runs), then chain (no rest, straight back the other way)",
    "where": "Local CS2 server with the StrafeFlow plugin; without it, any offline map, A-D and cl_showpos 1",
    "minutes": 5,
    "daily": true,

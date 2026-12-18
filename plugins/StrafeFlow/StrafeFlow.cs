@@ -16,6 +16,7 @@
 // No shooting: an empty rifle, no knife, a row per attack press (StrafeFlow.NoShot.cs).
 // By stops, not minutes (review 1797520644): the session is its Stops judged stops (coach: 40), then
 // complete; its minutes are only a cap, and that clock (clock.json) starts at his first cue.
+// Harder once he's consistent (review 1797520644): levels normal, fast, chain (StrafeFlow.Level.cs).
 using System.Text.Json.Serialization;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
@@ -31,6 +32,9 @@ public sealed class Session : DrillSession
     [JsonPropertyName("limit")] public float Limit { get; set; } = 73.1f;  // accurate under this (u/s)
     [JsonPropertyName("top")] public float Top { get; set; } = 215f;       // the gun's run speed
     [JsonPropertyName("stops")] public int Stops { get; set; }             // complete after this many (0: on time)
+    [JsonPropertyName("level")] public int Level { get; set; }             // the level he starts on (his last)
+    [JsonPropertyName("bests")] public int[] Bests { get; set; } = new int[3];  // his all-time best streak per level
+    [JsonPropertyName("up")] public int Up { get; set; } = 20;             // a level up: his last Up stops >= 80 % clean
 }
 
 public sealed class Saved
@@ -40,6 +44,9 @@ public sealed class Saved
     public int Streak { get; set; }
     public int Best { get; set; }
     public int Shots { get; set; }  // attack presses (no shooting: each is a "shot" row)
+    public int Level { get; set; }
+    public int[] Bests { get; set; } = new int[3];  // best streak per level, all-time
+    public List<bool> Window { get; set; } = new();  // his last stops at this level: clean?
 }
 
 public sealed partial class StrafeFlow : BasePlugin
@@ -49,10 +56,9 @@ public sealed partial class StrafeFlow : BasePlugin
     public override string ModuleAuthor => "cs2-coach";
     public override string ModuleDescription => "Counter-strafe flow: A-D and stop dead on the cue, no shooting";
 
-    const float StopS = 0.15f;   // under the limit this soon after STOP: a counter-strafe
+    // under the limit the level's StopS after STOP: a counter-strafe (normal 0.15 s, Level.cs)
     const float HoldS = 0.25f;   // and still under it this long after
     const float LateS = 1.0f;    // not under it by then: late
-    const float MoveMinS = 0.5f, MoveMaxS = 1.2f, RestS = 0.7f;
     const float AtSpeed = 0.8f;  // at STOP he must be this near the gun's run speed, else no_move
     const float FirstCueS = 1f;  // the first cue this long after Begin (it was 2 s)
 
@@ -79,7 +85,7 @@ public sealed partial class StrafeFlow : BasePlugin
             NoSession = "StrafeFlow: no flow session for this map (start the drill from the coach)",
             OnSession = _ =>
             {
-                _n = _d.Kept<Saved>() ?? new Saved();
+                _n = Standing(_d.Kept<Saved>());
                 _phase = Phase.Idle;
                 _centered = false;
                 // Loaded with a session: the coach knows the drill runs (coach.pluginready; none: it warns him)
@@ -140,6 +146,7 @@ public sealed partial class StrafeFlow : BasePlugin
         if (me.PlayerPawn.Value?.AbsOrigin is { } o && !_centered) (_cx, _cy, _centered) = (o.X, o.Y, true);
         _d.Flash("A-D only, no shooting. Hold the key shown; on STOP, stop dead: tap the other key.", 3f);
         _d.Trace($"begin: me {me.PlayerName}, {_n.Stops} stops so far");
+        _judgedAt = null;  // the first cue has no gap
         Rest(Server.CurrentTime + FirstCueS);
     }
 
@@ -178,15 +185,11 @@ public sealed partial class StrafeFlow : BasePlugin
         switch (_phase)
         {
             case Phase.Rest when now >= _nextAt:
-                var off = Offset(pawn, _cx, _cy).Off;
-                _dir = MathF.Abs(off) < 40f ? (_rng.Next(2) == 0 ? -1 : 1) : off > 0 ? -1 : 1;
-                _phase = Phase.Move;
-                _d.Started ??= DrillKit.Now();  // his first cue: the clock starts now, not at the launch
-                _peak = 0;
-                _stopAt = now + MoveMinS + (float)_rng.NextDouble() * (MoveMaxS - MoveMinS);
+                Cue(pawn, now);
                 break;
             case Phase.Move:
                 _peak = MathF.Max(_peak, v);
+                Running(s, now, v);
                 if (now < _stopAt) break;
                 _phase = Phase.Stop;
                 _cueSpeed = v;
@@ -197,7 +200,7 @@ public sealed partial class StrafeFlow : BasePlugin
                 if (_underAt is { } u)
                 {
                     if (v > s.Limit) Judge(s, now, "overshoot", u - _stopAt);
-                    else if (now - u >= HoldS) Judge(s, now, _cueSpeed < AtSpeed * s.Top ? "no_move" : u - _stopAt <= StopS ? "clean" : "slow", u - _stopAt);
+                    else if (now - u >= HoldS) Judge(s, now, _cueSpeed < AtSpeed * s.Top ? "no_move" : u - _stopAt <= L.StopS ? "clean" : "slow", u - _stopAt);
                 }
                 else if (now - _stopAt > LateS) Judge(s, now, "late", null);
                 break;
@@ -211,6 +214,8 @@ public sealed partial class StrafeFlow : BasePlugin
         if (clean) _n.Clean++;
         _n.Streak = clean ? _n.Streak + 1 : 0;
         _n.Best = Math.Max(_n.Best, _n.Streak);
+        var lv = _n.Level;
+        _n.Bests[lv] = Math.Max(_n.Bests[lv], _n.Streak);
         var ms = stopS is { } t ? (int?)Math.Round(t * 1000) : null;
         var me = _d.Me();
         _last = result switch
@@ -227,9 +232,12 @@ public sealed partial class StrafeFlow : BasePlugin
             ["stop_ms"] = ms, ["cue_speed"] = Math.Round(_cueSpeed), ["peak"] = Math.Round(_peak),
             ["limit"] = s.Limit, ["streak"] = _n.Streak, ["best"] = _n.Best,
             ["shots"] = _n.Shots, ["dry"] = me != null && Ammo(me) == 0,
+            ["level"] = lv, ["name"] = L.Name, ["level_best"] = _n.Bests[lv], ["gap_ms"] = _gapMs,
         });
+        Track(s, clean);  // his last stops at this level: up a level?
+        _judgedAt = now;
         if (s.Stops > 0 && _n.Stops >= s.Stops) { Finish("complete"); return; }
-        Rest(now + RestS);
+        Rest(now + L.RestS);
     }
 
     void Finish(string why)
@@ -261,6 +269,6 @@ public sealed partial class StrafeFlow : BasePlugin
         };
         var pct = _n.Stops > 0 ? $" ({100 * _n.Clean / _n.Stops} %)" : "";
         var left = s.Stops > 0 ? $"{Math.Max(0, s.Stops - _n.Stops)} stops · " : "";
-        return $"{cue}\nFlow {_n.Streak} · best {_n.Best} · clean {_n.Clean}/{_n.Stops}{pct}\n{left}{DrillKit.Clock(_d.SecondsLeft())} left";
+        return $"{cue}\nFlow {_n.Streak} · {L.Title} best {_n.Bests[_n.Level]} · clean {_n.Clean}/{_n.Stops}{pct}\n{left}{DrillKit.Clock(_d.SecondsLeft())} left";
     }
 }

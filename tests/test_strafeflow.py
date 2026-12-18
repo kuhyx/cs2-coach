@@ -18,11 +18,13 @@ def stop(result: str, streak: int, ms: int | None = 90, t: float = 100.0, shots:
 class SessionTest(unittest.TestCase):
     def test_any_map_and_the_rifles_speeds(self) -> None:
         self.assertEqual(F.maps(["de_mirage", "de_dust2"]), ["de_mirage", "de_dust2"])
-        s = F.session("de_dust2")
+        with unittest.mock.patch.object(F, "past_rows", return_value=[]):
+            s = F.session("de_dust2")
+            self.assertEqual(F.session("de_dust2", stops=12)["stops"], 12)
         self.assertEqual((s["weapon"], s["top"], s["stops"]), ("weapon_ak47", 215, F.SESSION_STOPS))
+        self.assertEqual((s["level"], s["bests"], s["up"]), (0, [0, 0, 0], 20))
         self.assertEqual(F.SESSION_STOPS, 40)
         self.assertLess(s["limit"], s["top"] / 2)
-        self.assertEqual(F.session("de_dust2", stops=12)["stops"], 12)
 
 
 class ScoreTest(unittest.TestCase):
@@ -76,14 +78,32 @@ class GateTest(unittest.TestCase):
         self.assertEqual((ev["verified"], ev["ok_reps"], ev["why"]), (False, False, "2 of 40 stops judged"))
 
 
+def played() -> list[dict]:
+    """The self-test's 12 stops as the plugin plays them: fast after stop 2, chain after stop 5."""
+    out, streak, best = [], 0, {0: 0, 1: 0, 2: 0}
+    for i in range(12):
+        lv = 0 if i < 2 else 1 if i < 5 else 2
+        if i in (2, 5):
+            streak = 0
+        res = "slow" if i % 3 == 2 else "clean"
+        streak = streak + 1 if res == "clean" else 0
+        best[lv] = max(best[lv], streak)
+        out.append({**stop(res, streak, 240 if res == "slow" else 30, shots=int(i >= 2)), "level": lv,
+                    "level_best": best[lv], "gap_ms": None if i == 0 else 16 if lv == 2 else 716})
+    return out
+
+
 class SelfTestTest(unittest.TestCase):
     def test_stage_and_checks(self) -> None:
-        self.assertEqual(F.test_stage(Path("/nonexistent"), 2), {"stops": F.TEST_STOPS})
-        good = [stop("clean", 1), stop("clean", 2), stop("slow", 0, 240, shots=1)]
-        self.assertTrue(all(ok for _, ok in F.test_checks(good)))
-        armed = [stop("clean", 1), stop("clean", 2), {**stop("slow", 0, 240), "dry": False}]
+        self.assertEqual(F.test_stage(Path("/nonexistent"), 2),
+                         {"stops": F.TEST_STOPS, "level": 0, "bests": [0, 0, 0], "up": 2})
+        good = played()
+        self.assertTrue(all(ok for _, ok in F.test_checks(good)), F.test_checks(good))
+        armed = [*good[:-1], {**good[-1], "dry": False, "shots": 0}]
         self.assertEqual([name for name, ok in F.test_checks(armed) if not ok],
-                         ["nothing to shoot at any stop: rifle empty, no knife", "an attack press was counted as a shot"])
+                         ["nothing to shoot at any stop: rifle empty, no knife"])
+        unarmed = [{**r, "shots": 0} for r in good]
+        self.assertEqual([name for name, ok in F.test_checks(unarmed) if not ok], ["an attack press was counted as a shot"])
         bad = [{**stop("stuck", 0, None), "dry": False}]
         self.assertFalse(any(ok for _, ok in F.test_checks(bad)))
         self.assertFalse(any(ok for _, ok in F.test_checks([])))
