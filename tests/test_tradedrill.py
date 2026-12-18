@@ -101,7 +101,11 @@ class SelfTestTest(unittest.TestCase):
         late = {"event": "late_kill", "spot": 2, "late_s": 0.5}
         reps = [rep("traded") | {"spot": 1, "run": 1, "hint": False}, rep("lost") | {"spot": 2, "run": 1, "hint": False},
                 rep("missed_noshot") | {"spot": 2, "run": 2, "hint": False, "saw_s": 1.5},
-                rep("traded") | {"spot": 2, "run": 3, "hint": True}, late]
+                rep("traded") | {"spot": 2, "run": 3, "hint": True}, late,
+                rep("traded") | {"spot": 1, "run": 1, "hint": False, "stage": 1},
+                rep("traded") | {"spot": 2, "run": 1, "hint": False, "stage": 1}]
+        for r in reps[:4]:
+            r["stage"] = 0
         ok = dict(T.test_checks(reps))
         self.assertTrue(all(ok.values()))
         self.assertFalse(dict(T.test_checks([rep("traded") | {"saw_s": None}]))[

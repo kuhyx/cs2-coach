@@ -6,7 +6,8 @@ as data/trades/trades_<map>.json: where he, the mate and the killer stood, his g
 killer's; only the chances where he or the killer saw the other in the match (coach.trades
 "seen_s"), the rest were no trade he could make. The ones he let go (missed) or died in come first. The plugin puts the killer where
 he stood on a random cue and drops the mate as his kill (the killfeed shows the killer's gun, a
-headshot if the match's kill was one); he trades him at 1 HP. Rows in
+headshot if the match's kill was one); he trades him at 1 HP. Each spot starts slow, the killer
+holding 1 s; a trade brings full speed (coach.tradestage). Rows in
 csgo/tradedrill/results.jsonl:
 
     {"t", "session", "map", "spot", "label", "traded", "result": "traded|lost|missed_unseen (never saw
@@ -16,12 +17,12 @@ csgo/tradedrill/results.jsonl:
      "mate_feed" (the mate's death in the killfeed: the killer's gun, "ak47", or "suicide"), "match",
      "weapon", "killer_weapon", "run" (its spot's try in a row: a miss brings the spot again at once, up to
      3, plugins/TradeDrill/Model.cs Progress.Next), "hint" (the killer's mark showed, coach.tradehint),
-     "killer_place" (his place name, "" until the spot's first cue)}
+     "killer_place" (his place name, "" until the spot's first cue), "stage" (0 slow, 1 full speed)}
     {"t", "session", "map", "event": "late_kill", "spot", "late_s"}  (he killed him within 2 s of a miss)
     {"t", "session", "map", "event": "complete|timeup", "cleared", "spots"}
 
-score() gives traded_pct (the drill metric), the median seconds to a trade and to seeing the
-killer (saw_s), and the late kills.
+score() gives traded_pct (the drill metric, full-speed reps only), the median seconds to a full-speed
+trade and to seeing the killer (saw_s), the slow stage's trades apart, and the late kills.
 
     python -m coach.tradedrill          # write data/trades/trades_<map>.json
 """
@@ -32,7 +33,7 @@ import math
 from collections import Counter
 from pathlib import Path
 
-from coach import setups, tradehint
+from coach import setups, tradehint, tradestage
 from coach.paths import ROOT
 from coach.peekreplay import FALLBACK_GUN, classname, keys_cfg, pretty
 from coach.trades import TRADE_S
@@ -105,18 +106,22 @@ def session(mp: str, wins_needed: int = WINS_NEEDED, folder: Path = OUT) -> dict
 
 
 def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0) -> dict:
-    """Traded % of the reps (inside the drill windows, if given) and the median seconds to a trade."""
+    """Traded % of the full-speed reps (inside the drill windows, if given), the median seconds to such a
+    trade; the slow stage's trades and reps apart (coach.tradestage)."""
     def inside(r: dict) -> bool:
         return wins is None or any(a - slack <= r.get("t", 0) <= b + slack for a, b in wins)
     reps = [r for r in rs if "result" in r and inside(r)]
     ends = [r for r in rs if r.get("event") in ("complete", "timeup")]
     end = ends[-1] if ends else {}
-    traded = [r for r in reps if r.get("traded")]
+    top = tradestage.full(reps)
+    slow = [r for r in reps if tradestage.stage(r) < tradestage.TOP]
+    traded = [r for r in top if r.get("traded")]
     late = [r for r in rs if r.get("event") == "late_kill" and inside(r)]
-    enough = len(reps) >= MIN_REPS or bool(end)
+    enough = len(top) >= MIN_REPS or bool(end)
     return {
-        "reps": len(reps), "traded": len(traded),
-        "traded_pct": round(100 * len(traded) / len(reps), 1) if reps and enough else None,
+        "reps": len(reps), "traded": len(traded), "full_reps": len(top),
+        "slow_reps": len(slow), "slow_traded": sum(bool(r.get("traded")) for r in slow),
+        "traded_pct": round(100 * len(traded) / len(top), 1) if top and enough else None,
         "results": dict(Counter(r["result"] for r in reps)),
         "secs": median([r["secs"] for r in traded if isinstance(r.get("secs"), (int, float))]),
         "saw_s": median([r["saw_s"] for r in reps if isinstance(r.get("saw_s"), (int, float))]),
@@ -146,7 +151,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     return {"folder": tmp / "trades", "wins_needed": 1}
 
 
-TEST_FIELDS = ("spot", "label", "result", "run", "hint", "saw_s", "secs", "cue_s", "my_hits", "killer_placed", "event", "late_s")
+TEST_FIELDS = ("spot", "label", "result", "run", "stage", "hint", "saw_s", "secs", "cue_s", "my_hits", "killer_placed", "event", "late_s")
 BLOCK = 3                      # tries of a spot in a row (Model.cs Progress.Block)
 REPEATED = "a missed spot came again at once, its run one more, up to 3 tries"
 LATE = "a kill just after a miss was logged late_kill, 0 < late_s <= 2"
@@ -181,6 +186,7 @@ def test_checks(rows: list[dict]) -> list[tuple[str, bool]]:
              bool(rs) and all(r.get("mate_feed") == str(r.get("killer_weapon")).removeprefix("weapon_") for r in rs)),
             ("the cue came 1-2.5 s into the rep", bool(rs) and all(0.9 <= r.get("cue_s", 0) <= 2.6 for r in rs)),
             (REPEATED, blocks(rs)), (tradehint.CHECK, tradehint.hint_ok(rs)),
+            (tradestage.CHECK, tradestage.ladder_ok(rs)),
             (LATE, any(r.get("event") == "late_kill" and 0 < r.get("late_s", 0) <= 2 for r in rows))]
 
 

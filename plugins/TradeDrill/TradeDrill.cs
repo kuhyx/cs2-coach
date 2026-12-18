@@ -8,7 +8,8 @@
 // mate drops as his kill ("TRADE!", the killfeed shows the killer's gun), and after his reaction
 // time the killer fights for real. The rep ends when you kill him (traded), he kills you (lost) or
 // TradeS pass (missed_unseen|missed_noshot|missed_late, TradeDrill.Late.cs). A spot he keeps missing shows where the
-// killer will be (TradeDrill.Hint.cs). A miss serves its spot again at once, up to
+// killer will be (TradeDrill.Hint.cs). Each spot starts slow, the killer holding 1 s after the cue; a trade brings
+// full speed (his react_s), 3 non-trades in a row there slow again; only full-speed trades clear (Model.cs Progress). A miss serves its spot again at once, up to
 // 3 tries in a row ("again 2/3", Model.cs Progress.Next); a trade or the 3rd try moves on to the next spot. A spot is
 // cleared after N trades; all cleared (or time up) ends the session.
 //
@@ -190,7 +191,7 @@ public sealed partial class TradeDrill : BasePlugin
         _d.Flash("TRADE!", 1.5f);
         _d.Trace($"cue: killer placed {_placed}");
         var staged = TestMiss();  // TradeDrill.Test.cs: the bots stay stopped, a sure miss
-        AddTimer(s.ReactS, () => { if (_phase == Phase.Live && !staged) Server.ExecuteCommand("bot_stop 0"); }, TimerFlags.STOP_ON_MAPCHANGE);
+        AddTimer(_progress!.ReactS(s.ReactS), () => { if (_phase == Phase.Live && !staged) Server.ExecuteCommand("bot_stop 0"); }, TimerFlags.STOP_ON_MAPCHANGE);
     }
 
     HookResult OnHurt(EventPlayerHurt e, GameEventInfo info)
@@ -220,10 +221,11 @@ public sealed partial class TradeDrill : BasePlugin
         var traded = result == "traded";
         _d.Trace($"rep end: {result}");
         HideHint();
+        var stage = _progress.StageNow;
         _progress.Record(traded, result, _sawS);
         _d.Row(LateFields(result).Concat(new Dictionary<string, object?>
         {
-            ["spot"] = _progress.Current + 1, ["label"] = s.Label, ["result"] = result, ["traded"] = traded, ["run"] = _progress.Run,
+            ["spot"] = _progress.Current + 1, ["label"] = s.Label, ["result"] = result, ["traded"] = traded, ["run"] = _progress.Run, ["stage"] = stage,
             ["secs"] = _cueT is { } t ? Math.Round(Server.CurrentTime - t, 2) : null,
             ["cue_s"] = Math.Round(_cueAt - _repStart, 2), ["my_hits"] = _myHits, ["killer_placed"] = _placed,
             ["mate_feed"] = _mateFeed, ["hint"] = _hint, ["killer_place"] = _progress.Places[_progress.Current],
@@ -233,7 +235,7 @@ public sealed partial class TradeDrill : BasePlugin
         {
             "traded" => "TRADED", "lost" => "LOST", "missed_unseen" => "Too slow: never saw him",
             "missed_noshot" => "Too slow: saw him, no shot", _ => "Too slow: no trade",
-        } + HintText(), 2.5f);
+        } + HintText() + StageText(), 2.5f);
         Server.ExecuteCommand("bot_stop 1");
         TestLate();
         var cleared = _progress.Cleared(_progress.Current);
@@ -246,6 +248,14 @@ public sealed partial class TradeDrill : BasePlugin
         _phase = Phase.Pause;
         Later(PauseS);
     }
+
+    /// <summary>The flash's word on a stage change (Model.cs Progress.Moved).</summary>
+    string StageText() => _progress!.Moved switch
+    {
+        > 0 => "\nUp: full speed next, the killer fights at once",
+        < 0 => $"\n{Progress.Down} in a row: the killer waits {Progress.SlowReactS:0.#} s again",
+        _ => "",
+    };
 
     void Restart(bool skip)
     {
