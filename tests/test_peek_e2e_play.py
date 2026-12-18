@@ -47,7 +47,7 @@ class PlayTest(TempTest):
     def test_ticks_until_the_session_is_logged(self) -> None:
         said: list[str] = []
         r1 = {"spot": 0, "result": "won", "head_first": True, "secs": 2.5, "my_hits": 3}
-        r2 = {"event": "complete", "cleared": 1}
+        r2 = {"event": "timeup", "lap": 2}
         active = mock.Mock(exists=mock.Mock(side_effect=[True, True, False]))
         with mock.patch.object(P, "start", return_value={"server": "sid", "map": "de_dust2", "how": "e2e"}), \
                 mock.patch.object(P, "ACTIVE", active), mock.patch.object(P, "on_gsi") as gsi, \
@@ -63,7 +63,7 @@ class PlayTest(TempTest):
         self.assertEqual(tick.call_count, 2)
         self.assertEqual(sleep.call_args_list, [mock.call(E2E.RELOAD_TICK_S), mock.call(E2E.TICK_S)])
         self.assertEqual(said[1:], ['  {"spot": 0, "result": "won", "head_first": true, "secs": 2.5}',
-                                    '  {"event": "complete", "cleared": 1}'])  # each line once
+                                    '  {"lap": 2, "event": "timeup"}'])  # each line once
 
 
 class HotReloadTest(TempTest):

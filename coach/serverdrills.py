@@ -25,7 +25,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from coach import (nadedrill, peekreplay, spraydrill, strafedrill, strafeflow, timingsdrill, tradedrill, utildrill,
+from coach import (nadedrill, peekreplay, peektest, spraydrill, strafedrill, strafeflow, timingsdrill, tradedrill, utildrill,
                    xhairreplay)
 
 
@@ -37,6 +37,8 @@ class SelfTest:
     checks: Callable[[list[dict]], list[tuple[str, bool]]]   # the drill's own checks on its rep lines
     show: tuple[str, ...] = ()                               # result line keys printed while it runs
     timescale: float = 1.0                                   # the game this many times faster (host_timescale)
+    minutes: float = 8                                       # the session's minutes (the coach's clock, e2e --minutes)
+    end: str = "complete"                                    # how the plugin ends the session: its end row's event
 
 
 @dataclass(frozen=True)
@@ -56,8 +58,9 @@ DRILLS: dict[str, ServerDrill] = {
     "peeks": ServerDrill(
         "peeks", "PeekReplay", peekreplay.replay_maps, peekreplay.session, peekreplay.score,
         client_cfg=peekreplay.CLIENT_CFG,
-        selftest=SelfTest(peekreplay.TEST_MAP, peekreplay.test_stage, peekreplay.test_checks,
-                          ("spot", "label", "result", "head_first", "counted", "engage", "secs", "event", "cleared"))),
+        selftest=SelfTest(peektest.TEST_MAP, peektest.stage, peektest.checks,
+                          ("spot", "label", "lap", "result", "head_first", "counted", "engage", "secs", "event"),
+                          minutes=peektest.MINUTES, end="timeup")),
     "xhair": ServerDrill(
         "xhair", "XhairReplay", xhairreplay.maps, xhairreplay.session, xhairreplay.score,
         client_cfg=xhairreplay.CLIENT_CFG, live_shots=True,

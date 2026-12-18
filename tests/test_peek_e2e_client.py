@@ -12,7 +12,7 @@ from contextlib import ExitStack, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from coach import cs2ctl, gui_data, launch, ledger, peekreplay, peekserver, serverdrills
+from coach import cs2ctl, gui_data, launch, ledger, peekreplay, peekserver, peektest, serverdrills
 from coach import practice as P
 
 REPO = Path(__file__).resolve().parents[1]
@@ -195,7 +195,7 @@ class MainTest(TempTest):
         self.run = mock.Mock(return_value=done(0))
         src = self.tmp / "src"
         src.mkdir()
-        (src / f"replay_{peekreplay.TEST_MAP}.json").write_text(json.dumps([{"me": {"weapon": "weapon_ak47"}, "killer": {}}]))
+        (src / f"replay_{peektest.TEST_MAP}.json").write_text(json.dumps([{"me": {"weapon": "weapon_ak47"}, "killer": {}}]))
         self.box = self.tmp / "box"
         self.box.mkdir()
         self.rel = mock.Mock()

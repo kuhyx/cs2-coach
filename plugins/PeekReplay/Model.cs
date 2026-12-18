@@ -30,55 +30,88 @@ public sealed class Spot
 public sealed class Session : DrillSession
 {
     [JsonPropertyName("wins_needed")] public int WinsNeeded { get; set; } = 2;
+    /// <summary>After the first lap: head-first wins in a row a spot needs (Progress.NewLap).</summary>
+    [JsonPropertyName("lap_wins")] public int LapWins { get; set; } = 3;
     [JsonPropertyName("spots")] public List<Spot> Spots { get; set; } = new();
 }
 
 /// <summary>Wins and tries per spot; which spot comes next; the HUD line. Only a win whose first hit was
 /// on the head counts toward clearing (review 1797519465: Connector vs CTSpawn was cleared with 2
 /// body-first wins, while the drill's gate is head-first %); a body-first win is kept apart (Body).
-/// A first hit that killed counts too (kuhy, 2026-12-18, with an AWP: "DEMANDING from me that I hit
-/// the HEAD with it to pass is stupid").</summary>
+/// Laps (idea 1797519465-4: all 9 spots cleared after 4 of his 10 minutes; spot 1 with 3 timeouts got
+/// the same 2 wins as Palace, won in one shot both times): lap 1 needs N head-first wins a spot. Once
+/// every spot of a lap is cleared, the next lap has only the spots that had a miss in it (a loss, a
+/// timeout or a body-first win; all of them if none had), and each needs LapWins head-first wins in a
+/// row: a miss starts its run again. The session ends only when the time is up.
+/// A first hit that killed counts as head first (kuhy, 2026-12-18, with an AWP: "DEMANDING from me that
+/// I hit the HEAD with it to pass is stupid").</summary>
 public sealed class Progress
 {
-    readonly int _need;
-    public readonly int[] Wins, Tries, Body;
+    readonly int _need, _lapNeed;
+    public readonly int[] Wins, Tries, Body, Streak;  // Streak: head-first wins in a row, this lap
+    public readonly bool[] In, Miss;                   // In this lap; a miss in this lap
     public int Current { get; private set; }
+    public int Lap { get; private set; } = 1;
 
-    public Progress(int spots, int winsNeeded)
+    public Progress(int spots, int winsNeeded, int lapWins = 3)
     {
         _need = Math.Max(1, winsNeeded);
+        _lapNeed = Math.Max(1, lapWins);
         Wins = new int[spots];
         Tries = new int[spots];
         Body = new int[spots];
+        Streak = new int[spots];
+        In = Enumerable.Repeat(true, spots).ToArray();
+        Miss = new bool[spots];
     }
 
     public int Count => Wins.Length;
+    public int Need => Lap == 1 ? _need : _lapNeed;
 
-    /// <summary>Kept across a hot reload (DrillCore Keep.cs).</summary>
-    public sealed record Saved(int[] Wins, int[] Tries, int Current, int[]? Body = null);
-    public Saved Save() => new(Wins.ToArray(), Tries.ToArray(), Current, Body.ToArray());
+    /// <summary>Kept across a hot reload (DrillCore Keep.cs); a build before laps keeps none of them.</summary>
+    public sealed record Saved(int[] Wins, int[] Tries, int Current, int[]? Body = null,
+        int Lap = 1, int[]? Streak = null, bool[]? In = null, bool[]? Miss = null);
+    public Saved Save() => new(Wins.ToArray(), Tries.ToArray(), Current, Body.ToArray(), Lap, Streak.ToArray(),
+        In.ToArray(), Miss.ToArray());
     public void Load(Saved k)
     {
         if (k.Wins.Length != Count || k.Tries.Length != Count) return;
         k.Wins.CopyTo(Wins, 0);
         k.Tries.CopyTo(Tries, 0);
         if (k.Body?.Length == Count) k.Body.CopyTo(Body, 0);  // a build before Body: none
+        if (k.Streak?.Length == Count && k.In?.Length == Count && k.Miss?.Length == Count)
+        {
+            Lap = Math.Max(1, k.Lap);
+            k.Streak.CopyTo(Streak, 0);
+            k.In.CopyTo(In, 0);
+            k.Miss.CopyTo(Miss, 0);
+        }
         Current = Math.Clamp(k.Current, 0, Math.Max(0, Count - 1));
     }
-    public bool Cleared(int i) => Wins[i] >= _need;
+    /// <summary>Cleared in this lap (a spot not in the lap is done).</summary>
+    public bool Cleared(int i) => !In[i] || (Lap == 1 ? Wins[i] : Streak[i]) >= Need;
     public int ClearedCount => Enumerable.Range(0, Count).Count(Cleared);
-    public bool Done => Count > 0 && ClearedCount == Count;
+    public int LapCount => In.Count(x => x);
+    public int LapCleared => Enumerable.Range(0, Count).Count(i => In[i] && Cleared(i));
 
-    /// <summary>A rep of the current spot; true if it counts as a win (won, first hit on the head or a kill).</summary>
+    /// <summary>A rep of the current spot; true if it counts as a win (won, first hit on the head or a kill).
+    /// Anything else is a miss: the spot goes into the next lap, and its run this lap starts again.</summary>
     public bool Record(bool won, bool clean)
     {
         Tries[Current]++;
-        if (won && clean) Wins[Current]++;
-        else if (won) Body[Current]++;
-        return won && clean;
+        if (won && clean)
+        {
+            Wins[Current]++;
+            Streak[Current]++;
+            return true;
+        }
+        if (won) Body[Current]++;
+        Streak[Current] = 0;
+        Miss[Current] = true;
+        return false;
     }
 
-    /// <summary>Round robin over the spots not cleared yet, after the current one. False when all are cleared.</summary>
+    /// <summary>Round robin over the spots of this lap not cleared yet, after the current one. False when all are cleared.</summary>
     public bool Next()
     {
         for (var k = 1; k <= Count; k++)
@@ -93,10 +126,32 @@ public sealed class Progress
         return false;
     }
 
-    public string Line(string label) =>
-        $"Spot {Current + 1}/{Count}: {label}  head-first or one-shot wins {Wins[Current]}/{Tries[Current]}" +
-        (Body[Current] > 0 ? $" (+{Body[Current]} body first, not counted)" : "");
+    /// <summary>Every spot of this lap cleared: the next lap, of the spots with a miss in it (none: all).
+    /// Returns the flash that tells it.</summary>
+    public string NewLap()
+    {
+        var next = Enumerable.Range(0, Count).Where(i => In[i] && Miss[i]).ToArray();
+        var clean = next.Length == 0;
+        if (clean) next = Enumerable.Range(0, Count).ToArray();
+        Lap++;
+        for (var i = 0; i < Count; i++)
+        {
+            In[i] = next.Contains(i);
+            Miss[i] = false;
+            Streak[i] = 0;
+        }
+        Current = next[0];
+        return $"Lap {Lap}: " + (clean ? "no miss in the last one, every spot again" : $"the {next.Length} spots you missed")
+            + $", {_lapNeed} head-first or one-shot wins in a row each";
+    }
 
-    public string Footer(double secondsLeft) =>
-        $"need {_need} head-first or one-shot wins a spot · cleared {ClearedCount}/{Count} · {DrillKit.Clock(secondsLeft)} left";
+    public string Line(string label) => Lap == 1
+        ? $"Spot {Current + 1}/{Count}: {label}  head-first or one-shot wins {Wins[Current]}/{Tries[Current]}" +
+          (Body[Current] > 0 ? $" (+{Body[Current]} body first, not counted)" : "")
+        : $"Lap {Lap}, spot {Current + 1}/{Count}: {label}  head-first or one-shot wins in a row {Streak[Current]}/{Need}";
+
+    public string Footer(double secondsLeft) => (Lap == 1
+        ? $"need {_need} head-first or one-shot wins a spot · cleared {ClearedCount}/{Count}"
+        : $"lap {Lap}: {_lapNeed} head-first or one-shot wins in a row a spot (a miss starts again) · cleared {LapCleared}/{LapCount}")
+        + $" · {DrillKit.Clock(secondsLeft)} left";
 }

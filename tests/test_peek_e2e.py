@@ -21,6 +21,7 @@ from coach import (
     history,
     ledger,
     peekreplay,
+    peektest,
     peekserver,
     recording,
     serverdrills,
@@ -53,27 +54,6 @@ class TempTest(unittest.TestCase):
 class HelpersTest(TempTest):
     def test_puts_the_repo_root_on_sys_path(self) -> None:
         self.assertEqual((E2E.REPO, _INSERTED), (REPO, str(REPO)))
-
-    def test_pick_rifles_first_then_the_most_hurt_killer(self) -> None:
-        ss = [spot("weapon_glock", 10, "pistol"), spot("weapon_ak47", None, "full"),
-              spot("weapon_m4a1", 40, "hurt"), spot("weapon_awp", 70, "awp")]
-        self.assertEqual([s["label"] for s in peekreplay.pick(ss, 3)], ["hurt", "awp", "full"])
-
-    def test_pick_keeps_duels_the_bots_can_see_apart_last(self) -> None:
-        def far(label: str, metres: float) -> dict:
-            return {**spot("weapon_ak47", 10, label), "me_frames": [[0, 0, 0, 0]], "frames": [[0, metres, 0, 0]]}
-        ss = [far("far", 1500), far("near", 600), spot("weapon_ak47", 50, "no path")]
-        self.assertEqual([s["label"] for s in peekreplay.pick(ss, 3)], ["near", "no path", "far"])
-
-    def test_stage_puts_the_winnable_spots_in_the_temp_dir(self) -> None:
-        src = self.tmp / "src"
-        src.mkdir()
-        (src / f"replay_{peekreplay.TEST_MAP}.json").write_text(json.dumps([spot("weapon_glock", 10), spot("weapon_ak47", 90)]))
-        with mock.patch.object(peekreplay, "replay_file", lambda mp, folder=src: folder / f"replay_{mp}.json"):
-            opts = peekreplay.test_stage(self.tmp, 1)
-        self.assertEqual(opts, {"folder": self.tmp / "peeks", "wins_needed": 1})
-        staged = json.loads((self.tmp / "peeks" / f"replay_{peekreplay.TEST_MAP}.json").read_text())
-        self.assertEqual([s["me"]["weapon"] for s in staged], ["weapon_ak47"])
 
     def test_gsi_post_is_the_player_on_the_map(self) -> None:
         s = P._sample(E2E.gsi_post("de_nuke"))
@@ -153,7 +133,7 @@ class MainTest(TempTest):
             self.addCleanup(p.stop)
         src = self.tmp / "src"
         src.mkdir()
-        (src / f"replay_{peekreplay.TEST_MAP}.json").write_text(json.dumps([spot("weapon_glock", 10), spot("weapon_ak47", 90)]))
+        (src / f"replay_{peektest.TEST_MAP}.json").write_text(json.dumps([spot("weapon_glock", 10), spot("weapon_ak47", 90)]))
         self.box = self.tmp / "box"
         self.box.mkdir()
         p = mock.patch.object(peekreplay, "replay_file", lambda mp, folder=src: folder / f"replay_{mp}.json")
@@ -211,6 +191,7 @@ class MainTest(TempTest):
 
         def play(drill: str, timeout: float) -> dict:
             demo.write_bytes(b"demo")  # GOTV during the run
+            self.assertEqual(timeout, peektest.MINUTES * 60 + 60)  # no --minutes: the drill's own
             # on the test server: its own tree, port and unit
             self.assertEqual((serverdrills.TREE, peekserver.PORT, peekserver.UNIT),
                              (testserver.TREE, testserver.PORT, testserver.UNIT))
@@ -224,7 +205,7 @@ class MainTest(TempTest):
         self.assertEqual(checks.call_args[0][0], "peeks")
         self.assertEqual(checks.call_args[0][3:], (True, True, [demo]))
         self.assertTrue(demo.exists())  # --keep: the test demo too
-        spots = json.loads((self.box / "peeks" / f"replay_{peekreplay.TEST_MAP}.json").read_text())
+        spots = json.loads((self.box / "peeks" / f"replay_{peektest.TEST_MAP}.json").read_text())
         self.assertEqual([s["me"]["weapon"] for s in spots], ["weapon_ak47"])  # --spots 1: the rifle
 
 

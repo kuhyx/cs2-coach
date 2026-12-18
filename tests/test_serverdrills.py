@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import ClassVar
 from unittest import mock
 
-from coach import launch, peekreplay, peekserver, serverdrills
+from coach import launch, peekreplay, peekserver, peektest, serverdrills
 
 
 class RegistryTest(unittest.TestCase):
@@ -19,7 +19,7 @@ class RegistryTest(unittest.TestCase):
         sd = serverdrills.get("peeks")
         self.assertEqual((sd.id, sd.plugin, sd.client_cfg), ("peeks", "PeekReplay", peekreplay.CLIENT_CFG))
         self.assertIs(sd.score, peekreplay.score)
-        self.assertEqual(sd.selftest.map, peekreplay.TEST_MAP)
+        self.assertEqual(sd.selftest.map, peektest.TEST_MAP)
         self.assertIsNone(serverdrills.get("match"))  # not a server drill
         for d in serverdrills.DRILLS.values():
             self.assertEqual(d.id, serverdrills.DRILLS[d.id].id)
@@ -38,7 +38,11 @@ class RegistryTest(unittest.TestCase):
             self.assertFalse(stale.exists())  # one drill plays at a time
             self.assertEqual(f, Path(tmp) / "home/cs2-server/game/csgo/peekreplay/session.json")
             self.assertEqual(json.loads(f.read_text()), {"id": "s2", "map": "de_nuke", "minutes": 3, "wins_needed": 1,
-                                                         "spots": [{"label": "x"}], "test": True})
+                                                         "lap_wins": peekreplay.LAP_WINS, "spots": [{"label": "x"}], "test": True})
+            with mock.patch.object(serverdrills, "server_home", return_value=home):
+                g = serverdrills.write_session("peeks", "de_nuke", "s3", 8, folder=src, lap_wins=2, plugin_minutes=3.5)
+            self.assertEqual(json.loads(g.read_text()), {"id": "s3", "map": "de_nuke", "minutes": 3.5, "wins_needed": 2,
+                                                         "lap_wins": 2, "spots": [{"label": "x"}]})  # the plugin's clock
 
 
     def test_a_test_session_has_its_drills_timescale(self) -> None:

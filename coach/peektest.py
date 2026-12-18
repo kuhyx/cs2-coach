@@ -1,0 +1,111 @@
+"""The replayed peek drill's headless self-test (coach.serverdrills.SelfTest, tools/peekserver/e2e.py).
+
+A bot plays me (PeekReplay session "test": true) on TEST_MAP, sturdy (STURDY: PeekReplay.Hp.cs). The
+session is short: lap 1 needs one head-first win a spot, the later laps TEST_LAP_WINS in a row, and the
+plugin's clock (PLUGIN_MINUTES) runs out well before the coach's (MINUTES), so the plugin ends it on
+"timeup" before the coach logs it (the coach logs on its own active minutes: coach.practice).
+"""
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+
+from coach import peekreplay
+from coach.peekreplay import AWAY, RIFLES
+
+TEST_MAP = "de_dust2"
+STURDY = (300, 100)            # the bot playing me starts at this HP and armor (PeekReplay.Hp.cs)
+FAIR_RANGE = 800.0             # the bot playing me and his killer find each other within this (units)
+TEST_LAP_WINS = 2              # head-first wins in a row after lap 1 (the real drill: LAP_WINS)
+PLUGIN_MINUTES = 3.5           # the plugin's clock: lap 1, then a bit of lap 2
+MINUTES = 6.0                  # the coach's: past the plugin's timeup (a rep in flight, the server boot)
+
+
+def gap(spot: dict) -> float:
+    """How far apart the two stood when the duel ended (0 for a spot with no paths)."""
+    me, killer = spot.get("me_frames"), spot.get("frames")
+    return math.dist(me[-1][1:3], killer[-1][1:3]) if me and killer else 0.0
+
+
+def pick(spots: list[dict], n: int) -> list[dict]:
+    """The `n` spots a bot playing me can win (all real duels): I had a rifle and they ended up close:
+    bots 1500 units apart never saw each other (timeout_unseen), and the nearest won most reps
+    (the farthest of 5 on dust2 took 10 to 29 reps, kept to the 12 s timeout: 2026-12-18)."""
+    return sorted(spots, key=lambda s: (s["me"]["weapon"] not in RIFLES, gap(s) > FAIR_RANGE, gap(s)))[:n]
+
+
+def stage(tmp: Path, n: int) -> dict:
+    """`n` winnable spots of TEST_MAP into tmp/peeks/; the session opts (see the module doc)."""
+    (tmp / "peeks").mkdir(exist_ok=True)
+    spots = pick(json.loads(peekreplay.replay_file(TEST_MAP).read_text()), n)
+    peekreplay.replay_file(TEST_MAP, tmp / "peeks").write_text(json.dumps(spots))
+    return {"folder": tmp / "peeks", "wins_needed": 1, "lap_wins": TEST_LAP_WINS, "plugin_minutes": PLUGIN_MINUTES}
+
+
+def _next(reps: list[dict], i: int) -> int | None:
+    """The index of the next rep of rep i's spot in its lap (None: the spot was not played on)."""
+    r = reps[i]
+    return next((j for j in range(i + 1, len(reps))
+                 if reps[j].get("spot") == r.get("spot") and reps[j].get("lap", 1) == r.get("lap", 1)), None)
+
+
+def _later(reps: list[dict], i: int) -> bool:
+    """Another rep of rep i's spot came after it in its lap (the spot was not cleared by it)."""
+    return _next(reps, i) is not None
+
+
+def _missed(r: dict) -> bool:
+    return r.get("result") not in AWAY and not r.get("counted")
+
+
+def laps(reps: list[dict], need: int = TEST_LAP_WINS) -> list[tuple[str, bool]]:
+    """The laps after the first, from the rows: who came into lap 2, and the runs in a row."""
+    one = [(i, r) for i, r in enumerate(reps) if r.get("lap", 1) == 1]
+    later = [(i, r) for i, r in enumerate(reps) if r.get("lap", 1) > 1]
+    spots = {r.get("spot") for _, r in one}
+    missed = {r.get("spot") for _, r in one if _missed(r)}
+    last = {s: max(i for i, r in one if r.get("spot") == s) for s in spots}
+    run: dict[tuple, int] = {}
+    by_rule = True
+    for _, r in later:
+        key = (r["lap"], r.get("spot"))
+        by_rule &= run.get(key, 0) < need  # a spot whose run was full is not played again in that lap
+        if r.get("result") not in AWAY:
+            run[key] = run.get(key, 0) + 1 if r.get("counted") else 0
+    broke = any(r.get("counted") and (j := _next(reps, i)) is not None and _missed(reps[j]) and _later(reps, j)
+                for i, r in later)
+    return [
+        ("lap 2 came once every spot was cleared, with only the spots that had a miss in lap 1",
+         bool(later) and all(reps[i].get("counted") for i in last.values())
+         and {r.get("spot") for _, r in later if r["lap"] == 2} <= missed),
+        (f"lap 2: one head-first win did not clear a spot ({need} in a row)",
+         any(r.get("counted") and _later(reps, i) for i, r in later)),
+        ("lap 2: a miss after a head-first win started the spot's run again", broke),
+        (f"later laps by the rule: no spot played on after {need} head-first wins in a row", bool(later) and by_rule),
+    ]
+
+
+def checks(reps: list[dict]) -> list[tuple[str, bool]]:
+    """What the bot's reps must show besides the generic checks. Bots hit the body first; the plugin
+    tells a spot's next first hit head once it had a body-first win (PeekReplay.cs TestHead)."""
+    wins = [(i, r) for i, r in enumerate(reps) if r.get("won")]
+    return [
+        ("a body-first win was not counted: its spot came up again",
+         any(r.get("head_first") is False and r.get("counted") is False and _later(reps, i) for i, r in wins)),
+        ("a head-first win counted and cleared its spot in lap 1 (one win a spot)",
+         any(r.get("head_first") is True and r.get("counted") is True and r.get("lap", 1) == 1 and not _later(reps, i)
+             for i, r in wins)),
+        ("only head-first or one-shot wins counted",
+         bool(wins) and all(r.get("counted") is (r.get("head_first") is True or r.get("one_shot") is True) for _, r in wins)),
+        ("the bot engaged on his own (replay -> fight)", any(r.get("engage") for r in reps)),
+        ("a rep was won by a kill", any(r.get("won") for r in reps)),
+        ("a first hit was told head or body", any(r.get("head_first") is not None for r in reps)),
+        ("away: the first rep timed out as timeout_afk (no try), the same spot waited for a key, then counted",
+         len(reps) > 1 and reps[0].get("result") in AWAY and reps[1].get("spot") == reps[0].get("spot")
+         and "idle" in (reps[1].get("away") or []) and (reps[1].get("away_s") or 0) > 0
+         and reps[1].get("result") not in AWAY),
+        ("rep start HP: the away rep at 1 HP, no armor (Game.Fragile, as the real drill), the rest sturdy",
+         bool(reps) and all((r.get("hp"), r.get("armor")) == ((1, 0) if r.get("result") in AWAY else STURDY) for r in reps)),
+        *laps(reps),
+    ]

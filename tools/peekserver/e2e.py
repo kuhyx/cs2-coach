@@ -1,13 +1,13 @@
 """Headless end-to-end test of a server drill (default: replayed peeks): no CS2 client, no player.
 
-    uv run python tools/peekserver/e2e.py [--drill peeks] [--spots 2] [--minutes 8] [--deploy]
+    uv run python tools/peekserver/e2e.py [--drill peeks] [--spots 2] [--minutes N] [--deploy]
 
 It runs the real coach flow: practice.start(drill) boots the dedicated server
 (coach.peekserver), the drill's plugin loads the session, then plays it with a
 CT bot as me (session.json "test": true). For peeks: the killer's replayed path,
-the real fight, death and headshot events, result lines, spots cleared,
-"complete". The coach scores those lines, practice.tick() logs the session and
-stops the server. The drill's SelfTest (coach.serverdrills) stages its test data
+the real fight, death and headshot events, result lines, spots cleared, and the end
+(SelfTest.end: "complete", peeks "timeup" after its second lap). The coach scores those lines,
+practice.tick() logs the session and stops the server. The drill's SelfTest (coach.serverdrills) stages its test data
 (--spots of it) and adds its own checks.
 
 Faked: only what needs a person. GSI posts (the client on the server's map) and
@@ -54,7 +54,7 @@ from coach import practice as P
 
 DRILL = "peeks"
 TICK_S = 0.5
-RELOAD_TICK_S = 0.25  # until the hot reload: it lands while a rep's marks are up (2.5 s)
+RELOAD_TICK_S = 0.25  # until the hot reload (a rep's marks are up 2.5 s)
 BUILD = ["nice", "-n", "19", "ionice", "-c", "3"]  # the plugin build yields to his running CS2
 
 
@@ -66,8 +66,7 @@ def gsi_post(mp: str) -> dict:
 
 def clicks(_paths: list[Path], lo: float, hi: float) -> Iterator[tuple[float, str, str]]:
     """A left click every 50 ms (the drill's shot count and active minutes): a live_shots drill
-    (crosshair) counts only shots inside its reps, and a test session's few short reps must
-    still hold its min_shots (2 reps of ~2 s at 2 clicks/s never did: the coach never logged it)."""
+    counts only shots inside its reps, and a test session's few short reps must hold its min_shots."""
     t = lo
     while t < hi:
         yield t, "b+", "1"
@@ -94,7 +93,7 @@ def sandbox(stack: ExitStack, tmp: Path, opts: dict, minutes: float, drill: str 
         (cs2ctl, "set_session_cfg", lambda name: None), (cs2ctl, "cs2_running", lambda: True),
         (today, "minutes_for", lambda drill, day=None: minutes), (serverdrills, "write_session", write),
         (leadin, "_played", lambda drill, day: True),  # the drill under test, not its lead-in (flow)
-        # his session history, Claude's reviews, the screen video and his drill demos stay his
+        # his history, Claude's reviews, screen video and drill demos stay his
         (history, "HISTORY", tmp / "history.jsonl"), (sessionreview, "queue", lambda rec: False),
         (recording, "start", lambda: None), (recording, "stop", lambda: None),
         (recording, "DRILL_DEMOS", tmp / "drill_demos"),
@@ -105,7 +104,7 @@ def sandbox(stack: ExitStack, tmp: Path, opts: dict, minutes: float, drill: str 
 
 
 def show(drill: str, r: dict) -> str:
-    """A result line, the keys the drill's SelfTest shows."""
+    """A result line (the SelfTest's show keys)."""
     keys = serverdrills.DRILLS[drill].selftest.show  # type: ignore[union-attr]
     return "  " + json.dumps({k: r.get(k) for k in keys if r.get(k) is not None})
 
@@ -132,7 +131,7 @@ def play(drill: str, timeout: float, say=print) -> dict | None:
 
 
 def _kept(drill: str) -> dict | None:
-    """The drill's state.json (DrillCore Keep.cs), or None while missing or half written."""
+    """The drill's state.json (Keep.cs), or None while missing or half written."""
     try:
         return json.loads((serverdrills.folder(drill) / "state.json").read_text())
     except (OSError, ValueError):
@@ -166,12 +165,12 @@ def hot_reload(drill: str, a: dict, rows: list[dict], pending: tuple[dict, float
 
 
 def metric(drill: str) -> str:
-    """The drill's metric in drills/drills.json (what the coach logs)."""
+    """The drill's metric in drills.json."""
     return next(d["metric"] for d in json.loads(gui_data.DRILLS.read_text())["drills"] if d["id"] == drill)
 
 
 def own_demos(since: float) -> list[Path]:
-    """The GOTV demos a test session wrote (cs2test_*.dem, the coach leaves them) since `since`."""
+    """The GOTV demos a test session wrote (cs2test_*.dem) since `since`."""
     csgo = recording._csgo()
     return sorted(f for f in csgo.glob("cs2test_*.dem") if f.stat().st_mtime >= since) if csgo else []
 
@@ -179,6 +178,7 @@ def own_demos(since: float) -> list[Path]:
 def checks(drill: str, a: dict, tmp: Path, ended: bool, stopped: bool, demos: list[Path]) -> list[tuple[str, bool]]:
     """What a finished, logged session must show (`ended`, `stopped`, `demos`: taken before the cleanup)."""
     sd = serverdrills.DRILLS[drill]
+    st = sd.selftest
     rs = serverdrills.rows(drill, a["server"]) if a.get("server") else []
     reps = [r for r in rs if "result" in r]
     tracker = json.loads((tmp / "tracker.json").read_text()) if (tmp / "tracker.json").exists() else {}
@@ -190,8 +190,8 @@ def checks(drill: str, a: dict, tmp: Path, ended: bool, stopped: bool, demos: li
         ("the server came up and the plugin loaded the session", bool(a.get("server"))),
         ("reps ran and wrote result lines", bool(reps)),
         ("a hot reload mid-session kept his spot and counts", a.get("kept") is True),
-        *sd.selftest.checks(reps),  # type: ignore[union-attr]
-        ("all spots cleared: the plugin says complete", g["complete"]),
+        *st.checks(reps),  # type: ignore[union-attr]
+        (f"the plugin ended the session: {st.end}", g["ended"] == st.end),
         ("the coach logged the session (verified, scored)", bool(logged) and logged[-1]["value"] == g[metric(drill)]),
         ("the lock got signed minutes", bool(credit)),
         ("the session ended (no active session left)", ended),
@@ -204,7 +204,7 @@ def checks(drill: str, a: dict, tmp: Path, ended: bool, stopped: bool, demos: li
 
 
 def cleanup(drill: str, sid: str | None) -> None:
-    """The plugin's session file of this test, if still the current one."""
+    """The plugin's session file of this test, if still current."""
     d = serverdrills.folder(drill)
     try:
         if sid and json.loads((d / "session.json").read_text()).get("id") == sid:
@@ -215,11 +215,11 @@ def cleanup(drill: str, sid: str | None) -> None:
 
 
 GUARD_UNIT = "cs2-guard.service"
-DEMO_MIN_B = 1024   # a demo with frames in it, not just a header
+DEMO_MIN_B = 1024   # a demo with frames, not just a header
 
 
 def guard_said() -> str:
-    """The CS2 guard's latest verdict today, level word dropped ('' if none)."""
+    """The CS2 guard's latest verdict today, no level word ('' if none)."""
     out = subprocess.run(["journalctl", "--user", "-u", GUARD_UNIT, "--since", "today", "--no-pager", "-o", "cat"],
                          check=False, capture_output=True, text=True).stdout
     said = [ln for ln in out.splitlines() if "locking" in ln]
@@ -227,7 +227,7 @@ def guard_said() -> str:
 
 
 def lock_refusal(run_s: float, now: datetime | None = None) -> str | None:
-    """No test while the CS2 lock is up or may come inside the run (CLAUDE.md)."""
+    """No test while the CS2 lock is up or may come in the run."""
     said = guard_said()
     if said.startswith("locking:"):
         return f"the CS2 lock is up ({said}): not now"
@@ -243,7 +243,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--drill", default=DRILL, choices=[k for k, v in serverdrills.DRILLS.items() if v.selftest])
     ap.add_argument("--spots", type=int, default=2, help="how much test data the drill stages (peeks: spots)")
-    ap.add_argument("--minutes", type=float, default=8)
+    ap.add_argument("--minutes", type=float, default=None, help="the session's (default: the drill's SelfTest.minutes)")
     ap.add_argument("--keep", action="store_true", help="keep the temp dir and the test demo")
     ap.add_argument("--deploy", action="store_true", help="all passed: the drill's plugin to the live server too")
     args = ap.parse_args(argv)
@@ -278,18 +278,20 @@ def claimed(args: argparse.Namespace) -> int:
 
 
 def run(args: argparse.Namespace) -> list[tuple[str, bool]]:
-    """The test server session, its checks, the cleanup."""
+    """The test server session, checks, cleanup."""
+    st = serverdrills.DRILLS[args.drill].selftest
+    minutes = args.minutes or st.minutes  # type: ignore[union-attr]
     tmp = Path(tempfile.mkdtemp(prefix="cs2coach-e2e-"))
     a: dict | None = None
     results: list[tuple[str, bool]] = []
     try:
         opts = serverdrills.DRILLS[args.drill].selftest.stage(tmp, args.spots)  # type: ignore[union-attr]
         with ExitStack() as stack:
-            sandbox(stack, tmp, opts, args.minutes, args.drill)
+            sandbox(stack, tmp, opts, minutes, args.drill)
             ended = stopped = False
             since = time.time() - 1
             try:
-                a = play(args.drill, args.minutes * 60 + 60)
+                a = play(args.drill, minutes * 60 + 60)
                 ended, stopped = not P.ACTIVE.exists(), not peekserver.running()
             finally:
                 if P.ACTIVE.exists():

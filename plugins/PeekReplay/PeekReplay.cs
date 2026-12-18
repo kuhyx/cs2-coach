@@ -8,8 +8,8 @@
 // the match, saw you for his reaction time, heard you shoot, or got hit. Then he fights
 // for real. The rep ends when one of you dies (or after a timeout, told by its cause); the
 // next spot comes up on its own, once he is there (PeekReplay.Away.cs: not in a menu).
-// A spot is cleared after N wins with the first hit on the head (Model.cs Progress); all cleared
-// (or time up) ends the session.
+// A spot is cleared after N wins with the first hit on the head (Model.cs Progress). All cleared:
+// the next lap, of the spots he missed, each N head-first wins in a row; only time up ends the session.
 //
 // Every rep is one JSON line in csgo/peekreplay/results.jsonl; coach.peekreplay scores it.
 // The parts every drill shares (session, ready file, result lines, test bots, HUD) are
@@ -59,7 +59,7 @@ public sealed partial class PeekReplay : BasePlugin
             NoSession = "PeekReplay: no peek session for this map (start the drill from the coach)",
             OnSession = _ =>
             {
-                _progress = _d.Session == null ? null : new Progress(_d.Session.Spots.Count, _d.Session.WinsNeeded);
+                _progress = _d.Session == null ? null : new Progress(_d.Session.Spots.Count, _d.Session.WinsNeeded, _d.Session.LapWins);
                 if (_progress != null && _d.Kept<Progress.Saved>() is { } k) _progress.Load(k);
                 _phase = Phase.Idle;
             },
@@ -201,7 +201,7 @@ public sealed partial class PeekReplay : BasePlugin
         if (_phase is not (Phase.Replay or Phase.Fight)) return HookResult.Continue;
         if (_d.IsMe(e.Attacker) && _d.IsBot(e.Userid))
         {
-            _firstHead ??= e.Hitgroup == HitgroupHead || TestHead();
+            _firstHead ??= TestHead(e.Hitgroup == HitgroupHead);
             if (_myHits == 0) _oneShot = e.Health <= 0;
             _myHits++;
             if (_phase == Phase.Replay) Engage("got hit");
@@ -220,13 +220,23 @@ public sealed partial class PeekReplay : BasePlugin
 
     /// <summary>Self-test only: bots aim at the stomach (no first hit of a bot in the e2e logs was on the
     /// head), so after a spot's body-first win (not counted) the bot playing me's next first hit there is
-    /// told head, and that win clears it. The real drill always takes the hit's own group.</summary>
-    bool TestHead()
+    /// told head, and that win clears it. After the first lap, a spot's first hit after its first
+    /// head-first win in the lap is told body once, so the e2e sees a miss start its run again.
+    /// The real drill always takes the hit's own group.</summary>
+    bool TestHead(bool head)
     {
-        if (!_d.Test || _progress is not { } p || p.Body[p.Current] == 0) return false;
+        if (!_d.Test || _progress is not { } p) return head;
+        if (p.Lap > 1 && p.Streak[p.Current] == 1 && _testBroke.Add((p.Lap, p.Current)))
+        {
+            _d.Trace("self-test: this first hit is told body (a miss after a head-first win in this lap)");
+            return false;
+        }
+        if (p.Body[p.Current] == 0) return head;
         _d.Trace("self-test: this first hit is told head (the spot had a body-first win)");
         return true;
     }
+
+    readonly HashSet<(int, int)> _testBroke = new();  // self-test: (lap, spot) whose run TestHead broke
 
     void EndRep(string result, bool headshot = false)
     {
@@ -240,7 +250,7 @@ public sealed partial class PeekReplay : BasePlugin
         var (aways, awayS) = Aways();
         _d.Row(new Dictionary<string, object?>
         {
-            ["spot"] = _progress.Current + 1,
+            ["spot"] = _progress.Current + 1, ["lap"] = _progress.Lap,
             ["label"] = s.Label, ["result"] = result, ["won"] = won, ["head_first"] = _firstHead, ["one_shot"] = _oneShot, ["counted"] = counted, ["my_hits"] = _myHits,
             ["shots"] = _shots, ["engage"] = _engageReason, ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2),
             ["weapon"] = s.Me.Weapon, ["killer_weapon"] = s.Killer.Weapon, ["away"] = aways, ["away_s"] = awayS,
@@ -249,12 +259,13 @@ public sealed partial class PeekReplay : BasePlugin
         _d.Flash(Told(result, _firstHead, _oneShot), 2.5f);
         Server.ExecuteCommand("bot_stop 1");
         var cleared = _progress.Cleared(_progress.Current);
-        if (_d.TimeUp() || !afk && !_progress.Next())
+        if (_d.TimeUp())
         {
-            Finish(_d.TimeUp() ? "timeup" : "complete");
+            Finish("timeup");
             return;
         }
-        if (cleared) _d.Flash($"Spot cleared: {s.Label}", 2.5f);
+        if (!afk && !_progress.Next()) _d.Flash(_progress.NewLap(), 4f);  // the time is his: no "complete"
+        else if (cleared) _d.Flash($"Spot cleared: {s.Label}", 2.5f);
         _phase = Phase.Pause;
         Later(PauseS);
     }
@@ -272,6 +283,7 @@ public sealed partial class PeekReplay : BasePlugin
     {
         _phase = Phase.Done;
         if (_progress == null) return;
-        _d.Row(new Dictionary<string, object?> { ["event"] = why, ["cleared"] = _progress.ClearedCount, ["spots"] = _progress.Count });
+        _d.Row(new Dictionary<string, object?> { ["event"] = why, ["cleared"] = _progress.ClearedCount, ["spots"] = _progress.Count,
+            ["lap"] = _progress.Lap });
     }
 }

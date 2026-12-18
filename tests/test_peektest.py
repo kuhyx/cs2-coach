@@ -1,0 +1,120 @@
+"""coach.peektest: the replayed peek drill's self-test (spots a bot can win, the session it plays, its checks)."""
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from coach import peekreplay, peektest, serverdrills
+
+S = dict(zip(("hp", "armor"), peektest.STURDY))
+
+
+def spot(weapon: str, health: int | None, label: str = "") -> dict:
+    return {"label": label, "me": {"weapon": weapon}, "killer": {"health": health}}
+
+
+def rep(spot_no: int, result: str, lap: int = 1, head: bool | None = None, **kw) -> dict:
+    won = result == "won"
+    return {"spot": spot_no, "lap": lap, "result": result, "won": won, **S,
+            **({"head_first": head, "counted": head is True} if won else {"counted": False}), **kw}
+
+
+# lap 1: spot 1 afk, body-first, then head-first; spot 2 lost, then head-first. lap 2 (2 in a row): only spot 1
+LAP1 = [{**rep(1, "timeout_afk", hp=1, armor=0, away=["idle"], away_s=4.0)}, rep(1, "won", head=False, engage="saw you",
+        away=["idle"], away_s=13.1), rep(1, "won", head=True), rep(2, "lost"), rep(2, "won", head=True)]
+LAP2 = [rep(1, "won", 2, True), rep(1, "lost", 2), rep(1, "won", 2, True), rep(1, "won", 2, True)]
+
+
+def failed(reps: list[dict]) -> list[str]:
+    return [n for n, ok in peektest.checks(reps) if not ok]
+
+
+class PickTest(unittest.TestCase):
+    def test_pick_rifles_first_then_the_nearest_duels(self) -> None:
+        def at(weapon: str, metres: float, label: str) -> dict:
+            return {**spot(weapon, 10, label), "me_frames": [[0, 0, 0, 0]], "frames": [[0, metres, 0, 0]]}
+        ss = [at("weapon_glock", 100, "pistol"), at("weapon_ak47", 600, "near"), at("weapon_m4a1", 300, "close"),
+              at("weapon_awp", 1500, "far"), at("weapon_ak47", 1500, "farther rifle")]
+        self.assertEqual([s["label"] for s in peektest.pick(ss, 5)], ["close", "near", "far", "farther rifle", "pistol"])
+        self.assertEqual(peektest.gap(spot("weapon_ak47", 1)), 0)  # no paths
+
+    def test_stage_puts_the_winnable_spots_in_the_temp_dir_and_the_laps_short(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "src"
+            src.mkdir()
+            (src / f"replay_{peektest.TEST_MAP}.json").write_text(json.dumps([spot("weapon_glock", 10), spot("weapon_ak47", 90)]))
+            with mock.patch.object(peekreplay, "replay_file", lambda mp, folder=src: folder / f"replay_{mp}.json"):
+                opts = peektest.stage(Path(tmp), 1)
+            self.assertEqual(opts, {"folder": Path(tmp) / "peeks", "wins_needed": 1,
+                                    "lap_wins": peektest.TEST_LAP_WINS, "plugin_minutes": peektest.PLUGIN_MINUTES})
+            staged = json.loads((Path(tmp) / "peeks" / f"replay_{peektest.TEST_MAP}.json").read_text())
+        self.assertEqual([s["me"]["weapon"] for s in staged], ["weapon_ak47"])
+
+    def test_the_plugin_ends_it_before_the_coach_logs_it(self) -> None:
+        st = serverdrills.DRILLS["peeks"].selftest
+        self.assertEqual((st.end, st.minutes), ("timeup", peektest.MINUTES))
+        self.assertGreaterEqual(peektest.MINUTES - peektest.PLUGIN_MINUTES, 2.25)  # a rep in flight, the boot
+
+
+class ChecksTest(unittest.TestCase):
+    def test_a_session_with_a_second_lap_passes_everything(self) -> None:
+        self.assertEqual(failed([*LAP1, *LAP2]), [])
+
+    def test_the_first_lap_checks(self) -> None:
+        self.assertEqual(failed([*LAP1[:4], {**LAP1[4], "counted": False}, *LAP2]),  # the head-first win not counted
+                         ["only head-first or one-shot wins counted",
+                          "lap 2 came once every spot was cleared, with only the spots that had a miss in lap 1"])
+        self.assertIn("a body-first win was not counted: its spot came up again",
+                      failed([*LAP1[:2], *LAP1[3:], *LAP2]))  # the spot did not come up again
+        self.assertIn("only head-first or one-shot wins counted", failed([LAP1[0], {**LAP1[1], "counted": True}, *LAP1[2:]]))
+        self.assertIn("away: the first rep timed out as timeout_afk (no try), the same spot waited for a key, then counted",
+                      failed([LAP1[0], {**LAP1[1], "spot": 2}]))
+        self.assertEqual(len(peektest.checks([{"won": False}])), 12)
+        self.assertFalse(any(ok for n, ok in peektest.checks([{"won": False}]) if "lap" not in n and "no spot" not in n))
+
+    def test_a_body_shot_that_killed_counts_but_only_then(self) -> None:
+        awp = rep(2, "won", 1, False, one_shot=True, counted=True)
+        self.assertEqual(failed([*LAP1[:3], rep(2, "lost"), awp, *LAP2]), [])
+        self.assertEqual(failed([*LAP1[:3], rep(2, "lost"), {**awp, "counted": False}, *LAP2]),
+                         ["only head-first or one-shot wins counted",
+                          "lap 2 came once every spot was cleared, with only the spots that had a miss in lap 1"])
+
+    def test_the_rep_start_hp_is_read(self) -> None:
+        hp = "rep start HP: the away rep at 1 HP, no armor (Game.Fragile, as the real drill), the rest sturdy"
+        self.assertEqual(failed([{**LAP1[0], "hp": 100, "armor": 87}, *LAP1[1:], *LAP2]), [hp])  # Fragile did not take
+        self.assertEqual(failed([*LAP1[:4], {**LAP1[4], "hp": None}, *LAP2]), [hp])  # no HP read: an old plugin
+
+    def test_no_second_lap_fails_its_checks(self) -> None:
+        self.assertEqual([n for n in failed(LAP1) if n.startswith("lap 2") or n.startswith("later")],
+                         ["lap 2 came once every spot was cleared, with only the spots that had a miss in lap 1",
+                          "lap 2: one head-first win did not clear a spot (2 in a row)",
+                          "lap 2: a miss after a head-first win started the spot's run again",
+                          "later laps by the rule: no spot played on after 2 head-first wins in a row"])
+
+    def test_lap_2_with_a_spot_that_had_no_miss_fails(self) -> None:
+        names = failed([*LAP1, rep(3, "won", 2, True)])
+        self.assertIn("lap 2 came once every spot was cleared, with only the spots that had a miss in lap 1", names)
+
+    def test_lap_2_before_a_spot_was_cleared_fails(self) -> None:
+        names = failed([*LAP1[:4], *LAP2])  # spot 2 never cleared in lap 1
+        self.assertIn("lap 2 came once every spot was cleared, with only the spots that had a miss in lap 1", names)
+
+    def test_a_spot_played_on_after_its_run_was_full_fails(self) -> None:
+        names = failed([*LAP1, *LAP2, rep(1, "won", 2, True)])
+        self.assertEqual([n for n in names if n.startswith("later")],
+                         ["later laps by the rule: no spot played on after 2 head-first wins in a row"])
+
+    def test_one_win_clearing_a_spot_in_lap_2_fails(self) -> None:
+        names = failed([*LAP1, rep(1, "won", 2, True)])
+        self.assertIn("lap 2: one head-first win did not clear a spot (2 in a row)", names)
+        self.assertIn("lap 2: a miss after a head-first win started the spot's run again", names)
+        self.assertEqual([n for n in failed([*LAP1, rep(1, "won", 2, True), rep(1, "won", 2, True)]) if "lap 2:" in n],
+                         ["lap 2: a miss after a head-first win started the spot's run again"])
+
+    def test_an_away_rep_in_a_run_neither_counts_nor_breaks_it(self) -> None:
+        away = rep(1, "timeout_afk", 2, hp=1, armor=0)
+        self.assertEqual(failed([*LAP1, rep(1, "won", 2, True), rep(1, "lost", 2), away,
+                                 rep(1, "won", 2, True), rep(1, "won", 2, True)]), [])
