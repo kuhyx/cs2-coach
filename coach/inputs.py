@@ -9,6 +9,9 @@ With `slide_ms` (the strafe drill's console score) a release shot sooner than th
 release counts as moving: friction alone has not yet slowed him to accurate speed (SLIDE_MS).
 Deathmatch passes FAST_RELEASE_MS. Stop to shot has a median over all stops and one each for
 counter and release stops (a release counted as moving still counts there), to show the slide.
+Moving first shots are split by key (review 1797522606: running into a fight on W is not shooting
+mid-strafe, and the fixes differ): "ad" if an A/D key moved him (held, or, for a fast release, the
+key let go last; a diagonal W+A is A/D: it needs the strafe's counter-tap too), else "ws".
 A click during a session of a drill without shooting (min_shots 0: flow, timings; the knife out)
 is no first shot, in every count (review 1797515461: 14 knife swings read as 92.9 % moving).
 Usage: python -m coach.inputs [LOG.csv.gz ...]   (default: newest log)
@@ -65,10 +68,13 @@ def analyze_log(path: Path, windows: list[tuple[float, float]] | None = None,
     last_shot = -10**9
     counts = {"still": 0, "moving": 0, "counter": 0, "release": 0}
     stop_to_shot: dict[str, list[int]] = {"counter": [], "release": []}
+    keys = {"ws": 0, "ad": 0}  # moving first shots by the key that moved him
     u = None
 
-    def hit(c: str, ms: int | None = None, how: str = "counter") -> None:
+    def hit(c: str, ms: int | None = None, how: str = "counter", moved: str = "") -> None:
         counts[c] += 1
+        if c == "moving":
+            keys["ad" if set(moved) & {"a", "d"} else "ws"] += 1
         if shots is not None and u is not None:
             shots.append((u, c))
         if ms is not None:
@@ -105,7 +111,7 @@ def analyze_log(path: Path, windows: list[tuple[float, float]] | None = None,
                 continue
             held = [k for k in down if MOVE[k] not in down]
             if held:
-                hit("moving")
+                hit("moving", moved="".join(held))
                 continue
             recent = [k for k, rt in last_release.items() if t - rt <= RECENT]
             if not recent:
@@ -118,8 +124,9 @@ def analyze_log(path: Path, windows: list[tuple[float, float]] | None = None,
                 k = MOVE[pairs[0]]  # the counter key; its release = moment of stop
                 hit("counter", t - last_release.get(k, last_release[pairs[0]]))
             else:
-                dt = t - max(last_release[k] for k in recent)
-                hit("moving" if slide_ms is not None and dt < slide_ms else "release", dt, "release")
+                k = max(recent, key=lambda r: last_release[r])  # the key let go last
+                dt = t - last_release[k]
+                hit("moving" if slide_ms is not None and dt < slide_ms else "release", dt, "release", k)
     if stops is not None:
         for k, v in stop_to_shot.items():
             stops.setdefault(k, []).extend(v)
@@ -127,9 +134,15 @@ def analyze_log(path: Path, windows: list[tuple[float, float]] | None = None,
     pct = {k: round(100 * v / n, 1) if n else None for k, v in counts.items()}
     return {
         "log": path.name, "first_shots": n, "counts": counts, **{f"{k}_pct": v for k, v in pct.items()},
+        "moving_keys": keys, **by_key(keys, n),
         "counter_of_moving_stops_pct": round(100 * counts["counter"] / max(counts["counter"] + counts["release"] + counts["moving"], 1), 1),
         **medians(stop_to_shot), "no_shot_clicks": quiet,
     }
+
+
+def by_key(keys: dict[str, int], n: int) -> dict:
+    """Moving first shots on W/S and on A/D, each a % of all first shots (together moving_pct)."""
+    return {f"moving_{k}_pct": round(100 * v / n, 1) if n else None for k, v in keys.items()}
 
 
 def medians(stops: dict[str, list[int]]) -> dict:
@@ -180,9 +193,13 @@ def analyze_log_window(logs: list[Path], wins: list[tuple[float, float]],
     counts = {"still": 0, "moving": 0, "counter": 0, "release": 0}
     skip = no_shot_windows()
     stops: dict[str, list[int]] = {}
+    keys = {"ws": 0, "ad": 0}
     for p in logs:
-        for k, v in analyze_log(p, wins, shots, slide_ms, skip, stops, stop_at)["counts"].items():
+        one = analyze_log(p, wins, shots, slide_ms, skip, stops, stop_at)
+        for k, v in one["counts"].items():
             counts[k] += v
+        for k, v in one["moving_keys"].items():
+            keys[k] += v
     if shots:
         shots.sort()
     n = sum(counts.values())
@@ -191,7 +208,7 @@ def analyze_log_window(logs: list[Path], wins: list[tuple[float, float]],
     moved = counts["counter"] + counts["release"] + counts["moving"]  # his stops from movement
     return {"first_shots": n, **{f"{k}_pct": round(100 * v / n, 1) for k, v in counts.items()},
             "counter_of_moving_stops_pct": round(100 * counts["counter"] / moved, 1) if moved else None,
-            **medians(stops)}
+            **by_key(keys, n), **medians(stops)}
 
 
 def main() -> None:

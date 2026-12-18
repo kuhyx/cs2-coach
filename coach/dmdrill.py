@@ -34,7 +34,8 @@ its value, its limit and whether he kept it. coach.history keeps it per session,
 Under "tap" also his counter-strafed share of the stops from movement, a hard check that, broken,
 holds the score under the gate (coach.dmcounter; review 1797520982). A first shot within
 FAST_RELEASE_MS of letting go of the key, no counter-tap, is a moving one: the rifle still slides
-(review 1797522104). The report line has his median stop to shot, all, counter and release.
+(review 1797522104). The report line has his median stop to shot, all, counter and release,
+and his moving first shots on W/S and on A/D apart (review 1797522606).
 
     python -m coach.dmdrill          # write data/dm/dm.json
 
@@ -217,7 +218,7 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     checks.append(_check("offline games (bots, not Valve's DM)", local, 0, False))
     rules = {"rule": d["rule"], "guns": d["guns"], "gun": gun, "kills": kills, "counted": n_counted,
              "by_gun": {g: c[0] for g, c in by.items()}, "first_shots": first.get("first_shots", 0),
-             "bursts": n, "moving_pct": first.get("moving_pct"),
+             "bursts": n, "moving_pct": first.get("moving_pct"), **{k: first.get(k) for k in ("moving_ws_pct", "moving_ad_pct")},
              "stop_to_shot_ms": first.get("median_stop_to_shot_ms"), "counter_stop_ms": first.get("median_counter_stop_ms"),
              "release_stop_ms": first.get("median_release_stop_ms"), "checks": checks, "kept": False if local else all(judged) if judged else None}
     per10 = SECS / on_map_s if on_map_s >= MIN_SECS and not local else None

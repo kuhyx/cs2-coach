@@ -9,7 +9,8 @@ found 3 DM sessions in a row with moving first shots kept (stage 2 still lets pi
 rule on). gate(): while it is broken the session's score is held under the gate (KILLS_CAP),
 the way session_math.counter_gate holds the strafe drill's counter % under its gate while he
 moved or released too often: kills alone don't pass DM without counter-strafes.
-line(): the review line's median stop to shot (all, counter and release) and the held score.
+line(): the review line's moving first shots on W/S and on A/D (review 1797522606: running in on W
+or shooting mid-strafe, the fixes differ), median stop to shot (all, counter, release), the held score.
 """
 from __future__ import annotations
 
@@ -31,8 +32,11 @@ def gate(score: float | None, checks: list[dict]) -> float | None:
 
 
 def line(rules: dict) -> str:
-    """"; median stop to shot N ms" and "; score S held at 24.9 (...)", each if it applies."""
+    """"; moving first shots W/S N %, A/D N %", "; median stop to shot N ms" and
+    "; score S held at 24.9 (...)", each if it applies."""
     out = ""
+    if (ws := rules.get("moving_ws_pct")) is not None and (ad := rules.get("moving_ad_pct")) is not None:
+        out += f"; moving first shots W/S {ws} %, A/D {ad} %"
     if (ms := rules.get("stop_to_shot_ms")) is not None:
         out += f"; median stop to shot {ms:.0f} ms"
         if apart := [f"{k} {v:.0f}" for k in ("counter", "release") if (v := rules.get(f"{k}_stop_ms")) is not None]:
