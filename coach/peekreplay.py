@@ -15,7 +15,8 @@ The plugin appends one JSON line per rep to csgo/peekreplay/results.jsonl:
     {"t", "session", "map", "spot", "label", "result": "won|lost|timeout_<why>", "won",
      "head_first": true|false|null, "counted", "my_hits", "shots", "dist", "engage", "secs",
      "away": ["idle"|"scoreboard", ...]|null, "away_s", "hp", "armor", "speed": float|null, "limit",
-     "moving": bool|null, "stop": "counter|release|still|moving"|null, "hint", "run", ...}
+     "moving": bool|null, "stop": "counter|release|still|moving"|null, "hint", "run",
+     "dmg_dealt", "bot_hp_end", "saw_t", "first_shot_t", "bot_first_shot_t" (coach.peekduel), ...}
 "hint": the rep showed where the fight was (PeekReplay.Hint.cs), so a win of it is not "counted".
 "run": its spot's try in a row; a miss brings the spot again at once, up to 3 (Model.cs Progress.Next).
 "hp" and "armor" are what he started the rep with, read a tick after the plugin set them: 1 HP, no
