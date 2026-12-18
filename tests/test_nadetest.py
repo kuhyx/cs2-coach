@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 from coach import nadedrill as nd
-from coach import nadebounce, nadetest
+from coach import nadebounce, nadeidle, nadetest
 from tests.test_drill_nadedmtimings import GOOD, THROWS, lineup, throw
 
 
@@ -66,6 +66,7 @@ class SelfTest(unittest.TestCase):
         self.assertEqual({r["map"] for r in rows if r["label"] == ss[-3]["label"]}, {"de_dust2", "de_other"})
 
     @mock.patch.object(nadebounce, "checks", return_value=[])   # tests/test_nadebounce.py
+    @mock.patch.object(nadeidle, "checks", return_value=[])   # tests/test_nadeidle.py
     @mock.patch.object(nadetest, "moving_checks", return_value=[])   # tests/test_nadefresh.py
     @mock.patch.object(nadetest, "picture_checks", return_value=[])   # tests/test_nadepicture.py
     @mock.patch.object(nadetest, "release_checks", return_value=[])   # tests/test_nadesuspect.py

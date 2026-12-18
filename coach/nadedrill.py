@@ -26,7 +26,7 @@ csgo/nadedrill/results.jsonl:
      "stage": "learn|aim|call", "view": the marks shown on this throw, "why": a miss's reason,
      "level": blind|hints|fade|test (the plugin's Tally.Level at the throw), "passed": the spot passed,
      "release_t": unix time of the release (null: stuck; coach.nadeframes),
-     "paused_s": seconds paused since the last row (no input 3 s, the scoreboard; not in "secs")|null,
+     "paused_s": seconds paused since the last row (no input 3 s, the scoreboard; not in "secs")|null, "idle_s" (coach.nadeidle),
      "foreign_bursts": bursts of the same kind in the flight not of his throw (left alone),
      "leftover_smoke": grenades/smokes/fires still there 0.5 s after the clear before it (cleared again),
      "drift": [dpitch, dyaw] his view moved from the exact angles he was put on to the release
@@ -37,7 +37,7 @@ csgo/nadedrill/results.jsonl:
      "bounce_at": [x, y, z] where a "bounced" miss hit the wall in front (Bounce.cs)|null,
      "rushed": seconds of counted throws under 4 s taken back before this one|null,
      "pictured": degrees his view was put back on the exact angles in a counted miss's picture before it|null}
-    {"t", "session", "map", "event": "complete|timeup", "throws", "spots"}
+    {"t", "session", "map", "event": "complete|timeup", "throws", "spots", "idle_s"}
 
 score() gives landed_of_5: of the last 5 first throws (not shown) that test his memory
 (coach.nadescore), how many burst within the spot's radius; and passed_spots, the spots passed.

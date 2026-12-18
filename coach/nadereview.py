@@ -10,12 +10,14 @@ correction; before review 1797593309 "3.7° up, 6.3° right": the plugin writes 
 from the exact angles (the rows' "drift", [dpitch, dyaw]: pitch + down, yaw + left),
 and per lineup how many throws bounced back off the wall or roof in front of him ("bounced",
 label -> count; review 1797595598: 10 of 13 hold-W window smokes burst in T spawn, the why only
-"17.2° down" or "jump").
+"17.2° down" or "jump"), and the session's seconds with no input (coach.nadeidle).
 """
 from __future__ import annotations
 
 import re
 from collections import Counter
+
+from coach import nadeidle
 
 NOTE = "grenade drill: throws are judged in rows (release, jump, aim)"
 ANGLE = re.compile(r"(\d+(?:\.\d+)?)° (up|down|higher|lower|right|left)")
@@ -51,4 +53,5 @@ def throws(rows: list[dict]) -> dict:
             "sign": "corrections, over the aimed misses' why: mean_dpitch > 0 aim higher (up), mean_dyaw > 0 aim right",
             "exact_angle_throws": len(drift), "drifted": sum(max(map(abs, d)) > DRIFT for d in drift),
             "max_drift": max((round(max(map(abs, d)), 1) for d in drift), default=None),
-            "drift_sign": "drift [dpitch, dyaw]: his view's move from the exact angles to the release, pitch + down, yaw + left"}
+            "drift_sign": "drift [dpitch, dyaw]: his view's move from the exact angles to the release, pitch + down, yaw + left",
+            **nadeidle.lost(rows)}

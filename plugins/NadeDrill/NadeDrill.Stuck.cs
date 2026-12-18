@@ -10,7 +10,7 @@
 // scoreboard held (IN_SCORE), pauses the throw: its stuck clock and its "secs" wait, the HUD
 // says PAUSED. Back after RestartS or more, the throw starts again (no row; still the counted
 // one); back sooner (a still aim held before the release) he goes on where he stands. The next
-// row's "paused_s" tells the paused seconds (from his last input).
+// row's "paused_s" tells the paused seconds (from his last input); the session's idle: Idle.cs.
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using DrillCore;
@@ -83,6 +83,7 @@ public sealed partial class NadeDrill
         _stuckFrom += gone;
         _repStart += gone;
         _pausedS += gone;
+        if (_awayWhy == "idle" && _tally != null) _tally.IdleS += gone;   // the session's (Idle.cs)
         _d.Trace($"back after {gone:0.0}s ({_awayWhy}): " + (gone >= RestartS ? "the throw again" : "on, the clock goes on"));
         return gone;
     }
@@ -94,9 +95,6 @@ public sealed partial class NadeDrill
         _pausedS = 0;
         return s;
     }
-
-    string AwayHud(float now) => $"PAUSED ({(_awayWhy == "idle" ? "no input" : "scoreboard open")}): this throw's clock waits\n"
-        + (now - _awayFrom >= RestartS ? "Move or turn: this throw starts again" : "Move or turn to go on");
 
     /// <summary>Input: a key held (not the scoreboard) or his view turned; board: the scoreboard
     /// held. His buttons, or in the self-test the bot playing me's (TestKeys).</summary>

@@ -14,7 +14,7 @@
 // a miss, or no throw in Session.Stuck (45 s from spawn, 30 s on the spot: a "stuck" row, a
 // missed throw), sends the spot to the marks (Tally.Level: blind -> hints -> fade -> test ->
 // passed; Tally.MissesToSkip misses in a row at one level move it on); stalled with the marks shown, it puts you back on the exact angles.
-// No input for 3 s or the scoreboard pauses the throw (its clocks; a long pause starts it again).
+// No input for 3 s or the scoreboard pauses the throw (its clocks; a long pause starts it again; Idle.cs).
 // A counted miss shows the lineup's picture, a counted guess thrown too soon starts again (Picture.cs).
 // F8 (css_nade_show) shows the angles at once (that throw does not count). F6
 // (css_nade_again) re-places you, F7 (css_nade_next) skips.
@@ -229,7 +229,7 @@ public sealed partial class NadeDrill : BasePlugin
             ["secs"] = Math.Round(_thrownAt - _repStart, 2), ["stage"] = s.Stage, ["view"] = _view,
             ["why"] = landed ? null : _why, ["level"] = level, ["passed"] = passed,
             ["release_t"] = _releaseT is { } r ? Math.Round(r, 3) : null,
-            ["paused_s"] = PausedS(), ["drift"] = _drift?.Select(c => Math.Round(c, 1)).ToArray(),
+            ["paused_s"] = PausedS(), ["idle_s"] = IdleTotal(), ["drift"] = _drift?.Select(c => Math.Round(c, 1)).ToArray(),
             ["foreign_bursts"] = _foreign, ["leftover_smoke"] = _left, ["suspect"] = s.TargetSuspect,
             ["jump_ms"] = _jumpMs is { } jm ? Math.Round(jm) : null, ["click"] = _clickName, ["vz"] = Math.Round(_vz),
             ["wrong_lineup"] = wrong?.Label, ["rushed"] = RushedRow(), ["pictured"] = Pictured(),
@@ -278,7 +278,7 @@ public sealed partial class NadeDrill : BasePlugin
         CamOff();
         if (_d.Session is not { } s || _tally == null) return;
         Marks.Clear();
-        _d.Row(new Dictionary<string, object?> { ["event"] = why, ["throws"] = _tally.Throws, ["spots"] = s.Spots.Count });
+        _d.Row(new Dictionary<string, object?> { ["event"] = why, ["throws"] = _tally.Throws, ["spots"] = s.Spots.Count, ["idle_s"] = IdleTotal() });
     }
 
     string HudBody()
@@ -287,7 +287,7 @@ public sealed partial class NadeDrill : BasePlugin
         if (_phase == Phase.Done) return $"Done · {_tally.Footer(0)}";
         if (_camFrom != null) return "";   // the smoke camera: nothing in its way
         if (PictureHud() is { } pic) return pic;
-        if (_awayFrom != null) return AwayHud(Server.CurrentTime) + " · " + _tally.Footer(_d.SecondsLeft());
+        if (_awayFrom != null) return AwayHud(Server.CurrentTime);   // Idle.cs
         return Head(s) + "\n" + s.Hint(_view, _phase == Phase.Flying) + " · " + _tally.Footer(_d.SecondsLeft()) + s.Suspect + TechLine(s);
     }
 }

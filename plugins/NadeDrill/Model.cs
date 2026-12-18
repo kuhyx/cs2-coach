@@ -234,11 +234,14 @@ public sealed class Tally
 
     /// <summary>Kept across a hot reload (DrillCore Keep.cs).</summary>
     public sealed record Saved(int First, int FirstLanded, int Current, int Try, int Throws, int Visits, int Misses = 0,
-                               string Level = "blind", int Streak = 0, int MissRun = 0);
-    public Saved Save() => new(_first, _firstLanded, Current, Try, Throws, Visits, Misses, Level, Streak, MissRun);
-    public void Load(Saved k) => (_first, _firstLanded, Current, Try, Throws, Visits, Misses, Level, Streak, MissRun) =
+                               string Level = "blind", int Streak = 0, int MissRun = 0, double IdleS = 0);
+    public Saved Save() => new(_first, _firstLanded, Current, Try, Throws, Visits, Misses, Level, Streak, MissRun, IdleS);
+    public void Load(Saved k) => (_first, _firstLanded, Current, Try, Throws, Visits, Misses, Level, Streak, MissRun, IdleS) =
         (k.First, k.FirstLanded, Math.Clamp(k.Current, 0, _spots - 1), Math.Clamp(k.Try, 0, _tries - 1), k.Throws, k.Visits,
-         Math.Clamp(k.Misses, 0, _tries), k.Level ?? "blind", k.Streak, Math.Clamp(k.MissRun, 0, MissesToSkip - 1));
+         Math.Clamp(k.Misses, 0, _tries), k.Level ?? "blind", k.Streak, Math.Clamp(k.MissRun, 0, MissesToSkip - 1), k.IdleS);
+
+    /// <summary>The session's seconds with no input (Idle.cs), kept with the rest.</summary>
+    public double IdleS { get; set; }
 
     /// <summary>This throw's view: blind and test are blind (a call-stage lineup's blind is the
     /// call, from spawn; a learn-stage one's first try is on the exact angles, not counted),
@@ -259,6 +262,7 @@ public sealed class Tally
 
     public string Line(Spot s) => $"{Current + 1}/{_spots} {s.Label}";
 
-    public string Footer(double secondsLeft) =>
-        $"{_firstLanded}/{_first} · {DrillKit.Clock(secondsLeft)}";
+    public string Score => $"{_firstLanded}/{_first}";
+
+    public string Footer(double secondsLeft) => $"{Score} · {DrillKit.Clock(secondsLeft)}";
 }
