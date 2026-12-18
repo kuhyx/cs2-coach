@@ -142,6 +142,7 @@ def gsi_cfg_text() -> str:
   "player_state" "1"
   "player_match_stats" "1"
   "player_weapons" "1"
+  "player_position" "1"
  }}
 }}
 '''

@@ -48,7 +48,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from coach import dmcounter, dmgun, dmopen, history, paths, setups
+from coach import dmcounter, dmgun, dmopen, dmspots, history, paths, setups
 from coach.dmhint import hint, recent  # noqa: F401  (hint: practice.live)
 from coach.dmopen import gun_kills  # noqa: F401  (tests, test_dm_retries)
 from coach.dmrule import HARD_AFTER, MOVING_CHECK, counter_hard, pick, rule  # noqa: F401
@@ -231,7 +231,8 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
         rules["lost"] |= dmopen.lost(own)
     if d["rule"] == "tap" and (last := recent(shots)):  # the live warning's window (coach.dmhint)
         rules["recent"] = last
-    return {"score": score, "ask_score": False, "rules": rules}
+    return {"score": score, "ask_score": False, "rules": rules,
+            "moving_at": dmspots.moving_at(a, shots, samples)}  # strafe spots (coach.strafeseed)
 
 
 def report(rules: dict) -> str:

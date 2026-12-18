@@ -98,7 +98,7 @@
   {
    "id": "strafe",
    "name": "Counter-strafe: flow, then taps",
-   "how": "On our server, at your own duel spots: strafe A-D, the killer appears only while you strafe, counter-strafe (tap the other key) and shoot. About one rep in three at spots 400+ units away the screen says W: walk forward at him, he comes in ahead, tap S, then shoot. The plugin reads your speed and keys at the first shot (A/D and W/S counter-strafes are scored apart); at 850+ units it says where your first bullet hit (only a head first hit is a clean win). After 2 moving fails in a row at a close pistol spot, the HUD shows your last 0.3 s of speed and he comes 1 s later. No input for 3 s, or Tab, before he shows pauses the rep and the clock. F6 = again, F7 = next spot",
+   "how": "On our server, at your own duel spots: strafe A-D, the killer appears only while you strafe, counter-strafe (tap the other key) and shoot. Spots also come from your Deathmatch: where you fired moving 3+ times (within 200 units, 3 places a map, from your next DM on); they come up first until you win them clean. About one rep in three at spots 400+ units away the screen says W: walk forward at him, he comes in ahead, tap S, then shoot. The plugin reads your speed and keys at the first shot (A/D and W/S counter-strafes are scored apart); at 850+ units it says where your first bullet hit (only a head first hit is a clean win). After 2 moving fails in a row at a close pistol spot, the HUD shows your last 0.3 s of speed and he comes 1 s later. No input for 3 s, or Tab, before he shows pauses the rep and the clock. F6 = again, F7 = next spot",
    "where": "Local CS2 server with the StrafeDrill plugin; without it, Aim Botz + exec warmup",
    "minutes": 10,
    "daily": true,

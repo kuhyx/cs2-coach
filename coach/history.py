@@ -6,7 +6,8 @@ unverified one left no trace before. One line per session end:
    "map", "server", "minutes", "lead_of" (a lead-in: the drill it leads into),
    "evidence": {...}, "rows": [the plugin's rep lines, server drills only]}
 
-"rules": the official deathmatch's rule report (coach.dmdrill.judge).
+"rules": the official deathmatch's rule report (coach.dmdrill.judge); "moving_at": where he fired
+his moving first shots in it (coach.dmspots, for coach.strafeseed).
 why: "logged" (scored into the tracker), "match", "partial" (finished short: its minutes paid
 the lock, no drill logged), "dropped" (abort: the player, the lock or
 the GUI), "no_queue" (a DM dropped in the menu, never queued), "no_server" / "no_join" /
@@ -44,7 +45,7 @@ HISTORY = ROOT / "data" / "history.jsonl"
 KEEP = ("elapsed_s", "on_map_min", "active_min", "need_min", "shots", "need_shots", "kills", "hs",
         "seen_map", "ok_time", "ok_shots", "verified", "score", "log_lines", "rules", "wins", "idle_shots",
         "ok_reps", "why", "countable", "server_ready", "ready_t", "joined", "joined_t", "rejoins",
-        "offline_t", "no_plugin", "deaths_t", "plan", "kills_t", "guns_t")
+        "offline_t", "no_plugin", "deaths_t", "plan", "kills_t", "guns_t", "moving_at")
 RETRY_S = 120   # a DM start off the map shorter than this: a queue retry, no line
 RETRIES = "dm_retries.json"
 OFF_MAP = ("no_server", "no_join", "quit_before_map")  # a server drill dropped before its map, by why

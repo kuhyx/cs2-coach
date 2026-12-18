@@ -27,15 +27,15 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from coach import (nadedrill, nadetest, peekreplay, peektest, spraydrill, strafedrill, strafeflow, timingsdrill, tradedrill, utildrill,
-                   xhairreplay)
+from coach import (nadedrill, nadetest, peekreplay, peektest, spraydrill, strafedrill, strafeflow, strafeseed, timingsdrill,
+                   tradedrill, utildrill, xhairreplay)
 
 
 @dataclass(frozen=True)
 class SelfTest:
     """How tools/peekserver/e2e.py plays the drill with no player (session "test": true)."""
     map: str
-    stage: Callable[[Path, int], dict]                       # (temp dir, n) -> session opts; puts test data there
+    stage: Callable[[Path, int], dict]                       # (temp dir, n) -> session opts; writes test data
     checks: Callable[[list[dict]], list[tuple[str, bool]]]   # the drill's own checks on its rep lines
     show: tuple[str, ...] = ()                               # result line keys printed while it runs
     timescale: float = 1.0                                   # the game this many times faster (host_timescale)
@@ -72,10 +72,10 @@ DRILLS: dict[str, ServerDrill] = {
         selftest=SelfTest(xhairreplay.TEST_MAP, xhairreplay.test_stage, xhairreplay.test_checks,
                           ("spot", "label", "result", "off_deg", "match_deg", "hits", "head_hits", "event"))),
     "strafe": ServerDrill(
-        "strafe", "StrafeDrill", strafedrill.maps, strafedrill.session, strafedrill.score,
+        "strafe", "StrafeDrill", strafeseed.maps, strafeseed.session, strafedrill.score,
         client_cfg=strafedrill.CLIENT_CFG,
-        selftest=SelfTest(strafedrill.TEST_MAP, strafedrill.test_stage, strafedrill.test_checks,
-                          ("spot", "label", "kind", "result", "speed", "limit", "moving", "event"))),
+        selftest=SelfTest(strafedrill.TEST_MAP, strafeseed.test_stage, strafeseed.test_checks,
+                          ("spot", "label", "kind", "result", "speed", "limit", "moving", "dist", "weight", "event"))),
     "spray": ServerDrill(
         "spray", "SprayDrill", spraydrill.maps, spraydrill.session, spraydrill.score,
         client_cfg=spraydrill.CLIENT_CFG,

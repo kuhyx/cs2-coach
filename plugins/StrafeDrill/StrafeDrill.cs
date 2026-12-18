@@ -12,6 +12,7 @@
 // away (no input 3 s or the scoreboard before he shows) pauses the rep and the clock (StrafeDrill.Away.cs),
 // 2 moving fails in a row at a close pistol spot: his last 0.3 s on the HUD, he comes 1 s later (StrafeDrill.Streak.cs),
 // a prefire under 0.12 s or a trade is no win, the bot gets faster while you win.
+// Spots seeded from his DM moving shots: the bot's place traced along his view (StrafeDrill.Seed.cs).
 //
 // One JSON line per rep in csgo/strafedrill/results.jsonl; coach.strafedrill scores it
 // (counter-strafed first shots %; the footer also shows moving and released). F6 (css_strafe_again) restarts the rep, F7 (css_strafe_next) skips.
@@ -62,7 +63,7 @@ public sealed partial class StrafeDrill : BasePlugin
             NoSession = "StrafeDrill: no strafe session for this map (start the drill from the coach)",
             OnSession = _ =>
             {
-                _tally = _d.Session is { } s ? new Tally(s.Spots.Count) : null;
+                _tally = _d.Session is { } s ? new Tally(s.Spots.Count, null, s.Spots.Select(x => x.Start).ToArray()) : null;
                 if (_tally != null && _d.Kept<Tally.Saved>() is { } k) _tally.Load(k);
                 _phase = Phase.Idle;
             },
@@ -115,6 +116,7 @@ public sealed partial class StrafeDrill : BasePlugin
             Later(0.3f);
             return;
         }
+        if (!Seated(me, s)) return;  // a DM seed: the bot's place traced along his view (StrafeDrill.Seed.cs)
         Game.Equip(me, Game.Fragile(s.Me));
         Game.Place(me, s.Me);
         Hide(bot);

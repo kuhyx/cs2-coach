@@ -20,6 +20,12 @@ public sealed class Spot
     /// where he stood at contact. The bot walks it; empty: he stands there at once.</summary>
     [JsonPropertyName("killer_frames")] public List<float[]> KillerFrames { get; set; } = new();
 
+    /// <summary>A spot seeded from his DM moving shots (coach.strafeseed): his place there. Its
+    /// killer has no place until StrafeDrill.Seed.cs traces one along his view.</summary>
+    [JsonPropertyName("seed")] public float[]? Seed { get; set; }
+    /// <summary>Its weight until he wins it clean (a seed: 3, so it comes up first), then 1.</summary>
+    [JsonPropertyName("weight")] public float Start { get; set; } = 1f;
+
     public float Walk => KillerFrames.Count > 1 ? KillerFrames[^1][0] : 0f;
 
     static readonly string[] Pistols = { "glock", "usp_silencer", "hkp2000", "p250", "fiveseven", "tec9", "cz75a", "deagle", "elite", "revolver" };
@@ -50,6 +56,8 @@ public sealed class Tally
     const float ReactFloor = 0.18f, Harder = 0.8f;
     readonly int _spots;
     readonly Random _rng;
+    readonly float[] _start;  // each spot's weight until a clean win there (Spot.Start)
+    HashSet<int> _cleaned = new(), _dropped = new();  // ...won clean; skipped for good (a seed with no place)
     int _shots, _moving, _counter, _release, _lapReps, _lapWins, _shotsW, _counterW;  // ...W: of the W reps
     bool _again;
     List<int[]> _recent = new();  // the last two laps: [spot, bad, clean]
@@ -60,9 +68,10 @@ public sealed class Tally
     /// <summary>The bot's reaction time is the killer's times this (floor 0.18 s).</summary>
     public float ReactScale { get; private set; } = 1f;
 
-    public Tally(int spots, Random? rng = null)
+    public Tally(int spots, Random? rng = null, float[]? start = null)
     {
         _spots = Math.Max(1, spots);
+        _start = start ?? new float[0];
         _rng = rng ?? new Random();
         Current = _rng.Next(_spots);
     }
@@ -72,9 +81,22 @@ public sealed class Tally
     /// <summary>He fights this long after he appeared, seen or not: shorter once the bot is harder.</summary>
     public float ShowFightS => ReactScale < 1f ? 1.0f : 1.5f;
 
-    /// <summary>Base 1, +2 per bad rep at the spot in the last two laps, -0.5 per clean win, at least 0.25.</summary>
-    public float Weight(int spot) => Math.Max(0.25f,
-        1f + _recent.Where(r => r[0] == spot).Sum(r => 2f * r[1] - 0.5f * r[2]));
+    /// <summary>Base 1 (a seed's start weight until he wins it clean), +2 per bad rep at the spot in the last two laps,
+    /// -0.5 per clean win, at least 0.25; 0 once dropped.</summary>
+    public float Weight(int spot) => _dropped.Contains(spot) ? 0f : Math.Max(0.25f,
+        Base(spot) + _recent.Where(r => r[0] == spot).Sum(r => 2f * r[1] - 0.5f * r[2]));
+
+    float Base(int spot) => spot < _start.Length && !_cleaned.Contains(spot) && _start[spot] > 0 ? _start[spot] : 1f;
+
+    /// <summary>The current spot never again this session (a seed with no place for the bot);
+    /// false when no other spot is left.</summary>
+    public bool Drop()
+    {
+        if (!_dropped.Contains(Current) && _dropped.Count + 1 >= _spots) return false;
+        _dropped.Add(Current);
+        Skip();
+        return true;
+    }
 
     public void Record(Outcome o)
     {
@@ -88,6 +110,7 @@ public sealed class Tally
             if (o.Forward) (_shotsW, _counterW) = (_shotsW + 1, _counterW + (o.Counter ? 1 : 0));
         }
         _recent.Add(new[] { Current, o.Bad ? 1 : 0, o.Clean ? 1 : 0 });
+        if (o.Clean) _cleaned.Add(Current);
         if (_recent.Count > 2 * _spots) _recent.RemoveAt(0);
         _lapReps++;
         if (o.Won) _lapWins++;
@@ -128,21 +151,22 @@ public sealed class Tally
                 return;
             }
         }
-        Current = Array.FindLastIndex(w, v => v > 0);
+        if (Array.FindLastIndex(w, v => v > 0) is var last and >= 0) Current = last;  // else every other spot is dropped: this one again
     }
 
     /// <summary>Kept across a hot reload (DrillCore Keep.cs).</summary>
     public sealed record Saved(int Shots, int Moving, int Current, int Reps, int Counter = 0, float ReactScale = 1f,
         int LapReps = 0, int LapWins = 0, bool Again = false, List<int[]>? Recent = null, int Release = 0, int Streak = 0,
-        int ShotsW = 0, int CounterW = 0);
+        int ShotsW = 0, int CounterW = 0, List<int>? Cleaned = null, List<int>? Dropped = null);
     public Saved Save() => new(_shots, _moving, Current, Reps, _counter, ReactScale, _lapReps, _lapWins, _again, _recent, _release, Streak,
-        _shotsW, _counterW);
+        _shotsW, _counterW, _cleaned.ToList(), _dropped.ToList());
     public void Load(Saved k)
     {
         (_shots, _moving, Current, Reps) = (k.Shots, k.Moving, Math.Clamp(k.Current, 0, _spots - 1), k.Reps);
         (_counter, ReactScale, _lapReps, _lapWins, _again) = (k.Counter, k.ReactScale, k.LapReps, k.LapWins, k.Again);
         (_release, Streak, _shotsW, _counterW) = (k.Release, k.Again ? k.Streak : 0, k.ShotsW, k.CounterW);
         _recent = (k.Recent ?? new()).Where(r => r is { Length: 3 } && r[0] < _spots).ToList();
+        (_cleaned, _dropped) = ((k.Cleaned ?? new()).ToHashSet(), (k.Dropped ?? new()).Where(i => i < _spots).ToHashSet());
     }
 
     public bool Done(int laps) => laps > 0 && Reps >= laps * _spots;

@@ -1,0 +1,134 @@
+"""Strafe drill spots seeded from his DM moving shots (session review idea 1797584299-2: he
+plays Inferno, Mirage and Dust2 in DM and lost 70 kills to moving openings there, while the
+strafe drill used fixed spots from his match deaths).
+
+coach.dmspots logs where he stood and looked at each DM first shot classed moving or release
+("moving_at" in history's DM rows). For the strafe session of a map: those of the last DAYS
+days on it, grouped (RADIUS units: the shot with the most others that near is a group's
+centre, its neighbours the group, MIN_SHOTS or more), the PER_MAP biggest groups. Each one is a
+spot at the shot of the group whose view agrees with the most others (within AGREE_DEG):
+his place and view there, his most used gun of the group (else FALLBACK_GUN), and a killer
+with an AK and no place, since GSI has no enemy position. The StrafeDrill plugin traces
+along his view for the bot's place (StrafeDrill.Seed.cs). A seed starts at weight WEIGHT in
+the weak-spot weighting (pick 1797508443-3), so it comes up first, and goes back to 1 once
+he wins it clean; one within RADIUS of a past clean win at a seed (history's strafe rows,
+"seed") starts at 1.
+
+The spot's extra fields: "seed": [x, y, z] (his place), "weight" (the start weight); the
+plugin's rows carry "seed" too. Only the real session gets seeds (folder OUT): the self-test
+stages one of its own, from a staged test spot (test_stage)."""
+from __future__ import annotations
+
+import json
+import math
+import time
+from collections import Counter
+from pathlib import Path
+
+from coach import history, strafedrill
+from coach.peekreplay import RIFLES, classname, limit
+
+DAYS = 30           # DM sessions this recent
+RADIUS = 200.0      # units: one group; also a past clean win's reach
+MIN_SHOTS = 3       # shots for a group
+PER_MAP = 3         # groups a map
+AGREE_DEG = 30.0    # views this close agree
+WEIGHT = 3.0        # a new seed's start weight
+FALLBACK_GUN = "weapon_ak47"
+ARMOUR = {"health": 100, "armor": 100, "helmet": True}
+GUNS = (RIFLES - {"weapon_awp"}) | {"weapon_" + p for p in strafedrill.PISTOLS}
+
+
+def shots(mp: str, rows: list[dict], now: float) -> list[dict]:
+    """His DM moving shots on `mp` from the last DAYS days, each with a place and a view."""
+    return [s for r in rows if r.get("drill") == "dm" and (r.get("started") or 0) >= now - DAYS * 86400
+            for s in (r.get("evidence") or {}).get("moving_at") or []
+            if s.get("map") == mp and len(s.get("pos") or ()) == 3 and len(s.get("fwd") or ()) == 3]
+
+
+def groups(pts: list[dict]) -> list[list[dict]]:
+    """The PER_MAP biggest groups of MIN_SHOTS or more, biggest first."""
+    left, out = list(pts), []
+    while left and len(out) < PER_MAP:
+        near = [[q for q in left if math.dist(p["pos"], q["pos"]) <= RADIUS] for p in left]
+        g = max(near, key=len)
+        if len(g) < MIN_SHOTS:
+            break
+        out.append(g)
+        left = [q for q in left if q not in g]
+    return out
+
+
+def _deg(a: list[float], b: list[float]) -> float:
+    dot = sum(x * y for x, y in zip(a, b)) / ((math.hypot(*a) * math.hypot(*b)) or 1)
+    return math.degrees(math.acos(max(-1.0, min(1.0, dot))))
+
+
+def spot(g: list[dict], mp: str, weight: float = WEIGHT) -> dict:
+    """The group's spot: the shot whose view agrees with the most others."""
+    s = max(g, key=lambda p: sum(_deg(p["fwd"], q["fwd"]) <= AGREE_DEG for q in g))
+    fx, fy, fz = s["fwd"]
+    ang = [round(-math.degrees(math.asin(max(-1.0, min(1.0, fz)))), 1), round(math.degrees(math.atan2(fy, fx)), 1)]
+    guns = Counter(c for p in g if (c := classname(p.get("gun"))) in GUNS)
+    gun = guns.most_common(1)[0][0] if guns else FALLBACK_GUN
+    pos = [round(c, 1) for c in s["pos"]]
+    return {"map": mp, "label": f"DM: {len(g)} moving shots here", "seed": pos, "weight": weight,
+            "me": {"weapon": gun, **ARMOUR, "pos": pos, "ang": ang},
+            "killer": {"weapon": FALLBACK_GUN, **ARMOUR}, "killer_frames": [],
+            "dist": 0, "limit": limit(gun), "react_s": 0.3}
+
+
+def won(mp: str, rows: list[dict]) -> list[list[float]]:
+    """The seeds of `mp` he won clean at (history's strafe rows)."""
+    return [x["seed"] for r in rows if r.get("drill") == "strafe" for x in r.get("rows") or []
+            if x.get("map") == mp and x.get("clean") and len(x.get("seed") or ()) == 3]
+
+
+def seeds(mp: str, path: Path | None = None, now: float | None = None) -> list[dict]:
+    """The seeded spots of `mp` from the history (`path`: history.HISTORY)."""
+    rows = history.load(path)
+    clean = won(mp, rows)
+    out = []
+    for g in groups(shots(mp, rows, time.time() if now is None else now)):
+        s = spot(g, mp)
+        if any(math.dist(s["seed"], c) <= RADIUS for c in clean):
+            s["weight"] = 1.0
+        out.append(s)
+    return out
+
+
+def maps(candidates: list[str], folder: Path = strafedrill.OUT) -> list[str]:
+    """Those of `candidates` with spots: from his matches, or (the real drill) seeded."""
+    return [m for m in candidates if m in strafedrill.maps([m], folder) or (folder == strafedrill.OUT and seeds(m))]
+
+
+def session(mp: str, folder: Path = strafedrill.OUT, laps: int = 0) -> dict:
+    """strafedrill.session plus the map's seeds (only the real drill, folder OUT)."""
+    f = strafedrill.spot_file(mp, folder)
+    ss = json.loads(f.read_text()) if f.exists() else []
+    return {"laps": laps, "spots": ss + (seeds(mp) if folder == strafedrill.OUT else [])}
+
+
+def test_stage(tmp: Path, n: int) -> dict:
+    """strafedrill.test_stage plus one seed: at the staged spot with the longest view (a match
+    start's view can meet a wall 30 u away: bot e2e 2026-12-18), looking at its killer's eyes,
+    with no killer place."""
+    opts = strafedrill.test_stage(tmp, n)
+    f = strafedrill.spot_file(strafedrill.TEST_MAP, opts["folder"])
+    ss = json.loads(f.read_text())
+    src = max(ss, key=lambda s: s.get("dist") or 0)
+    me, k = src["me"], src["killer"].get("pos") or src["killer_frames"][-1][1:4]
+    d = [b - a for a, b in zip(me["pos"], k)]
+    ang = [round(-math.degrees(math.atan2(d[2], math.hypot(d[0], d[1]))), 1), round(math.degrees(math.atan2(d[1], d[0])), 1)]
+    ss.append({"map": strafedrill.TEST_MAP, "label": f"DM seed (test, {src['label']})", "seed": me["pos"],
+               "weight": WEIGHT, "me": {**me, "ang": ang}, "killer": {"weapon": FALLBACK_GUN, **ARMOUR},
+               "killer_frames": [], "dist": 0, "limit": src["limit"], "react_s": 0.3})
+    f.write_text(json.dumps(ss))
+    return opts
+
+
+def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
+    seeded = [r for r in reps if r.get("seed")]
+    return [*strafedrill.test_checks(reps),
+            ("a DM seed was played: the bot placed by a trace along his view (its distance traced), first at weight 3",
+             bool(seeded) and seeded[0].get("weight") == WEIGHT and all((r.get("dist") or 0) > 0 for r in seeded))]
