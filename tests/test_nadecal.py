@@ -54,10 +54,11 @@ class NadecalTest(unittest.TestCase):
         self.assertEqual(sorted(got), ["T Jungle (jumpthrow)", "T Window (stand still, left click)"])
         book = json.loads(json.dumps(BOOK))
         said: list[str] = []
-        self.assertEqual(CAL.apply("de_mirage", book, got, said.append), 2)
-        self.assertEqual([e["land"] for e in book["de_mirage"]], [[1010.0, 0.0, 5.0], [3000.0, 0.0, 0.0], None])
+        book["de_mirage"][1]["land"] = [1.0, 2.0, 3.0]   # an old burst a FAR one replaces
+        self.assertEqual(CAL.apply("de_mirage", book, got, said.append), 1)
+        self.assertEqual([e["land"] for e in book["de_mirage"]], [[1010.0, 0.0, 5.0], None, None])
         self.assertEqual(said, ["  T Window (stand still, left click): 10 from its radar spot",
-                                "  T Jungle (jumpthrow): 2000 from its radar spot  << FAR: check it by hand",
+                                "  T Jungle (jumpthrow): 2000 from its radar spot  << FAR, not kept: check it by hand",
                                 "  no burst: T Stairs (stand still, left click)"])
 
     def test_save_one_lineup_a_line(self) -> None:
@@ -87,15 +88,15 @@ class NadecalTest(unittest.TestCase):
             self.assertEqual(json.loads(f.read_text())["de_mirage"][0]["land"], [1010.0, 0.0, 5.0])
             self.assertEqual(seen, {"argv": ["--drill", "nades", "--minutes", "5.0"], "map": "de_mirage"})
             self.assertEqual(serverdrills.DRILLS["nades"].selftest.map, nadedrill.TEST_MAP)   # put back
-            self.assertIn("2 of 3 lineups on de_mirage got their burst", out.getvalue())
+            self.assertIn("1 of 3 lineups on de_mirage got their burst", out.getvalue())
             self.assertEqual(CAL.main(["de_nuke"], f), 1)
             with mock.patch.object(serverdrills, "rows", return_value=[]):
                 f.write_text(json.dumps(BOOK))
                 self.assertEqual(CAL.main(["de_mirage"], f), 1)
                 self.assertIsNone(json.loads(f.read_text())["de_mirage"][0]["land"])   # nothing to save
             with mock.patch.object(serverdrills, "rows", return_value=[
-                    row(f"T {n} (stand still, left click)", False, [1.0, 0.0, 0.0]) for n in ("Window", "Stairs")]
-                    + [row("T Jungle (jumpthrow)", False, [1.0, 0.0, 0.0])]):
+                    row(f"T {n} (stand still, left click)", False, [1000.0, 0.0, 0.0]) for n in ("Window", "Stairs")]
+                    + [row("T Jungle (jumpthrow)", False, [1000.0, 0.0, 0.0])]):
                 self.assertEqual(CAL.main(["de_mirage"], f), 0)
             with mock.patch.object(nadedrill, "BOOK", f):
                 self.assertEqual(CAL.main(["de_mirage"]), 1)

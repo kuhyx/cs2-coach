@@ -8,7 +8,7 @@ each. The plugin throws for the bot with the lineup's angles (a jumpthrow with
 nadedrill.JUMP_VZ up); the first throw of every other spot goes 20 degrees off, the
 second never does. That second throw's burst becomes the lineup's "land", which the drill
 aims him at (coach.nadedrill leaves a lineup with no "land" out). A burst further than
-FAR from its radar spot is printed: check that lineup by hand.
+FAR from its radar spot is not kept (the lineup stays out) and is printed: check it by hand.
 """
 from __future__ import annotations
 
@@ -50,17 +50,18 @@ def bursts(rows: list[dict]) -> dict[str, list[float]]:
 
 
 def apply(mp: str, book: dict, got: dict[str, list[float]], say=print) -> int:
-    """Sets the bursts into `book`; returns how many lineups got one."""
+    """Sets the bursts into `book` (one FAR from its radar spot: none); returns how many lineups got one."""
     n = 0
     for e, s in zip(book.get(mp, []), staged(mp, book)):
         land = got.get(s["label"])
         if not land:
             say(f"  no burst: {s['label']}")
             continue
-        e["land"] = [round(c, 1) for c in land]
-        n += 1
         d = math.dist(land[:2], e["approx"])
-        say(f"  {s['label']}: {d:.0f} from its radar spot" + ("  << FAR: check it by hand" if d > FAR else ""))
+        far = d > FAR
+        e["land"] = None if far else [round(c, 1) for c in land]
+        n += not far
+        say(f"  {s['label']}: {d:.0f} from its radar spot" + ("  << FAR, not kept: check it by hand" if far else ""))
     return n
 
 
