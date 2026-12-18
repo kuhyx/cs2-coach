@@ -54,16 +54,6 @@ class SetupTest(unittest.TestCase):
 
 
 class JudgeTest(unittest.TestCase):
-    def test_bursts_count_long_holds_of_guns_that_fire_while_held(self) -> None:
-        clicks = [(1.0, "b+", "1"), (1.2, "b-", "1"),            # AK, a tap
-                  (2.0, "b+", "1"), (2.6, "b-", "1"),            # AK, a spray
-                  (3.0, "b+", "2"), (3.1, "b-", "2"),            # right click: not a burst
-                  (3.5, "b-", "1"),                              # release with no press seen
-                  (5.0, "b+", "1"), (6.0, "b-", "1")]            # deagle held: one shot
-        ss = [s(0.5, 0), s(4.0, 0, gun=None), s(4.5, 0, gun="weapon_deagle")]
-        self.assertEqual(dm.bursts(clicks, ss), (2, 1))
-        self.assertEqual(dm.bursts([(0.1, "b+", "1"), (0.9, "b-", "1")], ss), (1, 1))  # before any post: counted
-
     def judge(self, setup: dict | None, ss: list[dict], clicks: list, on_map_s: float = 600.0,
               moving: float | None = 30.0, shots: list | None = None, counter: float | None = None,
               n: int = 60) -> dict:

@@ -146,17 +146,18 @@ def score(d: dict, logs: list[Path], wins: list[tuple[float, float]], on_map_s: 
 
 def gsi_sample(body: dict) -> dict:
     """One GSI post as a session sample: map, mode, whether it is him, kill counts, his health
-    ("hp", coach.dmoffgun), the gun in his hands (player_weapons: the one whose state is active); with player_position his
+    ("hp", coach.dmoffgun), the gun in his hands (player_weapons: the one whose state is active)
+    and its "ammo" in the magazine (coach.dmbursts); with player_position his
     "pos" (feet) and view "fwd" (a unit vector), for coach.dmspots."""
     m, p, prov = body.get("map") or {}, body.get("player") or {}, body.get("provider") or {}
     st, ms = p.get("state") or {}, p.get("match_stats") or {}
+    w = next((w for w in (p.get("weapons") or {}).values() if isinstance(w, dict) and w.get("state") == "active"), {})
     return {
         "t": time.time(), "map": m.get("name"), "mode": m.get("mode"), "phase": m.get("phase"),
         "me": bool(p.get("steamid")) and p.get("steamid") == prov.get("steamid"),
         "activity": p.get("activity"), "kills": ms.get("kills"), "deaths": ms.get("deaths"),
         "rk": st.get("round_kills"), "rhs": st.get("round_killhs"), "money": st.get("money"), "hp": st.get("health"),
-        "gun": next((w.get("name") for w in (p.get("weapons") or {}).values()
-                     if isinstance(w, dict) and w.get("state") == "active"), None),
+        "gun": w.get("name"), "ammo": w.get("ammo_clip"),
     } | {k: v for k, key, n in (("pos", "position", 0), ("fwd", "forward", 3)) if (v := _xyz(p.get(key), n))}
 
 

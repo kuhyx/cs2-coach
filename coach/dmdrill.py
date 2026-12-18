@@ -11,7 +11,8 @@ the rules are judged from what the coach sees on his side:
   GSI          his kills and headshot kills, and the gun in his hands at each kill
                (player_weapons: the active weapon)
   input log    his first shots (coach.inputs: moving, or stopped first) and how long he
-               held mouse1 (a hold past SPRAY_S fires a 6th rifle bullet: past the burst)
+               held mouse1 (coach.dmbursts: a hold past SPRAY_MS fires a 6th rifle bullet, past
+               the burst; his presses, bursts and bullets each counted under its own name)
   csgo/logs/   a server log CS2 starts for each game it hosts itself (cs2ctl's
                listenserver.cfg: log on): one in the session is an offline game with bots,
                not Valve's DM (GSI reports both as mode deathmatch): no score then
@@ -43,14 +44,13 @@ The live hint and warning (the lock's strip) are in coach.dmhint.
 """
 from __future__ import annotations
 
-import bisect
 import json
 import re
 import time
 from collections import Counter
 from pathlib import Path
 
-from coach import dmcounter, dmgun, dmoffgun, dmopen, dmspots, history, paths, setups
+from coach import dmbursts, dmcounter, dmgun, dmoffgun, dmopen, dmspots, history, paths, setups
 from coach.dmhint import hint, recent  # noqa: F401  (hint: practice.live)
 from coach.dmopen import gun_kills  # noqa: F401  (tests, test_dm_retries)
 from coach.dmrule import HARD_AFTER, MOVING_CHECK, counter_hard, moving, pick, rule  # noqa: F401
@@ -68,9 +68,6 @@ SECS = 600
 MIN_SECS = 60                 # fewer seconds in DM: no kills_10min
 FALLBACK = "weapon_ak47"
 NOT_DM = {"awp", "ssg08", "g3sg1", "scar20", "nova", "xm1014", "mag7", "sawedoff", "taser"}
-SPRAY_S = 0.5                 # mouse1 held this long: a 6th bullet at 600 rpm (AK, M4), past the burst
-SEMI = {f"weapon_{w}" for w in ("glock", "hkp2000", "usp_silencer", "p250", "fiveseven", "tec9",
-                                "deagle", "elite", "revolver", "ssg08", "awp")}  # a hold is one shot
 MOVING_MAX = TARGETS["moving_first_shots_pct"][0]   # % first shots on the move
 HS_MIN = TARGETS["hs_pct"][0]                        # % headshot kills
 SPRAY_MAX = 10.0              # % of his bursts that may run long
@@ -129,30 +126,6 @@ def load(folder: Path | None = None) -> dict:
 
 # ---- judging a session from GSI and the input log
 
-def bursts(clicks: list[tuple[float, str, str]], samples: list[dict]) -> tuple[int, int]:
-    """(bursts, sprays): mouse1 holds with a gun that fires while held, and those held past
-    SPRAY_S."""
-    ts, held, gun = [], [], None
-    for s in samples:  # the gun in his hands at each post (the last one known)
-        gun = s.get("gun") or gun
-        ts.append(s["t"])
-        held.append(gun)
-    n = long = 0
-    down = None
-    for t, kind, code in clicks:
-        if code != "1":
-            continue
-        if kind == "b+":
-            down = t
-        elif down is not None:
-            i = bisect.bisect_right(ts, down)
-            if (held[i - 1] if i else None) not in SEMI:
-                n += 1
-                long += t - down >= SPRAY_S
-            down = None
-    return n, long
-
-
 def _logs_dir() -> Path | None:
     """His CS2's csgo/logs (tests fence it: conftest)."""
     cs2 = paths.cs2_dir()
@@ -205,9 +178,9 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     gun, mine = dmgun.pick(by, d["guns"])  # one rifle a session, his first rifle kill's (coach.dmgun)
     own = [by[g] for g in by if g in mine]  # under "tap" a kill counts only opened still or counter (dmopen)
     n_counted = sum(h for _, h, _ in own) if d["rule"] == "hs" else dmopen.counted(own)
-    n, long = bursts(clicks, samples)
+    bc = dmbursts.count(clicks, samples, wins)  # presses, bursts, bullets... (coach.dmbursts)
     checks = [_check("your guns (% of kills)", _pct(sum(k for k, *_ in own), kills), GUNS_MIN, True),
-              _check("bursts past 5 bullets (%)", _pct(long, n), SPRAY_MAX, False)]
+              _check("bursts past 5 bullets (%)", _pct(bc["long_bursts"], bc["bursts"]), SPRAY_MAX, False) | dmbursts.check(bc)]
     if d["rule"] == "tap":
         checks.append(moving(_check(MOVING_CHECK, first.get("moving_pct"), MOVING_MAX, False), first.get("first_shots", 0)))
         checks.append(dmcounter.check(first.get("counter_of_moving_stops_pct")))
@@ -218,7 +191,7 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     checks.append(_check("offline games (bots, not Valve's DM)", local, 0, False))
     rules = {"rule": d["rule"], "guns": d["guns"], "gun": gun, "kills": kills, "counted": n_counted,
              "by_gun": {g: c[0] for g, c in by.items()}, "first_shots": first.get("first_shots", 0),
-             "bursts": n, "moving_pct": first.get("moving_pct"), **{k: first.get(k) for k in ("moving_ws_pct", "moving_ad_pct")},
+             **bc, "moving_pct": first.get("moving_pct"), **{k: first.get(k) for k in ("moving_ws_pct", "moving_ad_pct")},
              "stop_to_shot_ms": first.get("median_stop_to_shot_ms"), "counter_stop_ms": first.get("median_counter_stop_ms"),
              "release_stop_ms": first.get("median_release_stop_ms"), "checks": checks, "kept": False if local else all(judged) if judged else None}
     per10 = SECS / on_map_s if on_map_s >= MIN_SECS and not local else None
@@ -250,10 +223,11 @@ def report(rules: dict) -> str:
         if c.get("value") is not None:
             sign = ">=" if c.get("higher") else "<="
             how = "info, target" if c.get("info") else "kept," if c["ok"] else "BROKE,"
-            parts.append(f"{c['what']} {c['value']} ({how} {sign} {c['limit']})")
+            of = f"{c['n']} of {c['of']} bursts; " if "of" in c else ""  # a one-burst swing shows (dmbursts)
+            parts.append(f"{c['what']} {c['value']} ({of}{how} {sign} {c['limit']})")
     gun = f", gun {g.removeprefix('weapon_')}" if (g := rules.get("gun")) else ""
     head = f"rule {rules.get('rule')}{gun}, {rules.get('counted', 0)}/{rules.get('kills', 0)} kills counted"
-    out = head + (": " + "; ".join(parts) if parts else ": nothing measured")
+    out = head + (": " + "; ".join(parts) if parts else ": nothing measured") + dmbursts.line(rules)
     if (raw := rules.get("raw_10min")) is not None:
         out += f"; raw {raw}/10min"
     if lost := rules.get("lost"):  # which rule took the kills away
