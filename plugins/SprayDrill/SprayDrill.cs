@@ -68,7 +68,7 @@ public sealed partial class SprayDrill : BasePlugin
                 _tally = _d.Session is { } s ? new Tally(s.Spots.Count, s.PerSpot) : null;
                 var k = _tally != null ? _d.Kept<Tally.Saved>() : null;
                 if (k != null) _tally!.Load(k);
-                _testPast = _d.Test && k == null;  // self-test: the first rep from past the line
+                _testPast = _d.Test && k == null; _testTries = 0;  // self-test: the first rep from past the line
                 _phase = Phase.Idle;
             },
             State = () => _tally?.Save(),

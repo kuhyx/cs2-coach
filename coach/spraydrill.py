@@ -138,12 +138,13 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
 # ---- the headless self-test (coach.serverdrills.SelfTest, tools/peekserver/e2e.py)
 
 def test_stage(tmp: Path, n: int) -> dict:
-    """The `n` nearest spots of TEST_MAP (a bot sprays close up) into tmp/spray/; one spray a
-    spot, one lap, so the session completes."""
+    """The `n` nearest spots of TEST_MAP (a bot sprays close up) into tmp/spray/; two sprays a
+    spot, one lap, so the session completes, and the e2e's hot reload lands between a spot's
+    sprays (the tally changes with each; with one, the only change also ended the session)."""
     ss = sorted(test_spots(spot_file(TEST_MAP), spots), key=lambda s: s["dist"])[:n]
     (tmp / "spray").mkdir(exist_ok=True)
     spot_file(TEST_MAP, tmp / "spray").write_text(json.dumps(ss))
-    return {"folder": tmp / "spray", "laps": 1, "per_spot": 1}
+    return {"folder": tmp / "spray", "laps": 1, "per_spot": 2}
 
 
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:

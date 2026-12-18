@@ -7,7 +7,8 @@
 // HUD says "TOO CLOSE"; a hold started there stays blocked until he lets go, even once he backs
 // up (no half magazine from the line). Crossing it mid-spray ends the spray as "moved". Each
 // spray row: "line" (u) and "held_off" (holds blocked from too close since the last row).
-// Self-test: the first rep's line sits past his spot, so the bot playing me is held off, then F6.
+// Self-test: the first rep's line sits past his spot, so the bot playing me is held off, then F6
+// (with no press in TestGiveUpS, F6 and the same again, TestTries times: one e2e's bot never fired).
 using System.Drawing;
 using System.Numerics;
 using CounterStrikeSharp.API;
@@ -22,12 +23,13 @@ public sealed partial class SprayDrill
     const float AheadU = 16f;      // ... and at least this far ahead of his eye on the spot
     const float ArcU = 96f;        // the drawn arc reaches this far to either side
     const float TestPastU = 120f;  // self-test: the first rep's line this far behind him
-    const float TestHeldS = 1.5f, TestGiveUpS = 8f;  // self-test: F6 this long after the held-off press (or with none)
+    const float TestHeldS = 1.5f, TestGiveUpS = 6f;  // self-test: F6 this long after the held-off press (or with none)
+    const int TestTries = 3;       // self-test: reps from past the line before it gives up
     float _line;                   // this spot's line: eye to chest (0: not known, nothing blocked)
     Vector3? _feet, _killer;       // this spot's, for the arc
     bool _close, _closeHold, _attack, _testPast;
     float _dist, _closeAt, _pastAt;
-    int _heldOff;
+    int _heldOff, _testTries;
 
     /// <summary>At the spot's start (his feet after a nudge, `at`): where the line is.</summary>
     void SetLine(Spot s, Vector3? at)
@@ -70,7 +72,7 @@ public sealed partial class SprayDrill
         if (_close || _closeHold) HoldFire();
         if (_testPast && (_heldOff > 0 && now - _closeAt > TestHeldS || now - _pastAt > TestGiveUpS))
         {
-            _testPast = false;  // the bot playing me presses F6
+            _testPast = _heldOff == 0 && ++_testTries < TestTries;  // the bot playing me presses F6
             Again(skip: false);
         }
     }

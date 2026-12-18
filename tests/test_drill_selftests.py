@@ -96,7 +96,7 @@ class StageTest(unittest.TestCase):
                 opts, staged = self.stage(mod, data)
                 self.assertEqual(len(staged), 2 if mod is xhairreplay else 1)  # xhair: the turned flick spot too
                 self.assertEqual(opts["body"]["laps"], 4 if mod is strafedrill else 1)
-        self.assertEqual(self.stage(spraydrill, True)[0]["body"]["per_spot"], 1)
+        self.assertEqual(self.stage(spraydrill, True)[0]["body"]["per_spot"], 2)
 
 
 class ChecksTest(unittest.TestCase):
