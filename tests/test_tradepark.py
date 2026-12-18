@@ -54,6 +54,21 @@ class ParkTest(unittest.TestCase):
         self.assertFalse(dict(L.checks([*short, rep(2, True, 3)]))[L.RUNS])
         self.assertTrue(dict(L.checks([*short, rep(2, True, 3, parked=True)]))[L.RUNS])
 
+    def test_session_ends_before_a_parked_spot_came_back(self) -> None:
+        # both spots parked in lap 1 and again in lap 2 (3 reps each, never 2 in a row); lap 3 opens with spot 1 and
+        # the self-test ends after its rep, so spot 2 never logs its row back
+        lap1 = [rep(s, False, 1, n) for s in (1, 2) for n in (1, 2, 3)]
+        lap2 = [x for s in (1, 2) for x in (rep(s, True, 2, parked=True), rep(s, False, 2), rep(s, True, 2))]
+        cut = [*lap1, *lap2, rep(1, True, 3, parked=True), {"event": "timeup", "lap": 3}]
+        self.assertTrue(all(dict(L.checks(cut, P.TEST_PARK)).values()))
+        self.assertTrue(dict(P.checks(cut))[P.CHECK])
+        self.assertFalse(dict(L.checks(cut))[L.RUNS])  # without the cap only a row back shows a park
+        over = [*lap1, *lap2, rep(2, False, 2), rep(1, True, 3, parked=True)]  # a 4th rep of spot 2 in lap 2
+        back = [*lap1, *lap2, rep(1, True, 3, parked=True), rep(2, True, 3)]  # spot 2 came back unparked
+        short = [*lap1, *lap2[:5], rep(1, True, 3, parked=True)]  # spot 2 left lap 2 after 2 reps, not cleared
+        for rows in (over, back, short):
+            self.assertFalse(dict(L.checks(rows, P.TEST_PARK))[L.RUNS], rows)
+
     def test_blocks_stop_at_the_cap(self) -> None:
         cut = [rep(1, False, 1), rep(1, False, 1, 2), rep(2, True, 1)]  # the 2nd miss parked spot 1
         self.assertTrue(P.blocks(cut, park=2))

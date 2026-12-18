@@ -211,7 +211,7 @@ def test_checks(rows: list[dict]) -> list[tuple[str, bool]]:
             (ARMOR, bool(rs) and all(r.get("killer_armor") == 0 and r.get("killer_helmet") is False for r in rs)),
             (tradeband.CHECK, tradeband.bands_ok(rs)), (tradeready.CHECK, tradeready.ready_ok(rs)),
             (LATE, any(r.get("event") == "late_kill" and 0 < r.get("late_s", 0) <= 2 for r in rows)), *tradestop.checks(rs),
-            *tradelap.checks(tradevoid.counted(rows)), *tradepark.checks(tradevoid.counted(rows)),
+            *tradelap.checks(tradevoid.counted(rows), tradepark.TEST_PARK), *tradepark.checks(tradevoid.counted(rows)),
             (BUILD, pluginbuild.current("TradeDrill", rows)), (tradevoid.CHECK, tradevoid.void_ok(rows)), *tradefollow.checks(rs),
             *tradeswing.checks(rows), *tradecue.checks(rs), *tradeleash.checks(rs)]
 

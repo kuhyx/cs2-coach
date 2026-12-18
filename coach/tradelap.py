@@ -7,7 +7,9 @@ reps this session (any stage; none: every spot), the nearest first (coach.tradeb
 LAP_WINS full-speed trades in a row (a non-trade starts its run again). Every row logs its "lap" (a row without
 one: lap 1), and coach.tradedrill.score reports traded_pct for each lap ("laps"). A spot parked in a lap
 (coach.tradepark: not cleared in its cap of reps) is done for that lap and opens the next; its first row there
-logs "parked".
+logs "parked". The self-test may end in lap k + 1 before such a spot came back (two parked in lap k, the lap opens
+with the first, TestCovered ends it after one rep): one that took exactly its cap of reps in lap k and has no row in
+that last lap counts as parked too.
 """
 from __future__ import annotations
 
@@ -47,8 +49,9 @@ def score(reps: list[dict]) -> list[dict]:
     return out
 
 
-def checks(rows: list[dict]) -> list[tuple[str, bool]]:
-    """The self-test's lap checks over every row (Model.Lap.cs's rule replayed)."""
+def checks(rows: list[dict], park: int | None = None) -> list[tuple[str, bool]]:
+    """The self-test's lap checks over every row (Model.Lap.cs's rule replayed); `park`: its cap of reps a lap
+    (coach.tradepark.TEST_PARK; None: a spot is parked only once its row back says so)."""
     reps = [r for r in rows if "result" in r]
     laps = sorted({lap(r) for r in reps})
     spots = {r.get("spot") for r in reps}
@@ -71,7 +74,10 @@ def checks(rows: list[dict]) -> list[tuple[str, bool]]:
             elif not r.get("traded"):
                 broke |= n > 0
                 run[r.get("spot")] = 0
-        runs &= k == laps[-1] or all(run.get(s, 0) >= LAP_WINS or s in parked(k) for s in got)
+        nxt = {r.get("spot") for r in reps if lap(r) == k + 1}
+        tries = Counter(r.get("spot") for r in this)  # the session ended before a spot parked here came back
+        cut = {s for s, n in tries.items() if n == park and s not in nxt} if k + 1 == laps[-1] else set()
+        runs &= k == laps[-1] or all(run.get(s, 0) >= LAP_WINS or s in parked(k) | cut for s in got)
     ends = [r for r in rows if r.get("event") in ("complete", "timeup")]
     logged = [r for r in rows if "result" in r or r.get("event") in ("late_kill", "complete", "timeup")]
     return [(CAME, came), (ONE, one), (BROKE, broke), (RUNS, runs),
