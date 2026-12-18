@@ -75,10 +75,10 @@ public sealed partial class Spot
         if (off > 8f && Move is ("standing" or "crouching")) out_.Add($"spot {off:0} off");
         var dp = pitch - a[0];
         var dy = ((yaw - a[1]) % 360f + 540f) % 360f - 180f;
-        // a correction, the verb on it (review 1797593309: "3.9° up" read as where he aimed): "aim 3.9° higher, 1.2° right"
+        // the fix, not his aim (reviews 1797593309, 1797596074: "44.3° up" read as where he aimed): "aim 44° HIGHER, 10° more RIGHT"
         var aim = new List<string>();
-        if (MathF.Abs(dp) > 0.5f) aim.Add($"{MathF.Abs(dp):0.0}° {(dp > 0 ? "higher" : "lower")}");
-        if (MathF.Abs(dy) > 0.5f) aim.Add($"{MathF.Abs(dy):0.0}° {(dy > 0 ? "right" : "left")}");
+        if (MathF.Abs(dp) > 0.5f) aim.Add($"{MathF.Abs(dp):0}° {(dp > 0 ? "HIGHER" : "LOWER")}");
+        if (MathF.Abs(dy) > 0.5f) aim.Add($"{MathF.Abs(dy):0}° more {(dy > 0 ? "RIGHT" : "LEFT")}");
         if (aim.Count > 0) out_.Add("aim " + string.Join(", ", aim));
         out_.AddRange(Release.Parts(this, vz, jumpMs, click));
         return string.Join(", ", out_);

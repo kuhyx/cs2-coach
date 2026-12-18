@@ -83,7 +83,7 @@ public sealed partial class NadeDrill : BasePlugin
             NoSession = "NadeDrill: no lineup session for this map (start the drill from the coach)",
             OnSession = _ =>
             {
-                DropMoving();   // Moving.cs
+                DropMoving(); BiasLoad();   // Moving.cs, Bias.cs
                 if (_d.Session is { } ses && (ses.Test ? ses.TaughtFrom : Path.Combine(_d.Dir, "results.jsonl")) is { } rows
                     && Taught.Check(ses, rows) is > 0 and var n)
                     _d.Trace($"{n} lineups he never landed: learn first");
@@ -142,7 +142,7 @@ public sealed partial class NadeDrill : BasePlugin
         if (_view == "fade") AddTimer(FadeS, () => { if (rep == _rep && _phase == Phase.Ready && !_faded) { _faded = true; DrawMarks(s); } },
                                       TimerFlags.STOP_ON_MAPCHANGE);
         _shown = _view == "learn";
-        _why = "";
+        (_why, _aim) = ("", null);
         KeysStart();   // Release.cs
         ClearForThrow();
         var start = s.Start(_shown);
@@ -221,7 +221,7 @@ public sealed partial class NadeDrill : BasePlugin
         var wrong = Wrong(s, land, landed, first);   // Sets.cs
         var counts = first && !_shown && !s.TargetSuspect;
         var passed = _tally.Record(counts, landed, _shown, s.Stage != "learn");   // a test: coach.nadescore.tested
-        _d.Row(new Dictionary<string, object?>
+        _d.Row(Aimed(new Dictionary<string, object?>
         {
             ["spot"] = spot, ["label"] = s.Label, ["nade"] = s.Nade, ["first"] = first, ["shown"] = _shown,
             ["land"] = land?.Select(c => Math.Round(c, 1)).ToArray(), ["dist"] = dist is { } x ? Math.Round(x, 1) : null,
@@ -233,7 +233,7 @@ public sealed partial class NadeDrill : BasePlugin
             ["foreign_bursts"] = _foreign, ["leftover_smoke"] = _left, ["suspect"] = s.TargetSuspect,
             ["jump_ms"] = _jumpMs is { } jm ? Math.Round(jm) : null, ["click"] = _clickName, ["vz"] = Math.Round(_vz),
             ["wrong_lineup"] = wrong?.Label, ["rushed"] = RushedRow(), ["pictured"] = Pictured(),
-        });
+        }, landed));   // Bias.cs
         _d.Trace($"throw end ({how}): {(landed ? "landed" : "missed")}, {dist:0} units off");
         if (land != null)
         {
@@ -288,6 +288,6 @@ public sealed partial class NadeDrill : BasePlugin
         if (_camFrom != null) return "";   // the smoke camera: nothing in its way
         if (PictureHud() is { } pic) return pic;
         if (_awayFrom != null) return AwayHud(Server.CurrentTime);   // Idle.cs
-        return Head(s) + "\n" + s.Hint(_view, _phase == Phase.Flying) + " · " + _tally.Footer(_d.SecondsLeft()) + s.Suspect + TechLine(s);
+        return Head(s) + "\n" + s.Hint(_view, _phase == Phase.Flying) + " · " + _tally.Footer(_d.SecondsLeft()) + s.Suspect + LastLine(s);
     }
 }

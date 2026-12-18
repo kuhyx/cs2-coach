@@ -16,7 +16,7 @@ gamelog.LAND_R, HABIT or more a spot. A data/lineups.json spot no spot matches: 
 NadeDrill, by stage: learn stands him on the spot on the exact angles, marks drawn; aim
 there facing the target (his own aim, landing ring only); call at his side's spawn, only the
 call on the HUD. It gives the nade, reads the burst; the first throw at a spot counts. A miss
-says why (off the ring, "aim 3.9° higher", no jump). A miss, or 45 s from spawn / 30 s on
+says why (off the ring, "aim 4° HIGHER", no jump). A miss, or 45 s from spawn / 30 s on
 the spot with no throw ("stuck" row, a miss), gives the next try more help (call -> on the
 spot -> marks and exact angles). F8: the angles now, that throw does not count. Rows in
 csgo/nadedrill/results.jsonl:

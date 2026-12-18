@@ -129,6 +129,7 @@ public sealed partial class NadeDrill
             DriftAt(pawn);
             ReleaseAt(s, pawn.AbsVelocity.Z);   // Release.cs
             _why = s.Why(new[] { o.X, o.Y, o.Z }, pawn.EyeAngles.X, pawn.EyeAngles.Y, _vz, _jumpMs, _clickName);
+            _aim = Bias.Of(s, pawn.EyeAngles.X, pawn.EyeAngles.Y);   // Bias.cs
         }
         _d.Trace($"thrown: {proj.DesignerName} after {_thrownAt - _repStart:0.0}s");
     }
@@ -186,6 +187,7 @@ public sealed partial class NadeDrill
         var now = Server.CurrentTime;
         if (fuse > 0 && (proj.DetonateTime <= now || proj.DetonateTime > now + 5f)) proj.DetonateTime = now + fuse;
         _d.Trace($"test throw {s.Nade}{(off != 0 ? $" {off} deg off" : "")}: vel {vel[0]:0},{vel[1]:0},{vel[2]:0}");
+        (pawn.EyeAngles.X, pawn.EyeAngles.Y) = (ang[0], ang[1] + off);   // the bot aims as it throws (Bias.cs)
         Thrown(proj);
         if (test && k == 2) TestStray(me, pawn, s);
         AddTimer(0.1f, () =>

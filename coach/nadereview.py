@@ -4,9 +4,11 @@ first shots, 82.4 % still, 0 % counter on a drill that fires no gun: those were 
 and knife swings, numbers that look like a strafe result and mean nothing here).
 
 throws() counts the session's throws, its blind first throws and blind lands, and the mean
-signed aim error of the misses, read from each miss's why ("aim 3.7° higher, 6.3° right", a
-correction; before review 1797593309 "3.7° up, 6.3° right": the plugin writes an angle only past
-0.5 degrees, so a miss without one reads 0 there), and how far his mouse moved on the throws
+signed aim error of the misses, the row's "dpitch" and "dyaw" (coach.nadebias; their signs are
+the corrections': dpitch > 0 he aimed low, aim higher; dyaw > 0 he aimed left, aim more right),
+before review 1797596074 read from the miss's why ("aim 44° HIGHER, 10° more RIGHT", a correction;
+"aim 3.7° higher, 6.3° right" before it, "3.7° up, 6.3° right" before review 1797593309: the plugin
+writes an angle only past 0.5 degrees, so a miss without one reads 0 there), and how far his mouse moved on the throws
 from the exact angles (the rows' "drift", [dpitch, dyaw]: pitch + down, yaw + left),
 and per lineup how many throws bounced back off the wall or roof in front of him ("bounced",
 label -> count; review 1797595598: 10 of 13 hold-W window smokes burst in T spawn, the why only
@@ -20,17 +22,20 @@ from collections import Counter
 from coach import nadeidle
 
 NOTE = "grenade drill: throws are judged in rows (release, jump, aim)"
-ANGLE = re.compile(r"(\d+(?:\.\d+)?)° (up|down|higher|lower|right|left)")
+ANGLE = re.compile(r"(\d+(?:\.\d+)?)° (?:more )?(up|down|higher|lower|right|left)", re.IGNORECASE)
 SIGN = {"up": 1.0, "higher": 1.0, "down": -1.0, "lower": -1.0, "right": 1.0, "left": -1.0}
 DRIFT = 0.5   # degrees: the plugin's Drift.Max, more is his mouse
 MISSED = ("missed", "wrong_lineup", "bounced")   # a miss; wrong_lineup: on a sibling's target (coach.nadesets);
 # bounced: back off the wall in front of him (the plugin's Bounce.cs, review 1797595598)
 
 
-def _aim(why: str) -> tuple[float, float]:
-    """(dpitch, dyaw) of a miss's why: up and right positive."""
+def _aim(r: dict) -> tuple[float, float]:
+    """(dpitch, dyaw) of a miss, the correction: up and right positive; its row's, else read off its why."""
+    if all(isinstance(r.get(k), (int, float)) for k in ("dpitch", "dyaw")):
+        return r["dpitch"], r["dyaw"]
     d = {"pitch": 0.0, "yaw": 0.0}
-    for deg, word in ANGLE.findall(why):
+    for deg, word in ANGLE.findall(r["why"]):
+        word = word.lower()
         d["yaw" if word in ("right", "left") else "pitch"] = SIGN[word] * float(deg)
     return d["pitch"], d["yaw"]
 
@@ -40,7 +45,7 @@ def throws(rows: list[dict]) -> dict:
     rs = [r for r in rows if isinstance(r, dict) and "spot" in r and "result" in r]
     blind = [r for r in rs if r.get("view") == "blind"]
     firsts = [r for r in blind if r.get("first")]
-    aims = [_aim(r["why"]) for r in rs if r["result"] in MISSED and isinstance(r.get("why"), str)
+    aims = [_aim(r) for r in rs if r["result"] in MISSED and isinstance(r.get("why"), str)
             and r.get("how") != "stuck"]  # a stuck row was never thrown
     mean = (lambda i: round(sum(a[i] for a in aims) / len(aims), 1)) if aims else (lambda i: None)
     drift = [r["drift"] for r in rs if isinstance(r.get("drift"), list) and len(r["drift"]) == 2]
@@ -50,7 +55,7 @@ def throws(rows: list[dict]) -> dict:
             "bounced": dict(Counter(str(r.get("label", r["spot"])) for r in rs if r["result"] == "bounced")),
             "blind_throws": len(blind), "blind_lands": sum(bool(r.get("landed")) for r in blind),
             "aimed_misses": len(aims), "mean_dpitch": mean(0), "mean_dyaw": mean(1),
-            "sign": "corrections, over the aimed misses' why: mean_dpitch > 0 aim higher (up), mean_dyaw > 0 aim right",
+            "sign": "corrections, over the aimed misses (dpitch, dyaw, else the why): mean_dpitch > 0 aim higher (up), mean_dyaw > 0 aim right",
             "exact_angle_throws": len(drift), "drifted": sum(max(map(abs, d)) > DRIFT for d in drift),
             "max_drift": max((round(max(map(abs, d)), 1) for d in drift), default=None),
             "drift_sign": "drift [dpitch, dyaw]: his view's move from the exact angles to the release, pitch + down, yaw + left",

@@ -7,7 +7,7 @@ import math
 import re
 from pathlib import Path
 
-from coach import nadebounce, nadedrill, nadeidle, nadesets
+from coach import nadebias, nadebounce, nadedrill, nadeidle, nadesets
 from coach.xhairreplay import TEST_MAP, test_spots
 
 
@@ -57,7 +57,8 @@ def test_stage(tmp: Path, n: int) -> dict:
     spot landed, it only missed or landed on another map) has never landed: the plugin's
     Taught.Check must put it back to "learn" when the session loads. Then a copy thrown on the
     move, MOVED (a stale spot file's, review 1797595598): the plugin drops it on load. Last a copy
-    thrown at the floor, coach.nadebounce's BOUNCE: every throw of it bounces back (Bounce.cs)."""
+    thrown at the floor, coach.nadebounce's BOUNCE: every throw of it bounces back (Bounce.cs).
+    taught.jsonl also has 3 earlier blind misses, all low (coach.nadebias.staged: Bias.cs's HUD line)."""
     ss = sorted((s for s in test_spots(nadedrill.spot_file(TEST_MAP), nadedrill.spots) if s.get("pos")), key=_replayable)[:n]
     if len(ss) > 1:   # the e2e stages 2
         ss[-1] = {**ss[-1], "label": ss[-1]["label"] + SUSPECT, "target_suspect": True}
@@ -76,7 +77,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     old = {"map": TEST_MAP, "session": "e2e-earlier"}
     rows = [old | {"label": s["label"], "landed": True} for s in ss + learn + bounce] \
         + [old | {"label": s["label"], "landed": False} for s in never] \
-        + [old | {"map": "de_other", "label": s["label"], "landed": True} for s in never]
+        + [old | {"map": "de_other", "label": s["label"], "landed": True} for s in never] + nadebias.staged()
     taught = tmp / "nades" / "taught.jsonl"
     taught.write_text("".join(json.dumps(r) + "\n" for r in rows) + "{\n[1]\n")
     return {"folder": tmp / "nades", "laps": 1, "tries": TRIES, "every": True, "stuck": 3.0, "taught": str(taught)}
@@ -128,7 +129,7 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
              and all(r.get("drift") == [DRIFT, 0.0] for r in throws if r.get("shown"))
              and all(r.get("drift") is None for r in rows if r.get("view") not in ("learn", "hints"))),
             *release_checks(throws, rows), *picture_checks(rows), *moving_checks(reps, rows),
-            *nadebounce.checks(rows), *nadeidle.checks(reps, BOARD_S, RESTART_S)]
+            *nadebounce.checks(rows), *nadeidle.checks(reps, BOARD_S, RESTART_S), *nadebias.checks(rows)]
 
 
 def release_checks(throws: list[dict], rows: list[dict]) -> list[tuple[str, bool]]:

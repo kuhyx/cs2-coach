@@ -7,8 +7,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from coach import nadebias, nadebounce, nadetest
 from coach import nadedrill as nd
-from coach import nadebounce, nadeidle, nadetest
+from coach import nadebias, nadebounce, nadeidle, nadetest
 from tests.test_drill_nadedmtimings import GOOD, THROWS, lineup, throw
 
 
@@ -65,6 +66,7 @@ class SelfTest(unittest.TestCase):
         self.assertEqual(landed, {s["label"] for s in ss[:-3] + ss[-1:]})   # every spot but the never-landed (and the moving) one
         self.assertEqual({r["map"] for r in rows if r["label"] == ss[-3]["label"]}, {"de_dust2", "de_other"})
 
+    @mock.patch.object(nadebias, "checks", return_value=[])   # tests/test_nadebias.py
     @mock.patch.object(nadebounce, "checks", return_value=[])   # tests/test_nadebounce.py
     @mock.patch.object(nadeidle, "checks", return_value=[])   # tests/test_nadeidle.py
     @mock.patch.object(nadetest, "moving_checks", return_value=[])   # tests/test_nadefresh.py
