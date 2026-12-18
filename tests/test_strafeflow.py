@@ -85,11 +85,12 @@ def played() -> list[dict]:
         lv = 0 if i < 2 else 1 if i < 5 else 2
         if i in (2, 5):
             streak = 0
-        res = "slow" if i % 3 == 2 else "clean"
+        res = "let_go" if i % 3 == 2 else "clean"
         streak = streak + 1 if res == "clean" else 0
         best[lv] = max(best[lv], streak)
-        out.append({**stop(res, streak, 240 if res == "slow" else 30, shots=int(i >= 2)), "level": lv,
-                    "level_best": best[lv], "gap_ms": None if i == 0 else 16 if lv == 2 else 716, "sounds": 2})
+        out.append({**stop(res, streak, 480 if res == "let_go" else 266, shots=int(i >= 2)), "level": lv,
+                    "level_best": best[lv], "gap_ms": None if i == 0 else 16 if lv == 2 else 716, "sounds": 2,
+                    "react_ms": 250, "decel_ms": 16 if res == "clean" else 230, "counter": res == "clean", "keys": True})
     return out
 
 

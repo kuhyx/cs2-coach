@@ -67,6 +67,7 @@ public sealed partial class StrafeFlow
         _d.Started ??= DrillKit.Now();  // his first cue: the clock starts now, not at the launch
         _peak = 0;
         _atSpeed = false;
+        _keysSeen = false;
         _stopAt = now + (L.FromSpeed ? NoMoveS : Run());
         Cued(false, now);
     }

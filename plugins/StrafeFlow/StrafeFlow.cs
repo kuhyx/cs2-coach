@@ -2,13 +2,14 @@
 // MINIMALISTIC just moving A/D drill ... JUST MOVEMENT NO SHOOTING, or 'flow of counter strafe' to see
 // how long I can keep it up"). He stands where he spawns with a rifle. The HUD says A or D: hold it.
 // Then STOP: stop dead by tapping the other key (a counter-strafe). A stop is clean when he is under
-// the gun's accurate speed (coach.strafedrill.limit) within StopS of the cue (letting go of the key
-// takes about 0.24 s, a counter-strafe about 0.1 s) and still under it HoldS later (no drift back).
+// the gun's accurate speed (coach.strafedrill.limit) within StopS of his counter-key press (letting
+// go of the key takes about 0.24 s, a counter-strafe about 0.1 s; his reaction to STOP is not in it,
+// StrafeFlow.Keys.cs) and still under it HoldS later (no drift back).
 // The cue always sends him back toward where he started, so he never strafes into a wall.
 //
 // One JSON line per stop in csgo/strafeflow/results.jsonl (coach.strafeflow scores it): the streak
-// of clean stops in a row is his flow. Self-test: the CT bot is moved by velocity; every third stop
-// it just lets go (a slow stop), the rest it stops dead.
+// of clean stops in a row is his flow. Self-test: the CT bot is moved by velocity, 0.25 s after STOP
+// it taps the counter key and stops dead, or every third stop it just lets go (let_go).
 //
 // Straight into reps (review 1797520644: ~8 s standing after the spawn before a cue could come): the
 // reps begin as soon as he is on CT and alive in a live round (his team change, his spawn), not on
@@ -185,7 +186,8 @@ public sealed partial class StrafeFlow : BasePlugin
         Game.SideOnly(me);  // A-D only: W/S does nothing here
         Shots(me);
         var v = Game.Speed(me);
-        if (_d.Test) TestMove(pawn, s);
+        if (_d.Test) TestMove(pawn, s, now);
+        Watch(me, now);  // his A/D: the counter press after STOP
         switch (_phase)
         {
             case Phase.Rest when now >= _nextAt:
@@ -198,6 +200,7 @@ public sealed partial class StrafeFlow : BasePlugin
                 _phase = Phase.Stop;
                 _cueSpeed = v;
                 _underAt = null;
+                Armed();
                 Cued(true, now);
                 break;
             case Phase.Stop:
@@ -205,7 +208,7 @@ public sealed partial class StrafeFlow : BasePlugin
                 if (_underAt is { } u)
                 {
                     if (v > s.Limit) Judge(s, now, "overshoot", u - _stopAt);
-                    else if (now - u >= HoldS) Judge(s, now, _cueSpeed < AtSpeed * s.Top ? "no_move" : u - _stopAt <= L.StopS ? "clean" : "slow", u - _stopAt);
+                    else if (now - u >= HoldS) Judge(s, now, Stopped(s, u), u - _stopAt);
                 }
                 else if (now - _stopAt > LateS) Judge(s, now, "late", null);
                 break;
@@ -223,17 +226,11 @@ public sealed partial class StrafeFlow : BasePlugin
         _n.Bests[lv] = Math.Max(_n.Bests[lv], _n.Streak);
         var ms = stopS is { } t ? (int?)Math.Round(t * 1000) : null;
         _n.Ms.Add(ms);
-        Sign(result, ms);
+        Timed();
+        Sign(result, result == "let_go" ? null : _decelMs ?? ms);
         var me = _d.Me();
-        _last = result switch
-        {
-            "clean" => $"CLEAN {ms} ms",
-            "slow" => $"SLOW {ms} ms: tap the other key, don't just let go",
-            "overshoot" => "OVERSHOOT: tap the other key shorter",
-            "late" => "LATE: stop as soon as you read STOP",
-            _ => "NOT AT SPEED: hold the key until STOP",
-        };
-        _d.Row(new Dictionary<string, object?>
+        _last = Said(result, ms);
+        var row = new Dictionary<string, object?>
         {
             ["stop"] = _n.Stops, ["dir"] = _dir > 0 ? "D" : "A", ["result"] = result, ["clean"] = clean,
             ["stop_ms"] = ms, ["cue_speed"] = Math.Round(_cueSpeed), ["peak"] = Math.Round(_peak),
@@ -241,7 +238,9 @@ public sealed partial class StrafeFlow : BasePlugin
             ["shots"] = _n.Shots, ["dry"] = me != null && Ammo(me) == 0,
             ["level"] = lv, ["name"] = L.Name, ["level_best"] = _n.Bests[lv], ["gap_ms"] = _gapMs,
             ["sounds"] = _sounds,
-        });
+        };
+        KeyRow(row);
+        _d.Row(row);
         Track(s, clean);  // his last stops at this level: up a level?
         _judgedAt = now;
         if (s.Stops > 0 && _n.Stops >= s.Stops) { Finish("complete"); return; }
@@ -253,16 +252,6 @@ public sealed partial class StrafeFlow : BasePlugin
         if (_phase == Phase.Done) return;
         _phase = Phase.Done;
         _d.Row(new Dictionary<string, object?> { ["event"] = why, ["stops"] = _n.Stops, ["clean"] = _n.Clean, ["best"] = _n.Best, ["trend_ms"] = Trend() });
-    }
-
-    /// <summary>Self-test: the bot runs on the cue and stops dead, or every third stop just lets go.</summary>
-    void TestMove(CCSPlayerPawn pawn, Session s)
-    {
-        var (_, rx, ry) = Offset(pawn, _cx, _cy);
-        if (_phase == Phase.Move)
-            pawn.Teleport(null, null, new System.Numerics.Vector3(rx * _dir * s.Top, ry * _dir * s.Top, 0));
-        else if (_phase == Phase.Stop && _n.Stops % 3 != 2)
-            pawn.Teleport(null, null, new System.Numerics.Vector3(0, 0, 0));
     }
 
     string HudBody()

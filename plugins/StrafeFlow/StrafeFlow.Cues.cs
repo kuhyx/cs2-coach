@@ -5,7 +5,8 @@
 //     of its two cues the engine played (a sound event guid, 2 = both).
 //   - The HUD is drawn again on the cue's own tick: DrillCore redraws it only every 0.5 s, so the
 //     text STOP came 0-0.5 s after the cue it is timed from (his slow stops were 363-798 ms).
-//   - The last stop's ms in color, a sign hung ahead of his view where he was judged: green clean,
+//   - The last stop's ms in color (from his tap since review 1797522918, StrafeFlow.Keys.cs; a let-go
+//     says LET GO), a sign hung ahead of his view where he was judged: green clean,
 //     yellow up to LetGoMs, red past it (a let-go, about 0.24 s) or no stop at all.
 //   - The end screen ("Session over") has his ms to stop per TrendEvery stops (the median of each),
 //     a trend line, also in the end row as "trend_ms" (coach.strafeflow.trend_ms, the same blocks).
@@ -68,7 +69,7 @@ public sealed partial class StrafeFlow
         float p = e.X * MathF.PI / 180, w = e.Y * MathF.PI / 180;
         var fwd = new Vector3(MathF.Cos(p) * MathF.Cos(w), MathF.Cos(p) * MathF.Sin(w), -MathF.Sin(p));
         var eye = new Vector3(o.X, o.Y, o.Z + (pawn.ViewOffset?.Z ?? 64f));
-        var text = ms is { } m ? $"{m} ms" : result.ToUpperInvariant();
+        var text = ms is { } m ? $"{m} ms" : result.Replace('_', ' ').ToUpperInvariant();
         Marks.Text(eye + fwd * SignDist + new Vector3(0, 0, SignUp), eye, text, Shade(result, ms), SignH);
     }
 

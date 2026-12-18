@@ -3,14 +3,18 @@
 kuhy, 2026-12-17: "make a VERY MINIMALISTIC just moving A/D drill ... JUST MOVEMENT NO SHOOTING,
 or 'flow of counter strafe' to see how long I can keep it up". The plugin cues A or D, then STOP;
 a stop is clean when he is under the gun's accurate speed (strafedrill.limit) within the level's
-time (normal 0.15 s) and stays under it. Plugin rows in csgo/strafeflow/results.jsonl:
+time (normal 0.15 s) of his counter-key press and stays under it. Plugin rows in
+csgo/strafeflow/results.jsonl:
 
-    {"t", "session", "map", "stop", "dir": "A|D", "result": "clean|slow|overshoot|late|no_move",
-     "clean", "stop_ms": int|null, "cue_speed", "peak", "limit", "streak", "best": the session's,
+    {"t", "session", "map", "stop", "dir": "A|D", "result": "clean|slow|let_go|overshoot|late|no_move",
+     "clean", "stop_ms": int|null (STOP to under the limit), "cue_speed", "peak", "limit", "streak",
+     "best": the session's,
      "shots": his attack presses so far, "dry": he had nothing to shoot (rifle empty, no knife),
      "level": 0-2, "name": LEVELS[level], "level_best": his all-time best streak at the level,
      "gap_ms": from the last judgement to this cue (null: the first since the begin; ~0 in chain),
-     "sounds": how many of its two cues' sounds the engine played (2: the run beep and the STOP beep)}
+     "sounds": how many of its two cues' sounds the engine played (2: the run beep and the STOP beep),
+     "react_ms": STOP to his first A/D event, "decel_ms": his counter press (else the run key's
+     release) to under the limit, "counter": he pressed the counter key, "keys": his A/D were read}
     {"t", "session", "map", "event": "level", "level", "name", "stop", "level_best"}   up a level
     {"t", "session", "map", "event": "shot", "shot", "phase": "rest|move|stop", "weapon", "ammo"}
                  an attack press (review 1797520644: he fired in a no-shooting drill; now his
@@ -37,6 +41,12 @@ Sound cues as well as text (review 1797520644: reading the center text adds reac
 stop_ms; plugins/StrafeFlow/StrafeFlow.Cues.cs): a beep on each cue, the HUD drawn on the cue's own
 tick, the last stop's ms in color, and on the end screen his ms to stop per TREND_EVERY stops
 (trend_ms(): the plugin's end row and score() give the same).
+
+Timed from his keys, not the cue (review 1797522918; plugins/StrafeFlow/StrafeFlow.Keys.cs): the
+0.15 s from STOP held his reaction (~0.2-0.25 s), so no human stop was clean (his 110: 0). Now
+clean is a counter-key press, then under the limit within the level's time of it; only letting go
+of the run key is "let_go". react_ms and decel_ms are apart in each row and score()'s medians.
+Buttons unread ("keys": false): from the cue with REACT_MS more (normal 0.45 s), as standard().
 """
 from __future__ import annotations
 
@@ -56,6 +66,7 @@ MIN_STOPS = SESSION_STOPS  # stops before clean_pct counts (unless the session e
 LEVELS = ("normal", "fast", "chain")
 UP_STOPS = 20        # up a level: his last this many stops at a level >= 80 % clean
 STANDARD_MS = 150    # clean_pct's stop time, whatever the level
+REACT_MS = 300       # his buttons unread: timed from the cue, with this more for his reaction
 TREND_EVERY = 10     # the end screen's trend: the median ms to stop of each this many stops
 CLIENT_CFG = None    # nothing to bind: A and D are his own keys
 
@@ -113,14 +124,23 @@ def session(mp: str, stops: int = SESSION_STOPS, weapon: str = WEAPON, level: in
 
 
 def standard(r: dict) -> bool:
-    """Clean on the 0.15 s standard: clean, or a fast/chain "slow" stop within STANDARD_MS."""
-    ms = r.get("stop_ms")
-    return bool(r.get("clean")) or (r.get("result") == "slow" and isinstance(ms, (int, float)) and ms <= STANDARD_MS)
+    """Clean on the 0.15 s standard: clean, or a fast/chain "slow" stop within STANDARD_MS of his
+    counter press (decel_ms); his keys unread, of STOP plus REACT_MS; a row from before the keys
+    (no "keys"), of STOP."""
+    keyed = r.get("keys")
+    ms = r.get("decel_ms") if keyed else r.get("stop_ms")
+    lim = STANDARD_MS + (REACT_MS if keyed is False else 0)
+    return bool(r.get("clean")) or (r.get("result") == "slow" and isinstance(ms, (int, float)) and ms <= lim)
+
+
+def _median(stops: list[dict], k: str) -> float | None:
+    return median([r[k] for r in stops if isinstance(r.get(k), (int, float))])
 
 
 def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0) -> dict:
     """Clean stops % (the 0.15 s standard), his best run of clean stops in a row (a level up starts
-    it over) and per level name, his top level, the median time to stop, his shots."""
+    it over) and per level name, his top level, the median time to stop (from STOP, his reaction
+    and his decel apart), his shots."""
     def inside(r: dict) -> bool:
         return wins is None or any(a - slack <= r.get("t", 0) <= b + slack for a, b in wins)
     stops = [r for r in rs if "result" in r and inside(r)]
@@ -144,7 +164,8 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "best_streak": best, "bests": bests,
         "level": max([level_of(r) for r in stops] + ups, default=0),
         "results": dict(Counter(r["result"] for r in stops)),
-        "stop_ms": median([r["stop_ms"] for r in stops if isinstance(r.get("stop_ms"), (int, float))]),
+        "stop_ms": _median(stops, "stop_ms"), "react_ms": _median(stops, "react_ms"),
+        "decel_ms": _median(stops, "decel_ms"),
         "trend_ms": trend_ms(stops),
         "shots": sum(r.get("event") == "shot" and inside(r) for r in rs),
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
@@ -172,12 +193,16 @@ def gate(g: dict) -> str | None:
 # ---- the headless self-test (coach.serverdrills.SelfTest, tools/peekserver/e2e.py)
 
 TEST_UP = 2  # the self-test's level up: 2 clean stops of 2
+TEST_REACT_MS = 250  # the self-test bot's reaction to STOP (StrafeFlow.Keys.cs TestReactS)
+RESULTS = ("clean", "slow", "let_go", "overshoot", "late", "no_move")
+TEST_FIELDS = ("stop", "level", "dir", "result", "stop_ms", "react_ms", "decel_ms", "cue_speed", "gap_ms", "sounds",
+               "streak", "event")
 
 
 def test_stage(tmp: Path, n: int) -> dict:
     """TEST_STOPS stops, then complete, from normal with no bests, up a level on TEST_UP stops.
-    The plugin runs the bot playing him on each cue and stops it dead, except every third stop
-    where it just lets go (a slow stop); it "holds" attack through the rest after the second stop
+    The plugin runs the bot playing him on each cue; TEST_REACT_MS after STOP it taps the counter
+    key and stops dead, except every third stop where it just lets go (let_go); it "holds" attack through the rest after the second stop
     (one shot). So clean, clean: fast after stop 2; slow, clean, clean: chain after stop 5 (later
     when the bot sticks on a cue, cue_speed 0: a no_move)."""
     return {"stops": TEST_STOPS, "level": 0, "bests": [0] * len(LEVELS), "up": TEST_UP}
@@ -201,10 +226,13 @@ def _levels_ok(rs: list[dict]) -> list[tuple[str, bool]]:
 
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
     rs = [r for r in reps if "result" in r]
-    return [("every stop was judged", bool(rs) and all(r["result"] in ("clean", "slow", "overshoot", "late", "no_move")
-                                                        for r in rs)),
+    return [("every stop was judged", bool(rs) and all(r["result"] in RESULTS for r in rs)),
             ("a dead stop was clean", any(r["result"] == "clean" for r in rs)),
-            ("letting go was not clean", any(r["result"] in ("slow", "late") for r in rs)),
+            ("letting go was not clean", any(r["result"] in ("let_go", "slow", "late") for r in rs)),
+            ("a counter tap after a human reaction was clean, timed from the tap",
+             any(r["result"] == "clean" and (r.get("react_ms") or 0) >= TEST_REACT_MS - 20
+                 and (r.get("decel_ms") or 999) <= STANDARD_MS for r in rs)),
+            ("his A/D keys were read at every stop", bool(rs) and all(r.get("keys") is True for r in rs)),
             ("clean stops in a row made a streak", any(r.get("streak", 0) >= 2 for r in rs)),
             ("nothing to shoot at any stop: rifle empty, no knife", bool(rs) and all(r.get("dry") is True for r in rs)),
             ("an attack press was counted as a shot", any(r.get("shots", 0) >= 1 for r in rs)),
