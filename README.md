@@ -74,4 +74,4 @@ Scores: counter-strafe comes from the key log, official Deathmatch from kills wi
 
 Only lurk and rotate timings is typed: it tests memory, and the game has nothing to check it against. If a log-scored session finds no log at all, it asks for the number too, and saves the session marked as typed. A bar at the top of every page shows the running session. Sessions with an automatic score are logged on their own once you leave the map.
 
-After changing code, run `./run.sh` again. Tests: `tools/coverage.sh` runs every suite (`tests/`, `guard/`, `tools/matchfetch/`, `app/`) and needs 100 % coverage; the git hooks run it before every commit and push.
+After changing code, run `./run.sh` again. Tests: `tools/coverage.sh` (every suite, 100 % coverage); the git hooks run it before every commit, and before a push unless that tree already passed.

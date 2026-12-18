@@ -2,6 +2,8 @@
 # Every test suite at 100 % line coverage, or a non-zero exit. The git hooks
 # (.githooks/pre-commit, pre-push; run.sh points git at them) run this, so a
 # commit or push with a failing test or an uncovered line is refused.
+# A pass with no unstaged change records the index's tree (.git/coverage-passed), so the
+# push of a commit whose tree already passed skips a second identical run (.githooks/pre-push).
 #   coach, shield, tools: pytest + coverage (fail_under = 100 in pyproject.toml)
 #   guard/: its own runner (xvfb), --cov-fail-under=100
 #   tools/matchfetch/: node --test, lib.mjs at 100 % lines, branches, functions
@@ -25,3 +27,9 @@ pnpm -C tools/matchfetch test
 
 echo "== app: tests + coverage"
 tools/app_coverage.sh
+
+# Passed: the tree under test is the index's when nothing tracked is unstaged.
+if git diff --quiet 2>/dev/null; then
+    PASSED="$(git rev-parse --git-path coverage-passed)"
+    { tail -n 49 "$PASSED" 2>/dev/null || true; git write-tree; } > "$PASSED.tmp" && mv "$PASSED.tmp" "$PASSED"
+fi

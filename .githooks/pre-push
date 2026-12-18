@@ -1,3 +1,12 @@
 #!/usr/bin/env bash
-# 100 % test coverage is required to commit and to push (tools/coverage.sh).
-exec "$(git rev-parse --show-toplevel)/tools/coverage.sh"
+# 100 % test coverage is required to commit and to push (tools/coverage.sh). A pushed commit
+# whose tree already passed it (its pre-commit run, .git/coverage-passed) is not run again.
+REPO="$(git rev-parse --show-toplevel)"
+PASSED="$(git rev-parse --git-path coverage-passed)"
+ZERO=0000000000000000000000000000000000000000
+while read -r _ local_sha _ _; do
+    [[ "$local_sha" == "$ZERO" ]] && continue  # a deleted ref
+    tree="$(git rev-parse "$local_sha^{tree}")"
+    grep -qx "$tree" "$PASSED" 2>/dev/null || exec "$REPO/tools/coverage.sh"
+done
+echo "pre-push: every pushed tree already passed tools/coverage.sh"
