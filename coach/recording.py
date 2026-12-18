@@ -7,7 +7,8 @@ records the session: the drill plugin (DrillCore Drill.Record) runs `tv_record
 cs2coach_<plugin>_<time>` with the session's settings and `tv_stoprecord` when the drill
 finishes or the coach stops the server (stop.json, peekserver.stop). collect() then moves
 finished demos from the server's csgo folder to demos/drills/, where `playdemo` (or the
-coach's demo tools) opens them. His own CS2 keeps no demo: CS2 on Linux opens no netcon,
+coach's demo tools) opens them. A session with no rep row and no shot keeps no demo (kept():
+review 1797519256, a 102 s demo of a map he never reached). His own CS2 keeps no demo: CS2 on Linux opens no netcon,
 so a client `record` never ran (2026-12-15). A match's demo is Valve's.
 """
 from __future__ import annotations
@@ -63,6 +64,15 @@ def collect(server_up: bool = False, now: float | None = None) -> list[Path]:
         DRILL_DEMOS.mkdir(parents=True, exist_ok=True)
         moved.append(Path(shutil.move(str(f), DRILL_DEMOS / f.name)))
     return moved
+
+
+def kept(rec: dict, demo: Path) -> Path | None:
+    """The session's demo, or None once deleted: a session with no rep row and no shot
+    (pick 1797519256-2: its numbers are all null, noise for the review)."""
+    if rec.get("rows") or (rec.get("evidence") or {}).get("shots"):
+        return demo
+    demo.unlink(missing_ok=True)
+    return None
 
 
 def readable(demo: Path) -> bool:

@@ -43,6 +43,10 @@ def test_video_and_demo_found_by_their_time_stamps(env: Path) -> None:
     for n in ("cs2coach_spraydrill_20261215_200010.dem", "cs2coach_x_bad.dem", "cs2coach_y_20261215_230000.dem"):
         (env / "demos" / n).touch()
     assert S.find_demo(REC).name == "cs2coach_spraydrill_20261215_200010.dem"
+    shot = REC | {"rows": [], "evidence": {"shots": 3}}
+    assert S.find_demo(shot).name == "cs2coach_spraydrill_20261215_200010.dem"
+    assert S.find_demo(REC | {"rows": [], "evidence": {"shots": 0}}) is None  # no rep: deleted (1797519256-2)
+    assert S.find_demo(shot) is None and not (env / "demos" / "cs2coach_spraydrill_20261215_200010.dem").exists()
 
 
 def test_frames_from_ffmpeg(env: Path) -> None:

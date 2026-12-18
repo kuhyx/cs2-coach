@@ -61,11 +61,12 @@ def find_video(rec: dict) -> Path | None:
 
 
 def find_demo(rec: dict) -> Path | None:
-    """The session's GOTV demo in demos/drills/ (cs2coach_<plugin>_<YYYYmmdd_HHMMSS>.dem)."""
+    """The session's GOTV demo in demos/drills/ (cs2coach_<plugin>_<YYYYmmdd_HHMMSS>.dem);
+    None (and deleted) if he played no rep (recording.kept)."""
     lo, hi = rec["started"] - 120, rec["ended"] + 5
     hits = [f for f in sorted(recording.DRILL_DEMOS.glob("cs2coach_*.dem"))
             if _stamped(f, "%Y%m%d_%H%M%S", lo, hi, slice(-15, None))]
-    return hits[-1] if hits else None
+    return recording.kept(rec, hits[-1]) if hits else None
 
 
 def duration(mkv: Path) -> float | None:

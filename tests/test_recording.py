@@ -36,6 +36,15 @@ def test_collect_moves_finished_demos(tmp_path: Path, monkeypatch: pytest.Monkey
     assert sorted(f.name for f in csgo.iterdir()) == ["cs2coach_fresh.dem", "cs2test_a.dem", "match.dem"]
 
 
+def test_kept_only_with_a_rep(tmp_path: Path) -> None:
+    dem = tmp_path / "cs2coach_peekreplay_20261217_155415.dem"
+    dem.write_text("x")
+    assert R.kept({"rows": [{"spot": 1}]}, dem) == dem
+    assert R.kept({"rows": [], "evidence": {"shots": 2}}, dem) == dem
+    assert R.kept({"rows": [], "evidence": {"shots": 0}}, dem) is None and not dem.exists()
+    assert R.kept({}, dem) is None  # already gone
+
+
 def test_collect_without_a_server() -> None:
     assert R.collect() == []
 
