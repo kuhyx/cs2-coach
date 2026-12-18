@@ -6,11 +6,15 @@ a stop is clean when he is under the gun's accurate speed (strafedrill.limit) wi
 stays under it. Plugin rows in csgo/strafeflow/results.jsonl:
 
     {"t", "session", "map", "stop", "dir": "A|D", "result": "clean|slow|overshoot|late|no_move",
-     "clean", "stop_ms": int|null, "cue_speed", "peak", "limit", "streak", "best"}
+     "clean", "stop_ms": int|null, "cue_speed", "peak", "limit", "streak", "best",
+     "shots": his attack presses so far, "dry": he had nothing to shoot (rifle empty, no knife)}
+    {"t", "session", "map", "event": "shot", "shot", "phase": "rest|move|stop", "weapon", "ammo"}
+                 an attack press (review 1797520644: he fired in a no-shooting drill; now his
+                 rifle is empty, his knife gone, and the HUD flashes "NO SHOOTING: A/D only")
     {"t", "session", "map", "event": "complete|timeup", "stops", "clean", "best"}
     {"t", "session", "map", "event": "ready"}   first, once it loads with the session (coach.pluginready)
 
-score() gives clean_pct (the drill metric) and best_streak (his flow).
+score() gives clean_pct (the drill metric), best_streak (his flow) and shots (presses).
 """
 from __future__ import annotations
 
@@ -40,7 +44,7 @@ def session(mp: str, stops: int = 0, weapon: str = WEAPON) -> dict:
 
 
 def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0) -> dict:
-    """Clean stops %, his best run of clean stops in a row, the median time to stop."""
+    """Clean stops %, his best run of clean stops in a row, the median time to stop, his shots."""
     def inside(r: dict) -> bool:
         return wins is None or any(a - slack <= r.get("t", 0) <= b + slack for a, b in wins)
     stops = [r for r in rs if "result" in r and inside(r)]
@@ -58,6 +62,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "best_streak": best,
         "results": dict(Counter(r["result"] for r in stops)),
         "stop_ms": median([r["stop_ms"] for r in stops if isinstance(r.get("stop_ms"), (int, float))]),
+        "shots": sum(r.get("event") == "shot" and inside(r) for r in rs),
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
     }
 
@@ -66,7 +71,8 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
 
 def test_stage(tmp: Path, n: int) -> dict:
     """TEST_STOPS stops, then complete. The plugin runs the bot playing him on each cue and
-    stops it dead, except every third stop where it just lets go (a slow stop)."""
+    stops it dead, except every third stop where it just lets go (a slow stop); it "holds"
+    attack through the rest after the second stop (one shot)."""
     return {"stops": TEST_STOPS}
 
 
@@ -76,4 +82,6 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
                                                         for r in rs)),
             ("a dead stop was clean", any(r["result"] == "clean" for r in rs)),
             ("letting go was not clean", any(r["result"] in ("slow", "late") for r in rs)),
-            ("clean stops in a row made a streak", any(r.get("streak", 0) >= 2 for r in rs))]
+            ("clean stops in a row made a streak", any(r.get("streak", 0) >= 2 for r in rs)),
+            ("nothing to shoot at any stop: rifle empty, no knife", bool(rs) and all(r.get("dry") is True for r in rs)),
+            ("an attack press was counted as a shot", any(r.get("shots", 0) >= 1 for r in rs))]

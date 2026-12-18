@@ -9,8 +9,9 @@ from coach import gui_data, serverdrills
 from coach import strafeflow as F
 
 
-def stop(result: str, streak: int, ms: int | None = 90, t: float = 100.0) -> dict:
-    return {"t": t, "result": result, "clean": result == "clean", "stop_ms": ms, "streak": streak}
+def stop(result: str, streak: int, ms: int | None = 90, t: float = 100.0, shots: int = 0) -> dict:
+    return {"t": t, "result": result, "clean": result == "clean", "stop_ms": ms, "streak": streak,
+            "shots": shots, "dry": True}
 
 
 class SessionTest(unittest.TestCase):
@@ -31,6 +32,13 @@ class ScoreTest(unittest.TestCase):
         self.assertEqual(g["results"], {"clean": 3, "slow": 1, "late": 1})
         self.assertEqual(g["stop_ms"], 90)
         self.assertEqual((g["complete"], g["ended"], g["ended_t"]), (True, "complete", 200.0))
+        self.assertEqual(g["shots"], 0)
+
+    def test_attack_presses_are_shots_not_stops(self) -> None:
+        shot = {"t": 101.0, "event": "shot", "shot": 1, "phase": "rest", "weapon": "weapon_ak47", "ammo": 0}
+        g = F.score([stop("clean", 1), shot, stop("clean", 2, shots=1), {**shot, "t": 900.0, "shot": 2}],
+                    [(90.0, 110.0)])
+        self.assertEqual((g["stops"], g["shots"], g["best_streak"]), (2, 1, 2))
 
     def test_few_stops_and_no_end_give_no_pct_yet(self) -> None:
         g = F.score([stop("clean", 1)])
@@ -45,9 +53,12 @@ class ScoreTest(unittest.TestCase):
 class SelfTestTest(unittest.TestCase):
     def test_stage_and_checks(self) -> None:
         self.assertEqual(F.test_stage(Path("/nonexistent"), 2), {"stops": F.TEST_STOPS})
-        good = [stop("clean", 1), stop("clean", 2), stop("slow", 0, 240)]
+        good = [stop("clean", 1), stop("clean", 2), stop("slow", 0, 240, shots=1)]
         self.assertTrue(all(ok for _, ok in F.test_checks(good)))
-        bad = [stop("stuck", 0, None)]
+        armed = [stop("clean", 1), stop("clean", 2), {**stop("slow", 0, 240), "dry": False}]
+        self.assertEqual([name for name, ok in F.test_checks(armed) if not ok],
+                         ["nothing to shoot at any stop: rifle empty, no knife", "an attack press was counted as a shot"])
+        bad = [{**stop("stuck", 0, None), "dry": False}]
         self.assertFalse(any(ok for _, ok in F.test_checks(bad)))
         self.assertFalse(any(ok for _, ok in F.test_checks([])))
 

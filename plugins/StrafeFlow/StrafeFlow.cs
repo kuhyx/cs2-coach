@@ -13,6 +13,7 @@
 // Straight into reps (review 1797520644: ~8 s standing after the spawn before a cue could come): the
 // reps begin as soon as he is on CT and alive in a live round (his team change, his spawn), not on
 // DrillCore's fixed timer after the join, and the first cue comes FirstCueS after the opening flash.
+// No shooting: an empty rifle, no knife, a row per attack press (StrafeFlow.NoShot.cs).
 using System.Text.Json.Serialization;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
@@ -36,9 +37,10 @@ public sealed class Saved
     public int Clean { get; set; }
     public int Streak { get; set; }
     public int Best { get; set; }
+    public int Shots { get; set; }  // attack presses (no shooting: each is a "shot" row)
 }
 
-public sealed class StrafeFlow : BasePlugin
+public sealed partial class StrafeFlow : BasePlugin
 {
     public override string ModuleName => "StrafeFlow";
     public override string ModuleVersion => "1.0.0";
@@ -127,10 +129,15 @@ public sealed class StrafeFlow : BasePlugin
         if (_phase != Phase.Idle && _begun == _spawns) return;  // already begun on this spawn (OnSpawn, then Go)
         _begun = _spawns;
         Game.Equip(me, Game.Fragile(new Side { Weapon = s.Weapon }));
-        AddTimer(0.1f, () => { if (me.IsValid) me.ExecuteClientCommandFromServer($"use {s.Weapon}"); });
+        AddTimer(0.1f, () =>
+        {
+            if (!me.IsValid) return;
+            me.ExecuteClientCommandFromServer($"use {s.Weapon}");
+            Dry(me);  // a frame after the equip: the given guns are set up by then
+        });
         if (me.PlayerPawn.Value?.AbsOrigin is { } o && !_centered) (_cx, _cy, _centered) = (o.X, o.Y, true);
         _d.Started ??= DrillKit.Now();
-        _d.Flash("A-D only. Hold the key shown; on STOP, stop dead: tap the other key.", 3f);
+        _d.Flash("A-D only, no shooting. Hold the key shown; on STOP, stop dead: tap the other key.", 3f);
         _d.Trace($"begin: me {me.PlayerName}, {_n.Stops} stops so far");
         Rest(Server.CurrentTime + FirstCueS);
     }
@@ -164,6 +171,7 @@ public sealed class StrafeFlow : BasePlugin
         if (_d.Me() is not { } me || me.PlayerPawn.Value is not { AbsOrigin: not null } pawn) return;
         var now = Server.CurrentTime;
         Game.SideOnly(me);  // A-D only: W/S does nothing here
+        Shots(me);
         var v = Game.Speed(me);
         if (_d.Test) TestMove(pawn, s);
         switch (_phase)
@@ -202,6 +210,7 @@ public sealed class StrafeFlow : BasePlugin
         _n.Streak = clean ? _n.Streak + 1 : 0;
         _n.Best = Math.Max(_n.Best, _n.Streak);
         var ms = stopS is { } t ? (int?)Math.Round(t * 1000) : null;
+        var me = _d.Me();
         _last = result switch
         {
             "clean" => $"CLEAN {ms} ms",
@@ -215,6 +224,7 @@ public sealed class StrafeFlow : BasePlugin
             ["stop"] = _n.Stops, ["dir"] = _dir > 0 ? "D" : "A", ["result"] = result, ["clean"] = clean,
             ["stop_ms"] = ms, ["cue_speed"] = Math.Round(_cueSpeed), ["peak"] = Math.Round(_peak),
             ["limit"] = s.Limit, ["streak"] = _n.Streak, ["best"] = _n.Best,
+            ["shots"] = _n.Shots, ["dry"] = me != null && Ammo(me) == 0,
         });
         if (s.Stops > 0 && _n.Stops >= s.Stops) { Finish("complete"); return; }
         Rest(now + RestS);
