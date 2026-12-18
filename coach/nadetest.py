@@ -63,7 +63,8 @@ def test_stage(tmp: Path, n: int) -> dict:
     climb = {"label": ss[0]["label"] + CLIMB, "stage": "aim", "how": "jumpthrow", "click": "left"} if ss else {}
     wrong = {**ss[0], "label": ss[0]["label"] + WRONG, "land": [ss[0]["land"][0] + 2000, *ss[0]["land"][1:]],
              "set": {"from": "the test", "call": "TEST COPY",
-                     "siblings": [{"label": ss[0]["label"], "call": nadesets.call(ss[0]), "land": None}]}} if ss else {}
+                     "siblings": [{"label": ss[0]["label"], "call": nadesets.call(ss[0]), "land": None}]},
+             "ways": [1, 2]} if ss else {}   # Ways.cs reads it
     ss = ss[:1] + [{**ss[0], **climb}, wrong] + ss[1:] if ss else []
     learn = [{**ss[0], "label": ss[0]["label"] + LEARN, "stage": "learn"}] if ss and n % 2 == 0 else []
     never = [{**ss[0], "label": ss[0]["label"] + NEVER, "stage": "aim"}] if ss else []

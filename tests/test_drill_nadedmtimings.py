@@ -111,7 +111,7 @@ class NadeTest(unittest.TestCase):
             self.assertEqual(nd.write(None, out, {}, {}), [])
             self.assertEqual(nd.maps(["de_dust2", "de_mirage"], out), ["de_dust2"])
             self.assertEqual(nd.session("de_dust2", out)["spots"], [])   # his habits: not offered
-            nd.write([{"map": "de_dust2", "throws": THROWS}], out, BOOK, {"de_dust2": [lineup(), lineup(name="B")]})
+            nd.write([{"map": "de_dust2", "throws": THROWS}], out, BOOK, {"de_dust2": [lineup(), lineup(name="B", land=(0.0, 0.0, 0.0))]})
             with mock.patch.object(nadeplan, "past_rows", return_value=[]):
                 s = nd.session("de_dust2", out)
                 # review 1797593309: tries 3 let no spot that missed its blind throw pass

@@ -24,8 +24,8 @@ def _near(a: dict, b: dict) -> bool:
         and math.dist(pa, pb) <= NEAR
 
 
-def sets(ss: list[dict]) -> list[list[dict]]:
-    """`ss`'s sets of 2 or more, each in `ss`'s order."""
+def sets(ss: list[dict], near=_near) -> list[list[dict]]:
+    """`ss`'s sets of 2 or more, each in `ss`'s order (`near`: linked; coach.nadeways: by landing)."""
     out, seen = [], set()
     for i in range(len(ss)):
         if i in seen:
@@ -35,7 +35,7 @@ def sets(ss: list[dict]) -> list[list[dict]]:
         while todo:
             a = ss[todo.pop()]
             for j, b in enumerate(ss):
-                if j not in seen and _near(a, b):
+                if j not in seen and near(a, b):
                     seen.add(j)
                     g.append(j)
                     todo.append(j)
@@ -67,13 +67,14 @@ def tags(ss: list[dict]) -> dict[str, dict]:
 
 def serve(going: list[dict], each: dict[str, dict], size: int) -> list[dict]:
     """The lineups under way (plan()'s order), each with its set's others right after it
-    (`each`: label -> that lineup as plan() serves it); a set that does not fit in `size` waits."""
+    (`each`: label -> that lineup as plan() serves it; a sibling not in it waits: coach.nadeways);
+    a set that does not fit in `size` waits."""
     pick: list[dict] = []
     have: set[str] = set()
     for x in going:
         if x["label"] in have:
             continue
-        g = [x] + [each[o["label"]] for o in (x.get("set") or {}).get("siblings", [])]
+        g = [x] + [each[o["label"]] for o in (x.get("set") or {}).get("siblings", []) if o["label"] in each]
         if len(pick) + len(g) <= size:
             pick += g
             have |= {y["label"] for y in g}

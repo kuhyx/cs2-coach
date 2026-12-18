@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 from collections import Counter
 
-from coach import nadesets
+from coach import nadesets, nadeways
 from coach.nadedrill import NAMES, ORDER
 
 SESSION_SPOTS = 12  # book lineups in one session (a map has up to ~100: plan() picks them)
@@ -21,7 +21,7 @@ REVIEW = 2          # mastered lineups a session reviews
 LEARN_LANDS = 2     # lands with the marks before he aims on his own
 AIM_SESSIONS = 2    # sessions whose first unaided throw landed before it is only called
 MASTERED = 2        # calls landed first throw: mastered
-DIFFICULTY = ["easy", "medium", "hard"]
+DIFFICULTY = nadeways.DIFFICULTY
 
 
 def past_rows(mp: str) -> list[dict]:
@@ -72,7 +72,9 @@ def plan(ss: list[dict], rows: list[dict], size: int = SESSION_SPOTS, new: int =
     REVIEW mastered ones (the longest unthrown); `size` in all. Each says which it is ("plan":
     going, new or review; the session's evidence counts them, review 1797593309). A lineup under
     way brings its set (coach.nadesets: the others thrown from its spot) right after it, whole
-    or not at all; the new ones it brings count as new."""
+    or not at all; the new ones it brings count as new. Of the lineups that land on one spot
+    (coach.nadeways) only the mastered and the easiest not yet mastered are served, its callout
+    "Smoke: Window, 1 of 6 ways"; the others wait, a set's sibling among them too."""
     by: dict[str, list[dict]] = {}
     for r in rows:
         by.setdefault(r["label"], []).append(r)
@@ -80,11 +82,15 @@ def plan(ss: list[dict], rows: list[dict], size: int = SESSION_SPOTS, new: int =
     diff = {d: i for i, d in enumerate(DIFFICULTY)}
     book = [s for s in ss if s.get("source") == "book"]
     going, fresh, done = [], [], []
-    sets, each = nadesets.tags(book), {}
+    sets, each, at = nadesets.tags(book), {}, {s["label"]: stage(by.get(s["label"], [])) for s in book}
+    wait, ways = nadeways.ways(book, {k for k, (st, n) in at.items() if st == "call" and n >= MASTERED})
     for i, s in enumerate(book):
-        st, n = stage(by.get(s["label"], []))
+        if s["label"] in wait:
+            continue
+        st, n = at[s["label"]]
         x = {**s, "stage": st, "callout": f"{NAMES[s['nade']].capitalize()}: {s.get('callout') or s['label']}"} \
-            | ({"set": sets[s["label"]]} if s["label"] in sets else {})
+            | ({"set": sets[s["label"]]} if s["label"] in sets else {}) \
+            | ({"ways": ways[s["label"]]} if s["label"] in ways else {})
         if s["label"] not in by:
             fresh.append((diff.get(s.get("difficulty") or "", 1), ORDER.index(s["nade"]), i, x))
             each[s["label"]] = x | {"plan": "new"}
@@ -106,7 +112,7 @@ def plan(ss: list[dict], rows: list[dict], size: int = SESSION_SPOTS, new: int =
              if x["label"] not in have][:max(0, min(new - took, room) if going else room)]
     pick += [x | {"plan": "review"} for *_, x in sorted(done, key=lambda t: t[:2])
              if x["label"] not in have][:max(REVIEW, size - len(pick))]
-    return pick
+    return [nadeways.call(x) for x in pick]
 
 
 def counts(pick: list[dict]) -> dict:
