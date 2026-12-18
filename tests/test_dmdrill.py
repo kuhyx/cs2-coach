@@ -123,8 +123,10 @@ class JudgeTest(unittest.TestCase):
         shots = [(i, "still") for i in range(10)] + [(10 + i, "moving" if i < 6 else "counter" if i < 8 else "still") for i in range(15)]
         r = self.judge(None, [s(0, 0)], [], shots=shots)["rules"]
         self.assertEqual(r["recent"], {"n": 15, "moving_pct": 40.0, "counter_pct": 13.3})
+        self.assertEqual(r["moving_n"], 6)  # the session's moving first shots: a bell each (coach.dmrun)
         r = self.judge({"guns": ["weapon_ak47"], "rule": "hs"}, [s(0, 0)], [], shots=shots)["rules"]
         self.assertNotIn("recent", r)  # under "hs" no moving warning
+        self.assertNotIn("moving_n", r)
 
     def test_hs_rule_counts_headshot_kills_and_nothing_measured_is_unjudged(self) -> None:
         setup = {"guns": ["weapon_m4a1_silencer"], "rule": "hs"}

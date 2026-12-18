@@ -50,15 +50,15 @@ class MovingTest(unittest.TestCase):
         def warn(mv: float, ctr: float = 10.0) -> str | None:
             return dmhint.warning({"recent": {"n": 15, "moving_pct": mv, "counter_pct": ctr}})
         self.assertIsNone(warn(15.0))
-        self.assertEqual(warn(20.0), "STOP before click: moving 20 %")
-        self.assertEqual(warn(25.0), "STOP before click: moving 25 %")
-        self.assertEqual(warn(30.0, 5.0), "STOP before click: moving 30 % (counter-strafed 5 %)")
+        self.assertEqual(warn(20.0), "STOP before click: last 15 moving 20 %")
+        self.assertEqual(warn(25.0), "STOP before click: last 15 moving 25 %")
+        self.assertEqual(warn(30.0, 5.0), "STOP before click: last 15 moving 30 % (counter-strafed 5 %)")
         self.assertIsNone(dmhint.warning({"recent": None}))
 
     def test_after_the_other_warnings_on_the_map(self) -> None:
         rules = {"lost": {"weapon_knife": 1}, "recent": {"n": 15, "moving_pct": 20.0, "counter_pct": 50.0}}
         self.assertEqual(dmhint.hint({"drill": "dm", "started": 0.0}, {"seen_map": True, "rules": rules}, now=10.0),
-                         "Not your gun (knife): 1 kills not counted · STOP before click: moving 20 %")
+                         "Not your gun (knife): 1 kills not counted · STOP before click: last 15 moving 20 %")
 
     def test_held_for_thirty_seconds_then_cleared(self) -> None:
         a = {"drill": "dm", "started": 100.0}
@@ -67,11 +67,11 @@ class MovingTest(unittest.TestCase):
             ev = {"seen_map": True, "rules": {"recent": {"n": 15, "moving_pct": mv, "counter_pct": 0.0}}}
             return dmhint.hint(a, ev, now=now)
         with mock.patch.object(dmwarn, "_play") as play, mock.patch.object(dmvideo, "look", return_value=None):
-            self.assertEqual(at(200.0, 40.0), "STOP before click: moving 40 % (counter-strafed 0 %)")
-            self.assertEqual(at(215.0, 10.0), "STOP before click: moving 40 % (counter-strafed 0 %)")  # until the next look
+            self.assertEqual(at(200.0, 40.0), "STOP before click: last 15 moving 40 % (counter-strafed 0 %)")
+            self.assertEqual(at(215.0, 10.0), "STOP before click: last 15 moving 40 % (counter-strafed 0 %)")  # until the next look
             self.assertIsNone(at(230.0, 10.0))
             self.assertEqual(play.call_count, 1)
-            self.assertEqual(at(260.0, 20.0), "STOP before click: moving 20 %")
+            self.assertEqual(at(260.0, 20.0), "STOP before click: last 15 moving 20 %")
             self.assertEqual(play.call_count, 2)  # on again: a sound again
 
     def test_none_once_scored(self) -> None:

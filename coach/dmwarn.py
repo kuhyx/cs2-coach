@@ -3,7 +3,7 @@ only after 10 minutes, yet the habit forms within the session, and his moving ra
 
 Every EVERY_S it looks at the moving share of his last RECENT_N first shots (rules["recent"],
 coach.dmhint.recent from coach.dmdrill.judge). Over WARN_PCT the lock's strip says
-"STOP before click: moving N %" (coach.dmhint.warning) and a short sound plays as it comes on;
+"STOP before click: last 15 moving N %" (coach.dmhint.warning) and a short sound plays as it comes on;
 it holds until the next look and clears once he is at or under WARN_PCT again. The lock asks
 `coach.practice --live` every 5 s, each call a process of its own (the app's gui another), so
 the last look lives in data/dmwarn.json, keyed by the session's start.
@@ -32,11 +32,11 @@ def _load() -> dict:
     return s if isinstance(s, dict) else {}
 
 
-def _play() -> None:
-    """The short sound, detached and silent: the lock reads the coach's stdout to its end, so
+def _play(sound: Path = SOUND) -> None:
+    """A short sound (the warning's, or coach.dmrun's bell), detached and silent: the lock reads the coach's stdout to its end, so
     the player must not hold it, nor be waited for."""
     try:
-        subprocess.Popen(["paplay", str(SOUND)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+        subprocess.Popen(["paplay", str(sound)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                          stderr=subprocess.DEVNULL, start_new_session=True)
     except OSError:
         pass  # no player: the strip still says it

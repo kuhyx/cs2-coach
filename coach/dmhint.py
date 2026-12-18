@@ -7,13 +7,14 @@ coach.dmdrill.judge puts their shares in rules["recent"] (recent()); hint() take
 coach.dmwarn.held (a look every 30 s, a sound as it comes on, review 1797520982), warning()
 says them: above WARN_PCT moving "STOP before click", above WHY_PCT also his counter-strafe
 share, so he sees whether he shoots on the move (few counters) or slides out of a stop.
-After them "Video not recording" when the session's video stopped growing (coach.dmvideo).
+Before it, from his 10th first shot, the session's running moving share, and a bell on each
+moving first shot (coach.dmrun, review 1797522104). After them "Video not recording" when the session's video stopped growing (coach.dmvideo).
 """
 from __future__ import annotations
 
 import time
 
-from coach import dmqueue, dmvideo, dmwarn
+from coach import dmqueue, dmrun, dmvideo, dmwarn
 from coach.dmopen import RULE_LOST  # rules["lost"] keys that are no gun
 from coach.dmwarn import RECENT_N, WARN_PCT  # his last first shots, % moving among them: warn
 
@@ -50,6 +51,7 @@ def hint(a: dict, ev: dict, now: float | None = None) -> str | None:
     rules = ev.get("rules") or {}
     if a.get("stage") == "score":  # over: no more looks, nor sounds
         return warning(rules | {"recent": None})
+    dmrun.bell(a["started"], rules.get("moving_n"))  # a bell on each moving first shot (coach.dmrun)
     say = (warning(rules | {"recent": dmwarn.held(a["started"], rules.get("recent"), now)}),
            dmvideo.look(a["started"], now))  # his video growing, checked from the start (coach.dmvideo)
     return " · ".join(w for w in say if w) or None
@@ -66,7 +68,9 @@ def warning(rules: dict) -> str | None:
         say.append(f"Not your gun ({guns}{this}): {sum(lost.values())} kills not counted")
     if any(c.get("ok") is False and c.get("what", "").startswith("bursts") for c in rules.get("checks") or []):
         say.append("Spray past 5 bullets: tap or burst")
+    if run := dmrun.running(rules):  # the session's moving share from his 10th first shot
+        say.append(run)
     if (mv := (rules.get("recent") or {}).get("moving_pct")) is not None and mv > WARN_PCT:
         why = f" (counter-strafed {rules['recent']['counter_pct']:.0f} %)" if mv > WHY_PCT else ""
-        say.append(f"STOP before click: moving {mv:.0f} %{why}")
+        say.append(f"STOP before click: last {RECENT_N} moving {mv:.0f} %{why}")
     return " · ".join(say) or None

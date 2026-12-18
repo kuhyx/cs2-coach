@@ -229,8 +229,10 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
         rules["lost"]["not headshots"] = body
     if d["rule"] == "tap":
         rules["lost"] |= dmopen.lost(own)
-    if d["rule"] == "tap" and (last := recent(shots)):  # the live warning's window (coach.dmhint)
-        rules["recent"] = last
+    if d["rule"] == "tap":  # the live warnings (coach.dmhint): his moving first shots, his last ones
+        rules["moving_n"] = sum(c == "moving" for _, c in shots)
+        if last := recent(shots):
+            rules["recent"] = last
     return {"score": score, "ask_score": False, "rules": rules,
             "moving_at": dmspots.moving_at(a, shots, samples)}  # strafe spots (coach.strafeseed)
 
