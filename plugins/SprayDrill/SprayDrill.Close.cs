@@ -105,6 +105,6 @@ public sealed partial class SprayDrill
         var close = _phase != Phase.Ready ? ""
             : _close ? $"TOO CLOSE: back up behind the red line ({_line:0}+ u, you are {_dist:0}) / F6\n"
             : _closeHold ? "Behind the line now: let go, then spray\n" : "";
-        return close + _tally.Line(s) + $"\nOne hold, the whole magazine; green = where your crosshair goes · speed {_scale:0.0#}\n" + _tally.Footer(_d.SecondsLeft());
+        return close + _tally.Resumed() + _tally.Line(s) + $"\nOne hold, the whole magazine; green = where your crosshair goes · speed {_scale:0.0#}\n" + _tally.Footer(_d.SecondsLeft());
     }
 }

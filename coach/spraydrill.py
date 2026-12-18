@@ -15,9 +15,10 @@ Plugin rows in csgo/spraydrill/results.jsonl:
 
     {"t", "session", "map", "spot", "label", "dist", "weapon", "result": "spray|released|partial|moved|blocked",
      "bullets", "mag", "hits", "tens", "miss", "guide", "speed", "sight", "nudge", "short", "line", "held_off",
-     "hits_first10", "hits_of_10", "perfect", "within", "cone" (deg; these five spray only)}
+     "hits_first10", "hits_of_10", "perfect", "within", "cone" (deg; these five spray only), "tally"}
     {"t", "session", "map", "event": "complete|timeup", "sprays", "spots"}
     {"t", "session", "map", "event": "blocked", "spot", "label", "dist", "weapon"}
+    {"t", "session", "map", "event": "carried", "from", "sprays", "spot", "reps"}
 
 Line of sight (idea 1797521996-0, plugins/SprayDrill/Sight.cs): at each spot's start a trace from
 his eye to the bot's chest; "sight" says what it found: clear, door (a door in the way removed),
@@ -44,6 +45,13 @@ blocked ones don't count) are the session's shots against min_shots ("shots_of":
 in drills.json: at speed 0.3 a spray and its result take ~20 s, so 30 filled all 10 minutes.
 The session's "need" is that number, for the HUD's "sprays 3/20".
 
+A dropped session's sprays are kept (idea 1797521996-5: dropped at 157 s and 77 s, their sprays
+thrown away): carry() takes the whole sprays of today's spray sessions on the map that ended
+unverified (dropped, partial, crashed), back to the last verified one, into the next session's
+"carry" (history.resume): the plugin goes on from their tally and spot, says "last time: 1
+scored spray, finish 19 more", and writes them back in an "event": "carried" row, which score()
+counts in, so the sessions add up to min_shots. Each spray row's "tally": sprays so far, carried in.
+
     python -m coach.spraydrill          # write data/spray/spray_<map>.json
 """
 from __future__ import annotations
@@ -62,7 +70,7 @@ from coach.xhairreplay import TEST_MAP, test_spots
 OUT = ROOT / "data" / "spray"
 DRILLS = ROOT / "drills" / "drills.json"
 CLIENT_CFG = "cs2coach_spray"
-TEST_SHOW = ("spot", "label", "result", "bullets", "hits", "hits_first10", "hits_of_10", "sight", "short", "line", "held_off", "within", "cone", "event")  # e2e
+TEST_SHOW = ("spot", "label", "result", "bullets", "hits", "hits_first10", "hits_of_10", "sight", "short", "line", "held_off", "within", "cone", "tally", "event")  # e2e
 SPRAYS_PER_SPOT = 3
 MIN_DIST = 300.0  # units: closer, the bot fills the screen and every bullet hits
 FALLBACK = "weapon_ak47"
@@ -120,9 +128,46 @@ def need(drills: Path = DRILLS) -> int:
     return next((d.get("min_shots", 0) for d in json.loads(drills.read_text())["drills"] if d["id"] == "spray"), 0)
 
 
-def session(mp: str, folder: Path = OUT, laps: int = 0, per_spot: int = SPRAYS_PER_SPOT) -> dict:
-    """The drill part of the plugin's session.json for map `mp`."""
-    return {"laps": laps, "per_spot": per_spot, "need": need(), "spots": json.loads(spot_file(mp, folder).read_text())}
+def session(mp: str, folder: Path = OUT, laps: int = 0, per_spot: int = SPRAYS_PER_SPOT, carry: dict | None = None) -> dict:
+    """The drill part of the plugin's session.json for map `mp`; `carry`: carry()'s."""
+    return {"laps": laps, "per_spot": per_spot, "need": need(), "spots": json.loads(spot_file(mp, folder).read_text())} \
+        | ({"carry": carry} if carry else {})
+
+
+def whole(r: dict) -> bool:
+    """A scored whole-magazine spray."""
+    return "hits_of_10" in r and r.get("result", "spray") == "spray" and r.get("bullets", 0) >= SPRAY_MIN_BULLETS
+
+
+CARRY_KEYS = ("t", "session", "spot", "weapon", "result", "bullets", "hits_first10", "hits_of_10", "perfect", "speed")
+
+
+def carry(sessions: list[dict], mp: str | None, day: str) -> dict:
+    """Session opts for the next spray session on `mp` on `day` (history lines, oldest first): the
+    whole sprays of the last sessions that day that ended unverified on `mp`, its spot (1-based)
+    and the sprays already done there ("here"); {} if none."""
+    chain: list[dict] = []
+    for r in reversed([r for r in sessions if r.get("drill") == "spray" and r.get("date") == day]):
+        if r.get("why") == "logged" or (r.get("evidence") or {}).get("verified") or r.get("map") != mp:
+            break
+        chain.insert(0, r)
+    rows = [x for r in chain for x in r.get("rows") or [] if isinstance(x, dict) and "result" in x]
+    reps = [{k: x[k] for k in CARRY_KEYS if k in x} | {"hits_first10": first10(x)} for x in rows if whole(x)]
+    if not reps:
+        return {}
+    at = [x for x in rows if isinstance(x.get("spot"), int)]
+    spot = at[-1]["spot"] if at else 1
+    here = 0
+    for x in reversed(at):
+        if x["spot"] != spot:
+            break
+        here += x["result"] == "spray"
+    return {"carry": {"from": [str(r["server"]) for r in chain if r.get("server")], "spot": spot, "here": here, "reps": reps}}
+
+
+def first10(r: dict) -> int:
+    """His hits among a spray's first 10 bullets ("tens"[0] on rows from before hits_first10)."""
+    return r.get("hits_first10", (r.get("tens") or [r["hits_of_10"]])[0])
 
 
 def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0) -> dict:
@@ -131,18 +176,18 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     def inside(r: dict) -> bool:
         return wins is None or any(a - slack <= r.get("t", 0) <= b + slack for a, b in wins)
     mine = [r for r in rs if inside(r)]
-    reps = [r for r in mine if "hits_of_10" in r and r.get("result", "spray") == "spray"
-            and r.get("bullets", 0) >= SPRAY_MIN_BULLETS]
+    carried = next((r["reps"] for r in reversed(rs) if r.get("event") == "carried" and isinstance(r.get("reps"), list)), [])
+    reps = [r for r in carried if whole(r)] + [r for r in mine if whole(r)]  # today's dropped sessions' first
     ends = [r for r in rs if r.get("event") in ("complete", "timeup")]
     end = ends[-1] if ends else {}
-    per = [r.get("hits_first10", (r.get("tens") or [r["hits_of_10"]])[0]) for r in reps]
+    per = [first10(r) for r in reps]
     mag = [r["hits_of_10"] for r in reps]
     by_gun: dict[str, list[int]] = {}
     for r, f in zip(reps, per):
         by_gun.setdefault(r.get("weapon") or "?", []).append(f)
     enough = bool(per) and (len(per) >= SPRAY_MIN_COUNT or bool(end))
     return {
-        "sprays": len(per), "shots_of": "sprays",  # the session's shots (serverdrills.evidence)
+        "sprays": len(per), "shots_of": "sprays", "carried": len(per) - sum(map(whole, mine)),  # the shots (serverdrills.evidence)
         "hits_first10": statistics.median(per) if enough else None,
         "hits_of_10": statistics.median(mag) if enough else None,
         "per_gun": {g: statistics.median(v) for g, v in by_gun.items()}, "per_spray": per[-20:], "per_spray_mag": mag[-20:],
@@ -163,7 +208,11 @@ def test_stage(tmp: Path, n: int) -> dict:
     ss = sorted(test_spots(spot_file(TEST_MAP), spots), key=lambda s: s["dist"])[:n]
     (tmp / "spray").mkdir(exist_ok=True)
     spot_file(TEST_MAP, tmp / "spray").write_text(json.dumps(ss))
-    return {"folder": tmp / "spray", "laps": 1, "per_spot": 2}
+    return {"folder": tmp / "spray", "laps": 1, "per_spot": 2, "carry": TEST_CARRY}
+
+
+TEST_CARRY = {"from": ["test"], "spot": 1, "here": 0, "reps": [  # a dropped session's spray: the tally goes on from it
+    {"t": 0.0, "spot": 1, "weapon": "weapon_ak47", "result": "spray", "bullets": 30, "hits_first10": 4, "hits_of_10": 3}]}
 
 
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
@@ -177,7 +226,9 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
              any(r.get("held_off", 0) > 0 and r.get("result") != "moved" for r in reps)),
             ("its bullets were judged in degrees from his eye (cone, within), other reps not",
              any(0 < r.get("cone", 0) < 45 and 0 <= r.get("within", -1) <= r.get("bullets", 0) for r in full)
-             and not any("within" in r or "perfect" in r for r in reps if r.get("result") != "spray"))]
+             and not any("within" in r or "perfect" in r for r in reps if r.get("result") != "spray")),
+            ("a dropped session's spray was carried in: the tally went on from it",
+             bool(full) and [r.get("tally") for r in full] == list(range(2, len(full) + 2)))]
 
 
 def main() -> None:

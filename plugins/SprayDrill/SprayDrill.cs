@@ -12,9 +12,8 @@
 // bullets (red) and, per ten bullets, hits and the fix in words. Each spot's line of sight to
 // him is traced first (SprayDrill.Sight.cs); a spray into something in between is "blocked".
 //
-// One JSON line per spray in csgo/spraydrill/results.jsonl; coach.spraydrill scores it
-// (median hits of the first 10 bullets of full magazines; the whole magazine as control). F6 (css_spray_again) puts you back on the spot,
-// F7 (css_spray_next) skips.
+// One JSON line per spray in csgo/spraydrill/results.jsonl; coach.spraydrill scores it.
+// F6 (css_spray_again) puts you back on the spot, F7 (css_spray_next) skips.
 using System.Numerics;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
@@ -67,7 +66,7 @@ public sealed partial class SprayDrill : BasePlugin
             {
                 _tally = _d.Session is { } s ? new Tally(s.Spots.Count, s.PerSpot, s.Need) : null;
                 var k = _tally != null ? _d.Kept<Tally.Saved>() : null;
-                if (k != null) _tally!.Load(k);
+                if (k != null) _tally!.Load(k); else Carry();  // today's dropped sessions: SprayDrill.Carry.cs
                 _testPast = _d.Test && k == null; _testTries = 0;  // self-test: the first rep from past the line
                 _phase = Phase.Idle;
             },
@@ -263,6 +262,7 @@ public sealed partial class SprayDrill : BasePlugin
         };
         _heldOff = 0;
         if (within != null) { row["perfect"] = perfect; row["within"] = within; row["cone"] = MathF.Round(cone, 2); }
+        if (result == "spray") row["tally"] = _tally.Sprays + 1;  // carried in too
         var first10 = result == "spray" ? Tally.Score(row, hitList, _mag) : 0;
         _d.Row(row);
         _d.Trace($"spray: {result}, {hits}/{n} on target, mag {_mag}");

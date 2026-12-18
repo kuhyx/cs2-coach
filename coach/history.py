@@ -39,7 +39,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from coach import dmqueue, dmwarmup, serverdrills
+from coach import dmqueue, dmwarmup, serverdrills, spraydrill
 from coach.paths import ROOT
 
 HISTORY = ROOT / "data" / "history.jsonl"
@@ -186,7 +186,10 @@ def _crashed(drill: str, day: str, path: Path | None = None) -> dict | None:
 def resume(drill: str, mp: str | None, day: str, path: Path | None = None) -> dict:
     """Session opts for a new session of `drill`: after a crash today, on the same map, its last
     spot (start_spot); else none. Its minutes are the day's left, as for any session: the crashed
-    one's active minutes are in played() like every other's."""
+    one's active minutes are in played() like every other's. Spray: today's unverified sessions'
+    sprays and spot, dropped too (spraydrill.carry, idea 1797521996-5)."""
+    if drill == "spray":
+        return spraydrill.carry(load(path), mp, day)
     r = _crashed(drill, day, path)
     spots = [x["spot"] for x in (r or {}).get("rows") or [] if isinstance(x.get("spot"), int)]
     return {"start_spot": spots[-1]} if spots and r and r.get("map") == mp else {}
