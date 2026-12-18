@@ -14,7 +14,9 @@ any left, the one task (data/ideas_task.json) gets a note of the new ones while 
 new one starts (POST /api/new-task presses Start), pinned to Opus 5.5 (effort high is the board's default).
 The task loops (kuhy: "pick oldest idea, work on it until completion, clear context, pick next idea ... until
 ALL OF THEM are implemented"): `python -m coach.ideas next` gives the oldest idea left (new reviews add some
-while it works), a fresh subagent implements it, then the next, until it prints NONE.
+while it works), a fresh subagent implements it, then the next, until it prints NONE. Since 2026-12-18 that
+many at once as the most ideas any one review had (coach.lanes: kuhy's "as many ideas in parallel as were most
+requested in one implement note"), one lane per drill, `next <drill>` for a lane.
 """
 from __future__ import annotations
 
@@ -27,6 +29,7 @@ import urllib.request
 from typing import Any
 from urllib.error import URLError
 
+from coach import lanes
 from coach.paths import ROOT
 
 BOARD = "http://127.0.0.1:8786"
@@ -34,8 +37,9 @@ REPO = "kuhyx/cs2-coach"
 MODEL = "claude-opus-5-5"
 TASK = ROOT / "data" / "ideas_task.json"  # {"task": the board card, "told": the ideas it knows of}
 LIST = f"cd {ROOT} && uv run --frozen python -m coach.ideas list"  # every idea left
-NEXT = f"cd {ROOT} && uv run --frozen python -m coach.ideas next"  # the oldest one only
-TITLE = "Session-review ideas: implement them all, oldest first, a fresh subagent per idea, until none is left"
+NEXT = f"cd {ROOT} && uv run --frozen python -m coach.ideas next"  # the oldest one only (`next <drill>`: of a lane)
+TITLE = ("Session-review ideas: implement them all, several at once (a lane per drill), oldest first, "
+         "a fresh subagent per idea, until none is left")
 NONE = "No idea left: every one is done or skipped."
 NUDGE_S = 2 * 3600  # a task stopped with ideas left: told to keep going at most this often
 MAX_EARLIER = 150  # the oldest open ones go first: done, accepted and skipped ones always stay
@@ -116,24 +120,28 @@ def left(reviews: list[dict], done: dict[str, str]) -> list[dict]:
     return [c for c in _changes(reviews) if c.get("id") and _fate(c, done) in ("accepted", "open")]
 
 
-def listing(todo: list[dict], first: bool = False) -> str:
+def listing(todo: list[dict], first: bool = False, par: int = 1) -> str:
     """The list the board task works from (`first`: the oldest idea only): each idea in full, his note too."""
-    out = [f"{len(todo)} ideas left, oldest first. Review files: {ROOT}/data/reviews/<review id>.json", ""]
+    out = [f"{len(todo)} ideas left, oldest first. Review files: {ROOT}/data/reviews/<review id>.json",
+           f"Work {par} at once, a subagent each. Lanes (one per drill, oldest first): "
+           + "; ".join(f"{d}: {', '.join(i)}" for d, i in lanes.lanes(todo).items()), ""]
     for c in todo[:1] if first else todo:
         out += [f"## [{c['id']}] {c.get('drill')}: {c.get('title')}", f"Change: {c.get('change')}",
                 f"Why: {c.get('why')}"] + ([f"kuhy's note (it wins): {c['note']}"] if c.get("note") else []) + [""]
     return "\n".join(out) if todo else NONE
 
 
-def body(n: int) -> str:
+def body(n: int, par: int = 1) -> str:
     return (f"Implement the session-review ideas for cs2-coach (drill changes kuhy accepted: he accepts every "
-            f"one), one at a time, oldest first, until ALL of them are done. {n} are open now. New reviews add "
-            "ideas while you work, so never work from an old list: ask for the next one each time.\n\n"
-            f"The loop:\n1. `{NEXT}` prints the oldest idea left.\n"
-            "2. Hand that one idea to a fresh subagent (the Agent tool), so each idea starts on a clear context. "
+            f"one), {par} at once, oldest first within a lane, until ALL of them are done. {n} are open now. New "
+            "reviews add ideas while you work, so never work from an old list: ask again each time.\n\n"
+            f"{lanes.rules(par)}\n\nThe loop:\n1. `{LIST}` prints every idea left, grouped in lanes; "
+            f"`{NEXT} <drill>` prints the oldest one of a lane.\n"
+            "2. Hand each idea to a fresh subagent, so each idea starts on a clear context. "
             "Give it the idea's full text and the rules below. It works until the idea is complete: implemented, "
             "tested, committed and pushed.\n"
-            "3. Check that `next` now shows another idea (the commit marked this one), then go back to 1.\n"
+            "3. When one finishes (the commit marked its idea), give its lane the next idea, or the next free "
+            "group, and go back to 1 for what is left.\n"
             "Stop only when it prints: " + NONE + "\n\n"
             "The rules for each idea: first check it against the code and the git log. An older idea may be done "
             "already, or undone or replaced by a later one; kuhy's own words (CLAUDE.md, commit messages) win. "
@@ -199,13 +207,14 @@ def ensure() -> str:
     'down' (the board, tried again next time)."""
     from coach import sessionreview as S
     accept_all()
-    ids = [c["id"] for c in left(S.load(), S._done())]
+    reviews = S.load()
+    ids = [c["id"] for c in left(reviews, S._done())]
     if not ids:
         return "none"
     tok = token()
     if tok is None:
         return "down"
-    st = _state()
+    st, par = _state(), lanes.parallel(reviews)
     card = _card(st.get("task"), tok)
     new = [i for i in ids if i not in (st.get("told") or [])]
     try:
@@ -216,10 +225,11 @@ def ensure() -> str:
             _call(f"/api/task/{st['task']}/send", tok, {"text": (
                 f"{len(ids)} ideas still open" + (f", new ones at the end of the list: {', '.join(new)}" if new
                                                   else "") +
-                f". Keep going, one idea per fresh subagent, until `{NEXT}` prints: {NONE}")})
+                f". Keep going, {par} ideas at once (one lane per drill), one fresh subagent per idea, "
+                f"until `{NEXT}` prints: {NONE}")})
             how = "told"
         else:
-            task = _call("/api/new-task", tok, {"repo": REPO, "title": TITLE, "body": body(len(ids))}).get("task")
+            task = _call("/api/new-task", tok, {"repo": REPO, "title": TITLE, "body": body(len(ids), par)}).get("task")
             st["task"] = str((task.get("id") if isinstance(task, dict) else task) or "")
             if st["task"]:
                 _call(f"/api/task/{st['task']}/model", tok, {"model": MODEL})
@@ -232,12 +242,13 @@ def ensure() -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """`list`: the ideas left; `next`: the oldest one; no argument: ensure() and what it did."""
+    """`list`: the ideas left; `next [drill]`: the oldest one (of that drill); none: ensure() and what it did."""
     args = argv if argv is not None else sys.argv[1:]
     if args[:1] in (["list"], ["next"]):
         from coach import sessionreview as S
-        todo = left(S.load(), S._done())
-        print(listing(todo, first=args[0] == "next"))
+        reviews = S.load()
+        todo = [c for c in left(reviews, S._done()) if args[0] == "list" or not args[1:] or c.get("drill") in args[1:]]
+        print(listing(todo, first=args[0] == "next", par=lanes.parallel(reviews)))
     else:
         print(ensure())
     return 0

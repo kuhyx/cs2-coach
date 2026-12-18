@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from coach import peekserver, serverdrills, testserver as T
+from coach import peekserver, serverdrills, sessionreview as S, testserver as T
 
 
 class SlotTest(unittest.TestCase):
@@ -22,17 +22,25 @@ class SlotTest(unittest.TestCase):
         self.assertEqual((s.name, s.tree, s.port, s.tv_port, s.unit, s.lock),
                          ("test2", "cs2-server-test2", T.PORT + 20, T.TV_PORT + 20,
                           "cs2-coach-peekserver-test2.service", "e2e-test2.lock"))
-        ports = {p for n in range(T.SLOTS) for p in (T.Slot(n).port, T.Slot(n).tv_port)}
-        self.assertEqual(len(ports), 2 * T.SLOTS)
-        self.assertFalse(ports & {peekserver.PORT, peekserver.TV_PORT})  # never his live server's
+
+    def test_ports_never_clash_for_any_slot(self) -> None:
+        n = 40
+        ports = [p for i in range(n) for p in (T.Slot(i).port, T.Slot(i).tv_port)]
+        self.assertEqual(len(set(ports)), 2 * n)
+        self.assertFalse(set(ports) & {peekserver.PORT, peekserver.TV_PORT, *range(27031, 27038)})  # live, Steam
+        self.assertEqual((T.Slot(8).port, T.Slot(8).tv_port), (27205, 27110))
 
     def test_count_from_the_environment(self) -> None:
-        for env, want in (({}, T.SLOTS), ({"CS2COACH_TEST_SLOTS": "7"}, 7), ({"CS2COACH_TEST_SLOTS": "0"}, 1),
-                          ({"CS2COACH_TEST_SLOTS": "many"}, T.SLOTS)):
-            with mock.patch.dict(os.environ, env, clear=False):
-                if not env:
-                    os.environ.pop("CS2COACH_TEST_SLOTS", None)
+        reviews = [{"review": {"drill_changes": [{}] * k}} for k in (2, 9, 8)]
+        with mock.patch.object(S, "load", return_value=reviews), mock.patch.dict(os.environ):
+            os.environ.pop("CS2COACH_TEST_SLOTS", None)
+            self.assertEqual(T.count(), 9)  # the most ideas one review had
+            for env, want in (("7", 7), ("0", 1), ("many", 9)):
+                os.environ["CS2COACH_TEST_SLOTS"] = env
                 self.assertEqual(T.count(), want, env)
+        with mock.patch.object(S, "load", return_value=[]), mock.patch.dict(os.environ):
+            os.environ.pop("CS2COACH_TEST_SLOTS", None)
+            self.assertEqual(T.count(), 1)
 
     def test_slot_root_build_running_patches(self) -> None:
         s = T.Slot(1)

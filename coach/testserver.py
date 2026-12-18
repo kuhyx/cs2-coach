@@ -16,11 +16,14 @@ before it passed. sync() makes the copy again when the live server, Metamod or
 CounterStrikeSharp changed (STAMP); the update unit waits for both servers (pgrep).
 
 Side by side (kuhy, 2026-12-18: "make it be able to take any number of e2e runs in parallel"):
-count() test servers (SLOTS, or CS2COACH_TEST_SLOTS), each a Slot with its own tree, ports,
-unit, lock and plugin build. Slot 0 keeps the names from before the slots (cs2-server-test/,
+count() test servers (as many as ideas are worked on at once, coach.lanes.count(): kuhy, 2026-12-18: "as many
+ideas in parallel as were most requested in one implement note"; CS2COACH_TEST_SLOTS overrides), each a
+Slot with its own tree, ports, unit, lock and plugin build. Slot 0 keeps the names from before the slots (cs2-server-test/,
 27125, e2e-test.lock), so an e2e from older code shares slot 0 only; slot n is
 cs2-server-test<n>/ on ports PORT/TV_PORT + n * SLOT_STEP. claimed() gives an e2e the first
-free slot, or waits for one. A copy is about 300 MB (the rest is hard links).
+free slot, or waits for one. A copy is about 300 MB (the rest is hard links); a running one takes 1.0-1.4 GB.
+Ports: the game's are 27125, 27135, ... and GOTV's 27030, 27040, ...: never each other's (they end in 5 and
+0), never the live server's 27115 and 27020 or Steam's 27031-27037, for any slot number.
 """
 from __future__ import annotations
 
@@ -35,7 +38,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from coach import peekserver, serverdrills
+from coach import lanes, peekserver, serverdrills
 
 TREE = "cs2-server-test"
 INSTALL_TREE = "test"     # install.sh CS2COACH_SERVER_TREE: the plugins go to cs2-server-test/
@@ -44,15 +47,15 @@ TV_PORT = 27030
 UNIT = "cs2-coach-peekserver-test.service"
 STAMP = ".mirror"         # in the copy: what it was made from
 LINK_MIN = 1 << 20        # bytes: bigger files are hard links
-SLOTS = 4                 # test servers side by side: that many e2e at once (CS2COACH_TEST_SLOTS)
 SLOT_STEP = 10            # slot n's game and GOTV ports: PORT and TV_PORT + n * this
 
 
 def count() -> int:
+    """The test servers: CS2COACH_TEST_SLOTS, else the ideas worked on at once (lanes.count())."""
     try:
-        return max(1, int(os.environ.get("CS2COACH_TEST_SLOTS", SLOTS)))
-    except ValueError:
-        return SLOTS
+        return max(1, int(os.environ["CS2COACH_TEST_SLOTS"]))
+    except (KeyError, ValueError):
+        return lanes.count()
 
 
 @dataclass(frozen=True)

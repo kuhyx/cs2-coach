@@ -67,6 +67,9 @@ def test_earlier_fates_context_and_left(monkeypatch: pytest.MonkeyPatch) -> None
     first = I.listing(todo, first=True)
     assert first.startswith("3 ideas left") and "## [0-0]" in first and "[2-1]" not in first
     assert I.listing([]) == I.NONE
+    assert "Work 6 at once" in I.listing(todo, par=6) and "spray: 0-0, 2-1, 3-0" in I.listing(todo, par=6)
+    assert "6 at once" in I.body(3, 6) and "Work on 6 ideas at once" in I.body(3, 6) and "one lane per drill or plugin" in I.body(3, 6)
+    assert "1 at once" in I.body(3) and "Work on 1 ideas at once" in I.body(3)
 
 
 class Resp(io.BytesIO):
@@ -127,6 +130,7 @@ def test_ensure_one_task_for_every_idea(monkeypatch: pytest.MonkeyPatch, capsys:
     assert I.ensure() == "started"  # no task yet: one new task for all of them, pinned to Opus
     assert [p for p, _ in board.calls] == ["/api/new-task", "/api/task/card-1/model"]
     assert board.calls[0][1]["repo"] == "kuhyx/cs2-coach" and "2 are open now" in board.calls[0][1]["body"]
+    assert "2 at once" in board.calls[0][1]["body"]  # the most ideas one review has
     assert board.calls[1][1] == {"model": "claude-opus-5-5"}
     assert json.loads(I.TASK.read_text())["told"] == ["5-0", "5-1"]
     board.card, board.calls = {"status": "working", "actions": [{"id": "send"}]}, []
@@ -140,7 +144,7 @@ def test_ensure_one_task_for_every_idea(monkeypatch: pytest.MonkeyPatch, capsys:
     st = json.loads(I.TASK.read_text())
     I.TASK.write_text(json.dumps(st | {"t": st["t"] - I.NUDGE_S}))
     assert I.ensure() == "told"  # stopped with ideas left a while: told to keep going
-    assert "new ones" not in board.calls[-1][1]["text"]
+    assert "new ones" not in board.calls[-1][1]["text"] and "2 ideas at once" in board.calls[-1][1]["text"]
     I.TASK.write_text(json.dumps(st | {"t": 0}))
     board.fail = "/send"
     assert I.ensure() == "down"
@@ -158,6 +162,8 @@ def test_ensure_one_task_for_every_idea(monkeypatch: pytest.MonkeyPatch, capsys:
     monkeypatch.setattr(I, "marks", dict)
     assert I.main(["list"]) == 0 and "## [6-0]" in capsys.readouterr().out
     assert I.main(["next"]) == 0 and "## [6-0]" not in capsys.readouterr().out
+    assert I.main(["next", "nope"]) == 0 and capsys.readouterr().out.strip() == I.NONE  # a lane with none left
+    assert I.main(["next", "spray"]) == 0 and "## [5-0]" in capsys.readouterr().out
     with mock.patch.object(I.sys, "argv", ["x"]), mock.patch.object(I, "ensure", return_value="busy"):
         assert I.main() == 0 and capsys.readouterr().out.strip() == "busy"
 

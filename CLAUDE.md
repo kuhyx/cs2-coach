@@ -24,7 +24,7 @@
   its end is picked up from its notification, never by a foreground wait loop.
 - Never wait for his drill session to end either (kuhy, 2026-12-17: "it all works seamlessly").
   The bot e2e runs on its own server (`coach/testserver.py`: cs2-server-test/, ports 27125 and
-  27030, its own plugin builds), any time, even while he drills on the live one.
+  27030, its own plugin builds; one per parallel idea, slot n on +10n ports, 1-1.4 GB each), any time, even while he drills on the live one.
 - A plugin reaches the live server only through `e2e.py --drill <d> --deploy`, after every check
   passes. It hot reloads mid-session and keeps his clock, spot and counts (DrillCore/Keep.cs).
 - run.sh (new code, a rebuild) never waits for his session either (kuhy, 2026-12-17: "resilient to
@@ -72,7 +72,11 @@
   dropped.
 - ONE todoImplementer task (Opus 5.5) works them all off, never one task per idea. It loops:
   `python -m coach.ideas next` gives the oldest idea left, a fresh subagent implements it,
-  then the next one. It stops only when none is left. New reviews add ideas while it works,
+  then the next one. It stops only when none is left. Since 2026-12-18 (kuhy: "work on as many
+  ideas in parallel as were most requested in one implement note") it runs that many at once:
+  the most drill changes any one review has (`coach/lanes.py`, 9 now), one subagent and git
+  worktree each, one lane per drill/plugin so no two change the same one, each rebasing before
+  its push. New reviews add ideas while it works,
   and the task gets a note about them. If its card is closed, a new task takes over.
   `cs2-coach-ideas.timer` checks every 30 min, so a stopped task gets restarted without a
   review. It gets a keep-going note at most every 2 h.
