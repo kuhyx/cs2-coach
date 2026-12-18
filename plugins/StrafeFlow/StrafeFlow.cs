@@ -16,7 +16,7 @@
 // DrillCore's fixed timer after the join, and the first cue comes FirstCueS after the opening flash.
 // No shooting: an empty rifle, no knife, a row per attack press (StrafeFlow.NoShot.cs).
 // The AK only: off it, he is put back on it and the cue running then is not judged (StrafeFlow.Weapon.cs).
-// By stops, not minutes (review 1797520644): the session is its Stops judged stops (coach: 40), then
+// By stops, not minutes (review 1797520644): the session is its Stops synced stops (coach: 40), then
 // complete; its minutes are only a cap, and that clock (clock.json) starts at his first cue.
 // Harder once he's consistent (review 1797520644): levels normal, fast, chain (StrafeFlow.Level.cs).
 // Sound cues as well as text, the last stop's ms in color, a trend at the end (StrafeFlow.Cues.cs).
@@ -60,6 +60,7 @@ public sealed class Saved
     public int Again { get; set; }  // a missed cue's way (+1 D, -1 A) until its stop is judged, kept over a hot reload
     public int Off { get; set; }  // cues cut: he was off the gun (wrong_weapon rows, StrafeFlow.Weapon.cs)
     public int Short { get; set; }  // self pace: runs under speed, not judged (StrafeFlow.Self.cs)
+    public int Synced { get; set; }  // stops from a run at speed: the session's count (StrafeFlow.Sync.cs)
 }
 
 public sealed partial class StrafeFlow : BasePlugin
@@ -254,10 +255,11 @@ public sealed partial class StrafeFlow : BasePlugin
         KeyRow(row);
         AxisRow(row, self);
         SelfRow(row, self);
+        SyncRow(s, row);
         _d.Row(row);
         if (!self) Track(s, clean);  // his last stops at this level: up a level?
         _judgedAt = now;
-        if (s.Stops > 0 && _n.Stops >= s.Stops) { Finish("complete"); return; }
+        if (AllIn(s)) { Finish("complete"); return; }
         if (Self(s)) Free(now);  // his own pace: the next run is his
         else Rest(now + L.RestS);
     }
@@ -267,7 +269,7 @@ public sealed partial class StrafeFlow : BasePlugin
         if (_phase == Phase.Done) return;
         _phase = Phase.Done;
         ScreenText.Clear();  // the end screen in the center text
-        _d.Row(new Dictionary<string, object?> { ["event"] = why, ["stops"] = _n.Stops, ["clean"] = _n.Clean, ["best"] = _n.Best, ["missed"] = _n.Missed, ["off_weapon"] = _n.Off, ["trend_ms"] = Trend() });
+        _d.Row(new Dictionary<string, object?> { ["event"] = why, ["stops"] = _n.Stops, ["synced"] = _n.Synced, ["clean"] = _n.Clean, ["best"] = _n.Best, ["missed"] = _n.Missed, ["off_weapon"] = _n.Off, ["trend_ms"] = Trend() });
     }
 
     string HudBody()
@@ -281,7 +283,7 @@ public sealed partial class StrafeFlow : BasePlugin
         };
         var pct = _n.Stops > 0 ? $" ({100 * _n.Clean / _n.Stops} %)" : "";
         var missed = (_n.Missed > 0 ? $" · cue missed {_n.Missed}" : "") + (_n.Off > 0 ? $" · off the gun {_n.Off}" : "");
-        var left = s.Stops > 0 ? $"{Math.Max(0, s.Stops - _n.Stops)} stops · " : "";
+        var left = s.Stops > 0 ? $"{Math.Max(0, s.Stops - _n.Synced)} stops · " : "";
         return $"{cue}{(cue == "" ? "" : "\n")}Flow {_n.Streak} · {L.Title} best {_n.Bests[_n.Level]} · clean {_n.Clean}/{_n.Stops}{pct}{missed}\n{left}{DrillKit.Clock(_d.SecondsLeft())} left{Still()}";
     }
 }

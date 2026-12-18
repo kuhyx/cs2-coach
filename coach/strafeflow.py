@@ -25,7 +25,7 @@ csgo/strafeflow/results.jsonl:
     {"t", "session", "map", "event": "complete|timeup", "stops", "clean", "best", "missed", "off_weapon", "trend_ms"}
     {"t", "session", "map", "event": "ready"}   first, once it loads with the session (coach.pluginready)
 
-score() gives clean_pct (the drill metric), best_streak (his flow) and shots (presses).
+score() gives clean_pct, tap_pct (the drill metric), best_streak (his flow) and shots (presses).
 
 Harder once he's consistent (review 1797520644; plugins/StrafeFlow/StrafeFlow.Level.cs): levels
 normal (0.15 s, 0.2-0.8 s runs at speed, 0.7 s rest), fast (0.12 s, 0.3-0.8 s) and chain (fast
@@ -51,7 +51,8 @@ of the run key is "let_go". react_ms and decel_ms are apart in each row and scor
 Buttons unread ("keys": false): from the cue with REACT_MS more (normal 0.45 s), as standard().
 STOP only once he is at speed; a cue never run on is no stop, "cue_missed" (coach.strafeflowmiss).
 The AK only: a cue he was off it for is no stop, "off_weapon" (coach.strafeflowweapon).
-His own pace (the default) or cued: "pace" (coach.strafeflowself). Big cue, locked axis: strafeflowaxis.
+His own pace (the default) or cued: coach.strafeflowself. Big cue, locked axis: strafeflowaxis.
+The faults apart (in sync or not; taps, releases, overshoots): coach.strafeflowsync.
 """
 from __future__ import annotations
 
@@ -63,6 +64,7 @@ from coach.analyze import MAX_SPEED
 from coach.strafeflowaxis import test_checks as axis_checks
 from coach.strafeflowmiss import missed, test_checks as miss_checks
 from coach.strafeflowself import PACE, TEST_SELF, self_paced, test_checks as self_checks
+from coach.strafeflowsync import faults, gate as sync_gate, test_checks as sync_checks
 from coach.strafeflowweapon import off, test_checks as weapon_checks
 from coach.strafedrill import limit
 from coach.xhairscore import median
@@ -71,7 +73,7 @@ TEST_MAP = "de_dust2"
 WEAPON = "weapon_ak47"
 TEST_STOPS = 18       # room for both level ups
 SESSION_STOPS = 40   # a session: this many judged stops, then complete
-MIN_STOPS = SESSION_STOPS  # stops before clean_pct counts (unless the session ended)
+MIN_STOPS = SESSION_STOPS  # stops before clean_pct counts (unless it ended)
 LEVELS = ("normal", "fast", "chain")
 UP_STOPS = 20        # up a level: his last this many stops at a level >= 80 % clean
 STANDARD_MS = 150    # clean_pct's stop time, whatever the level
@@ -180,7 +182,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "cue_missed": sum(missed(r) and inside(r) for r in rs),
         "off_weapon": sum(off(r) and inside(r) for r in rs),
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
-    }
+    } | faults(stops, standard, bool(end), MIN_STOPS)
 
 
 def trend_ms(stops: list[dict]) -> list[int | None]:
@@ -194,11 +196,8 @@ def trend_ms(stops: list[dict]) -> list[int | None]:
 
 
 def gate(g: dict) -> str | None:
-    """Why the session can't count: fewer than SESSION_STOPS judged stops (a complete session has
-    its session's stops: SESSION_STOPS, the self-test's TEST_STOPS). None: it counts."""
-    if g["complete"] or g["stops"] >= SESSION_STOPS:
-        return None
-    return f"{g['stops']} of {SESSION_STOPS} stops judged"
+    """Why the session can't count (coach.strafeflowsync): out of sync, or short of SESSION_STOPS."""
+    return sync_gate(g, SESSION_STOPS)
 
 
 # ---- the headless self-test (coach.serverdrills.SelfTest, tools/peekserver/e2e.py)
@@ -213,9 +212,9 @@ TEST_FIELDS = ("stop", "missed", "off", "weapon", "level", "dir", "result", "sto
 def test_stage(tmp: Path, n: int) -> dict:
     """TEST_STOPS stops, then complete, from normal with no bests, up a level on TEST_UP stops.
     The plugin runs the bot playing him on each cue; TEST_REACT_MS after STOP it taps the counter
-    key and stops dead, except every third stop where it just lets go (let_go); it "holds" attack through the rest after the second stop
-    (one shot). It ignores the first cue (a no_move, coach.strafeflowmiss). So clean, clean: fast
-    after stop 2; slow, clean, clean: chain after stop 5. Then TEST_SELF stops at its own pace (coach.strafeflowself)."""
+    key and stops dead, but every third stop just lets go (let_go); it "holds" attack after stop 2
+    (one shot). It ignores the first cue (a no_move). So clean, clean: fast after stop 2; slow,
+    clean, clean: chain after stop 5. Then TEST_SELF stops at its own pace (coach.strafeflowself)."""
     return {"stops": TEST_STOPS + TEST_SELF, "level": 0, "bests": [0] * len(LEVELS), "up": TEST_UP, "pace": "cue",
             "self_after": TEST_STOPS}
 
@@ -251,4 +250,4 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             ("an attack press was counted as a shot", any(r.get("shots", 0) >= 1 for r in rs)),
             ("every cue played its sound (run and STOP)", bool(rs) and all(r.get("sounds") == 2 for r in rs)),
             *_levels_ok(rs), *miss_checks([r for r in reps if "result" in r and not off(r)]),
-            *weapon_checks(reps, WEAPON), *self_checks(own, MAX_SPEED["ak47"]), *axis_checks(own)]
+            *weapon_checks(reps, WEAPON), *self_checks(own, MAX_SPEED["ak47"]), *axis_checks(own), *sync_checks(own)]

@@ -12,7 +12,7 @@ from coach import strafeflow as F
 
 def stop(result: str, streak: int, ms: int | None = 90, t: float = 100.0, shots: int = 0) -> dict:
     return {"t": t, "result": result, "clean": result == "clean", "stop_ms": ms, "streak": streak,
-            "shots": shots, "dry": True}
+            "shots": shots, "dry": True, "cue_speed": 215}
 
 
 class SessionTest(unittest.TestCase):
@@ -56,12 +56,12 @@ class ScoreTest(unittest.TestCase):
 
 
 class GateTest(unittest.TestCase):
-    """By stops, not minutes (review 1797520644): 40 judged stops, then it counts."""
+    """By stops, not minutes (review 1797520644): 40 synced stops, then it counts."""
 
-    def test_fewer_than_40_judged_stops_never_count(self) -> None:
+    def test_fewer_than_40_synced_stops_never_count(self) -> None:
         rs = [stop("clean", i + 1, t=100.0 + i) for i in range(39)]
-        self.assertEqual(F.gate(F.score(rs)), "39 of 40 stops judged")
-        self.assertEqual(F.gate(F.score(rs + [{"t": 400.0, "event": "timeup", "stops": 39}])), "39 of 40 stops judged")
+        self.assertEqual(F.gate(F.score(rs)), "39 of 40 stops in sync")
+        self.assertEqual(F.gate(F.score(rs + [{"t": 400.0, "event": "timeup", "stops": 39}])), "39 of 40 stops in sync")
         self.assertIsNone(F.gate(F.score(rs + [stop("slow", 0, 240, t=150.0)])))
 
     def test_a_complete_session_counts_and_its_pct_only_over_40(self) -> None:
@@ -76,7 +76,7 @@ class GateTest(unittest.TestCase):
         rows = [stop("clean", 1), stop("clean", 2), {"t": 400.0, "event": "timeup", "stops": 2}]
         with unittest.mock.patch.object(serverdrills, "rows", return_value=rows):
             serverdrills.evidence("flow", ev, "s1", [(0.0, 1000.0)], "clean_pct")
-        self.assertEqual((ev["verified"], ev["ok_reps"], ev["why"]), (False, False, "2 of 40 stops judged"))
+        self.assertEqual((ev["verified"], ev["ok_reps"], ev["why"]), (False, False, "2 of 40 stops in sync"))
 
 
 MISS = {"t": 99.0, "result": "no_move", "dir": "D", "peak": 0, "missed": 1, "after": 0, "level": 0, "clean": False}
@@ -104,7 +104,7 @@ def played() -> list[dict]:
                     "level_best": best[lv], "gap_ms": None if i == 0 else 16 if lv == 2 else 716, "sounds": 2,
                     "react_ms": 250, "decel_ms": 16 if res == "clean" else 230, "counter": res == "clean", "keys": True,
                     "stop": i + 1, "weapon": "weapon_ak47", "yaw_off": 20 if 7 <= i < 10 else 0, "turns": int(i >= 7),
-                    "cue_big": "STOP #ff0000"})
+                    "cue_big": "STOP #ff0000", "in_sync": True, "synced": i + 1})
         if i == 2:  # its knife on the next cue: not judged (coach.strafeflowweapon)
             out.append(OFF)
         if i == 6:  # it turns off the axis (coach.strafeflowaxis)
@@ -119,7 +119,8 @@ def own(streak: int = 0) -> list[dict]:
         streak = streak + 1 if res == "clean" else 0
         out.append({**stop(res, streak, 16 if res == "clean" else 230), "pace": "self", "short": int(i > 0), "peak": 215,
                     "cue_speed": 215, "sounds": None, "gap_ms": None, "react_ms": None, "keys": True, "weapon": "weapon_ak47",
-                    "level": 0, "stop": 13 + i, "yaw_off": 0, "turns": 1, "cue_big": None})
+                    "level": 0, "stop": 13 + i, "yaw_off": 0, "turns": 1, "cue_big": None,
+                    "in_sync": True, "synced": 13 + i})
     return out
 
 
@@ -151,4 +152,4 @@ class RegisteredTest(unittest.TestCase):
         self.assertEqual(ids.index("flow") + 1, ids.index("strafe"))
         flow = plan[ids.index("flow")]
         self.assertEqual((flow["minutes"], flow["daily"], flow["warmup"], flow["metric"], flow["min_shots"]),
-                         (5, True, True, "clean_pct", 0))
+                         (5, True, True, "tap_pct", 0))

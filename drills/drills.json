@@ -72,14 +72,14 @@
   {
    "id": "flow",
    "name": "Counter-strafe flow",
-   "how": "On our server, no shooting, no bots, no cues: your own pace. Run A or D to full speed, then stop dead by tapping the other key; every stop is judged. Clean = under the rifle's accurate speed within 0.15 s of your tap and still under 0.1 s later; just letting go is never clean, a run short of full speed isn't judged. The big number is your clean streak: keep it going. A session is 40 stops (the clock starts at your first run)",
+   "how": "On our server, no shooting, no bots, no cues: your own pace. Run A or D to full speed, then stop dead by tapping the other key. Clean = under the rifle's accurate speed within 0.15 s of your tap and still under 0.1 s later; just letting go is never clean, a run short of full speed isn't judged. The big number is your clean streak. A session is 40 stops from full speed (the clock starts at your first run)",
    "where": "Local CS2 server with the StrafeFlow plugin; without it, any offline map, A-D and cl_showpos 1",
    "minutes": 5,
    "daily": true,
    "warmup": true,
-   "note": "2026-12-17, kuhy: \"a VERY MINIMALISTIC just moving A/D drill ... JUST MOVEMENT NO SHOOTING, or 'flow of counter strafe' to see how long I can keep it up\"; a warm-up before strafe, never the focus drill; since 2026-12-17 the first part of strafe (its \"lead_in\"), started with it, and since 2026-12-18 of dm too",
-   "gate": "Clean stops >= 80 % over 40 stops",
-   "metric": "clean_pct",
+   "note": "2026-12-17, kuhy: \"a VERY MINIMALISTIC just moving A/D drill ... JUST MOVEMENT NO SHOOTING, or 'flow of counter strafe' to see how long I can keep it up\"; a warm-up, never the focus drill; since 2026-12-17 the first part of strafe (its \"lead_in\"), and since 2026-12-18 of dm too",
+   "gate": "Clean taps >= 80 % of 40 stops from full speed (>= 50 % of all stops)",
+   "metric": "tap_pct",
    "target": 80,
    "higher": true,
    "launch": {
