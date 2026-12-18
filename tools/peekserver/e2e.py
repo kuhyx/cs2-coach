@@ -14,14 +14,13 @@ Faked: only what needs a person. GSI posts (the client on the server's map) and
 mouse clicks (the input log). Sandboxed: the coach's state (active session,
 tracker, ledger, server mark) lives in a temp dir, so kuhy's records, the lock
 and a running coach GUI never see the test. CS2 is not started; his may run (a match):
-the server and the plugin build take only idle CPU and disk.
+the server and the build take only idle CPU and disk.
 
-Its own server (coach.testserver, kuhy 2026-12-17: no waiting for his session to end):
-cs2-server-test/, a copy of the live server with its own port, unit, session files and
-plugin build, so it runs any time, his drill on the live server or not, and the code
-under test never reaches his game. --deploy: once every check passed, the drill's plugin
-goes to the live server too (install.sh --plugin <Plugin>): a drill he is playing reloads
-it and goes on (same session, clock and spot), otherwise his next session has it.
+Its own server (coach.testserver, kuhy 2026-12-17: no waiting for his session): a free
+slot's cs2-server-test<n>/, a copy of the live server with its own port, unit, session files
+and plugin build: it runs any time, beside other e2e runs, and untested code never reaches
+his game. --deploy: all passed, the plugin goes live too (install.sh --plugin <Plugin>): a
+drill he plays reloads it and goes on (same session, clock, spot), else his next session has it.
 
 Exit 0 when every check passed; each check printed.
 """
@@ -249,20 +248,20 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     for sig in (signal.SIGINT, signal.SIGTERM):  # clean stop, in background too
         signal.signal(sig, signal.default_int_handler)
-    with testserver.claimed():  # one e2e at a time on the test server
-        return claimed(args)
+    with testserver.claimed() as slot:  # a test server of its own
+        return claimed(args, slot)
 
 
-def claimed(args: argparse.Namespace) -> int:
-    """main, the test server ours."""
-    if not testserver.sync():
+def claimed(args: argparse.Namespace, slot: testserver.Slot) -> int:
+    """main, the slot's test server ours."""
+    if not testserver.sync(slot=slot):
         return 1
     plugin = serverdrills.DRILLS[args.drill].plugin
-    if not testserver.build(BUILD, plugin):
+    if not testserver.build(BUILD, plugin, slot=slot):
         print("plugin build failed")
         return 1
     with ExitStack() as tree:  # the test server, from the session to the cleanup
-        for target, name, value in testserver.patches():
+        for target, name, value in testserver.patches(slot):
             tree.enter_context(mock.patch.object(target, name, value))
         results = run(args)
     for name, ok in results:
@@ -270,7 +269,7 @@ def claimed(args: argparse.Namespace) -> int:
     if not all(ok for _, ok in results):
         return 1
     if args.deploy:
-        if not testserver.build(BUILD, plugin, live=True):
+        if not testserver.build(BUILD, plugin, live=True, slot=slot):
             print(f"deploy failed: the live server keeps its {plugin}")
             return 1
         print(f"deployed: the live server has this {plugin} (a drill he is playing reloads it)")

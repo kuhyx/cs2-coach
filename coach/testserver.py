@@ -14,16 +14,25 @@ with its own port (PORT, GOTV TV_PORT) and unit (UNIT). The test's plugin build 
 this tree only (install.sh with CS2COACH_SERVER_TREE=test), so his game never sees code
 before it passed. sync() makes the copy again when the live server, Metamod or
 CounterStrikeSharp changed (STAMP); the update unit waits for both servers (pgrep).
+
+Side by side (kuhy, 2026-12-18: "make it be able to take any number of e2e runs in parallel"):
+count() test servers (SLOTS, or CS2COACH_TEST_SLOTS), each a Slot with its own tree, ports,
+unit, lock and plugin build. Slot 0 keeps the names from before the slots (cs2-server-test/,
+27125, e2e-test.lock), so an e2e from older code shares slot 0 only; slot n is
+cs2-server-test<n>/ on ports PORT/TV_PORT + n * SLOT_STEP. claimed() gives an e2e the first
+free slot, or waits for one. A copy is about 300 MB (the rest is hard links).
 """
 from __future__ import annotations
 
 import fcntl
+import functools
 import os
 import shutil
 import subprocess
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 
 from coach import peekserver, serverdrills
@@ -35,14 +44,56 @@ TV_PORT = 27030
 UNIT = "cs2-coach-peekserver-test.service"
 STAMP = ".mirror"         # in the copy: what it was made from
 LINK_MIN = 1 << 20        # bytes: bigger files are hard links
+SLOTS = 4                 # test servers side by side: that many e2e at once (CS2COACH_TEST_SLOTS)
+SLOT_STEP = 10            # slot n's game and GOTV ports: PORT and TV_PORT + n * this
+
+
+def count() -> int:
+    try:
+        return max(1, int(os.environ.get("CS2COACH_TEST_SLOTS", SLOTS)))
+    except ValueError:
+        return SLOTS
+
+
+@dataclass(frozen=True)
+class Slot:
+    """One test server (module doc). Its name is install.sh's CS2COACH_SERVER_TREE."""
+    n: int = 0
+
+    @property
+    def name(self) -> str:
+        return INSTALL_TREE + (str(self.n) if self.n else "")
+
+    @property
+    def tree(self) -> str:
+        return f"cs2-server-{self.name}"
+
+    @property
+    def port(self) -> int:
+        return PORT + self.n * SLOT_STEP
+
+    @property
+    def tv_port(self) -> int:
+        return TV_PORT + self.n * SLOT_STEP
+
+    @property
+    def unit(self) -> str:
+        return f"cs2-coach-peekserver-{self.name}.service"
+
+    @property
+    def lock(self) -> str:
+        return f"e2e-{self.name}.lock"
+
+
+FIRST = Slot()
 
 
 def live() -> Path:
     return serverdrills.server_home() / serverdrills.TREE
 
 
-def root() -> Path:
-    return serverdrills.server_home() / TREE
+def root(slot: Slot = FIRST) -> Path:
+    return serverdrills.server_home() / slot.tree
 
 
 def stamp(src: Path | None = None) -> str:
@@ -103,10 +154,10 @@ def current(dst: Path | None = None) -> bool:
         return False
 
 
-def sync(say=print) -> bool:
+def sync(say=print, slot: Slot = FIRST) -> bool:
     """Make the copy (again) if it is missing or older than the live server. False: no live
     server to copy (install.sh has not run)."""
-    src, dst = live(), root()
+    src, dst = live(), root(slot)
     if not (src / "game" / "bin").is_dir():
         say(f"no live server in {src}: run tools/peekserver/install.sh first")
         return False
@@ -119,23 +170,24 @@ def sync(say=print) -> bool:
     (tmp / STAMP).write_text(stamp())
     shutil.rmtree(dst, ignore_errors=True)
     tmp.rename(dst)
-    for f in (serverdrills.server_home() / "versions").glob(f"plugin-{INSTALL_TREE}-*"):
+    for f in (serverdrills.server_home() / "versions").glob(f"plugin-{slot.name}-*"):
         f.unlink()  # the copy brought the live plugins: build the test's own again
     return True
 
 
-def build(cmd: list[str], plugin: str, live: bool = False) -> bool:
-    """Build `plugin` and install it: into the test tree (install.sh --plugin with
-    CS2COACH_SERVER_TREE=test), or with `live` into his server (a running drill reloads it)."""
-    env = os.environ | ({} if live else {"CS2COACH_SERVER_TREE": INSTALL_TREE})
+def build(cmd: list[str], plugin: str, live: bool = False, slot: Slot = FIRST) -> bool:
+    """Build `plugin` and install it: into the slot's tree (install.sh --plugin with
+    CS2COACH_SERVER_TREE), or with `live` into his server (a running drill reloads it), the
+    DLL the slot's e2e ran (CS2COACH_TESTED_IN)."""
+    env = os.environ | ({"CS2COACH_TESTED_IN": slot.name} if live else {"CS2COACH_SERVER_TREE": slot.name})
     return subprocess.run([*cmd, str(peekserver.INSTALL), "--plugin", plugin], check=False, env=env).returncode == 0
 
 
-def running() -> bool:
-    return peekserver._active(UNIT)
+def running(slot: Slot = FIRST) -> bool:
+    return peekserver._active(slot.unit)
 
 
-LOCK = "e2e-test.lock"    # in server_home(): one e2e at a time on the test server
+LOCK = "e2e-test.lock"    # in server_home(): slot 0's; every e2e keeps it open (others())
 E2E = "tools/peekserver/e2e.py"
 WAIT_S = 1800.0           # a lockless e2e still running: wait at most this long
 
@@ -170,33 +222,56 @@ def _python(pid: str) -> bool:
         return False
 
 
-@contextmanager
-def claimed(say=print, poll: float = 2.0, wait: float = WAIT_S) -> Iterator[None]:
-    """The test server and its plugin build for this run alone (2026-12-18: a nades and a peeks
-    e2e started on it together; one's start stopped the other's server mid-session). An flock:
-    an e2e waits for the one holding it. An e2e from before the lock does not take it, so this
-    also waits until no such e2e runs: its server stopped is not enough, its cleanup stops the
-    test server once more (it killed a run that started in between)."""
-    f = (serverdrills.server_home() / LOCK).open("a")
-    try:
+def _free(first, held: list) -> Slot | None:
+    """The first slot whose lock this e2e got (`first`: slot 0's lock file, already open)."""
+    for n in range(count()):
+        slot = Slot(n)
+        f = first if n == 0 else (serverdrills.server_home() / slot.lock).open("a")
         try:
             fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            say("waiting: another e2e has the test server")
-            fcntl.flock(f, fcntl.LOCK_EX)
+            if n:
+                f.close()
+            continue
+        if n:
+            held.append(f)
+        return slot
+    return None
+
+
+@contextmanager
+def claimed(say=print, poll: float = 2.0, wait: float = WAIT_S) -> Iterator[Slot]:
+    """A test server and its plugin build for this run alone (2026-12-18: a nades and a peeks
+    e2e started on one together; one's start stopped the other's server mid-session): the first
+    free slot's flock, or wait for one. Slot 0's lock file stays open the whole run, so
+    others() knows this e2e. An e2e from before the lock does not take it and plays on slot
+    0, so on slot 0 this also waits until no such e2e runs: its server stopped is not enough,
+    its cleanup stops the test server once more (it killed a run that started in between)."""
+    first = (serverdrills.server_home() / LOCK).open("a")
+    held: list = []
+    try:
+        slot = _free(first, held)
+        if slot is None:
+            say(f"waiting: all {count()} test servers have an e2e")
+            while (slot := _free(first, held)) is None:
+                time.sleep(poll)
         end = time.time() + wait
-        if others():
+        if slot.n == 0 and others():
             say("waiting: an e2e without the lock is running")
             while others() and time.time() < end:
                 time.sleep(poll)
-        yield
+        say(f"test server {slot.n}: {slot.tree}, port {slot.port}")
+        yield slot
     finally:
-        f.close()
+        for f in held:
+            f.close()
+        first.close()
 
 
-def patches() -> list[tuple[object, str, object]]:
-    """What the e2e swaps so the coach's server code drives the test server; and the 6 s a
+def patches(slot: Slot = FIRST) -> list[tuple[object, str, object]]:
+    """What the e2e swaps so the coach's server code drives the slot's test server; and the 6 s a
     player gets to read "all cleared" before the log, as no one reads it here (faster e2e)."""
     from coach import practice
-    return [(serverdrills, "TREE", TREE), (peekserver, "PORT", PORT), (peekserver, "TV_PORT", TV_PORT),
-            (peekserver, "UNIT", UNIT), (peekserver, "running", running), (practice, "CLEARED_GRACE", 0.5)]
+    return [(serverdrills, "TREE", slot.tree), (peekserver, "PORT", slot.port), (peekserver, "TV_PORT", slot.tv_port),
+            (peekserver, "UNIT", slot.unit), (peekserver, "running", functools.partial(running, slot)),
+            (practice, "CLEARED_GRACE", 0.5)]

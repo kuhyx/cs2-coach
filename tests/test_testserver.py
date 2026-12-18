@@ -98,6 +98,7 @@ class BuildTest(unittest.TestCase):
             run.return_value = mock.Mock(returncode=1)
             self.assertFalse(T.build([], "XhairReplay", live=True))
             self.assertNotIn("CS2COACH_SERVER_TREE", run.call_args[1]["env"])
+            self.assertEqual(run.call_args[1]["env"]["CS2COACH_TESTED_IN"], "test")  # the DLL slot 0 ran
 
     def test_running_is_the_test_unit(self) -> None:
         with mock.patch.object(peekserver, "_active", return_value=True) as active:
@@ -108,7 +109,9 @@ class BuildTest(unittest.TestCase):
         with mock.patch.multiple(T.serverdrills, server_home=lambda: Path("/h")):
             got = {name: value for _, name, value in T.patches()}
         self.assertEqual((got["TREE"], got["PORT"], got["TV_PORT"], got["UNIT"]), (T.TREE, T.PORT, T.TV_PORT, T.UNIT))
-        self.assertIs(got["running"], T.running)
+        with mock.patch.object(peekserver, "_active", return_value=True) as active:
+            self.assertTrue(got["running"]())
+        active.assert_called_once_with(T.UNIT)
         self.assertLess(got["CLEARED_GRACE"], 1)
         self.assertNotEqual((T.PORT, T.TV_PORT), (peekserver.PORT, peekserver.TV_PORT))
         with mock.patch.object(serverdrills, "TREE", T.TREE), mock.patch.object(peekserver, "PORT", T.PORT), \
@@ -120,7 +123,7 @@ class BuildTest(unittest.TestCase):
 
 
 class ClaimTest(unittest.TestCase):
-    """One e2e at a time on the test server (coach.testserver.claimed)."""
+    """An e2e gets a test server of its own (coach.testserver.claimed); slot 0 here."""
 
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
@@ -132,30 +135,16 @@ class ClaimTest(unittest.TestCase):
         self.said: list[str] = []
 
     def test_free_server_no_wait(self) -> None:
-        with mock.patch.object(T, "others", return_value=False), T.claimed(self.said.append):
+        with mock.patch.object(T, "others", return_value=False), T.claimed(self.said.append) as slot:
             self.assertTrue((self.home / T.LOCK).exists())
-        self.assertEqual(self.said, [])
-
-    def test_waits_for_the_e2e_holding_the_lock(self) -> None:
-        held = (self.home / T.LOCK).open("a")
-        T.fcntl.flock(held, T.fcntl.LOCK_EX)
-        real = T.fcntl.flock
-
-        def flock(f, op):  # the other e2e ends while this one waits
-            if not op & T.fcntl.LOCK_NB:
-                held.close()
-            return real(f, op)
-        with mock.patch.object(T.fcntl, "flock", flock), mock.patch.object(T, "others", return_value=False), \
-                T.claimed(self.said.append):
-            pass
-        self.assertEqual(self.said, ["waiting: another e2e has the test server"])
+        self.assertEqual((slot, self.said), (T.FIRST, ["test server 0: cs2-server-test, port 27125"]))
 
     def test_waits_while_a_lockless_e2e_runs(self) -> None:
         up = iter([True, True, True, False])
         with mock.patch.object(T, "others", lambda: next(up)), mock.patch.object(T.time, "sleep") as sleep, \
                 T.claimed(self.said.append, poll=0.5):
             pass
-        self.assertEqual(self.said, ["waiting: an e2e without the lock is running"])
+        self.assertEqual(self.said[0], "waiting: an e2e without the lock is running")
         sleep.assert_called_with(0.5)
 
     def test_gives_up_waiting_after_wait_s(self) -> None:

@@ -124,7 +124,7 @@ class MainTest(TempTest):
                   mock.patch.object(cs2ctl, "cs2_running", return_value=False),
                   mock.patch.object(P, "ACTIVE", self.tmp / "active.json"),
                   mock.patch.object(testserver, "sync", return_value=True),
-                  mock.patch.object(testserver, "claimed", contextlib.nullcontext),
+                  mock.patch.object(testserver, "claimed", lambda: contextlib.nullcontext(testserver.FIRST)),
                   mock.patch.object(testserver, "running", return_value=False),
                   mock.patch.object(gui_data, "DATA", self.tmp / "no-tracker.json"),
                   mock.patch.object(serverdrills, "folder", return_value=self.tmp / "srv"),

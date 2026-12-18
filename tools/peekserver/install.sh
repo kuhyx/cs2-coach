@@ -19,14 +19,15 @@
 #   tools/peekserver/install.sh --plugin   only rebuild and copy the plugins (live too: hot reload)
 #   tools/peekserver/install.sh --plugin XhairReplay   only that one
 #
-# CS2COACH_SERVER_TREE=test: the bot e2e's own server, cs2-server-test/ (coach.testserver
-# makes it, a copy of the live one); only --plugin, so a test build never reaches his game.
+# CS2COACH_SERVER_TREE=test (test1, test2...): a bot e2e's own server, cs2-server-test<n>/
+# (coach.testserver makes it, a copy of the live one); only --plugin, so a test build never
+# reaches his game. CS2COACH_TESTED_IN=test<n>: the deploy takes that tree's build.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)"
 BASE="${CS2COACH_SERVER_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/cs2-coach}"
 STEAMCMD="$BASE/steamcmd"
-TREE="${CS2COACH_SERVER_TREE:-}"   # "" the live server, "test" the bot e2e's copy
+TREE="${CS2COACH_SERVER_TREE:-}"   # "" the live server, "test<n>" a bot e2e's copy
 SERVER="$BASE/cs2-server${TREE:+-$TREE}"
 CSGO="$SERVER/game/csgo"
 BIN="$SERVER/game/bin/linuxsteamrt64"
@@ -117,7 +118,7 @@ css_version() { sed 's/^v//' "$STAMPS/css"; }
 
 # One plugin: rebuilt when CounterStrikeSharp, its sources or DrillCore's changed.
 build_plugin() {
-    local proj="$1" src name out ver want stamp build
+    local proj="$1" src name out ver want stamp build tested
     src="$(dirname "$proj")"
     name="$(basename "$proj" .csproj)"
     out="$CSGO/addons/counterstrikesharp/plugins/$name"
@@ -129,8 +130,9 @@ build_plugin() {
         say "$name plugin: built (current)"
         return
     fi
-    build="$BASE/build-test/$name"
-    if [[ -z "$TREE" ]] && stamp_is "plugin-test-$name" "$want" && [[ -f "$build/$name.dll" ]]; then
+    tested="${CS2COACH_TESTED_IN:-test}"  # the test server (coach.testserver slot) whose e2e ran it
+    build="$BASE/build-$tested/$name"
+    if [[ -z "$TREE" ]] && stamp_is "plugin-$tested-$name" "$want" && [[ -f "$build/$name.dll" ]]; then
         # the deploy after an e2e (tools/peekserver/e2e.py --deploy): the very DLL that passed, no second build
         say "$name plugin: the test server's build of these sources"
     else
