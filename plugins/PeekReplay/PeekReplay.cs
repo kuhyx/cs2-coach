@@ -2,7 +2,8 @@
 //
 // The coach writes csgo/peekreplay/session.json (map, spots, wins needed, minutes) and
 // starts the server. Each rep: you stand where you stood 4 s before you died, with your
-// gun at 1 HP, no armor (Game.Fragile); one expert bot is the killer, with his. The bot walks and looks
+// gun at 1 HP, no armor (Game.Fragile, checked a tick later: PeekReplay.Hp.cs); one expert bot is the
+// killer, with his gun, health and armor. The bot walks and looks
 // the way he did (his recorded path, interpolated to the tick) until he opened fire in
 // the match, saw you for his reaction time, heard you shoot, or got hit. Then he fights
 // for real. The rep ends when one of you dies (or after a timeout, told by its cause); the
@@ -121,19 +122,18 @@ public sealed partial class PeekReplay : BasePlugin
 
     void Place(CCSPlayerController me, CCSPlayerController bot, Spot s)
     {
-        // His real rep is 1 HP, no armor (kuhy). The bot playing him is sturdy: at 1 HP the killer (aimed at
-        // him, already firing) won nearly every test duel in a second before he shot, and no spot was cleared.
-        Game.Equip(me, _d.Test ? new Side { Weapon = s.Me.Weapon, Health = 300, Armor = 100, Helmet = true, Pos = s.Me.Pos, Ang = s.Me.Ang }
-                               : Game.Fragile(s.Me));
+        _repStart = Server.CurrentTime;
+        RepAway(_repStart);
+        var body = Body(s.Me);  // 1 HP, no armor (PeekReplay.Hp.cs)
+        Game.Equip(me, body);
         Game.Equip(bot, s.Killer);
         Game.Place(me, s.Me);
         Game.Move(bot, Path16.At(s.Frames, s.Start));
-        _repStart = Server.CurrentTime;
+        Vitals(me, body);
         _seenSince = _engageAt = null;
         _engageReason = null;
         _firstHead = null;
         _myHits = 0;
-        RepAway(_repStart);
         _d.Started ??= DrillKit.Now();
         _phase = Phase.Replay;
         AddTimer(0.1f, () => { if (me.IsValid) me.ExecuteClientCommandFromServer($"use {s.Me.Weapon}"); });
@@ -241,6 +241,7 @@ public sealed partial class PeekReplay : BasePlugin
             ["label"] = s.Label, ["result"] = result, ["won"] = won, ["head_first"] = _firstHead, ["counted"] = counted, ["my_hits"] = _myHits,
             ["shots"] = _shots, ["engage"] = _engageReason, ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2),
             ["weapon"] = s.Me.Weapon, ["killer_weapon"] = s.Killer.Weapon, ["away"] = aways, ["away_s"] = awayS,
+            ["hp"] = _hp, ["armor"] = _armor,
         });
         _d.Flash(Told(result, _firstHead), 2.5f);
         Server.ExecuteCommand("bot_stop 1");

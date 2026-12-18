@@ -14,7 +14,10 @@ The plugin appends one JSON line per rep to csgo/peekreplay/results.jsonl:
 
     {"t", "session", "map", "spot", "label", "result": "won|lost|timeout_<why>", "won",
      "head_first": true|false|null, "counted", "my_hits", "shots", "engage", "secs",
-     "away": ["idle"|"scoreboard", ...]|null, "away_s", ...}
+     "away": ["idle"|"scoreboard", ...]|null, "away_s", "hp", "armor", ...}
+"hp" and "armor" are what he started the rep with, read a tick after the plugin set them: 1 HP, no
+armor (Game.Fragile), [1797519465-3] (review 1797519465 saw 100 HP and armor on his HUD: that session
+still ran the plugin from before Game.Fragile).
 
 A timeout tells why (plugins/PeekReplay/PeekReplay.Away.cs): timeout_unseen (neither ever
 spotted the other), timeout_noshot (no shot from me), timeout_missed (shots, no hit),
@@ -52,6 +55,7 @@ OUT = ROOT / "data" / "peeks"
 CLIENT_CFG = "cs2coach_peekreplay"
 WINS_NEEDED = 2
 MIN_REPS = 10                  # reps needed for a head-first score (as gamelog.PEEK_MIN_COUNT)
+STURDY = (300, 100)            # self-test: the bot playing me starts at this HP and armor (PeekReplay.Hp.cs)
 AWAY = {"timeout_afk"}         # results of a rep he was not there for (menu, AFK): no rep at all
 FLICK_DEG = 20.0              # his view this far off me: not on me yet (the flick starts after)
 REACT_DEFAULT, REACT_MIN, REACT_MAX = 0.3, 0.15, 0.6
@@ -272,6 +276,8 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
          len(reps) > 1 and reps[0].get("result") in AWAY and reps[1].get("spot") == reps[0].get("spot")
          and "idle" in (reps[1].get("away") or []) and (reps[1].get("away_s") or 0) > 0
          and reps[1].get("result") not in AWAY),
+        ("rep start HP: the away rep at 1 HP, no armor (Game.Fragile, as the real drill), the rest sturdy",
+         bool(reps) and all((r.get("hp"), r.get("armor")) == ((1, 0) if r.get("result") in AWAY else STURDY) for r in reps)),
     ]
 
 

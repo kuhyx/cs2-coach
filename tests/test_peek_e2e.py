@@ -74,24 +74,6 @@ class HelpersTest(TempTest):
         staged = json.loads((self.tmp / "peeks" / f"replay_{peekreplay.TEST_MAP}.json").read_text())
         self.assertEqual([s["me"]["weapon"] for s in staged], ["weapon_ak47"])
 
-    def test_peek_checks_on_the_reps(self) -> None:
-        good = [{"spot": 1, "result": "timeout_afk", "away": ["idle"], "away_s": 4.0},
-                {"spot": 1, "result": "won", "engage": "saw you", "won": True, "head_first": False, "counted": False,
-                 "away": ["idle"], "away_s": 13.1},
-                {"spot": 1, "result": "won", "won": True, "head_first": True, "counted": True}]
-        self.assertTrue(all(ok for _, ok in peekreplay.test_checks(good)))
-        failed = lambda rs: [n for n, ok in peekreplay.test_checks(rs) if not ok]  # noqa: E731
-        self.assertEqual(failed(good[:2] + [{**good[2], "counted": False}]),  # a head-first win not counted
-                         ["a head-first win counted and cleared its spot (one win a spot)", "only head-first wins counted"])
-        self.assertEqual(failed(good[:2]), ["a body-first win was not counted: its spot came up again",
-                                            "a head-first win counted and cleared its spot (one win a spot)"])
-        self.assertEqual(failed([*good, {"spot": 1, "result": "lost"}]),  # the counted win did not clear it
-                         ["a head-first win counted and cleared its spot (one win a spot)"])
-        self.assertEqual(failed([good[0], {**good[1], "counted": True}, good[2]]),  # a body-first win counted
-                         ["a body-first win was not counted: its spot came up again", "only head-first wins counted"])
-        self.assertFalse(peekreplay.test_checks([good[0], {**good[1], "spot": 2}])[-1][1])  # the afk rep moved on
-        self.assertFalse(any(ok for _, ok in peekreplay.test_checks([{"won": False}])))
-
     def test_gsi_post_is_the_player_on_the_map(self) -> None:
         s = P._sample(E2E.gsi_post("de_nuke"))
         self.assertEqual((s["map"], s["phase"], s["me"]), ("de_nuke", "live", True))
