@@ -93,7 +93,7 @@ class StageTest(unittest.TestCase):
             for data in (True, False):
                 opts, staged = self.stage(mod, data)
                 self.assertEqual(len(staged), 1)
-                self.assertEqual(opts["body"]["laps"], 2 if mod is strafedrill else 1)
+                self.assertEqual(opts["body"]["laps"], 3 if mod is strafedrill else 1)
         self.assertEqual(self.stage(spraydrill, True)[0]["body"]["per_spot"], 1)
 
 
@@ -102,7 +102,8 @@ class ChecksTest(unittest.TestCase):
         good = {"xhair": [{"result": "won", "off_deg": 4.2, "height_off": -3.0, "hits": 2, "grace": 0.5, "seen_t": 0.7}],
                 "strafe": [{"result": "lost", "speed": 12.0, "moving": False, "stop": "counter", "taps": 1, "dmg_dealt": 0, "bot_hp_end": 100,
                             "clean": False, "shown_fast_ms": 16, "long": True, "first_hit": "chest",
-                            "over": None, "up_ms": None, "away": ["idle", "scoreboard"], "away_s": 4.6},
+                            "over": None, "up_ms": None, "away": ["idle", "scoreboard"], "away_s": 4.6,
+                            "streak": 2, "held_s": 1.0},
                            {"result": "parked", "shown_fast_ms": None}],
                 "spray": [{"result": "spray", "bullets": 10, "hits": 7, "hits_of_10": 7}]}
         bad = {"xhair": [{"result": "timeout", "off_deg": None, "hits": 0}],

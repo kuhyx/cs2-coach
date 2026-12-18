@@ -135,7 +135,7 @@ class ScoreTest(unittest.TestCase):
     def test_selftest_fails_a_bot_shown_to_a_still_player_or_a_still_clean_win(self) -> None:
         ok = {"result": "won", "speed": 0, "moving": False, "stop": "release", "taps": 2, "dmg_dealt": 100, "bot_hp_end": 0,
               "clean": False, "shown_fast_ms": 300, "over": None, "up_ms": 180, "away": ["idle", "scoreboard"], "away_s": 4.6,
-              "long": True, "first_hit": "chest"}
+              "long": True, "first_hit": "chest", "streak": 2, "held_s": 1.0}
         names = lambda rs: [n for n, good in sd.test_checks(rs) if not good]
         self.assertEqual(names([ok]), [])
         self.assertEqual(names([ok | {"shown_fast_ms": 900}]), ["the bot came only while he strafed (above the limit in the last 0.3 s)"])
@@ -146,7 +146,7 @@ class ScoreTest(unittest.TestCase):
     def test_selftest_needs_a_long_first_bullet_and_clean_only_from_the_head(self) -> None:
         ok = {"result": "won", "speed": 20.0, "moving": False, "stop": "counter", "taps": 2, "dmg_dealt": 100, "bot_hp_end": 0,
               "clean": False, "shown_fast_ms": 30, "over": None, "up_ms": None, "away": ["idle", "scoreboard"], "away_s": 4.6,
-              "long": True, "first_hit": "chest"}
+              "long": True, "first_hit": "chest", "streak": 2, "held_s": 1.0}
         first = "the first bullet's place was logged at a long spot, and a clean win only with a head first hit"
         names = lambda rs: [n for n, good in sd.test_checks(rs) if not good]
         self.assertEqual(names([ok, ok | {"long": False, "first_hit": "head", "clean": True}]), [])
@@ -165,7 +165,8 @@ class ScoreTest(unittest.TestCase):
 
     def test_selftest_needs_both_pauses_on_a_played_rep(self) -> None:
         ok = {"result": "won", "speed": 0, "moving": False, "stop": "release", "taps": 2, "dmg_dealt": 100, "bot_hp_end": 0,
-              "clean": False, "shown_fast_ms": 300, "over": None, "up_ms": 120, "long": True, "first_hit": "head"}
+              "clean": False, "shown_fast_ms": 300, "over": None, "up_ms": 120, "long": True, "first_hit": "head",
+              "streak": 2, "held_s": 1.0}
         away = "away paused the rep, not a row: no input for 3 s, then the scoreboard (the first rep's row tells both)"
         names = lambda rs: [n for n, good in sd.test_checks(rs) if not good]
         both = ok | {"away": ["idle", "scoreboard"], "away_s": 5.0}
@@ -179,7 +180,7 @@ class ScoreTest(unittest.TestCase):
     def test_selftest_fails_a_moving_shot_or_release_without_its_near_miss(self) -> None:
         ok = {"result": "won", "speed": 20.0, "moving": False, "stop": "release", "taps": 2, "dmg_dealt": 100,
               "bot_hp_end": 0, "clean": False, "shown_fast_ms": 30, "over": None, "early_ms": None, "up_ms": 180,
-              "away": ["scoreboard", "idle"], "away_s": 3.1, "long": True, "first_hit": "stomach"}
+              "away": ["scoreboard", "idle"], "away_s": 3.1, "long": True, "first_hit": "stomach", "streak": 2, "held_s": 1.0}
         moved = ok | {"result": "moving", "won": False, "speed": 88.6, "limit": 73.1, "moving": True, "stop": "moving",
                       "over": 15.5, "early_ms": 15, "up_ms": None}
         soon = moved | {"speed": 60.0, "limit": 81.6, "over": None, "early_ms": 20}  # close pistol, under the limit
@@ -189,6 +190,31 @@ class ScoreTest(unittest.TestCase):
         self.assertEqual(names([ok, moved | {"over": None}]), [miss])
         self.assertEqual(names([ok | {"up_ms": None}]), [miss])
         self.assertEqual(names([{k: v for k, v in ok.items() if k != "over"}]), [miss])  # rows from before
+
+    def test_selftest_needs_a_close_pistol_streak_broken(self) -> None:
+        ok = {"result": "won", "speed": 20.0, "moving": False, "stop": "release", "taps": 2, "dmg_dealt": 100,
+              "bot_hp_end": 0, "clean": False, "shown_fast_ms": 30, "over": None, "up_ms": 180,
+              "away": ["idle", "scoreboard"], "away_s": 3.1, "long": True, "first_hit": "chest", "dist": 98, "weapon": "weapon_p250"}
+        fail = ok | {"result": "moving", "won": False, "moving": True, "stop": "moving", "speed": 123.0, "limit": 81.6,
+                     "over": 41.4, "up_ms": None, "trail": [212, 190, 160, 131, 123]}
+        reps = [fail | {"streak": 0}, fail | {"streak": 1}, ok | {"streak": 2, "held_s": 1.0}]
+        names = lambda rs: [n for n, good in sd.test_checks(rs) if not good]
+        broke = "a close pistol streak was broken: 2 moving fails in a row, then a rep held back, the trail logged"
+        self.assertEqual(names(reps), [])
+        self.assertEqual(names(reps[:2]), [broke])  # never held
+        self.assertEqual(names(reps + [ok | {"streak": 1, "held_s": 1.0}]), [broke])  # held with no streak
+        self.assertEqual(names(reps + [fail | {"streak": 2, "held_s": 1.0, "trail": None}]), [broke])  # no trail
+        far = fail | {"dist": 420, "trail": None, "streak": 0}  # a moving fail elsewhere has no trail
+        self.assertEqual(names(reps + [far, fail | {"weapon": "weapon_ak47", "trail": None, "streak": 0}]), [])
+
+    def test_stage_adds_the_nearest_close_pistol_spot(self) -> None:
+        def at(dist: int, gun: str = "weapon_ak47") -> dict:
+            return {"label": f"{dist}", "dist": dist, "me": {"weapon": gun}}
+        every = [at(871), at(265, "weapon_p250"), at(161), at(98, "weapon_p250"), at(264), at(331, "weapon_p250")]
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(sd, "test_spots", return_value=every):
+            staged = lambda n: [s["dist"] for s in json.loads(sd.spot_file(sd.TEST_MAP, sd.test_stage(Path(tmp), n)["folder"]).read_text())]
+            self.assertEqual(staged(2), [161, 264, 871, 98])  # rifles first, the long spot, the nearest close pistol
+            self.assertEqual(staged(4), [161, 264, 871, 98])  # one already near: none added
 
 
 if __name__ == "__main__":

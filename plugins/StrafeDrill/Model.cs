@@ -36,7 +36,8 @@ public sealed class Session : DrillSession
 }
 
 /// <summary>How a rep went, for the tally. Bad: a timeout, loss, moving or parked rep.
-/// Clean: a win under 0.5 s whose first hit was on the head, not from standing still (still, or a release at 0 u/s). Again: the same spot once more (a close pistol fail).
+/// Clean: a win under 0.5 s whose first hit was on the head, not from standing still (still, or a release at 0 u/s). Again: the same spot once more (a close pistol fail;
+/// a moving one adds to the Streak).
 /// Release: stopped by letting go of the key, not moving at the shot (the gate: at most 20 %).</summary>
 public readonly record struct Outcome(bool? Moving, bool Counter, bool Parked, bool Won, bool Bad, bool Clean, bool Again,
     bool Release = false);
@@ -53,6 +54,8 @@ public sealed class Tally
     List<int[]> _recent = new();  // the last two laps: [spot, bad, clean]
     public int Current { get; private set; }
     public int Reps { get; private set; }
+    /// <summary>Moving fails in a row at this close pistol spot (it repeats them): 2 or more breaks the streak (StrafeDrill.Streak.cs).</summary>
+    public int Streak { get; private set; }
     /// <summary>The bot's reaction time is the killer's times this (floor 0.18 s).</summary>
     public float ReactScale { get; private set; } = 1f;
 
@@ -94,12 +97,14 @@ public sealed class Tally
             _lapReps = _lapWins = 0;
         }
         _again = o.Again;
+        Streak = o.Moving == true && o.Again ? Streak + 1 : 0;
         Next();
     }
 
     public void Skip()
     {
         _again = false;
+        Streak = 0;
         Next();
     }
 
@@ -123,13 +128,13 @@ public sealed class Tally
 
     /// <summary>Kept across a hot reload (DrillCore Keep.cs).</summary>
     public sealed record Saved(int Shots, int Moving, int Current, int Reps, int Counter = 0, float ReactScale = 1f,
-        int LapReps = 0, int LapWins = 0, bool Again = false, List<int[]>? Recent = null, int Release = 0);
-    public Saved Save() => new(_shots, _moving, Current, Reps, _counter, ReactScale, _lapReps, _lapWins, _again, _recent, _release);
+        int LapReps = 0, int LapWins = 0, bool Again = false, List<int[]>? Recent = null, int Release = 0, int Streak = 0);
+    public Saved Save() => new(_shots, _moving, Current, Reps, _counter, ReactScale, _lapReps, _lapWins, _again, _recent, _release, Streak);
     public void Load(Saved k)
     {
         (_shots, _moving, Current, Reps) = (k.Shots, k.Moving, Math.Clamp(k.Current, 0, _spots - 1), k.Reps);
         (_counter, ReactScale, _lapReps, _lapWins, _again) = (k.Counter, k.ReactScale, k.LapReps, k.LapWins, k.Again);
-        _release = k.Release;
+        (_release, Streak) = (k.Release, k.Again ? k.Streak : 0);
         _recent = (k.Recent ?? new()).Where(r => r is { Length: 3 } && r[0] < _spots).ToList();
     }
 

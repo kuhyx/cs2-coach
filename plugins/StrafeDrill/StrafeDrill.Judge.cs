@@ -6,6 +6,7 @@
 // 29.6 % still first shots; still wins in 0.183 and 0.151 s lowered their spots' weight).
 // Near misses (1797518682-2): how far over and how early a moving shot was (StrafeDrill.Miss.cs).
 // The first bullet's place, told at long spots (1797518682-4, StrafeDrill.First.cs).
+// A close pistol streak of moving fails: his speed trail, the bot held back (1797518682-5, StrafeDrill.Streak.cs).
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using DrillCore;
@@ -155,11 +156,13 @@ public sealed partial class StrafeDrill
             ["bot_react_s"] = Math.Round(_tally.React(s), 3), ["weight"] = Math.Round(_tally.Weight(_tally.Current), 2),
             ["dist"] = s.Dist, ["weapon"] = s.Me.Weapon, ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2),
             ["away"] = away, ["away_s"] = awayS,
+            ["streak"] = _tally.Streak, ["held_s"] = _heldS, ["trail"] = result == "moving" && s.ClosePistol ? _trail : null,
         });
         var bad = result is "lost" or "moving" or "parked" || result.StartsWith("timeout");
         _tally.Record(new Outcome(moving, _stop == "counter" && moving == false, result == "parked", won, bad,
             clean, bad && s.ClosePistol, _stop == "release" && moving == false));
-        _d.Trace($"rep end: {result}, speed {_speed}, stop {_stop}, over {_over}, early {_earlyMs} ms, up {_upMs} ms, first hit {FirstHit}, dmg {_dmgDealt}/{_dmgTaken}");
+        TestLeave(s);  // self-test: a close spot is left once held, or with no streak
+        _d.Trace($"rep end: {result}, speed {_speed}, stop {_stop}, over {_over}, early {_earlyMs} ms, up {_upMs} ms, first hit {FirstHit}, dmg {_dmgDealt}/{_dmgTaken}, streak {_tally.Streak}, held {_heldS}");
         _d.Flash(Title(result) + " · " + Shot(moving) + FirstText(s, won), PauseS);
         Server.ExecuteCommand("bot_stop 1");
         if (_d.TimeUp() || _tally.Done(session.Laps))

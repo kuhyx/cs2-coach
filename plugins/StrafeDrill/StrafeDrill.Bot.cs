@@ -56,13 +56,13 @@ public sealed partial class StrafeDrill
 
     /// <summary>Self-test: the bot playing me strafes left-right across the line to him, holding A
     /// or D; once he shows, it stops dead first with a tap of the other key (a counter-strafe) at
-    /// every other spot, taking turns each lap (each spot once), so both outcomes show; at the
-    /// fight it lets go. It floats TestLiftZ over the spot: he only comes while it strafes.</summary>
+    /// every other spot, taking turns each lap (each spot once), so both outcomes show (a close
+    /// pistol spot: once the streak breaks); at the fight it lets go. It floats TestLiftZ over the spot: he only comes while it strafes.</summary>
     void TestStrafe(CCSPlayerController me, Spot s, float t)
     {
         if (s.Me.Pos is not { Length: 3 } p || s.Me.Ang is not { Length: 2 } a) return;
         var lap = _tally!.Reps / Math.Max(1, _d.Session?.Spots.Count ?? 1);
-        var stop = _phase == Phase.Live && (lap + _tally.Current) % 2 == 0;
+        var stop = _phase == Phase.Live && TestStop(s, lap);  // a close pistol spot: StrafeDrill.Streak.cs
         var yaw = a[1] * MathF.PI / 180f;
         var dir = MathF.Sin(t * MathF.PI / 0.6f) >= 0 ? 1f : -1f;   // flip every 0.6 s
         var v = stop ? 0f : StrafeSpeed * dir;

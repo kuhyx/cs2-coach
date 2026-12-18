@@ -31,7 +31,9 @@ Plugin rows in csgo/strafedrill/results.jsonl:
      last speed above the limit to the bot coming in (at most 300: he only comes while kuhy
      strafes, review 1797518682-1)|null, "dmg_taken", "dmg_dealt", "first_hit_dmg", "saw", "bot_hp_end",
      "bot_react_s", "weight", "dist", "weapon", "secs", "away": ["idle"|"scoreboard", ...]|null (the
-     rep's pauses), "away_s": their seconds|null}
+     rep's pauses), "away_s": their seconds|null, "streak": moving fails in a row at this close pistol
+     spot before the rep, "held_s": the bot came this much later (streak 2+)|null, "trail": u/s every
+     50 ms over the 0.3 s to a close pistol moving shot|null}
     {"t", "session", "map", "event": "complete|timeup", "reps", "spots"}
 result: won, lost, moving (a shot on the move), parked (stood still 1.5 s once the bot was
 due), trade (won with half his HP gone), prefire (first hit under 0.12 s: no win),
@@ -40,6 +42,8 @@ Away (review 1797518682-3: the Esc menu and scoreboard made a 21.9 s unseen time
 bot shows, no input for 3 s (no key, his view still) or the scoreboard held pauses the rep and the
 clock; no row and no weight for it. His next input starts the same spot again; with no input at
 all he is away, not parked. The rep's row then has "away" and "away_s".
+Close pistol streak (review 1797518682-5: Underpass, CZ, 62.6, 123, 75.4 u/s as the spot
+repeated): after 2 moving fails in a row there the HUD shows that trail, the bot comes 1 s later.
 
 score() gives counter_pct (the drill metric, kuhy's pick 1797508443-0): of the reps with a
 first shot or parked, the share whose first shot was a counter-strafe (the other key
@@ -70,6 +74,8 @@ CLIENT_CFG = "cs2coach_strafe"
 WALK_S = 4.0         # the killer's path in, at most this long before contact
 MIN_REPS = 10        # reps with a shot before moving_pct counts (unless the session ended)
 LONG = 850           # a spot this far (units) or more is long: the plugin's LongDist
+CLOSE = 300          # a pistol spot nearer than this is close (Spot.ClosePistol): fails repeat it
+PISTOLS = {"glock", "usp_silencer", "hkp2000", "p250", "fiveseven", "tec9", "cz75a", "deagle", "elite", "revolver"}
 
 
 def limit(weapon: str) -> float:
@@ -181,18 +187,21 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
 # ---- the headless self-test (coach.serverdrills.SelfTest, tools/peekserver/e2e.py)
 
 def test_stage(tmp: Path, n: int) -> dict:
-    """`n` near spots of TEST_MAP with a rifle into tmp/strafe/; two laps, then the session
+    """`n` near spots of TEST_MAP with a rifle into tmp/strafe/; three laps, then the session
     completes. Two, as one spot can give no shot: at Long Doors the two bots never fire across
     the doors (a timeout every run), and at the next spot the bot playing me may die before he
     fires (bot e2e 5/9 on 2026-12-15). A second lap gives that spot a second try. Plus the
-    nearest long spot (LONG units or more, a rifle first): where its first bullet landed."""
+    nearest long spot (LONG units or more, a rifle first): where its first bullet landed; and
+    the nearest close pistol spot: its streak of moving fails broken (in 2 laps the
+    long spot went unplayed)."""
     rank = lambda s: (s["me"]["weapon"] not in RIFLES, s["dist"])
     every = sorted(test_spots(spot_file(TEST_MAP), spots), key=rank)
     near = every[:n]
     far = [] if any(s["dist"] >= LONG for s in near) else [s for s in every if s["dist"] >= LONG][:1]
+    close = [] if any(map(_close, near)) else sorted(filter(_close, every), key=lambda s: s["dist"])[:1]
     (tmp / "strafe").mkdir(exist_ok=True)
-    spot_file(TEST_MAP, tmp / "strafe").write_text(json.dumps(near + far))
-    return {"folder": tmp / "strafe", "laps": 2}
+    spot_file(TEST_MAP, tmp / "strafe").write_text(json.dumps(near + far + close))
+    return {"folder": tmp / "strafe", "laps": 3}
 
 
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
@@ -215,7 +224,16 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             ("the first bullet's place was logged at a long spot, and a clean win only with a head first hit",
              any(r.get("long") and r.get("first_hit") for r in reps)
              and all(r.get("first_hit") == "head" for r in reps if r.get("clean"))),
+            ("a close pistol streak was broken: 2 moving fails in a row, then a rep held back, the trail logged",
+             any((r.get("streak") or 0) >= 2 and r.get("held_s") for r in reps)
+             and all(bool(r.get("held_s")) == ((r.get("streak") or 0) >= 2) for r in reps)
+             and all(r.get("trail") for r in reps if r.get("result") == "moving" and _close(r))),
             ("damage and the bot's health were logged", any("dmg_dealt" in r and "bot_hp_end" in r for r in reps))]
+
+
+def _close(r: dict) -> bool:
+    """A close pistol spot or row (dist, weapon), as Spot.ClosePistol."""
+    return r.get("dist", CLOSE) < CLOSE and str((r.get("me") or r).get("weapon")).removeprefix("weapon_") in PISTOLS
 
 
 def _over(r: dict) -> bool:
