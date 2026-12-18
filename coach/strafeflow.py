@@ -6,7 +6,7 @@ a stop is clean when he is under the gun's accurate speed (strafedrill.limit) wi
 time (normal 0.15 s) of his counter-key press and stays under it. Plugin rows in
 csgo/strafeflow/results.jsonl:
 
-    {"t", "session", "map", "stop", "dir": "A|D", "result": "clean|slow|let_go|overshoot|late|no_move",
+    {"t", "session", "map", "stop", "dir": "A|D", "result": "clean|slow|let_go|overshoot|late|early",
      "clean", "stop_ms": int|null (STOP to under the limit), "cue_speed", "peak", "limit", "streak",
      "best": the session's,
      "shots": his attack presses so far, "dry": he had nothing to shoot (rifle empty, no knife),
@@ -16,16 +16,17 @@ csgo/strafeflow/results.jsonl:
      "react_ms": STOP to his first A/D event, "decel_ms": his counter press (else the run key's
      release) to under the limit, "counter": he pressed the counter key, "keys": his A/D were read}
     {"t", "session", "map", "event": "level", "level", "name", "stop", "level_best"}   up a level
+    {"t", "session", "map", "result": "no_move", ...}   a missed cue, no stop (coach.strafeflowmiss)
     {"t", "session", "map", "event": "shot", "shot", "phase": "rest|move|stop", "weapon", "ammo"}
                  an attack press (review 1797520644: he fired in a no-shooting drill; now his
                  rifle is empty, his knife gone, and the HUD flashes "NO SHOOTING: A/D only")
-    {"t", "session", "map", "event": "complete|timeup", "stops", "clean", "best", "trend_ms"}
+    {"t", "session", "map", "event": "complete|timeup", "stops", "clean", "best", "missed", "trend_ms"}
     {"t", "session", "map", "event": "ready"}   first, once it loads with the session (coach.pluginready)
 
 score() gives clean_pct (the drill metric), best_streak (his flow) and shots (presses).
 
 Harder once he's consistent (review 1797520644; plugins/StrafeFlow/StrafeFlow.Level.cs): levels
-normal (0.15 s, 0.5-1.2 s runs, 0.7 s rest), fast (0.12 s, 0.3-0.8 s runs at speed) and chain (fast
+normal (0.15 s, 0.2-0.8 s runs at speed, 0.7 s rest), fast (0.12 s, 0.3-0.8 s) and chain (fast
 with no rest, each cue the other way, a jiggle). Up one when his last UP_STOPS stops at a level are
 >= 80 % clean. session() starts him on his last level with his all-time best streak per level
 (standing(), from the plugin's past rows). clean_pct stays on the 0.15 s standard (a fast "slow"
@@ -47,6 +48,7 @@ Timed from his keys, not the cue (review 1797522918; plugins/StrafeFlow/StrafeFl
 clean is a counter-key press, then under the limit within the level's time of it; only letting go
 of the run key is "let_go". react_ms and decel_ms are apart in each row and score()'s medians.
 Buttons unread ("keys": false): from the cue with REACT_MS more (normal 0.45 s), as standard().
+STOP only once he is at speed; a cue never run on is no stop, "cue_missed" (coach.strafeflowmiss).
 """
 from __future__ import annotations
 
@@ -55,12 +57,13 @@ from collections import Counter
 from pathlib import Path
 
 from coach.analyze import MAX_SPEED
+from coach.strafeflowmiss import missed, test_checks as miss_checks
 from coach.strafedrill import limit
 from coach.xhairscore import median
 
 TEST_MAP = "de_dust2"
 WEAPON = "weapon_ak47"
-TEST_STOPS = 18       # room for both level ups (the bot sometimes sticks: a no_move cue)
+TEST_STOPS = 18       # room for both level ups
 SESSION_STOPS = 40   # a session: this many judged stops, then complete
 MIN_STOPS = SESSION_STOPS  # stops before clean_pct counts (unless the session ended)
 LEVELS = ("normal", "fast", "chain")
@@ -140,10 +143,10 @@ def _median(stops: list[dict], k: str) -> float | None:
 def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0) -> dict:
     """Clean stops % (the 0.15 s standard), his best run of clean stops in a row (a level up starts
     it over) and per level name, his top level, the median time to stop (from STOP, his reaction
-    and his decel apart), his shots."""
+    and his decel apart), his shots, his missed cues apart."""
     def inside(r: dict) -> bool:
         return wins is None or any(a - slack <= r.get("t", 0) <= b + slack for a, b in wins)
-    stops = [r for r in rs if "result" in r and inside(r)]
+    stops = [r for r in rs if "result" in r and not missed(r) and inside(r)]
     ends = [r for r in rs if r.get("event") in ("complete", "timeup")]
     end = ends[-1] if ends else {}
     clean = sum(standard(r) for r in stops)
@@ -168,6 +171,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "decel_ms": _median(stops, "decel_ms"),
         "trend_ms": trend_ms(stops),
         "shots": sum(r.get("event") == "shot" and inside(r) for r in rs),
+        "cue_missed": sum(missed(r) and inside(r) for r in rs),
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
     }
 
@@ -194,8 +198,8 @@ def gate(g: dict) -> str | None:
 
 TEST_UP = 2  # the self-test's level up: 2 clean stops of 2
 TEST_REACT_MS = 250  # the self-test bot's reaction to STOP (StrafeFlow.Keys.cs TestReactS)
-RESULTS = ("clean", "slow", "let_go", "overshoot", "late", "no_move")
-TEST_FIELDS = ("stop", "level", "dir", "result", "stop_ms", "react_ms", "decel_ms", "cue_speed", "gap_ms", "sounds",
+RESULTS = ("clean", "slow", "let_go", "overshoot", "late", "early")
+TEST_FIELDS = ("stop", "missed", "level", "dir", "result", "stop_ms", "react_ms", "decel_ms", "cue_speed", "gap_ms", "sounds",
                "streak", "event")
 
 
@@ -203,8 +207,8 @@ def test_stage(tmp: Path, n: int) -> dict:
     """TEST_STOPS stops, then complete, from normal with no bests, up a level on TEST_UP stops.
     The plugin runs the bot playing him on each cue; TEST_REACT_MS after STOP it taps the counter
     key and stops dead, except every third stop where it just lets go (let_go); it "holds" attack through the rest after the second stop
-    (one shot). So clean, clean: fast after stop 2; slow, clean, clean: chain after stop 5 (later
-    when the bot sticks on a cue, cue_speed 0: a no_move)."""
+    (one shot). It ignores the first cue (a no_move, coach.strafeflowmiss). So clean, clean: fast
+    after stop 2; slow, clean, clean: chain after stop 5."""
     return {"stops": TEST_STOPS, "level": 0, "bests": [0] * len(LEVELS), "up": TEST_UP}
 
 
@@ -225,7 +229,7 @@ def _levels_ok(rs: list[dict]) -> list[tuple[str, bool]]:
 
 
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
-    rs = [r for r in reps if "result" in r]
+    rs = [r for r in reps if "result" in r and not missed(r)]
     return [("every stop was judged", bool(rs) and all(r["result"] in RESULTS for r in rs)),
             ("a dead stop was clean", any(r["result"] == "clean" for r in rs)),
             ("letting go was not clean", any(r["result"] in ("let_go", "slow", "late") for r in rs)),
@@ -237,4 +241,4 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             ("nothing to shoot at any stop: rifle empty, no knife", bool(rs) and all(r.get("dry") is True for r in rs)),
             ("an attack press was counted as a shot", any(r.get("shots", 0) >= 1 for r in rs)),
             ("every cue played its sound (run and STOP)", bool(rs) and all(r.get("sounds") == 2 for r in rs)),
-            *_levels_ok(rs)]
+            *_levels_ok(rs), *miss_checks([r for r in reps if "result" in r])]

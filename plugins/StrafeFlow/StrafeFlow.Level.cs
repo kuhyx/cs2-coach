@@ -1,13 +1,14 @@
 // StrafeFlow: harder once he's consistent (review 1797520644: with fixed 0.5-1.2 s runs and a 0.7 s
 // rest, a player at 80 % reacts to an easy rhythm; real peeks are shorter and come back to back).
 // Three levels:
-//   normal  stop within 0.15 s, run 0.5-1.2 s from the cue, 0.7 s rest (as it always was)
+//   normal  stop within 0.15 s, run 0.2-0.8 s at speed, 0.7 s rest (0.5-1.2 s from the cue before
+//           review 1797522918, StrafeFlow.Miss.cs)
 //   fast    stop within 0.12 s, run 0.3-0.8 s at speed, 0.7 s rest
 //   chain   as fast, but no rest: the next cue comes straight after the judgement, the other way
 //           (a jiggle/peek), unless he is ChainFarU from his start, then back toward it
-// At fast and chain the run counts from when he first reaches AtSpeed of the gun's run speed, not
+// At every level the run counts from when he first reaches AtSpeed of the gun's run speed, not
 // from the cue: 0.3 s from the cue is less than his reaction plus the ~0.27 s it takes to reach
-// 0.8 x 215 u/s, so most stops would be no_move. Never at speed: STOP NoMoveS after the cue (no_move).
+// 0.8 x 215 u/s, so most stops would be no_move. Never at speed: the cue again (StrafeFlow.Miss.cs).
 // Up a level (max chain) when his last Session.Up stops at this level (coach: 20) are >= 80 % clean:
 // the window and his streak start over, an {"event": "level"} row, a HUD flash. The coach starts
 // him on his last level and gives his all-time best streak per level (Session.Bests); each stop row
@@ -21,19 +22,18 @@ namespace StrafeFlow;
 
 public sealed partial class StrafeFlow
 {
-    sealed record Lvl(string Name, float StopS, float MinS, float MaxS, float RestS, bool FromSpeed, bool Chain)
+    sealed record Lvl(string Name, float StopS, float MinS, float MaxS, float RestS, bool Chain)
     {
         public string Title => char.ToUpperInvariant(Name[0]) + Name[1..];
     }
 
     static readonly Lvl[] Levels =
     {
-        new("normal", 0.15f, 0.5f, 1.2f, 0.7f, false, false),
-        new("fast", 0.12f, 0.3f, 0.8f, 0.7f, true, false),
-        new("chain", 0.12f, 0.3f, 0.8f, 0f, true, true),
+        new("normal", 0.15f, 0.2f, 0.8f, 0.7f, false),
+        new("fast", 0.12f, 0.3f, 0.8f, 0.7f, false),
+        new("chain", 0.12f, 0.3f, 0.8f, 0f, true),
     };
 
-    const float NoMoveS = 1.2f;    // fast, chain: never at speed, STOP this long after the cue anyway
     const float ChainFarU = 150f;  // chain: this far from his start, the next cue goes back toward it
 
     float? _judgedAt;  // the last judgement (null: none since Begin)
@@ -63,21 +63,29 @@ public sealed partial class StrafeFlow
         _dir = L.Chain && MathF.Abs(off) < ChainFarU ? -_dir
             : MathF.Abs(off) < 40f ? (_rng.Next(2) == 0 ? -1 : 1) : off > 0 ? -1 : 1;
         _gapMs = _judgedAt is { } j ? (int)Math.Round((now - j) * 1000) : null;
+        Go(now);
+    }
+
+    /// <summary>The run cue (again, the same way, after a missed one): STOP comes Run() after he
+    /// reaches speed; not at speed by MissS, the cue is missed (Missed).</summary>
+    void Go(float now)
+    {
         _phase = Phase.Move;
         _d.Started ??= DrillKit.Now();  // his first cue: the clock starts now, not at the launch
         _peak = 0;
         _atSpeed = false;
         _keysSeen = false;
-        _stopAt = now + (L.FromSpeed ? NoMoveS : Run());
+        _stopAt = now + MissS;
         Cued(false, now);
     }
 
-    /// <summary>Move: fast and chain time his run from when he first reaches speed.</summary>
+    /// <summary>Move: his run is timed from when he first reaches speed.</summary>
     void Running(Session s, float now, float v)
     {
         if (_atSpeed || v < AtSpeed * s.Top) return;
         _atSpeed = true;
-        if (L.FromSpeed) _stopAt = now + Run();
+        _missed = false;
+        _stopAt = now + Run();
     }
 
     /// <summary>A judged stop into his window at this level; up a level at >= 80 % clean of Up.</summary>
@@ -96,7 +104,7 @@ public sealed partial class StrafeFlow
             ["level_best"] = _n.Bests[_n.Level],
         });
         Say(L.Chain ? "LEVEL UP: CHAIN. No rest: STOP, then straight the other way."
-            : $"LEVEL UP: {L.Name.ToUpperInvariant()}. Stop within {L.StopS * 1000:0} ms, shorter runs.", 3f, Server.CurrentTime);
+            : $"LEVEL UP: {L.Name.ToUpperInvariant()}. Stop within {L.StopS * 1000:0} ms.", 3f, Server.CurrentTime);
         _d.Trace($"level {_n.Level} ({L.Name}) after stop {_n.Stops}");
     }
 }

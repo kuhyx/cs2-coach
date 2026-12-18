@@ -78,9 +78,13 @@ class GateTest(unittest.TestCase):
         self.assertEqual((ev["verified"], ev["ok_reps"], ev["why"]), (False, False, "2 of 40 stops judged"))
 
 
+MISS = {"t": 99.0, "result": "no_move", "dir": "D", "peak": 0, "missed": 1, "after": 0, "level": 0, "clean": False}
+
+
 def played() -> list[dict]:
-    """The self-test's 12 stops as the plugin plays them: fast after stop 2, chain after stop 5."""
-    out, streak, best = [], 0, {0: 0, 1: 0, 2: 0}
+    """The self-test's 12 stops as the plugin plays them: its first cue missed (MISS), then run;
+    fast after stop 2, chain after stop 5."""
+    out, streak, best = [MISS], 0, {0: 0, 1: 0, 2: 0}
     for i in range(12):
         lv = 0 if i < 2 else 1 if i < 5 else 2
         if i in (2, 5):
@@ -88,7 +92,7 @@ def played() -> list[dict]:
         res = "let_go" if i % 3 == 2 else "clean"
         streak = streak + 1 if res == "clean" else 0
         best[lv] = max(best[lv], streak)
-        out.append({**stop(res, streak, 480 if res == "let_go" else 266, shots=int(i >= 2)), "level": lv,
+        out.append({**stop(res, streak, 480 if res == "let_go" else 266, shots=int(i >= 2)), "level": lv, "dir": "DA"[i % 2],
                     "level_best": best[lv], "gap_ms": None if i == 0 else 16 if lv == 2 else 716, "sounds": 2,
                     "react_ms": 250, "decel_ms": 16 if res == "clean" else 230, "counter": res == "clean", "keys": True})
     return out
@@ -106,7 +110,7 @@ class SelfTestTest(unittest.TestCase):
         unarmed = [{**r, "shots": 0} for r in good]
         self.assertEqual([name for name, ok in F.test_checks(unarmed) if not ok], ["an attack press was counted as a shot"])
         bad = [{**stop("stuck", 0, None), "dry": False}]
-        self.assertFalse(any(ok for _, ok in F.test_checks(bad)))
+        self.assertEqual([name for name, ok in F.test_checks(bad) if ok], ["STOP came only once he was at speed (no early stop)"])
         self.assertFalse(any(ok for _, ok in F.test_checks([])))
 
 

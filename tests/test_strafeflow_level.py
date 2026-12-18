@@ -93,7 +93,7 @@ class LevelChecksTest(unittest.TestCase):
 
     def test_streak_best_and_rest_per_level(self) -> None:
         good = played()
-        kept_up = [{**r, "streak": 3} if i == 2 else r for i, r in enumerate(good)]
+        kept_up = [{**r, "streak": 3} if i == 3 else r for i, r in enumerate(good)]
         self.assertIn("his streak started over at each level up", self.failed(kept_up))
         self.assertEqual(self.failed([{**r, "level_best": 0} if i == 1 else r for i, r in enumerate(good)]),
                          ["his best streak was kept per level"])

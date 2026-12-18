@@ -50,6 +50,7 @@ public sealed class Saved
     public int[] Bests { get; set; } = new int[3];  // best streak per level, all-time
     public List<bool> Window { get; set; } = new();  // his last stops at this level: clean?
     public List<int?> Ms { get; set; } = new();  // each stop's ms to stop (null: never under), the end's trend
+    public int Missed { get; set; }  // cues he never reached speed on (no_move rows, StrafeFlow.Miss.cs)
 }
 
 public sealed partial class StrafeFlow : BasePlugin
@@ -62,7 +63,7 @@ public sealed partial class StrafeFlow : BasePlugin
     // under the limit the level's StopS after STOP: a counter-strafe (normal 0.15 s, Level.cs)
     const float HoldS = 0.25f;   // and still under it this long after
     const float LateS = 1.0f;    // not under it by then: late
-    const float AtSpeed = 0.8f;  // at STOP he must be this near the gun's run speed, else no_move
+    const float AtSpeed = 0.8f;  // his run's hold starts at this share of the gun's run speed; under it at STOP: early
     const float FirstCueS = 1f;  // the first cue this long after Begin (it was 2 s)
 
     enum Phase { Idle, Rest, Move, Stop, Done }
@@ -197,6 +198,7 @@ public sealed partial class StrafeFlow : BasePlugin
                 _peak = MathF.Max(_peak, v);
                 Running(s, now, v);
                 if (now < _stopAt) break;
+                if (!_atSpeed) { Missed(now); break; }  // never at speed: the cue again
                 _phase = Phase.Stop;
                 _cueSpeed = v;
                 _underAt = null;
@@ -251,7 +253,7 @@ public sealed partial class StrafeFlow : BasePlugin
     {
         if (_phase == Phase.Done) return;
         _phase = Phase.Done;
-        _d.Row(new Dictionary<string, object?> { ["event"] = why, ["stops"] = _n.Stops, ["clean"] = _n.Clean, ["best"] = _n.Best, ["trend_ms"] = Trend() });
+        _d.Row(new Dictionary<string, object?> { ["event"] = why, ["stops"] = _n.Stops, ["clean"] = _n.Clean, ["best"] = _n.Best, ["missed"] = _n.Missed, ["trend_ms"] = Trend() });
     }
 
     string HudBody()
@@ -265,7 +267,8 @@ public sealed partial class StrafeFlow : BasePlugin
             _ => _last,
         };
         var pct = _n.Stops > 0 ? $" ({100 * _n.Clean / _n.Stops} %)" : "";
+        var missed = _n.Missed > 0 ? $" · cue missed {_n.Missed}" : "";
         var left = s.Stops > 0 ? $"{Math.Max(0, s.Stops - _n.Stops)} stops · " : "";
-        return $"{cue}\nFlow {_n.Streak} · {L.Title} best {_n.Bests[_n.Level]} · clean {_n.Clean}/{_n.Stops}{pct}\n{left}{DrillKit.Clock(_d.SecondsLeft())} left";
+        return $"{cue}\nFlow {_n.Streak} · {L.Title} best {_n.Bests[_n.Level]} · clean {_n.Clean}/{_n.Stops}{pct}{missed}\n{left}{DrillKit.Clock(_d.SecondsLeft())} left";
     }
 }

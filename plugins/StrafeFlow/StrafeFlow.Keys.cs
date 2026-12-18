@@ -53,10 +53,10 @@ public sealed partial class StrafeFlow
     void Armed() => _counterAt = _releaseAt = null;
 
     /// <summary>He held under the limit from under: clean, slow (countered, but slower than the
-    /// level's StopS from the press), let_go (no counter press), or no_move (not at speed at STOP).</summary>
+    /// level's StopS from the press), let_go (no counter press), or early (he slowed before STOP).</summary>
     string Stopped(Session s, float under)
     {
-        if (_cueSpeed < AtSpeed * s.Top) return "no_move";
+        if (_cueSpeed < AtSpeed * s.Top) return "early";
         if (!_keysSeen) return under - _stopAt <= L.StopS + ReactS ? "clean" : "slow";
         if (_counterAt is not { } c || c > under) return "let_go";
         return under - c <= L.StopS ? "clean" : "slow";
@@ -93,7 +93,7 @@ public sealed partial class StrafeFlow
             "let_go" => $"LET GO: tap {other} to stop dead, don't just let go of {run}",
             "overshoot" => "OVERSHOOT: tap the other key shorter",
             "late" => "LATE: stop as soon as you hear STOP",
-            _ => "NOT AT SPEED: hold the key until STOP",
+            _ => $"EARLY: you slowed before STOP, hold {run} until you hear it",
         };
     }
 
@@ -101,6 +101,7 @@ public sealed partial class StrafeFlow
     /// the counter key and stops dead, or every third stop only lets go. It runs in place.</summary>
     void TestMove(CCSPlayerPawn pawn, Session s, float now)
     {
+        if (TestSkips()) { _testKeys = 0; return; }  // its first cue: missed (StrafeFlow.Miss.cs)
         var (_, rx, ry) = Offset(pawn, _cx, _cy);
         var reacted = _phase == Phase.Stop && now - _stopAt >= TestReactS;
         var dead = reacted && _n.Stops % 3 != 2;
