@@ -128,6 +128,7 @@ class MainTest(TempTest):
                   mock.patch.object(testserver, "sync", return_value=True),
                   mock.patch.object(testserver, "claimed", lambda: contextlib.nullcontext(testserver.FIRST)),
                   mock.patch.object(testserver, "running", return_value=False),
+                  mock.patch.object(testserver, "footprint", return_value=""),
                   mock.patch.object(gui_data, "DATA", self.tmp / "no-tracker.json"),
                   mock.patch.object(serverdrills, "folder", return_value=self.tmp / "srv"),
                   mock.patch.object(peekserver, "running", return_value=False)]:
