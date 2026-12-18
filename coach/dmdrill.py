@@ -38,7 +38,7 @@ FAST_RELEASE_MS of letting go of the key, no counter-tap, is a moving one: the r
 (review 1797522104). The report line has his median stop to shot, all, counter and release,
 and his moving first shots on W/S and on A/D apart (review 1797522606).
 Each DM map is also judged on its own, rules["maps"], and the weekly block's maps (coach.dmmaps);
-under "tap" each map has a moving target that steps down (coach.dmstep).
+under "tap" each map has a moving target that steps down (coach.dmstep). Kills per opening: coach.dmrate.
 
     python -m coach.dmdrill          # write data/dm/dm.json
 
@@ -52,7 +52,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from coach import dmbursts, dmcounter, dmgun, dmmaps, dmoffgun, dmopen, dmspots, dmstep, history, paths, setups
+from coach import dmbursts, dmcounter, dmgun, dmmaps, dmoffgun, dmopen, dmrate, dmspots, dmstep, history, paths, setups
 from coach.dmhint import hint, recent  # noqa: F401  (hint: practice.live)
 from coach.dmopen import gun_kills  # noqa: F401  (tests, test_dm_retries)
 from coach.dmrule import HARD_AFTER, MOVING_CHECK, counter_hard, moving, pick, rule  # noqa: F401
@@ -199,11 +199,13 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     local = local_games(wins, logs_dir)
     maps = dmmaps.score(a, samples, shots, clicks, wins, lambda b, f, c: _checks(d["rule"], mine, b, f, c), bool(local))
     checks.append(_check("offline games (bots, not Valve's DM)", local, 0, False))
+    opened = dmrate.count(by, shots)  # kills and first shots by opening (coach.dmrate)
+    checks += [c for c in [dmrate.check(opened)] if c]
     rules = {"rule": d["rule"], "guns": d["guns"], "gun": gun, "kills": kills, "counted": n_counted,
              "by_gun": {g: c[0] for g, c in by.items()}, "first_shots": first.get("first_shots", 0),
              **bc, "moving_pct": first.get("moving_pct"), **{k: first.get(k) for k in ("moving_ws_pct", "moving_ad_pct")},
              "stop_to_shot_ms": first.get("median_stop_to_shot_ms"), "counter_stop_ms": first.get("median_counter_stop_ms"),
-             "release_stop_ms": first.get("median_release_stop_ms"), "checks": checks, "kept": False if local else all(judged) if judged else None}
+             "release_stop_ms": first.get("median_release_stop_ms"), "checks": checks, "kept": False if local else all(judged) if judged else None, **opened}
     per10 = SECS / on_map_s if on_map_s >= MIN_SECS and not local else None
     raw = round(n_counted * per10, 1) if per10 else None
     if (score := dmcounter.gate(raw, checks)) != raw:  # counter-strafes broken: under the gate
@@ -248,7 +250,7 @@ def report(rules: dict) -> str:
         out += f"; raw {raw}/10min"
     if lost := rules.get("lost"):  # which rule took the kills away
         out += f"; lost {sum(lost.values())} to: " + ", ".join(f"{g.removeprefix('weapon_')} {k}" for g, k in lost.items())
-    return out + dmcounter.line(rules) + dmmaps.line(rules) + dmstep.line(rules)
+    return out + dmrate.line(rules) + dmcounter.line(rules) + dmmaps.line(rules) + dmstep.line(rules)
 
 
 def main() -> None:
