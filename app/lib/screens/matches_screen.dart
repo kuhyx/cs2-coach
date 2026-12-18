@@ -2,14 +2,15 @@
 /// top-down replay.
 library;
 
+import 'package:cs2_coach/data/json.dart';
 import 'package:cs2_coach/data/logic.dart';
 import 'package:cs2_coach/data/state.dart';
 import 'package:cs2_coach/map/match_map.dart';
+import 'package:cs2_coach/screens/review_round.dart';
 import 'package:cs2_coach/services/store.dart';
 import 'package:cs2_coach/ui/common.dart';
 import 'package:cs2_coach/ui/fit.dart';
 import 'package:design_system/design_system.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The match list.
@@ -87,7 +88,12 @@ class MatchesScreen extends StatelessWidget {
 /// One match: its report and its map.
 class MatchScreen extends StatefulWidget {
   /// The screen of [match].
-  const new({required this.store, required this.match, super.key});
+  const new({
+    required this.store,
+    required this.match,
+    this.tab = 0,
+    super.key,
+  });
 
   /// The coach.
   final CoachStore store;
@@ -95,13 +101,20 @@ class MatchScreen extends StatefulWidget {
   /// The match.
   final MatchSummary match;
 
+  /// The tab it opens on (2: Rounds, for a review).
+  final int tab;
+
   @override
   State<MatchScreen> createState() => _MatchScreenState();
 }
 
 class _MatchScreenState extends State<MatchScreen>
     with SingleTickerProviderStateMixin {
-  late final _tabs = TabController(length: 4, vsync: this);
+  late final _tabs = TabController(
+    length: 4,
+    vsync: this,
+    initialIndex: widget.tab,
+  );
   int _round = 1;
   String? _note;
 
@@ -161,13 +174,6 @@ class _MatchScreenState extends State<MatchScreen>
         ),
       ),
     );
-  }
-
-  static Future<void> _copy(BuildContext context, String cmd) async {
-    await Clipboard.setData(ClipboardData(text: cmd));
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text('Copied: $cmd')));
   }
 
   static Widget _pad(Widget child) => Padding(
@@ -278,50 +284,83 @@ class _MatchScreenState extends State<MatchScreen>
     );
   }
 
-  Widget _rounds(MatchSummary m) => _pad(
-    Section(
-      'Rounds to look at',
-      fill: true,
-      children: [
-        if (m.flagged.isEmpty) const Text('No round stood out.'),
-        Expanded(
-          child: FitList(
-            count: m.flagged.length,
-            extent: 64,
-            item: (_, i) {
-              final (round, place, why, cmd) = m.flagged[i];
-              return ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: CircleAvatar(child: Text('$round')),
-                title: Text(why, maxLines: 2, overflow: TextOverflow.ellipsis),
-                subtitle: Text(place, maxLines: 1),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (cmd.isNotEmpty)
-                      IconButton(
-                        key: ValueKey('copy-$i'),
-                        tooltip: 'Copy "$cmd" (CS2 console, demo open)',
-                        icon: const Icon(Icons.copy, size: 20),
-                        onPressed: () => _copy(context, cmd),
+  Widget _rounds(MatchSummary m) {
+    final done = {
+      for (final r in widget.store.state!.roundReviews)
+        if (r.match == m.id) r.tick,
+    };
+    return _pad(
+      Section(
+        'Rounds to review',
+        fill: true,
+        children: [
+          if (m.flagged.isEmpty)
+            const Text('No round stood out.')
+          else
+            const Text(
+              'Tap a round to review it: watch it in CS2 and write what '
+              "you'll do instead. Its time counts toward the week's review "
+              'hours.',
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+            ),
+          Expanded(
+            child: FitList(
+              count: m.flagged.length,
+              extent: 64,
+              item: (_, i) {
+                final (round, place, why, cmd) = m.flagged[i];
+                final tick = _tickOf(m, i);
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: CircleAvatar(
+                    child: done.contains(tick)
+                        ? const Icon(Icons.check, color: AppPalette.success)
+                        : Text('$round'),
+                  ),
+                  title: Text(
+                    why,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(place, maxLines: 1),
+                  trailing: IconButton(
+                    key: ValueKey('map-$i'),
+                    tooltip: 'Show on the map',
+                    icon: const Icon(Icons.map),
+                    onPressed: () =>
+                        _show(round, place.isEmpty ? why : '$why, at $place'),
+                  ),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => ReviewRoundScreen(
+                        store: widget.store,
+                        match: m,
+                        round: round,
+                        place: place,
+                        why: why,
+                        cmd: cmd,
+                        tick: tick,
                       ),
-                    const Icon(Icons.map),
-                  ],
-                ),
-                onTap: () =>
-                    _show(round, place.isEmpty ? why : '$why, at $place'),
-              );
-            },
+                    ),
+                  ),
+                );
+              },
+            ),
           ),
-        ),
-        if (m.deathPlaces.isNotEmpty)
-          Text(
-            'Where you died: '
-            '${[for (final (p, n) in m.deathPlaces) '$p × $n'].join(' · ')}',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-      ],
-    ),
-  );
+          if (m.deathPlaces.isNotEmpty)
+            Text(
+              'Where you died: '
+              '${[for (final (p, n) in m.deathPlaces) '$p × $n'].join(' · ')}',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+        ],
+      ),
+    );
+  }
+
+  static int _tickOf(MatchSummary m, int i) =>
+      int0(obj(objs(m.raw['flagged_rounds'])[i])['tick']);
 }

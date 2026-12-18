@@ -4,6 +4,7 @@ library;
 import 'package:cs2_coach/data/json.dart';
 import 'package:cs2_coach/data/live.dart';
 import 'package:cs2_coach/data/review.dart';
+import 'package:cs2_coach/data/round_review.dart';
 
 /// One week of the 3-week cycle: hours of drills, games and review.
 class CycleWeek {
@@ -392,6 +393,10 @@ class MatchSummary {
       (int0(f['round']), str(f['place']), str(f['why']), str(f['cmd'])),
   ];
 
+  /// The flagged moments' ticks, each once (a death can be flagged twice).
+  List<int> get flaggedTicks =>
+      {for (final f in objs(raw['flagged_rounds'])) int0(f['tick'])}.toList();
+
   /// Where he died, most first.
   List<(String, int)> get deathPlaces {
     final out = [
@@ -419,6 +424,7 @@ class CoachState {
     this.resume = const {},
     this.owed = const {},
     this.played = const {},
+    this.roundReviews = const [],
   });
 
   /// Reads /api/app/state.
@@ -450,6 +456,9 @@ class CoachState {
             if (m.value is num) m.key: (m.value as num).round(),
         },
     },
+    roundReviews: [
+      for (final r in objs(j['match_reviews'])) RoundReview.fromJson(r),
+    ],
   );
 
   /// The plan.
@@ -494,6 +503,9 @@ class CoachState {
   /// Plan day -> drill -> minutes short sessions already paid the lock for it
   /// (the coach's "played"): they come off that day's drill ([todayPlan]).
   final Map<String, Map<String, int>> played;
+
+  /// The match rounds he reviewed, oldest first.
+  final List<RoundReview> roundReviews;
 }
 
 /// One practice log: what the keys did at each first shot.

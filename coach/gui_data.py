@@ -20,6 +20,7 @@ DATA = ROOT / "data" / "tracker.json"
 INPUT_REPORTS = REPORTS / "inputs"
 UNITS = ("cs2-coach-inputrec.service", "cs2-coach-ingest.path", "cs2-coach-report.timer")
 # gatelock's log of Claude test runs that made a lock step back (tools/peekserver/release.py)
+REVIEW_CAP_S = 15 * 60  # one round's review counts at most this long
 RELEASES = Path.home() / ".local" / "share" / "gatelock" / "agent_releases.jsonl"
 
 
@@ -90,6 +91,7 @@ def state() -> dict:
         "today": date.today().isoformat(),
         "reviews": sessionreview.load(),
         "resume": history.resumable(date.today().isoformat()),  # drills whose last session today crashed
+        "match_reviews": t.get("reviews", []),  # the rounds he reviewed (apply "review")
         "played": history.played(),  # plan day -> drill -> active minutes its sessions paid (coach.today)
         "lock": lockdays.days() or [],  # what the lock still wants today and the 6 days after
     }
@@ -213,6 +215,15 @@ def apply(action: str, body: dict) -> None:
         if i < 0:
             raise BadRequest("index")
         t[key].pop(i)
+    elif action == "review":  # a match round he reviewed: the app's Rounds tab, the week's review hours
+        match, note = str(body.get("match") or ""), str(body.get("note") or "").strip()
+        if not match or not note:
+            raise BadRequest("match and note")
+        t.setdefault("reviews", []).append({
+            "date": _iso(body.get("date")), "match": match, "tick": int(_num(body.get("tick"), 0, 1e9)),
+            "round": int(_num(body.get("round"), 0, 99)), "note": note[:2000],
+            # the time its sheet was open; one left open overnight counts REVIEW_CAP_S at most
+            "seconds": min(REVIEW_CAP_S, int(_num(body.get("seconds"), 0, 1e7)))})
     elif action == "settings":
         if "start_date" in body:
             t["settings"]["start_date"] = _iso(body["start_date"])

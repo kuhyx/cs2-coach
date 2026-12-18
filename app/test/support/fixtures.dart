@@ -87,6 +87,7 @@ Map<String, dynamic> stateJson({
           'flagged_rounds': [
             {
               'round': 2,
+              'tick': 12615,
               'place': 'TRamp',
               'why': 'lost opening duel',
               'cmd': 'demo_gototick 12615',

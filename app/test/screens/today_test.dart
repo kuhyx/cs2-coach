@@ -62,7 +62,7 @@ void main() {
         '2026-12-22': {'dm': 600},
       };
     await pumpScreen(tester, FakeCoach(state: json), TodayScreen.new);
-    expect(find.textContaining('Drills 1.5 / 6 h'), findsOneWidget);
+    expect(find.textContaining('Drills 1.5/6 h'), findsOneWidget);
   });
 
   testWidgets("the week counts its games' minutes, Premier or not", (
@@ -78,7 +78,7 @@ void main() {
         {'_id': 'e', '_date': '2026-12-22', 'map': 'de_nuke', 'minutes': 40},
       ];
     await pumpScreen(tester, FakeCoach(state: json), TodayScreen.new);
-    expect(find.textContaining('games 1 / 3 h'), findsOneWidget);
+    expect(find.textContaining('Games 1/3 h'), findsOneWidget);
   });
 
   testWidgets('a crashed drill resumes with the minutes it had left', (

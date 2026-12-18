@@ -9,6 +9,7 @@ import 'package:cs2_coach/data/logic.dart';
 import 'package:cs2_coach/data/state.dart';
 import 'package:cs2_coach/map/replay_view.dart';
 import 'package:cs2_coach/screens/ahead_sheet.dart';
+import 'package:cs2_coach/screens/week_card.dart';
 import 'package:cs2_coach/services/store.dart';
 import 'package:cs2_coach/ui/common.dart';
 import 'package:cs2_coach/ui/fit.dart';
@@ -34,7 +35,7 @@ class TodayScreen extends StatelessWidget {
         children: [
           if (live != null) LiveCard(store, live),
           Expanded(child: _drills(context, st)),
-          _week(st),
+          WeekCard(store),
           _rating(context, st),
         ],
       ),
@@ -138,47 +139,6 @@ class TodayScreen extends StatelessWidget {
               );
             },
           ),
-        ),
-      ],
-    );
-  }
-
-  Widget _week(CoachState st) {
-    final c = cycleInfo(st.plan, st.today);
-    final week = c.week;
-    // the minutes played for the week's days, every drill: the count today's
-    // plan and the lock use (kuhy, 2026-12-18: "THE SAME EXACT LOGIC
-    // EVERYWHERE")
-    final done = st.played.entries
-        .where((e) => e.key.compareTo(c.weekStart) >= 0)
-        .where((e) => e.key.compareTo(c.weekEnd) <= 0)
-        .fold(0, (n, e) => n + e.value.values.fold(0, (a, b) => a + b));
-    final target = (week?.drillsH ?? 0) * 60;
-    // every match the coach fetched counts, Premier or not (kuhy, 2026-12-18:
-    // "regular ranked ones, the ones on mirage and de dust 2")
-    final games = st.matches
-        .where((m) => m.date.compareTo(c.weekStart) >= 0)
-        .where((m) => m.date.compareTo(c.weekEnd) <= 0)
-        .fold(0, (n, m) => n + m.minutes);
-    return Section(
-      c.started ? (week?.name ?? 'This week') : 'Starts in ${c.daysToStart} d',
-      trailing: Text('Cycle ${c.cycle} · week ${c.cycleWeek + 1}'),
-      children: [
-        if (c.phase case final p?)
-          Text(
-            'Month ${c.month}: ${p.name} (${p.target}). ${p.goal}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        Text(
-          'Drills ${fmt(done / 60)} / ${fmt(target / 60)} h'
-          '${week == null ? '' : ' · games ${fmt(games / 60)} / '
-                    '${fmt(week.gamesH)} h · '
-                    'review ${fmt(week.reviewH)} h'}',
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        LinearProgressIndicator(
-          value: target == 0 ? 0 : math.min(1, done / target),
         ),
       ],
     );
