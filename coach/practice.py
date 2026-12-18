@@ -25,8 +25,8 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import (cs2ctl, dmdrill, gamelog, history, leadin, offline, peekserver, plugclock, pluginready, recording,
-                   refill, rejoin, serverdrills, sessionreview, today)
+from coach import (blocks, cs2ctl, dmdrill, gamelog, history, leadin, offline, peekserver, plugclock, pluginready,
+                   recording, refill, rejoin, serverdrills, sessionreview, today)
 from coach.cs2ctl import NETCON_PORT, gsi_auth_ok, gsi_token, install_gsi  # noqa: F401  (re-exported)
 from coach.inputrec import INPUTS
 from coach.inputs import input_events
@@ -137,7 +137,7 @@ def _start(drill_id: str, day: str | None = None, part: int | None = None, avoid
         d, mins, ahead, then = leadin.pick(_drill, drill_id, day, part)
         t = _target(d, avoid=avoid or [])
         # after a crash today: from its spot (history.resume); its minutes are the day's left
-        minutes = mins if ahead else mins or d["minutes"]
+        minutes, block = blocks.cut(d, mins if ahead else mins or d["minutes"], ahead)
         opts = {} if ahead else history.resume(d["id"], t.get("map"), date.today().isoformat())
     # Server drills: the server takes a while to load the map; GSI and the app keep going meanwhile.
     srv = t.get("server")
@@ -158,7 +158,7 @@ def _start(drill_id: str, day: str | None = None, part: int | None = None, avoid
             raise
         a = {"drill": d["id"], "started": time.time(), "date": date.today().isoformat(), "for": ahead, "how": how,
              "map": t["map"], "id": t["id"], "mode": t["mode"], "modes": t["modes"], "exec": t["exec"], "stage": "run",
-             "cmd": t["cmd"], "server": sid, "minutes": minutes, "then": then}
+             "cmd": t["cmd"], "server": sid, "minutes": minutes, "then": then, "block": block}
         if srv:  # a server drill: when its server was up (None: never), for history's reasons
             a["ready_t"] = (serverdrills.seen_at(srv, sid) or a["started"]) if sid else None
         _save_active(a)
@@ -249,7 +249,7 @@ def live() -> dict | None:
         if not a:
             return None
         ev = a["evidence"] if a.get("stage") == "score" else evidence(a)
-        return {k: a.get(k) for k in ("drill", "started", "date", "for", "map", "id", "mode", "how", "stage", "cfg_sent")} | {"evidence": ev, "hint": dmdrill.hint(a, ev)}
+        return {k: a.get(k) for k in ("drill", "started", "date", "for", "map", "id", "mode", "how", "stage", "cfg_sent", "block")} | {"evidence": ev, "hint": dmdrill.hint(a, ev)}
 
 
 def tick() -> None:

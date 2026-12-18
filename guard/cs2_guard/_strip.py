@@ -87,6 +87,8 @@ def content(state: _State, minutes: int, quota: int) -> StripContent:
     assert isinstance(ev, dict)
     name = state.names.get(state.watch.drill, state.watch.drill)
     proof = f"active {ev.get('active_min', 0)}/{ev.get('need_min', 0)} min"
+    if isinstance(block := live.get("block"), list) and len(block) == 2:  # a long day in blocks (coach.blocks)
+        proof = f"block {block[0]}/{block[1]} · {proof}"
     return StripContent(f"CS2 · {name}", (f"{minutes}/{quota} min today", _status(state), proof))
 
 

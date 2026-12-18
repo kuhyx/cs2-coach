@@ -45,3 +45,11 @@ def test_a_silent_coach_relocks_after_the_grace() -> None:
     assert step(s, 1) is Back.PLAY
     s.answers.put((_LOST, None))
     assert step(s, 2 + NO_CS2_GRACE_S) is Back.RELOCK
+
+
+def test_a_block_of_a_long_day_says_which() -> None:
+    s = state()
+    live = {"drill": "strafe", "stage": "run", "block": [1, 4], "evidence": {"active_min": 3, "need_min": 20}}
+    s.answers.put((live, None))
+    step(s, 1)
+    assert content(s, 12, 80).lines[2] == "block 1/4 · active 3/20 min"

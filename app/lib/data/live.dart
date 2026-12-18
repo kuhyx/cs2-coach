@@ -65,6 +65,7 @@ class Live {
     required this.target,
     required this.stage,
     required this.evidence,
+    this.block = '',
   });
 
   /// Reads the coach's live object.
@@ -74,6 +75,10 @@ class Live {
     target: str(j['mode'] ?? j['map']),
     stage: str(j['stage']),
     evidence: Evidence(obj(j['evidence'])),
+    block: switch (j['block']) {
+      [final int n, final int of] => '$n/$of',
+      _ => '',
+    },
   );
 
   /// The drill's id.
@@ -90,4 +95,8 @@ class Live {
 
   /// What the game confirmed.
   final Evidence evidence;
+
+  /// A long day in blocks (coach/blocks.py): which one this is, "1/4"; '' for
+  /// a session that is the whole day.
+  final String block;
 }

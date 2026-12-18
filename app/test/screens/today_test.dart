@@ -266,9 +266,12 @@ void main() {
   testWidgets('the live card finishes and aborts', (tester) async {
     tester.view.physicalSize = const Size(1000, 3000);
     addTearDown(tester.view.reset);
-    final coach = FakeCoach(state: stateJson(active: liveJson()));
+    final coach = FakeCoach(
+      state: stateJson(active: liveJson(block: [1, 4])),
+    );
     await pumpScreen(tester, coach, TodayScreen.new);
     expect(find.text('Drill strafe · '), findsNothing);
+    expect(find.text('Played 2.5 / 8 min · block 1/4'), findsOneWidget);
     expect(find.text('Not verified'), findsOneWidget);
     expect(find.text('2:05'), findsOneWidget);
     expect(find.textContaining('score 12.5'), findsOneWidget);

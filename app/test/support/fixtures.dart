@@ -136,8 +136,10 @@ Map<String, dynamic> liveJson({
   bool verified = false,
   bool askScore = false,
   String drill = 'strafe',
+  List<int>? block,
 }) => {
   'drill': drill,
+  if (block != null) 'block': block,
   'started': 1000,
   'date': '2026-12-16',
   'map': 'de_mirage',

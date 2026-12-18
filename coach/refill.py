@@ -1,4 +1,4 @@
-"""A server drill cleared with minutes left goes on elsewhere (coach.practice, on its end)."""
+"""A server drill cleared with minutes left goes on elsewhere, a block with the next (coach.practice, on its end)."""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -13,16 +13,23 @@ def again(a: dict, ev: dict, drill: Callable[[str], dict]) -> list | None:
     not all played: the same drill again, on a map not cleared that day, for the minutes left
     (kuhy, 2026-12-18: "I finished it by successfully finishing all lost duels ... I still had like
     solid 70 minutes left ... this time could be spent practicing OTHER lost duels I had on OTHER
-    MAPS and/or OTHER matches"). [drill, day, minutes, maps to avoid] for start(); None: the next drill."""
+    MAPS and/or OTHER matches"). A block (coach.blocks) whose time is up: the next block, on
+    another map than this one while one is left (the plugin would start its duels over).
+    [drill, day, minutes, maps to avoid] for start(); None: the next drill."""
     sd = serverdrills.get(a["drill"])
-    if not (sd and sd.refill and a.get("server") and (ev.get("log") or {}).get("complete")):
+    cleared = bool(sd and sd.refill and a.get("server") and (ev.get("log") or {}).get("complete"))
+    if not (cleared or a.get("block")):
         return None
     day = a.get("for") or a["date"]
     it = next((i for i in plan.today(date.fromisoformat(day))["items"] if i["drill"] == a["drill"]), None)
     if not it or it["drilled"] or it["minutes"] <= 0:
         return None
     done = history.cleared_maps(a["drill"], day)
-    return [a["drill"], a.get("for"), it["minutes"], done] if _left(drill(a["drill"]), day) else None
+    if cleared:
+        return [a["drill"], a.get("for"), it["minutes"], done] if _left(drill(a["drill"]), day) else None
+    if a.get("map") and _left(drill(a["drill"]), day, a["map"]):
+        done = [*done, a["map"]]
+    return [a["drill"], a.get("for"), it["minutes"], done]
 
 
 def _left(d: dict, day: str, but: str | None = None) -> list[str]:

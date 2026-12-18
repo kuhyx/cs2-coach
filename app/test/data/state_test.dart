@@ -91,6 +91,13 @@ void main() {
     );
     expect([e.verified, e.score, e.askScore], [true, 12.5, true]);
     expect(Live.fromJson({'mode': 'dm'}).target, 'dm');
+    expect(l.block, '');
+    expect(
+      Live.fromJson({
+        'block': [2, 4],
+      }).block,
+      '2/4',
+    );
   });
 
   test('reviews read their changes and moments in time order', () {
