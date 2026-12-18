@@ -201,3 +201,11 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "match_deg": median([r["match_deg"] for r in seen if _num(r.get("match_deg"))]),
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
     }
+
+
+def flick_ok(r: dict) -> bool:
+    """kind "flick" exactly when seen before 0.1 s, its grace 0.25 s + 1 s per 120 degrees off."""
+    st, off, flick = r.get("seen_t"), r.get("start_off"), r.get("kind") == "flick"
+    if not (isinstance(st, (int, float)) and st < 0.1):
+        return not flick
+    return flick and isinstance(off, (int, float)) and r.get("grace", 0) >= round(0.25 + off / 120, 2) - 0.01

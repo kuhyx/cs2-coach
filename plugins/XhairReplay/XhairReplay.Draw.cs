@@ -51,6 +51,7 @@ public sealed partial class XhairReplay
         _drawS = waited;
         _d.Trace($"gun out after {waited:0.00}s: the clock starts");
         _phase = Phase.Hold;
+        Hint(s);  // a hinted rep's head-height line (XhairReplay.Hint.cs)
     }
 
     /// <summary>His gun is in his hands and can fire: not the knife, its next attack tick passed.

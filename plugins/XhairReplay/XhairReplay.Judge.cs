@@ -12,6 +12,7 @@
 // "won_spray", a loss for the spot's weight and streak, on an orange board (idea 1797519772-4).
 // Seen once, his head out of sight Aim.HiddenShotS after a shot ends the rep "timeout_missed",
 // Aim.HiddenNoShotS with no shot "timeout_noshot"; RepExtraS caps the rest (idea 1797519772-6).
+// "hint": the rep showed the head-height line (Hint.cs, idea 1797519772-7).
 using System.Numerics;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
@@ -195,12 +196,15 @@ public sealed partial class XhairReplay
             ["shots"] = _shots, ["first_head"] = _firstHead, ["run_len"] = session.RunLen, ["sight"] = _sight,
             ["spotted_not_visible"] = Math.Round(_spottedHidden * Server.TickInterval, 2),
             ["hidden_s"] = Hidden(Server.CurrentTime) is { } hs ? Math.Round(hs, 2) : null,
+            ["hint"] = _hint,
         };
         foreach (var (key, val) in _tally.Test.Row()) row[key] = val;  // a test lap's (TestLap.cs)
         _d.Row(row);
         var played = _tally.Current;
-        _tally.Record(won, clean, kept, _startVisible ? null : _offDeg, _heightOff);
+        _tally.Record(won, clean, kept, _startVisible ? null : _offDeg, _heightOff, _hint);
+        HideHint();
         if (_note == "") _note = _tally.Bias(played);
+        _note = (_note + HintNote()).Trim('\n');
         Show(session, s, result, clean);
         Server.ExecuteCommand("bot_stop 1");
         if (_d.TimeUp() || _tally.Done(session.Laps))

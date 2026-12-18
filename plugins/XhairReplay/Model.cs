@@ -139,6 +139,8 @@ public sealed class Tally
     List<List<float>> _height;     // per spot: height_off this session (+ too high)
     public int Current { get; private set; }
     public TestLaps Test { get; }
+    /// <summary>Which reps show the head-height line (Hint.cs, idea 1797519772-7).</summary>
+    public Hints Hint { get; }
 
     /// <param name="elapsed">the session's active seconds so far (the test laps start after testAfterS)</param>
     public Tally(IReadOnlyList<Spot> spots, int runLen, int startSpot = 0, Random? rng = null,
@@ -148,6 +150,7 @@ public sealed class Tally
         _rng = rng ?? new Random();
         Test = new TestLaps(runLen, testAfterS, testLaps, elapsed ?? (() => 0), _rng);
         _recent = _s.Select(s => s.Recent.TakeLast(Window).ToList()).ToList();
+        Hint = new Hints(_recent);
         _streak = _s.Select(_ => 0).ToList();
         _height = _s.Select(_ => new List<float>()).ToList();
         Current = startSpot >= 1 && startSpot <= _s.Count ? startSpot - 1 : -1;
@@ -158,6 +161,9 @@ public sealed class Tally
     public int Reps => _clean.Count;
     public float? Median => _deg.Count == 0 ? null : _deg.OrderBy(d => d).ElementAt(_deg.Count / 2);
 
+    /// <summary>This rep shows the head-height line: its spot has hinted reps left, and it is no test lap's.</summary>
+    public bool Hinted => Test.Lap == 0 && Hint.Left(Current) > 0;
+
     public bool Retired(int i) => _s[i].Retired || _streak[i] >= RetireWins;
 
     /// <summary>1 minus his win rate over the spot's last 10 reps (at least 0.1); 0 once retired.</summary>
@@ -166,13 +172,15 @@ public sealed class Tally
 
     /// <param name="deg">degrees off at first sight; null: not measured (or seen at the start)</param>
     /// <param name="height">crosshair height when judged; null: not judged</param>
-    public void Record(bool won, bool clean, bool heightKept, float? deg, float? height)
+    /// <param name="hinted">the rep showed the head-height line</param>
+    public void Record(bool won, bool clean, bool heightKept, float? deg, float? height, bool hinted = false)
     {
         _clean.Add(clean);
         if (deg is { } d) _deg.Add(d);
         var r = _recent[Current];
         r.Add(won);
         if (r.Count > Window) r.RemoveAt(0);
+        Hint.Played(Current, r, hinted);
         _streak[Current] = won && heightKept ? _streak[Current] + 1 : 0;
         if (height is { } h) _height[Current].Add(h);
         Test.Played(clean);
@@ -224,8 +232,8 @@ public sealed class Tally
 
     /// <summary>Kept across a hot reload (DrillCore Keep.cs).</summary>
     public sealed record Saved(List<bool> Clean, List<float> Deg, int Current, List<List<bool>>? Recent = null,
-        List<int>? Streak = null, List<List<float>>? Height = null, TestLaps.Saved? Laps = null);
-    public Saved Save() => new(_clean.ToList(), _deg.ToList(), Current, _recent, _streak, _height, Test.Save());
+        List<int>? Streak = null, List<List<float>>? Height = null, TestLaps.Saved? Laps = null, List<int>? Hints = null);
+    public Saved Save() => new(_clean.ToList(), _deg.ToList(), Current, _recent, _streak, _height, Test.Save(), Hint.Save());
     public void Load(Saved k)
     {
         _clean.AddRange(k.Clean);
@@ -235,6 +243,7 @@ public sealed class Tally
         if (k.Streak?.Count == Spots) _streak = k.Streak;
         if (k.Height?.Count == Spots) _height = k.Height;
         Test.Load(k.Laps, Spots);
+        Hint.Load(k.Hints);
     }
 
     /// <summary>Done after `laps` rounds over the spots (0: never, the time ends it), never inside a test lap.</summary>

@@ -36,6 +36,8 @@
 // After each rep, until the next starts, a picture in front of his view shows what went wrong,
 // with no words (Picture.cs): the bot's head, the height band, his crosshair when height was
 // judged, an arrow to the head, the match's miss, and won or lost.
+// A spot under 30 % won over its last 6 reps shows a faint line at the bot's head height for the
+// first 0.5 s of its next 3 reps, off once 2 of its last 3 are won (Hint.cs, idea 1797519772-7).
 // F6 (css_xhair_again) restarts the rep, F7 (css_xhair_next) skips the spot.
 using System.Numerics;
 using CounterStrikeSharp.API;
@@ -146,6 +148,8 @@ public sealed partial class XhairReplay : BasePlugin
         _spottedHidden = 0;
         _view = null;
         Marks.Clear();
+        HideHint();
+        _hint = _tally!.Hinted;  // the head-height line once the clock starts (XhairReplay.Hint.cs)
         _hits = _headHits = _shots = 0;
         _why = _note = "";
         _d.Started ??= DrillKit.Now();

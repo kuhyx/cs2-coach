@@ -45,6 +45,7 @@ with its first hit off the head is result "won_spray", "won" false (coach.xhairs
 Since idea 1797519772-5: after test_after_s of training up to test_laps test laps of run_len
 different spots drawn evenly, rows "test" (lap), "test_rep", "test_len"; the gate counts clean laps.
 Since idea 1797519772-6: "hidden_s", and a dead rep ends early (coach.xhairscore.dead_ok).
+Since idea 1797519772-7: "hint", the rep showed the head-height line (coach.xhairhint).
 score(): coach.xhairscore. session() gives each spot his last 10 results there ("recent", the
 plugin draws weak spots more often) and "retired" (5 wins in a row with the height kept today),
 and a run_len of 7 once the gate is passed.
@@ -57,11 +58,11 @@ import json
 import math
 from pathlib import Path
 
-from coach import setups
+from coach import setups, xhairhint
 from coach.paths import ROOT
 from coach.peekreplay import RIFLES, _side, keys_cfg, pretty, reaction
 from coach.xhairscore import (HEIGHT_TOL, MIN_REPS, RUN_LEN, TEST_AFTER_S, TEST_LAPS, clean, dead_ok, drawn_ok,  # noqa: F401
-                              height_kept, kills_ok, laps_ok, median, score, won)
+                              flick_ok, height_kept, kills_ok, laps_ok, median, score, won)
 
 OUT = ROOT / "data" / "xhair"
 CLIENT_CFG = "cs2coach_xhair"
@@ -216,8 +217,8 @@ def test_stage(tmp: Path, n: int) -> dict:
     first = turned(all_ss)
     (tmp / "xhair").mkdir(exist_ok=True)
     spot_file(TEST_MAP, tmp / "xhair").write_text(json.dumps([first, *ss] if first else ss))
-    return {"folder": tmp / "xhair", "laps": 1, "run_len": RUN_LEN, "rows": [], "start_spot": 1 if first else 0,
-            "test_after_s": 0}
+    return {"folder": tmp / "xhair", "laps": 1, "run_len": RUN_LEN, "rows": xhairhint.stage_rows(first),
+            "start_spot": 1 if first else 0, "test_after_s": 0}
 
 
 TURN = 60.0   # degrees the self-test's flick spot starts turned away from the head
@@ -251,21 +252,13 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             ("on his head scaled with his distance (0.4 to 2.5 degrees)",
              any(isinstance(d := r.get("on_deg"), (int, float)) and 0.4 <= d <= 2.5 for r in reps)),
             ("a rep seen in its first 0.1 s is a flick, with its own grace", any("kind" in r for r in reps)
-             and all(_flick_ok(r) for r in reps if "kind" in r)),
+             and all(flick_ok(r) for r in reps if "kind" in r)),
             ("the clock started with his gun out (draw_s logged, under the 4 s cap)", drawn_ok(reps)),
             ("a flick from over 30 degrees off gets the longer grace (the turned spot)",
              any(r.get("kind") == "flick" and (r.get("start_off") or 0) > 30 and r.get("grace", 0) > 0.5 for r in reps)),
             ("shots and first hit logged; a kill is won only in 3 shots or fewer, the first hit on his head", kills_ok(reps)),
             ("a test lap: different spots drawn evenly, numbered, played whole (at most 3)", laps_ok(reps)),
-            ("his head out of sight 1 s after a shot (2 s with none) ends the rep", dead_ok(reps))]
-
-
-def _flick_ok(r: dict) -> bool:
-    """kind "flick" exactly when seen before 0.1 s, its grace 0.25 s + 1 s per 120 degrees off."""
-    st, off, flick = r.get("seen_t"), r.get("start_off"), r.get("kind") == "flick"
-    if not (isinstance(st, (int, float)) and st < 0.1):
-        return not flick
-    return flick and isinstance(off, (int, float)) and r.get("grace", 0) >= round(0.25 + off / 120, 2) - 0.01
+            ("his head out of sight 1 s after a shot (2 s with none) ends the rep", dead_ok(reps)), *xhairhint.checks(reps)]
 
 
 def main() -> None:
