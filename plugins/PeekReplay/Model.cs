@@ -53,16 +53,22 @@ public sealed class Session : DrillSession
 /// I hit the HEAD with it to pass is stupid").
 /// Hints (idea 1797596495-1, PeekReplay.Hint.cs): after a timeout_unseen or HintAfter losses in a row on a
 /// spot (lost or spray_miss; any other rep ends the row), its next HintReps reps show where the fight was;
-/// a hinted win is a miss, it doesn't clear the spot.</summary>
+/// a hinted win is a miss, it doesn't clear the spot.
+/// Blocks (idea 1797596495-2: spot 10 got 6 tries 70 s apart; spots 6 and 11 were fixed once tried close
+/// together): a miss serves its spot again at once, up to Block tries in a row ("again 2/3" on the HUD);
+/// a counted win or the Block-th try moves on in lap order.</summary>
 public sealed class Progress
 {
-    public const int HintReps = 2, HintAfter = 2;
+    public const int HintReps = 2, HintAfter = 2, Block = 3;
     readonly int _need, _lapNeed;
     public readonly int[] Wins, Tries, Body, Streak;  // Streak: head-first wins in a row, this lap
     public readonly int[] Hints, Lost;                 // hinted reps left; losses in a row (both across laps)
     public readonly bool[] In, Miss;                   // In this lap; a miss in this lap
     public int Current { get; private set; }
     public int Lap { get; private set; } = 1;
+    /// <summary>The current spot's try in a row (its block); the last rep recorded was a miss.</summary>
+    public int Run { get; private set; } = 1;
+    bool _again;
 
     public Progress(int spots, int winsNeeded, int lapWins = 3)
     {
@@ -83,9 +89,10 @@ public sealed class Progress
 
     /// <summary>Kept across a hot reload (DrillCore Keep.cs); a build before laps keeps none of them.</summary>
     public sealed record Saved(int[] Wins, int[] Tries, int Current, int[]? Body = null,
-        int Lap = 1, int[]? Streak = null, bool[]? In = null, bool[]? Miss = null, int[]? Hints = null, int[]? Lost = null);
+        int Lap = 1, int[]? Streak = null, bool[]? In = null, bool[]? Miss = null, int[]? Hints = null, int[]? Lost = null,
+        int Run = 1, bool Again = false);
     public Saved Save() => new(Wins.ToArray(), Tries.ToArray(), Current, Body.ToArray(), Lap, Streak.ToArray(),
-        In.ToArray(), Miss.ToArray(), Hints.ToArray(), Lost.ToArray());
+        In.ToArray(), Miss.ToArray(), Hints.ToArray(), Lost.ToArray(), Run, _again);
     public void Load(Saved k)
     {
         if (k.Wins.Length != Count || k.Tries.Length != Count) return;
@@ -105,6 +112,8 @@ public sealed class Progress
             k.Miss.CopyTo(Miss, 0);
         }
         Current = Math.Clamp(k.Current, 0, Math.Max(0, Count - 1));
+        Run = Math.Clamp(k.Run, 1, Block);  // a build before blocks: 1, no repeat
+        _again = k.Again;
     }
     /// <summary>Cleared in this lap (a spot not in the lap is done).</summary>
     public bool Cleared(int i) => !In[i] || (Lap == 1 ? Wins[i] : Streak[i]) >= Need;
@@ -135,17 +144,28 @@ public sealed class Progress
         {
             Wins[Current]++;
             Streak[Current]++;
+            _again = false;
             return true;
         }
         if (won && !hinted) Body[Current]++;  // a hinted win is no body-first one
         Streak[Current] = 0;
         Miss[Current] = true;
+        _again = true;
         return false;
     }
 
-    /// <summary>Round robin over the spots of this lap not cleared yet, after the current one. False when all are cleared.</summary>
-    public bool Next()
+    /// <summary>After a miss, the same spot again until its Block-th try in a row (not on a skip, F7). Else round
+    /// robin over the spots of this lap not cleared yet, after the current one. False when all are cleared.</summary>
+    public bool Next(bool skip = false)
     {
+        var again = _again && !skip && Run < Block && !Cleared(Current);
+        _again = false;
+        if (again)
+        {
+            Run++;
+            return true;
+        }
+        Run = 1;
         for (var k = 1; k <= Count; k++)
         {
             var i = (Current + k) % Count;
@@ -181,6 +201,7 @@ public sealed class Progress
         ? $"Spot {Current + 1}/{Count}: {label}  head-first or one-shot wins {Wins[Current]}/{Tries[Current]}" +
           (Body[Current] > 0 ? $" (+{Body[Current]} body first or moving, not counted)" : "")
         : $"Lap {Lap}, spot {Current + 1}/{Count}: {label}  head-first or one-shot wins in a row {Streak[Current]}/{Need}")
+        + (Run > 1 ? $"  again {Run}/{Block}" : "")
         + (Hint ? "  hint: the marks show where the fight was, a win here doesn't count" : "");
 
     public string Footer(double secondsLeft) => (Lap == 1

@@ -3,7 +3,8 @@
 A bot plays me (PeekReplay session "test": true) on TEST_MAP, sturdy (STURDY: PeekReplay.Hp.cs). The
 session is short: lap 1 needs one head-first win a spot, the later laps TEST_LAP_WINS in a row. The
 plugin ends it on "timeup" once every case it stages was played (PeekReplay.Test.cs TestCovered: the away
-rep, a body-first win, the pushed win, a spray, a later lap's win, miss and one more rep at a spot), its clock (PLUGIN_MINUTES,
+rep, a body-first win, the pushed win, a spray, a block repeat of a missed spot, a later lap's win, miss and
+one more rep at a spot), its clock (PLUGIN_MINUTES,
 in game time) only a cap, so a bot slow to win still gets there. The game runs TIMESCALE times faster
 (host_timescale; kuhy 2026-12-18: "the entire thing should not take longer than 1 minute"), so those
 minutes take PLUGIN_MINUTES / TIMESCALE on the wall. The coach's MINUTES are one active minute: in the
@@ -27,6 +28,7 @@ PLUGIN_MINUTES = 5.0           # the plugin's clock (game time), a cap: it ends 
 TIMESCALE = 6.0                # the game this many times faster: 5 game minutes in 50 s
 MINUTES = 1.0                  # the coach's: the e2e logs on the plugin's end row (e2e.py sandbox)
 HINT_REPS, HINT_AFTER = 2, 2   # PeekReplay Model.cs Progress: hinted reps, after a timeout_unseen or this many LOSSES in a row
+BLOCK = 3                      # Progress.Block: a miss serves its spot again at once, up to this many tries in a row
 
 
 def gap(spot: dict) -> float:
@@ -174,8 +176,29 @@ def hints(reps: list[dict]) -> list[tuple[str, bool]]:
     return [(HINTED, seen and ok)]
 
 
+BLOCKED = (f"a miss served its spot again at once, up to {BLOCK} tries in a row (its row's run), "
+           "a counted win or the last try moved on")
+
+
+def blocks(reps: list[dict]) -> list[tuple[str, bool]]:
+    """Block repeats (Model.cs Progress.Next), the rule replayed on the rows: after a miss short of BLOCK tries
+    in a row, the next rep (an away one is none) is the same spot, its run one more; else its run is 1."""
+    prev: dict | None = None
+    run, ok, seen = 0, True, False
+    for r in reps:
+        if r.get("result") in AWAY:
+            continue
+        again = prev is not None and _missed(prev) and run < BLOCK
+        same = prev is not None and (r.get("lap", 1), r.get("spot")) == (prev.get("lap", 1), prev.get("spot"))
+        run = run + 1 if again else 1
+        ok &= (same or not again) and r.get("run", run) == run
+        seen |= again and r.get("run") == run
+        prev = r
+    return [(BLOCKED, seen and ok)]
+
+
 MANY_REPS = ("a body-first win was not counted: its spot came up again",
-             "a head-first win with the first shot moving was not counted", SPRAYED, HINTED)  # checks lap 1 alone may miss
+             "a head-first win with the first shot moving was not counted", SPRAYED, HINTED, BLOCKED)  # checks lap 1 alone may miss
 
 
 def checks(reps: list[dict], more_maps: bool = False) -> list[tuple[str, bool]]:
@@ -199,6 +222,7 @@ def checks(reps: list[dict], more_maps: bool = False) -> list[tuple[str, bool]]:
         *sprays(reps),
         *leash(reps),
         *hints(reps),
+        *blocks(reps),
         ("the bot engaged on his own (replay -> fight)", any(r.get("engage") for r in reps)),
         ("a rep was won by a kill", any(r.get("won") for r in reps)),
         ("a first hit was told head or body", any(r.get("head_first") is not None for r in reps)),

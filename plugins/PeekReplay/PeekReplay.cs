@@ -18,6 +18,7 @@
 // Every rep is one JSON line in csgo/peekreplay/results.jsonl; coach.peekreplay scores it.
 // The parts every drill shares (session, ready file, result lines, test bots, HUD) are
 // plugins/DrillCore (the _d object); this file is the peek drill itself.
+// A miss (a loss, a body-first win, a timeout) serves its spot again at once, up to 3 tries in a row (Model.cs Progress.Next).
 // After a timeout_unseen or 2 losses in a row on a spot, its next 2 reps show where the fight was (PeekReplay.Hint.cs).
 // F6 (css_peek_again) restarts the current rep, F7 (css_peek_next) skips the spot.
 using CounterStrikeSharp.API;
@@ -257,7 +258,7 @@ public sealed partial class PeekReplay : BasePlugin
             ["label"] = s.Label, ["result"] = result, ["won"] = won, ["head_first"] = _firstHead, ["one_shot"] = _oneShot, ["counted"] = counted, ["my_hits"] = _myHits,
             ["shots"] = _shots, ["engage"] = _engageReason, ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2),
             ["weapon"] = s.Me.Weapon, ["killer_weapon"] = s.Killer.Weapon, ["away"] = aways, ["away_s"] = awayS,
-            ["hp"] = _hp, ["armor"] = _armor, ["hint"] = _hint,
+            ["hp"] = _hp, ["armor"] = _armor, ["hint"] = _hint, ["run"] = _progress.Run,
         }.Concat(StopRow(s)).Concat(SightRow()).Concat(SprayRow()).Concat(LeashRow()).ToDictionary(x => x.Key, x => x.Value));
         _d.Flash(Told(result, _firstHead, _oneShot, Moving) + (result == SprayMiss ? SprayText() : "") + StopText() + (afk ? "" : HintText()), 2.5f);
         Server.ExecuteCommand("bot_stop 1");
@@ -286,7 +287,7 @@ public sealed partial class PeekReplay : BasePlugin
     {
         if (_phase is Phase.Done or Phase.Idle || _progress == null) return;
         Server.ExecuteCommand("bot_stop 1");
-        if (skip && !_progress.Next()) return;
+        if (skip && !_progress.Next(skip: true)) return;
         _phase = Phase.Pause;
         Later(0.2f);
     }

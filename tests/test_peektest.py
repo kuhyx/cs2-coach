@@ -28,7 +28,7 @@ def rep(spot_no: int, result: str, lap: int = 1, head: bool | None = None, **kw)
 SPRAY = rep(2, "spray_miss", my_hits=0, shots=8)
 # lap 1: spot 1 afk, body-first, then head-first; spot 2 a no-hit spray (a loss), then head-first. lap 2 (2 in a row): only spot 1
 LAP1 = [{**rep(1, "timeout_afk", hp=1, armor=0, away=["idle"], away_s=4.0)}, rep(1, "won", head=False, engage="saw you",
-        away=["idle"], away_s=13.1), rep(1, "won", head=True), SPRAY, rep(2, "won", head=True)]
+        away=["idle"], away_s=13.1), rep(1, "won", head=True, run=2), SPRAY, rep(2, "won", head=True)]  # missed: again (2/3)
 MOVED = rep(1, "won", 2, True, counted=False, speed=180.5, moving=True, stop="moving")  # the pushed rep
 HINTED = [rep(1, "won", 2, True, counted=False, hint=True)] * 2  # after 2 losses in a row (PeekReplay.Hint.cs)
 LAP2 = [MOVED, rep(1, "won", 2, True), rep(1, "lost", 2), rep(1, "lost", 2), *HINTED, rep(1, "won", 2, True), rep(1, "won", 2, True)]
@@ -81,21 +81,21 @@ class ChecksTest(unittest.TestCase):
 
     def test_the_first_lap_checks(self) -> None:
         self.assertEqual(failed([*LAP1[:4], {**LAP1[4], "counted": False}, *LAP2]),  # the head-first win not counted
-                         ["only head-first or one-shot wins counted, the first shot not moving, no hint",
+                         ["only head-first or one-shot wins counted, the first shot not moving, no hint", peektest.BLOCKED,
                           "lap 2 came once every spot was cleared, with only the spots that had a miss in lap 1"])
         self.assertIn("a body-first win was not counted: its spot came up again",
                       failed([*LAP1[:2], *LAP1[3:], *LAP2]))  # the spot did not come up again
         self.assertIn("only head-first or one-shot wins counted, the first shot not moving, no hint", failed([LAP1[0], {**LAP1[1], "counted": True}, *LAP1[2:]]))
         self.assertIn("away: the first rep timed out as timeout_afk (no try), the same spot waited for a key, then counted",
                       failed([LAP1[0], {**LAP1[1], "spot": 2}]))
-        self.assertEqual(len(peektest.checks([{"won": False}])), 21)
+        self.assertEqual(len(peektest.checks([{"won": False}])), 22)
         self.assertFalse(any(ok for n, ok in peektest.checks([{"won": False}]) if "lap" not in n and "no spot" not in n))
 
     def test_a_body_shot_that_killed_counts_but_only_then(self) -> None:
         awp = rep(2, "won", 1, False, one_shot=True, counted=True)
         self.assertEqual(failed([*LAP1[:3], SPRAY, awp, *LAP2]), [])
         self.assertEqual(failed([*LAP1[:3], SPRAY, {**awp, "counted": False}, *LAP2]),
-                         ["only head-first or one-shot wins counted, the first shot not moving, no hint",
+                         ["only head-first or one-shot wins counted, the first shot not moving, no hint", peektest.BLOCKED,
                           "lap 2 came once every spot was cleared, with only the spots that had a miss in lap 1"])
 
     def test_the_stop_on_every_rep(self) -> None:
