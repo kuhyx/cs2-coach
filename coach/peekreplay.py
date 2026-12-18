@@ -14,7 +14,8 @@ The plugin appends one JSON line per rep to csgo/peekreplay/results.jsonl:
 
     {"t", "session", "map", "spot", "label", "result": "won|lost|timeout_<why>", "won",
      "head_first": true|false|null, "counted", "my_hits", "shots", "engage", "secs",
-     "away": ["idle"|"scoreboard", ...]|null, "away_s", "hp", "armor", ...}
+     "away": ["idle"|"scoreboard", ...]|null, "away_s", "hp", "armor", "speed": float|null, "limit",
+     "moving": bool|null, "stop": "counter|release|still|moving"|null, ...}
 "hp" and "armor" are what he started the rep with, read a tick after the plugin set them: 1 HP, no
 armor (Game.Fragile), [1797519465-3] (review 1797519465 saw 100 HP and armor on his HUD: that session
 still ran the plugin from before Game.Fragile).
@@ -39,9 +40,16 @@ stupid"), goes toward clearing a spot ("counted"), [1797519465-2] (review 179751
 CTSpawn was cleared with 2 body-first wins); the HUD tells a body-first one "WON, body first: not
 counted".
 
+The stop on every rep, [1797519465-5] (review 1797519465: his key log said 46.7 % release stops and
+10 % moving, but nothing tied that to the reps): "speed" is his speed at his first shot of the rep,
+"limit" his gun's accurate speed (limit(), in each spot of the session), "moving" whether it was
+faster, "stop" how he stopped (plugins/PeekReplay/PeekReplay.Stop.cs, as the strafe drill: counter,
+release, still or moving). A moving first shot can't be head first: its win doesn't clear the spot.
+
 score() reads those lines back: duel win %, head-first % (the drill gate: of all
-reps, won, lost or timed out, the first hit was on the head; a duel he never took
-counts against it, [1797519465-0]). Reps whose result is in AWAY (a timeout from
+reps, won, lost or timed out, the first hit was on the head and the first shot not on the move;
+a duel he never took counts against it, [1797519465-0]). moving_pct (of the reps with a shot) is
+in the gate too, as the strafe drill's: past MOVING_MAX, head_first_pct counts at most HEAD_CAP. Reps whose result is in AWAY (a timeout from
 a menu or AFK) are left out of every count, as "away". hit_head_pct keeps the old number, of
 the reps where I hit him only (as the console version). It scores after MIN_REPS
 reps, or once the plugin ended the session (time up), so a
@@ -57,7 +65,9 @@ import re
 from pathlib import Path
 
 from coach import setups
+from coach.analyze import MAX_SPEED, MOVING_FRACTION
 from coach.paths import ROOT
+from coach.session_math import MOVING_MAX
 
 OUT = ROOT / "data" / "peeks"
 CLIENT_CFG = "cs2coach_peekreplay"
@@ -65,6 +75,8 @@ WINS_NEEDED = 2
 LAP_WINS = 3                   # after the first lap: head-first wins in a row a spot needs
 MIN_REPS = 10                  # reps needed for a head-first score (as gamelog.PEEK_MIN_COUNT)
 AWAY = {"timeout_afk"}         # results of a rep he was not there for (menu, AFK): no rep at all
+HEAD_CAP = 59.0                # head_first_pct while more than MOVING_MAX % of first shots moved: under the gate
+STOPS = ("counter", "release", "still", "moving")
 FLICK_DEG = 20.0              # his view this far off me: not on me yet (the flick starts after)
 REACT_DEFAULT, REACT_MIN, REACT_MAX = 0.3, 0.15, 0.6
 FALLBACK_GUN = "weapon_ak47"
@@ -84,6 +96,11 @@ WEAPONS = {
 }
 _BY_KEY = {re.sub(r"[^a-z0-9]", "", k.lower()): v for k, v in WEAPONS.items()}
 _CLASSES = set(WEAPONS.values())
+
+
+def limit(weapon: str) -> float:
+    """Speed (units/s) above which a shot with `weapon` (weapon_ classname) counts as moving."""
+    return round(MAX_SPEED.get(weapon.removeprefix("weapon_"), 230) * MOVING_FRACTION, 1)
 
 
 def classname(name: str | None) -> str | None:
@@ -207,7 +224,8 @@ def session(mp: str, wins_needed: int = WINS_NEEDED, folder: Path = OUT, lap_win
             plugin_minutes: float | None = None) -> dict:
     """The drill's part of the plugin's session.json (coach.serverdrills.write_session). `plugin_minutes`:
     the plugin's clock, when not the coach's (the self-test's times up before the coach logs it)."""
-    return {"wins_needed": wins_needed, "lap_wins": lap_wins, "spots": json.loads(replay_file(mp, folder).read_text())} \
+    spots = [s | {"limit": limit((s.get("me") or {}).get("weapon") or FALLBACK_GUN)} for s in json.loads(replay_file(mp, folder).read_text())]
+    return {"wins_needed": wins_needed, "lap_wins": lap_wins, "spots": spots} \
         | ({"minutes": plugin_minutes} if plugin_minutes else {})
 
 
@@ -220,15 +238,23 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     ends = [r for r in rs if r.get("event") in ("complete", "timeup")]
     won = sum(bool(r.get("won")) for r in reps)
     hit = [r for r in reps if r.get("head_first") is not None]
-    head = sum(bool(r["head_first"]) for r in hit)
+    shot = [r for r in reps if r.get("moving") is not None]  # rows before the stop was logged: none
+    moving = sum(bool(r["moving"]) for r in shot)
+    head = sum(bool(r["head_first"]) and r.get("moving") is not True for r in hit)
     end = ends[-1] if ends else {}
     complete = end.get("event") == "complete"
     # Enough reps, or the plugin ended the session (time up; before laps, all cleared too): score what there is.
     # A rep with no hit on him (a loss, a timeout) has no first hit on the head.
+    enough = len(reps) >= MIN_REPS or bool(end)
+    moving_pct = pct(moving, len(shot)) if enough else None
+    head_pct = pct(head, len(reps)) if enough else None
+    if head_pct is not None and moving_pct is not None and moving_pct > MOVING_MAX:
+        head_pct = min(head_pct, HEAD_CAP)
     return {
         "reps": len(reps), "won": won, "won_pct": pct(won, len(reps)), "away": len(mine) - len(reps),
-        "peeks": len(hit), "head_first": head, "hit_head_pct": pct(head, len(hit)),
-        "head_first_pct": pct(head, len(reps)) if len(reps) >= MIN_REPS or end else None,
+        "peeks": len(hit), "head_first": head, "hit_head_pct": pct(sum(bool(r["head_first"]) for r in hit), len(hit)),
+        "head_first_pct": head_pct, "shots": len(shot), "moving": moving, "moving_pct": moving_pct,
+        "stops": {k: sum(r.get("stop") == k for r in shot) for k in STOPS},
         "cleared": end.get("cleared"), "spots": end.get("spots"), "complete": complete,
         "ended": end.get("event"), "ended_t": end.get("t"),
     }

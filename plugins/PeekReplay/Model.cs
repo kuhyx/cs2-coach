@@ -21,6 +21,8 @@ public sealed class Spot
     [JsonPropertyName("engage_t")] public float EngageT { get; set; }
     /// <summary>His reaction once he sees me or hears me shoot (from the recording).</summary>
     [JsonPropertyName("react_s")] public float ReactS { get; set; } = 0.3f;
+    /// <summary>My gun's accurate speed (u/s): a first shot faster is on the move (PeekReplay.Stop.cs).</summary>
+    [JsonPropertyName("limit")] public float Limit { get; set; }
 
     public float Start => Frames.Count > 0 ? Frames[0][0] : 0f;
     public float End => Frames.Count > 0 ? Frames[^1][0] : 0f;
@@ -37,7 +39,8 @@ public sealed class Session : DrillSession
 
 /// <summary>Wins and tries per spot; which spot comes next; the HUD line. Only a win whose first hit was
 /// on the head counts toward clearing (review 1797519465: Connector vs CTSpawn was cleared with 2
-/// body-first wins, while the drill's gate is head-first %); a body-first win is kept apart (Body).
+/// body-first wins, while the drill's gate is head-first %); a body-first win is kept apart (Body), and so is one
+/// whose first shot was on the move (idea 1797519465-5: a moving first shot can't be head first).
 /// Laps (idea 1797519465-4: all 9 spots cleared after 4 of his 10 minutes; spot 1 with 3 timeouts got
 /// the same 2 wins as Palace, won in one shot both times): lap 1 needs N head-first wins a spot. Once
 /// every spot of a lap is cleared, the next lap has only the spots that had a miss in it (a loss, a
@@ -147,7 +150,7 @@ public sealed class Progress
 
     public string Line(string label) => Lap == 1
         ? $"Spot {Current + 1}/{Count}: {label}  head-first or one-shot wins {Wins[Current]}/{Tries[Current]}" +
-          (Body[Current] > 0 ? $" (+{Body[Current]} body first, not counted)" : "")
+          (Body[Current] > 0 ? $" (+{Body[Current]} body first or moving, not counted)" : "")
         : $"Lap {Lap}, spot {Current + 1}/{Count}: {label}  head-first or one-shot wins in a row {Streak[Current]}/{Need}";
 
     public string Footer(double secondsLeft) => (Lap == 1

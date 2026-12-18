@@ -12,7 +12,7 @@ import math
 from pathlib import Path
 
 from coach import peekreplay
-from coach.peekreplay import AWAY, RIFLES
+from coach.peekreplay import AWAY, RIFLES, STOPS
 
 TEST_MAP = "de_dust2"
 STURDY = (300, 100)            # the bot playing me starts at this HP and armor (PeekReplay.Hp.cs)
@@ -86,6 +86,22 @@ def laps(reps: list[dict], need: int = TEST_LAP_WINS) -> list[tuple[str, bool]]:
     ]
 
 
+def stops(reps: list[dict]) -> list[tuple[str, bool]]:
+    """His stop on every rep (PeekReplay.Stop.cs): the plugin pushes the bot playing me sideways until a rep
+    of it is won, and tells that rep's first hit head."""
+    shot = [r for r in reps if (r.get("shots") or 0) > 0]
+    return [
+        ("every rep with a shot logged his speed at the first shot, the gun's limit and how he stopped",
+         bool(shot) and all(isinstance(r.get("speed"), (int, float)) and (r.get("limit") or 0) > 0
+                            and r.get("stop") in STOPS for r in shot)),
+        ("moving = his first shot over the gun's limit, and only then was the stop moving",
+         bool(shot) and all(r.get("moving") is ((r.get("speed") or 0) > (r.get("limit") or 0)) is (r.get("stop") == "moving") for r in shot)),
+        ("a head-first win with the first shot moving was not counted",
+         any(r.get("won") and r.get("head_first") is True and r.get("moving") is True and r.get("counted") is False
+             for r in reps)),
+    ]
+
+
 def checks(reps: list[dict]) -> list[tuple[str, bool]]:
     """What the bot's reps must show besides the generic checks. Bots hit the body first; the plugin
     tells a spot's next first hit head once it had a body-first win (PeekReplay.cs TestHead)."""
@@ -96,8 +112,10 @@ def checks(reps: list[dict]) -> list[tuple[str, bool]]:
         ("a head-first win counted and cleared its spot in lap 1 (one win a spot)",
          any(r.get("head_first") is True and r.get("counted") is True and r.get("lap", 1) == 1 and not _later(reps, i)
              for i, r in wins)),
-        ("only head-first or one-shot wins counted",
-         bool(wins) and all(r.get("counted") is (r.get("head_first") is True or r.get("one_shot") is True) for _, r in wins)),
+        ("only head-first or one-shot wins counted, the first shot not moving",
+         bool(wins) and all(r.get("counted") is ((r.get("head_first") is True or r.get("one_shot") is True)
+                                                 and r.get("moving") is False) for _, r in wins)),
+        *stops(reps),
         ("the bot engaged on his own (replay -> fight)", any(r.get("engage") for r in reps)),
         ("a rep was won by a kill", any(r.get("won") for r in reps)),
         ("a first hit was told head or body", any(r.get("head_first") is not None for r in reps)),

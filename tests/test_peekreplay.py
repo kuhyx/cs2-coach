@@ -94,6 +94,8 @@ class ExportTest(unittest.TestCase):
             self.assertEqual((body["id"], body["map"], body["minutes"], body["wins_needed"], len(body["spots"])),
                              ("s1", "de_dust2", 10, 2, 2))
             self.assertNotIn("test", body)
+            self.assertEqual({sp["limit"] for sp in body["spots"]} - {peekreplay.limit(sp["me"]["weapon"]) for sp in body["spots"]}, set())
+            self.assertTrue(all(sp["limit"] > 0 for sp in body["spots"]))
             self.assertFalse(serverdrills.ready("peeks", "s1", srv))  # the old ready file is gone
             (srv / "ready.json").write_text('{"session": "s1", "map": "de_dust2"}')
             self.assertTrue(serverdrills.ready("peeks", "s1", srv))
@@ -141,6 +143,26 @@ class ScoreTest(unittest.TestCase):
         g = peekreplay.score([rep(1, False, None), up])  # never hit him
         self.assertEqual((g["head_first_pct"], g["hit_head_pct"]), (0.0, None))
         self.assertIsNone(peekreplay.score([up])["head_first_pct"])  # no rep at all
+
+    def test_a_moving_first_shot_is_not_head_first_and_moving_pct_holds_the_gate(self) -> None:
+        def shot(t: float, head: bool | None, stop: str) -> dict:
+            return {**rep(t, head is not None, head), "speed": 120.0 if stop == "moving" else 5.0, "limit": 73.1,
+                    "moving": stop == "moving", "stop": stop}
+        rs = [shot(i, True, "counter") for i in range(9)] + [shot(9, True, "moving"), shot(10, True, "moving")]
+        g = peekreplay.score(rs)
+        self.assertEqual((g["head_first"], g["head_first_pct"], g["hit_head_pct"]), (9, 59.0, 100.0))  # 81.8 %, capped
+        self.assertEqual((g["shots"], g["moving"], g["moving_pct"]), (11, 2, 18.2))
+        self.assertEqual(g["stops"], {"counter": 9, "release": 0, "still": 0, "moving": 2})
+        rs += [shot(11 + i, False, "release") for i in range(9)] + [shot(20, None, "still")]  # 2 of 21 moving: no cap
+        g = peekreplay.score(rs)
+        self.assertEqual((g["head_first_pct"], g["moving_pct"], g["stops"]["release"]), (42.9, 9.5, 9))
+        self.assertEqual(peekreplay.score(rs[:10])["head_first_pct"], 90.0)  # 1 of 10 moving: within the gate
+        self.assertIsNone(peekreplay.score(rs[:3])["moving_pct"])  # too few reps, no end yet
+        self.assertEqual(peekreplay.score([rep(1, True, True)] * 10)["moving_pct"], None)  # rows from before the stop
+
+    def test_limit_is_the_guns_accurate_speed(self) -> None:
+        self.assertEqual((peekreplay.limit("weapon_ak47"), peekreplay.limit("weapon_cz75a"), peekreplay.limit("weapon_x")),
+                         (73.1, 81.6, 78.2))
 
     def test_reps_outside_the_drill_windows_do_not_count(self) -> None:
         rs = [rep(100, True, True), rep(500, False, False)]

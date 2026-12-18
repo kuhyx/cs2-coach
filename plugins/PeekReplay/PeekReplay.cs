@@ -8,7 +8,8 @@
 // the match, saw you for his reaction time, heard you shoot, or got hit. Then he fights
 // for real. The rep ends when one of you dies (or after a timeout, told by its cause); the
 // next spot comes up on its own, once he is there (PeekReplay.Away.cs: not in a menu).
-// A spot is cleared after N wins with the first hit on the head (Model.cs Progress). All cleared:
+// A spot is cleared after N wins with the first hit on the head (Model.cs Progress), the first shot
+// not on the move (PeekReplay.Stop.cs: his speed and how he stopped, in each row). All cleared:
 // the next lap, of the spots he missed, each N head-first wins in a row; only time up ends the session.
 //
 // Every rep is one JSON line in csgo/peekreplay/results.jsonl; coach.peekreplay scores it.
@@ -125,6 +126,7 @@ public sealed partial class PeekReplay : BasePlugin
     {
         _repStart = Server.CurrentTime;
         RepAway(_repStart);
+        ResetStop();
         var body = Body(s.Me);  // 1 HP, no armor (PeekReplay.Hp.cs)
         Game.Equip(me, body);
         Game.Equip(bot, s.Killer);
@@ -149,6 +151,7 @@ public sealed partial class PeekReplay : BasePlugin
         var keys = me == null ? 0 : Watch(me, now);
         if (_phase == Phase.Wait) Waiting(keys, now);
         if (_phase is not (Phase.Replay or Phase.Fight)) return;
+        if (me != null) Sample(me, s, keys, now);  // his speed and keys: how he stops (PeekReplay.Stop.cs)
         if (now - _repStart > s.End - s.Start + RepExtraS)
         {
             EndRep(Timeout(now));
@@ -192,6 +195,7 @@ public sealed partial class PeekReplay : BasePlugin
         if (_phase is not (Phase.Replay or Phase.Fight) || !_d.IsMe(e.Userid) || e.Weapon.Contains("knife")) return HookResult.Continue;
         _shots++;
         _inputAt = Server.CurrentTime;
+        if (e.Userid is { } me && Current is { } c) FirstShot(me, c, Server.CurrentTime);
         if (_phase == Phase.Replay && Current is { } s) _engageAt ??= Server.CurrentTime + s.ReactS;
         return HookResult.Continue;
     }
@@ -226,6 +230,11 @@ public sealed partial class PeekReplay : BasePlugin
     bool TestHead(bool head)
     {
         if (!_d.Test || _progress is not { } p) return head;
+        if (_testPush)
+        {
+            _d.Trace("self-test: the pushed rep's first hit is told head (a head-first win on the move)");
+            return true;
+        }
         if (p.Lap > 1 && p.Streak[p.Current] == 1 && _testBroke.Add((p.Lap, p.Current)))
         {
             _d.Trace("self-test: this first hit is told body (a miss after a head-first win in this lap)");
@@ -245,8 +254,9 @@ public sealed partial class PeekReplay : BasePlugin
         var afk = result == Afk;  // no try of the spot: the same spot again, once he is back
         _d.Trace($"rep end: {result}");
         _firstHead ??= won ? headshot : null;  // a one-shot kill logs its hurt first; this is a fallback
-        var counted = !afk && _progress.Record(won, _firstHead == true || _oneShot);  // head first or one shot
+        var counted = !afk && _progress.Record(won, (_firstHead == true || _oneShot) && !Moving);  // head first or one shot, not moving
         if (afk && _d.Test) _testAway = 1;
+        if (_testPush && won && Moving) _testMoved = true;
         var (aways, awayS) = Aways();
         _d.Row(new Dictionary<string, object?>
         {
@@ -255,8 +265,8 @@ public sealed partial class PeekReplay : BasePlugin
             ["shots"] = _shots, ["engage"] = _engageReason, ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2),
             ["weapon"] = s.Me.Weapon, ["killer_weapon"] = s.Killer.Weapon, ["away"] = aways, ["away_s"] = awayS,
             ["hp"] = _hp, ["armor"] = _armor,
-        });
-        _d.Flash(Told(result, _firstHead, _oneShot), 2.5f);
+        }.Concat(StopRow(s)).ToDictionary(x => x.Key, x => x.Value));
+        _d.Flash(Told(result, _firstHead, _oneShot, Moving) + StopText(), 2.5f);
         Server.ExecuteCommand("bot_stop 1");
         var cleared = _progress.Cleared(_progress.Current);
         if (_d.TimeUp())

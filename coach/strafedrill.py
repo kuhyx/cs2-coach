@@ -63,10 +63,9 @@ from collections import Counter
 from pathlib import Path
 
 from coach import setups
-from coach.analyze import MAX_SPEED, MOVING_FRACTION
 from coach.paths import ROOT
 from coach.session_math import COUNTER_CAP, MOVING_MAX, RELEASE_MAX, counter_gate
-from coach.peekreplay import RIFLES, _side, keys_cfg, pretty, reaction
+from coach.peekreplay import RIFLES, _side, keys_cfg, limit, pretty, reaction
 from coach.xhairreplay import TEST_MAP, _at, aim, median, test_spots
 
 OUT = ROOT / "data" / "strafe"
@@ -76,11 +75,6 @@ MIN_REPS = 10        # reps with a shot before moving_pct counts (unless the ses
 LONG = 850           # a spot this far (units) or more is long: the plugin's LongDist
 CLOSE = 300          # a pistol spot nearer than this is close (Spot.ClosePistol): fails repeat it
 PISTOLS = {"glock", "usp_silencer", "hkp2000", "p250", "fiveseven", "tec9", "cz75a", "deagle", "elite", "revolver"}
-
-
-def limit(weapon: str) -> float:
-    """Speed (units/s) above which a shot with `weapon` (weapon_ classname) counts as moving."""
-    return round(MAX_SPEED.get(weapon.removeprefix("weapon_"), 230) * MOVING_FRACTION, 1)
 
 
 def spot(d: dict, mp: str) -> dict | None:
