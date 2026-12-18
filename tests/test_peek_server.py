@@ -155,11 +155,36 @@ class LifecycleTest(ServerBase):
         # its SIGTERM shutdown crashed in CounterStrikeSharp's runtime (kuhy 2026-12-18: "fix it")
         peekserver.MARK.parent.mkdir()
         peekserver.MARK.write_text("{}")
-        with mock.patch.object(peekserver, "end_demo", return_value=True):
+        with mock.patch.object(peekserver, "end_demo", return_value=True), \
+                mock.patch.object(peekserver, "demo_done", return_value=True):
             peekserver.stop()
         self.assertEqual([c[0][0] for c in self.run.call_args_list],
                          [["systemctl", "--user", "kill", "--signal=SIGKILL", peekserver.UNIT],
                           ["systemctl", "--user", "stop", peekserver.UNIT]])
+
+    def test_a_demo_not_yet_written_out_is_not_killed(self) -> None:
+        # killed in the second of "demo stopped", the e2e's demo kept no frame (2026-12-18)
+        peekserver.MARK.parent.mkdir()
+        peekserver.MARK.write_text("{}")
+        with mock.patch.object(peekserver, "end_demo", return_value=True), \
+                mock.patch.object(peekserver, "demo_done", return_value=False):
+            peekserver.stop()
+        self.assertEqual([c[0][0] for c in self.run.call_args_list], [["systemctl", "--user", "stop", peekserver.UNIT]])
+
+    def test_demo_done_waits_for_the_engine_to_write_the_demo_out(self) -> None:
+        log = peekserver.console_log()
+        self.assertFalse(peekserver.demo_done())  # no console: no telling
+        log.parent.mkdir(parents=True)
+        log.write_text("Host activate: Loading (de_dust2)\n")
+        self.assertTrue(peekserver.demo_done())  # no demo started: nothing to write out
+        rec = '[HLTV Server] Recording SourceTV replay from HLTVServerAsync:\nplaydemo a.dem\n'
+        done = '[HLTV Server] Completed SourceTV demo "a.dem":\n'
+        log.write_text(rec)
+        with mock.patch.object(peekserver.time, "sleep", side_effect=lambda s: log.write_text(rec + done)) as sleep:
+            self.assertTrue(peekserver.demo_done())  # written out a poll later
+        sleep.assert_called_once()
+        log.write_text(rec + done + rec)  # an earlier demo's line does not count
+        self.assertFalse(peekserver.demo_done(wait=0.05, poll=0.01))
 
     def test_end_demo_asks_the_plugin_before_the_stop(self) -> None:
         self.assertFalse(peekserver.end_demo())  # no mark: no drill to ask

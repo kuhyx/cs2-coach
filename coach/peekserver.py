@@ -33,6 +33,7 @@ TV_PORT = 27020  # GOTV (the game's default); the bot e2e's own server takes oth
 UNIT = "cs2-coach-peekserver.service"
 UPDATE_UNIT = "cs2-coach-peekserver-update.service"
 DEMO_STOP_S = 3.0  # the plugin ends its demo within this (end_demo)
+DEMO_DONE_S = 5.0  # then the engine writes it out within this (demo_done; about 1 s)
 SRV_NAME = "cs2-peeksrv"
 MARK = ROOT / "data" / "peekserver.json"
 SECRET = ROOT / "data" / "peekserver.secret"
@@ -192,13 +193,14 @@ def boot(drill: str, mp: str, minutes: float, **opts: object) -> str | None:
 
 def stop(force: bool = False) -> None:
     """Stop the server if the coach started it (or `force`). Its demo ended (end_demo), it is
-    killed (SIGKILL): nothing is left to save, and the engine's own shutdown on SIGTERM crashed
-    in CounterStrikeSharp's runtime (213 of 216 core dumps since 2026-12-14, a stack smash in
-    libcoreclr seconds after "demo stopped"; kuhy, 2026-12-18: "yes, fix it please"). No
-    answer from the plugin: SIGTERM as before, so the engine still closes the demo."""
+    killed (SIGKILL) once the engine has written it out (demo_done): nothing is left to save, and
+    the engine's own shutdown on SIGTERM crashed in CounterStrikeSharp's runtime (213 of 216 core
+    dumps since 2026-12-14, a stack smash in libcoreclr seconds after "demo stopped"; kuhy,
+    2026-12-18: "yes, fix it please"). No answer from the plugin, or the demo not written out:
+    SIGTERM as before, so the engine still closes the demo."""
     if not force and not MARK.exists():
         return
-    if end_demo():
+    if end_demo() and demo_done():
         subprocess.run(["systemctl", "--user", "kill", "--signal=SIGKILL", UNIT], check=False, capture_output=True)
     subprocess.run(["systemctl", "--user", "stop", UNIT], check=False, capture_output=True)
     MARK.unlink(missing_ok=True)
@@ -229,3 +231,23 @@ def end_demo(wait: float = DEMO_STOP_S, poll: float = 0.25) -> bool:
     done = not flag.exists()
     flag.unlink(missing_ok=True)
     return done
+
+
+def demo_done(wait: float = DEMO_DONE_S, poll: float = 0.25) -> bool:
+    """The engine wrote the stopped demo out: tv_stoprecord only asks, the frames go out in the
+    background (HLTVServerAsync) and the console says "Completed SourceTV demo" about 1 s later.
+    Killed before that, the file kept its header and not one frame (bot e2e 2026-12-18: "demo
+    stopped" and the kill in the same second, so "one round, its clock at 60 min" found no game
+    rules in it). True with no demo started at all."""
+    end = time.time() + wait
+    while True:
+        try:
+            log = console_log().read_text(errors="replace")
+        except OSError:
+            return False
+        started = log.rfind("Recording SourceTV replay")
+        if started < 0 or log.rfind("Completed SourceTV demo") > started:
+            return True
+        if time.time() >= end:
+            return False
+        time.sleep(poll)
