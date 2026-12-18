@@ -38,6 +38,9 @@ public sealed class Session : DrillSession
     /// starts that map (coach.refill; kuhy, 93b6e1: "practicing OTHER lost duels I had on OTHER MAPS").</summary>
     [JsonPropertyName("more_maps")] public bool MoreMaps { get; set; }
     [JsonPropertyName("spots")] public List<Spot> Spots { get; set; } = new();
+    /// <summary>The first spot, 1-based (0: the first): a session resumed after a crash today on this map
+    /// starts at the crashed one's last spot (coach.history.resume); the round robin goes on from there.</summary>
+    [JsonPropertyName("start_spot")] public int StartSpot { get; set; }
 }
 
 /// <summary>Wins and tries per spot; which spot comes next; the HUD line. Only a win whose first hit was
@@ -71,8 +74,9 @@ public sealed class Progress
     public int Run { get; private set; } = 1;
     bool _again;
 
-    public Progress(int spots, int winsNeeded, int lapWins = 3)
+    public Progress(int spots, int winsNeeded, int lapWins = 3, int start = 0)
     {
+        Current = Math.Clamp(start, 0, Math.Max(0, spots - 1));
         _need = Math.Max(1, winsNeeded);
         _lapNeed = Math.Max(1, lapWins);
         Wins = new int[spots];

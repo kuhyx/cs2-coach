@@ -212,14 +212,17 @@ def client_cfg() -> str:
 
 
 def session(mp: str, wins_needed: int = WINS_NEEDED, folder: Path = OUT, lap_wins: int = LAP_WINS,
-            plugin_minutes: float | None = None, more_maps: bool = False, past: list[dict] | None = None) -> dict:
+            plugin_minutes: float | None = None, more_maps: bool = False, past: list[dict] | None = None,
+            start_spot: int = 0) -> dict:
     """The drill's part of the plugin's session.json (coach.serverdrills.write_session). `plugin_minutes`:
     the plugin's clock, when not the coach's (the self-test's times up before the coach logs it). `past`:
-    his earlier sessions (coach.peekpool.past, the default; the self-test: none)."""
+    his earlier sessions (coach.peekpool.past, the default; the self-test: none). `start_spot`: 1-based,
+    a crash resumed (coach.history.resume)."""
     took, plan = peekpool.pick(json.loads(replay_file(mp, folder).read_text()), mp, wins_needed, past)
     spots = [s | {"limit": limit((s.get("me") or {}).get("weapon") or FALLBACK_GUN)} for s in took]
     return {"wins_needed": wins_needed, "lap_wins": lap_wins, "spots": spots, "plan": plan} \
-        | ({"minutes": plugin_minutes} if plugin_minutes else {}) | ({"more_maps": True} if more_maps else {})
+        | ({"minutes": plugin_minutes} if plugin_minutes else {}) | ({"more_maps": True} if more_maps else {}) \
+        | ({"start_spot": start_spot} if start_spot else {})
 
 
 def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0) -> dict:

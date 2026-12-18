@@ -69,7 +69,7 @@ public sealed partial class PeekReplay : BasePlugin
             NoSession = "PeekReplay: no peek session for this map (start the drill from the coach)",
             OnSession = _ =>
             {
-                _progress = _d.Session == null ? null : new Progress(_d.Session.Spots.Count, _d.Session.WinsNeeded, _d.Session.LapWins);
+                _progress = _d.Session == null ? null : new Progress(_d.Session.Spots.Count, _d.Session.WinsNeeded, _d.Session.LapWins, _d.Session.StartSpot - 1);
                 if (_progress != null && _d.Kept<Progress.Saved>() is { } k) _progress.Load(k);
                 _safety = new Safety();
                 _phase = Phase.Idle;
