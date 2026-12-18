@@ -112,14 +112,16 @@ class SelfTestTest(unittest.TestCase):
                  "target": False} | base | off,
                 {"nade": "flashbang", "useful": False, "hit": 0.0, "how": "gone", "bots_placed": True, "spot": 1, "lap": 1,
                  "self": 3.3, "self_fail": True, "release": base["release"], "eyes_off": 10.0, "try": 2, "target": True,
-                 "land_off": off["land_off"] | {"u": 40.0}},
+                 "land_off": off["land_off"] | {"u": 40.0}, "match": 3.0, "need": 2.0},
+                {"nade": "flashbang", "useful": True, "hit": 3.0, "spot": 1, "lap": 1, "try": 1, "again": True,
+                 "target": False, "match": 3.0, "need": 2.0} | base | off,
                 {"nade": "hegrenade", "useful": False, "hit": 12.0, "spot": 1, "lap": 2, "try": 1, "shown": True,
                  "target": True} | base, {"event": "complete"}]
         bad = [{"nade": "hegrenade", "useful": False, "hit": 0.0, "how": "timeout", "bots_placed": False}]
         self.assertTrue(all(ok for _, ok in U.test_checks(good)))
         self.assertFalse(any(ok for _, ok in U.test_checks(bad)))
         self.assertFalse(any(ok for _, ok in U.test_checks([])))
-        eyes = dict(U.test_checks(good[:1] + [good[2] | {"eyes_off": 110.0}]))   # a bot kept its spawn's yaw
+        eyes = dict(U.test_checks(good[:1] + [good[3] | {"eyes_off": 110.0}]))   # a bot kept its spawn's yaw
         self.assertFalse(eyes["the bots looked where the enemies did"])
 
     def test_self_fails_ok(self) -> None:

@@ -25,13 +25,14 @@ says "thrown moving 143 u/s". score() counts the first throws released moving.
 spot's bots): a flash blinds by where the eyes look, so over EYES_OFF its scores are wrong.
 After a throw the next try at the spot shows the match target and how far off he was; F8 his
 match angles, that throw not counted ("try", "shown", "target", "land_off": coach.utiltarget).
+The spots go farthest behind his match throw first, one behind it twice a lap (coach.utilgap).
 Plugin rows in csgo/utilitydrill/results.jsonl:
 
     {"t", "session", "map", "spot", "label", "nade", "first", "hit", "self", "value",
      "need", "useful", "self_fail", "result": "useful|wasted", "how", "match", "bots",
      "bots_placed", "eyes_off", "land",
      "release": {"speed", "air", "duck", "pitch", "yaw"}, "secs", "lap", "streak", "cleared",
-     "try", "shown", "target", "land_off": {"u", "long", "left", "up"}}
+     "try", "shown", "target", "land_off": {"u", "long", "left", "up"}, "again"}
     {"t", "session", "map", "event": "complete|timeup", "throws", "spots", "laps", "cleared",
      "self_blind_first", "test"}
 
@@ -46,7 +47,7 @@ import json
 import math
 from pathlib import Path
 
-from coach import nadedrill, setups, utiltarget
+from coach import nadedrill, setups, utilgap, utiltarget
 from coach.paths import ROOT
 from coach.peekreplay import keys_cfg, pretty
 from coach.throws import RANGE
@@ -120,11 +121,14 @@ def maps(candidates: list[str], folder: Path = OUT) -> list[str]:
     return [m for m in candidates if spot_file(m, folder).exists()]
 
 
-def session(mp: str, folder: Path = OUT, laps: int = 0, per_side: int = 4, tries: int = 2) -> dict:
+def session(mp: str, folder: Path = OUT, laps: int = 0, per_side: int = 4, tries: int = 2,
+            past: list[dict] | None = None) -> dict:
     """The drill part of the plugin's session.json: the `per_side` most repeated spots of
-    each side; `tries` throws a spot (the first counts); `laps` 0: until the clock."""
+    each side, the farthest behind his match throw first (coach.utilgap; `past`: the plugin's
+    rows so far, None: read them); `tries` throws a spot (the first counts); `laps` 0: until the clock."""
     ss = json.loads(spot_file(mp, folder).read_text())
     pick = [s for side in ("T", "CT") for s in [x for x in ss if x["side"] == side][:per_side]]
+    pick = utilgap.order(utilgap.last(pick, utilgap.past_rows(mp) if past is None else past))
     return {"laps": laps, "tries": tries, "spots": pick}
 
 
@@ -181,7 +185,7 @@ def test_stage(tmp: Path, n: int) -> dict:
           if any(s is x for x in near) and s.get("land") and s.get("bots") else s for s in ss]
     (tmp / "util").mkdir(exist_ok=True)
     spot_file(TEST_MAP, tmp / "util").write_text(json.dumps(ss))
-    return {"folder": tmp / "util", "laps": 2, "tries": 2, "per_side": n}
+    return {"folder": tmp / "util", "laps": 2, "tries": 2, "per_side": n, "past": []}
 
 
 def requeued(throws: list[dict]) -> bool:
@@ -207,7 +211,8 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             ("a self-flash is its own fail", self_fails_ok(throws)),
             ("every throw says how he released it", released(throws)),
             ("the bots looked where the enemies did", bool(throws) and all(r.get("eyes_off", 360) <= EYES_OFF
-                                                                          for r in throws))] + utiltarget.checks(throws)
+                                                                          for r in throws)),
+            ("a spot behind the match came again in its lap, only then", utilgap.served(throws))] + utiltarget.checks(throws)
 
 
 def released(throws: list[dict]) -> bool:

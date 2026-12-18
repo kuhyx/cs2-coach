@@ -52,11 +52,12 @@ def shown_ok(throws: list[dict]) -> bool:
 
 def nearer(throws: list[dict]) -> bool:
     """At some spot visit the first try burst farther from the match burst than the retry
-    (the self-test's first throw of every other spot is 20 degrees off, its retry exact)."""
+    (the self-test's first throw of every other spot is 20 degrees off, its retry exact). A
+    spot's second visit in a lap ("again", coach.utilgap) is a visit of its own."""
     by: dict[tuple, dict[int, float]] = {}
     for r in throws:
         if (u := off(r)) is not None:
-            by.setdefault((r.get("spot"), r.get("lap")), {})[r.get("try") or 1] = u
+            by.setdefault((r.get("spot"), r.get("lap"), bool(r.get("again"))), {})[r.get("try") or 1] = u
     return any(1 in t and 2 in t and t[1] > t[2] for t in by.values())
 
 

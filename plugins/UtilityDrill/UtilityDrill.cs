@@ -9,7 +9,7 @@
 // (Effect.SelfFail). The first throw at a spot counts; after a throw the next try shows the
 // match target and how far off he was (UtilityDrill.Show.cs). F6 (css_util_again) re-places
 // you, F7 (css_util_next) skips, F8 (css_util_show) his match angles. It runs until the clock: laps
-// of the spots not cleared, wasted first throws first (Model.cs Tally).
+// of the spots not cleared, wasted first throws first; one behind the match twice a lap (Gap.cs).
 //
 // The throw is the projectile appearing (OnEntitySpawned). Self-test: the plugin spawns the
 // projectile for the bot (UtilityDrill.Test.cs), the first throw of every other spot 20
@@ -63,7 +63,7 @@ public sealed partial class UtilityDrill : BasePlugin
             NoSession = "UtilityDrill: no utility session for this map (start the drill from the coach)",
             OnSession = _ =>
             {
-                _tally = _d.Session is { } s ? new Tally(s.Spots.Count, s.Tries) : null;
+                _tally = _d.Session is { } s ? new Tally(s.Spots.Count, s.Tries, s.Spots) : null;
                 if (_tally != null && _d.Kept<Tally.Saved>() is { } k) _tally.Load(k);
                 _phase = Phase.Idle;
                 _proj = null;
@@ -149,7 +149,7 @@ public sealed partial class UtilityDrill : BasePlugin
         else if (!_target) DrawTarget(s, null);   // a retry after a hot reload: drawn again
         _d.Started ??= DrillKit.Now();
         _phase = Phase.Ready;
-        _d.Flash((_tally.Counts ? "First throw: this one counts · " : _tally.Try == 0 ? $"Lap {_tally.Lap}, again · "
+        _d.Flash((_tally.Counts ? "First throw: this one counts · " : _tally.Try == 0 ? (_tally.Again ? "Behind your match: once more · " : $"Lap {_tally.Lap}, again · ")
                   : "Throw again: green = your match burst · ") + s.Goal, 2.5f);
         AddTimer(0.1f, () => { if (me.IsValid) me.ExecuteClientCommandFromServer($"use {s.Weapon}"); });
         if (_d.Test) TestRep(s);
@@ -254,8 +254,9 @@ public sealed partial class UtilityDrill : BasePlugin
             ["land"] = _land?.Select(c => Math.Round(c, 1)).ToArray(), ["release"] = _release?.Row(), ["secs"] = Math.Round(_thrownAt - _repStart, 2),
             ["lap"] = _tally.Lap, ["streak"] = streak, ["cleared"] = streak >= Tally.ClearRun,
             ["try"] = _tally.Try + 1, ["shown"] = _shown, ["target"] = _target, ["land_off"] = miss?.Row(),
+            ["again"] = _tally.Again, ["behind"] = _tally.BehindAfter(_fx.Hit, _shown),
         });
-        _tally.Record(useful, s.Flash ? _fx.Self : 0f, _shown);
+        _tally.Record(useful, s.Flash ? _fx.Self : 0f, _shown, _fx.Hit);
         _d.Trace($"throw end ({how}): hit {_fx.Hit:0.#}, self {_fx.Self:0.#}, {(useful ? "useful" : "wasted")}");
         _d.Flash((how == "burst" ? _fx.Line(s) : "NO BURST · " + _fx.Line(s)) + ReleaseHint() + (miss is { } m ? "\n" + m.Line : ""), PauseS);
         if (selfFail) _d.Me()?.PrintToChat($" {ChatColors.Red}SELF-FLASHED {_fx.Self:0.#} s{ChatColors.Default}: wasted, look away as it pops");

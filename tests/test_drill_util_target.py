@@ -50,6 +50,8 @@ def test_nearer() -> None:
     assert not T.nearer([row(u=40.0), row(tri=2, u=300.0)])                   # the retry farther
     assert not T.nearer([row(u=300.0), row(lap=2, tri=2, u=40.0)])            # another visit
     assert not T.nearer([])
+    # the lap's second visit of a spot behind the match (exact both) does not hide the first one's
+    assert T.nearer([row(u=300.0), row(tri=2, u=40.0), row(u=40.0, again=True), row(tri=2, u=40.0, again=True)])
 
 
 def test_checks_named() -> None:
