@@ -26,6 +26,7 @@ spot's bots): a flash blinds by where the eyes look, so over EYES_OFF its scores
 After a throw the next try at the spot shows the match target and how far off he was; F8 his
 match angles, that throw not counted ("try", "shown", "target", "land_off": coach.utiltarget).
 The spots go farthest behind his match throw first, one behind it twice a lap (coach.utilgap).
+A flash spot thrown useful 3 times in a row gets bots that turn away (coach.utilreact).
 Plugin rows in csgo/utilitydrill/results.jsonl:
 
     {"t", "session", "map", "spot", "label", "nade", "first", "hit", "self", "value",
@@ -47,7 +48,7 @@ import json
 import math
 from pathlib import Path
 
-from coach import nadedrill, setups, utilgap, utiltarget
+from coach import nadedrill, setups, utilgap, utilreact, utiltarget
 from coach.paths import ROOT
 from coach.peekreplay import keys_cfg, pretty
 from coach.throws import RANGE
@@ -60,7 +61,7 @@ NEED = {"flashbang": 2.0, "hegrenade": 25.0, "molotov": 20.0}   # blind seconds,
 UNIT = {"flashbang": "s blind", "hegrenade": "HP", "molotov": "HP"}
 SELF_FAIL_S = 0.5   # a flash that blinds him this long is wasted (plugin Effect.SelfFailS)
 RELEASE = ("speed", "air", "duck", "pitch", "yaw")   # a row's "release" (plugin Release.Row)
-EYES_OFF = 10.0   # degrees: a bot looking further off its placed yaw at the burst fails the self-test
+EYES_OFF = 10.0   # degrees: a bot looking further off its yaw (placed, or turned: utilreact) at the burst fails the self-test
 
 
 def _best(g: list[dict]) -> dict:
@@ -128,7 +129,8 @@ def session(mp: str, folder: Path = OUT, laps: int = 0, per_side: int = 4, tries
     rows so far, None: read them); `tries` throws a spot (the first counts); `laps` 0: until the clock."""
     ss = json.loads(spot_file(mp, folder).read_text())
     pick = [s for side in ("T", "CT") for s in [x for x in ss if x["side"] == side][:per_side]]
-    pick = utilgap.order(utilgap.last(pick, utilgap.past_rows(mp) if past is None else past))
+    rows = utilgap.past_rows(mp) if past is None else past
+    pick = utilreact.run(utilgap.order(utilgap.last(pick, rows)), rows)
     return {"laps": laps, "tries": tries, "spots": pick}
 
 
@@ -156,7 +158,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "moving_first": sum(v > nadedrill.MOVING for v in speeds), "release_speed": median(speeds),
         "cleared": len({r.get("spot") for r in reps if r.get("cleared")}),
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
-    } | utiltarget.score(reps)
+    } | utiltarget.score(reps) | utilreact.score(reps)
 
 
 # ---- the headless self-test (coach.serverdrills.SelfTest, tools/peekserver/e2e.py)
@@ -171,7 +173,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     """`n` spots of TEST_MAP into tmp/util/: the most _replayable of each kind first (a flash,
     an HE, a molotov: each scored on the server), then the rest; two tries a spot, two laps
     (the second: the spots not cleared). The plugin throws for the bot, every other first
-    throw 20 degrees off."""
+    throw 20 degrees off (from the first; exact where the bots react: utilreact.seed)."""
     ranked = sorted(test_spots(spot_file(TEST_MAP), spots), key=_replayable)
     first: dict[str, dict] = {}
     for s in ranked:
@@ -185,7 +187,7 @@ def test_stage(tmp: Path, n: int) -> dict:
           if any(s is x for x in near) and s.get("land") and s.get("bots") else s for s in ss]
     (tmp / "util").mkdir(exist_ok=True)
     spot_file(TEST_MAP, tmp / "util").write_text(json.dumps(ss))
-    return {"folder": tmp / "util", "laps": 2, "tries": 2, "per_side": n, "past": []}
+    return {"folder": tmp / "util", "laps": 2, "tries": 2, "per_side": n, "past": utilreact.seed(ss)}
 
 
 def requeued(throws: list[dict]) -> bool:
@@ -212,7 +214,7 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             ("every throw says how he released it", released(throws)),
             ("the bots looked where the enemies did", bool(throws) and all(r.get("eyes_off", 360) <= EYES_OFF
                                                                           for r in throws)),
-            ("a spot behind the match came again in its lap, only then", utilgap.served(throws))] + utiltarget.checks(throws)
+            ("a spot behind the match came again in its lap, only then", utilgap.served(throws))] + utiltarget.checks(throws) + utilreact.checks(throws)
 
 
 def released(throws: list[dict]) -> bool:

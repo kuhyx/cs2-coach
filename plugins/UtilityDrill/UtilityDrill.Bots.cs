@@ -1,4 +1,5 @@
-// The T bots that play the enemies: placed where they stood, looking where they looked, held there.
+// The T bots that play the enemies: placed where they stood, looking where they looked (turned when
+// they react, React.cs), held there.
 // A bot's eyes come from its own look (CCSBot m_lookYaw, m_lookPitch), which the bot writes to
 // them every tick, bot_stop or not: a teleport's angles or m_angEyeAngles alone were gone the
 // next tick (the util e2e of 2026-12-18: every T bot looked at 106-114 degrees, the spawn's yaw,
@@ -12,13 +13,13 @@ namespace UtilityDrill;
 
 public sealed partial class UtilityDrill
 {
-    /// <summary>A bot where the enemy stood, looking where he looked, held there; `fresh`: full health and armor too.</summary>
-    static void PlaceBot(CCSPlayerController b, float[] at, bool fresh)
+    /// <summary>A bot where the enemy stood, looking at `yaw` (where he looked, or turned: React.cs), held there; `fresh`: full health and armor too.</summary>
+    static void PlaceBot(CCSPlayerController b, float[] at, bool fresh, float yaw)
     {
         if (fresh) Game.Equip(b, new Side { Weapon = "weapon_glock", Health = 100, Armor = 100, Helmet = true });
-        Game.Move(b, new Pose(at[0], at[1], at[2], Yaw(at), 0, 0, 0, 0));
+        Game.Move(b, new Pose(at[0], at[1], at[2], yaw, 0, 0, 0, 0));
         Game.Freeze(b, true);
-        Face(b, Yaw(at));
+        Face(b, yaw);
     }
 
     /// <summary>The bot looks at `yaw`, level: its own look (that its Upkeep writes to its eyes) and its eyes.</summary>
@@ -42,13 +43,18 @@ public sealed partial class UtilityDrill
 
     float _eyesOff;
 
-    /// <summary>The most a bot of the spot looks off the yaw it was placed with, degrees (the row's eyes_off).</summary>
+    /// <summary>At the burst: the most a bot of the spot looks off where it should (the row's eyes_off), degrees.</summary>
     float EyesOff(Spot s)
     {
+        _burstAt = Server.CurrentTime;
         var bots = Bots();
         var off = 0f;
         for (var i = 0; i < Math.Min(bots.Count, s.Bots.Count); i++)
-            if (bots[i].PlayerPawn.Value is { } p) off = Math.Max(off, MathF.Abs(Off(p.EyeAngles.Y, Yaw(s.Bots[i]))));
+            if (bots[i].PlayerPawn.Value is { } p)
+            {
+                off = Math.Max(off, MathF.Abs(Off(p.EyeAngles.Y, Want(s, i))));
+                Away(i, p);
+            }
         return off;
     }
 
@@ -76,8 +82,8 @@ public sealed partial class UtilityDrill
         {
             if (!bots[i].PawnIsAlive || bots[i].PlayerPawn.Value?.AbsOrigin is not { } o) continue;
             float dx = o.X - s.Bots[i][0], dy = o.Y - s.Bots[i][1];
-            if (dx * dx + dy * dy > DriftU * DriftU) PlaceBot(bots[i], s.Bots[i], fresh: false);
-            else Face(bots[i], Yaw(s.Bots[i]));
+            if (dx * dx + dy * dy > DriftU * DriftU) PlaceBot(bots[i], s.Bots[i], fresh: false, Want(s, i));
+            else Face(bots[i], Want(s, i));
         }
     }
 }

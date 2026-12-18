@@ -117,7 +117,10 @@ class SelfTestTest(unittest.TestCase):
                  "target": False, "match": 3.0, "need": 2.0} | base | off,
                 {"nade": "hegrenade", "useful": False, "hit": 12.0, "spot": 1, "lap": 2, "try": 1, "shown": True,
                  "target": True} | base, {"event": "complete"}]
-        bad = [{"nade": "hegrenade", "useful": False, "hit": 0.0, "how": "timeout", "bots_placed": False}]
+        react = {"start": [-40.0], "saw": [0.9], "turned": [True], "away": [170.0]}   # coach.utilreact
+        for r, n, k in zip(good, (3, 4, 0, 1), (react, react, None, None)):
+            r |= {"run": n, "react": k}
+        bad =[{"nade": "hegrenade", "useful": False, "hit": 0.0, "how": "timeout", "bots_placed": False}]
         self.assertTrue(all(ok for _, ok in U.test_checks(good)))
         self.assertFalse(any(ok for _, ok in U.test_checks(bad)))
         self.assertFalse(any(ok for _, ok in U.test_checks([])))

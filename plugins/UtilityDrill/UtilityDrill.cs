@@ -10,10 +10,11 @@
 // match target and how far off he was (UtilityDrill.Show.cs). F6 (css_util_again) re-places
 // you, F7 (css_util_next) skips, F8 (css_util_show) his match angles. It runs until the clock: laps
 // of the spots not cleared, wasted first throws first; one behind the match twice a lap (Gap.cs).
+// A flash spot thrown useful 3 times in a row gets bots that react (React.cs).
 //
 // The throw is the projectile appearing (OnEntitySpawned). Self-test: the plugin spawns the
 // projectile for the bot (UtilityDrill.Test.cs), the first throw of every other spot 20
-// degrees off.
+// degrees off (not where the bots react).
 //
 // One JSON line per throw in csgo/utilitydrill/results.jsonl; coach.utildrill scores it.
 using CounterStrikeSharp.API;
@@ -134,7 +135,8 @@ public sealed partial class UtilityDrill : BasePlugin
         foreach (var b in bots.Skip(s.Bots.Count).Where(b => b.PawnIsAlive)) b.PlayerPawn.Value?.CommitSuicide(false, true);
         Game.Equip(me, s.Start);
         Game.Place(me, s.Start);
-        for (var i = 0; i < used.Count; i++) PlaceBot(used[i], s.Bots[i], fresh: true);
+        ReactStart(s);
+        for (var i = 0; i < used.Count; i++) PlaceBot(used[i], s.Bots[i], fresh: true, Want(s, i));
         _repStart = Server.CurrentTime;
         _proj = null;
         _goneAt = null;
@@ -149,7 +151,7 @@ public sealed partial class UtilityDrill : BasePlugin
         else if (!_target) DrawTarget(s, null);   // a retry after a hot reload: drawn again
         _d.Started ??= DrillKit.Now();
         _phase = Phase.Ready;
-        _d.Flash((_tally.Counts ? "First throw: this one counts · " : _tally.Try == 0 ? (_tally.Again ? "Behind your match: once more · " : $"Lap {_tally.Lap}, again · ")
+        _d.Flash((_react && _tally.Try == 0 ? "Bots react: they turn from a flash they see · " : "") + (_tally.Counts ? "First throw: this one counts · " : _tally.Try == 0 ? (_tally.Again ? "Behind your match: once more · " : $"Lap {_tally.Lap}, again · ")
                   : "Throw again: green = your match burst · ") + s.Goal, 2.5f);
         AddTimer(0.1f, () => { if (me.IsValid) me.ExecuteClientCommandFromServer($"use {s.Weapon}"); });
         if (_d.Test) TestRep(s);
@@ -231,6 +233,7 @@ public sealed partial class UtilityDrill : BasePlugin
         }
         if (Current is not { } s) return;
         if (_phase is Phase.Ready or Phase.Flying or Phase.Counting) HoldBots(s);
+        if (_phase == Phase.Flying) Watch(s);
         var now = Server.CurrentTime;
         if (_phase == Phase.Counting && now >= _countUntil) EndThrow("burst");
         else if (_phase == Phase.Flying && _goneAt is { } g && now - g >= GoneS) EndThrow("gone");
@@ -254,7 +257,7 @@ public sealed partial class UtilityDrill : BasePlugin
             ["land"] = _land?.Select(c => Math.Round(c, 1)).ToArray(), ["release"] = _release?.Row(), ["secs"] = Math.Round(_thrownAt - _repStart, 2),
             ["lap"] = _tally.Lap, ["streak"] = streak, ["cleared"] = streak >= Tally.ClearRun,
             ["try"] = _tally.Try + 1, ["shown"] = _shown, ["target"] = _target, ["land_off"] = miss?.Row(),
-            ["again"] = _tally.Again, ["behind"] = _tally.BehindAfter(_fx.Hit, _shown),
+            ["again"] = _tally.Again, ["behind"] = _tally.BehindAfter(_fx.Hit, _shown), ["run"] = _tally.Run, ["react"] = ReactRow(),
         });
         _tally.Record(useful, s.Flash ? _fx.Self : 0f, _shown, _fx.Hit);
         _d.Trace($"throw end ({how}): hit {_fx.Hit:0.#}, self {_fx.Self:0.#}, {(useful ? "useful" : "wasted")}");

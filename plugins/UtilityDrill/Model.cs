@@ -25,6 +25,8 @@ public sealed class Spot
     [JsonPropertyName("unit")] public string Unit { get; set; } = "s blind";
     /// <summary>What his last drill throw here did to the bots (coach.utilgap), null: never thrown.</summary>
     [JsonPropertyName("last")] public float? Last { get; set; }
+    /// <summary>His useful throws here in a row up to his last (coach.utilreact): its bots react from Tally.ReactRun.</summary>
+    [JsonPropertyName("run")] public int Run { get; set; }
 
     public bool Flash => Nade == "flashbang";
     public bool Fire => Nade is "molotov" or "incgrenade";
@@ -156,8 +158,10 @@ public sealed partial class Tally
         _streak = new int[_spots];
         (_seen, _wasted, _cleared) = (new bool[_spots], new bool[_spots], new bool[_spots]);
         (_match, _need, _last) = (new float[_spots], new float[_spots], new float[_spots]);
+        (_run, _flash) = (new int[_spots], new bool[_spots]);
         for (var i = 0; i < _spots; i++)
-            (_match[i], _need[i], _last[i]) = of is { } o && i < o.Count ? (o[i].Match, o[i].Need, o[i].Last ?? -1f) : (0f, 1f, -1f);
+            (_match[i], _need[i], _last[i], _run[i], _flash[i]) = of is { } o && i < o.Count
+                ? (o[i].Match, o[i].Need, o[i].Last ?? -1f, Math.Max(0, o[i].Run), o[i].Flash) : (0f, 1f, -1f, 0, false);
         _order = Lap1();
     }
 
@@ -187,7 +191,7 @@ public sealed partial class Tally
             _first++;
             if (useful) _firstUseful++;
         }
-        if (!shown) _streak[i] = useful ? _streak[i] + 1 : 0;
+        if (!shown) (_streak[i], _run[i]) = useful ? (_streak[i] + 1, _run[i] + 1) : (0, 0);
         if (_streak[i] >= ClearRun) _cleared[i] = true;
         if (++Try >= _tries) Skip();
     }
@@ -207,9 +211,9 @@ public sealed partial class Tally
 
     /// <summary>Kept across a hot reload (DrillCore Keep.cs).</summary>
     public sealed record Saved(int First, int FirstUseful, int At, int Try, int Throws, int Visits, int Lap,
-        int[] Order, int[] Streak, bool[] Seen, bool[] Wasted, bool[] Cleared, float SelfFirst = 0f, float[]? Last = null);
+        int[] Order, int[] Streak, bool[] Seen, bool[] Wasted, bool[] Cleared, float SelfFirst = 0f, float[]? Last = null, int[]? Run = null);
     public Saved Save() => new(_first, _firstUseful, _at, Try, Throws, Visits, Lap,
-        _order.ToArray(), _streak.ToArray(), _seen.ToArray(), _wasted.ToArray(), _cleared.ToArray(), _selfFirst, _last.ToArray());
+        _order.ToArray(), _streak.ToArray(), _seen.ToArray(), _wasted.ToArray(), _cleared.ToArray(), _selfFirst, _last.ToArray(), _run.ToArray());
     public void Load(Saved k)
     {
         if (k.Order is not { Length: > 0 } o || o.Any(i => i < 0 || i >= 2 * _spots) || k.Streak?.Length != _spots
@@ -219,10 +223,11 @@ public sealed partial class Tally
         (_streak, _seen, _wasted, _cleared) = (k.Streak.ToArray(), k.Seen.ToArray(), k.Wasted.ToArray(), k.Cleared.ToArray());
         _selfFirst = Math.Max(0f, k.SelfFirst);
         if (k.Last?.Length == _spots) _last = k.Last.ToArray();
+        if (k.Run?.Length == _spots) _run = k.Run.ToArray();
     }
 
     public string Line(Spot s) => $"Spot {Current + 1}/{_spots}: {s.Label}  (throw {Try + 1}/{_tries}{(Counts ? ", counts" : "")})"
-        + (Lap > 1 ? $" · lap {Lap}" : "") + (Again ? " · again" : "") + (Streak > 0 ? $" · useful {Streak} in a row" : "")
+        + (Lap > 1 ? $" · lap {Lap}" : "") + (Again ? " · again" : "") + (Reacts ? " · bots react" : "") + (Streak > 0 ? $" · useful {Streak} in a row" : "")
         + (Behind(Current) ? $"\nbehind your match by {Gap(Current):0.#} {s.Unit}" : "");
 
     public string Footer(double secondsLeft) =>
