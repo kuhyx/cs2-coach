@@ -12,7 +12,7 @@
 // so many degrees, no jump). The first throw at a spot counts. Stuck is seen, not asked for:
 // a miss, or no throw in Session.Stuck (45 s from spawn, 30 s on the spot: a "stuck" row, a
 // missed throw), sends the spot to the marks (Tally.Level: blind -> hints -> fade -> test ->
-// passed); stalled with the marks shown, it puts you back on the exact angles.
+// passed; Tally.MissesToSkip misses in a row at one level move it on); stalled with the marks shown, it puts you back on the exact angles.
 // F8 (css_nade_show) shows the angles at once (that throw does not count). F6
 // (css_nade_again) re-places you, F7 (css_nade_next) skips.
 //
@@ -218,15 +218,16 @@ public sealed partial class NadeDrill : BasePlugin
         float? dist = land != null ? Throw.Dist(land, s.Land) : null;
         var landed = dist is { } d && d <= s.Radius;
         var first = _tally.Try == 0;
+        var (spot, level) = (_tally.Current + 1, _tally.Level);   // before Record moves on: this throw's spot and rung
+        var passed = _tally.Record(first && !_shown, landed, _shown);
         _d.Row(new Dictionary<string, object?>
         {
-            ["spot"] = _tally.Current + 1, ["label"] = s.Label, ["nade"] = s.Nade, ["first"] = first, ["shown"] = _shown,
+            ["spot"] = spot, ["label"] = s.Label, ["nade"] = s.Nade, ["first"] = first, ["shown"] = _shown,
             ["land"] = land?.Select(c => Math.Round(c, 1)).ToArray(), ["dist"] = dist is { } x ? Math.Round(x, 1) : null,
             ["landed"] = landed, ["result"] = landed ? "landed" : "missed", ["how"] = how,
             ["secs"] = Math.Round(_thrownAt - _repStart, 2), ["stage"] = s.Stage, ["view"] = _view,
-            ["why"] = landed ? null : _why,
+            ["why"] = landed ? null : _why, ["level"] = level, ["passed"] = passed,
         });
-        var passed = _tally.Record(first && !_shown, landed, _shown);
         _d.Trace($"throw end ({how}): {(landed ? "landed" : "missed")}, {dist:0} units off");
         if (land != null)
         {

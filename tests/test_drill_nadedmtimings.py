@@ -114,9 +114,12 @@ class NadeTest(unittest.TestCase):
             nd.write([{"map": "de_dust2", "throws": THROWS}], out, BOOK, {"de_dust2": [lineup(), lineup(name="B")]})
             with mock.patch.object(nadeplan, "past_rows", return_value=[]):
                 s = nd.session("de_dust2", out)
+                # review 1797593309: tries 3 let no spot that missed its blind throw pass
+                self.assertEqual(nd.session("de_dust2", out, tries=3)["tries"], nd.LADDER)
             self.assertEqual([(x["side"], x["source"], x["stage"]) for x in s["spots"]], [("T", "book", "learn")] * 2)
             self.assertEqual(s["plan"], {"spots": 2, "going": 0, "new": 2, "review": 0, "every": False})
             every = nd.session("de_dust2", out, every=True)   # the self-test's: all, on the spot
+            self.assertEqual(nd.session("de_dust2", out, tries=2, every=True)["tries"], 2)   # staged: as asked
             self.assertEqual([x["stage"] for x in every["spots"]], ["aim"] * len(every["spots"]))
             self.assertGreater(len(every["spots"]), 2)
             self.assertEqual(every["plan"], {"spots": len(every["spots"]), "going": 0, "new": 0, "review": 0, "every": True})
@@ -133,6 +136,10 @@ class NadeTest(unittest.TestCase):
         self.assertEqual((g["throws"], g["tried"], g["landed_of_5"], g["landed_pct"], g["dist"], g["complete"]),
                          (4, 2, 1, 50.0, 155.0, True))
         self.assertIsNone(nd.score([], wins=[(0, 1)])["landed_of_5"])
+        self.assertEqual(g["passed_spots"], 0)
+        passed = [{"session": "a", "spot": 1, "landed": True, "passed": True}, {"session": "a", "spot": 2, "landed": False},
+                  {"session": "a", "spot": 1, "landed": True, "passed": True}]   # the same spot twice: one
+        self.assertEqual(nd.score(passed)["passed_spots"], 1)
 
 
 class MainTest(unittest.TestCase):

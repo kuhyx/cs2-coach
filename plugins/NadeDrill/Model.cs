@@ -100,8 +100,10 @@ public sealed class Session : DrillSession
 {
     [JsonPropertyName("spots")] public List<Spot> Spots { get; set; } = new();
     [JsonPropertyName("laps")] public int Laps { get; set; } = 1;
-    /// <summary>Most throws at a spot before it moves on unpassed (Tally.Level); the first counts.</summary>
-    [JsonPropertyName("tries")] public int Tries { get; set; } = 3;
+    /// <summary>Most throws at a spot, a ceiling only: a spot moves on once passed or after
+    /// Tally.MissesToSkip misses in a row at one level (review 1797593309: with 3 no spot that
+    /// missed its blind throw could pass, that takes 1 + 3 x Tally.InARow); the first counts.</summary>
+    [JsonPropertyName("tries")] public int Tries { get; set; } = 20;
     /// <summary>A walkthrough: every throw starts on the exact angles (nothing counts).</summary>
     [JsonPropertyName("show_angles")] public bool ShowAngles { get; set; }
     /// <summary>No throw this long is stuck (a miss: the next try gets more help); null: StuckS
@@ -171,6 +173,8 @@ public sealed class Tally
     /// <summary>Misses at this spot on this visit.</summary>
     public int Misses { get; private set; }
     public int Throws { get; private set; }
+    /// <summary>Misses in a row at this level (a miss moving the level starts it again).</summary>
+    public int MissRun { get; private set; }
     /// <summary>Spots finished (all tries thrown or skipped), over all laps.</summary>
     public int Visits { get; private set; }
 
@@ -181,8 +185,12 @@ public sealed class Tally
     }
 
     public const int InARow = 2;
+    /// <summary>Misses in a row at one level that move the spot on, unpassed.</summary>
+    public const int MissesToSkip = 3;
 
-    /// <summary>A throw: `shown` (on the exact angles) moves no level. True when the spot is passed.</summary>
+    /// <summary>A throw: `shown` (on the exact angles) moves no level. True when the spot is passed.
+    /// The spot moves on once passed, after MissesToSkip misses in a row at one level, or at the
+    /// session's tries (a ceiling).</summary>
     public bool Record(bool counts, bool landed, bool shown = false)
     {
         Throws++;
@@ -193,24 +201,29 @@ public sealed class Tally
         }
         if (!landed) Misses++;
         var passed = false;
+        var stuck = false;
         if (!shown)
         {
+            var was = Level;
             Streak = landed ? Streak + 1 : 0;
+            MissRun = landed ? 0 : MissRun + 1;
+            stuck = MissRun >= MissesToSkip;
             if (!landed) Level = "hints";
             else if (Streak >= InARow)
             {
                 passed = Level is "blind" or "test";
                 (Level, Streak) = (Level == "hints" ? "fade" : "test", 0);
             }
+            if (Level != was) MissRun = 0;
         }
-        if (passed || ++Try >= _tries) Skip();
+        if (passed || stuck || ++Try >= _tries) Skip();
         return passed;
     }
 
     public void Skip()
     {
         Try = 0;
-        Misses = 0;
+        Misses = MissRun = 0;
         (Level, Streak) = ("blind", 0);
         Visits++;
         Current = (Current + 1) % _spots;
@@ -220,11 +233,11 @@ public sealed class Tally
 
     /// <summary>Kept across a hot reload (DrillCore Keep.cs).</summary>
     public sealed record Saved(int First, int FirstLanded, int Current, int Try, int Throws, int Visits, int Misses = 0,
-                               string Level = "blind", int Streak = 0);
-    public Saved Save() => new(_first, _firstLanded, Current, Try, Throws, Visits, Misses, Level, Streak);
-    public void Load(Saved k) => (_first, _firstLanded, Current, Try, Throws, Visits, Misses, Level, Streak) =
+                               string Level = "blind", int Streak = 0, int MissRun = 0);
+    public Saved Save() => new(_first, _firstLanded, Current, Try, Throws, Visits, Misses, Level, Streak, MissRun);
+    public void Load(Saved k) => (_first, _firstLanded, Current, Try, Throws, Visits, Misses, Level, Streak, MissRun) =
         (k.First, k.FirstLanded, Math.Clamp(k.Current, 0, _spots - 1), Math.Clamp(k.Try, 0, _tries - 1), k.Throws, k.Visits,
-         Math.Clamp(k.Misses, 0, _tries), k.Level ?? "blind", k.Streak);
+         Math.Clamp(k.Misses, 0, _tries), k.Level ?? "blind", k.Streak, Math.Clamp(k.MissRun, 0, MissesToSkip - 1));
 
     /// <summary>This throw's view: blind and test are blind (a call-stage lineup's blind is the
     /// call, from spawn; a learn-stage one's first try is on the exact angles, not counted),

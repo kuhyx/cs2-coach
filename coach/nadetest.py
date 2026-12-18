@@ -22,19 +22,25 @@ def _replayable(s: dict) -> tuple:
         s["nade"] != "smokegrenade"
 
 
-LEARN, NEVER = " (learn)", " (never landed)"   # the staged copies' labels end so
+TRIES = 20   # nadedrill.session()'s: a ceiling, the ladder moves a spot on
+LEARN, NEVER, CLIMB = " (learn)", " (never landed)", " (climb)"   # the staged copies' labels end so
 
 
 def test_stage(tmp: Path, n: int) -> dict:
-    """`n` demo spots of TEST_MAP (_replayable first) into tmp/nades/; three tries a spot, one
+    """`n` demo spots of TEST_MAP (_replayable first) into tmp/nades/; a real session's tries, one
     lap, stuck after 3 s. The plugin throws for the bot; every other spot it throws nothing first
     (stuck: the next try gets the marks), then 20 degrees off, then exact, so a landed, a missed
-    and a stuck throw show. With `n` even a copy of the first comes next at stage "learn": its first
-    visit on the exact angles, not counted (its stuck clock would only put it back on the spot).
+    and a stuck throw show, and the spot passes up the whole ladder; every fourth always 20
+    degrees off: 3 misses in a row at one level move it on. The second is a copy of the first at
+    "aim", CLIMB: only a habit's exact throw lands (a book lineup's target is cs2util's real burst,
+    94 units from the formula's on Dust2, e2e 2026-12-18), and the ladder needs 6 landed in a row.
+    With `n` even a copy of the first comes next at stage "learn": its first visit on the exact
+    angles, not counted (its stuck clock would only put it back on the spot).
     Last another copy at "aim" that taught.jsonl (staged rows from an earlier session: each other
     spot landed, it only missed or landed on another map) has never landed: the plugin's
     Taught.Check must put it back to "learn" when the session loads."""
     ss = sorted((s for s in test_spots(nadedrill.spot_file(TEST_MAP), nadedrill.spots) if s.get("pos")), key=_replayable)[:n]
+    ss = ss[:1] + [{**ss[0], "label": ss[0]["label"] + CLIMB, "stage": "aim"}] + ss[1:] if ss else []
     learn = [{**ss[0], "label": ss[0]["label"] + LEARN, "stage": "learn"}] if ss and n % 2 == 0 else []
     never = [{**ss[0], "label": ss[0]["label"] + NEVER, "stage": "aim"}] if ss else []
     (tmp / "nades").mkdir(exist_ok=True)
@@ -45,12 +51,19 @@ def test_stage(tmp: Path, n: int) -> dict:
         + [old | {"map": "de_other", "label": s["label"], "landed": True} for s in never]
     taught = tmp / "nades" / "taught.jsonl"
     taught.write_text("".join(json.dumps(r) + "\n" for r in rows) + "{\n[1]\n")
-    return {"folder": tmp / "nades", "laps": 1, "tries": 3, "every": True, "stuck": 3.0, "taught": str(taught)}
+    return {"folder": tmp / "nades", "laps": 1, "tries": TRIES, "every": True, "stuck": 3.0, "taught": str(taught)}
 
 
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
     rows = [r for r in reps if "landed" in r]
     throws = [r for r in rows if r.get("how") != "stuck"]
+    by: dict[str, list[dict]] = {}
+    for r in rows:
+        by.setdefault(str(r.get("label")), []).append(r)
+    climbed = [rs for rs in by.values() if not rs[0]["landed"] and rs[0].get("level") == "blind"
+               and rs[-1].get("passed") and rs[-1].get("level") == "test" and {"hints", "fade"} <= {r.get("level") for r in rs}]
+    skipped = [rs for rs in by.values() if 3 <= len(rs) < TRIES and not any(r.get("passed") or r["landed"] for r in rs[-3:])
+               and len({r.get("level") for r in rs[-3:]}) == 1 and not any(r.get("passed") for r in rs)]
     helped = [b for a, b in zip(rows, rows[1:]) if a.get("how") == "stuck" and b.get("spot") == a.get("spot")]
     return [("a first throw landed on the target", any(r.get("first") and r["landed"] for r in throws)),
             ("a throw missed", any(not r["landed"] for r in throws)),
@@ -63,4 +76,8 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
                  for r in rows if r.get("stage") == "learn" and r.get("first"))),
             ("a lineup staged at aim he never landed was at learn on load (Taught.Check), the ones he landed stayed",
              any(str(r.get("label")).endswith(NEVER) for r in rows)
-             and all((r.get("stage") == "learn") == str(r.get("label")).endswith((NEVER, LEARN)) for r in rows))]
+             and all((r.get("stage") == "learn") == str(r.get("label")).endswith((NEVER, LEARN)) for r in rows)),
+            ("every throw says its level and whether the spot passed",
+             bool(rows) and all(r.get("level") in ("blind", "hints", "fade", "test") and "passed" in r for r in rows)),
+            ("a spot that missed its blind throw passed after the marks, the marks for 3 s and a blind test", bool(climbed)),
+            ("a spot with 3 misses in a row at one level moved on, unpassed", bool(skipped))]

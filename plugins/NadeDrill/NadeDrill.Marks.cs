@@ -126,20 +126,23 @@ public sealed partial class NadeDrill
 
     /// <summary>Self-test: the CS:GO throw from the spot with his recorded velocity. Every other
     /// spot: with a stuck_s set, no first throw (stuck: the next try gets the marks), then a throw
-    /// TestOffDeg off in yaw, then exact.</summary>
+    /// TestOffDeg off in yaw, then exact (up the whole ladder to passed); with a stuck_s set every
+    /// fourth spot always goes off (MissesToSkip misses in a row move it on).</summary>
     void TestThrow(Spot s)
     {
         if (_phase != Phase.Ready || _d.Me() is not { } me || me.PlayerPawn.Value is not { } pawn
             || s.Pos is not { Length: 3 } pos || s.Ang is not { Length: 2 } ang) return;
-        var odd = _tally!.Visits % 2 == 1;
+        var k = _tally!.Visits % 4;
+        var odd = k % 2 == 1;
+        var test = _d.Session?.StuckS != null;
         // a learn-stage spot's first try is on the exact angles: stuck there only puts it back
-        var wait = odd && _d.Session?.StuckS != null && s.Stage != "learn" ? 1 : 0;
+        var wait = odd && test && s.Stage != "learn" ? 1 : 0;
         if (odd && _tally.Try < wait)
         {
             _d.Trace("test: no throw, stuck");
             return;
         }
-        var off = odd && _tally.Try == wait ? TestOffDeg : 0f;
+        var off = odd && (_tally.Try == wait || test && k == 3) ? TestOffDeg : 0f;
         var (src, vel) = Throw.From(pos, ang[0], ang[1] + off, s.Vel);
         var proj = Utilities.CreateEntityByName<CBaseCSGrenadeProjectile>(Throw.Projectile(s.Nade));
         if (proj == null)

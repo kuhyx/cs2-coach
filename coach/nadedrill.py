@@ -23,11 +23,12 @@ csgo/nadedrill/results.jsonl:
 
     {"t", "session", "map", "spot", "label", "nade", "first", "shown",
      "land": [x, y, z] | null, "dist", "landed", "result": "landed|missed", "secs", "how": "stuck"|...,
-     "stage": "learn|aim|call", "view": the marks shown on this throw, "why": a miss's reason}
+     "stage": "learn|aim|call", "view": the marks shown on this throw, "why": a miss's reason,
+     "level": blind|hints|fade|test (the plugin's Tally.Level at the throw), "passed": the spot passed}
     {"t", "session", "map", "event": "complete|timeup", "throws", "spots"}
 
 score() gives landed_of_5 like coach.gamelog.landed: of the first throws (not shown),
-how many burst within the spot's radius, at most 5.
+how many burst within the spot's radius, at most 5; and passed_spots, the spots passed.
 
     python -m coach.nadedrill          # write data/nades/nades_<map>.json
 """
@@ -58,6 +59,8 @@ MOVES = {"W": "hold W", "running_one_step": "run one step", "running_two_steps":
 CLICKS = {"right": "right click", "both": "left+right click"}
 
 
+LADDER = 1 + 3 * 2  # tries a spot needs to pass after a missed blind throw: 2 in a row with the marks,
+#                     the marks for 3 s, a blind test (plugin Tally.InARow); a real session never has fewer
 BASIC = ("standing", "crouching")  # taught for now: standing or crouched, thrown or jumpthrown
 
 
@@ -208,7 +211,8 @@ def session(mp: str, folder: Path = OUT, laps: int = 1, tries: int = 20, show: b
             every: bool = False, stuck: float | None = None, taught: str | None = None) -> dict:
     """The drill part of the plugin's session.json: coach.nadeplan.plan()'s book lineups only
     (kuhy 2026-12-18: "my own throws are silly ... I want to learn good ones, pre prepared");
-    `tries`: most throws a spot (passed: 2 blind in a row, plugin Tally.Level); `show`: start each spot on the exact angles
+    `tries`: most throws a spot, a ceiling (at least LADDER on a real session; the plugin moves a
+    spot on once passed or after 3 misses in a row at one level, review 1797593309); `show`: start each spot on the exact angles
     (nothing counts); `every`: a staged spot file as it is, each on its spot ("aim" unless staged
     otherwise; the self-test and tools/peekserver/nadecal.py), never his real one (review
     1797593309: a session served all 94, each at "aim", 0/41); `stuck`: seconds with no throw that
@@ -219,12 +223,12 @@ def session(mp: str, folder: Path = OUT, laps: int = 1, tries: int = 20, show: b
         raise ValueError("every: a staged spot file only, a real session takes nadeplan.plan()'s")
     ss = json.loads(spot_file(mp, folder).read_text())
     pick = [{**s, "stage": s.get("stage") or "aim"} for s in ss] if every else nadeplan.plan(ss, nadeplan.past_rows(mp))
-    return {"laps": laps, "tries": tries, "show_angles": show, "stuck_s": stuck, "spots": pick,
+    return {"laps": laps, "tries": tries if every else max(tries, LADDER), "show_angles": show, "stuck_s": stuck, "spots": pick,
             "plan": nadeplan.counts(pick) | {"every": every}} | ({"taught_from": taught} if taught else {})
 
 
 def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0) -> dict:
-    """landed_of_5 of the first throws, and how far they burst from the target."""
+    """landed_of_5 of the first throws, how far they burst from the target, passed_spots."""
     def inside(r: dict) -> bool:
         return wins is None or any(a - slack <= r.get("t", 0) <= b + slack for a, b in wins)
     reps = [r for r in rs if "landed" in r and inside(r)]
@@ -236,6 +240,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "throws": len(reps), "tried": len(first), "landed": hit,
         "landed_of_5": min(5, hit) if first else None,
         "landed_pct": round(100 * hit / len(first), 1) if first else None,
+        "passed_spots": len({(r.get("session"), r.get("spot")) for r in reps if r.get("passed")}),
         "dist": median([r["dist"] for r in first if isinstance(r.get("dist"), (int, float))]),
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
     }

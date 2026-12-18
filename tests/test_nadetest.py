@@ -34,14 +34,16 @@ class SelfTest(unittest.TestCase):
         # standing throws first (a jumpthrow, a weaker or a running one after), his habits (a
         # target near the formula's throw) before the book's (cs2util's real burst), smokes first
         self.assertEqual([(s["source"], s["nade"], s["count"], s.get("how")) for s in ss],
-                         [("demo", "smokegrenade", 3, None), ("demo", "molotov", 3, None),
+                         [("demo", "smokegrenade", 3, None), ("demo", "smokegrenade", 3, None), ("demo", "molotov", 3, None),
                           ("demo", "molotov", 3, None), ("book", "smokegrenade", 0, "throw"),
                           ("demo", "smokegrenade", 3, None), ("demo", "smokegrenade", 3, None)])
         # the first again to learn (n even), and again at "aim" with no landed row: Taught.Check's
-        self.assertEqual([s.get("stage") for s in ss], [None] * 4 + ["learn", "aim"])
+        # the second the first again at "aim" to climb the ladder (only a habit's exact throw lands)
+        self.assertEqual([s.get("stage") for s in ss], [None, "aim", None, None, None, "learn", "aim"])
+        self.assertEqual(ss[1]["label"], ss[0]["label"] + nadetest.CLIMB)
         self.assertTrue(ss[-2]["label"].endswith(nadetest.LEARN) and ss[-1]["label"].endswith(nadetest.NEVER))
-        self.assertEqual([s.get("stage") for s in odd_ss], [None] * 3 + ["aim"])   # n odd: no learn spot
-        self.assertEqual((opts["tries"], opts["every"], opts["stuck"]), (3, True, 3.0))
+        self.assertEqual([s.get("stage") for s in odd_ss], [None, "aim", None, None, "aim"])   # n odd: no learn spot
+        self.assertEqual((opts["tries"], opts["every"], opts["stuck"]), (nadetest.TRIES, True, 3.0))
         self.assertEqual(session["taught_from"], opts["taught"])
         rows = [json.loads(x) for x in taught[:-2]]
         self.assertEqual(taught[-2:], ["{", "[1]"])   # lines Taught.Landed must skip
@@ -50,23 +52,41 @@ class SelfTest(unittest.TestCase):
         self.assertEqual({r["map"] for r in rows if r["label"] == ss[-1]["label"]}, {"de_dust2", "de_other"})
 
     def test_checks(self) -> None:
-        good = [{"spot": 1, "label": "A", "stage": "aim", "result": "landed", "landed": True, "first": True, "land": [1, 2, 3]},
+        def row(label: str, level: str, landed: bool, passed: bool = False, **k: object) -> dict:
+            return {"spot": 5, "label": label, "stage": "aim", "landed": landed, "first": level == "blind",
+                    "land": [1, 2, 3], "view": level, "level": level, "passed": passed} | k
+        good = [{"spot": 1, "label": "A", "stage": "aim", "result": "landed", "landed": True, "first": True, "land": [1, 2, 3],
+                 "level": "blind", "passed": False},
                 {"spot": 2, "label": "B", "stage": "aim", "result": "missed", "landed": False, "first": True, "how": "stuck",
-                 "land": None, "view": "blind"},
+                 "land": None, "view": "blind", "level": "blind", "passed": False},
                 {"spot": 2, "label": "B", "stage": "aim", "result": "missed", "landed": False, "first": False, "land": [1, 2, 3],
-                 "view": "hints"},
+                 "view": "hints", "level": "hints", "passed": False},
                 {"spot": 3, "label": "A" + nadetest.NEVER, "landed": True, "first": True, "shown": True, "view": "learn",
-                 "stage": "learn", "land": [1, 2, 3]}]
+                 "stage": "learn", "land": [1, 2, 3], "level": "blind", "passed": False}]
+        # up the ladder: a missed blind throw, 2 with the marks, 2 with them for 3 s, a blind test of 2
+        climb = [row("C", "blind", False), *[row("C", lv, True) for lv in ("hints", "hints", "fade", "fade", "test")],
+                 row("C", "test", True, True)]
+        skip = [row("D", "blind", False), *[row("D", "hints", False)] * 3]   # 3 misses in a row at hints
+        good += climb + skip
         self.assertTrue(all(ok for _, ok in nadetest.test_checks(good)))
         self.assertFalse(any(ok for _, ok in nadetest.test_checks([])))
-        unhelped = [*good[:2], {**good[2], "view": "blind"}, good[3]]   # stuck, yet the next try no more help
-        self.assertEqual([ok for _, ok in nadetest.test_checks(unhelped)], [True, True, True, False, True, True])
+        unhelped = [*good[:2], {**good[2], "view": "blind"}, *good[3:]]   # stuck, yet the next try no more help
+        self.assertEqual([ok for _, ok in nadetest.test_checks(unhelped)], [True] * 3 + [False] + [True] * 5)
         learn = {**good[3], "spot": 4, "label": "A" + nadetest.LEARN}
         self.assertTrue(all(ok for _, ok in nadetest.test_checks([*good, learn])))
         counted = {**learn, "shown": False, "view": "blind"}   # a learn spot's first throw counted
         self.assertFalse(nadetest.test_checks([*good, counted])[4][1])
         kept = {**good[3], "stage": "aim", "shown": False, "view": "blind"}   # Taught.Check left it at aim
-        self.assertFalse(nadetest.test_checks([*good[:3], kept])[-1][1])
+        self.assertFalse(nadetest.test_checks([*good[:3], kept])[5][1])
         demoted = {**good[0], "stage": "learn"}   # a spot he landed before went back too
-        self.assertFalse(nadetest.test_checks([demoted, *good[1:]])[-1][1])
-        self.assertFalse(nadetest.test_checks(good[:3])[-1][1])   # no never-landed spot thrown
+        self.assertFalse(nadetest.test_checks([demoted, *good[1:]])[5][1])
+        self.assertFalse(nadetest.test_checks([*good[:3], *good[4:]])[5][1])   # no never-landed spot thrown
+        self.assertFalse(nadetest.test_checks([*good, {**good[0], "label": "E", "level": None}])[6][1])   # no level
+        self.assertFalse(nadetest.test_checks([{k: v for k, v in r.items() if k != "passed"} for r in good])[6][1])
+        self.assertFalse(nadetest.test_checks([*good[:4], *skip])[7][1])   # no spot climbed
+        self.assertFalse(nadetest.test_checks([*good[:4], *climb[:-1], *skip])[7][1])   # climbed, never passed
+        self.assertFalse(nadetest.test_checks([*good[:4], *climb])[8][1])   # no spot moved on after 3 misses
+        self.assertFalse(nadetest.test_checks([*good[:4], *climb, *skip[:-1], row("D", "hints", True)])[8][1])
+        self.assertFalse(nadetest.test_checks([*good[:4], *climb, *skip[:-1], row("D", "fade", False)])[8][1])
+        ceiling = [row("D", "blind", False), *[row("D", "hints", False)] * (nadetest.TRIES - 1)]   # the ceiling, not the run
+        self.assertFalse(nadetest.test_checks([*good[:4], *climb, *ceiling])[8][1])
