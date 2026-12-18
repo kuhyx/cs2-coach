@@ -37,3 +37,12 @@ def test_no_test_no_score() -> None:
 def test_a_row_before_stages_is_aim() -> None:
     assert nadescore.tested({"stage": None}) and nadescore.tested({}) and nadescore.tested({"stage": "call"})
     assert not nadescore.tested({"stage": "learn"})
+
+
+def test_under_five_tests_the_session_cant_reach_the_gate() -> None:
+    """Review 1797596074: 3 first throws in a 5-minute session; even 3/3 is short of 5/5."""
+    g = nd.score([row(t, True) for t in range(1, 4)] + [row(9, True, "learn", shown=True)])
+    assert (g["landed_of_5"], g["tests"], g["countable"], g["why"]) == (3, 3, False, "under 5 first throws")
+    g = nd.score([row(t, t > 1, "call") for t in range(1, 6)])
+    assert (g["landed_of_5"], g["countable"], "why" in g) == (4, True, False)
+    assert nd.score([])["countable"] is False

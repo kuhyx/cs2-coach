@@ -241,6 +241,7 @@ class Session {
     this.index = -1,
     this.forDay = '',
     this.minutes = 0,
+    this.gated = true,
   });
 
   /// Reads one session.
@@ -256,6 +257,10 @@ class Session {
       final Map<String, dynamic> e => e['active_min'],
       _ => null,
     }),
+    gated: switch (j['evidence']) {
+      {'log': {'countable': false}} => false,
+      _ => true,
+    },
   );
 
   /// The drill's id.
@@ -281,6 +286,12 @@ class Session {
 
   /// Active minutes the game saw, 0 when unknown (older or typed rows).
   final int minutes;
+
+  /// Counts toward its gate: false when its score says it can't reach it
+  /// (evidence log "countable" false: a lineups session under 5 first
+  /// throws, coach.nadescore); then it neither passes nor breaks the streak
+  /// (coach.today.gated).
+  final bool gated;
 
   /// The plan day it counts for: [forDay], else the day played.
   String get planDay => forDay.isEmpty ? date : forDay;

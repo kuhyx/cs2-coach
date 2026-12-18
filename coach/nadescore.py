@@ -13,11 +13,18 @@ another server's. A row from before stages counts as "aim", as in nadeplan.stage
 landed_of_5 (the gate, 5/5) is the lands among the session's last LAST tests; the tests and all
 first throws are told apart, "tests 1/1, all firsts 1/10". A first throw of a lineup still at
 "learn" is a "preview": counted apart, never in the gate.
+
+Under LAST tests the session can't reach the gate (review 1797596074: a 5-minute session served
+3 spots, so even 3/3 was short of 5/5 and "0/3" read like a score on it): "countable" false,
+"why" "under 5 first throws", and its value neither passes the gate nor breaks its streak
+(coach.today.gate_passed, app logic.dart gateStatus). The plugin's HUD says "first throws 3/5
+needed" in place of the score until then (NadeDrill Tally.Score, the same tests).
 """
 from __future__ import annotations
 
 TESTS = ("aim", "call")
 LAST = 5
+SHORT = f"under {LAST} first throws"
 
 
 def tested(r: dict) -> bool:
@@ -33,4 +40,4 @@ def firsts(reps: list[dict], first: list[dict]) -> dict:
         "landed_of_5": sum(bool(r["landed"]) for r in tests[-LAST:]) if tests else None,
         "tests": len(tests), "tests_landed": hit, "preview": len(preview),
         "firsts": f"tests {hit}/{len(tests)}, all firsts {all_hit}/{len(first)}",
-    }
+    } | ({"countable": True} if len(tests) >= LAST else {"countable": False, "why": SHORT})

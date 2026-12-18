@@ -159,7 +159,7 @@ public static class Throw
 public sealed class Tally
 {
     readonly int _spots, _tries;
-    int _first, _firstLanded;
+    int _first, _firstLanded, _tests;
     public int Current { get; private set; }
     public int Try { get; private set; }
     /// <summary>Where he is with this spot (kuhy: "firstly I throw blind, if I hit it blind then
@@ -192,13 +192,14 @@ public sealed class Tally
     /// <summary>A throw: `shown` (on the exact angles) moves no level. True when the spot is passed.
     /// The spot moves on once passed, after MissesToSkip misses in a row at one level, or at the
     /// session's tries (a ceiling).</summary>
-    public bool Record(bool counts, bool landed, bool shown = false)
+    public bool Record(bool counts, bool landed, bool shown = false, bool test = false)
     {
         Throws++;
         if (counts)
         {
             _first++;
             if (landed) _firstLanded++;
+            if (test) _tests++;
         }
         if (!landed) Misses++;
         var passed = false;
@@ -234,11 +235,12 @@ public sealed class Tally
 
     /// <summary>Kept across a hot reload (DrillCore Keep.cs).</summary>
     public sealed record Saved(int First, int FirstLanded, int Current, int Try, int Throws, int Visits, int Misses = 0,
-                               string Level = "blind", int Streak = 0, int MissRun = 0, double IdleS = 0);
-    public Saved Save() => new(_first, _firstLanded, Current, Try, Throws, Visits, Misses, Level, Streak, MissRun, IdleS);
-    public void Load(Saved k) => (_first, _firstLanded, Current, Try, Throws, Visits, Misses, Level, Streak, MissRun, IdleS) =
+                               string Level = "blind", int Streak = 0, int MissRun = 0, double IdleS = 0, int Tests = -1);
+    public Saved Save() => new(_first, _firstLanded, Current, Try, Throws, Visits, Misses, Level, Streak, MissRun, IdleS, _tests);
+    public void Load(Saved k) => (_first, _firstLanded, Current, Try, Throws, Visits, Misses, Level, Streak, MissRun, IdleS, _tests) =
         (k.First, k.FirstLanded, Math.Clamp(k.Current, 0, _spots - 1), Math.Clamp(k.Try, 0, _tries - 1), k.Throws, k.Visits,
-         Math.Clamp(k.Misses, 0, _tries), k.Level ?? "blind", k.Streak, Math.Clamp(k.MissRun, 0, MissesToSkip - 1), k.IdleS);
+         Math.Clamp(k.Misses, 0, _tries), k.Level ?? "blind", k.Streak, Math.Clamp(k.MissRun, 0, MissesToSkip - 1), k.IdleS,
+         k.Tests < 0 ? k.First : k.Tests);   // saved before Tests: its counted first throws
 
     /// <summary>The session's seconds with no input (Idle.cs), kept with the rest.</summary>
     public double IdleS { get; set; }
@@ -262,7 +264,13 @@ public sealed class Tally
 
     public string Line(Spot s) => $"{Current + 1}/{_spots} {s.Label}";
 
-    public string Score => $"{_firstLanded}/{_first}";
+    /// <summary>First throws that test his memory (counted, of a lineup past "learn") the gate needs
+    /// (coach.nadescore LAST; review 1797596074: a 5-minute session served 3, so "0/3" read like a
+    /// score on a 5/5 gate it could not reach).</summary>
+    public const int GateTests = 5;
+
+    /// <summary>The score, "first throws 3/5 needed" until the session has GateTests tests.</summary>
+    public string Score => _tests < GateTests ? $"first throws {_tests}/{GateTests} needed" : $"{_firstLanded}/{_first}";
 
     public string Footer(double secondsLeft) => $"{Score} · {DrillKit.Clock(secondsLeft)}";
 }

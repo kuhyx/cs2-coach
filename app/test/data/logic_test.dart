@@ -67,6 +67,31 @@ void main() {
     expect([none.last, none.best], [null, null]);
   });
 
+  test("a session that can't reach the gate neither passes nor breaks it", () {
+    final p = _plan();
+    Session s(String d, double v, [Object? countable]) => Session.fromJson({
+      'drill': 'dm',
+      'date': d,
+      'value': v,
+      'evidence': {
+        'log': {'countable': countable},
+      },
+    });
+    // a lineups session under 5 first throws (coach.nadescore, coach.today)
+    final g = gateStatus(p.drill('dm')!, [
+      s('2026-12-15', 25),
+      s('2026-12-16', 0, false),
+      s('2026-12-17', 25, true),
+    ], 2);
+    expect([g.streak, g.passed], [2, true]);
+    final short = gateStatus(p.drill('dm')!, [
+      s('2026-12-15', 25),
+      s('2026-12-16', 30, false),
+    ], 2);
+    expect([short.streak, short.passed], [1, false]);
+    expect(Session.fromJson({'evidence': 1}).gated, isTrue);
+  });
+
   test("today's plan: exactly one drill, the open gates take turns", () {
     final p = _plan();
     final s = CoachState.fromJson(stateJson()).sessions;

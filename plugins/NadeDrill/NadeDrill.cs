@@ -220,7 +220,7 @@ public sealed partial class NadeDrill : BasePlugin
         var (spot, level) = (_tally.Current + 1, _tally.Level);   // before Record moves on: this throw's spot and rung
         var wrong = Wrong(s, land, landed, first);   // Sets.cs
         var counts = first && !_shown && !s.TargetSuspect;
-        var passed = _tally.Record(counts, landed, _shown);
+        var passed = _tally.Record(counts, landed, _shown, s.Stage != "learn");   // a test: coach.nadescore.tested
         _d.Row(new Dictionary<string, object?>
         {
             ["spot"] = spot, ["label"] = s.Label, ["nade"] = s.Nade, ["first"] = first, ["shown"] = _shown,

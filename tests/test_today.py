@@ -44,6 +44,14 @@ class TodayTest(unittest.TestCase):
         it = items(PLAN, s, date(2026, 12, 15))[0]
         self.assertEqual((it["focus"], it["maintenance"]), (True, False))
 
+    def test_a_session_that_cant_reach_the_gate_neither_passes_nor_breaks_it(self) -> None:
+        def s(i: int, v: int, **log: object) -> dict:
+            return {"drill": "a", "date": f"2026-12-1{i}", "value": v, "evidence": {"log": log}}
+        short = s(1, 20, countable=False, why="under 5 first throws")
+        self.assertFalse(T.gate_passed(PLAN["drills"][0], [s(0, 20), short, s(2, 20)], 3))
+        self.assertTrue(T.gate_passed(PLAN["drills"][0], [s(0, 20), s(1, 0, countable=False), s(2, 20), s(3, 20)], 3))
+        self.assertTrue(T.gated({"evidence": {"log": None}}) and T.gated({}) and T.gated(s(0, 1, countable=True)))
+
     def test_every_gate_passed_every_drill_takes_turns_as_maintenance(self) -> None:
         s = [{"drill": d, "date": f"2026-12-1{i}", "value": 20, "verified": True}
              for d in ("a", "b", "r1", "r2") for i in range(3)]

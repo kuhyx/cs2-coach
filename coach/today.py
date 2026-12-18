@@ -30,10 +30,18 @@ def passes(d: dict, v: float) -> bool:
     return v >= d["target"] if d.get("higher") else v <= d["target"]
 
 
+def gated(s: dict) -> bool:
+    """Whether a logged session counts toward its gate: not one whose score says it can't reach it
+    (evidence log "countable" false: a lineups session under 5 first throws, coach.nadescore)."""
+    log = (s.get("evidence") or {}).get("log")
+    return not (isinstance(log, dict) and log.get("countable") is False)
+
+
 def gate_passed(d: dict, sessions: list[dict], need: int) -> bool:
-    """`need` passing sessions in a row, at any point in the drill's history."""
+    """`need` passing sessions in a row, at any point in the drill's history; a session that
+    can't reach the gate (gated()) neither passes nor breaks the streak."""
     streak = 0
-    for s in sorted((s for s in sessions if s.get("drill") == d["id"]), key=lambda s: s["date"]):
+    for s in sorted((s for s in sessions if s.get("drill") == d["id"] and gated(s)), key=lambda s: s["date"]):
         streak = streak + 1 if passes(d, s["value"]) else 0
         if streak >= need:
             return True

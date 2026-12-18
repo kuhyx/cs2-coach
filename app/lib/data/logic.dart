@@ -134,7 +134,7 @@ GateStatus gateStatus(Drill drill, List<Session> sessions, int need) {
     ..sort((a, b) => a.date.compareTo(b.date));
   var streak = 0;
   String? passedOn;
-  for (final s in mine) {
+  for (final s in mine.where((s) => s.gated)) {
     streak = drill.passes(s.value) ? streak + 1 : 0;
     if (streak >= need && passedOn == null) passedOn = s.date;
   }
