@@ -113,6 +113,13 @@ class SelfTestTest(unittest.TestCase):
         for i, r in enumerate(x for x in reps if "result" in x):
             r["knifed"] = i == 2
         reps[0]["ready_s"] = 2.0  # the first rep waited for the bot's input (coach.tradeready)
+        for r in reps:
+            r["lap"] = 1
+        # lap 2: spot 2 alone (2 of 4 traded, under 60 %), a miss after a trade; lap 3: every spot (5 of 8)
+        reps += [rep(res) | {"spot": 2, "lap": 2, "run": run, "hint": False, "stage": 1, "band": 1, "open": 1, "knifed": False}
+                 for res, run in (("traded", 1), ("lost", 1), ("traded", 2), ("traded", 1))]
+        reps += [rep("traded") | {"spot": 1, "lap": 3, "run": 1, "hint": False, "stage": 1, "band": 0, "open": 1,
+                                  "knifed": False}, {"event": "timeup", "lap": 3}]
         ok = dict(T.test_checks(reps))
         self.assertTrue(all(ok.values()))
         self.assertFalse(dict(T.test_checks([rep("traded") | {"saw_s": None}]))[

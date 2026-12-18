@@ -24,14 +24,14 @@ csgo/tradedrill/results.jsonl:
      "knifed" (the knife out over 0.3 s in the rep, coach.tradeknife), "speed", "limit", "moving", "stop",
      "stop_ms" (his first shot after the cue, coach.tradestop), "killer_armor", "killer_helmet" (the
      killer's as he fought: a 63 dmg USP hit that left him alive was a head hit his helmet took), "band",
-     "open" (coach.tradeband)}
-    {"t", "session", "map", "event": "late_kill", "spot", "late_s"}  (he killed him within 2 s of a miss)
-    {"t", "session", "map", "event": "complete|timeup", "cleared", "spots"}
+     "open" (coach.tradeband), "lap" (coach.tradelap)}
+    {"t", "session", "map", "event": "late_kill", "lap", "spot", "late_s"}  (he killed him within 2 s of a miss)
+    {"t", "session", "map", "event": "timeup" ("complete" before laps, coach.tradelap), "lap", "cleared", "spots"}
 
 score() gives traded_pct (the drill metric, full-speed reps only; held under the gate while a spot with 4+ of
 them is under 34 %, coach.tradefloor), the median seconds to a full-speed
 trade and to seeing the killer (saw_s), the slow stage's trades apart, the late kills, the knifed reps and
-counter_pct and moving_pct of his first shots (coach.tradestop).
+counter_pct and moving_pct of his first shots (coach.tradestop), traded_pct for each lap (coach.tradelap).
 
     python -m coach.tradedrill          # write data/trades/trades_<map>.json
 """
@@ -42,7 +42,7 @@ import math
 from collections import Counter
 from pathlib import Path
 
-from coach import setups, tradeband, tradefloor, tradehint, tradeknife, tradeready, tradestage, tradestop
+from coach import setups, tradeband, tradefloor, tradehint, tradeknife, tradelap, tradeready, tradestage, tradestop
 from coach.paths import ROOT
 from coach.peekreplay import FALLBACK_GUN, classname, keys_cfg, limit, pretty
 from coach.trades import TRADE_S
@@ -115,7 +115,8 @@ def session(mp: str, wins_needed: int = WINS_NEEDED, folder: Path = OUT, start_s
     limit, near to far in bands (coach.tradeband). `start_spot`: 1-based, a crash resumed (coach.history.resume):
     the plugin starts there with its band open, as peeks do (ae29201); the banded order is the same each time."""
     ss = [s | {"limit": limit(s["me"]["weapon"])} for s in tradeband.banded(json.loads(spot_file(mp, folder).read_text()))]
-    out = {"wins_needed": wins_needed, "trade_s": TRADE_S, "spots": ss, "bands": list(tradeband.LABELS)}
+    out = {"wins_needed": wins_needed, "trade_s": TRADE_S, "spots": ss, "bands": list(tradeband.LABELS),
+           "lap_wins": tradelap.LAP_WINS, "lap_pct": tradelap.WEAK_PCT}
     return out | ({"start_spot": start_spot} if start_spot else {})
 
 
@@ -141,7 +142,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "results": dict(Counter(r["result"] for r in reps)),
         "secs": median([r["secs"] for r in traded if isinstance(r.get("secs"), (int, float))]),
         "saw_s": median([r["saw_s"] for r in reps if isinstance(r.get("saw_s"), (int, float))]),
-        "late_kills": len(late), "knifed": tradeknife.knifed(reps),
+        "late_kills": len(late), "knifed": tradeknife.knifed(reps), "laps": tradelap.score(reps),
         "cleared": end.get("cleared"), "spots": end.get("spots"),
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
     } | tradestop.stop_score(reps) | tradefloor.gate(pct, top)  # the per-spot floor
@@ -168,7 +169,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     return {"folder": tmp / "trades", "wins_needed": 1}
 
 
-TEST_FIELDS = ("spot", "label", "result", "run", "stage", "hint", "saw_s", "secs", "cue_s", "my_hits", "killer_placed", "knifed", "ready_s", "stop", "speed", "killer_armor", "band", "event", "late_s")
+TEST_FIELDS = ("spot", "lap", "label", "result", "run", "stage", "hint", "saw_s", "secs", "cue_s", "my_hits", "killer_placed", "knifed", "ready_s", "stop", "speed", "killer_armor", "band", "event", "late_s")
 BLOCK = 3                      # tries of a spot in a row (Model.cs Progress.Block)
 REPEATED = "a missed spot came again at once, its run one more, up to 3 tries"
 LATE = "a kill just after a miss was logged late_kill, 0 < late_s <= 2"
@@ -207,7 +208,8 @@ def test_checks(rows: list[dict]) -> list[tuple[str, bool]]:
             (tradestage.CHECK, tradestage.ladder_ok(rs)), (tradeknife.CHECK, tradeknife.knife_ok(rs)),
             (ARMOR, bool(rs) and all(r.get("killer_armor") == 0 and r.get("killer_helmet") is False for r in rs)),
             (tradeband.CHECK, tradeband.bands_ok(rs)), (tradeready.CHECK, tradeready.ready_ok(rs)),
-            (LATE, any(r.get("event") == "late_kill" and 0 < r.get("late_s", 0) <= 2 for r in rows)), *tradestop.checks(rs)]
+            (LATE, any(r.get("event") == "late_kill" and 0 < r.get("late_s", 0) <= 2 for r in rows)), *tradestop.checks(rs),
+            *tradelap.checks(rows)]
 
 
 def main() -> None:

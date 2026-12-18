@@ -75,7 +75,7 @@ public sealed partial class TradeDrill
         var late = MathF.Round(Server.CurrentTime - at, 2);
         _missedAt = null;
         if (late > LateS) return false;
-        _d.Row(new Dictionary<string, object?> { ["event"] = "late_kill", ["spot"] = _missedSpot, ["late_s"] = late });
+        _d.Row(new Dictionary<string, object?> { ["event"] = "late_kill", ["lap"] = _progress?.Lap, ["spot"] = _missedSpot, ["late_s"] = late });
         _d.Flash($"LATE by {late:0.0#} s: not a trade", 2f);
         _d.Trace($"late kill: {late} s");
         return true;

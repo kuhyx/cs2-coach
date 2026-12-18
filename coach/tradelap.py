@@ -1,0 +1,73 @@
+"""Trade drill laps: the whole block, a second lap of the weak spots (plugins/TradeDrill/Model.Lap.cs).
+
+Review 1797609176: all 10 spots cleared 5.8 min into a 20 min block (credited 6, open 14); Under A cleared on 2
+trades after 8 losses. The peeks drill's laps (idea 1797519465-4) ported: the session ends only on "timeup", never
+"complete". Once every spot of a lap is cleared, the next lap holds the spots traded under WEAK_PCT % of their
+reps this session (any stage; none: every spot), the nearest first (coach.tradeband's order), and each needs
+LAP_WINS full-speed trades in a row (a non-trade starts its run again). Every row logs its "lap" (a row without
+one: lap 1), and coach.tradedrill.score reports traded_pct for each lap ("laps").
+"""
+from __future__ import annotations
+
+from collections import Counter
+
+from coach import tradestage
+
+LAP_WINS = 2      # full-speed trades in a row a spot needs after lap 1
+WEAK_PCT = 60     # spots traded under this % of their reps go into the next lap (the drill's gate)
+CAME = f"laps 2 and 3 came once every spot was cleared, with the spots traded under {WEAK_PCT} % (none: all), the nearest first"
+ONE = f"in a later lap one trade did not clear a spot ({LAP_WINS} in a row)"
+BROKE = "in a later lap a miss after a trade started the spot's run again"
+RUNS = f"later laps by the rule: no spot played on after {LAP_WINS} trades in a row, a lap over once all were"
+ENDED = "every row logged its lap, and the plugin ended it timeup, never complete"
+
+
+def lap(r: dict) -> int:
+    n = r.get("lap")
+    return n if isinstance(n, int) else 1
+
+
+def weak(reps: list[dict], pct: int = WEAK_PCT) -> set:
+    """The spots traded under `pct` % of their reps."""
+    tries, traded = Counter(r.get("spot") for r in reps), Counter(r.get("spot") for r in reps if r.get("traded"))
+    return {s for s, n in tries.items() if 100 * traded[s] < pct * n}
+
+
+def score(reps: list[dict]) -> list[dict]:
+    """Per lap: its reps, full-speed reps, full-speed trades and traded_pct (the drill metric's rule)."""
+    out = []
+    for n in sorted({lap(r) for r in reps}):
+        top = tradestage.full([r for r in reps if lap(r) == n])
+        t = sum(bool(r.get("traded")) for r in top)
+        out.append({"lap": n, "reps": sum(lap(r) == n for r in reps), "full_reps": len(top), "traded": t,
+                    "traded_pct": round(100 * t / len(top), 1) if top else None})
+    return out
+
+
+def checks(rows: list[dict]) -> list[tuple[str, bool]]:
+    """The self-test's lap checks over every row (Model.Lap.cs's rule replayed)."""
+    reps = [r for r in rows if "result" in r]
+    laps = sorted({lap(r) for r in reps})
+    spots = {r.get("spot") for r in reps}
+    came, one, broke, runs = len(laps) >= 3, False, False, len(laps) > 1
+    for k in laps[1:]:
+        want = weak([r for r in reps if lap(r) < k]) or spots
+        this = [r for r in reps if lap(r) == k]
+        got = {r.get("spot") for r in this}
+        came &= got <= want and this[0].get("spot") == min(want) and (k == laps[-1] or got == want)
+        run: dict = {}
+        for r in this:
+            n = run.get(r.get("spot"), 0)
+            runs &= n < LAP_WINS
+            one |= n == 1
+            if r.get("traded") and tradestage.stage(r) >= tradestage.TOP:
+                run[r.get("spot")] = n + 1
+            elif not r.get("traded"):
+                broke |= n > 0
+                run[r.get("spot")] = 0
+        runs &= k == laps[-1] or all(run.get(s, 0) >= LAP_WINS for s in got)
+    ends = [r for r in rows if r.get("event") in ("complete", "timeup")]
+    logged = [r for r in rows if "result" in r or r.get("event") in ("late_kill", "complete", "timeup")]
+    return [(CAME, came), (ONE, one), (BROKE, broke), (RUNS, runs),
+            (ENDED, bool(ends) and all(isinstance(r.get("lap"), int) for r in logged)
+             and all(r["event"] == "timeup" for r in ends))]

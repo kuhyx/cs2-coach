@@ -11,7 +11,7 @@
 // killer will be (TradeDrill.Hint.cs). Each spot starts slow, the killer holding 1 s after the cue; a trade brings
 // full speed (his react_s), 3 non-trades in a row there slow again; only full-speed trades clear (Model.cs Progress); near to far, Model.Band.cs. A miss serves its spot again at once, up to
 // 3 tries in a row ("again 2/3", Model.cs Progress.Next); a trade or the 3rd try moves on to the next spot. A spot is
-// cleared after N trades; all cleared (or time up) ends the session. The knife out is no trade (TradeDrill.Knife.cs),
+// cleared after N trades; all cleared brings a lap of the weak spots (Model.Lap.cs), only the time up ends it. The knife out is no trade (TradeDrill.Knife.cs),
 // nor a kill opened by a shot on the move (traded_moving, TradeDrill.Stop.cs).
 // The first rep since he joined waits for his input (TradeDrill.Ready.cs).
 //
@@ -60,7 +60,8 @@ public sealed partial class TradeDrill : BasePlugin
             OnSession = _ =>
             {
                 _progress = _d.Session == null ? null : new Progress(_d.Session.Spots.Count, _d.Session.WinsNeeded,
-                    _d.Session.Spots.Select(x => x.Band).ToArray(), _d.Session.Bands.ToArray(), _d.Session.StartSpot - 1);
+                    _d.Session.Spots.Select(x => x.Band).ToArray(), _d.Session.Bands.ToArray(), _d.Session.StartSpot - 1,
+                    _d.Session.LapWins, _d.Session.LapPct);
                 if (_progress != null && _d.Kept<Progress.Saved>() is { } k) _progress.Load(k);
                 _phase = Phase.Idle;
             },
@@ -239,7 +240,7 @@ public sealed partial class TradeDrill : BasePlugin
         _progress.Record(traded, result, _sawS);
         _d.Row(LateFields(result).Concat(new Dictionary<string, object?>
         {
-            ["spot"] = _progress.Current + 1, ["label"] = s.Label, ["result"] = result, ["traded"] = traded, ["run"] = _progress.Run, ["stage"] = stage, ["band"] = s.Band, ["open"] = open, ["knifed"] = _knifed,
+            ["spot"] = _progress.Current + 1, ["lap"] = _progress.Lap, ["label"] = s.Label, ["result"] = result, ["traded"] = traded, ["run"] = _progress.Run, ["stage"] = stage, ["band"] = s.Band, ["open"] = open, ["knifed"] = _knifed,
             ["secs"] = _cueT is { } t ? Math.Round(Server.CurrentTime - t, 2) : null,
             ["cue_s"] = Math.Round(_cueAt - _repStart, 2), ["ready_s"] = _readyS, ["my_hits"] = _myHits, ["killer_placed"] = _placed,
             ["mate_feed"] = _mateFeed, ["hint"] = _hint, ["killer_place"] = _progress.Places[_progress.Current],
@@ -254,12 +255,13 @@ public sealed partial class TradeDrill : BasePlugin
         Server.ExecuteCommand("bot_stop 1");
         TestLate();
         var cleared = _progress.Cleared(_progress.Current);
-        if (_d.TimeUp() || !_progress.Next())
+        if (_d.TimeUp() || TestCovered())
         {
-            Finish(_d.TimeUp() ? "timeup" : "complete");
+            Finish("timeup");
             return;
         }
-        if (cleared) _d.Flash($"Spot cleared: {s.Label}", 2.5f);
+        if (!_progress.Next()) _d.Flash(_progress.NewLap(), 4f);  // never "complete": the block's time is his
+        else if (cleared) _d.Flash($"Spot cleared: {s.Label}", 2.5f);
         _phase = Phase.Pause;
         Later(PauseS);
     }
@@ -286,16 +288,13 @@ public sealed partial class TradeDrill : BasePlugin
     {
         _phase = Phase.Done;
         if (_progress == null) return;
-        _d.Row(new Dictionary<string, object?> { ["event"] = why, ["cleared"] = _progress.ClearedCount, ["spots"] = _progress.Count });
+        _d.Row(new Dictionary<string, object?> { ["event"] = why, ["lap"] = _progress.Lap, ["cleared"] = _progress.ClearedCount, ["spots"] = _progress.Count });
     }
 
     string HudBody()
     {
         if (_progress == null || _progress.Count == 0) return "TradeDrill: no trade chances on this map yet";
-        if (_phase == Phase.Done)
-            return _progress.Done
-                ? $"All {_progress.Count} spots cleared: session complete"
-                : $"Time's up: {_progress.ClearedCount}/{_progress.Count} spots cleared";
+        if (_phase == Phase.Done) return $"Time's up: {_progress.ClearedCount}/{_progress.Count} spots cleared, lap {_progress.Lap}";
         var hint = _phase != Phase.Wait ? "" : _waiting && _inputAt == null ? "\nReady: move to start" : "\nYour mate is about to go down: trade him" + (_hint ? "\n" + Hud(Current!) : "");
         return _progress.Line(Current!.Label) + hint + "\n" + _progress.Footer(_d.SecondsLeft());
     }

@@ -6,7 +6,7 @@ It runs the real coach flow: practice.start(drill) boots the dedicated server
 (coach.peekserver), the drill's plugin loads the session, then plays it with a
 CT bot as me (session.json "test": true). For peeks: the killer's replayed path,
 the real fight, death and headshot events, result lines, spots cleared, and the end
-(SelfTest.end: "complete", peeks "timeup" after its second lap; with --more-maps, "complete" after its
+(SelfTest.end: "complete", peeks and trade "timeup" after their later laps; with --more-maps, "complete" after its
 first: another map is left, coach.refill). The coach scores those lines,
 practice.tick() logs the session and stops the server. The drill's SelfTest (coach.serverdrills) stages its test data
 (--spots of it) and adds its own checks.

@@ -110,7 +110,7 @@ DRILLS: dict[str, ServerDrill] = {
         "trade", "TradeDrill", tradedrill.maps, tradedrill.session, tradedrill.score,
         client_cfg=tradedrill.CLIENT_CFG,
         selftest=SelfTest(tradedrill.TEST_MAP, tradedrill.test_stage, tradedrill.test_checks,
-                          tradedrill.TEST_FIELDS, rows=True)),
+                          tradedrill.TEST_FIELDS, end="timeup", rows=True)),
 }
 
 

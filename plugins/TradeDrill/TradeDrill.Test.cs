@@ -1,12 +1,15 @@
 // The self-test's staged miss and late kill (tools/peekserver/e2e.py, session "test": true). The bot
 // playing him trades 0.4-3.2 s after the killer starts to fight, too spread to land a kill inside the
 // 2 s after a miss, so the e2e never played the late_kill path (TradeDrill.Late.cs). So the test's
-// second rep is a sure miss: the bots stay stopped through its window (no fight); TestLateS after it
+// second and third reps are sure misses: the bots stay stopped through its window (no fight); TestLateS after it
 // the killer drops as his kill, the death event rewritten as the mate's is (TradeDrill.Death.cs), and
 // OnDeath logs it as any late kill. The miss also brings its spot again at once (Progress.Next).
 // The staged miss counts as unseen (Watch skips it, missed_unseen, no saw_s), so it brings the spot's hints
 // (Progress.Record): the self-test's killers stand 150 u in view and the bot spots them in under HintSawS on
 // every rep, so no real rep of the nearest spot, served first since the bands (coach.tradeband), brings one.
+// Laps (Model.Lap.cs, coach.tradelap): the two misses leave the second spot traded 2 of 4, under 60 %, so lap 2
+// holds it alone; there the rep after its first trade is a sure miss too (a run starts again); the session
+// ends "timeup" once a rep of lap 3 (every spot: none under 60 % by then) was played (TestCovered).
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Timers;
 
@@ -16,12 +19,22 @@ public sealed partial class TradeDrill
 {
     const float TestLateS = 0.5f;  // the staged late kill: this long after the miss
 
-    bool _testMiss, _testKill;
+    bool _testMiss, _testKill, _testBroke;
 
     void LoadTest() => RegisterEventHandler<EventPlayerDeath>(OnTestKill, HookMode.Pre);
 
-    /// <summary>At the cue: true for the test's second rep, the staged miss.</summary>
-    bool TestMiss() => _testMiss = _d.Test && _progress is { } p && p.Tries.Sum() == 1;
+    /// <summary>At the cue: true for a staged miss, the test's second and third reps and once in lap 2 the rep after
+    /// a trade there.</summary>
+    bool TestMiss()
+    {
+        if (!_d.Test || _progress is not { } p) return _testMiss = false;
+        var broke = p.Lap == 2 && p.Streak[p.Current] == 1 && !_testBroke;
+        _testBroke |= broke;
+        return _testMiss = p.Lap == 1 ? p.Tries.Sum() is 1 or 2 : broke;
+    }
+
+    /// <summary>A rep ended: in the self-test, a rep of lap 3 ends it (its time is up).</summary>
+    bool TestCovered() => _d.Test && _progress!.Lap >= 3;
 
     /// <summary>A rep ended: after the staged miss, the killer drops as his kill TestLateS later.</summary>
     void TestLate()

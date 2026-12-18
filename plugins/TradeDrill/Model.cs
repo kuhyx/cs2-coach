@@ -42,6 +42,9 @@ public sealed class Spot
 public sealed class Session : DrillSession
 {
     [JsonPropertyName("wins_needed")] public int WinsNeeded { get; set; } = 2;
+    /// <summary>After lap 1: full-speed trades in a row a spot needs; spots traded under lap_pct % go in (Model.Lap.cs).</summary>
+    [JsonPropertyName("lap_wins")] public int LapWins { get; set; } = 2;
+    [JsonPropertyName("lap_pct")] public int LapPct { get; set; } = 60;
     [JsonPropertyName("trade_s")] public float TradeS { get; set; } = 5f;
     [JsonPropertyName("spots")] public List<Spot> Spots { get; set; } = new();
     /// <summary>The bands' names, "< 900 u" (coach.tradeband.LABELS); none: no band on the HUD.</summary>
@@ -57,7 +60,8 @@ public sealed class Session : DrillSession
 /// will be (review 1797606066, TradeDrill.Hint.cs). A ladder per spot (review 1797606066): Stage 0 the killer holds
 /// SlowReactS after the cue, Top his spot's react_s (0.4 s); a trade goes up, Down non-trades in a row at a stage go
 /// down. He stays at 1 HP on both (kuhy, 2026-12-17: "ALWAYS make me have LOWEST POSSIBLE HP"). Only Top trades
-/// count toward clearing a spot. Spots near to far, a band at a time (Model.Band.cs).</summary>
+/// count toward clearing a spot. Spots near to far, a band at a time (Model.Band.cs). Laps of the weak spots until
+/// the time is up (Model.Lap.cs).</summary>
 public sealed partial class Progress
 {
     public const int Block = 3;
@@ -78,10 +82,15 @@ public sealed partial class Progress
     public readonly int[] Stage, Fails;
     public int Moved { get; private set; }
 
-    public Progress(int spots, int winsNeeded, int[]? bands = null, string[]? names = null, int start = 0)
+    public Progress(int spots, int winsNeeded, int[]? bands = null, string[]? names = null, int start = 0, int lapWins = 2,
+        int lapPct = 60)
     {
         Current = Math.Clamp(start, 0, Math.Max(0, spots - 1));
         _need = Math.Max(1, winsNeeded);
+        (_lapNeed, _lapPct) = (Math.Max(1, lapWins), lapPct);
+        Traded = new int[spots];
+        Streak = new int[spots];
+        In = Enumerable.Repeat(true, spots).ToArray();
         Wins = new int[spots];
         Tries = new int[spots];
         Hints = new int[spots];
@@ -101,9 +110,10 @@ public sealed partial class Progress
 
     /// <summary>Kept across a hot reload (DrillCore Keep.cs); a build before blocks keeps none: run 1.</summary>
     public sealed record Saved(int[] Wins, int[] Tries, int Current, int Run = 1, int[]? Hints = null, int[]? Row = null,
-        string[]? Places = null, int[]? Stage = null, int[]? Fails = null, int Open = 0);
+        string[]? Places = null, int[]? Stage = null, int[]? Fails = null, int Open = 0, int Lap = 1, int[]? Traded = null,
+        int[]? Streak = null, bool[]? In = null);
     public Saved Save() => new(Wins.ToArray(), Tries.ToArray(), Current, Run, Hints.ToArray(), Row.ToArray(), Places.ToArray(),
-        Stage.ToArray(), Fails.ToArray(), Open);
+        Stage.ToArray(), Fails.ToArray(), Open, Lap, Traded.ToArray(), Streak.ToArray(), In.ToArray());
     public void Load(Saved k)
     {
         if (k.Wins.Length != Count || k.Tries.Length != Count) return;
@@ -117,11 +127,9 @@ public sealed partial class Progress
         if (k.Stage?.Length == Count) k.Stage.CopyTo(Stage, 0);
         if (k.Fails?.Length == Count) k.Fails.CopyTo(Fails, 0);
         Open = Math.Max(Open, k.Open);
+        LoadLap(k);
         Widen();
     }
-    public bool Cleared(int i) => Wins[i] >= _need;
-    public int ClearedCount => Enumerable.Range(0, Count).Count(Cleared);
-    public bool Done => Count > 0 && ClearedCount == Count;
 
     /// <summary>The current spot's rep is hinted: the killer's mark through its Wait.</summary>
     public bool Hinted => Count > 0 && Hints[Current] > 0;
@@ -138,6 +146,7 @@ public sealed partial class Progress
         var i = Current;
         Tries[i]++;
         if (won && Stage[i] == Top) Wins[i]++;
+        Tally(i, won);
         Moved = won ? (Stage[i] < Top ? 1 : 0) : ++Fails[i] >= Down && Stage[i] > 0 ? -1 : 0;
         if (won || Moved != 0) (Stage[i], Fails[i]) = (Stage[i] + Moved, 0);
         _again = !won;
@@ -149,7 +158,7 @@ public sealed partial class Progress
     }
 
     /// <summary>After a miss, the same spot again until its Block-th try in a row (not on a skip, F7). Else round
-    /// robin over the spots not cleared yet in the open bands, after the current one. False when all are cleared.</summary>
+    /// robin over the spots not cleared yet (in this lap) in the open bands, after the current one. False when all are cleared.</summary>
     public bool Next(bool skip = false)
     {
         var again = _again && !skip && Run < Block && !Cleared(Current);
@@ -173,9 +182,10 @@ public sealed partial class Progress
     }
 
     public string Line(string label) =>
-        $"Spot {Current + 1}/{Count}: {label}  traded {Wins[Current]}/{_need}" + (StageNow < Top ? $"  slow killer: {SlowReactS:0.#} s" : "")
+        (Lap > 1 ? LapLine(label) : $"Spot {Current + 1}/{Count}: {label}  traded {Wins[Current]}/{_need}") + (StageNow < Top ? $"  slow killer: {SlowReactS:0.#} s" : "")
         + (Run > 1 ? $"  again {Run}/{Block}" : "");
 
     public string Footer(double secondsLeft) =>
-        $"need {_need} full-speed trades a spot · cleared {ClearedCount}/{Count} · {DrillKit.Clock(secondsLeft)} left" + BandText();
+        (Lap > 1 ? LapFooter : $"need {_need} full-speed trades a spot · cleared {ClearedCount}/{Count}") + $" · {DrillKit.Clock(secondsLeft)} left"
+        + BandText();
 }
