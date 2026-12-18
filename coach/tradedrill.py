@@ -14,7 +14,8 @@ csgo/tradedrill/results.jsonl:
      "secs" (cue to the end), "cue_s", "my_hits", "killer_placed", "dmg_dealt", "killer_hp_end",
      "saw_s" (cue to the killer first spotted by him), "first_shot_s" (cue to his first shot),
      "mate_feed" (the mate's death in the killfeed: the killer's gun, "ak47", or "suicide"), "match",
-     "weapon", "killer_weapon"}
+     "weapon", "killer_weapon", "run" (its spot's try in a row: a miss brings the spot again at once, up to
+     3, plugins/TradeDrill/Model.cs Progress.Next)}
     {"t", "session", "map", "event": "late_kill", "spot", "late_s"}  (he killed him within 2 s of a miss)
     {"t", "session", "map", "event": "complete|timeup", "cleared", "spots"}
 
@@ -144,8 +145,29 @@ def test_stage(tmp: Path, n: int) -> dict:
     return {"folder": tmp / "trades", "wins_needed": 1}
 
 
-def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
-    rs = [r for r in reps if "result" in r]
+TEST_FIELDS = ("spot", "label", "result", "run", "secs", "cue_s", "my_hits", "killer_placed", "event", "late_s")
+BLOCK = 3                      # tries of a spot in a row (Model.cs Progress.Block)
+REPEATED = "a missed spot came again at once, its run one more, up to 3 tries"
+LATE = "a kill just after a miss was logged late_kill, 0 < late_s <= 2"
+
+
+def blocks(rs: list[dict]) -> bool:
+    """Progress.Next's rule replayed on the reps: after a miss short of BLOCK tries in a row the next rep is the
+    same spot, its run one more; else its run is 1. One repeat must be seen (TradeDrill.Test.cs stages a miss)."""
+    prev: dict | None = None
+    run, ok, seen = 0, True, False
+    for r in rs:
+        again = prev is not None and not prev.get("traded") and run < BLOCK
+        run = run + 1 if again else 1
+        ok &= (not again or r.get("spot") == prev["spot"]) and r.get("run") == run  # type: ignore[index]
+        seen |= again
+        prev = r
+    return seen and ok
+
+
+def test_checks(rows: list[dict]) -> list[tuple[str, bool]]:
+    """Every row of the self-test (serverdrills SelfTest rows=True): its reps and its late_kill rows."""
+    rs = [r for r in rows if "result" in r]
     judged = ("traded", "lost", "missed_unseen", "missed_noshot", "missed_late")
     return [("every rep was judged", bool(rs) and all(r["result"] in judged for r in rs)),
             ("a rep was traded (the killer died to me)", any(r["result"] == "traded" for r in rs)),
@@ -156,7 +178,9 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             ("the killer stood where he was on the cue", bool(rs) and all(r.get("killer_placed") for r in rs)),
             ("the mate died to the killer's gun, no suicide in the killfeed",
              bool(rs) and all(r.get("mate_feed") == str(r.get("killer_weapon")).removeprefix("weapon_") for r in rs)),
-            ("the cue came 1-2.5 s into the rep", bool(rs) and all(0.9 <= r.get("cue_s", 0) <= 2.6 for r in rs))]
+            ("the cue came 1-2.5 s into the rep", bool(rs) and all(0.9 <= r.get("cue_s", 0) <= 2.6 for r in rs)),
+            (REPEATED, blocks(rs)),
+            (LATE, any(r.get("event") == "late_kill" and 0 < r.get("late_s", 0) <= 2 for r in rows))]
 
 
 def main() -> None:

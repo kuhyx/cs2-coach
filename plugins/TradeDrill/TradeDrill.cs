@@ -7,7 +7,9 @@
 // random 1-2.5 s the killer stands where he stood when he shot him, looking where he looked, the
 // mate drops as his kill ("TRADE!", the killfeed shows the killer's gun), and after his reaction
 // time the killer fights for real. The rep ends when you kill him (traded), he kills you (lost) or
-// TradeS pass (missed_unseen|missed_noshot|missed_late, TradeDrill.Late.cs); the next spot comes up on its own. A spot is cleared after N trades; all cleared (or time up) ends the session.
+// TradeS pass (missed_unseen|missed_noshot|missed_late, TradeDrill.Late.cs). A miss serves its spot again at once, up to
+// 3 tries in a row ("again 2/3", Model.cs Progress.Next); a trade or the 3rd try moves on to the next spot. A spot is
+// cleared after N trades; all cleared (or time up) ends the session.
 //
 // Every rep is one JSON line in csgo/tradedrill/results.jsonl; coach.tradedrill scores it.
 // F6 (css_trade_again) restarts the current rep, F7 (css_trade_next) skips the spot.
@@ -66,6 +68,7 @@ public sealed partial class TradeDrill : BasePlugin
         RegisterEventHandler<EventPlayerDeath>(OnDeath);
         LoadDeath();
         LoadLate();
+        LoadTest();
         AddCommand("css_trade_again", "TradeDrill: this rep again", (p, _) => Restart(skip: false));
         AddCommand("css_trade_next", "TradeDrill: next spot", (p, _) => Restart(skip: true));
         _d.Load(hotReload);
@@ -182,7 +185,8 @@ public sealed partial class TradeDrill : BasePlugin
         _phase = Phase.Live;
         _d.Flash("TRADE!", 1.5f);
         _d.Trace($"cue: killer placed {_placed}");
-        AddTimer(s.ReactS, () => { if (_phase == Phase.Live) Server.ExecuteCommand("bot_stop 0"); }, TimerFlags.STOP_ON_MAPCHANGE);
+        var staged = TestMiss();  // TradeDrill.Test.cs: the bots stay stopped, a sure miss
+        AddTimer(s.ReactS, () => { if (_phase == Phase.Live && !staged) Server.ExecuteCommand("bot_stop 0"); }, TimerFlags.STOP_ON_MAPCHANGE);
     }
 
     HookResult OnHurt(EventPlayerHurt e, GameEventInfo info)
@@ -214,7 +218,7 @@ public sealed partial class TradeDrill : BasePlugin
         _progress.Record(traded);
         _d.Row(LateFields(result).Concat(new Dictionary<string, object?>
         {
-            ["spot"] = _progress.Current + 1, ["label"] = s.Label, ["result"] = result, ["traded"] = traded,
+            ["spot"] = _progress.Current + 1, ["label"] = s.Label, ["result"] = result, ["traded"] = traded, ["run"] = _progress.Run,
             ["secs"] = _cueT is { } t ? Math.Round(Server.CurrentTime - t, 2) : null,
             ["cue_s"] = Math.Round(_cueAt - _repStart, 2), ["my_hits"] = _myHits, ["killer_placed"] = _placed,
             ["mate_feed"] = _mateFeed,
@@ -226,6 +230,7 @@ public sealed partial class TradeDrill : BasePlugin
             "missed_noshot" => "Too slow: saw him, no shot", _ => "Too slow: no trade",
         }, 2.5f);
         Server.ExecuteCommand("bot_stop 1");
+        TestLate();
         var cleared = _progress.Cleared(_progress.Current);
         if (_d.TimeUp() || !_progress.Next())
         {
@@ -241,7 +246,7 @@ public sealed partial class TradeDrill : BasePlugin
     {
         if (_phase is Phase.Done or Phase.Idle || _progress == null) return;
         Server.ExecuteCommand("bot_stop 1");
-        if (skip && !_progress.Next()) return;
+        if (skip && !_progress.Next(skip: true)) return;
         _phase = Phase.Pause;
         Later(0.2f);
     }

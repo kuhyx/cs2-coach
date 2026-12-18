@@ -261,7 +261,7 @@
   {
    "id": "trade",
    "name": "Trade your mate",
-   "how": "On our server, the moments of your matches when a mate went down near you: you stand where you stood, at 1 HP, your mate next to you. On the cue he drops (TRADE!) and his killer stands where he stood, looking at the body; after 0.4 s he fights. Kill him within 5 s. Two trades clear a spot; the ones you let go in your matches come first. F6 = again, F7 = next spot",
+   "how": "On our server, your matches' moments when a mate went down near you: you stand where you stood, at 1 HP, your mate by you. On the cue he drops (TRADE!) and his killer is where he stood, eyes on the body; after 0.4 s he fights. Kill him in 5 s. A miss comes again at once, up to 3 tries. Two trades clear a spot; the ones you let go first. F6 = again, F7 = next spot",
    "where": "Local CS2 server with the TradeDrill plugin; without it, a retake or deathmatch, staying close to a teammate and swinging the moment he dies",
    "minutes": 10,
    "daily": false,

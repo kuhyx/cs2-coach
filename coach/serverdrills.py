@@ -42,6 +42,7 @@ class SelfTest:
     timescale: float = 1.0                                   # the game this many times faster (host_timescale)
     minutes: float = 8                                       # the session's minutes (the coach's clock, e2e --minutes)
     end: str = "complete"                                    # how the plugin ends the session: its end row's event
+    rows: bool = False                                       # checks get every row, not only reps
 
 
 @dataclass(frozen=True)
@@ -106,7 +107,7 @@ DRILLS: dict[str, ServerDrill] = {
         "trade", "TradeDrill", tradedrill.maps, tradedrill.session, tradedrill.score,
         client_cfg=tradedrill.CLIENT_CFG,
         selftest=SelfTest(tradedrill.TEST_MAP, tradedrill.test_stage, tradedrill.test_checks,
-                          ("spot", "label", "result", "secs", "cue_s", "my_hits", "killer_placed", "event"))),
+                          tradedrill.TEST_FIELDS, rows=True)),
 }
 
 

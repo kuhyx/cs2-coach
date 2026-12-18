@@ -40,7 +40,7 @@ def checks(drill: str, a: dict, tmp: Path, ended: bool, stopped: bool, demos: li
         ("the server came up and the plugin loaded the session", bool(a.get("server"))),
         ("reps ran and wrote result lines", bool(reps)),
         ("a hot reload mid-session kept his spot and counts", a.get("kept") is True),
-        *(st.checks(reps, more_maps=True) if more_maps else st.checks(reps)),  # type: ignore[union-attr]
+        *(st.checks(reps, more_maps=True) if more_maps else st.checks(rs if st.rows else reps)),  # type: ignore[union-attr]
         (f"the plugin ended the session: {end}", g["ended"] == end),
         ("the coach logged the session (verified, scored)", bool(logged) and logged[-1]["value"] == g[metric(drill)]),
         ("the lock got signed minutes", bool(credit)),

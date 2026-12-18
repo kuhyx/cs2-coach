@@ -98,7 +98,10 @@ class SelfTestTest(unittest.TestCase):
         self.assertEqual((ss[0]["killer"]["pos"], ss[0]["killer"]["ang"]), ([1.0, 152.0, 3.0], [0.0, 90.0]))
 
     def test_checks(self) -> None:
-        ok = dict(T.test_checks([rep("traded"), rep("lost"), rep("missed_noshot")]))
+        late = {"event": "late_kill", "spot": 2, "late_s": 0.5}
+        reps = [rep("traded") | {"spot": 1, "run": 1}, rep("lost") | {"spot": 2, "run": 1},
+                rep("missed_noshot") | {"spot": 2, "run": 2}, late]
+        ok = dict(T.test_checks(reps))
         self.assertTrue(all(ok.values()))
         self.assertFalse(dict(T.test_checks([rep("traded") | {"saw_s": None}]))[
             "a trade logged when I first saw and shot the killer, and my damage"])
@@ -112,6 +115,7 @@ class RegisteredTest(unittest.TestCase):
     def test_a_server_drill_in_the_plan(self) -> None:
         sd = serverdrills.DRILLS["trade"]
         self.assertEqual((sd.plugin, sd.client_cfg), ("TradeDrill", T.CLIENT_CFG))
+        self.assertTrue(sd.selftest.rows)  # type: ignore[union-attr]  # its checks see the late_kill rows
         d = next(x for x in json.loads(gui_data.DRILLS.read_text())["drills"] if x["id"] == "trade")
         self.assertEqual((d["metric"], d["score"], d["launch"]["server"], d["daily"]), ("traded_pct", "log", True, False))
 

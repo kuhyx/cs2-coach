@@ -28,12 +28,18 @@ public sealed class Session : DrillSession
     [JsonPropertyName("spots")] public List<Spot> Spots { get; set; } = new();
 }
 
-/// <summary>Trades and tries per spot; which spot comes next; the HUD line.</summary>
+/// <summary>Trades and tries per spot; which spot comes next; the HUD line. A miss (lost, missed_*)
+/// brings its spot again at once, up to Block tries in a row (review 1797606066: in spot order a missed
+/// spot came back about 140 s later; the peeks drill's blocks, PeekReplay Model.cs).</summary>
 public sealed class Progress
 {
+    public const int Block = 3;
     readonly int _need;
     public readonly int[] Wins, Tries;
     public int Current { get; private set; }
+    /// <summary>The current spot's try in a row (its block).</summary>
+    public int Run { get; private set; } = 1;
+    bool _again;
 
     public Progress(int spots, int winsNeeded)
     {
@@ -44,15 +50,16 @@ public sealed class Progress
 
     public int Count => Wins.Length;
 
-    /// <summary>Kept across a hot reload (DrillCore Keep.cs).</summary>
-    public sealed record Saved(int[] Wins, int[] Tries, int Current);
-    public Saved Save() => new(Wins.ToArray(), Tries.ToArray(), Current);
+    /// <summary>Kept across a hot reload (DrillCore Keep.cs); a build before blocks keeps none: run 1.</summary>
+    public sealed record Saved(int[] Wins, int[] Tries, int Current, int Run = 1);
+    public Saved Save() => new(Wins.ToArray(), Tries.ToArray(), Current, Run);
     public void Load(Saved k)
     {
         if (k.Wins.Length != Count || k.Tries.Length != Count) return;
         k.Wins.CopyTo(Wins, 0);
         k.Tries.CopyTo(Tries, 0);
         Current = Math.Clamp(k.Current, 0, Math.Max(0, Count - 1));
+        Run = Math.Clamp(k.Run, 1, Block);
     }
     public bool Cleared(int i) => Wins[i] >= _need;
     public int ClearedCount => Enumerable.Range(0, Count).Count(Cleared);
@@ -62,11 +69,21 @@ public sealed class Progress
     {
         Tries[Current]++;
         if (won) Wins[Current]++;
+        _again = !won;
     }
 
-    /// <summary>Round robin over the spots not cleared yet, after the current one. False when all are cleared.</summary>
-    public bool Next()
+    /// <summary>After a miss, the same spot again until its Block-th try in a row (not on a skip, F7). Else round
+    /// robin over the spots not cleared yet, after the current one. False when all are cleared.</summary>
+    public bool Next(bool skip = false)
     {
+        var again = _again && !skip && Run < Block && !Cleared(Current);
+        _again = false;
+        if (again)
+        {
+            Run++;
+            return true;
+        }
+        Run = 1;
         for (var k = 1; k <= Count; k++)
         {
             var i = (Current + k) % Count;
@@ -80,7 +97,7 @@ public sealed class Progress
     }
 
     public string Line(string label) =>
-        $"Spot {Current + 1}/{Count}: {label}  traded {Wins[Current]}/{Tries[Current]}";
+        $"Spot {Current + 1}/{Count}: {label}  traded {Wins[Current]}/{Tries[Current]}" + (Run > 1 ? $"  again {Run}/{Block}" : "");
 
     public string Footer(double secondsLeft) =>
         $"need {_need} trades a spot · cleared {ClearedCount}/{Count} · {DrillKit.Clock(secondsLeft)} left";
