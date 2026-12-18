@@ -5,12 +5,14 @@ limit is stopping under pressure, not skill).
 Rule DM already starts with the counter-strafe flow (drills.json "lead_in", coach.leadin), once a
 plan day. again(): when his last judged DM broke the rule on moving first shots (its MOVING_CHECK
 failed), the next DM start runs the flow again first, for AGAIN_MIN minutes, unless a flow that day
-was MIN_CLEAN % clean or one was played since that DM (it was offered, he played it: DM is never
-locked behind another session, CLAUDE.md, so no gate on the flow's clean %, only the offer).
+had MIN_TAP % clean taps or one was played since that DM (it was offered, he played it: DM is never
+locked behind another session, CLAUDE.md, so no gate on the flow's score, only the offer).
 
 pairing(): each DM line in data/history.jsonl gets evidence "warmup", the flow that ended at most
-WARM_MIN minutes before the DM started ({"clean_pct", "min_before"}; None: none), so the review
-can compare his moving first shots with and without it (compare(), coach.review).
+WARM_MIN minutes before the DM started ({"tap_pct", "min_before"}; None: none), so the review
+can compare his moving first shots with and without it (compare(), coach.review). "tap_pct" is the
+flow's score, its clean taps since 740098e (coach.strafeflowsync); rows paired before this name
+have it as "clean_pct", which compare() still reads.
 """
 from __future__ import annotations
 
@@ -18,7 +20,7 @@ import statistics
 
 from coach.dmrule import MOVING_CHECK
 
-MIN_CLEAN = 70.0   # a flow this clean that day: no flow again before DM
+MIN_TAP = 70.0     # % clean taps (the flow's score) that day: no flow again before DM
 AGAIN_MIN = 3      # the flow again after a broken DM: its minutes (a cap; its 40 stops take ~1.5)
 WARM_MIN = 20      # a flow ended at most this long before a DM started is its warm-up
 
@@ -41,19 +43,19 @@ def again(h: list[dict], day: str) -> bool:
     if not (dm := _broke_moving(h)):
         return False
     flows = [r for r in _flows(h) if r.get("date") == day]
-    if any((r["evidence"].get("score") or 0) >= MIN_CLEAN for r in flows):
+    if any((r["evidence"].get("score") or 0) >= MIN_TAP for r in flows):
         return False
     return not any((r.get("ended") or 0) > (dm.get("ended") or 0) for r in flows)
 
 
 def pairing(h: list[dict], started: object) -> dict | None:
-    """The flow warming up a DM that started at `started`: its clean % and minutes before (None: none)."""
+    """The flow warming up a DM that started at `started`: its tap % and minutes before (None: none)."""
     if not isinstance(started, (int, float)):
         return None
     near = [r for r in _flows(h) if isinstance(e := r.get("ended"), (int, float)) and 0 <= started - e <= WARM_MIN * 60]
     if not near:
         return None
-    return {"clean_pct": near[-1]["evidence"].get("score"), "min_before": round((started - near[-1]["ended"]) / 60, 1)}
+    return {"tap_pct": near[-1]["evidence"].get("score"), "min_before": round((started - near[-1]["ended"]) / 60, 1)}
 
 
 def compare(h: list[dict]) -> list[str]:
@@ -67,6 +69,6 @@ def compare(h: list[dict]) -> list[str]:
     def say(vals: list[float]) -> str:
         return f"{statistics.fmean(vals):.1f} % ({len(vals)} sessions)" if vals else "none yet"
     warm = [mv for w, mv in rows if w]
-    clean = [w["clean_pct"] for w, _ in rows if w and isinstance(w.get("clean_pct"), (int, float))]
-    flow = f", the flow {statistics.fmean(clean):.0f} % clean" if clean else ""
+    taps = [v for w, _ in rows if w and isinstance(v := w.get("tap_pct", w.get("clean_pct")), (int, float))]
+    flow = f", the flow {statistics.fmean(taps):.0f} % clean taps" if taps else ""
     return [f"moving first shots after a flow warm-up {say(warm)}{flow}; without {say([mv for w, mv in rows if not w])}"]
