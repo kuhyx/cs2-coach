@@ -4,8 +4,9 @@ Each lost duel with a demo trace (coach.duels) becomes one spot. Contact is the
 killer's first shot in the trace. Kuhy starts LEAD_S before contact where he stood
 then, looking where he looked. A bot stands where the killer stood at contact,
 looking where he looked, and holds still. The XhairReplay plugin measures how far
-kuhy's crosshair is from the bot's head when he first sees the bot (the game's own
-spotting). The bot then fights back after the killer's own reaction time, counted from when
+kuhy's crosshair is from the bot's head when he first sees it: his eye's line of sight to the
+head, neck and shoulder, 2 of 3 clear (plugins/XhairReplay/Sight.cs; the radar's spotting only on
+a server without traces). The bot then fights back after the killer's own reaction time, counted from when
 his gun can fire (the CZ75's slow draw is not held against him).
 
 Crosshair height is judged at first sight too (no earlier than 0.5 s into the rep, as a rep
@@ -26,6 +27,8 @@ Plugin rows in csgo/xhairreplay/results.jsonl:
 
 Newer rows add "kind" (angle|height), "grace", "seen_t", "start_visible", "trigger_s", "shots",
 "run_len"; results add "angle", "slow" and timeout_unseen|timeout_noshot|timeout_missed.
+Since idea 1797519772-0: "sight" (trace|spotted: what said he saw the head) and
+"spotted_not_visible" (seconds the radar had the bot seen while his head was out of sight).
 score(): coach.xhairscore. session() gives each spot his last 10 results there ("recent", the
 plugin draws weak spots more often) and "retired" (5 wins in a row with the height kept today),
 and a run_len of 7 once the gate is passed.
@@ -199,7 +202,8 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
     return [("degrees off his head measured at first sight", any(isinstance(r.get("off_deg"), (int, float)) for r in reps)),
             ("a fight followed (hits or a kill)", any(r.get("hits") or r.get("result") == "lost" for r in reps)),
             ("crosshair height measured", any(isinstance(r.get("height_off"), (int, float)) for r in reps)),
-            ("grace and first-sight time logged", any("grace" in r and "seen_t" in r for r in reps))]
+            ("grace and first-sight time logged", any("grace" in r and "seen_t" in r for r in reps)),
+            ("first sight from line-of-sight traces, not the radar", any(r.get("sight") == "trace" for r in reps))]
 
 
 def main() -> None:

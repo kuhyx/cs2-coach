@@ -1,7 +1,8 @@
 // XhairReplay's judging on each tick and the rep's result row (session review picks
 // 1797509004-0..4 and 1797509079-0..5, kuhy 2026-12-17): the height and angle at the spot's
 // grace, degrees off at first sight (at the grace when he was in view from the start), the
-// trigger time (on his head to the shot), why a rep timed out.
+// trigger time (on his head to the shot), why a rep timed out. "Seen" is his eye's line of sight
+// to the head (Sight.cs, idea 1797519772-0), the radar's Game.Spotted only where there is no trace.
 using System.Numerics;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
@@ -16,6 +17,23 @@ public sealed partial class XhairReplay
 
     float? _seenT, _onAt, _fireAt;  // first sight (s into the rep); on his head; the first shot after
     bool _startVisible;             // in view on the rep's first ticks, before the grace
+    int _spottedHidden;             // ticks the radar had him seen while his head was out of sight
+    string _sight = "trace";        // what said seen: "trace", or "spotted" where there is none
+
+    /// <summary>His head in my sight now: the line-of-sight traces, else the radar's spotting.
+    /// Counts the ticks the two disagree (spotted, head not visible) for the rep's row.</summary>
+    bool Sees(CCSPlayerController me, CCSPlayerController bot, float t)
+    {
+        var spotted = Game.Spotted(bot, me);
+        if (Sight.HeadVisible(me, bot) is not { } visible)
+        {
+            if (_sight != "spotted") _d.Trace("no line-of-sight trace on this server: seen is the radar's spotting");
+            _sight = "spotted";
+            return spotted;
+        }
+        if (spotted && !visible && _spottedHidden++ == 0) _d.Trace($"spotted_not_visible at {t:0.00}s: the radar sees him, his head is out of sight");
+        return visible;
+    }
 
     void OnTick()
     {
@@ -39,7 +57,8 @@ public sealed partial class XhairReplay
         if (bot == null) return;
         if (me.PawnIsAlive && me.PlayerPawn.Value is { AbsOrigin: { } o } mp)
             _view = new Board(new Vector3(o.X, o.Y, o.Z + (mp.ViewOffset?.Z ?? HeadZ)), mp.EyeAngles.X, mp.EyeAngles.Y);
-        if (_seenAt == null && Game.Spotted(bot, me))
+        var sees = Sees(me, bot, t);
+        if (_seenAt == null && sees)
         {
             _seenAt = now;
             _seenT = t;
@@ -62,7 +81,8 @@ public sealed partial class XhairReplay
                 return;
             }
         }
-        if (_seenAt != null && _onAt == null && OffDeg(me, bot) < OnDeg) _onAt = Math.Max(now, GunReady());
+        if (_fireAt == null && !sees) _onAt = null;  // the 'slow' clock runs only while his head is in sight
+        if (sees && _onAt == null && OffDeg(me, bot) < OnDeg) _onAt = Math.Max(now, GunReady());
         if (!_d.Test && _onAt is { } on && _fireAt == null && now - on > SlowS)
         {
             _note = $"on his head {now - on:0.0}s, no shot: shoot";
@@ -123,7 +143,8 @@ public sealed partial class XhairReplay
             ["kind"] = s.Angle ? "angle" : "height", ["grace"] = Math.Round(s.Grace, 2),
             ["seen_t"] = _seenT is { } st ? Math.Round(st, 2) : null, ["start_visible"] = _startVisible,
             ["trigger_s"] = _fireAt is { } f && _onAt is { } on ? Math.Round(f - on, 3) : null,
-            ["shots"] = _shots, ["run_len"] = session.RunLen,
+            ["shots"] = _shots, ["run_len"] = session.RunLen, ["sight"] = _sight,
+            ["spotted_not_visible"] = Math.Round(_spottedHidden * Server.TickInterval, 2),
         });
         var played = _tally.Current;
         _tally.Record(won, clean, kept, _startVisible ? null : _offDeg, _heightOff);

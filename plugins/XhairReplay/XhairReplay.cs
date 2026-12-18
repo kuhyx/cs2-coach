@@ -4,7 +4,7 @@
 // Each rep: you start 1.5 s before the killer opened fire in the match, where you stood
 // then, looking where you looked, with your gun at 1 HP, no armor (Game.Fragile). A bot stands where the
 // killer stood at that moment, looking where he looked, and holds still. When you first see
-// him (the game's own spotting), the plugin takes how far your crosshair is from his head,
+// his head (line-of-sight traces from your eye, Sight.cs), the plugin takes how far your crosshair is from his head,
 // in degrees. Then he fights back after the killer's own reaction time (or once you shoot),
 // counted from when your gun can fire (a slow draw, like the CZ75's, is not held against you).
 // Crosshair height is judged then too, no earlier than the spot's grace into the rep (a rep starts
@@ -126,6 +126,7 @@ public sealed partial class XhairReplay : BasePlugin
         _seenAt = _engageAt = _firstHitAt = _offDeg = _heightOff = _sideOff = _sideU = _ground = null;
         _seenT = _onAt = _fireAt = null;
         _startVisible = false;
+        _spottedHidden = 0;
         _view = null;
         Marks.Clear();
         _hits = _headHits = _shots = 0;
