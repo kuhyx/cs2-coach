@@ -12,7 +12,7 @@ from unittest import mock
 
 from coach import (gui_data, launch, nadedrill, peekserver, serverdrills, spraydrill, strafedrill, timingsdrill, utildrill,
                    xhairreplay)
-from coach import nadetest
+from coach import nadefresh, nadetest
 from coach import practice as P
 from tests.test_xhairreplay import duel
 
@@ -54,8 +54,9 @@ class NewDrillsTest(unittest.TestCase):
             sd = serverdrills.get(drill)
             assert sd is not None and sd.selftest is not None
             self.assertEqual((sd.plugin, sd.client_cfg, sd.selftest.map), (plugin, mod.CLIENT_CFG, "de_dust2"))
-            self.assertEqual((sd.maps, sd.session, sd.score), (mod.maps, mod.session, mod.score))
             tm = nadetest if drill == "nades" else mod  # the nades self-test lives in coach/nadetest.py
+            session = nadefresh.session if drill == "nades" else mod.session   # its spot file rebuilt when stale
+            self.assertEqual((sd.maps, sd.session, sd.score), (mod.maps, session, mod.score))
             self.assertEqual((sd.selftest.stage, sd.selftest.checks), (tm.test_stage, tm.test_checks))
             cfg = mod.client_cfg()
             self.assertIn(f'bind "F6" "css_{prefix}_again"', cfg)

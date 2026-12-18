@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from pathlib import Path
 
 from coach import nadedrill, nadesets
@@ -30,6 +31,8 @@ SUSPECT = " (suspect)"   # the last spot's label, staged target_suspect (coach.n
 WRONG = " (wrong lineup)"   # the third spot's: the first's throw, its own target far off (Sets.cs)
 JUMP_MS = 60.0   # the plugin's TestJumpMs (Release.cs): a jumpthrow lineup's throw released this long after the jump
 THINK_S = 0.75   # the plugin's TestThinkS (Picture.cs): a counted throw sooner is taken back, thrown again
+MOVED = " (run one step)"   # a copy of the first staged on the move: the plugin drops it on load (Moving.cs)
+ON_MOVE = re.compile(r"\b(hold [WAD]|run|walk)\b")   # nadedrill.how_text()'s moves in a label
 
 
 def test_stage(tmp: Path, n: int) -> dict:
@@ -52,7 +55,8 @@ def test_stage(tmp: Path, n: int) -> dict:
     angles, not counted (its stuck clock would only put it back on the spot).
     Last another copy at "aim" that taught.jsonl (staged rows from an earlier session: each other
     spot landed, it only missed or landed on another map) has never landed: the plugin's
-    Taught.Check must put it back to "learn" when the session loads."""
+    Taught.Check must put it back to "learn" when the session loads. Then a copy thrown on the
+    move, MOVED (a stale spot file's, review 1797595598): the plugin drops it on load."""
     ss = sorted((s for s in test_spots(nadedrill.spot_file(TEST_MAP), nadedrill.spots) if s.get("pos")), key=_replayable)[:n]
     if len(ss) > 1:   # the e2e stages 2
         ss[-1] = {**ss[-1], "label": ss[-1]["label"] + SUSPECT, "target_suspect": True}
@@ -63,8 +67,9 @@ def test_stage(tmp: Path, n: int) -> dict:
     ss = ss[:1] + [{**ss[0], **climb}, wrong] + ss[1:] if ss else []
     learn = [{**ss[0], "label": ss[0]["label"] + LEARN, "stage": "learn"}] if ss and n % 2 == 0 else []
     never = [{**ss[0], "label": ss[0]["label"] + NEVER, "stage": "aim"}] if ss else []
+    moved = [{**ss[0], "label": ss[0]["label"] + MOVED, "move": "running_one_step"}] if ss else []
     (tmp / "nades").mkdir(exist_ok=True)
-    nadedrill.spot_file(TEST_MAP, tmp / "nades").write_text(json.dumps(ss + learn + never))
+    nadedrill.spot_file(TEST_MAP, tmp / "nades").write_text(json.dumps(ss + learn + never + moved))
     old = {"map": TEST_MAP, "session": "e2e-earlier"}
     rows = [old | {"label": s["label"], "landed": True} for s in ss + learn] \
         + [old | {"label": s["label"], "landed": False} for s in never] \
@@ -75,6 +80,7 @@ def test_stage(tmp: Path, n: int) -> dict:
 
 
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
+    """`reps`: every row (SelfTest rows=True), its reps those with "landed"."""
     rows = [r for r in reps if "landed" in r]
     throws = [r for r in rows if r.get("how") != "stuck"]
     by: dict[str, list[dict]] = {}
@@ -118,7 +124,7 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
              any(r.get("shown") for r in throws)
              and all(r.get("drift") == [DRIFT, 0.0] for r in throws if r.get("shown"))
              and all(r.get("drift") is None for r in rows if r.get("view") not in ("learn", "hints"))),
-            *release_checks(throws, rows), *picture_checks(rows)]
+            *release_checks(throws, rows), *picture_checks(rows), *moving_checks(reps, rows)]
 
 
 def release_checks(throws: list[dict], rows: list[dict]) -> list[tuple[str, bool]]:
@@ -150,3 +156,10 @@ def picture_checks(rows: list[dict]) -> list[tuple[str, bool]]:
             ("a counted throw under THINK_S was taken back and thrown again: the counted row lists it, rushed",
              bool(rushed) and all(r.get("first") and not r.get("shown") and r.get("secs", 0) >= THINK_S
                                   and all(x < THINK_S for x in r["rushed"]) for r in rushed))]
+
+
+def moving_checks(reps: list[dict], rows: list[dict]) -> list[tuple[str, bool]]:
+    """Moving.cs's: MOVED, staged on the move, dropped on load with one row saying so."""
+    skips = [(r.get("why"), r.get("n")) for r in reps if r.get("event") == "skipped"]
+    return [("the lineup on the move was dropped on load: one skipped row (none more on the hot reload), no row of it",
+             skips == [("moving lineup", 1)] and bool(rows) and not any(ON_MOVE.search(str(r.get("label"))) for r in rows))]

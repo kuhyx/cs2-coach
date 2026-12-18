@@ -37,10 +37,11 @@ class SelfTest(unittest.TestCase):
                          [("demo", "smokegrenade", 3, None), ("demo", "smokegrenade", 3, "jumpthrow"), ("demo", "smokegrenade", 3, None),
                           ("demo", "molotov", 3, None),
                           ("demo", "molotov", 3, None), ("book", "smokegrenade", 0, "throw"),
-                          ("demo", "smokegrenade", 3, None), ("demo", "smokegrenade", 3, None)])
+                          ("demo", "smokegrenade", 3, None), ("demo", "smokegrenade", 3, None),
+                          ("demo", "smokegrenade", 3, None)])
         # the first again to learn (n even), and again at "aim" with no landed row: Taught.Check's
         # the second the first again at "aim" to climb the ladder (only a habit's exact throw lands)
-        self.assertEqual([s.get("stage") for s in ss], [None, "aim", None, None, None, None, "learn", "aim"])
+        self.assertEqual([s.get("stage") for s in ss], [None, "aim", None, None, None, None, "learn", "aim", None])
         self.assertEqual(ss[1]["label"], ss[0]["label"] + nadetest.CLIMB)
         self.assertEqual(ss[1]["click"], "left")   # the bot right-clicks it (Release.cs)
         # the last of the n spots target_suspect (2+), no other
@@ -50,16 +51,18 @@ class SelfTest(unittest.TestCase):
         self.assertEqual((ss[2]["label"], ss[2]["land"][0] - ss[0]["land"][0], ss[2]["land"][1:]),
                          (ss[0]["label"] + nadetest.WRONG, 2000, ss[0]["land"][1:]))
         self.assertEqual(ss[2]["set"]["siblings"], [{"label": ss[0]["label"], "call": ss[0]["label"].upper(), "land": None}])
-        self.assertTrue(ss[-2]["label"].endswith(nadetest.LEARN) and ss[-1]["label"].endswith(nadetest.NEVER))
-        self.assertEqual([s.get("stage") for s in odd_ss], [None, "aim", None, None, None, "aim"])   # n odd: no learn spot
+        self.assertTrue(ss[-3]["label"].endswith(nadetest.LEARN) and ss[-2]["label"].endswith(nadetest.NEVER))
+        self.assertEqual((ss[-1]["label"], ss[-1]["move"]), (ss[0]["label"] + nadetest.MOVED, "running_one_step"))
+        self.assertEqual([s.get("stage") for s in odd_ss], [None, "aim", None, None, None, "aim", None])   # n odd: no learn spot
         self.assertEqual((opts["tries"], opts["every"], opts["stuck"]), (nadetest.TRIES, True, 3.0))
         self.assertEqual(session["taught_from"], opts["taught"])
         rows = [json.loads(x) for x in taught[:-2]]
         self.assertEqual(taught[-2:], ["{", "[1]"])   # lines Taught.Landed must skip
         landed = {r["label"] for r in rows if r["landed"] and r["map"] == "de_dust2"}
-        self.assertEqual(landed, {s["label"] for s in ss[:-1]})   # every spot but the never-landed one
-        self.assertEqual({r["map"] for r in rows if r["label"] == ss[-1]["label"]}, {"de_dust2", "de_other"})
+        self.assertEqual(landed, {s["label"] for s in ss[:-2]})   # every spot but the never-landed (and the moving) one
+        self.assertEqual({r["map"] for r in rows if r["label"] == ss[-2]["label"]}, {"de_dust2", "de_other"})
 
+    @mock.patch.object(nadetest, "moving_checks", return_value=[])   # tests/test_nadefresh.py
     @mock.patch.object(nadetest, "picture_checks", return_value=[])   # tests/test_nadepicture.py
     @mock.patch.object(nadetest, "release_checks", return_value=[])   # tests/test_nadesuspect.py
     def test_checks(self, *_: mock.Mock) -> None:
