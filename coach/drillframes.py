@@ -1,12 +1,13 @@
 """Which moments a session's review frames take, by its drill: coach.reviewframes.frames' deaths,
-evs, spread and gap. The lineups drill its release and burst (coach.nadeframes), the trade drill
+evs, spread and gap. A grenade drill its throws' release and burst (coach.throwreview.GRENADE: the
+lineups drill's coach.nadeframes, the util drill's never a knife click, review 1797610889), the trade drill
 its cue and first shot, never a death cam (coach.tradeframes, review 1797606066), a duel drill its
 reps' first shots (coach.repframes), any other the first shots and deaths with spread frames. Every
 drill's rows with a "weapon" give the gun of a frame's shot inside a rep (reps: review 1797609737,
 GSI's gun lagged the one his row had); mismatch() counts the frames where GSI's differed."""
 from __future__ import annotations
 
-from coach import nadeframes, repframes, tradeframes
+from coach import repframes, throwreview, tradeframes
 from coach.reviewframes import GAP_S, weapons
 
 
@@ -14,8 +15,8 @@ def plan(rec: dict, firsts: list[tuple[float, str]]) -> dict:
     """reviewframes.frames' keyword arguments for the session record's frames."""
     ev, rows = rec.get("evidence") or {}, rec.get("rows") or []
     guns, deaths, reps = ev.get("guns_t"), ev.get("deaths_t"), weapons(rows)
-    if rec.get("drill") == "nades":
-        return {"deaths": deaths, "evs": nadeframes.events(rows), "spread": True, "gap": GAP_S, "reps": reps}
+    if rec.get("drill") in throwreview.GRENADE:
+        return {"deaths": deaths, "evs": throwreview.GRENADE[rec["drill"]][2](rows), "spread": True, "gap": GAP_S, "reps": reps}
     if rec.get("drill") == "trade" and tradeframes.reps(rows):
         return {"deaths": tradeframes.deaths(rows, deaths), "evs": tradeframes.events(rows, firsts, guns),
                 "spread": False, "gap": tradeframes.GAP_S, "reps": reps}

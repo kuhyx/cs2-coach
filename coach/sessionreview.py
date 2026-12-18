@@ -20,7 +20,7 @@ import sys
 import time
 from pathlib import Path
 
-from coach import dmdemoread, drilldemo, drillframes, history, ideas, inputs, moments, nadereview, peekserver, recording, reviewframes, serverdrills, video
+from coach import dmdemoread, drilldemo, drillframes, history, ideas, inputs, moments, peekserver, recording, reviewframes, serverdrills, throwreview, video
 from coach.inputrec import INPUTS
 from coach.paths import ROOT, videos_dir
 
@@ -103,19 +103,19 @@ def brief(rec: dict, firsts: list[tuple[float, str]] | None = None, stops: dict 
     reps = serverdrills.rep_windows(rec.get("drill"), rec.get("rows") or [])  # live reps only (pick 1797509004-2)
     d = _drill(str(rec.get("drill")))
     knife = (d or {}).get("min_shots") == 0  # no shooting: a click is a knife swing (1797515461-6)
-    nades = rec.get("drill") == "nades"  # no gun: clicks are throws and knife swings (1797596074-5)
+    grenade = throwreview.note(rec.get("drill"))  # grenade drills: clicks are throws and knife swings
     return {"session": rec, "drill": d,
             # menu and Steam clicks are no first shots (a DM never queued read as 100 % stopped)
             "first_shots": inputs.analyze_log_window(logs, reps or wins, firsts, stop_at=stops,  # DM's own cutoff (fc81917)
                                                      slide_ms=inputs.FAST_RELEASE_MS if rec.get("drill") == "dm" else None)
-            if wins and not knife and not nades else None,
-            "first_shots_note": nadereview.NOTE if nades else "not measured: he was never on the drill map" if not wins
+            if wins and not knife and not grenade else None,
+            "first_shots_note": grenade if grenade else "not measured: he was never on the drill map" if not wins
             else "knife, not counted: a drill without shooting" if knife
             else "his reps only, not shots while loading or between reps" if reps else None,
             "demo": {"file": str(demo), "numbers": demo_numbers(demo),
                      "reps": drilldemo.reps(demo, rec.get("rows"))} if demo else None,
             "before": [{k: r.get(k) for k in ("date", "why", "minutes", "evidence")} for r in same[-5:]]} \
-        | ({"throws": nadereview.throws(rec.get("rows") or [])} if nades else {})
+        | throwreview.brief(rec.get("drill"), rec.get("rows") or [])
 
 
 def prompt(b: dict) -> str:
