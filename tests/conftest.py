@@ -4,7 +4,7 @@ ran, so each commit and push (the hooks run the suite) killed it ("app id invali
 Nor can one write to his session history (coach.history.HISTORY) or his reports (coach.review),
 read his Steam token or reach Steam (coach.matchfetch: no token, so nothing to fetch), or click
 his CS2's menu (coach.dmqueue: a DM start would queue him), nor play a sound or keep his DM
-warning's state (coach.dmwarn, coach.dmrun), nor watch or restart his video (coach.dmvideo), nor post a task to his
+warning's or block's state (coach.dmwarn, coach.dmrun, coach.dmblock), nor watch or restart his video (coach.dmvideo), nor post a task to his
 todoImplementer board (coach.ideas), nor ask his real lock what it is owed (coach.lockdays), nor
 pop a notification on his desktop (coach.pluginready)."""
 from __future__ import annotations
@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from coach import (
+    dmblock,
     dmdrill,
     dmrun,
     dmvideo,
@@ -48,6 +49,9 @@ def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(dmwarn, "STATE", tmp_path / "dmwarn.json")
     monkeypatch.setattr(dmwarn, "_play", lambda *a: None)  # no sound on his desktop
     monkeypatch.setattr(dmrun, "STATE", tmp_path / "dmrun.json")
+    monkeypatch.setattr(dmblock, "STATE", tmp_path / "dmblock.json")  # the block's queue and nudges
+    monkeypatch.setattr(dmblock, "_send", lambda head, body: None)
+    monkeypatch.setattr(dmblock, "front", lambda: True)  # not his X desktop
     monkeypatch.setattr(dmvideo, "STATE", tmp_path / "dmvideo.json")
     monkeypatch.setattr(dmvideo, "VIDEOS", tmp_path / "videos")  # not his videos
     monkeypatch.setattr(dmvideo.video, "restart", lambda: None)  # nor his recorder

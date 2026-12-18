@@ -25,7 +25,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import (blocks, cs2ctl, dmdrill, gamelog, history, leadin, offline, peekserver, plugclock, pluginready,
+from coach import (blocks, cs2ctl, dmblock, dmdrill, gamelog, history, leadin, offline, peekserver, plugclock, pluginready,
                    recording, refill, rejoin, serverdrills, sessionreview, today)
 from coach.cs2ctl import NETCON_PORT, gsi_auth_ok, gsi_token, install_gsi  # noqa: F401  (re-exported)
 from coach.inputrec import INPUTS
@@ -277,7 +277,7 @@ def _tick() -> str | list | None:
             _save_active(a)
         pluginready.warn(a, ev, _save_active)  # on the map without the drill: he hears it now
         if _relaunch_if_stuck(a, ev) or rejoin.if_stuck(a, ev, _save_active) \
-                or offline.if_stuck(a, ev, _drill, _save_active):  # a connect that did not land: again, then offline
+                or offline.if_stuck(a, ev, _drill, _save_active) or dmblock.close(a, ev):  # a connect not landed; DM: 20 min off it
             return None
         if _complete(a, ev):
             return a.get("then") or refill.again(a, ev, _drill) or a["drill"]

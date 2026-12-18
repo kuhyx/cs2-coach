@@ -224,7 +224,8 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     if hand := dmoffgun.in_hand(a, samples):  # the gun in his hands now: the spawn warning (coach.dmoffgun)
         rules["in_hand"] = hand
     return {"score": score, "ask_score": False, "rules": rules,
-            "moving_at": dmspots.moving_at(a, shots, samples)}  # strafe spots (coach.strafeseed)
+            "moving_at": dmspots.moving_at(a, shots, samples),  # strafe spots (coach.strafeseed)
+            "menu": bool(samples) and not samples[-1].get("map")}  # in CS2's menu now (coach.dmblock)
 
 
 def report(rules: dict) -> str:
