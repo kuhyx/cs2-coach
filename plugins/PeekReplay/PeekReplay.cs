@@ -24,6 +24,7 @@
 // F6 (css_peek_again) restarts the current rep, F7 (css_peek_next) skips the spot.
 // No shooting between reps: his weapons held safe outside reps (PeekReplay.Safety.cs).
 // Once a spot has a counted win, the killer's timing varies (PeekReplay.Jitter.cs).
+// Off the match gun in a rep, he is put back on it; its win doesn't count (PeekReplay.Gun.cs).
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Commands;
@@ -144,6 +145,7 @@ public sealed partial class PeekReplay : BasePlugin
         Game.Equip(me, body);
         Game.Equip(bot, _d.Test ? s.Killer : Game.Sturdy(s.Killer));  // 100 HP, 100 armor (self-test: as in the match)
         ResetSpray(bot);  // after ResetStop and the bot's Equip: PeekReplay.Spray.cs
+        ResetGun();  // PeekReplay.Gun.cs
         Game.Place(me, s.Me);
         Vary(s);
         Game.Move(bot, KillerAt(s, _repStart));
@@ -176,6 +178,7 @@ public sealed partial class PeekReplay : BasePlugin
         }
         var bot = _d.Bot();
         if (me == null || bot == null) return;
+        OnGun(me, s, now);  // PeekReplay.Gun.cs
         _seen = _seen || Game.Spotted(me, bot) || Game.Spotted(bot, me);
         FirstSight(me, bot, now);  // PeekReplay.Sight.cs
         BotSaw(me, bot, now);      // PeekReplay.Duel.cs
@@ -260,7 +263,7 @@ public sealed partial class PeekReplay : BasePlugin
         _d.Trace($"rep end: {result}");
         _firstHead ??= won ? headshot : null;  // a one-shot kill logs its hurt first; this is a fallback
         HideHint();
-        var counted = !afk && _progress.Record(won, (_firstHead == true || _oneShot) && !Moving, _hint, result == "timeout_unseen", result is "lost" or SprayMiss or PistolSpam);  // head first or one shot, not moving, no hint
+        var counted = !afk && _progress.Record(won, (_firstHead == true || _oneShot) && !Moving && !Swapped, _hint, result == "timeout_unseen", result is "lost" or SprayMiss or PistolSpam);  // head first or one shot, not moving, no hint
         if (afk && _d.Test) _testAway = 1;
         TestMoved(won);  // PeekReplay.Stop.cs
         if (_d.Test && won && !counted && _firstHead == false) _testBodyWin = true;
@@ -272,7 +275,7 @@ public sealed partial class PeekReplay : BasePlugin
             ["shots"] = _shots, ["engage"] = _engageReason, ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2),
             ["weapon"] = s.Me.Weapon, ["killer_weapon"] = s.Killer.Weapon, ["away"] = aways, ["away_s"] = awayS,
             ["hp"] = _hp, ["armor"] = _armor, ["hint"] = _hint, ["run"] = _progress.Run,
-        }.Concat(StopRow(s)).Concat(SightRow()).Concat(SprayRow()).Concat(LeashRow()).Concat(TimingRow()).Concat(DuelRow(_d.Bot())).Concat(_idleRow).ToDictionary(x => x.Key, x => x.Value));
+        }.Concat(StopRow(s)).Concat(SightRow()).Concat(SprayRow()).Concat(LeashRow()).Concat(TimingRow()).Concat(DuelRow(_d.Bot())).Concat(GunRow()).Concat(_idleRow).ToDictionary(x => x.Key, x => x.Value));
         _d.Flash(Told(result, _firstHead, _oneShot) + EndText(result) + DuelText() + StopText() + (afk ? "" : HintText()), 2.5f);
         Server.ExecuteCommand("bot_stop 1");
         var cleared = _progress.Cleared(_progress.Current);
@@ -294,22 +297,5 @@ public sealed partial class PeekReplay : BasePlugin
         else if (cleared) _d.Flash($"Spot cleared: {s.Label}", 2.5f);
         _phase = Phase.Pause;
         Later(PauseS);
-    }
-
-    void Restart(bool skip)
-    {
-        if (_phase is Phase.Done or Phase.Idle || _progress == null) return;
-        Server.ExecuteCommand("bot_stop 1");
-        if (skip && !_progress.Next(skip: true)) return;
-        _phase = Phase.Pause;
-        Later(0.2f);
-    }
-
-    void Finish(string why)
-    {
-        _phase = Phase.Done;
-        if (_progress == null) return;
-        _d.Row(new Dictionary<string, object?> { ["event"] = why, ["cleared"] = _progress.ClearedCount, ["spots"] = _progress.Count,
-            ["lap"] = _progress.Lap, ["idle"] = _safety.Total });
     }
 }

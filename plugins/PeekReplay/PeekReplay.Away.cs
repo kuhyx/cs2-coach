@@ -120,7 +120,7 @@ public sealed partial class PeekReplay
     string Told(string result, bool? head, bool oneShot) => result switch
     {
         WonMoving => MovingText(),
-        "won" => head == true ? "WON, head first" : oneShot ? "WON, one shot" : "WON, body first: not counted",
+        "won" => Swapped ? "WON, off the gun: not counted" : head == true ? "WON, head first" : oneShot ? "WON, one shot" : "WON, body first: not counted",
         "lost" => "LOST",
         SprayMiss => "BURST 2-3, then reset",
         PistolSpam => SpamText(),

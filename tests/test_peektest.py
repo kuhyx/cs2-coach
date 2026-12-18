@@ -24,7 +24,8 @@ def rep(spot_no: int, result: str, lap: int = 1, head: bool | None = None, **kw)
           "saw_t": 0.9, "first_shot_t": 1.5 if shot else None, "bot_first_shot_t": 1.3,
           "varied": False, "jitter_s": 0.0, "hold_s": 0.0, "react_s": 0.3}  # the replay's own timing (coach.peekjitter)
     idle = {"idle": 0, "idle_fired": 0, "idle_armed": False}  # a held pause before it (coach.safety)
-    return {"spot": spot_no, "lap": lap, "result": result, "won": won, **S, **shot, **gt, **idle,
+    gun = {"swapped": False, "rearms": 0, "off_gun": None, "rearm_s": None}  # on the gun (coach.peekgun)
+    return {"spot": spot_no, "lap": lap, "result": result, "won": won, **S, **shot, **gt, **idle, **gun,
             **({"head_first": head, "counted": head is True} if won else {"counted": False}), **kw}
 
 
@@ -36,7 +37,8 @@ V = {"varied": True, "jitter_s": -0.31, "hold_s": 0.62, "react_s": 0.274}  # a s
 MOVED = rep(1, peekreplay.WON_MOVING, 2, True, counted=False, speed=180.5, moving=True, stop="moving", **V)  # the pushed rep
 HINTED = [rep(1, "won", 2, True, counted=False, hint=True)] * 2  # after 2 losses in a row (PeekReplay.Hint.cs)
 SPAM = rep(1, peekpistol.SPAM, 2, my_hits=0, tap_gap_ms=104, test_pistol=True, **V)  # the staged pistol rep (a loss)
-LAP2 = [MOVED, rep(1, "won", 2, True, **V), rep(1, "lost", 2, **V), SPAM, *HINTED, rep(1, "won", 2, True),
+SWAP = {"swapped": True, "rearms": 1, "off_gun": "weapon_knife", "rearm_s": 0.11, "test_swap": True}  # the staged swap
+LAP2 = [MOVED, rep(1, "won", 2, True, **V), rep(1, "lost", 2, **V, **SWAP), SPAM, *HINTED, rep(1, "won", 2, True),
         rep(1, "won", 2, True, **V)]  # 2 losses in a row: the replay's timing until the next counted win
 
 
@@ -95,7 +97,7 @@ class ChecksTest(unittest.TestCase):
         self.assertIn("only head-first or one-shot wins counted, the first shot not moving, no hint", failed([LAP1[0], {**LAP1[1], "counted": True}, *LAP1[2:]]))
         self.assertIn("away: the first rep timed out as timeout_afk (no try), the same spot waited for a key, then counted",
                       failed([LAP1[0], {**LAP1[1], "spot": 2}]))
-        self.assertEqual(len(peektest.checks([{"won": False}])), 33)
+        self.assertEqual(len(peektest.checks([{"won": False}])), 35)
         self.assertFalse(any(ok for n, ok in peektest.checks([{"won": False}]) if "lap" not in n and "no spot" not in n))
 
     def test_a_body_shot_that_killed_counts_but_only_then(self) -> None:
@@ -175,7 +177,7 @@ class ChecksTest(unittest.TestCase):
 
     def test_an_away_rep_in_a_run_neither_counts_nor_breaks_it(self) -> None:
         away = rep(1, "timeout_afk", 2, hp=1, armor=0)
-        self.assertEqual(failed([*LAP1, MOVED, rep(1, "won", 2, True, **V), rep(1, "lost", 2, **V), away, SPAM,
+        self.assertEqual(failed([*LAP1, MOVED, rep(1, "won", 2, True, **V), rep(1, "lost", 2, **V, **SWAP), away, SPAM,
                                  *HINTED, away, rep(1, "won", 2, True), rep(1, "won", 2, True, **V)]), [])  # nor breaks 2 losses in a row
 
 
