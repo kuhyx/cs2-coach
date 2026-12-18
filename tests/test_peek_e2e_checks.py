@@ -33,7 +33,9 @@ class TempTest(unittest.TestCase):
 class ChecksTest(TempTest):
     def test_a_logged_cleared_session_passes_everything(self) -> None:
         a = {"server": "sid", "date": "2026-12-15", "kept": True}
-        rows = [{"session": "sid", "result": "won", "won": True, "head_first": True, "engage": 0.4},
+        rows = [{"session": "sid", "spot": 1, "result": "timeout_afk", "won": False},
+                {"session": "sid", "spot": 1, "result": "won", "won": True, "head_first": True, "engage": 0.4,
+                 "away": ["idle"], "away_s": 13.0},
                 {"session": "sid", "event": "complete", "cleared": 1, "spots": 1}]
         (self.tmp / "tracker.json").write_text(json.dumps({"sessions": [
             {"drill": "peeks", "date": "2026-12-15", "value": 100.0, "evidence": {"log": {"ended": "complete"}}}]}))
@@ -46,7 +48,7 @@ class ChecksTest(TempTest):
                 out = E2E.checks("peeks", a, self.tmp, True, True, [demo])
         reads.assert_called_once_with(demo)
         one.assert_called_once_with(demo)
-        self.assertEqual(len(out), 14)
+        self.assertEqual(len(out), 15)
         self.assertTrue(all(ok for _, ok in out), out)
 
     def test_nothing_happened_fails(self) -> None:

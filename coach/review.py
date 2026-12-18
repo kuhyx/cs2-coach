@@ -18,7 +18,7 @@ import statistics
 from collections import Counter
 from datetime import date, timedelta
 
-from coach import dmdrill, history
+from coach import dmdrill, history, peekreplay
 from coach.paths import MATCHES, REPORTS
 
 RECENT_DAYS = 7
@@ -56,7 +56,7 @@ def reps(rows: list[dict]) -> dict:
         out["release_pct"] = round(100 * stops.count("release") / len(stops), 1)
     by: dict[str, list[bool]] = {}
     for r in rs:
-        if r.get("label"):
+        if r.get("label") and r["result"] not in peekreplay.AWAY:  # a rep he was away for is no fail
             by.setdefault(str(r["label"]), []).append(r["result"] in FAIL or str(r["result"]).startswith("timeout") or r.get("moving") is True)
     worst = [(sum(f) / len(f), len(f), k) for k, f in by.items() if len(f) >= 2 and any(f)]
     if worst:

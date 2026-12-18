@@ -276,7 +276,7 @@
   {
    "id": "peeks",
    "name": "Peek your lost duels",
-   "how": "Your own lost duels from Premier demos, replayed: you start where you stood 4 s before you died, with your gun, health and armor; the bot is your killer, with his, moving the way he moved. Once he shot you in the match (or sees you, or you shoot), he fights for real. Win each spot twice to clear it; the next spot comes up on its own. F6 = this duel again, F7 = skip",
+   "how": "Your own lost duels from Premier demos, replayed: you start where you stood 4 s before you died, with your gun, health and armor; the bot is your killer, with his, moving the way he moved. Once he shot you in the match (or sees you, or you shoot), he fights for real. Win each spot twice to clear it; the next spot comes up on its own, and waits while you're in a menu (move or shoot to start it; a timeout spent in a menu doesn't count). F6 = this duel again, F7 = skip",
    "where": "Local CS2 server with the PeekReplay plugin (tools/peekserver/); without it, an offline map with your peek cfg",
    "minutes": 10,
    "daily": false,

@@ -5,8 +5,9 @@
 // gun at 1 HP, no armor (Game.Fragile); one expert bot is the killer, with his. The bot walks and looks
 // the way he did (his recorded path, interpolated to the tick) until he opened fire in
 // the match, saw you for his reaction time, heard you shoot, or got hit. Then he fights
-// for real. The rep ends when one of you dies (or after a timeout); the next spot comes up
-// on its own. A spot is cleared after N wins; all cleared (or time up) ends the session.
+// for real. The rep ends when one of you dies (or after a timeout, told by its cause); the
+// next spot comes up on its own, once he is there (PeekReplay.Away.cs: not in a menu).
+// A spot is cleared after N wins; all cleared (or time up) ends the session.
 //
 // Every rep is one JSON line in csgo/peekreplay/results.jsonl; coach.peekreplay scores it.
 // The parts every drill shares (session, ready file, result lines, test bots, HUD) are
@@ -33,7 +34,7 @@ public sealed partial class PeekReplay : BasePlugin
     const float BotLeadS = 0.15f;   // engage this much before his first recorded shot (bot aim time)
     const int HitgroupHead = 1;
 
-    enum Phase { Idle, Replay, Fight, Pause, Done }
+    enum Phase { Idle, Replay, Fight, Pause, Wait, Done }
 
     Drill<Session> _d = null!;
     Progress? _progress;
@@ -69,6 +70,7 @@ public sealed partial class PeekReplay : BasePlugin
         RegisterEventHandler<EventWeaponFire>(OnFire);
         AddCommand("css_peek_again", "PeekReplay: this rep again", (p, _) => Restart(skip: false));
         AddCommand("css_peek_next", "PeekReplay: next spot", (p, _) => Restart(skip: true));
+        if (hotReload) _inputAt = Server.CurrentTime;  // a new build mid-session: no pause for it
         _d.Load(hotReload);
     }
 
@@ -101,9 +103,11 @@ public sealed partial class PeekReplay : BasePlugin
         {
             if (!me.PawnIsAlive) me.Respawn();
             if (!bot.PawnIsAlive) bot.Respawn();
+            _settleUntil = Server.CurrentTime + SettleS;
             Later(0.3f);
             return;
         }
+        if (Away(Server.CurrentTime)) return;  // in a menu or away: the rep waits for him (Waiting)
         Place(me, bot, Current);
     }
 
@@ -125,6 +129,7 @@ public sealed partial class PeekReplay : BasePlugin
         _engageReason = null;
         _firstHead = null;
         _myHits = 0;
+        RepAway(_repStart);
         _d.Started ??= DrillKit.Now();
         _phase = Phase.Replay;
         AddTimer(0.1f, () => { if (me.IsValid) me.ExecuteClientCommandFromServer($"use {s.Me.Weapon}"); });
@@ -132,18 +137,27 @@ public sealed partial class PeekReplay : BasePlugin
 
     void OnTick()
     {
-        if (_phase is not (Phase.Replay or Phase.Fight) || Current is not { } s) return;
+        if (_phase == Phase.Done || Current is not { } s) return;
         var now = Server.CurrentTime;
+        var me = _d.Me();
+        var keys = me == null ? 0 : Watch(me, now);
+        if (_phase == Phase.Wait) Waiting(keys, now);
+        if (_phase is not (Phase.Replay or Phase.Fight)) return;
         if (now - _repStart > s.End - s.Start + RepExtraS)
         {
-            EndRep("timeout");
+            EndRep(Timeout(now));
             return;
         }
-        if (_phase != Phase.Replay) return;
-        var t = s.Start + (now - _repStart);
-        var me = _d.Me();
         var bot = _d.Bot();
         if (me == null || bot == null) return;
+        _seen = _seen || Game.Spotted(me, bot) || Game.Spotted(bot, me);
+        if (_phase != Phase.Replay) return;
+        var t = s.Start + (now - _repStart);
+        if (TestAfk)
+        {
+            Game.Move(bot, Path16.At(s.Frames, t));  // self-test: the bot playing me is away, nobody engages
+            return;
+        }
         if (t >= s.EngageT - BotLeadS) { Engage("his shot"); return; }
         if (_engageAt is { } at && now >= at) { Engage("heard you"); return; }
         if (Game.Spotted(me, bot))
@@ -169,8 +183,10 @@ public sealed partial class PeekReplay : BasePlugin
 
     HookResult OnFire(EventWeaponFire e, GameEventInfo info)
     {
-        if (_phase == Phase.Replay && _d.IsMe(e.Userid) && !e.Weapon.Contains("knife") && Current is { } s)
-            _engageAt ??= Server.CurrentTime + s.ReactS;
+        if (_phase is not (Phase.Replay or Phase.Fight) || !_d.IsMe(e.Userid) || e.Weapon.Contains("knife")) return HookResult.Continue;
+        _shots++;
+        _inputAt = Server.CurrentTime;
+        if (_phase == Phase.Replay && Current is { } s) _engageAt ??= Server.CurrentTime + s.ReactS;
         return HookResult.Continue;
     }
 
@@ -199,20 +215,23 @@ public sealed partial class PeekReplay : BasePlugin
     {
         if (_progress == null || Current is not { } s) return;
         var won = result == "won";
+        var afk = result == Afk;  // no try of the spot: the same spot again, once he is back
         _d.Trace($"rep end: {result}");
         _firstHead ??= won ? headshot : null;  // a one-shot kill logs its hurt first; this is a fallback
-        _progress.Record(won);
+        if (!afk) _progress.Record(won);
+        if (afk && _d.Test) _testAway = 1;
+        var (aways, awayS) = Aways();
         _d.Row(new Dictionary<string, object?>
         {
             ["spot"] = _progress.Current + 1,
             ["label"] = s.Label, ["result"] = result, ["won"] = won, ["head_first"] = _firstHead, ["my_hits"] = _myHits,
-            ["engage"] = _engageReason, ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2),
-            ["weapon"] = s.Me.Weapon, ["killer_weapon"] = s.Killer.Weapon,
+            ["shots"] = _shots, ["engage"] = _engageReason, ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2),
+            ["weapon"] = s.Me.Weapon, ["killer_weapon"] = s.Killer.Weapon, ["away"] = aways, ["away_s"] = awayS,
         });
-        _d.Flash(won ? (_firstHead == true ? "WON, head first" : "WON") : result == "lost" ? "LOST" : "Time: no kill", 2.5f);
+        _d.Flash(Told(result, _firstHead), 2.5f);
         Server.ExecuteCommand("bot_stop 1");
         var cleared = _progress.Cleared(_progress.Current);
-        if (_d.TimeUp() || !_progress.Next())
+        if (_d.TimeUp() || !afk && !_progress.Next())
         {
             Finish(_d.TimeUp() ? "timeup" : "complete");
             return;

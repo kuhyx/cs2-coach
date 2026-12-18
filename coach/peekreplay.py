@@ -12,14 +12,22 @@ csgo/peekreplay/session.json (coach.serverdrills writes it: session id, minutes,
 from session() here the wins needed per spot and the spots).
 The plugin appends one JSON line per rep to csgo/peekreplay/results.jsonl:
 
-    {"t", "session", "map", "spot", "label", "result": "won|lost|timeout", "won",
-     "head_first": true|false|null, "my_hits", "engage", "secs", ...}
+    {"t", "session", "map", "spot", "label", "result": "won|lost|timeout_<why>", "won",
+     "head_first": true|false|null, "my_hits", "shots", "engage", "secs",
+     "away": ["idle"|"scoreboard", ...]|null, "away_s", ...}
+
+A timeout tells why (plugins/PeekReplay/PeekReplay.Away.cs): timeout_unseen (neither ever
+spotted the other), timeout_noshot (no shot from me), timeout_missed (shots, no hit),
+timeout_hit (hits, no kill), timeout_afk (no key, turn or shot in its last 6 s, or the
+scoreboard held: a menu or AFK; no try of the spot, the same spot again). Before a rep, no
+input for 3 s or the scoreboard held makes it wait for a movement key or a shot; its row's
+"away" and "away_s" tell those pauses.
     {"t", "session", "map", "event": "complete|timeup", "cleared", "spots"}
 
 score() reads those lines back: duel win %, head-first % (the drill gate: of all
 reps, won, lost or timed out, the first hit was on the head; a duel he never took
 counts against it, [1797519465-0]). Reps whose result is in AWAY (a timeout from
-a menu or AFK) are left out of every count. hit_head_pct keeps the old number, of
+a menu or AFK) are left out of every count, as "away". hit_head_pct keeps the old number, of
 the reps where I hit him only (as the console version). It scores after MIN_REPS
 reps, or once the plugin ended the session (all spots cleared or time up), so a
 session always gets a number when it ends.
@@ -233,6 +241,10 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
         ("the bot engaged on his own (replay -> fight)", any(r.get("engage") for r in reps)),
         ("a rep was won by a kill", any(r.get("won") for r in reps)),
         ("a first hit was told head or body", any(r.get("head_first") is not None for r in reps)),
+        ("away: the first rep timed out as timeout_afk (no try), the same spot waited for a key, then counted",
+         len(reps) > 1 and reps[0].get("result") in AWAY and reps[1].get("spot") == reps[0].get("spot")
+         and "idle" in (reps[1].get("away") or []) and (reps[1].get("away_s") or 0) > 0
+         and reps[1].get("result") not in AWAY),
     ]
 
 

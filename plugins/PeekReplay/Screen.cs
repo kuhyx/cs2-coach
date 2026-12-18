@@ -10,6 +10,7 @@ public sealed partial class PeekReplay
             return _progress.Done
                 ? $"All {_progress.Count} spots cleared: session complete"
                 : $"Time's up: {_progress.ClearedCount}/{_progress.Count} spots cleared";
-        return _progress.Line(Current!.Label) + "\n" + _progress.Footer(_d.SecondsLeft());
+        var line = _progress.Line(Current!.Label) + "\n" + _progress.Footer(_d.SecondsLeft());
+        return _phase == Phase.Wait ? AwayHud() + "\n" + line : line;
     }
 }

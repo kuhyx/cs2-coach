@@ -69,8 +69,10 @@ class HelpersTest(TempTest):
         self.assertEqual([s["me"]["weapon"] for s in staged], ["weapon_ak47"])
 
     def test_peek_checks_on_the_reps(self) -> None:
-        good = [{"engage": "saw you", "won": True, "head_first": False}]
+        good = [{"spot": 1, "result": "timeout_afk", "away": ["idle"], "away_s": 4.0},
+                {"spot": 1, "result": "won", "engage": "saw you", "won": True, "head_first": False, "away": ["idle"], "away_s": 13.1}]
         self.assertTrue(all(ok for _, ok in peekreplay.test_checks(good)))
+        self.assertFalse(peekreplay.test_checks([good[0], {**good[1], "spot": 2}])[-1][1])  # the afk rep moved on
         self.assertFalse(any(ok for _, ok in peekreplay.test_checks([{"won": False}])))
 
     def test_gsi_post_is_the_player_on_the_map(self) -> None:
