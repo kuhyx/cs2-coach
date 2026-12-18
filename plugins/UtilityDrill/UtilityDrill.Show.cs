@@ -18,7 +18,7 @@ public sealed partial class UtilityDrill
 {
     bool _shown, _target;   // this throw on F8's match angles; the target drawn for it
 
-    /// <summary>How he released it: ground speed, in the air, crouched, eye angles (null: no pawn).</summary>
+    /// <summary>How he released it: ground speed, in the air, crouched, eye angles, where (null: no pawn).</summary>
     static Release? Released(CCSPlayerPawn? pawn)
     {
         if (pawn is not { IsValid: true, AbsVelocity: { } v }) return null;
@@ -26,7 +26,7 @@ public sealed partial class UtilityDrill
         var duck = flags.HasFlag(PlayerFlags.FL_DUCKING)
                    || pawn.MovementServices is { } ms && new CCSPlayer_MovementServices(ms.Handle).DuckAmount >= 0.5f;
         return new Release(MathF.Sqrt(v.X * v.X + v.Y * v.Y), !flags.HasFlag(PlayerFlags.FL_ONGROUND), duck,
-                           pawn.EyeAngles.X, pawn.EyeAngles.Y);
+                           pawn.EyeAngles.X, pawn.EyeAngles.Y, pawn.AbsOrigin is { } o ? new[] { o.X, o.Y, o.Z } : null);
     }
 
     /// <summary>Why a throw was wasted, for its result flash: "MOVING 143 u/s" (the nade took 1.25 x
@@ -37,7 +37,7 @@ public sealed partial class UtilityDrill
     /// <summary>The match target, and his burst `mine` (null: none, or not thrown yet).</summary>
     void DrawTarget(Spot s, float[]? mine)
     {
-        Marks.Clear();
+        ClearMarks();
         _target = true;
         if (s.Land is not { Length: 3 } l) return;
         var land = new Vector3(l[0], l[1], l[2]);
@@ -71,6 +71,7 @@ public sealed partial class UtilityDrill
         Game.Place(me, new Side { Weapon = s.Weapon, Pos = s.Pos, Ang = s.Ang });
         _shown = true;
         if (!_target) DrawTarget(s, null);
+        Repeat();   // its blue ring and dot stay up
         _d.Flash("MATCH ANGLES: does not count", 2f);
         _d.Trace("shown: match angles");
     }

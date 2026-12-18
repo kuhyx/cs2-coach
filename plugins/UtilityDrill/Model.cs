@@ -27,6 +27,8 @@ public sealed class Spot
     [JsonPropertyName("last")] public float? Last { get; set; }
     /// <summary>His useful throws here in a row up to his last (coach.utilreact): its bots react from Tally.ReactRun.</summary>
     [JsonPropertyName("run")] public int Run { get; set; }
+    /// <summary>His last useful throw here (coach.utilrepeat), null: none: the one to repeat (Repeat.cs).</summary>
+    [JsonPropertyName("best")] public Best? Best { get; set; }
 
     public bool Flash => Nade == "flashbang";
     public bool Fire => Nade is "molotov" or "incgrenade";
@@ -85,7 +87,7 @@ public sealed class Effect
 /// first actions moving, the nade takes 1.25 x his velocity, landings scattered 575-870 units):
 /// his ground speed, in the air, crouched, his eye angles. The row's "release"; a wasted throw
 /// thrown on the move says "MOVING 143 u/s" on the HUD (UtilityDrill.Why).</summary>
-public sealed record Release(float Speed, bool Air, bool Duck, float Pitch, float Yaw)
+public sealed record Release(float Speed, bool Air, bool Duck, float Pitch, float Yaw, float[]? Pos = null)
 {
     public const float MovingU = 10f;   // coach.nadedrill.MOVING: faster is a running throw
 
@@ -94,10 +96,11 @@ public sealed record Release(float Speed, bool Air, bool Duck, float Pitch, floa
     /// <summary>"moving 143 u/s, in the air, crouched" or "still".</summary>
     public string Line => (Moving ? $"moving {Speed:0} u/s" : "still") + (Air ? ", in the air" : "") + (Duck ? ", crouched" : "");
 
-    public Dictionary<string, object> Row() => new()
+    public Dictionary<string, object?> Row() => new()
     {
         ["speed"] = Math.Round(Speed, 1), ["air"] = Air, ["duck"] = Duck,
         ["pitch"] = Math.Round(Pitch, 1), ["yaw"] = Math.Round(Yaw, 1),
+        ["pos"] = Pos?.Select(c => Math.Round(c, 1)).ToArray(),
     };
 }
 
@@ -165,6 +168,7 @@ public sealed partial class Tally
             (_match[i], _need[i], _last[i], _run[i], _flash[i]) = of is { } o && i < o.Count
                 ? (o[i].Match, o[i].Need, o[i].Last ?? -1f, Math.Max(0, o[i].Run), o[i].Flash) : (0f, 1f, -1f, 0, false);
         _order = Lap1();
+        _best = Bests(_spots, of);
     }
 
     /// <summary>The next throw at the current spot is its first of the session: it counts.</summary>
@@ -213,9 +217,9 @@ public sealed partial class Tally
 
     /// <summary>Kept across a hot reload (DrillCore Keep.cs).</summary>
     public sealed record Saved(int First, int FirstUseful, int At, int Try, int Throws, int Visits, int Lap,
-        int[] Order, int[] Streak, bool[] Seen, bool[] Wasted, bool[] Cleared, float SelfFirst = 0f, float[]? Last = null, int[]? Run = null);
+        int[] Order, int[] Streak, bool[] Seen, bool[] Wasted, bool[] Cleared, float SelfFirst = 0f, float[]? Last = null, int[]? Run = null, Best?[]? Best = null);
     public Saved Save() => new(_first, _firstUseful, _at, Try, Throws, Visits, Lap,
-        _order.ToArray(), _streak.ToArray(), _seen.ToArray(), _wasted.ToArray(), _cleared.ToArray(), _selfFirst, _last.ToArray(), _run.ToArray());
+        _order.ToArray(), _streak.ToArray(), _seen.ToArray(), _wasted.ToArray(), _cleared.ToArray(), _selfFirst, _last.ToArray(), _run.ToArray(), _best.ToArray());
     public void Load(Saved k)
     {
         if (k.Order is not { Length: > 0 } o || o.Any(i => i < 0 || i >= 2 * _spots) || k.Streak?.Length != _spots
@@ -226,6 +230,7 @@ public sealed partial class Tally
         _selfFirst = Math.Max(0f, k.SelfFirst);
         if (k.Last?.Length == _spots) _last = k.Last.ToArray();
         if (k.Run?.Length == _spots) _run = k.Run.ToArray();
+        if (k.Best?.Length == _spots) _best = k.Best.Select(b => b is { Ok: true } ? b : null).ToArray();
     }
 
     /// <summary>The HUD's first line: "5/8 CT flash from Long A". The try, lap, streak and the

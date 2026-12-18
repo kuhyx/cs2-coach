@@ -10,7 +10,8 @@
 // match target and how far off he was (UtilityDrill.Show.cs). F6 (css_util_again) re-places
 // you, F7 (css_util_next) skips, F8 (css_util_show) his match angles. It runs until the clock: laps
 // of the spots not cleared, wasted first throws first; one behind the match twice a lap (Gap.cs).
-// A flash spot thrown useful 3 times in a row gets bots that react (React.cs).
+// A flash spot thrown useful 3 times in a row gets bots that react (React.cs). His last useful
+// throw at a spot shows as a blue ring and dot to repeat (Repeat.cs).
 // What he reads on screen, big and short: UtilityDrill.Hud.cs.
 //
 // The throw is the projectile appearing (OnEntitySpawned). Self-test: the plugin spawns the
@@ -51,6 +52,7 @@ public sealed partial class UtilityDrill : BasePlugin
     Effect _fx = new();
     float[]? _land;
     Release? _release;
+    double _releaseT;   // unix time of the release: the review's frame (coach.throwreview)
     bool _placed, _pendingStart;
 
     public override void Unload(bool hotReload)
@@ -152,9 +154,10 @@ public sealed partial class UtilityDrill : BasePlugin
         if (_tally.Try == 0)
         {
             _target = false;   // a new spot: its target goes (Show.cs)
-            Marks.Clear();
+            ClearMarks();
         }
         else if (!_target) DrawTarget(s, null);   // a retry after a hot reload: drawn again
+        Repeat();
         _d.Started ??= DrillKit.Now();
         _phase = Phase.Ready;
         _d.Flash(Cue(_tally), 2.5f);
@@ -188,6 +191,7 @@ public sealed partial class UtilityDrill : BasePlugin
         _thrownAt = Server.CurrentTime;
         _placed = Current is { } s && BotsInPlace(s);
         _release = Released(_d.Me()?.PlayerPawn.Value);
+        _releaseT = DrillKit.Now();
         _phase = Phase.Flying;
         _d.Trace($"thrown: {proj.DesignerName} after {_thrownAt - _repStart:0.0}s, bots in place {_placed}, {_release?.Line}");
     }
@@ -263,7 +267,9 @@ public sealed partial class UtilityDrill : BasePlugin
             ["lap"] = _tally.Lap, ["streak"] = streak, ["cleared"] = streak >= Tally.ClearRun,
             ["try"] = _tally.Try + 1, ["shown"] = _shown, ["target"] = _target, ["land_off"] = miss?.Row(),
             ["again"] = _tally.Again, ["behind"] = _tally.BehindAfter(_fx.Hit, _shown), ["run"] = _tally.Run, ["react"] = ReactRow(),
+            ["repeat"] = _repeat != null, ["rel_off"] = _repeat?.Off(_release), ["release_t"] = Math.Round(_releaseT, 3),
         });
+        _tally.Keep(useful, _shown, _release);
         _tally.Record(useful, s.Flash ? _fx.Self : 0f, _shown, _fx.Hit);
         _d.Trace($"throw end ({how}): hit {_fx.Hit:0.#}, self {_fx.Self:0.#}, {(useful ? "useful" : "wasted")}");
         _d.Flash((how == "burst" ? _fx.Line(s) : "NO BURST") + (Why(s, miss) is { } why ? " · " + why : ""), PauseS);

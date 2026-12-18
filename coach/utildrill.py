@@ -27,13 +27,15 @@ After a throw the next try at the spot shows the match target and how far off he
 match angles, that throw not counted ("try", "shown", "target", "land_off": coach.utiltarget).
 The spots go farthest behind his match throw first, one behind it twice a lap (coach.utilgap).
 A flash spot thrown useful 3 times in a row gets bots that turn away (coach.utilreact).
+His last useful throw at a spot shows as a blue ring and dot to repeat (coach.utilrepeat).
 Plugin rows in csgo/utilitydrill/results.jsonl:
 
     {"t", "session", "map", "spot", "label", "nade", "first", "hit", "self", "value",
      "need", "useful", "self_fail", "result": "useful|wasted", "how", "match", "bots",
      "bots_placed", "eyes_off", "land",
-     "release": {"speed", "air", "duck", "pitch", "yaw"}, "secs", "lap", "streak", "cleared",
-     "try", "shown", "target", "land_off": {"u", "long", "left", "up"}, "again"}
+     "release": {"speed", "air", "duck", "pitch", "yaw", "pos"}, "release_t", "secs", "lap", "streak",
+     "cleared", "try", "shown", "target", "land_off": {"u", "long", "left", "up"}, "again",
+     "repeat", "rel_off": {"u", "dyaw", "dpitch"}}
     {"t", "session", "map", "event": "complete|timeup", "throws", "spots", "laps", "cleared",
      "self_blind_first", "test"}
 
@@ -48,7 +50,7 @@ import json
 import math
 from pathlib import Path
 
-from coach import nadedrill, setups, utilgap, utilreact, utiltarget
+from coach import nadedrill, setups, utilgap, utilreact, utilrepeat, utiltarget
 from coach.paths import ROOT
 from coach.peekreplay import keys_cfg, pretty
 from coach.throws import RANGE
@@ -130,7 +132,7 @@ def session(mp: str, folder: Path = OUT, laps: int = 0, per_side: int = 4, tries
     ss = json.loads(spot_file(mp, folder).read_text())
     pick = [s for side in ("T", "CT") for s in [x for x in ss if x["side"] == side][:per_side]]
     rows = utilgap.past_rows(mp) if past is None else past
-    pick = utilreact.run(utilgap.order(utilgap.last(pick, rows)), rows)
+    pick = utilrepeat.best(utilreact.run(utilgap.order(utilgap.last(pick, rows)), rows), rows)
     return {"laps": laps, "tries": tries, "spots": pick}
 
 
@@ -158,7 +160,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "moving_first": sum(v > nadedrill.MOVING for v in speeds), "release_speed": median(speeds),
         "cleared": len({r.get("spot") for r in reps if r.get("cleared")}),
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
-    } | utiltarget.score(reps) | utilreact.score(reps)
+    } | utiltarget.score(reps) | utilreact.score(reps) | utilrepeat.score(reps)
 
 
 # ---- the headless self-test (coach.serverdrills.SelfTest, tools/peekserver/e2e.py)
@@ -187,7 +189,7 @@ def test_stage(tmp: Path, n: int) -> dict:
           if any(s is x for x in near) and s.get("land") and s.get("bots") else s for s in ss]
     (tmp / "util").mkdir(exist_ok=True)
     spot_file(TEST_MAP, tmp / "util").write_text(json.dumps(ss))
-    return {"folder": tmp / "util", "laps": 2, "tries": 2, "per_side": n, "past": utilreact.seed(ss)}
+    return {"folder": tmp / "util", "laps": 2, "tries": 2, "per_side": n, "past": utilrepeat.seed(utilreact.seed(ss), ss)}
 
 
 def requeued(throws: list[dict]) -> bool:
@@ -214,7 +216,8 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             ("every throw says how he released it", released(throws)),
             ("the bots looked where the enemies did", bool(throws) and all(r.get("eyes_off", 360) <= EYES_OFF
                                                                           for r in throws)),
-            ("a spot behind the match came again in its lap, only then", utilgap.served(throws))] + utiltarget.checks(throws) + utilreact.checks(throws)
+            ("a spot behind the match came again in its lap, only then", utilgap.served(throws))] + utiltarget.checks(throws) + utilreact.checks(throws) \
+        + utilrepeat.checks(throws)
 
 
 def released(throws: list[dict]) -> bool:
