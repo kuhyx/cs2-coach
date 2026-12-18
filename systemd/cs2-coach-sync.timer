@@ -1,7 +1,7 @@
 [Unit]
-Description=cs2-coach: pick up what the idea lanes pushed, every 2 minutes (scripts/sync_main.sh)
+Description=cs2-coach: the fallback for a push not made by tools/ship.py (which starts the sync itself), every 15 minutes
 [Timer]
 OnBootSec=2min
-OnUnitActiveSec=2min
+OnUnitActiveSec=15min
 [Install]
 WantedBy=timers.target
