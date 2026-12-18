@@ -18,8 +18,14 @@ from coach.report import TARGETS
 
 HARD_AFTER = 3                # DM sessions in a row with moving first shots kept: past the tap stage
 MOVING_CHECK = "first shots on the move (%)"
+MIN_FIRST_SHOTS = 50          # fewer: the moving check is shown, not judged (review 1797522606)
 RECENT = 3                    # his last DM sessions that measured a habit: its DM value
 HABITS = ("moving_first_shots_pct", "hs_pct")
+
+
+def moving(check: dict, first_shots: int) -> dict:
+    """The moving check over fewer than MIN_FIRST_SHOTS first shots: info, not judged (ok None)."""
+    return check | {"ok": None, "info": True} if first_shots < MIN_FIRST_SHOTS else check
 
 
 def _mean(rows: list[dict], key: str) -> float | None:

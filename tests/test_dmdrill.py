@@ -65,11 +65,12 @@ class JudgeTest(unittest.TestCase):
         self.assertEqual(dm.bursts([(0.1, "b+", "1"), (0.9, "b-", "1")], ss), (1, 1))  # before any post: counted
 
     def judge(self, setup: dict | None, ss: list[dict], clicks: list, on_map_s: float = 600.0,
-              moving: float | None = 30.0, shots: list | None = None, counter: float | None = None) -> dict:
+              moving: float | None = 30.0, shots: list | None = None, counter: float | None = None,
+              n: int = 60) -> dict:
         with tempfile.TemporaryDirectory() as tmp:
             if setup:
                 (Path(tmp) / "dm.json").write_text(json.dumps(setup))
-            first = None if moving is None else {"first_shots": 20, "moving_pct": moving, "counter_of_moving_stops_pct": counter}
+            first = None if moving is None else {"first_shots": n, "moving_pct": moving, "counter_of_moving_stops_pct": counter}
             def window(logs: list, wins: list, out: list, slide: int) -> dict | None:
                 out += shots or []
                 return first
@@ -88,11 +89,15 @@ class JudgeTest(unittest.TestCase):
                          [("your guns (% of kills)", 80.0, True), ("bursts past 5 bullets (%)", 0.0, True),
                           ("first shots on the move (%)", 30.0, False),
                           ("counter-strafed stops (% of stops from movement)", None, None)])
-        self.assertEqual((r["first_shots"], r["bursts"], r["kept"]), (20, 1, False))
+        self.assertEqual((r["first_shots"], r["bursts"], r["kept"]), (60, 1, False))
         self.assertIn("rule tap, gun ak47, 8/10 kills counted: your guns (% of kills) 80.0 (kept, >= 80.0)", dm.report(r))
         self.assertIn("first shots on the move (%) 30.0 (BROKE, <= 15.0)", dm.report(r))
         self.assertEqual((r["raw_10min"], r["lost"]), (10.0, {"weapon_knife": 2}))
         self.assertTrue(dm.report(r).endswith("; raw 10.0/10min; lost 2 to: knife 2"))
+
+    def test_too_few_first_shots_leave_the_moving_check_unjudged(self) -> None:
+        r = self.judge(None, [s(0, 0), s(1, 8, 2)], [(1.0, "b+", "1"), (1.2, "b-", "1")], n=40)["rules"]
+        self.assertEqual((r["checks"][2]["ok"], r["checks"][2]["info"], r["kept"]), (None, True, True))
 
     def test_tap_counts_only_kills_opened_from_a_stop(self) -> None:
         ss = [s(0, 0), s(1, 2), s(3, 3), s(5, 4), s(6, 5, gun="weapon_knife")]

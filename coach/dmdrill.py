@@ -53,7 +53,7 @@ from pathlib import Path
 from coach import dmcounter, dmgun, dmopen, dmspots, history, paths, setups
 from coach.dmhint import hint, recent  # noqa: F401  (hint: practice.live)
 from coach.dmopen import gun_kills  # noqa: F401  (tests, test_dm_retries)
-from coach.dmrule import HARD_AFTER, MOVING_CHECK, counter_hard, pick, rule  # noqa: F401
+from coach.dmrule import HARD_AFTER, MOVING_CHECK, counter_hard, moving, pick, rule  # noqa: F401
 from coach.inputs import FAST_RELEASE_MS, analyze_log_window
 from coach.paths import ROOT
 from coach.peekreplay import classname
@@ -209,7 +209,7 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     checks = [_check("your guns (% of kills)", _pct(sum(k for k, *_ in own), kills), GUNS_MIN, True),
               _check("bursts past 5 bullets (%)", _pct(long, n), SPRAY_MAX, False)]
     if d["rule"] == "tap":
-        checks.append(_check(MOVING_CHECK, first.get("moving_pct"), MOVING_MAX, False))
+        checks.append(moving(_check(MOVING_CHECK, first.get("moving_pct"), MOVING_MAX, False), first.get("first_shots", 0)))
         checks.append(dmcounter.check(first.get("counter_of_moving_stops_pct")))
     else:
         checks.append(_check("headshot kills (%)", _pct(sum(c[1] for c in by.values()), kills), HS_MIN, True))

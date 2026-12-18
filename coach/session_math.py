@@ -38,8 +38,9 @@ def on_target(a: dict, s: dict) -> bool:
 
 def on_live(a: dict, s: dict) -> bool:
     """On target and in play: Valve's DM warmup is not (review 1797514568: a 34 s warmup was in
-    its on-map time, so in its kills per 10 minutes). seen_map and on_map still count it."""
-    return on_target(a, s) and not (a.get("drill") == "dm" and s.get("phase") == "warmup")
+    its on-map time, so in its kills per 10 minutes), nor its end-of-map vote, GSI "gameover"
+    (review 1797522606). seen_map and on_map still count them."""
+    return on_target(a, s) and not (a.get("drill") == "dm" and s.get("phase") in ("warmup", "gameover"))
 
 
 def windows(a: dict, samples: list[dict], now: float) -> list[tuple[float, float]]:
