@@ -20,7 +20,7 @@ import sys
 import time
 from pathlib import Path
 
-from coach import history, ideas, inputs, moments, peekserver, recording, reviewframes, serverdrills, video
+from coach import drilldemo, history, ideas, inputs, moments, peekserver, recording, reviewframes, serverdrills, video
 from coach.inputrec import INPUTS
 from coach.paths import ROOT, videos_dir
 
@@ -60,12 +60,8 @@ def find_video(rec: dict) -> Path | None:
 
 
 def find_demo(rec: dict) -> Path | None:
-    """The session's GOTV demo in demos/drills/ (cs2coach_<plugin>_<YYYYmmdd_HHMMSS>.dem);
-    None (and deleted) if he played no rep (recording.kept)."""
-    lo, hi = rec["started"] - 120, rec["ended"] + 5
-    hits = [f for f in sorted(recording.DRILL_DEMOS.glob("cs2coach_*.dem"))
-            if _stamped(f, "%Y%m%d_%H%M%S", lo, hi, slice(-15, None))]
-    return recording.kept(rec, hits[-1]) if hits else None
+    """The session's GOTV demo, its drill's own (coach.drilldemo.find)."""
+    return drilldemo.find(rec)
 
 
 def demo_numbers(demo: Path | None) -> dict | None:
@@ -111,7 +107,8 @@ def brief(rec: dict, firsts: list[tuple[float, str]] | None = None, stops: dict 
             "first_shots_note": "not measured: he was never on the drill map" if not wins
             else "knife, not counted: a drill without shooting" if knife
             else "his reps only, not shots while loading or between reps" if reps else None,
-            "demo": {"file": str(demo), "numbers": demo_numbers(demo)} if demo else None,
+            "demo": {"file": str(demo), "numbers": demo_numbers(demo),
+                     "reps": drilldemo.reps(demo, rec.get("rows"))} if demo else None,
             "before": [{k: r.get(k) for k in ("date", "why", "minutes", "evidence")} for r in same[-5:]]}
 
 

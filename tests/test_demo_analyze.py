@@ -214,6 +214,9 @@ class HelpersTest(unittest.TestCase):
         df = pd.DataFrame({"a": [1, 2]})
         self.assertIs(A._live(df), df)
         self.assertEqual(list(A._live(pd.DataFrame({"a": [1, 2], "is_warmup_period": [True, False]})).a), [2])
+        empty = A._live([])  # demoparser2's [] for an event a drill demo lacks
+        self.assertTrue(empty.empty)
+        self.assertEqual(list(empty.columns), A.NO_EVENT)
 
 
 class MainTest(unittest.TestCase):

@@ -9,7 +9,8 @@
 // for real. The rep ends when one of you dies (or after a timeout, told by its cause); the
 // next spot comes up on its own, once he is there (PeekReplay.Away.cs: not in a menu).
 // A spot is cleared after N wins with the first hit on the head (Model.cs Progress), the first shot
-// not on the move (PeekReplay.Stop.cs: his speed and how he stopped, in each row). All cleared:
+// not on the move (PeekReplay.Stop.cs: his speed and how he stopped, in each row; PeekReplay.Sight.cs:
+// its game times, for the demo parser). All cleared:
 // the next lap, of the spots he missed, each N head-first wins in a row; only time up ends the session.
 //
 // Every rep is one JSON line in csgo/peekreplay/results.jsonl; coach.peekreplay scores it.
@@ -127,6 +128,7 @@ public sealed partial class PeekReplay : BasePlugin
         _repStart = Server.CurrentTime;
         RepAway(_repStart);
         ResetStop();
+        ResetSight();  // PeekReplay.Sight.cs
         var body = Body(s.Me);  // 1 HP, no armor (PeekReplay.Hp.cs)
         Game.Equip(me, body);
         Game.Equip(bot, s.Killer);
@@ -160,6 +162,7 @@ public sealed partial class PeekReplay : BasePlugin
         var bot = _d.Bot();
         if (me == null || bot == null) return;
         _seen = _seen || Game.Spotted(me, bot) || Game.Spotted(bot, me);
+        FirstSight(me, bot, now);  // PeekReplay.Sight.cs
         if (_phase != Phase.Replay) return;
         var t = s.Start + (now - _repStart);
         if (TestAfk)
@@ -195,6 +198,7 @@ public sealed partial class PeekReplay : BasePlugin
         if (_phase is not (Phase.Replay or Phase.Fight) || !_d.IsMe(e.Userid) || e.Weapon.Contains("knife")) return HookResult.Continue;
         _shots++;
         _inputAt = Server.CurrentTime;
+        _shotGt ??= Server.CurrentTime;
         if (e.Userid is { } me && Current is { } c) FirstShot(me, c, Server.CurrentTime);
         if (_phase == Phase.Replay && Current is { } s) _engageAt ??= Server.CurrentTime + s.ReactS;
         return HookResult.Continue;
@@ -265,7 +269,7 @@ public sealed partial class PeekReplay : BasePlugin
             ["shots"] = _shots, ["engage"] = _engageReason, ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2),
             ["weapon"] = s.Me.Weapon, ["killer_weapon"] = s.Killer.Weapon, ["away"] = aways, ["away_s"] = awayS,
             ["hp"] = _hp, ["armor"] = _armor,
-        }.Concat(StopRow(s)).ToDictionary(x => x.Key, x => x.Value));
+        }.Concat(StopRow(s)).Concat(SightRow()).ToDictionary(x => x.Key, x => x.Value));
         _d.Flash(Told(result, _firstHead, _oneShot, Moving) + StopText(), 2.5f);
         Server.ExecuteCommand("bot_stop 1");
         var cleared = _progress.Cleared(_progress.Current);

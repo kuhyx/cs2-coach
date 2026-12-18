@@ -24,14 +24,14 @@ def test_collect_moves_finished_demos(tmp_path: Path, monkeypatch: pytest.Monkey
     csgo = tmp_path / "csgo"
     csgo.mkdir()
     old = time.time() - 100
-    for name in ("cs2coach_a", "cs2coach_fresh", "cs2test_a", "match"):
+    for name in ("cs2coach_a", "cs2coach_fresh", "cs2test_a", "match", "cs2coach_peekreplay_20261217_155743"):
         (csgo / f"{name}.dem").write_text(name)
         if name != "cs2coach_fresh":
             os.utime(csgo / f"{name}.dem", (old, old))
     monkeypatch.setattr(R, "_csgo", lambda: csgo)
     assert R.collect(server_up=True) == []  # GOTV may still write
     moved = R.collect()
-    assert [m.name for m in moved] == ["cs2coach_a.dem"]
+    assert [m.name for m in moved] == ["cs2coach_a.dem", "cs2coach_peeks_20261217_155743.dem"]  # the drill's id
     assert (R.DRILL_DEMOS / "cs2coach_a.dem").read_text() == "cs2coach_a"
     assert sorted(f.name for f in csgo.iterdir()) == ["cs2coach_fresh.dem", "cs2test_a.dem", "match.dem"]
 

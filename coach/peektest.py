@@ -3,7 +3,10 @@
 A bot plays me (PeekReplay session "test": true) on TEST_MAP, sturdy (STURDY: PeekReplay.Hp.cs). The
 session is short: lap 1 needs one head-first win a spot, the later laps TEST_LAP_WINS in a row, and the
 plugin's clock (PLUGIN_MINUTES) runs out well before the coach's (MINUTES), so the plugin ends it on
-"timeup" before the coach logs it (the coach logs on its own active minutes: coach.practice).
+"timeup" before the coach logs it (the coach logs on its own active minutes: coach.practice). Those
+are the clock minutes with input (practice.evidence), so 6 of them can be in 4 min 1 s: a session
+started at :45 s had the coach log it 4.25 min in, before the plugin's timeup (its 42 s boot, 3.5 min
+and the rep in flight). The coach's MINUTES leaves that 2 min and the boot and a rep over PLUGIN_MINUTES.
 """
 from __future__ import annotations
 
@@ -19,7 +22,7 @@ STURDY = (300, 100)            # the bot playing me starts at this HP and armor 
 FAIR_RANGE = 800.0             # the bot playing me and his killer find each other within this (units)
 TEST_LAP_WINS = 2              # head-first wins in a row after lap 1 (the real drill: LAP_WINS)
 PLUGIN_MINUTES = 3.5           # the plugin's clock: lap 1, then a bit of lap 2
-MINUTES = 6.0                  # the coach's: past the plugin's timeup (a rep in flight, the server boot)
+MINUTES = 7.0                  # the coach's: past the plugin's timeup (the minute count, the boot, a rep in flight)
 
 
 def gap(spot: dict) -> float:
@@ -102,6 +105,17 @@ def stops(reps: list[dict]) -> list[tuple[str, bool]]:
     ]
 
 
+def times(reps: list[dict]) -> list[tuple[str, bool]]:
+    """Each rep's game times for the demo parser (PeekReplay.Sight.cs, coach.drilldemo)."""
+    num = lambda v: isinstance(v, (int, float))  # noqa: E731
+    return [
+        ("every rep logs its start in game time, one with a shot its first shot's (at or after it)",
+         bool(reps) and all(num(r.get("rep_gt")) and (not r.get("shots") or r["shot_gt"] >= r["rep_gt"]) for r in reps)),
+        ("a rep logs his first sight of the bot by line-of-sight traces (not the radar) and the bot's place then",
+         any(num(r.get("sight_gt")) and len(r.get("sight_at") or []) == 3 and r.get("sight") == "trace" for r in reps)),
+    ]
+
+
 def checks(reps: list[dict]) -> list[tuple[str, bool]]:
     """What the bot's reps must show besides the generic checks. Bots hit the body first; the plugin
     tells a spot's next first hit head once it had a body-first win (PeekReplay.cs TestHead)."""
@@ -116,6 +130,7 @@ def checks(reps: list[dict]) -> list[tuple[str, bool]]:
          bool(wins) and all(r.get("counted") is ((r.get("head_first") is True or r.get("one_shot") is True)
                                                  and r.get("moving") is False) for _, r in wins)),
         *stops(reps),
+        *times(reps),
         ("the bot engaged on his own (replay -> fight)", any(r.get("engage") for r in reps)),
         ("a rep was won by a kill", any(r.get("won") for r in reps)),
         ("a first hit was told head or body", any(r.get("head_first") is not None for r in reps)),

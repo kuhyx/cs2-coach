@@ -19,7 +19,8 @@ def spot(weapon: str, health: int | None, label: str = "") -> dict:
 def rep(spot_no: int, result: str, lap: int = 1, head: bool | None = None, **kw) -> dict:
     won = result == "won"
     shot = {} if result in peekreplay.AWAY else {"shots": 2, "speed": 20.0, "limit": 73.1, "moving": False, "stop": "counter"}
-    return {"spot": spot_no, "lap": lap, "result": result, "won": won, **S, **shot,
+    gt = {"rep_gt": 10.0, "shot_gt": 11.5, "sight_gt": 11.0, "sight_at": [1.0, 2.0, 3.0], "sight": "trace"}
+    return {"spot": spot_no, "lap": lap, "result": result, "won": won, **S, **shot, **gt,
             **({"head_first": head, "counted": head is True} if won else {"counted": False}), **kw}
 
 
@@ -58,10 +59,19 @@ class PickTest(unittest.TestCase):
     def test_the_plugin_ends_it_before_the_coach_logs_it(self) -> None:
         st = serverdrills.DRILLS["peeks"].selftest
         self.assertEqual((st.end, st.minutes), ("timeup", peektest.MINUTES))
-        self.assertGreaterEqual(peektest.MINUTES - peektest.PLUGIN_MINUTES, 2.25)  # a rep in flight, the boot
+        # the coach may log after MINUTES - 2 (clock minutes with input); then the boot and a rep in flight
+        self.assertGreaterEqual(peektest.MINUTES - 2 - peektest.PLUGIN_MINUTES, 1.25)
 
 
 class ChecksTest(unittest.TestCase):
+    def test_game_times_for_the_demo_parser(self) -> None:
+        unseen = [r | {"sight_gt": None, "sight_at": None} for r in [*LAP1, *LAP2]]
+        name = "a rep logs his first sight of the bot by line-of-sight traces (not the radar) and the bot's place then"
+        self.assertEqual(failed(unseen), [name])
+        self.assertEqual(failed([r | {"sight": "spotted"} for r in [*LAP1, *LAP2]]), [name])
+        early = [LAP1[0], LAP1[1] | {"shot_gt": 9.0}, *LAP1[2:], *LAP2]
+        self.assertIn("every rep logs its start in game time, one with a shot its first shot's (at or after it)", failed(early))
+
     def test_a_session_with_a_second_lap_passes_everything(self) -> None:
         self.assertEqual(failed([*LAP1, *LAP2]), [])
 
@@ -74,7 +84,7 @@ class ChecksTest(unittest.TestCase):
         self.assertIn("only head-first or one-shot wins counted, the first shot not moving", failed([LAP1[0], {**LAP1[1], "counted": True}, *LAP1[2:]]))
         self.assertIn("away: the first rep timed out as timeout_afk (no try), the same spot waited for a key, then counted",
                       failed([LAP1[0], {**LAP1[1], "spot": 2}]))
-        self.assertEqual(len(peektest.checks([{"won": False}])), 15)
+        self.assertEqual(len(peektest.checks([{"won": False}])), 17)
         self.assertFalse(any(ok for n, ok in peektest.checks([{"won": False}]) if "lap" not in n and "no spot" not in n))
 
     def test_a_body_shot_that_killed_counts_but_only_then(self) -> None:

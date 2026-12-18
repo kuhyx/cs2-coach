@@ -6,7 +6,7 @@ Demo (server drills): GOTV on our drill server (coach.peekserver runs it with tv
 records the session: the drill plugin (DrillCore Drill.Record) runs `tv_record
 cs2coach_<plugin>_<time>` with the session's settings and `tv_stoprecord` when the drill
 finishes or the coach stops the server (stop.json, peekserver.stop). collect() then moves
-finished demos from the server's csgo folder to demos/drills/, where `playdemo` (or the
+finished demos from the server's csgo folder to demos/drills/ as cs2coach_<drill>_<time>, where `playdemo` (or the
 coach's demo tools) opens them. A session with no rep row and no shot keeps no demo (kept():
 review 1797519256, a 102 s demo of a map he never reached). His own CS2 keeps no demo: CS2 on Linux opens no netcon,
 so a client `record` never ran (2026-12-15). A match's demo is Valve's.
@@ -51,8 +51,10 @@ def stop() -> None:
 
 
 def collect(server_up: bool = False, now: float | None = None) -> list[Path]:
-    """Move finished cs2coach_*.dem from the server's csgo folder to demos/drills/. None while
+    """Move finished cs2coach_*.dem from the server's csgo folder to demos/drills/, named after the
+    drill (cs2coach_peeks_<time>, coach.drilldemo: the plugin's name let another drill's demo in). None while
     the server runs (GOTV may still write one), nor one written to in the last SETTLE_S."""
+    from coach import drilldemo  # it reads demos/drills/ through this module
     csgo = _csgo()
     if csgo is None or server_up:
         return []
@@ -62,7 +64,7 @@ def collect(server_up: bool = False, now: float | None = None) -> list[Path]:
         if now - f.stat().st_mtime < SETTLE_S:
             continue  # still being written
         DRILL_DEMOS.mkdir(parents=True, exist_ok=True)
-        moved.append(Path(shutil.move(str(f), DRILL_DEMOS / f.name)))
+        moved.append(Path(shutil.move(str(f), DRILL_DEMOS / drilldemo.renamed(f.name))))
     return moved
 
 

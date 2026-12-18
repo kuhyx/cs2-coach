@@ -41,7 +41,16 @@ def _sid(x) -> str | None:
     return s if s not in ("", "0", "nan", "None") else None
 
 
-def _live(df: pd.DataFrame) -> pd.DataFrame:
+# demoparser2 gives [] for an event the demo lacks: a drill demo has no player_blind or round_end
+# (coach.sessionreview's numbers were null for every drill demo, review 1797519465)
+NO_EVENT = ["tick", "game_time", "user_steamid", "attacker_steamid", "user_team_num", "attacker_team_num", "weapon",
+            "blind_duration", "total_rounds_played", "dmg_health", "health", "user_velocity_X", "user_velocity_Y",
+            "steamid"]
+
+
+def _live(df: pd.DataFrame | list) -> pd.DataFrame:
+    if not isinstance(df, pd.DataFrame):
+        return pd.DataFrame(columns=NO_EVENT)
     if "is_warmup_period" in df.columns:
         df = df[df["is_warmup_period"] != True]  # noqa: E712
     return df

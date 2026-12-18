@@ -12,6 +12,8 @@
   <ItemGroup>
     <!-- The part every drill plugin shares (session, ready file, result lines, test bots, HUD). -->
     <Compile Include="../DrillCore/*.cs" Link="DrillCore/%(Filename)%(Extension)" />
+    <!-- First sight by eye-to-head traces, as the crosshair drill's (PeekReplay.Sight.cs). -->
+    <Compile Include="../XhairReplay/Sight.cs" Link="XhairReplay/Sight.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="CounterStrikeSharp.API" Version="$(CssVersion)">
