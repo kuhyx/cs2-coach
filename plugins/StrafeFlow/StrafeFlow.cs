@@ -9,10 +9,15 @@
 // One JSON line per stop in csgo/strafeflow/results.jsonl (coach.strafeflow scores it): the streak
 // of clean stops in a row is his flow. Self-test: the CT bot is moved by velocity; every third stop
 // it just lets go (a slow stop), the rest it stops dead.
+//
+// Straight into reps (review 1797520644: ~8 s standing after the spawn before a cue could come): the
+// reps begin as soon as he is on CT and alive in a live round (his team change, his spawn), not on
+// DrillCore's fixed timer after the join, and the first cue comes FirstCueS after the opening flash.
 using System.Text.Json.Serialization;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Timers;
+using CounterStrikeSharp.API.Modules.Utils;
 using DrillCore;
 
 namespace StrafeFlow;
@@ -45,6 +50,7 @@ public sealed class StrafeFlow : BasePlugin
     const float LateS = 1.0f;    // not under it by then: late
     const float MoveMinS = 0.5f, MoveMaxS = 1.2f, RestS = 0.7f;
     const float AtSpeed = 0.8f;  // at STOP he must be this near the gun's run speed, else no_move
+    const float FirstCueS = 1f;  // the first cue this long after Begin (it was 2 s)
 
     enum Phase { Idle, Rest, Move, Stop, Done }
 
@@ -57,6 +63,7 @@ public sealed class StrafeFlow : BasePlugin
     int _dir = 1;  // +1: D (right), -1: A (left)
     float _cx, _cy;
     bool _centered, _pending;
+    int _spawns, _begun = -1;  // his spawns seen; the spawn the running reps were begun on
     string _last = "";
 
     public override void Load(bool hotReload)
@@ -79,8 +86,37 @@ public sealed class StrafeFlow : BasePlugin
             HudBody = HudBody,
         };
         RegisterListener<Listeners.OnTick>(OnTick);
+        RegisterEventHandler<EventPlayerSpawn>(OnSpawn);
+        RegisterEventHandler<EventPlayerTeam>(OnTeam);
         _d.Load(hotReload);
     }
+
+    /// <summary>He spawned: begin now if the round is live (else DrillCore's Go waits for it).</summary>
+    HookResult OnSpawn(EventPlayerSpawn e, GameEventInfo info)
+    {
+        if (!_d.IsMe(e.Userid)) return HookResult.Continue;
+        _spawns++;
+        AddTimer(0.1f, () => Soon("spawn"), TimerFlags.STOP_ON_MAPCHANGE);  // a frame for the spawn to finish
+        return HookResult.Continue;
+    }
+
+    /// <summary>DrillCore moved him to CT: spawn him now (Begin respawns him), not 2.5 s after the join.</summary>
+    HookResult OnTeam(EventPlayerTeam e, GameEventInfo info)
+    {
+        if (e.Team == (int)CsTeam.CounterTerrorist && _d.IsMe(e.Userid)) AddTimer(0.1f, () => Soon("team change"), TimerFlags.STOP_ON_MAPCHANGE);
+        return HookResult.Continue;
+    }
+
+    void Soon(string why)
+    {
+        if (_d.Session == null || (_begun == _spawns && _phase != Phase.Idle) || !Live()) return;
+        if (_d.Me() is not { Team: CsTeam.CounterTerrorist or CsTeam.Terrorist }) return;  // still picking a team
+        _d.Trace($"begin on his {why}");
+        Begin();
+    }
+
+    static bool Live() => Utilities.FindAllEntitiesByDesignerName<CCSGameRulesProxy>("cs_gamerules")
+        .FirstOrDefault()?.GameRules is { FreezePeriod: false, WarmupPeriod: false };
 
     void Begin()
     {
@@ -88,13 +124,15 @@ public sealed class StrafeFlow : BasePlugin
         if (_phase == Phase.Done || _d.Session is not { } s) return;
         if (_d.Me() is not { } me) { Later(); return; }
         if (!me.PawnIsAlive) { me.Respawn(); Later(); return; }
+        if (_phase != Phase.Idle && _begun == _spawns) return;  // already begun on this spawn (OnSpawn, then Go)
+        _begun = _spawns;
         Game.Equip(me, Game.Fragile(new Side { Weapon = s.Weapon }));
         AddTimer(0.1f, () => { if (me.IsValid) me.ExecuteClientCommandFromServer($"use {s.Weapon}"); });
         if (me.PlayerPawn.Value?.AbsOrigin is { } o && !_centered) (_cx, _cy, _centered) = (o.X, o.Y, true);
         _d.Started ??= DrillKit.Now();
         _d.Flash("A-D only. Hold the key shown; on STOP, stop dead: tap the other key.", 3f);
         _d.Trace($"begin: me {me.PlayerName}, {_n.Stops} stops so far");
-        Rest(Server.CurrentTime + 2f);
+        Rest(Server.CurrentTime + FirstCueS);
     }
 
     void Later()
