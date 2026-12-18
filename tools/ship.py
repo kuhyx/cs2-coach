@@ -6,8 +6,10 @@ same time": one after the other, commit + e2e + push took about 65 s, side by si
 Commits what is staged. The drills: --drill, else every server drill whose plugin the staged change
 touches (plugins/<plugin>/, coach.serverdrills.DRILLS; plugins/DrillCore/ is all of them). git commit
 (its hook runs tools/coverage.sh) and one tools/peekserver/e2e.py per drill start together, each e2e on
-its own test server slot. Once all passed: git pull --rebase, git push. Anything failed: no push (a
-passed commit stays local, fix and push it). Its logs: /tmp/ship-<what>.log. Run it in the background
+its own test server slot. Once all passed: git pull --rebase, then git push to the branch's upstream
+(a worktree branch todo/x that tracks origin/main pushes HEAD:main; a bare push refuses that). Anything
+failed: no push (a passed commit stays local, fix and push it). Its logs: <the worktree's git dir>/ship/
+<what>.log, so ships in parallel worktrees never write the same file. Run it in the background
 (CLAUDE.md: never block longer than a minute).
 """
 from __future__ import annotations
@@ -45,23 +47,46 @@ def jobs(message: str, drills: list[str], deploy: bool) -> dict[str, list[str]]:
     return out
 
 
+def git(*args: str) -> str:
+    """A git query's output, "" when it failed."""
+    r = subprocess.run(["git", *args], cwd=REPO, capture_output=True, text=True, check=False)
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
+def logdir() -> Path:
+    """This worktree's own log folder (its git dir is its own), so parallel ships never share a log."""
+    d = Path(git("rev-parse", "--absolute-git-dir") or "/tmp") / "ship"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def push_cmd() -> list[str]:
+    """git push to the upstream: remote HEAD:branch (todo/x tracking origin/main -> origin HEAD:main)."""
+    up = git("rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
+    if "/" not in up:
+        return ["git", "push", "-q"]
+    remote, branch = up.split("/", 1)
+    return ["git", "push", "-q", remote, f"HEAD:{branch}"]
+
+
 def run_all(cmds: dict[str, list[str]], say=print) -> bool:
-    """All at once; True when every one exited 0. Each one's output in /tmp/ship-<name>.log."""
-    procs = {}
+    """All at once; True when every one exited 0. Each one's output in logdir()/<name>.log."""
+    procs, logs = {}, logdir()
     for name, cmd in cmds.items():
-        log = open(f"/tmp/ship-{name}.log", "w")  # noqa: SIM115 - closed below
+        log = open(logs / f"{name}.log", "w")  # noqa: SIM115 - closed below
         procs[name] = (subprocess.Popen(cmd, cwd=REPO, stdout=log, stderr=subprocess.STDOUT), log)
     ok = True
     for name, (p, log) in procs.items():
         code = p.wait()
         log.close()
-        say(f"{name}: {'passed' if code == 0 else f'FAILED ({code}), see /tmp/ship-{name}.log'}")
+        say(f"{name}: {'passed' if code == 0 else f'FAILED ({code}), see {logs / name}.log'}")
         ok = ok and code == 0
     return ok
 
 
 def push(say=print) -> bool:
-    for cmd in (["git", "pull", "--rebase", "-q"], ["git", "push", "-q"]):
+    for cmd in (["git", "pull", "--rebase", "-q"], None):
+        cmd = cmd or push_cmd()
         if subprocess.run(cmd, cwd=REPO, check=False).returncode != 0:
             say(f"{' '.join(cmd)} failed: not pushed")
             return False

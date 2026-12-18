@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib.util
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -36,16 +37,36 @@ class ShipTest(unittest.TestCase):
 
     def test_run_all_starts_all_then_waits(self) -> None:
         said = []
-        with mock.patch.object(S.subprocess, "Popen", side_effect=[Done(0), Done(1)]) as po:
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(S, "logdir", return_value=Path(d)), \
+                mock.patch.object(S.subprocess, "Popen", side_effect=[Done(0), Done(1)]) as po:
             ok = S.run_all({"a": ["true"], "b": ["false"]}, say=said.append)
+            self.assertTrue((Path(d) / "b.log").exists())
         self.assertFalse(ok)
         self.assertEqual(po.call_count, 2)
         self.assertEqual(said[0], "a: passed")
         self.assertIn("FAILED (1)", said[1])
+        self.assertIn(f"{d}/b.log", said[1])
+
+    def test_git_and_logdir(self) -> None:
+        with mock.patch.object(S.subprocess, "run", return_value=Done(0, " x \n")):
+            self.assertEqual(S.git("a"), "x")
+        with mock.patch.object(S.subprocess, "run", return_value=Done(1, "x")):
+            self.assertEqual(S.git("a"), "")
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(S, "git", return_value=d):
+            self.assertEqual(S.logdir(), Path(d) / "ship")
+            self.assertTrue((Path(d) / "ship").is_dir())
+
+    def test_push_cmd_goes_to_the_upstream(self) -> None:
+        with mock.patch.object(S, "git", return_value="origin/main"):
+            self.assertEqual(S.push_cmd(), ["git", "push", "-q", "origin", "HEAD:main"])
+        with mock.patch.object(S, "git", return_value=""):
+            self.assertEqual(S.push_cmd(), ["git", "push", "-q"])
 
     def test_push(self) -> None:
-        with mock.patch.object(S.subprocess, "run", side_effect=[Done(0), Done(0)]):
+        with mock.patch.object(S, "push_cmd", return_value=["git", "push"]), \
+                mock.patch.object(S.subprocess, "run", side_effect=[Done(0), Done(0)]) as run:
             self.assertTrue(S.push(say=lambda _: None))
+            self.assertEqual(run.call_args_list[1][0][0], ["git", "push"])
         said = []
         with mock.patch.object(S.subprocess, "run", side_effect=[Done(1)]):
             self.assertFalse(S.push(say=said.append))
