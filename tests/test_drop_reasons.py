@@ -33,12 +33,14 @@ def test_presence(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(serverdrills, "folder", lambda drill: tmp_path)
     a = {"drill": "peeks", "server": "s", "ready_t": 90.0}
     _ready(tmp_path, "s", 90.0)
-    assert serverdrills.presence(a) == {"server_ready": True, "ready_t": 90.0, "joined": False, "joined_t": None}
+    assert serverdrills.presence(a) == {"server_ready": True, "ready_t": 90.0, "joined": False, "joined_t": None,
+                                       "rejoins": 0}
     _ready(tmp_path, "s", 95.0, joined=True)
     assert serverdrills.presence(a)["joined_t"] == 95.0
     assert serverdrills.presence(a | {"joined_t": 92.0})["joined_t"] == 92.0  # his first join kept
     assert serverdrills.presence({"drill": "peeks", "server": None, "ready_t": None}) == \
-        {"server_ready": False, "ready_t": None, "joined": False, "joined_t": None}
+        {"server_ready": False, "ready_t": None, "joined": False, "joined_t": None, "rejoins": 0}
+    assert serverdrills.presence(a | {"rejoins": 2})["rejoins"] == 2
 
 
 def _end(tmp: Path, ev: dict | None, why: str = "dropped", drill: str = "peeks") -> dict:

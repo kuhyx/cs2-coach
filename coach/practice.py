@@ -23,7 +23,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import (cs2ctl, dmdrill, gamelog, history, leadin, peekserver, recording, serverdrills,
+from coach import (cs2ctl, dmdrill, gamelog, history, leadin, peekserver, recording, rejoin, serverdrills,
                    sessionreview, today)
 from coach.cs2ctl import NETCON_PORT, gsi_auth_ok, gsi_token, install_gsi  # noqa: F401  (re-exported)
 from coach.inputrec import INPUTS
@@ -265,7 +265,7 @@ def _tick() -> str | list | None:
             a["joined_t"] = ev["joined_t"]  # his first join kept, not a rejoin's or a hot reload's
         if recording.follow(a) or first:
             _save_active(a)
-        if _relaunch_if_stuck(a, ev):
+        if _relaunch_if_stuck(a, ev) or rejoin.if_stuck(a, ev, _save_active):  # a connect that did not land
             return None
         if _complete(a, ev):
             return a.get("then") or a["drill"]
