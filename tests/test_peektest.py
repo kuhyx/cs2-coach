@@ -61,7 +61,8 @@ class PickTest(unittest.TestCase):
             with mock.patch.object(peekreplay, "replay_file", lambda mp, folder=src: folder / f"replay_{mp}.json"):
                 opts = peektest.stage(Path(tmp), 1)
             self.assertEqual(opts, {"folder": Path(tmp) / "peeks", "wins_needed": 1,
-                                    "lap_wins": peektest.TEST_LAP_WINS, "plugin_minutes": peektest.PLUGIN_MINUTES})
+                                    "lap_wins": peektest.TEST_LAP_WINS, "plugin_minutes": peektest.PLUGIN_MINUTES,
+                                    "past": []})  # the self-test retires nothing (coach.peekpool)
             staged = json.loads((Path(tmp) / "peeks" / f"replay_{peektest.TEST_MAP}.json").read_text())
         self.assertEqual([s["me"]["weapon"] for s in staged], ["weapon_ak47"])
 

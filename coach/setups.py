@@ -34,8 +34,8 @@ MAX_SPOTS = 12
 NEXT_KEY, AGAIN_KEY = "F7", "F6"
 
 
-def spots(matches: list[dict]) -> dict[str, list[dict]]:
-    """map -> spots, most deaths first (ties: most recent). Each spot: its newest duel + count."""
+def spots(matches: list[dict], cap: int | None = MAX_SPOTS) -> dict[str, list[dict]]:
+    """map -> spots, most deaths first (ties: most recent), `cap` of them (None: all). Each spot: its newest duel + count."""
     groups: dict[tuple, list[tuple[int, dict]]] = defaultdict(list)
     for order, m in enumerate(matches):
         for d in m.get("lost_duels") or []:
@@ -50,7 +50,7 @@ def spots(matches: list[dict]) -> dict[str, list[dict]]:
                         "last": duels[-1][0], "duel": duels[-1][1]})
     for mp in out:
         out[mp].sort(key=lambda s: (-s["count"], -s["last"]))
-        out[mp] = out[mp][:MAX_SPOTS]
+        out[mp] = out[mp][:cap]
     return dict(out)
 
 

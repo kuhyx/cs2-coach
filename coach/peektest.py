@@ -51,7 +51,7 @@ def stage(tmp: Path, n: int) -> dict:
     (tmp / "peeks").mkdir(exist_ok=True)
     spots = pick(json.loads(peekreplay.replay_file(TEST_MAP).read_text()), n)
     peekreplay.replay_file(TEST_MAP, tmp / "peeks").write_text(json.dumps(spots))
-    return {"folder": tmp / "peeks", "wins_needed": 1, "lap_wins": TEST_LAP_WINS, "plugin_minutes": PLUGIN_MINUTES}
+    return {"folder": tmp / "peeks", "wins_needed": 1, "lap_wins": TEST_LAP_WINS, "plugin_minutes": PLUGIN_MINUTES, "past": []}
 
 
 def _next(reps: list[dict], i: int) -> int | None:

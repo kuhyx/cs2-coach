@@ -44,6 +44,7 @@ ends on "timeup", unless another map has duels not cleared that day (session "mo
 kuhy, 2026-12-18: "I still had like solid 70 minutes left ... practicing OTHER lost duels I had on OTHER
 MAPS"): then lap 1 cleared ends it "complete", the coach logs it and starts the drill on that map for the
 day's minutes left (coach.refill.again). Laps are for the last map.
+Which spots a session takes, retired ones and rechecks: coach.peekpool, [1797597201-3].
 
 Only a win with the first hit on the head, or a first hit that killed ("one_shot": an AWP body
 shot; kuhy, 2026-12-18: "I have awp so DEMANDING from me that I hit the HEAD with it to pass is
@@ -77,7 +78,7 @@ import math
 import re
 from pathlib import Path
 
-from coach import setups
+from coach import peekpool, setups
 from coach.analyze import MAX_SPEED, MOVING_FRACTION
 from coach.paths import ROOT
 from coach.session_math import MOVING_MAX
@@ -89,7 +90,7 @@ WINS_NEEDED = 2
 LAP_WINS = 3                   # after the first lap: head-first wins in a row a spot needs
 MIN_REPS = 10                  # reps needed for a head-first score (as gamelog.PEEK_MIN_COUNT)
 WON_MOVING = "won_moving"     # a win opened on the move (PeekReplay FirstStop.cs): not head first
-AWAY = {"timeout_afk"}         # results of a rep he was not there for (menu, AFK): no rep at all
+AWAY = peekpool.AWAY          # results of a rep he was not there for (menu, AFK): no rep at all
 HEAD_CAP = 59.0                # head_first_pct while more than MOVING_MAX % of first shots moved: under the gate
 STOPS = ("counter", "release", "still", "moving")
 FLICK_DEG = 20.0              # his view this far off me: not on me yet (the flick starts after)
@@ -163,11 +164,11 @@ def replay_spot(s: dict) -> dict | None:
 
 
 def spots(matches: list[dict]) -> dict[str, list[dict]]:
-    """map -> replay spots, most deaths first; only duels with a trace."""
+    """map -> replay spots, most deaths first; only duels with a trace, all of them (coach.peekpool picks)."""
     traced = [m | {"lost_duels": [d for d in m.get("lost_duels") or [] if (d.get("trace") or {}).get("frames")]}
               for m in matches]
     out: dict[str, list[dict]] = {}
-    for mp, ss in setups.spots(traced).items():
+    for mp, ss in setups.spots(traced, cap=None).items():
         rs = [r for r in (replay_spot(s) for s in ss) if r]
         if rs:
             out[mp] = rs
@@ -190,9 +191,10 @@ def write(matches: list[dict] | None = None, out: Path = OUT) -> list[Path]:
     return written
 
 
-def replay_maps(maps: list[str], folder: Path = OUT) -> list[str]:
-    """Those of `maps` that have replay spots."""
-    return [m for m in maps if replay_file(m, folder).exists()]
+def replay_maps(maps: list[str], folder: Path = OUT, past: list[dict] | None = None) -> list[str]:
+    """Those of `maps` that have replay spots, not all retired."""
+    return [m for m in maps if replay_file(m, folder).exists()
+            and peekpool.live(json.loads(replay_file(m, folder).read_text()), m, WINS_NEEDED, past)]
 
 
 def keys_cfg(what: str, module: str, prefix: str, again: str) -> str:
@@ -209,11 +211,13 @@ def client_cfg() -> str:
 
 
 def session(mp: str, wins_needed: int = WINS_NEEDED, folder: Path = OUT, lap_wins: int = LAP_WINS,
-            plugin_minutes: float | None = None, more_maps: bool = False) -> dict:
+            plugin_minutes: float | None = None, more_maps: bool = False, past: list[dict] | None = None) -> dict:
     """The drill's part of the plugin's session.json (coach.serverdrills.write_session). `plugin_minutes`:
-    the plugin's clock, when not the coach's (the self-test's times up before the coach logs it)."""
-    spots = [s | {"limit": limit((s.get("me") or {}).get("weapon") or FALLBACK_GUN)} for s in json.loads(replay_file(mp, folder).read_text())]
-    return {"wins_needed": wins_needed, "lap_wins": lap_wins, "spots": spots} \
+    the plugin's clock, when not the coach's (the self-test's times up before the coach logs it). `past`:
+    his earlier sessions (coach.peekpool.past, the default; the self-test: none)."""
+    took, plan = peekpool.pick(json.loads(replay_file(mp, folder).read_text()), mp, wins_needed, past)
+    spots = [s | {"limit": limit((s.get("me") or {}).get("weapon") or FALLBACK_GUN)} for s in took]
+    return {"wins_needed": wins_needed, "lap_wins": lap_wins, "spots": spots, "plan": plan} \
         | ({"minutes": plugin_minutes} if plugin_minutes else {}) | ({"more_maps": True} if more_maps else {})
 
 
