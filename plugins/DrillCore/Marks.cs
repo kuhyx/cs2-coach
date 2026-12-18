@@ -39,6 +39,19 @@ public static class Marks
         Line(p - new Vector3(0, 0, size), p + new Vector3(0, 0, size), c);
     }
 
+    /// <summary>A circle of radius r around p facing along `normal` (an aim mark facing the eye).</summary>
+    public static void Circle(Vector3 p, Vector3 normal, float r, Color c, int n = 16, float width = 0.8f)
+    {
+        var f = Vector3.Normalize(normal);
+        var u = Vector3.Normalize(Vector3.Cross(f, MathF.Abs(f.Z) > 0.9f ? Vector3.UnitX : Vector3.UnitZ));
+        var v = Vector3.Cross(f, u);
+        for (var i = 0; i < n; i++)
+        {
+            float a0 = MathF.Tau * i / n, a1 = MathF.Tau * (i + 1) / n;
+            Line(p + r * (MathF.Cos(a0) * u + MathF.Sin(a0) * v), p + r * (MathF.Cos(a1) * u + MathF.Sin(a1) * v), c, width);
+        }
+    }
+
     /// <summary>A flat ring of radius r around p (a nade drill's stand spot or landing zone).</summary>
     public static void Ring(Vector3 p, float r, Color c, int n = 24, float width = 0.8f)
     {

@@ -130,11 +130,16 @@ def load_book(folder: Path | None = None) -> dict[str, list[dict]]:
     return book
 
 
+def title(name: str) -> str:
+    """cs2util's name; 13 have only their slug ("a-site-cross-smoke"): "A Site Cross Smoke"."""
+    return name.replace("-", " ").title() if " " not in name and "-" in name else name
+
+
 def book_spot(mp: str, e: dict, land: list[float] | None = None) -> dict:
     """A book lineup as a spot; `land`: the target instead of its burst (nadecal stages it so)."""
     k = kind(e["nade"])
     return {"map": mp, "nade": k, "weapon": weapon(k, e["side"]), "side": e["side"],
-            "label": f"{e['side']} {e['name']} ({how_text(e)})", "count": 0, "pos": e["pos"], "ang": e["ang"],
+            "label": f"{e['side']} {title(e['name'])} ({how_text(e)})", "count": 0, "pos": e["pos"], "ang": e["ang"],
             "land": land or e["land"], "radius": gamelog.LAND_R[k],
             "vel": [0.0, 0.0, JUMP_VZ if e["how"] == "jumpthrow" else 0.0], "air": None,
             "source": "book", "id": e["id"], "how": e["how"], "move": e.get("move") or "standing",

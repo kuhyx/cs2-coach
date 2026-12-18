@@ -56,6 +56,11 @@ class NadeTest(unittest.TestCase):
                 mock.patch.object(nd, "BOOK", Path("/nonexistent/book")):
             self.assertEqual(list(nd.spots([{"map": "de_dust2", "throws": THROWS[:3]}])), ["de_dust2"])
 
+    def test_title(self) -> None:
+        self.assertEqual(nd.title("a-site-cross-smoke"), "A Site Cross Smoke")
+        self.assertEqual(nd.title("Xbox Smoke"), "Xbox Smoke")
+        self.assertEqual(nd.title("CT-Spawn Smoke"), "CT-Spawn Smoke")
+
     def test_load_book(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             f = Path(tmp)

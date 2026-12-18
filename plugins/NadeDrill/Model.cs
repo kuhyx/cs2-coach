@@ -41,7 +41,27 @@ public sealed class Spot
     {
         if (Pos is not { Length: 3 } p || Ang is not { Length: 2 } a) return null;
         float pr = a[0] * MathF.PI / 180f, yr = a[1] * MathF.PI / 180f;
-        return new[] { p[0] + d * MathF.Cos(pr) * MathF.Cos(yr), p[1] + d * MathF.Cos(pr) * MathF.Sin(yr), p[2] + Throw.EyeZ - d * MathF.Sin(pr) };
+        return new[] { p[0] + d * MathF.Cos(pr) * MathF.Cos(yr), p[1] + d * MathF.Cos(pr) * MathF.Sin(yr), p[2] + Eye - d * MathF.Sin(pr) };
+    }
+
+    /// <summary>His eye over the spot: a crouched lineup's is lower.</summary>
+    public float Eye => Move == "crouching" ? 46f : Throw.EyeZ;
+
+    /// <summary>A moving lineup's run on the ground, from its spot (cs2util's setpos is where it
+    /// starts: "stand at ..., take one step forward and throw") to about where he lets go; null
+    /// for a standing one. Lengths: CS2's run (250 u/s) and walk, a step about 0.15 s.</summary>
+    public float[]? RunEnd()
+    {
+        if (Pos is not { Length: 3 } p || Ang is not { Length: 2 } a) return null;
+        var (len, turn) = Move switch
+        {
+            "running_one_step" => (40f, 0f), "running_two_steps" => (80f, 0f), "walking_one_step" => (20f, 0f),
+            "walking_two_steps" => (40f, 0f), "W" => (100f, 0f), "running" => (150f, 0f),
+            "running_left" => (100f, 90f), "running_right" => (100f, -90f), _ => (0f, 0f),
+        };
+        if (len == 0f) return null;
+        var y = (a[1] + turn) * MathF.PI / 180f;
+        return new[] { p[0] + len * MathF.Cos(y), p[1] + len * MathF.Sin(y), p[2] };
     }
 
     /// <summary>Why a throw from the lineup's spot went wrong: his place, angles and jump at the
@@ -66,13 +86,12 @@ public sealed class Spot
     public Side Start(bool exact) => new() { Weapon = Weapon, Pos = Pos, Ang = exact && Ang is { Length: 2 } ? Ang : Facing };
 
     /// <summary>The HUD's lines for this spot at `stage`; `stuckS`: no throw this long is stuck.</summary>
-    public string Hint(string stage, bool flying, float stuckS) => flying ? "in the air..." : stage switch
+    public string Hint(string stage, bool flying, float stuckS) => flying ? "in the air: the camera follows it" : stage switch
     {
-        "learn" => "LEARN: stand in the ring, crosshair on the cross, throw it into the ring"
-                   + (string.IsNullOrEmpty(Instruction) ? "" : "\n" + Instruction),
-        "call" => $"CALL: {Callout ?? Label}. Go there and throw it, no marks\n(a miss or {stuckS:0} s with no throw: you get the spot)",
-        _ => Pos == null ? "walk to the spot and throw"
-            : $"FROM MEMORY: find the aim\n(a miss or {stuckS:0} s with no throw: you get the angles)",
+        "learn" => "LEARN: blue pillar = stand, yellow circle = aim, green ring = lands"
+                   + (RunEnd() != null ? ", orange line = run" : ""),
+        "call" => $"CALL: {Callout ?? Label} · go there, throw it",
+        _ => Pos == null ? "walk to the spot and throw" : "FROM MEMORY: find the aim",
     };
 
     /// <summary>The views from least to most help: the call alone, on the spot, the marks and angles.</summary>

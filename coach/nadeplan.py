@@ -43,7 +43,7 @@ def past_rows(mp: str) -> list[dict]:
 
 def stage(rows: list[dict]) -> tuple[str, int]:
     """Where he is with one lineup, from its rows (oldest first), as on a nade training map and
-    then past it: "learn" (stand ring, aim cross, landing ring, how to throw; LEARN_LANDS lands),
+    then past it: "learn" (stand pillar, run line, aim circle, landing ring; LEARN_LANDS lands),
     "aim" (placed on its spot, the aim his own; AIM_SESSIONS sessions whose first throw landed),
     "call" (only the call, "Smoke: Window": he walks there from spawn and throws). A call whose
     first throw missed sends it back to "aim" until one lands. Returns (stage, call sessions

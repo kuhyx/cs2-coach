@@ -3,8 +3,9 @@
 //
 // The coach writes csgo/nadedrill/session.json (coach.nadedrill, coach.nadeplan: map, spots,
 // tries, laps). Each spot has a stage. learn: you stand on the spot on the exact angles, with
-// the stand ring (blue), the aim cross (yellow) and the landing ring (green) drawn and how to
-// throw it on the HUD. aim: on the spot facing the target, the aim yours (landing ring only).
+// the stand pillar (blue), the run line (orange), the aim circle (yellow, a red dot) and the
+// landing ring (green) drawn (NadeDrill.Marks.cs). aim: on the spot facing the target, the aim
+// yours (the aim circle hidden). A throw is followed by the smoke camera (NadeDrill.Cam.cs).
 // call: at your side's spawn with only the call ("Smoke: Window"); walk there and throw it.
 // The plugin reads where it bursts (the detonate events; a molotov's fire, DrillCore.Fires)
 // and how far that is from the lineup's burst; a miss says why (off the ring, the aim off by
@@ -53,12 +54,16 @@ public sealed partial class NadeDrill : BasePlugin
     Phase _phase = Phase.Idle;
     float _repStart, _thrownAt, _restFor, _lastTick;
     float? _goneAt;
-    float[]? _lastPos;
+    float[]? _lastPos, _trail;
     CBaseCSGrenadeProjectile? _proj;
     bool _shown, _pendingStart;
     string _view = "aim", _why = "";   // this throw's view (learn/aim/call); what went wrong at the release
 
-    public override void Unload(bool hotReload) => Marks.Clear();  // a reload: Marks.cs
+    public override void Unload(bool hotReload)
+    {
+        CamOff();
+        Marks.Clear();   // a reload: Marks.cs
+    }
 
     public override void Load(bool hotReload)
     {
@@ -108,6 +113,7 @@ public sealed partial class NadeDrill : BasePlugin
     void StartRep()
     {
         _pendingStart = false;
+        CamOff();
         if (_phase == Phase.Done || Current is not { } s || _d.Session is not { } session) return;
         var me = _d.Me();
         _d.Trace($"start throw: spot {_tally!.Current + 1} try {_tally.Try + 1}, me {me?.PlayerName}/{me?.Team}");
@@ -132,7 +138,7 @@ public sealed partial class NadeDrill : BasePlugin
         _repStart = _lastTick = Server.CurrentTime;
         StuckStart(_repStart);
         _proj = null;
-        _lastPos = null;
+        _lastPos = _trail = null;
         _goneAt = null;
         _restFor = 0;
         _d.Started ??= DrillKit.Now();
@@ -170,8 +176,15 @@ public sealed partial class NadeDrill : BasePlugin
         _lastTick = now;
         if (_proj is { } p && p.AbsOrigin is { } o)
         {
+            // the flight drawn behind it (kuhy: "a smoke camera that shows as it is being thrown and where it lands")
+            if (_trail is not { } t || Throw.Dist(t, new[] { o.X, o.Y, o.Z }) >= 12f)
+            {
+                if (_trail is { } u) Marks.Line(new Vector3(u[0], u[1], u[2]), new Vector3(o.X, o.Y, o.Z), Color.White, 1.5f);
+                _trail = new[] { o.X, o.Y, o.Z };
+            }
             _lastPos = new[] { o.X, o.Y, o.Z };
             var v = p.AbsVelocity;
+            CamFollow(new Vector3(o.X, o.Y, o.Z), new Vector3(v.X, v.Y, v.Z));
             _restFor = v.X * v.X + v.Y * v.Y + v.Z * v.Z < 25f ? _restFor + dt : 0f;
             if (s.Nade == "smokegrenade" && _restFor >= RestS)
             {
@@ -201,7 +214,13 @@ public sealed partial class NadeDrill : BasePlugin
         });
         _tally.Record(first && !_shown, landed);
         _d.Trace($"throw end ({how}): {(landed ? "landed" : "missed")}, {dist:0} units off");
-        if (land != null) Marks.Cross(new Vector3(land[0], land[1], land[2]), landed ? Color.LimeGreen : Color.Red, 12f);
+        if (land != null)
+        {
+            var at = new Vector3(land[0], land[1], land[2]);
+            Marks.Cross(at, landed ? Color.LimeGreen : Color.Red, 24f);
+            if (!landed) Marks.Line(at, at + new Vector3(0, 0, 150f), Color.Red, 3f);
+            CamLand(land);
+        }
         // the help this miss brings, when the spot has a try left
         var next = !landed && _tally.Try > 0 && !session.ShowAngles ? Spot.Help(s.Stage, _tally.Misses) : _view;
         var help = next == _view ? "" : next == "aim" ? "\nNext: on the spot" : "\nNext: the marks and the exact angles";
@@ -236,6 +255,7 @@ public sealed partial class NadeDrill : BasePlugin
     void Finish(string why)
     {
         _phase = Phase.Done;
+        CamOff();
         if (_d.Session is not { } s || _tally == null) return;
         Marks.Clear();
         _d.Row(new Dictionary<string, object?> { ["event"] = why, ["throws"] = _tally.Throws, ["spots"] = s.Spots.Count });

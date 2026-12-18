@@ -20,15 +20,41 @@ public sealed partial class NadeDrill
         return new Side { Weapon = s.Weapon, Pos = new[] { o.X, o.Y, o.Z }, Ang = new[] { 0f, e.AbsRotation?.Y ?? 0f } };
     }
 
-    /// <summary>The training-map marks for this view: learn has the stand ring (blue), the aim
-    /// cross (yellow) and the landing ring (green); aim the two rings; a call none.</summary>
+    /// <summary>The training-map marks for this view, drawn to be seen (kuhy: "the spot from which
+    /// to throw should be a point, if I have to run it should be a line on the ground, WHERE to aim
+    /// should be shown graphically too with the clearly visible point"): learn has the stand
+    /// pillar (blue), the run line (orange, a moving lineup), the aim circle (yellow, a red dot in
+    /// it) and the landing ring (green); aim all but the aim circle (that is the test); a call none.</summary>
     void DrawMarks(Spot s)
     {
         Marks.Clear();
         if (_view == "call") return;
-        if (s.Pos is { Length: 3 } p) Marks.Ring(new Vector3(p[0], p[1], p[2]), 12f, Color.DeepSkyBlue);
-        Marks.Ring(new Vector3(s.Land[0], s.Land[1], s.Land[2]), s.Radius, Color.LimeGreen, 32);
-        if (_view == "learn" && s.AimPoint() is { } a) Marks.Cross(new Vector3(a[0], a[1], a[2]), Color.Yellow, 2f);
+        if (s.Pos is { Length: 3 } p)
+        {
+            var at = new Vector3(p[0], p[1], p[2]);
+            Marks.Line(at, at + new Vector3(0, 0, 90f), Color.DeepSkyBlue, 3f);
+            Marks.Ring(at, 8f, Color.DeepSkyBlue, 16, 2f);
+            Marks.Ring(at, 16f, Color.DeepSkyBlue, 24, 1.2f);
+            if (s.RunEnd() is { } r)
+            {
+                var end = new Vector3(r[0], r[1], r[2] + 2f);
+                var dir = Vector3.Normalize(end - at with { Z = end.Z });
+                var side = new Vector3(-dir.Y, dir.X, 0) * 10f;
+                Marks.Line(at + new Vector3(0, 0, 2f), end, Color.Orange, 4f);
+                Marks.Line(end, end - dir * 14f + side, Color.Orange, 3f);
+                Marks.Line(end, end - dir * 14f - side, Color.Orange, 3f);
+            }
+        }
+        Marks.Ring(new Vector3(s.Land[0], s.Land[1], s.Land[2]), s.Radius, Color.LimeGreen, 32, 2f);
+        Marks.Line(new Vector3(s.Land[0], s.Land[1], s.Land[2]), new Vector3(s.Land[0], s.Land[1], s.Land[2] + 120f), Color.LimeGreen, 2f);
+        if (_view == "learn" && s.AimPoint() is { } a && s.Pos is { Length: 3 } q)
+        {
+            var aim = new Vector3(a[0], a[1], a[2]);
+            var eye = new Vector3(q[0], q[1], q[2] + s.Eye);
+            Marks.Circle(aim, eye - aim, 5f, Color.Yellow, 20, 1.2f);
+            Marks.Circle(aim, eye - aim, 9f, Color.Yellow, 24, 0.8f);
+            Marks.Circle(aim, eye - aim, 0.8f, Color.Red, 8, 1.2f);
+        }
     }
 
     void ShowAngles()
