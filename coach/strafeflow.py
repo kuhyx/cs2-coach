@@ -15,6 +15,11 @@ stays under it. Plugin rows in csgo/strafeflow/results.jsonl:
     {"t", "session", "map", "event": "ready"}   first, once it loads with the session (coach.pluginready)
 
 score() gives clean_pct (the drill metric), best_streak (his flow) and shots (presses).
+
+Scored by stops, not minutes (review 1797520644: need_min 4.0 of 5 for a warm-up, so one slow
+launch failed it): a session is SESSION_STOPS judged stops, the plugin says complete after the
+last one and the coach logs it then. gate(): fewer judged stops never count, whatever the minutes.
+The plugin's clock (its minutes, a cap) runs from his first cue, not from the launch.
 """
 from __future__ import annotations
 
@@ -28,7 +33,8 @@ from coach.xhairscore import median
 TEST_MAP = "de_dust2"
 WEAPON = "weapon_ak47"
 TEST_STOPS = 12
-MIN_STOPS = 20       # stops before clean_pct counts (unless the session ended)
+SESSION_STOPS = 40   # a session: this many judged stops, then complete
+MIN_STOPS = SESSION_STOPS  # stops before clean_pct counts (unless the session ended)
 CLIENT_CFG = None    # nothing to bind: A and D are his own keys
 
 
@@ -37,7 +43,7 @@ def maps(candidates: list[str]) -> list[str]:
     return list(candidates)
 
 
-def session(mp: str, stops: int = 0, weapon: str = WEAPON) -> dict:
+def session(mp: str, stops: int = SESSION_STOPS, weapon: str = WEAPON) -> dict:
     """The drill part of session.json. `stops`: complete after this many (0: when time is up)."""
     return {"weapon": weapon, "limit": limit(weapon),
             "top": MAX_SPEED.get(weapon.removeprefix("weapon_"), 230), "stops": stops}
@@ -65,6 +71,14 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "shots": sum(r.get("event") == "shot" and inside(r) for r in rs),
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
     }
+
+
+def gate(g: dict) -> str | None:
+    """Why the session can't count: fewer than SESSION_STOPS judged stops (a complete session has
+    its session's stops: SESSION_STOPS, the self-test's TEST_STOPS). None: it counts."""
+    if g["complete"] or g["stops"] >= SESSION_STOPS:
+        return None
+    return f"{g['stops']} of {SESSION_STOPS} stops judged"
 
 
 # ---- the headless self-test (coach.serverdrills.SelfTest, tools/peekserver/e2e.py)

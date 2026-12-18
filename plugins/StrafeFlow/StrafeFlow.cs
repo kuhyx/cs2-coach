@@ -14,6 +14,8 @@
 // reps begin as soon as he is on CT and alive in a live round (his team change, his spawn), not on
 // DrillCore's fixed timer after the join, and the first cue comes FirstCueS after the opening flash.
 // No shooting: an empty rifle, no knife, a row per attack press (StrafeFlow.NoShot.cs).
+// By stops, not minutes (review 1797520644): the session is its Stops judged stops (coach: 40), then
+// complete; its minutes are only a cap, and that clock (clock.json) starts at his first cue.
 using System.Text.Json.Serialization;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
@@ -136,7 +138,6 @@ public sealed partial class StrafeFlow : BasePlugin
             Dry(me);  // a frame after the equip: the given guns are set up by then
         });
         if (me.PlayerPawn.Value?.AbsOrigin is { } o && !_centered) (_cx, _cy, _centered) = (o.X, o.Y, true);
-        _d.Started ??= DrillKit.Now();
         _d.Flash("A-D only, no shooting. Hold the key shown; on STOP, stop dead: tap the other key.", 3f);
         _d.Trace($"begin: me {me.PlayerName}, {_n.Stops} stops so far");
         Rest(Server.CurrentTime + FirstCueS);
@@ -180,6 +181,7 @@ public sealed partial class StrafeFlow : BasePlugin
                 var off = Offset(pawn, _cx, _cy).Off;
                 _dir = MathF.Abs(off) < 40f ? (_rng.Next(2) == 0 ? -1 : 1) : off > 0 ? -1 : 1;
                 _phase = Phase.Move;
+                _d.Started ??= DrillKit.Now();  // his first cue: the clock starts now, not at the launch
                 _peak = 0;
                 _stopAt = now + MoveMinS + (float)_rng.NextDouble() * (MoveMaxS - MoveMinS);
                 break;
@@ -258,6 +260,7 @@ public sealed partial class StrafeFlow : BasePlugin
             _ => _last,
         };
         var pct = _n.Stops > 0 ? $" ({100 * _n.Clean / _n.Stops} %)" : "";
-        return $"{cue}\nFlow {_n.Streak} · best {_n.Best} · clean {_n.Clean}/{_n.Stops}{pct}\n{DrillKit.Clock(_d.SecondsLeft())} left";
+        var left = s.Stops > 0 ? $"{Math.Max(0, s.Stops - _n.Stops)} stops · " : "";
+        return $"{cue}\nFlow {_n.Streak} · best {_n.Best} · clean {_n.Clean}/{_n.Stops}{pct}\n{left}{DrillKit.Clock(_d.SecondsLeft())} left";
     }
 }

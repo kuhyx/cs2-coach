@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import unittest
+import unittest.mock
 from pathlib import Path
 
 from coach import gui_data, serverdrills
@@ -18,7 +19,8 @@ class SessionTest(unittest.TestCase):
     def test_any_map_and_the_rifles_speeds(self) -> None:
         self.assertEqual(F.maps(["de_mirage", "de_dust2"]), ["de_mirage", "de_dust2"])
         s = F.session("de_dust2")
-        self.assertEqual((s["weapon"], s["top"], s["stops"]), ("weapon_ak47", 215, 0))
+        self.assertEqual((s["weapon"], s["top"], s["stops"]), ("weapon_ak47", 215, F.SESSION_STOPS))
+        self.assertEqual(F.SESSION_STOPS, 40)
         self.assertLess(s["limit"], s["top"] / 2)
         self.assertEqual(F.session("de_dust2", stops=12)["stops"], 12)
 
@@ -50,6 +52,30 @@ class ScoreTest(unittest.TestCase):
         self.assertEqual(F.score(rs, [(90.0, 105.0)])["stops"], 1)
 
 
+class GateTest(unittest.TestCase):
+    """By stops, not minutes (review 1797520644): 40 judged stops, then it counts."""
+
+    def test_fewer_than_40_judged_stops_never_count(self) -> None:
+        rs = [stop("clean", i + 1, t=100.0 + i) for i in range(39)]
+        self.assertEqual(F.gate(F.score(rs)), "39 of 40 stops judged")
+        self.assertEqual(F.gate(F.score(rs + [{"t": 400.0, "event": "timeup", "stops": 39}])), "39 of 40 stops judged")
+        self.assertIsNone(F.gate(F.score(rs + [stop("slow", 0, 240, t=150.0)])))
+
+    def test_a_complete_session_counts_and_its_pct_only_over_40(self) -> None:
+        self.assertIsNone(F.gate(F.score([stop("clean", 1), {"t": 200.0, "event": "complete", "stops": 1}])))
+        rs = [stop("clean", i + 1, t=100.0 + i) for i in range(F.MIN_STOPS - 1)]
+        self.assertIsNone(F.score(rs)["clean_pct"])
+        self.assertEqual(F.score(rs + [stop("slow", 0, 240, t=150.0)])["clean_pct"], 97.5)
+
+    def test_the_coach_does_not_verify_a_short_session(self) -> None:
+        ev = {"active_min": 5, "inputs": True, "seen_map": True, "ok_time": True, "ok_shots": True,
+              "verified": True, "shots": 0, "need_shots": 0}
+        rows = [stop("clean", 1), stop("clean", 2), {"t": 400.0, "event": "timeup", "stops": 2}]
+        with unittest.mock.patch.object(serverdrills, "rows", return_value=rows):
+            serverdrills.evidence("flow", ev, "s1", [(0.0, 1000.0)], "clean_pct")
+        self.assertEqual((ev["verified"], ev["ok_reps"], ev["why"]), (False, False, "2 of 40 stops judged"))
+
+
 class SelfTestTest(unittest.TestCase):
     def test_stage_and_checks(self) -> None:
         self.assertEqual(F.test_stage(Path("/nonexistent"), 2), {"stops": F.TEST_STOPS})
@@ -68,7 +94,7 @@ class RegisteredTest(unittest.TestCase):
         sd = serverdrills.get("flow")
         assert sd is not None and sd.selftest is not None
         self.assertEqual((sd.plugin, sd.client_cfg, sd.selftest.map), ("StrafeFlow", None, "de_dust2"))
-        self.assertEqual((sd.maps, sd.session, sd.score), (F.maps, F.session, F.score))
+        self.assertEqual((sd.maps, sd.session, sd.score, sd.gate), (F.maps, F.session, F.score, F.gate))
         plan = [d for d in json.loads(gui_data.DRILLS.read_text())["drills"] if not d.get("off")]
         ids = [d["id"] for d in plan]
         self.assertEqual(ids.index("flow") + 1, ids.index("strafe"))

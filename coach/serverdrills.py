@@ -96,7 +96,7 @@ DRILLS: dict[str, ServerDrill] = {
                           ("route", "label", "result", "secs", "par_s", "event"))),
     "flow": ServerDrill(
         "flow", "StrafeFlow", strafeflow.maps, strafeflow.session, strafeflow.score,
-        client_cfg=strafeflow.CLIENT_CFG, ready_row=True,
+        client_cfg=strafeflow.CLIENT_CFG, ready_row=True, gate=strafeflow.gate,
         selftest=SelfTest(strafeflow.TEST_MAP, strafeflow.test_stage, strafeflow.test_checks,
                           ("stop", "dir", "result", "stop_ms", "cue_speed", "streak", "event"))),
     "trade": ServerDrill(
