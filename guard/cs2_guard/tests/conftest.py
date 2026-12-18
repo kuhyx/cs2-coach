@@ -20,11 +20,11 @@ KEY = b"test-key"
 NOON = datetime(2026, 12, 16, 12, 0).astimezone()  # a Wednesday: 40 min
 
 
-def row(day: date, minutes: int, entry: str, *, key: bytes = KEY) -> dict[str, object]:
+def row(day: date, minutes: int, entry: str, *, key: bytes = KEY, drill: str = "strafe") -> dict[str, object]:
     out: dict[str, object] = {
         "entry_id": entry, "kind": "credit", "day": day.isoformat(),
         "created_at": "x", "amount": 1, "device": "pc",
-        "detail": {"drill": "strafe", "active_min": minutes},
+        "detail": {"drill": drill, "active_min": minutes},
     }
     out["hmac"] = _ledger.signature(out, key)
     return out
@@ -39,9 +39,9 @@ class World:
     sick: set[date] = field(default_factory=set)
     hold: bool = False
 
-    def credit(self, day: date, minutes: int, *, key: bytes = KEY) -> None:
+    def credit(self, day: date, minutes: int, *, key: bytes = KEY, drill: str = "strafe") -> None:
         rows = json.loads(self.ledger.read_text())["entries"] if self.ledger.exists() else []
-        rows.append(row(day, minutes, f"e{len(rows)}", key=key))
+        rows.append(row(day, minutes, f"e{len(rows)}", key=key, drill=drill))
         self.ledger.write_text(json.dumps({"entries": rows}))
 
     def covers(self, gate: str, now: datetime | None = None) -> bool:

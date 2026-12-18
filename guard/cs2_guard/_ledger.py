@@ -49,13 +49,18 @@ def verified_rows(ledger: Path, key_file: Path) -> list[dict[str, object]]:
     return out
 
 
-def minutes_by_day(ledger: Path, key_file: Path) -> dict[str, int]:
-    """Verified active minutes per day (ISO date), summed over sessions (one row each)."""
+def minutes_by_day(ledger: Path, key_file: Path, drill: str | None = None) -> dict[str, int]:
+    """Verified active minutes per day (ISO date), summed over sessions (one row each).
+
+    ``drill``: only that session's rows (``MATCH``: the game minutes, ``_games``).
+    """
     total: dict[str, int] = {}
     seen: set[object] = set()
     for row in verified_rows(ledger, key_file):
         detail, day = row.get("detail"), row.get("day")
         if not isinstance(detail, dict) or not isinstance(day, str) or row.get("entry_id") in seen:
+            continue
+        if drill is not None and detail.get("drill") != drill:
             continue
         seen.add(row.get("entry_id"))
         minutes = detail.get("active_min")

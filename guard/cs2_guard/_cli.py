@@ -29,7 +29,8 @@ def _cmd_status(args: argparse.Namespace) -> int:
     sys.stdout.write(
         f"{'locked' if verdict.locked else 'open'}: {verdict.reason}"
         f" ({verdict.day}: {verdict.minutes}/{verdict.quota} verified CS2 min"
-        f"{f', {verdict.banked} banked' if verdict.banked else ''})\n"
+        f"{f', {verdict.banked} banked' if verdict.banked else ''}"
+        f"{f', games {verdict.games}/{verdict.games_ask} min' if verdict.games_ask else ''})\n"
     )
     return 0
 

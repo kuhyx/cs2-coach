@@ -18,8 +18,8 @@ from typing import Final
 import freedays
 import sickdays
 
-from cs2_guard import _bank, _ledger, _standdown
-from cs2_guard._constants import JUDGE_FROM, LEDGER, LOCK_FROM_HOUR, quota_for
+from cs2_guard import _bank, _games, _ledger, _standdown
+from cs2_guard._constants import JUDGE_FROM, LEDGER, LOCK_FROM_HOUR, MATCH, quota_for
 
 _logger: Final = logging.getLogger(__name__)
 KEY_FILE: Final = Path("/etc/workout-locker/hmac.key")
@@ -37,6 +37,10 @@ class Verdict:
     held: bool = False
     banked: int = 0
     """The bank at the start of the day (minutes done ahead on earlier days)."""
+    games: int = 0
+    """Today's game minutes (ranked matches, ``_games``)."""
+    games_ask: int = 0
+    """The game minutes today asks; drills never pay them."""
 
     @property
     def paid(self) -> int:
@@ -50,7 +54,8 @@ def local_today() -> datetime:
 
 def ahead(day: date, days: int = 7) -> list[_bank.Day]:
     """``day`` and the days after: what each asks and still owes. A bad ledger raises."""
-    return _bank.ahead(day, _ledger.minutes_by_day(LEDGER, KEY_FILE), days)
+    games = _ledger.minutes_by_day(LEDGER, KEY_FILE, MATCH)
+    return _bank.ahead(day, _ledger.minutes_by_day(LEDGER, KEY_FILE), days, games)
 
 
 def decide(now: datetime | None = None, *, honor_hold: bool = True) -> Verdict:
@@ -73,12 +78,17 @@ def decide(now: datetime | None = None, *, honor_hold: bool = True) -> Verdict:
         return Verdict(iso, locked=False, reason=_standdown.HOLD_REASON, quota=quota, held=True)
     try:
         by_day = _ledger.minutes_by_day(LEDGER, KEY_FILE)
+        games = _ledger.minutes_by_day(LEDGER, KEY_FILE, MATCH)
     except (OSError, ValueError, KeyError, TypeError):
         _logger.exception("cannot read the CS2 ledger: staying locked")
         return Verdict(iso, locked=True, reason="ledger unreadable", quota=quota)
     minutes, banked = by_day.get(iso, 0), _bank.balance(day, by_day)
+    nums = {"minutes": minutes, "quota": quota, "banked": banked,
+            "games": games.get(iso, 0), "games_ask": _games.asks(day, games)}
+    if _games.owed(day, games):  # drills and the bank never pay game minutes
+        return Verdict(iso, locked=True, reason="game minutes owed", **nums)
     if minutes >= quota:
-        return Verdict(iso, locked=False, reason="quota met", minutes=minutes, quota=quota, banked=banked)
+        return Verdict(iso, locked=False, reason="quota met", **nums)
     if minutes + banked >= quota:
-        return Verdict(iso, locked=False, reason="paid ahead", minutes=minutes, quota=quota, banked=banked)
-    return Verdict(iso, locked=True, reason="minutes owed", minutes=minutes, quota=quota, banked=banked)
+        return Verdict(iso, locked=False, reason="paid ahead", **nums)
+    return Verdict(iso, locked=True, reason="minutes owed", **nums)

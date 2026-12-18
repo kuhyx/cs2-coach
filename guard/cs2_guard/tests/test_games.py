@@ -1,0 +1,67 @@
+"""Game minutes: drills never pay them (kuhy, 2026-12-18: "a + b please")."""
+
+from datetime import date, datetime
+
+from cs2_guard import _games, _verdict
+from cs2_guard._constants import MATCH
+
+from .conftest import World
+
+SAT, SUN, MON = date(2026, 12, 19), date(2026, 12, 20), date(2026, 12, 21)
+
+
+def test_the_plan_week_starts_on_tuesday() -> None:
+    assert _games.week_start(MON) == date(2026, 12, 15)
+    assert _games.week_start(date(2026, 12, 22)) == date(2026, 12, 22)
+
+
+def test_saturday_asks_half_sunday_the_rest_at_most_its_quota() -> None:
+    assert _games.asks(date(2026, 12, 18), {}) == 0  # Friday: no due
+    assert _games.asks(date(2026, 12, 13), {}) == 0  # before the rule
+    assert _games.asks(SAT, {}) == 90
+    assert _games.asks(SAT, {"2026-12-16": 60}) == 30  # Wednesday's match counts
+    assert _games.asks(SUN, {}) == 130  # 180 due, Sunday's quota caps it
+    assert _games.asks(SUN, {"2026-12-19": 90}) == 90
+    assert _games.asks(MON, {"2026-12-19": 90, "2026-12-20": 90}) == 0
+    assert _games.owed(SAT, {"2026-12-19": 40}) == 50
+
+
+def test_a_free_day_asks_no_games(world: World) -> None:
+    world.free.add(SAT)
+    assert _games.asks(SAT, {}) == 0
+
+
+def test_drills_cannot_pay_the_game_minutes(world: World) -> None:
+    noon = datetime(2026, 12, 19, 12).astimezone()
+    world.credit(SAT, 200)
+    v = _verdict.decide(noon)
+    assert (v.locked, v.reason, v.games, v.games_ask) == (True, "game minutes owed", 0, 90)
+    world.credit(SAT, 90, drill=MATCH)
+    v = _verdict.decide(noon)
+    assert (v.locked, v.reason, v.games) == (False, "quota met", 90)
+
+
+def test_the_lock_and_status_show_the_game_minutes(world: World, capsys) -> None:
+    import tkinter as tk  # noqa: PLC0415
+
+    from cs2_guard import _cli  # noqa: PLC0415
+    from cs2_guard._lock_view import build_lock, fill_vars, make_vars  # noqa: PLC0415
+
+    world.credit(SAT, 30, drill=MATCH)
+    assert _cli.main(["status", "--at", "2026-12-19T12:00"]) == 0
+    assert capsys.readouterr().out == (
+        "locked: game minutes owed (2026-12-19: 30/130 verified CS2 min, games 30/90 min)\n")
+    root = tk.Tk()
+    try:
+        shared = make_vars(root)
+        fill_vars(shared, _verdict.decide(datetime(2026, 12, 19, 12).astimezone()))
+        assert shared.minutes.get() == ("30 / 130 min\nGames 30 / 90 min: play a ranked match"
+                                        " (Premier, Competitive or Wingman)")
+        items = [{"drill": "dm", "name": "DM", "minutes": 10, "done": False}]
+        column = build_lock(root, shared, items, lambda _d: None, games_first=True)
+        rows = {str(w).split("row_")[-1]: w for w in column.winfo_children() if "row_" in str(w)}
+        buttons = {d: next(b for b in r.winfo_children() if isinstance(b, tk.Button))
+                   for d, r in rows.items()}
+        assert buttons["match"].cget("bg") != buttons["dm"].cget("bg")
+    finally:
+        root.destroy()

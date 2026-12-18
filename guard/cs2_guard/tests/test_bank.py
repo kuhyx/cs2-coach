@@ -85,7 +85,9 @@ def test_owed_prints_the_days_ahead_as_json(world: World, capsys: pytest.Capture
     world.credit(THU, 300)  # 260 over: Friday 80, Saturday 130, 50 left for Sunday
     assert _cli.main(["owed", "--day", "2026-12-17", "--days", "4"]) == 0
     days = json.loads(capsys.readouterr().out)
-    assert [d["owed"] for d in days] == [0, 0, 0, 80]
+    # but the bank pays no game minutes: Saturday's 90, then Sunday's (at most its quota)
+    assert [d["owed"] for d in days] == [0, 0, 90, 130]
+    assert [d["games_owed"] for d in days] == [0, 0, 90, 130]
 
 
 def test_owed_without_a_day_starts_today(world: World, capsys: pytest.CaptureFixture[str]) -> None:

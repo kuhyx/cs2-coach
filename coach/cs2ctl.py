@@ -14,6 +14,7 @@ comes up with the drill's bots, ammo and logging already set.
 """
 from __future__ import annotations
 
+import os
 import re
 import secrets
 import socket
@@ -169,6 +170,24 @@ def gsi_auth_ok(body: dict) -> bool:
 
 def cs2_running() -> bool:
     return subprocess.run(["pgrep", "-x", "cs2"], check=False, capture_output=True).returncode == 0
+
+
+def demo_open() -> bool:
+    """A CS2 process has a .dem file open (a demo playing back, as far as /proc shows): its
+    GSI posts look like a match of his (mode competitive, his own view)."""
+    pids = subprocess.run(["pgrep", "-x", "cs2"], check=False, capture_output=True, text=True).stdout.split()
+    for pid in pids:
+        try:
+            fds = list(Path(f"/proc/{pid}/fd").iterdir())
+        except OSError:
+            continue
+        for fd in fds:
+            try:
+                if os.readlink(fd).endswith(".dem"):
+                    return True
+            except OSError:
+                continue
+    return False
 
 
 def netcon(cmds: list[str]) -> bool:

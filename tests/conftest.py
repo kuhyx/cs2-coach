@@ -30,6 +30,7 @@ from coach import (
     matchfetch,
     peekserver,
     pluginready,
+    practice,
     recording,
     review,
     sessionreview,
@@ -80,3 +81,5 @@ def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(lockdays, "_CACHE", {})
     monkeypatch.setattr(pluginready, "_send", lambda head, body: None)  # no notification on his desktop
     monkeypatch.setattr(launch, "map_weights", lambda: {})  # not his matches (tests/test_map_pick.py)
+    # GSI's map as this process saw it: each test starts as a fresh coach (no map arrived yet)
+    monkeypatch.setattr(practice, "_ARRIVED", {"posts": 0, "map": None, "t": None})

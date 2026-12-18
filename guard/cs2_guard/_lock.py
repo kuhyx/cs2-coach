@@ -93,6 +93,7 @@ class Cs2Lock:
         self._items = [i for i in items if isinstance(i, dict)] if isinstance(items, list) else []
         week = plan.get("week")
         self._week = str(week.get("name", "")) if isinstance(week, dict) else ""
+        self._games_first = verdict.games_ask > verdict.games
         config = LockConfig(
             mode="hard",
             overrideredirect=True,
@@ -124,7 +125,8 @@ class Cs2Lock:
     def build_surface(self, parent: tk.Misc, surface: SurfaceInfo) -> None:
         """Paint one output; every output shows the same column."""
         del surface
-        build_lock(parent, self._vars, self._items, self.press, week=self._week)
+        build_lock(parent, self._vars, self._items, self.press, week=self._week,
+                   games_first=self._games_first)
         install_credit(parent)
         if self._demo:
             install_demo_close(parent, self._demo_close)

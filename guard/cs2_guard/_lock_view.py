@@ -60,7 +60,10 @@ def make_vars(root: tk.Misc) -> SharedVars:
 def fill_vars(shared: SharedVars, verdict: Verdict) -> None:
     """Show ``verdict``'s numbers."""
     bank = f"  (+{verdict.banked} banked)" if verdict.banked else ""
-    shared.minutes.set(f"{verdict.minutes} / {verdict.quota} min{bank}")
+    # game minutes apart: drills never pay them (kuhy, 2026-12-18: "a + b please")
+    games = (f"\nGames {verdict.games} / {verdict.games_ask} min: play a ranked match"
+             " (Premier, Competitive or Wingman)") if verdict.games_ask else ""
+    shared.minutes.set(f"{verdict.minutes} / {verdict.quota} min{bank}{games}")
     shared.fraction.set(min(verdict.paid / max(verdict.quota, 1), 1.0))
 
 
@@ -105,8 +108,9 @@ def build_lock(
     on_start: Callable[[str], None],
     *,
     week: str = "",
+    games_first: bool = False,
 ) -> tk.Frame:
-    """The column every output shows."""
+    """The column every output shows; ``games_first``: game minutes owed, the match ▶ leads."""
     parent.configure({"bg": _PALETTE.bg})
     column = tk.Frame(parent, bg=_PALETTE.bg)
     column.place(relx=0.5, rely=0.5, anchor="center")
@@ -120,7 +124,7 @@ def build_lock(
     gauge.pack(anchor="w", pady=(0, 24))
     _draw_bar(gauge, shared.fraction)
     shared.fraction.trace_add("write", lambda *_a: _draw_bar(gauge, shared.fraction))
-    first = next((i for i in items if not i.get("done")), None)
+    first = MATCH_ROW if games_first else next((i for i in items if not i.get("done")), None)
     for item in [*items, MATCH_ROW]:
         _row(column, item, on_start, primary=item is first or (first is None and item is MATCH_ROW))
     tk.Label(column, text=HINT, bg=_PALETTE.bg, fg=_PALETTE.muted, font=(_FONT, 12),

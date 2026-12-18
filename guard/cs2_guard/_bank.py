@@ -35,6 +35,9 @@ class Day(TypedDict):
     minutes: int
     bank: int
     owed: int
+    """Minutes still wanted, at least its game minutes owed."""
+    games_asks: int
+    games_owed: int
 
 
 def asks(day: date) -> int:
@@ -57,19 +60,24 @@ def balance(today: date, minutes: dict[str, int]) -> int:
     return bank
 
 
-def ahead(today: date, minutes: dict[str, int], days: int = 7) -> list[Day]:
+def ahead(today: date, minutes: dict[str, int], days: int = 7,
+          games: dict[str, int] | None = None) -> list[Day]:
     """``today`` and the days after it: what each asks and still owes (kuhy, 2026-12-17).
 
     The bank runs on past today with the minutes logged so far (nothing more played),
     so a day played ahead "for" Saturday shows only what the bank really pays it: the
     coach marks a day done only when this says it owes nothing.
     """
+    from cs2_guard import _games  # noqa: PLC0415  (_games reads asks from here)
+
     out: list[Day] = []
-    bank, day = balance(today, minutes), today
+    bank, day, games = balance(today, minutes), today, games or {}
     for _ in range(days):
         own, asked = minutes.get(day.isoformat(), 0), asks(day)
+        game_owed = _games.owed(day, games)
         out.append(Day(day=day.isoformat(), asks=asked, minutes=own, bank=bank,
-                       owed=max(0, asked - own - bank)))
+                       owed=max(game_owed, asked - own - bank),
+                       games_asks=_games.asks(day, games), games_owed=game_owed))
         bank = min(BANK_CAP, max(0, bank + own - asked))
         day += timedelta(days=1)
     return out

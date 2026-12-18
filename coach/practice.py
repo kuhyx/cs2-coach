@@ -55,17 +55,21 @@ CLEARED_GRACE = 6.0      # replayed peeks: all spots cleared; let the player rea
 SWITCH_GRACE = 45.0      # a hotkey map switch not on the drill map by then: restart CS2 into it
 LOCK = threading.RLock()
 MATCH = {"id": "match", "name": "Premier match", "minutes": 20, "min_shots": 10, "score": "none",
-         "launch": {"modes": ["competitive", "premier"]}}
-"""Not a drill: a real match, verified like one (GSI mode, active minutes)."""
+         "launch": {"modes": ["competitive", "premier", "scrimcomp2v2"]}}
+"""Not a drill: a real match, verified like one (GSI mode, active minutes). Wingman is
+"scrimcomp2v2" in GSI."""
+AUTO_END_S = 90.0  # an auto match session: this long off its match, it ends (credited, logged)
 
 
 def on_gsi(body: dict) -> None:
-    """Store one GSI post while a session runs; run the drill cfg once its map is up."""
+    """Store one GSI post while a session runs; run the drill cfg once its map is up. With no
+    session, a ranked match he queued himself opens one (_auto_match)."""
     with LOCK:
         a = _load_active()
         s = _sample(body)
         _LAST_GSI[0] = s
-        if not a:
+        arrived = _arrival(s)
+        if not a and not (a := _auto_match(s, arrived)):
             return
         with SAMPLES.open("a") as f:
             f.write(json.dumps(s) + "\n")
@@ -75,6 +79,64 @@ def on_gsi(body: dict) -> None:
 
 
 _LAST_GSI: list[dict | None] = [None]
+_ARRIVED: dict = {"posts": 0, "map": None, "t": None}  # GSI's map and when it came up
+
+
+def _arrival(s: dict) -> float | None:
+    """When GSI's map came up, as this process saw it: None for the map it found at its first
+    post (it may be the map a drill left him on)."""
+    if s.get("map") != _ARRIVED["map"] or not _ARRIVED["posts"]:
+        _ARRIVED.update(map=s.get("map"), t=s["t"] if _ARRIVED["posts"] else None)
+    _ARRIVED["posts"] += 1
+    return _ARRIVED["t"]
+
+
+def _auto_match(s: dict, arrived: float | None) -> dict | None:
+    """A ranked match (Premier, Competitive, Wingman) he queued on his own: a match session
+    opens itself, so its minutes pay the lock and its game minutes without the lock's ▶
+    (kuhy, 2026-12-18, "how do you plan to enforce filling those 3 hours of games?", then
+    "a + b please"). Only on a map he reached after the last session ended (a drill leaves him
+    on its map), not a Workshop map, not with the coach's server up, not while CS2 plays a demo."""
+    mp = str(s.get("map") or "")
+    if not (s.get("me") and s.get("mode") in MATCH["launch"]["modes"] and mp and "workshop" not in mp):
+        return None
+    if arrived is None or arrived <= _last_end() or peekserver.running() or cs2ctl.demo_open():
+        return None
+    a = {"drill": MATCH["id"], "auto": True, "started": time.time(), "date": date.today().isoformat(),
+         "for": None, "how": "auto", "map": mp, "id": None, "mode": None, "modes": [s["mode"]], "exec": None,
+         "stage": "run", "cmd": None, "server": None, "minutes": MATCH["minutes"], "then": None, "block": None}
+    _save_active(a)
+    SAMPLES.write_text("")
+    return a
+
+
+def _last_end() -> float:
+    """When the last session ended (its history line), 0 if never."""
+    try:
+        return history.HISTORY.stat().st_mtime
+    except OSError:
+        return 0.0
+
+
+def _on_match(a: dict, s: dict) -> bool:
+    return _on_target(a, s) and s.get("map") == a["map"]
+
+
+def _end_auto(a: dict, grace: float) -> bool:
+    """End auto match session `a` once off its match for `grace` s (0: off it now, or GSI quiet).
+    True if it ended: credited, a verified one logged like a ▶ match, else partial or dropped."""
+    samples, now = _samples(), time.time()
+    last = max((x["t"] for x in samples if _on_match(a, x)), default=a["started"])
+    if not grace:
+        if samples and _on_match(a, samples[-1]) and now - samples[-1]["t"] <= GSI_ALIVE:
+            return False
+    elif now - last < grace:
+        return False
+    try:
+        finish()
+    except PracticeError:
+        _save_active(None)  # nothing countable: no minutes, no shots
+    return True
 
 
 # ---- session state
@@ -132,7 +194,7 @@ def start(drill_id: str, day: str | None = None, part: int | None = None, avoid:
 def _start(drill_id: str, day: str | None = None, part: int | None = None, avoid: list[str] | None = None) -> dict:
     with LOCK:
         a = _load_active()
-        if a:
+        if a and not (a.get("auto") and _end_auto(a, 0)):  # his own match over: it ends first
             raise PracticeError("busy", a["drill"])
         d, mins, ahead, then = leadin.pick(_drill, drill_id, day, part)
         t = _target(d, avoid=avoid or [])
@@ -271,6 +333,9 @@ def _tick() -> str | list | None:
         ev = evidence(a)
         _credit(a, ev)  # minutes count as they come, not when the player leaves the map
         plugclock.write(a, ev, time.time())  # the plugin's clock: these minutes too
+        if a.get("auto"):  # his own match: no next drill after it
+            _end_auto(a, AUTO_END_S)
+            return None
         if (first := ev.get("joined_t") and not a.get("joined_t")):
             a["joined_t"] = ev["joined_t"]  # his first join kept, not a rejoin's or a hot reload's
         if recording.follow(a) or first:

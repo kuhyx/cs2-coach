@@ -175,3 +175,18 @@ class GameModeTest(unittest.TestCase):
         args = got[0][got[0].index("steam"):]
         self.assertEqual(args[5:], ["+game_type", "1", "+game_mode", "2", "+map", "de_dust2", "+exec", "dm"])
         self.assertEqual(got[0][:3], ["systemd-run", "--user", "--scope"])  # not in the GUI's cgroup
+
+
+def test_demo_open_sees_a_dem_file_in_cs2s_fds(tmp_path, monkeypatch) -> None:
+    import os
+    import subprocess
+    pids: list[str] = []
+    monkeypatch.setattr(cs2ctl.subprocess, "run",
+                        lambda *a, **k: subprocess.CompletedProcess(a, 0, stdout="\n".join(pids)))
+    assert cs2ctl.demo_open() is False  # no CS2
+    pids[:] = ["999999999", str(os.getpid())]  # one gone, one this process
+    assert cs2ctl.demo_open() is False
+    real = os.readlink
+    monkeypatch.setattr(cs2ctl.os, "readlink", lambda p: (_ for _ in ()).throw(OSError()) if p.name == "0" else real(p))
+    with open(tmp_path / "match730.dem", "w"):
+        assert cs2ctl.demo_open() is True

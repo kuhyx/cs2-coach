@@ -146,11 +146,12 @@ def test_demo_mode_grabs_locally_with_a_close_button(arm, monkeypatch) -> None:
     assert lock._lock.config.grab.kind == "local"
     built: list[str] = []
     monkeypatch.setattr(_lock, "build_lock",
-                        lambda parent, shared, items, press, *, week: built.append(f"lock {week}"))
+                        lambda parent, shared, items, press, *, week, games_first:
+                        built.append(f"lock {week} {games_first}"))
     monkeypatch.setattr(_lock, "install_credit", lambda parent: built.append("credit"))
     monkeypatch.setattr(_lock, "install_demo_close", lambda parent, cb: built.append("close") or cb())
     lock.build_surface(object(), None)  # type: ignore[arg-type]
-    assert built == ["lock Drill week", "credit", "close"]
+    assert built == ["lock Drill week False", "credit", "close"]
     assert lock.outcome.kind == "closed" and "close" in lock._lock.events
 
 

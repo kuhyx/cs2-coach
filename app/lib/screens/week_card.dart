@@ -17,9 +17,12 @@ import 'package:material_ui/material_ui.dart';
 /// What counts as games.
 const gamesHow =
     'Every ranked match counts, Premier or not: Competitive (Mirage, Dust 2, '
-    '…), Premier and Wingman. The coach fetches its demo after the match and '
-    'counts its length. Start it from the lock (▶ Premier match) and it pays '
-    "the lock's minutes too.";
+    '…), Premier and Wingman. Queue it any way you like: the coach sees it '
+    "live and it pays the lock's minutes, no ▶ needed (minutes you play, with "
+    'keys or mouse). The lock asks for game minutes on its own, which drills '
+    "can't pay: 1.5 h of the week's 3 h by Saturday night, the rest on "
+    "Sunday (Monday if Sunday falls short). This count is each match's "
+    'length, from its demo, fetched after the match.';
 
 /// How review hours are filled.
 const reviewHow =
