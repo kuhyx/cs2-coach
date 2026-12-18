@@ -191,7 +191,7 @@ public sealed partial class TradeDrill : BasePlugin
             Restart(skip: false);
             return;
         }
-        HideHint();
+        HideHint(cue: true);
         Game.Freeze(killer, false);
         Game.Place(killer, s.Killer);
         NotePlace();

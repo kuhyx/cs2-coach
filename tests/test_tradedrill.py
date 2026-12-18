@@ -98,6 +98,8 @@ class SelfTestTest(unittest.TestCase):
         self.assertEqual([s["killer_dist"] for s in ss], [150.0, 1000.0])  # nearest first, one band each
         self.assertEqual({s["killer"]["health"] for s in ss}, {1})
         self.assertEqual((ss[0]["killer"]["pos"], ss[0]["killer"]["ang"]), ([1.0, 152.0, 3.0], [0.0, 90.0]))
+        self.assertEqual(len(ss[0]["probes"]), 3)  # the map's real spots, coach.tradeswing
+        self.assertNotIn("probes", ss[1])
 
     def test_checks(self) -> None:
         late = {"event": "late_kill", "spot": 2, "late_s": 0.5}
@@ -114,15 +116,17 @@ class SelfTestTest(unittest.TestCase):
         for r in reps:
             r |= {"band": r["spot"] - 1, "open": 0 if r is reps[0] else 1}
         for i, r in enumerate(x for x in reps if "result" in x):
-            r["knifed"] = i == 2
+            r |= {"knifed": i == 2, "los_from_start": True, "swing_u": 0}
         reps[0]["ready_s"] = 2.0  # the first rep waited for the bot's input (coach.tradeready)
         for r in reps:
             r["lap"] = 1
+        reps.append({"event": "swing_probe", "label": "x", "los_from_start": False, "swing_u": 120})
         # lap 2: spot 2 alone (2 of 4 traded, under 60 %), a miss after a trade; lap 3: every spot (5 of 8)
-        reps += [rep(res) | {"spot": 2, "lap": 2, "run": run, "hint": False, "stage": 1, "band": 1, "open": 1, "knifed": False}
+        reps += [rep(res) | {"spot": 2, "lap": 2, "run": run, "hint": False, "stage": 1, "band": 1, "open": 1, "knifed": False,
+                             "los_from_start": True, "swing_u": 0}
                  for res, run in (("traded", 1), ("lost", 1), ("traded", 2), ("traded", 1))]
         reps += [rep("traded") | {"spot": 1, "lap": 3, "run": 1, "hint": False, "stage": 1, "band": 0, "open": 1,
-                                  "knifed": False}, {"event": "timeup", "lap": 3}]
+                                  "knifed": False, "los_from_start": True, "swing_u": 0}, {"event": "timeup", "lap": 3}]
         ok = dict(T.test_checks(reps + [{"event": "ready", "build": pluginbuild.source_id("TradeDrill")}]))  # coach.pluginbuild
         self.assertEqual([k for k, v in ok.items() if not v], [])
         self.assertFalse(dict(T.test_checks([rep("traded") | {"saw_s": None}]))[

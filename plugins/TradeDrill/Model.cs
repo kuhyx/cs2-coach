@@ -7,7 +7,7 @@ namespace TradeDrill;
 
 /// <summary>One trade chance of his matches (written by coach.tradedrill): a mate fell near
 /// him; where the three of them stood at that moment.</summary>
-public sealed class Spot
+public sealed partial class Spot
 {
     [JsonPropertyName("label")] public string Label { get; set; } = "";
     [JsonPropertyName("outcome")] public string Outcome { get; set; } = "missed";  // in the match

@@ -67,7 +67,7 @@ public sealed partial class TradeDrill
         {
             ["saw_s"] = _sawS, ["first_shot_s"] = _shotS, ["dmg_dealt"] = _dmgDealt,
             ["killer_hp_end"] = k != null && Alive(k) ? k.PlayerPawn.Value?.Health : null,  // a dead pawn's is no reading (Void.cs)
-        }.Concat(ArmorFields()).Concat(FollowFields()).ToDictionary(kv => kv.Key, kv => kv.Value);
+        }.Concat(ArmorFields()).Concat(FollowFields()).Concat(SwingFields()).ToDictionary(kv => kv.Key, kv => kv.Value);
     }
 
     /// <summary>He killed the killer after the rep ended missed: logged, flashed, not a trade.</summary>

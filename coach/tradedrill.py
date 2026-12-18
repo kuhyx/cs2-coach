@@ -27,7 +27,8 @@ csgo/tradedrill/results.jsonl:
      killer's as he fought: a 63 dmg USP hit that left him alive was a head hit his helmet took), "band",
      "open" (coach.tradeband), "lap" (coach.tradelap), "killer_died_by" (a void rep's {"by", "weapon", "s"}, else null),
      "killer_hp_after", "followup_s" (his first hit that left the killer alive: the HP after it, the time to his
-     next shot, coach.tradefollow; "test_follow" on the self-test)}
+     next shot, coach.tradefollow; "test_follow" on the self-test), "los_from_start", "swing_u" (does he
+     see the killer's head; if not, how far to swing, coach.tradeswing)}
     {"t", "session", "map", "event": "ready", "build"}  (on each load: coach.pluginbuild)
     {"t", "session", "map", "event": "late_kill", "lap", "spot", "late_s"}  (he killed him within 2 s of a miss)
     {"t", "session", "map", "event": "timeup" ("complete" before laps, coach.tradelap), "lap", "cleared", "spots"}
@@ -36,7 +37,8 @@ score() gives traded_pct (the drill metric, full-speed reps only; held under the
 them is under 34 %, coach.tradefloor), the median seconds to a full-speed
 trade and to seeing the killer (saw_s), the slow stage's trades apart, the late kills, the knifed reps and
 counter_pct and moving_pct of his first shots (coach.tradestop), traded_pct for each lap (coach.tradelap), the lost_hit
-reps apart (coach.tradefollow); void reps count nowhere but "void".
+reps apart (coach.tradefollow), saw_s per spot with los and swing ("spot_sight", coach.tradeswing); void reps
+count nowhere but "void".
 
     python -m coach.tradedrill          # write data/trades/trades_<map>.json
 """
@@ -48,7 +50,7 @@ from collections import Counter
 from pathlib import Path
 
 from coach import (pluginbuild, setups, tradeband, tradefloor, tradefollow, tradehint, tradeknife, tradelap, tradeready,
-                   tradestage, tradestop, tradevoid)
+                   tradestage, tradestop, tradeswing, tradevoid)
 from coach.paths import ROOT
 from coach.peekreplay import FALLBACK_GUN, classname, keys_cfg, limit, pretty
 from coach.trades import TRADE_S
@@ -153,6 +155,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "no_ladder": tradestage.no_ladder(reps),
         "cleared": end.get("cleared"), "spots": end.get("spots"),
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
+        "spot_sight": tradeswing.sight(reps),
     } | tradestop.stop_score(reps) | tradefollow.follow_score(reps) | tradefloor.gate(pct, top)  # the per-spot floor
 
 
@@ -169,15 +172,17 @@ def in_view(s: dict, dist: float = TEST_KILLER_U) -> dict:
 
 def test_stage(tmp: Path, n: int) -> dict:
     """`n` spots of TEST_MAP, the killer nearest first, put in view (in_view), one band each (coach.tradeband), one
-    trade a spot."""
-    ss = sorted(json.loads(spot_file(TEST_MAP).read_text()), key=lambda s: s.get("killer_dist") or 1e9)[:n]
+    trade a spot; the first carries the map's real spots as probes (coach.tradeswing)."""
+    real = json.loads(spot_file(TEST_MAP).read_text())
+    ss = sorted(real, key=lambda s: s.get("killer_dist") or 1e9)[:n]
     ss = tradeband.test_spots([in_view(s) for s in ss])
+    ss[:1] = [s | {"probes": tradeswing.probes(real)} for s in ss[:1]]
     (tmp / "trades").mkdir(exist_ok=True)
     spot_file(TEST_MAP, tmp / "trades").write_text(json.dumps(ss))
     return {"folder": tmp / "trades", "wins_needed": 1}
 
 
-TEST_FIELDS = ("spot", "lap", "label", "result", "run", "stage", "hint", "saw_s", "secs", "cue_s", "my_hits", "killer_placed", "knifed", "ready_s", "stop", "speed", "killer_armor", "band", "killer_died_by", "followup_s", "event", "late_s")
+TEST_FIELDS = ("spot", "lap", "label", "result", "run", "stage", "hint", "saw_s", "secs", "cue_s", "my_hits", "killer_placed", "knifed", "ready_s", "stop", "speed", "killer_armor", "band", "killer_died_by", "followup_s", "los_from_start", "swing_u", "event", "late_s")
 BLOCK = 3                      # tries of a spot in a row (Model.cs Progress.Block)
 REPEATED = "a missed spot came again at once, its run one more, up to 3 tries"
 LATE = "a kill just after a miss was logged late_kill, 0 < late_s <= 2"
@@ -220,7 +225,7 @@ def test_checks(rows: list[dict]) -> list[tuple[str, bool]]:
             (tradeband.CHECK, tradeband.bands_ok(rs)), (tradeready.CHECK, tradeready.ready_ok(rs)),
             (LATE, any(r.get("event") == "late_kill" and 0 < r.get("late_s", 0) <= 2 for r in rows)), *tradestop.checks(rs),
             *tradelap.checks(tradevoid.counted(rows)), (BUILD, pluginbuild.current("TradeDrill", rows)),
-            (tradevoid.CHECK, tradevoid.void_ok(rows)), *tradefollow.checks(rs)]
+            (tradevoid.CHECK, tradevoid.void_ok(rows)), *tradefollow.checks(rs), *tradeswing.checks(rows)]
 
 
 def main() -> None:
