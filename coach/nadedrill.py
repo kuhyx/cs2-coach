@@ -26,7 +26,9 @@ csgo/nadedrill/results.jsonl:
      "stage": "learn|aim|call", "view": the marks shown on this throw, "why": a miss's reason,
      "level": blind|hints|fade|test (the plugin's Tally.Level at the throw), "passed": the spot passed,
      "release_t": unix time of the release (null: stuck; coach.nadeframes),
-     "paused_s": seconds paused since the last row (no input 3 s, the scoreboard; not in "secs")|null}
+     "paused_s": seconds paused since the last row (no input 3 s, the scoreboard; not in "secs")|null,
+     "foreign_bursts": bursts of the same kind in the flight not of his throw (left alone),
+     "leftover_smoke": grenades/smokes/fires still there 0.5 s after the clear before it (cleared again)}
     {"t", "session", "map", "event": "complete|timeup", "throws", "spots"}
 
 score() gives landed_of_5 like coach.gamelog.landed: of the first throws (not shown),

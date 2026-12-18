@@ -33,7 +33,9 @@ def test_stage(tmp: Path, n: int) -> dict:
     scoreboard, its second idle past RESTART_S, no throw, so it starts again); every other spot it throws nothing first
     (stuck: the next try gets the marks), then 20 degrees off, then exact, so a landed, a missed
     and a stuck throw show, and the spot passes up the whole ladder; every fourth always 20
-    degrees off: 3 misses in a row at one level move it on. The second is a copy of the first at
+    degrees off: 3 misses in a row at one level move it on. Its third visit of every four (exact)
+    also has a smoke of his burst at his feet first (NadeDrill.Own.cs): not the throw's, whose
+    flight is read on (a smoke the self-test spawns never bursts, it ends at rest). The second is a copy of the first at
     "aim", CLIMB: only a habit's exact throw lands (a book lineup's target is cs2util's real burst,
     94 units from the formula's on Dust2, e2e 2026-12-18), and the ladder needs 6 landed in a row.
     With `n` even a copy of the first comes next at stage "learn": its first visit on the exact
@@ -90,4 +92,8 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
              any(BOARD_S / 2 <= (r.get("paused_s") or 0) < RESTART_S and r.get("secs", THROW_S) <= THROW_S - BOARD_S / 2
                  for r in throws)),
             ("no input past RESTART_S paused a throw, back it started again: no row for it, paused_s on the next",
-             any((r.get("paused_s") or 0) >= RESTART_S and r.get("secs", RESTART_S) < 2 * THROW_S for r in throws))]
+             any((r.get("paused_s") or 0) >= RESTART_S and r.get("secs", RESTART_S) < 2 * THROW_S for r in throws)),
+            ("a smoke of his bursting at his feet mid-throw was not his throw's: foreign_bursts on its row, its flight read on",
+             any((r.get("foreign_bursts") or 0) >= 1 and r.get("how") != "burst" and r.get("land") for r in throws)),
+            ("every row says what the clear before it left (leftover_smoke), none left",
+             bool(rows) and all(r.get("leftover_smoke") == 0 for r in rows))]

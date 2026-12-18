@@ -118,6 +118,7 @@ public sealed partial class NadeDrill
     {
         Unpause(Server.CurrentTime);   // thrown with the scoreboard up: the pause is over
         _proj = proj;
+        _projIdx = proj.Index;
         _thrownAt = _lastTick = Server.CurrentTime;
         _releaseT = DrillKit.Now();
         _phase = Phase.Flying;
@@ -179,6 +180,7 @@ public sealed partial class NadeDrill
         if (fuse > 0 && (proj.DetonateTime <= now || proj.DetonateTime > now + 5f)) proj.DetonateTime = now + fuse;
         _d.Trace($"test throw {s.Nade}{(off != 0 ? $" {off} deg off" : "")}: vel {vel[0]:0},{vel[1]:0},{vel[2]:0}");
         Thrown(proj);
+        if (test && k == 2) TestStray(me, pawn, s);
         AddTimer(0.1f, () =>
         {
             if (_proj != proj) return;   // burst or deleted already

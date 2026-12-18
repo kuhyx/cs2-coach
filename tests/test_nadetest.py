@@ -52,14 +52,14 @@ class SelfTest(unittest.TestCase):
         self.assertEqual({r["map"] for r in rows if r["label"] == ss[-1]["label"]}, {"de_dust2", "de_other"})
 
     def test_checks(self) -> None:
-        rel = {"t": 100.0, "release_t": 98.5}   # the release 1.5 s before the burst
+        rel = {"t": 100.0, "release_t": 98.5, "leftover_smoke": 0}   # the release 1.5 s before the burst; the clear left none
         def row(label: str, level: str, landed: bool, passed: bool = False, **k: object) -> dict:
             return {"spot": 5, "label": label, "stage": "aim", "landed": landed, "first": level == "blind",
                     "land": [1, 2, 3], "view": level, "level": level, "passed": passed, **rel} | k
         good = [{"spot": 1, "label": "A", "stage": "aim", "result": "landed", "landed": True, "first": True, "land": [1, 2, 3],
                  "level": "blind", "passed": False, **rel},
                 {"spot": 2, "label": "B", "stage": "aim", "result": "missed", "landed": False, "first": True, "how": "stuck",
-                 "land": None, "view": "blind", "level": "blind", "passed": False, "t": 90.0, "release_t": None},
+                 "land": None, "view": "blind", "level": "blind", "passed": False, "t": 90.0, "release_t": None, "leftover_smoke": 0},
                 {"spot": 2, "label": "B", "stage": "aim", "result": "missed", "landed": False, "first": False, "land": [1, 2, 3],
                  "view": "hints", "level": "hints", "passed": False, **rel},
                 {"spot": 3, "label": "A" + nadetest.NEVER, "landed": True, "first": True, "shown": True, "view": "learn",
@@ -69,12 +69,12 @@ class SelfTest(unittest.TestCase):
                  row("C", "test", True, True)]
         skip = [row("D", "blind", False), *[row("D", "hints", False)] * 3]   # 3 misses in a row at hints
         good += climb + skip
-        good[0] |= {"paused_s": 0.5, "secs": 0.52}   # the scoreboard a moment: it went on, the clock without it
+        good[0] |= {"paused_s": 0.5, "secs": 0.52, "foreign_bursts": 1}   # the scoreboard a moment: it went on; a stray burst
         good[2] |= {"paused_s": 10.6, "secs": 1.01}   # idle past RESTART_S: the throw again
         self.assertTrue(all(ok for _, ok in nadetest.test_checks(good)))
         self.assertFalse(any(ok for _, ok in nadetest.test_checks([])))
         unhelped = [*good[:2], {**good[2], "view": "blind"}, *good[3:]]   # stuck, yet the next try no more help
-        self.assertEqual([ok for _, ok in nadetest.test_checks(unhelped)], [True] * 3 + [False] + [True] * 8)
+        self.assertEqual([ok for _, ok in nadetest.test_checks(unhelped)], [True] * 3 + [False] + [True] * 10)
         learn = {**good[3], "spot": 4, "label": "A" + nadetest.LEARN}
         self.assertTrue(all(ok for _, ok in nadetest.test_checks([*good, learn])))
         counted = {**learn, "shown": False, "view": "blind"}   # a learn spot's first throw counted
@@ -100,3 +100,7 @@ class SelfTest(unittest.TestCase):
         self.assertFalse(nadetest.test_checks([{**good[0], "paused_s": None}, *good[1:]])[10][1])
         self.assertFalse(nadetest.test_checks([*good[:2], {**good[2], "secs": 11.6}, *good[3:]])[11][1])   # not started again
         self.assertFalse(nadetest.test_checks([*good[:2], {**good[2], "paused_s": 4.0}, *good[3:]])[11][1])
+        self.assertFalse(nadetest.test_checks([{**good[0], "foreign_bursts": 0}, *good[1:]])[12][1])   # none ignored
+        self.assertFalse(nadetest.test_checks([{**good[0], "how": "burst"}, *good[1:]])[12][1])   # the stray was taken
+        self.assertFalse(nadetest.test_checks([*good[:3], {**good[3], "leftover_smoke": 1}, *good[4:]])[13][1])
+        self.assertFalse(nadetest.test_checks([{k: v for k, v in r.items() if k != "leftover_smoke"} for r in good])[13][1])

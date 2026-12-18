@@ -7,7 +7,7 @@
 // landing ring (green) drawn (NadeDrill.Marks.cs). aim: on the spot facing the target, the aim
 // yours (the aim circle hidden). A throw is followed by the smoke camera (NadeDrill.Cam.cs).
 // call: at your side's spawn with only the call ("Smoke: Window"); walk there and throw it.
-// The plugin reads where it bursts (the detonate events; a molotov's fire, DrillCore.Fires)
+// The plugin reads where his own throw bursts (its detonate event, a molotov its fire: NadeDrill.Own.cs)
 // and how far that is from the lineup's burst; a miss says why (off the ring, the aim off by
 // so many degrees, no jump). The first throw at a spot counts. Stuck is seen, not asked for:
 // a miss, or no throw in Session.Stuck (45 s from spawn, 30 s on the spot: a "stuck" row, a
@@ -105,11 +105,7 @@ public sealed partial class NadeDrill : BasePlugin
                 _goneAt ??= Server.CurrentTime;
             }
         });
-        RegisterEventHandler<EventSmokegrenadeDetonate>((e, _) => Burst("smokegrenade", e.X, e.Y, e.Z));
-        RegisterEventHandler<EventFlashbangDetonate>((e, _) => Burst("flashbang", e.X, e.Y, e.Z));
-        RegisterEventHandler<EventHegrenadeDetonate>((e, _) => Burst("hegrenade", e.X, e.Y, e.Z));
-        RegisterListener<Listeners.OnEntitySpawned>(ent => Fires.OnSpawned(ent, (x, y, z) => Burst("molotov", x, y, z)));
-        RegisterEventHandler<EventDecoyDetonate>((e, _) => Burst("decoy", e.X, e.Y, e.Z));
+        OwnBursts();   // his own throw's burst only: NadeDrill.Own.cs
         AddCommand("css_nade_again", "NadeDrill: this spot again", (p, _) => Restart(skip: false));
         AddCommand("css_nade_next", "NadeDrill: next spot", (p, _) => Restart(skip: true));
         AddCommand("css_nade_show", "NadeDrill: the exact angles (this throw does not count)", (p, _) => ShowAngles());
@@ -144,7 +140,7 @@ public sealed partial class NadeDrill : BasePlugin
                                       TimerFlags.STOP_ON_MAPCHANGE);
         _shown = _view == "learn";
         _why = "";
-        if (Game.ClearNades() is > 0 and var gone) _d.Trace($"cleared {gone} grenades/smokes/fires");
+        ClearForThrow();
         var start = s.Start(_shown);
         Game.Equip(me, start);
         if (_view == "call" && Spawn(s) is { } sp) Game.Place(me, sp);
@@ -168,13 +164,6 @@ public sealed partial class NadeDrill : BasePlugin
         if (_pendingStart) return;
         _pendingStart = true;
         AddTimer(s, StartRep, TimerFlags.STOP_ON_MAPCHANGE);
-    }
-
-    HookResult Burst(string kind, float x, float y, float z)
-    {
-        if (_phase == Phase.Flying && Current is { } s && (s.Nade == "incgrenade" ? "molotov" : s.Nade) == kind)
-            EndThrow(new[] { x, y, z }, "burst");
-        return HookResult.Continue;
     }
 
     void OnTick()
@@ -231,6 +220,7 @@ public sealed partial class NadeDrill : BasePlugin
             ["why"] = landed ? null : _why, ["level"] = level, ["passed"] = passed,
             ["release_t"] = _releaseT is { } r ? Math.Round(r, 3) : null,
             ["paused_s"] = PausedS(),
+            ["foreign_bursts"] = _foreign, ["leftover_smoke"] = _left,
         });
         _d.Trace($"throw end ({how}): {(landed ? "landed" : "missed")}, {dist:0} units off");
         if (land != null)
