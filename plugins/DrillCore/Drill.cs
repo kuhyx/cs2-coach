@@ -79,6 +79,7 @@ public sealed partial class Drill<TSession> where TSession : DrillSession
         _p.RegisterEventHandler<EventPlayerConnectFull>(OnConnect);
         _p.RegisterListener<Listeners.CheckTransmit>(Marks.OffTv);  // marks for him, not for the demo
         if (BigHud) _p.RegisterListener<Listeners.OnTick>(ScreenText.Follow);
+        LoadChat();   // Chat.cs: his chat to Claude, its answers back
         if (hotReload) Reloaded();
     }
 
@@ -136,6 +137,7 @@ public sealed partial class Drill<TSession> where TSession : DrillSession
         });
         _p.AddTimer(0.5f, Hud, TimerFlags.REPEAT | TimerFlags.STOP_ON_MAPCHANGE);
         _p.AddTimer(0.5f, PollStop, TimerFlags.REPEAT | TimerFlags.STOP_ON_MAPCHANGE);
+        _p.AddTimer(1f, PollChat, TimerFlags.REPEAT | TimerFlags.STOP_ON_MAPCHANGE);
     }
 
     /// <summary>The session's GOTV demo (the server runs tv_enable 1): his view and the bots',

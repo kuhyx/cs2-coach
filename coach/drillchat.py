@@ -1,0 +1,156 @@
+"""Claude answers what he writes in chat during a drill, and every message is kept.
+
+kuhy, 2026-12-18: two "dear claude ..." lines in the utility drill's chat ("I am not sure who am I
+supposed to flash", "I throw those flashes randomly ... I am not learning that by just repeating
+those random throws") reached nobody. "claude should always react and make a note of what I wrote
+in chat messages during drills"; "it would be cool if it also REPLIED to me when I write something".
+
+The plugins (DrillCore Chat.cs) write each of his chat lines to <drill folder>/chat_in.jsonl (and a
+row {"event": "chat"} the session review reads, REVIEW_ASK). This module, run beside the server
+(start_unit(), from coach.peekserver.start; it stops with the server), asks Claude headless,
+read-only, with the drill's rules, his HUD and his last reps, and writes the answer to
+<folder>/chat_out.jsonl, which the plugin prints in his chat. Every message and its reply goes to
+data/chat.jsonl: {"t", "drill", "session", "map", "text", "hud", "reply", "replied"}.
+
+    python -m coach.drillchat            # answer what is waiting, once
+    python -m coach.drillchat --watch    # keep answering (the unit)
+"""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import time
+from collections.abc import Callable
+from pathlib import Path
+
+from coach import drillplan, serverdrills
+from coach.paths import ROOT
+
+LOG = ROOT / "data" / "chat.jsonl"
+DRILLS = ROOT / "drills" / "drills.json"
+CLAUDE = Path.home() / ".local" / "bin" / "claude"
+UNIT = "cs2-coach-drillchat.service"
+SERVER_UNIT = "cs2-coach-peekserver.service"
+CLAUDE_S = 180
+POLL_S = 1.0
+MAX_REPLY = 400   # characters: a few lines of his chat
+ROWS = 30         # his last reps in the prompt
+FALLBACK = "noted, I could not answer right now; it goes into your session review"
+REVIEW_ASK = ("Rows with event 'chat' are what he wrote to you in game chat during the drill: take each "
+              "seriously, say in 'improve' what it tells you, and turn a drill problem he names into a drill_change. ")
+
+
+def _jsonl(f: Path) -> list[dict]:
+    try:
+        lines = f.read_text().splitlines()
+    except OSError:
+        return []
+    out = []
+    for line in lines:
+        try:
+            r = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(r, dict):
+            out.append(r)
+    return out
+
+
+def _append(f: Path, row: dict) -> None:
+    f.parent.mkdir(parents=True, exist_ok=True)
+    with f.open("a") as out:
+        out.write(json.dumps(row) + "\n")
+
+
+def key(m: dict) -> str:
+    return f"{m.get('t')}|{m.get('text')}"
+
+
+def pending() -> list[tuple[str, Path, dict]]:
+    """(drill, its folder, message) for each chat line no reply has been logged for."""
+    done = {key(r) for r in _jsonl(LOG)}
+    out, seen = [], set()
+    for d in serverdrills.DRILLS:
+        f = serverdrills.folder(d)
+        if f in seen:
+            continue
+        seen.add(f)
+        out += [(d, f, m) for m in _jsonl(f / "chat_in.jsonl") if key(m) not in done and m.get("text")]
+    return out
+
+
+def how(drill: str) -> str:
+    try:
+        ds = drillplan.read(DRILLS)["drills"]
+    except (OSError, ValueError, KeyError):
+        return ""
+    return next((d.get("how", "") for d in ds if d.get("id") == drill), "")
+
+
+def prompt(drill: str, m: dict) -> str:
+    rows = [r for r in serverdrills.rows(drill, str(m.get("session"))) if r.get("event") != "chat"][-ROWS:]
+    return (f"You are kuhy's CS2 coach. He is in the middle of the {drill} drill on {m.get('map')} and just wrote "
+            f"to you in game chat: {json.dumps(m.get('text'))}. His HUD said: {json.dumps(m.get('hud', ''))}. "
+            f"How the drill works: {how(drill)} His last reps (the plugin's rows): {json.dumps(rows)}. You may "
+            "read the repo (plugins/, coach/, drills/) to see how the drill really works. Reply to him in his game "
+            f"chat: plain text, no markdown, at most {MAX_REPLY - 100} characters, direct and practical: answer "
+            "his question or tell him what to do right now. If he names a problem with the drill, say it is "
+            "noted for his session review.")
+
+
+def ask(text: str) -> str | None:
+    """Claude headless, read-only; its answer, or None."""
+    try:
+        out = subprocess.run([str(CLAUDE), "-p", text, "--output-format", "json",
+                              "--allowedTools", "Read", "Glob", "Grep",
+                              "--disallowedTools", "Edit", "Write", "Bash", "NotebookEdit"],
+                             cwd=ROOT, capture_output=True, text=True, timeout=CLAUDE_S, check=False)
+        res = json.loads(out.stdout)["result"]
+    except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
+        return None
+    res = " ".join(str(res).split())
+    return res[:MAX_REPLY] or None
+
+
+def answer(drill: str, folder: Path, m: dict) -> str:
+    """Claude's reply to `m` into his chat (the plugin prints chat_out.jsonl) and the log."""
+    reply = ask(prompt(drill, m)) or FALLBACK
+    _append(folder / "chat_out.jsonl", {"text": reply})
+    _append(LOG, {**m, "drill": drill, "reply": reply, "replied": time.time()})
+    return reply
+
+
+def run_once() -> int:
+    waiting = pending()
+    for d, f, m in waiting:
+        answer(d, f, m)
+    return len(waiting)
+
+
+def watch(more: Callable[[], bool] = lambda: True, sleep: Callable[[float], None] = time.sleep) -> None:
+    while more():
+        run_once()
+        sleep(POLL_S)
+
+
+def start_unit() -> bool:
+    """The watcher as a user unit bound to the server's: it stops when the server does."""
+    subprocess.run(["systemctl", "--user", "stop", UNIT], check=False, capture_output=True)
+    subprocess.run(["systemctl", "--user", "reset-failed", UNIT], check=False, capture_output=True)
+    done = subprocess.run(["systemd-run", "--user", "--unit", UNIT, "--collect", "-p", f"BindsTo={SERVER_UNIT}",
+                           "-p", f"After={SERVER_UNIT}", "-p", f"WorkingDirectory={ROOT}",
+                           sys.executable, "-m", "coach.drillchat", "--watch"], check=False, capture_output=True)
+    return done.returncode == 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    if "--watch" in (sys.argv[1:] if argv is None else argv):
+        watch()
+        return 0
+    print(f"answered {run_once()}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

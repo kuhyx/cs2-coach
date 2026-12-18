@@ -164,6 +164,8 @@ def start(drill: str, mp: str) -> bool:
         return False
     MARK.parent.mkdir(exist_ok=True)
     MARK.write_text(json.dumps({"drill": drill, "map": mp, "started": time.time()}))
+    from coach import drillchat  # Claude answers his chat while the server runs (kuhy, 2026-12-18)
+    drillchat.start_unit()
     return True
 
 

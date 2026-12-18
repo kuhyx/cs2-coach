@@ -20,7 +20,7 @@ import sys
 import time
 from pathlib import Path
 
-from coach import dmdemoread, drilldemo, drillframes, drillplan, history, ideas, inputs, moments, peekserver, recording, reviewframes, serverdrills, throwreview, video
+from coach import dmdemoread, drilldemo, drillchat, drillframes, drillplan, history, ideas, inputs, moments, peekserver, recording, reviewframes, serverdrills, throwreview, video
 from coach.inputrec import INPUTS
 from coach.paths import ROOT, videos_dir
 
@@ -126,7 +126,7 @@ def prompt(b: dict) -> str:
             "to see how the drill works. Say what he did right, what he did wrong, what to improve, "
             "which drills to do next, and concrete changes to the DRILLS themselves (rules, maps, "
             "scoring, systems) that would train him better. Be specific, cite numbers. "
-            + moments.ASK + " Answer with "
+            + drillchat.REVIEW_ASK + moments.ASK + " Answer with "
             f"ONE JSON object only, no prose around it, shaped: {SHAPE}\n\nSESSION:\n"
             + json.dumps(b, default=str))
 

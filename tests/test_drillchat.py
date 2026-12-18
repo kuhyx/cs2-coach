@@ -1,0 +1,116 @@
+"""coach.drillchat: his chat lines in a drill get Claude's reply in his chat and a note in data/chat.jsonl."""
+from __future__ import annotations
+
+import json
+import subprocess
+import unittest
+import unittest.mock as um
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from coach import drillchat as C
+from coach import peekserver, serverdrills
+
+
+def done(stdout: str = "", code: int = 0) -> subprocess.CompletedProcess:
+    return subprocess.CompletedProcess([], code, stdout, "")
+
+
+class DrillChat(unittest.TestCase):
+    def setUp(self):
+        self.tmp = TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        root = Path(self.tmp.name)
+        self.log = root / "chat.jsonl"
+        self.drills = root / "drills.json"
+        self.drills.write_text(json.dumps({"drills": [{"id": "util", "how": "Flash the bots."}]}))
+        for p, v in (("LOG", self.log), ("DRILLS", self.drills)):
+            patcher = um.patch.object(C, p, v)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        patcher = um.patch.object(serverdrills, "folder", lambda d: root / serverdrills.DRILLS[d].plugin.lower())
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.util = root / "utilitydrill"
+        self.util.mkdir()
+
+    def said(self, text: str, t: float = 1.0) -> dict:
+        m = {"t": t, "drill": "UtilityDrill", "session": "s1", "map": "de_dust2", "text": text, "hud": "5/8 CT flash"}
+        with (self.util / "chat_in.jsonl").open("a") as f:
+            f.write(json.dumps(m) + "\n")
+        return m
+
+    def claude(self, result: object = "Flash the red dots.", code: int = 0):
+        return um.patch.object(C.subprocess, "run", return_value=done(json.dumps({"result": result}), code))
+
+    def test_reply_goes_to_his_chat_and_the_log(self):
+        self.said("who am I supposed to flash")
+        (self.util / "chat_in.jsonl").open("a").write("not json\n[1]\n\n")
+        (self.util / "results.jsonl").write_text(json.dumps({"session": "s1", "spot": 5}) + "\n"
+                                                 + json.dumps({"session": "s1", "event": "chat", "text": "x"}) + "\n")
+        with self.claude("  Flash   the red dots.\n") as run:
+            self.assertEqual(C.run_once(), 1)
+        text = run.call_args[0][0][2]
+        self.assertIn('"who am I supposed to flash"', text)
+        self.assertIn("Flash the bots.", text)
+        self.assertIn('"spot": 5', text)
+        self.assertNotIn('"event": "chat"', text)
+        out = [json.loads(x) for x in (self.util / "chat_out.jsonl").read_text().splitlines()]
+        self.assertEqual(out, [{"text": "Flash the red dots."}])
+        log = [json.loads(x) for x in self.log.read_text().splitlines()]
+        self.assertEqual((log[0]["text"], log[0]["reply"], log[0]["drill"]), ("who am I supposed to flash", "Flash the red dots.", "util"))
+        with self.claude() as run:
+            self.assertEqual(C.run_once(), 0)   # answered once only
+        run.assert_not_called()
+
+    def test_shared_folder_read_once(self):
+        self.said("hi")
+        with um.patch.object(serverdrills, "folder", lambda d: self.util):
+            self.assertEqual(len(C.pending()), 1)
+
+    def test_no_answer_still_noted(self):
+        self.said("hello")
+        with um.patch.object(C.subprocess, "run", side_effect=subprocess.TimeoutExpired("claude", 1)):
+            self.assertEqual(C.answer("util", self.util, C.pending()[0][2]), C.FALLBACK)
+        self.said("again", t=2.0)
+        with self.claude(""):
+            self.assertEqual(C.run_once(), 1)
+        self.assertEqual([json.loads(x)["reply"] for x in self.log.read_text().splitlines()], [C.FALLBACK, C.FALLBACK])
+
+    def test_long_reply_cut(self):
+        with self.claude("word " * 200):
+            self.assertLessEqual(len(C.ask("q") or ""), C.MAX_REPLY)
+
+    def test_how_without_rules(self):
+        self.drills.unlink()
+        self.assertEqual(C.how("util"), "")
+
+    def test_watch_polls_until_told(self):
+        left = iter([True, True, False])
+        slept = []
+        with um.patch.object(C, "run_once", return_value=0) as once:
+            C.watch(lambda: next(left), slept.append)
+        self.assertEqual((once.call_count, slept), (2, [C.POLL_S, C.POLL_S]))
+
+    def test_unit_bound_to_the_server(self):
+        with um.patch.object(C.subprocess, "run", return_value=done()) as run:
+            self.assertTrue(C.start_unit())
+        cmd = run.call_args_list[-1][0][0]
+        self.assertIn(f"BindsTo={C.SERVER_UNIT}", cmd)
+        self.assertEqual(cmd[-3:], ["-m", "coach.drillchat", "--watch"])
+        self.assertEqual(C.SERVER_UNIT, peekserver.UNIT)
+
+    def test_main(self):
+        with um.patch.object(C, "watch") as w:
+            self.assertEqual(C.main(["--watch"]), 0)
+        w.assert_called_once()
+        with um.patch.object(C, "run_once", return_value=0), um.patch("sys.argv", ["drillchat"]):
+            self.assertEqual(C.main(), 0)
+
+    def test_review_asks_about_chat(self):
+        from coach import sessionreview
+        self.assertIn("game chat", sessionreview.prompt({}))
+
+
+if __name__ == "__main__":
+    unittest.main()

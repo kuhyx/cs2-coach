@@ -47,6 +47,10 @@
   One task per block, never mixed (the counter-strafe drill: PART 1 flow, PART 2 A-D, PART 3 W).
   A change that adds something he must notice in game removes or replaces one; the detail goes to
   the rows and the review (`coach/ideas.py` HUD tells the idea task so).
+- What he writes in game chat during a drill is always answered and noted (kuhy, 2026-12-18: "claude
+  should always react and make a note of what I wrote in chat"): DrillCore Chat.cs -> chat_in.jsonl,
+  `coach/drillchat.py` (a unit beside the server) replies in his chat and logs to data/chat.jsonl;
+  the session review gets the chat rows and turns drill problems he names into drill_changes.
 
 ## One drill a day (kuhy, 2026-12-17)
 
