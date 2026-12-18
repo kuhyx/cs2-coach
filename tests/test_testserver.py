@@ -121,9 +121,17 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(a[a.index("-port") + 1], str(T.PORT))
         self.assertEqual(a[a.index("+tv_port") + 1], str(T.TV_PORT))
         with mock.patch.dict(os.environ, {"CS2COACH_TEST_MEMHIGH": "200M"}):
-            cmd = got["unit_command"]("de_dust2", True)  # the test unit: the live line plus its limit
+            cmd = T.unit_command("de_dust2", True)  # the test unit: the live line plus its limit
+            self.assertEqual(got["unit_command"]("de_dust2", True), peekserver.unit_command("de_dust2", True))  # the e2e boots free
         self.assertEqual(cmd[cmd.index("--collect") - 1], "--property=MemoryHigh=200M")
         self.assertEqual([c for c in cmd if "MemoryHigh" not in c], peekserver.unit_command("de_dust2", True))
+        with mock.patch.object(peekserver, "wait_ready", return_value=True), \
+                mock.patch.object(T.subprocess, "run") as run, mock.patch.dict(os.environ, {"CS2COACH_TEST_MEMHIGH": "200M"}):
+            self.assertTrue(T.capped_ready(T.FIRST, "peeks", "sid"))  # ready: capped now
+            self.assertEqual(run.call_args[0][0][-2:], [T.UNIT, "MemoryHigh=200M"])
+            run.reset_mock()
+            self.assertFalse(got["wait_ready"]("peeks", "sid", live=lambda *a, **k: False))
+            run.assert_not_called()  # never ready: nothing to cap
         self.assertNotIn("MemoryHigh", " ".join(peekserver.unit_command("de_dust2")))  # the live one: none
 
 

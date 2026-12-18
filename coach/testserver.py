@@ -281,7 +281,9 @@ def patches(slot: Slot = FIRST) -> list[tuple[object, str, object]]:
     from coach import practice
     return [(serverdrills, "TREE", slot.tree), (peekserver, "PORT", slot.port), (peekserver, "TV_PORT", slot.tv_port),
             (peekserver, "UNIT", slot.unit), (peekserver, "running", functools.partial(running, slot)),
-            (practice, "CLEARED_GRACE", 0.5), (peekserver, "unit_command", functools.partial(unit_command, live=peekserver.unit_command)),
+            (practice, "CLEARED_GRACE", 0.5),
+            (peekserver, "unit_command", functools.partial(unit_command, live=peekserver.unit_command, cap=False)),
+            (peekserver, "wait_ready", functools.partial(capped_ready, slot, live=peekserver.wait_ready)),
             (peekserver, "stop", stopper(slot))]
 
 
@@ -291,14 +293,28 @@ def memhigh() -> str:
     return "" if v in ("", "0") else v
 
 
-def unit_command(mp: str, idle: bool = False, live=None) -> list[str]:
+def unit_command(mp: str, idle: bool = False, live=None, cap: bool = True) -> list[str]:
     """The live systemd-run line (`live`, else peekserver's) plus the test unit's memory limit: past
-    MemoryHigh the kernel reclaims (swaps out) instead of growing, so the unit's RAM peak stays near it."""
+    MemoryHigh the kernel reclaims (swaps out) instead of growing, so the unit's RAM peak stays near it.
+    The e2e boots without it (cap False) and caps once ready (capped_ready)."""
     cmd = (live or peekserver.unit_command)(mp, idle)
     high = memhigh()
-    if high:
+    if high and cap:
         cmd.insert(cmd.index("--collect"), f"--property=MemoryHigh={high}")
     return cmd
+
+
+def capped_ready(slot: Slot, drill: str, sid: str, *a, live=None, **kw) -> bool:
+    """peekserver.wait_ready, then the unit's MemoryHigh (kuhy, 2026-12-18: "make it fast even under
+    heavy load"): capped from the start, the boot's ~1 GB of allocations were throttled into swap, 11-14 s
+    against 5-8 s without (one slot, load 11), so it boots free and only the rest of the run is held
+    near memhigh(); its RAM peak is the boot's few seconds."""
+    ok = (live or peekserver.wait_ready)(drill, sid, *a, **kw)
+    high = memhigh()
+    if ok and high:
+        subprocess.run(["systemctl", "--user", "set-property", "--runtime", slot.unit, f"MemoryHigh={high}"],
+                       check=False, capture_output=True, timeout=60)
+    return ok
 
 
 def footprint(slot: Slot = FIRST) -> str:
