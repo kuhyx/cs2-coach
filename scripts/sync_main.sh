@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Keep kuhy's checkout on origin/main and installed (kuhy, 2026-12-18: the idea lanes' work
 # "implemented and running as soon as they are finished and tested"; "either there is a new feature
-# and we act on it, or there is nothing and we do nothing"). No timer: tools/ship.py starts this
-# (cs2-coach-sync.service) right after each push, and every push goes through ship.py, which pushes
-# only after its tests and bot e2e passed (plugins deployed by e2e --deploy).
+# and we act on it, or there is nothing and we do nothing"). No timer: .githooks/reference-transaction
+# starts this (cs2-coach-sync.service) whenever a push or fetch in any worktree moves origin/main, a
+# lane's tools/ship.py (its tests and bot e2e passed, plugins deployed by e2e --deploy) or a git push
+# by hand (the dm lane's 220e066 at 16:48, pushed by hand after ship.py lost a push race).
 # It fast-forwards the real checkout to origin/main and runs run.sh --no-open, so the API, units,
 # app build and peek server pick it up. Never a stash, never a merge commit: with local commits not
 # pushed yet, or uncommitted files the update would overwrite, it leaves the checkout alone. What

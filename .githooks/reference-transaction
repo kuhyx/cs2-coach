@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# A push to origin/main, by anyone in any worktree (tools/ship.py or a git push by hand), goes live on
+# kuhy's checkout at once: git moves refs/remotes/origin/main after a push (and a fetch) that brings
+# a new commit, and this starts cs2-coach-sync.service (scripts/sync_main.sh) then. No timer (kuhy,
+# 2026-12-18: "either there is a new feature and we act on it, or there is nothing and we do
+# nothing"); a start with nothing new does nothing (the sync's stamp), a start while it runs is
+# ignored and the sync's own re-run at the end takes it. Runs on every ref update: stays cheap.
+[[ "${1:-}" == committed ]] || exit 0
+while read -r _old new ref; do
+    if [[ "$ref" == refs/remotes/origin/main && "$new" != 0000000000000000000000000000000000000000 ]]; then
+        systemctl --user start --no-block cs2-coach-sync.service >/dev/null 2>&1 || true
+        break
+    fi
+done
+exit 0

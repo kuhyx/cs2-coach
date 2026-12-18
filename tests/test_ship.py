@@ -64,24 +64,13 @@ class ShipTest(unittest.TestCase):
 
     def test_push(self) -> None:
         with mock.patch.object(S, "push_cmd", return_value=["git", "push"]), \
-                mock.patch.object(S.subprocess, "run", side_effect=[Done(0), Done(0), Done(0)]) as run:
+                mock.patch.object(S.subprocess, "run", side_effect=[Done(0), Done(0)]) as run:
             self.assertTrue(S.push(say=lambda _: None))
             self.assertEqual(run.call_args_list[1][0][0], ["git", "push"])
-            self.assertEqual(run.call_args_list[2][0][0], S.SYNC)  # the checkout takes it at once
         said = []
         with mock.patch.object(S.subprocess, "run", side_effect=[Done(1)]):
             self.assertFalse(S.push(say=said.append))
         self.assertIn("not pushed", said[0])
-
-    def test_live(self) -> None:
-        said = []
-        with mock.patch.object(S.subprocess, "run", return_value=Done(0)):
-            S.live(say=said.append)
-        fail = Done(5)
-        fail.stderr = "Unit cs2-coach-sync.service not found.\n"
-        with mock.patch.object(S.subprocess, "run", return_value=fail):
-            S.live(say=said.append)
-        self.assertEqual(said, ["live: kuhy's checkout is taking it now", "no sync: Unit cs2-coach-sync.service not found."])
 
     def test_main(self) -> None:
         with mock.patch.object(S, "staged", return_value=[]):

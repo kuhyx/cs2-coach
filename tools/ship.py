@@ -8,10 +8,8 @@ touches (plugins/<plugin>/, coach.serverdrills.DRILLS; plugins/DrillCore/ is all
 (its hook runs tools/coverage.sh) and one tools/peekserver/e2e.py per drill start together, each e2e on
 its own test server slot. Once all passed: git pull --rebase, then git push to the branch's upstream
 (a worktree branch todo/x that tracks origin/main pushes HEAD:main; a bare push refuses that). Anything
-failed: no push (a passed commit stays local, fix and push it). Pushed: it starts cs2-coach-sync.service
-at once (scripts/sync_main.sh), so kuhy's checkout takes the push and installs it within seconds; there is no
-timer (kuhy, 2026-12-18: "either there is a new feature and we act on it, or there is nothing and we do
-nothing"). Its logs: <the worktree's git dir>/ship/
+failed: no push (a passed commit stays local, fix and push it). Pushed: kuhy's checkout takes it within
+seconds (.githooks/reference-transaction starts scripts/sync_main.sh). Its logs: <the worktree's git dir>/ship/
 <what>.log, so ships in parallel worktrees never write the same file. Run it in the background
 (CLAUDE.md: never block longer than a minute).
 """
@@ -94,18 +92,7 @@ def push(say=print) -> bool:
             say(f"{' '.join(cmd)} failed: not pushed")
             return False
     say("pushed")
-    live(say)
     return True
-
-
-SYNC = ["systemctl", "--user", "start", "--no-block", "cs2-coach-sync.service"]
-
-
-def live(say=print) -> None:
-    """kuhy's checkout takes what was just pushed now (scripts/sync_main.sh: a fast-forward, then run.sh
-    --no-open). No wait: the unit runs on its own. Without the unit (another machine, CI): nothing."""
-    r = subprocess.run(SYNC, cwd=REPO, capture_output=True, text=True, check=False)
-    say("live: kuhy's checkout is taking it now" if r.returncode == 0 else f"no sync: {(r.stderr or '').strip()}")
 
 
 def main(argv: list[str] | None = None) -> int:
