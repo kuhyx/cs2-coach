@@ -17,6 +17,9 @@
 - A test never writes to his real ledger, tracker or input logs.
 - Never wait for kuhy to close CS2 (kuhy, 2026-12-15). Plugin builds and the bot e2e run while he
   plays: idle CPU and disk, his game untouched. Only the client e2e needs his CS2 (it drives it).
+- Never block on anything for longer than a minute (kuhy, 2026-12-18: "YOU SHOULD NEVER wait for
+  ANYTHING longer than 1 minute"): a long job (a calibration, an e2e) runs in the background and
+  its end is picked up from its notification, never by a foreground wait loop.
 - Never wait for his drill session to end either (kuhy, 2026-12-17: "it all works seamlessly").
   The bot e2e runs on its own server (`coach/testserver.py`: cs2-server-test/, ports 27125 and
   27030, its own plugin builds), any time, even while he drills on the live one.
