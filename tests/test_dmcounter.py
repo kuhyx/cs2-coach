@@ -31,6 +31,10 @@ class DmCounterTest(unittest.TestCase):
         self.assertEqual(dc.line({}), "")
         self.assertEqual(dc.line({"stop_to_shot_ms": 112.5, "held_from": 36.6}),
                          "; median stop to shot 112 ms; score 36.6 held at 24.9 (counter-strafed stops under 30.0)")
+        self.assertEqual(dc.line({"stop_to_shot_ms": 53, "counter_stop_ms": 40, "release_stop_ms": 61.5}),
+                         "; median stop to shot 53 ms (counter 40, release 62)")  # the release stops slide
+        self.assertEqual(dc.line({"stop_to_shot_ms": 40, "counter_stop_ms": 40, "release_stop_ms": None}),
+                         "; median stop to shot 40 ms (counter 40)")
 
 
 if __name__ == "__main__":

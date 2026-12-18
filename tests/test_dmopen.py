@@ -73,4 +73,4 @@ class JudgeTest(unittest.TestCase):
         r = out["rules"]
         self.assertEqual((r["kills"], r["counted"], out["score"], r["raw_10min"]), (4, 2, 2.0, 4.0))
         self.assertEqual(r["lost"], {"released stop (slid)": 1, "no shot within 1.5 s": 1})
-        self.assertTrue(dmdrill.report(r).endswith("lost 2 to: released stop (slid) 1, no shot within 1.5 s 1; median stop to shot 85 ms"))  # 100 and 70 ms
+        self.assertTrue(dmdrill.report(r).endswith("lost 2 to: released stop (slid) 1, no shot within 1.5 s 1; median stop to shot 85 ms (counter 70, release 100)"))

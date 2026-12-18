@@ -32,8 +32,9 @@ under "hs", under "tap" only kills whose fight he opened still or counter-strafe
 the rest in rules["lost"] by opening), per 10 live minutes in DM), and "rules": each check with
 its value, its limit and whether he kept it. coach.history keeps it per session, coach.review reports it.
 Under "tap" also his counter-strafed share of the stops from movement, a hard check that, broken,
-holds the score under the gate (coach.dmcounter; review 1797520982). The report line has his
-median stop to shot too.
+holds the score under the gate (coach.dmcounter; review 1797520982). A first shot within
+FAST_RELEASE_MS of letting go of the key, no counter-tap, is a moving one: the rifle still slides
+(review 1797522104). The report line has his median stop to shot, all, counter and release.
 
     python -m coach.dmdrill          # write data/dm/dm.json
 
@@ -52,7 +53,7 @@ from coach import dmcounter, dmgun, dmopen, dmspots, history, paths, setups
 from coach.dmhint import hint, recent  # noqa: F401  (hint: practice.live)
 from coach.dmopen import gun_kills  # noqa: F401  (tests, test_dm_retries)
 from coach.dmrule import HARD_AFTER, MOVING_CHECK, counter_hard, pick, rule  # noqa: F401
-from coach.inputs import analyze_log_window
+from coach.inputs import FAST_RELEASE_MS, analyze_log_window
 from coach.paths import ROOT
 from coach.peekreplay import classname
 from coach.report import TARGETS
@@ -197,7 +198,7 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     A local game in it (offline, bots) breaks "official server" and leaves no score."""
     d = load(folder)
     shots: list[tuple[float, str]] = []
-    first = analyze_log_window(logs, wins, shots) or {}
+    first = analyze_log_window(logs, wins, shots, FAST_RELEASE_MS) or {}
     by = gun_kills(a, samples, shots, clicks)
     kills = sum(k for k, *_ in by.values())
     gun, mine = dmgun.pick(by, d["guns"])  # one rifle a session, his first rifle kill's (coach.dmgun)
@@ -217,7 +218,8 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     rules = {"rule": d["rule"], "guns": d["guns"], "gun": gun, "kills": kills, "counted": n_counted,
              "by_gun": {g: c[0] for g, c in by.items()}, "first_shots": first.get("first_shots", 0),
              "bursts": n, "moving_pct": first.get("moving_pct"),
-             "stop_to_shot_ms": first.get("median_stop_to_shot_ms"), "checks": checks, "kept": False if local else all(judged) if judged else None}
+             "stop_to_shot_ms": first.get("median_stop_to_shot_ms"), "counter_stop_ms": first.get("median_counter_stop_ms"),
+             "release_stop_ms": first.get("median_release_stop_ms"), "checks": checks, "kept": False if local else all(judged) if judged else None}
     per10 = SECS / on_map_s if on_map_s >= MIN_SECS and not local else None
     raw = round(n_counted * per10, 1) if per10 else None
     if (score := dmcounter.gate(raw, checks)) != raw:  # counter-strafes broken: under the gate

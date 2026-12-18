@@ -70,12 +70,12 @@ class JudgeTest(unittest.TestCase):
             if setup:
                 (Path(tmp) / "dm.json").write_text(json.dumps(setup))
             first = None if moving is None else {"first_shots": 20, "moving_pct": moving, "counter_of_moving_stops_pct": counter}
-            def window(logs: list, wins: list, out: list) -> dict | None:
+            def window(logs: list, wins: list, out: list, slide: int) -> dict | None:
                 out += shots or []
                 return first
             with mock.patch.object(dm, "analyze_log_window", side_effect=window) as an:
                 out = dm.judge(A, ss, [Path("x.csv.gz")], clicks, [(0, 600)], on_map_s, Path(tmp), Path(tmp))
-            an.assert_called_once_with([Path("x.csv.gz")], [(0, 600)], shots or [])
+            an.assert_called_once_with([Path("x.csv.gz")], [(0, 600)], shots or [], dm.FAST_RELEASE_MS)
         return out
 
     def test_tap_rule(self) -> None:
