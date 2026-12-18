@@ -92,6 +92,7 @@ public sealed partial class Spot
         "learn" => "EXACT ANGLES",
         "hints" => "MARKS",
         "fade" => "MARKS FOR 3 S",
+        "nudge" => "AIM FOR 1 S",
         "call" => "CALL: go there",
         _ => Pos == null ? "walk there" : "BLIND",
     };
@@ -222,8 +223,9 @@ public sealed partial class Tally
                 if (Level == "hints") QueueRetest(Current, now);   // landed twice with help: Retest.cs
                 (Level, Streak) = (Level == "hints" ? "fade" : "test", 0);
             }
-            if (Level != was) MissRun = 0;
+            if (Level != was) (MissRun, Brief) = (0, false);
         }
+        else if (Level == "learn") Level = "hints";   // a big miss's exact try (Help.cs), then the marks
         if (passed || stuck || ++Try >= _tries) Skip();
         return passed;
     }
@@ -250,7 +252,7 @@ public sealed partial class Tally
     public string View(Spot s) => Level switch
     {
         "blind" => s.Stage switch { "call" => "call", "learn" when Try == 0 => "learn", _ => "blind" },
-        "test" or "retest" => "blind", _ => Level,
+        "test" or "retest" => "blind", "fade" when Brief => "nudge", _ => Level,
     };
 
     /// <summary>What comes next, for the result's flash.</summary>
@@ -258,6 +260,8 @@ public sealed partial class Tally
     {
         "blind" or "test" => Streak > 0 ? $"Again blind ({Streak}/{InARow})" : (Try == 0 ? "" : "Blind"),
         "hints" => Streak > 0 ? $"Again with marks ({Streak}/{InARow})" : "Next: with the marks",
+        "learn" => "Next: on the exact angles",
+        "fade" when Brief => Streak > 0 ? $"Again, the aim 1 s ({Streak}/{InARow})" : "Next: the aim for 1 s",
         _ => Streak > 0 ? $"Again, marks 3 s ({Streak}/{InARow})" : "Next: marks for 3 s",
     };
 

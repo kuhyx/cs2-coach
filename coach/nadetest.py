@@ -7,7 +7,7 @@ import math
 import re
 from pathlib import Path
 
-from coach import nadebias, nadebounce, nadedrill, nadeidle, naderetest, nadesets
+from coach import nadebias, nadebounce, nadedrill, nadehelp, nadeidle, naderetest, nadesets
 from coach.xhairreplay import TEST_MAP, test_spots
 
 
@@ -56,8 +56,9 @@ def test_stage(tmp: Path, n: int) -> dict:
     Last another copy at "aim" that taught.jsonl (staged rows from an earlier session: each other
     spot landed, it only missed or landed on another map) has never landed: the plugin's
     Taught.Check must put it back to "learn" when the session loads. Then a copy thrown on the
-    move, MOVED (a stale spot file's, review 1797595598): the plugin drops it on load. Last a copy
-    thrown at the floor, coach.nadebounce's BOUNCE: every throw of it bounces back (Bounce.cs).
+    move, MOVED (a stale spot file's, review 1797595598): the plugin drops it on load. Then
+    coach.nadehelp's NEAR, its target 2 rings off: a near miss. Last a copy thrown at the floor,
+    coach.nadebounce's BOUNCE: every throw of it bounces back (Bounce.cs).
     taught.jsonl also has 3 earlier blind misses, all low (coach.nadebias.staged: Bias.cs's HUD line)."""
     ss = sorted((s for s in test_spots(nadedrill.spot_file(TEST_MAP), nadedrill.spots) if s.get("pos")), key=_replayable)[:n]
     if len(ss) > 1:   # the e2e stages 2
@@ -71,7 +72,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     learn = [{**ss[0], "label": ss[0]["label"] + LEARN, "stage": "learn"}] if ss and n % 2 == 0 else []
     never = [{**ss[0], "label": ss[0]["label"] + NEVER, "stage": "aim"}] if ss else []
     moved = [{**ss[0], "label": ss[0]["label"] + MOVED, "move": "running_one_step"}] if ss else []
-    bounce = [nadebounce.stage(ss[0])] if ss else []
+    bounce = [nadehelp.stage(ss[0]), nadebounce.stage(ss[0])] if ss else []   # NEAR's exact throws miss near
     (tmp / "nades").mkdir(exist_ok=True)
     nadedrill.spot_file(TEST_MAP, tmp / "nades").write_text(json.dumps(ss + learn + never + moved + bounce))
     old = {"map": TEST_MAP, "session": "e2e-earlier"}
@@ -109,7 +110,7 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
              any(str(r.get("label")).endswith(NEVER) for r in rows)
              and all((r.get("stage") == "learn") == str(r.get("label")).endswith((NEVER, LEARN)) for r in rows)),
             ("every throw says its level and whether the spot passed",
-             bool(rows) and all(r.get("level") in ("blind", "hints", "fade", "test", "retest") and "passed" in r for r in rows)),
+             bool(rows) and all(r.get("level") in ("blind", "hints", "fade", "learn", "test", "retest") and "passed" in r for r in rows)),
             ("a spot that missed its blind throw passed after the marks, the marks for 3 s and a blind test", bool(climbed)),
             ("a spot with 3 misses in a row at one level moved on, unpassed", bool(skipped)),
             ("every throw logged its release before its burst, a stuck one none (the review's crosshair frame)",
@@ -130,7 +131,7 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
              and all(r.get("drift") == [DRIFT, 0.0] for r in throws if r.get("shown"))
              and all(r.get("drift") is None for r in rows if r.get("view") not in ("learn", "hints"))),
             *release_checks(throws, rows), *picture_checks(rows), *moving_checks(reps, rows),
-            *nadebounce.checks(rows), *nadeidle.checks(reps, BOARD_S, RESTART_S), *nadebias.checks(rows),
+            *nadebounce.checks(rows), *nadeidle.checks(reps, BOARD_S, RESTART_S), *nadebias.checks(rows), *nadehelp.checks(rows),
             *naderetest.checks(rows)]
 
 
@@ -155,7 +156,8 @@ def release_checks(throws: list[dict], rows: list[dict]) -> list[tuple[str, bool
 def picture_checks(rows: list[dict]) -> list[tuple[str, bool]]:
     """Picture.cs's: a counted (or retest's, Retest.cs) miss's picture before the next throw, a counted throw too soon taken back."""
     after = [b for a, b in zip(rows, rows[1:])
-             if (a.get("first") and not a.get("suspect") or a.get("retest")) and not a.get("shown") and not a["landed"]]
+             if (a.get("first") and not a.get("suspect") or a.get("retest")) and not a.get("shown") and not a["landed"]
+             and a.get("help_level") != "fade"]   # a near miss: no picture (coach.nadehelp)
     rushed = [r for r in rows if r.get("rushed")]
     return [("after a counted miss its picture held his view on the exact angles: the next row's pictured, no other's",
              bool(after) and all(isinstance(b.get("pictured"), (int, float)) and b["pictured"] >= 0 for b in after)

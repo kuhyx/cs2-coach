@@ -55,7 +55,7 @@ public sealed partial class NadeDrill
         }
         Marks.Ring(new Vector3(s.Land[0], s.Land[1], s.Land[2]), s.Radius, Color.LimeGreen, 32, 2f);
         Marks.Line(new Vector3(s.Land[0], s.Land[1], s.Land[2]), new Vector3(s.Land[0], s.Land[1], s.Land[2] + 120f), Color.LimeGreen, 2f);
-        if (how && s.AimPoint() is { } a && s.Pos is { Length: 3 } q)
+        if ((how || _view == "nudge" && !_faded) && s.AimPoint() is { } a && s.Pos is { Length: 3 } q)   // nudge: the aim only (Help.cs)
         {
             var aim = new Vector3(a[0], a[1], a[2]);
             var eye = new Vector3(q[0], q[1], q[2] + s.Eye);

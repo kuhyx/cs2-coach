@@ -23,6 +23,9 @@ class PictureChecks(unittest.TestCase):
         self.assertEqual(ok([fast, miss, {**nxt, "pictured": [0.0, 0.0]}]), [False, True])   # not degrees
         self.assertEqual(ok([*good, {**nxt, "pictured": 0.0}]), [False, True])   # one with no miss before it
         self.assertEqual(ok([{**miss, "suspect": True}, nxt]), [False, False])   # a suspect's miss: not counted
+        near = {**miss, "help_level": "fade"}   # a near miss: the aim only next, no picture (coach.nadehelp)
+        self.assertEqual(ok([fast, miss, nxt, near, {**nxt, "pictured": None}]), [True, True])
+        self.assertEqual(ok([fast, miss, nxt, near, nxt]), [False, True])
         # taken back: only a counted first throw, thrown again past THINK_S, every one taken back under it
         self.assertEqual(ok([{**fast, "first": False}, miss, nxt]), [True, False])
         self.assertEqual(ok([{**fast, "shown": True}, miss, nxt]), [True, False])

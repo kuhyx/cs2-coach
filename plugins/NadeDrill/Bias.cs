@@ -102,6 +102,7 @@ public sealed partial class NadeDrill
             _misses.Add(new[] { (float)Math.Round(aim[0], 1), (float)Math.Round(aim[1], 1) });
             if (_misses.Count > Bias.Last) _misses.RemoveAt(0);
         }
+        Helped(row);   // Help.cs: the next try's help, by the size of this miss
         return row;
     }
 }

@@ -139,7 +139,7 @@ public sealed partial class NadeDrill : BasePlugin
         _view = session.ShowAngles ? "learn" : _tally.View(s);
         _faded = false;
         var rep = ++_rep;
-        if (_view == "fade") AddTimer(FadeS, () => { if (rep == _rep && _phase == Phase.Ready && !_faded) { _faded = true; DrawMarks(s); } },
+        if (Fades is { } fs) AddTimer(fs, () => { if (rep == _rep && _phase == Phase.Ready && !_faded) { _faded = true; DrawMarks(s); } },
                                       TimerFlags.STOP_ON_MAPCHANGE);
         _shown = _view == "learn";
         (_why, _aim) = ("", null);

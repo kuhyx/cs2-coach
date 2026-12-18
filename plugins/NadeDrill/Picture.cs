@@ -34,7 +34,7 @@ public sealed partial class NadeDrill
     /// <summary>A throw's end: the next throw after the pause, with the picture first after a counted miss.</summary>
     void After(Spot s, bool picture)
     {
-        if (!picture || s.Pos is not { Length: 3 } || s.Ang is not { Length: 2 })
+        if (!picture || _help == "fade" || s.Pos is not { Length: 3 } || s.Ang is not { Length: 2 })
         {
             Later(PauseS);
             return;
