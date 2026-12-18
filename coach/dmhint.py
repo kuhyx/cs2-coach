@@ -10,13 +10,14 @@ share, so he sees whether he shoots on the move (few counters) or slides out of 
 Before it, from his 10th first shot, the session's running moving share, and a bell on each
 moving first shot (coach.dmrun, review 1797522104). First of all "Not your gun: buy AK/M4A1-S"
 while an off-list primary is in his hands, from spawn, before any kill is lost (coach.dmoffgun). After them "Video not recording" when the session's video stopped growing (coach.dmvideo).
+On the map under "tap", from his first spawn, the map's own moving target, "Map 2 target: ≤ 25 % moving · now 31 %" (coach.dmstep).
 Between maps of a block short of its minutes: queued again, "Queue now · Map 5/9 · 44/72 min" (coach.dmblock).
 """
 from __future__ import annotations
 
 import time
 
-from coach import dmblock, dmoffgun, dmqueue, dmrun, dmvideo, dmwarn
+from coach import dmblock, dmoffgun, dmqueue, dmrun, dmstep, dmvideo, dmwarn
 from coach.dmopen import RULE_LOST  # rules["lost"] keys that are no gun
 from coach.dmwarn import RECENT_N, WARN_PCT  # his last first shots, % moving among them: warn
 
@@ -58,7 +59,8 @@ def hint(a: dict, ev: dict, now: float | None = None) -> str | None:
         q = {"trying": QUEUEING, "queued": SEARCHING}.get(st or "", QUEUE)
         return f"{QUEUE if waited >= dmblock.NUDGE_S[0] and st != 'queued' else q} · {say}"
     dmrun.bell(a["started"], rules.get("moving_n"))  # a bell on each moving first shot (coach.dmrun)
-    say = (dmoffgun.warn(rules, now), warning(rules | {"recent": dmwarn.held(a["started"], rules.get("recent"), now)}),
+    step = dmstep.live(rules) if ev.get("on_map") else None  # the map's moving target (coach.dmstep)
+    say = (dmoffgun.warn(rules, now), step, warning(rules | {"recent": dmwarn.held(a["started"], rules.get("recent"), now)}),
            dmvideo.look(a["started"], now))  # his video growing, checked from the start (coach.dmvideo)
     return " · ".join(w for w in say if w) or None
 

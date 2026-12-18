@@ -63,7 +63,7 @@ def test_each_map_judged_on_its_own(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     assert (m2["kills"], m2["counted"], m2["moving_pct"], m2["kept"]) == (8, 8, 50.0, False)
     assert "weekly" not in r  # no plan day: not the weekly block
     line = dmdrill.report(r)
-    assert line.endswith("; maps kept 1/2: 8/50 % moving")
+    assert line.endswith("; maps kept 1/2: 8/50 % moving; steps kept 1/2: ≤ 25/15 %")  # coach.dmstep
     hs = judge(TWO, [(0, 305), (320, 600)], shots, tmp_path, monkeypatch, rule="hs")
     assert dmmaps.line(hs) == "; maps kept 1/2: 60/25 % hs"
 

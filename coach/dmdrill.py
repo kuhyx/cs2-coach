@@ -37,7 +37,8 @@ holds the score under the gate (coach.dmcounter; review 1797520982). A first sho
 FAST_RELEASE_MS of letting go of the key, no counter-tap, is a moving one: the rifle still slides
 (review 1797522104). The report line has his median stop to shot, all, counter and release,
 and his moving first shots on W/S and on A/D apart (review 1797522606).
-Each DM map is also judged on its own, rules["maps"], and the weekly block's maps (coach.dmmaps).
+Each DM map is also judged on its own, rules["maps"], and the weekly block's maps (coach.dmmaps);
+under "tap" each map has a moving target that steps down (coach.dmstep).
 
     python -m coach.dmdrill          # write data/dm/dm.json
 
@@ -51,7 +52,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from coach import dmbursts, dmcounter, dmgun, dmmaps, dmoffgun, dmopen, dmspots, history, paths, setups
+from coach import dmbursts, dmcounter, dmgun, dmmaps, dmoffgun, dmopen, dmspots, dmstep, history, paths, setups
 from coach.dmhint import hint, recent  # noqa: F401  (hint: practice.live)
 from coach.dmopen import gun_kills  # noqa: F401  (tests, test_dm_retries)
 from coach.dmrule import HARD_AFTER, MOVING_CHECK, counter_hard, moving, pick, rule  # noqa: F401
@@ -218,6 +219,8 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
         rules["moving_n"] = sum(c == "moving" for _, c in shots)
         if last := recent(shots):
             rules["recent"] = last
+    if d["rule"] == "tap":  # each map's moving target, stepping down from his last session (coach.dmstep)
+        dmstep.mark(maps, dmstep.last(a, history.load()), bool(local))
     rules["maps"] = maps  # each DM map on its own, and the weekly block's maps (coach.dmmaps)
     if (week := dmmaps.weekly(a, maps)) is not None:
         rules["weekly"] = week
@@ -245,7 +248,7 @@ def report(rules: dict) -> str:
         out += f"; raw {raw}/10min"
     if lost := rules.get("lost"):  # which rule took the kills away
         out += f"; lost {sum(lost.values())} to: " + ", ".join(f"{g.removeprefix('weapon_')} {k}" for g, k in lost.items())
-    return out + dmcounter.line(rules) + dmmaps.line(rules)
+    return out + dmcounter.line(rules) + dmmaps.line(rules) + dmstep.line(rules)
 
 
 def main() -> None:

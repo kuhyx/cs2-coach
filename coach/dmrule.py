@@ -3,10 +3,11 @@ its target in coach.report.TARGETS (a relative gap). coach.dmdrill re-exports th
 
 rule() reads his matches only. pick() reads his DM sessions as well (review 1797514568: DM
 showed 65 % headshots and 26 % moving first shots, which confirms tap; once he passes tap
-the rule should switch on its own): once counter_hard() finds HARD_AFTER verified DM
-sessions in a row with moving first shots kept, each habit's value is the mean of his last
-RECENT verified, scored DM sessions that measured it (moving first shots from the input
-log, headshots from GSI's kills), his match average where none did. The rule then follows
+the rule should switch on its own): once counter_hard() finds HARD_AFTER DM maps in a row
+that kept their moving step (coach.dmstep; before those, verified sessions that kept the
+check), each habit's value is the mean of his last RECENT verified, scored DM sessions that
+measured it (moving first shots from the input log, headshots from GSI's kills), his match
+average where none did. The rule then follows
 his current weakest habit, and back to "tap" if his moving first shots come back. Before
 that stage his matches alone pick it, as before.
 """
@@ -53,16 +54,21 @@ def _dm(past: list[dict]) -> list[dict]:
 
 
 def counter_hard(past: list[dict]) -> bool:
-    """The tap rule's second stage: HARD_AFTER verified DM sessions in a row (of those that
-    measured it) kept moving first shots within MOVING_MAX, once is enough."""
+    """The tap rule's second stage: HARD_AFTER kept in a row, once is enough. Each DM map whose
+    step was judged counts on its own, kept or not (coach.dmstep's step_kept, review 1797531901),
+    instead of whole sessions; a session with no such map (before them) counts as one if verified:
+    its moving first shots within MOVING_MAX."""
     run = 0
     for x in past:
-        ev = x.get("evidence") or {}
-        for c in (ev.get("rules") or {}).get("checks") or [] if x.get("drill") == "dm" and ev.get("verified") else []:
-            if c.get("what") == MOVING_CHECK and c.get("ok") is not None:
-                run = run + 1 if c["ok"] else 0
-                if run >= HARD_AFTER:
-                    return True
+        ev = (x.get("evidence") or {}) if x.get("drill") == "dm" else {}
+        rules = ev.get("rules") or {}
+        oks = [m["step_kept"] for m in rules.get("maps") or [] if m.get("step_kept") is not None] or [
+            c["ok"] for c in rules.get("checks") or [] if ev.get("verified") and c.get("what") == MOVING_CHECK
+            and c.get("ok") is not None]
+        for ok in oks:
+            run = run + 1 if ok else 0
+            if run >= HARD_AFTER:
+                return True
     return False
 
 
