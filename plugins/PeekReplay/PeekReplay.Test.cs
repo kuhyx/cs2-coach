@@ -25,6 +25,11 @@ public sealed partial class PeekReplay
             _d.Trace("self-test: this first hit is told body (a miss after a head-first win in this lap)");
             return false;
         }
+        if (_testFollow)
+        {
+            _d.Trace("self-test: the follow-up rep's first hit is told head (PeekReplay.Follow.cs)");
+            return true;
+        }
         if (p.Body[p.Current] == 0) return head;
         _d.Trace("self-test: this first hit is told head (the spot had a body-first win)");
         return true;
@@ -37,13 +42,13 @@ public sealed partial class PeekReplay
 
     /// <summary>Self-test: every case it stages has been played, so its time is up (kuhy, 2026-12-18:
     /// "the entire thing should not take longer than 1 minute"; the clock, PLUGIN_MINUTES, is only a
-    /// cap). The away rep, a body-first win, the pushed moving win, a no-hit spray, a pistol spam, a gun swap, a hinted rep, and in a later lap a spot's
+    /// cap). The away rep, a body-first win, the pushed moving win, a no-hit spray, a pistol spam, a gun swap, a head hit not followed up, a hinted rep, and in a later lap a spot's
     /// head-first win, a miss after it (TestHead) and one more rep there (coach.peektest.laps).</summary>
     bool TestCovered(int lap, int spot)
     {
         _testHintRan |= _hint;  // the rep that just ended was hinted (PeekReplay.Hint.cs)
         if (!_d.Test || !_testBroke.Contains((lap, spot))) return false;
         var n = _testAfterBroke[(lap, spot)] = _testAfterBroke.GetValueOrDefault((lap, spot)) + 1;
-        return n >= 2 && _testAway == 2 && _testMoved && _testSprayed >= 0 && _testHintRan && _testBodyWin && _testSpammed && _testSwapped;
+        return n >= 2 && _testAway == 2 && _testMoved && _testSprayed >= 0 && _testHintRan && _testBodyWin && _testSpammed && _testSwapped && _testFollowed;
     }
 }

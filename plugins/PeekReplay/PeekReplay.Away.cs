@@ -124,6 +124,7 @@ public sealed partial class PeekReplay
         "lost" => "LOST",
         SprayMiss => "BURST 2-3, then reset",
         PistolSpam => SpamText(),
+        NoFollowup => FollowText(),
         Afk => "Away: this rep doesn't count",
         "timeout_unseen" => "Time: he never showed",
         "timeout_noshot" => "Time: you never shot",

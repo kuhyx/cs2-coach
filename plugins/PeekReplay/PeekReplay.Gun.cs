@@ -46,8 +46,9 @@ public sealed partial class PeekReplay
 
     bool Swapped => _rearms > 0;
 
-    /// <summary>A new rep (Place, after ResetStop and ResetSpray: the staged reps): on the gun, none taken.</summary>
-    void ResetGun()
+    /// <summary>A new rep (Place, after ResetStop and ResetSpray: the staged reps): on the gun, none taken.
+    /// Then the follow-up's (PeekReplay.Follow.cs), staged after this one.</summary>
+    void ResetGun(CCSPlayerController bot)
     {
         _offSince = _swapAt = null;
         _reArmAt = 0;
@@ -56,6 +57,7 @@ public sealed partial class PeekReplay
         _rearmS = null;
         _testTaken = false;
         _testSwap = _d.Test && !TestAfk && !_testPush && !_testSpray && _testSpammed && !_testSwapped;
+        ResetFollow(bot);
     }
 
     static string Bare(string weapon)

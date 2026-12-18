@@ -27,7 +27,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from coach import (nadedrill, nadefresh, nadetest, peekreplay, peektest, spraydrill, strafedrill, strafeflow, strafeseed, timingsdrill,
+from coach import (nadedrill, nadefresh, nadetest, peekfollow, peekreplay, peektest, spraydrill, strafedrill, strafeflow, strafeseed, timingsdrill,
                    tradedrill, utildrill, xhairreplay)
 from coach.serverplay import live, played, short, windows
 
@@ -64,7 +64,7 @@ class ServerDrill:
 
 DRILLS: dict[str, ServerDrill] = {
     "peeks": ServerDrill(
-        "peeks", "PeekReplay", peekreplay.replay_maps, peekreplay.session, peekreplay.score,
+        "peeks", "PeekReplay", peekreplay.replay_maps, peekreplay.session, peekfollow.score,
         client_cfg=peekreplay.CLIENT_CFG, refill=True, live_shots=True, row_shots=True,
         selftest=SelfTest(peektest.TEST_MAP, peektest.stage, peektest.checks,
                           ("spot", "label", "lap", "result", "head_first", "counted", "hint", "run", "speed", "stop", "engage", "dmg_dealt", "bot_hp_end", "secs", "idle", "event"),

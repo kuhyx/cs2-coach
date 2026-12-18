@@ -48,8 +48,9 @@ public sealed partial class PeekReplay
         };
     }
 
-    /// <summary>The flash's duel lines (after DuelRow): a head hit that left him alive, a bot that shot first.</summary>
-    string DuelText() => DuelText(_firstHead, _botHpEnd, RepT(_shotGt), RepT(_botShotGt));
+    /// <summary>The flash's duel lines (after DuelRow): a head hit that left him alive (not on a no_followup:
+    /// its headline says it, PeekReplay.Follow.cs), a bot that shot first.</summary>
+    string DuelText(string result) => DuelText(result == NoFollowup ? null : _firstHead, _botHpEnd, RepT(_shotGt), RepT(_botShotGt));
 
     static string DuelText(bool? head, int? botHp, double? mine, double? his) =>
         (head == true && botHp > 0 ? $"\nHEAD HIT, {botHp} HP left: second bullet faster" : "")

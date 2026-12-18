@@ -11,14 +11,14 @@ from pathlib import Path
 from typing import ClassVar
 from unittest import mock
 
-from coach import launch, peekreplay, peekserver, peektest, serverdrills
+from coach import launch, peekfollow, peekreplay, peekserver, peektest, serverdrills
 
 
 class RegistryTest(unittest.TestCase):
     def test_peeks_is_the_peek_replay_plugin(self) -> None:
         sd = serverdrills.get("peeks")
         self.assertEqual((sd.id, sd.plugin, sd.client_cfg), ("peeks", "PeekReplay", peekreplay.CLIENT_CFG))
-        self.assertIs(sd.score, peekreplay.score)
+        self.assertIs(sd.score, peekfollow.score)  # peekreplay.score and the follow-up
         self.assertEqual(sd.selftest.map, peektest.TEST_MAP)
         self.assertIsNone(serverdrills.get("match"))  # not a server drill
         for d in serverdrills.DRILLS.values():

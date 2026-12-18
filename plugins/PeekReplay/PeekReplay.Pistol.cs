@@ -75,6 +75,7 @@ public sealed partial class PeekReplay
     {
         row["tap_gap_ms"] = MedianGapMs(_shotAt);
         if (_d.Test) row["test_pistol"] = _testPistol;
+        FollowRow(row);  // PeekReplay.Follow.cs
     }
 
     /// <summary>The gun's name on the HUD.</summary>
