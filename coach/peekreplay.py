@@ -15,7 +15,8 @@ The plugin appends one JSON line per rep to csgo/peekreplay/results.jsonl:
     {"t", "session", "map", "spot", "label", "result": "won|lost|timeout_<why>", "won",
      "head_first": true|false|null, "counted", "my_hits", "shots", "dist", "engage", "secs",
      "away": ["idle"|"scoreboard", ...]|null, "away_s", "hp", "armor", "speed": float|null, "limit",
-     "moving": bool|null, "stop": "counter|release|still|moving"|null, ...}
+     "moving": bool|null, "stop": "counter|release|still|moving"|null, "hint", ...}
+"hint": the rep showed where the fight was (PeekReplay.Hint.cs), so a win of it is not "counted".
 "hp" and "armor" are what he started the rep with, read a tick after the plugin set them: 1 HP, no
 armor (Game.Fragile), [1797519465-3] (review 1797519465 saw 100 HP and armor on his HUD: that session
 still ran the plugin from before Game.Fragile).

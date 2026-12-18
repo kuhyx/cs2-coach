@@ -7,6 +7,8 @@
 // Self-test: once the pushed rep is done (PeekReplay.Stop.cs), the bot playing me's hits on the bot are
 // not told until a rep ended spray_miss (one of its own may come first), so the e2e sees one; on that
 // rep the bot has TestSprayHp, so a kill can't end it first (its first hit, hidden, was then told head).
+// Then the same for that spot's next reps, until 2 losses in a row there brought its hints
+// (PeekReplay.Hint.cs); none after.
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using DrillCore;
@@ -22,12 +24,15 @@ public sealed partial class PeekReplay
     const int TestSprayHp = 5000;  // self-test: the bot's HP on the spray rep (8 helmet headshots are ~900)
 
     float? _dist;                  // him to the bot at his last shot of the rep (units)
-    bool _testSpray, _testSprayed; // self-test: this rep's hits are not told; a rep ended spray_miss
+    bool _testSpray;               // self-test: this rep's hits are not told
+    int _testSprayed = -1;         // self-test: the spot whose rep ended spray_miss
+    bool _testHinted;              // self-test: the spray_miss spot had its hints
 
     void ResetSpray(CCSPlayerController bot)
     {
         _dist = null;
-        _testSpray = _d.Test && !TestAfk && !_testPush && !_testSprayed;
+        _testHinted |= _testSprayed >= 0 && _progress?.Hints[_testSprayed] > 0;
+        _testSpray = _d.Test && !TestAfk && !_testPush && !_testHinted && (_testSprayed < 0 || _testSprayed == _progress?.Current);
         if (!_testSpray || bot.PlayerPawn.Value is not { } pawn) return;
         pawn.Health = TestSprayHp;  // self-test: no kill before the spray's last bullet, so the rep ends spray_miss
         Utilities.SetStateChanged(pawn, "CBaseEntity", "m_iHealth");
@@ -44,7 +49,7 @@ public sealed partial class PeekReplay
         _dist = d;
         if (_phase != Phase.Fight || _myHits > 0 || weapon.Contains("awp") || weapon.Contains("ssg08") || _shots < SprayBullets(d)) return false;
         _d.Trace($"spray: {_shots} bullets, no hit, at {d:0} u: the rep ends");
-        _testSprayed = _d.Test;  // self-test: one seen, no more hits untold
+        if (_d.Test) _testSprayed = _progress!.Current;  // self-test: its next reps too, until its hints
         return true;
     }
 

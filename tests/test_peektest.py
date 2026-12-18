@@ -30,7 +30,8 @@ SPRAY = rep(2, "spray_miss", my_hits=0, shots=8)
 LAP1 = [{**rep(1, "timeout_afk", hp=1, armor=0, away=["idle"], away_s=4.0)}, rep(1, "won", head=False, engage="saw you",
         away=["idle"], away_s=13.1), rep(1, "won", head=True), SPRAY, rep(2, "won", head=True)]
 MOVED = rep(1, "won", 2, True, counted=False, speed=180.5, moving=True, stop="moving")  # the pushed rep
-LAP2 = [MOVED, rep(1, "won", 2, True), rep(1, "lost", 2), rep(1, "won", 2, True), rep(1, "won", 2, True)]
+HINTED = [rep(1, "won", 2, True, counted=False, hint=True)] * 2  # after 2 losses in a row (PeekReplay.Hint.cs)
+LAP2 = [MOVED, rep(1, "won", 2, True), rep(1, "lost", 2), rep(1, "lost", 2), *HINTED, rep(1, "won", 2, True), rep(1, "won", 2, True)]
 
 
 def failed(reps: list[dict]) -> list[str]:
@@ -80,28 +81,28 @@ class ChecksTest(unittest.TestCase):
 
     def test_the_first_lap_checks(self) -> None:
         self.assertEqual(failed([*LAP1[:4], {**LAP1[4], "counted": False}, *LAP2]),  # the head-first win not counted
-                         ["only head-first or one-shot wins counted, the first shot not moving",
+                         ["only head-first or one-shot wins counted, the first shot not moving, no hint",
                           "lap 2 came once every spot was cleared, with only the spots that had a miss in lap 1"])
         self.assertIn("a body-first win was not counted: its spot came up again",
                       failed([*LAP1[:2], *LAP1[3:], *LAP2]))  # the spot did not come up again
-        self.assertIn("only head-first or one-shot wins counted, the first shot not moving", failed([LAP1[0], {**LAP1[1], "counted": True}, *LAP1[2:]]))
+        self.assertIn("only head-first or one-shot wins counted, the first shot not moving, no hint", failed([LAP1[0], {**LAP1[1], "counted": True}, *LAP1[2:]]))
         self.assertIn("away: the first rep timed out as timeout_afk (no try), the same spot waited for a key, then counted",
                       failed([LAP1[0], {**LAP1[1], "spot": 2}]))
-        self.assertEqual(len(peektest.checks([{"won": False}])), 20)
+        self.assertEqual(len(peektest.checks([{"won": False}])), 21)
         self.assertFalse(any(ok for n, ok in peektest.checks([{"won": False}]) if "lap" not in n and "no spot" not in n))
 
     def test_a_body_shot_that_killed_counts_but_only_then(self) -> None:
         awp = rep(2, "won", 1, False, one_shot=True, counted=True)
         self.assertEqual(failed([*LAP1[:3], SPRAY, awp, *LAP2]), [])
         self.assertEqual(failed([*LAP1[:3], SPRAY, {**awp, "counted": False}, *LAP2]),
-                         ["only head-first or one-shot wins counted, the first shot not moving",
+                         ["only head-first or one-shot wins counted, the first shot not moving, no hint",
                           "lap 2 came once every spot was cleared, with only the spots that had a miss in lap 1"])
 
     def test_the_stop_on_every_rep(self) -> None:
         logged = "every rep with a shot logged his speed at the first shot, the gun's limit and how he stopped"
         told = "moving = his first shot over the gun's limit, and only then was the stop moving"
         moved = "a head-first win with the first shot moving was not counted"
-        counted = "only head-first or one-shot wins counted, the first shot not moving"
+        counted = "only head-first or one-shot wins counted, the first shot not moving, no hint"
         self.assertEqual(failed([*LAP1, *LAP2[1:]]), [moved])  # no moving win
         self.assertEqual(failed([*LAP1[:4], {**LAP1[4], "stop": None}, *LAP2]), [logged])  # an old plugin
         self.assertEqual(failed([*LAP1[:4], {**LAP1[4], "speed": 90.0}, *LAP2]), [told])  # over the limit, told counter
@@ -167,8 +168,8 @@ class ChecksTest(unittest.TestCase):
 
     def test_an_away_rep_in_a_run_neither_counts_nor_breaks_it(self) -> None:
         away = rep(1, "timeout_afk", 2, hp=1, armor=0)
-        self.assertEqual(failed([*LAP1, MOVED, rep(1, "won", 2, True), rep(1, "lost", 2), away,
-                                 rep(1, "won", 2, True), rep(1, "won", 2, True)]), [])
+        self.assertEqual(failed([*LAP1, MOVED, rep(1, "won", 2, True), rep(1, "lost", 2), away, rep(1, "lost", 2), *HINTED,
+                                 away, rep(1, "won", 2, True), rep(1, "won", 2, True)]), [])  # nor breaks 2 losses in a row
 
 
 class SprayTest(unittest.TestCase):

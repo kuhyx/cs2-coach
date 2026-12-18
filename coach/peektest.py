@@ -26,6 +26,7 @@ TEST_LAP_WINS = 2              # head-first wins in a row after lap 1 (the real 
 PLUGIN_MINUTES = 5.0           # the plugin's clock (game time), a cap: it ends once every case was played
 TIMESCALE = 6.0                # the game this many times faster: 5 game minutes in 50 s
 MINUTES = 1.0                  # the coach's: the e2e logs on the plugin's end row (e2e.py sandbox)
+HINT_REPS, HINT_AFTER = 2, 2   # PeekReplay Model.cs Progress: hinted reps, after a timeout_unseen or this many LOSSES in a row
 
 
 def gap(spot: dict) -> float:
@@ -147,8 +148,34 @@ def leash(reps: list[dict]) -> list[tuple[str, bool]]:
                                   and r["bot_off"] <= r["leash_u"] + LEASH_SLACK for r in fought))]
 
 
+LOSSES = ("lost", "spray_miss")  # any other rep (a win, a timeout) ends a spot's losses in a row
+HINTED = (f"after a timeout_unseen or {HINT_AFTER} losses (lost, spray_miss) in a row on a spot, its next {HINT_REPS} reps were hinted, "
+          "and only those; none counted")
+
+
+def hints(reps: list[dict]) -> list[tuple[str, bool]]:
+    """Where the fight was (PeekReplay.Hint.cs), the rule replayed on the rows (a spot's count goes on across
+    laps; an away rep is none). The plugin hides the bot playing me's hits on its spray_miss spot's next
+    reps too, until that spot's losses in a row brought its hints, so the e2e sees them."""
+    left: dict = {}
+    lost: dict = {}
+    ok, seen = True, False
+    for r in reps:
+        if r.get("result") in AWAY:
+            continue
+        s = r.get("spot")
+        want = left.get(s, 0) > 0
+        ok &= bool(r.get("hint")) is want and not (want and r.get("counted"))
+        seen |= want
+        left[s] = left.get(s, 0) - want
+        lost[s] = lost.get(s, 0) + 1 if r.get("result") in LOSSES else 0
+        if r.get("result") == "timeout_unseen" or lost[s] >= HINT_AFTER:
+            left[s], lost[s] = HINT_REPS, 0
+    return [(HINTED, seen and ok)]
+
+
 MANY_REPS = ("a body-first win was not counted: its spot came up again",
-             "a head-first win with the first shot moving was not counted", SPRAYED)  # checks lap 1 alone may miss
+             "a head-first win with the first shot moving was not counted", SPRAYED, HINTED)  # checks lap 1 alone may miss
 
 
 def checks(reps: list[dict], more_maps: bool = False) -> list[tuple[str, bool]]:
@@ -164,13 +191,14 @@ def checks(reps: list[dict], more_maps: bool = False) -> list[tuple[str, bool]]:
         ("a head-first win counted and cleared its spot in lap 1 (one win a spot)",
          any(r.get("head_first") is True and r.get("counted") is True and r.get("lap", 1) == 1 and not _later(reps, i)
              for i, r in wins)),
-        ("only head-first or one-shot wins counted, the first shot not moving",
+        ("only head-first or one-shot wins counted, the first shot not moving, no hint",
          bool(wins) and all(r.get("counted") is ((r.get("head_first") is True or r.get("one_shot") is True)
-                                                 and r.get("moving") is False) for _, r in wins)),
+                                                 and r.get("moving") is False and not r.get("hint")) for _, r in wins)),
         *stops(reps),
         *times(reps),
         *sprays(reps),
         *leash(reps),
+        *hints(reps),
         ("the bot engaged on his own (replay -> fight)", any(r.get("engage") for r in reps)),
         ("a rep was won by a kill", any(r.get("won") for r in reps)),
         ("a first hit was told head or body", any(r.get("head_first") is not None for r in reps)),

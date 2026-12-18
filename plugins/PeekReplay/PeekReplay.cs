@@ -18,6 +18,7 @@
 // Every rep is one JSON line in csgo/peekreplay/results.jsonl; coach.peekreplay scores it.
 // The parts every drill shares (session, ready file, result lines, test bots, HUD) are
 // plugins/DrillCore (the _d object); this file is the peek drill itself.
+// After a timeout_unseen or 2 losses in a row on a spot, its next 2 reps show where the fight was (PeekReplay.Hint.cs).
 // F6 (css_peek_again) restarts the current rep, F7 (css_peek_next) skips the spot.
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
@@ -147,6 +148,7 @@ public sealed partial class PeekReplay : BasePlugin
         _d.Started ??= DrillKit.Now();
         _phase = Phase.Replay;
         AddTimer(0.1f, () => { if (me.IsValid) me.ExecuteClientCommandFromServer($"use {s.Me.Weapon}"); });
+        Hint(s);  // after a timeout_unseen or 2 losses in a row: where the fight was (PeekReplay.Hint.cs)
     }
 
     void OnTick()
@@ -243,7 +245,8 @@ public sealed partial class PeekReplay : BasePlugin
         var afk = result == Afk;  // no try of the spot: the same spot again, once he is back
         _d.Trace($"rep end: {result}");
         _firstHead ??= won ? headshot : null;  // a one-shot kill logs its hurt first; this is a fallback
-        var counted = !afk && _progress.Record(won, (_firstHead == true || _oneShot) && !Moving);  // head first or one shot, not moving
+        HideHint();
+        var counted = !afk && _progress.Record(won, (_firstHead == true || _oneShot) && !Moving, _hint, result == "timeout_unseen", result is "lost" or SprayMiss);  // head first or one shot, not moving, no hint
         if (afk && _d.Test) _testAway = 1;
         if (_testPush && won && Moving) _testMoved = true;
         var (aways, awayS) = Aways();
@@ -253,9 +256,9 @@ public sealed partial class PeekReplay : BasePlugin
             ["label"] = s.Label, ["result"] = result, ["won"] = won, ["head_first"] = _firstHead, ["one_shot"] = _oneShot, ["counted"] = counted, ["my_hits"] = _myHits,
             ["shots"] = _shots, ["engage"] = _engageReason, ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2),
             ["weapon"] = s.Me.Weapon, ["killer_weapon"] = s.Killer.Weapon, ["away"] = aways, ["away_s"] = awayS,
-            ["hp"] = _hp, ["armor"] = _armor,
+            ["hp"] = _hp, ["armor"] = _armor, ["hint"] = _hint,
         }.Concat(StopRow(s)).Concat(SightRow()).Concat(SprayRow()).Concat(LeashRow()).ToDictionary(x => x.Key, x => x.Value));
-        _d.Flash(Told(result, _firstHead, _oneShot, Moving) + (result == SprayMiss ? SprayText() : "") + StopText(), 2.5f);
+        _d.Flash(Told(result, _firstHead, _oneShot, Moving) + (result == SprayMiss ? SprayText() : "") + StopText() + (afk ? "" : HintText()), 2.5f);
         Server.ExecuteCommand("bot_stop 1");
         var cleared = _progress.Cleared(_progress.Current);
         if (TestCovered(_progress.Lap, _progress.Current) || _d.TimeUp())
