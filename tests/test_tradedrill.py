@@ -128,6 +128,8 @@ class SelfTestTest(unittest.TestCase):
                              "los_from_start": True, "swing_u": 0, "parked": back} for res, run, back in (("traded", 1, True), ("lost", 1, False), ("traded", 2, False))]
         reps += [rep("traded") | {"spot": 2, "lap": 3, "run": 1, "hint": False, "stage": 1, "band": 1, "open": 1,
                                   "knifed": False, "parked": True, "los_from_start": True, "swing_u": 0}, {"event": "timeup", "lap": 3}]
+        for r in reps:  # held on the spot; the first rep's staged drift put back once (coach.tradeleash)
+            r |= {"drift_u": 100.0, "leash_resets": 1, "cue_s": 2.0} if r is reps[0] else {"drift_u": 2.5, "leash_resets": 0}
         ok = dict(T.test_checks(reps + [{"event": "ready", "build": pluginbuild.source_id("TradeDrill")}]))  # coach.pluginbuild
         self.assertEqual([k for k, v in ok.items() if not v], [])
         self.assertFalse(dict(T.test_checks([rep("traded") | {"saw_s": None}]))[

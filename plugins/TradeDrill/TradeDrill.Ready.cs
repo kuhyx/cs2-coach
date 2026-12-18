@@ -49,11 +49,13 @@ public sealed partial class TradeDrill
     {
         _repStart = now;
         _cueAt = now + CueMinS + (float)_rng.NextDouble() * (CueMaxS - CueMinS);
+        ResetLeash();  // TradeDrill.Leash.cs: he holds his spot from here to the cue
     }
 
     /// <summary>Wait, each tick of the wait: his first input, then ReadyS, then the rep's clock.</summary>
     void WaitInput(float now)
     {
+        Leash(now);  // TradeDrill.Leash.cs: from the rep's clock on, he holds his spot
         if (!_waiting) return;
         if (_inputAt == null && Input(now)) _inputAt = now;
         if (_inputAt is not { } t || now - t < ReadyS) return;
