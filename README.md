@@ -64,7 +64,7 @@ There is no manual logging. Press ▶ on a drill and the app:
 
 1. starts CS2 straight on the drill map (`steam -applaunch 730 +map_workshop …`). The drill's cfg (bots, ammo, logging) runs on that map load: CS2 runs `listenserver.cfg` each time a local map loads, and ours runs `cs2coach_session.cfg`, which the app fills with the drill's cfg at start and empties at the end. On Linux CS2 never opens its `-netconport` console (it needs `-tools`, Windows only), so if CS2 is already open you get a "restart CS2" message: close it and press ▶ again. If a Workshop map isn't subscribed, its Steam page opens.
 2. reads CS2's Game State Integration (`gamestate_integration_cs2coach.cfg`, posts to `/api/gsi` with a secret token) for map, mode and kills, and reads the input recorder for keys and clicks.
-3. logs the session only when all of these hold: the drill map or mode was loaded, you were on it for at least 80 % of the drill's minutes counting only minutes with input (no AFK), and you fired at least the drill's `min_shots`.
+3. logs the session only when all of these hold: the drill map or mode was loaded, all the drill's minutes were active on it (with input, no AFK; the map's clock counts these), and you fired at least the drill's `min_shots`.
 
 Scores: counter-strafe comes from the key log, official Deathmatch from kills with your guns per 10 min plus its rule checks (`coach/dmdrill.py`). Crosshair prefire, spray and lineups come from CS2's own server log, which the drill cfgs switch on (`cfg/coachlog.cfg`; details in `coach/gamelog.py`):
 

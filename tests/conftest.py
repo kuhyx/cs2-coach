@@ -34,6 +34,7 @@ from coach import (
 @pytest.fixture(autouse=True)
 def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(peekserver, "MARK", tmp_path / "peekserver.json")
+    monkeypatch.setenv("CS2COACH_SERVER_HOME", str(tmp_path / "srv"))  # no plugin file on his server (played.json)
     monkeypatch.setattr(history, "HISTORY", tmp_path / "history.jsonl")
     monkeypatch.setattr(review, "REPORTS", tmp_path / "reports")
     # never move the drill server's demos (tests/test_recording.py lifts it)

@@ -3,7 +3,7 @@ recorded and reviewed). The tracker keeps only verified, scored sessions; a drop
 unverified one left no trace before. One line per session end:
 
   {"drill", "date", "for" (the plan day played ahead for, else null), "started", "ended", "why",
-   "map", "server", "minutes",
+   "map", "server", "minutes", "lead_of" (a lead-in: the drill it leads into),
    "evidence": {...}, "rows": [the plugin's rep lines, server drills only]}
 
 "rules": the official deathmatch's rule report (coach.dmdrill.judge).
@@ -40,7 +40,6 @@ KEEP = ("elapsed_s", "on_map_min", "active_min", "need_min", "shots", "need_shot
         "seen_map", "ok_time", "ok_shots", "verified", "score", "log_lines", "rules", "wins", "idle_shots",
         "ok_reps", "why", "countable", "server_ready", "ready_t", "joined", "joined_t", "rejoins",
         "offline_t", "no_plugin", "deaths_t", "plan", "kills_t", "guns_t")
-RESUME_MIN = 2  # a resumed session runs at least this many minutes
 RETRY_S = 120   # a DM start off the map shorter than this: a queue retry, no line
 RETRIES = "dm_retries.json"
 OFF_MAP = ("no_server", "no_join", "quit_before_map")  # a server drill dropped before its map, by why
@@ -76,6 +75,8 @@ def record(active: Path, why: str, evidence: Callable[[dict], dict]) -> dict | N
            "why": why, "map": a.get("map") or a.get("mode"), "server": sid, "minutes": a.get("minutes"),
            "evidence": {k: ev[k] for k in KEEP if k in ev} if ev else None,
            "rows": serverdrills.rows(drill, sid) if sid and serverdrills.get(drill) else []}
+    if isinstance(then := a.get("then"), list) and then:
+        row["lead_of"] = then[0]  # a lead-in: its minutes count for the drill after it (played)
     if drill == "dm" and (r := _pending()).get("date") == a.get("date") and r.get("n"):
         row |= {"queue_retries": r["n"], "queue_retry_s": r.get("s")}
     try:
@@ -118,26 +119,20 @@ def _retried(day: object, secs: float) -> None:
         log.exception("history: cannot write %s", RETRIES)
 
 
-PAID = ("partial", "dropped", "stale", "logged", "no_plugin")  # countable: minutes credited (logged: the drill too)
-
-
 def played(path: Path | None = None) -> dict[str, dict[str, int]]:
-    """plan day -> drill -> minutes its sessions paid the lock, short or logged (kuhy,
-    2026-12-17: Rule DM 90' ahead, 44 played: "I expected it to see less minutes"; 2026-12-18:
-    44 more, logged, and it still read 44' played). A short session pays its active minutes; a
-    logged one, its minutes in full: it was finished, active 80 % of them (practice.MIN_SHARE),
-    so 47' logged with 38 active left the day 9' short, a 9' session 1' short, then 5' (MIN_LEFT)
-    again and again (kuhy, 2026-12-18: "once I FINISH those n minutes it should take care of the
-    drill")."""
+    """plan day -> drill -> the minutes its sessions paid the lock: each countable session's active
+    minutes (coach.practice evidence, what coach.ledger credits), however it ended: short, logged,
+    dropped, crashed. One count everywhere (kuhy, 2026-12-18: "minutes and time should ALWAYS be
+    counted EVERYWHERE the SAME WAY ... use THE SAME EXACT LOGIC EVERYWHERE"): a logged session
+    counted its minutes in full here (805d89d) while the lock and the live bar counted active ones.
+    A lead-in's minutes count for the drill it leads into ("lead_of"): its day is that drill's."""
     out: dict[str, dict[str, int]] = {}
     for r in load(path):
         ev = r.get("evidence") or {}
         # a row from before "countable" (2026-12-17): verified, as coach.session_end credits it
-        if r.get("why") in PAID and ev.get("countable", ev.get("verified")) and (day := r.get("for") or r.get("date")):
-            mins, got = out.setdefault(str(day), {}), int(ev.get("active_min") or 0)
-            if r.get("why") == "logged":
-                got = max(got, int(r.get("minutes") or 0))
-            mins[str(r.get("drill"))] = mins.get(str(r.get("drill")), 0) + got
+        if ev.get("countable", ev.get("verified")) and (day := r.get("for") or r.get("date")):
+            mins, drill = out.setdefault(str(day), {}), str(r.get("lead_of") or r.get("drill"))
+            mins[drill] = mins.get(drill, 0) + int(ev.get("active_min") or 0)
     return out
 
 
@@ -164,18 +159,15 @@ def _crashed(drill: str, day: str, path: Path | None = None) -> dict | None:
     return mine[-1] if mine and mine[-1].get("why") == "crashed" else None
 
 
-def resume(drill: str, minutes: float, mp: str | None, day: str, path: Path | None = None) -> tuple[float, dict]:
-    """(minutes, session opts) for a new session of `drill`: after a crash today, the minutes it
-    had left and, on the same map, its last spot (start_spot); else `minutes` and none."""
+def resume(drill: str, mp: str | None, day: str, path: Path | None = None) -> dict:
+    """Session opts for a new session of `drill`: after a crash today, on the same map, its last
+    spot (start_spot); else none. Its minutes are the day's left, as for any session: the crashed
+    one's active minutes are in played() like every other's."""
     r = _crashed(drill, day, path)
-    if r is None:
-        return minutes, {}
-    left = max(RESUME_MIN, round((r.get("minutes") or minutes) - ((r.get("evidence") or {}).get("active_min") or 0)))
-    spots = [x["spot"] for x in r.get("rows") or [] if isinstance(x.get("spot"), int)]
-    return left, {"start_spot": spots[-1]} if spots and r.get("map") == mp else {}
+    spots = [x["spot"] for x in (r or {}).get("rows") or [] if isinstance(x.get("spot"), int)]
+    return {"start_spot": spots[-1]} if spots and r and r.get("map") == mp else {}
 
 
-def resumable(day: str, path: Path | None = None) -> dict[str, float]:
-    """drill -> the minutes left, for each drill whose last session today crashed (the app's Resume)."""
-    drills = {r.get("drill") for r in load(path) if r.get("date") == day}
-    return {str(d): resume(str(d), 0, None, day, path)[0] for d in drills if _crashed(str(d), day, path)}
+def resumable(day: str, path: Path | None = None) -> list[str]:
+    """The drills whose last session today crashed (the app's Resume)."""
+    return sorted({str(d) for r in load(path) if r.get("date") == day and _crashed(str(d := r.get("drill")), day, path)})

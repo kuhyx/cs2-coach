@@ -215,8 +215,8 @@ void main() {
         },
       ],
     });
-    // kuhy: Rule DM 90′ played ahead for Sunday, 44 of them: 46′ left
-    for (final (paid, left) in [(0, 90), (44, 46), (88, minLeft)]) {
+    // kuhy: Rule DM 90′ played ahead for Sunday, 44 of them: 46′ left; 88: 2′ (no floor)
+    for (final (paid, left) in [(0, 90), (44, 46), (88, 2)]) {
       final it = todayPlan(
         p,
         const [],

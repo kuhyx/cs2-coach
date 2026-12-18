@@ -406,8 +406,8 @@ class CoachState {
     inputs: [for (final i in objs(j['inputs'])) InputLog(i)],
     inputTargets: _targets(obj(j['targets'])['input']),
     resume: {
-      for (final e in obj(j['resume']).entries)
-        if (e.value is num) e.key: (e.value as num).round(),
+      for (final d in j['resume'] is List ? j['resume'] as List : const [])
+        if (d is String) d,
     },
     owed: {
       for (final d in objs(j['lock']))
@@ -452,9 +452,10 @@ class CoachState {
   /// Practice metric -> target.
   final Map<String, Target> inputTargets;
 
-  /// Drill -> minutes left, for drills whose last session today crashed:
-  /// Start picks them up where they stopped.
-  final Map<String, int> resume;
+  /// Drills whose last session today crashed: Start picks them up where they
+  /// stopped, for the day's minutes left ([todayPlan]: the crashed one's are
+  /// in [played], like any session's).
+  final Set<String> resume;
 
   /// Day (YYYY-MM-DD) -> minutes the lock (cs2-guard) still wants for it, today
   /// and the 6 days after; a day not here owes nothing more.

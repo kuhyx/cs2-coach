@@ -26,7 +26,9 @@ def pick(drill: Callable[[str], dict], drill_id: str, day: str | None,
     if not d.get("lead_in") or _played(d["lead_in"], ahead or date.today().isoformat()):
         return d, mins, ahead, None
     lead = drill(d["lead_in"])
-    rest = max(lead["minutes"], (mins or d["minutes"]) - lead["minutes"])
+    rest = (mins or d["minutes"]) - lead["minutes"]  # the two add up to the day's minutes left, exactly
+    if rest <= 0:  # no more left than the lead-in's: the drill itself
+        return d, mins, ahead, None
     return lead, lead["minutes"], ahead, [d["id"], day, rest]  # coach.practice: start(*then)
 
 

@@ -192,10 +192,6 @@ class TodayItem {
   final int full;
 }
 
-/// A day's drill after short sessions for it (coach/today.py MIN_LEFT): at
-/// least this many minutes left.
-const minLeft = 5;
-
 /// Exactly one drill a day (kuhy, 2026-12-17: "too much context switching"):
 /// [day]'s drill, its minutes and every live drill's gate (coach/today.py
 /// pick). A drill with its own weekday ([Drill.weeklyDay]: Rule DM every
@@ -249,7 +245,8 @@ List<String> weekDays(Plan plan, String day) {
 /// your lost duels read done from a Rule DM session). [played] (day -> drill
 /// -> minutes): the drill's minutes in the plan week, whatever day they were
 /// for, fill its days of that week in order; this day's share comes off its
-/// minutes, at least [minLeft] left (kuhy: Rule DM 90′, 44 played: 46′).
+/// minutes, exactly the rest left (kuhy: Rule DM 90′, 44 played: 46′; 88: 2′:
+/// "use THE SAME EXACT LOGIC EVERYWHERE", 2026-12-18).
 /// Drilled: its minutes are all played, not offered again ("I see rule
 /// deathmatch as already done ... 90/90′ done"); a session for the day short
 /// of them is not ("88/90′ done, so is it DONE or is it 88/90 with 2 minutes
@@ -281,7 +278,7 @@ List<TodayItem> todayPlan(
   return [
     TodayItem(
       d,
-      paid > 0 ? math.max(minLeft, minutes - paid) : minutes,
+      minutes - paid,
       played: paid,
       focus: !passed[d.id]!,
       maintenance: passed[d.id]!,

@@ -62,19 +62,27 @@ def test_played_sums_the_minutes_sessions_paid_per_plan_day(tmp_path: Path) -> N
             {"drill": "dm", "date": "2026-12-18", "for": "2026-12-20", "why": "dropped", "evidence": ok | {"active_min": 3}},
             {"drill": "a", "date": "2026-12-18", "why": "stale", "evidence": ok | {"active_min": 7}},  # for its own day
             {"drill": "a", "date": "2026-12-18", "why": "logged", "evidence": ok},  # logged: the drill done, paid too
-            {"drill": "a", "date": "2026-12-18", "why": "crashed", "evidence": ok},  # history.resume's
+            {"drill": "a", "date": "2026-12-18", "why": "crashed", "evidence": ok},  # paid the lock: counts too
             {"drill": "a", "date": "2026-12-18", "why": "dropped", "evidence": {"active_min": 9}},  # not credited
             {"drill": "a", "date": "2026-12-18", "why": "dropped", "evidence": None},
             # from before "countable" (kuhy's 5' of peeks on Dec 17 read 0): verified, credited
             {"drill": "p", "date": "2026-12-17", "why": "logged", "evidence": {"verified": True, "active_min": 5}},
             {"drill": "p", "date": "2026-12-17", "why": "dropped", "evidence": {"verified": False, "active_min": 2}},
-            # finished: its minutes in full, not the 80 % active it needed (kuhy's 47' lineups, 38 active)
+            # logged: its active minutes, as the lock counts them (not its 47' in full: one count everywhere)
             {"drill": "n", "date": "2026-12-18", "why": "logged", "minutes": 47, "evidence": ok | {"active_min": 38}},
-            {"drill": "n", "date": "2026-12-18", "why": "dropped", "minutes": 50, "evidence": ok | {"active_min": 3}}]
+            {"drill": "n", "date": "2026-12-18", "why": "dropped", "minutes": 50, "evidence": ok | {"active_min": 3}},
+            # a lead-in (flow before strafe): its minutes are the drill's it leads into
+            {"drill": "flow", "lead_of": "s", "date": "2026-12-18", "why": "logged", "evidence": ok | {"active_min": 5}},
+            {"drill": "s", "date": "2026-12-18", "why": "logged", "evidence": ok | {"active_min": 10}}]
     p.write_text("".join(json.dumps(r) + "\n" for r in rows))
-    assert history.played(p) == {"2026-12-20": {"dm": 47}, "2026-12-18": {"a": 51, "n": 50}, "2026-12-17": {"p": 5}}
+    assert history.played(p) == {"2026-12-20": {"dm": 47}, "2026-12-18": {"a": 95, "n": 41, "s": 15}, "2026-12-17": {"p": 5}}
 
 
 def test_records_the_plan_day(tmp_path: Path) -> None:
     history.record(_active(tmp_path, **{"for": "2026-12-20"}), "partial", lambda a: {"active_min": 4, "countable": True})
     assert history.load()[-1]["for"] == "2026-12-20"
+
+
+def test_a_lead_in_records_the_drill_it_leads_into(tmp_path: Path) -> None:
+    row = history.record(_active(tmp_path, then=["strafe", None, 10]), "logged", lambda a: {"active_min": 5})
+    assert row is not None and row["lead_of"] == "strafe"

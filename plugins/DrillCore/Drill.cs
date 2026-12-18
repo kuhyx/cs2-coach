@@ -232,10 +232,7 @@ public sealed partial class Drill<TSession> where TSession : DrillSession
         }
     }
 
-    /// <summary>The session's minutes are up (counted from the first rep).</summary>
-    public bool TimeUp() => Session != null && Started is { } t0 && DrillKit.Now() - t0 >= Session.Minutes * 60;
-
-    public double SecondsLeft() => (Session?.Minutes ?? 0) * 60 - (Started is { } t0 ? DrillKit.Now() - t0 : 0);
+    // TimeUp(), SecondsLeft(): the coach's count of his active minutes (Played.cs)
 
     /// <summary>A line in the server console (the CSS logs): what the drill is doing. In live
     /// runs too: a live strafe run that stalled left no trace to read (2026-12-15).</summary>

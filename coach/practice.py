@@ -2,8 +2,10 @@
 
 start(drill) launches CS2 into the drill (map + cfg, run by cs2ctl's session hook on map load)
 and opens a session; GSI posts map, mode and kills to /api/gsi, coach.inputrec records keys.
-finish() logs it only if the game shows it was done: its map (or mode) loaded, on it for >=
-MIN_SHARE of its minutes with input (no AFK), at least min_shots first shots. A short session
+finish() logs it only if the game shows it was done: its map (or mode) loaded, all its minutes
+active on it (minutes with input, no AFK: "active_min", the one count of minutes everywhere: the
+lock, today's plan, the week, the plugin's clock; kuhy, 2026-12-18: "use THE SAME EXACT LOGIC
+EVERYWHERE"), at least min_shots first shots. A short session
 (kuhy, 2026-12-17: "I should get those 44/72 minutes") still pays the lock its measured minutes
 (map or mode reached, min_shots fired): Finish ends it with them, but logs no drill and the day
 stays open.
@@ -47,7 +49,6 @@ from coach.session_math import windows as _windows
 DATA = ROOT / "data"
 ACTIVE = DATA / "active.json"
 SAMPLES = DATA / "active_samples.jsonl"
-MIN_SHARE = 0.8          # share of the drill's minutes that must be active on the drill map
 GSI_ALIVE = 25.0         # GSI heartbeats every 10 s; older than this = game not reporting
 MAX_SESSION = 3 * 3600   # abandon sessions left open longer than this
 CLEARED_GRACE = 6.0      # replayed peeks: all spots cleared; let the player read it, then log
@@ -134,9 +135,9 @@ def _start(drill_id: str, day: str | None = None, part: int | None = None) -> di
             raise PracticeError("busy", a["drill"])
         d, mins, ahead, then = leadin.pick(_drill, drill_id, day, part)
         t = _target(d)
-        # after a crash today: its minutes left, from its spot (history.resume)
-        minutes, opts = (mins, {}) if ahead else history.resume(d["id"], mins or d["minutes"], t.get("map"),
-                                                                date.today().isoformat())
+        # after a crash today: from its spot (history.resume); its minutes are the day's left
+        minutes = mins if ahead else mins or d["minutes"]
+        opts = {} if ahead else history.resume(d["id"], t.get("map"), date.today().isoformat())
     # Server drills: the server takes a while to load the map; GSI and the app keep going meanwhile.
     srv = t.get("server")
     sid = peekserver.boot(srv, t["map"], minutes, **opts) if srv else None
@@ -201,7 +202,7 @@ def evidence(a: dict, now: float | None = None) -> dict:
         if kind == "b+" and code == "1":
             shots += 1
     kills, hs = _kill_counts(a, samples)
-    need_min = round((a.get("minutes") or d["minutes"]) * MIN_SHARE, 1)
+    need_min = a.get("minutes") or d["minutes"]  # all of them: 80 % logged 47' with 38 played
     active_min = len(minutes)
     last = samples[-1] if samples else None
     ev = {
@@ -215,6 +216,7 @@ def evidence(a: dict, now: float | None = None) -> dict:
         "kills_t": kill_times(a, samples), "guns_t": gun_times(a, samples),  # and their shots' labels
     }
     ev["ok_time"] = active_min >= need_min
+    ev["this_min"] = int(now // 60) in minutes  # the minute now already counts (serverdrills.clock)
     ev["ok_shots"] = shots >= ev["need_shots"]
     ev["verified"] = ev["seen_map"] and ev["ok_time"] and ev["ok_shots"]
     ev["countable"] = ev["seen_map"] and ev["ok_shots"]  # its minutes pay the lock, short or not
@@ -265,6 +267,7 @@ def _tick() -> str | list | None:
             return None
         ev = evidence(a)
         _credit(a, ev)  # minutes count as they come, not when the player leaves the map
+        serverdrills.clock(a, ev, time.time())  # the plugin's clock: these minutes too
         if (first := ev.get("joined_t") and not a.get("joined_t")):
             a["joined_t"] = ev["joined_t"]  # his first join kept, not a rejoin's or a hot reload's
         if recording.follow(a) or first:

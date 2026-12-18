@@ -53,7 +53,7 @@ class PracticeTest(unittest.TestCase):
             self.addCleanup(p.stop)
         (self.tmp / "hmac.key").write_bytes(b"test-key")
         # On a minute boundary: active minutes are wall-clock buckets (else top-ups flake)
-        self.t0 = time.time() // 60 * 60 - 720
+        self.t0 = time.time() // 60 * 60 - 1200
 
     def session(self, drill: str, mapname: str, mode: str, minutes: float,
                 moving_every: int, kills_per_min: int = 0) -> None:
@@ -129,7 +129,7 @@ class PracticeTest(unittest.TestCase):
         self.assertEqual(hist[-1]["evidence"]["rules"]["kept"], False)
 
     def test_self_scored_asks_for_value(self) -> None:
-        self.session("timings", "de_mirage", "casual", 15.5, 3)  # a 15-min drill
+        self.session("timings", "de_mirage", "casual", 16.5, 3)  # a 15-min drill
         self.assertEqual(self.refused().code, "score")
         self.assertEqual(L.done(time.strftime("%Y-%m-%d")), {"timings"})  # credited before the typed score
         self.assertEqual(P.live()["stage"], "score")
@@ -143,7 +143,7 @@ class PracticeTest(unittest.TestCase):
         self.assertTrue(G.load_tracker()["sessions"][-1]["typed"])
 
     def test_log_scored_from_the_server_log(self) -> None:
-        self.session("xhair", "workshop/3267302800/prefire_mirage", "casual", 15.5, 3)
+        self.session("xhair", "workshop/3267302800/prefire_mirage", "casual", 16.5, 3)
         start = P._load_active()["started"]
         log = self.tmp / "L1.log"
         stamp = lambda t: time.strftime("L %m/%d/%Y - %H:%M:%S: ", time.localtime(t))  # noqa: E731
@@ -215,8 +215,8 @@ class PracticeTest(unittest.TestCase):
         self.session("strafe", "workshop/3070244462/aim_botz", "casual", 10.5, 5)
         self.longer()  # still short of its full minutes: the session runs on
         with mock.patch.object(P.time, "time", return_value=self.t0 + 600):
-            P.tick()  # still on the map: not logged yet, but the lock is paid
-        self.assertEqual(L.done(time.strftime("%Y-%m-%d")), {"strafe"})
+            P.tick()  # still on the map: not logged yet, but the lock is paid its minutes so far
+        self.assertEqual(L.done(time.strftime("%Y-%m-%d")), set())  # short of all 12: not done yet
         P.tick()  # a minute later: a top-up row with just the new minutes
         P.tick()  # nothing new: no row
         rows = json.loads(L.LEDGER.read_text())["entries"]

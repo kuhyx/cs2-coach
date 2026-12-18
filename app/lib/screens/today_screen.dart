@@ -54,7 +54,7 @@ class TodayScreen extends StatelessWidget {
     Widget row(BuildContext context, int i) {
       final it = items[i];
       final d = it.drill;
-      final left = st.resume[d.id];
+      final resume = st.resume.contains(d.id);
       return ListTile(
         contentPadding: EdgeInsets.zero,
         leading: Icon(
@@ -87,21 +87,21 @@ class TodayScreen extends StatelessWidget {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('${left ?? it.minutes}′'),
+            Text(it.drilled ? '${it.played}/${it.full}′' : '${it.minutes}′'),
             IconButton(
               key: ValueKey('start-${d.id}'),
-              tooltip: left == null
+              tooltip: !resume
                   ? 'Start in CS2 on the PC'
-                  : 'Resume in CS2 on the PC: $left′ left',
-              icon: Icon(left == null ? Icons.play_circle : Icons.replay),
+                  : 'Resume in CS2 on the PC: ${it.minutes}′ left',
+              icon: Icon(!resume ? Icons.play_circle : Icons.replay),
               onPressed: st.active != null
                   ? null
                   : () => runAction(
                       context,
                       () => store.act('start', {'drill': d.id}),
-                      done: left == null
+                      done: !resume
                           ? 'Starting ${d.name} on the PC'
-                          : 'Resuming ${d.name} on the PC: $left′ left',
+                          : 'Resuming ${d.name} on the PC: ${it.minutes}′ left',
                     ),
             ),
           ],
@@ -127,14 +127,13 @@ class TodayScreen extends StatelessWidget {
   Widget _week(CoachState st) {
     final c = cycleInfo(st.plan, st.today);
     final week = c.week;
-    final minutes = {for (final d in st.plan.drills) d.id: d.minutes};
-    final done = st.sessions
-        .where((s) => s.date.compareTo(c.weekStart) >= 0)
-        .where((s) => s.date.compareTo(c.weekEnd) <= 0)
-        .fold(
-          0,
-          (n, s) => n + (s.minutes > 0 ? s.minutes : minutes[s.drill] ?? 0),
-        );
+    // the minutes played for the week's days, every drill: the count today's
+    // plan and the lock use (kuhy, 2026-12-18: "THE SAME EXACT LOGIC
+    // EVERYWHERE")
+    final done = st.played.entries
+        .where((e) => e.key.compareTo(c.weekStart) >= 0)
+        .where((e) => e.key.compareTo(c.weekEnd) <= 0)
+        .fold(0, (n, e) => n + e.value.values.fold(0, (a, b) => a + b));
     final target = (week?.drillsH ?? 0) * 60;
     return Section(
       c.started ? (week?.name ?? 'This week') : 'Starts in ${c.daysToStart} d',
@@ -234,7 +233,7 @@ class LiveCard extends StatelessWidget {
             check(ev.verified ? 'Verified' : 'Not verified', ok: ev.verified),
           ],
         ),
-        Text('Active ${fmt(ev.activeMin)} / ${fmt(ev.needMin)} min'),
+        Text('Played ${fmt(ev.activeMin)} / ${fmt(ev.needMin)} min'),
         LinearProgressIndicator(
           value: ev.needMin == 0 ? 1 : math.min(1, ev.activeMin / ev.needMin),
           color: ev.okTime ? AppPalette.success : null,

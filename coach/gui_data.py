@@ -89,8 +89,8 @@ def state() -> dict:
         },
         "today": date.today().isoformat(),
         "reviews": sessionreview.load(),
-        "resume": history.resumable(date.today().isoformat()),  # drill -> minutes left after a crash
-        "played": history.played(),  # plan day -> drill -> minutes short sessions paid (coach.today)
+        "resume": history.resumable(date.today().isoformat()),  # drills whose last session today crashed
+        "played": history.played(),  # plan day -> drill -> active minutes its sessions paid (coach.today)
         "lock": lockdays.days() or [],  # what the lock still wants today and the 6 days after
     }
 

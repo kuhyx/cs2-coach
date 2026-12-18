@@ -23,20 +23,23 @@ class CrashTest(unittest.TestCase):
         self.addCleanup(p.stop)
 
     def record(self, **ev: object) -> dict:
-        base = {"seen_map": True, "verified": False, "gsi": False, "on_map": True, "active_min": 4}
+        base = {"seen_map": True, "verified": False, "gsi": False, "on_map": True, "active_min": 4,
+                "countable": True}
         with mock.patch.object(serverdrills, "rows", return_value=[{"spot": 3, "result": "won"}, {"spot": 7}]):
             return history.record(self.active, "dropped", lambda a: base | ev)  # type: ignore[return-value]
 
     def test_gone_from_the_server_is_a_crash_and_resumes(self) -> None:
         self.assertEqual(self.record()["why"], "crashed")
-        self.assertEqual(history.resume("xhair", 15, "de_mirage", "2026-12-17", self.h), (11, {"start_spot": 7}))
-        self.assertEqual(history.resume("xhair", 15, "de_dust2", "2026-12-17", self.h), (11, {}))
-        self.assertEqual(history.resumable("2026-12-17", self.h), {"xhair": 11})
-        self.assertEqual(history.resume("xhair", 15, "de_mirage", "2026-12-18", self.h), (15, {}))
+        # its minutes: the day's left, from played() like any session's (the crashed one's 4 active are in it)
+        self.assertEqual(history.resume("xhair", "de_mirage", "2026-12-17", self.h), {"start_spot": 7})
+        self.assertEqual(history.resume("xhair", "de_dust2", "2026-12-17", self.h), {})
+        self.assertEqual(history.resumable("2026-12-17", self.h), ["xhair"])
+        self.assertEqual(history.resume("xhair", "de_mirage", "2026-12-18", self.h), {})
+        self.assertEqual(history.played(self.h), {"2026-12-17": {"xhair": 4}})
 
     def test_still_on_the_map_is_a_drop(self) -> None:
         self.assertEqual(self.record(gsi=True)["why"], "dropped")
-        self.assertEqual(history.resumable("2026-12-17", self.h), {})
+        self.assertEqual(history.resumable("2026-12-17", self.h), [])
 
 
 class LiveShotsTest(unittest.TestCase):

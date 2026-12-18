@@ -65,3 +65,9 @@ def test_rule_dm_starts_with_the_flow_then_dm_for_the_rest_of_sunday(tracker: Pa
     lead, mins, ahead, then = leadin.pick(P._drill, "dm", "2026-12-20", None)
     assert (lead["id"], mins, ahead, then) == ("flow", 5, "2026-12-20", ["dm", "2026-12-20", 85])
     assert leadin.pick(P._drill, *then)[:2] == (P._drill("dm"), 85)  # no flow again before the DM part
+
+
+def test_no_more_left_than_the_lead_in_is_the_drill_itself(tracker: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # the lead-in and the rest add up to the minutes left, exactly (kuhy, 2026-12-18: "THE SAME EXACT LOGIC")
+    monkeypatch.setattr(leadin.today, "slot", lambda d, day: (4, None))
+    assert pick("strafe") == (DRILLS["strafe"], 4, None, None)

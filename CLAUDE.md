@@ -45,7 +45,7 @@
 - Its length comes from the weekday (`day_minutes` in drills.json, Mon..Sun): weekends the
   longest, Mon/Fri shorter, Tue-Thu the shortest (the lock's quota tiers).
 - Minutes played always pay the lock (kuhy, 2026-12-17: "I should get those 44/72 minutes"): a
-  session short of its MIN_SHARE still credits its measured minutes (`coach/practice.py`
+  session short of its minutes (all active) still credits its measured minutes (`coach/practice.py`
   "countable"); Finish ends it as "partial", logs no drill, and its day stays open.
 - A day is done once a verified session of any drill (not a warm-up) was for it: days played
   on the old lists, or before a passed gate moved the turns, stay done.

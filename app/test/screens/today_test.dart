@@ -52,18 +52,15 @@ void main() {
   });
 
   testWidgets('the week counts the minutes played', (tester) async {
-    final json = stateJson(
-      sessions: [
-        {
-          'drill': 'dm',
-          'date': '2026-12-15',
-          'value': 1,
-          'evidence': {'active_min': 80},
-          '_i': 0,
-        },
-        {'drill': 'strafe', 'date': '2026-12-16', 'value': 30, '_i': 1},
-      ],
-    );
+    // every drill's minutes played for the week's days, as today's plan and
+    // the lock count them (kuhy, 2026-12-18: "THE SAME EXACT LOGIC EVERYWHERE")
+    final json = stateJson()
+      ..['played'] = {
+        '2026-12-15': {'dm': 80},
+        '2026-12-16': {'strafe': 6, 'nades': 4},
+        '2026-12-14': {'dm': 600},
+        '2026-12-22': {'dm': 600},
+      };
     await pumpScreen(tester, FakeCoach(state: json), TodayScreen.new);
     expect(find.textContaining('Drills 1.5 / 6 h'), findsOneWidget);
   });
@@ -71,8 +68,13 @@ void main() {
   testWidgets('a crashed drill resumes with the minutes it had left', (
     tester,
   ) async {
+    // the day's minutes left: its 3 played, the crashed session's, come off
     final coach = FakeCoach(
-      state: stateJson()..['resume'] = {'nades': 7, 'bad': 'x'},
+      state: stateJson()
+        ..['resume'] = ['nades', 7]
+        ..['played'] = {
+          '2026-12-16': {'nades': 3},
+        },
     );
     await pumpScreen(tester, coach, TodayScreen.new);
     expect(find.text('7′'), findsOneWidget);
@@ -85,6 +87,17 @@ void main() {
       'start',
       {'drill': 'nades'},
     ]);
+  });
+
+  testWidgets('a drilled day shows its minutes played of its full', (
+    tester,
+  ) async {
+    final json = stateJson()
+      ..['played'] = {
+        '2026-12-16': {'nades': 12},
+      };
+    await pumpScreen(tester, FakeCoach(state: json), TodayScreen.new);
+    expect(find.text('10/10′'), findsOneWidget);
   });
 
   testWidgets('a day the lock still wants minutes for is not done', (

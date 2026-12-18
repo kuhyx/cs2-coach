@@ -24,7 +24,6 @@ import json
 from datetime import date, timedelta
 
 AHEAD_DAYS = 6  # the app lists the plan this many days after today
-MIN_LEFT = 5    # a day's drill after short sessions for it: at least this many minutes left
 
 
 def passes(d: dict, v: float) -> bool:
@@ -110,8 +109,10 @@ def items(plan: dict, sessions: list[dict], day: date, owed: dict[str, int] | No
 
     `played` (coach.history.played: plan day -> drill -> active minutes): the drill's minutes in
     the plan week, whatever day they were played for, fill its days of that week in order;
-    `played` is this day's share, off its minutes, at least MIN_LEFT left (kuhy: 90' Rule DM, 44
-    played: 46'). `full`: the day's minutes. `drilled`: its minutes are all played, not
+    `played` is this day's share, off its minutes: what is left is exactly the rest (kuhy: 90' Rule
+    DM, 44 played: 46'; 2026-12-18: "minutes and time should ALWAYS be counted EVERYWHERE the SAME
+    WAY ... use THE SAME EXACT LOGIC EVERYWHERE": a floor of 5' left read 5' left after every
+    session). `full`: the day's minutes. `drilled`: its minutes are all played, not
     offered again (kuhy: "I see rule deathmatch as already done ... 90/90' done"); a session
     for the day short of them is not (kuhy, 2026-12-18: "88/90' done, so is it DONE or is it
     88/90 with 2 minutes remaining?").
@@ -133,7 +134,7 @@ def items(plan: dict, sessions: list[dict], day: date, owed: dict[str, int] | No
     left = (owed or {}).get(iso, 0)
     return [{
         "drill": d["id"], "name": d["name"], "icon": d.get("icon", ""),
-        "minutes": max(MIN_LEFT, minutes - paid) if paid else minutes, "played": paid, "full": minutes,
+        "minutes": minutes - paid, "played": paid, "full": minutes,
         "focus": not passed[d["id"]], "maintenance": passed[d["id"]],
         "done": left == 0 and drilled, "drilled": drilled, "owed": left,
     }]

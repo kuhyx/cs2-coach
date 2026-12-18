@@ -100,10 +100,11 @@ class TodayTest(unittest.TestCase):
                                date(2026, 12, 21)), [])
 
     def test_short_sessions_for_a_day_come_off_its_minutes(self) -> None:
-        # kuhy: Rule DM 90' played ahead for Sunday, 44 of them: 46' left, never under MIN_LEFT
+        # kuhy: Rule DM 90' played ahead for Sunday, 44 of them: 46' left; 88: exactly 2' left (no floor:
+        # "use THE SAME EXACT LOGIC EVERYWHERE")
         plan = PLAN | {"drills": [*PLAN["drills"], drill("dm", weekly={"weekday": 6, "minutes": 90})]}
         sun = date(2026, 12, 20)
-        for paid, left in ((0, 90), (44, 46), (88, 5)):
+        for paid, left in ((0, 90), (44, 46), (88, 2)):
             it, = items(plan, [], sun, played={"2026-12-20": {"dm": paid, "a": 30}, "2026-12-22": {"dm": 50}})
             self.assertEqual((it["minutes"], it["played"], it["drilled"]), (left, paid, False))
         self.assertEqual(items(plan, [], sun)[0]["played"], 0)
@@ -115,7 +116,7 @@ class TodayTest(unittest.TestCase):
         week = {"2026-12-17": {"a": 7, "b": 50}, "2026-12-21": {"a": 6}, "2026-12-22": {"a": 99}}
         mon, fri = (items(PLAN, [], date(2026, 12, d), played=week)[0] for d in (15, 19))
         self.assertEqual([(i["drill"], i["played"], i["minutes"], i["drilled"]) for i in (mon, fri)],
-                         [("a", 10, 5, True), ("a", 3, 7, False)])
+                         [("a", 10, 0, True), ("a", 3, 7, False)])
         tue, = items(PLAN, [], date(2026, 12, 16), played=week)   # b's own 50, at most its 15
         self.assertEqual((tue["drill"], tue["played"], tue["drilled"]), ("b", 15, True))
 
@@ -135,7 +136,7 @@ class TodayTest(unittest.TestCase):
         plan = PLAN | {"drills": [*PLAN["drills"], drill("dm", weekly={"weekday": 6, "minutes": 90})]}
         s = [{"drill": "dm", "date": "2026-12-18", "for": "2026-12-20", "value": 30, "verified": True}]
         it, = items(plan, s, date(2026, 12, 20), {"2026-12-20": 0}, {"2026-12-20": {"dm": 88}})
-        self.assertEqual((it["drilled"], it["done"], it["played"], it["minutes"]), (False, False, 88, 5))
+        self.assertEqual((it["drilled"], it["done"], it["played"], it["minutes"]), (False, False, 88, 2))
 
     def test_as_many_drills_as_rotation_days_move_on_each_lap(self) -> None:
         plan = PLAN | {"drills": [*(drill(f"d{i}") for i in range(6)), drill("w", weekly={"weekday": 6, "minutes": 9})]}
