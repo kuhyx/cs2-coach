@@ -35,6 +35,7 @@ from coach.paths import ROOT
 DRILLS = ROOT / "drills" / "drills.json"
 MAP_S = 600                  # a Valve DM map: 10 minutes
 PLAYED_S = 540               # a map counts for the weekly block from 9 live minutes on
+JUDGE_S = 60                 # shorter (a few s cut off by a vote or warmup): no map of "maps kept"
 NEW_MAP = ("gameover", "warmup")
 Win = tuple[float, float]
 
@@ -120,8 +121,9 @@ def weekly(a: dict, maps: list[dict]) -> dict | None:
 
 
 def line(rules: dict) -> str:
-    """The review line's part: each map's moving first shots (hs %, rule "hs"), and the block."""
-    out, maps = "", rules.get("maps") or []
+    """The review line's part: each map's moving first shots (hs %, rule "hs"), and the block.
+    A map under JUDGE_S live is too short to judge: not in "maps kept" nor its count."""
+    out, maps = "", [m for m in rules.get("maps") or [] if m.get("min", 0) * 60 >= JUDGE_S]
     if len(maps) > 1:
         hs = rules.get("rule") == "hs"
 

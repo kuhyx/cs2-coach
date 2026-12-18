@@ -73,7 +73,7 @@ def test_unjudged_and_offline_maps(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     r = judge(quiet, [(0, 305), (320, 600)], [], tmp_path, monkeypatch)
     assert [m["kept"] for m in r["maps"]] == [None, None]
     assert dmmaps.line(r) == "; maps kept 0/2: -/- % moving"
-    assert dmmaps.line({"rule": "hs", "maps": [{"kills": 0, "hs": 0}] * 2}) == "; maps kept 0/2: -/- % hs"
+    assert dmmaps.line({"rule": "hs", "maps": [{"kills": 0, "hs": 0, "min": 1}] * 2}) == "; maps kept 0/2: -/- % hs"
     off = judge(TWO, [(0, 305), (320, 600)], [], tmp_path, monkeypatch, local=1)
     assert [m["kept"] for m in off["maps"]] == [False, False]
     one = judge(TWO[:3], [(0, 305)], [], tmp_path, monkeypatch)
@@ -119,3 +119,11 @@ def test_no_weekly_without_its_plan(tmp_path: Path, monkeypatch: pytest.MonkeyPa
 
 def test_the_real_plan_has_the_sunday_block() -> None:
     assert dmmaps._weekly_dm() == (6, 90)
+
+
+def test_a_stray_short_map_is_left_out() -> None:
+    """A few seconds cut off by a vote or warmup (49e903a counted them as a map of their own)."""
+    maps = [{"min": 10.4, "moving_pct": 31, "kept": True}, {"min": 0.1, "moving_pct": None, "kept": None},
+            {"min": 10.5, "moving_pct": 28, "kept": False}]
+    assert dmmaps.line({"maps": maps}) == "; maps kept 1/2: 31/28 % moving"
+    assert dmmaps.line({"maps": maps[:2]}) == ""  # one map left: the session's line says it all
