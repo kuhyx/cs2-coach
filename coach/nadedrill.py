@@ -202,11 +202,11 @@ def maps(candidates: list[str], folder: Path = OUT) -> list[str]:
     return [m for m in candidates if spot_file(m, folder).exists()]
 
 
-def session(mp: str, folder: Path = OUT, laps: int = 1, tries: int = 3, show: bool = False,
+def session(mp: str, folder: Path = OUT, laps: int = 1, tries: int = 20, show: bool = False,
             every: bool = False, stuck: float | None = None) -> dict:
     """The drill part of the plugin's session.json: coach.nadeplan.plan()'s book lineups only
     (kuhy 2026-12-18: "my own throws are silly ... I want to learn good ones, pre prepared");
-    `tries` throws a spot (the first counts); `show`: start each spot on the exact angles
+    `tries`: most throws a spot (passed: 2 blind in a row, plugin Tally.Level); `show`: start each spot on the exact angles
     (nothing counts); `every`: the spot file as it is, each on its spot (the self-test and
     tools/peekserver/nadecal.py stage their own); `stuck`: seconds with no throw that are stuck
     (None: the plugin's 45 s from spawn, 30 s on the spot)."""
@@ -268,7 +268,7 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             ("every throw's burst was found", bool(throws) and all(r.get("land") for r in throws)),
             ("a stuck spot (no throw) was a missed first throw, the next try had the marks",
              any(r.get("first") and not r["landed"] for r in rows if r.get("how") == "stuck")
-             and bool(helped) and all(r.get("view") == "learn" for r in helped))]
+             and bool(helped) and all(r.get("view") == "hints" for r in helped))]
 
 
 def main() -> None:

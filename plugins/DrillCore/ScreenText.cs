@@ -15,8 +15,8 @@ public static class ScreenText
 {
     const float Dist = 7f;        // ahead of the eye
     const float Down = 2.2f;      // under the crosshair (about 17 degrees)
-    const int FontSize = 40;
-    const float UnitsPerPx = 0.0085f;   // a line about 2.8 degrees of his view
+    const int FontSize = 160;     // rasterised at this size: big, so it stays crisp up close
+    const float UnitsPerPx = 0.002125f;   // 160 px x this: a line about 2.8 degrees of his view
 
     static CPointWorldText? _text;
     static CCSPlayerController? _me;

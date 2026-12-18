@@ -1,6 +1,6 @@
 // NadeDrill: being stuck is seen, not asked for (kuhy 2026-12-18: "if I am stuck should be
 // figured out by the map and fixed on its own"). A miss gives the next try one step more help
-// (Spot.Help, StartRep); so does trying with no throw for Session.Stuck (45 s from spawn, 30 s
+// (Tally.Level, StartRep); so does trying with no throw for Session.Stuck (45 s from spawn, 30 s
 // on the spot): a "stuck" row, a missed throw (a call you cannot find counts as missed). With
 // the marks and exact angles already shown there is no more to give: back on the spot on the
 // exact angles, the clock again. The clock runs only while he plays: no key and no turn of his
@@ -51,7 +51,7 @@ public sealed partial class NadeDrill
     {
         if (Current is not { } s) return;
         StuckStart(Server.CurrentTime);
-        if (_view == "learn")
+        if (_view is "learn" or "hints")
         {
             if (_d.Me() is { } me && s.Pos != null) Game.Place(me, s.Start(exact: true));
             _d.Flash("Back on the spot, on the exact angles: crosshair on the yellow cross", 3f);

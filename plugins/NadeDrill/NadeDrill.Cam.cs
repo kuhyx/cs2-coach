@@ -76,5 +76,21 @@ public sealed partial class NadeDrill
         pawn.TakesDamage = true;
         Hide(pawn, false);
         Game.Move(me, from);
+        Unslow(pawn);
+    }
+
+    /// <summary>Full speed again after the camera (kuhy: "why does my character start crawling
+    /// after some of those smokes"): held in the air and moved into walls each tick, the pawn can
+    /// come back slowed, ducked or out of stamina. Traced, then reset.</summary>
+    void Unslow(CCSPlayerPawn pawn)
+    {
+        if (pawn.MovementServices is not { } ms) return;
+        var m = new CCSPlayer_MovementServices(ms.Handle);
+        if (pawn.VelocityModifier < 0.99f || m.Ducked || m.DuckAmount > 0.01f || m.Stamina > 0.01f)
+            _d.Trace($"camera off: speed x{pawn.VelocityModifier:0.00}, ducked {m.Ducked} {m.DuckAmount:0.00}, stamina {m.Stamina:0.0}");
+        pawn.VelocityModifier = 1f;
+        Utilities.SetStateChanged(pawn, "CCSPlayerPawn", "m_flVelocityModifier");
+        (m.Ducked, m.Ducking, m.DuckAmount, m.Stamina) = (false, false, 0f, 0f);
+        Utilities.SetStateChanged(pawn, "CBasePlayerPawn", "m_pMovementServices");
     }
 }

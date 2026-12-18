@@ -22,22 +22,28 @@ public sealed partial class NadeDrill
 
     /// <summary>The training-map marks for this view, drawn to be seen (kuhy: "the spot from which
     /// to throw should be a point, if I have to run it should be a line on the ground, WHERE to aim
-    /// should be shown graphically too with the clearly visible point"): learn has the stand
+    /// should be shown graphically too with the clearly visible point"): the stand
     /// pillar (blue), the run line (orange, a moving lineup), the aim circle (yellow, a red dot in
-    /// it) and the landing ring (green); aim all but the aim circle (that is the test); a call none.</summary>
+    /// it) and the landing ring (green); learn and hints all, fade all but the pillar (the run and
+    /// the aim gone after FadeS), blind the landing ring, a call none.</summary>
     void DrawMarks(Spot s)
     {
         Marks.Clear();
         _pillar = null;
         _pillarAt = null;
         if (_view == "call") return;
+        var full = _view is "learn" or "hints";   // the place to stand: these only
+        var how = full || (_view == "fade" && !_faded);   // the run and the aim: fade's for FadeS
         if (s.Pos is { Length: 3 } p)
         {
             var at = new Vector3(p[0], p[1], p[2]);
-            _pillarAt = at;   // the pillar: PillarNear, once he is out of it
-            Marks.Ring(at, 8f, Color.DeepSkyBlue, 16, 2f);
-            Marks.Ring(at, 16f, Color.DeepSkyBlue, 24, 1.2f);
-            if (s.RunEnd() is { } r)
+            if (full)
+            {
+                _pillarAt = at;   // the pillar: PillarNear, once he is out of it
+                Marks.Ring(at, 8f, Color.DeepSkyBlue, 16, 2f);
+                Marks.Ring(at, 16f, Color.DeepSkyBlue, 24, 1.2f);
+            }
+            if (how && s.RunEnd() is { } r)
             {
                 var end = new Vector3(r[0], r[1], r[2] + 2f);
                 var dir = Vector3.Normalize(end - at with { Z = end.Z });
@@ -49,13 +55,12 @@ public sealed partial class NadeDrill
         }
         Marks.Ring(new Vector3(s.Land[0], s.Land[1], s.Land[2]), s.Radius, Color.LimeGreen, 32, 2f);
         Marks.Line(new Vector3(s.Land[0], s.Land[1], s.Land[2]), new Vector3(s.Land[0], s.Land[1], s.Land[2] + 120f), Color.LimeGreen, 2f);
-        if (_view == "learn" && s.AimPoint() is { } a && s.Pos is { Length: 3 } q)
+        if (how && s.AimPoint() is { } a && s.Pos is { Length: 3 } q)
         {
             var aim = new Vector3(a[0], a[1], a[2]);
             var eye = new Vector3(q[0], q[1], q[2] + s.Eye);
-            Marks.Circle(aim, eye - aim, 5f, Color.Yellow, 20, 1.2f);
-            Marks.Circle(aim, eye - aim, 9f, Color.Yellow, 24, 0.8f);
-            Marks.Circle(aim, eye - aim, 0.8f, Color.Red, 8, 1.2f);
+            Marks.Text(aim, eye, "\u25CB", Color.Yellow, 14f);   // a ring (Arial's white circle)
+            Marks.Text(aim, eye, "+", Color.Red, 5f);
         }
     }
 

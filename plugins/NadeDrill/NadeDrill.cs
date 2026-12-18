@@ -11,8 +11,8 @@
 // and how far that is from the lineup's burst; a miss says why (off the ring, the aim off by
 // so many degrees, no jump). The first throw at a spot counts. Stuck is seen, not asked for:
 // a miss, or no throw in Session.Stuck (45 s from spawn, 30 s on the spot: a "stuck" row, a
-// missed throw), gives the next try one step more help (Spot.Help: call -> on the spot ->
-// marks and exact angles); stalled with the marks shown, it puts you back on the exact angles.
+// missed throw), sends the spot to the marks (Tally.Level: blind -> hints -> fade -> test ->
+// passed); stalled with the marks shown, it puts you back on the exact angles.
 // F8 (css_nade_show) shows the angles at once (that throw does not count). F6
 // (css_nade_again) re-places you, F7 (css_nade_next) skips.
 //
@@ -57,7 +57,10 @@ public sealed partial class NadeDrill : BasePlugin
     float[]? _lastPos, _trail;
     CBaseCSGrenadeProjectile? _proj;
     bool _shown, _pendingStart;
-    string _view = "aim", _why = "";   // this throw's view (learn/aim/call); what went wrong at the release
+    string _view = "blind", _why = "";   // this throw's view (Tally.View); what went wrong at the release
+    const float FadeS = 3f;    // fade: the run line and the aim mark this long
+    bool _faded;
+    int _rep;
 
     public override void Unload(bool hotReload)
     {
@@ -127,11 +130,16 @@ public sealed partial class NadeDrill : BasePlugin
             Later(0.3f);
             return;
         }
-        // learn: the marks and the exact angles; aim: on the spot, the aim his own; call: only the
-        // call, from his side's spawn. Each miss at the spot so far: one step more help.
-        _view = session.ShowAngles ? "learn" : Spot.Help(s.Stage, _tally.Misses);
+        // blind: on the spot, the landing ring only (a call: from his side's spawn); hints: the
+        // marks, his own aim; fade: the run and the aim gone after FadeS; learn (show_angles): exact.
+        _view = session.ShowAngles ? "learn" : _tally.View(s);
+        _faded = false;
+        var rep = ++_rep;
+        if (_view == "fade") AddTimer(FadeS, () => { if (rep == _rep && _phase == Phase.Ready && !_faded) { _faded = true; DrawMarks(s); } },
+                                      TimerFlags.STOP_ON_MAPCHANGE);
         _shown = _view == "learn";
         _why = "";
+        if (Game.ClearNades() is > 0 and var gone) _d.Trace($"cleared {gone} grenades/smokes/fires");
         var start = s.Start(_shown);
         Game.Equip(me, start);
         if (_view == "call" && Spawn(s) is { } sp) Game.Place(me, sp);
@@ -215,7 +223,7 @@ public sealed partial class NadeDrill : BasePlugin
             ["secs"] = Math.Round(_thrownAt - _repStart, 2), ["stage"] = s.Stage, ["view"] = _view,
             ["why"] = landed ? null : _why,
         });
-        _tally.Record(first && !_shown, landed);
+        var passed = _tally.Record(first && !_shown, landed, _shown);
         _d.Trace($"throw end ({how}): {(landed ? "landed" : "missed")}, {dist:0} units off");
         if (land != null)
         {
@@ -224,9 +232,8 @@ public sealed partial class NadeDrill : BasePlugin
             if (!landed) Marks.Line(at, at + new Vector3(0, 0, 150f), Color.Red, 3f);
             CamLand(land);
         }
-        // the help this miss brings, when the spot has a try left
-        var next = !landed && _tally.Try > 0 && !session.ShowAngles ? Spot.Help(s.Stage, _tally.Misses) : _view;
-        var help = next == _view ? "" : next == "aim" ? "\nNext: on the spot" : "\nNext: marks shown";
+        // what comes next on the ladder (Tally.Level)
+        var help = passed ? "\nPASSED: next lineup" : _tally.Try == 0 ? "\nNext lineup" : "\n" + _tally.Next();
         _d.Flash((how == "stuck" ? "STUCK"
                   : (landed ? "LANDED" : "MISSED") + (dist is { } y ? $" · {y:0} off" : " · no burst")
                     + (!landed && _why != "" && _view != "call" ? $"\n{_why}" : ""))

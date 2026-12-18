@@ -54,6 +54,21 @@ public static class Game
         Move(c, new Pose(pos[0], pos[1], pos[2], a[1], a[0], 0, 0, 0));
     }
 
+    static readonly string[] Nades = { "smokegrenade_projectile", "molotov_projectile", "incgrenade_projectile",
+                                       "flashbang_projectile", "hegrenade_projectile", "decoy_projectile", "inferno" };
+
+    /// <summary>Every grenade, smoke and fire on the map gone, as a practice server's .clear (kuhy,
+    /// 2026-12-18: "smokes should disappear automatically when I am supposed to throw next one,
+    /// right now I can 'smoke myself' out and not see anything"). Returns how many.</summary>
+    public static int ClearNades()
+    {
+        var n = 0;
+        foreach (var name in Nades)
+            foreach (var e in Utilities.FindAllEntitiesByDesignerName<CBaseEntity>(name))
+                if (e.IsValid) { e.Remove(); n++; }
+        return n;
+    }
+
     /// <summary>Put the pawn at a pose: position, view and velocity.</summary>
     public static void Move(CCSPlayerController c, Pose q)
     {

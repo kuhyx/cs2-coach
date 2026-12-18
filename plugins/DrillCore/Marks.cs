@@ -14,6 +14,31 @@ namespace DrillCore;
 public static class Marks
 {
     static readonly List<CBeam> Beams = new();
+    static readonly List<CPointWorldText> Texts = new();
+
+    /// <summary>Text (a glyph) `h` units tall centred at p, square to a view from `eye`: crisp
+    /// where a beam is a glowing smudge (kuhy: "they should be the most crispy looking").</summary>
+    public static void Text(Vector3 p, Vector3 eye, string text, Color c, float h)
+    {
+        var t = Utilities.CreateEntityByName<CPointWorldText>("point_worldtext");
+        if (t == null) return;
+        t.MessageText = text;
+        t.Enabled = true;
+        t.FontSize = 160;
+        t.FontName = "Arial Bold";
+        t.WorldUnitsPerPx = h / 160f;
+        t.Fullbright = true;
+        t.Color = c;
+        t.JustifyHorizontal = PointWorldTextJustifyHorizontal_t.POINT_WORLD_TEXT_JUSTIFY_HORIZONTAL_CENTER;
+        t.JustifyVertical = PointWorldTextJustifyVertical_t.POINT_WORLD_TEXT_JUSTIFY_VERTICAL_CENTER;
+        t.ReorientMode = PointWorldTextReorientMode_t.POINT_WORLD_TEXT_REORIENT_NONE;
+        t.DispatchSpawn();
+        var d = p - eye;
+        var yaw = MathF.Atan2(d.Y, d.X) * 180f / MathF.PI;
+        var pitch = -MathF.Atan2(d.Z, MathF.Sqrt(d.X * d.X + d.Y * d.Y)) * 180f / MathF.PI;
+        t.Teleport(p, new Vector3(0, yaw + 270f, 90f - pitch), Vector3.Zero);
+        Texts.Add(t);
+    }
 
     /// <summary>A line from a to b (its beam, to take it away alone: Remove).</summary>
     public static CBeam? Line(Vector3 a, Vector3 b, Color c, float width = 0.6f)
@@ -78,7 +103,7 @@ public static class Marks
     public static void OffTv(CCheckTransmitInfoList infos)
     {
         var text = ScreenText.Entity;
-        if (Beams.Count == 0 && text == null) return;
+        if (Beams.Count == 0 && Texts.Count == 0 && text == null) return;
         foreach (var (info, player) in infos)
         {
             if (player != null && !player.IsHLTV) continue;
@@ -87,6 +112,12 @@ public static class Marks
                 info.TransmitEntities.Remove(text);
                 info.TransmitAlways.Remove(text);
             }
+            foreach (var t in Texts)
+                if (t.IsValid)
+                {
+                    info.TransmitEntities.Remove(t);
+                    info.TransmitAlways.Remove(t);
+                }
             foreach (var b in Beams)
                 if (b.IsValid)
                 {
@@ -103,5 +134,8 @@ public static class Marks
         foreach (var b in Beams)
             if (b.IsValid) b.Remove();
         Beams.Clear();
+        foreach (var t in Texts)
+            if (t.IsValid) t.Remove();
+        Texts.Clear();
     }
 }

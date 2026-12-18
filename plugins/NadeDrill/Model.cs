@@ -85,31 +85,22 @@ public sealed class Spot
 
     public Side Start(bool exact) => new() { Weapon = Weapon, Pos = Pos, Ang = exact && Ang is { Length: 2 } ? Ang : Facing };
 
-    /// <summary>The HUD's word for this spot at `stage` (the marks show the rest).</summary>
-    public string Hint(string stage, bool flying) => flying ? "in the air" : stage switch
+    /// <summary>The HUD's word for this throw's view (the marks show the rest).</summary>
+    public string Hint(string view, bool flying) => flying ? "in the air" : view switch
     {
-        "learn" => "LEARN",
+        "learn" => "EXACT ANGLES",
+        "hints" => "MARKS",
+        "fade" => "MARKS FOR 3 S",
         "call" => "CALL: go there",
-        _ => Pos == null ? "walk there" : "FROM MEMORY",
+        _ => Pos == null ? "walk there" : "BLIND",
     };
-
-    /// <summary>The views from least to most help: the call alone, on the spot, the marks and angles.</summary>
-    public static readonly string[] Views = { "call", "aim", "learn" };
-
-    /// <summary>The view for this try: the stage's, one step more help for each miss at the spot
-    /// so far (kuhy: being stuck "should be figured out by the map and fixed on its own").</summary>
-    public static string Help(string stage, int misses)
-    {
-        var i = Array.IndexOf(Views, stage);
-        return Views[Math.Min(Views.Length - 1, (i < 0 ? 1 : i) + Math.Max(0, misses))];
-    }
 }
 
 public sealed class Session : DrillSession
 {
     [JsonPropertyName("spots")] public List<Spot> Spots { get; set; } = new();
     [JsonPropertyName("laps")] public int Laps { get; set; } = 1;
-    /// <summary>Throws at a spot; the first is the one that counts.</summary>
+    /// <summary>Most throws at a spot before it moves on unpassed (Tally.Level); the first counts.</summary>
     [JsonPropertyName("tries")] public int Tries { get; set; } = 3;
     /// <summary>A walkthrough: every throw starts on the exact angles (nothing counts).</summary>
     [JsonPropertyName("show_angles")] public bool ShowAngles { get; set; }
@@ -165,7 +156,16 @@ public sealed class Tally
     int _first, _firstLanded;
     public int Current { get; private set; }
     public int Try { get; private set; }
-    /// <summary>Misses at this spot on this visit: each one more help (Spot.Help).</summary>
+    /// <summary>Where he is with this spot (kuhy: "firstly I throw blind, if I hit it blind then
+    /// make me throw it again and if I do 2 correct blind throws in a row let me pass ... if I do
+    /// NOT make me do it with the target and place where should I stand ... take out the place
+    /// where I stand ... make the aim hide after ... 3 seconds, if I again do it correctly twice
+    /// then test me twice completely blind and if I pass THEN lets move"): blind (2 landed in a
+    /// row: passed) -> a miss: hints (the marks; 2 in a row) -> fade (no pillar, the aim gone
+    /// after 3 s; 2 in a row) -> test (blind; 2 in a row: passed). A miss past blind: hints.</summary>
+    public string Level { get; private set; } = "blind";
+    public int Streak { get; private set; }
+    /// <summary>Misses at this spot on this visit.</summary>
     public int Misses { get; private set; }
     public int Throws { get; private set; }
     /// <summary>Spots finished (all tries thrown or skipped), over all laps.</summary>
@@ -177,7 +177,10 @@ public sealed class Tally
         _tries = Math.Max(1, tries);
     }
 
-    public void Record(bool counts, bool landed)
+    public const int InARow = 2;
+
+    /// <summary>A throw: `shown` (on the exact angles) moves no level. True when the spot is passed.</summary>
+    public bool Record(bool counts, bool landed, bool shown = false)
     {
         Throws++;
         if (counts)
@@ -186,13 +189,26 @@ public sealed class Tally
             if (landed) _firstLanded++;
         }
         if (!landed) Misses++;
-        if (++Try >= _tries) Skip();
+        var passed = false;
+        if (!shown)
+        {
+            Streak = landed ? Streak + 1 : 0;
+            if (!landed) Level = "hints";
+            else if (Streak >= InARow)
+            {
+                passed = Level is "blind" or "test";
+                (Level, Streak) = (Level == "hints" ? "fade" : "test", 0);
+            }
+        }
+        if (passed || ++Try >= _tries) Skip();
+        return passed;
     }
 
     public void Skip()
     {
         Try = 0;
         Misses = 0;
+        (Level, Streak) = ("blind", 0);
         Visits++;
         Current = (Current + 1) % _spots;
     }
@@ -200,11 +216,24 @@ public sealed class Tally
     public bool Done(int laps) => laps > 0 && Visits >= laps * _spots;
 
     /// <summary>Kept across a hot reload (DrillCore Keep.cs).</summary>
-    public sealed record Saved(int First, int FirstLanded, int Current, int Try, int Throws, int Visits, int Misses = 0);
-    public Saved Save() => new(_first, _firstLanded, Current, Try, Throws, Visits, Misses);
-    public void Load(Saved k) => (_first, _firstLanded, Current, Try, Throws, Visits, Misses) =
+    public sealed record Saved(int First, int FirstLanded, int Current, int Try, int Throws, int Visits, int Misses = 0,
+                               string Level = "blind", int Streak = 0);
+    public Saved Save() => new(_first, _firstLanded, Current, Try, Throws, Visits, Misses, Level, Streak);
+    public void Load(Saved k) => (_first, _firstLanded, Current, Try, Throws, Visits, Misses, Level, Streak) =
         (k.First, k.FirstLanded, Math.Clamp(k.Current, 0, _spots - 1), Math.Clamp(k.Try, 0, _tries - 1), k.Throws, k.Visits,
-         Math.Clamp(k.Misses, 0, _tries));
+         Math.Clamp(k.Misses, 0, _tries), k.Level ?? "blind", k.Streak);
+
+    /// <summary>This throw's view: blind and test are blind (a call-stage lineup's blind is the
+    /// call, from spawn), hints and fade as they say.</summary>
+    public string View(Spot s) => Level switch { "blind" => s.Stage == "call" ? "call" : "blind", "test" => "blind", _ => Level };
+
+    /// <summary>What comes next, for the result's flash.</summary>
+    public string Next() => Level switch
+    {
+        "blind" or "test" => Streak > 0 ? $"Again blind ({Streak}/{InARow})" : (Try == 0 ? "" : "Blind"),
+        "hints" => Streak > 0 ? $"Again with marks ({Streak}/{InARow})" : "Next: with the marks",
+        _ => Streak > 0 ? $"Again, marks 3 s ({Streak}/{InARow})" : "Next: marks for 3 s",
+    };
 
     public string Line(Spot s) => $"{Current + 1}/{_spots} {s.Label}";
 
