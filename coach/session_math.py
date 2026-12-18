@@ -104,6 +104,32 @@ def death_times(a: dict, samples: list[dict]) -> list[float]:
     return out
 
 
+def kill_times(a: dict, samples: list[dict]) -> list[float]:
+    """When he killed on target (the review's frames: did a kill follow the shot): each of his
+    own GSI posts whose kills counter rose."""
+    out: list[float] = []
+    kills: int | None = None
+    for s in samples:
+        k = s.get("kills")
+        if not on_live(a, s):
+            kills = None
+        elif s.get("me") and isinstance(k, int):
+            if kills is not None and k > kills:
+                out.append(round(s["t"], 2))
+            kills = k
+    return out
+
+
+def gun_times(a: dict, samples: list[dict]) -> list[list]:
+    """[unix time, gun] each time the gun in his hands changed on target (the review's frames)."""
+    out: list[list] = []
+    for s in samples:
+        g = s.get("gun")
+        if on_live(a, s) and s.get("me") and g and (not out or out[-1][1] != g):
+            out.append([round(s["t"], 2), g])
+    return out
+
+
 def score(d: dict, logs: list[Path], wins: list[tuple[float, float]], on_map_s: float, kills: int) -> float | None:
     kind = d.get("score", "self")
     if kind == "kills_10min":

@@ -14,7 +14,12 @@ other kinds (a nade's release) can join events().
 
 Each frame: {"file", "t": seconds into the video (Claude's moments cite it), "at": what it shows
 (None: a spread frame), "u": the moment's unix time (the shot, the death; a spread frame's own),
-"keys": the movement keys down then, from the input log ("" none, None no log)}.
+"keys": the movement keys down then, from the input log ("" none, None no log), "shot": its first
+shot (review 1797584299: the coach had to guess whether he was stopped, released or moving)}.
+"shot" is the first shot nearest the frame's moment within NEAR_S: {"t": its second in the video,
+"class": still / counter / release / moving, "stop_to_shot_ms" (stopped ones), "gun": in his hands
+(GSI), "kill", "death": one followed within AFTER_S (None: not saved for this session)}; "no shot"
+if none was; None without an input log or the video's start.
 """
 from __future__ import annotations
 
@@ -31,6 +36,8 @@ GAP_S = 1.0           # two moments closer than this share a frame
 SPREAD_GAP_S = 5.0    # a spread frame keeps this far from a moment's
 START_SLACK_S = 3.0   # the recorder starts within this of its file name's stamp
 KEYS_BACK_S = 60.0    # input log read before the first moment, for keys held into it
+NEAR_S = 1.5          # a frame's first shot: the nearest one within this of its moment
+AFTER_S = 2.0         # a kill or death this soon after the shot followed it
 SHOTS = {"moving": (LEAD_S, f"{LEAD_S} s before a first shot fired while moving", 0),
          "counter": (0.0, "a counter-strafed first shot", 1)}
 
@@ -105,6 +112,22 @@ def held(logs: list[Path], times: list[float]) -> list[str]:
     return out
 
 
+def _after(u: float, times: list | None) -> bool | None:
+    return None if times is None else any(u < x <= u + AFTER_S for x in times)
+
+
+def shot(u: float, start: float, firsts: list[tuple[float, str]], stops: dict, kills: list | None,
+         deaths: list | None, guns: list | None) -> dict | str:
+    """The first shot nearest u (unix time) within NEAR_S, labelled (see the module), or "no shot"."""
+    near = min((f for f in firsts if abs(f[0] - u) <= NEAR_S), key=lambda f: abs(f[0] - u), default=None)
+    if near is None:
+        return "no shot"
+    s, c = near
+    gun = [g for t, g in guns or [] if t <= s]
+    return {"t": round(s - start, 2), "class": c, "stop_to_shot_ms": stops.get(s),
+            "gun": gun[-1] if gun else None, "kill": _after(s, kills), "death": _after(s, deaths)}
+
+
 def grab(mkv: Path, t: float, f: Path) -> bool:
     """One frame at t seconds, 960 px wide, into f."""
     try:  # -ss before -i: a keyframe seek, no decoding of the whole video
@@ -117,8 +140,11 @@ def grab(mkv: Path, t: float, f: Path) -> bool:
 
 
 def frames(mkv: Path, out: Path, dur: float | None, firsts: list[tuple[float, str]] | None = None,
-           deaths: list | None = None, logs: list[Path] | None = None, n: int = FRAMES) -> list[dict]:
-    """The review's frames of the video (see the module); [] without its length."""
+           deaths: list | None = None, logs: list[Path] | None = None, n: int = FRAMES,
+           stops: dict | None = None, kills: list | None = None, guns: list | None = None) -> list[dict]:
+    """The review's frames of the video (see the module); [] without its length. `stops`: each
+    stopped first shot's stop to shot ms by its time; `kills`, `guns`: GSI's (history's kills_t,
+    guns_t; None: not saved)."""
     if not dur:
         return []
     start = video_start(mkv, dur)
@@ -129,5 +155,6 @@ def frames(mkv: Path, out: Path, dur: float | None, firsts: list[tuple[float, st
     for k, (m, ks) in enumerate(zip(picks, keys)):
         f = out / f"f{k + 1:02d}.jpg"
         if grab(mkv, m["t"], f):
-            shots.append({"file": str(f), "t": m["t"], "at": m["at"], "u": m["u"], "keys": ks})
+            label = shot(m["u"], start, firsts or [], stops or {}, kills, deaths, guns) if ks is not None and start is not None else None
+            shots.append({"file": str(f), "t": m["t"], "at": m["at"], "u": m["u"], "keys": ks, "shot": label})
     return shots

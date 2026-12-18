@@ -94,9 +94,9 @@ def _logs(rec: dict) -> list[Path]:
         if INPUTS.exists() else []
 
 
-def brief(rec: dict, firsts: list[tuple[float, str]] | None = None) -> dict:
+def brief(rec: dict, firsts: list[tuple[float, str]] | None = None, stops: dict | None = None) -> dict:
     """Everything Claude gets about the session but its frames; `firsts` gets each first shot's
-    (unix time, class), for the frames (coach.reviewframes)."""
+    (unix time, class), `stops` each stopped one's stop to shot ms, for the frames (reviewframes)."""
     logs = _logs(rec)
     same = [r for r in history.load() if r.get("drill") == rec.get("drill") and r.get("started") != rec.get("started")]
     demo = find_demo(rec)
@@ -107,7 +107,7 @@ def brief(rec: dict, firsts: list[tuple[float, str]] | None = None) -> dict:
     knife = (d or {}).get("min_shots") == 0  # no shooting: a click is a knife swing (1797515461-6)
     return {"session": rec, "drill": d,
             # menu and Steam clicks are no first shots (a DM never queued read as 100 % stopped)
-            "first_shots": inputs.analyze_log_window(logs, reps or wins, firsts) if wins and not knife else None,
+            "first_shots": inputs.analyze_log_window(logs, reps or wins, firsts, stop_at=stops) if wins and not knife else None,
             "first_shots_note": "not measured: he was never on the drill map" if not wins
             else "knife, not counted: a drill without shooting" if knife
             else "his reps only, not shots while loading or between reps" if reps else None,
@@ -118,7 +118,8 @@ def brief(rec: dict, firsts: list[tuple[float, str]] | None = None) -> dict:
 def prompt(b: dict) -> str:
     return ("You are kuhy's CS2 coach. Review the practice session below. The rows are the drill "
             "plugin's reps; first_shots is his key log (moving vs stopped first shots); frames are "
-            "stills of his screen video (file, t; at: the moment it shows, keys: movement keys he held): Read them. You may read the repo (plugins/, coach/, drills/) "
+            "stills of his screen video (file, t; at: the moment it shows, keys: movement keys he held, shot: the "
+            "first shot nearest it, its class, stop to shot ms, gun, and whether a kill or death followed): Read them. You may read the repo (plugins/, coach/, drills/) "
             "to see how the drill works. Say what he did right, what he did wrong, what to improve, "
             "which drills to do next, and concrete changes to the DRILLS themselves (rules, maps, "
             "scoring, systems) that would train him better. Be specific, cite numbers. "
@@ -166,9 +167,11 @@ def review(rec: dict) -> Path:
     bad = video_problem(rec, dur) if mkv else None
     mkv = None if bad else mkv
     firsts: list[tuple[float, str]] = []
-    b = brief(rec, firsts) | ({"video_note": bad} if bad else {})
-    deaths = (rec.get("evidence") or {}).get("deaths_t") or []  # at his duels (review 1797522104)
-    b["frames"] = reviewframes.frames(mkv, REVIEWS / i, dur, firsts, deaths, _logs(rec)) if mkv else []
+    stops: dict[float, int] = {}
+    b = brief(rec, firsts, stops) | ({"video_note": bad} if bad else {})
+    ev = rec.get("evidence") or {}  # at his duels (review 1797522104), each with its shot (1797584299)
+    b["frames"] = reviewframes.frames(mkv, REVIEWS / i, dur, firsts, ev.get("deaths_t"), _logs(rec), stops=stops,
+                                      kills=ev.get("kills_t"), guns=ev.get("guns_t")) if mkv else []
     prior = ideas.earlier(load(), _done(), skip=i)  # no repeats of earlier ideas, none against them
     r = ask(prompt(b) + ideas.context(prior))
     if r is not None:  # each drill change gets an id his pick refers to

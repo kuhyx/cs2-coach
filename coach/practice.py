@@ -36,7 +36,7 @@ from coach.session_end import finish
 from coach.today import next_drill
 from coach.paths import ROOT
 from coach.session_math import SAMPLE_GAP  # noqa: F401
-from coach.session_math import death_times
+from coach.session_math import death_times, gun_times, kill_times
 from coach.session_math import gsi_sample as _sample
 from coach.session_math import inside as _inside
 from coach.session_math import kill_counts as _kill_counts
@@ -212,6 +212,7 @@ def evidence(a: dict, now: float | None = None) -> dict:
         "seen_map": any(_on_target(a, s) for s in samples), "cs2": cs2ctl.cs2_running(),
         "wins": [[round(x), round(b)] for x, b in wins],  # on the map (sessionreview)
         "deaths_t": death_times(a, samples),  # the review's frames at his deaths (reviewframes)
+        "kills_t": kill_times(a, samples), "guns_t": gun_times(a, samples),  # and their shots' labels
     }
     ev["ok_time"] = active_min >= need_min
     ev["ok_shots"] = shots >= ev["need_shots"]

@@ -45,9 +45,11 @@ def no_shot_windows() -> list[tuple[float, float]]:
 
 def analyze_log(path: Path, windows: list[tuple[float, float]] | None = None,
                 shots: list[tuple[float, str]] | None = None, slide_ms: int | None = None,
-                skip: list[tuple[float, float]] | None = None, stops: list[int] | None = None) -> dict:
+                skip: list[tuple[float, float]] | None = None, stops: list[int] | None = None,
+                stop_at: dict[float, int] | None = None) -> dict:
     """Classify first shots. With `windows` (unix time spans), only shots inside them count,
-    and a `shots` list gets each one's (unix time, class); a log still being written is
+    and a `shots` list gets each one's (unix time, class), a `stop_at` dict each stopped one's
+    stop to shot ms by its unix time (the review's frames); a log still being written is
     read up to its last flushed block. Clicks inside `skip` (default: no_shot_windows()) are
     no shots, only counted as "no_shot_clicks". A `stops` list gets each stop's ms to the shot."""
     skip = no_shot_windows() if skip is None else skip
@@ -61,10 +63,14 @@ def analyze_log(path: Path, windows: list[tuple[float, float]] | None = None,
     stop_to_shot: list[int] = []
     u = None
 
-    def hit(c: str) -> None:
+    def hit(c: str, ms: int | None = None) -> None:
         counts[c] += 1
         if shots is not None and u is not None:
             shots.append((u, c))
+        if ms is not None:
+            stop_to_shot.append(ms)
+            if stop_at is not None and u is not None:
+                stop_at[u] = ms
     for line in _lines(path):
         if line.startswith("# anchor"):
             m = re.search(r"unix=([\d.]+) xtime=(\d+)", line)
@@ -105,13 +111,11 @@ def analyze_log(path: Path, windows: list[tuple[float, float]] | None = None,
             pairs = [k for k in recent if MOVE[k] in last_press
                      and abs(last_press[MOVE[k]] - last_release[k]) <= COUNTER_WIN]
             if pairs:
-                hit("counter")
                 k = MOVE[pairs[0]]  # the counter key; its release = moment of stop
-                stop_to_shot.append(t - last_release.get(k, last_release[pairs[0]]))
+                hit("counter", t - last_release.get(k, last_release[pairs[0]]))
             else:
                 dt = t - max(last_release[k] for k in recent)
-                hit("moving" if slide_ms is not None and dt < slide_ms else "release")
-                stop_to_shot.append(dt)
+                hit("moving" if slide_ms is not None and dt < slide_ms else "release", dt)
     if stops is not None:
         stops += stop_to_shot
     n = sum(counts.values())
@@ -154,16 +158,17 @@ def input_events(paths: list[Path], lo: float, hi: float):
 
 
 def analyze_log_window(logs: list[Path], wins: list[tuple[float, float]],
-                       shots: list[tuple[float, str]] | None = None, slide_ms: int | None = None) -> dict | None:
+                       shots: list[tuple[float, str]] | None = None, slide_ms: int | None = None,
+                       stop_at: dict[float, int] | None = None) -> dict | None:
     """Counter-strafe stats for first shots inside the drill windows only; a `shots` list gets
-    each one's (unix time, class), in time order. `slide_ms`: as in analyze_log."""
+    each one's (unix time, class), in time order. `slide_ms`, `stop_at`: as in analyze_log."""
     if not logs or not wins:
         return None
     counts = {"still": 0, "moving": 0, "counter": 0, "release": 0}
     skip = no_shot_windows()
     stops: list[int] = []
     for p in logs:
-        for k, v in analyze_log(p, wins, shots, slide_ms, skip, stops)["counts"].items():
+        for k, v in analyze_log(p, wins, shots, slide_ms, skip, stops, stop_at)["counts"].items():
             counts[k] += v
     if shots:
         shots.sort()

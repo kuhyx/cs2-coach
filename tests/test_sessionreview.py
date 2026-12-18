@@ -70,8 +70,10 @@ def test_brief_and_prompt(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(S, "demo_numbers", lambda d: {"kills": 1})
     with mock.patch.object(S.inputs, "analyze_log_window", return_value={"moving_pct": 9}) as an:
         firsts: list = []
-        b = S.brief(REC, firsts)
+        stops: dict = {}
+        b = S.brief(REC, firsts, stops)
     assert an.call_args[0][1] == [(T0, T0 + 600)] and an.call_args[0][2] is firsts  # the frames' first shots
+    assert an.call_args[1]["stop_at"] is stops
     assert (b["first_shots"], b["demo"]["numbers"], len(b["before"])) == ({"moving_pct": 9}, {"kills": 1}, 1)
     assert "frames" not in b  # review() adds them
     with mock.patch.object(S.inputs, "analyze_log_window", return_value={"moving_pct": 1}) as an:
@@ -105,20 +107,22 @@ def test_ask_reads_the_json_in_claudes_answer() -> None:
 
 
 def test_review_queue_choices(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    def brief(rec: dict, firsts: list) -> dict:
+    def brief(rec: dict, firsts: list, stops: dict) -> dict:
         firsts.append((T0 + 50, "moving"))
+        stops[T0 + 50] = 90
         return {}
     grabs = []
     monkeypatch.setattr(S, "brief", brief)
     monkeypatch.setattr(S, "find_video", lambda rec: env / "v.mkv")
-    monkeypatch.setattr(S.reviewframes, "frames", lambda *a: grabs.append(a) or [{"file": "f01.jpg", "t": 1.0}])
+    monkeypatch.setattr(S.reviewframes, "frames", lambda *a, **k: grabs.append(a + (k,)) or [{"file": "f01.jpg", "t": 1.0}])
     monkeypatch.setattr(S.reviewframes, "duration", lambda mkv: 600.0)
     answer = ANSWER | {"moments": [{"t": 700, "title": "late"}, {"t": 30, "title": "peek", "shapes": [
         {"kind": "rect", "x": 0.4, "y": 0.4, "w": 0.2, "h": 0.1}]}]}
     with mock.patch.object(S, "ask", return_value=json.loads(json.dumps(answer))) as ask:
-        f = S.review(REC | {"evidence": {"deaths_t": [T0 + 70]}})
+        f = S.review(REC | {"evidence": {"deaths_t": [T0 + 70], "kills_t": [T0 + 51], "guns_t": [[T0, "ak47"]]}})
     assert '"f01.jpg"' in ask.call_args[0][0]  # the frames in the brief
     assert grabs[0][1:5] == (S.REVIEWS / f"{int(T0)}", 600.0, [(T0 + 50, "moving")], [T0 + 70])  # at his duels
+    assert grabs[0][-1] == {"stops": {T0 + 50: 90}, "kills": [T0 + 51], "guns": [[T0, "ak47"]]}  # each frame's shot
     r = json.loads(f.read_text())
     assert (r["status"], r["video"], r["review"]["drill_changes"][0]["id"]) == ("done", str(env / "v.mkv"), f"{int(T0)}-0")
     assert r["video_s"] == 600.0 and [m["title"] for m in r["review"]["moments"]] == ["peek"]

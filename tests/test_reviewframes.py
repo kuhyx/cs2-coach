@@ -104,8 +104,12 @@ def test_frames_at_his_duels(mkv: Path, tmp_path: Path) -> None:
         spread = R.frames(mkv.with_name("clip.mkv"), tmp_path / "g", 400.0, [(START + 57.1, "moving")], n=2)
     assert seeks[:4] == [56.9, 80.0, 90.0, 168.8]  # the moving shot 0.2 s ahead, the death, the counter shot, one spread
     assert shots[0] == {"file": str(tmp_path / "f" / "f01.jpg"), "t": 56.9, "at": R.SHOTS["moving"][1],
-                        "u": round(START + 57.1, 2), "keys": "a"}  # the strafe key held at the shot
+                        "u": round(START + 57.1, 2), "keys": "a",  # the strafe key held at the shot
+                        "shot": {"t": 57.1, "class": "moving", "stop_to_shot_ms": None, "gun": None, "kill": None,
+                                 "death": False}}
     assert [s["t"] for s in shots] == [56.9, 80.0, 168.8] and shots[1]["keys"] == ""
+    assert [s["shot"] for s in shots[1:]] == ["no shot", "no shot"]  # the death, the spread frame
+    assert spread[0]["shot"] is None  # no input log, no video start: unknown
     assert [(s["t"], s["at"], s["u"], s["keys"]) for s in spread] == [(100.0, None, None, None),
                                                                      (300.0, None, None, None)]  # no stamp
 
