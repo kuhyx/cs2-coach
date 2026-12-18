@@ -52,7 +52,7 @@ public sealed class Session : DrillSession
 /// A first hit that killed counts as head first (kuhy, 2026-12-18, with an AWP: "DEMANDING from me that
 /// I hit the HEAD with it to pass is stupid").
 /// Hints (idea 1797596495-1, PeekReplay.Hint.cs): after a timeout_unseen or HintAfter losses in a row on a
-/// spot (lost or spray_miss; any other rep ends the row), its next HintReps reps show where the fight was;
+/// spot (lost, spray_miss or pistol_spam; any other rep ends the row), its next HintReps reps show where the fight was;
 /// a hinted win is a miss, it doesn't clear the spot.
 /// Blocks (idea 1797596495-2: spot 10 got 6 tries 70 s apart; spots 6 and 11 were fixed once tried close
 /// together): a miss serves its spot again at once, up to Block tries in a row ("again 2/3" on the HUD);

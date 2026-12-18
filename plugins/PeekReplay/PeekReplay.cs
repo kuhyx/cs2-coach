@@ -7,7 +7,8 @@
 // the way he did (his recorded path, interpolated to the tick) until he opened fire in
 // the match, saw you for his reaction time, heard you shoot, or got hit. Then he fights
 // for real, on a leash at his spot (PeekReplay.Leash.cs). The rep ends when one of you dies, his spray misses
-// (PeekReplay.Spray.cs: "spray_miss", a loss) or after a timeout, told by its cause; the
+// ("spray_miss", PeekReplay.Spray.cs), he spams a pistol at range ("pistol_spam", PeekReplay.Pistol.cs;
+// both losses) or after a timeout, told by its cause; the
 // next spot comes up on its own, once he is there (PeekReplay.Away.cs: not in a menu).
 // A spot is cleared after N wins with the first hit on the head (Model.cs Progress), the first shot
 // not on the move (PeekReplay.Stop.cs: his speed and how he stopped, in each row; PeekReplay.Sight.cs:
@@ -18,7 +19,7 @@
 // Every rep is one JSON line in csgo/peekreplay/results.jsonl; coach.peekreplay scores it.
 // The parts every drill shares (session, ready file, result lines, test bots, HUD) are
 // plugins/DrillCore (the _d object); this file is the peek drill itself.
-// A miss (a loss, a body-first win, a timeout) serves its spot again at once, up to 3 tries in a row (Model.cs Progress.Next).
+// A miss serves its spot again at once, up to 3 tries in a row (Model.cs Progress.Next).
 // After a timeout_unseen or 2 losses in a row on a spot, its next 2 reps show where the fight was (PeekReplay.Hint.cs).
 // F6 (css_peek_again) restarts the current rep, F7 (css_peek_next) skips the spot.
 // No shooting between reps: his weapons held safe outside reps (PeekReplay.Safety.cs).
@@ -221,7 +222,7 @@ public sealed partial class PeekReplay : BasePlugin
         if (e.Userid is { } me && Current is { } c)
         {
             FirstShot(me, c, Server.CurrentTime);
-            if (Sprayed(me, e.Weapon)) { EndRep(SprayMiss); return HookResult.Continue; }  // PeekReplay.Spray.cs
+            if (ShotEnds(me, e.Weapon, Server.CurrentTime) is { } end) { EndRep(end); return HookResult.Continue; }  // Spray.cs, Pistol.cs
         }
         if (_phase == Phase.Replay && Current is { } s) _engageAt ??= Server.CurrentTime + _timing.ReactS;
         return HookResult.Continue;
@@ -259,9 +260,9 @@ public sealed partial class PeekReplay : BasePlugin
         _d.Trace($"rep end: {result}");
         _firstHead ??= won ? headshot : null;  // a one-shot kill logs its hurt first; this is a fallback
         HideHint();
-        var counted = !afk && _progress.Record(won, (_firstHead == true || _oneShot) && !Moving, _hint, result == "timeout_unseen", result is "lost" or SprayMiss);  // head first or one shot, not moving, no hint
+        var counted = !afk && _progress.Record(won, (_firstHead == true || _oneShot) && !Moving, _hint, result == "timeout_unseen", result is "lost" or SprayMiss or PistolSpam);  // head first or one shot, not moving, no hint
         if (afk && _d.Test) _testAway = 1;
-        if (_testPush && won && Moving) _testMoved = true;
+        TestMoved(won);  // PeekReplay.Stop.cs
         if (_d.Test && won && !counted && _firstHead == false) _testBodyWin = true;
         var (aways, awayS) = Aways();
         _d.Row(new Dictionary<string, object?>
@@ -272,7 +273,7 @@ public sealed partial class PeekReplay : BasePlugin
             ["weapon"] = s.Me.Weapon, ["killer_weapon"] = s.Killer.Weapon, ["away"] = aways, ["away_s"] = awayS,
             ["hp"] = _hp, ["armor"] = _armor, ["hint"] = _hint, ["run"] = _progress.Run,
         }.Concat(StopRow(s)).Concat(SightRow()).Concat(SprayRow()).Concat(LeashRow()).Concat(TimingRow()).Concat(DuelRow(_d.Bot())).Concat(_idleRow).ToDictionary(x => x.Key, x => x.Value));
-        _d.Flash(Told(result, _firstHead, _oneShot) + (result == SprayMiss ? SprayText() : "") + DuelText() + StopText() + (afk ? "" : HintText()), 2.5f);
+        _d.Flash(Told(result, _firstHead, _oneShot) + EndText(result) + DuelText() + StopText() + (afk ? "" : HintText()), 2.5f);
         Server.ExecuteCommand("bot_stop 1");
         var cleared = _progress.Cleared(_progress.Current);
         if (TestCovered(_progress.Lap, _progress.Current) || _d.TimeUp())

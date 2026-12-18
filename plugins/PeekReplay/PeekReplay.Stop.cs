@@ -5,7 +5,7 @@
 // A win whose first shot was on the move (FirstStop.Moving: moving, or released under 80 ms before it,
 // idea 1797597201-0) doesn't clear the spot: its result is "won_moving", the HUD "WON, moving shot
 // (142 u/s): not counted. Stop first".
-// Self-test: until one is won, a rep's bot playing me is pushed sideways at TestPushV until its first
+// Self-test: until one is won on a shot over the limit (TestMoved), a rep's bot playing me is pushed sideways at TestPushV until its first
 // shot, which is so on the move; that rep's first hit is told head (TestHead), so the e2e sees a
 // head-first win on the move not counted. Every other rep's bot playing me is held still (no velocity on
 // its replayed path, TestHold; in the fight none from his first sight of the bot until its first shot:
@@ -51,6 +51,11 @@ public sealed partial class PeekReplay
         if (_first.Fire(Game.Speed(me), Limit(s), now))
             _d.Trace($"first shot at {_first.Speed:0} u/s (limit {Limit(s)}): {_first.Class}, stop {_first.StopS * 1000:0} ms");
     }
+
+    /// <summary>Self-test: a pushed rep won on a shot over the limit ends the pushing. Not a release under
+    /// 80 ms (won_moving too, but its row's "moving" is false, and the e2e wants a moving one: in two runs of
+    /// 2026-12-18 the pushed bot slowed to fire, that win ended the pushing and the check failed).</summary>
+    void TestMoved(bool won) => _testMoved |= _testPush && won && _first.Class == "moving";
 
     /// <summary>Self-test: the bot playing me's replayed pose; held still (no velocity) but on the pushed rep.</summary>
     Pose TestHold(Pose q) => _testPush ? q : q with { Vx = 0, Vy = 0 };

@@ -24,7 +24,7 @@ public sealed partial class PeekReplay
     const int TestSprayHp = 5000;  // self-test: the bot's HP on the spray rep (8 helmet headshots are ~900)
 
     float? _dist;                  // him to the bot at his last shot of the rep (units)
-    bool _testSpray;               // self-test: this rep's hits are not told
+    bool _testSpray;               // self-test: this rep's hits are not told (the pistol rep's too)
     int _testSprayed = -1;         // self-test: the spot whose rep ended spray_miss
     bool _testHinted;              // self-test: the spray_miss spot had its hints
 
@@ -32,9 +32,9 @@ public sealed partial class PeekReplay
     {
         _dist = null;
         _testHinted |= _testSprayed >= 0 && _progress?.Hints[_testSprayed] > 0;
-        _testSpray = _d.Test && !TestAfk && !_testPush && !_testHinted && (_testSprayed < 0 || _testSprayed == _progress?.Current);
+        _testSpray = ResetPistol() || (_d.Test && !TestAfk && !_testPush && !_testHinted && (_testSprayed < 0 || _testSprayed == _progress?.Current));
         if (!_testSpray || bot.PlayerPawn.Value is not { } pawn) return;
-        pawn.Health = TestSprayHp;  // self-test: no kill before the spray's last bullet, so the rep ends spray_miss
+        pawn.Health = TestSprayHp;  // self-test: no kill before the spray's last bullet (or the pistol rep's 2nd)
         Utilities.SetStateChanged(pawn, "CBaseEntity", "m_iHealth");
     }
 
@@ -62,7 +62,12 @@ public sealed partial class PeekReplay
     }
 
     /// <summary>The row's spray field.</summary>
-    Dictionary<string, object?> SprayRow() => new() { ["dist"] = _dist is { } d ? Math.Round(d, 1) : null };
+    Dictionary<string, object?> SprayRow()
+    {
+        var row = new Dictionary<string, object?> { ["dist"] = _dist is { } d ? Math.Round(d, 1) : null };
+        PistolRow(row);  // PeekReplay.Pistol.cs
+        return row;
+    }
 
     /// <summary>The flash's line for a spray_miss.</summary>
     string SprayText() => $"\n{_shots} bullets, no hit at {_dist:0} u";

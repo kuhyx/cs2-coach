@@ -33,6 +33,7 @@ input for 3 s or the scoreboard held makes it wait for a movement key or a shot;
 "spray_miss", [1797596495-0] (review 1797596495: reps of 15, 13 and 7 shots, no hit): in the fight, 5
 bullets with no hit while the bot is over 900 u away, 8 closer, end the rep, a loss ("BURST 2-3, then
 reset"; not with an AWP or Scout). "dist" is his distance to the bot at his last shot of the rep.
+"pistol_spam" (a loss) and "tap_gap_ms": a pistol at range, one tap then the reset (coach.peekpistol).
     {"t", "session", "map", "event": "timeup", "cleared", "spots", "lap"}
 
 Laps, [1797519465-4] (review 1797519465: all 9 spots cleared after about 4 of his 10 minutes, and spot 1
