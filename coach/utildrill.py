@@ -19,8 +19,8 @@ after the last spot, another lap of the spots not cleared (useful twice in a row
 whose first throw was wasted first; all cleared, all again. Only a self-test has laps.
 Each throw's "release" is how he let it go, read as the projectile appears (review
 1797520807: 57% of first actions moving, the nade takes 1.25x his velocity, landings
-scattered 575-870 units): ground speed, in the air, crouched, eye pitch and yaw; the HUD
-says "thrown moving 143 u/s". score() counts the first throws released moving.
+scattered 575-870 units): ground speed, in the air, crouched, eye pitch and yaw; a wasted
+throw's HUD says "MOVING 143 u/s". score() counts the first throws released moving.
 "eyes_off" is how far a bot looked off its placed yaw at the burst, degrees (the most of the
 spot's bots): a flash blinds by where the eyes look, so over EYES_OFF its scores are wrong.
 After a throw the next try at the spot shows the match target and how far off he was; F8 his

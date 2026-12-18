@@ -38,8 +38,11 @@ public sealed class Spot
         Ang = new[] { 0f, MathF.Atan2(Land[1] - Pos[1], Land[0] - Pos[0]) * 180f / MathF.PI },
     };
 
-    /// <summary>The goal in words, for the HUD.</summary>
-    public string Goal => (Flash ? "blind them" : Fire ? "burn them" : "hurt them") + $": {Need:0.#} {Unit} needed";
+    /// <summary>The unit, short: "s" (blind seconds) or "HP".</summary>
+    public string Short => Unit == "s blind" ? "s" : Unit;
+
+    /// <summary>The goal on the HUD: "BLIND 2 s", "BURN 20 HP", "HURT 25 HP".</summary>
+    public string Goal => (Flash ? "BLIND" : Fire ? "BURN" : "HURT") + $" {Need:0.#} {Short}";
 }
 
 public sealed class Session : DrillSession
@@ -72,17 +75,16 @@ public sealed class Effect
     public bool SelfFail(Spot s) => s.Flash && Self >= SelfFailS;
     public bool Useful(Spot s) => Value >= s.Need && !SelfFail(s);
 
-    /// <summary>The result: a self-flash on a line of its own first (center text has no colors;
-    /// the chat gets it in red, UtilityDrill.EndThrow).</summary>
+    /// <summary>The result, one word and one number: "USEFUL 2.4 s", "WASTED 12 HP", "SELF-FLASHED 1.1 s"
+    /// (the chat says a self-flash in red, UtilityDrill.EndThrow; the match's numbers are in the row).</summary>
     public string Line(Spot s) =>
-        (SelfFail(s) ? $"SELF-FLASHED {Self:0.#} s\n" : "")
-        + $"{(Useful(s) ? "USEFUL" : "WASTED")} · {Hit:0.#} {s.Unit}" + (Self > 0 && !SelfFail(s) ? $" (on you: {Self:0.#})" : "")
-        + $" · match: {s.Match:0.#}" + (s.MatchTeam > 0 ? $" (on your team: {s.MatchTeam:0.#})" : "");
+        SelfFail(s) ? $"SELF-FLASHED {Self:0.#} s" : $"{(Useful(s) ? "USEFUL" : "WASTED")} {Hit:0.#} {s.Short}";
 }
 
 /// <summary>How he released a throw, read as the projectile appears (review 1797520807: 57% of
 /// first actions moving, the nade takes 1.25 x his velocity, landings scattered 575-870 units):
-/// his ground speed, in the air, crouched, his eye angles. The row's "release"; the HUD says it.</summary>
+/// his ground speed, in the air, crouched, his eye angles. The row's "release"; a wasted throw
+/// thrown on the move says "MOVING 143 u/s" on the HUD (UtilityDrill.Why).</summary>
 public sealed record Release(float Speed, bool Air, bool Duck, float Pitch, float Yaw)
 {
     public const float MovingU = 10f;   // coach.nadedrill.MOVING: faster is a running throw
@@ -171,7 +173,7 @@ public sealed partial class Tally
     public bool Cleared => _cleared[Current];
     public int ClearedCount => _cleared.Count(c => c);
 
-    /// <summary>The flashes' self-blind seconds on first throws (the footer).</summary>
+    /// <summary>The flashes' self-blind seconds on first throws (the session's end row).</summary>
     public float SelfBlindFirst => _selfFirst;
 
     /// <summary>A throw: useful or not, and his own blind seconds (a flash's; 0 else). `shown`
@@ -226,11 +228,10 @@ public sealed partial class Tally
         if (k.Run?.Length == _spots) _run = k.Run.ToArray();
     }
 
-    public string Line(Spot s) => $"Spot {Current + 1}/{_spots}: {s.Label}  (throw {Try + 1}/{_tries}{(Counts ? ", counts" : "")})"
-        + (Lap > 1 ? $" · lap {Lap}" : "") + (Again ? " · again" : "") + (Reacts ? " · bots react" : "") + (Streak > 0 ? $" · useful {Streak} in a row" : "")
-        + (Behind(Current) ? $"\nbehind your match by {Gap(Current):0.#} {s.Unit}" : "");
+    /// <summary>The HUD's first line: "5/8 CT flash from Long A". The try, lap, streak and the
+    /// rest are in the rows; the rep's start flash says what is new (UtilityDrill.StartRep).</summary>
+    public string Line(Spot s) => $"{Current + 1}/{_spots} {s.Label}";
 
-    public string Footer(double secondsLeft) =>
-        $"first throws useful {_firstUseful}/{_first}" + (_selfFirst > 0 ? $" · self-blind {_selfFirst:0.#} s" : "")
-        + $" · cleared {ClearedCount}/{_spots} (useful {ClearRun} in a row) · {DrillKit.Clock(secondsLeft)} left";
+    /// <summary>The end screen: "first throws useful 3/5".</summary>
+    public string Score => $"first throws useful {_firstUseful}/{_first}";
 }

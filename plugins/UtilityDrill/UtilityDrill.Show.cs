@@ -3,7 +3,7 @@
 // teach, yet the retry landed 870 units off on spot 1 and 575 on spot 5: he guessed). The
 // target: a green ring and pillar where his match nade burst (Spot.Land), a red dot at each
 // bot's eyes with a red line from the burst (what a flash must see), his own burst in orange
-// with a line to the green; the HUD says "you: 340 u short-left of the match burst" (Miss.cs).
+// with a line to the green; a wasted throw's HUD says "340 u short-left" (Miss.cs).
 // It stays for the spot's next tries and goes with the spot. F8 (css_util_show) puts him on his
 // match spot and angles and draws the target; that throw does not count (as NadeDrill's F8).
 using System.Drawing;
@@ -29,8 +29,10 @@ public sealed partial class UtilityDrill
                            pawn.EyeAngles.X, pawn.EyeAngles.Y);
     }
 
-    /// <summary>"· thrown moving 143 u/s" on the HUD after the throw (the speed the nade took 1.25 x of).</summary>
-    string ReleaseHint() => _release is { } r ? " · thrown " + r.Line : "";
+    /// <summary>Why a throw was wasted, for its result flash: "MOVING 143 u/s" (the nade took 1.25 x
+    /// of it), else where it burst, "340 u short-left"; null for a useful one or a self-flash.</summary>
+    string? Why(Spot s, Miss? miss) =>
+        _fx.Useful(s) || _fx.SelfFail(s) ? null : _release is { Moving: true } r ? $"MOVING {r.Speed:0} u/s" : miss?.Line;
 
     /// <summary>The match target, and his burst `mine` (null: none, or not thrown yet).</summary>
     void DrawTarget(Spot s, float[]? mine)
@@ -69,7 +71,7 @@ public sealed partial class UtilityDrill
         Game.Place(me, new Side { Weapon = s.Weapon, Pos = s.Pos, Ang = s.Ang });
         _shown = true;
         if (!_target) DrawTarget(s, null);
-        _d.Flash("Your match angles: this throw does not count", 2f);
+        _d.Flash("MATCH ANGLES: does not count", 2f);
         _d.Trace("shown: match angles");
     }
 }

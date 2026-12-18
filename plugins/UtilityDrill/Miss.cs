@@ -1,7 +1,7 @@
 // Where his nade burst against his match one (Spot.Land), in his own words: short or long
 // along the line from where he threw in the match to that burst, left or right of it, high or
 // low (review 1797520807: on spot 1 the retry landed 870 units off and on spot 5 575 off, so
-// he guessed instead of correcting). The row's "land_off"; the HUD says "you: 340 u short-left".
+// he guessed instead of correcting). The row's "land_off"; a wasted throw says "340 u short-left".
 namespace UtilityDrill;
 
 public sealed record Miss(float Dist, float Long, float Left, float Up)
@@ -36,7 +36,8 @@ public sealed record Miss(float Dist, float Long, float Left, float Up)
         }
     }
 
-    public string Line => Dist < OnItU ? $"you: on the match burst ({Dist:0} u)" : $"you: {Dist:0} u {Words} of the match burst";
+    /// <summary>"340 u short-left" (of the match burst), or "on it".</summary>
+    public string Line => Dist < OnItU ? "on it" : $"{Dist:0} u {Words}";
 
     public Dictionary<string, object> Row() => new()
     {
