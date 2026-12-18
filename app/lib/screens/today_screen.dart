@@ -51,7 +51,7 @@ class TodayScreen extends StatelessWidget {
     );
     final total = items.fold(0, (n, i) => n + i.minutes);
     final done = items.where((i) => i.done).length;
-    Widget row(BuildContext context, int i) {
+    Widget row(BuildContext context, int i, int lines) {
       final it = items[i];
       final d = it.drill;
       final resume = st.resume.contains(d.id);
@@ -72,7 +72,7 @@ class TodayScreen extends StatelessWidget {
             if (it.maintenance) 'Passed: keep it sharp',
             d.how,
           ].join(' · '),
-          maxLines: 1,
+          maxLines: lines,
           overflow: TextOverflow.ellipsis,
         ),
         onTap: () => showSheet(context, d.name, [
@@ -88,22 +88,26 @@ class TodayScreen extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(it.drilled ? '${it.played}/${it.full}′' : '${it.minutes}′'),
-            IconButton(
-              key: ValueKey('start-${d.id}'),
-              tooltip: !resume
-                  ? 'Start in CS2 on the PC'
-                  : 'Resume in CS2 on the PC: ${it.minutes}′ left',
-              icon: Icon(!resume ? Icons.play_circle : Icons.replay),
-              onPressed: st.active != null
-                  ? null
-                  : () => runAction(
-                      context,
-                      () => store.act('start', {'drill': d.id}),
-                      done: !resume
-                          ? 'Starting ${d.name} on the PC'
-                          : 'Resuming ${d.name} on the PC: ${it.minutes}′ left',
-                    ),
-            ),
+            // all its minutes played: not offered again (kuhy, 2026-12-18:
+            // "why give me the play button if I am already finished")
+            if (!it.drilled)
+              IconButton(
+                key: ValueKey('start-${d.id}'),
+                tooltip: !resume
+                    ? 'Start in CS2 on the PC'
+                    : 'Resume in CS2 on the PC: ${it.minutes}′ left',
+                icon: Icon(!resume ? Icons.play_circle : Icons.replay),
+                onPressed: st.active != null
+                    ? null
+                    : () => runAction(
+                        context,
+                        () => store.act('start', {'drill': d.id}),
+                        done: !resume
+                            ? 'Starting ${d.name} on the PC'
+                            : 'Resuming ${d.name} on the PC: '
+                                  '${it.minutes}′ left',
+                      ),
+              ),
           ],
         ),
       );
@@ -118,7 +122,22 @@ class TodayScreen extends StatelessWidget {
       ),
       children: [
         Expanded(
-          child: FitList(count: items.length, extent: 60, item: row),
+          // the rows share the height: a long "how" wraps onto the room
+          // left instead of one cut line (kuhy, 2026-12-18: "all this free
+          // real estate on desktop that is being wasted and text truncated")
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final lines = rowLines(box.maxHeight, items.length);
+              return FitList(
+                count: items.length,
+                extent: _rowBase + _lineH * lines,
+                item: (context, i) => Align(
+                  alignment: Alignment.topCenter,
+                  child: row(context, i, lines),
+                ),
+              );
+            },
+          ),
         ),
       ],
     );
@@ -308,3 +327,16 @@ class LiveCard extends StatelessWidget {
     );
   }
 }
+
+/// A drill row's height with one subtitle line: the title and the padding.
+const double _rowBase = 40;
+
+/// One more subtitle line (bodyMedium, 20 px).
+const double _lineH = 20;
+
+/// The subtitle lines each of [count] rows gets in [height]: 1 to 6, so a
+/// drill's "how" reads whole on a tall screen and stays one line on a short
+/// one (the rest is in its sheet).
+int rowLines(double height, int count) => count == 0 || !height.isFinite
+    ? 1
+    : ((height / count - _rowBase) / _lineH).floor().clamp(1, 6);

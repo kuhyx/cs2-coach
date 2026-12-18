@@ -98,6 +98,31 @@ void main() {
       };
     await pumpScreen(tester, FakeCoach(state: json), TodayScreen.new);
     expect(find.text('10/10′'), findsOneWidget);
+    // all played: no start (kuhy, 2026-12-18: "why give me the play button
+    // if I am already finished")
+    expect(find.byKey(const ValueKey('start-nades')), findsNothing);
+  });
+
+  testWidgets('a tall screen wraps the drill text, a short one cuts it', (
+    tester,
+  ) async {
+    int lines() =>
+        tester.widget<Text>(find.textContaining('Focus: gate nades')).maxLines!;
+    tester.view.physicalSize = const Size(2000, 3000);
+    addTearDown(tester.view.reset);
+    await pumpScreen(tester, FakeCoach(), TodayScreen.new);
+    expect(lines(), 6);
+    tester.view.physicalSize = const Size(2000, 900);
+    await tester.pumpAndSettle();
+    expect(lines(), lessThan(6));
+  });
+
+  test('rows share the height in subtitle lines, 1 to 6', () {
+    expect(rowLines(60, 1), 1);
+    expect(rowLines(100, 1), 3);
+    expect(rowLines(1000, 1), 6);
+    expect(rowLines(100, 0), 1);
+    expect(rowLines(double.infinity, 1), 1);
   });
 
   testWidgets('a day the lock still wants minutes for is not done', (
