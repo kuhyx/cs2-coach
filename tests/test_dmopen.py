@@ -22,12 +22,20 @@ class GunKillsTest(unittest.TestCase):
         ss = [s(0, 0), s(1, 1, 1), s(2, 3, 1, "weapon_glock"), s(3, 3, None), s(4, 4, None, None),
               s(5, 9, 5, me=False), s(6, 10, 0, mode="casual"), s(7, None), s(8, 2, 0), s(9, 3, 0)]
         self.assertEqual(dmopen.gun_kills(A, ss),  # no first shot logged: nothing judged
-                         {"weapon_ak47": [2, 1, {"?": 2}], "weapon_glock": [2, 0, {"?": 2}], "?": [1, 0, {"?": 1}]})
+                         {"weapon_ak47": [3, 1, {"?": 3}], "weapon_glock": [2, 0, {"?": 2}]})
         self.assertIs(dmdrill.gun_kills, dmopen.gun_kills)
         shots = [(0.5, "still"), (1.5, "moving"), (8.5, "counter")]
         self.assertEqual(dmopen.gun_kills(A, ss, shots),  # the kill at 4 s: 2.5 s after its last first shot
-                         {"weapon_ak47": [2, 1, {"still": 1, "counter": 1}], "weapon_glock": [2, 0, {"moving": 2}],
-                          "?": [1, 0, {"none": 1}]})
+                         {"weapon_ak47": [3, 1, {"still": 1, "none": 1, "counter": 1}], "weapon_glock": [2, 0, {"moving": 2}]})
+
+    def test_a_post_with_no_gun_takes_his_last_gun_within_2_s(self) -> None:  # review 1797522104
+        ss = [s(0, 0), s(1.5, 1, 1, None),                       # his gun 1.5 s before: the AK
+              s(2, 1, me=False, gun="weapon_awp"), s(2.5, 1),    # a spectated player's gun is not his
+              s(3, 1, gun="weapon_glock"), s(5.1, 2, gun=None),  # 2.1 s after his last gun: "?"
+              s(6, 2, gun="weapon_m4a1"), s(6.5, 2, gun=""), s(8, 3, gun=None)]
+        self.assertEqual(dmopen.GUN_RECALL_S, 2.0)
+        self.assertEqual(dmopen.gun_kills(A, ss),
+                         {"weapon_ak47": [1, 1, {"?": 1}], "?": [1, 0, {"?": 1}], "weapon_m4a1": [1, 0, {"?": 1}]})
 
     def test_the_opening_of_a_long_fight_is_its_first_shot(self) -> None:
         shots = [(1.0, "release"), (10.0, "counter"), (20.0, "moving")]

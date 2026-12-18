@@ -11,6 +11,10 @@ Under "tap" a kill counts only opened STOPPED, still or counter-strafed (review 
 release stops passed and the score read 36.6 while he shot more and more on the move); the
 rest is lost by its opening (LOST, rules["lost"]). With no first shot logged in the whole
 session (no input log) nothing is judged: every kill counts ("?").
+
+A kill's gun is the one in his hands in its post, or, in a post with none (his death or a
+switch: review 1797522104, 2 of 31 kills went to "?"), the last gun his own posts showed in the
+GUN_RECALL_S before it; "?" only with none in that time.
 """
 from __future__ import annotations
 
@@ -22,6 +26,7 @@ OPENING_S = 1.5               # s from the opening first shot (or his last click
 STOPPED = ("still", "counter")  # under "tap": the kill counts
 MOVING = "moving first shot"  # rules["lost"]: tap kills opened on the move
 LOST = {"moving": MOVING, "release": "released stop (slid)", "none": f"no shot within {OPENING_S} s"}
+GUN_RECALL_S = 2.0            # s back a post with no gun looks for the last one in his hands
 RULE_LOST = ("not headshots", *LOST.values())  # rules["lost"] keys that are no gun
 
 
@@ -55,7 +60,8 @@ def opening(t: float, shots: list[tuple[float, str]], ts: list[float],
 def gun_kills(a: dict, samples: list[dict], shots: list[tuple[float, str]] | None = None,
               clicks: list[tuple[float, str, str]] | None = None) -> dict[str, list]:
     """{gun: [kills, headshot kills, {opening: kills}]} in DM: each rise of the GSI counters
-    goes to the gun in his hands in that post, and to the opening of its fight (opening();
+    goes to the gun in his hands in that post (with none, the last one within GUN_RECALL_S),
+    and to the opening of its fight (opening();
     `shots`: (unix time, class) in time order; `clicks`: (unix time, kind, code))."""
     out: dict[str, list] = {}
     prev: tuple[int, int] | None = None
@@ -63,14 +69,18 @@ def gun_kills(a: dict, samples: list[dict], shots: list[tuple[float, str]] | Non
     ts = [t for t, _ in shots]
     held = spans(clicks or [])
     downs = [d for d, _ in held]
+    last: tuple[float, str] | None = None  # (time, gun) of his last post with a gun
     for s in samples:
         k, h = s.get("kills"), s.get("rhs")
+        gun = s.get("gun") or (last[1] if last and s["t"] - last[0] <= GUN_RECALL_S else None)
+        if s.get("me") and s.get("gun"):
+            last = (s["t"], s["gun"])
         if not s.get("me") or not on_live(a, s) or not isinstance(k, int):
             prev = None
             continue
         h = h if isinstance(h, int) else 0
         if prev is not None and k > prev[0]:
-            c = out.setdefault(str(s.get("gun") or "?"), [0, 0, {}])
+            c = out.setdefault(str(gun or "?"), [0, 0, {}])
             c[0] += k - prev[0]
             c[1] += max(0, h - prev[1])
             how = opening(s["t"], shots, ts, held, downs)
