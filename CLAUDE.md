@@ -121,3 +121,12 @@
   list holds the ids, in order); read it only through `coach.drillplan.read()`.
 - `tools/coverage.sh` must pass: every suite at 100 % line coverage.
 - Never touch the Steam client's CS2 files outside `cfg/` (VAC).
+
+## Commands
+
+- run: `./run.sh` (installs what changed, opens the app)
+- test: `uv run pytest -q`
+- test-changed: `scripts/test_changed.sh`
+- lint: n/a: dropped (kuhy, 2026-11-27)
+- coverage: n/a: dropped (kuhy, 2026-11-27)
+- coverage-gaps: n/a: dropped (kuhy, 2026-11-27)
