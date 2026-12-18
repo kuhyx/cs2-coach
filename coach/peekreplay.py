@@ -13,7 +13,7 @@ from session() here the wins needed per spot and the spots).
 The plugin appends one JSON line per rep to csgo/peekreplay/results.jsonl:
 
     {"t", "session", "map", "spot", "label", "result": "won|lost|timeout_<why>", "won",
-     "head_first": true|false|null, "my_hits", "shots", "engage", "secs",
+     "head_first": true|false|null, "counted", "my_hits", "shots", "engage", "secs",
      "away": ["idle"|"scoreboard", ...]|null, "away_s", ...}
 
 A timeout tells why (plugins/PeekReplay/PeekReplay.Away.cs): timeout_unseen (neither ever
@@ -23,6 +23,10 @@ scoreboard held: a menu or AFK; no try of the spot, the same spot again). Before
 input for 3 s or the scoreboard held makes it wait for a movement key or a shot; its row's
 "away" and "away_s" tell those pauses.
     {"t", "session", "map", "event": "complete|timeup", "cleared", "spots"}
+
+Only a win with the first hit on the head ("counted") goes toward clearing a spot, [1797519465-2]
+(review 1797519465: Connector vs CTSpawn was cleared with 2 body-first wins); the HUD tells a
+body-first one "WON, body first: not counted".
 
 score() reads those lines back: duel win %, head-first % (the drill gate: of all
 reps, won, lost or timed out, the first hit was on the head; a duel he never took
@@ -246,9 +250,21 @@ def test_stage(tmp: Path, n: int) -> dict:
     return {"folder": tmp / "peeks", "wins_needed": 1}
 
 
+def _later(reps: list[dict], i: int) -> bool:
+    """Another rep of rep i's spot came after it (the spot was not cleared by it)."""
+    return any(r.get("spot") == reps[i].get("spot") for r in reps[i + 1:])
+
+
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
-    """What the bot's reps must show besides the generic checks."""
+    """What the bot's reps must show besides the generic checks. Bots hit the body first; the plugin
+    tells a spot's next first hit head once it had a body-first win (PeekReplay.cs TestHead)."""
+    wins = [(i, r) for i, r in enumerate(reps) if r.get("won")]
     return [
+        ("a body-first win was not counted: its spot came up again",
+         any(r.get("head_first") is False and r.get("counted") is False and _later(reps, i) for i, r in wins)),
+        ("a head-first win counted and cleared its spot (one win a spot)",
+         any(r.get("head_first") is True and r.get("counted") is True and not _later(reps, i) for i, r in wins)),
+        ("only head-first wins counted", bool(wins) and all(r.get("counted") is (r.get("head_first") is True) for _, r in wins)),
         ("the bot engaged on his own (replay -> fight)", any(r.get("engage") for r in reps)),
         ("a rep was won by a kill", any(r.get("won") for r in reps)),
         ("a first hit was told head or body", any(r.get("head_first") is not None for r in reps)),

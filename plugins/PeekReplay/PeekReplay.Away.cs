@@ -119,7 +119,7 @@ public sealed partial class PeekReplay
 
     static string Told(string result, bool? head) => result switch
     {
-        "won" => head == true ? "WON, head first" : "WON",
+        "won" => head == true ? "WON, head first" : "WON, body first: not counted",
         "lost" => "LOST",
         Afk => "Away: this rep doesn't count",
         "timeout_unseen" => "Time: he never showed",

@@ -56,7 +56,7 @@ DRILLS: dict[str, ServerDrill] = {
         "peeks", "PeekReplay", peekreplay.replay_maps, peekreplay.session, peekreplay.score,
         client_cfg=peekreplay.CLIENT_CFG,
         selftest=SelfTest(peekreplay.TEST_MAP, peekreplay.test_stage, peekreplay.test_checks,
-                          ("spot", "label", "result", "head_first", "engage", "secs", "event", "cleared"))),
+                          ("spot", "label", "result", "head_first", "counted", "engage", "secs", "event", "cleared"))),
     "xhair": ServerDrill(
         "xhair", "XhairReplay", xhairreplay.maps, xhairreplay.session, xhairreplay.score,
         client_cfg=xhairreplay.CLIENT_CFG, live_shots=True,

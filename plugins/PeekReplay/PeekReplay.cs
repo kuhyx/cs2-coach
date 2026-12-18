@@ -7,7 +7,8 @@
 // the match, saw you for his reaction time, heard you shoot, or got hit. Then he fights
 // for real. The rep ends when one of you dies (or after a timeout, told by its cause); the
 // next spot comes up on its own, once he is there (PeekReplay.Away.cs: not in a menu).
-// A spot is cleared after N wins; all cleared (or time up) ends the session.
+// A spot is cleared after N wins with the first hit on the head (Model.cs Progress); all cleared
+// (or time up) ends the session.
 //
 // Every rep is one JSON line in csgo/peekreplay/results.jsonl; coach.peekreplay scores it.
 // The parts every drill shares (session, ready file, result lines, test bots, HUD) are
@@ -198,7 +199,7 @@ public sealed partial class PeekReplay : BasePlugin
         if (_phase is not (Phase.Replay or Phase.Fight)) return HookResult.Continue;
         if (_d.IsMe(e.Attacker) && _d.IsBot(e.Userid))
         {
-            _firstHead ??= e.Hitgroup == HitgroupHead;
+            _firstHead ??= e.Hitgroup == HitgroupHead || TestHead();
             _myHits++;
             if (_phase == Phase.Replay) Engage("got hit");
         }
@@ -214,6 +215,16 @@ public sealed partial class PeekReplay : BasePlugin
         return HookResult.Continue;
     }
 
+    /// <summary>Self-test only: bots aim at the stomach (no first hit of a bot in the e2e logs was on the
+    /// head), so after a spot's body-first win (not counted) the bot playing me's next first hit there is
+    /// told head, and that win clears it. The real drill always takes the hit's own group.</summary>
+    bool TestHead()
+    {
+        if (!_d.Test || _progress is not { } p || p.Body[p.Current] == 0) return false;
+        _d.Trace("self-test: this first hit is told head (the spot had a body-first win)");
+        return true;
+    }
+
     void EndRep(string result, bool headshot = false)
     {
         if (_progress == null || Current is not { } s) return;
@@ -221,13 +232,13 @@ public sealed partial class PeekReplay : BasePlugin
         var afk = result == Afk;  // no try of the spot: the same spot again, once he is back
         _d.Trace($"rep end: {result}");
         _firstHead ??= won ? headshot : null;  // a one-shot kill logs its hurt first; this is a fallback
-        if (!afk) _progress.Record(won);
+        var counted = !afk && _progress.Record(won, _firstHead);  // only a head-first win counts
         if (afk && _d.Test) _testAway = 1;
         var (aways, awayS) = Aways();
         _d.Row(new Dictionary<string, object?>
         {
             ["spot"] = _progress.Current + 1,
-            ["label"] = s.Label, ["result"] = result, ["won"] = won, ["head_first"] = _firstHead, ["my_hits"] = _myHits,
+            ["label"] = s.Label, ["result"] = result, ["won"] = won, ["head_first"] = _firstHead, ["counted"] = counted, ["my_hits"] = _myHits,
             ["shots"] = _shots, ["engage"] = _engageReason, ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2),
             ["weapon"] = s.Me.Weapon, ["killer_weapon"] = s.Killer.Weapon, ["away"] = aways, ["away_s"] = awayS,
         });

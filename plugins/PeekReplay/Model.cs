@@ -33,11 +33,13 @@ public sealed class Session : DrillSession
     [JsonPropertyName("spots")] public List<Spot> Spots { get; set; } = new();
 }
 
-/// <summary>Wins and tries per spot; which spot comes next; the HUD line.</summary>
+/// <summary>Wins and tries per spot; which spot comes next; the HUD line. Only a win whose first hit was
+/// on the head counts toward clearing (review 1797519465: Connector vs CTSpawn was cleared with 2
+/// body-first wins, while the drill's gate is head-first %); a body-first win is kept apart (Body).</summary>
 public sealed class Progress
 {
     readonly int _need;
-    public readonly int[] Wins, Tries;
+    public readonly int[] Wins, Tries, Body;
     public int Current { get; private set; }
 
     public Progress(int spots, int winsNeeded)
@@ -45,28 +47,33 @@ public sealed class Progress
         _need = Math.Max(1, winsNeeded);
         Wins = new int[spots];
         Tries = new int[spots];
+        Body = new int[spots];
     }
 
     public int Count => Wins.Length;
 
     /// <summary>Kept across a hot reload (DrillCore Keep.cs).</summary>
-    public sealed record Saved(int[] Wins, int[] Tries, int Current);
-    public Saved Save() => new(Wins.ToArray(), Tries.ToArray(), Current);
+    public sealed record Saved(int[] Wins, int[] Tries, int Current, int[]? Body = null);
+    public Saved Save() => new(Wins.ToArray(), Tries.ToArray(), Current, Body.ToArray());
     public void Load(Saved k)
     {
         if (k.Wins.Length != Count || k.Tries.Length != Count) return;
         k.Wins.CopyTo(Wins, 0);
         k.Tries.CopyTo(Tries, 0);
+        if (k.Body?.Length == Count) k.Body.CopyTo(Body, 0);  // a build before Body: none
         Current = Math.Clamp(k.Current, 0, Math.Max(0, Count - 1));
     }
     public bool Cleared(int i) => Wins[i] >= _need;
     public int ClearedCount => Enumerable.Range(0, Count).Count(Cleared);
     public bool Done => Count > 0 && ClearedCount == Count;
 
-    public void Record(bool won)
+    /// <summary>A rep of the current spot; true if it counts as a win (won, first hit on the head).</summary>
+    public bool Record(bool won, bool? firstHead)
     {
         Tries[Current]++;
-        if (won) Wins[Current]++;
+        if (won && firstHead == true) Wins[Current]++;
+        else if (won) Body[Current]++;
+        return won && firstHead == true;
     }
 
     /// <summary>Round robin over the spots not cleared yet, after the current one. False when all are cleared.</summary>
@@ -85,8 +92,9 @@ public sealed class Progress
     }
 
     public string Line(string label) =>
-        $"Spot {Current + 1}/{Count}: {label}  won {Wins[Current]}/{Tries[Current]}";
+        $"Spot {Current + 1}/{Count}: {label}  head-first wins {Wins[Current]}/{Tries[Current]}" +
+        (Body[Current] > 0 ? $" (+{Body[Current]} body first, not counted)" : "");
 
     public string Footer(double secondsLeft) =>
-        $"need {_need} wins a spot · cleared {ClearedCount}/{Count} · {DrillKit.Clock(secondsLeft)} left";
+        $"need {_need} head-first wins a spot · cleared {ClearedCount}/{Count} · {DrillKit.Clock(secondsLeft)} left";
 }
