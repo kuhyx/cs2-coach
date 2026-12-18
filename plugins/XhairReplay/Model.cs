@@ -55,6 +55,15 @@ public static class Aim
     public const float AngleDeg = 30f;
     /// <summary>Height counts only while his view is this close to the head sideways.</summary>
     public const float SideTol = 15f;
+    /// <summary>A head's radius, world units.</summary>
+    public const float HeadR = 4.5f;
+    const float Hair = 3f, OnMin = 0.4f, OnMax = 2.5f;
+
+    /// <summary>Degrees his crosshair may be off the head's middle to be on it, at `dist` units:
+    /// the head plus a hair, atan((HeadR + 3) / dist), within 0.4..2.5 (idea 1797519772-1; a flat
+    /// 2.5 was 40-55 units, several head widths, at Catwalk or CT-spawn range).</summary>
+    public static float OnDeg(float dist) => dist <= 0 ? OnMax
+        : Math.Clamp(MathF.Atan((HeadR + Hair) / dist) * 180 / MathF.PI, OnMin, OnMax);
 
     /// <summary>Degrees between a view (pitch, yaw) from `eye` and the point `head`: the yaw and
     /// pitch errors combined, the same measure as coach.xhairreplay.off_deg.</summary>

@@ -124,7 +124,7 @@ public sealed partial class XhairReplay : BasePlugin
         Game.Place(bot, s.Killer);
         _repStart = Server.CurrentTime;
         _seenAt = _engageAt = _firstHitAt = _offDeg = _heightOff = _sideOff = _sideU = _ground = null;
-        _seenT = _onAt = _fireAt = null;
+        _seenT = _onAt = _fireAt = _onDeg = null;
         _startVisible = false;
         _spottedHidden = 0;
         _view = null;

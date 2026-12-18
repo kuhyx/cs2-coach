@@ -3,6 +3,7 @@
 // grace, degrees off at first sight (at the grace when he was in view from the start), the
 // trigger time (on his head to the shot), why a rep timed out. "Seen" is his eye's line of sight
 // to the head (Sight.cs, idea 1797519772-0), the radar's Game.Spotted only where there is no trace.
+// "On his head" is the head plus a hair at his distance (Aim.OnDeg, idea 1797519772-1), not 2.5°.
 using System.Numerics;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
@@ -12,10 +13,10 @@ namespace XhairReplay;
 
 public sealed partial class XhairReplay
 {
-    const float OnDeg = 2.5f;   // his crosshair this close to the head: on him
-    const float SlowS = 0.4f;   // on him this long with no shot: the rep fails as "slow"
+    const float SlowS = 0.4f;   // on his head (seen, within Aim.OnDeg) this long with no shot: "slow"
 
     float? _seenT, _onAt, _fireAt;  // first sight (s into the rep); on his head; the first shot after
+    float? _onDeg;                  // how close counts as on his head, at his distance then
     bool _startVisible;             // in view on the rep's first ticks, before the grace
     int _spottedHidden;             // ticks the radar had him seen while his head was out of sight
     string _sight = "trace";        // what said seen: "trace", or "spotted" where there is none
@@ -82,7 +83,8 @@ public sealed partial class XhairReplay
             }
         }
         if (_fireAt == null && !sees) _onAt = null;  // the 'slow' clock runs only while his head is in sight
-        if (sees && _onAt == null && OffDeg(me, bot) < OnDeg) _onAt = Math.Max(now, GunReady());
+        if (sees && _onAt == null && OffDeg(me, bot) is { } off && (_onDeg = OnDeg(me, bot)) is { } od && off < od)
+            _onAt = Math.Max(now, GunReady());
         if (!_d.Test && _onAt is { } on && _fireAt == null && now - on > SlowS)
         {
             _note = $"on his head {now - on:0.0}s, no shot: shoot";
@@ -104,6 +106,17 @@ public sealed partial class XhairReplay
         if (mp?.AbsOrigin is not { } eye || bp?.AbsOrigin is not { } head) return null;
         var ez = eye.Z + (mp.ViewOffset?.Z ?? HeadZ);
         return Aim.OffDeg(eye.X, eye.Y, ez, mp.EyeAngles.X, mp.EyeAngles.Y, head.X, head.Y, head.Z + HeadZ);
+    }
+
+    /// <summary>Degrees off the head's middle that still count as on it, at my eye's distance to
+    /// his head now: the head plus a hair (Aim.OnDeg).</summary>
+    static float? OnDeg(CCSPlayerController me, CCSPlayerController bot)
+    {
+        var mp = me.PlayerPawn.Value;
+        var bp = bot.PlayerPawn.Value;
+        if (mp?.AbsOrigin is not { } o || bp?.AbsOrigin is not { } b) return null;
+        var eye = new Vector3(o.X, o.Y, o.Z + (mp.ViewOffset?.Z ?? HeadZ));
+        return Aim.OnDeg(Vector3.Distance(eye, new Vector3(b.X, b.Y, b.Z + HeadZ)));
     }
 
     /// <summary>Units my crosshair sits above (+) or below (-) the bot's head, now; also keeps
@@ -143,6 +156,7 @@ public sealed partial class XhairReplay
             ["kind"] = s.Angle ? "angle" : "height", ["grace"] = Math.Round(s.Grace, 2),
             ["seen_t"] = _seenT is { } st ? Math.Round(st, 2) : null, ["start_visible"] = _startVisible,
             ["trigger_s"] = _fireAt is { } f && _onAt is { } on ? Math.Round(f - on, 3) : null,
+            ["on_deg"] = _onDeg is { } od ? Math.Round(od, 2) : null,
             ["shots"] = _shots, ["run_len"] = session.RunLen, ["sight"] = _sight,
             ["spotted_not_visible"] = Math.Round(_spottedHidden * Server.TickInterval, 2),
         });

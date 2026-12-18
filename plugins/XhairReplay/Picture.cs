@@ -23,7 +23,7 @@ namespace XhairReplay;
 public static class Picture
 {
     const float W = 14f, H = 10f;    // half width and half height of the board
-    const float HeadR = 4.5f;        // a head's radius, world units
+    const float HeadR = Aim.HeadR;   // a head's radius, world units
     const float Shoulders = 8f;      // shoulders below the head's middle, world units
     const float ShoulderW = 9f;      // half the shoulders' width, world units
     const float BandU = 4f;          // the band: board units each side of the head

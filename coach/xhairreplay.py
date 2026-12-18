@@ -29,6 +29,9 @@ Newer rows add "kind" (angle|height), "grace", "seen_t", "start_visible", "trigg
 "run_len"; results add "angle", "slow" and timeout_unseen|timeout_noshot|timeout_missed.
 Since idea 1797519772-0: "sight" (trace|spotted: what said he saw the head) and
 "spotted_not_visible" (seconds the radar had the bot seen while his head was out of sight).
+Since idea 1797519772-1: "on_deg", how close to the head's middle counts as on his head at his
+distance, atan((head radius 4.5 + 3) / distance) within 0.4..2.5 degrees (a flat 2.5 before);
+the 0.4 s "slow" clock starts only once his head is visible and the crosshair within on_deg.
 score(): coach.xhairscore. session() gives each spot his last 10 results there ("recent", the
 plugin draws weak spots more often) and "retired" (5 wins in a row with the height kept today),
 and a run_len of 7 once the gate is passed.
@@ -203,7 +206,9 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             ("a fight followed (hits or a kill)", any(r.get("hits") or r.get("result") == "lost" for r in reps)),
             ("crosshair height measured", any(isinstance(r.get("height_off"), (int, float)) for r in reps)),
             ("grace and first-sight time logged", any("grace" in r and "seen_t" in r for r in reps)),
-            ("first sight from line-of-sight traces, not the radar", any(r.get("sight") == "trace" for r in reps))]
+            ("first sight from line-of-sight traces, not the radar", any(r.get("sight") == "trace" for r in reps)),
+            ("on his head scaled with his distance (0.4 to 2.5 degrees)",
+             any(isinstance(d := r.get("on_deg"), (int, float)) and 0.4 <= d <= 2.5 for r in reps))]
 
 
 def main() -> None:
