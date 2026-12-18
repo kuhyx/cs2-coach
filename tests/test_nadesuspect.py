@@ -46,8 +46,16 @@ class Suspect(unittest.TestCase):
         other = {**SPOT, "label": "T Other"}
         self.assertEqual(S.mark([SPOT, habit, other], rows),
                          [{**SPOT, "target_suspect": True}, habit, {**other, "target_suspect": False}])
-        self.assertEqual(S.labels([SPOT, habit, other], rows), {"T Window"})
-        self.assertEqual(S.labels([SPOT], []), set())
+        self.assertEqual(S.restage([SPOT, habit, other], rows), {"T Window": None})   # no release logged
+        self.assertEqual(S.restage([SPOT], []), {})
+
+    def test_his_burst_needs_2_release_logged_misses_together(self) -> None:
+        a, b, c = (miss([1150.0, y, 0.0], vz=0) for y in (0.0, 10.0, 20.0))
+        self.assertEqual(S.burst(SPOT, [a, b, c]), [1150.0, 10.0, 0.0])   # b has both within NEAR
+        self.assertEqual(S.burst(SPOT, [a, miss([1300.0, 0.0, 0.0], vz=0)]), None)   # apart: no target
+        self.assertEqual(S.burst(SPOT, [a, miss([1150.0, 0.0, 0.0])]), None)   # one before Release.cs
+        self.assertEqual(S.burst(SPOT, []), None)
+        self.assertEqual(S.restage([SPOT], [a, b]), {"T Window": [1150.0, 5.0, 0.0]})
 
     def test_session_marks_its_spots(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, \
@@ -70,16 +78,35 @@ class Suspect(unittest.TestCase):
 
 
 class Nadecal(unittest.TestCase):
-    def test_a_suspect_lineup_is_staged_again(self) -> None:
+    def test_a_suspect_lineup_is_staged_again_at_his_burst(self) -> None:
+        """Never at the test server's (CS:GO's formula, 94-151 u off cs2util's real bursts)."""
         e = {k: v for k, v in lineup("Window").items() if k != "approx"} | {"land": [1000.0, 0.0, 0.0]}
-        book = {"de_mirage": [e, {**e, "name": "Jungle", "how": "jumpthrow"}]}
-        win, jungle = "T Window (stand still, left click)", "T Jungle (jumpthrow)"
-        got = {win: [1100.04, 0.0, 5.0], jungle: [3000.0, 0.0, 0.0]}
+        book = {"de_mirage": [e, {**e, "name": "Jungle", "how": "jumpthrow"}, {**e, "name": "Cat"}, {**e, "name": "Door"}]}
+        win, cat, door = (f"T {n} (stand still, left click)" for n in ("Window", "Cat", "Door"))
+        jungle = "T Jungle (jumpthrow)"
+        got = {win: [1100.04, 0.0, 5.0], jungle: [3000.0, 0.0, 0.0], cat: [1010.0, 0.0, 0.0]}
+        his = {win: [1120.0, 0.0, 5.0], jungle: [1500.0, 0.0, 0.0], cat: None}
         said: list[str] = []
-        self.assertEqual(CAL.apply("de_mirage", book, got, said.append, suspects={win, jungle}), 1)
-        self.assertEqual([x["land"] for x in book["de_mirage"]], [[1100.0, 0.0, 5.0], [1000.0, 0.0, 0.0]])
-        self.assertEqual(said, [f"  {win}: target suspect, 100 from cs2util's burst: staged again here",
-                                f"  {jungle}: 2000 from cs2util's burst  << FAR: check it by hand"])   # FAR: kept
+        self.assertEqual(CAL.apply("de_mirage", book, got, said.append, suspects=his), 1)
+        self.assertEqual([x["land"] for x in book["de_mirage"]], [[1120.0, 0.0, 5.0]] + [[1000.0, 0.0, 0.0]] * 3)
+        self.assertEqual(said, [f"  {win}: target suspect, his burst 120 from cs2util's: staged again there",
+                                f"  {jungle}: target suspect, his burst 500 from cs2util's  << FAR, kept: check it by hand",
+                                f"  {cat}: target suspect, kept: no 2 of his throws logged with their release burst together yet",
+                                f"  no burst: {door}"])
+
+    def test_main_stages_a_suspect_at_his_burst(self) -> None:
+        e = {k: v for k, v in lineup("Window").items() if k != "approx"} | {"land": [1000.0, 0.0, 0.0]}
+        win = "T Window (stand still, left click)"
+        mine = [{**miss([1150.0, 0.0, 0.0], label=win, vz=0), "map": "de_mirage"},
+                {**miss([1150.0, 2.0, 0.0], label=win, vz=0), "map": "de_mirage"}]
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(CAL.e2e, "main", return_value=0), \
+                mock.patch.object(CAL.nadeplan, "past_rows", return_value=mine), \
+                mock.patch("builtins.print"):
+            f = Path(tmp) / "b"
+            CAL.save({"de_mirage": [e]}, f)
+            self.assertEqual(CAL.main(["de_mirage"], f), 0)
+            self.assertEqual(nd.load_book(f)["de_mirage"][0]["land"], [1150.0, 1.0, 0.0])
 
 
 class ReleaseChecks(unittest.TestCase):

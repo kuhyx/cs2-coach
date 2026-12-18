@@ -11,9 +11,11 @@ aims him at (coach.nadedrill leaves a lineup with no "land" out). A burst furthe
 FAR from its radar spot is not kept (the lineup stays out) and is printed: check it by hand.
 
 The book now comes from tools/lineups_import.py with cs2util's recorded bursts as "land";
-this simulator cannot throw running or right-click lineups, so it is only a cross-check. Except
-for a lineup coach.nadesuspect flags target_suspect (his throws there burst together, off its
-target, nothing wrong in their why): its burst here becomes its target, staged again.
+this simulator cannot throw running or right-click lineups, so it is only a cross-check. A lineup
+coach.nadesuspect flags target_suspect (his throws there burst together, off its target, nothing
+wrong in their why) is staged again at his own bursts (nadesuspect.burst), never at this server's:
+its formula is 94 to 151 u off cs2util's real bursts. With none of his yet, or his FAR from
+cs2util's (the lineup itself may be off: check it by hand), it keeps its target and stays suspect.
 """
 from __future__ import annotations
 
@@ -59,22 +61,22 @@ def bursts(rows: list[dict]) -> dict[str, list[float]]:
     return {r["label"]: r["land"] for r in rows if "landed" in r and not r.get("first") and r.get("land")}
 
 
-def apply(mp: str, book: dict, got: dict[str, list[float]], say=print, suspects: set[str] | None = None) -> int:
+def apply(mp: str, book: dict, got: dict[str, list[float]], say=print,
+          suspects: dict[str, list[float] | None] | None = None) -> int:
     """Sets the bursts into `book` (one FAR from its radar spot: none; an imported lineup keeps
-    cs2util's burst, only compared, unless its label is in `suspects`); returns how many burst within FAR."""
+    cs2util's burst, only compared); a lineup in `suspects` is staged again at his burst there
+    (nadesuspect.restage), never at the server's; returns how many burst within FAR."""
     n = 0
     for e, s in zip(book.get(mp, []), staged(mp, book)):
+        if s["label"] in (suspects or {}):
+            n += suspect(e, s["label"], (suspects or {})[s["label"]], say)
+            continue
         land = got.get(s["label"])
         if not land:
             say(f"  no burst: {s['label']}")
             continue
         d = math.dist(land[:2], aim(e))
         far = d > FAR
-        if s["label"] in (suspects or set()) and not far:   # a suspect target: staged again
-            e["land"] = [round(c, 1) for c in land]
-            say(f"  {s['label']}: target suspect, {d:.0f} from cs2util's burst: staged again here")
-            n += 1
-            continue
         if "approx" not in e:   # cs2util's recorded burst (tools/lineups_import.py): only compared
             say(f"  {s['label']}: {d:.0f} from cs2util's burst" + ("  << FAR: check it by hand" if far else ""))
             n += not far
@@ -83,6 +85,20 @@ def apply(mp: str, book: dict, got: dict[str, list[float]], say=print, suspects:
         n += not far
         say(f"  {s['label']}: {d:.0f} from its radar spot" + ("  << FAR, not kept: check it by hand" if far else ""))
     return n
+
+
+def suspect(e: dict, label: str, his: list[float] | None, say=print) -> bool:
+    """A target_suspect lineup: its target his own burst there (within FAR of cs2util's), else kept."""
+    if his is None:
+        say(f"  {label}: target suspect, kept: no 2 of his throws logged with their release burst together yet")
+        return False
+    d = math.dist(his[:2], aim(e))
+    if d > FAR:
+        say(f"  {label}: target suspect, his burst {d:.0f} from cs2util's  << FAR, kept: check it by hand")
+        return False
+    e["land"] = list(his)
+    say(f"  {label}: target suspect, his burst {d:.0f} from cs2util's: staged again there")
+    return True
 
 
 CHUNK = 12000   # bytes: a book file stays under the commit guard's 15000
@@ -129,8 +145,8 @@ def main(argv: list[str] | None = None, f: Path | None = None) -> int:
     with mock.patch.dict(serverdrills.DRILLS, {DRILL: dataclasses.replace(sd, selftest=test)}), \
             mock.patch.object(e2e, "checks", keep):
         e2e.main(["--drill", DRILL, "--minutes", str(args.minutes)])
-    sus = nadesuspect.labels([nadedrill.book_spot(args.map, e) for e in book[args.map] if e.get("land")],
-                             nadeplan.past_rows(args.map))
+    sus = nadesuspect.restage([nadedrill.book_spot(args.map, e) for e in book[args.map] if e.get("land")],
+                              nadeplan.past_rows(args.map))
     n = apply(args.map, book, bursts(rows), suspects=sus)
     if n:
         save({args.map: book[args.map]}, f)

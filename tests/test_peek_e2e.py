@@ -95,8 +95,9 @@ class SandboxTest(TempTest):
             with mock.patch.object(cs2ctl, "cs2_running", lambda: False), ExitStack() as fair:  # he isn't playing
                 E2E.sandbox(fair, box, {}, 7)
                 self.assertFalse(set(peekserver.IDLE) & set(peekserver.unit_command("de_dust2")))  # its fair CPU share
-            with mock.patch.object(cs2ctl, "cs2_running", lambda: True):
-                E2E.sandbox(stack, box, {"folder": box / "peeks", "wins_needed": 1}, 7)
+            # he plays; on the stack, so the sandbox's own patch is undone first (a with block would undo it at once)
+            stack.enter_context(mock.patch.object(cs2ctl, "cs2_running", lambda: True))
+            E2E.sandbox(stack, box, {"folder": box / "peeks", "wins_needed": 1}, 7)
             self.assertEqual((P.ACTIVE, gui_data.DATA, ledger.LEDGER, peekserver.MARK),
                              (box / "active.json", box / "tracker.json", box / "ledger.json", box / "peekserver.json"))
             self.assertEqual((box / "tracker.json").read_text(), real.read_text())  # the real plan settings

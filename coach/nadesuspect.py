@@ -9,10 +9,16 @@ was measured from the target of its day, so one whose burst is not that far from
 was thrown at another one (tools/peekserver/nadecal.py staged it again since). The plugin shows
 it on the HUD and its throws do not count (the row's "suspect": coach.nadedrill.score and
 coach.nadeplan.stage leave them out) until nadecal stages its target again.
+
+nadecal stages it at his own bursts (burst()), never at the test server's: that throws CS:GO's
+formula, 94 to 151 u off cs2util's real bursts, so it would swap one wrong target for another.
+Only his misses logged with their release (Release.cs's "vz": the jump's timing and the button
+checked too) confirm a target; with fewer than 2 of them together the lineup stays suspect.
 """
 from __future__ import annotations
 
 import math
+import statistics
 
 NEAR = 20.0   # units: bursts this close are the same throw, his hands repeating it
 SAME = 1.0    # units: a row's dist this close to its burst's distance from today's target: thrown at it
@@ -41,6 +47,14 @@ def mark(pick: list[dict], rows: list[dict]) -> list[dict]:
     return [{**s, "target_suspect": suspect(s, rows)} if s.get("source") == "book" else s for s in pick]
 
 
-def labels(ss: list[dict], rows: list[dict]) -> set[str]:
-    """The suspect book lineups' labels (nadecal stages their target again)."""
-    return {s["label"] for s in ss if s.get("source") == "book" and suspect(s, rows)}
+def burst(s: dict, rows: list[dict]) -> list[float] | None:
+    """Where his own throws of `s` burst: the mean of the most of his clean misses at its target,
+    logged with their release, within NEAR of one of them; None with fewer than 2."""
+    ms = [r for r in clean(s, rows) if "vz" in r]
+    best = max(([b for b in ms if math.dist(a["land"], b["land"]) <= NEAR] for a in ms), key=len, default=[])
+    return [round(statistics.fmean(r["land"][i] for r in best), 1) for i in range(3)] if len(best) >= 2 else None
+
+
+def restage(ss: list[dict], rows: list[dict]) -> dict[str, list[float] | None]:
+    """The suspect book lineups' labels -> his burst there (burst()), nadecal's new target; None: none yet."""
+    return {s["label"]: burst(s, rows) for s in ss if s.get("source") == "book" and suspect(s, rows)}
