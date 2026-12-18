@@ -129,10 +129,16 @@ build_plugin() {
         say "$name plugin: built (current)"
         return
     fi
-    say "$name plugin: building against CounterStrikeSharp $ver"
-    build="$BASE/build${TREE:+-$TREE}/$name"
-    DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 \
-        dotnet build "$proj" -c Release -p:CssVersion="$ver" -o "$build" -v quiet -nologo
+    build="$BASE/build-test/$name"
+    if [[ -z "$TREE" ]] && stamp_is "plugin-test-$name" "$want" && [[ -f "$build/$name.dll" ]]; then
+        # the deploy after an e2e (tools/peekserver/e2e.py --deploy): the very DLL that passed, no second build
+        say "$name plugin: the test server's build of these sources"
+    else
+        say "$name plugin: building against CounterStrikeSharp $ver"
+        build="$BASE/build${TREE:+-$TREE}/$name"
+        DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 \
+            dotnet build "$proj" -c Release -p:CssVersion="$ver" -o "$build" -v quiet -nologo
+    fi
     mkdir -p "$out" "$CSGO/${name,,}"  # the drill's data folder (session, ready, results)
     cp "$build/$name.dll" "$out/"
     stamp_set "$stamp" "$want"

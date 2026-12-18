@@ -41,6 +41,19 @@ class RegistryTest(unittest.TestCase):
                                                          "spots": [{"label": "x"}], "test": True})
 
 
+    def test_a_test_session_has_its_drills_timescale(self) -> None:
+        sd = serverdrills.DRILLS["peeks"]
+        fast = replace(sd, session=lambda mp, **o: {}, selftest=replace(sd.selftest, timescale=4.0))
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(serverdrills.DRILLS, {"peeks": fast}):
+            for test, want in [(True, {"timescale": 4.0}), (False, {})]:
+                f = serverdrills.write_session("peeks", "de_nuke", "s", 3, dest=Path(tmp), test=test)
+                body = json.loads(f.read_text())
+                self.assertEqual({k: body[k] for k in body.keys() & {"timescale"}}, want)
+        with mock.patch.dict(serverdrills.DRILLS, {"peeks": replace(sd, selftest=None)}):
+            self.assertEqual(serverdrills._timescale("peeks"), 1.0)
+        self.assertEqual(serverdrills.DRILLS["nades"].selftest.timescale, 4.0)
+
+
 def peeks_with(**kw: object) -> mock._patch:
     """The registry with the peeks entry changed (its maps, its client cfg)."""
     return mock.patch.dict(serverdrills.DRILLS, {"peeks": replace(serverdrills.DRILLS["peeks"], **kw)})

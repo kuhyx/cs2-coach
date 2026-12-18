@@ -15,6 +15,9 @@ public class DrillSession
     [JsonPropertyName("minutes")] public float Minutes { get; set; } = 10;
     /// <summary>Headless self-test (tools/peekserver/e2e.py): a CT bot plays me.</summary>
     [JsonPropertyName("test")] public bool Test { get; set; }
+    /// <summary>Self-test only: the game runs this many times faster (host_timescale, a cheat:
+    /// only the test server's session has it; coach.serverdrills.SelfTest.timescale).</summary>
+    [JsonPropertyName("timescale")] public float Timescale { get; set; } = 1;
 
     public static T? Load<T>(string path) where T : DrillSession
     {

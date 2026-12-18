@@ -118,6 +118,9 @@ public sealed partial class Drill<TSession> where TSession : DrillSession
             // Only the drill with a session sets the server up: every drill plugin is loaded.
             if (Session is not { } s) return;
             foreach (var c in DrillKit.ServerCommands.Concat(DrillCommands)) Server.ExecuteCommand(c);
+            if (Test && s.Timescale > 1)
+                foreach (var c in new[] { "sv_cheats 1", $"host_timescale {s.Timescale.ToString(System.Globalization.CultureInfo.InvariantCulture)}" })
+                    Server.ExecuteCommand(c);
             if (record) Record();
             if (Test) StartTest();
             _p.AddTimer(1f, () => Ready(false));

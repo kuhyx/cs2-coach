@@ -36,6 +36,7 @@ class SelfTest:
     stage: Callable[[Path, int], dict]                       # (temp dir, n) -> session opts; puts test data there
     checks: Callable[[list[dict]], list[tuple[str, bool]]]   # the drill's own checks on its rep lines
     show: tuple[str, ...] = ()                               # result line keys printed while it runs
+    timescale: float = 1.0                                   # the game this many times faster (host_timescale)
 
 
 @dataclass(frozen=True)
@@ -76,7 +77,7 @@ DRILLS: dict[str, ServerDrill] = {
         "nades", "NadeDrill", nadedrill.maps, nadedrill.session, nadedrill.score,
         client_cfg=nadedrill.CLIENT_CFG,
         selftest=SelfTest(nadedrill.TEST_MAP, nadedrill.test_stage, nadedrill.test_checks,
-                          ("spot", "label", "nade", "first", "result", "dist", "how", "event"))),
+                          ("spot", "label", "nade", "first", "result", "dist", "how", "event"), 4.0)),
     "util": ServerDrill(
         "util", "UtilityDrill", utildrill.maps, utildrill.session, utildrill.score,
         client_cfg=utildrill.CLIENT_CFG,
@@ -133,13 +134,19 @@ def write_session(drill: str, mp: str, sid: str, minutes: float, dest: Path | No
     dest = dest or folder(drill)
     dest.mkdir(parents=True, exist_ok=True)
     body = {"id": sid, "map": mp, "minutes": minutes} | DRILLS[drill].session(mp, **opts) \
-        | ({"test": True} if test else {})
+        | ({"test": True} if test else {}) | ({"timescale": ts} if test and (ts := _timescale(drill)) != 1 else {})
     f = dest / "session.json"
     tmp = f.with_suffix(".tmp")
     tmp.write_text(json.dumps(body, separators=(",", ":")))
     tmp.replace(f)
     (dest / "ready.json").unlink(missing_ok=True)
     return f
+
+
+def _timescale(drill: str) -> float:
+    """A self-test's game speed (SelfTest.timescale; the e2e's run time, kuhy: "make this e2e 10x faster")."""
+    st = DRILLS[drill].selftest
+    return st.timescale if st else 1.0
 
 
 def _ready(drill: str, dest: Path | None = None) -> dict:

@@ -53,7 +53,7 @@ from coach import (cs2ctl, gui_data, history, leadin, ledger, peekserver, record
 from coach import practice as P
 
 DRILL = "peeks"
-TICK_S = 3.0
+TICK_S = 0.5
 RELOAD_TICK_S = 0.25  # until the hot reload: it lands while a rep's marks are up (2.5 s)
 BUILD = ["nice", "-n", "19", "ionice", "-c", "3"]  # the plugin build yields to his running CS2
 
@@ -249,6 +249,12 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     for sig in (signal.SIGINT, signal.SIGTERM):  # clean stop, in background too
         signal.signal(sig, signal.default_int_handler)
+    with testserver.claimed():  # one e2e at a time on the test server
+        return claimed(args)
+
+
+def claimed(args: argparse.Namespace) -> int:
+    """main, the test server ours."""
     if not testserver.sync():
         return 1
     plugin = serverdrills.DRILLS[args.drill].plugin

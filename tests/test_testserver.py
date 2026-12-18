@@ -109,6 +109,7 @@ class BuildTest(unittest.TestCase):
             got = {name: value for _, name, value in T.patches()}
         self.assertEqual((got["TREE"], got["PORT"], got["TV_PORT"], got["UNIT"]), (T.TREE, T.PORT, T.TV_PORT, T.UNIT))
         self.assertIs(got["running"], T.running)
+        self.assertLess(got["CLEARED_GRACE"], 1)
         self.assertNotEqual((T.PORT, T.TV_PORT), (peekserver.PORT, peekserver.TV_PORT))
         with mock.patch.object(serverdrills, "TREE", T.TREE), mock.patch.object(peekserver, "PORT", T.PORT), \
                 mock.patch.object(peekserver, "TV_PORT", T.TV_PORT):
@@ -117,6 +118,82 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(a[a.index("-port") + 1], str(T.PORT))
         self.assertEqual(a[a.index("+tv_port") + 1], str(T.TV_PORT))
 
+
+class ClaimTest(unittest.TestCase):
+    """One e2e at a time on the test server (coach.testserver.claimed)."""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+        p = mock.patch.object(serverdrills, "server_home", lambda: self.home)
+        p.start()
+        self.addCleanup(p.stop)
+        self.said: list[str] = []
+
+    def test_free_server_no_wait(self) -> None:
+        with mock.patch.object(T, "others", return_value=False), T.claimed(self.said.append):
+            self.assertTrue((self.home / T.LOCK).exists())
+        self.assertEqual(self.said, [])
+
+    def test_waits_for_the_e2e_holding_the_lock(self) -> None:
+        held = (self.home / T.LOCK).open("a")
+        T.fcntl.flock(held, T.fcntl.LOCK_EX)
+        real = T.fcntl.flock
+
+        def flock(f, op):  # the other e2e ends while this one waits
+            if not op & T.fcntl.LOCK_NB:
+                held.close()
+            return real(f, op)
+        with mock.patch.object(T.fcntl, "flock", flock), mock.patch.object(T, "others", return_value=False), \
+                T.claimed(self.said.append):
+            pass
+        self.assertEqual(self.said, ["waiting: another e2e has the test server"])
+
+    def test_waits_while_a_lockless_e2e_runs(self) -> None:
+        up = iter([True, True, True, False])
+        with mock.patch.object(T, "others", lambda: next(up)), mock.patch.object(T.time, "sleep") as sleep, \
+                T.claimed(self.said.append, poll=0.5):
+            pass
+        self.assertEqual(self.said, ["waiting: an e2e without the lock is running"])
+        sleep.assert_called_with(0.5)
+
+    def test_gives_up_waiting_after_wait_s(self) -> None:
+        with mock.patch.object(T, "others", return_value=True), \
+                mock.patch.object(T.time, "time", side_effect=[0.0, 1.0, 11.0]), mock.patch.object(T.time, "sleep"), \
+                T.claimed(self.said.append, wait=10.0):
+            pass
+
+    def test_others_are_lockless_e2e_processes_not_this_one(self) -> None:
+        me = str(os.getpid())
+        with mock.patch.object(T.subprocess, "run", return_value=mock.Mock(stdout=f"{me}\n")) as run, \
+                mock.patch.object(T, "_holds", side_effect=lambda pid, lock: pid == "4343") as holds, \
+                mock.patch.object(T, "_python", side_effect=lambda pid: pid != "4444"):
+            self.assertFalse(T.others())
+            run.return_value = mock.Mock(stdout=f"{me}\n4343\n")  # waits for the lock or has it
+            self.assertFalse(T.others())
+            run.return_value = mock.Mock(stdout=f"{me}\n4444\n")  # uv run, timeout: not the e2e itself
+            self.assertFalse(T.others())
+            run.return_value = mock.Mock(stdout=f"{me}\n4242\n")  # an e2e from before the lock
+            self.assertTrue(T.others())
+        self.assertEqual(run.call_args[0][0], ["pgrep", "-f", T.E2E])
+        self.assertEqual(holds.call_args[0], ("4242", self.home / T.LOCK))
+
+    def test_python_is_the_interpreter_not_a_wrapper(self) -> None:
+        with mock.patch.object(T.Path, "read_text", return_value="python\n"):
+            self.assertTrue(T._python("1"))
+        self.assertFalse(T._python("999999999"))  # gone
+        with mock.patch.object(T.Path, "read_text", return_value="uv\n"):
+            self.assertFalse(T._python("1"))
+
+    def test_holds_reads_the_process_open_files(self) -> None:
+        lock = self.home / T.LOCK
+        with lock.open("a"):
+            self.assertTrue(T._holds(str(os.getpid()), lock))
+        self.assertFalse(T._holds(str(os.getpid()), lock))
+        self.assertFalse(T._holds("999999999", lock))  # gone
+        with lock.open("a"), mock.patch.object(T.os, "readlink", side_effect=OSError):  # an fd closed meanwhile
+            self.assertFalse(T._holds(str(os.getpid()), lock))
 
 if __name__ == "__main__":
     unittest.main()

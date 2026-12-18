@@ -17,10 +17,13 @@ CounterStrikeSharp changed (STAMP); the update unit waits for both servers (pgre
 """
 from __future__ import annotations
 
+import fcntl
 import os
 import shutil
 import subprocess
+import time
 from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from coach import peekserver, serverdrills
@@ -132,7 +135,68 @@ def running() -> bool:
     return peekserver._active(UNIT)
 
 
+LOCK = "e2e-test.lock"    # in server_home(): one e2e at a time on the test server
+E2E = "tools/peekserver/e2e.py"
+WAIT_S = 1800.0           # a lockless e2e still running: wait at most this long
+
+
+def _holds(pid: str, lock: Path) -> bool:
+    """Process `pid` has `lock` open: an e2e with the lock, holding or waiting for it."""
+    try:
+        fds = list(Path(f"/proc/{pid}/fd").iterdir())
+    except OSError:
+        return False
+    for fd in fds:
+        try:
+            if os.readlink(fd) == str(lock):
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def others() -> bool:
+    """Another e2e process without the lock (from before it; this repo's or a worktree's)."""
+    lock = serverdrills.server_home() / LOCK
+    out = subprocess.run(["pgrep", "-f", E2E], check=False, capture_output=True, text=True).stdout
+    return any(int(p) != os.getpid() and _python(p) and not _holds(p, lock) for p in out.split())
+
+
+def _python(pid: str) -> bool:
+    """The e2e itself, not a wrapper whose command line names it (uv run, timeout, a shell)."""
+    try:
+        return Path(f"/proc/{pid}/comm").read_text().startswith("python")
+    except OSError:
+        return False
+
+
+@contextmanager
+def claimed(say=print, poll: float = 2.0, wait: float = WAIT_S) -> Iterator[None]:
+    """The test server and its plugin build for this run alone (2026-12-18: a nades and a peeks
+    e2e started on it together; one's start stopped the other's server mid-session). An flock:
+    an e2e waits for the one holding it. An e2e from before the lock does not take it, so this
+    also waits until no such e2e runs: its server stopped is not enough, its cleanup stops the
+    test server once more (it killed a run that started in between)."""
+    f = (serverdrills.server_home() / LOCK).open("a")
+    try:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            say("waiting: another e2e has the test server")
+            fcntl.flock(f, fcntl.LOCK_EX)
+        end = time.time() + wait
+        if others():
+            say("waiting: an e2e without the lock is running")
+            while others() and time.time() < end:
+                time.sleep(poll)
+        yield
+    finally:
+        f.close()
+
+
 def patches() -> list[tuple[object, str, object]]:
-    """What the e2e swaps so the coach's server code drives the test server."""
+    """What the e2e swaps so the coach's server code drives the test server; and the 6 s a
+    player gets to read "all cleared" before the log, as no one reads it here (faster e2e)."""
+    from coach import practice
     return [(serverdrills, "TREE", TREE), (peekserver, "PORT", PORT), (peekserver, "TV_PORT", TV_PORT),
-            (peekserver, "UNIT", UNIT), (peekserver, "running", running)]
+            (peekserver, "UNIT", UNIT), (peekserver, "running", running), (practice, "CLEARED_GRACE", 0.5)]
