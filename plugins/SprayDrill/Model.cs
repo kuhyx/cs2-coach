@@ -54,7 +54,8 @@ public sealed class Tally
         Current = (Current + 1) % _spots;
     }
 
-    public bool Done(int laps) => laps > 0 && Sprays >= laps * _spots * _perSpot;
+    /// <summary>Every spot sprayed `laps` times over, but the `blind` ones skipped (no sight to him).</summary>
+    public bool Done(int laps, int blind = 0) => laps > 0 && Sprays >= laps * Math.Max(1, _spots - blind) * _perSpot;
 
     /// <summary>Kept across a hot reload (DrillCore Keep.cs).</summary>
     public sealed record Saved(List<int> Scores, int Here, int Current);

@@ -9,7 +9,8 @@
 // A rep is one full magazine in one hold (kuhy): let go early, "released"; part-empty,
 // "partial". He reloads (R); only the reserve is kept full. Each bullet is traced: the plugin
 // learns each gun's pattern (Pattern.cs), draws the path to trace (green); after a spray his
-// bullets (red) and, per ten bullets, hits and the fix in words.
+// bullets (red) and, per ten bullets, hits and the fix in words. Each spot's line of sight to
+// him is traced first (SprayDrill.Sight.cs); a spray into something in between is "blocked".
 //
 // One JSON line per spray in csgo/spraydrill/results.jsonl; coach.spraydrill scores it
 // (median hits of 10 over full magazines). F6 (css_spray_again) puts you back on the spot,
@@ -24,7 +25,7 @@ using DrillCore;
 
 namespace SprayDrill;
 
-public sealed class SprayDrill : BasePlugin
+public sealed partial class SprayDrill : BasePlugin
 {
     public override string ModuleName => "SprayDrill";
     public override string ModuleVersion => "1.0.0";
@@ -116,8 +117,9 @@ public sealed class SprayDrill : BasePlugin
         if (_d.Test) SetHealth(me, BotHealth);  // the bot playing me is shot at by nobody, but to be sure
         Game.Place(me, s.Me);
         Game.Place(bot, s.Killer);
+        if (!Look(me, bot, s, _tally!)) return;  // line of sight to him: SprayDrill.Sight.cs
         Game.Freeze(bot, true);  // he stays put
-        Game.Freeze(me, false);  // free to step out and see him (spot 1: the door hid him; kuhy); a spray from too close is not scored
+        Game.Freeze(me, false);  // free to step out (spot 1: the door hid him; kuhy); a spray from too close is not scored
         // Self-test: the bot playing me needs its AI to shoot; the target cannot move or shoot.
         Server.ExecuteCommand(_d.Test ? "bot_stop 0" : "bot_stop 1");
         _shots.Clear();
@@ -162,13 +164,6 @@ public sealed class SprayDrill : BasePlugin
     }
 
     int Mag() => _d.Test ? TestMag : Gun()?.GetVData<CBasePlayerWeaponVData>()?.MaxClip1 ?? 30;
-
-    static void SetHealth(CCSPlayerController c, int hp)
-    {
-        if (c.PlayerPawn.Value is not { } pawn) return;
-        pawn.Health = hp;
-        Utilities.SetStateChanged(pawn, "CBaseEntity", "m_iHealth");
-    }
 
     void Later(float s)
     {
@@ -245,7 +240,8 @@ public sealed class SprayDrill : BasePlugin
         if (!_d.Test) _patterns.Learn(s.Weapon, shots);
         var hits = hitList.Count(h => h);
         var clip = Gun()?.Clip1 ?? 0;
-        var result = _moved ? "moved" : n >= _mag ? "spray" : clip > 0 ? "released" : "partial";
+        var shortN = Short(shots);
+        var result = Sight.Blocked(shortN, shots) ? "blocked" : _moved ? "moved" : n >= _mag ? "spray" : clip > 0 ? "released" : "partial";
         var perfect = result == "spray" && Chest() is { } pc && Patterns.Within(shots, pc, PerfectU) == shots.Count;
         var miss = new List<float[]>();
         var advice = Chest() is { } c ? Patterns.Advice(shots, hitList, c, miss) : "";
@@ -259,6 +255,7 @@ public sealed class SprayDrill : BasePlugin
             ["tens"] = Enumerable.Range(0, (shots.Count + 9) / 10).Select(b => hitList.Skip(b * 10).Take(10).Count(h => h)).ToList(),
             ["miss"] = miss, ["guide"] = guide, ["speed"] = _scale, ["perfect"] = perfect,
             ["within"] = Chest() is { } wc ? Patterns.Within(shots, wc, PerfectU) : 0,
+            ["sight"] = _sight, ["nudge"] = _nudge, ["short"] = shortN,
         };
         if (result == "spray") row["hits_of_10"] = (int)Math.Round(hits * 10.0 / _mag, MidpointRounding.ToEven);
         _d.Row(row);
@@ -270,13 +267,14 @@ public sealed class SprayDrill : BasePlugin
             "spray" when perfect => $"PERFECT: speed {_scale:0.0#} -> {Math.Min(1f, _scale + SlowStep):0.0#}\n{advice}",
             "spray" => $"{row["within"]}/{_mag} within {PerfectU:0}u of the chest at speed {_scale:0.0#}: all {_mag} to go faster\n{advice}{learnt}",
             "released" => $"Released at bullet {n}/{_mag}: hold the whole magazine. Reload (R), again{learnt}",
+            "blocked" => BlockedText(shortN, shots.Count),
             "partial" => $"{n} bullets: start with a full magazine. Reload (R) first",
             _ => $"Too close: spray from {Math.Max(KeepMinU, s.Dist * KeepShare):0}+ u away (he is {s.Dist:0} u off your spot). F6 = back on it",
         }, ShowS * _scale);
         if (result != "spray") return;
         if (perfect && !_d.Test) SetScale(_patterns.SetSpeed(s.Weapon, Math.Min(1f, _scale + SlowStep)));
         var nextSpot = _tally.Record((int)row["hits_of_10"]!);
-        if (_d.TimeUp() || _tally.Done(session.Laps))
+        if (_d.TimeUp() || _tally.Done(session.Laps, Blind))
         {
             Finish(_d.TimeUp() ? "timeup" : "complete");
             return;
@@ -284,14 +282,6 @@ public sealed class SprayDrill : BasePlugin
         if (!nextSpot) return;
         _phase = Phase.Pause;
         Later(ShowS * _scale);  // time to read it and to look at the red against the green
-    }
-
-    /// <summary>The reserve kept full; the magazine is his to reload.</summary>
-    void TopUp()
-    {
-        if (Gun() is not { } w) return;
-        w.ReserveAmmo[0] = w.GetVData<CCSWeaponBaseVData>()?.PrimaryReserveAmmoMax ?? 90;
-        Utilities.SetStateChanged(w, "CBasePlayerWeapon", "m_pReserveAmmo");
     }
 
     void Again(bool skip)

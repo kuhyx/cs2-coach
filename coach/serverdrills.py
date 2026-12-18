@@ -78,7 +78,7 @@ DRILLS: dict[str, ServerDrill] = {
         "spray", "SprayDrill", spraydrill.maps, spraydrill.session, spraydrill.score,
         client_cfg=spraydrill.CLIENT_CFG,
         selftest=SelfTest(spraydrill.TEST_MAP, spraydrill.test_stage, spraydrill.test_checks,
-                          ("spot", "label", "result", "bullets", "hits", "hits_of_10", "event"))),
+                          ("spot", "label", "result", "bullets", "hits", "hits_of_10", "sight", "short", "event"))),
     "nades": ServerDrill(
         "nades", "NadeDrill", nadedrill.maps, nadedrill.session, nadedrill.score,
         client_cfg=nadedrill.CLIENT_CFG,

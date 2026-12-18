@@ -12,9 +12,18 @@ spray (every bullet within 10 u of the chest) until full speed (kuhy's ladder).
 
 Plugin rows in csgo/spraydrill/results.jsonl:
 
-    {"t", "session", "map", "spot", "label", "dist", "weapon", "result": "spray|released|partial|moved",
-     "bullets", "mag", "hits", "tens", "miss", "guide", "speed", "perfect", "within", "hits_of_10" (spray only)}
+    {"t", "session", "map", "spot", "label", "dist", "weapon", "result": "spray|released|partial|moved|blocked",
+     "bullets", "mag", "hits", "tens", "miss", "guide", "speed", "perfect", "within", "sight", "nudge", "short",
+     "hits_of_10" (spray only)}
     {"t", "session", "map", "event": "complete|timeup", "sprays", "spots"}
+    {"t", "session", "map", "event": "blocked", "spot", "label", "dist", "weapon"}
+
+Line of sight (idea 1797521996-0, plugins/SprayDrill/Sight.cs): at each spot's start a trace from
+his eye to the bot's chest; "sight" says what it found: clear, door (a door in the way removed),
+nudged (his spot moved "nudge" u sideways, never closer, to see the chest), blocked (no sight;
+the spot is skipped with an "event": "blocked" row, unless every spot is), untraced (no trace on
+the server). A spray most of whose bullets flew at the chest but stopped 32 u or more short of
+it ("short" of them) is "blocked": something was in between, not a 0-hit spray.
 
 score() gives hits_of_10: the median over whole-magazine sprays, hits scaled to 10
 bullets, once SPRAY_MIN_COUNT are in; also released sprays, perfect ones and his speed per gun.
@@ -39,6 +48,7 @@ CLIENT_CFG = "cs2coach_spray"
 SPRAYS_PER_SPOT = 3
 MIN_DIST = 300.0  # units: closer, the bot fills the screen and every bullet hits
 FALLBACK = "weapon_ak47"
+SIGHTED = ("clear", "door", "nudged")  # a spot's "sight" with his eye on the bot's chest
 SPRAY_GUNS = {
     "ak47", "m4a1", "m4a1_silencer", "galilar", "famas", "sg556", "aug", "mp9", "mac10", "mp7",
     "mp5sd", "ump45", "p90", "bizon", "m249", "negev",
@@ -109,7 +119,8 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "sprays": len(per),
         "hits_of_10": statistics.median(per) if per and (len(per) >= SPRAY_MIN_COUNT or end) else None,
         "per_gun": {g: statistics.median(v) for g, v in by_gun.items()}, "per_spray": per[-20:],
-        "released": sum(r.get("result") == "released" for r in mine), "perfect": sum(bool(r.get("perfect")) for r in reps),
+        "released": sum(r.get("result") == "released" for r in mine),
+        "blocked": sum(r.get("result") == "blocked" for r in mine), "perfect": sum(bool(r.get("perfect")) for r in reps),
         "speed": {r["weapon"]: r["speed"] for r in reps if "speed" in r and "weapon" in r},
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
     }
@@ -129,7 +140,8 @@ def test_stage(tmp: Path, n: int) -> dict:
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
     full = [r for r in reps if r.get("result") == "spray"]
     return [("a whole magazine in one hold was counted, bullet by bullet", bool(full)),
-            ("its hits on the head or torso were counted", any(r.get("hits", 0) > 0 for r in full))]
+            ("its hits on the head or torso were counted", any(r.get("hits", 0) > 0 for r in full)),
+            ("its spot's line of sight to the bot was traced and found", any(r.get("sight") in SIGHTED for r in full))]
 
 
 def main() -> None:
