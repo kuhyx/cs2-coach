@@ -138,7 +138,7 @@ public sealed partial class UtilityDrill : BasePlugin
         _goneAt = null;
         _fx = new Effect();
         _land = null;
-        _release = null;
+        (_release, _eyesOff) = (null, 0f);
         _d.Started ??= DrillKit.Now();
         _phase = Phase.Ready;
         _d.Flash((_tally.Counts ? "First throw: this one counts · " : _tally.Try == 0 ? $"Lap {_tally.Lap}, again · " : "Throw again · ") + s.Goal, 2.5f);
@@ -193,6 +193,7 @@ public sealed partial class UtilityDrill : BasePlugin
         {
             if (_d.Test && kind == "molotov") FireTrace(s, x, y, z);
             _land = new[] { x, y, z };
+            _eyesOff = EyesOff(s);
             _phase = Phase.Counting;
             _countUntil = Server.CurrentTime + (s.Fire ? BurnS : SettleS);
         }
@@ -250,7 +251,7 @@ public sealed partial class UtilityDrill : BasePlugin
             ["spot"] = _tally.Current + 1, ["label"] = s.Label, ["nade"] = s.Fire ? "molotov" : s.Nade, ["first"] = first,
             ["hit"] = Math.Round(_fx.Hit, 1), ["self"] = Math.Round(_fx.Self, 1), ["value"] = Math.Round(_fx.Value, 1),
             ["need"] = s.Need, ["useful"] = useful, ["self_fail"] = selfFail, ["result"] = useful ? "useful" : "wasted", ["how"] = how,
-            ["match"] = s.Match, ["bots"] = s.Bots.Count, ["bots_placed"] = _placed,
+            ["match"] = s.Match, ["bots"] = s.Bots.Count, ["bots_placed"] = _placed, ["eyes_off"] = Math.Round(_eyesOff),
             ["land"] = _land?.Select(c => Math.Round(c, 1)).ToArray(), ["release"] = _release?.Row(), ["secs"] = Math.Round(_thrownAt - _repStart, 2),
             ["lap"] = _tally.Lap, ["streak"] = streak, ["cleared"] = streak >= Tally.ClearRun,
         });

@@ -1,7 +1,9 @@
 // The T bots that play the enemies: placed where they stood, looking where they looked, held there.
-// Known: a stopped bot's eyes do not keep the placed yaw. In the util e2e of 2026-12-18 every bot
-// looked at about 106-114 degrees wherever it was placed (the flash's burst trace), and setting
-// m_angEyeAngles every tick did not hold either, so a flash blinds the bots as they look then.
+// A bot's eyes come from its own look (CCSBot m_lookYaw, m_lookPitch), which the bot writes to
+// them every tick, bot_stop or not: a teleport's angles or m_angEyeAngles alone were gone the
+// next tick (the util e2e of 2026-12-18: every T bot looked at 106-114 degrees, the spawn's yaw,
+// wherever it was placed). Face sets its look too, each tick; the row's eyes_off says how far
+// the bots looked off at the burst.
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using DrillCore;
@@ -16,6 +18,38 @@ public sealed partial class UtilityDrill
         if (fresh) Game.Equip(b, new Side { Weapon = "weapon_glock", Health = 100, Armor = 100, Helmet = true });
         Game.Move(b, new Pose(at[0], at[1], at[2], Yaw(at), 0, 0, 0, 0));
         Game.Freeze(b, true);
+        Face(b, Yaw(at));
+    }
+
+    /// <summary>The bot looks at `yaw`, level: its own look (that its Upkeep writes to its eyes) and its eyes.</summary>
+    static void Face(CCSPlayerController b, float yaw)
+    {
+        if (b.PlayerPawn.Value is not { } pawn) return;
+        if (pawn.Bot is { } bot)
+        {
+            bot.LookYaw = bot.LookAheadAngle = bot.ForwardAngle = yaw;
+            bot.LookPitch = bot.LookUpAngle = 0f;
+            bot.LookYawVel = bot.LookPitchVel = 0f;
+        }
+        if (MathF.Abs(Off(pawn.EyeAngles.Y, yaw)) + MathF.Abs(pawn.EyeAngles.X) < 0.5f) return;
+        pawn.EyeAngles.X = 0f;
+        pawn.EyeAngles.Y = yaw;
+        Utilities.SetStateChanged(pawn, "CCSPlayerPawn", "m_angEyeAngles");
+    }
+
+    /// <summary>a - b in degrees, in -180..180.</summary>
+    static float Off(float a, float b) => ((a - b) % 360f + 540f) % 360f - 180f;
+
+    float _eyesOff;
+
+    /// <summary>The most a bot of the spot looks off the yaw it was placed with, degrees (the row's eyes_off).</summary>
+    float EyesOff(Spot s)
+    {
+        var bots = Bots();
+        var off = 0f;
+        for (var i = 0; i < Math.Min(bots.Count, s.Bots.Count); i++)
+            if (bots[i].PlayerPawn.Value is { } p) off = Math.Max(off, MathF.Abs(Off(p.EyeAngles.Y, Yaw(s.Bots[i]))));
+        return off;
     }
 
     static float Yaw(float[] at) => at.Length > 3 ? at[3] : 0f;
@@ -34,7 +68,7 @@ public sealed partial class UtilityDrill
         return true;
     }
 
-    /// <summary>Freeze does not always hold a bot (StrafeDrill.Bot.cs): one pushed off goes back.</summary>
+    /// <summary>Freeze does not always hold a bot (StrafeDrill.Bot.cs): one pushed off goes back; each looks where it should.</summary>
     void HoldBots(Spot s)
     {
         var bots = Bots();
@@ -43,6 +77,7 @@ public sealed partial class UtilityDrill
             if (!bots[i].PawnIsAlive || bots[i].PlayerPawn.Value?.AbsOrigin is not { } o) continue;
             float dx = o.X - s.Bots[i][0], dy = o.Y - s.Bots[i][1];
             if (dx * dx + dy * dy > DriftU * DriftU) PlaceBot(bots[i], s.Bots[i], fresh: false);
+            else Face(bots[i], Yaw(s.Bots[i]));
         }
     }
 }

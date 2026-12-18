@@ -105,16 +105,18 @@ class SelfTestTest(unittest.TestCase):
             self.assertEqual((opts["tries"], opts["laps"], opts["per_side"]), (2, 2, 2))
 
     def test_checks(self) -> None:
-        base = {"how": "burst", "bots_placed": True, "self_fail": False,
+        base = {"how": "burst", "bots_placed": True, "self_fail": False, "eyes_off": 2.0,
                 "release": {"speed": 0.0, "air": False, "duck": False, "pitch": -10.0, "yaw": 45.0}}
         good = [{"nade": "flashbang", "useful": True, "hit": 2.0, "spot": 1, "lap": 1, "first": True} | base,
                 {"nade": "flashbang", "useful": False, "hit": 0.0, "how": "gone", "bots_placed": True, "spot": 1, "lap": 1,
-                 "self": 3.3, "self_fail": True, "release": base["release"]},
+                 "self": 3.3, "self_fail": True, "release": base["release"], "eyes_off": 10.0},
                 {"nade": "hegrenade", "useful": False, "hit": 12.0, "spot": 1, "lap": 2} | base, {"event": "complete"}]
         bad = [{"nade": "hegrenade", "useful": False, "hit": 0.0, "how": "timeout", "bots_placed": False}]
         self.assertTrue(all(ok for _, ok in U.test_checks(good)))
         self.assertFalse(any(ok for _, ok in U.test_checks(bad)))
         self.assertFalse(any(ok for _, ok in U.test_checks([])))
+        eyes = dict(U.test_checks(good[:1] + [good[2] | {"eyes_off": 110.0}]))   # a bot kept its spawn's yaw
+        self.assertFalse(eyes["the bots looked where the enemies did"])
 
     def test_self_fails_ok(self) -> None:
         flash = {"nade": "flashbang", "useful": False, "self": 0.5, "self_fail": True}

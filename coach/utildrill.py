@@ -21,10 +21,13 @@ Each throw's "release" is how he let it go, read as the projectile appears (revi
 1797520807: 57% of first actions moving, the nade takes 1.25x his velocity, landings
 scattered 575-870 units): ground speed, in the air, crouched, eye pitch and yaw; the HUD
 says "thrown moving 143 u/s". score() counts the first throws released moving.
+"eyes_off" is how far a bot looked off its placed yaw at the burst, degrees (the most of the
+spot's bots): a flash blinds by where the eyes look, so over EYES_OFF its scores are wrong.
 Plugin rows in csgo/utilitydrill/results.jsonl:
 
     {"t", "session", "map", "spot", "label", "nade", "first", "hit", "self", "value",
-     "need", "useful", "self_fail", "result": "useful|wasted", "how", "match", "land",
+     "need", "useful", "self_fail", "result": "useful|wasted", "how", "match", "bots",
+     "bots_placed", "eyes_off", "land",
      "release": {"speed", "air", "duck", "pitch", "yaw"}, "secs", "lap", "streak", "cleared"}
     {"t", "session", "map", "event": "complete|timeup", "throws", "spots", "laps", "cleared",
      "self_blind_first", "test"}
@@ -52,6 +55,7 @@ NEED = {"flashbang": 2.0, "hegrenade": 25.0, "molotov": 20.0}   # blind seconds,
 UNIT = {"flashbang": "s blind", "hegrenade": "HP", "molotov": "HP"}
 SELF_FAIL_S = 0.5   # a flash that blinds him this long is wasted (plugin Effect.SelfFailS)
 RELEASE = ("speed", "air", "duck", "pitch", "yaw")   # a row's "release" (plugin Release.Row)
+EYES_OFF = 10.0   # degrees: a bot looking further off its placed yaw at the burst fails the self-test
 
 
 def _best(g: list[dict]) -> dict:
@@ -195,7 +199,9 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             ("the bots stood where the enemies did", bool(throws) and all(r.get("bots_placed") for r in throws)),
             ("lap 2: the spots not cleared, a wasted one first", requeued(throws)),
             ("a self-flash is its own fail", self_fails_ok(throws)),
-            ("every throw says how he released it", released(throws))]
+            ("every throw says how he released it", released(throws)),
+            ("the bots looked where the enemies did", bool(throws) and all(r.get("eyes_off", 360) <= EYES_OFF
+                                                                          for r in throws))]
 
 
 def released(throws: list[dict]) -> bool:

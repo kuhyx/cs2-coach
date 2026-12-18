@@ -67,8 +67,9 @@ public sealed partial class UtilityDrill
     HookResult BurstTrace(string what, float x, float y, float z)
     {
         if (_d.Test)
-            _d.Trace($"{what} burst at {x:0},{y:0},{z:0}; bots at " + string.Join(" ", Bots().Select(b =>
-                b.PlayerPawn.Value is { AbsOrigin: { } o } p ? $"{o.X:0},{o.Y:0},{o.Z:0} eyes {p.EyeAngles.X:0},{p.EyeAngles.Y:0}" : "?")));
+            _d.Trace($"{what} burst at {x:0},{y:0},{z:0}; bots at " + string.Join(" ", Bots().Select((b, i) =>
+                b.PlayerPawn.Value is { AbsOrigin: { } o } p ? $"{o.X:0},{o.Y:0},{o.Z:0} eyes {p.EyeAngles.X:0},{p.EyeAngles.Y:0}"
+                    + (Current is { } s && i < s.Bots.Count ? $" (placed {Yaw(s.Bots[i]):0})" : "") : "?")));
         return HookResult.Continue;
     }
 
