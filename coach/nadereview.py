@@ -1,0 +1,39 @@
+"""The lineups drill's numbers for the session review, from the plugin's rows (NadeDrill, see
+coach.nadedrill) instead of the key log's first shots (review 1797596074: first_shots read 17
+first shots, 82.4 % still, 0 % counter on a drill that fires no gun: those were grenade throws
+and knife swings, numbers that look like a strafe result and mean nothing here).
+
+throws() counts the session's throws, its blind first throws and blind lands, and the mean
+signed aim error of the misses, read from each miss's why ("3.7° up, 6.3° right": the plugin
+writes an angle only past 0.5 degrees, so a miss without one reads 0 there).
+"""
+from __future__ import annotations
+
+import re
+
+NOTE = "grenade drill: throws are judged in rows (release, jump, aim)"
+ANGLE = re.compile(r"(\d+(?:\.\d+)?)° (up|down|right|left)")
+SIGN = {"up": 1.0, "down": -1.0, "right": 1.0, "left": -1.0}
+
+
+def _aim(why: str) -> tuple[float, float]:
+    """(dpitch, dyaw) of a miss's why: up and right positive."""
+    d = {"pitch": 0.0, "yaw": 0.0}
+    for deg, word in ANGLE.findall(why):
+        d["pitch" if word in ("up", "down") else "yaw"] = SIGN[word] * float(deg)
+    return d["pitch"], d["yaw"]
+
+
+def throws(rows: list[dict]) -> dict:
+    """The session's throw counts and the misses' mean aim error (see the module)."""
+    rs = [r for r in rows if isinstance(r, dict) and "spot" in r and "result" in r]
+    blind = [r for r in rs if r.get("view") == "blind"]
+    firsts = [r for r in blind if r.get("first")]
+    aims = [_aim(r["why"]) for r in rs if r["result"] == "missed" and isinstance(r.get("why"), str)
+            and r.get("how") != "stuck"]  # a stuck row was never thrown
+    mean = (lambda i: round(sum(a[i] for a in aims) / len(aims), 1)) if aims else (lambda i: None)
+    return {"throws": len(rs), "blind_first_throws": len(firsts),
+            "blind_first_landed": sum(bool(r.get("landed")) for r in firsts),
+            "blind_throws": len(blind), "blind_lands": sum(bool(r.get("landed")) for r in blind),
+            "aimed_misses": len(aims), "mean_dpitch": mean(0), "mean_dyaw": mean(1),
+            "sign": "mean_dpitch > 0: up, mean_dyaw > 0: right, over the aimed misses' why"}
