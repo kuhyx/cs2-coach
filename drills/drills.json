@@ -280,7 +280,7 @@
    "where": "Local CS2 server with the PeekReplay plugin (tools/peekserver/); without it, an offline map with your peek cfg",
    "minutes": 10,
    "daily": false,
-   "gate": "First hit on the head in >= 60 % of duels",
+   "gate": "First hit on the head in >= 60 % of all duels (no hit, a timeout too: not head first)",
    "metric": "head_first_pct",
    "target": 60,
    "higher": true,

@@ -16,10 +16,13 @@ The plugin appends one JSON line per rep to csgo/peekreplay/results.jsonl:
      "head_first": true|false|null, "my_hits", "engage", "secs", ...}
     {"t", "session", "map", "event": "complete|timeup", "cleared", "spots"}
 
-score() reads those lines back: duel win %, head-first % (the drill gate, like the
-console version: of the reps where I hit him, the first hit was on the head). It
-scores after MIN_REPS hits, or once the plugin ended the session (all spots
-cleared or time up), so a session always gets a number when it ends.
+score() reads those lines back: duel win %, head-first % (the drill gate: of all
+reps, won, lost or timed out, the first hit was on the head; a duel he never took
+counts against it, [1797519465-0]). Reps whose result is in AWAY (a timeout from
+a menu or AFK) are left out of every count. hit_head_pct keeps the old number, of
+the reps where I hit him only (as the console version). It scores after MIN_REPS
+reps, or once the plugin ended the session (all spots cleared or time up), so a
+session always gets a number when it ends.
 
     python -m coach.peekreplay          # write data/peeks/replay_<map>.json
 """
@@ -36,7 +39,8 @@ from coach.paths import ROOT
 OUT = ROOT / "data" / "peeks"
 CLIENT_CFG = "cs2coach_peekreplay"
 WINS_NEEDED = 2
-MIN_REPS = 10                  # reps with a hit needed for a head-first score (as gamelog.PEEK_MIN_COUNT)
+MIN_REPS = 10                  # reps needed for a head-first score (as gamelog.PEEK_MIN_COUNT)
+AWAY = {"timeout_afk"}         # results of a rep he was not there for (menu, AFK): no rep at all
 FLICK_DEG = 20.0              # his view this far off me: not on me yet (the flick starts after)
 REACT_DEFAULT, REACT_MIN, REACT_MAX = 0.3, 0.15, 0.6
 FALLBACK_GUN = "weapon_ak47"
@@ -185,23 +189,27 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     """Duel win % and head-first % of the reps (inside the drill windows, if given)."""
     def inside(r: dict) -> bool:
         return wins is None or any(a - slack <= r.get("t", 0) <= b + slack for a, b in wins)
-    reps = [r for r in rs if "result" in r and inside(r)]
+    mine = [r for r in rs if "result" in r and inside(r)]
+    reps = [r for r in mine if r["result"] not in AWAY]
     ends = [r for r in rs if r.get("event") in ("complete", "timeup")]
     won = sum(bool(r.get("won")) for r in reps)
     hit = [r for r in reps if r.get("head_first") is not None]
     head = sum(bool(r["head_first"]) for r in hit)
     end = ends[-1] if ends else {}
     complete = end.get("event") == "complete"
-    # Enough hits, or the plugin ended the session (cleared or time up): score what there is.
-    # Reps but never a hit on him: no first hit on the head, 0 %.
-    hf = round(100 * head / len(hit), 1) if hit else 0.0 if reps else None
+    # Enough reps, or the plugin ended the session (cleared or time up): score what there is.
+    # A rep with no hit on him (a loss, a timeout) has no first hit on the head.
     return {
-        "reps": len(reps), "won": won, "won_pct": round(100 * won / len(reps), 1) if reps else None,
-        "peeks": len(hit), "head_first": head,
-        "head_first_pct": hf if len(hit) >= MIN_REPS or end else None,
+        "reps": len(reps), "won": won, "won_pct": pct(won, len(reps)), "away": len(mine) - len(reps),
+        "peeks": len(hit), "head_first": head, "hit_head_pct": pct(head, len(hit)),
+        "head_first_pct": pct(head, len(reps)) if len(reps) >= MIN_REPS or end else None,
         "cleared": end.get("cleared"), "spots": end.get("spots"), "complete": complete,
         "ended": end.get("event"), "ended_t": end.get("t"),
     }
+
+
+def pct(n: int, of: int) -> float | None:
+    return round(100 * n / of, 1) if of else None
 
 
 # ---- the headless self-test (coach.serverdrills.SelfTest, tools/peekserver/e2e.py)

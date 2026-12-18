@@ -114,8 +114,18 @@ class ScoreTest(unittest.TestCase):
         rs = [rep(i, i % 2 == 0, i % 4 == 0 if i < 10 else None) for i in range(12)]
         g = peekreplay.score(rs)
         self.assertEqual((g["reps"], g["won"], g["won_pct"]), (12, 6, 50.0))
-        self.assertEqual((g["peeks"], g["head_first"], g["head_first_pct"]), (10, 3, 30.0))
+        self.assertEqual((g["peeks"], g["head_first"], g["hit_head_pct"], g["head_first_pct"]), (10, 3, 30.0, 25.0))
         self.assertFalse(g["complete"])
+
+    def test_no_hit_reps_count_against_the_gate(self) -> None:
+        # Session 1797519465: 26 reps, 19 with a hit, 13 of them head first; 6 timeouts and 1 loss, no hit.
+        rs = [rep(i, True, i < 13) for i in range(18)] + [rep(18, False, False), rep(19, False, None)]
+        rs += [{**rep(20 + i, False, None), "result": "timeout"} for i in range(6)]
+        g = peekreplay.score(rs)
+        self.assertEqual((g["reps"], g["peeks"], g["hit_head_pct"], g["head_first_pct"]), (26, 19, 68.4, 50.0))
+        away = {**rep(30, False, None), "result": "timeout_afk"}  # a menu or AFK: no rep at all
+        g = peekreplay.score(rs + [away])
+        self.assertEqual((g["reps"], g["away"], g["won_pct"], g["head_first_pct"]), (26, 1, 69.2, 50.0))
 
     def test_few_reps_score_only_once_complete(self) -> None:
         rs = [rep(1, True, True), rep(2, True, False)]
@@ -128,7 +138,8 @@ class ScoreTest(unittest.TestCase):
         up = {"t": 9, "session": "s1", "event": "timeup", "cleared": 0, "spots": 2}
         g = peekreplay.score([rep(1, False, False), rep(2, True, True), up])
         self.assertEqual((g["head_first_pct"], g["complete"], g["ended"]), (50.0, False, "timeup"))
-        self.assertEqual(peekreplay.score([rep(1, False, None), up])["head_first_pct"], 0.0)  # never hit him
+        g = peekreplay.score([rep(1, False, None), up])  # never hit him
+        self.assertEqual((g["head_first_pct"], g["hit_head_pct"]), (0.0, None))
         self.assertIsNone(peekreplay.score([up])["head_first_pct"])  # no rep at all
 
     def test_reps_outside_the_drill_windows_do_not_count(self) -> None:
