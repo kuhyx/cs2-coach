@@ -21,7 +21,7 @@ def rep(end: float, result: str, secs: float = 5.0, hits: int = 0, spot: int = 1
 
 
 def test_cue_and_first_shot_inside_the_rep() -> None:
-    rows = [rep(105, "missed"),                 # no shot: tier 0, the cue frame only
+    rows = [rep(105, "missed_unseen"),          # no shot: tier 0, the cue frame only
             rep(112, "lost", 2.0, hits=1),      # a loss with a hit: tier 1, cue and shot
             rep(120, "traded", 3.0, hits=1),    # the rest: tier 2
             rep(130, "missed", hits=0),         # a miss he shot in: tier 2
@@ -32,7 +32,7 @@ def test_cue_and_first_shot_inside_the_rep() -> None:
     evs = TF.events(rows, firsts, guns)
     assert [(round(e["u"], 2), e["tier"]) for e in evs] == [
         (100.3, 0), (110.3, 1), (110.5, 1), (117.3, 2), (117.4, 2), (125.3, 2), (126.0, 2)]
-    assert evs[0]["at"] == "his crosshair 0.3 s after the cue, the killer just up, spot 1 (S1), missed, 0 hits: " \
+    assert evs[0]["at"] == "his crosshair 0.3 s after the cue, the killer just up, spot 1 (S1), missed_unseen, 0 hits: " \
                            "a miss with no shot"
     assert evs[2]["at"] == "his first shot, 0.50 s after the cue, spot 1 (S1), lost, 1 hit: a loss with hits"
     assert evs[4]["at"].endswith("traded, 1 hit") and all(e["lead"] == 0.0 for e in evs)  # a knife swing skipped

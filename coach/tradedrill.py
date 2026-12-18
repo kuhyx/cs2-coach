@@ -9,13 +9,17 @@ he stood on a random cue and drops the mate as his kill (the killfeed shows the 
 headshot if the match's kill was one); he trades him at 1 HP. Rows in
 csgo/tradedrill/results.jsonl:
 
-    {"t", "session", "map", "spot", "label", "result": "traded|lost|missed", "traded",
-     "secs" (cue to the end), "cue_s", "my_hits", "killer_placed",
+    {"t", "session", "map", "spot", "label", "traded", "result": "traded|lost|missed_unseen (never saw
+     him)|missed_noshot (saw him, no shot)|missed_late (shot, no kill in time)" ("missed" before),
+     "secs" (cue to the end), "cue_s", "my_hits", "killer_placed", "dmg_dealt", "killer_hp_end",
+     "saw_s" (cue to the killer first spotted by him), "first_shot_s" (cue to his first shot),
      "mate_feed" (the mate's death in the killfeed: the killer's gun, "ak47", or "suicide"), "match",
      "weapon", "killer_weapon"}
+    {"t", "session", "map", "event": "late_kill", "spot", "late_s"}  (he killed him within 2 s of a miss)
     {"t", "session", "map", "event": "complete|timeup", "cleared", "spots"}
 
-score() gives traded_pct (the drill metric) and the median seconds to a trade.
+score() gives traded_pct (the drill metric), the median seconds to a trade and to seeing the
+killer (saw_s), and the late kills.
 
     python -m coach.tradedrill          # write data/trades/trades_<map>.json
 """
@@ -106,12 +110,15 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     ends = [r for r in rs if r.get("event") in ("complete", "timeup")]
     end = ends[-1] if ends else {}
     traded = [r for r in reps if r.get("traded")]
+    late = [r for r in rs if r.get("event") == "late_kill" and inside(r)]
     enough = len(reps) >= MIN_REPS or bool(end)
     return {
         "reps": len(reps), "traded": len(traded),
         "traded_pct": round(100 * len(traded) / len(reps), 1) if reps and enough else None,
         "results": dict(Counter(r["result"] for r in reps)),
         "secs": median([r["secs"] for r in traded if isinstance(r.get("secs"), (int, float))]),
+        "saw_s": median([r["saw_s"] for r in reps if isinstance(r.get("saw_s"), (int, float))]),
+        "late_kills": len(late),
         "cleared": end.get("cleared"), "spots": end.get("spots"),
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
     }
@@ -139,8 +146,13 @@ def test_stage(tmp: Path, n: int) -> dict:
 
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
     rs = [r for r in reps if "result" in r]
-    return [("every rep was judged", bool(rs) and all(r["result"] in ("traded", "lost", "missed") for r in rs)),
+    judged = ("traded", "lost", "missed_unseen", "missed_noshot", "missed_late")
+    return [("every rep was judged", bool(rs) and all(r["result"] in judged for r in rs)),
             ("a rep was traded (the killer died to me)", any(r["result"] == "traded" for r in rs)),
+            ("a trade logged when I first saw and shot the killer, and my damage",
+             any(r["result"] == "traded" and isinstance(r.get("saw_s"), (int, float))
+                 and isinstance(r.get("first_shot_s"), (int, float)) and r.get("dmg_dealt", 0) > 0
+                 and r.get("killer_hp_end") == 0 for r in rs)),
             ("the killer stood where he was on the cue", bool(rs) and all(r.get("killer_placed") for r in rs)),
             ("the mate died to the killer's gun, no suicide in the killfeed",
              bool(rs) and all(r.get("mate_feed") == str(r.get("killer_weapon")).removeprefix("weapon_") for r in rs)),

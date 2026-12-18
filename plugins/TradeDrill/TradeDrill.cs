@@ -7,7 +7,7 @@
 // random 1-2.5 s the killer stands where he stood when he shot him, looking where he looked, the
 // mate drops as his kill ("TRADE!", the killfeed shows the killer's gun), and after his reaction
 // time the killer fights for real. The rep ends when you kill him (traded), he kills you (lost) or
-// TradeS pass (missed); the next spot comes up on its own. A spot is cleared after N trades; all cleared (or time up) ends the session.
+// TradeS pass (missed_unseen|missed_noshot|missed_late, TradeDrill.Late.cs); the next spot comes up on its own. A spot is cleared after N trades; all cleared (or time up) ends the session.
 //
 // Every rep is one JSON line in csgo/tradedrill/results.jsonl; coach.tradedrill scores it.
 // F6 (css_trade_again) restarts the current rep, F7 (css_trade_next) skips the spot.
@@ -65,6 +65,7 @@ public sealed partial class TradeDrill : BasePlugin
         RegisterEventHandler<EventPlayerHurt>(OnHurt);
         RegisterEventHandler<EventPlayerDeath>(OnDeath);
         LoadDeath();
+        LoadLate();
         AddCommand("css_trade_again", "TradeDrill: this rep again", (p, _) => Restart(skip: false));
         AddCommand("css_trade_next", "TradeDrill: next spot", (p, _) => Restart(skip: true));
         _d.Load(hotReload);
@@ -128,6 +129,7 @@ public sealed partial class TradeDrill : BasePlugin
         _cueAt = _repStart + CueMinS + (float)_rng.NextDouble() * (CueMaxS - CueMinS);
         _cueT = null;
         _myHits = 0;
+        ResetLate();
         _placed = false;
         _mateKill = false;
         _mateFeed = null;
@@ -156,7 +158,8 @@ public sealed partial class TradeDrill : BasePlugin
     {
         var now = Server.CurrentTime;
         if (_phase == Phase.Wait && now >= _cueAt) Cue();
-        else if (_phase == Phase.Live && _cueT is { } t && _d.Session is { } ses && now - t > ses.TradeS) EndRep("missed");
+        else if (_phase == Phase.Live && _cueT is { } t && _d.Session is { } ses && now - t > ses.TradeS) EndRep(Missed());
+        else if (_phase == Phase.Live) Watch();  // TradeDrill.Late.cs
     }
 
     /// <summary>The killer stands where he stood and the mate drops as his kill (TradeDrill.Death.cs);
@@ -184,13 +187,18 @@ public sealed partial class TradeDrill : BasePlugin
 
     HookResult OnHurt(EventPlayerHurt e, GameEventInfo info)
     {
-        if (_phase == Phase.Live && _d.IsMe(e.Attacker) && IsKiller(e.Userid)) _myHits++;
+        if (_phase == Phase.Live && _d.IsMe(e.Attacker) && IsKiller(e.Userid))
+        {
+            _myHits++;
+            _dmgDealt += e.DmgHealth;
+        }
         return HookResult.Continue;
     }
 
     HookResult OnDeath(EventPlayerDeath e, GameEventInfo info)
     {
         if (IsMate(e.Userid)) _mateFeed = IsKiller(e.Attacker) ? e.Weapon : "suicide";  // as the killfeed shows it
+        if (LateKill(e)) return HookResult.Continue;  // after a miss: logged, not a trade
         if (_phase is not (Phase.Wait or Phase.Live) || e.Userid == null || IsMate(e.Userid)) return HookResult.Continue;
         if (_phase == Phase.Live && _d.IsMe(e.Userid)) EndRep("lost");
         else if (_phase == Phase.Live && IsKiller(e.Userid) && _d.IsMe(e.Attacker)) EndRep("traded");
@@ -204,15 +212,19 @@ public sealed partial class TradeDrill : BasePlugin
         var traded = result == "traded";
         _d.Trace($"rep end: {result}");
         _progress.Record(traded);
-        _d.Row(new Dictionary<string, object?>
+        _d.Row(LateFields(result).Concat(new Dictionary<string, object?>
         {
             ["spot"] = _progress.Current + 1, ["label"] = s.Label, ["result"] = result, ["traded"] = traded,
             ["secs"] = _cueT is { } t ? Math.Round(Server.CurrentTime - t, 2) : null,
             ["cue_s"] = Math.Round(_cueAt - _repStart, 2), ["my_hits"] = _myHits, ["killer_placed"] = _placed,
             ["mate_feed"] = _mateFeed,
             ["match"] = s.Outcome, ["weapon"] = s.Me.Weapon, ["killer_weapon"] = s.Killer.Weapon,
-        });
-        _d.Flash(traded ? "TRADED" : result == "lost" ? "LOST" : "Too slow: no trade", 2.5f);
+        }).ToDictionary(kv => kv.Key, kv => kv.Value));
+        _d.Flash(result switch
+        {
+            "traded" => "TRADED", "lost" => "LOST", "missed_unseen" => "Too slow: never saw him",
+            "missed_noshot" => "Too slow: saw him, no shot", _ => "Too slow: no trade",
+        }, 2.5f);
         Server.ExecuteCommand("bot_stop 1");
         var cleared = _progress.Cleared(_progress.Current);
         if (_d.TimeUp() || !_progress.Next())

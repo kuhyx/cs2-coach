@@ -21,7 +21,8 @@ def chance(outcome: str, place: str = "LongDoors", killer_dist: int = 500, gun: 
 
 def rep(result: str, secs: float | None = 1.2, t: float = 100.0) -> dict:
     return {"t": t, "result": result, "traded": result == "traded", "secs": secs, "cue_s": 1.5, "killer_placed": True,
-            "mate_feed": "tec9", "killer_weapon": "weapon_tec9"}
+            "mate_feed": "tec9", "killer_weapon": "weapon_tec9", "saw_s": 0.5, "first_shot_s": 0.7, "dmg_dealt": 1,
+            "killer_hp_end": 0 if result == "traded" else 1}
 
 
 class SpotsTest(unittest.TestCase):
@@ -64,11 +65,14 @@ class SpotsTest(unittest.TestCase):
 
 class ScoreTest(unittest.TestCase):
     def test_traded_pct_and_median_secs_once_ended(self) -> None:
-        rs = [rep("traded", 1.0), rep("lost", 0.8), rep("traded", 2.0), rep("missed", 5.1),
+        rs = [rep("traded", 1.0), rep("lost", 0.8) | {"saw_s": 0.3}, rep("traded", 2.0) | {"saw_s": 1.1},
+              rep("missed_unseen", 5.1) | {"saw_s": None}, {"t": 101.0, "event": "late_kill", "spot": 1, "late_s": 0.45},
               {"t": 200.0, "event": "complete", "cleared": 2, "spots": 2}]
         g = T.score(rs)
         self.assertEqual((g["reps"], g["traded"], g["traded_pct"], g["secs"]), (4, 2, 50.0, 1.5))
-        self.assertEqual(g["results"], {"traded": 2, "lost": 1, "missed": 1})
+        self.assertEqual(g["results"], {"traded": 2, "lost": 1, "missed_unseen": 1})
+        self.assertEqual((g["saw_s"], g["late_kills"]), (0.5, 1))
+        self.assertEqual(T.score(rs, wins=[(300.0, 400.0)])["late_kills"], 0)
         self.assertEqual((g["complete"], g["ended"], g["cleared"]), (True, "complete", 2))
 
     def test_too_few_reps_no_score_yet_and_windows(self) -> None:
@@ -94,8 +98,10 @@ class SelfTestTest(unittest.TestCase):
         self.assertEqual((ss[0]["killer"]["pos"], ss[0]["killer"]["ang"]), ([1.0, 152.0, 3.0], [0.0, 90.0]))
 
     def test_checks(self) -> None:
-        ok = dict(T.test_checks([rep("traded"), rep("lost")]))
+        ok = dict(T.test_checks([rep("traded"), rep("lost"), rep("missed_noshot")]))
         self.assertTrue(all(ok.values()))
+        self.assertFalse(dict(T.test_checks([rep("traded") | {"saw_s": None}]))[
+            "a trade logged when I first saw and shot the killer, and my damage"])
         bad = dict(T.test_checks([rep("lost") | {"result": "?", "killer_placed": False, "cue_s": 4.0,
                                                     "mate_feed": "suicide"}]))
         self.assertFalse(any(bad.values()))
