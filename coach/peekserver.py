@@ -191,10 +191,15 @@ def boot(drill: str, mp: str, minutes: float, **opts: object) -> str | None:
 
 
 def stop(force: bool = False) -> None:
-    """Stop the server if the coach started it (or `force`)."""
+    """Stop the server if the coach started it (or `force`). Its demo ended (end_demo), it is
+    killed (SIGKILL): nothing is left to save, and the engine's own shutdown on SIGTERM crashed
+    in CounterStrikeSharp's runtime (213 of 216 core dumps since 2026-12-14, a stack smash in
+    libcoreclr seconds after "demo stopped"; kuhy, 2026-12-18: "yes, fix it please"). No
+    answer from the plugin: SIGTERM as before, so the engine still closes the demo."""
     if not force and not MARK.exists():
         return
-    end_demo()
+    if end_demo():
+        subprocess.run(["systemctl", "--user", "kill", "--signal=SIGKILL", UNIT], check=False, capture_output=True)
     subprocess.run(["systemctl", "--user", "stop", UNIT], check=False, capture_output=True)
     MARK.unlink(missing_ok=True)
 

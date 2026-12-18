@@ -151,6 +151,16 @@ class LifecycleTest(ServerBase):
         peekserver.stop(force=True)  # no mark: forced anyway
         self.run.assert_called_once()
 
+    def test_a_server_whose_demo_ended_is_killed_not_shut_down(self) -> None:
+        # its SIGTERM shutdown crashed in CounterStrikeSharp's runtime (kuhy 2026-12-18: "fix it")
+        peekserver.MARK.parent.mkdir()
+        peekserver.MARK.write_text("{}")
+        with mock.patch.object(peekserver, "end_demo", return_value=True):
+            peekserver.stop()
+        self.assertEqual([c[0][0] for c in self.run.call_args_list],
+                         [["systemctl", "--user", "kill", "--signal=SIGKILL", peekserver.UNIT],
+                          ["systemctl", "--user", "stop", peekserver.UNIT]])
+
     def test_end_demo_asks_the_plugin_before_the_stop(self) -> None:
         self.assertFalse(peekserver.end_demo())  # no mark: no drill to ask
         peekserver.MARK.parent.mkdir()
