@@ -74,11 +74,15 @@ void main() {
       {
         ...drillJson('dm'),
         'weekly': {'weekday': 6, 'minutes': 90},
+        'lead_in': 'flow',
       },
     ];
     await pumpScreen(tester, FakeCoach(state: json), PlanScreen.new);
     expect(find.textContaining('every Sunday · 90′'), findsOneWidget);
-    expect(find.textContaining('first part of Drill strafe'), findsOneWidget);
+    expect(
+      find.textContaining('first part of Drill strafe and Drill dm'),
+      findsOneWidget,
+    );
     await pumpScreen(tester, FakeCoach(state: json), TodayScreen.new);
     expect(find.text('Drill strafe'), findsOneWidget);
     expect(find.textContaining('Starts with Drill flow 10′'), findsOneWidget);

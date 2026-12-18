@@ -56,3 +56,12 @@ def test_practice_starts_the_drill_after_its_lead_in() -> None:
         P._advance(["strafe", "2026-12-19", 45])
     start.assert_called_once_with("strafe", "2026-12-19", 45)
     nxt.assert_not_called()
+
+
+def test_rule_dm_starts_with_the_flow_then_dm_for_the_rest_of_sunday(tracker: Path,
+                                                                     monkeypatch: pytest.MonkeyPatch) -> None:
+    """Review 1797520982 (idea 4): straight into DM at 4.3 % counter-strafes; the flow warms the stop up first."""
+    monkeypatch.setattr(leadin.today, "slot", lambda d, day: (90, day))
+    lead, mins, ahead, then = leadin.pick(P._drill, "dm", "2026-12-20", None)
+    assert (lead["id"], mins, ahead, then) == ("flow", 5, "2026-12-20", ["dm", "2026-12-20", 85])
+    assert leadin.pick(P._drill, *then)[:2] == (P._drill("dm"), 85)  # no flow again before the DM part

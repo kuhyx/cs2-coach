@@ -59,6 +59,9 @@
 - Counter-strafe flow is no drill of its own but strafe's first part (kuhy: "merge it together
   with counter-strafe taps"): strafe's "lead_in": "flow" makes Start run the flow for its 5 min,
   then the taps for the rest of the day (`coach/leadin.py`, the session's "then").
+- Rule DM starts with the flow too (review 1797520982, 2026-12-18: straight into DM at 4.3 %
+  counter-strafes): its 40 stops, then DM for the rest of the 90 min. DM is never locked behind
+  another session: one drill a day, DM every Sunday.
 
 ## Session reviews (kuhy, 2026-12-15)
 

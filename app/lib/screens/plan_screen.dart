@@ -148,7 +148,7 @@ class PlanScreen extends StatelessWidget {
         : d.weeklyDay != null
         ? 'every ${days[d.weeklyDay!]} · ${d.weeklyMinutes}′'
         : partOf.isNotEmpty
-        ? 'first part of ${partOf.first}'
+        ? 'first part of ${partOf.join(' and ')}'
         : d.warmup
         ? 'warm-up, never a day'
         : g.passed
