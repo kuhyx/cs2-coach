@@ -60,8 +60,9 @@ class SelfTest(unittest.TestCase):
         self.assertEqual(landed, {s["label"] for s in ss[:-1]})   # every spot but the never-landed one
         self.assertEqual({r["map"] for r in rows if r["label"] == ss[-1]["label"]}, {"de_dust2", "de_other"})
 
+    @mock.patch.object(nadetest, "picture_checks", return_value=[])   # tests/test_nadepicture.py
     @mock.patch.object(nadetest, "release_checks", return_value=[])   # tests/test_nadesuspect.py
-    def test_checks(self, _: mock.Mock) -> None:
+    def test_checks(self, *_: mock.Mock) -> None:
         rel = {"t": 100.0, "release_t": 98.5, "leftover_smoke": 0}   # the release 1.5 s before the burst; the clear left none
         def row(label: str, level: str, landed: bool, passed: bool = False, **k: object) -> dict:
             return {"spot": 5, "label": label, "stage": "aim", "landed": landed, "first": level == "blind",
@@ -108,6 +109,8 @@ class SelfTest(unittest.TestCase):
         self.assertFalse(nadetest.test_checks([good[0], {**good[1], "release_t": 89.0}, *good[2:]])[9][1])   # stuck: none
         self.assertFalse(nadetest.test_checks([{**good[0], "secs": 1.02}, *good[1:]])[10][1])   # the pause stayed in secs
         self.assertFalse(nadetest.test_checks([{**good[0], "paused_s": None}, *good[1:]])[10][1])
+        rushed = {"rushed": [0.5], "secs": nadetest.THROW_S + nadetest.THINK_S - nadetest.BOARD_S / 2}   # taken back first
+        self.assertTrue(nadetest.test_checks([{**good[0], **rushed}, *good[1:]])[10][1])
         self.assertFalse(nadetest.test_checks([*good[:2], {**good[2], "secs": 11.6}, *good[3:]])[11][1])   # not started again
         self.assertFalse(nadetest.test_checks([*good[:2], {**good[2], "paused_s": 4.0}, *good[3:]])[11][1])
         self.assertFalse(nadetest.test_checks([{**good[0], "foreign_bursts": 0}, *good[1:]])[12][1])   # none ignored

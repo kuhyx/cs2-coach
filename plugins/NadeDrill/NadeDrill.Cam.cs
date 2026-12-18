@@ -69,6 +69,7 @@ public sealed partial class NadeDrill
     /// <summary>The camera off: back where he threw from, walking, taking damage again.</summary>
     void CamOff()
     {
+        PictureOff();   // Picture.cs
         if (_camFrom is not { } from) return;
         _camFrom = null;
         if (_d.Me() is not { } me || me.PlayerPawn.Value is not { } pawn) return;

@@ -15,6 +15,7 @@
 // missed throw), sends the spot to the marks (Tally.Level: blind -> hints -> fade -> test ->
 // passed; Tally.MissesToSkip misses in a row at one level move it on); stalled with the marks shown, it puts you back on the exact angles.
 // No input for 3 s or the scoreboard pauses the throw (its clocks; a long pause starts it again).
+// A counted miss shows the lineup's picture, a counted guess thrown too soon starts again (Picture.cs).
 // F8 (css_nade_show) shows the angles at once (that throw does not count). F6
 // (css_nade_again) re-places you, F7 (css_nade_next) skips.
 //
@@ -171,6 +172,7 @@ public sealed partial class NadeDrill : BasePlugin
 
     void OnTick()
     {
+        Hold();   // the picture: Picture.cs
         if (_phase is Phase.Ready && _d.TimeUp())
         {
             Finish("timeup");
@@ -215,7 +217,8 @@ public sealed partial class NadeDrill : BasePlugin
         var first = _tally.Try == 0;
         var (spot, level) = (_tally.Current + 1, _tally.Level);   // before Record moves on: this throw's spot and rung
         var wrong = Wrong(s, land, landed, first);   // Sets.cs
-        var passed = _tally.Record(first && !_shown && !s.TargetSuspect, landed, _shown);
+        var counts = first && !_shown && !s.TargetSuspect;
+        var passed = _tally.Record(counts, landed, _shown);
         _d.Row(new Dictionary<string, object?>
         {
             ["spot"] = spot, ["label"] = s.Label, ["nade"] = s.Nade, ["first"] = first, ["shown"] = _shown,
@@ -227,7 +230,7 @@ public sealed partial class NadeDrill : BasePlugin
             ["paused_s"] = PausedS(), ["drift"] = _drift?.Select(c => Math.Round(c, 1)).ToArray(),
             ["foreign_bursts"] = _foreign, ["leftover_smoke"] = _left, ["suspect"] = s.TargetSuspect,
             ["jump_ms"] = _jumpMs is { } jm ? Math.Round(jm) : null, ["click"] = _clickName, ["vz"] = Math.Round(_vz),
-            ["wrong_lineup"] = wrong?.Label,
+            ["wrong_lineup"] = wrong?.Label, ["rushed"] = RushedRow(), ["pictured"] = Pictured(),
         });
         _d.Trace($"throw end ({how}): {(landed ? "landed" : "missed")}, {dist:0} units off");
         if (land != null)
@@ -250,7 +253,7 @@ public sealed partial class NadeDrill : BasePlugin
             return;
         }
         _phase = Phase.Pause;
-        Later(PauseS);
+        After(s, counts && !landed);   // a counted miss: its picture first (Picture.cs)
     }
 
     void Restart(bool skip)
@@ -281,6 +284,7 @@ public sealed partial class NadeDrill : BasePlugin
         if (_tally == null || Current is not { } s) return "NadeDrill: no lineups on this map yet";
         if (_phase == Phase.Done) return $"Done · {_tally.Footer(0)}";
         if (_camFrom != null) return "";   // the smoke camera: nothing in its way
+        if (PictureHud() is { } pic) return pic;
         if (_awayFrom != null) return AwayHud(Server.CurrentTime) + " · " + _tally.Footer(_d.SecondsLeft());
         return Head(s) + "\n" + s.Hint(_view, _phase == Phase.Flying) + " · " + _tally.Footer(_d.SecondsLeft()) + s.Suspect;
     }

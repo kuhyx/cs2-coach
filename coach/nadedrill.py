@@ -33,7 +33,9 @@ csgo/nadedrill/results.jsonl:
               (pitch + down, yaw + left; null: he aimed himself),
      "jump_ms": his release less his jump press, "click": left|right|both, "vz": up at the release,
      "suspect": a target_suspect spot's throw, not counted (coach.nadesuspect),
-     "wrong_lineup": the set's sibling a missed first throw burst on (coach.nadesets)|null}
+     "wrong_lineup": the set's sibling a missed first throw burst on (coach.nadesets)|null,
+     "rushed": seconds of counted throws under 4 s taken back before this one|null,
+     "pictured": degrees his view was put back on the exact angles in a counted miss's picture before it|null}
     {"t", "session", "map", "event": "complete|timeup", "throws", "spots"}
 
 score() gives landed_of_5 like coach.gamelog.landed: of the first throws (not shown),

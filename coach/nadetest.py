@@ -29,6 +29,7 @@ LEARN, NEVER, CLIMB = " (learn)", " (never landed)", " (climb)"   # the staged c
 SUSPECT = " (suspect)"   # the last spot's label, staged target_suspect (coach.nadesuspect)
 WRONG = " (wrong lineup)"   # the third spot's: the first's throw, its own target far off (Sets.cs)
 JUMP_MS = 60.0   # the plugin's TestJumpMs (Release.cs): a jumpthrow lineup's throw released this long after the jump
+THINK_S = 0.75   # the plugin's TestThinkS (Picture.cs): a counted throw sooner is taken back, thrown again
 
 
 def test_stage(tmp: Path, n: int) -> dict:
@@ -104,7 +105,8 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
              bool(throws) and all(isinstance(r.get("release_t"), (int, float)) and 0 < r["t"] - r["release_t"] < 60 for r in throws)
              and all(r.get("release_t") is None for r in rows if r.get("how") == "stuck")),
             ("the scoreboard paused a throw a moment, it went on: paused_s on its row, not in its secs",
-             any(BOARD_S / 2 <= (r.get("paused_s") or 0) < RESTART_S and r.get("secs", THROW_S) <= THROW_S - BOARD_S / 2
+             any(BOARD_S / 2 <= (r.get("paused_s") or 0) < RESTART_S
+                 and r.get("secs", THROW_S) <= THROW_S + (THINK_S if r.get("rushed") else 0) - BOARD_S / 2
                  for r in throws)),
             ("no input past RESTART_S paused a throw, back it started again: no row for it, paused_s on the next",
              any((r.get("paused_s") or 0) >= RESTART_S and r.get("secs", RESTART_S) < 2 * THROW_S for r in throws)),
@@ -116,7 +118,7 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
              any(r.get("shown") for r in throws)
              and all(r.get("drift") == [DRIFT, 0.0] for r in throws if r.get("shown"))
              and all(r.get("drift") is None for r in rows if r.get("view") not in ("learn", "hints"))),
-            *release_checks(throws, rows)]
+            *release_checks(throws, rows), *picture_checks(rows)]
 
 
 def release_checks(throws: list[dict], rows: list[dict]) -> list[tuple[str, bool]]:
@@ -135,3 +137,16 @@ def release_checks(throws: list[dict], rows: list[dict]) -> list[tuple[str, bool
              any(r.get("result") == "wrong_lineup" and r.get("first") and f"{r.get('wrong_lineup')}{WRONG}" == r["label"]
                  and str(r.get("why")).startswith("you threw ") for r in throws)
              and all(r.get("wrong_lineup") is None for r in rows if r.get("result") != "wrong_lineup"))]
+
+
+def picture_checks(rows: list[dict]) -> list[tuple[str, bool]]:
+    """Picture.cs's: a counted miss's picture before the next throw, a counted throw too soon taken back."""
+    after = [b for a, b in zip(rows, rows[1:])
+             if a.get("first") and not a.get("shown") and not a.get("suspect") and not a["landed"]]
+    rushed = [r for r in rows if r.get("rushed")]
+    return [("after a counted miss its picture held his view on the exact angles: the next row's pictured, no other's",
+             bool(after) and all(isinstance(b.get("pictured"), (int, float)) and b["pictured"] >= 0 for b in after)
+             and sum(r.get("pictured") is not None for r in rows) == len(after)),
+            ("a counted throw under THINK_S was taken back and thrown again: the counted row lists it, rushed",
+             bool(rushed) and all(r.get("first") and not r.get("shown") and r.get("secs", 0) >= THINK_S
+                                  and all(x < THINK_S for x in r["rushed"]) for r in rushed))]
