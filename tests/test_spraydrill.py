@@ -64,7 +64,8 @@ class FileTest(unittest.TestCase):
 
 
 def spray(hits: int, bullets: int = 10, weapon: str = "weapon_ak47", t: float = 100.0) -> dict:
-    return {"t": t, "weapon": weapon, "bullets": bullets, "hits": hits, "hits_of_10": round(hits * 10 / bullets)}
+    return {"t": t, "weapon": weapon, "bullets": bullets, "hits": hits, "hits_first10": min(hits, 10),
+            "hits_of_10": round(hits * 10 / bullets)}
 
 
 class ScoreTest(unittest.TestCase):
@@ -72,8 +73,21 @@ class ScoreTest(unittest.TestCase):
         rs = [spray(h) for h in (5, 6, 7, 8, 9)] + [spray(2, bullets=4), spray(10, weapon="weapon_m4a1")]
         g = sp.score(rs)
         self.assertEqual(g["sprays"], 6)          # the 4-bullet burst is not a spray
-        self.assertEqual(g["hits_of_10"], 7.5)
+        self.assertEqual((g["hits_first10"], g["hits_of_10"]), (7.5, 7.5))
         self.assertEqual(g["per_gun"], {"weapon_ak47": 7, "weapon_m4a1": 10})
+
+    def test_the_first_10_bullets_are_the_metric(self) -> None:
+        # review 1797521996: 7 of the first 10 FAMAS bullets, 8 of the whole 25 (3 of 10)
+        rs = [{"t": 1.0, "weapon": "weapon_famas", "result": "spray", "bullets": 25, "hits": 8, "tens": [7, 1, 0],
+               "hits_first10": 7, "hits_of_10": 3}] * 4
+        rs.append({k: v for k, v in rs[0].items() if k != "hits_first10"} | {"tens": [9, 2, 1], "hits_of_10": 5})
+        g = sp.score(rs)  # the last row is from before hits_first10: its tens[0]
+        self.assertEqual((g["hits_first10"], g["hits_of_10"], g["per_spray"], g["per_spray_mag"]), (7, 3, [7, 7, 7, 7, 9], [3, 3, 3, 3, 5]))
+        self.assertEqual(g["per_gun"], {"weapon_famas": 7})
+        self.assertEqual(sp.score([{"t": 1.0, "bullets": 10, "hits_of_10": 6}])["per_spray"], [6])  # no tens either
+        name = "its first 10 bullets were scored for the gate"
+        self.assertTrue(dict(sp.test_checks(rs[:1]))[name])
+        self.assertFalse(dict(sp.test_checks(rs[4:]))[name])
 
     def test_only_whole_magazines_count(self) -> None:
         rs = [spray(h) | {"result": "spray", "speed": 0.4, "perfect": h == 9} for h in (5, 7, 9, 8, 6)]
@@ -97,9 +111,9 @@ class ScoreTest(unittest.TestCase):
 
     def test_few_sprays_until_the_end(self) -> None:
         rs = [spray(8), spray(6)]
-        self.assertIsNone(sp.score(rs)["hits_of_10"])
+        self.assertIsNone(sp.score(rs)["hits_first10"])
         g = sp.score(rs + [{"t": 200.0, "event": "complete"}])
-        self.assertEqual(g["hits_of_10"], 7.0)
+        self.assertEqual((g["hits_first10"], g["hits_of_10"]), (7.0, 7.0))
         self.assertTrue(g["complete"])
 
     def test_nothing_and_windows(self) -> None:

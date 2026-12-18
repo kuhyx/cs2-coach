@@ -13,7 +13,7 @@
 // him is traced first (SprayDrill.Sight.cs); a spray into something in between is "blocked".
 //
 // One JSON line per spray in csgo/spraydrill/results.jsonl; coach.spraydrill scores it
-// (median hits of 10 over full magazines). F6 (css_spray_again) puts you back on the spot,
+// (median hits of the first 10 bullets of full magazines; the whole magazine as control). F6 (css_spray_again) puts you back on the spot,
 // F7 (css_spray_next) skips.
 using System.Numerics;
 using CounterStrikeSharp.API;
@@ -261,11 +261,11 @@ public sealed partial class SprayDrill : BasePlugin
             ["sight"] = _sight, ["nudge"] = _nudge, ["short"] = shortN, ["line"] = MathF.Round(_line), ["held_off"] = _heldOff,
         };
         _heldOff = 0;
-        if (result == "spray") row["hits_of_10"] = (int)Math.Round(hits * 10.0 / _mag, MidpointRounding.ToEven);
+        var first10 = result == "spray" ? Tally.Score(row, hitList, _mag) : 0;
         _d.Row(row);
         _d.Trace($"spray: {result}, {hits}/{n} on target, mag {_mag}");
         var learnt = guide ? "" : $"\nno {s.Weapon[7..]} pattern yet: empty one magazine, then the green path shows";
-        _d.Flash(result switch
+        _d.Flash((result == "spray" ? $"First 10 bullets: {first10}/10 on him · all {_mag}: {hits}\n" : "") + result switch
         {
             "spray" when perfect && _scale >= 1f => $"PERFECT at full speed: {_mag}/{_mag}\n{advice}",
             "spray" when perfect => $"PERFECT: speed {_scale:0.0#} -> {Math.Min(1f, _scale + SlowStep):0.0#}\n{advice}",
@@ -277,7 +277,7 @@ public sealed partial class SprayDrill : BasePlugin
         }, ShowS * _scale);
         if (result != "spray") return;
         if (perfect && !_d.Test) SetScale(_patterns.SetSpeed(s.Weapon, Math.Min(1f, _scale + SlowStep)));
-        var nextSpot = _tally.Record((int)row["hits_of_10"]!);
+        var nextSpot = _tally.Record(first10);
         if (_d.TimeUp() || _tally.Done(session.Laps, Blind))
         {
             Finish(_d.TimeUp() ? "timeup" : "complete");

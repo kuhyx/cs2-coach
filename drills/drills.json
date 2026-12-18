@@ -83,11 +83,7 @@
    "target": 80,
    "higher": true,
    "launch": {
-    "maps": [
-     "de_mirage",
-     "de_dust2",
-     "de_inferno"
-    ],
+    "maps": ["de_mirage", "de_dust2", "de_inferno"],
     "exec": "prac",
     "server": true
    },
@@ -107,22 +103,9 @@
    "target": 60,
    "higher": true,
    "launch": {
-    "workshop": [
-     {
-      "id": 3070244462,
-      "map": "aim_botz"
-     }
-    ],
+    "workshop": [{"id": 3070244462, "map": "aim_botz"}],
     "exec": "warmup",
-    "maps": [
-     "de_mirage",
-     "de_dust2",
-     "de_inferno",
-     "de_ancient",
-     "de_anubis",
-     "de_nuke",
-     "de_cache"
-    ],
+    "maps": ["de_mirage", "de_dust2", "de_inferno", "de_ancient", "de_anubis", "de_nuke", "de_cache"],
     "server": true
    },
    "score": "log",
@@ -144,27 +127,9 @@
    "target": 3,
    "higher": true,
    "launch": {
-    "workshop": [
-     {
-      "id": 3267302800
-     },
-     {
-      "id": 3295650711
-     },
-     {
-      "id": 3289507717
-     }
-    ],
+    "workshop": [{"id": 3267302800}, {"id": 3295650711}, {"id": 3289507717}],
     "exec": "coachlog",
-    "maps": [
-     "de_mirage",
-     "de_dust2",
-     "de_inferno",
-     "de_ancient",
-     "de_anubis",
-     "de_nuke",
-     "de_cache"
-    ],
+    "maps": ["de_mirage", "de_dust2", "de_inferno", "de_ancient", "de_anubis", "de_nuke", "de_cache"],
     "server": true
    },
    "score": "log",
@@ -173,31 +138,18 @@
   {
    "id": "spray",
    "name": "Spray control AK/M4",
-   "how": "On our server, at your own duel distances with your guns: spray 10 bullets into a still bot. The plugin counts every bullet on the head or torso. Stay behind the red line on the floor: from closer your gun does not fire. F6 = back on the spot, F7 = next spot",
+   "how": "On our server, at your duel ranges with your guns: spray a whole magazine into a still bot. Score: your first 10 bullets on head/torso, the magazine is a control. Stay behind the red line or your gun won't fire. F6 = back on the spot, F7 = next spot",
    "where": "Local CS2 server with the SprayDrill plugin; without it, Aim Botz + exec spray",
    "minutes": 10,
    "daily": false,
-   "gate": "8/10 bullets in the torso",
-   "metric": "hits_of_10",
+   "gate": "8 of the first 10 bullets on him",
+   "metric": "hits_first10",
    "target": 8,
    "higher": true,
    "launch": {
-    "workshop": [
-     {
-      "id": 3070244462,
-      "map": "aim_botz"
-     }
-    ],
+    "workshop": [{"id": 3070244462, "map": "aim_botz"}],
     "exec": "spray",
-    "maps": [
-     "de_mirage",
-     "de_dust2",
-     "de_inferno",
-     "de_ancient",
-     "de_anubis",
-     "de_nuke",
-     "de_cache"
-    ],
+    "maps": ["de_mirage", "de_dust2", "de_inferno", "de_ancient", "de_anubis", "de_nuke", "de_cache"],
     "server": true
    },
    "score": "log",
@@ -239,11 +191,7 @@
    "target": 5,
    "higher": true,
    "launch": {
-    "maps": [
-     "de_mirage",
-     "de_dust2",
-     "de_inferno"
-    ],
+    "maps": ["de_mirage", "de_dust2", "de_inferno"],
     "exec": "prac",
     "server": true
    },
@@ -263,11 +211,7 @@
    "target": 3,
    "higher": true,
    "launch": {
-    "maps": [
-     "de_mirage",
-     "de_dust2",
-     "de_inferno"
-    ],
+    "maps": ["de_mirage", "de_dust2", "de_inferno"],
     "exec": "prac",
     "server": true
    },
@@ -288,15 +232,7 @@
    "target": 60,
    "higher": true,
    "launch": {
-    "maps": [
-     "de_mirage",
-     "de_dust2",
-     "de_inferno",
-     "de_ancient",
-     "de_anubis",
-     "de_nuke",
-     "de_cache"
-    ],
+    "maps": ["de_mirage", "de_dust2", "de_inferno", "de_ancient", "de_anubis", "de_nuke", "de_cache"],
     "exec": "cs2coach_peeks_{map}",
     "server": true
    },
@@ -315,11 +251,7 @@
    "target": 60,
    "higher": true,
    "launch": {
-    "maps": [
-     "de_mirage",
-     "de_dust2",
-     "de_inferno"
-    ],
+    "maps": ["de_mirage", "de_dust2", "de_inferno"],
     "exec": "prac",
     "server": true
    },
@@ -339,14 +271,7 @@
    "target": 60,
    "higher": true,
    "launch": {
-    "maps": [
-     "de_mirage",
-     "de_dust2",
-     "de_inferno",
-     "de_ancient",
-     "de_anubis",
-     "de_nuke"
-    ],
+    "maps": ["de_mirage", "de_dust2", "de_inferno", "de_ancient", "de_anubis", "de_nuke"],
     "exec": "prac",
     "server": true
    },

@@ -14,7 +14,7 @@ Plugin rows in csgo/spraydrill/results.jsonl:
 
     {"t", "session", "map", "spot", "label", "dist", "weapon", "result": "spray|released|partial|moved|blocked",
      "bullets", "mag", "hits", "tens", "miss", "guide", "speed", "perfect", "within", "sight", "nudge", "short",
-     "line", "held_off", "hits_of_10" (spray only)}
+     "line", "held_off", "hits_first10", "hits_of_10" (both spray only)}
     {"t", "session", "map", "event": "complete|timeup", "sprays", "spots"}
     {"t", "session", "map", "event": "blocked", "spot", "label", "dist", "weapon"}
 
@@ -32,9 +32,11 @@ it his gun does not fire and the HUD says "TOO CLOSE: back up ... / F6"; a hold 
 stays held off until he lets go. "held_off": such holds since the last row. Crossing it
 mid-spray ends the spray as "moved".
 
-score() gives hits_of_10: the median over whole-magazine sprays, hits scaled to 10
-bullets, once SPRAY_MIN_COUNT are in; also released sprays, perfect ones, holds held off from too
-close and his speed per gun.
+score() gives hits_first10, the gate's metric (idea 1797521996-2: "8/10 bullets" is what a duel
+needs, 7/10 on the first 10 bullets scored 3 on a whole FAMAS magazine): the median, over
+whole-magazine sprays, of his hits among the first 10 bullets ("tens"[0] on rows from before
+it), once SPRAY_MIN_COUNT are in. hits_of_10, the whole magazine's hits scaled to 10, stays as
+the control; also released sprays, perfect ones, holds held off from too close and his speed.
 
     python -m coach.spraydrill          # write data/spray/spray_<map>.json
 """
@@ -53,7 +55,7 @@ from coach.xhairreplay import TEST_MAP, test_spots
 
 OUT = ROOT / "data" / "spray"
 CLIENT_CFG = "cs2coach_spray"
-TEST_SHOW = ("spot", "label", "result", "bullets", "hits", "hits_of_10", "sight", "short", "line", "held_off", "event")  # e2e
+TEST_SHOW = ("spot", "label", "result", "bullets", "hits", "hits_first10", "hits_of_10", "sight", "short", "line", "held_off", "event")  # e2e
 SPRAYS_PER_SPOT = 3
 MIN_DIST = 300.0  # units: closer, the bot fills the screen and every bullet hits
 FALLBACK = "weapon_ak47"
@@ -112,7 +114,8 @@ def session(mp: str, folder: Path = OUT, laps: int = 0, per_spot: int = SPRAYS_P
 
 
 def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0) -> dict:
-    """Median hits of 10 over the whole-magazine sprays (and the same per gun)."""
+    """Median hits of the first 10 bullets over the whole-magazine sprays (and per gun); the
+    whole magazine's hits of 10 as the control."""
     def inside(r: dict) -> bool:
         return wins is None or any(a - slack <= r.get("t", 0) <= b + slack for a, b in wins)
     mine = [r for r in rs if inside(r)]
@@ -120,14 +123,17 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
             and r.get("bullets", 0) >= SPRAY_MIN_BULLETS]
     ends = [r for r in rs if r.get("event") in ("complete", "timeup")]
     end = ends[-1] if ends else {}
-    per = [r["hits_of_10"] for r in reps]
+    per = [r.get("hits_first10", (r.get("tens") or [r["hits_of_10"]])[0]) for r in reps]
+    mag = [r["hits_of_10"] for r in reps]
     by_gun: dict[str, list[int]] = {}
-    for r in reps:
-        by_gun.setdefault(r.get("weapon") or "?", []).append(r["hits_of_10"])
+    for r, f in zip(reps, per):
+        by_gun.setdefault(r.get("weapon") or "?", []).append(f)
+    enough = bool(per) and (len(per) >= SPRAY_MIN_COUNT or bool(end))
     return {
         "sprays": len(per),
-        "hits_of_10": statistics.median(per) if per and (len(per) >= SPRAY_MIN_COUNT or end) else None,
-        "per_gun": {g: statistics.median(v) for g, v in by_gun.items()}, "per_spray": per[-20:],
+        "hits_first10": statistics.median(per) if enough else None,
+        "hits_of_10": statistics.median(mag) if enough else None,
+        "per_gun": {g: statistics.median(v) for g, v in by_gun.items()}, "per_spray": per[-20:], "per_spray_mag": mag[-20:],
         "released": sum(r.get("result") == "released" for r in mine),
         "blocked": sum(r.get("result") == "blocked" for r in mine), "held_off": sum(r.get("held_off", 0) for r in mine),
         "perfect": sum(bool(r.get("perfect")) for r in reps),
@@ -152,6 +158,7 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
     full = [r for r in reps if r.get("result") == "spray"]
     return [("a whole magazine in one hold was counted, bullet by bullet", bool(full)),
             ("its hits on the head or torso were counted", any(r.get("hits", 0) > 0 for r in full)),
+            ("its first 10 bullets were scored for the gate", any(0 <= r.get("hits_first10", -1) <= 10 for r in full)),
             ("its spot's line of sight to the bot was traced and found", any(r.get("sight") in SIGHTED for r in full)),
             # the first rep starts past the line: held off, its hold fired nothing (else a "moved" row would carry it)
             ("a hold from too close was held off before its first bullet",

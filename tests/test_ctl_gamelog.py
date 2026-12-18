@@ -136,8 +136,9 @@ class ScoreEntryTest(unittest.TestCase):
     def test_hits_of_10(self) -> None:
         holds = [e for k in range(5) for e in ((T0 + 10 * k + 0.1, "b+", "1"), (T0 + 10 * k + 1.2, "b-", "1"))]
         lines = [hit(T0 + 10 * k + 0.5, "chest") for k in range(5) for _ in range(6)]
-        r = self.score("hits_of_10", lines, input_evs=holds)
-        self.assertEqual((r.score, r.detail["sprays"]), (6, 5))
+        for m in ("hits_first10", "hits_of_10"):  # the drill's metric since idea 1797521996-2, and the old one
+            r = self.score(m, lines, input_evs=holds)
+            self.assertEqual((r.score, r.detail["sprays"]), (6, 5))
 
     def test_landed_of_5(self) -> None:
         book = Path(tempfile.mkdtemp()) / "lineups.json"

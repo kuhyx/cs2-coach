@@ -331,7 +331,7 @@ def score(metric: str, wins: list[tuple[float, float]], since: float, mapname: s
     if metric in ("clean_runs", "gate_runs"):  # xhair's console fallback: no spots, plain clean runs
         out.detail = clean_runs(evs)
         out.score = out.detail["clean_runs"] if out.detail["runs"] else None
-    elif metric == "hits_of_10":
+    elif metric in ("hits_first10", "hits_of_10"):  # spray's console fallback: its first 10 bullets already
         out.detail = spray_hits(evs, sprays(input_evs))
         out.score = out.detail["hits_of_10"]
     elif metric == "landed_of_5":

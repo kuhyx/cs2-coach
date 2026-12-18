@@ -39,7 +39,18 @@ public sealed class Tally
         _perSpot = Math.Max(1, perSpot);
     }
 
-    /// <summary>One full spray scored. True when the spot is done and the next one is up.</summary>
+    /// <summary>A whole-magazine spray's scores on its row: "hits_first10", the gate's (his hits among
+    /// the first 10 bullets, where a duel is won; idea 1797521996-2), and "hits_of_10", the whole
+    /// magazine scaled to 10 (the control). Returns the first.</summary>
+    public static int Score(Dictionary<string, object?> row, List<bool> hits, int mag)
+    {
+        var first = hits.Take(10).Count(h => h);
+        row["hits_first10"] = first;
+        row["hits_of_10"] = (int)Math.Round(hits.Count(h => h) * 10.0 / Math.Max(1, mag), MidpointRounding.ToEven);
+        return first;
+    }
+
+    /// <summary>One full spray scored (its first 10 bullets). True when the spot is done and the next one is up.</summary>
     public bool Record(int of10)
     {
         _scores.Add(of10);
@@ -72,5 +83,5 @@ public sealed class Tally
     public string Line(Spot s) => $"Spot {Current + 1}/{_spots}: {s.Label}  ({s.Dist:0} units, {s.Weapon[7..]})  spray {_here + 1}/{_perSpot}";
 
     public string Footer(double secondsLeft) =>
-        $"median {(Median is { } m ? $"{m:0}/10" : "-")} over {Sprays} sprays · {DrillKit.Clock(secondsLeft)} left";
+        $"first 10 bullets: median {(Median is { } m ? $"{m:0}/10" : "-")} over {Sprays} sprays · {DrillKit.Clock(secondsLeft)} left";
 }
