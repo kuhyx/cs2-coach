@@ -17,6 +17,7 @@ NOTE = "grenade drill: throws are judged in rows (release, jump, aim)"
 ANGLE = re.compile(r"(\d+(?:\.\d+)?)° (up|down|higher|lower|right|left)")
 SIGN = {"up": 1.0, "higher": 1.0, "down": -1.0, "lower": -1.0, "right": 1.0, "left": -1.0}
 DRIFT = 0.5   # degrees: the plugin's Drift.Max, more is his mouse
+MISSED = ("missed", "wrong_lineup")   # a miss; wrong_lineup: on a sibling's target (coach.nadesets)
 
 
 def _aim(why: str) -> tuple[float, float]:
@@ -32,12 +33,13 @@ def throws(rows: list[dict]) -> dict:
     rs = [r for r in rows if isinstance(r, dict) and "spot" in r and "result" in r]
     blind = [r for r in rs if r.get("view") == "blind"]
     firsts = [r for r in blind if r.get("first")]
-    aims = [_aim(r["why"]) for r in rs if r["result"] == "missed" and isinstance(r.get("why"), str)
+    aims = [_aim(r["why"]) for r in rs if r["result"] in MISSED and isinstance(r.get("why"), str)
             and r.get("how") != "stuck"]  # a stuck row was never thrown
     mean = (lambda i: round(sum(a[i] for a in aims) / len(aims), 1)) if aims else (lambda i: None)
     drift = [r["drift"] for r in rs if isinstance(r.get("drift"), list) and len(r["drift"]) == 2]
     return {"throws": len(rs), "blind_first_throws": len(firsts),
             "blind_first_landed": sum(bool(r.get("landed")) for r in firsts),
+            "wrong_lineups": sum(r["result"] == "wrong_lineup" for r in rs),
             "blind_throws": len(blind), "blind_lands": sum(bool(r.get("landed")) for r in blind),
             "aimed_misses": len(aims), "mean_dpitch": mean(0), "mean_dyaw": mean(1),
             "sign": "corrections, over the aimed misses' why: mean_dpitch > 0 aim higher (up), mean_dyaw > 0 aim right",

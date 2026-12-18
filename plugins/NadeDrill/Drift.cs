@@ -45,7 +45,8 @@ public sealed partial class NadeDrill
         _d.Trace($"drift at the release: {_drift[0]:0.0} pitch, {_drift[1]:0.0} yaw");
     }
 
-    /// <summary>The result's second line: the mouse's move if past Drift.Max, else a miss's why (none on a call).</summary>
-    string Note(bool landed) => _drift is { } d && Drift.Text(d) is { } m ? m
+    /// <summary>The result's second line: the lineup he threw instead (Sets.cs, in every view), the
+    /// mouse's move if past Drift.Max, else a miss's why (none on a call).</summary>
+    string Note(bool landed) => _wrong != null ? _why : _drift is { } d && Drift.Text(d) is { } m ? m
         : !landed && _why != "" && _view != "call" ? _why : "";
 }

@@ -12,6 +12,7 @@ row (no throw, no burst) none. Each frame's "at" names the spot, the try and the
 """
 from __future__ import annotations
 
+from coach.nadereview import MISSED
 from coach.reviewframes import FRAMES
 
 RELEASE_LEAD_S = 0.1   # his crosshair just before he lets go
@@ -55,7 +56,7 @@ def events(rows: list[dict], n: int = FRAMES) -> list[dict]:
             continue
         k = tries[r["spot"]] = tries.get(r["spot"], 0) + 1
         ms = _moments(r, k)
-        if ms and r.get("first") and r["result"] == "missed":
+        if ms and r.get("first") and r["result"] in MISSED:
             missed.append(ms)
         elif ms and r.get("landed") and r.get("view") in MARKS and r["spot"] not in [s for s, _ in landed]:
             landed.append((r["spot"], ms))

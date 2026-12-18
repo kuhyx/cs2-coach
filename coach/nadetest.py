@@ -6,7 +6,7 @@ import json
 import math
 from pathlib import Path
 
-from coach import nadedrill
+from coach import nadedrill, nadesets
 from coach.xhairreplay import TEST_MAP, test_spots
 
 
@@ -27,6 +27,7 @@ THROW_S, BOARD_S, RESTART_S = 1.0, 0.5, 10.0   # the plugin's TestThrowS, TestBo
 DRIFT = 2.0   # the plugin's TestDriftDeg (Drift.cs): the bot's view moved down on a throw from the exact angles
 LEARN, NEVER, CLIMB = " (learn)", " (never landed)", " (climb)"   # the staged copies' labels end so
 SUSPECT = " (suspect)"   # the last spot's label, staged target_suspect (coach.nadesuspect)
+WRONG = " (wrong lineup)"   # the third spot's: the first's throw, its own target far off (Sets.cs)
 JUMP_MS = 60.0   # the plugin's TestJumpMs (Release.cs): a jumpthrow lineup's throw released this long after the jump
 
 
@@ -42,7 +43,10 @@ def test_stage(tmp: Path, n: int) -> dict:
     "aim", CLIMB: only a habit's exact throw lands (a book lineup's target is cs2util's real burst,
     94 units from the formula's on Dust2, e2e 2026-12-18), and the ladder needs 6 landed in a row;
     it is staged a left-click jumpthrow, which the plugin's bot releases JUMP_MS after its jump with
-    a right click (its why says both). With 2+ spots the last is staged target_suspect, SUSPECT.
+    a right click (its why says both). The third, WRONG, is the first's throw too (exact, its
+    first visit's), its own target 2000 u off, in a set with the first, whose target it gets as
+    the first's burst this session: its first throw is a "wrong_lineup" on the first.
+    With 2+ spots the last is staged target_suspect, SUSPECT.
     With `n` even a copy of the first comes next at stage "learn": its first visit on the exact
     angles, not counted (its stuck clock would only put it back on the spot).
     Last another copy at "aim" that taught.jsonl (staged rows from an earlier session: each other
@@ -52,7 +56,10 @@ def test_stage(tmp: Path, n: int) -> dict:
     if len(ss) > 1:   # the e2e stages 2
         ss[-1] = {**ss[-1], "label": ss[-1]["label"] + SUSPECT, "target_suspect": True}
     climb = {"label": ss[0]["label"] + CLIMB, "stage": "aim", "how": "jumpthrow", "click": "left"} if ss else {}
-    ss = ss[:1] + [{**ss[0], **climb}] + ss[1:] if ss else []
+    wrong = {**ss[0], "label": ss[0]["label"] + WRONG, "land": [ss[0]["land"][0] + 2000, *ss[0]["land"][1:]],
+             "set": {"from": "the test", "call": "TEST COPY",
+                     "siblings": [{"label": ss[0]["label"], "call": nadesets.call(ss[0]), "land": None}]}} if ss else {}
+    ss = ss[:1] + [{**ss[0], **climb}, wrong] + ss[1:] if ss else []
     learn = [{**ss[0], "label": ss[0]["label"] + LEARN, "stage": "learn"}] if ss and n % 2 == 0 else []
     never = [{**ss[0], "label": ss[0]["label"] + NEVER, "stage": "aim"}] if ss else []
     (tmp / "nades").mkdir(exist_ok=True)
@@ -113,7 +120,8 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
 
 
 def release_checks(throws: list[dict], rows: list[dict]) -> list[tuple[str, bool]]:
-    """Release.cs's: the jump's timing and the button against the lineup's; a target_suspect spot."""
+    """Release.cs's: the jump's timing and the button against the lineup's; a target_suspect spot;
+    Sets.cs's wrong_lineup."""
     climb = [r for r in throws if str(r.get("label")).endswith(CLIMB)]
     sus = [r for r in rows if str(r.get("label")).endswith(SUSPECT)]
     return [("a jumpthrow lineup's throw logged its release after the jump and the button, its miss's why said both",
@@ -122,4 +130,8 @@ def release_checks(throws: list[dict], rows: list[dict]) -> list[tuple[str, bool
                      and "right click, the lineup: left click" in (r.get("why") or "") for r in climb if not r["landed"])
              and any(r.get("jump_ms") is None and r.get("click") is None for r in throws)),
             ("a target_suspect spot's rows said suspect, no other's",
-             bool(sus) and all(r.get("suspect") is str(r.get("label")).endswith(SUSPECT) for r in rows))]
+             bool(sus) and all(r.get("suspect") is str(r.get("label")).endswith(SUSPECT) for r in rows)),
+            ("a set's missed first throw on a sibling's target was a wrong_lineup naming it, its why \"you threw ...\"",
+             any(r.get("result") == "wrong_lineup" and r.get("first") and f"{r.get('wrong_lineup')}{WRONG}" == r["label"]
+                 and str(r.get("why")).startswith("you threw ") for r in throws)
+             and all(r.get("wrong_lineup") is None for r in rows if r.get("result") != "wrong_lineup"))]

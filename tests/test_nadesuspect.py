@@ -116,19 +116,27 @@ class ReleaseChecks(unittest.TestCase):
                  "why": why, "suspect": False}
         plain = {"label": "A", "landed": True, "jump_ms": None, "click": None, "suspect": False}
         sus = {**plain, "label": "B" + nadetest.SUSPECT, "suspect": True}
-        good = [climb, {**climb, "landed": True, "why": None}, plain, sus]
+        wrong = {**plain, "label": "A" + nadetest.WRONG, "landed": False, "first": True, "result": "wrong_lineup",
+                 "wrong_lineup": "A", "why": "you threw A, aim 1.0° higher"}
+        good = [climb, {**climb, "landed": True, "why": None}, plain, sus, wrong]
         def ok(rows: list[dict]) -> list[bool]:
             return [x for _, x in nadetest.release_checks(rows, rows)]
-        self.assertEqual(ok(good), [True, True])
-        self.assertEqual(ok([]), [False, False])
-        self.assertEqual(ok([{**climb, "jump_ms": None}, *good[1:]]), [False, True])
-        self.assertEqual(ok([{**climb, "click": "left"}, *good[1:]]), [False, True])
-        self.assertEqual(ok([{**climb, "why": "aim 1.0° higher"}, *good[1:]]), [False, True])
-        self.assertEqual(ok([{**climb, "why": None}, *good[1:]]), [False, True])
-        self.assertEqual(ok([*good[:2], {**plain, "click": "left"}, {**sus, "jump_ms": 50.0}]), [False, True])   # no throw without them
-        self.assertEqual(ok([*good[:3], {**sus, "suspect": False}]), [True, False])
-        self.assertEqual(ok([*good, {**plain, "suspect": True}]), [True, False])
-        self.assertEqual(ok(good[:3]), [True, False])
+        self.assertEqual(ok(good), [True, True, True])
+        self.assertEqual(ok([]), [False, False, False])
+        self.assertEqual(ok([{**climb, "jump_ms": None}, *good[1:]]), [False, True, True])
+        self.assertEqual(ok([{**climb, "click": "left"}, *good[1:]]), [False, True, True])
+        self.assertEqual(ok([{**climb, "why": "aim 1.0° higher"}, *good[1:]]), [False, True, True])
+        self.assertEqual(ok([{**climb, "why": None}, *good[1:]]), [False, True, True])
+        self.assertEqual(ok([*good[:2], {**plain, "click": "left"}, {**sus, "jump_ms": 50.0},
+                            {**wrong, "click": "left"}]), [False, True, True])   # no throw without them
+        self.assertEqual(ok([*good[:3], {**sus, "suspect": False}, wrong]), [True, False, True])
+        self.assertEqual(ok([*good, {**plain, "suspect": True}]), [True, False, True])
+        self.assertEqual(ok(good[:3]), [True, False, False])
+        # the wrong lineup: a first throw, named by the sibling, its why first; no other row names one
+        self.assertEqual(ok([*good[:4], {**wrong, "first": False}]), [True, True, False])
+        self.assertEqual(ok([*good[:4], {**wrong, "wrong_lineup": "B"}]), [True, True, False])
+        self.assertEqual(ok([*good[:4], {**wrong, "why": "aim 1.0° higher"}]), [True, True, False])
+        self.assertEqual(ok([*good, {**plain, "wrong_lineup": "A"}]), [True, True, False])
 
 
 if __name__ == "__main__":

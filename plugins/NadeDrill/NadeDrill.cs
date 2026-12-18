@@ -157,7 +157,7 @@ public sealed partial class NadeDrill : BasePlugin
         _restFor = 0;
         _d.Started ??= DrillKit.Now();
         _phase = Phase.Ready;
-        _d.Flash(_tally.Try > 0 ? "Again" : _shown ? "New lineup: learn it on the exact angles" : s.TargetSuspect ? "Target suspect: this one does not count" : "This one counts", 2f);
+        _d.Flash((_tally.Try > 0 ? "Again" : _shown ? "New lineup: learn it on the exact angles" : s.TargetSuspect ? "Target suspect: this one does not count" : "This one counts") + (SetCall(s) is { Length: > 0 } c ? "\n" + c : ""), 2f);
         AddTimer(0.1f, () => { if (me.IsValid) me.ExecuteClientCommandFromServer($"use {s.Weapon}"); });
         if (_d.Test) AddTimer(TestThrowS, () => TestThrow(s), TimerFlags.STOP_ON_MAPCHANGE);
     }
@@ -214,18 +214,20 @@ public sealed partial class NadeDrill : BasePlugin
         var landed = dist is { } d && d <= s.Radius;
         var first = _tally.Try == 0;
         var (spot, level) = (_tally.Current + 1, _tally.Level);   // before Record moves on: this throw's spot and rung
+        var wrong = Wrong(s, land, landed, first);   // Sets.cs
         var passed = _tally.Record(first && !_shown && !s.TargetSuspect, landed, _shown);
         _d.Row(new Dictionary<string, object?>
         {
             ["spot"] = spot, ["label"] = s.Label, ["nade"] = s.Nade, ["first"] = first, ["shown"] = _shown,
             ["land"] = land?.Select(c => Math.Round(c, 1)).ToArray(), ["dist"] = dist is { } x ? Math.Round(x, 1) : null,
-            ["landed"] = landed, ["result"] = landed ? "landed" : "missed", ["how"] = how,
+            ["landed"] = landed, ["result"] = landed ? "landed" : wrong != null ? "wrong_lineup" : "missed", ["how"] = how,
             ["secs"] = Math.Round(_thrownAt - _repStart, 2), ["stage"] = s.Stage, ["view"] = _view,
             ["why"] = landed ? null : _why, ["level"] = level, ["passed"] = passed,
             ["release_t"] = _releaseT is { } r ? Math.Round(r, 3) : null,
             ["paused_s"] = PausedS(), ["drift"] = _drift?.Select(c => Math.Round(c, 1)).ToArray(),
             ["foreign_bursts"] = _foreign, ["leftover_smoke"] = _left, ["suspect"] = s.TargetSuspect,
             ["jump_ms"] = _jumpMs is { } jm ? Math.Round(jm) : null, ["click"] = _clickName, ["vz"] = Math.Round(_vz),
+            ["wrong_lineup"] = wrong?.Label,
         });
         _d.Trace($"throw end ({how}): {(landed ? "landed" : "missed")}, {dist:0} units off");
         if (land != null)
@@ -280,7 +282,6 @@ public sealed partial class NadeDrill : BasePlugin
         if (_phase == Phase.Done) return $"Done · {_tally.Footer(0)}";
         if (_camFrom != null) return "";   // the smoke camera: nothing in its way
         if (_awayFrom != null) return AwayHud(Server.CurrentTime) + " · " + _tally.Footer(_d.SecondsLeft());
-        var line = _view == "call" ? $"{s.Callout ?? s.Label}" : _tally.Line(s);
-        return line + "\n" + s.Hint(_view, _phase == Phase.Flying) + " · " + _tally.Footer(_d.SecondsLeft()) + s.Suspect;
+        return Head(s) + "\n" + s.Hint(_view, _phase == Phase.Flying) + " · " + _tally.Footer(_d.SecondsLeft()) + s.Suspect;
     }
 }

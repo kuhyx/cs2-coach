@@ -38,6 +38,9 @@ def test_throws_counts_blind_throws_and_the_misses_mean_aim() -> None:
     assert "up" in got["sign"] and "right" in got["sign"] and "higher" in got["sign"]
     assert (got["exact_angle_throws"], got["drifted"], got["max_drift"]) == (2, 1, 3.9)
     assert "down" in got["drift_sign"] and "left" in got["drift_sign"]
+    # a set's wrong lineup (coach.nadesets) is a miss: counted, its aim read after "you threw ..."
+    wrong = N.throws([row(7, True, "blind", "wrong_lineup", "you threw MID DOORS, aim 2.0° higher")])
+    assert (wrong["wrong_lineups"], wrong["aimed_misses"], wrong["mean_dpitch"], got["wrong_lineups"]) == (1, 1, 2.0, 0)
     none = N.throws([row(1, True, "hints", "landed")])
     assert (none["aimed_misses"], none["mean_dpitch"], none["mean_dyaw"], none["blind_first_throws"]) == (0, None, None, 0)
     assert (none["exact_angle_throws"], none["drifted"], none["max_drift"]) == (0, 0, None)

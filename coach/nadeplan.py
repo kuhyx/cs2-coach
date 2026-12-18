@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 from collections import Counter
 
+from coach import nadesets
 from coach.nadedrill import NAMES, ORDER
 
 SESSION_SPOTS = 12  # book lineups in one session (a map has up to ~100: plan() picks them)
@@ -69,7 +70,9 @@ def plan(ss: list[dict], rows: list[dict], size: int = SESSION_SPOTS, new: int =
     easy first, the book's order: smokes, flashes, molotovs, HEs; with none under way, as many
     as fit: a 20-minute session of 3 would be thin), then
     REVIEW mastered ones (the longest unthrown); `size` in all. Each says which it is ("plan":
-    going, new or review; the session's evidence counts them, review 1797593309)."""
+    going, new or review; the session's evidence counts them, review 1797593309). A lineup under
+    way brings its set (coach.nadesets: the others thrown from its spot) right after it, whole
+    or not at all; the new ones it brings count as new."""
     by: dict[str, list[dict]] = {}
     for r in rows:
         by.setdefault(r["label"], []).append(r)
@@ -77,24 +80,32 @@ def plan(ss: list[dict], rows: list[dict], size: int = SESSION_SPOTS, new: int =
     diff = {d: i for i, d in enumerate(DIFFICULTY)}
     book = [s for s in ss if s.get("source") == "book"]
     going, fresh, done = [], [], []
+    sets, each = nadesets.tags(book), {}
     for i, s in enumerate(book):
         st, n = stage(by.get(s["label"], []))
-        x = {**s, "stage": st, "callout": f"{NAMES[s['nade']].capitalize()}: {s.get('callout') or s['label']}"}
+        x = {**s, "stage": st, "callout": f"{NAMES[s['nade']].capitalize()}: {s.get('callout') or s['label']}"} \
+            | ({"set": sets[s["label"]]} if s["label"] in sets else {})
         if s["label"] not in by:
             fresh.append((diff.get(s.get("difficulty") or "", 1), ORDER.index(s["nade"]), i, x))
+            each[s["label"]] = x | {"plan": "new"}
         elif st == "call" and n >= MASTERED:
             done.append((last[s["label"]], i, x))
+            each[s["label"]] = x | {"plan": "review"}
         else:
             going.append((["call", "aim", "learn"].index(st), last[s["label"]], i, x))
-    pick = [x | {"plan": "going"} for *_, x in sorted(going, key=lambda t: t[:3])][:size]
+            each[s["label"]] = x | {"plan": "going"}
+    pick = nadesets.serve([each[x["label"]] for *_, x in sorted(going, key=lambda t: t[:3])], each, size)
+    have = {x["label"] for x in pick}
     calls = Counter(x["callout"] for *_, x in going + done)
     ranked = []
     for *_, x in sorted(fresh, key=lambda t: t[:3]):
         ranked.append((calls[x["callout"]], len(ranked), x))
         calls[x["callout"]] += 1
-    room = size - len(pick)
-    pick += [x | {"plan": "new"} for *_, x in sorted(ranked, key=lambda t: t[:2])][:max(0, min(new, room) if going else room)]
-    pick += [x | {"plan": "review"} for *_, x in sorted(done, key=lambda t: t[:2])][:max(REVIEW, size - len(pick))]
+    room, took = size - len(pick), sum(x["plan"] == "new" for x in pick)
+    pick += [x | {"plan": "new"} for *_, x in sorted(ranked, key=lambda t: t[:2])
+             if x["label"] not in have][:max(0, min(new - took, room) if going else room)]
+    pick += [x | {"plan": "review"} for *_, x in sorted(done, key=lambda t: t[:2])
+             if x["label"] not in have][:max(REVIEW, size - len(pick))]
     return pick
 
 

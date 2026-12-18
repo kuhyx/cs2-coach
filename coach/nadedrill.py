@@ -22,7 +22,7 @@ spot -> marks and exact angles). F8: the angles now, that throw does not count. 
 csgo/nadedrill/results.jsonl:
 
     {"t", "session", "map", "spot", "label", "nade", "first", "shown",
-     "land": [x, y, z] | null, "dist", "landed", "result": "landed|missed", "secs", "how": "stuck"|...,
+     "land": [x, y, z] | null, "dist", "landed", "result": "landed|missed|wrong_lineup", "secs", "how": "stuck"|...,
      "stage": "learn|aim|call", "view": the marks shown on this throw, "why": a miss's reason,
      "level": blind|hints|fade|test (the plugin's Tally.Level at the throw), "passed": the spot passed,
      "release_t": unix time of the release (null: stuck; coach.nadeframes),
@@ -32,7 +32,8 @@ csgo/nadedrill/results.jsonl:
      "drift": [dpitch, dyaw] his view moved from the exact angles he was put on to the release
               (pitch + down, yaw + left; null: he aimed himself),
      "jump_ms": his release less his jump press, "click": left|right|both, "vz": up at the release,
-     "suspect": a target_suspect spot's throw, not counted (coach.nadesuspect)}
+     "suspect": a target_suspect spot's throw, not counted (coach.nadesuspect),
+     "wrong_lineup": the set's sibling a missed first throw burst on (coach.nadesets)|null}
     {"t", "session", "map", "event": "complete|timeup", "throws", "spots"}
 
 score() gives landed_of_5 like coach.gamelog.landed: of the first throws (not shown),

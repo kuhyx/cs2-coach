@@ -28,6 +28,9 @@ def test_release_and_burst_of_a_missed_first_throw_labelled() -> None:
                   {"u": 100.0, "lead": -0.5, "tier": 0,
                    "at": "the landing view after the burst, spot 4 (S4), try 1 (blind): missed 170 u off, 9.3° down"}]
 
+    wrong = N.events([row(5, 100.0, first=True, result="wrong_lineup", why="you threw MID DOORS", dist=240.0)])   # coach.nadesets
+    assert len(wrong) == 2 and wrong[1]["at"].endswith("try 1 (blind): wrong_lineup 240 u off, you threw MID DOORS")
+
 
 def test_missed_first_throws_then_the_first_land_with_marks_per_spot() -> None:
     rows = [row(1, 10.0, first=True), row(1, 20.0, result="landed", view="hints"),
