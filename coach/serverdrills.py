@@ -11,7 +11,7 @@ results. They talk through files in the server's game/csgo/<plugin lowercased>/:
     results.jsonl  the plugin: a line per rep {"t", "session", "map", ...} and a last line
                    {"t", "session", "map", "event": "complete" | "timeup", ...}; a ready_row
                    plugin's first line {"t", "session", "map", "event": "ready"} (coach.pluginready)
-    played.json    the coach, each tick (clock()): his active minutes, the plugin's clock
+    played.json    the coach, each tick (coach.plugclock): his active minutes, the plugin's clock
 
 A new drill: its plugin, its coach module, one ServerDrill in DRILLS, and in
 drills/drills.json `"launch": {"maps": [...], "server": true}` with `"score": "log"`.
@@ -149,26 +149,6 @@ def write_session(drill: str, mp: str, sid: str, minutes: float, dest: Path | No
     tmp.replace(f)
     (dest / "ready.json").unlink(missing_ok=True)
     return f
-
-
-def clock(a: dict, ev: dict, now: float) -> None:
-    """played.json for the running session's plugin: the minutes counted the coach's way (kuhy,
-    2026-12-18: "minutes and time should ALWAYS be counted EVERYWHERE the SAME WAY, on map ...").
-    "active_min": minutes with input on the map so far (the session ends on these, its "timeup");
-    "before": those before "minute" (the minute of now): the plugin counts on from that minute's
-    start, as if he plays on, so its clock runs smoothly and stops while he is idle."""
-    if not (sid := a.get("server")) or str(a.get("drill")) not in DRILLS:
-        return
-    minute = int(now // 60)
-    body = {"session": sid, "active_min": ev["active_min"], "before": ev["active_min"] - bool(ev.get("this_min")),
-            "minute": minute, "t": round(now, 1)}
-    f = folder(str(a["drill"])) / "played.json"
-    try:
-        tmp = f.with_suffix(".tmp")
-        tmp.write_text(json.dumps(body, separators=(",", ":")))
-        tmp.replace(f)
-    except OSError:
-        pass  # no server folder: the plugin keeps its own clock
 
 
 def _timescale(drill: str) -> float:

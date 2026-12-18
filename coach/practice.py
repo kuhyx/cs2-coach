@@ -25,8 +25,8 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import (cs2ctl, dmdrill, gamelog, history, leadin, offline, peekserver, pluginready, recording, refill,
-                   rejoin, serverdrills, sessionreview, today)
+from coach import (cs2ctl, dmdrill, gamelog, history, leadin, offline, peekserver, plugclock, pluginready, recording,
+                   refill, rejoin, serverdrills, sessionreview, today)
 from coach.cs2ctl import NETCON_PORT, gsi_auth_ok, gsi_token, install_gsi  # noqa: F401  (re-exported)
 from coach.inputrec import INPUTS
 from coach.inputs import input_events
@@ -219,7 +219,7 @@ def evidence(a: dict, now: float | None = None) -> dict:
         "kills_t": kill_times(a, samples), "guns_t": gun_times(a, samples),  # and their shots' labels
     }
     ev["ok_time"] = active_min >= need_min
-    ev["this_min"] = int(now // 60) in minutes  # the minute now already counts (serverdrills.clock)
+    ev["this_min"] = int(now // 60) in minutes  # the minute now already counts (plugclock.write)
     ev["ok_shots"] = shots >= ev["need_shots"]
     ev["verified"] = ev["seen_map"] and ev["ok_time"] and ev["ok_shots"]
     ev["countable"] = ev["seen_map"] and ev["ok_shots"]  # its minutes pay the lock, short or not
@@ -270,7 +270,7 @@ def _tick() -> str | list | None:
             return None
         ev = evidence(a)
         _credit(a, ev)  # minutes count as they come, not when the player leaves the map
-        serverdrills.clock(a, ev, time.time())  # the plugin's clock: these minutes too
+        plugclock.write(a, ev, time.time())  # the plugin's clock: these minutes too
         if (first := ev.get("joined_t") and not a.get("joined_t")):
             a["joined_t"] = ev["joined_t"]  # his first join kept, not a rejoin's or a hot reload's
         if recording.follow(a) or first:
