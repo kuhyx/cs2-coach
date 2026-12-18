@@ -20,7 +20,7 @@ import sys
 import time
 from pathlib import Path
 
-from coach import drilldemo, history, ideas, inputs, moments, nadeframes, nadereview, peekserver, recording, reviewframes, serverdrills, video
+from coach import drilldemo, history, ideas, inputs, moments, nadeframes, nadereview, peekserver, recording, repframes, reviewframes, serverdrills, video
 from coach.inputrec import INPUTS
 from coach.paths import ROOT, videos_dir
 
@@ -171,10 +171,11 @@ def review(rec: dict) -> Path:
     firsts: list[tuple[float, str]] = []
     stops: dict[float, int] = {}
     b = brief(rec, firsts, stops) | ({"video_note": bad} if bad else {})
-    ev = rec.get("evidence") or {}  # at his duels (review 1797522104), each with its shot (1797584299)
+    ev, rows = rec.get("evidence") or {}, rec.get("rows") or []  # at his duels (review 1797522104), with its shot (1797584299)
+    evs = nadeframes.events(rows) if rec.get("drill") == "nades" else repframes.events(rows, firsts, ev.get("guns_t"))
     b["frames"] = reviewframes.frames(mkv, REVIEWS / i, dur, firsts, ev.get("deaths_t"), _logs(rec), stops=stops,
-                                      kills=ev.get("kills_t"), guns=ev.get("guns_t"),
-                                      evs=nadeframes.events(rec.get("rows") or []) if rec.get("drill") == "nades" else None) if mkv else []
+                                      kills=ev.get("kills_t"), guns=ev.get("guns_t"), evs=evs,
+                                      spread=evs is None or rec.get("drill") == "nades") if mkv else []  # in reps (1797601184)
     prior = ideas.earlier(load(), _done(), skip=i)  # no repeats of earlier ideas, none against them
     r = ask(prompt(b) + ideas.context(prior))
     if r is not None:  # each drill change gets an id his pick refers to
