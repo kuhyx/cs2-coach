@@ -20,3 +20,8 @@ def start() -> None:
 
 def stop() -> None:
     _systemctl("stop")
+
+
+def restart() -> None:
+    """A recorder whose file stopped growing (coach.dmvideo): stopped, and a new file started."""
+    _systemctl("restart")

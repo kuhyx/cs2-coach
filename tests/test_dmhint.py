@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from coach import dmhint, dmopen, dmwarn, history
+from coach import dmhint, dmopen, dmvideo, dmwarn, history
 
 
 class HintTest(unittest.TestCase):
@@ -66,7 +66,7 @@ class MovingTest(unittest.TestCase):
         def at(now: float, mv: float) -> str | None:
             ev = {"seen_map": True, "rules": {"recent": {"n": 15, "moving_pct": mv, "counter_pct": 0.0}}}
             return dmhint.hint(a, ev, now=now)
-        with mock.patch.object(dmwarn, "_play") as play:
+        with mock.patch.object(dmwarn, "_play") as play, mock.patch.object(dmvideo, "look", return_value=None):
             self.assertEqual(at(200.0, 40.0), "STOP before click: moving 40 % (counter-strafed 0 %)")
             self.assertEqual(at(215.0, 10.0), "STOP before click: moving 40 % (counter-strafed 0 %)")  # until the next look
             self.assertIsNone(at(230.0, 10.0))

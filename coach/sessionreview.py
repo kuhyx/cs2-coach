@@ -53,9 +53,11 @@ def _stamped(f: Path, fmt: str, lo: float, hi: float, cut: slice) -> bool:
 
 
 def find_video(rec: dict) -> Path | None:
-    """The session's screen video: started from 2 min before to its end."""
-    lo, hi = rec["started"] - 120, rec["ended"] + 5
+    """The session's screen video: started from 2 min before to its end, its drill's first (review
+    1797520982 took the next drill's video, started 0.2 s after its end, for its own 540 s one)."""
+    lo, hi = rec["started"] - 120, rec["ended"] - 1
     hits = [f for f in sorted(VIDEOS.glob("*.mkv")) if _stamped(f, "%Y-%m-%d_%H%M%S", lo, hi, slice(0, 17))]
+    hits = [f for f in hits if f.stem.endswith(f"_{rec.get('drill')}")] or hits
     return hits[-1] if hits else None
 
 

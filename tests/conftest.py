@@ -4,7 +4,7 @@ ran, so each commit and push (the hooks run the suite) killed it ("app id invali
 Nor can one write to his session history (coach.history.HISTORY) or his reports (coach.review),
 read his Steam token or reach Steam (coach.matchfetch: no token, so nothing to fetch), or click
 his CS2's menu (coach.dmqueue: a DM start would queue him), nor play a sound or keep his DM
-warning's state (coach.dmwarn), nor post a task to his
+warning's state (coach.dmwarn), nor watch or restart his video (coach.dmvideo), nor post a task to his
 todoImplementer board (coach.ideas), nor ask his real lock what it is owed (coach.lockdays), nor
 pop a notification on his desktop (coach.pluginready)."""
 from __future__ import annotations
@@ -15,6 +15,7 @@ import pytest
 
 from coach import (
     dmdrill,
+    dmvideo,
     dmwarn,
     launch,
     dmqueue,
@@ -45,6 +46,9 @@ def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(dmqueue, "STATE", tmp_path / "dmqueue.json")
     monkeypatch.setattr(dmwarn, "STATE", tmp_path / "dmwarn.json")
     monkeypatch.setattr(dmwarn, "_play", lambda: None)  # no sound on his desktop
+    monkeypatch.setattr(dmvideo, "STATE", tmp_path / "dmvideo.json")
+    monkeypatch.setattr(dmvideo, "VIDEOS", tmp_path / "videos")  # not his videos
+    monkeypatch.setattr(dmvideo.video, "restart", lambda: None)  # nor his recorder
     # no real review job (systemd-run, claude), no writes to his reviews and choices
     monkeypatch.setattr(sessionreview, "queue", lambda rec: False)
     monkeypatch.setattr(ideas, "BOARD", "http://127.0.0.1:9")  # never his todoImplementer board

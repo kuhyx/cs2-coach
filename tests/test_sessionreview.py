@@ -39,6 +39,10 @@ def test_video_and_demo_found_by_their_time_stamps(env: Path) -> None:
     for n in ("2026-12-15_195000_x.mkv", "2026-12-15_195930_spray.mkv", "notes.mkv"):
         (env / "videos" / n).touch()
     assert S.find_video(REC).name == "2026-12-15_195930_spray.mkv"
+    (env / "videos" / "2026-12-15_200500_x.mkv").touch()  # another drill's, in the session
+    (env / "videos" / "2026-12-15_201000_spray.mkv").touch()  # the next spray's, at its end
+    assert S.find_video(REC).name == "2026-12-15_195930_spray.mkv"  # its drill's (review 1797520982)
+    assert S.find_video(REC | {"drill": "dm"}).name == "2026-12-15_200500_x.mkv"  # none of its drill: any
     (env / "demos").mkdir()
     for n in ("cs2coach_spraydrill_20261215_200010.dem", "cs2coach_x_bad.dem", "cs2coach_y_20261215_230000.dem"):
         (env / "demos" / n).touch()
