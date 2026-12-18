@@ -59,7 +59,8 @@ def warning(rules: dict) -> str | None:
     say = []
     if lost := {g: k for g, k in (rules.get("lost") or {}).items() if g not in RULE_LOST}:
         guns = ", ".join(g.removeprefix("weapon_") for g in lost)
-        say.append(f"Not your gun ({guns}): {sum(lost.values())} kills not counted")
+        this = f"; this session: {g.removeprefix('weapon_')}" if (g := rules.get("gun")) else ""  # coach.dmgun
+        say.append(f"Not your gun ({guns}{this}): {sum(lost.values())} kills not counted")
     if any(c.get("ok") is False and c.get("what", "").startswith("bursts") for c in rules.get("checks") or []):
         say.append("Spray past 5 bullets: tap or burst")
     if (mv := (rules.get("recent") or {}).get("moving_pct")) is not None and mv > WARN_PCT:

@@ -2,8 +2,8 @@
 (tracker) says about the plan and about how kuhy plays.
 
 Per drill: how sessions end (logged or not, and what kept them from verifying), the score
-against the drill's target over time, for the official deathmatch whether he kept his rule,
-and, for server drills, the reps themselves (how they
+against the drill's target over time, for the official deathmatch whether he kept his rule
+and his sessions compared per gun (coach.dmgun), and, for server drills, the reps themselves (how they
 ended, moving shots, the weakest spot). From that, plan suggestions: shorten a block that
 never verifies, move a drill at target to maintenance, change one that does not improve,
 bring back one not practised. Then drill against match: a skill clean in the drill but not
@@ -18,7 +18,7 @@ import statistics
 from collections import Counter
 from datetime import date, timedelta
 
-from coach import dmdrill, history, peekreplay
+from coach import dmdrill, dmgun, history, peekreplay
 from coach.paths import MATCHES, REPORTS
 
 RECENT_DAYS = 7
@@ -122,6 +122,7 @@ def drill(d: dict, h: list[dict], values: list[float]) -> tuple[list[str], list[
         rs = [x["evidence"]["rules"] for x in judged]
         facts.append(f"rules kept in {sum(r.get('kept') is True for r in rs)} of the last {len(rs)} sessions")
         facts += [f"{_day(x)}: {dmdrill.report(x['evidence']['rules'])}" for x in judged]
+        facts += dmgun.per_gun(h)  # every scored session, compared on the same rifle
         broke = Counter(c["what"] for r in rs for c in r.get("checks") or [] if c.get("ok") is False and not c.get("info"))
         if broke:
             what, n = broke.most_common(1)[0]

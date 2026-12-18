@@ -18,7 +18,8 @@ the rules are judged from what the coach sees on his side:
 
 His guns: the ones he kills with and opens fire with in his matches (coach.analyze's
 kill_weapons and first_shot_weapons; lost duels' guns if a report predates them), at
-most MAX_GUNS, no snipers, shotguns or zeus (a DM rule is about rifles and pistols).
+most MAX_GUNS, no snipers, shotguns or zeus (a DM rule is about rifles and pistols). Of his
+rifles only one counts a session, the one of his first rifle kill (coach.dmgun, rules["gun"]).
 
 The rule (coach.dmrule): whichever of his two shooting habits is further off its target in
 coach.report.TARGETS, from his matches, and past the tap stage from his DM sessions too.
@@ -47,7 +48,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from coach import dmcounter, dmopen, history, paths, setups
+from coach import dmcounter, dmgun, dmopen, history, paths, setups
 from coach.dmhint import hint, recent  # noqa: F401  (hint: practice.live)
 from coach.dmopen import gun_kills  # noqa: F401  (tests, test_dm_retries)
 from coach.dmrule import HARD_AFTER, MOVING_CHECK, counter_hard, pick, rule  # noqa: F401
@@ -195,11 +196,11 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     """The session's score and rule report (evidence keys "score", "ask_score", "rules").
     A local game in it (offline, bots) breaks "official server" and leaves no score."""
     d = load(folder)
-    mine = set(d["guns"])
     shots: list[tuple[float, str]] = []
     first = analyze_log_window(logs, wins, shots) or {}
     by = gun_kills(a, samples, shots, clicks)
     kills = sum(k for k, *_ in by.values())
+    gun, mine = dmgun.pick(by, d["guns"])  # one rifle a session, his first rifle kill's (coach.dmgun)
     own = [by[g] for g in by if g in mine]  # under "tap" a kill counts only opened still or counter (dmopen)
     n_counted = sum(h for _, h, _ in own) if d["rule"] == "hs" else dmopen.counted(own)
     n, long = bursts(clicks, samples)
@@ -213,7 +214,7 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     judged = [c["ok"] for c in checks if c["ok"] is not None]
     local = local_games(wins, logs_dir)
     checks.append(_check("offline games (bots, not Valve's DM)", local, 0, False))
-    rules = {"rule": d["rule"], "guns": d["guns"], "kills": kills, "counted": n_counted,
+    rules = {"rule": d["rule"], "guns": d["guns"], "gun": gun, "kills": kills, "counted": n_counted,
              "by_gun": {g: c[0] for g, c in by.items()}, "first_shots": first.get("first_shots", 0),
              "bursts": n, "moving_pct": first.get("moving_pct"),
              "stop_to_shot_ms": first.get("median_stop_to_shot_ms"), "checks": checks, "kept": False if local else all(judged) if judged else None}
@@ -242,7 +243,8 @@ def report(rules: dict) -> str:
             sign = ">=" if c.get("higher") else "<="
             how = "info, target" if c.get("info") else "kept," if c["ok"] else "BROKE,"
             parts.append(f"{c['what']} {c['value']} ({how} {sign} {c['limit']})")
-    head = f"rule {rules.get('rule')}, {rules.get('counted', 0)}/{rules.get('kills', 0)} kills counted"
+    gun = f", gun {g.removeprefix('weapon_')}" if (g := rules.get("gun")) else ""
+    head = f"rule {rules.get('rule')}{gun}, {rules.get('counted', 0)}/{rules.get('kills', 0)} kills counted"
     out = head + (": " + "; ".join(parts) if parts else ": nothing measured")
     if (raw := rules.get("raw_10min")) is not None:
         out += f"; raw {raw}/10min"
