@@ -34,8 +34,14 @@ def test_the_newest_dm_video_of_the_session() -> None:
 
 
 def test_a_newest_file_gone_as_it_is_read() -> None:
-    mkv("2026-12-17_162307_dm.mkv", 7)
-    with mock.patch.object(Path, "stat", side_effect=OSError):
+    f = mkv("2026-12-17_162307_dm.mkv", 7)
+    real = Path.stat
+
+    def stat(p: Path, **kw):  # only the video is gone: glob stats the folder (Python 3.12's is_dir)
+        if p == f:
+            raise FileNotFoundError(p)
+        return real(p, **kw)
+    with mock.patch.object(Path, "stat", stat):
         assert dmvideo.newest(T0) is None
 
 
