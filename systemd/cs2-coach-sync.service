@@ -1,0 +1,9 @@
+[Unit]
+Description=cs2-coach: fast-forward the checkout to origin/main and install it (scripts/sync_main.sh)
+[Service]
+Type=oneshot
+WorkingDirectory=@REPO@
+Environment=DISPLAY=@DISPLAY@
+Environment=XAUTHORITY=@XAUTHORITY@
+ExecStart=@REPO@/scripts/sync_main.sh
+Nice=10

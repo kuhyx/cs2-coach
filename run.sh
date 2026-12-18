@@ -21,7 +21,8 @@
 #   8. the peek server (tools/peekserver/): a CS2 dedicated server of its own (~70 GB the
 #      first time), Metamod + CounterStrikeSharp, the drill plugins. Updated in the background
 #      (cs2-coach-peekserver-update, idle priority) every 6 h or when plugins/ changed
-#   9. open the app window
+#   9. open the app window (not with --no-open: cs2-coach-sync.timer's scripts/sync_main.sh
+#      runs it for each new origin/main, so what the idea lanes push is live within minutes)
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
@@ -30,7 +31,8 @@ readonly UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 readonly APP_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 readonly STAMPS="${XDG_STATE_HOME:-$HOME/.local/state}/cs2-coach/run"
 readonly ALWAYS_ON=(cs2-coach-gui.service cs2-coach-inputrec.service
-    cs2-coach-ingest.path cs2-coach-ingest.timer cs2-coach-report.timer cs2-coach-ideas.timer)
+    cs2-coach-ingest.path cs2-coach-ingest.timer cs2-coach-report.timer cs2-coach-ideas.timer
+    cs2-coach-sync.timer)
 readonly PEEK_UNIT=cs2-coach-peekserver-update.service
 readonly PEEK_EVERY_MIN=360
 RESTART_GUI=0
@@ -319,9 +321,13 @@ main() {
         printf '%s: data/ links to %s: running its run.sh\n' "$REPO" "$home"
         exec "$home/run.sh" "$@"
     fi
-    if [[ "${1:-}" == "--force" ]]; then
-        rm -rf "$STAMPS"
-    fi
+    local arg open=1
+    for arg in "$@"; do
+        case "$arg" in
+            --force) rm -rf "$STAMPS" ;;
+            --no-open) open=0 ;;  # scripts/sync_main.sh: install what the lanes pushed, no window
+        esac
+    done
     install_system_tools
     install_python_env
     build_app
@@ -333,6 +339,7 @@ main() {
     install_shield
     install_peekserver
     install_radar
+    ((open)) || return 0
     step "Opening CS2 Coach"
     if pgrep -x cs2 >/dev/null 2>&1; then  # never a window over his game (a drill, a match)
         echo "CS2 is running: not now (the app menu's CS2 Coach opens it)"
