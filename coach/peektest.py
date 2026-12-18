@@ -3,7 +3,7 @@
 A bot plays me (PeekReplay session "test": true) on TEST_MAP, sturdy (STURDY: PeekReplay.Hp.cs). The
 session is short: lap 1 needs one head-first win a spot, the later laps TEST_LAP_WINS in a row. The
 plugin ends it on "timeup" once every case it stages was played (PeekReplay.Test.cs TestCovered: the away
-rep, the pushed win, a spray, a later lap's win, miss and one more rep at a spot), its clock (PLUGIN_MINUTES,
+rep, a body-first win, the pushed win, a spray, a later lap's win, miss and one more rep at a spot), its clock (PLUGIN_MINUTES,
 in game time) only a cap, so a bot slow to win still gets there. The game runs TIMESCALE times faster
 (host_timescale; kuhy 2026-12-18: "the entire thing should not take longer than 1 minute"), so those
 minutes take PLUGIN_MINUTES / TIMESCALE on the wall. The coach's MINUTES are one active minute: in the

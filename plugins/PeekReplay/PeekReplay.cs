@@ -249,6 +249,7 @@ public sealed partial class PeekReplay : BasePlugin
         var counted = !afk && _progress.Record(won, (_firstHead == true || _oneShot) && !Moving, _hint, result == "timeout_unseen", result is "lost" or SprayMiss);  // head first or one shot, not moving, no hint
         if (afk && _d.Test) _testAway = 1;
         if (_testPush && won && Moving) _testMoved = true;
+        if (_d.Test && won && !counted && _firstHead == false) _testBodyWin = true;
         var (aways, awayS) = Aways();
         _d.Row(new Dictionary<string, object?>
         {
