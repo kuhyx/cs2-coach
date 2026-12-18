@@ -23,7 +23,8 @@ def rep(result: str, secs: float | None = 1.2, t: float = 100.0) -> dict:
     return {"t": t, "result": result, "traded": result == "traded", "secs": secs, "cue_s": 1.5, "killer_placed": True,
             "mate_feed": "tec9", "killer_weapon": "weapon_tec9", "saw_s": 0.5, "first_shot_s": 0.7, "dmg_dealt": 1,
             "killer_hp_end": None if result == "traded" else 1, "speed": 3.0, "limit": 73.1, "moving": False, "stop": "still",
-            "killer_armor": 0, "killer_helmet": False, "killer_hp_after": None, "followup_s": None}
+            "killer_armor": 0, "killer_helmet": False, "killer_hp_after": None, "followup_s": None,
+            "cue_speed": 2.0, "cue_off_deg": 8.5, "shot_off_deg": 1.2}
 
 
 class SpotsTest(unittest.TestCase):
@@ -133,7 +134,7 @@ class SelfTestTest(unittest.TestCase):
             "a trade logged when I first saw and shot the killer, and my damage"])
         bad = dict(T.test_checks([rep("lost") | {"result": "?", "killer_placed": False, "cue_s": 4.0,
                                                     "mate_feed": "suicide", "stop": None, "killer_armor": 100,
-                                                    "killer_hp_after": 0}]))
+                                                    "killer_hp_after": 0, "cue_off_deg": None}]))
         self.assertFalse(any(bad.values()))
         self.assertFalse(any(dict(T.test_checks([])).values()))
         self.assertFalse(dict(T.test_checks([rep("traded") | {"killer_helmet": None}]))[T.ARMOR])  # not logged

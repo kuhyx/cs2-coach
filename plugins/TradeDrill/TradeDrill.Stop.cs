@@ -35,6 +35,7 @@ public sealed partial class TradeDrill
     {
         _first.Reset();
         (_fight, _testHp) = (false, false);
+        ResetCue();  // TradeDrill.Cue.cs
     }
 
     /// <summary>Wait and Live, each tick: his velocity, view and keys (FirstStop.Sample).</summary>
@@ -52,8 +53,9 @@ public sealed partial class TradeDrill
     void FirstShot(CCSPlayerController? me, Spot? s)
     {
         if (me == null || s == null) return;
-        if (_first.Fire(Game.Speed(me), Limit(s), Server.CurrentTime))
-            _d.Trace($"first shot at {_first.Speed:0} u/s (limit {Limit(s)}): {_first.Class}, stop {_first.StopS * 1000:0} ms");
+        if (!_first.Fire(Game.Speed(me), Limit(s), Server.CurrentTime)) return;
+        _shotOff = OffDeg(me, Killer());  // TradeDrill.Cue.cs
+        _d.Trace($"first shot at {_first.Speed:0} u/s (limit {Limit(s)}): {_first.Class}, stop {_first.StopS * 1000:0} ms, {_shotOff}° off");
     }
 
     /// <summary>A trade opened on the move is none: traded_moving.</summary>
@@ -64,12 +66,12 @@ public sealed partial class TradeDrill
         return TradedMoving;
     }
 
-    /// <summary>The row's stop fields.</summary>
+    /// <summary>The row's stop fields, and the cue's.</summary>
     Dictionary<string, object?> StopRow(Spot s)
     {
         var row = _first.Row();
         row["limit"] = Limit(s);
-        return row;
+        return row.Concat(CueRow()).ToDictionary(kv => kv.Key, kv => kv.Value);  // TradeDrill.Cue.cs
     }
 
     /// <summary>The flash's first line for a trade on the move.</summary>

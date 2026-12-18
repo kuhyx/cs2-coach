@@ -202,7 +202,7 @@ public sealed partial class TradeDrill : BasePlugin
             && MathF.Sqrt((o.X - p[0]) * (o.X - p[0]) + (o.Y - p[1]) * (o.Y - p[1])) < PlacedU;
         _cueT = Server.CurrentTime;
         _phase = Phase.Live;
-        _d.Flash("TRADE!", 1.5f);
+        _d.Flash("TRADE!" + CueNote(s, killer), 1.5f);
         _d.Trace($"cue: killer placed {_placed}");
         var staged = TestMiss();  // Test.cs: the bots stay stopped, a sure miss
         TestVoid(killer);  // Void.cs
