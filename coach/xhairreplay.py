@@ -201,12 +201,37 @@ def test_spots(f: Path, spots_of) -> list[dict]:
 
 def test_stage(tmp: Path, n: int) -> dict:
     """`n` spots of TEST_MAP into tmp/xhair/, the ones a bot sees at once (he looked near the
-    killer in the match), with a rifle; one lap so the session completes."""
-    ss = test_spots(spot_file(TEST_MAP), spots)
-    ss = sorted(ss, key=lambda s: (s["me"]["weapon"] not in RIFLES, s["match_deg"]))[:n]
+    killer in the match), with a rifle; one lap so the session completes. Played first
+    (start_spot 1): a rifle spot turned TURN degrees away from the head (turned()), a flick rep
+    whose start offset earns a grace over the spot's 0.5 s."""
+    all_ss = test_spots(spot_file(TEST_MAP), spots)
+    ss = sorted(all_ss, key=lambda s: (s["me"]["weapon"] not in RIFLES, s["match_deg"]))[:n]
+    first = turned(all_ss)
     (tmp / "xhair").mkdir(exist_ok=True)
-    spot_file(TEST_MAP, tmp / "xhair").write_text(json.dumps(ss))
-    return {"folder": tmp / "xhair", "laps": 1, "run_len": RUN_LEN, "rows": []}
+    spot_file(TEST_MAP, tmp / "xhair").write_text(json.dumps([first, *ss] if first else ss))
+    return {"folder": tmp / "xhair", "laps": 1, "run_len": RUN_LEN, "rows": [], "start_spot": 1 if first else 0}
+
+
+TURN = 60.0   # degrees the self-test's flick spot starts turned away from the head
+
+
+def start_off(s: dict) -> float:
+    """Degrees his start view is off the killer's head (me "ang" is [pitch, yaw])."""
+    pitch, yaw = s["me"]["ang"]
+    return off_deg([*s["me"]["pos"], yaw, pitch], s["killer"]["pos"])
+
+
+def turned(ss: list[dict]) -> dict | None:
+    """A copy of the rifle spot whose start view is nearest its killer's head (seen at once),
+    its start view and path turned TURN degrees to the side, "turned" in its label; None
+    without a rifle spot."""
+    rifles = [s for s in ss if s["me"]["weapon"] in RIFLES]
+    if not rifles:
+        return None
+    s = min(rifles, key=start_off)
+    pitch, yaw = s["me"]["ang"]
+    return s | {"label": f"{s['label']} (turned)", "me": s["me"] | {"ang": [pitch, wrap(yaw + TURN)]},
+                "me_frames": [[*f[:4], wrap(f[4] + TURN), *f[5:]] for f in s["me_frames"]]}
 
 
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
@@ -219,7 +244,9 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
              any(isinstance(d := r.get("on_deg"), (int, float)) and 0.4 <= d <= 2.5 for r in reps)),
             ("a rep seen in its first 0.1 s is a flick, with its own grace", any("kind" in r for r in reps)
              and all(_flick_ok(r) for r in reps if "kind" in r)),
-            ("the clock started with his gun out (draw_s logged, under the 4 s cap)", _drawn(reps))]
+            ("the clock started with his gun out (draw_s logged, under the 4 s cap)", _drawn(reps)),
+            ("a flick from over 30 degrees off gets the longer grace (the turned spot)",
+             any(r.get("kind") == "flick" and (r.get("start_off") or 0) > 30 and r.get("grace", 0) > 0.5 for r in reps))]
 
 
 def _drawn(reps: list[dict]) -> bool:
