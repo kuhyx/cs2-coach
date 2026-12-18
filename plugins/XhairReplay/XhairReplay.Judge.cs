@@ -6,6 +6,8 @@
 // "On his head" is the head plus a hair at his distance (Aim.OnDeg, idea 1797519772-1), not 2.5°.
 // Seen within Aim.FlickS of the start: a flick rep (kind "flick", idea 1797519772-2), its grace
 // Aim.FlickGrace from how far off he starts; the coach keeps it out of the spot check and median.
+// The view more than Aim.SideTol to the side at the grace fails every spot as "angle", height
+// spots too; react_s counts from first sight or his gun out, the later (idea 1797519772-3).
 using System.Numerics;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
@@ -42,7 +44,7 @@ public sealed partial class XhairReplay
 
     void OnTick()
     {
-        if (_phase is not (Phase.Hold or Phase.Fight) || Current is not { } s) return;
+        if (_phase is not (Phase.Draw or Phase.Hold or Phase.Fight) || Current is not { } s) return;
         var now = Server.CurrentTime;
         var t = now - _repStart;
         var me = _d.Me();
@@ -51,6 +53,11 @@ public sealed partial class XhairReplay
             _d.Trace("he left mid-rep: no result, the rep starts again when he is back");
             Server.ExecuteCommand("bot_stop 1");
             _phase = Phase.Pause;
+            return;
+        }
+        if (_phase == Phase.Draw)
+        {
+            Drawing(me, s);
             return;
         }
         if (t > s.Lead + RepExtraS)
@@ -77,7 +84,7 @@ public sealed partial class XhairReplay
         if (_seenAt != null && _heightOff == null && t >= _grace && (_heightOff = Judge(me, bot)) is { } h)
         {
             _d.Trace($"judged at {t:0.00}s: height {h}u, side {_sideOff}° (allowed {_d.Session?.HeightTol}u)");
-            if (!_d.Test && s.Angle && Math.Abs(_sideOff ?? 0) > Aim.SideTol)
+            if (!_d.Test && Math.Abs(_sideOff ?? 0) > Aim.SideTol)
             {
                 EndRep("angle");  // the self-test bot's view is the match's
                 return;
@@ -157,7 +164,8 @@ public sealed partial class XhairReplay
         {
             ["spot"] = _tally.Current + 1, ["label"] = s.Label, ["result"] = result, ["won"] = won,
             ["off_deg"] = _offDeg, ["height_off"] = _heightOff, ["side_off"] = _sideOff, ["match_deg"] = s.MatchDeg, ["hits"] = _hits, ["head_hits"] = _headHits,
-            ["react_s"] = _firstHitAt is { } h && _seenAt is { } v ? Math.Round(h - v, 3) : null,
+            ["react_s"] = _firstHitAt is { } h && _seenAt is { } v ? Math.Round(h - Math.Max(v, _gunAt ?? v), 3) : null,
+            ["draw_s"] = _drawS is { } ds ? Math.Round(ds, 2) : null,
             ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2), ["weapon"] = s.Me.Weapon, ["engage"] = _why,
             ["kind"] = _startOff != null ? "flick" : s.Angle ? "angle" : "height", ["grace"] = Math.Round(_grace, 2),
             ["start_off"] = _startOff,

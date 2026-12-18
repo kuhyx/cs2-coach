@@ -2,16 +2,18 @@
 //
 // The coach writes csgo/xhairreplay/session.json (coach.xhairreplay: map, spots, minutes).
 // Each rep: you start 1.5 s before the killer opened fire in the match, where you stood
-// then, looking where you looked, with your gun at 1 HP, no armor (Game.Fragile). A bot stands where the
+// then, looking where you looked, with your gun at 1 HP, no armor (Game.Fragile). You stand frozen
+// there until the match's gun is out, and the rep's clock starts only then (XhairReplay.Draw.cs). A bot stands where the
 // killer stood at that moment, looking where he looked, and holds still. When you first see
 // his head (line-of-sight traces from your eye, Sight.cs), the plugin takes how far your crosshair is from his head,
 // in degrees. Then he fights back after the killer's own reaction time (or once you shoot),
-// counted from when your gun can fire (a slow draw, like the CZ75's, is not held against you).
+// counted from when your gun can fire (a slow draw, like the CZ75's, is not held against you);
+// react_s, his first hit, counts from first sight or the gun out, whichever is later.
 // Crosshair height is judged then too, no earlier than the spot's grace into the rep (a rep starts
 // with the match's view: 0.5 s, up to 1.3 s for a big turn): more than the session's height_tol
-// units above or below his head ends the rep at once as FAILED (result "height"). A spot he was
-// more than 30 degrees off in the match is about the angle: there his view more than 15 degrees
-// to the side then fails it as "angle", and the bot waits a second before it may fight. On his
+// units above or below his head ends the rep at once as FAILED (result "height"); his view more
+// than 15 degrees to the side then fails it as "angle", on every spot. A spot he was more than 30
+// degrees off in the match is about the angle: the bot waits a second there before it may fight. On his
 // head (2.5 degrees) for 0.4 s with no shot fails it as "slow"; a time out says why: never seen,
 // no shot, or missed. A bot seen on the rep's first tick takes its degrees off at the grace
 // ("start_visible": the match's start view, left out of the median). Seen in its first 0.1 s, the
@@ -51,7 +53,7 @@ public sealed partial class XhairReplay : BasePlugin
     const float AngleDelayS = 1f;   // an angle spot: the bot fights no sooner than this into the rep
     const int HitgroupHead = 1;
 
-    enum Phase { Idle, Hold, Fight, Pause, Done }
+    enum Phase { Idle, Draw, Hold, Fight, Pause, Done }
 
     Drill<Session> _d = null!;
     Tally? _tally;
@@ -65,7 +67,11 @@ public sealed partial class XhairReplay : BasePlugin
     int _hits, _headHits, _shots;
     bool _pendingStart;
 
-    public override void Unload(bool hotReload) => Marks.Clear();  // a reload: Marks.cs
+    public override void Unload(bool hotReload)
+    {
+        Thaw();
+        Marks.Clear();  // a reload: Marks.cs
+    }
 
     public override void Load(bool hotReload)
     {
@@ -124,7 +130,6 @@ public sealed partial class XhairReplay : BasePlugin
         Game.Equip(bot, s.Killer);
         Game.Place(me, s.Me);
         Game.Place(bot, s.Killer);
-        _repStart = Server.CurrentTime;
         _seenAt = _engageAt = _firstHitAt = _offDeg = _heightOff = _sideOff = _sideU = _ground = null;
         _seenT = _onAt = _fireAt = _onDeg = null;
         _startVisible = false;
@@ -136,7 +141,7 @@ public sealed partial class XhairReplay : BasePlugin
         _hits = _headHits = _shots = 0;
         _why = _note = "";
         _d.Started ??= DrillKit.Now();
-        _phase = Phase.Hold;
+        BeginDraw(me);  // the clock starts once his gun is out (XhairReplay.Draw.cs)
         AddTimer(0.1f, () =>
         {
             if (me.IsValid) me.ExecuteClientCommandFromServer($"use {s.Me.Weapon}");
@@ -222,6 +227,7 @@ public sealed partial class XhairReplay : BasePlugin
     {
         if (_phase is Phase.Done or Phase.Idle || _tally == null) return;
         Server.ExecuteCommand("bot_stop 1");
+        Thaw();
         if (skip) _tally.Skip();
         _phase = Phase.Pause;
         Later(0.2f);

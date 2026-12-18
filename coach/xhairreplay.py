@@ -2,7 +2,8 @@
 
 Each lost duel with a demo trace (coach.duels) becomes one spot. Contact is the
 killer's first shot in the trace. Kuhy starts LEAD_S before contact where he stood
-then, looking where he looked. A bot stands where the killer stood at contact,
+then, looking where he looked, frozen there until the match's gun is out; the rep's clock
+starts only then (plugins/XhairReplay/XhairReplay.Draw.cs). A bot stands where the killer stood at contact,
 looking where he looked, and holds still. The XhairReplay plugin measures how far
 kuhy's crosshair is from the bot's head when he first sees it: his eye's line of sight to the
 head, neck and shoulder, 2 of 3 clear (plugins/XhairReplay/Sight.cs; the radar's spotting only on
@@ -12,7 +13,8 @@ his gun can fire (the CZ75's slow draw is not held against him).
 Crosshair height is judged at first sight too (no earlier than 0.5 s into the rep, as a rep
 starts with the match's view): his crosshair more than HEIGHT_TOL units above or below the
 bot's head, at the bot's distance, ends the rep at once as failed (result "height"), kill or
-no kill. After each rep the plugin hangs a picture in front of his view, no words: the bot's
+no kill; his view more than SIDE_TOL (15) degrees to the side of the head then fails it as
+"angle", on every spot. After each rep the plugin hangs a picture in front of his view, no words: the bot's
 head, the height band, his crosshair, an arrow to the head, the match's miss as a ring, and
 won or lost (plugins/XhairReplay/Picture.cs).
 
@@ -35,6 +37,9 @@ the 0.4 s "slow" clock starts only once his head is visible and the crosshair wi
 Since idea 1797519772-2: a rep seen in its first 0.1 s has kind "flick" and "start_off" (degrees
 his view was off the head then); its "grace" is 0.25 s + start_off / 120, never less than the
 spot's; score() keeps it out of the spots' last 6 (and, being start_visible, the median).
+Since idea 1797519772-3: "draw_s" (seconds from the equip until his gun was out, when the rep's
+clock started; 4 s at most), react_s counts from first sight or the gun out, whichever is later,
+and a height spot fails "angle" past SIDE_TOL too (before, only an angle spot did).
 score(): coach.xhairscore. session() gives each spot his last 10 results there ("recent", the
 plugin draws weak spots more often) and "retired" (5 wins in a row with the height kept today),
 and a run_len of 7 once the gate is passed.
@@ -213,7 +218,14 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             ("on his head scaled with his distance (0.4 to 2.5 degrees)",
              any(isinstance(d := r.get("on_deg"), (int, float)) and 0.4 <= d <= 2.5 for r in reps)),
             ("a rep seen in its first 0.1 s is a flick, with its own grace", any("kind" in r for r in reps)
-             and all(_flick_ok(r) for r in reps if "kind" in r))]
+             and all(_flick_ok(r) for r in reps if "kind" in r)),
+            ("the clock started with his gun out (draw_s logged, under the 4 s cap)", _drawn(reps))]
+
+
+def _drawn(reps: list[dict]) -> bool:
+    """Every rep logged its draw, each one ended by the gun coming out, not the cap."""
+    ds = [r.get("draw_s") for r in reps if "result" in r]
+    return bool(ds) and all(isinstance(d, (int, float)) and d < 4 for d in ds)
 
 
 def _flick_ok(r: dict) -> bool:
