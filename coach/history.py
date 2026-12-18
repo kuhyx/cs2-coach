@@ -106,12 +106,13 @@ def _retried(day: object, secs: float) -> None:
         log.exception("history: cannot write %s", RETRIES)
 
 
-PAID = ("partial", "dropped", "stale")  # ended without a logged drill; countable: minutes credited
+PAID = ("partial", "dropped", "stale", "logged")  # countable: minutes credited (logged: the drill too)
 
 
 def played(path: Path | None = None) -> dict[str, dict[str, int]]:
-    """plan day -> drill -> active minutes its sessions paid the lock without logging the drill
-    (kuhy, 2026-12-17: Rule DM 90' ahead, 44 played: "I expected it to see less minutes")."""
+    """plan day -> drill -> active minutes its sessions paid the lock, short or logged (kuhy,
+    2026-12-17: Rule DM 90' ahead, 44 played: "I expected it to see less minutes"; 2026-12-18:
+    44 more, logged, and it still read 44' played)."""
     out: dict[str, dict[str, int]] = {}
     for r in load(path):
         ev = r.get("evidence") or {}

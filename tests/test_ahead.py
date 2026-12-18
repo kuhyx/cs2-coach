@@ -58,6 +58,9 @@ class SlotTest(unittest.TestCase):
         self.assertEqual(self.refused("b", "2026-12-23"), "2026-12-23 is not one of the next 6 days")
         self.assertEqual(self.refused("r2", "2026-12-17"), "r2 is not planned on 2026-12-17")
         self.assertEqual(self.refused("r1", "2026-12-17"), "r1 is done on 2026-12-17")
+        # drilled while the lock still wants minutes: done too (kuhy 2026-12-18: "90/90' done")
+        with mock.patch("coach.lockdays.owed", return_value={"2026-12-17": 130}):
+            self.assertEqual(self.refused("r1", "2026-12-17"), "r1 is done on 2026-12-17")
 
 
 class StartAheadTest(test_practice_flow.FlowTest):

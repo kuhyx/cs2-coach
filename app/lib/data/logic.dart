@@ -159,6 +159,8 @@ class TodayItem {
     required this.done,
     this.owed = 0,
     this.played = 0,
+    this.drilled = false,
+    this.full = 0,
   });
 
   /// The drill.
@@ -179,8 +181,15 @@ class TodayItem {
   /// Minutes the lock still wants for this day.
   final int owed;
 
-  /// Minutes short sessions already played for it (off [minutes]).
+  /// Minutes sessions already played for it (off [minutes]).
   final int played;
+
+  /// Its drill is logged for this day: no session for it again, even while
+  /// the lock still wants minutes ([owed]; any drill pays those).
+  final bool drilled;
+
+  /// The day's minutes before any [played].
+  final int full;
 }
 
 /// A day's drill after short sessions for it (coach/today.py MIN_LEFT): at
@@ -200,8 +209,11 @@ const minLeft = 5;
 /// And the lock wants nothing more for it ([owed], from the coach's "lock"):
 /// 5 minutes played ahead for Saturday aren't Saturday done while the lock
 /// still asks its 130 (kuhy, 2026-12-17). [played] (day -> drill -> minutes
-/// short sessions paid for it) comes off its minutes, at least [minLeft] left
-/// (kuhy: Rule DM 90′ ahead, 44 played: 46′).
+/// sessions paid for it) comes off its minutes, at least [minLeft] left
+/// (kuhy: Rule DM 90′ ahead, 44 played: 46′). [TodayItem.drilled]: its drill
+/// is logged for that day, so it is not offered again even while the lock
+/// still wants minutes (kuhy, 2026-12-18: Rule DM 88′ played for Sunday, still
+/// offered at 46′: "I see rule deathmatch as already done ... 90/90′ done").
 List<TodayItem> todayPlan(
   Plan plan,
   List<Session> sessions,
@@ -240,6 +252,9 @@ List<TodayItem> todayPlan(
     return [];
   }
   final paid = played[today]?[d.id] ?? 0;
+  final drilled = sessions.any(
+    (s) => s.planDay == today && plan.drill(s.drill)?.warmup == false,
+  );
   return [
     TodayItem(
       d,
@@ -247,12 +262,10 @@ List<TodayItem> todayPlan(
       played: paid,
       focus: !passed[d.id]!,
       maintenance: passed[d.id]!,
-      done:
-          (owed[today] ?? 0) == 0 &&
-          sessions.any(
-            (s) => s.planDay == today && plan.drill(s.drill)?.warmup == false,
-          ),
+      done: (owed[today] ?? 0) == 0 && drilled,
       owed: owed[today] ?? 0,
+      drilled: drilled,
+      full: minutes,
     ),
   ];
 }
@@ -275,7 +288,9 @@ int rotationIndex(String start, String day, Set<int> fixed) {
 /// AHEAD_DAYS).
 const aheadDays = 6;
 
-/// The next [aheadDays] days with drills not yet done: (ISO day, items).
+/// The next [aheadDays] days with drills: (ISO day, items). A drilled one
+/// ([TodayItem.drilled]) stays listed, shown done (kuhy, 2026-12-18: "I see
+/// rule deathmatch as already done (maybe a checkmark ...)").
 List<(String, List<TodayItem>)> aheadPlan(
   Plan plan,
   List<Session> sessions,
@@ -291,20 +306,8 @@ List<(String, List<TodayItem>)> aheadPlan(
           day,
           owed: owed,
           played: played,
-        ).any((i) => !i.done))
-      (
-        day,
-        [
-          for (final i in todayPlan(
-            plan,
-            sessions,
-            day,
-            owed: owed,
-            played: played,
-          ))
-            if (!i.done) i,
-        ],
-      ),
+        ).isNotEmpty)
+      (day, todayPlan(plan, sessions, day, owed: owed, played: played)),
 ];
 
 /// The mean of [xs], null when empty.

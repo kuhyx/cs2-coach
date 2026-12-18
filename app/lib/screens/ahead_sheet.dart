@@ -47,8 +47,8 @@ class AheadButton extends StatelessWidget {
           ? null
           : () => showSheet(context, 'Play ahead', [
               const Text(
-                'Its minutes are banked for the days after; a day is done '
-                'once the bank pays all the lock asks of it.',
+                'Its minutes are banked for the days after. A day played is '
+                'done (✓); minutes the lock still wants there, any drill pays.',
               ),
               Flexible(
                 child: SingleChildScrollView(
@@ -82,26 +82,41 @@ class AheadButton extends StatelessWidget {
   }
 
   Widget _chip(BuildContext context, CoachState st, String day, TodayItem it) =>
-      ActionChip(
-        key: ValueKey('ahead-$day-${it.drill.id}'),
-        tooltip: [
-          'Play it now for ${dayLabel(day)}',
-          if (it.owed > 0) 'the lock still wants ${it.owed}′',
-        ].join(': '),
-        avatar: const Icon(Icons.play_arrow),
-        label: Text(
-          '${it.drill.name} ${it.minutes}′'
-          '${it.played > 0 ? ' (${it.played}′ played)' : ''}',
-        ),
-        onPressed: st.active != null
-            ? null
-            : () async {
-                Navigator.pop(context);
-                await runAction(
-                  context,
-                  () => store.act('start', {'drill': it.drill.id, 'day': day}),
-                  done: 'Starting ${it.drill.name} for ${dayLabel(day)}',
-                );
-              },
-      );
+      it.drilled
+      // played for that day: done, not offered again (kuhy, 2026-12-18: "a
+      // checkmark and Rule Deathmatch 90/90′ done")
+      ? Tooltip(
+          message: [
+            'Played for ${dayLabel(day)}',
+            if (it.owed > 0) 'the lock still wants ${it.owed}′ (any drill)',
+          ].join(': '),
+          child: Chip(
+            key: ValueKey('ahead-$day-${it.drill.id}'),
+            avatar: const Icon(Icons.check_circle),
+            label: Text('${it.drill.name} ${it.full}/${it.full}′ done'),
+          ),
+        )
+      : ActionChip(
+          key: ValueKey('ahead-$day-${it.drill.id}'),
+          tooltip: [
+            'Play it now for ${dayLabel(day)}',
+            if (it.owed > 0) 'the lock still wants ${it.owed}′',
+          ].join(': '),
+          avatar: const Icon(Icons.play_arrow),
+          label: Text(
+            '${it.drill.name} ${it.minutes}′'
+            '${it.played > 0 ? ' (${it.played}′ played)' : ''}',
+          ),
+          onPressed: st.active != null
+              ? null
+              : () async {
+                  Navigator.pop(context);
+                  await runAction(
+                    context,
+                    () =>
+                        store.act('start', {'drill': it.drill.id, 'day': day}),
+                    done: 'Starting ${it.drill.name} for ${dayLabel(day)}',
+                  );
+                },
+        );
 }

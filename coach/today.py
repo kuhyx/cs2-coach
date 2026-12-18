@@ -81,8 +81,12 @@ def items(plan: dict, sessions: list[dict], day: date, owed: dict[str, int] | No
     the turns, stays done. And the lock wants nothing more for it (`owed`, day -> minutes,
     from coach.lockdays): a short session played ahead for Saturday is not Saturday done
     while the lock still asks its 130 minutes. A day `owed` doesn't list counts as paid.
-    `played` (coach.history.played: day -> drill -> minutes): short sessions already paid for the
+    `played` (coach.history.played: day -> drill -> minutes): sessions already paid for the
     day's drill come off its minutes, at least MIN_LEFT left (kuhy: 90' Rule DM, 44 played: 46').
+    `drilled`: the drill is logged for the day (kuhy, 2026-12-18: Rule DM 88' played for Sunday,
+    still offered at 46'; "I see rule deathmatch as already done ... 90/90' done"): no session
+    for it again, even while the lock still wants minutes (any drill pays those). `full`: the
+    day's minutes before any played.
     """
     live = [d for d in plan["drills"] if not d.get("off") and not d.get("warmup")]
     fixed = {w[0]: (d, w[1]) for d in live if (w := weekly(d))}
@@ -102,15 +106,16 @@ def items(plan: dict, sessions: list[dict], day: date, owed: dict[str, int] | No
     else:
         return []
     days_work = {x["id"] for x in plan["drills"] if not x.get("warmup")}  # any drill but a warm-up
-    left = (owed or {}).get(day.isoformat(), 0)
-    paid = (played or {}).get(day.isoformat(), {}).get(d["id"], 0)
+    iso = day.isoformat()
+    left = (owed or {}).get(iso, 0)
+    paid = (played or {}).get(iso, {}).get(d["id"], 0)
+    drilled = any(s.get("drill") in days_work and (s.get("for") or s.get("date")) == iso and s.get("verified")
+                  for s in sessions)
     return [{
         "drill": d["id"], "name": d["name"], "icon": d.get("icon", ""),
-        "minutes": max(MIN_LEFT, minutes - paid) if paid else minutes, "played": paid,
+        "minutes": max(MIN_LEFT, minutes - paid) if paid else minutes, "played": paid, "full": minutes,
         "focus": not passed[d["id"]], "maintenance": passed[d["id"]],
-        "done": left == 0 and any(s.get("drill") in days_work and (s.get("for") or s.get("date"))
-                                  == day.isoformat() and s.get("verified") for s in sessions),
-        "owed": left,
+        "done": left == 0 and drilled, "drilled": drilled, "owed": left,
     }]
 
 
@@ -154,7 +159,7 @@ def slot(drill_id: str, day: str | None = None) -> tuple[int | None, str | None]
     if not now < d <= now + timedelta(days=AHEAD_DAYS):
         raise PracticeError("ahead", f"{day} is not one of the next {AHEAD_DAYS} days")
     it = next((i for i in today(d)["items"] if i["drill"] == drill_id), None)
-    if it is None or it["done"]:
+    if it is None or it["drilled"]:
         raise PracticeError("ahead", f"{drill_id} is {'done' if it else 'not planned'} on {day}")
     return it["minutes"], day
 

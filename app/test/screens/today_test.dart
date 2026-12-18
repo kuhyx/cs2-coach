@@ -126,6 +126,48 @@ void main() {
     expect(find.textContaining('(4′ played)'), findsOneWidget);
   });
 
+  testWidgets('a day drilled ahead shows done, the lock still owed', (
+    tester,
+  ) async {
+    // kuhy 2026-12-18: Rule DM 88′ played for Sunday, still offered at 46′
+    tester.view.physicalSize = const Size(1000, 3000);
+    addTearDown(tester.view.reset);
+    final json = stateJson()
+      ..['lock'] = [
+        {'day': '2026-12-16', 'owed': 0},
+        {'day': '2026-12-17', 'owed': 130},
+      ]
+      ..['played'] = {
+        '2026-12-17': {'peeks': 88},
+      };
+    (json['sessions'] as List).add({
+      'drill': 'peeks',
+      'date': '2026-12-16',
+      'for': '2026-12-17',
+      'value': 3,
+      'verified': true,
+      '_i': 3,
+    });
+    final coach = FakeCoach(state: json);
+    await pumpScreen(tester, coach, TodayScreen.new);
+    await tester.tap(find.byKey(const ValueKey('ahead')));
+    await tester.pumpAndSettle();
+    expect(find.text('Drill peeks 10/10′ done'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('ahead-2026-12-17-peeks')),
+        matching: find.byIcon(Icons.check_circle),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byTooltip(
+        'Played for Thu 17 Dec: the lock still wants 130′ (any drill)',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('the next days play ahead, done on their day', (tester) async {
     tester.view.physicalSize = const Size(1000, 3000);
     addTearDown(tester.view.reset);

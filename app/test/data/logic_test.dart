@@ -238,7 +238,7 @@ void main() {
     expect(ahead.firstWhere((d) => d.$1 == '2026-12-20').$2.single.minutes, 46);
   });
 
-  test('play ahead: a session counts on its plan day, the next days list', () {
+  test('play ahead: a session counts on its plan day, all next days list', () {
     final daily = Plan.fromJson({
       'start_date': '2026-12-15',
       'drills': [drillJson('a')],
@@ -253,19 +253,40 @@ void main() {
     expect(s.single.planDay, '2026-12-16');
     expect(todayPlan(daily, s, '2026-12-15').single.done, isFalse);
     expect(todayPlan(daily, s, '2026-12-16').single.done, isTrue);
+    // the 16th is done, still listed (kuhy 2026-12-18: "a checkmark")
     final ahead = aheadPlan(daily, s, '2026-12-15');
     expect(ahead.map((d) => d.$1), [
-      for (var n = 17; n <= 21; n++) '2026-12-$n',
+      for (var n = 16; n <= 21; n++) '2026-12-$n',
     ]);
-    expect(ahead.first.$2.single.drill.id, 'a');
+    expect(
+      (ahead.first.$2.single.done, ahead[1].$2.single.done),
+      (true, false),
+    );
     // the lock still wants 130 for the 16th: played ahead, not done there
     final owed = {'2026-12-16': 130};
     final played = todayPlan(daily, s, '2026-12-16', owed: owed).single;
     expect((played.done, played.owed), (false, 130));
-    expect(
-      aheadPlan(daily, s, '2026-12-15', owed: owed).first.$1,
+    // kuhy 2026-12-18: Rule DM 88′ played for Sunday, the lock still wants
+    // 130 there: drilled, its full minutes kept for "90/90′ done"
+    final sun = todayPlan(
+      daily,
+      s,
       '2026-12-16',
+      owed: owed,
+      played: {
+        '2026-12-16': {'a': 88},
+      },
+    ).single;
+    expect(
+      (sun.drilled, sun.done, sun.owed, sun.played, sun.full),
+      (true, false, 130, 88, 10),
     );
+    expect(
+      todayPlan(daily, s, '2026-12-17', owed: owed).single.drilled,
+      isFalse,
+    );
+    final ahead2 = aheadPlan(daily, s, '2026-12-15', owed: owed).first;
+    expect((ahead2.$1, ahead2.$2.single.drilled), ('2026-12-16', true));
     final off = Plan.fromJson({
       'start_date': '2026-12-15',
       'drills': [

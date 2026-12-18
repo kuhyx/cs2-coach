@@ -105,6 +105,17 @@ class TodayTest(unittest.TestCase):
             self.assertEqual((it["minutes"], it["played"]), (left, paid))
         self.assertEqual(items(plan, [], sun)[0]["played"], 0)
 
+    def test_a_drilled_day_is_drilled_while_the_lock_still_wants_minutes(self) -> None:
+        # kuhy 2026-12-18: Rule DM 88' played for Sunday (logged), still offered at 46': "90/90' done"
+        plan = PLAN | {"drills": [*PLAN["drills"], drill("dm", weekly={"weekday": 6, "minutes": 90})]}
+        sun = date(2026, 12, 20)
+        s = [{"drill": "dm", "date": "2026-12-18", "for": "2026-12-20", "value": 30, "verified": True}]
+        it, = items(plan, s, sun, {"2026-12-20": 130}, {"2026-12-20": {"dm": 88}})
+        self.assertEqual((it["drilled"], it["done"], it["owed"], it["played"], it["full"]), (True, False, 130, 88, 90))
+        it, = items(plan, s, sun, {"2026-12-20": 0})
+        self.assertEqual((it["drilled"], it["done"]), (True, True))
+        self.assertFalse(items(plan, [], sun)[0]["drilled"])
+
     def test_as_many_drills_as_rotation_days_move_on_each_lap(self) -> None:
         plan = PLAN | {"drills": [*(drill(f"d{i}") for i in range(6)), drill("w", weekly={"weekday": 6, "minutes": 9})]}
         self.assertEqual([ids_of(plan, d)[0] for d in range(15, 22) if d != 20], ["d0", "d1", "d2", "d3", "d4", "d5"])
