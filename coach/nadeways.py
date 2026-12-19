@@ -33,14 +33,15 @@ def key(s: dict) -> tuple[int, int]:
     return 2 * (s.get("how") == "jumpthrow") + (s.get("move") == "crouching"), DIFFICULTY.index(d) if d in DIFFICULTY else 1
 
 
-def ways(book: list[dict], mastered: set[str]) -> tuple[set[str], dict[str, list[int]]]:
-    """(the labels that wait, label -> [k, n] for each way of a group of 2 or more served)."""
+def ways(book: list[dict], mastered: set[str], bad: set[str] = frozenset()) -> tuple[set[str], dict[str, list[int]]]:
+    """(the labels that wait, label -> [k, n] for each way of a group of 2 or more served). A `bad`
+    way (coach.nadeselfflash: it blinds him) is never the one served: the next way is, and it waits."""
     wait, out = set(), {}
     for g in nadesets.sets(book, _same):
         g = sorted(g, key=key)   # stable: the book's order among equals
-        now = next((s["label"] for s in g if s["label"] not in mastered), None)
+        now = next((s["label"] for s in g if s["label"] not in mastered | bad), None)
         for k, s in enumerate(g, 1):
-            if s["label"] in mastered or s["label"] == now:
+            if s["label"] not in bad and (s["label"] in mastered or s["label"] == now):
                 out[s["label"]] = [k, len(g)]
             else:
                 wait.add(s["label"])

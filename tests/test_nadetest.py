@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 from coach import nadedrill as nd
-from coach import nadeaim, nadebias, nadebounce, nadehelp, nadeidle, naderetest, nadetest
+from coach import nadeaim, nadebias, nadebounce, nadehelp, nadeidle, naderetest, nadeselfflash, nadetest
 from tests.test_drill_nadedmtimings import GOOD, THROWS, lineup, throw
 
 
@@ -69,6 +69,20 @@ class SelfTest(unittest.TestCase):
         self.assertEqual(landed, {s["label"] for s in ss[:-4] + ss[-2:]})   # every spot but the never-landed (and the moving) one
         self.assertEqual({r["map"] for r in rows if r["label"] == ss[-4]["label"]}, {"de_dust2", "de_other"})
 
+    def test_stage_flash(self) -> None:
+        flash = {**lineup(name="Car Bottom Flash"), "label": "F (self flash) (learn)", "stage": "learn"}
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(nd, "spot_file", side_effect=lambda mp, folder=Path(tmp) / "none": folder / f"n_{mp}.json"), \
+                mock.patch.object(nd.setups, "load_matches", return_value=[{"map": "de_dust2", "throws": THROWS}]), \
+                mock.patch.object(nd.gamelog, "LINEUPS", Path(tmp) / "l.json"), mock.patch.object(nd, "BOOK", Path(tmp)), \
+                mock.patch.object(nadeselfflash, "stage", return_value=[flash]) as stage:
+            opts = nadetest.test_stage(Path(tmp), 4)
+            ss = json.loads((opts["folder"] / "n_de_dust2.json").read_text())
+            rows = [json.loads(x) for x in Path(opts["taught"]).read_text().splitlines()[:-2]]
+        self.assertTrue(stage.call_args.args[0])   # the map's spots
+        self.assertEqual(ss[-1]["label"], flash["label"])   # last, after the bounce copy
+        self.assertIn(flash["label"], {r["label"] for r in rows if r["landed"]})
+
     @mock.patch.object(nadetest.nadelearnvoid, "checks", return_value=[])   # tests/test_nadelearnvoid.py
     @mock.patch.object(nadetest.nadecomeback, "checks", return_value=[])   # tests/test_nadecomeback.py
     @mock.patch.object(nadetest.nadevz, "checks", return_value=[])   # tests/test_nadevz.py
@@ -78,6 +92,7 @@ class SelfTest(unittest.TestCase):
     @mock.patch.object(naderetest, "checks", return_value=[])   # tests/test_naderetest.py
     @mock.patch.object(nadebounce, "checks", return_value=[])   # tests/test_nadebounce.py
     @mock.patch.object(nadeidle, "checks", return_value=[])   # tests/test_nadeidle.py
+    @mock.patch.object(nadeselfflash, "checks", return_value=[])   # tests/test_nadeselfflash.py
     @mock.patch.object(nadetest, "moving_checks", return_value=[])   # tests/test_nadefresh.py
     @mock.patch.object(nadetest, "picture_checks", return_value=[])   # tests/test_nadepicture.py
     @mock.patch.object(nadetest, "release_checks", return_value=[])   # tests/test_nadesuspect.py

@@ -33,6 +33,8 @@ public sealed partial class NadeDrill
             pawn.TakesDamage = false;
             Hide(pawn, true);
         }
+        if (FlashBack(me, pawn)) return;   // SelfFlash.cs: his throw spot for the burst
+        FlashAlpha(pawn, 0f);
         var flat = v with { Z = 0 };
         if (flat.Length() > 20f) _camDir = Vector3.Normalize(flat);
         Look(me, o - _camDir * CamBack + new Vector3(0, 0, CamUp), o);
@@ -76,6 +78,7 @@ public sealed partial class NadeDrill
         Game.Freeze(me, false);
         pawn.TakesDamage = true;
         Hide(pawn, false);
+        FlashAlpha(pawn, 255f);
         Game.Move(me, from);
         Unslow(pawn);
     }

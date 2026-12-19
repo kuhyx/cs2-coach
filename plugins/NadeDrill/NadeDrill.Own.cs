@@ -28,6 +28,7 @@ public sealed partial class NadeDrill
     void OwnBursts()
     {
         RegisterEventHandler<EventSmokegrenadeDetonate>((e, _) => Burst("smokegrenade", e.Entityid, e.X, e.Y, e.Z));
+        SelfFlashLoad();   // SelfFlash.cs
         RegisterEventHandler<EventFlashbangDetonate>((e, _) => Burst("flashbang", e.Entityid, e.X, e.Y, e.Z));
         RegisterEventHandler<EventHegrenadeDetonate>((e, _) => Burst("hegrenade", e.Entityid, e.X, e.Y, e.Z));
         RegisterEventHandler<EventDecoyDetonate>((e, _) => Burst("decoy", e.Entityid, e.X, e.Y, e.Z));
@@ -52,7 +53,7 @@ public sealed partial class NadeDrill
     {
         if (_phase != Phase.Flying || Current is not { } s || (s.Nade == "incgrenade" ? "molotov" : s.Nade) != kind)
             return HookResult.Continue;
-        if (entity == _projIdx) EndThrow(new[] { x, y, z }, "burst");
+        if (entity == _projIdx) { if (kind == "flashbang") FlashEnd(new[] { x, y, z }); else EndThrow(new[] { x, y, z }, "burst"); }
         else
         {
             _foreign++;
@@ -66,6 +67,7 @@ public sealed partial class NadeDrill
     {
         _projIdx = null;
         _foreign = _left = 0;
+        _selfBlind = null;
         if (Game.ClearNades() is > 0 and var gone) _d.Trace($"cleared {gone} grenades/smokes/fires");
         var rep = _rep;
         AddTimer(CheckS, () =>

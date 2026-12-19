@@ -58,7 +58,7 @@ public sealed partial class NadeDrill
     {
         if (bad != null) return bad + help;
         var line = how == "stuck" ? "STUCK"
-            : (landed ? "LANDED" : "MISSED") + (dist is { } y ? $" · {y:0} off" : " · no burst")
+            : Word(landed, dist)   // SelfFlash.cs
               + (Note(landed) is { Length: > 0 } n ? $"\n{n}" : "");
         return line + (_shown ? " (shown)" : "") + help;
     }

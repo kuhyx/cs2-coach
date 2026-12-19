@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 from collections import Counter
 
-from coach import naderecall, nadesets, nadetech, nadeways
+from coach import naderecall, nadeselfflash, nadesets, nadetech, nadeways
 from coach.nadedrill import NAMES, ORDER
 
 SESSION_SPOTS = 12  # book lineups in one session (a map has up to ~100: plan() picks them)
@@ -79,7 +79,7 @@ def plan(ss: list[dict], rows: list[dict], size: int = SESSION_SPOTS, new: int =
     way brings its set (coach.nadesets: the others thrown from its spot) right after it, whole
     or not at all; the new ones it brings count as new. Of the lineups that land on one spot
     (coach.nadeways) only the mastered and the easiest not yet mastered are served, its callout
-    "Smoke: Window, 1 of 6 ways"; the others wait, a set's sibling among them too, as does a
+    "Smoke: Window, 1 of 6 ways"; the others wait (a lineup that blinded him, coach.nadeselfflash, too), a set's sibling among them too, as does a
     never-thrown one of a locked technique. Each carries the current "technique" while one is
     locked ("standing throws, 1/3 at call"). `recall` (a real session): the recall lap first."""
     by: dict[str, list[dict]] = {}
@@ -90,7 +90,9 @@ def plan(ss: list[dict], rows: list[dict], size: int = SESSION_SPOTS, new: int =
     book = [s for s in ss if s.get("source") == "book"]
     going, fresh, done = [], [], []
     sets, each, at = nadesets.tags(book), {}, {s["label"]: stage(by.get(s["label"], [])) for s in book}
-    wait, ways = nadeways.ways(book, {k for k, (st, n) in at.items() if st == "call" and n >= MASTERED})
+    bad = nadeselfflash.tags(rows)   # a lineup that blinds him: another way of its landing, or none
+    wait, ways = nadeways.ways(book, {k for k, (st, n) in at.items() if st == "call" and n >= MASTERED}, bad)
+    wait |= bad
     tk, tech = nadetech.current(book, {k: st for k, (st, _) in at.items()}, wait)
     for i, s in enumerate(book):
         if s["label"] in wait or (s["label"] not in by and nadetech.of(s) > tk):

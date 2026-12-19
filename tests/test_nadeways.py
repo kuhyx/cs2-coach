@@ -37,6 +37,9 @@ class WaysTest(unittest.TestCase):
         self.assertEqual(W.ways(book, set()), ({"jump", "under"}, {"cart": [1, 3]}))
         self.assertEqual(W.ways(book, {"cart"}), ({"jump"}, {"cart": [1, 3], "under": [2, 3]}))
         self.assertEqual(W.ways(book, {"cart", "under", "jump"}), (set(), {"cart": [1, 3], "under": [2, 3], "jump": [3, 3]}))
+        self.assertEqual(W.ways(book, set(), {"cart"}), ({"jump", "cart"}, {"under": [2, 3]}))   # cart blinds him: the next way is served
+        self.assertEqual(W.ways(book, {"cart"}, {"cart"}), ({"jump", "cart"}, {"under": [2, 3]}))   # even mastered
+        self.assertEqual(W.ways(book, {"cart"}, {"under"}), ({"under"}, {"cart": [1, 3], "jump": [3, 3]}))   # the next after it
         norad = [{**s(k, [0, 0, 0]), "radius": None} for k in "ab"]   # no radius: no landing spot
         self.assertEqual(W.ways(norad, set()), (set(), {}))
         self.assertEqual(W.call({"callout": "Smoke: Window", "ways": [2, 3]})["callout"], "Smoke: Window, 2 of 3 ways")
@@ -72,3 +75,13 @@ class WaysTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_plan_skips_a_lineup_that_blinds_him(self) -> None:
+        """coach.nadeselfflash: his latest exact-angle throw of it blinded him over 1 s: another way of its
+        landing is served in its place, a lone one not at all."""
+        cart, under, lone = s("cart", [10, 0, 0]), s("under", [20, 0, 0], diff="hard"), s("lone", [900, 0, 0], callout="Mid")
+        blind = [{"label": k, "view": "learn", "self_blind_s": 2.1, "stage": "learn", "first": True, "landed": True, "t": 1}
+                 for k in ("cart", "lone")]
+        self.assertEqual([x["label"] for x in P.plan([cart, under, lone], [])], ["cart", "lone"])
+        got = P.plan([cart, under, lone], blind)
+        self.assertEqual([(x["label"], x["callout"]) for x in got], [("under", "Smoke: Window, 2 of 2 ways")])
