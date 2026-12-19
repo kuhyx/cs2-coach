@@ -37,6 +37,9 @@ class FakePlayer implements AppPlayer {
   Future<void> seek(Duration to) async => calls.add('seek ${to.inSeconds}');
 
   @override
+  Future<void> setRate(double rate) async => calls.add('rate $rate');
+
+  @override
   Widget buildSurface() => const SizedBox(key: ValueKey('surface'));
 
   @override

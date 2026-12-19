@@ -34,6 +34,9 @@ abstract class AppPlayer {
   /// Jumps to [to].
   Future<void> seek(Duration to);
 
+  /// Sets the playback speed (1 is normal).
+  Future<void> setRate(double rate);
+
   /// The video surface.
   Widget buildSurface();
 
@@ -73,6 +76,9 @@ class MediaKitPlayer implements AppPlayer {
 
   @override
   Future<void> seek(Duration to) => _player.seek(to);
+
+  @override
+  Future<void> setRate(double rate) => _player.setRate(rate);
 
   @override
   Widget buildSurface() => Video(controller: _controller, controls: null);

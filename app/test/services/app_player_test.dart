@@ -17,6 +17,7 @@ void main() {
     expect(player.playing, isA<Stream<bool>>());
     await player.play();
     await player.seek(const Duration(seconds: 3));
+    await player.setRate(0.5);
     await player.pause();
     await player.dispose();
   });
