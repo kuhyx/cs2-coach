@@ -11,7 +11,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import drillplan, history, lockdays, matchfetch, practice, roundclips, roundguide, sessionreview, steamlogin
+from coach import drillplan, history, lockdays, matchfetch, practice, roundclips, roundguide, roundreview, sessionreview, steamlogin
 from coach.paths import DEMOS, MATCHES, REPORTS, ROOT, library_folders
 from coach.report import INPUT_TARGETS, TARGETS
 
@@ -226,11 +226,19 @@ def apply(action: str, body: dict) -> None:
         match, note = str(body.get("match") or ""), str(body.get("note") or "").strip()
         if not match or not note:
             raise BadRequest("match and note")
-        t.setdefault("reviews", []).append({
+        rid = roundreview.stamp(t.setdefault("reviews", []))
+        t["reviews"].append({
             "date": _iso(body.get("date")), "match": match, "tick": int(_num(body.get("tick"), 0, 1e9)),
             "round": int(_num(body.get("round"), 0, 99)), "note": note[:2000],
             # the seconds he was active on its page (the app's review_clock.dart)
-            "seconds": min(REVIEW_MAX_S, int(_num(body.get("seconds"), 0, 1e7)))})
+            "seconds": min(REVIEW_MAX_S, int(_num(body.get("seconds"), 0, 1e7))),
+            # his pick per guide question next to the demo's; Claude's read of it all (coach.roundreview)
+            "id": rid, "answers": roundreview.answers(body.get("answers")), "feedback": {"status": "pending"}})
+        save_tracker(t)
+        if not roundreview.queue(rid):  # in the background: the request never waits for Claude
+            t["reviews"][-1]["feedback"] = {"status": "failed"}
+            save_tracker(t)
+        return
     elif action == "settings":
         if "start_date" in body:
             t["settings"]["start_date"] = _iso(body["start_date"])

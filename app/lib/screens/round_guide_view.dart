@@ -88,7 +88,12 @@ String fromMoment(double t) =>
 /// The stops and questions of [guide]; a stop or a "Not sure" calls [onSeek].
 class RoundGuideView extends StatefulWidget {
   /// Shows [guide].
-  const new({required this.guide, required this.onSeek, super.key});
+  const new({
+    required this.guide,
+    required this.onSeek,
+    this.answers,
+    super.key,
+  });
 
   /// The round's guide.
   final RoundGuide guide;
@@ -96,13 +101,17 @@ class RoundGuideView extends StatefulWidget {
   /// Seeks the replay to a stop.
   final ValueChanged<GuideJump> onSeek;
 
+  /// Where his answers go, so the review saves them; null: kept here.
+  final GuideAnswers? answers;
+
   @override
   State<RoundGuideView> createState() => _RoundGuideState();
 }
 
 class _RoundGuideState extends State<RoundGuideView> {
-  final _picked = <int, int>{};
-  final _unsure = <int>{};
+  late final GuideAnswers _answers = widget.answers ?? GuideAnswers();
+  Map<int, int> get _picked => _answers.picked;
+  Set<int> get _unsure => _answers.unsure;
 
   @override
   Widget build(BuildContext context) {

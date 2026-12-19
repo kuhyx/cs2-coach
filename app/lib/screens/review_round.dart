@@ -13,6 +13,7 @@ import 'package:cs2_coach/data/state.dart';
 import 'package:cs2_coach/map/match_map.dart';
 import 'package:cs2_coach/map/replay_view.dart';
 import 'package:cs2_coach/screens/review_clock.dart';
+import 'package:cs2_coach/screens/review_feedback.dart';
 import 'package:cs2_coach/screens/round_guide_view.dart';
 import 'package:cs2_coach/services/player_scope.dart';
 import 'package:cs2_coach/services/store.dart';
@@ -85,6 +86,7 @@ class _ReviewRoundState extends State<ReviewRoundScreen> {
   final _clock = ReviewClock();
   final _replay = ReplayController();
   final _note = TextEditingController();
+  final _answers = GuideAnswers();
 
   /// His latest review of this round, null when he has none.
   RoundReview? get _earlier => reviewOf(
@@ -128,8 +130,10 @@ class _ReviewRoundState extends State<ReviewRoundScreen> {
         'note': _note.text.trim(),
         'seconds': s,
         'date': w.store.state!.today,
+        // his pick per question next to the demo's: Claude reads them
+        'answers': w.guide == null ? <Object>[] : _answers.toJson(w.guide!),
       }),
-      done: 'Reviewed: ${(s / 60).ceil()} min counted',
+      done: 'Reviewed: ${(s / 60).ceil()} min counted. Claude is reading it.',
     );
     if (ok && mounted) Navigator.pop(context);
   }
@@ -216,7 +220,7 @@ class _ReviewRoundState extends State<ReviewRoundScreen> {
       ),
       const SizedBox(height: AppSpacing.sm),
       if (g != null)
-        RoundGuideView(guide: g, onSeek: _seek)
+        RoundGuideView(guide: g, onSeek: _seek, answers: _answers)
       else ...[
         const Text(
           'The replay is paused 5 s before it. Watch it twice: once '
@@ -259,6 +263,17 @@ class _ReviewRoundState extends State<ReviewRoundScreen> {
           'to it.',
           key: const ValueKey('reviewed'),
         ),
+      // Claude's read of it, fresh from the state poll
+      ListenableBuilder(
+        listenable: w.store,
+        builder: (_, _) => switch (_earlier?.feedback) {
+          final f? => Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+            child: ReviewFeedback(f),
+          ),
+          _ => const SizedBox.shrink(),
+        },
+      ),
       TextField(
         key: const ValueKey('review-note'),
         controller: _note,

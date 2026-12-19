@@ -14,6 +14,7 @@ class RoundReview {
     required this.date,
     required this.seconds,
     required this.note,
+    this.feedback,
   });
 
   /// Reads one review.
@@ -24,6 +25,7 @@ class RoundReview {
     date: str(j['date']),
     seconds: int0(j['seconds']),
     note: str(j['note']),
+    feedback: RoundFeedback.fromJson(j['feedback']),
   );
 
   /// The match's id (its demo's name).
@@ -43,6 +45,70 @@ class RoundReview {
 
   /// What he will do instead.
   final String note;
+
+  /// Claude's read of it (coach/roundreview.py), null in a review saved
+  /// before Claude read them.
+  final RoundFeedback? feedback;
+}
+
+/// Claude's read of one round review: is his read and his plan a good
+/// idea, what to correct (kuhy, 2026-12-19: "are my thoughts and answers
+/// going anywhere? Is Claude reading them").
+class RoundFeedback {
+  /// A read; see the fields.
+  const new({
+    required this.status,
+    this.feedback = '',
+    this.read = '',
+    this.plan = '',
+    this.corrections = const [],
+    this.lessons = const [],
+    this.drills = const [],
+  });
+
+  /// Reads a review's "feedback", null when it has none.
+  static RoundFeedback? fromJson(Object? v) {
+    if (v is! Map<String, dynamic>) return null;
+    return RoundFeedback(
+      status: str(v['status']),
+      feedback: str(v['feedback']),
+      read: str(v['read']),
+      plan: str(v['plan']),
+      corrections: strs(v['corrections']),
+      lessons: strs(v['lessons']),
+      drills: [
+        for (final c in objs(v['drill_changes']))
+          if (str(c['title']).isNotEmpty) str(c['title']),
+      ],
+    );
+  }
+
+  /// pending (Claude is reading it), done or failed.
+  final String status;
+
+  /// Its summary.
+  final String feedback;
+
+  /// Whether his read of the round is right, and why.
+  final String read;
+
+  /// Whether his plan is a good idea, and why.
+  final String plan;
+
+  /// Where he misjudged it.
+  final List<String> corrections;
+
+  /// Rules for his next games.
+  final List<String> lessons;
+
+  /// The titles of the drill changes it asked for.
+  final List<String> drills;
+
+  /// Claude is still reading it.
+  bool get pending => status == 'pending';
+
+  /// Claude read it.
+  bool get done => status == 'done';
 }
 
 /// His latest review of the flagged round of match [match] at [tick] (round

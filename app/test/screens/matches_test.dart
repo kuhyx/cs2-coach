@@ -127,6 +127,7 @@ void main() {
       'round': 2,
       'note': 'wait for the flash',
       'date': '2026-12-16',
+      'answers': <Object>[], // no guide: no questions
     });
     expect(find.text('Review round 2'), findsNothing);
   });

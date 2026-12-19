@@ -38,6 +38,8 @@ from coach import (
     recording,
     review,
     roundclips,
+    roundreview,
+    gui_data,
     sessionreview,
     steamlogin,
 )
@@ -74,6 +76,9 @@ def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(dmdemoread, "WAIT_S", 0.0)
     # no real review job (systemd-run, claude), no writes to his reviews and choices
     monkeypatch.setattr(sessionreview, "queue", lambda rec: False)
+    monkeypatch.setattr(roundreview, "queue", lambda i: False)  # nor Claude's read of a round review
+    monkeypatch.setattr(roundreview, "MATCHES", tmp_path / "matches")
+    monkeypatch.setattr(gui_data, "DATA", tmp_path / "tracker.json")  # never his tracker (its round reviews)
     monkeypatch.setattr(ideas, "BOARD", "http://127.0.0.1:9")  # never his todoImplementer board
     monkeypatch.setattr(ideas, "TASK", tmp_path / "ideas_task.json")
     monkeypatch.setattr(ideas, "marks", dict)  # not his repo's commit marks

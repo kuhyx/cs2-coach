@@ -7,6 +7,7 @@ import 'package:cs2_coach/data/logic.dart';
 import 'package:cs2_coach/data/round_review.dart';
 import 'package:cs2_coach/data/state.dart';
 import 'package:cs2_coach/map/match_map.dart';
+import 'package:cs2_coach/screens/review_feedback.dart';
 import 'package:cs2_coach/screens/review_round.dart';
 import 'package:cs2_coach/services/store.dart';
 import 'package:cs2_coach/ui/common.dart';
@@ -285,7 +286,13 @@ class _MatchScreenState extends State<MatchScreen>
     );
   }
 
-  Widget _rounds(MatchSummary m) {
+  /// The Rounds tab, fresh with each state poll (Claude's reads land so).
+  Widget _rounds(MatchSummary m) => ListenableBuilder(
+    listenable: widget.store,
+    builder: (_, _) => _roundsNow(m),
+  );
+
+  Widget _roundsNow(MatchSummary m) {
     // his review of each flagged round (null: not yet), the open ones first
     final seen = [
       for (var i = 0; i < m.flagged.length; i++)
@@ -337,13 +344,7 @@ class _MatchScreenState extends State<MatchScreen>
                     maxLines: r == null ? 2 : 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  subtitle: Text(
-                    r == null
-                        ? place
-                        : 'Reviewed ${r.date}: ${r.note.replaceAll('\n', ' ')}',
-                    maxLines: r == null ? 1 : 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  subtitle: _subtitle(place, r),
                   trailing: IconButton(
                     key: ValueKey('map-$i'),
                     tooltip: 'Show on the map',
@@ -381,6 +382,32 @@ class _MatchScreenState extends State<MatchScreen>
             ),
         ],
       ),
+    );
+  }
+
+  /// A round's list line: where he died, or his review and Claude's read.
+  static Widget _subtitle(String place, RoundReview? r) {
+    if (r == null) {
+      return Text(place, maxLines: 1, overflow: TextOverflow.ellipsis);
+    }
+    final mine = Text(
+      'Reviewed ${r.date}: ${r.note.replaceAll('\n', ' ')}',
+      maxLines: r.feedback == null ? 2 : 1,
+      overflow: TextOverflow.ellipsis,
+    );
+    final f = r.feedback;
+    if (f == null) return mine;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        mine,
+        Text(
+          feedbackLine(f),
+          key: const ValueKey('feedback-line'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ],
     );
   }
 

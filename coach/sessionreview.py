@@ -20,7 +20,7 @@ import sys
 import time
 from pathlib import Path
 
-from coach import dmdemoread, drilldemo, drillchat, drillframes, drillplan, history, ideas, inputs, matchvideo, moments, peekserver, recording, reviewframes, serverdrills, throwreview, video
+from coach import dmdemoread, drilldemo, drillchat, drillframes, drillplan, history, ideas, inputs, matchvideo, moments, peekserver, recording, reviewframes, roundreview, serverdrills, throwreview, video
 from coach.inputrec import INPUTS
 from coach.paths import ROOT, videos_dir
 
@@ -178,7 +178,7 @@ def review(rec: dict) -> Path:
                                       kills=ev.get("kills_t"), guns=ev.get("guns_t"), **p) if mkv else []  # in reps (1797601184)
     b["frames_gun_mismatch"] = drillframes.mismatch(b["frames"])  # shots whose rep row's gun GSI lagged (1797609737)
     prior = ideas.earlier(load(), _done(), skip=i)  # no repeats of earlier ideas, none against them
-    r = ask(prompt(b) + ideas.context(prior))
+    r = ask(prompt(b) + ideas.context(prior) + roundreview.context())
     if r is not None:  # each drill change gets an id his pick refers to
         new = ideas.dedupe([c for c in r.get("drill_changes") or [] if isinstance(c, dict)], prior)
         r["drill_changes"] = [c | {"id": f"{i}-{n}"} for n, c in enumerate(new)]

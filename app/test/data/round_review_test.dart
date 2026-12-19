@@ -14,6 +14,7 @@ RoundReview _r(String match, int tick, int round, String note) =>
     });
 
 void main() {
+  feedbackTests();
   test('reads a review, a missing round is 0', () {
     final r = RoundReview.fromJson({'match': 'm', 'tick': 5, 'note': 'x'});
     expect((r.match, r.tick, r.round, r.note), ('m', 5, 0, 'x'));
@@ -44,5 +45,38 @@ void main() {
       ],
     });
     expect(m.flaggedKeys, [(10, 1), (20, 2)]);
+  });
+}
+
+void feedbackTests() {
+  test("a review's feedback: none, pending, done, failed", () {
+    expect(RoundFeedback.fromJson(null), isNull);
+    expect(RoundReview.fromJson({'match': 'm'}).feedback, isNull);
+    final p = RoundReview.fromJson({
+      'feedback': {'status': 'pending'},
+    }).feedback!;
+    expect((p.pending, p.done, p.feedback), (true, false, ''));
+    expect(p.corrections, isEmpty);
+    final d = RoundFeedback.fromJson({
+      'status': 'done',
+      'feedback': 'Good read.',
+      'read': 'right',
+      'plan': 'good',
+      'corrections': ['he shot first'],
+      'lessons': ['flash first'],
+      'drill_changes': [
+        {'title': 'Flash before the peek'},
+        {'title': ''},
+        'x',
+      ],
+    })!;
+    expect(
+      (d.done, d.feedback, d.read, d.plan),
+      (true, 'Good read.', 'right', 'good'),
+    );
+    expect(d.corrections, ['he shot first']);
+    expect(d.lessons, ['flash first']);
+    expect(d.drills, ['Flash before the peek']);
+    expect(RoundFeedback.fromJson({'status': 'failed'})!.done, isFalse);
   });
 }

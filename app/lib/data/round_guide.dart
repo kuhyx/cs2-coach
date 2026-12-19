@@ -141,3 +141,28 @@ class RoundGuide {
     return null;
   }
 }
+
+/// His answers to a guide's questions: the option he picked per question,
+/// and the ones he was not sure of. They go to the coach with his note,
+/// so Claude reads them (coach/roundreview.py).
+class GuideAnswers {
+  /// The option index he picked, by question index.
+  final picked = <int, int>{};
+
+  /// The questions he tapped "Not sure" on.
+  final unsure = <int>{};
+
+  /// What the coach saves: per question of [g], his pick ('Not sure', null:
+  /// none) next to the demo's answer (null: his own judgement).
+  List<Map<String, Object?>> toJson(RoundGuide g) => [
+    for (final (i, q) in g.questions.indexed)
+      {
+        'q': q.q,
+        'pick': switch (picked[i]) {
+          final k? => q.options[k],
+          _ => unsure.contains(i) ? 'Not sure' : null,
+        },
+        'demo': q.answer == null ? null : q.options[q.answer!],
+      },
+  ];
+}

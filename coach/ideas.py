@@ -90,9 +90,11 @@ def _fate(c: dict, done: dict[str, str]) -> str:
 
 
 def _changes(reviews: list[dict], skip: str | None = None) -> list[dict]:
-    """Every drill change of the reviews (newest first, as sessionreview.load() gives them), oldest first."""
+    """Every drill change of the reviews (newest first, as sessionreview.load() gives them), oldest first, then
+    his round reviews' (coach.roundreview: kuhy, 2026-12-19, "taking them into consideration when devising drills?")."""
+    from coach import roundreview  # it imports this module
     return [c for r in reversed(reviews) if r.get("id") != skip
-            for c in ((r.get("review") or {}).get("drill_changes") or [])]
+            for c in ((r.get("review") or {}).get("drill_changes") or [])] + roundreview.changes(skip)
 
 
 def earlier(reviews: list[dict], done: dict[str, str], skip: str | None = None) -> list[dict]:
