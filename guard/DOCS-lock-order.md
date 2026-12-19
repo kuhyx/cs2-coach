@@ -33,6 +33,7 @@ Not in the table:
   the tutor. Ranks only order locks that are due at the same moment.
 - `tutor/gate.py --day` shows the `tutor` lock by day too.
   It starts one minute before the `cs2` lock, so the `cs2` lock waits.
+  A late `tutor` lock ends the `cs2` lock, which then waits its turn.
   It has no end button. The day's `tutor` time clears it.
 - All of these lock with a global grab and VT switching disabled, so no
   higher rank is ever a weaker lock. `gatelock/scripts/verify_all_lockers.py`

@@ -24,7 +24,7 @@ class LineupBlocksTest(unittest.TestCase):
     def test_each_kind_has_blocks_of_25(self) -> None:
         for k in KINDS:
             self.assertEqual(self.drills[k]["block"], 25, k)
-            self.assertIn("blocks of up to 25 minutes", self.drills[k]["how"], k)
+            self.assertIn("blocks of up to 25 minutes", self.drills[k]["rules"], k)
 
     def test_a_90_minute_day_is_four_blocks_a_short_day_one(self) -> None:
         d = self.drills["smokes"]

@@ -71,7 +71,8 @@ def arm(monkeypatch: pytest.MonkeyPatch, world: World):
     monkeypatch.setattr(_lock, "GateRoot", FakeRoot)
     monkeypatch.setattr(_lock, "Arbiter", FakeArbiter)
     monkeypatch.setattr(_lock, "LockWindow", FakeWindow)
-    monkeypatch.setattr(_lock, "wait_for_turn", lambda _a: None)
+    monkeypatch.setattr(_lock, "wait_for_turn", lambda _a: SimpleNamespace(timed_out=False))
+    monkeypatch.setattr(_lock, "stronger_claims", lambda _a: ())
     monkeypatch.setattr(_lock, "make_vars", lambda _r: SimpleNamespace(
         minutes=FakeVar(), fraction=FakeVar(), status=FakeVar(), error=FakeVar()))
 
@@ -123,6 +124,21 @@ def test_the_quota_met_releases(lock: _lock.Cs2Lock, world: World) -> None:
     world.credit(NOON.date(), 40)
     lock._refresh()
     assert lock.outcome.kind == "released" and "close" in lock._lock.events
+
+
+def test_a_higher_lock_armed_later_makes_it_yield(lock: _lock.Cs2Lock, monkeypatch) -> None:
+    # kuhy, 2026-12-19: "tutor lock should happen BEFORE cs2"
+    monkeypatch.setattr(_lock, "stronger_claims", lambda _a: ("tutor_gate",))
+    lock._refresh()
+    assert lock.outcome.kind == "yield" and "close" in lock._lock.events
+
+
+def test_a_lock_armed_by_the_queue_backstop_does_not_yield(arm, monkeypatch) -> None:
+    monkeypatch.setattr(_lock, "wait_for_turn", lambda _a: SimpleNamespace(timed_out=True))
+    monkeypatch.setattr(_lock, "stronger_claims", lambda _a: ("tutor_gate",))
+    lock = arm()
+    lock._refresh()
+    assert lock.outcome.kind == "released" and "close" not in lock._lock.events
 
 
 def test_press_runs_the_start_off_the_tk_thread(lock: _lock.Cs2Lock, monkeypatch) -> None:

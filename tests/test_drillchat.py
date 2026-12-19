@@ -96,6 +96,10 @@ class DrillChat(unittest.TestCase):
         with self.claude("word " * 200):
             self.assertLessEqual(len(C.ask("q") or ""), C.MAX_REPLY)
 
+    def test_how_is_the_full_rules_when_the_drill_has_them(self):
+        self.drills.write_text(json.dumps({"drills": [{"id": "util", "how": "Short.", "rules": "Flash the bots, all of it."}]}))
+        self.assertEqual(C.how("util"), "Flash the bots, all of it.")
+
     def test_how_without_rules(self):
         self.drills.unlink()
         self.assertEqual(C.how("util"), "")

@@ -43,39 +43,33 @@ class TodayScreen extends StatelessWidget {
   }
 
   Widget _drills(BuildContext context, CoachState st) {
-    final items = todayPlan(
+    final plan = todayPlan(
       st.plan,
       st.sessions,
       st.today,
       owed: st.owed,
       played: st.played,
     );
-    final total = items.fold(0, (n, i) => n + i.minutes);
-    final done = items.where((i) => i.done).length;
+    // a drill played in full is not on the list at all, as on the lock
+    // (kuhy, 2026-12-19: "why do I still see those cs2 peek drill in cs2
+    // coach if I supposedly finished them already")
+    final items = [
+      for (final i in plan)
+        if (!i.drilled && !i.done) i,
+    ];
+    final total = plan.fold(0, (n, i) => n + i.minutes);
+    final done = plan.length - items.length;
     Widget row(BuildContext context, int i, int lines) {
       final it = items[i];
       final d = it.drill;
       final resume = st.resume.contains(d.id);
       return ListTile(
         contentPadding: EdgeInsets.zero,
-        leading: Icon(
-          it.done ? Icons.check_circle : Icons.radio_button_unchecked,
-          color: it.done ? AppPalette.success : null,
-        ),
+        leading: const Icon(Icons.radio_button_unchecked),
         title: Text(d.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Text(
-          [
-            if (it.owed > 0) 'Lock: ${it.owed}′ more today',
-            if (it.played > 0) '${it.played}′ already played',
-            if (st.plan.drill(d.leadIn) case final lead?)
-              'Starts with ${lead.name} ${lead.minutes}′',
-            if (it.focus) 'Focus: ${d.gate}',
-            if (it.maintenance) 'Passed: keep it sharp',
-            d.how,
-          ].join(' · '),
-          maxLines: lines,
-          overflow: TextOverflow.ellipsis,
-        ),
+        // one sentence (kuhy, 2026-12-19: "make ALL DESCRIPTIONS OF
+        // EVERYTHING ONE SENTENCE MAX"); the gate is in its sheet
+        subtitle: Text(d.how, maxLines: lines, overflow: TextOverflow.ellipsis),
         onTap: () => showSheet(context, d.name, [
           Text('Gate: ${d.gate}'),
           const SizedBox(height: AppSpacing.sm),
@@ -88,27 +82,28 @@ class TodayScreen extends StatelessWidget {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(it.drilled ? '${it.played}/${it.full}′' : '${it.minutes}′'),
-            // all its minutes played: not offered again (kuhy, 2026-12-18:
-            // "why give me the play button if I am already finished")
-            if (!it.drilled)
-              IconButton(
-                key: ValueKey('start-${d.id}'),
-                tooltip: !resume
-                    ? 'Start in CS2 on the PC'
-                    : 'Resume in CS2 on the PC: ${it.minutes}′ left',
-                icon: Icon(!resume ? Icons.play_circle : Icons.replay),
-                onPressed: st.active != null
-                    ? null
-                    : () => runAction(
-                        context,
-                        () => store.act('start', {'drill': d.id}),
-                        done: !resume
-                            ? 'Starting ${d.name} on the PC'
-                            : 'Resuming ${d.name} on the PC: '
-                                  '${it.minutes}′ left',
-                      ),
-              ),
+            Text(
+              it.played > 0
+                  ? '${it.played}/${it.played + it.minutes}′'
+                  : '${it.minutes}′',
+            ),
+            IconButton(
+              key: ValueKey('start-${d.id}'),
+              tooltip: !resume
+                  ? 'Start in CS2 on the PC'
+                  : 'Resume in CS2 on the PC: ${it.minutes}′ left',
+              icon: Icon(!resume ? Icons.play_circle : Icons.replay),
+              onPressed: st.active != null
+                  ? null
+                  : () => runAction(
+                      context,
+                      () => store.act('start', {'drill': d.id}),
+                      done: !resume
+                          ? 'Starting ${d.name} on the PC'
+                          : 'Resuming ${d.name} on the PC: '
+                                '${it.minutes}′ left',
+                    ),
+            ),
           ],
         ),
       );
@@ -119,26 +114,28 @@ class TodayScreen extends StatelessWidget {
       fill: true,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
-        children: [Text('$done/${items.length} · $total′'), AheadButton(store)],
+        children: [Text('$done/${plan.length} · $total′'), AheadButton(store)],
       ),
       children: [
         Expanded(
           // the rows share the height: a long "how" wraps onto the room
           // left instead of one cut line (kuhy, 2026-12-18: "all this free
           // real estate on desktop that is being wasted and text truncated")
-          child: LayoutBuilder(
-            builder: (context, box) {
-              final lines = rowLines(box.maxHeight, items.length);
-              return FitList(
-                count: items.length,
-                extent: _rowBase + _lineH * lines,
-                item: (context, i) => Align(
-                  alignment: Alignment.topCenter,
-                  child: row(context, i, lines),
+          child: items.isEmpty
+              ? const Text('All drilled today.')
+              : LayoutBuilder(
+                  builder: (context, box) {
+                    final lines = rowLines(box.maxHeight, items.length);
+                    return FitList(
+                      count: items.length,
+                      extent: _rowBase + _lineH * lines,
+                      item: (context, i) => Align(
+                        alignment: Alignment.topCenter,
+                        child: row(context, i, lines),
+                      ),
+                    );
+                  },
                 ),
-              );
-            },
-          ),
         ),
       ],
     );

@@ -85,7 +85,8 @@ def how(drill: str) -> str:
         ds = drillplan.read(DRILLS)["drills"]
     except (OSError, ValueError, KeyError):
         return ""
-    return next((d.get("how", "") for d in ds if d.get("id") == drill), "")
+    # the full rules: the shown "how" is one sentence (kuhy, 2026-12-19: "make ALL DESCRIPTIONS OF EVERYTHING ONE SENTENCE MAX")
+    return next((d.get("rules") or d.get("how", "") for d in ds if d.get("id") == drill), "")
 
 
 def prompt(drill: str, m: dict) -> str:

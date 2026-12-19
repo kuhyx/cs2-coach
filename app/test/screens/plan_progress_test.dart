@@ -85,7 +85,6 @@ void main() {
     );
     await pumpScreen(tester, FakeCoach(state: json), TodayScreen.new);
     expect(find.text('Drill strafe'), findsOneWidget);
-    expect(find.textContaining('Starts with Drill flow 10′'), findsOneWidget);
   });
 
   testWidgets('a plan without milestones', (tester) async {

@@ -31,6 +31,7 @@ from gatelock import (
     assert_not_under_pytest,
     wait_for_turn,
 )
+from gatelock._queue import stronger_claims
 
 from cs2_guard import _coach
 from cs2_guard._constants import (
@@ -72,7 +73,7 @@ REFUSALS: Final = {
 class Outcome:
     """Why the window closed."""
 
-    kind: str  # "released" | "play" | "setup" | "closed" (demo ✕)
+    kind: str  # "released" | "play" | "setup" | "closed" (demo ✕) | "yield" (a higher lock came up)
     drill: str = ""
     message: str = ""
 
@@ -114,8 +115,9 @@ class Cs2Lock:
             grab=config.resolved_grab(), disable_vt=config.resolved_disable_vt(),
         )
         arbiter.publish()
-        if production:
-            wait_for_turn(arbiter)
+        self._arbiter = arbiter
+        # yields to a higher lock armed later, unless the queue's runaway backstop already armed it
+        self._yields = production and not wait_for_turn(arbiter).timed_out
         arbiter.acquire_holder()
         self._lock = LockWindow(self.root, config, hooks=self, arbiter=arbiter)
         self._lock.setup()
@@ -194,6 +196,12 @@ class Cs2Lock:
             self.root.after(TICK_MS, self._tick)
 
     def _refresh(self) -> None:
+        # a higher-ranked lock armed after this one (tutor, 150): step back so the gate re-arms
+        # behind it (kuhy, 2026-12-19: "tutor lock should happen BEFORE cs2")
+        if self._yields and stronger_claims(self._arbiter):
+            _logger.info("yielding to a higher-ranked lock")
+            self._finish(Outcome("yield"))
+            return
         verdict = decide()
         if not verdict.locked:
             _logger.info("released: %s", verdict.reason)

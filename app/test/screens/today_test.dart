@@ -13,7 +13,7 @@ void main() {
     expect(find.text('Drill nades'), findsOneWidget);
     expect(find.text('Drill strafe'), findsNothing);
     expect(find.text('Drill dm'), findsNothing);
-    expect(find.textContaining('Focus: gate nades'), findsOneWidget);
+    expect(find.text('how nades'), findsOneWidget);
     expect(find.text("Today's drill"), findsOneWidget);
     expect(find.text('0/1 · 10′'), findsOneWidget);
     expect(find.text('Drill week'), findsOneWidget);
@@ -47,7 +47,7 @@ void main() {
             'day_minutes': [50, 25, 25, 25, 50, 90, 90],
           };
     await pumpScreen(tester, FakeCoach(state: json), TodayScreen.new);
-    expect(find.textContaining('Passed: keep it sharp'), findsOneWidget);
+    expect(find.text('how a'), findsOneWidget);
     expect(find.text('0/1 · 25′'), findsOneWidget);
   });
 
@@ -93,7 +93,7 @@ void main() {
         },
     );
     await pumpScreen(tester, coach, TodayScreen.new);
-    expect(find.text('7′'), findsOneWidget);
+    expect(find.text('3/10′'), findsOneWidget);
     expect(find.byTooltip('Resume in CS2 on the PC: 7′ left'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('start-nades')));
     await tester.pump();
@@ -105,25 +105,24 @@ void main() {
     ]);
   });
 
-  testWidgets('a drilled day shows its minutes played of its full', (
-    tester,
-  ) async {
+  testWidgets('a drill played in full is not on the list', (tester) async {
     final json = stateJson()
       ..['played'] = {
         '2026-12-16': {'nades': 12},
       };
     await pumpScreen(tester, FakeCoach(state: json), TodayScreen.new);
-    expect(find.text('10/10′'), findsOneWidget);
-    // all played: no start (kuhy, 2026-12-18: "why give me the play button
-    // if I am already finished")
+    // kuhy, 2026-12-19: "why do I still see those cs2 peek drill in cs2
+    // coach if I supposedly finished them already"
+    expect(find.text('Drill nades'), findsNothing);
     expect(find.byKey(const ValueKey('start-nades')), findsNothing);
+    expect(find.text('All drilled today.'), findsOneWidget);
+    expect(find.text('1/1 · 0′'), findsOneWidget);
   });
 
   testWidgets('a tall screen wraps the drill text, a short one cuts it', (
     tester,
   ) async {
-    int lines() =>
-        tester.widget<Text>(find.textContaining('Focus: gate nades')).maxLines!;
+    int lines() => tester.widget<Text>(find.text('how nades')).maxLines!;
     tester.view.physicalSize = const Size(2000, 3000);
     addTearDown(tester.view.reset);
     await pumpScreen(tester, FakeCoach(), TodayScreen.new);
@@ -154,7 +153,6 @@ void main() {
       ];
     final coach = FakeCoach(state: json);
     await pumpScreen(tester, coach, TodayScreen.new);
-    expect(find.textContaining('Lock: 15′ more today'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('ahead')));
     await tester.pumpAndSettle();
     expect(
@@ -174,7 +172,7 @@ void main() {
       };
     final coach = FakeCoach(state: json);
     await pumpScreen(tester, coach, TodayScreen.new);
-    expect(find.textContaining('3′ already played'), findsOneWidget);
+    expect(find.text('3/10′'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('ahead')));
     await tester.pumpAndSettle();
     // peeks' own minutes this week, the 16th's 3 too, go to its day
