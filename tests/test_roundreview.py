@@ -69,7 +69,8 @@ def test_flag_of_verdict_brief(env: Path) -> None:
     assert b["guide"]["questions"][0]["demo"] == "You" and b["guide"]["questions"][1]["demo"] is None
     assert b["answers"][0]["verdict"] == "wrong" and b["answers_note"] is None
     assert b["match"] == {"map": "de_mirage", "leak": REPORT["leak"], "verdict": "v"}
-    assert b["earlier"] == [{"date": "2026-12-19", "round": 3, "note": "n" * 400, "lessons": ["l"]}]
+    assert b["earlier"] == [{"date": "2026-12-19", "round": 3, "note": "n" * 400, "lessons": ["l"], "kind": "utility",
+                             "read": ""}]
     old = R.brief(review(match="none", answers=None), [])  # an older review: no answers, no report
     assert (old["answers"], old["flag"], old["guide"], old["match"]) == (None, None, None, None)
     assert "not saved" in old["answers_note"]

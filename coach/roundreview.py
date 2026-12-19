@@ -16,6 +16,12 @@ The drills: a round review's drill_changes (only where his reviews keep naming s
 "<review id>-<n>" like a session review's and join the ideas (coach.ideas._changes: deduped, accepted, worked off by the
 one task). And every session review gets his latest round reviews with their lessons (context()), so the drills and
 drill changes it suggests follow what he finds in his matches.
+
+One drill change per pattern (plan reports/review-plan-2026-12-19.md, idea 1797713043657-8: 9 of his reviews gave 7
+near-copies of one grenade-in-hand idea and 2 of one burst idea, reworded past ideas.same): where an accepted or open
+idea already trains the round's pattern, Claude names it in builds_on ({id, note}) instead of a new change, and its
+note reaches that idea's implementer (also(), coach.ideas.listing). Each earlier review in the brief carries its
+flag's kind and Claude's read, so a pattern he already read right gets 2-3 sentences of feedback.
 """
 from __future__ import annotations
 
@@ -32,7 +38,8 @@ from coach import ideas, roundguide
 from coach.paths import MATCHES, ROOT
 
 SHAPE = ('{"feedback": str, "read": str, "plan": str, "corrections": [str], "lessons": [str], '
-         '"drill_changes": [{"drill": str, "title": str, "why": str, "change": str}]}')
+         '"drill_changes": [{"drill": str, "title": str, "why": str, "change": str}], '
+         '"builds_on": [{"id": str, "note": str}]}')
 FLAG_KEYS = ("round", "place", "kind", "why", "also", "killer_weapon", "held", "mate_dist", "mate_saw", "seen_by",
              "eco")
 EARLIER = 12  # his latest round reviews a prompt gets
@@ -77,11 +84,18 @@ def _find(t: dict, i: str) -> dict | None:
     return next((r for r in t.get("reviews") or [] if r.get("id") == i), None)
 
 
-def flag_of(r: dict) -> tuple[dict | None, dict | None]:
-    """The match report and the flag the review is of: by tick, else by round (the app's reviewOf)."""
-    try:
-        rep = json.loads((MATCHES / f"{r.get('match')}.json").read_text())
-    except (OSError, ValueError):
+def flag_of(r: dict, reps: dict | None = None) -> tuple[dict | None, dict | None]:
+    """The match report and the flag the review is of: by tick, else by round (the app's reviewOf). `reps`: the
+    reports read so far, by match."""
+    reps = {} if reps is None else reps
+    m = str(r.get("match"))
+    if m not in reps:
+        try:
+            reps[m] = json.loads((MATCHES / f"{m}.json").read_text())
+        except (OSError, ValueError):
+            reps[m] = None
+    rep = reps[m]
+    if rep is None:
         return None, None
     flags = rep.get("flagged_rounds") or []
     return rep, next((f for f in flags if f.get("tick") == r.get("tick")), None) or next(
@@ -106,7 +120,8 @@ def _short(r: dict) -> dict:
 
 def brief(r: dict, others: list[dict]) -> dict:
     """Everything Claude gets about review `r`; `others`: his other round reviews, oldest first."""
-    rep, f = flag_of(r)
+    reps: dict = {}
+    rep, f = flag_of(r, reps)
     g = roundguide.guide(rep, f) if rep and f else None
     mine = r.get("answers") or []
     return {
@@ -119,7 +134,8 @@ def brief(r: dict, others: list[dict]) -> dict:
              "demo": None if q.get("answer") is None else q["options"][q["answer"]]}
             for q in g.get("questions") or []]} if g else None,
         "match": {k: rep.get(k) for k in ("map", "leak", "verdict")} if rep else None,
-        "earlier": [_short(o) for o in others[-EARLIER:]],
+        "earlier": [_short(o) | {"kind": (flag_of(o, reps)[1] or {}).get("kind"),
+                                 "read": _text((o.get("feedback") or {}).get("read"), 300)} for o in others[-EARLIER:]],
     }
 
 
@@ -135,6 +151,11 @@ def prompt(b: dict) -> str:
             "about walls, smoke and levels seriously. Cite numbers. lessons: 1 to 3 short rules for his next "
             "games. drill_changes: only where his reviews (this one and the earlier ones) keep naming something "
             "a drill should train and does not yet; you may read drills/ and plugins/ to see what the drills do. "
+            "At most ONE drill change per pattern (the fault behind the death: died holding a grenade, shot while "
+            "moving, ...). When an EARLIER IDEAS one that is accepted or open already trains this round's pattern, "
+            "in any words, suggest none for it: add {id: that idea's id, note: what this round adds to it, one "
+            "sentence} to builds_on, or leave both out. When an earlier review (earlier: its flag kind and the "
+            "coach's read) shows he already read this pattern right, keep feedback to 2 or 3 sentences. "
             f"Answer with ONE JSON object only, no prose around it, shaped: {SHAPE}\n\nROUND REVIEW:\n"
             + json.dumps(b, default=str))
 
@@ -145,6 +166,16 @@ def _text(v: object, n: int = 1500) -> str:
 
 def _texts(v: object) -> list[str]:
     return [_text(s, 500) for s in v if _text(s)][:6] if isinstance(v, list) else []
+
+
+def _builds(v: object, prior: list[dict]) -> list[dict]:
+    """Claude's builds_on, only of accepted or open earlier ideas, one note each."""
+    known = {p["id"] for p in prior if p["fate"] in ("accepted", "open")}
+    out: dict[str, str] = {}
+    for b in v if isinstance(v, list) else []:
+        if isinstance(b, dict) and b.get("id") in known and _text(b.get("note"), 300):
+            out.setdefault(b["id"], _text(b["note"], 300))
+    return [{"id": k, "note": n} for k, n in out.items()][:3]
 
 
 def run(i: str) -> dict | None:
@@ -163,7 +194,8 @@ def run(i: str) -> dict | None:
             new = ideas.dedupe([c for c in a.get("drill_changes") or [] if isinstance(c, dict)], prior)
             fb |= {"status": "done"} | {k: _text(a.get(k)) for k in ("feedback", "read", "plan")} \
                 | {k: _texts(a.get(k)) for k in ("corrections", "lessons")} \
-                | {"drill_changes": [c | {"id": f"{i}-{n}"} for n, c in enumerate(new)]}
+                | {"drill_changes": [c | {"id": f"{i}-{n}"} for n, c in enumerate(new)],
+                   "builds_on": _builds(a.get("builds_on"), prior)}
         t = _tracker()  # again: a review he saved meanwhile stays, and the other reads' feedback
         r = _find(t, i)
         if r is not None:
@@ -176,6 +208,16 @@ def changes(skip: str | None = None) -> list[dict]:
     """The drill changes of his round reviews (review `skip` left out), oldest first."""
     return [c for r in _tracker().get("reviews") or [] if r.get("id") != skip
             for c in (r.get("feedback") or {}).get("drill_changes") or []]
+
+
+def also(todo: list[dict]) -> list[dict]:
+    """The ideas `todo`, each with what later round reviews add to it (their builds_on) as "also", oldest first."""
+    add: dict[str, list[str]] = {}
+    for r in _tracker().get("reviews") or []:
+        for b in (r.get("feedback") or {}).get("builds_on") or []:
+            add.setdefault(b.get("id"), []).append(
+                f"round review {r.get('id')} ({r.get('date')}, round {r.get('round')}): {b.get('note')}")
+    return [c | {"also": add[c["id"]]} if c.get("id") in add else c for c in todo]
 
 
 def context(n: int = EARLIER) -> str:

@@ -130,7 +130,8 @@ def listing(todo: list[dict], first: bool = False, par: int = 1) -> str:
            + "; ".join(f"{d}: {', '.join(i)}" for d, i in lanes.lanes(todo).items()), ""]
     for c in todo[:1] if first else todo:
         out += [f"## [{c['id']}] {c.get('drill')}: {c.get('title')}", f"Change: {c.get('change')}",
-                f"Why: {c.get('why')}"] + ([f"kuhy's note (it wins): {c['note']}"] if c.get("note") else []) + [""]
+                f"Why: {c.get('why')}"] + ([f"kuhy's note (it wins): {c['note']}"] if c.get("note") else []) \
+            + [f"Builds on it: {a}" for a in c.get("also") or []] + [""]
     return "\n".join(out) if todo else NONE
 
 
@@ -253,9 +254,10 @@ def main(argv: list[str] | None = None) -> int:
     """`list`: the ideas left; `next [drill]`: the oldest one (of that drill); none: ensure() and what it did."""
     args = argv if argv is not None else sys.argv[1:]
     if args[:1] in (["list"], ["next"]):
-        from coach import sessionreview as S
+        from coach import roundreview, sessionreview as S
         reviews = S.load()
-        todo = [c for c in left(reviews, S._done()) if args[0] == "list" or not args[1:] or c.get("drill") in args[1:]]
+        todo = roundreview.also([c for c in left(reviews, S._done())  # with later round reviews' builds_on notes
+                                 if args[0] == "list" or not args[1:] or c.get("drill") in args[1:]])
         print(listing(todo, first=args[0] == "next", par=lanes.parallel(reviews)))
     else:
         print(ensure())
