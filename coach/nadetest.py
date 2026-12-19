@@ -7,7 +7,7 @@ import math
 import re
 from pathlib import Path
 
-from coach import nadebias, nadebounce, nadedrill, nadehelp, nadeidle, naderetest, nadesets
+from coach import nadebias, nadebounce, nadedrill, nadehelp, nadeidle, naderetest, nadesets, nadevz
 from coach.xhairreplay import TEST_MAP, test_spots
 
 
@@ -47,7 +47,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     "aim", CLIMB: only a habit's exact throw lands (a book lineup's target is cs2util's real burst,
     94 units from the formula's on Dust2, e2e 2026-12-18), and the ladder needs 6 landed in a row;
     it is staged a left-click jumpthrow, which the plugin's bot releases JUMP_MS after its jump with
-    a right click (its why says both). The third, WRONG, is the first's throw too (exact, its
+    a right click, nadevz.TEST_VZ up against its staged range nadevz.TEST_OK (its why says all three). The third, WRONG, is the first's throw too (exact, its
     first visit's), its own target 2000 u off, in a set with the first, whose target it gets as
     the first's burst this session: its first throw is a "wrong_lineup" on the first.
     With 2+ spots the last is staged target_suspect, SUSPECT.
@@ -64,7 +64,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     ss = sorted((s for s in test_spots(nadedrill.spot_file(TEST_MAP), nadedrill.spots) if s.get("pos")), key=_replayable)[:n]
     if len(ss) > 1:   # the e2e stages 2
         ss[-1] = {**ss[-1], "label": ss[-1]["label"] + SUSPECT, "target_suspect": True}
-    climb = {"label": ss[0]["label"] + CLIMB, "stage": "aim", "how": "jumpthrow", "click": "left"} if ss else {}
+    climb = {"label": ss[0]["label"] + CLIMB, "stage": "aim", "how": "jumpthrow", "click": "left", "vz_ok": nadevz.TEST_OK} if ss else {}
     wrong = {**ss[0], "label": ss[0]["label"] + WRONG, "land": [ss[0]["land"][0] + 2000, *ss[0]["land"][1:]],
              "set": {"from": "the test", "call": "TEST COPY",
                      "siblings": [{"label": ss[0]["label"], "call": nadesets.call(ss[0]), "land": None}]},
@@ -134,7 +134,7 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
              and all(r.get("drift") is None for r in rows if r.get("view") not in ("learn", "hints"))),
             *release_checks(throws, rows), *picture_checks(rows), *moving_checks(reps, rows),
             *nadebounce.checks(rows), *nadeidle.checks(reps, BOARD_S, RESTART_S), *nadebias.checks(rows), *nadehelp.checks(rows),
-            *naderetest.checks(rows)]
+            *naderetest.checks(rows), *nadevz.checks(throws, CLIMB)]
 
 
 def release_checks(throws: list[dict], rows: list[dict]) -> list[tuple[str, bool]]:

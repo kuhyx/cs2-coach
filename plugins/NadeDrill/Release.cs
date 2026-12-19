@@ -6,8 +6,12 @@
 // appears a little after). The row's "jump_ms" is the release less the jump press (null: no jump
 // in the second before), "click" the buttons, "vz" his speed up at the release. Spot.Why tells a
 // jumpthrow released more than Release.LateMs off the jump, "released 60 ms after the jump (up
-// 232 u/s, the lineup's 280)", one whose vz is VzTol off the lineup's, and a button not the
-// lineup's, "right click, the lineup: left click".
+// 232 u/s, the lineup's 280)", and a button not the lineup's, "right click, the lineup: left click".
+// His speed up is judged against his own landed throws (review 1797683317: Dust2's jumpthrows took
+// 280 u/s as the lineup's, his landed ones were at 126 to 213, so the speed was on every miss and
+// explained none): once 3 of a lineup's throws landed, the session's "vz_ok" [min, max] of them
+// (coach.nadevz); only a vz VzTol outside it is named, "up 260 u/s, your landed 126-211". Until
+// then the speed is named only beside a release off the jump.
 // A spot coach.nadesuspect flags "target_suspect" (2+ throws with an empty why burst within 20 u
 // of each other, off the ring: the book's target may be off) says so on the HUD and its throws do
 // not count (the row's "suspect"), until tools/peekserver/nadecal.py stages its target again.
@@ -24,6 +28,8 @@ public sealed partial class Spot
     /// <summary>The book's mouse button: left, right or both; null: not known.</summary>
     [JsonPropertyName("click")] public string? Click { get; set; }
     [JsonPropertyName("target_suspect")] public bool TargetSuspect { get; set; }
+    /// <summary>[min, max] u/s up of his landed throws of it (coach.nadevz); null: under 3 yet.</summary>
+    [JsonPropertyName("vz_ok")] public float[]? VzOk { get; set; }
 
     public bool Jumps => How == "jumpthrow" || Vel is { Length: 3 } v && v[2] > 100f;
 
@@ -34,7 +40,7 @@ public sealed partial class Spot
 public static class Release
 {
     public const float LateMs = 20f;   // more than a tick (15.6 ms) between the jump and the release
-    public const float VzTol = 30f;    // u/s up off the lineup's at the release (about 2 ticks of the fall)
+    public const float VzTol = 30f;    // u/s up outside his landed range at the release (about 2 ticks of the fall)
 
     public static string? Name(string? click) => click switch
     {
@@ -47,18 +53,22 @@ public static class Release
     };
 
     /// <summary>The why's parts on the jump and the button: "jump" (he didn't), "no jump",
-    /// "released 60 ms after the jump (up 232 u/s, the lineup's 280)", "right click, the lineup: left click".</summary>
+    /// "released 60 ms after the jump (up 232 u/s, the lineup's 280)", "up 260 u/s, your landed 126-211",
+    /// "right click, the lineup: left click".</summary>
     public static List<string> Parts(Spot s, float vz, float? jumpMs, string? click)
     {
         var out_ = new List<string>();
         var lz = s.Vel is { Length: 3 } v ? v[2] : 0f;
-        var up = vz >= 50f ? $"up {vz:0} u/s, the lineup's {lz:0}" : null;
+        var ok = s.VzOk is { Length: 2 } r ? r : null;
+        var inside = ok != null && vz >= ok[0] - VzTol && vz <= ok[1] + VzTol;
+        var up = vz < 50f || inside ? null
+            : ok != null ? $"up {vz:0} u/s, your landed {ok[0]:0}-{ok[1]:0}" : $"up {vz:0} u/s, the lineup's {lz:0}";
         if (s.Jumps)
         {
             if (jumpMs is { } ms && MathF.Abs(ms) > LateMs)
                 out_.Add($"released {MathF.Abs(ms):0} ms {(ms > 0 ? "after" : "before")} the jump" + (up != null ? $" ({up})" : ""));
             else if (vz < 50f) out_.Add("jump");
-            else if (lz > 100f && MathF.Abs(vz - lz) > VzTol) out_.Add(up!);
+            else if (ok != null && up != null) out_.Add(up);   // his range known: the speed alone is a reason
         }
         else if (vz > 100f) out_.Add("no jump");
         if (click != null && s.Click != null && click != s.Click) out_.Add($"{Name(click)}, the lineup: {Name(s.Click)}");
@@ -69,6 +79,7 @@ public static class Release
 public sealed partial class NadeDrill
 {
     const float TestJumpMs = 60f;   // self-test: a jumpthrow lineup's throw "released" this long after the jump, right click
+    const float TestVz = 200f;      // ... this fast up (coach.nadevz.TEST_VZ)
     PlayerButtons _keys, _click;    // his buttons last tick; the attack buttons of his last press
     float? _jumpAt, _letGo;         // his last jump press; the attack buttons going up
     float? _jumpMs;                 // this throw's release less the jump press
@@ -92,12 +103,12 @@ public sealed partial class NadeDrill
     }
 
     /// <summary>At the projectile: the release (the buttons going up, else now) against the jump press,
-    /// the buttons; the self-test fakes a late right-click jumpthrow on a jumpthrow lineup.</summary>
+    /// the buttons; the self-test fakes a late right-click jumpthrow, TestVz up, on a jumpthrow lineup.</summary>
     void ReleaseAt(Spot s, float vz)
     {
         var now = Server.CurrentTime;
         Keys(now);
-        if (_d.Test && s.Jumps) (_jumpAt, _letGo, _click) = (now - TestJumpMs / 1000f, now, PlayerButtons.Attack2);
+        if (_d.Test && s.Jumps) (_jumpAt, _letGo, _click, vz) = (now - TestJumpMs / 1000f, now, PlayerButtons.Attack2, TestVz);
         var at = _letGo is { } g && now - g < 1f ? g : now;
         _jumpMs = _jumpAt is { } j && at - j < 1f ? (at - j) * 1000f : null;
         (_clickName, _vz) = (Release.Click(_click), vz);

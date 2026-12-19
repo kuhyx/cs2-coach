@@ -3,9 +3,11 @@
 153, spot 34 at 312; the book's targets are cs2util's bursts, 94 to 151 u from the throw formula's).
 
 A book lineup is "target_suspect" once 2+ of his throws there with an empty why (the plugin's
-Spot.Why found nothing wrong, Release.cs) burst within NEAR of each other but off its ring
+Spot.Why found nothing wrong, Release.cs; a why of only the old unmeasured speed part, "up 149
+u/s, the lineup's 280", counts as empty: coach.nadevz) burst within NEAR of each other but off its ring
 (more than its radius from its target), never a throw that bounced back off the wall in front of
-him (result "bounced", the plugin's Bounce.cs: the wall stopped it, not the target). Only throws
+him (result "bounced", the plugin's Bounce.cs: the wall stopped it, not the target), and never one
+he has landed within NEAR of its target (reached()): his own throws found it there. Only throws
 at its current target count: a row's "dist" was measured from the target of its day, so one
 whose burst is not that far from today's target was thrown at another one (tools/peekserver/nadecal.py staged it again since). The plugin shows
 it on the HUD and its throws do not count (the row's "suspect": coach.nadedrill.score and
@@ -21,6 +23,8 @@ from __future__ import annotations
 import math
 import statistics
 
+from coach import nadevz
+
 NEAR = 20.0   # units: bursts this close are the same throw, his hands repeating it
 SAME = 1.0    # units: a row's dist this close to its burst's distance from today's target: thrown at it
 
@@ -30,7 +34,7 @@ def clean(s: dict, rows: list[dict]) -> list[dict]:
     out = []
     for r in rows:
         land, dist = r.get("land"), r.get("dist")
-        if r.get("label") != s.get("label") or r.get("why") != "" or r.get("landed") is not False or r.get("result") == "bounced" \
+        if r.get("label") != s.get("label") or not nadevz.empty(r.get("why")) or r.get("landed") is not False or r.get("result") == "bounced" \
                 or not isinstance(land, list) or len(land) != 3 or not isinstance(dist, (int, float)):
             continue
         if dist > s["radius"] and abs(math.dist(land, s["land"]) - dist) <= SAME:
@@ -38,14 +42,24 @@ def clean(s: dict, rows: list[dict]) -> list[dict]:
     return out
 
 
+def reached(s: dict, rows: list[dict]) -> bool:
+    """One of his throws at `s`'s current target landed within NEAR of it: the target is where his
+    throws burst, not off (review 1797683317: the T spawn Long smoke's 4 misses with only the old
+    speed part in their why burst together 115 u off, its 10 landed ones 1 to 14 u from it)."""
+    return any(r.get("label") == s.get("label") and r.get("landed") is True and isinstance(r.get("land"), list)
+               and len(r["land"]) == 3 and isinstance(r.get("dist"), (int, float)) and r["dist"] <= NEAR
+               and abs(math.dist(r["land"], s["land"]) - r["dist"]) <= SAME for r in rows)
+
+
 def suspect(s: dict, rows: list[dict]) -> bool:
     ms = clean(s, rows)
-    return any(math.dist(a["land"], b["land"]) <= NEAR for i, a in enumerate(ms) for b in ms[i + 1:])
+    return not reached(s, rows) and any(math.dist(a["land"], b["land"]) <= NEAR for i, a in enumerate(ms) for b in ms[i + 1:])
 
 
 def mark(pick: list[dict], rows: list[dict]) -> list[dict]:
-    """A session's spots, each book lineup with its "target_suspect"."""
-    return [{**s, "target_suspect": suspect(s, rows)} if s.get("source") == "book" else s for s in pick]
+    """A session's spots, each book lineup with its "target_suspect", each jumpthrow with his landed
+    speed range up once known (coach.nadevz "vz_ok")."""
+    return nadevz.mark([{**s, "target_suspect": suspect(s, rows)} if s.get("source") == "book" else s for s in pick], rows)
 
 
 def burst(s: dict, rows: list[dict]) -> list[float] | None:

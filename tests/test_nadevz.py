@@ -1,0 +1,76 @@
+"""coach.nadevz: a jumpthrow lineup's speed reference from his own landed throws (review 1797683317)."""
+from __future__ import annotations
+
+import unittest
+
+from coach import nadesuspect, nadetest, nadevz as V
+
+JT = {"label": "T Long (jumpthrow)", "how": "jumpthrow", "vel": [0.0, 0.0, 280.0], "source": "book"}
+
+
+def row(vz: object, landed: bool = True, label: str = JT["label"], **k: object) -> dict:
+    return {"label": label, "landed": landed, "vz": vz} | k
+
+
+class Range(unittest.TestCase):
+    def test_his_landed_range_after_min(self) -> None:
+        rows = [row(126), row(211), row(150), row(300, landed=False), row(0), row(None), row(140, label="T Other")]
+        self.assertEqual(V.ok(JT["label"], rows), [126.0, 211.0])
+        self.assertIsNone(V.ok(JT["label"], rows[:2]))          # under MIN landed
+        self.assertIsNone(V.ok(JT["label"], [row(126), row(130), {"label": JT["label"], "landed": True}]))   # before Release.cs
+
+    def test_mark_only_jumpthrows(self) -> None:
+        rows = [row(126), row(211), row(150), *(row(130, label="T Stand") for _ in range(3))]
+        stand = {"label": "T Stand", "how": "throw", "vel": [0.0, 0.0, 0.0]}
+        jumped = {"label": "T Stand", "vel": [0.0, 0.0, 250.0]}   # a habit that jumps: Spot.Jumps by its vel
+        fresh = {**JT, "label": "T New"}
+        self.assertEqual(V.mark([JT, stand, jumped, fresh], rows),
+                         [{**JT, "vz_ok": [126.0, 211.0]}, stand, {**jumped, "vz_ok": [130.0, 130.0]}, fresh])
+        self.assertFalse(V.jumps({"label": "x"}))
+
+    def test_empty(self) -> None:
+        self.assertTrue(V.empty(""))
+        self.assertTrue(V.empty("up 149 u/s, the lineup's 280"))
+        self.assertFalse(V.empty("aim 1° LOWER, up 149 u/s, the lineup's 280"))
+        self.assertFalse(V.empty("released 31 ms before the jump (up 148 u/s, the lineup's 280)"))
+        self.assertFalse(V.empty("up 260 u/s, your landed 126-211"))   # measured against his own: a reason
+        self.assertFalse(V.empty(None))   # an old row: no why logged
+
+    def test_suspect_takes_a_speed_only_why_as_empty(self) -> None:
+        """Review 1797683317's spot 3: 4 misses 110-115 u off, together, the why only the speed."""
+        spot = {"label": "T Window", "source": "book", "land": [1000.0, 0.0, 0.0], "radius": 90.0}
+        a = {"label": "T Window", "landed": False, "why": "up 149 u/s, the lineup's 280", "land": [1110.0, 0.0, 0.0], "dist": 110.0}
+        b = {**a, "why": "up 122 u/s, the lineup's 280", "land": [1110.0, 5.0, 0.0], "dist": 110.1}
+        self.assertTrue(nadesuspect.suspect(spot, [a, b]))
+        self.assertFalse(nadesuspect.suspect(spot, [a, {**b, "why": "up 260 u/s, your landed 126-211"}]))
+        # ...unless he has landed on its target: then the target is right (the Long smoke's 10 at 1-14 u)
+        hit = {"label": "T Window", "landed": True, "land": [1005.0, 0.0, 0.0], "dist": 5.0}
+        self.assertTrue(nadesuspect.reached(spot, [hit]))
+        self.assertFalse(nadesuspect.suspect(spot, [a, b, hit]))
+        far_hit = {**hit, "land": [1080.0, 0.0, 0.0], "dist": 80.0}   # on the ring, past NEAR
+        old = {**hit, "dist": 300.0}   # landed at an older target (nadecal staged it again since)
+        for h in (far_hit, old, {**hit, "landed": False}, {**hit, "label": "x"}, {**hit, "land": None}, {**hit, "dist": None}):
+            self.assertFalse(nadesuspect.reached(spot, [h]))
+            self.assertTrue(nadesuspect.suspect(spot, [a, b, h]))
+        marked = nadesuspect.mark([{**JT, "land": [0.0, 0.0, 0.0], "radius": 90.0}], [row(126), row(211), row(150)])
+        self.assertEqual(marked[0]["vz_ok"], [126.0, 211.0])
+
+    def test_the_self_test_stages_his_range(self) -> None:
+        self.assertGreater(V.TEST_VZ, V.TEST_OK[1] + 30.0)   # over the plugin's VzTol: it is named
+
+    def test_checks(self) -> None:
+        why = f"released 60 ms after the jump (up {V.TEST_VZ:.0f} u/s, your landed 120-150), right click, the lineup: left click"
+        miss = {"label": "A" + nadetest.CLIMB, "landed": False, "vz": V.TEST_VZ, "why": why}
+        hit = {**miss, "landed": True, "why": None}
+        other = {"label": "A", "landed": False, "vz": 0, "why": "aim 1° LOWER"}
+        def ok(rows: list[dict]) -> bool:
+            return V.checks(rows, nadetest.CLIMB)[0][1]
+        self.assertTrue(ok([miss, hit, other]))
+        self.assertFalse(ok([other]))                                   # no jumpthrow copy thrown
+        self.assertFalse(ok([{**miss, "vz": 0}, hit]))                 # its speed not the fake's
+        self.assertFalse(ok([{**miss, "why": "released 60 ms after the jump"}, hit]))   # the speed not named
+        self.assertFalse(ok([hit]))                                     # no miss to name it on
+
+
+if __name__ == "__main__":
+    unittest.main()

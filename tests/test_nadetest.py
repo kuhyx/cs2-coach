@@ -44,6 +44,7 @@ class SelfTest(unittest.TestCase):
         self.assertEqual([s.get("stage") for s in ss], [None, "aim", None, None, None, None, "learn", "aim", None, None, None])
         self.assertEqual(ss[1]["label"], ss[0]["label"] + nadetest.CLIMB)
         self.assertEqual(ss[1]["click"], "left")   # the bot right-clicks it (Release.cs)
+        self.assertEqual(ss[1]["vz_ok"], nadetest.nadevz.TEST_OK)   # his landed range: the bot jumps faster (coach.nadevz)
         # the last of the n spots target_suspect (2+), no other
         self.assertEqual([i for i, s in enumerate(ss) if s.get("target_suspect")], [5])
         self.assertTrue(ss[5]["label"].endswith(nadetest.SUSPECT) and odd_ss[4]["label"].endswith(nadetest.SUSPECT))
@@ -66,6 +67,7 @@ class SelfTest(unittest.TestCase):
         self.assertEqual(landed, {s["label"] for s in ss[:-4] + ss[-2:]})   # every spot but the never-landed (and the moving) one
         self.assertEqual({r["map"] for r in rows if r["label"] == ss[-4]["label"]}, {"de_dust2", "de_other"})
 
+    @mock.patch.object(nadetest.nadevz, "checks", return_value=[])   # tests/test_nadevz.py
     @mock.patch.object(nadehelp, "checks", return_value=[])   # tests/test_nadehelp.py
     @mock.patch.object(nadebias, "checks", return_value=[])   # tests/test_nadebias.py
     @mock.patch.object(naderetest, "checks", return_value=[])   # tests/test_naderetest.py
