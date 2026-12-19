@@ -38,6 +38,16 @@ def extra(mp: str, body: dict, folder: Path = nadedrill.OUT, only: tuple[str, ..
     return {"spares": sp, "fill": True, "plan": {**(body.get("plan") or {}), "spares": len(sp)}}
 
 
+def lap_only(reps: list[dict]) -> bool:
+    """"retest_why": "lap" only on the blind-lap reps (16ccd34 labelled every retest after the first lap):
+    none before the first lap event, and no more after each lap event than its "n" before the next."""
+    marks = [i for i, r in enumerate(reps) if r.get("event") == "lap"]
+    said = [i for i, r in enumerate(reps) if r.get("retest_why") == LAP]
+    ends = [*marks[1:], len(reps)]
+    return all(marks and i > marks[0] for i in said) and all(
+        sum(a < i < b for i in said) <= reps[a].get("n", 0) for a, b in zip(marks, ends))
+
+
 def checks(reps: list[dict]) -> list[tuple[str, bool]]:
     """The self-test's (every row; "fill_laps" 1, no spares): its spots done, one blind lap of the
     passed ones as retests, then "complete"."""
@@ -48,4 +58,5 @@ def checks(reps: list[dict]) -> list[tuple[str, bool]]:
              len(laps) == 1 and reps[laps[0]].get("n") == len(passed) > 0 and len(after) == len(passed)
              and {r.get("label") for r in after} == passed
              and all(r.get("retest") and r.get("retest_why") == LAP and r.get("view") == "blind" and not r.get("first")
-                     for r in after))]
+                     for r in after)
+             and lap_only(reps))]

@@ -41,11 +41,14 @@ public sealed partial class Tally
     {
         Lap++;
         foreach (var i in spots.Where(i => i >= 0 && i < _spots && _due.All(d => d.Spot != i)))
-            _due.Add(new Due(i, Visits, now));
+            _due.Add(new Due(i, Visits, now, false, true));
     }
 
-    /// <summary>The row's "retest_why": a lap's retest says "lap".</summary>
-    public string? Why => Lap > 0 && RowWhy == LandedWithMarks ? LapWhy : RowWhy;
+    bool _lapRetest;   // the retest under way is a blind-lap rep (Due.Lap)
+
+    /// <summary>The row's "retest_why": a blind-lap rep says "lap"; a plain retest queued after the
+    /// first lap keeps its own (a landed-with-marks one stays so).</summary>
+    public string? Why => _lapRetest && RowWhy == LandedWithMarks ? LapWhy : RowWhy;
 }
 
 public sealed partial class NadeDrill

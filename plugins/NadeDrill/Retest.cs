@@ -19,7 +19,7 @@ public sealed partial class Tally
     public const float RetestWaitS = 30f, ComebackWaitS = 10f;
 
     /// <summary>A retest waiting: the spot, the Visits from which it is due, the game time queued.</summary>
-    public sealed record Due(int Spot, int Visit, float At, bool Comeback = false);
+    public sealed record Due(int Spot, int Visit, float At, bool Comeback = false, bool Lap = false);
 
     List<Due> _due = new();
     int _back;   // the spot the session goes on with after a retest
@@ -46,7 +46,7 @@ public sealed partial class Tally
         var due = _due.FirstOrDefault(d => Visits >= d.Visit || ended && now - d.At >= WaitOf(d));
         if (due == null) return ended ? _due.Min(d => d.At + WaitOf(d) - now) : -1f;
         _due.Remove(due);
-        (_back, Current, Retesting, Streak, MissRun, Misses, _comeback) = (Current, due.Spot, true, 0, 0, 0, due.Comeback);
+        (_back, Current, Retesting, Streak, MissRun, Misses, _comeback, _lapRetest) = (Current, due.Spot, true, 0, 0, 0, due.Comeback, due.Lap);
         Level = _comeback ? "learn" : "retest";   // a spot left on misses: learn -> hints -> blind (Comeback.cs)
         return 0f;
     }
@@ -74,14 +74,14 @@ public sealed partial class Tally
     bool Ended(int laps) => laps > 0 && Visits >= laps * _spots;
 
     /// <summary>Kept across a hot reload: the queue and a retest under way.</summary>
-    public sealed record Kept(List<Due> Due, int Back, bool Retesting, int Retests, int RetestsLanded, bool Comeback = false);
-    Kept KeepRetests() => new(_due.ToList(), _back, Retesting, Retests, RetestsLanded, _comeback);
+    public sealed record Kept(List<Due> Due, int Back, bool Retesting, int Retests, int RetestsLanded, bool Comeback = false, bool LapRetest = false);
+    Kept KeepRetests() => new(_due.ToList(), _back, Retesting, Retests, RetestsLanded, _comeback, _lapRetest);
     void LoadRetests(Kept? k)
     {
         if (k == null) return;
         (_due, _back, Retesting, Retests, RetestsLanded) = (k.Due.Where(d => d.Spot >= 0 && d.Spot < _spots).ToList(),
             Math.Clamp(k.Back, 0, _spots - 1), k.Retesting, k.Retests, k.RetestsLanded);
-        _comeback = Retesting && k.Comeback;   // its rung is the kept Level
+        (_comeback, _lapRetest) = (Retesting && k.Comeback, Retesting && k.LapRetest);   // a comeback's rung is the kept Level
         if (Retesting && !_comeback) Level = "retest";
     }
 }

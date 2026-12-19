@@ -13,6 +13,8 @@ the HUD's countdown), and the retest's first row says "wait_s", the seconds wait
 """
 from __future__ import annotations
 
+from itertools import groupby
+
 BOUNCES_TO_LEARN, COMEBACK_AFTER = 2, 3   # the plugin's Tally.BouncesToLearn, ComebackAfter
 LEFT = "left_on_misses"                   # Tally.LeftOnMisses
 COMEBACK_WAIT_S, RETEST_WAIT_S = 10.0, 30.0   # Tally.ComebackWaitS, RetestWaitS
@@ -61,6 +63,11 @@ def spaced(rows: list[dict], i: int) -> bool:
     return len(others) >= COMEBACK_AFTER or not any(j > i for j in plain) and not rows[last].get("passed")
 
 
+def steps(rs: list[dict]) -> list[tuple]:
+    """A comeback's (level, view, shown) per rung: a learn throw repeated (learn_void, Tally.Void) is one."""
+    return [k for k, _ in groupby((r.get("level"), r.get("view"), bool(r.get("shown"))) for r in rs)]
+
+
 def cap(r: dict) -> float:
     return COMEBACK_WAIT_S if r.get("retest_why") == LEFT else RETEST_WAIT_S
 
@@ -98,6 +105,16 @@ def waited(rows: list[dict]) -> bool:
         and all(i in first and 0 < r["wait_s"] <= cap(r) + 1 for i, r in waits)
 
 
+def wait_summary(rows: list[dict]) -> str:
+    """The e2e log's count of the waits (its rows are gone after the run): "2 waited: 9.8 s, 28.1 s;
+    0 overdue", overdue the retests taken at once once no other spot was left (no wait_s, not due)."""
+    first = starts(rows)
+    end = [i for i in first if not any(not r.get("retest") for r in rows[i + 1:])]
+    secs = [r["wait_s"] for r in rows if r.get("wait_s") is not None]
+    over = sum(1 for i in end if rows[i].get("wait_s") is None and not due_wait(rows, i))
+    return f"{len(secs)} waited" + "".join(f"{':' if not k else ','} {s:.1f} s" for k, s in enumerate(secs)) + f"; {over} overdue"
+
+
 def checks(rows: list[dict]) -> list[tuple[str, bool]]:
     """`rows`: the self-test's throw rows (with "landed"), in order."""
     learns, backs = bounced_learns(rows), comebacks(rows)
@@ -107,7 +124,7 @@ def checks(rows: list[dict]) -> list[tuple[str, bool]]:
             (f"a spot that left on misses came back {COMEBACK_AFTER} spots later: learn (shown), hints, a blind retest, "
              f"each retest_why {LEFT}",
              bool(backs) and whys and all(r.get("retest_why") is None for r in rows if not r.get("retest"))
-             and all([(r.get("level"), r.get("view"), bool(r.get("shown"))) for r in rs] == STEPS and spaced(rows, i)
+             and all(steps(rs) == STEPS and spaced(rows, i)
                      and all(r.get("retest") and not r.get("first") and not r.get("passed") for r in rs) for i, rs in backs)),
             (f"no other spot left: a comeback waited {COMEBACK_WAIT_S:g} s at most, a retest {RETEST_WAIT_S:g} s, "
-             "wait_s on its first row only", waited(rows))]
+             f"wait_s on its first row only ({wait_summary(rows)})", waited(rows))]

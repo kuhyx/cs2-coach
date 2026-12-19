@@ -39,6 +39,9 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(P.stage(missed), ("aim", 1))   # one landed aim and it is called again
         self.assertEqual(P.stage(missed + [r("aim", True)]), ("call", 0))
         self.assertEqual(P.stage([{"landed": True, "first": True}] * 2)[0], "aim")  # old rows: no stage
+        void = r("learn", True) | {"learn_void": True}   # the wrong click or a moved mouse: no learned picture
+        self.assertEqual(P.stage([void, void, r("learn", True)]), ("learn", 1))
+        self.assertEqual(P.stage([void, r("learn", True), r("learn", True, False)]), ("aim", 0))
 
     def test_plan(self) -> None:
         def s(label, nade="smokegrenade", diff="medium", src="book"):

@@ -176,7 +176,7 @@ public sealed partial class Tally
     /// after 3 s; 2 in a row) -> test (blind; 2 in a row: passed). A miss past blind: hints.</summary>
     public string Level { get; private set; } = "blind";
     public int Streak { get; private set; }
-    /// <summary>Misses at this spot on this visit.</summary>
+    /// <summary>Misses on this visit.</summary>
     public int Misses { get; private set; }
     public int Throws { get; private set; }
     /// <summary>Misses in a row at this level (a miss moving the level starts it again).</summary>
@@ -200,6 +200,7 @@ public sealed partial class Tally
     public bool Record(bool counts, bool landed, bool shown = false, bool test = false, float now = 0f)
     {
         (Throws, RowWhy) = (Throws + 1, null);
+        if (VoidThrow()) return false;   // LearnVoid.cs
         if (Retesting)
         {
             RetestThrow(landed, shown);   // Retest.cs, Comeback.cs

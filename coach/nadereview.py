@@ -3,7 +3,8 @@ coach.nadedrill) instead of the key log's first shots (review 1797596074: first_
 first shots, 82.4 % still, 0 % counter on a drill that fires no gun: those were grenade throws
 and knife swings, numbers that look like a strafe result and mean nothing here).
 
-throws() counts the session's throws, its blind first throws and blind lands, and the mean
+throws() counts the session's throws, the learn throws voided for the wrong click or a moved mouse
+("learn_voids", NadeDrill LearnVoid.cs, review 1797711069), its blind first throws and blind lands, and the mean
 signed aim error of the misses, the row's "dpitch" and "dyaw" (coach.nadebias; their signs are
 the corrections': dpitch > 0 he aimed low, aim higher; dyaw > 0 he aimed left, aim more right),
 before review 1797596074 read from the miss's why ("aim 44° HIGHER, 10° more RIGHT", a correction;
@@ -56,6 +57,7 @@ def throws(rows: list[dict]) -> dict:
     return {"throws": len(rs), "blind_first_throws": len(firsts),
             "blind_first_landed": sum(bool(r.get("landed")) for r in firsts),
             "wrong_lineups": sum(r["result"] == "wrong_lineup" for r in rs),
+            "learn_voids": sum(bool(r.get("learn_void")) for r in rs),   # learn throws with the wrong click or a moved mouse
             "bounced": dict(Counter(str(r.get("label", r["spot"])) for r in rs if r["result"] == "bounced")),
             "retests": retests(rs), "blind_throws": len(blind), "blind_lands": sum(bool(r.get("landed")) for r in blind),
             "aimed_misses": len(aims), "mean_dpitch": mean(0), "mean_dyaw": mean(1),

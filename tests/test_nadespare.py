@@ -63,3 +63,18 @@ def test_checks() -> None:
     assert not nadespare.checks(before + [{"event": "complete"}])[0][1]   # no lap
     assert not nadespare.checks(before + [{"event": "lap", "n": 1}, rep("A", retest_why="landed_with_marks")])[0][1]
     assert not nadespare.checks(before + [{"event": "lap", "n": 1}, rep("B")])[0][1]
+
+
+def test_only_the_lap_reps_say_lap() -> None:
+    """A plain retest queued after the first lap keeps its own why (16ccd34 labelled it "lap")."""
+    lap = [{"event": "lap", "n": 1}, rep("A")]
+    plain = rep("B", retest_why="landed_with_marks")
+    assert nadespare.lap_only(lap + [plain, {"event": "lap", "n": 1}, rep("A")])
+    assert nadespare.lap_only([plain, *lap])
+    assert not nadespare.lap_only(lap + [rep("B")])   # a second "lap" row in a lap of 1
+    assert not nadespare.lap_only([rep("B"), *lap])   # a "lap" before any lap began
+    assert not nadespare.lap_only([rep("A")])
+    assert nadespare.lap_only([])
+    done = [{"label": "A", "landed": True, "passed": True}, *lap]
+    assert all(ok for _, ok in nadespare.checks(done))
+    assert not nadespare.checks([rep("B"), *done])[0][1]   # a "lap" row before the lap

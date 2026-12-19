@@ -222,6 +222,7 @@ public sealed partial class NadeDrill : BasePlugin
         var (spot, level) = (_tally.Current + 1, _tally.Level);   // before Record moves on: this throw's spot and rung
         var wrong = Wrong(s, land, landed, first || retest);   // Sets.cs
         var counts = first && !_shown && !s.TargetSuspect;
+        var (bad, again) = LearnVoid(s);   // LearnVoid.cs: the wrong click or a moved mouse on a learn throw: repeated
         var passed = _tally.Record(counts, landed, _shown, s.Stage != "learn", Server.CurrentTime);   // a test: coach.nadescore.tested
         _d.Row(Aimed(new Dictionary<string, object?>
         {
@@ -234,7 +235,7 @@ public sealed partial class NadeDrill : BasePlugin
             ["paused_s"] = PausedS(), ["idle_s"] = IdleTotal(), ["drift"] = _drift?.Select(c => Math.Round(c, 1)).ToArray(),
             ["foreign_bursts"] = _foreign, ["leftover_smoke"] = _left, ["suspect"] = s.TargetSuspect,
             ["jump_ms"] = _jumpMs is { } jm ? Math.Round(jm) : null, ["click"] = _clickName, ["vz"] = Math.Round(_vz),
-            ["wrong_lineup"] = wrong?.Label, ["rushed"] = RushedRow(), ["pictured"] = Pictured(),
+            ["wrong_lineup"] = wrong?.Label, ["rushed"] = RushedRow(), ["pictured"] = Pictured(), ["learn_void"] = bad != null,
         }, landed, s));   // Bias.cs
         _d.Trace($"throw end ({how}): {(landed ? "landed" : "missed")}, {dist:0} units off");
         if (land != null)
@@ -245,11 +246,8 @@ public sealed partial class NadeDrill : BasePlugin
             CamLand(land);
         }
         // what comes next on the ladder (Tally.Level)
-        var help = passed ? "\nPASSED: next lineup" : _tally is { Try: 0, Retesting: false } ? "\nNext lineup" : "\n" + _tally.Next();
-        _d.Flash((how == "stuck" ? "STUCK"
-                  : (landed ? "LANDED" : "MISSED") + (dist is { } y ? $" · {y:0} off" : " · no burst")
-                    + (Note(landed) is { Length: > 0 } n ? $"\n{n}" : ""))
-                 + (_shown ? " (shown)" : "") + help, PauseS + (landed ? 0f : 1.5f));
+        var help = again ? "\nAgain: on the exact angles" : passed ? "\nPASSED: next lineup" : _tally is { Try: 0, Retesting: false } ? "\nNext lineup" : "\n" + _tally.Next();
+        _d.Flash(ResultText(how, landed, dist, help, bad), PauseS + (landed ? 0f : 1.5f));   // LearnVoid.cs
         _proj = null;
         if (_d.TimeUp() || Over(session))
         {

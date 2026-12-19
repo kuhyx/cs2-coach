@@ -42,6 +42,8 @@ def test_throws_counts_blind_throws_and_the_misses_mean_aim() -> None:
     wrong = N.throws([row(7, True, "blind", "wrong_lineup", "you threw MID DOORS, aim 2.0° higher")])
     assert (wrong["wrong_lineups"], wrong["aimed_misses"], wrong["mean_dpitch"], got["wrong_lineups"]) == (1, 1, 2.0, 0)
     assert got["bounced"] == {}
+    voided = N.throws([row(4, False, "learn", "landed", shown=True, learn_void=True), row(4, False, "learn", "landed", shown=True)])
+    assert (voided["learn_voids"], got["learn_voids"]) == (1, 0)
     # review 1797596074's wording ("aim 44° HIGHER, 10° more RIGHT"), and the row's own dpitch, dyaw first
     new = N.throws([row(9, True, "blind", "missed", "aim 44° HIGHER, 10° more RIGHT"),
                     row(9, False, "blind", "missed", "aim 3° LOWER", dpitch=-2.6, dyaw=0.3)])

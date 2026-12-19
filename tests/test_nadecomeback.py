@@ -20,6 +20,16 @@ BOUNCED = [row("A", "blind", first=True, result="missed", how="stuck"), row("A",
 OTHERS = [row(x, "blind", landed=True, first=True, passed=True) for x in "BCD"]
 
 
+def test_a_repeated_learn_throw_is_one_rung() -> None:
+    """A void learn throw (NadeDrill LearnVoid.cs) is thrown again: the comeback's rungs still read learn, hints, blind."""
+    again = back("A")
+    again.insert(0, row("A", "learn", "learn", retest=True, retest_why=cb.LEFT, learn_void=True))
+    assert len(again) == 4 and cb.steps(again) == cb.STEPS == cb.steps(back("A"))
+    rows = BOUNCED + OTHERS + again
+    assert all(ok for _, ok in cb.checks(rows))
+    assert cb.steps(back("A")[1:]) != cb.STEPS
+
+
 def test_bounced_run_then_exact_angles() -> None:
     assert cb.bounced_learns(BOUNCED) == [(True, BOUNCED[3])]
     wrong = BOUNCED[:3] + [row("A", "hints", result="bounced")]
@@ -80,3 +90,13 @@ def test_the_wait_is_capped_and_logged_once() -> None:
     late = back("A")
     late[1]["wait_s"] = 5.0
     assert not cb.waited(BOUNCED + late)                        # on its second row
+
+
+def test_the_wait_check_counts_waited_and_overdue() -> None:
+    """The e2e log shows whether the 10 s / 30 s caps ran live (its rows sit in a tmp dir)."""
+    assert cb.wait_summary(BOUNCED + waited("A", 9.84)) == "1 waited: 9.8 s; 0 overdue"
+    left = BOUNCED[:-1] + [BOUNCED[-1] | {"t": 0.0}]
+    assert cb.wait_summary(left + [OTHERS[0] | {"t": 20.0}] + back("A")) == "0 waited; 1 overdue"
+    two = BOUNCED + waited("A", 9.8) + [back("B", "landed_with_marks")[2] | {"wait_s": 28.1}]
+    assert cb.wait_summary(two) == "2 waited: 9.8 s, 28.1 s; 0 overdue"
+    assert "(1 waited: 9.6 s; 0 overdue)" in cb.checks(BOUNCED + OTHERS + waited("A", 9.6))[2][0]
