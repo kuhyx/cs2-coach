@@ -7,7 +7,8 @@ the demo holds (None: his own judgement). The questions follow the flag's kind (
 kuhy, 2026-12-19: "REALLY all review points are about either not trading or losing opening
 duels?"): a lost duel's trace (coach.duels) asks who shot first, where his crosshair was and if he
 stood still; coach.roundkinds adds the kind's own (teammates and angles, the grenades he held);
-a missed trade asks where his mate died and where he looked then.
+a missed trade asks where his mate died and where he looked then, and coach.tradeanswer if he could
+have traded him.
 
     {"jumps": [{"label", "cmd", "t": s from his death (a missed trade: the mate's), < 0 before}],
      "facts": {...}, "questions": [{"q", "options", "answer", "why", "hint": what the data says,
@@ -17,7 +18,7 @@ The app's review page (app/lib/screens/review_round.dart) asks each before it sh
 """
 from __future__ import annotations
 
-from coach import duelmath, roundkinds
+from coach import duelmath, roundkinds, tradeanswer
 from coach.weapons import WEAPONS
 from coach.duelmath import FIRST_SHOT_GAP, TICKRATE, aim_off, speed  # noqa: F401 (tests use speed)
 
@@ -93,14 +94,18 @@ def _trade(report: dict, flag: dict, death: int) -> dict | None:
              _jump(death, 0, "Your mate dies: where are you looking?", "; demo_pause")]
     if seen >= SAME:  # in sight at once: the mate's death is that stop
         jumps.append(_jump(death, seen, "His killer in sight: the moment to swing", "; demo_pause"))
-    when = f"in sight {seen:.1f} s after" if seen >= SAME else "in sight at once"
+    when = ("never in sight" if c.get("seen_s") is None else f"in sight {seen:.1f} s after" if seen >= SAME
+            else "in sight at once")
     facts = {"his_gun": gun(killer.get("weapon")), "my_gun": gun(me.get("weapon")), "my_hp": None,
              "nades": nades(report, int(flag.get("round") or 0), death)}
-    questions = [{"q": "Could you trade him?", "options": ["Yes: close and in sight", "No: too far", "No: no line of sight"],
-                  "answer": 0, "why": f"{c.get('dist')} u from his body, the killer {when}", "jump": len(jumps) - 1,
-                  "hint": f"Your mate fell {c.get('dist')} u from you; his killer, {c.get('killer_dist')} u from you, "
-                          f"was {when} and lived" + (f"; {c['busy']} other enemy nearer you in sight too (coach.tradebusy)"
-                                                     if c.get("busy") else "")}]
+    answer, why = tradeanswer.answer(c)
+    dz = c.get("killer_dz") or 0
+    questions = [{"q": "Could you trade him?", "options": tradeanswer.OPTIONS,
+                  "answer": answer, "why": why, "jump": len(jumps) - 1,
+                  "hint": f"Your mate fell {c.get('dist')} u from you; his killer, {c.get('killer_dist')} u from you"
+                          + (f" and {tradeanswer.level(dz)}" if abs(dz) > tradeanswer.LEVEL_DZ else "") + f", was {when} and lived"
+                          + (f"; {c['busy']} other {'enemy' if c['busy'] == 1 else 'enemies'} nearer you in sight too"
+                             if c.get("busy") else "")}]
     if me.get("pos") and me.get("ang") and killer.get("pos"):
         off = aim_off({"me": [*me["pos"], me["ang"][1], me["ang"][0]], "killer": [*killer["pos"], 0, 0]})
         facts["aim_off"] = off
