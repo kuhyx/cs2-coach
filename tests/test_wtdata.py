@@ -7,7 +7,7 @@ from coach import wtdata
 
 
 def _git(*a: str, cwd: Path) -> None:
-    subprocess.run(["git", *a], cwd=cwd, check=True, capture_output=True)
+    subprocess.run(["git", *a], cwd=cwd, check=True, capture_output=True, env=wtdata._no_git_env())
 
 
 def _repo(tmp: Path) -> tuple[Path, Path]:
@@ -40,3 +40,9 @@ def test_the_main_checkout_or_no_git_copies_nothing(tmp_path: Path) -> None:
     plain.mkdir()
     assert wtdata.main_checkout(plain) is None
     assert wtdata.main_checkout(tmp_path / "missing") is None   # git -C fails
+
+
+def test_a_hooks_git_dir_is_not_followed(tmp_path: Path, monkeypatch) -> None:
+    main, wt = _repo(tmp_path)
+    monkeypatch.setenv("GIT_DIR", str(tmp_path / "elsewhere" / ".git"))   # the commit hook's
+    assert wtdata.main_checkout(wt) == main
