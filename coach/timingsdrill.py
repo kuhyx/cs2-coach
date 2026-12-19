@@ -12,6 +12,11 @@ spawn pose and ends where he entered the place (the target, RADIUS around it).
     path     [[t, x, y, z, yaw, 0], ...] his trail, retimed to arrive at par_s (the
              self-test's bot is moved along it with DrillCore's Path16)
 
+A round whose walk to the place is over MAX_DETOUR times the straight line (kuhy's real dust2
+routes: CT spawn to Under A, 518 u away, "walked" 6021 u, par 24 s; T spawn to Mid Doors 3.1x, par 38 s)
+wandered: its par is slack no run can miss (the straight run takes 2 s), so a run counts as "on
+pace" with no recall. Such a round is no route; another round's shorter walk may be.
+
 Nothing here is a hard-coded spawn or site position: every number is where he was in
 a demo, so a route can be checked against the demo it came from.
 
@@ -55,6 +60,7 @@ CLIENT_CFG = "cs2coach_timings"
 RUN_SPEED = 250.0          # units/s: running with the knife or a pistol
 RADIUS = 200.0
 MIN_LEN = 500              # units (2 s running): a place this near his spawn is no route
+MAX_DETOUR = 2.8           # a walk longer than this many times the straight line to the place is a wander
 COUNTDOWN = 3
 PER_ARRIVAL = 3            # routes he ran per arrival a session needs (gate())
 ARRIVED = ("on pace", "slow")
@@ -79,7 +85,7 @@ def route(mp: str, side: str, place: str, rounds: list[dict]) -> dict | None:
     hits = []
     for r in rounds:
         e = next((p for p in r.get("places") or [] if p[0] == place), None) if r.get("side") == side else None
-        if e and e[2] >= MIN_LEN:
+        if e and e[2] >= MIN_LEN and e[2] <= MAX_DETOUR * math.dist(r["spawn"][:2], e[3:5]):
             hits.append((e, r))
     if not hits:
         return None

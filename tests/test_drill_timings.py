@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 import json
+import math
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from coach import timingsdrill as td
+from coach import paths, timingsdrill as td
 
 
 def rnd(n: int, side: str, mid_at: float, dist: int) -> dict:
@@ -42,6 +43,27 @@ class TimingsTest(unittest.TestCase):
         self.assertEqual(t["path"], [[0.0, 0.0, 0.0, 0.0, 0.0, 0.0], [2.0, 500.0, 0.0, 0.0, 0.0, 0.0], [4.0, 1000, 0.0, 0.0, 0.0, 0.0]])
         self.assertEqual(ct["side"], "CT")
         self.assertEqual(td.walk([], 1.0, [5.0, 5.0, 0.0], 2.0), [[0.0, 5.0, 5.0, 0.0, 0.0, 0.0]])
+
+    def test_a_wander_is_no_route(self) -> None:
+        """His real dust2 trail to Under A, 518 u from his spawn, was 6021 u (par 24 s, a straight run 2 s): no run
+        could miss that par. A round that walked over MAX_DETOUR times the straight line is no route; a straighter round is."""
+        wander = rnd(0, "T", 40.0, 3000)
+        wander["places"][1][3] = 1000.0  # the place's entry is 1000 u from the spawn, the walk to it 3000 u
+        self.assertEqual(td.routes([{"map": "de_dust2", "death_places": {"Mid": 1}, "paths": [wander]}]), {})
+        out = td.routes([{"map": "de_dust2", "death_places": {"Mid": 1}, "paths": [wander, rnd(1, "T", 9.0, 1500)]}])
+        self.assertEqual([(r["round"], r["path_len"]) for r in out["de_dust2"]], [(1, 1500)])
+
+    def test_every_real_route_is_a_walk(self) -> None:
+        """The routes built from his real matches (the main checkout's reports/matches, worktrees have none; not the
+        data/timings the running coach rebuilds with its own code) each walk at most MAX_DETOUR times the straight
+        line from their spawn to their target, and at least MIN_LEN."""
+        ms = td.setups.load_matches(paths.main_root() / "reports" / "matches")
+        if not ms:
+            self.skipTest("no matches here")
+        for mp, rs in td.routes(ms).items():
+            for r in rs:
+                straight = math.dist(r["start"]["pos"][:2], r["target"][:2])
+                self.assertTrue(td.MIN_LEN <= r["path_len"] <= td.MAX_DETOUR * straight, (mp, r["label"], r["path_len"], straight))
 
     def test_files_session(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(td.setups, "load_matches", return_value=[]):
