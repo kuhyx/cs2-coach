@@ -2,7 +2,8 @@
 // (review 1797596074: each spot went blind miss -> marks land -> marks land -> next spot, never
 // blind again; the session never tested whether he remembered the picture). Its hints landing
 // twice (Tally.Record) queues a retest (QueueRetest, callable by any rule) that comes RetestAfter
-// spots later, or RetestWaitS after it was queued once no other spot is left. A retest is one
+// spots later, or RetestWaitS after it was queued once no other spot is left (a comeback
+// ComebackWaitS; the wait's countdown and wait_s: Wait.cs). A retest is one
 // throw, blind, from the spot: its row says "first": false, "retest": true, it counts toward no
 // score (landed_of_5) and moves no level; coach.nadeplan.stage skips it. The HUD's word for the
 // view says "RETEST: blind" in place of "BLIND"; the review counts them apart, "retests 2/3".
@@ -13,7 +14,9 @@ namespace NadeDrill;
 public sealed partial class Tally
 {
     public const int RetestAfter = 2;      // other spots between the queueing and the retest
-    public const float RetestWaitS = 90f;  // no other spot left: this long after it was queued
+    // no other spot left: this long after it was queued, at most (review 1797711069: a comeback
+    // waited 90 s with a knife in his hand, "no flash no marks no nothing")
+    public const float RetestWaitS = 30f, ComebackWaitS = 10f;
 
     /// <summary>A retest waiting: the spot, the Visits from which it is due, the game time queued.</summary>
     public sealed record Due(int Spot, int Visit, float At, bool Comeback = false);
@@ -40,13 +43,18 @@ public sealed partial class Tally
     public float TakeRetest(float now, bool ended)
     {
         if (Retesting || Try > 0 || _due.Count == 0) return -1f;
-        var due = _due.FirstOrDefault(d => Visits >= d.Visit || ended && now - d.At >= RetestWaitS);
-        if (due == null) return ended ? _due.Min(d => d.At + RetestWaitS - now) : -1f;
+        var due = _due.FirstOrDefault(d => Visits >= d.Visit || ended && now - d.At >= WaitOf(d));
+        if (due == null) return ended ? _due.Min(d => d.At + WaitOf(d) - now) : -1f;
         _due.Remove(due);
         (_back, Current, Retesting, Streak, MissRun, Misses, _comeback) = (Current, due.Spot, true, 0, 0, 0, due.Comeback);
         Level = _comeback ? "learn" : "retest";   // a spot left on misses: learn -> hints -> blind (Comeback.cs)
         return 0f;
     }
+
+    static float WaitOf(Due d) => d.Comeback ? ComebackWaitS : RetestWaitS;
+
+    /// <summary>The retest due first once no other spot is left (Wait.cs's countdown), null: none.</summary>
+    public Due? Soonest() => _due.MinBy(d => d.At + WaitOf(d));
 
     /// <summary>A retest's throw: a comeback's next rung (Comeback.cs), else counted apart and back
     /// to the spot the session was at.</summary>
@@ -92,9 +100,14 @@ public sealed partial class NadeDrill
     bool RetestWait()
     {
         if (_tally == null || _d.Session is not { } session) return false;
-        var wait = _tally.TakeRetest(Server.CurrentTime, session.Laps > 0 && _tally.Visits >= session.Laps * session.Spots.Count);
-        if (wait <= 0f) return false;
-        _d.Flash($"RETEST in {wait:0} s: blind, from memory", MathF.Min(wait, 3f));
+        var ended = session.Laps > 0 && _tally.Visits >= session.Laps * session.Spots.Count;
+        var wait = _tally.TakeRetest(Server.CurrentTime, ended);
+        if (wait <= 0f)
+        {
+            Waited(wait == 0f);   // Wait.cs: the next row's wait_s
+            return false;
+        }
+        WaitFor(wait);   // Wait.cs: the nade in his hand, the HUD's countdown
         _d.Trace($"retest due in {wait:0.0}s: wait");
         _phase = Phase.Pause;
         Later(wait);

@@ -5,7 +5,7 @@
 //   nor breaks the run) make its next try "learn": the exact angles with every mark, shown (it
 //   counts nowhere), then the marks again.
 // - A spot that leaves after Tally.MissesToSkip misses in a row comes back ComebackAfter spots
-//   later (or Tally.RetestWaitS after, once no other spot is left; Retest.cs): learn (shown), then
+//   later (or Tally.ComebackWaitS after, once no other spot is left; Wait.cs): learn (shown), then
 //   hints, then one blind throw. Its rows say "retest": true, "retest_why": "left_on_misses" (a
 //   plain retest's "landed_with_marks", else null); only its blind throw is a retest the score
 //   counts (coach.nadescore "retests"), none moves a stage (coach.nadeplan.stage).
@@ -56,6 +56,7 @@ public sealed partial class NadeDrill
     void Comeback(Dictionary<string, object?> row)
     {
         row["retest_why"] = _tally?.RowWhy;
+        row["wait_s"] = WaitS();   // Wait.cs
         _tally?.Bounced(row.GetValueOrDefault("spot") is int n ? n - 1 : -1, row.GetValueOrDefault("result") is "bounced", _shown);
     }
 }

@@ -7,11 +7,16 @@ the run) put its next try on the exact angles: the view "learn", shown, counted 
 leaves after 3 misses in a row comes back COMEBACK_AFTER spots later (or once no other spot is left):
 learn (shown), hints, then one blind throw, every row "retest": true, "retest_why": "left_on_misses"
 (a plain retest's "landed_with_marks"); only the blind one is a retest the score counts.
+Once no other spot is left a comeback waits COMEBACK_WAIT_S at most, a plain retest RETEST_WAIT_S
+(review 1797711069: 90 s with a knife, "no flash no marks no nothing"; Wait.cs: the nade in his hand,
+the HUD's countdown), and the retest's first row says "wait_s", the seconds waited (else null).
 """
 from __future__ import annotations
 
 BOUNCES_TO_LEARN, COMEBACK_AFTER = 2, 3   # the plugin's Tally.BouncesToLearn, ComebackAfter
 LEFT = "left_on_misses"                   # Tally.LeftOnMisses
+COMEBACK_WAIT_S, RETEST_WAIT_S = 10.0, 30.0   # Tally.ComebackWaitS, RetestWaitS
+SLACK_S = 5.0   # NadeDrill PauseS 2.5 + PictureS 2 + a timer's tick: due_wait's margin
 STEPS = [("learn", "learn", True), ("hints", "hints", False), ("retest", "blind", False)]   # level, view, shown
 
 
@@ -56,6 +61,43 @@ def spaced(rows: list[dict], i: int) -> bool:
     return len(others) >= COMEBACK_AFTER or not any(j > i for j in plain) and not rows[last].get("passed")
 
 
+def cap(r: dict) -> float:
+    return COMEBACK_WAIT_S if r.get("retest_why") == LEFT else RETEST_WAIT_S
+
+
+def starts(rows: list[dict]) -> list[int]:
+    """The retests' first rows (a comeback's learn row, a plain retest's one row)."""
+    return [i for i, r in enumerate(rows) if r.get("retest")
+            and not (i and rows[i - 1].get("retest") and rows[i - 1].get("label") == r.get("label"))]
+
+
+def due_wait(rows: list[dict], i: int) -> bool:
+    """Rows[i], a retest's first row taken once no other spot was left (waited: no plain row after it), not yet due
+    by the spots in between, had to wait: under its cap less SLACK_S (the pause and picture after the row
+    before it) passed from its queueing (its lineup's last plain row's "t") to the row before it. A row
+    with no "t" had to wait (no wait_s there fails)."""
+    label, plain = rows[i].get("label"), [j for j, r in enumerate(rows) if not r.get("retest")]
+    last = max((j for j in plain if j < i and rows[j].get("label") == label), default=None)
+    if last is None:
+        return False
+    visits = sum(1 for j in range(last + 1, i) if rows[j].get("label") != label and rows[j].get("label") != rows[j - 1].get("label"))
+    if visits >= (COMEBACK_AFTER if rows[i].get("retest_why") == LEFT else 2):   # naderetest.RETEST_AFTER
+        return False
+    t0, t1 = rows[last].get("t"), rows[i - 1].get("t")
+    return t0 is None or t1 is None or t1 - t0 < cap(rows[i]) - SLACK_S
+
+
+def waited(rows: list[dict]) -> bool:
+    """A retest came once no other spot was left; each one due to wait (due_wait) has its wait_s, and
+    every wait_s is on a retest's first row, within its cap (a tick and a timer over). A retest already
+    overdue when the lap ended is taken at once, no wait_s (e2e 2026-12-19: both comebacks overdue)."""
+    first = starts(rows)
+    end = [i for i in first if not any(not r.get("retest") for r in rows[i + 1:])]
+    waits = [(i, r) for i, r in enumerate(rows) if r.get("wait_s") is not None]
+    return bool(end) and all(rows[i].get("wait_s") is not None for i in end if due_wait(rows, i)) \
+        and all(i in first and 0 < r["wait_s"] <= cap(r) + 1 for i, r in waits)
+
+
 def checks(rows: list[dict]) -> list[tuple[str, bool]]:
     """`rows`: the self-test's throw rows (with "landed"), in order."""
     learns, backs = bounced_learns(rows), comebacks(rows)
@@ -66,4 +108,6 @@ def checks(rows: list[dict]) -> list[tuple[str, bool]]:
              f"each retest_why {LEFT}",
              bool(backs) and whys and all(r.get("retest_why") is None for r in rows if not r.get("retest"))
              and all([(r.get("level"), r.get("view"), bool(r.get("shown"))) for r in rs] == STEPS and spaced(rows, i)
-                     and all(r.get("retest") and not r.get("first") and not r.get("passed") for r in rs) for i, rs in backs))]
+                     and all(r.get("retest") and not r.get("first") and not r.get("passed") for r in rs) for i, rs in backs)),
+            (f"no other spot left: a comeback waited {COMEBACK_WAIT_S:g} s at most, a retest {RETEST_WAIT_S:g} s, "
+             "wait_s on its first row only", waited(rows))]

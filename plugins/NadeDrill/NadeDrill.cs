@@ -287,7 +287,7 @@ public sealed partial class NadeDrill : BasePlugin
         if (_tally == null || Current is not { } s) return "NadeDrill: no lineups on this map yet";
         if (_phase == Phase.Done) return $"Done · {_tally.Footer(0)}";
         if (_camFrom != null) return "";   // the smoke camera: nothing in its way
-        if (PictureHud() is { } pic) return pic;
+        if ((PictureHud() ?? WaitHud()) is { } pic) return pic;   // Wait.cs
         if (_awayFrom != null) return AwayHud(Server.CurrentTime);   // Idle.cs
         return Head(s) + "\n" + HintOf(s) + " · " + _tally.Footer(_d.SecondsLeft()) + s.Suspect + LastLine(s);
     }

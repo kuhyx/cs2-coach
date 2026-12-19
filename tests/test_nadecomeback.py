@@ -28,8 +28,14 @@ def test_bounced_run_then_exact_angles() -> None:
     assert cb.bounced_learns(BOUNCED[1:2] + OTHERS[:1]) == []
 
 
+def waited(label: str, s: float, why: str = cb.LEFT) -> list[dict]:
+    rs = back(label, why)
+    rs[0]["wait_s"] = s
+    return rs
+
+
 def test_comeback_after_three_spots() -> None:
-    rows = BOUNCED + OTHERS + back("A")
+    rows = BOUNCED + OTHERS + waited("A", 9.6)
     assert all(ok for _, ok in cb.checks(rows))
     assert cb.comebacks(rows) == [(8, rows[8:])]
     assert not cb.checks(BOUNCED + OTHERS[:2] + back("A") + OTHERS[2:])[1][1]   # 2 spots later only
@@ -51,3 +57,26 @@ def test_only_the_blind_throw_is_a_scored_retest() -> None:
              row("C", "blind", landed=True, first=True), row("D", "blind", landed=True, first=True),
              *back("B", "landed_with_marks")[2:]]
     assert all(ok for _, ok in naderetest.checks(plain + back("A")))   # a comeback is no plain retest's spacing
+
+
+def test_the_wait_is_capped_and_logged_once() -> None:
+    """Review 1797711069: the comeback waited 90 s with a knife (Wait.cs)."""
+    assert cb.waited(BOUNCED + waited("A", cb.COMEBACK_WAIT_S))
+    assert cb.waited(OTHERS + [back("B", "landed_with_marks")[2] | {"wait_s": cb.RETEST_WAIT_S}])   # a plain retest's longer cap
+    assert not cb.waited(BOUNCED + back("A"))                   # due to wait (no "t": not shown overdue), none logged
+    assert not cb.waited(BOUNCED + OTHERS)                      # no retest once no other spot was left
+    left = BOUNCED[:-1] + [BOUNCED[-1] | {"t": 0.0}]
+    assert cb.waited(left + [OTHERS[0] | {"t": 20.0}] + back("A"))      # overdue by the lap's end: taken at once
+    assert not cb.waited(left + [OTHERS[0] | {"t": 2.0}] + back("A"))   # 8 s still to wait: no wait_s fails
+    assert cb.waited(left + [OTHERS[0] | {"t": 2.0}] + waited("A", 8.1))
+    plain = [row("B", "hints", landed=True, t=0.0), row("C", "blind", landed=True, first=True, t=10.0)]
+    assert not cb.waited(plain + [back("B", "landed_with_marks")[2]])   # 30 s cap: 10 s in, it had to wait
+    assert cb.waited(plain[:1] + [plain[1] | {"t": 40.0}] + [back("B", "landed_with_marks")[2]])
+    assert not cb.due_wait(back("A"), 0)                        # no plain row of its own before
+    assert not cb.due_wait(BOUNCED + OTHERS + back("A"), 8)     # 3 spots in between: due by the spots
+    assert not cb.waited(BOUNCED + waited("A", 90.0))           # the old 90 s
+    assert not cb.waited(BOUNCED + waited("A", 0.0))
+    assert not cb.waited(OTHERS[:1] + [OTHERS[1] | {"wait_s": 5.0}])   # not a retest
+    late = back("A")
+    late[1]["wait_s"] = 5.0
+    assert not cb.waited(BOUNCED + late)                        # on its second row

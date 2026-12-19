@@ -2,7 +2,7 @@
 went blind miss -> marks land -> marks land -> next spot and was never thrown blind again).
 
 A spot whose throws with the marks land twice in a row comes back RETEST_AFTER spots later (or
-90 s after, once no other spot is left) for one blind throw from the spot: its row says "first":
+30 s after, once no other spot is left; coach.nadecomeback.RETEST_WAIT_S) for one blind throw from the spot: its row says "first":
 false, "retest": true, "view": "blind", "level": "retest", never passed. It counts toward no
 score (coach.nadescore: "retests" "2/3" apart) and moves no stage (coach.nadeplan.stage).
 """
