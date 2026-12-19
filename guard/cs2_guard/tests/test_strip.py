@@ -53,3 +53,8 @@ def test_a_block_of_a_long_day_says_which() -> None:
     s.answers.put((live, None))
     step(s, 1)
     assert content(s, 12, 80).lines[2] == "block 1/4 · active 3/20 min"
+
+
+def test_content_says_the_games_owed_when_only_they_hold_the_lock() -> None:
+    s = state()
+    assert content(s, 24, 130, (0, 30)).lines[0] == "Games 0/30 min: play a ranked match"

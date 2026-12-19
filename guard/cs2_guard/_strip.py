@@ -80,8 +80,14 @@ def _status(state: _State) -> str:
     return "Back to the drill map, or the lock returns."
 
 
-def content(state: _State, minutes: int, quota: int) -> StripContent:
-    """What the strip says now."""
+def content(
+    state: _State, minutes: int, quota: int, games: tuple[int, int] | None = None
+) -> StripContent:
+    """What the strip says now.
+
+    ``games`` (made, asked): the lock is held by game minutes only (drills paid, kuhy
+    2026-12-19: "why does it show 24/130 min today"), so the line says what is owed.
+    """
     live = state.live or {}
     ev = live.get("evidence") if isinstance(live.get("evidence"), dict) else {}
     assert isinstance(ev, dict)
@@ -89,7 +95,10 @@ def content(state: _State, minutes: int, quota: int) -> StripContent:
     proof = f"active {ev.get('active_min', 0)}/{ev.get('need_min', 0)} min"
     if isinstance(block := live.get("block"), list) and len(block) == 2:  # a long day in blocks (coach.blocks)
         proof = f"block {block[0]}/{block[1]} · {proof}"
-    return StripContent(f"CS2 · {name}", (f"{minutes}/{quota} min today", _status(state), proof))
+    day = f"{minutes}/{quota} min today"
+    if games is not None:
+        day = f"Games {games[0]}/{games[1]} min: play a ranked match"
+    return StripContent(f"CS2 · {name}", (day, _status(state), proof))
 
 
 def visible(state: _State) -> bool:
@@ -178,7 +187,9 @@ def run_play(drill: str, names: dict[str, str]) -> tuple[Back, str]:
                     state.watch.why = verdict.reason
                     state.back = Back.DONE
                 if state.back is Back.PLAY:
-                    shown = content(state, verdict.minutes, verdict.quota)
+                    games = (verdict.games, verdict.games_ask)
+                    owed = verdict.reason == "game minutes owed"
+                    shown = content(state, verdict.minutes, verdict.quota, games if owed else None)
                     strip.show(shown if visible(state) else None, state.cs2_rect)
         except queue.Empty:
             pass
