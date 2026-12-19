@@ -13,7 +13,9 @@ at least half of its last 6 reps and the median degrees off at first sight is at
 least 20 measured reps; else 0. A rep in view from its start ("start_visible") measures the
 match's view, not his: it stays out of the median. A rep seen in its first 0.1 s (kind "flick",
 idea 1797519772-2) tests a flick, not placement: it stays out of the spots' last 6 too, and a spot
-with only flick reps is not held to SPOT_PCT ("last_pct" None).
+with only flick reps is not held to SPOT_PCT ("last_pct" None). An angle spot with a decoy is
+held to both its ways in too (coach.xhairside.spot_sides, idea 1797710123230-0): its "sides" must say
+"ok", each side at SIDE_PCT % or better over its last SIDE_LAST reps.
 
 A spray kill is no win (idea 1797519772-4: spot 1's three wins took 17, 5 and 16 shots): a kill
 counts as won only in SPRAY_SHOTS shots or fewer with the first hit on his head. The plugin logs
@@ -29,7 +31,7 @@ rep's end as "hidden_s" (null: never seen).
 """
 from __future__ import annotations
 
-from coach.xhairside import sides
+from coach.xhairside import sides, spot_sides
 
 RUN_LEN = 5           # reps per run
 HEIGHT_TOL = 12.0     # units above or below the head his crosshair may sit when judged
@@ -154,7 +156,7 @@ def _mean(vals: list[float]) -> float | None:
 
 def spots(reps: list[dict]) -> dict[str, dict]:
     """Per spot: reps, wins, % won over its last 6 placement reps (None: flicks only), bias (mean height_off, + too high), the
-    median trigger time (on his head to the shot)."""
+    median trigger time (on his head to the shot), each way in's recent win rate ("sides", None: no decoy)."""
     by: dict[str, list[dict]] = {}
     for r in reps:
         by.setdefault(str(r.get("spot")), []).append(r)
@@ -164,7 +166,8 @@ def spots(reps: list[dict]) -> dict[str, dict]:
         out[k] = {"label": rs[-1].get("label"), "reps": len(rs), "won": sum(map(won, rs)),
                   "last_pct": round(100 * sum(map(won, last)) / len(last), 1) if last else None,
                   "bias": _mean([r["height_off"] for r in rs if _num(r.get("height_off"))]),
-                  "trigger_s": median([r["trigger_s"] for r in rs if _num(r.get("trigger_s"))])}
+                  "trigger_s": median([r["trigger_s"] for r in rs if _num(r.get("trigger_s"))]),
+                  "sides": spot_sides(rs)}
     return out
 
 
@@ -189,7 +192,8 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     tests = laps(reps)
     clean_laps = sum(map(lap_clean, tests))
     per = spots(reps)
-    spots_ok = bool(per) and all(s["last_pct"] is None or s["last_pct"] >= SPOT_PCT for s in per.values())
+    spots_ok = bool(per) and all((s["last_pct"] is None or s["last_pct"] >= SPOT_PCT)
+                                 and (s["sides"] is None or s["sides"]["ok"]) for s in per.values())
     deg_ok = deg is not None and len(seen) >= GATE_SEEN and deg <= GATE_DEG
     results = [str(r.get("result")) for r in reps]
     return {
