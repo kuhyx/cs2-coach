@@ -6,8 +6,9 @@ on :0), niced to 19, started as `+exec cs2coachclip` so coach.cs2procs / the shi
 Keys go by xdotool to that nested DISPLAY only (read from the CS2 process, never empty, never :0):
 the launch cfg plays the demo and binds F7 resume, F8 pause, F9 goto, F10 first person, F11 demo bar.
 One gst -> ffmpeg consumer records the whole launch (a second PipeWire consumer crashed gamescope), all the
-matches on that one launch (F6 plays the next demo), each clip at demo_timescale 8 (coach.clipcut slows it back
-to real time, every cut at once): 6 s before his death to 2 s after, into reports/clips/<id>/<tick>.mkv.
+matches on that one launch (F6 plays the next demo), each clip at demo_timescale `speed` (coach.clipcut slows
+it back to real time, drops the clips with too few distinct frames, and main records those again at the next
+slower speed of clipcut.LADDER): 6 s before his death to 2 s after, into reports/clips/<id>/<tick>.mkv.
 
 It never runs while his CS2 or a drill session is up and stops at once, leaving nothing, when he
 starts CS2 meanwhile. data/clips.lock (coach.cliplock) makes the GSI receiver ignore the instance's
@@ -19,12 +20,12 @@ import os
 import re
 import signal
 import subprocess
-import time
 from collections.abc import Callable
-from dataclasses import dataclass
 from pathlib import Path
 
-from coach import cliplock, clipcut, cs2procs, practice
+from coach import cliplock, clipcut, clipwait, cs2procs
+from coach.clipio import Gone, Io, Yield
+from coach.clipwait import refuse
 from coach.clipuser import restore, snapshot
 from coach.paths import DEMOS, MATCHES, REPORTS, cs2_dir, main_root
 
@@ -39,25 +40,6 @@ MAX_TRIES = 3  # failed launches per match before it is left alone
 CFGS = ("cs2coachclip", "cs2coachbind", "cs2coachgo", "cs2coachspec", "cs2coachplay")
 BINDS = {"F6": "exec cs2coachplay", "F9": "exec cs2coachgo", "F10": "exec cs2coachspec", "F11": "demoui"}
 RENICE = ["renice", "-n", "19", "-p"]
-
-
-class Gone(Exception):
-    """The clip instance died or never came up: no clip this time."""
-
-
-class Yield(Gone):
-    """His own CS2 started: kill ours, leave everything, try later."""
-
-
-@dataclass
-class Io:
-    run: Callable = subprocess.run
-    popen: Callable = subprocess.Popen
-    now: Callable = time.monotonic
-    sleep: Callable = time.sleep
-    kill: Callable = os.kill
-    killpg: Callable = os.killpg
-    proc: Path = Path("/proc")
 
 
 def clip_file(mid: str, tick) -> Path | None:
@@ -99,7 +81,7 @@ def wanted() -> list[dict]:
         except (OSError, ValueError):
             continue
         flags = {f["tick"]: f for f in m.get("flagged_rounds") or []}  # one clip per flag tick
-        todo = [(t, start_tick(f)) for t, f in sorted(flags.items()) if not (CLIPS / p.stem / f"{t}.mkv").exists()]
+        todo = [(t, start_tick(f)) for t, f in sorted(flags.items()) if not (CLIPS / p.stem / f"{t}.mkv").exists() or (CLIPS / p.stem / f"{t}.rough").exists()]
         dem = DEMOS / f"{p.stem}.dem"
         if todo and dem.is_file() and fails.get(p.stem, 0) < MAX_TRIES:
             out.append({"id": p.stem, "dem": dem, "name": re.sub(r'["\\;\n]', "", m.get("name") or ""), "clips": todo})
@@ -116,8 +98,8 @@ def write_cfgs(cfg: Path, m: dict) -> None:
 class Job:
     """One launch of the clip CS2, playing the matches' demos one after the other."""
 
-    def __init__(self, io: Io, cs2: Path):
-        self.io, self.cs2 = io, cs2
+    def __init__(self, io: Io, cs2: Path, speed: int = clipcut.SPEED):
+        self.io, self.cs2, self.speed = io, cs2, speed
         self.game = cs2 / "game"
         self.cfg = self.game / "csgo" / "cfg"
         self.con = self.game / "csgo" / "console.log"
@@ -126,8 +108,8 @@ class Job:
         self.display, self.mark, self.t0 = "", 0, 0.0
 
     def check(self) -> None:
-        if cs2procs.his():
-            raise Yield("his CS2 started")
+        if why := refuse():
+            raise Yield(why)
         if self.gs.poll() is not None:
             raise Gone("gamescope exited")
 
@@ -205,10 +187,10 @@ class Job:
 
     def start_rec(self, node: str) -> None:
         gst = clipcut.NICE + ["gst-launch-1.0", "-q", "pipewiresrc", f"path={node}", "do-timestamp=true", "!",
-                              "videorate", "!", f"video/x-raw,framerate={clipcut.RATE}/1", "!", "videoconvert", "!",
+                              "videorate", "!", f"video/x-raw,framerate={clipcut.rate(self.speed)}/1", "!", "videoconvert", "!",
                               "video/x-raw,format=I420", "!", "fdsink", "fd=1"]
         ff = clipcut.NICE + ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s",
-                             "1280x720", "-r", str(clipcut.RATE), "-i", "-", "-c:v", "libx264", "-preset",
+                             "1280x720", "-r", str(clipcut.rate(self.speed)), "-i", "-", "-c:v", "libx264", "-preset",
                              "ultrafast", "-crf", "18", str(self.sess)]
         self.gst = self.io.popen(gst, stdout=subprocess.PIPE)
         self.ff = self.io.popen(ff, stdin=self.gst.stdout)
@@ -226,7 +208,7 @@ class Job:
         """Play each clip's window once at SPEED x; marks gets (flag tick, seconds into the session it starts)."""
         for i, (tick, start) in enumerate(m["clips"]):
             (self.cfg / "cs2coachgo.cfg").write_text(
-                f"demo_pause\ndemo_timescale {clipcut.SPEED}\ndemo_gototick {start}\n")
+                f"demo_pause\ndemo_timescale {self.speed}\ndemo_gototick {start}\n")
             self.key("F9", 0)
             self.wait(lambda: self._skipped(start), 60, "skip", 0.05)
             if i == 0:
@@ -234,7 +216,7 @@ class Job:
             self.key("F10", 0)  # first person (gototick drops it) and resume
             marks.append((tick, self.io.now() - self.t0 + PAD))
             # the next goto must not come before the window's end (PAD + CLIP / SPEED), only the last needs a tail
-            self.nap(clipcut.CLIP / clipcut.SPEED + (TAIL if i == len(m["clips"]) - 1 else 0), 0.1)
+            self.nap(clipcut.CLIP / self.speed + (TAIL if i == len(m["clips"]) - 1 else 0), 0.1)
 
     def stop_rec(self) -> None:
         self.gst.send_signal(signal.SIGINT)
@@ -262,9 +244,10 @@ class Job:
             self.io.sleep(0.25)
 
 
-def run_batch(io: Io, todo: list[dict], cs2: Path) -> int:
-    """Record every match's missing clips on one launch, then cut them all at once; the number written."""
-    job, snap, got, started = Job(io, cs2), snapshot(), [], False
+def run_batch(io: Io, todo: list[dict], cs2: Path, speed: int = clipcut.SPEED) -> tuple[int, int]:
+    """Record every match's missing clips on one launch at `speed` x, cut them all at once and drop the jumpy
+    ones; (the clips kept, the clips dropped)."""
+    job, snap, got, started = Job(io, cs2, speed), snapshot(), [], False
     try:
         for i, m in enumerate(todo):
             if i and (why := refuse()):
@@ -294,21 +277,13 @@ def run_batch(io: Io, todo: list[dict], cs2: Path) -> int:
             (job.cfg / f"{n}.cfg").unlink(missing_ok=True)
         restore(snap)
     cuts = [(off, CLIPS / m["id"] / f"{tick}.mkv") for m, marks in got for tick, off in marks]
-    made = clipcut.cut_all(io.popen, job.sess, cuts)
-    job.sess.unlink(missing_ok=True)
+    kept, rough = clipcut.finish(io.popen, job.sess, cuts, speed)
     for m, marks in got:
-        n = sum((CLIPS / m["id"] / f"{t}.mkv").is_file() for t, _ in marks)
-        print(f"clips: {m['id']}: {n} of {len(m['clips'])} clips")
-        _bump(m["id"], 0 if n else None)
-    return len(made)
-
-
-def refuse() -> str:
-    if cs2procs.his():
-        return "his CS2 is running"
-    if practice.ACTIVE.exists():
-        return "a drill session is active"
-    return ""
+        files = [CLIPS / m["id"] / f"{t}.mkv" for t, _ in marks]
+        n, bad = sum(f in kept for f in files), sum(f in rough for f in files)
+        print(f"clips: {m['id']}: {n} of {len(m['clips'])} clips at {speed}x" + (f", {bad} too jumpy" if bad else ""))
+        _bump(m["id"], None if (bad and speed == 1) or not (n or bad) else 0)
+    return len(kept), len(rough)
 
 
 def _term(*_) -> None:
@@ -329,7 +304,10 @@ def main(io: Io | None = None) -> int:
         print("clips: skipped, another recorder runs")
         return 0
     try:
-        run_batch(io, todo, cs2)
+        for speed in clipcut.LADDER:  # a jumpy clip is recorded again, slower, on a quiet machine
+            clipwait.calm(io)
+            if not run_batch(io, todo, cs2, speed)[1] or not (todo := wanted()):
+                break
     except Yield as e:
         print(f"clips: {e}, left for later")
     except Exception as e:  # noqa: BLE001 - a missing tool, a stuck recorder: no clips this time

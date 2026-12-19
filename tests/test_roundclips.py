@@ -8,12 +8,12 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from coach import clipuser, practice, roundclips as R
+from coach import clipuser, clipwait, practice, roundclips as R
 
 
 class Proc:
-    def __init__(self, rc=None, pid=4242, wait_rc=0):
-        self.rc, self.pid, self.sent, self.killed, self.wait_rc = rc, pid, [], False, wait_rc
+    def __init__(self, rc=None, pid=4242, wait_rc=0, err=b""):
+        self.rc, self.pid, self.sent, self.killed, self.wait_rc, self.err = rc, pid, [], False, wait_rc, err
         self.stdout = NS(close=lambda: None)
 
     def poll(self):
@@ -28,29 +28,33 @@ class Proc:
     def wait(self, timeout=None):
         return self.wait_rc
 
+    def communicate(self):
+        return None, self.err
+
 
 class World:
     """The fake machine: a clock the sleeps advance, the calls made, his and the clip's cs2 pids."""
 
     def __init__(self, tmp: Path):
-        self.t, self.calls, self.his, self.clip = 0.0, [], [], []
+        self.t, self.calls, self.his, self.clip, self.launched = 0.0, [], [], [], False
         self.cs2 = tmp / "steam" / "steamapps" / "common" / "Counter-Strike Global Offensive"
         (self.cs2 / "game" / "csgo" / "cfg").mkdir(parents=True)
         (self.cs2.parent / "SteamLinuxRuntime_sniper").mkdir()
         self.proc = tmp / "proc"
         self.display, self.ffmpeg_ok, self.gs_rc = ":7", True, None
         self.procs, self.killed, self.cuts = [], [], []
+        self.speed, self.smooth_to = 0, 99  # the last cut's speed; clips cut faster than smooth_to are jumpy
         self.io = R.Io(run=self.run, popen=self.popen, now=lambda: self.t, sleep=self.sleep,
                        kill=lambda pid, sig: self.killed.append((pid, sig)), killpg=self.killpg, proc=self.proc)
 
     def sleep(self, s):
         self.t += s
-        if self.t > 5 and not self.clip:  # the instance comes up
+        if self.launched and self.t > 5 and not self.clip:  # the instance comes up
             self.clip = ["77"]
             (self.proc / "77").mkdir(parents=True, exist_ok=True)
             (self.proc / "77" / "environ").write_bytes(b"A=1\0DISPLAY=" + self.display.encode() + b"\0")
         con = self.cs2 / "game" / "csgo" / "console.log"
-        if self.t > 8 and not con.exists():  # the demo played
+        if self.launched and self.t > 8 and not con.exists():  # the demo played
             con.write_text("x\n[Demo] Demo Skipping finished at tick 0\n")
 
     def run(self, cmd, **kw):
@@ -65,20 +69,26 @@ class World:
         return NS(returncode=0)
 
     def popen(self, cmd, **kw):
+        if "mpdecimate=hi=200:lo=100:frac=0.1" in cmd:  # the distinct frame count of a clip
+            n = 100 if self.speed > self.smooth_to else 240
+            return Proc(err=f"frame=  {n} fps=0.0 q=-0.0 Lsize=N/A\n".encode())
         if "-ss" in cmd:  # a cut: write its output file (last argument)
+            self.speed = int(re.search(r"setpts=(\d+)", " ".join(cmd))[1])
             if self.ffmpeg_ok:
                 Path(cmd[-1]).write_bytes(b"clip")
             self.cuts.append(cmd)
             return Proc(wait_rc=0 if self.ffmpeg_ok else 1)
         p = Proc(self.gs_rc if "gamescope" in cmd else None)
         if "gamescope" in cmd:
+            self.launched = True
             kw["stdout"].write(b"[gamescope] pipewire: stream available on node ID: 90\n")
         self.procs.append((cmd, p))
         return p
 
     def killpg(self, pid, sig):
         self.killed.append(("pg", pid, sig))
-        self.clip = []
+        self.clip, self.launched = [], False
+        (self.cs2 / "game" / "csgo" / "console.log").unlink(missing_ok=True)  # the next launch writes a new one
 
     @property
     def keys(self):
@@ -96,6 +106,9 @@ def w(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     monkeypatch.setattr(clipuser, "steamid64", lambda: "76561198009649542")
     monkeypatch.setattr(clipuser, "steam_root", lambda: tmp_path / "steam")
     monkeypatch.setattr(practice, "ACTIVE", tmp_path / "active.json")
+    monkeypatch.setattr(practice, "DATA", tmp_path / "data")
+    monkeypatch.setattr(clipwait, "PROC", world.proc)
+    monkeypatch.setattr(clipwait, "LOCKS", tmp_path / "locks")
     (tmp_path / "matches").mkdir()
     (tmp_path / "demos").mkdir()
     return world
@@ -197,15 +210,15 @@ def test_switch_plays_the_next_demo_on_the_same_launch(w: World, tmp_path: Path)
 
 def test_record_goes_to_each_start_tick_and_marks_the_session(w: World, tmp_path: Path) -> None:
     match(tmp_path)
-    job = R.Job(w.io, w.cs2)
+    job = R.Job(w.io, w.cs2, 2)
     job.gs, job.display, job.t0 = Proc(), ":7", 0.0
     marks: list = []
     job.record(R.wanted()[0], marks)
     cfg = w.cs2 / "game" / "csgo" / "cfg"
     assert w.keys == ["F9", "F11", "F10", "F9", "F10"]  # the demo bar goes off once per match
-    assert "demo_timescale 8\ndemo_gototick 5016\n" in (cfg / "cs2coachgo.cfg").read_text()
+    assert "demo_timescale 2\ndemo_gototick 5016\n" in (cfg / "cs2coachgo.cfg").read_text()
     assert [t for t, _ in marks] == [1000, 5000]
-    assert marks[0][1] < marks[1][1] and marks[1][1] - marks[0][1] >= R.clipcut.CLIP / R.clipcut.SPEED
+    assert marks[0][1] < marks[1][1] and marks[1][1] - marks[0][1] >= R.clipcut.CLIP / 2
 
 
 def test_close_survives_lost_processes(w: World) -> None:

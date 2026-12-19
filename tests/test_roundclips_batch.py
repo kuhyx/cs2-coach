@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from coach import cliplock, practice, roundclips as R
+from coach import clipcut, cliplock, practice, roundclips as R
 from tests.test_roundclips import World, match, w  # noqa: F401 - w is the fixture
 
 
@@ -36,7 +36,7 @@ def test_batch_records_every_match_on_one_launch_and_cleans_up(w: World, tmp_pat
         return p
 
     w.io.popen = popen
-    assert R.run_batch(w.io, R.wanted(), w.cs2) == 3
+    assert R.run_batch(w.io, R.wanted(), w.cs2) == (3, 0)
     assert seen["clipcfg"] == f"playdemo {tmp_path}/demos/a.dem\nexec cs2coachbind\n"
     assert 'bind F9 "exec cs2coachgo"' in seen["bind"] and "spec_mode 2" in seen["spec"]
     assert os.listdir(cfg) == ["autoexec.cfg"] and (base / "keys.vcfg").read_text() == "mine"
@@ -50,6 +50,7 @@ def test_batch_records_every_match_on_one_launch_and_cleans_up(w: World, tmp_pat
     assert gs[:3] == ["nice", "-n", "19"] and gs[-2:] == ["+exec", "cs2coachclip"] and "headless" in gs
     gst, ff = [(c, p) for c, p in w.procs if "gst-launch-1.0" in c][0], [c for c, p in w.procs if "ffmpeg" in c]
     assert gst[1].sent == [signal.SIGINT] and "path=90" in gst[0] and len(ff) == 1
+    assert f"framerate={clipcut.rate(clipcut.SPEED)}/1" in " ".join(gst[0]) and f"{clipcut.rate(clipcut.SPEED)}" in ff[0]
     assert len(w.cuts) == 3 and all(c[:3] == ["nice", "-n", "19"] for c in w.cuts)
     assert (["renice", "-n", "19", "-p", "77"], None) in w.calls
     assert R._fails() == {"a": 0, "b": 0}
@@ -58,22 +59,43 @@ def test_batch_records_every_match_on_one_launch_and_cleans_up(w: World, tmp_pat
 def test_failed_cut_leaves_no_clip_and_counts(w: World, tmp_path: Path) -> None:
     match(tmp_path)
     w.ffmpeg_ok = False
-    assert R.run_batch(w.io, R.wanted(), w.cs2) == 0
+    assert R.run_batch(w.io, R.wanted(), w.cs2) == (0, 0)
     assert not list((R.CLIPS / "m1").glob("*")) and R._fails() == {"m1": 1}
+
+
+def test_a_jumpy_clip_is_deleted_and_is_no_failure_above_speed_1(w: World, tmp_path: Path, capsys) -> None:
+    match(tmp_path)
+    w.smooth_to = 2
+    assert R.run_batch(w.io, R.wanted(), w.cs2, 4) == (0, 2)
+    assert not list((R.CLIPS / "m1").glob("*")) and R._fails() == {"m1": 0}
+    assert "m1: 0 of 2 clips at 4x, 2 too jumpy" in capsys.readouterr().out
+    assert R.run_batch(w.io, R.wanted(), w.cs2, 2) == (2, 0) and R._fails() == {"m1": 0}
+    assert "m1: 2 of 2 clips at 2x\n" in capsys.readouterr().out and w.speed == 2
+
+
+def test_a_jumpy_clip_at_speed_1_counts_as_a_failure_but_stays_marked_for_a_later_run(w: World, tmp_path: Path) -> None:
+    match(tmp_path)
+    w.smooth_to = 0
+    assert R.run_batch(w.io, R.wanted(), w.cs2, 1) == (0, 2)
+    assert sorted(f.name for f in (R.CLIPS / "m1").iterdir()) == ["1000.mkv", "1000.rough", "5000.mkv", "5000.rough"]
+    assert R._fails() == {"m1": 1} and [t for t, _ in R.wanted()[0]["clips"]] == [1000, 5000]  # to be recorded again
+    w.smooth_to = 99
+    assert R.run_batch(w.io, R.wanted(), w.cs2, 1) == (2, 0)  # a smooth take replaces them
+    assert sorted(f.name for f in (R.CLIPS / "m1").iterdir()) == ["1000.mkv", "5000.mkv"] and not R.wanted()
 
 
 @pytest.mark.parametrize("display", [":0", ""])
 def test_never_types_into_his_desktop(w: World, tmp_path: Path, display: str) -> None:
     match(tmp_path)
     w.display = display
-    assert R.run_batch(w.io, R.wanted(), w.cs2) == 0  # no nested display ever: no clips, one failure
+    assert R.run_batch(w.io, R.wanted(), w.cs2) == (0, 0)  # no nested display ever: no clips, one failure
     assert w.keys == [] and R._fails() == {"m1": 1}
 
 
 def test_dead_gamescope_is_a_failure_and_leaves_nothing(w: World, tmp_path: Path, capsys) -> None:
     match(tmp_path)
     w.gs_rc = 1
-    assert R.run_batch(w.io, R.wanted(), w.cs2) == 0
+    assert R.run_batch(w.io, R.wanted(), w.cs2) == (0, 0)
     assert "gamescope exited" in capsys.readouterr().out and R._fails() == {"m1": 1}
     assert not (w.cs2 / "game" / "csgo" / "cfg" / "cs2coachclip.cfg").exists()
 
@@ -101,7 +123,7 @@ def test_a_failing_match_stops_the_batch_but_the_clips_before_it_are_cut(w: Worl
         raise OSError("no cfg")
 
     monkeypatch.setattr(R.Job, "switch", switch)
-    assert R.run_batch(w.io, R.wanted(), w.cs2) == 2
+    assert R.run_batch(w.io, R.wanted(), w.cs2) == (2, 0)
     assert "b: no clips, OSError: no cfg" in capsys.readouterr().out
     assert R._fails() == {"b": 1, "a": 0} and not (R.CLIPS / "b").exists()
 
@@ -115,7 +137,7 @@ def test_batch_stops_when_he_starts_cs2_between_matches(w: World, tmp_path: Path
         w.his = ["3"]
 
     monkeypatch.setattr(R.Job, "record", rec)
-    assert R.run_batch(w.io, R.wanted(), w.cs2) == 2  # a is cut, b is left for later (no failure)
+    assert R.run_batch(w.io, R.wanted(), w.cs2) == (2, 0)  # a is cut, b is left for later (no failure)
     assert "stopped, his CS2 is running" in capsys.readouterr().out and R._fails() == {"a": 0}
     assert "F6" not in w.keys
 
@@ -140,9 +162,9 @@ def test_main_paths(w: World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, c
     monkeypatch.setattr(R, "cs2_dir", lambda: w.cs2)
     taken, real = [], R.run_batch
 
-    def run_batch(io, todo, cs2):
+    def run_batch(io, todo, cs2, speed):
         taken.append(cliplock.recording())  # the lock is held while it records
-        return real(io, todo, cs2)
+        return real(io, todo, cs2, speed)
 
     monkeypatch.setattr(R, "run_batch", run_batch)
     assert R.main(w.io) == 0 and taken == [True] and "2 of 2 clips" in capsys.readouterr().out
@@ -150,12 +172,53 @@ def test_main_paths(w: World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, c
     assert R.main() == 0  # the real Io: everything is recorded already
 
 
+def test_main_records_the_jumpy_clips_again_one_speed_slower(w: World, tmp_path: Path, monkeypatch, capsys) -> None:
+    match(tmp_path)
+    monkeypatch.setattr(R.signal, "signal", lambda *a: None)
+    monkeypatch.setattr(clipcut, "LADDER", (8, 4, 2, 1))
+    w.smooth_to = 2
+    assert R.main(w.io) == 0
+    out = capsys.readouterr().out
+    assert [c[c.index("-vf") + 1] for c in w.cuts] == ["setpts=8*PTS"] * 2 + ["setpts=4*PTS"] * 2 + ["setpts=2*PTS"] * 2
+    assert "0 of 2 clips at 8x, 2 too jumpy" in out and "2 of 2 clips at 2x\n" in out
+    assert len(list((R.CLIPS / "m1").glob("*.mkv"))) == 2 and R._fails() == {"m1": 0}
+
+
+def test_main_gives_up_on_clips_jumpy_even_at_speed_1(w: World, tmp_path: Path, monkeypatch) -> None:
+    match(tmp_path)
+    monkeypatch.setattr(R.signal, "signal", lambda *a: None)
+    monkeypatch.setattr(clipcut, "LADDER", (2, 1))
+    w.smooth_to = 0
+    assert R.main(w.io) == 0
+    assert len(w.cuts) == 4 and R._fails() == {"m1": 1}
+    assert sorted(f.name for f in (R.CLIPS / "m1").glob("*.mkv")) == ["1000.mkv", "5000.mkv"]  # the rough takes stay
+
+
+def test_main_stops_when_nothing_is_wanted_any_more_after_a_pass(w: World, tmp_path: Path, monkeypatch) -> None:
+    match(tmp_path)
+    monkeypatch.setattr(R.signal, "signal", lambda *a: None)
+    passes, real = [], R.wanted
+    monkeypatch.setattr(R, "run_batch", lambda io, todo, cs2, speed: passes.append(speed) or (0, 1))
+    monkeypatch.setattr(R, "wanted", lambda: real() if not passes else [])
+    assert R.main(w.io) == 0 and passes == [clipcut.LADDER[0]]
+
+
+def test_main_waits_for_a_quiet_machine_before_each_pass(w: World, tmp_path: Path, monkeypatch) -> None:
+    match(tmp_path)
+    monkeypatch.setattr(R.signal, "signal", lambda *a: None)
+    monkeypatch.setattr(clipcut, "LADDER", (2, 1))
+    w.smooth_to = 1
+    waits = []
+    monkeypatch.setattr(R.clipwait, "calm", lambda io: waits.append(w.speed))
+    assert R.main(w.io) == 0 and waits == [0, 2]  # before the 2x pass (nothing cut yet), before the 1x one
+
+
 def test_main_failure_and_yield(w: World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys) -> None:
     two(tmp_path)
     monkeypatch.setattr(R.signal, "signal", lambda *a: None)
     seen = []
 
-    def run_batch(io, todo, cs2):
+    def run_batch(io, todo, cs2, speed):
         seen.append([m["id"] for m in todo])
         raise R.Yield("his CS2 started")
 
@@ -164,7 +227,7 @@ def test_main_failure_and_yield(w: World, tmp_path: Path, monkeypatch: pytest.Mo
     assert seen == [["a", "b"]] and "left for later" in capsys.readouterr().out and R._fails() == {}
     assert not cliplock.recording()
 
-    def boom(io, todo, cs2):
+    def boom(io, todo, cs2, speed):
         raise OSError("no gamescope")
 
     monkeypatch.setattr(R, "run_batch", boom)
