@@ -15,7 +15,7 @@ from coach.peekreplay import AWAY
 EARLY, LATE, MAX_HOLD = 0.5, 0.8, 1.0  # Timing.Early, Late, MaxHold (s)
 FAST_X, SLOW_X = 0.7, 1.2              # Timing.FastX, SlowX: his reaction scaled
 STEADY_AFTER = 2                       # losses in a row (Model.cs HintAfter) that turn a spot's variation off
-LOSSES = ("lost", "spray_miss", "pistol_spam", "no_followup")
+LOSSES = ("lost", "spray_miss", "pistol_spam", "no_followup", "moved_burst")
 LOGGED = ("every rep logs its timing: varied, jitter_s, hold_s and react_s; a varied one within its ranges "
           f"(-{EARLY} to +{LATE} s, a hold of 0 to {MAX_HOLD} s), the others the replay's own (0, 0)")
 VARIED = (f"a spot with a counted win varied the bot's timing, until {STEADY_AFTER} losses in a row there "

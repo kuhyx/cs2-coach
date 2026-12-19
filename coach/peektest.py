@@ -42,8 +42,12 @@ def gap(spot: dict) -> float:
 def pick(spots: list[dict], n: int) -> list[dict]:
     """The `n` spots a bot playing me can win (all real duels): I had a rifle and they ended up close:
     bots 1500 units apart never saw each other (timeout_unseen), and the nearest won most reps
-    (the farthest of 5 on dust2 took 10 to 29 reps, kept to the 12 s timeout: 2026-12-18)."""
-    return sorted(spots, key=lambda s: (s["me"]["weapon"] not in RIFLES, gap(s) > FAIR_RANGE, gap(s)))[:n]
+    (the farthest of 5 on dust2 took 10 to 29 reps, kept to the 12 s timeout: 2026-12-18), and no AWP or
+    Scout killer (coach.peekexpose: the session has none, its exposed rep is staged): dust2's nearest, Bombsite B
+    vs Hole, is an AWP's, and in the e2e of 2026-12-19 its stopped head-first wins were won_exposed at 1.4 to 2.2 s,
+    so it never cleared lap 1 and lap 2 never came within PLUGIN_MINUTES."""
+    return sorted(spots, key=lambda s: (s["me"]["weapon"] not in RIFLES, s["killer"].get("weapon") in peekexpose.SNIPERS,
+                                        gap(s) > FAIR_RANGE, gap(s)))[:n]
 
 
 def stage(tmp: Path, n: int) -> dict:
@@ -144,8 +148,8 @@ def sprays(reps: list[dict]) -> list[tuple[str, bool]]:
     ]
 
 
-LOSSES = ("lost", "spray_miss", *peekfollow.LOSSES)  # any other rep (a win, a timeout) ends a spot's losses in a row
-HINTED = (f"after a timeout_unseen or {HINT_AFTER} losses (lost, spray_miss, pistol_spam, no_followup) in a row on a spot, its next {HINT_REPS} reps were hinted, "
+LOSSES = ("lost", "spray_miss", *peekfollow.LOSSES, "moved_burst")  # any other rep (a win, a timeout) ends a spot's losses in a row
+HINTED = (f"after a timeout_unseen or {HINT_AFTER} losses (lost, spray_miss, pistol_spam, no_followup, moved_burst) in a row on a spot, its next {HINT_REPS} reps were hinted, "
           "and only those; none counted")
 
 

@@ -8,8 +8,9 @@
 // Self-test: until one is won on a shot over the limit (TestMoved), a rep's bot playing me is pushed sideways at TestPushV until its first
 // shot, which is so on the move; that rep's first hit is told head (TestHead), so the e2e sees a
 // head-first win on the move not counted. Every other rep's bot playing me is held still (no velocity on
-// its replayed path, TestHold; in the fight none from his first sight of the bot until its first shot:
-// before it, it walks to find the killer), so its first shot is "still" and
+// its replayed path, TestHold; in the fight none from his first sight of the bot to the rep's end, its whole
+// burst: before it, it walks to find the killer; in the e2e of 2026-12-19 its strafing sprays missed and its
+// body-first wins were moved_burst losses, so Bombsite B never cleared lap 1), so its first shot is "still" and
 // a head-first win clears the spot, as kuhy's stopped shots should (bots strafe as they shoot, so in the
 // e2e of 2026-12-18 every lap-2 win was won_moving and lap 2's runs were never seen).
 using CounterStrikeSharp.API;
@@ -26,6 +27,8 @@ public sealed partial class PeekReplay
 
     readonly FirstStop _first = new();
     bool _testPush, _testMoved;      // self-test: this rep is pushed; a pushed rep was won
+    float? _pushedRep;  // self-test: the rep (its _repStart) Push last pushed in
+    int _pushWay;       // self-test: Push's way, 90° steps from his side
 
     static float Limit(Spot s) => s.Limit > 0 ? s.Limit : DefaultLimit;
     bool Moving => _first.Moving;
@@ -39,8 +42,10 @@ public sealed partial class PeekReplay
     /// <summary>Every tick of a rep: his velocity, view and keys (FirstStop.Sample).</summary>
     void Sample(CCSPlayerController me, Spot s, PlayerButtons keys, float now)
     {
-        if (_d.Test && _first.Speed == null && _phase == Phase.Fight)
-            if (_testPush) Push(me); else if (_sightGt != null) Game.Push(me, 0, 0);  // self-test: on the move, or held once it sees
+        if (_d.Test) TestBurstPush(me);  // PeekReplay.Burst.cs (first: it syncs _testBurst)
+        if (_d.Test && _phase == Phase.Fight)  // self-test: on the move to its first shot, or held once it sees (its whole burst)
+            if (_testPush) { if (_first.Speed == null) Push(me); }
+            else if (_sightGt != null && !(_testBurst && _shotSpeed.Count > 0)) Game.Push(me, 0, 0);
         if (me.PlayerPawn.Value is not { AbsVelocity: { } v } pawn) return;
         _first.Sample(v.X, v.Y, pawn.EyeAngles.Y, keys, Limit(s), now);
     }
@@ -48,6 +53,7 @@ public sealed partial class PeekReplay
     /// <summary>His first shot of the rep: his speed and how he stopped.</summary>
     void FirstShot(CCSPlayerController me, Spot s, float now)
     {
+        BurstShot(me);  // every shot's speed (PeekReplay.Burst.cs)
         if (_first.Fire(Game.Speed(me), Limit(s), now))
             _d.Trace($"first shot at {_first.Speed:0} u/s (limit {Limit(s)}): {_first.Class}, stop {_first.StopS * 1000:0} ms");
     }
@@ -60,11 +66,17 @@ public sealed partial class PeekReplay
     /// <summary>Self-test: the bot playing me's replayed pose; held still (no velocity) but on the pushed rep.</summary>
     Pose TestHold(Pose q) => _testPush ? q : q with { Vx = 0, Vy = 0 };
 
-    /// <summary>Self-test: the bot playing me pushed sideways, so its first shot is on the move.</summary>
+    /// <summary>Self-test: the bot playing me pushed sideways, so its first shot is on the move. On Long A (engaged on
+    /// the killer's shot) pushed reps fired at 0 to 38 u/s, at Bombsite B at 250: the killer's hits slow him (tagging,
+    /// VelocityModifier), so that is undone; still under half the push a tick on (a wall), it turns 90° (Burst.cs).</summary>
     void Push(CCSPlayerController me)
     {
         if (me.PlayerPawn.Value is not { } pawn) return;
-        var r = (pawn.EyeAngles.Y + 90f) * MathF.PI / 180f;
+        pawn.VelocityModifier = 1f;
+        Utilities.SetStateChanged(pawn, "CCSPlayerPawn", "m_flVelocityModifier");
+        if (_pushedRep == _repStart && Game.Speed(me) < TestPushV / 2) _pushWay = (_pushWay + 1) % 4;
+        _pushedRep = _repStart;
+        var r = (pawn.EyeAngles.Y + 90f * (1 + _pushWay)) * MathF.PI / 180f;
         Game.Push(me, TestPushV * MathF.Cos(r), TestPushV * MathF.Sin(r));
     }
 
@@ -73,14 +85,14 @@ public sealed partial class PeekReplay
     {
         var row = _first.Row();
         row["limit"] = Limit(s);
-        return row;
+        return row.Concat(BurstRow()).ToDictionary(x => x.Key, x => x.Value);  // PeekReplay.Burst.cs
     }
 
     /// <summary>The flash's first line for a win on the move.</summary>
     string MovingText() => $"WON, moving shot ({_first.Why()}): not counted. Stop first";
 
-    /// <summary>The flash's second line: his first shot's speed and stop.</summary>
-    string StopText() => _first.Speed is not { } v ? "" : $"\nfirst shot at {v:0} u/s: " + _first.Class switch
+    /// <summary>The flash's second line: his first shot's speed and stop (a close pistol spot: every shot's, Burst.cs).</summary>
+    string StopText() => BurstText() is { } b ? b : _first.Speed is not { } v ? "" : $"\nfirst shot at {v:0} u/s: " + _first.Class switch
     {
         "moving" => "MOVING", "counter" => "counter-strafed", "release" => "released (sliding stop)", _ => "standing still",
     };

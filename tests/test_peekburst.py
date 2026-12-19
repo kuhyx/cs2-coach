@@ -1,0 +1,52 @@
+import unittest
+from unittest import mock
+
+from coach import peekburst, peekrecent
+from coach.peekburst import MOVED_BURST
+
+
+def rep(**kw):
+    return {"result": "lost", "won": False, "counted": False, "shots": 3, "limit": 80.0,
+            "shot_speeds": [15.0, 20.0, 30.0], "burst_moving": 0, "max_burst_speed": 30.0} | kw
+
+
+MOVED = rep(result=MOVED_BURST, shot_speeds=[15.0, 120.0, 140.0], burst_moving=2, max_burst_speed=140.0)
+BODY = rep(result=MOVED_BURST, won=True, head_first=False, shot_speeds=[10.0, 90.0, 95.0], burst_moving=2,
+           max_burst_speed=95.0, test_burst=True)
+HEAD = rep(result="won", won=True, head_first=True, counted=True, shot_speeds=[10.0, 90.0, 95.0], burst_moving=2,
+           max_burst_speed=95.0)  # head first: not judged on the burst
+
+
+class PeekBurst(unittest.TestCase):
+    def ok(self, reps):
+        return [ok for _, ok in peekburst.checks(reps)]
+
+    def test_rule_logged_and_staged(self):
+        one = rep(result="lost", shots=1, shot_speeds=[200.0], max_burst_speed=None)
+        self.assertEqual(self.ok([rep(), MOVED, BODY, HEAD, one, {"result": "timeout_afk", "shots": 0}]), [True, True, True])
+        self.assertEqual(self.ok([rep(), MOVED]), [True, True, False])
+        self.assertEqual(self.ok([]), [False, False, False])
+
+    def test_bad_rows(self):
+        self.assertFalse(self.ok([rep(shot_speeds=None)])[0])
+        self.assertFalse(self.ok([rep(shot_speeds=[1.0, 2.0])])[0])  # not one per shot
+        self.assertFalse(self.ok([rep(shot_speeds=[1.0, True, 2.0])])[0])
+        self.assertFalse(self.ok([rep(burst_moving=1)])[0])
+        self.assertFalse(self.ok([rep(max_burst_speed=99.0)])[0])
+        self.assertFalse(self.ok([rep(shots=1, shot_speeds=[1.0])])[0])  # one shot: no burst speed
+        self.assertFalse(self.ok([MOVED | {"result": "lost"}])[1])  # moved, still "lost"
+        self.assertFalse(self.ok([rep(result=MOVED_BURST)])[1])  # still, told moved
+        self.assertFalse(self.ok([BODY | {"counted": True}])[1])
+        self.assertFalse(self.ok([HEAD | {"result": MOVED_BURST, "counted": False}, rep()])[1])  # a head-first win
+        self.assertFalse(self.ok([BODY | {"counted": True}])[2])
+
+    def test_selftest_adds_to_peekrecent(self):
+        rows = [MOVED, BODY, {"event": "timeup"}]
+        with mock.patch.object(peekrecent, "checks", return_value=[("own", True)]) as c:
+            self.assertEqual([n for n, _ in peekburst.selftest(rows)], ["own", peekburst.LOGGED, peekburst.RULE, peekburst.STAGED])
+            self.assertEqual([n for n, _ in peekburst.selftest(rows, more_maps=True)], ["own", peekburst.LOGGED, peekburst.RULE])
+        c.assert_called_with(rows, more_maps=True)
+
+
+if __name__ == "__main__":
+    unittest.main()

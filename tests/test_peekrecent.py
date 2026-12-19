@@ -1,7 +1,7 @@
 import unittest
 from unittest import mock
 
-from coach import peekrecent, peektest, serverdrills
+from coach import peekburst, peekrecent, peektest, serverdrills
 
 
 def rep(label, counted, lap=1, result=None):
@@ -57,7 +57,7 @@ class Checks(unittest.TestCase):
 
     def test_the_self_test_reads_every_row(self):
         st = serverdrills.DRILLS["peeks"].selftest
-        self.assertEqual((st.checks, st.rows), (peekrecent.checks, True))
+        self.assertEqual((st.checks, st.rows), (peekburst.selftest, True))
 
 
 if __name__ == "__main__":
