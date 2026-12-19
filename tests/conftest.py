@@ -33,6 +33,7 @@ from coach import (
     matchfetch,
     matchqueue,
     peekserver,
+    plan,
     pluginready,
     practice,
     recording,
@@ -82,6 +83,7 @@ def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(ideas, "BOARD", "http://127.0.0.1:9")  # never his todoImplementer board
     monkeypatch.setattr(ideas, "TASK", tmp_path / "ideas_task.json")
     monkeypatch.setattr(ideas, "marks", dict)  # not his repo's commit marks
+    monkeypatch.setattr(plan, "PLANS", tmp_path / "plans")  # nor his plans' ideas (coach.plan)
     for k in ("REVIEWS", "DECISIONS", "QUEUE"):
         monkeypatch.setattr(sessionreview, k, tmp_path / "reviews" / k.lower())
     monkeypatch.setattr(lanes, "REVIEWS", tmp_path / "main" / "reviews")  # not his reviews (coach.lanes.count)
