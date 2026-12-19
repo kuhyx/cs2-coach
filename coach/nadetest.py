@@ -59,7 +59,8 @@ def test_stage(tmp: Path, n: int) -> dict:
     move, MOVED (a stale spot file's, review 1797595598): the plugin drops it on load. Then
     coach.nadehelp's NEAR, its target 2 rings off: a near miss. Last a copy thrown at the floor,
     coach.nadebounce's BOUNCE: every throw of it bounces back (Bounce.cs).
-    taught.jsonl also has 3 earlier blind misses, all low (coach.nadebias.staged: Bias.cs's HUD line)."""
+    taught.jsonl also has 3 earlier small blind misses, all low, and a big one of the first spot
+    (coach.nadebias.staged: Bias.cs's HUD lines)."""
     ss = sorted((s for s in test_spots(nadedrill.spot_file(TEST_MAP), nadedrill.spots) if s.get("pos")), key=_replayable)[:n]
     if len(ss) > 1:   # the e2e stages 2
         ss[-1] = {**ss[-1], "label": ss[-1]["label"] + SUSPECT, "target_suspect": True}
@@ -78,7 +79,8 @@ def test_stage(tmp: Path, n: int) -> dict:
     old = {"map": TEST_MAP, "session": "e2e-earlier"}
     rows = [old | {"label": s["label"], "landed": True} for s in ss + learn + bounce] \
         + [old | {"label": s["label"], "landed": False} for s in never] \
-        + [old | {"map": "de_other", "label": s["label"], "landed": True} for s in never] + nadebias.staged()
+        + [old | {"map": "de_other", "label": s["label"], "landed": True} for s in never] \
+        + (nadebias.staged(TEST_MAP, ss[0]["label"]) if ss else [])
     taught = tmp / "nades" / "taught.jsonl"
     taught.write_text("".join(json.dumps(r) + "\n" for r in rows) + "{\n[1]\n")
     return {"folder": tmp / "nades", "laps": 1, "tries": TRIES, "every": True, "stuck": 3.0, "taught": str(taught)}

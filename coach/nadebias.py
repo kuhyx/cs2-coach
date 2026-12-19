@@ -5,35 +5,64 @@ misses that day were low, 3.7°, 44.3° and 27.0°, and left, 6.3°, 9.8° and 2
 The plugin (NadeDrill Bias.cs) logs on every missed row "dpitch" and "dyaw": his angles at the
 release less the lineup's, in the game's angles (pitch + is down, yaw + is left), so dpitch > 0
 he aimed LOW (the fix: aim higher), dyaw > 0 he aimed LEFT (aim more right); null on a landed or
-stuck row. Its why says the fix, "aim 44° HIGHER, 10° more RIGHT". It keeps his last LAST blind
-misses (view blind, not shown, not target_suspect, not a sibling's lineup) and, once MIN or more
-of them and SHARE share a direction, a blind throw's HUD says so in place of the technique line,
-"your blind misses: 3/3 LOW (avg 25°): check the height anchor" (the row's "bias": the line its
-throw showed). score() is the same over a session's rows (coach.nadedrill.score's "aim_bias").
+stuck row. Its why says the fix, "aim 44° HIGHER, 10° more RIGHT". It keeps his blind throws
+(view blind, not shown, not target_suspect, not a sibling's lineup; landed, or a miss with its
+error). Only his last LAST misses under SMALL degrees off (hypot(dpitch, dyaw)) count as bias
+(review 1797683317: "3/4 HIGH (avg 5°)" on a first throw that then went 12° LOW; that day's first
+throws missed 15 high, 15 high, 10 low and 12 low on 4 lineups: pictures he did not know, no
+height habit). Once MIN or more of them from LINEUPS or more lineups and SHARE share a direction,
+a blind throw's HUD says so in place of the technique line, "your blind misses: 3/3 LOW (avg 4°):
+check the height anchor". A blind first throw whose last blind throw of that lineup missed by
+SMALL or more shows FRESH there instead (one landed since: no new picture). The row's "bias" is
+the line its throw showed. score() is the same over a session's rows (coach.nadedrill.score's
+"aim_bias").
 
 STAGED are the self-test's earlier blind misses (coach.nadetest's taught.jsonl, which the plugin's
-test session reads as its past rows): 3 low ones, so its first blind throw shows "3/3 LOW".
+test session reads as its past rows): 3 small low ones on 3 lineups, so a blind throw shows
+"3/3 LOW", and a big one on the self-test's first lineup, whose first throw shows FRESH.
 """
 from __future__ import annotations
 
-LAST, MIN, SHARE, DEG = 10, 3, 0.7, 0.5   # the plugin's Bias.Last, Min, Share, Deg
+import math
+
+LAST, MIN, LINEUPS, SHARE, DEG, SMALL = 10, 3, 2, 0.75, 0.5, 6.0   # the plugin's Bias.Last, Min, Lineups, Share, Deg, Small
+FRESH = "NEW PICTURE: name your height and side anchors first"   # the plugin's Bias.Fresh
 AXES = (("dpitch", "LOW", "HIGH", "height"), ("dyaw", "LEFT", "RIGHT", "side"))
-STAGED_DPITCH = (3.7, 44.3, 27.0)   # review 1797596074's three
+STAGED_DPITCH = (3.7, 4.4, 2.7)   # small and low, on 3 lineups
+STAGED_BIG = (12.0, -13.0)        # review 1797683317's spot 4: 12° low... the lineup's first throw is FRESH
 TEST_OFF = 20.0   # the plugin's TestOffDeg: the bot's off throws go this far left (dyaw +)
 
 
+def _err(r: dict) -> bool:
+    return all(isinstance(r.get(k), (int, float)) for k in ("dpitch", "dyaw"))
+
+
+def small(r: dict) -> bool:
+    """A miss under SMALL degrees off (a landed throw is none)."""
+    return r.get("landed") is False and _err(r) and math.hypot(r["dpitch"], r["dyaw"]) < SMALL
+
+
+def blind(rows: list[dict]) -> list[dict]:
+    """His blind throws (landed, or missed with their error), oldest first."""
+    return [r for r in rows if isinstance(r, dict) and r.get("view") == "blind" and not r.get("shown")
+            and not r.get("suspect") and not r.get("wrong_lineup")
+            and (r.get("landed") is True or r.get("landed") is False and _err(r))]
+
+
 def misses(rows: list[dict]) -> list[dict]:
-    """His last LAST blind misses with their error, oldest first."""
-    ms = [r for r in rows if isinstance(r, dict) and r.get("view") == "blind" and r.get("landed") is False
-          and not r.get("shown") and not r.get("suspect") and not r.get("wrong_lineup")
-          and all(isinstance(r.get(k), (int, float)) for k in ("dpitch", "dyaw"))]
-    return ms[-LAST:]
+    """His last LAST blind misses under SMALL, oldest first."""
+    return [r for r in blind(rows) if small(r)][-LAST:]
 
 
-def line(ms: list[dict]) -> str | None:
-    """The plugin's Bias.Line: the HUD's line over `ms` (misses()), None without a shared direction."""
+def key(r: dict) -> tuple:
+    return r.get("map"), r.get("label")
+
+
+def line(rows: list[dict]) -> str | None:
+    """The plugin's Bias.Line: the HUD's line over `rows`' misses(), None without a shared direction."""
+    ms = misses(rows)
     n, best, top = len(ms), None, -1.0
-    if n < MIN:
+    if n < MIN or len({key(r) for r in ms}) < LINEUPS:
         return None
     for k, plus, minus, anchor in AXES:
         mean = sum(r[k] for r in ms) / n
@@ -44,36 +73,49 @@ def line(ms: list[dict]) -> str | None:
     return "your blind misses: " + best if best else None
 
 
+def new(rows: list[dict], lineup: tuple) -> bool:
+    """The plugin's Bias.New: his last blind throw of `lineup` (key()) missed by SMALL or more."""
+    last = [r for r in blind(rows) if key(r) == lineup][-1:]
+    return bool(last) and last[0]["landed"] is False and not small(last[0])
+
+
 def score(rows: list[dict]) -> dict:
-    """"aim_bias" over the session's last blind misses: their signed means, how many went each way
-    and the HUD's line; None without one."""
+    """"aim_bias" over the session's last blind misses under SMALL: their signed means, how many went
+    each way and the HUD's line; "big": the blind misses SMALL or more off (no bias: pictures he did
+    not know); None without a blind miss."""
     ms = misses(rows)
+    big = sum(r["landed"] is False and not small(r) for r in blind(rows))
     if not ms:
-        return {"aim_bias": None}
+        return {"aim_bias": None if not big else {"n": 0, "big": big, "line": None}}
     mean = {k: round(sum(r[k] for r in ms) / len(ms), 1) for k, *_ in AXES}
     ways = {w: sum(s * r[k] > DEG for r in ms) for k, plus, minus, _ in AXES for w, s in ((plus.lower(), 1), (minus.lower(), -1))}
-    return {"aim_bias": {"n": len(ms), **mean, **ways, "line": line(ms),
+    return {"aim_bias": {"n": len(ms), "big": big, **mean, **ways, "line": line(rows),
                          "sign": "dpitch > 0 aimed low (aim higher), dyaw > 0 aimed left (aim more right)"}}
 
 
-def staged() -> list[dict]:
-    """The self-test's earlier blind misses (see the module), on another map."""
-    return [{"map": "de_other", "session": "e2e-earlier", "label": f"bias {i}", "view": "blind", "landed": False,
-             "dpitch": d, "dyaw": 0.0} for i, d in enumerate(STAGED_DPITCH)]
+def staged(mp: str, label: str) -> list[dict]:
+    """The self-test's earlier blind misses (see the module): the small ones on another map, the big
+    one on `label` of `mp`."""
+    old = {"session": "e2e-earlier", "view": "blind", "landed": False}
+    return [old | {"map": "de_other", "label": f"bias {i}", "dpitch": d, "dyaw": 0.0} for i, d in enumerate(STAGED_DPITCH)] \
+        + [old | {"map": mp, "label": label, "dpitch": STAGED_BIG[0], "dyaw": STAGED_BIG[1]}]
 
 
 def checks(rows: list[dict]) -> list[tuple[str, bool]]:
     """`rows`: the self-test's throw rows (with "landed")."""
     thrown = [r for r in rows if r.get("how") != "stuck"]
     missed = [r for r in thrown if not r["landed"]]
-    err = [r for r in missed if all(isinstance(r.get(k), (int, float)) for k in ("dpitch", "dyaw"))]
-    first = line([{"dpitch": d, "dyaw": 0.0} for d in STAGED_DPITCH])
+    err = [r for r in missed if _err(r)]
+    first = line(staged("de_x", "x")[:-1])
     return [("every missed throw logged its signed error (dpitch, dyaw), a landed or stuck one none",
              bool(missed) and err == missed
              and all(r.get("dpitch") is None and r.get("dyaw") is None for r in rows if r["landed"] or r.get("how") == "stuck")),
             (f"a throw {TEST_OFF:.0f}° off to the left: dyaw {TEST_OFF:.0f}, its why the fix \"{TEST_OFF:.0f}° more RIGHT\"",
              any(abs(r["dyaw"] - TEST_OFF) <= 0.1 and abs(r["dpitch"]) <= 0.1 and f"aim {TEST_OFF:.0f}° more RIGHT" in str(r.get("why"))
                  for r in err)),
-            (f"the earlier blind misses' bias on a blind throw's HUD: \"{first}\", none off a blind throw",
+            (f"the earlier small blind misses' bias on a blind throw's HUD: \"{first}\", none off a blind throw",
              any(r.get("bias") == first for r in rows if r.get("view") == "blind")
-             and all(r.get("bias") is None for r in rows if r.get("view") != "blind" or r.get("shown")))]
+             and all(r.get("bias") is None for r in rows if r.get("view") != "blind" or r.get("shown"))),
+            (f"a lineup missed {math.hypot(*STAGED_BIG):.0f}° off before: its blind first throw's HUD \"{FRESH}\", no other throw's",
+             any(r.get("bias") == FRESH for r in rows if r.get("first") and r.get("view") == "blind")
+             and all(r.get("bias") != FRESH for r in rows if not r.get("first")))]

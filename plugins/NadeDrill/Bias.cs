@@ -4,62 +4,82 @@
 // and every missed row logs the signed error at the release, "dpitch" and "dyaw": his angles less
 // the lineup's in the game's angles (pitch + is down, yaw + is left), so dpitch > 0 he aimed LOW
 // (aim higher), dyaw > 0 he aimed LEFT (aim more right); null on a landed or stuck row.
-// The plugin keeps his last Bias.Last blind misses (view blind, not shown, not target_suspect, not
-// a sibling's lineup), read from results.jsonl at load (every session's, a hot reload's too; the
-// self-test's staged rows), each new one added. Once Bias.Min or more of them and Bias.Share
-// share a direction, a blind throw's HUD says it in place of the technique line (the HUD budget):
-// "your blind misses: 3/3 LOW (avg 25°): check the height anchor"; the row's "bias" is the line
-// shown on its throw. coach.nadebias does the same over the session's rows for the review.
+// The plugin keeps his blind throws (view blind, not shown, not target_suspect, not a sibling's
+// lineup; a landed one or a miss with its error), read from results.jsonl at load (every session's,
+// a hot reload's too; the self-test's staged rows), each new one added. Only his last Bias.Last
+// misses under Bias.Small degrees off (hypot(dpitch, dyaw)) count as bias (review 1797683317: "3/4
+// HIGH (avg 5°)" on a first throw that went 12° LOW; that day's first throws missed 15 high, 15
+// high, 10 low and 12 low on 4 lineups: pictures he did not know, no height habit). Once Bias.Min
+// or more of them from Bias.Lineups or more lineups and Bias.Share share a direction, a blind
+// throw's HUD says it in place of the technique line (the HUD budget): "your blind misses: 3/3 LOW
+// (avg 4°): check the height anchor". A blind first throw whose last blind throw of that lineup
+// missed by more than Bias.Small shows Bias.Fresh there instead ("NEW PICTURE: ..."); one landed
+// since, it is no new picture. The row's "bias" is the line shown on its throw. coach.nadebias does
+// the same over the session's rows for the review.
 using System.Text.Json;
 
 namespace NadeDrill;
 
+/// <summary>A blind throw of `Lineup` ("map|label"): its [dpitch, dyaw], null if it landed.</summary>
+public readonly record struct Blind(string Lineup, float[]? Err)
+{
+    public bool Small => Err is { } e && MathF.Sqrt(e[0] * e[0] + e[1] * e[1]) < Bias.Small;
+    public bool Big => Err != null && !Small;
+}
+
 public static class Bias
 {
-    public const int Last = 10, Min = 3;
-    public const float Share = 0.7f, Deg = 0.5f;   // Deg: within it no direction (Spot.Why's)
+    public const int Last = 10, Min = 3, Lineups = 2;
+    public const float Share = 0.75f, Deg = 0.5f, Small = 6f;   // Deg: within it no direction (Spot.Why's)
+    public const string Fresh = "NEW PICTURE: name your height and side anchors first";
 
     static float Wrap(float d) => (d % 360f + 540f) % 360f - 180f;
+
+    public static string Key(string? map, string? label) => $"{map}|{label}";
 
     /// <summary>[dpitch, dyaw] of his angles at the release against the lineup's; null without them.</summary>
     public static float[]? Of(Spot s, float pitch, float yaw) =>
         s.Ang is { Length: 2 } a ? new[] { pitch - a[0], Wrap(yaw - a[1]) } : null;
 
-    /// <summary>A row of results.jsonl that is a blind miss with its error: [dpitch, dyaw].</summary>
-    public static float[]? Miss(JsonElement r)
+    /// <summary>A row of results.jsonl that is a blind throw: landed, or a miss with its error.</summary>
+    public static Blind? Row(JsonElement r)
     {
         bool Is(string k, JsonValueKind v) => r.TryGetProperty(k, out var x) && x.ValueKind == v;
-        if (r.ValueKind != JsonValueKind.Object || !r.TryGetProperty("view", out var v) || v.ValueKind != JsonValueKind.String
-            || v.GetString() != "blind" || !Is("landed", JsonValueKind.False) || Is("shown", JsonValueKind.True)
-            || Is("suspect", JsonValueKind.True) || Is("wrong_lineup", JsonValueKind.String)
-            || !Is("dpitch", JsonValueKind.Number) || !Is("dyaw", JsonValueKind.Number)) return null;
-        return new[] { (float)r.GetProperty("dpitch").GetDouble(), (float)r.GetProperty("dyaw").GetDouble() };
+        string? Str(string k) => r.TryGetProperty(k, out var x) && x.ValueKind == JsonValueKind.String ? x.GetString() : null;
+        if (r.ValueKind != JsonValueKind.Object || Str("view") != "blind" || Is("shown", JsonValueKind.True)
+            || Is("suspect", JsonValueKind.True) || Is("wrong_lineup", JsonValueKind.String)) return null;
+        var key = Key(Str("map"), Str("label"));
+        if (Is("landed", JsonValueKind.True)) return new Blind(key, null);
+        if (!Is("landed", JsonValueKind.False) || !Is("dpitch", JsonValueKind.Number) || !Is("dyaw", JsonValueKind.Number)) return null;
+        return new Blind(key, new[] { (float)r.GetProperty("dpitch").GetDouble(), (float)r.GetProperty("dyaw").GetDouble() });
     }
 
-    /// <summary>His last Last blind misses in `results` (oldest first); none without the file.</summary>
-    public static List<float[]> Read(string results)
+    /// <summary>His blind throws in `results` (oldest first); none without the file.</summary>
+    public static List<Blind> Read(string results)
     {
-        var got = new List<float[]>();
+        var got = new List<Blind>();
         if (!File.Exists(results)) return got;
         foreach (var line in File.ReadLines(results))
         {
             try
             {
                 using var doc = JsonDocument.Parse(line);
-                if (Miss(doc.RootElement) is { } m) got.Add(m);
+                if (Row(doc.RootElement) is { } b) got.Add(b);
             }
             catch (JsonException) { }
         }
-        return got.Skip(Math.Max(0, got.Count - Last)).ToList();
+        return got;
     }
 
-    /// <summary>"your blind misses: 3/3 LOW (avg 25°): check the height anchor" when Share or more of
-    /// `misses` (Min or more) went one way past Deg, the axis with the bigger mean if both; else null.
-    /// avg: the signed mean over all of them.</summary>
-    public static string? Line(IReadOnlyList<float[]> misses)
+    /// <summary>"your blind misses: 3/3 LOW (avg 4°): check the height anchor" when, of his last Last
+    /// misses under Small (Min or more, from Lineups or more lineups), Share or more went one way past
+    /// Deg, the axis with the bigger mean if both; else null. avg: the signed mean over all of them.</summary>
+    public static string? Line(IReadOnlyList<Blind> throws)
     {
+        var small = throws.Where(b => b.Small).TakeLast(Last).ToList();
+        var misses = small.Select(b => b.Err!).ToList();
         var n = misses.Count;
-        if (n < Min) return null;
+        if (n < Min || small.Select(b => b.Lineup).Distinct().Count() < Lineups) return null;
         string? best = null;
         var top = -1f;
         foreach (var (i, plus, minus, anchor) in new[] { (0, "LOW", "HIGH", "height"), (1, "LEFT", "RIGHT", "side") })
@@ -72,36 +92,40 @@ public static class Bias
         }
         return best is { } t ? "your blind misses: " + t : null;
     }
+
+    /// <summary>His last blind throw of `lineup` missed by Small or more: a picture he does not know.</summary>
+    public static bool New(IReadOnlyList<Blind> throws, string lineup) => throws.LastOrDefault(b => b.Lineup == lineup) is { Big: true };
 }
 
 public sealed partial class NadeDrill
 {
-    List<float[]> _misses = new();   // his last Bias.Last blind misses' [dpitch, dyaw]
-    float[]? _aim;                   // this throw's [dpitch, dyaw] at the release (null: not thrown)
+    List<Blind> _blind = new();   // his blind throws, every session's
+    float[]? _aim;                // this throw's [dpitch, dyaw] at the release (null: not thrown)
 
-    /// <summary>On load: his last blind misses from the rows (a self-test's: its staged ones).</summary>
-    void BiasLoad() => _misses = _d.Session is { } s && (s.Test ? s.TaughtFrom : Path.Combine(_d.Dir, "results.jsonl")) is { } f
+    /// <summary>On load: his blind throws from the rows (a self-test's: its staged ones).</summary>
+    void BiasLoad() => _blind = _d.Session is { } s && (s.Test ? s.TaughtFrom : Path.Combine(_d.Dir, "results.jsonl")) is { } f
         ? Bias.Read(f) : new();
 
-    /// <summary>The bias line on a blind throw (Bias.Line), else null.</summary>
-    string? BiasLine() => _view == "blind" && !_shown ? Bias.Line(_misses) : null;
+    /// <summary>On a blind throw of `label`: Bias.Fresh on a first throw of a picture he missed big,
+    /// else the bias line (Bias.Line); else null.</summary>
+    string? BiasLine(string label, bool first) => _view != "blind" || _shown ? null
+        : first && Bias.New(_blind, Bias.Key(_d.Session?.Map, label)) ? Bias.Fresh : Bias.Line(_blind);
 
     /// <summary>The HUD's last line: the bias on a blind throw in place of the technique (Technique.cs).</summary>
-    string LastLine(Spot s) => BiasLine() is { } b ? "\n" + b : TechLine(s);
+    string LastLine(Spot s) => BiasLine(s.Label, _tally is { Try: 0, Retesting: false }) is { } b ? "\n" + b : TechLine(s);
 
     /// <summary>The throw's row with its signed error on a miss ("dpitch", "dyaw") and the bias line
-    /// it showed ("bias"); a blind miss joins his last misses after (not before: the row's is the line he saw).</summary>
+    /// it showed ("bias"); a blind throw joins his throws after (not before: the row's is the line he saw).</summary>
     Dictionary<string, object?> Aimed(Dictionary<string, object?> row, bool landed)
     {
         var aim = landed ? null : _aim;
         row["dpitch"] = aim is { } a ? Math.Round(a[0], 1) : null;
         row["dyaw"] = aim is { } b ? Math.Round(b[1], 1) : null;
-        row["bias"] = BiasLine();
-        if (aim != null && _view == "blind" && !_shown && row.GetValueOrDefault("suspect") is not true && _wrong == null)
-        {
-            _misses.Add(new[] { (float)Math.Round(aim[0], 1), (float)Math.Round(aim[1], 1) });
-            if (_misses.Count > Bias.Last) _misses.RemoveAt(0);
-        }
+        var label = row.GetValueOrDefault("label") as string;
+        row["bias"] = BiasLine(label ?? "", row.GetValueOrDefault("first") is true);
+        if ((landed || aim != null) && _view == "blind" && !_shown && row.GetValueOrDefault("suspect") is not true && _wrong == null)
+            _blind.Add(new Blind(Bias.Key(_d.Session?.Map, label),
+                                 aim is { } e ? new[] { (float)Math.Round(e[0], 1), (float)Math.Round(e[1], 1) } : null));
         Helped(row);   // Help.cs: the next try's help, by the size of this miss
         return row;
     }
