@@ -234,7 +234,7 @@ public sealed partial class NadeDrill : BasePlugin
             ["foreign_bursts"] = _foreign, ["leftover_smoke"] = _left, ["suspect"] = s.TargetSuspect,
             ["jump_ms"] = _jumpMs is { } jm ? Math.Round(jm) : null, ["click"] = _clickName, ["vz"] = Math.Round(_vz),
             ["wrong_lineup"] = wrong?.Label, ["rushed"] = RushedRow(), ["pictured"] = Pictured(),
-        }, landed));   // Bias.cs
+        }, landed, s));   // Bias.cs
         _d.Trace($"throw end ({how}): {(landed ? "landed" : "missed")}, {dist:0} units off");
         if (land != null)
         {

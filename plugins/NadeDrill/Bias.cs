@@ -3,7 +3,8 @@
 // where he aimed). A miss's why is the fix (Model.cs Spot.Why: "aim 44° HIGHER, 10° more RIGHT"),
 // and every missed row logs the signed error at the release, "dpitch" and "dyaw": his angles less
 // the lineup's in the game's angles (pitch + is down, yaw + is left), so dpitch > 0 he aimed LOW
-// (aim higher), dyaw > 0 he aimed LEFT (aim more right); null on a landed or stuck row.
+// (aim higher), dyaw > 0 he aimed LEFT (aim more right); null on a stuck row (since review
+// 1797683317 a landed row logs it too: SameMiss.cs compares a miss with his landed aim).
 // The plugin keeps his blind throws (view blind, not shown, not target_suspect, not a sibling's
 // lineup; a landed one or a miss with its error), read from results.jsonl at load (every session's,
 // a hot reload's too; the self-test's staged rows), each new one added. Only his last Bias.Last
@@ -102,9 +103,14 @@ public sealed partial class NadeDrill
     List<Blind> _blind = new();   // his blind throws, every session's
     float[]? _aim;                // this throw's [dpitch, dyaw] at the release (null: not thrown)
 
-    /// <summary>On load: his blind throws from the rows (a self-test's: its staged ones).</summary>
-    void BiasLoad() => _blind = _d.Session is { } s && (s.Test ? s.TaughtFrom : Path.Combine(_d.Dir, "results.jsonl")) is { } f
-        ? Bias.Read(f) : new();
+    /// <summary>On load: his blind throws from the rows (a self-test's: its staged ones), and this
+    /// session's misses and landed aims so far (SameMiss.cs).</summary>
+    void BiasLoad()
+    {
+        _blind = _d.Session is { } s && (s.Test ? s.TaughtFrom : Path.Combine(_d.Dir, "results.jsonl")) is { } f
+            ? Bias.Read(f) : new();
+        SameLoad();
+    }
 
     /// <summary>On a blind throw of `label`: Bias.Fresh on a first throw of a picture he missed big,
     /// else the bias line (Bias.Line); else null.</summary>
@@ -114,18 +120,20 @@ public sealed partial class NadeDrill
     /// <summary>The HUD's last line: the bias on a blind throw in place of the technique (Technique.cs).</summary>
     string LastLine(Spot s) => BiasLine(s.Label, _tally is { Try: 0, Retesting: false }) is { } b ? "\n" + b : TechLine(s);
 
-    /// <summary>The throw's row with its signed error on a miss ("dpitch", "dyaw") and the bias line
-    /// it showed ("bias"); a blind throw joins his throws after (not before: the row's is the line he saw).</summary>
-    Dictionary<string, object?> Aimed(Dictionary<string, object?> row, bool landed)
+    /// <summary>The throw's row with its signed error ("dpitch", "dyaw", landed or not) and the bias line
+    /// it showed ("bias"); a blind throw joins his throws after (not before: the row's is the line he saw).
+    /// `s`: the throw's spot (not Current: Record has moved on when the spot is done).</summary>
+    Dictionary<string, object?> Aimed(Dictionary<string, object?> row, bool landed, Spot s)
     {
-        var aim = landed ? null : _aim;
+        var aim = _aim;
         row["dpitch"] = aim is { } a ? Math.Round(a[0], 1) : null;
         row["dyaw"] = aim is { } b ? Math.Round(b[1], 1) : null;
         var label = row.GetValueOrDefault("label") as string;
         row["bias"] = BiasLine(label ?? "", row.GetValueOrDefault("first") is true);
+        Repeated(row, s);   // SameMiss.cs
         if ((landed || aim != null) && _view == "blind" && !_shown && row.GetValueOrDefault("suspect") is not true && _wrong == null)
             _blind.Add(new Blind(Bias.Key(_d.Session?.Map, label),
-                                 aim is { } e ? new[] { (float)Math.Round(e[0], 1), (float)Math.Round(e[1], 1) } : null));
+                                 !landed && aim is { } e ? new[] { (float)Math.Round(e[0], 1), (float)Math.Round(e[1], 1) } : null));
         Helped(row);   // Help.cs: the next try's help, by the size of this miss
         return row;
     }

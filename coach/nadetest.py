@@ -7,7 +7,7 @@ import math
 import re
 from pathlib import Path
 
-from coach import nadebias, nadebounce, nadedrill, nadehelp, nadeidle, naderetest, nadesets, nadevz
+from coach import nadeaim, nadebias, nadebounce, nadedrill, nadehelp, nadeidle, naderetest, nadesets, nadevz
 from coach.xhairreplay import TEST_MAP, test_spots
 
 
@@ -134,7 +134,8 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
              and all(r.get("drift") is None for r in rows if r.get("view") not in ("learn", "hints"))),
             *release_checks(throws, rows), *picture_checks(rows), *moving_checks(reps, rows),
             *nadebounce.checks(rows), *nadeidle.checks(reps, BOARD_S, RESTART_S), *nadebias.checks(rows), *nadehelp.checks(rows),
-            *naderetest.checks(rows), *nadevz.checks(throws, CLIMB)]
+            *naderetest.checks(rows), *nadevz.checks(throws, CLIMB),
+            *nadeaim.checks(rows)]
 
 
 def release_checks(throws: list[dict], rows: list[dict]) -> list[tuple[str, bool]]:

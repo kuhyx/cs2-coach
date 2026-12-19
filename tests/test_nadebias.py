@@ -76,7 +76,8 @@ def test_staged_and_checks() -> None:
     ok = lambda rows: [c[1] for c in B.checks(rows)]
     assert ok(good) == [True, True, True, True]
     assert ok([{**off, "dyaw": None}, *good[1:]])[0] is False                 # a miss without its error
-    assert ok([off, {**good[1], "dpitch": 1.0}, good[2]])[0] is False          # a landed one with one
+    assert ok([off, {**good[1], "dpitch": 1.0}, good[2]])[0] is True           # a landed one logs it too (coach.nadeaim)
+    assert ok([off, good[1], {**good[2], "dpitch": 1.0}])[0] is False          # a stuck one with one
     assert ok([{**off, "why": "aim 20° right"}, *good[1:]])[1] is False         # the old wording
     assert ok([off, {**good[1], "bias": None}, good[2]])[2] is False          # never shown
     assert ok([*good[:2], {**good[2], "bias": shown}])[2] is False            # shown off a blind throw

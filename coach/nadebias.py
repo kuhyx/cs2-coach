@@ -4,8 +4,8 @@ misses that day were low, 3.7°, 44.3° and 27.0°, and left, 6.3°, 9.8° and 2
 
 The plugin (NadeDrill Bias.cs) logs on every missed row "dpitch" and "dyaw": his angles at the
 release less the lineup's, in the game's angles (pitch + is down, yaw + is left), so dpitch > 0
-he aimed LOW (the fix: aim higher), dyaw > 0 he aimed LEFT (aim more right); null on a landed or
-stuck row. Its why says the fix, "aim 44° HIGHER, 10° more RIGHT". It keeps his blind throws
+he aimed LOW (the fix: aim higher), dyaw > 0 he aimed LEFT (aim more right); null on a stuck
+row (a landed one logs it too since review 1797683317, coach.nadeaim; it is no miss here). Its why says the fix, "aim 44° HIGHER, 10° more RIGHT". It keeps his blind throws
 (view blind, not shown, not target_suspect, not a sibling's lineup; landed, or a miss with its
 error). Only his last LAST misses under SMALL degrees off (hypot(dpitch, dyaw)) count as bias
 (review 1797683317: "3/4 HIGH (avg 5°)" on a first throw that then went 12° LOW; that day's first
@@ -107,9 +107,9 @@ def checks(rows: list[dict]) -> list[tuple[str, bool]]:
     missed = [r for r in thrown if not r["landed"]]
     err = [r for r in missed if _err(r)]
     first = line(staged("de_x", "x")[:-1])
-    return [("every missed throw logged its signed error (dpitch, dyaw), a landed or stuck one none",
+    return [("every missed throw logged its signed error (dpitch, dyaw), a stuck one none",
              bool(missed) and err == missed
-             and all(r.get("dpitch") is None and r.get("dyaw") is None for r in rows if r["landed"] or r.get("how") == "stuck")),
+             and all(r.get("dpitch") is None and r.get("dyaw") is None for r in rows if r.get("how") == "stuck")),
             (f"a throw {TEST_OFF:.0f}° off to the left: dyaw {TEST_OFF:.0f}, its why the fix \"{TEST_OFF:.0f}° more RIGHT\"",
              any(abs(r["dyaw"] - TEST_OFF) <= 0.1 and abs(r["dpitch"]) <= 0.1 and f"aim {TEST_OFF:.0f}° more RIGHT" in str(r.get("why"))
                  for r in err)),
