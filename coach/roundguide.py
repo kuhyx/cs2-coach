@@ -7,7 +7,7 @@ the demo holds (None: his own judgement). The questions follow the flag's kind (
 kuhy, 2026-12-19: "REALLY all review points are about either not trading or losing opening
 duels?"): a lost duel's trace (coach.duels) asks who shot first, where his crosshair was (in u at his
 range, coach.duelmath.miss) and if he stood still; coach.roundkinds adds the kind's own (teammates and
-angles, the grenades he held); a missed trade asks where his mate died and where he looked then, and
+angles, the grenades he held) and coach.fightcall puts "Should you have taken this fight?" first; a missed trade asks where his mate died and where he looked then, and
 coach.tradeanswer if he could have traded him.
 
     {"jumps": [{"label", "cmd", "t": s from his death (a missed trade: the mate's), < 0 before}],
@@ -18,7 +18,7 @@ The app's review page (app/lib/screens/review_round.dart) asks each before it sh
 """
 from __future__ import annotations
 
-from coach import duelmath, roundkinds, roundout, tradeanswer
+from coach import duelmath, fightcall, roundkinds, roundout, tradeanswer
 from coach.weapons import WEAPONS
 from coach.duelmath import FIRST_SHOT_GAP, TICKRATE, miss, speed  # noqa: F401 (tests use speed)
 
@@ -156,4 +156,5 @@ def guide(report: dict, flag: dict) -> dict | None:
         jumps.append(_jump(death, -1, "A second before you die: the radar, who sees you, who is near?", "; demo_pause"))
     roundkinds.ask(flag, f, facts, questions, len(jumps) - 1)
     roundout.ask(flag, facts, questions, len(jumps) - 1)  # a grenade or knife out: no aim questions
+    fightcall.first(flag, facts["my_hp"], questions)  # last, so it stays first: the call before the aim
     return {"jumps": jumps, "facts": facts, "questions": questions}

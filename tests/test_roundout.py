@@ -23,9 +23,9 @@ class OutTest(unittest.TestCase):
         flag = FLAG | {"kind": "utility", "held": ["HE"], "mate_dist": 300, "in_hand": "High Explosive Grenade"}
         g = R.guide(report([-0.5], [-0.75]), flag)
         self.assertEqual([q["q"] for q in g["questions"]], [
-            "Who shot first?", "Why was it out here?", "Which grenades did you still have when you died?",
+            "Should you have taken this fight?", "Who shot first?", "Why was it out here?", "Which grenades did you still have when you died?",
             "Which one could have won this fight?", "Where was your nearest teammate?"])
-        q = g["questions"][1]
+        q = g["questions"][2]
         self.assertEqual((q["options"], q["answer"], q["why"], q["jump"]), (O.OPTIONS, None, "", 1))
         self.assertIn("you held the High Explosive Grenade, not a gun", q["hint"])
         self.assertEqual(len(g["jumps"]), 3)  # the stops stay: the other questions' jumps point at them
@@ -34,8 +34,9 @@ class OutTest(unittest.TestCase):
 
     def test_knife_out_never_fired(self) -> None:
         g = R.guide(report([], [-0.5]), FLAG | {"in_hand": "knife"})
-        self.assertEqual([q["q"] for q in g["questions"]], ["Why was it out here?", "Could a teammate trade you?"])
-        self.assertEqual(g["questions"][0]["jump"], 1)
+        self.assertEqual([q["q"] for q in g["questions"]], ["Should you have taken this fight?", "Why was it out here?",
+                                                            "Could a teammate trade you?"])  # the call stays first
+        self.assertEqual(g["questions"][1]["jump"], 1)
 
     def test_no_duel_asks_at_the_last_stop(self) -> None:
         flag = {"tick": 1, "death_tick": 99_999, "round": 3, "kind": "alone", "mate_dist": 2000, "in_hand": "Flashbang"}
@@ -46,4 +47,4 @@ class OutTest(unittest.TestCase):
     def test_gun_or_old_report_unchanged(self) -> None:
         old = R.guide(report([-0.5], [-0.75]), FLAG)
         self.assertEqual(R.guide(report([-0.5], [-0.75]), FLAG | {"in_hand": "AK-47"}), old)
-        self.assertEqual([q["q"] for q in old["questions"]][1:3], AIM)
+        self.assertEqual([q["q"] for q in old["questions"]][2:4], AIM)

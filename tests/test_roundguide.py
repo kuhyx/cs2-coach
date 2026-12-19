@@ -44,44 +44,45 @@ class GuideTest(unittest.TestCase):
         self.assertEqual(g["facts"], {"his_gun": "M4A4", "my_gun": "AK-47", "my_hp": 76, "nades": ["flashbang"],
                                       "gap_s": 0.25, "aim_off": 0.0, "aim_u": 0.0, "aim_dist": 1000, "speed": 0})
         self.assertEqual([(q["q"], q["answer"], q.get("why"), q.get("jump")) for q in g["questions"]], [
+            ("Should you have taken this fight?", None, "76 HP", 0),  # coach.fightcall: the call before the aim
             ("Who shot first?", 1, "250 ms apart", None),
             ("When he started shooting, where was your crosshair?", 0, "0 u at 1000 u, 0.0° off him", 1),
             ("Your first shot: were you standing still?", 0, "0 u/s, accurate below 73", 2),
             ("Could a teammate trade you?", None, "", 0)])
-        self.assertEqual(g["questions"][0]["hint"], "Your burst began 0.50 s before you died, his 0.75 s: he fired first")
-        self.assertIn("your AK-47 is accurate only below 73 u/s", g["questions"][2]["hint"])
+        self.assertEqual(g["questions"][1]["hint"], "Your burst began 0.50 s before you died, his 0.75 s: he fired first")
+        self.assertIn("your AK-47 is accurate only below 73 u/s", g["questions"][3]["hint"])
         self.assertTrue(all("hint" in q for q in g["questions"]))
-        self.assertIn("you fired first", R.guide(report([-0.8], [-0.5]), FLAG)["questions"][0]["hint"])
-        draw = R.guide(report([-0.5], [-0.45]), FLAG)["questions"][0]
+        self.assertIn("you fired first", R.guide(report([-0.8], [-0.5]), FLAG)["questions"][1]["hint"])
+        draw = R.guide(report([-0.5], [-0.45]), FLAG)["questions"][1]
         self.assertEqual((draw["options"][2], draw["answer"], draw["why"]), ("A draw: within 0.1 s", 2, "50 ms apart"))
         self.assertEqual(draw["hint"], "You both opened fire 50 ms apart, under 100 ms: a draw")
 
     def test_first_shots(self) -> None:
         for mine, his, answer in [([-0.8], [-0.5], 0), ([-0.5], [-0.45], 2)]:
             with self.subTest(mine=mine):
-                self.assertEqual(R.guide(report(mine, his), FLAG)["questions"][0]["answer"], answer)
+                self.assertEqual(R.guide(report(mine, his), FLAG)["questions"][1]["answer"], answer)
 
     def test_moving_and_aim_off(self) -> None:
         # 10 u a frame = 160 u/s, over 0.34 * 215
         g = R.guide(report([-0.5], [-0.75], step=10, yaw=1), FLAG)  # 1° at 1000 u: 17 u off his head
         self.assertEqual((g["facts"]["speed"], g["facts"]["aim_off"]), (160, 1.0))
-        self.assertEqual([q["answer"] for q in g["questions"][1:3]], [1, 1])
+        self.assertEqual([q["answer"] for q in g["questions"][2:4]], [1, 1])
         g = R.guide(report([-0.5], [-0.75], yaw=-170, gun="Galil-ish"), FLAG)  # unknown gun: 230 u/s
-        self.assertEqual(g["questions"][1]["answer"], 2)
-        self.assertEqual(g["questions"][2]["why"], "0 u/s, accurate below 78")
+        self.assertEqual(g["questions"][2]["answer"], 2)
+        self.assertEqual(g["questions"][3]["why"], "0 u/s, accurate below 78")
 
     def test_never_fired_opening(self) -> None:
         g = R.guide(report([], [-0.5]), FLAG | {"why": "lost opening duel"})
         self.assertEqual(len(g["jumps"]), 2)
         self.assertEqual([q["q"] for q in g["questions"]], [
-            "When he started shooting, where was your crosshair?", "You never fired. Why?",
+            "Should you have taken this fight?", "When he started shooting, where was your crosshair?", "You never fired. Why?",
             "Did you have to take this duel first?"])
         self.assertNotIn("gap_s", g["facts"])
 
     def test_no_shots_seen(self) -> None:
         g = R.guide(report([], []), FLAG)
         self.assertEqual(len(g["jumps"]), 1)
-        self.assertEqual([q["q"] for q in g["questions"]], ["Could a teammate trade you?"])
+        self.assertEqual([q["q"] for q in g["questions"]], ["Should you have taken this fight?", "Could a teammate trade you?"])
 
     def test_speed_one_frame(self) -> None:
         self.assertEqual(R.speed([{"t": 0, "me": [0, 0]}], 0), 0.0)

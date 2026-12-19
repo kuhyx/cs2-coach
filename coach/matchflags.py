@@ -15,9 +15,10 @@ two of each other kind, FLAGS in all, so never one kind only:
 
     flagged_rounds: [{"tick": 5 s before, "round", "place", "killer_weapon", "why", "cmd", "kind",
                       "leak": bool, "death_tick": the death (a missed trade: the mate's death),
-                      "also": the other reasons, "mate_dist", "seen_by", "held": the grenades
-                      he still had (coach.roundguide asks about them), "eco": the round's money
-                      (coach.economy; an economy kind's questions read it)}]
+                      "also": the other reasons, "won": his side won the round (None: not
+                      known; coach.fightcall), "mate_dist", "seen_by", "held": the grenades he still had
+                      (coach.roundguide asks about them), "eco": the round's money (coach.economy;
+                      an economy kind's questions read it)}]
     leak: {"kind", "label", "count", "of", "cue", "drill", "practice"}  (drill: a plan drill in play
           today; practice: PRACTICE's step for his next match, None for the other kinds)
 
@@ -109,7 +110,7 @@ def flag(m: dict, leak: bool) -> dict:
     k, t = kind(m), m["tick"] - LEAD
     return {"tick": t, "round": m["round"], "place": m["place"], "killer_weapon": m["killer_weapon"],
             "why": m["reasons"][k], "cmd": f"demo_gototick {t}", "kind": k, "leak": leak, "death_tick": m["tick"],
-            "also": [w for x, w in m["reasons"].items() if x != k],
+            "also": [w for x, w in m["reasons"].items() if x != k], "won": m.get("won"),
             "mate_dist": m.get("mate_dist"), "seen_by": m.get("seen_by"), "held": m.get("nades") or []} | ({"eco": m["eco"]} if "eco" in m else {}) \
         | ({"mate_saw": m["mate_saw"]} if "mate_saw" in m else {}) | ({"in_hand": m["in_hand"]} if "in_hand" in m else {})
 
