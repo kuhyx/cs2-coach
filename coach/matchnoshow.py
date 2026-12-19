@@ -17,8 +17,6 @@ clicked for him: coach.dmqueue knows Deathmatch's menu points only, Premier's we
 """
 from __future__ import annotations
 
-from coach import dmblock
-
 MATCH = "match"
 WHYS = ("no_queue", "long_queue", "left_cs2")
 SEARCHING = ("searching", "queued")  # a match queue state that was searching (coach.dmqueue: "queued")
@@ -55,4 +53,5 @@ def streak(h: list[dict], day: str) -> int:
 
 def nudge(n: int) -> None:
     """The match after the flow: queue it now (he is back in the menu as the flow's server stops)."""
+    from coach import dmblock  # late: dmblock -> dmmaps -> history -> here is a cycle (coach.ingest died on it)
     dmblock._send(HEAD, BODY.format(n=n))

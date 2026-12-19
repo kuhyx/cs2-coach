@@ -84,3 +84,11 @@ def test_the_flow_never_outlasts_the_match(told: list, monkeypatch: pytest.Monke
     monkeypatch.setattr(history, "load", lambda: [match()])
     monkeypatch.setattr(leadin.today, "slot", lambda d, day: (M.FLOW_MIN, None))
     assert leadin.pick(P._drill, "match", None, None) == (P.MATCH, M.FLOW_MIN, None, None)
+
+
+def test_ingest_imports_on_its_own() -> None:
+    """coach.ingest died at import (2026-12-19 15:34): dmblock -> dmmaps -> history -> matchnoshow -> dmblock."""
+    import subprocess  # noqa: PLC0415
+    import sys  # noqa: PLC0415
+
+    subprocess.run([sys.executable, "-c", "import coach.ingest"], check=True)
