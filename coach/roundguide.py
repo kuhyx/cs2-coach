@@ -23,7 +23,7 @@ from coach.duelmath import FIRST_SHOT_GAP, TICKRATE, aim_off, speed  # noqa: F40
 
 FLAG_LEAD = 5 * TICKRATE        # coach.matchflags flags a moment this many ticks before it
 ON, CLOSE = 5.0, 20.0           # degrees off his head: crosshair on him, a small flick
-SAME = 0.1                      # s: two first shots this close are the same moment
+SAME = 0.1                      # s: two first shots this close are a draw
 PRE = FIRST_SHOT_GAP / TICKRATE  # s: stop this much before a shot
 NAMES = {v: k for k, v in WEAPONS.items()}
 
@@ -56,10 +56,11 @@ def _duel(f: dict, jumps: list[dict], questions: list[dict], facts: dict, death:
         gap = f["gap"]
         facts["gap_s"] = gap
         who = "you" if gap < 0 else "he"
-        questions.append({"q": "Who shot first?", "options": ["You", "Him", "The same moment"],
-                          "answer": 2 if abs(gap) < SAME else 0 if gap < 0 else 1, "why": f"{abs(gap):.2f} s apart",
+        ms = f"{abs(gap) * 1000:.0f} ms apart"  # kuhy read "The same moment" at "0.02 s" as a bug
+        questions.append({"q": "Who shot first?", "options": ["You", "Him", f"A draw: within {SAME:g} s"],
+                          "answer": 2 if abs(gap) < SAME else 0 if gap < 0 else 1, "why": ms,
                           "hint": f"Your burst began {-mine:.2f} s before you died, his {-his:.2f} s: {who} fired first"
-                                  if abs(gap) >= SAME else f"You both opened fire within {abs(gap):.2f} s"})
+                                  if abs(gap) >= SAME else f"You both opened fire {ms}, under {SAME * 1000:.0f} ms: a draw"})
     if his is not None:
         jumps.append(_jump(death, his - PRE, "Paused just before he shoots: where is your crosshair?", "; demo_pause"))
         off = f["off"]

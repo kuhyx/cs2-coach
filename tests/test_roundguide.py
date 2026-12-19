@@ -44,7 +44,7 @@ class GuideTest(unittest.TestCase):
         self.assertEqual(g["facts"], {"his_gun": "M4A4", "my_gun": "AK-47", "my_hp": 76, "nades": ["flashbang"],
                                       "gap_s": 0.25, "aim_off": 0.0, "speed": 0})
         self.assertEqual([(q["q"], q["answer"], q.get("why"), q.get("jump")) for q in g["questions"]], [
-            ("Who shot first?", 1, "0.25 s apart", None),
+            ("Who shot first?", 1, "250 ms apart", None),
             ("When he started shooting, where was your crosshair?", 0, "0° off him", 1),
             ("Your first shot: were you standing still?", 0, "0 u/s, accurate below 73", 2),
             ("Could a teammate trade you?", None, "", 0)])
@@ -52,7 +52,9 @@ class GuideTest(unittest.TestCase):
         self.assertIn("your AK-47 is accurate only below 73 u/s", g["questions"][2]["hint"])
         self.assertTrue(all("hint" in q for q in g["questions"]))
         self.assertIn("you fired first", R.guide(report([-0.8], [-0.5]), FLAG)["questions"][0]["hint"])
-        self.assertIn("within 0.05 s", R.guide(report([-0.5], [-0.45]), FLAG)["questions"][0]["hint"])
+        draw = R.guide(report([-0.5], [-0.45]), FLAG)["questions"][0]
+        self.assertEqual((draw["options"][2], draw["answer"], draw["why"]), ("A draw: within 0.1 s", 2, "50 ms apart"))
+        self.assertEqual(draw["hint"], "You both opened fire 50 ms apart, under 100 ms: a draw")
 
     def test_first_shots(self) -> None:
         for mine, his, answer in [([-0.8], [-0.5], 0), ([-0.5], [-0.45], 2)]:
