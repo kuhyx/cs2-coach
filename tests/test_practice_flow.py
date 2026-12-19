@@ -81,13 +81,13 @@ class StartTest(FlowTest):
         with mock.patch.object(P, "_target", lambda d, server=True, avoid=(): {"map": "de_dust2", "server": "peeks"}), \
                 mock.patch.object(peekserver, "boot", boot), self.assertRaises(P.PracticeError) as cm:
             P.start("peeks")
-        self.assertEqual((cm.exception.code, cm.exception.detail), ("busy", "dm"))
+        self.assertEqual((cm.exception.code, cm.exception.detail), ("busy", "Rule Deathmatch"))  # the one running, named
 
     def test_a_second_start_while_one_boots_is_busy(self) -> None:
         def boot(drill: str, mp: str, minutes: float, **opts: object) -> str:
             with self.assertRaises(P.PracticeError) as cm:
-                P.start("spray")  # the lock window's start while the next-drill advance boots
-            self.assertEqual((cm.exception.code, cm.exception.detail), ("busy", "spray"))
+                P.start("dm")  # the lock window's start while the next-drill advance boots
+            self.assertEqual((cm.exception.code, cm.exception.detail), ("busy", "Spray control AK/M4"))  # spray's, not dm
             return "sid"
         with mock.patch.object(P, "_target", lambda d, server=True, avoid=(): {"map": "de_dust2", "server": "spray",
                                "id": None, "mode": None, "modes": None, "exec": None, "cmd": None}), \

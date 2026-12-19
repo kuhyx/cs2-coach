@@ -184,7 +184,7 @@ def settle(wait: float = STOP_WAIT_S, poll: float = 0.2) -> bool:
     end = time.monotonic() + wait
     if not UPKEEP.acquire(timeout=wait):
         return False
-    lock = (practice.DATA / "starting.lock").open("w")  # practice.start's one_start
+    lock = (practice.DATA / "starting.lock").open("a")  # practice.start's one_start ("a": keeps its drill id)
     while True:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)

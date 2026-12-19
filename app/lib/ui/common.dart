@@ -21,10 +21,16 @@ const errorText = {
   'app token': 'The coach refused the app token',
 };
 
-/// What [e] means for kuhy.
-String describe(CoachApiException e) =>
-    errorText[e.message] ??
-    (e.status == 0 ? e.message : 'That did not go through (${e.message})');
+/// What [e] means for kuhy; a busy names the drill that runs (its detail).
+String describe(CoachApiException e) {
+  final text = errorText[e.message];
+  final detail = e.detail;
+  if (e.message == 'busy' && detail is String && detail.isNotEmpty) {
+    return '$text: $detail';
+  }
+  return text ??
+      (e.status == 0 ? e.message : 'That did not go through (${e.message})');
+}
 
 /// Runs [call]; shows [done] when it worked, the reason when not.
 Future<bool> runAction(

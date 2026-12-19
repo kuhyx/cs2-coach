@@ -17,7 +17,7 @@ import time
 from collections.abc import Iterator
 from pathlib import Path
 
-from coach import cs2ctl, dmqueue, peekserver, serverdrills
+from coach import clipyield, cs2ctl, dmqueue, peekserver, serverdrills
 from coach.cs2ctl import NETCON_PORT
 from coach.paths import ROOT
 
@@ -40,18 +40,40 @@ class PracticeError(Exception):
         self.code, self.detail = code, detail
 
 
+def name(drill: str) -> str:
+    """The drill's name for kuhy ("Molotov and HE lineups", not "mollies"); its id if the plan has none."""
+    if drill == "match":
+        return "Premier match"
+    from coach.gui_data import plan  # late: gui_data imports this module
+    try:
+        return next((d.get("name") or drill for d in plan()["drills"] if d.get("id") == drill), drill)
+    except (OSError, ValueError, KeyError):
+        return drill
+
+
+def busy(drill: str) -> PracticeError:
+    """Refused: `drill` (an id) runs already. Its detail is that drill's name, the one running, not
+    the one asked for: the app said only "A drill is already running" (kuhy, 2026-12-19)."""
+    return PracticeError("busy", name(drill))
+
+
 @contextlib.contextmanager
 def one_start(lock: Path, drill: str) -> Iterator[None]:
     """One drill start at a time, across processes (the app's next-drill advance, the lock
     window's start through the CLI). A second one restarted the drill server under the
     first, which gave up on it and loaded its fallback (kuhy: spray said loading, then came
-    aim_botz). The second is refused as busy; the lock window takes busy as started."""
+    aim_botz). The second is refused as busy, named after the start in flight (the lock file
+    holds its id); the lock window takes busy as started."""
     lock.parent.mkdir(exist_ok=True)
-    with lock.open("w") as f:
+    with lock.open("a+") as f:  # not "w": that would wipe the id of the start in flight
         try:
             fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            raise PracticeError("busy", drill) from None
+            f.seek(0)
+            raise busy(f.read().strip() or drill) from None
+        f.truncate(0)
+        f.write(drill)
+        f.flush()
         yield
 
 
@@ -205,9 +227,7 @@ def launch_server(t: dict) -> str:
         _join_later(url, t["server"])
         return "steam"
     cfg = serverdrills.DRILLS[t["server"]].client_cfg
-    args = ["-applaunch", "730", "-netconport", str(NETCON_PORT), *(["+exec", cfg] if cfg else [])]
-    subprocess.Popen(cs2ctl.steam(args), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                     start_new_session=True)
+    _applaunch(["-netconport", str(NETCON_PORT), *(["+exec", cfg] if cfg else [])])
     _join_later(url, t["server"])
     return "launched"
 
@@ -248,13 +268,21 @@ def _client(t: dict) -> str:
             return "hotkey"
         if not cs2ctl.quit_cs2():  # no CS2 window to press it in: restart CS2 into the drill
             raise PracticeError("restart")  # CS2 would not close
-    args = ["-applaunch", "730", "-netconport", str(NETCON_PORT)]
+    args = ["-netconport", str(NETCON_PORT)]
     if t.get("exec") and cmds:
         cmds.append(f"exec {t['exec']}")  # fallback; netcon runs it again once the map is up
     for c in cmds:
         args += ["+" + c.split()[0], *c.split()[1:]]
-    subprocess.Popen(cs2ctl.steam(args), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    _applaunch(args)
     return "launched"
+
+
+def _applaunch(args: list[str]) -> None:
+    """`steam -applaunch 730 args`, the clip recorder's CS2 out of Steam's way first: Steam counts
+    it as CS2 running and refused his ("Game already running ()", kuhy 2026-12-19; coach.clipyield)."""
+    clipyield.clear()
+    subprocess.Popen(cs2ctl.steam(["-applaunch", "730", *args]), stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, start_new_session=True)
 
 
 def main(argv: list[str]) -> None:

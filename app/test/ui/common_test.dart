@@ -8,6 +8,14 @@ import '../support/harness.dart';
 void main() {
   test('describes errors and numbers', () {
     expect(describe(const CoachApiException(409, 'busy')), contains('already'));
+    expect(
+      describe(const CoachApiException(409, 'busy', 'Molotov and HE lineups')),
+      'A drill is already running: Molotov and HE lineups',
+    );
+    expect(
+      describe(const CoachApiException(409, 'busy', '')),
+      'A drill is already running',
+    );
     expect(describe(const CoachApiException(0, 'offline')), 'offline');
     expect(describe(const CoachApiException(500, 'x')), contains('(x)'));
     expect(fmt(null), '–');

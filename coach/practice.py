@@ -25,7 +25,7 @@ from coach import (automatch, blocks, cs2ctl, dmblock, dmdrill, gamelog, history
 from coach.cs2ctl import NETCON_PORT, gsi_auth_ok, gsi_token, install_gsi  # noqa: F401  (re-exported)
 from coach.inputrec import INPUTS
 from coach.inputs import input_events
-from coach.launch import PracticeError, one_start
+from coach.launch import PracticeError, busy, one_start
 from coach.launch import launch as _launch
 from coach.launch import target as _target
 from coach.session_end import credit as _credit  # noqa: F401  (re-exported: tests)
@@ -128,7 +128,7 @@ def _start(drill_id: str, day: str | None = None, part: int | None = None, avoid
     with LOCK:
         a = _load_active()
         if a and not (a.get("auto") and automatch.end(a, 0)):  # his own match over: it ends first
-            raise PracticeError("busy", a["drill"])
+            raise busy(a["drill"])
         d, mins, ahead, then = leadin.pick(_drill, drill_id, day, part)
         t = _target(d, avoid=avoid or [])
         # after a crash today: from its spot (history.resume), the day's minutes left
@@ -141,7 +141,7 @@ def _start(drill_id: str, day: str | None = None, part: int | None = None, avoid
     sid = peekserver.boot(srv, t["map"], minutes, **opts) if srv else None
     with LOCK:
         if (a := _load_active()):
-            raise PracticeError("busy", a["drill"])
+            raise busy(a["drill"])
         if srv and sid is None:
             t = _target(d, server=False)  # the server would not come up: the console version
         cs2ctl.set_session_cfg(t["exec"])  # before the launch: the map load runs it
