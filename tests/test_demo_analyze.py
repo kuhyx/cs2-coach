@@ -111,12 +111,18 @@ class FakeParser:
         self.events_asked = names
         return []  # demoparser2 leaves out events the demo lacks
 
-    def parse_ticks(self, fields, ticks=None, players=None) -> pd.DataFrame:
+    def parse_ticks(self, fields, ticks=None, players=None) -> pd.DataFrame:  # no inventory: every grenade NaN
         self.tick_calls.append((fields, ticks))
         return positions(ticks)
 
 
 class AnalyzeTest(unittest.TestCase):
+    def setUp(self) -> None:  # not his reports, nor his plan
+        for k, v in (("MATCHES", Path(tempfile.mkdtemp())), ("drill", lambda *a: "peeks")):
+            p = mock.patch.object(A.matchflags, k, v)
+            p.start()
+            self.addCleanup(p.stop)
+
     def run_analyze(self, player: str, found: list | None = None) -> tuple[dict, mock.Mock, list]:
         self.made: list[FakeParser] = []
         made = self.made
@@ -149,11 +155,14 @@ class AnalyzeTest(unittest.TestCase):
         self.assertEqual(r["death_places"], {"Ramp": 3, "Mid": 2, "Jungle": 2})
         self.assertEqual(tick_calls[0][1], [2099, 2999, 3999, 5099, 5999, 6999, 7999, 8999])
 
-        self.assertEqual([(f["round"], f["tick"], f["place"], f["killer_weapon"]) for f in r["flagged_rounds"]],
-                         [(3, 2680, "Ramp", "ak47"), (3, 2680, "Ramp", "ak47"), (6, 5680, "Mid", "hegrenade")])
-        self.assertEqual(r["flagged_rounds"][0]["cmd"], "demo_gototick 2680")
-        self.assertIn("untraded", r["flagged_rounds"][0]["why"])
-        self.assertEqual(r["flagged_rounds"][1]["why"], "lost opening duel")
+        # every death in one kind; the leak (dying alone) first, then the other kinds
+        self.assertEqual([(f["round"], f["death_tick"], f["place"], f["kind"], f["leak"]) for f in r["flagged_rounds"]],
+                         [(4, 4000, "Ramp", "alone", True), (6, 6000, "Mid", "alone", True), (7, 7000, None, "alone", True),
+                          (8, 8000, "Jungle", "alone", True), (3, 3000, "Ramp", "spot", False)])
+        self.assertEqual(r["flagged_rounds"][0]["cmd"], "demo_gototick 3680")
+        self.assertEqual(r["death_kinds"], {"alone": 4, "other": 3, "spot": 1})
+        self.assertEqual((r["leak"]["kind"], r["leak"]["count"], r["leak"]["of"]), ("alone", 4, 8))
+        self.assertEqual(tick_calls[0][0], A.deathctx.FIELDS)
 
         duels = r["lost_duels"]
         self.assertEqual([(d["tick"], d["killer"], d["weapon"]) for d in duels], [(2100, E1, "awp"), (3000, E2, "ak47")])

@@ -13,25 +13,16 @@ from pathlib import Path
 import pandas as pd
 from demoparser2 import DemoParser
 
-from coach import roundpaths, throws, trades
+from coach import deathctx, deathkinds, matchflags, roundpaths, throws, trades
 from coach.duels import add_traces
 from coach.paths import MATCHES, steamid64
 
-TICKRATE = 64
+from coach.duelmath import FIRST_SHOT_GAP, MAX_SPEED, MOVING_FRACTION, TICKRATE  # noqa: F401 (others import them here)
+
 TRADE_WINDOW = 5 * TICKRATE          # kill of the killer within 5 s counts as a trade
-FIRST_SHOT_GAP = TICKRATE // 2       # a shot with no own shot in the previous 0.5 s = "first shot"
 ISOLATED_DIST = 1200.0               # nearest living teammate farther than this = lurk/isolated
-MOVING_FRACTION = 0.34               # CS2: weapons are accurate below ~34 % of their max speed
 UTILITY_WEAPONS = {"hegrenade", "inferno", "molotov", "incgrenade"}
 NON_GUNS = ("knife", "bayonet", "grenade", "flashbang", "molotov", "decoy", "c4", "taser", "incgrenade")
-MAX_SPEED = {  # units/s; default 230 for anything not listed
-    "ak47": 215, "m4a1": 225, "m4a1_silencer": 225, "galilar": 215, "famas": 220, "sg556": 210,
-    "aug": 220, "awp": 200, "ssg08": 230, "g3sg1": 215, "scar20": 215, "deagle": 230,
-    "revolver": 220, "glock": 240, "usp_silencer": 240, "hkp2000": 240, "p250": 240,
-    "fiveseven": 240, "tec9": 240, "cz75a": 240, "elite": 240, "mp9": 240, "mac10": 240,
-    "mp7": 220, "mp5sd": 235, "ump45": 230, "p90": 230, "bizon": 240, "nova": 220,
-    "xm1014": 215, "mag7": 225, "sawedoff": 210, "m249": 195, "negev": 150,
-}
 
 
 def _sid(x) -> str | None:
@@ -162,22 +153,15 @@ def analyze(demo: Path, player: str) -> dict:
         if len(before[before.user_team_num == k.attacker_team_num]):
             trade_kills += 1
 
-    # ---- isolation at death (lurk vs with team) ----
-    iso_flags: dict[int, float] = {}
+    # ---- isolation at death (lurk vs with team), grenades held, enemies seeing him ----
+    ctx: dict[int, dict] = {}
     if len(my_deaths):
-        ticks = sorted({int(t) - 1 for t in my_deaths.tick})
-        pos = p.parse_ticks(["X", "Y", "team_num", "is_alive"], ticks=ticks)
+        pos = p.parse_ticks(deathctx.FIELDS, ticks=sorted({int(t) - 1 for t in my_deaths.tick}))
         pos["steamid"] = pos["steamid"].map(_sid)
-        for d in my_deaths.itertuples():
-            snap = pos[pos.tick == int(d.tick) - 1]
-            mates = snap[(snap.team_num == d.user_team_num) & (snap.steamid != player) & (snap.is_alive == True)]  # noqa: E712
-            if len(mates):
-                dist = ((mates.X - d.user_X) ** 2 + (mates.Y - d.user_Y) ** 2) ** 0.5
-                iso_flags[int(d.tick)] = float(dist.min())
-            else:
-                iso_flags[int(d.tick)] = float("inf")
-    isolated = [t for t, dist in iso_flags.items() if dist > ISOLATED_DIST]
-    untraded_with_team = [d for d in untraded if iso_flags.get(int(d.tick), 0) <= ISOLATED_DIST]
+        ctx = deathctx.context(pos, my_deaths, player, rounds_end)
+    far = {t: c["mate_dist"] is None or c["mate_dist"] > ISOLATED_DIST for t, c in ctx.items()}  # None: no mate alive
+    isolated = [t for t, f in far.items() if f]
+    untraded_with_team = [d for d in untraded if not far.get(int(d.tick), False)]
 
     # ---- shooting while moving (counter-strafe) ----
     mf = fires[fires.user_steamid == player].sort_values("tick").copy()
@@ -194,13 +178,6 @@ def analyze(demo: Path, player: str) -> dict:
     enemies_flashed = int(((mb.user_team_num != mb.attacker_team_num) & (mb.blind_duration > 1.0)).sum())
     team_flashed = int(((mb.user_team_num == mb.attacker_team_num) & (mb.blind_duration > 1.0)).sum())
 
-    def flag(d, why):
-        return {"tick": int(d.tick) - 5 * TICKRATE, "round": int(d.total_rounds_played) + 1, "place": d.user_last_place_name,
-                "killer_weapon": d.weapon, "why": why, "cmd": f"demo_gototick {int(d.tick) - 5 * TICKRATE}"}
-
-    flagged = [flag(d, "untraded death next to team (nobody traded / bad spacing)") for d in untraded_with_team[:3]]
-    flagged += [flag(d, "lost opening duel") for d in opening_losses[:2]]
-
     chances = trades.chances(p, deaths, player)
     found = throws.find(extra, fires, player)  # coach.nadedrill; with targets, coach.utildrill
     if ut := throws.util(found):
@@ -211,6 +188,9 @@ def analyze(demo: Path, player: str) -> dict:
     k, dth = len(my_kills), len(my_deaths)
     duels = lost_duels(my_deaths, player)
     add_traces(p, duels, player, fires)  # the seconds before each one, to replay it
+    # every death sorted into its kind, the moments to watch picked by the one that repeats
+    ms = deathkinds.moments(my_deaths, ctx, duels, {int(d.tick) for d in opening_losses}, chances, found)
+    flagged, leak, kinds = matchflags.pick(ms, matchflags.recent(demo.name))
     return {
         "demo": demo.name, "map": header.get("map_name"), "player": player, "name": me_name,
         "rounds": n_rounds, "kills": k,
@@ -232,7 +212,7 @@ def analyze(demo: Path, player: str) -> dict:
         "enemies_flashed_per_round": round(enemies_flashed / n_rounds, 2),
         "team_flashes": team_flashed,
         "death_places": dict(Counter(my_deaths.user_last_place_name.dropna()).most_common(5)),
-        "flagged_rounds": flagged,
+        "flagged_rounds": flagged, "leak": leak, "death_kinds": kinds,
         "lost_duels": duels,
         "kill_weapons": dict(Counter(str(w) for w in my_kills.weapon)),
         "first_shot_weapons": dict(Counter(first_shots.w)),

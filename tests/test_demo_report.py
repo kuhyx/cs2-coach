@@ -63,6 +63,11 @@ class BuildTest(unittest.TestCase):
         recent = [m(10 + i, adr=90.0, hs_pct=40.0, opening_win_pct=40.0) for i in range(10)]
         recent[-1]["flagged_rounds"] = [{"round": 7, "place": "Ramp", "why": "lost opening duel",
                                          "cmd": "demo_gototick 123"}]
+        recent[-2]["flagged_rounds"] = [{"round": 2, "place": "Mid", "why": "died alone", "cmd": "demo_gototick 9",
+                                         "kind": "alone", "leak": True},
+                                        {"round": 3, "place": "A", "why": "flash held", "cmd": "demo_gototick 8",
+                                         "kind": "utility", "leak": False}]
+        recent[-2]["leak"] = {"label": "Dying alone", "count": 4, "of": 9, "cue": "Check the radar."}
         recent[-1]["death_places"] = {"Ramp": 3, "Jungle": 1}
         recent[-2]["death_places"] = {"Ramp": 2}
         self.put(prev + recent)
@@ -76,6 +81,9 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(weak.count("- **"), 3)
         self.assertIn("- **Utility damage / round**: 3.0 vs target 6.0", weak)
         self.assertIn("- m19.dem (de_mirage) round 7 @ Ramp: lost opening duel — `demo_gototick 123`", out)
+        self.assertIn("- m18.dem (de_mirage): your leak is **Dying alone**, 4 of 9: Check the radar.", out)
+        self.assertIn("- m18.dem (de_mirage) round 2 @ Mid [alone, the leak]: died alone — `demo_gototick 9`", out)
+        self.assertIn("round 3 @ A [utility]: flash held", out)
         places = out.split("## Where you die most")[1]
         self.assertLess(places.index("de_mirage:Ramp: 5"), places.index("de_mirage:Jungle: 1"))
 

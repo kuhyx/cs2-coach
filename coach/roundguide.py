@@ -2,43 +2,36 @@
 not achieve too much since I dont really know what to do while watching, I expcetd coach to
 support me in that").
 
-From the duel's trace (coach.duels: 4 s of both players' positions and view, the shots of each)
-it gives the demo ticks to stop at, what happened there in numbers, and questions with the
-answer the demo holds (None: his own judgement). The app's review page (app/lib/screens/
-review_round.dart) asks each before it shows the answer.
+The stops to make in the replay, what happened there in numbers, and questions with the answer
+the demo holds (None: his own judgement). The questions follow the flag's kind (coach.matchflags,
+kuhy, 2026-12-19: "REALLY all review points are about either not trading or losing opening
+duels?"): a lost duel's trace (coach.duels) asks who shot first, where his crosshair was and if he
+stood still; coach.roundkinds adds the kind's own (teammates and angles, the grenades he held);
+a missed trade asks where his mate died and where he looked then.
+
+    {"jumps": [{"label", "cmd", "t": s from his death (a missed trade: the mate's), < 0 before}],
+     "facts": {...}, "questions": [{"q", "options", "answer", "why", "hint": what the data says,
+                                    shown when he is "Not sure", "jump": the stop that shows it}]}
+
+The app's review page (app/lib/screens/review_round.dart) asks each before it shows the answer.
 """
 from __future__ import annotations
 
-import math
+from coach import duelmath, roundkinds
+from coach.weapons import WEAPONS
+from coach.duelmath import FIRST_SHOT_GAP, TICKRATE, aim_off, speed  # noqa: F401 (tests use speed)
 
-from coach.analyze import FIRST_SHOT_GAP, MAX_SPEED, MOVING_FRACTION, TICKRATE
-from coach.weapons import classname
-
-FLAG_LEAD = 5 * TICKRATE        # coach.analyze flags a death this many ticks before it
+FLAG_LEAD = 5 * TICKRATE        # coach.matchflags flags a moment this many ticks before it
 ON, CLOSE = 5.0, 20.0           # degrees off his head: crosshair on him, a small flick
 SAME = 0.1                      # s: two first shots this close are the same moment
+PRE = FIRST_SHOT_GAP / TICKRATE  # s: stop this much before a shot
+NAMES = {v: k for k, v in WEAPONS.items()}
 
 
-def _frame(frames: list[dict], t: float) -> int:
-    return min(range(len(frames)), key=lambda i: abs(frames[i]["t"] - t))
-
-
-def speed(frames: list[dict], t: float) -> float:
-    """His ground speed (u/s) at `t` s, from the frames either side of it."""
-    i = _frame(frames, t)
-    a, b = frames[max(i - 1, 0)], frames[min(i + 1, len(frames) - 1)]
-    dt = b["t"] - a["t"]
-    return math.hypot(b["me"][0] - a["me"][0], b["me"][1] - a["me"][1]) / dt if dt else 0.0
-
-
-def aim_off(f: dict) -> float:
-    """Degrees between where he looked and the killer in frame `f`."""
-    me, k = f["me"], f["killer"]
-    dx, dy, dz = k[0] - me[0], k[1] - me[1], k[2] - me[2]
-    yaw = math.degrees(math.atan2(dy, dx))
-    pitch = -math.degrees(math.atan2(dz, math.hypot(dx, dy)))
-    dyaw = (me[3] - yaw + 180) % 360 - 180
-    return round(math.hypot(dyaw, me[4] - pitch), 1)
+def gun(w: str | None) -> str:
+    """'ak47' / 'weapon_ak47' / 'AK-47' -> 'AK-47'."""
+    w = w or "?"
+    return NAMES.get(w.removeprefix("weapon_"), w)
 
 
 def nades(report: dict, rnd: int, death: int) -> list[str]:
@@ -47,54 +40,97 @@ def nades(report: dict, rnd: int, death: int) -> list[str]:
             if t.get("round") == rnd - 1 and int(t.get("tick") or 0) < death]
 
 
-def guide(report: dict, flag: dict) -> dict | None:
-    """The guide for flagged round `flag` of match `report`, None without its duel's trace."""
-    death = int(flag.get("tick") or 0) + FLAG_LEAD
-    duel = next((d for d in report.get("lost_duels") or [] if d.get("tick") == death), None)
-    tr = (duel or {}).get("trace") or {}
-    frames = tr.get("frames") or []
-    if not frames:
-        return None
-    mine, his = tr.get("my_shots") or [], tr.get("killer_shots") or []
-    me = tr.get("me") or {}
+def _jump(death: int, t: float, label: str, tail: str = "") -> dict:
+    return {"label": label, "cmd": f"demo_gototick {death + round(t * TICKRATE)}{tail}", "t": round(t, 2)}
 
-    def at(t: float) -> int:
-        return death + round(t * TICKRATE)
 
-    jumps = [{"label": "The set-up, 5 s before: where are you going, where is your team?",
-              "cmd": f"demo_gototick {death - FLAG_LEAD}"}]
-    facts: dict = {"his_gun": (tr.get("killer") or {}).get("weapon"), "my_gun": me.get("weapon"),
-                   "my_hp": me.get("health"), "nades": nades(report, int(flag.get("round") or 0), death)}
-    questions = []
-    if mine and his:
-        gap = round(mine[0] - his[0], 2)
+def aim(off: float) -> int:
+    """The crosshair answer: 0 on him, 1 a small flick, 2 the wrong angle."""
+    return 0 if off < ON else 1 if off < CLOSE else 2
+
+
+def _duel(f: dict, jumps: list[dict], questions: list[dict], facts: dict, death: int) -> None:
+    """The questions a lost duel's numbers answer."""
+    mine, his = f["mine"], f["his"]
+    if mine is not None and his is not None:
+        gap = f["gap"]
         facts["gap_s"] = gap
+        who = "you" if gap < 0 else "he"
         questions.append({"q": "Who shot first?", "options": ["You", "Him", "The same moment"],
-                          "answer": 2 if abs(gap) < SAME else 0 if gap < 0 else 1,
-                          "why": f"{abs(gap):.2f} s apart"})
-    if his:
-        jumps.append({"label": "Paused just before he shoots: where is your crosshair?",
-                      "cmd": f"demo_gototick {at(his[0]) - FIRST_SHOT_GAP}; demo_pause"})
-        off = aim_off(frames[_frame(frames, his[0])])
+                          "answer": 2 if abs(gap) < SAME else 0 if gap < 0 else 1, "why": f"{abs(gap):.2f} s apart",
+                          "hint": f"Your burst began {-mine:.2f} s before you died, his {-his:.2f} s: {who} fired first"
+                                  if abs(gap) >= SAME else f"You both opened fire within {abs(gap):.2f} s"})
+    if his is not None:
+        jumps.append(_jump(death, his - PRE, "Paused just before he shoots: where is your crosshair?", "; demo_pause"))
+        off = f["off"]
         facts["aim_off"] = off
         questions.append({"q": "When he started shooting, where was your crosshair?",
                           "options": ["On him", "Close: a small flick", "Far off: the wrong angle"],
-                          "answer": 0 if off < ON else 1 if off < CLOSE else 2, "why": f"{off:.0f}° off him"})
-    if mine:
-        jumps.append({"label": "Your first shot, at quarter speed: were you still?",
-                      "cmd": f"demo_gototick {at(mine[0]) - FIRST_SHOT_GAP}; demo_timescale 0.25"})
-        w = (classname(me.get("weapon")) or "").removeprefix("weapon_")
-        v, limit = speed(frames, mine[0]), MAX_SPEED.get(w, 230) * MOVING_FRACTION
-        facts["speed"] = round(v)
+                          "answer": aim(off), "why": f"{off:.0f}° off him", "jump": len(jumps) - 1,
+                          "hint": f"At his first bullet your crosshair pointed {off:.0f}° away from him"
+                                  f" (on him: under {ON:.0f}°, a small flick: under {CLOSE:.0f}°)"})
+    if mine is not None:
+        jumps.append(_jump(death, mine - PRE, "Your first shot, at quarter speed: were you still?", "; demo_timescale 0.25"))
+        v, top = f["speed"], f["limit"]
+        facts["speed"] = v
         questions.append({"q": "Your first shot: were you standing still?", "options": ["Still", "Moving"],
-                          "answer": 0 if v <= limit else 1, "why": f"{v:.0f} u/s, accurate below {limit:.0f}"})
-    elif his:
+                          "answer": 0 if v <= top else 1, "why": f"{v} u/s, accurate below {top}", "jump": len(jumps) - 1,
+                          "hint": f"You moved at {v} u/s as you fired; your {f['gun'] or 'gun'} is accurate only below {top} u/s"})
+    elif his is not None:
         questions.append({"q": "You never fired. Why?", "options": [
-            "I didn't see him", "I saw him too late", "Reloading or switching", "Flashed"], "answer": None})
-    if "opening" in str(flag.get("why")):
-        questions.append({"q": "Did you have to take this duel first?", "options": [
-            "Yes, my job this round", "No: I could wait for a teammate or utility", "Not sure"], "answer": None})
+            "I didn't see him", "I saw him too late", "Reloading or switching", "Flashed"], "answer": None, "why": "",
+            "hint": f"He opened fire {-his:.2f} s before you died and you never shot back: watch the stop before his shot"})
+
+
+def _trade(report: dict, flag: dict, death: int) -> dict | None:
+    """A missed trade: his mate's death at `death`, from coach.trades' chance."""
+    c = next((c for c in report.get("trade_chances") or [] if c.get("tick") == death), None)
+    if not c:
+        return None
+    me, killer, seen = c.get("me") or {}, c.get("killer") or {}, float(c.get("seen_s") or 0)
+    jumps = [_jump(death, -5, "The set-up, 5 s before: where are you and your mate going?"),
+             _jump(death, 0, "Your mate dies: where are you looking?", "; demo_pause")]
+    if seen >= SAME:  # in sight at once: the mate's death is that stop
+        jumps.append(_jump(death, seen, "His killer in sight: the moment to swing", "; demo_pause"))
+    when = f"in sight {seen:.1f} s after" if seen >= SAME else "in sight at once"
+    facts = {"his_gun": gun(killer.get("weapon")), "my_gun": gun(me.get("weapon")), "my_hp": None,
+             "nades": nades(report, int(flag.get("round") or 0), death)}
+    questions = [{"q": "Could you trade him?", "options": ["Yes: close and in sight", "No: too far", "No: no line of sight"],
+                  "answer": 0, "why": f"{c.get('dist')} u from his body, the killer {when}", "jump": len(jumps) - 1,
+                  "hint": f"Your mate fell {c.get('dist')} u from you; his killer, {c.get('killer_dist')} u from you, "
+                          f"was {when} and lived"}]
+    if me.get("pos") and me.get("ang") and killer.get("pos"):
+        off = aim_off({"me": [*me["pos"], me["ang"][1], me["ang"][0]], "killer": [*killer["pos"], 0, 0]})
+        facts["aim_off"] = off
+        questions.append({"q": "When your mate died, where was your crosshair?",
+                          "options": ["On his killer", "Close: a small flick", "Far off: the wrong angle"],
+                          "answer": aim(off), "why": f"{off:.0f}° off his killer", "jump": 1,
+                          "hint": f"Pause at your mate's death: your crosshair was {off:.0f}° away from his killer"})
+    questions.append({"q": "What held you back?", "options": [
+        "I didn't see it happen", "Waiting for him to come to me", "Busy with another enemy", "Reloading or switching"],
+        "answer": None, "why": "", "hint": f"His killer had a {gun(killer.get('weapon'))}, you a {gun(me.get('weapon'))};"
+                                f" watch from your mate's death to the moment he was in sight"})
+    return {"jumps": jumps, "facts": facts, "questions": questions}
+
+
+def guide(report: dict, flag: dict) -> dict | None:
+    """The guide for flagged round `flag` of match `report`; None without its moment's data."""
+    death = int(flag.get("death_tick") or int(flag.get("tick") or 0) + FLAG_LEAD)
+    kind = flag.get("kind")
+    if kind == "trade":
+        return _trade(report, flag, death)
+    duel = next((d for d in report.get("lost_duels") or [] if d.get("tick") == death), None)
+    tr = (duel or {}).get("trace") or {}
+    f = duelmath.facts(tr)
+    if not f and not kind:
+        return None
+    jumps = [_jump(death, -5, "The set-up, 5 s before: where are you going, where is your team?")]
+    facts: dict = {"his_gun": (tr.get("killer") or {}).get("weapon"), "my_gun": (tr.get("me") or {}).get("weapon"),
+                   "my_hp": (tr.get("me") or {}).get("health"), "nades": nades(report, int(flag.get("round") or 0), death)}
+    questions: list[dict] = []
+    if f:
+        _duel(f, jumps, questions, facts, death)
     else:
-        questions.append({"q": "Could a teammate trade you?", "options": [
-            "Yes, he was close but late", "No, too far", "He was close but looking elsewhere"], "answer": None})
+        jumps.append(_jump(death, -1, "A second before you die: the radar, who sees you, who is near?", "; demo_pause"))
+    roundkinds.ask(flag, f, facts, questions, len(jumps) - 1)
     return {"jumps": jumps, "facts": facts, "questions": questions}

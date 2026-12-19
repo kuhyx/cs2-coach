@@ -63,8 +63,11 @@ def build() -> str:
             out.append(f"- **{label}**: {now} vs target {target}")
     out += ["", "## Rounds to watch (open the demo, paste the command in console)", ""]
     for m in recent[-3:]:
+        if lk := m.get("leak"):  # coach.matchflags: the kind of death that repeats
+            out.append(f"- {m['demo']} ({m['map']}): your leak is **{lk['label']}**, {lk['count']} of {lk['of']}: {lk['cue']}")
         for f in m.get("flagged_rounds", []):
-            out.append(f"- {m['demo']} ({m['map']}) round {f['round']} @ {f['place']}: {f['why']} — `{f['cmd']}`")
+            kind = f" [{f['kind']}{', the leak' if f.get('leak') else ''}]" if f.get("kind") else ""
+            out.append(f"- {m['demo']} ({m['map']}) round {f['round']} @ {f['place']}{kind}: {f['why']} — `{f['cmd']}`")
     deaths: dict[str, int] = {}
     for m in recent:
         for place, n in m.get("death_places", {}).items():
