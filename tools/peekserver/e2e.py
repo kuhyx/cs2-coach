@@ -59,6 +59,7 @@ from coach import (
     sessionreview,
     testserver,
     today,
+    wtdata,
 )
 from coach import practice as P
 
@@ -210,6 +211,7 @@ def main(argv: list[str] | None = None) -> int:
         ap.error("--more-maps is for peeks")
     for sig in (signal.SIGINT, signal.SIGTERM):  # clean stop, in background too
         signal.signal(sig, signal.default_int_handler)
+    wtdata.ensure()  # a worktree's data/ (not in git) from the main checkout: its SelfTest stages from it
     with testserver.claimed() as slot:  # a test server of its own
         return claimed(args, slot)
 

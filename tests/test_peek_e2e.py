@@ -30,6 +30,7 @@ from coach import (
     sessionreview,
     testserver,
     today,
+    wtdata,
 )
 from coach import practice as P
 
@@ -141,6 +142,7 @@ class MainTest(TempTest):
                   mock.patch.object(cs2ctl, "cs2_running", return_value=False),
                   mock.patch.object(P, "ACTIVE", self.tmp / "active.json"),
                   mock.patch.object(testserver, "sync", return_value=True),
+                  mock.patch.object(wtdata, "ensure", return_value=[]),
                   mock.patch.object(testserver, "claimed", lambda: contextlib.nullcontext(testserver.FIRST)),
                   mock.patch.object(testserver, "running", return_value=False),
                   mock.patch.object(testserver, "footprint", return_value=""),
