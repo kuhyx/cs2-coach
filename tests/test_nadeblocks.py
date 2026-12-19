@@ -1,0 +1,50 @@
+"""The lineup drills play a long day in blocks of at most 25 minutes, each its own session on the next
+map (review 1797683317: a 90-minute smokes session of a 20-minute drill crashed at 14 active minutes,
+need_min 90, so it could never pass on time and the crash lost more)."""
+from __future__ import annotations
+
+import unittest
+from dataclasses import replace
+from datetime import date
+from unittest import mock
+
+from coach import blocks, drillplan, refill, serverdrills
+
+KINDS = ("smokes", "flashes", "mollies")
+
+
+def plan(drill: str, full: int, left: int) -> dict:
+    return {"items": [{"drill": drill, "full": full, "minutes": left, "drilled": False}]}
+
+
+class LineupBlocksTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.drills = {d["id"]: d for d in drillplan.read()["drills"]}
+
+    def test_each_kind_has_blocks_of_25(self) -> None:
+        for k in KINDS:
+            self.assertEqual(self.drills[k]["block"], 25, k)
+            self.assertIn("blocks of up to 25 minutes", self.drills[k]["how"], k)
+
+    def test_a_90_minute_day_is_four_blocks_a_short_day_one(self) -> None:
+        d = self.drills["smokes"]
+        cases = {(90, 90): (23, [1, 4]), (90, 67): (23, [2, 4]), (90, 22): (22, [4, 4]),
+                 (50, 50): (25, [1, 2]), (25, 25): (25, None), (20, 20): (20, None)}
+        for (full, left), want in cases.items():
+            with mock.patch.object(blocks.plan, "today", return_value=plan("smokes", full, left)):
+                self.assertEqual(blocks.cut(d, left, "2026-12-19"), want, (full, left))
+
+    def test_a_block_played_the_next_one_on_another_map(self) -> None:
+        a = {"drill": "smokes", "date": "2026-12-19", "for": None, "server": "s1", "map": "de_dust2", "block": [1, 4]}
+        maps = ["de_mirage", "de_dust2", "de_inferno"]
+        sd = replace(serverdrills.DRILLS["smokes"], maps=lambda ms: [m for m in ms if m in maps])
+        with mock.patch.dict(serverdrills.DRILLS, {"smokes": sd}), \
+                mock.patch.object(refill.plan, "today", return_value=plan("smokes", 90, 67)) as today, \
+                mock.patch.object(refill.history, "cleared_maps", return_value=[]):
+            got = refill.again(a, {"log": {"complete": False}}, self.drills.__getitem__)
+        today.assert_called_once_with(date(2026, 12, 19))
+        self.assertEqual(got, ["smokes", None, 67, ["de_dust2"]])
+
+
+if __name__ == "__main__":
+    unittest.main()
