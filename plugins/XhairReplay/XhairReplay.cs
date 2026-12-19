@@ -249,7 +249,7 @@ public sealed partial class XhairReplay : BasePlugin
     void Restart(bool skip)
     {
         if (_phase is Phase.Done or Phase.Idle || _tally == null) return;
-        Server.ExecuteCommand("bot_stop 1");
+        RepOver();
         Thaw();
         if (skip) _tally.Skip();
         _phase = Phase.Pause;

@@ -23,6 +23,15 @@ public sealed partial class XhairReplay
         _safety.Hold(_d.Me(), press: _d.Test && _tally.Reps >= 1 && _safety.Total == 0 && Server.TickCount % 8 < 4);
     }
 
+    /// <summary>A rep ends (EndRep, Restart, he left): the bot stops and his weapons are held safe at once, not from
+    /// the next tick's Unarmed, so a shot in the tick after a rep's end in OnTick (a timeout) can't go off between
+    /// reps (as in the peek drill, 6b293d8).</summary>
+    void RepOver()
+    {
+        Server.ExecuteCommand("bot_stop 1");
+        Unarmed();
+    }
+
     /// <summary>His shot while no rep runs: it should not go off (counted as "idle_fired").</summary>
     void IdleFire(EventWeaponFire e)
     {

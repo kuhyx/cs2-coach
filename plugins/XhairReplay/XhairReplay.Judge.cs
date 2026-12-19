@@ -70,7 +70,7 @@ public sealed partial class XhairReplay
         if (me == null)
         {
             _d.Trace("he left mid-rep: no result, the rep starts again when he is back");
-            Server.ExecuteCommand("bot_stop 1");
+            RepOver();  // XhairReplay.Safety.cs
             _phase = Phase.Pause;
             return;
         }
@@ -225,7 +225,7 @@ public sealed partial class XhairReplay
         if (_note == "") _note = _tally.Bias(played);
         _note = (_note + HintNote()).Trim('\n');
         Show(session, s, result, clean);
-        Server.ExecuteCommand("bot_stop 1");
+        RepOver();  // XhairReplay.Safety.cs: his weapons held from this tick
         if (_d.TimeUp() || _tally.Done(session.Laps))
         {
             Finish(_d.TimeUp() ? "timeup" : "complete");

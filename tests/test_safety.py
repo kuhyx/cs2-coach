@@ -34,6 +34,15 @@ class SafetyTest(unittest.TestCase):
         self.assertEqual(len(ours), 2)
         self.assertTrue(all(names[n] for n in ours))
 
+    def test_held_from_the_reps_end(self) -> None:
+        # as in the peek drill (6b293d8): a rep's end in OnTick (a timeout, height, slow) holds his weapons at once
+        d = ROOT / "plugins" / "XhairReplay"
+        main, judge = (d / "XhairReplay.cs").read_text(), (d / "XhairReplay.Judge.cs").read_text()
+        self.assertIn('Server.ExecuteCommand("bot_stop 1");\n        Unarmed();', (d / "XhairReplay.Safety.cs").read_text())
+        self.assertEqual((main.count("RepOver();"), judge.count("RepOver();")), (1, 2))  # Restart; EndRep, he left
+        self.assertEqual(main.count('ExecuteCommand("bot_stop 1");'), 1)  # StartRep's, before a rep
+        self.assertNotIn('"bot_stop 1"', judge)
+
 
 class PeeksTest(unittest.TestCase):
     """The peek drill (idea 1797596495-4): its self-test checks the held pauses; its shots are its
