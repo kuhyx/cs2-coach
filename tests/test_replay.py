@@ -67,10 +67,11 @@ class FakeParser:
 class Build(unittest.TestCase):
     def test_from_parser(self) -> None:
         r = R.from_parser(FakeParser(), ME, "de_dust2")
-        self.assertEqual((r["v"], r["map"], r["step_s"]), (1, "de_dust2", 0.25))
+        self.assertEqual((r["v"], r["map"], r["step_s"]), (2, "de_dust2", 0.25))
         self.assertEqual(sorted(r["players"]), [ME, FOE])
         one, two = r["rounds"]
         self.assertEqual((one["round"], one["side"], one["winner"], one["len_s"]), (0, "T", "T", 1.0))
+        self.assertEqual((one["tick0"], two["tick0"]), (1000, 2000))
         self.assertEqual((two["side"], two["winner"], two["teams"]), ("CT", "CT", {ME: "CT"}))
         self.assertEqual(one["pos"][ME][:2], [[10, 21, -3, 92, 100], None])
         self.assertEqual(one["pos"][FOE][1], None)  # NaN position
@@ -117,7 +118,7 @@ class Files(unittest.TestCase):
 
     def test_path(self) -> None:
         self.assertIsNone(R.path("../x"))
-        self.assertEqual(R.path("abc").name, "abc.json.gz")
+        self.assertEqual(R.path("abc").name, "abc.v2.json.gz")
 
     def test_build_and_load(self) -> None:
         match = {"demo": "m.dem", "player": ME, "map": "de_dust2"}

@@ -12,11 +12,13 @@ class ReviewTest(Base):
         G.apply("review", {"match": "m1", "tick": 12615, "round": "2", "note": "  wait for the flash  ",
                            "seconds": 312.6, "date": "2026-12-18"})
         G.apply("review", {"match": "m1", "tick": 0, "round": 0, "note": "x", "seconds": 99999})
+        G.apply("review", {"match": "m1", "tick": 0, "round": 0, "note": "y", "seconds": 5400})
         self.assertEqual(self.tracker()["reviews"], [
             {"date": "2026-12-18", "match": "m1", "tick": 12615, "round": 2, "note": "wait for the flash",
              "seconds": 312},
             {"date": date.today().isoformat(), "match": "m1", "tick": 0, "round": 0, "note": "x",
-             "seconds": G.REVIEW_CAP_S}])
+             "seconds": G.REVIEW_MAX_S},
+            {"date": date.today().isoformat(), "match": "m1", "tick": 0, "round": 0, "note": "y", "seconds": 5400}])
         self.assertEqual(G.state()["match_reviews"], self.tracker()["reviews"])
         ok = {"match": "m1", "tick": 1, "round": 1, "note": "n", "seconds": 1}
         for bad, err in [({"match": ""}, "match and note"), ({"note": "  "}, "match and note"),
@@ -24,4 +26,4 @@ class ReviewTest(Base):
                          ({"date": "18.12"}, "date")]:
             with self.subTest(bad=bad), self.assertRaisesRegex(G.BadRequest, f"^{err}$"):
                 G.apply("review", ok | bad)
-        self.assertEqual(len(self.tracker()["reviews"]), 2)
+        self.assertEqual(len(self.tracker()["reviews"]), 3)

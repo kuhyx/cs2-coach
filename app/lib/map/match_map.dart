@@ -22,6 +22,9 @@ class MatchMap extends StatefulWidget {
     required this.map,
     this.round = 1,
     this.note,
+    this.tick,
+    this.start = -3,
+    this.controller,
     super.key,
   });
 
@@ -39,6 +42,16 @@ class MatchMap extends StatefulWidget {
 
   /// What went wrong in [round], when a flagged round opened the map.
   final String? note;
+
+  /// The flagged moment's demo tick: the view opens on its round, [start]
+  /// seconds from it (Replay.locate), instead of on round number [round].
+  final int? tick;
+
+  /// Where it opens, in seconds from the moment ([tick] or his death).
+  final double start;
+
+  /// Seeks it from outside (the round review's stops).
+  final ReplayController? controller;
 
   @override
   State<MatchMap> createState() => _MatchMapState();
@@ -100,17 +113,26 @@ class _MatchMapState extends State<MatchMap> {
           message: 'The coach has no radar image of this map yet.',
         );
       }
+      final (at, moment) = widget.tick == null
+          ? (
+              math.max(
+                0,
+                replay.rounds.indexWhere((r) => r.number == widget.round),
+              ),
+              null,
+            )
+          : replay.locate(widget.round, widget.tick!);
       return ReplayView(
         replay: replay,
         overview: overview,
         image: image,
         lowerImage: lower,
-        key: ValueKey((widget.round, widget.note)),
+        key: ValueKey((widget.round, widget.note, widget.tick)),
         note: widget.note,
-        initialRound: math.max(
-          0,
-          replay.rounds.indexWhere((r) => r.number == widget.round),
-        ),
+        initialRound: at,
+        moment: moment,
+        start: widget.start,
+        controller: widget.controller,
       );
     },
   );

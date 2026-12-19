@@ -1,22 +1,35 @@
-/// Reviewing one flagged round of a match: how to watch it, what to look
-/// for, and what he will do instead. The time this page is open counts
-/// toward the week's review hours (kuhy, 2026-12-18: "the coach GUI does a
-/// very poor job of explaining how to fill the review hours").
+/// Reviewing one flagged round of a match: its 2D replay right here, paused
+/// at the set-up before the moment (kuhy, 2026-12-19: "why make me go to
+/// demo in the first place if the cs2 coach can download and record it
+/// itself?"), the guide's stops and questions, and what he will do instead.
+/// Only his active time on it counts toward the week's review hours
+/// (review_clock.dart).
 library;
 
 import 'package:cs2_coach/data/logic.dart';
 import 'package:cs2_coach/data/round_guide.dart';
 import 'package:cs2_coach/data/state.dart';
+import 'package:cs2_coach/map/match_map.dart';
+import 'package:cs2_coach/map/replay_view.dart';
+import 'package:cs2_coach/screens/review_clock.dart';
 import 'package:cs2_coach/screens/round_guide_view.dart';
 import 'package:cs2_coach/services/store.dart';
 import 'package:cs2_coach/ui/common.dart';
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// A window this wide puts the replay left and the questions right.
+const reviewWide = 900.0;
+
+/// The demo's ticks a second.
+const tickRate = 64;
+
 /// The review of one flagged moment of [match].
 class ReviewRoundScreen extends StatefulWidget {
   /// Reviews the moment at [tick] (round [round], at [place], flagged for
-  /// [why]; [cmd] jumps the demo there; [guide]: its stops and questions).
+  /// [why]; [cmd] jumps the demo there; [guide]: its stops and questions;
+  /// [moment]: the tick of the death it is about, by default 5 s after
+  /// [tick], as coach/analyze.py flags a death).
   const new({
     required this.store,
     required this.match,
@@ -26,6 +39,7 @@ class ReviewRoundScreen extends StatefulWidget {
     required this.cmd,
     required this.tick,
     this.guide,
+    this.moment,
     super.key,
   });
 
@@ -53,28 +67,41 @@ class ReviewRoundScreen extends StatefulWidget {
   /// Its guided review, null when the coach has no trace of the duel.
   final RoundGuide? guide;
 
+  /// The demo tick of the death it is about, null: [tick] + 5 s.
+  final int? moment;
+
   @override
   State<ReviewRoundScreen> createState() => _ReviewRoundState();
 }
 
 class _ReviewRoundState extends State<ReviewRoundScreen> {
-  final _clock = Stopwatch()..start();
+  final _clock = ReviewClock();
+  final _replay = ReplayController();
   final _note = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    _note.addListener(() => setState(() {}));
+    _note.addListener(() {
+      _clock.input();
+      setState(() {});
+    });
   }
 
   @override
   void dispose() {
     _note.dispose();
+    _replay.dispose();
+    _clock.dispose();
     super.dispose();
   }
 
+  void _seek(GuideJump j) =>
+      _replay.seek(j.t, speed: j.quarter ? 0.25 : 1, play: j.quarter);
+
   Future<void> _done() async {
     final w = widget;
+    final s = _clock.seconds;
     final ok = await runAction(
       context,
       () => w.store.act('review', {
@@ -82,78 +109,149 @@ class _ReviewRoundState extends State<ReviewRoundScreen> {
         'tick': w.tick,
         'round': w.round,
         'note': _note.text.trim(),
-        'seconds': _clock.elapsed.inSeconds,
+        'seconds': s,
         'date': w.store.state!.today,
       }),
-      done:
-          'Reviewed: ${(_clock.elapsed.inSeconds / 60).ceil()} min '
-          'counted',
+      done: 'Reviewed: ${(s / 60).ceil()} min counted',
     );
     if (ok && mounted) Navigator.pop(context);
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text('Review round ${widget.round}')),
+    body: ActiveTime(
+      clock: _clock,
+      playing: () => _replay.playing,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          const pad = EdgeInsets.all(AppSpacing.md);
+          if (box.maxWidth >= reviewWide) {
+            return Padding(
+              padding: pad,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(flex: 3, child: Column(children: _watch(null))),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(flex: 2, child: ListView(children: _review())),
+                ],
+              ),
+            );
+          }
+          final side = box.maxWidth - pad.horizontal;
+          return ListView(
+            padding: pad,
+            children: [
+              ..._watch(side.clamp(200, 520) + 140),
+              const SizedBox(height: AppSpacing.md),
+              ..._review(),
+            ],
+          );
+        },
+      ),
+    ),
+  );
+
+  /// What he watches: the replay, [height] tall, or filling the column
+  /// when null. A further player (a clip of the round) goes after it.
+  List<Widget> _watch(double? height) {
+    final w = widget;
+    final replay = MatchMap(
+      store: w.store,
+      id: w.match.id,
+      map: w.match.map,
+      round: w.round,
+      tick: w.moment ?? w.tick + 5 * tickRate,
+      start: w.guide?.jumps.firstOrNull?.t ?? -5,
+      controller: _replay,
+    );
+    return [
+      if (height == null)
+        Expanded(child: replay)
+      else
+        SizedBox(height: height, child: replay),
+    ];
+  }
+
+  /// What he answers and writes.
+  List<Widget> _review() {
     final w = widget;
     final m = w.match;
     final earlier = [
       for (final r in w.store.state!.roundReviews)
         if (r.match == m.id && r.tick == w.tick) r.note,
     ];
-    return Scaffold(
-      appBar: AppBar(title: Text('Review round ${w.round}')),
-      body: ListView(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        children: [
-          Text(
-            w.place.isEmpty ? w.why : '${w.why}, at ${w.place}',
-            style: Theme.of(context).textTheme.titleMedium,
+    final g = w.guide;
+    return [
+      Text(
+        w.place.isEmpty ? w.why : '${w.why}, at ${w.place}',
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
+      const SizedBox(height: AppSpacing.sm),
+      if (g != null)
+        RoundGuideView(guide: g, onSeek: _seek)
+      else ...[
+        const Text(
+          'The replay is paused 5 s before it. Watch it twice: once '
+          'following you, once following the killer. Where was your team, '
+          'did you stop before shooting, what utility could have helped?',
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            key: const ValueKey('back-to-it'),
+            onPressed: () => _seek(const GuideJump(t: -5)),
+            icon: const Icon(Icons.replay),
+            label: const Text('Back to 5 s before'),
           ),
-          const SizedBox(height: AppSpacing.md),
-          Text(
-            '1. In CS2: Watch → Your Matches → ${mapName(m.map)}, '
-            '${m.date} → Watch.',
-          ),
-          const Text(
-            '2. Press ~ and paste each command below into the console.',
-          ),
-          if (w.guide case final g?)
-            RoundGuideView(guide: g)
-          else ...[
-            if (w.cmd.isNotEmpty)
-              CopyCommand(w.cmd, id: const ValueKey('copy-cmd')),
-            const Text(
-              'It jumps to 5 s before it. Watch it twice, once from your '
-              "view and once from the killer's: where was your team, did "
-              'you stop before shooting, what utility could have helped?',
-            ),
-          ],
-          const SizedBox(height: AppSpacing.md),
-          const Text('3. Write what you will do instead next time.'),
-          const SizedBox(height: AppSpacing.sm),
-          for (final n in earlier) Text('Last time: $n'),
-          TextField(
-            key: const ValueKey('review-note'),
-            controller: _note,
-            maxLines: 3,
-            decoration: const InputDecoration(
-              labelText: 'Next time I will…',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          const Text(
-            "The time this page is open counts toward the week's "
-            'review hours (15 min at most per round).',
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          FilledButton(
-            key: const ValueKey('review-done'),
-            onPressed: _note.text.trim().isEmpty ? null : _done,
-            child: const Text('Done'),
-          ),
+        ),
+      ],
+      InCs2(
+        how:
+            'In CS2: Watch → Your Matches → ${mapName(m.map)}, ${m.date} → '
+            'Watch.',
+        cmds: [
+          if (g == null || g.jumps.isEmpty)
+            ('', w.cmd)
+          else
+            for (final j in g.jumps) (j.label, j.cmd),
+        ],
+        ids: [
+          if (g == null || g.jumps.isEmpty)
+            const ValueKey('copy-cmd')
+          else
+            for (var i = 0; i < g.jumps.length; i++) ValueKey('copy-$i'),
         ],
       ),
-    );
+      const SizedBox(height: AppSpacing.sm),
+      const Text('Write what you will do instead next time.'),
+      const SizedBox(height: AppSpacing.sm),
+      for (final n in earlier) Text('Last time: $n'),
+      TextField(
+        key: const ValueKey('review-note'),
+        controller: _note,
+        maxLines: 3,
+        decoration: const InputDecoration(
+          labelText: 'Next time I will…',
+          border: OutlineInputBorder(),
+        ),
+      ),
+      const SizedBox(height: AppSpacing.sm),
+      ListenableBuilder(
+        listenable: _clock,
+        builder: (_, _) => Text(
+          'Counted: ${_clock.minutes} min. Only time you are at it counts '
+          "toward the week's review hours: the replay playing, or you did "
+          'something in the last minute, with this page in front.',
+        ),
+      ),
+      const SizedBox(height: AppSpacing.sm),
+      FilledButton(
+        key: const ValueKey('review-done'),
+        onPressed: _note.text.trim().isEmpty ? null : _done,
+        child: const Text('Done'),
+      ),
+    ];
   }
 }

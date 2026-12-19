@@ -89,6 +89,16 @@ void main() {
     await tester.tap(find.text('lost opening duel'));
     await tester.pumpAndSettle();
     expect(find.text('Review round 2'), findsOneWidget);
+    // the replay is right here, on the flag's round (number 1), paused
+    final review = tester.widget<ReplayView>(find.byType(ReplayView));
+    expect((review.initialRound, review.moment, review.start), (0, 1.5, -5));
+    expect(find.byTooltip('Play'), findsOneWidget);
+    expect(find.textContaining('Counted: 0 min'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('back-to-it')));
+    await tester.pump();
+    expect(find.textContaining('Watch → Your Matches → Mirage'), findsNothing);
+    await tester.tap(find.text('Watch it in CS2 instead'));
+    await tester.pumpAndSettle();
     expect(
       find.textContaining('Watch → Your Matches → Mirage'),
       findsOneWidget,
@@ -121,6 +131,10 @@ void main() {
   testWidgets('a reviewed round shows done; a failed save stays', (
     tester,
   ) async {
+    tester.view
+      ..physicalSize = const Size(1000, 2400)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final json = stateJson()
       ..['match_reviews'] = [
         {'match': 'm1', 'tick': 12615, 'date': '2026-12-16', 'note': 'jiggle'},

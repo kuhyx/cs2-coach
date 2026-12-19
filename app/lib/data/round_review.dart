@@ -33,7 +33,7 @@ class RoundReview {
   /// The day he reviewed it (YYYY-MM-DD).
   final String date;
 
-  /// How long its review sheet was open (the coach caps it at 15 min).
+  /// The seconds he was active on its review page (review_clock.dart).
   final int seconds;
 
   /// What he will do instead.

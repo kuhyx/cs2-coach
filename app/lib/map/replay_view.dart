@@ -17,6 +17,23 @@ String clock(double seconds) {
   return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
 }
 
+/// Drives a [ReplayView] from outside (the round review's stops): seeks it
+/// and tells whether it plays.
+class ReplayController extends ChangeNotifier {
+  _ReplayViewState? _view;
+
+  /// Whether the replay is playing.
+  bool get playing => _view?._ticker.isActive ?? false;
+
+  /// Back to the moment's round, [t] seconds from the moment
+  /// ([ReplayView.moment], else the round's start), at [speed], playing
+  /// when [play].
+  void seek(double t, {double speed = 1, bool play = false}) =>
+      _view?._go(t, speed, play: play);
+
+  void _changed() => notifyListeners();
+}
+
 /// Plays [replay] back over its radar images.
 class ReplayView extends StatefulWidget {
   /// A view starting at round index [initialRound].
@@ -27,6 +44,9 @@ class ReplayView extends StatefulWidget {
     this.lowerImage,
     this.initialRound = 0,
     this.note,
+    this.moment,
+    this.start = -3,
+    this.controller,
     super.key,
   });
 
@@ -51,6 +71,16 @@ class ReplayView extends StatefulWidget {
   /// with a stop and note").
   final String? note;
 
+  /// Seconds into round [initialRound] of the moment under review; null:
+  /// his death there when [note] is set.
+  final double? moment;
+
+  /// Where the view opens: seconds from the moment (before it: negative).
+  final double start;
+
+  /// Seeks it from outside; read once.
+  final ReplayController? controller;
+
   @override
   State<ReplayView> createState() => _ReplayViewState();
 }
@@ -64,7 +94,8 @@ class _ReplayViewState extends State<ReplayView>
   late final Kill? _death = widget.note == null || widget.replay.rounds.isEmpty
       ? null
       : _r.kills.where((k) => k.victim == widget.replay.player).firstOrNull;
-  late double _t = _death == null ? 0 : (_death.t - 3).clamp(0, _r.length);
+  late final double? _at = widget.moment ?? _death?.t;
+  late double _t = _at == null ? 0 : (_at + widget.start).clamp(0, _r.length);
   late bool _noted = widget.note != null;
   double _speed = 1;
   bool _lower = false;
@@ -84,6 +115,7 @@ class _ReplayViewState extends State<ReplayView>
   void _stop([double? at]) {
     _ticker.stop();
     setState(() => _t = at ?? _t);
+    widget.controller?._changed();
   }
 
   void _play() {
@@ -91,6 +123,24 @@ class _ReplayViewState extends State<ReplayView>
     _last = Duration.zero;
     _ticker.start();
     setState(() {});
+    widget.controller?._changed();
+  }
+
+  void _go(double t, double speed, {required bool play}) {
+    _ticker.stop();
+    final round = widget.initialRound.clamp(0, widget.replay.rounds.length - 1);
+    setState(() {
+      _round = round;
+      _speed = speed;
+      _t = ((_at ?? 0) + t).clamp(0, _r.length);
+    });
+    play ? _play() : widget.controller?._changed();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller?._view = this;
   }
 
   void _pick(int round) {
@@ -109,6 +159,7 @@ class _ReplayViewState extends State<ReplayView>
 
   @override
   void dispose() {
+    if (widget.controller?._view == this) widget.controller?._view = null;
     _ticker.dispose();
     super.dispose();
   }
@@ -248,7 +299,7 @@ class _ReplayViewState extends State<ReplayView>
           TextButton(
             onPressed: () =>
                 setState(() => _speed = _speed >= 4 ? 1 : _speed * 2),
-            child: Text('${_speed.round()}×'),
+            child: Text(_speed < 1 ? '$_speed×' : '${_speed.round()}×'),
           ),
           Expanded(
             child: Stack(

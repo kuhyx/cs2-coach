@@ -3,9 +3,9 @@
 From the demo (demoparser2), sampled every STEP ticks (4 a second) from each round's
 freeze end to its end (coach.roundpaths.windows):
 
-    {"v": 1, "map", "player": his steamid, "step_s": 0.25,
+    {"v": 2, "map", "player": his steamid, "step_s": 0.25,
      "players": {steamid: {"name"}},
-     "rounds": [{"round", "side": his side, "winner": "T"|"CT"|None, "len_s",
+     "rounds": [{"round", "side": his side, "winner": "T"|"CT"|None, "len_s", "tick0": its freeze end's tick,
                  "teams": {steamid: "T"|"CT"},                         sides switch at the half
                  "pos": {steamid: [[x, y, z, yaw, hp] | null, ...]},  null = dead or absent
                  "kills": [{"t", "killer", "victim", "weapon", "hs", "k": [x, y], "v": [x, y]}],
@@ -13,7 +13,8 @@ freeze end to its end (coach.roundpaths.windows):
                  "bomb": [{"t", "what": "planted"|"defused"|"exploded", "at": [x, y]}]}]}
 
 t counts seconds from the freeze end. Positions are whole units, yaw whole degrees.
-build() writes reports/replays/<match id>.json.gz once; load() serves it to the app.
+build() writes reports/replays/<match id>.v2.json.gz once; load() serves it to the app. v2 added
+"tick0", so a flag's demo tick finds its moment in the app's review; a v1 file gets built anew.
 """
 from __future__ import annotations
 
@@ -33,6 +34,7 @@ FIELDS = ["X", "Y", "Z", "yaw", "health", "is_alive", "team_num"]
 KINDS = {"smokegrenade_detonate": "smoke", "flashbang_detonate": "flash", "hegrenade_detonate": "he",
          "inferno_startburn": "fire", "decoy_detonate": "decoy"}
 BOMB = {"bomb_planted": "planted", "bomb_defused": "defused", "bomb_exploded": "exploded"}
+V = 2  # the format; a new one names a new file, so older ones get built again
 ID = re.compile(r"^[A-Za-z0-9_.-]{1,80}$")
 
 
@@ -155,16 +157,16 @@ def from_parser(p, player: str, map_name: str) -> dict:
     for i, (rnd, a, b) in enumerate(wins):
         rounds.append({"round": rnd, "side": teams[i].get(player), "teams": teams[i],
                        "winner": next((w for t, w in win.items() if a <= t <= b + TICKRATE), None),
-                       "len_s": round((b - a) / TICKRATE, 2), "pos": pos[i], **ev[i]})
-    return {"v": 1, "map": map_name, "player": player, "step_s": STEP / TICKRATE, "players": who, "rounds": rounds}
+                       "len_s": round((b - a) / TICKRATE, 2), "tick0": a, "pos": pos[i], **ev[i]})
+    return {"v": V, "map": map_name, "player": player, "step_s": STEP / TICKRATE, "players": who, "rounds": rounds}
 
 
 def path(match_id: str) -> Path | None:
-    return REPLAYS / f"{match_id}.json.gz" if ID.match(match_id) else None
+    return REPLAYS / f"{match_id}.v{V}.json.gz" if ID.match(match_id) else None
 
 
 def build(match_id: str, match: dict) -> Path | None:
-    """reports/replays/<id>.json.gz from the match's demo; None without the demo."""
+    """reports/replays/<id>.v2.json.gz from the match's demo; None without the demo."""
     out, demo = path(match_id), DEMOS / str(match.get("demo") or "")
     if out is None or not match.get("demo") or not demo.is_file():
         return None

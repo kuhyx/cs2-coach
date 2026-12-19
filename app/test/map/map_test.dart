@@ -219,6 +219,59 @@ void main() {
     expect(find.textContaining('went wrong'), findsNothing);
   });
 
+  test('a flagged tick finds its round and moment', () {
+    final json = replayJson();
+    final rounds = (json['rounds'] as List).cast<Map<String, dynamic>>();
+    expect(Replay.fromJson(json).locate(2, 0), (0, 1.5));
+    expect(Replay.fromJson(json).locate(9, 0), (0, null));
+    rounds[0]['tick0'] = 1000;
+    rounds[1]['tick0'] = 2000;
+    final r = Replay.fromJson(json);
+    expect(r.locate(5, 1100), (0, 1.5));
+    expect(r.locate(5, 1250), (0, 250 / 64));
+    expect(r.locate(5, 2032), (1, 0.5));
+  });
+
+  testWidgets('a controller seeks the view and hears it play', (tester) async {
+    final r = Replay.fromJson(replayJson());
+    final c = ReplayController();
+    addTearDown(c.dispose);
+    var heard = 0;
+    c.addListener(() => heard++);
+    c.seek(1);
+    expect(c.playing, isFalse);
+    await tester.pumpWidget(
+      _app(
+        ReplayView(
+          replay: r,
+          overview: _ov,
+          image: png,
+          moment: 1,
+          start: -1,
+          controller: c,
+        ),
+      ),
+    );
+    expect(find.text('0:00 / 0:03'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('round-1')));
+    await tester.pump();
+    c.seek(1, speed: 0.25, play: true);
+    await tester.pump();
+    expect((c.playing, heard), (true, 1));
+    expect(find.text('0:02 / 0:03'), findsOneWidget);
+    expect(find.text('0.25×'), findsOneWidget);
+    c.seek(-9);
+    await tester.pump();
+    expect((c.playing, heard), (false, 2));
+    await tester.tap(find.byTooltip('Play'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Pause'));
+    await tester.pump();
+    expect(heard, 4);
+    await tester.pumpWidget(const SizedBox());
+    expect(c.playing, isFalse);
+  });
+
   testWidgets('a replay without rounds or radar says so', (tester) async {
     await tester.pumpWidget(
       _app(ReplayView(replay: Replay.fromJson({}), overview: _ov, image: png)),

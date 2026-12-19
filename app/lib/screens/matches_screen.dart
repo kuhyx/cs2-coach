@@ -298,9 +298,9 @@ class _MatchScreenState extends State<MatchScreen>
             const Text('No round stood out.')
           else
             const Text(
-              'Tap a round to review it: watch it in CS2 and write what '
-              "you'll do instead. Its time counts toward the week's review "
-              'hours.',
+              'Tap a round to review it: its replay opens paused just '
+              "before it; answer, then write what you'll do instead. The "
+              "time you're at it counts toward the week's review hours.",
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
             ),
@@ -343,6 +343,7 @@ class _MatchScreenState extends State<MatchScreen>
                         cmd: cmd,
                         tick: tick,
                         guide: m.guides[i],
+                        moment: _deathOf(m, i),
                       ),
                     ),
                   ),
@@ -364,4 +365,11 @@ class _MatchScreenState extends State<MatchScreen>
 
   static int _tickOf(MatchSummary m, int i) =>
       int0(obj(objs(m.raw['flagged_rounds'])[i])['tick']);
+
+  /// The tick of the death flag [i] is about, null when the coach does not
+  /// say (an older one: 5 s after its tick).
+  static int? _deathOf(MatchSummary m, int i) {
+    final d = obj(objs(m.raw['flagged_rounds'])[i])['death_tick'];
+    return d is num ? d.toInt() : null;
+  }
 }

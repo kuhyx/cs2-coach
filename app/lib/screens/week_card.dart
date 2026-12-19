@@ -32,10 +32,11 @@ const gamesHow =
 const reviewHow =
     'Review = watching the rounds the coach flagged in your matches. Tap '
     '"Review" at the top right of this card (or Matches → a match → Rounds): '
-    'it opens your newest match with a round left. Tap a round: it tells you '
-    'how to open it in CS2 (Watch → Your Matches, then a console command that '
-    'jumps to 5 s before it). Write what you will do instead and press Done. '
-    'The time spent counts, 15 min at most per round.';
+    'it opens your newest match with a round left. Tap a round: its 2D '
+    'replay opens right there, paused just before it, with stops and '
+    'questions. Write what you will do instead and press Done. Only the '
+    'time you are at it counts: the replay playing, or you did something in '
+    'the last minute, with the page in front. No cap.';
 
 /// The week's hours.
 class WeekCard extends StatelessWidget {

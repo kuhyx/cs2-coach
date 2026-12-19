@@ -20,7 +20,9 @@ DATA = ROOT / "data" / "tracker.json"
 INPUT_REPORTS = REPORTS / "inputs"
 UNITS = ("cs2-coach-inputrec.service", "cs2-coach-ingest.path", "cs2-coach-report.timer")
 # gatelock's log of Claude test runs that made a lock step back (tools/peekserver/release.py)
-REVIEW_CAP_S = 15 * 60  # one round's review counts at most this long
+# a sanity bound on one round's review: the app counts only active time, no cap (kuhy, 2026-12-19:
+# "why the cap? ... I might open this page and go away completely, that's useless")
+REVIEW_MAX_S = 3 * 3600
 RELEASES = Path.home() / ".local" / "share" / "gatelock" / "agent_releases.jsonl"
 
 
@@ -226,8 +228,8 @@ def apply(action: str, body: dict) -> None:
         t.setdefault("reviews", []).append({
             "date": _iso(body.get("date")), "match": match, "tick": int(_num(body.get("tick"), 0, 1e9)),
             "round": int(_num(body.get("round"), 0, 99)), "note": note[:2000],
-            # the time its sheet was open; one left open overnight counts REVIEW_CAP_S at most
-            "seconds": min(REVIEW_CAP_S, int(_num(body.get("seconds"), 0, 1e7)))})
+            # the seconds he was active on its page (the app's review_clock.dart)
+            "seconds": min(REVIEW_MAX_S, int(_num(body.get("seconds"), 0, 1e7)))})
     elif action == "settings":
         if "start_date" in body:
             t["settings"]["start_date"] = _iso(body["start_date"])

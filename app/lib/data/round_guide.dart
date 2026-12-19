@@ -1,9 +1,41 @@
 /// A flagged round's guided review (coach/roundguide.py): where to stop the
-/// demo, what happened there in numbers, and questions whose answer the demo
-/// holds (kuhy, 2026-12-18: "I dont really know what to do while watching").
+/// replay, what happened there in numbers, and questions whose answer the
+/// demo holds (kuhy, 2026-12-18: "I dont really know what to do while
+/// watching").
 library;
 
 import 'package:cs2_coach/data/json.dart';
+
+/// One stop of the guide.
+class GuideJump {
+  /// A stop [t] seconds from the moment; see the fields.
+  const new({required this.t, this.label = '', this.cmd = ''});
+
+  /// Reads stop [i]: without its "t", the set-up (the first) sits 5 s
+  /// before the moment and the others 3 s.
+  factory fromJson(Map<String, dynamic> j, int i) => GuideJump(
+    label: str(j['label']),
+    cmd: str(j['cmd']),
+    t: numOrNull(j['t']) ?? (i == 0 ? -5 : -3),
+  );
+
+  /// What to look at there.
+  final String label;
+
+  /// The CS2 console command that stops the demo there.
+  final String cmd;
+
+  /// Seconds from the moment (his death), negative before it.
+  final double t;
+
+  /// Played at quarter speed (his first shot: was he still?).
+  bool get quarter =>
+      cmd.contains('demo_timescale 0.25') ||
+      label.toLowerCase().contains('quarter speed');
+
+  /// The label's head, such as `The set-up, 5 s before`.
+  String get name => label.split(':').first.trim();
+}
 
 /// One question of the guide.
 class GuideQuestion {
@@ -13,17 +45,24 @@ class GuideQuestion {
     required this.options,
     this.answer,
     this.why = '',
+    this.hint = '',
+    this.jump,
+    this.t,
   });
 
   /// Reads one question.
   factory fromJson(Map<String, dynamic> j) {
     final options = strs(j['options']);
     final a = j['answer'];
+    final jump = j['jump'];
     return GuideQuestion(
       q: str(j['q']),
       options: options,
       answer: a is int && a >= 0 && a < options.length ? a : null,
       why: str(j['why']),
+      hint: str(j['hint']),
+      jump: jump is int ? jump : null,
+      t: numOrNull(j['t']),
     );
   }
 
@@ -38,6 +77,16 @@ class GuideQuestion {
 
   /// The number behind the answer, such as `0.25 s apart`.
   final String why;
+
+  /// What to look at when he is not sure, such as `nearest teammate 1900 u
+  /// away`; '' when the coach has none.
+  final String hint;
+
+  /// The guide's stop that shows the answer, null when none does.
+  final int? jump;
+
+  /// Seconds from the moment that show the answer, null when unknown.
+  final double? t;
 }
 
 /// The guide of one flagged round.
@@ -57,9 +106,7 @@ class RoundGuide {
     if (v is! Map<String, dynamic>) return null;
     final f = obj(v['facts']);
     return RoundGuide(
-      jumps: [
-        for (final j in objs(v['jumps'])) (str(j['label']), str(j['cmd'])),
-      ],
+      jumps: [for (final (i, j) in objs(v['jumps']).indexed) .fromJson(j, i)],
       questions: [for (final q in objs(v['questions'])) .fromJson(q)],
       myGun: str(f['my_gun']),
       hisGun: str(f['his_gun']),
@@ -68,8 +115,8 @@ class RoundGuide {
     );
   }
 
-  /// Where to stop the demo: (what to look at, the console command).
-  final List<(String, String)> jumps;
+  /// Where to stop the replay, in order.
+  final List<GuideJump> jumps;
 
   /// The questions, in order.
   final List<GuideQuestion> questions;
@@ -85,4 +132,12 @@ class RoundGuide {
 
   /// The grenades he threw that round before he died.
   final List<String> nades;
+
+  /// Where question [q]'s answer shows: its stop, or a bare time; null when
+  /// it names neither.
+  GuideJump? stopOf(GuideQuestion q) {
+    if (q.jump case final i? when i >= 0 && i < jumps.length) return jumps[i];
+    if (q.t case final t?) return GuideJump(t: t);
+    return null;
+  }
 }

@@ -140,6 +140,7 @@ class ReplayRound {
     required this.kills,
     required this.nades,
     required this.bomb,
+    this.tick0,
   });
 
   /// Reads one round.
@@ -148,6 +149,7 @@ class ReplayRound {
     side: j['side'] as String?,
     winner: j['winner'] as String?,
     length: _d(j['len_s']),
+    tick0: (j['tick0'] as num?)?.toInt(),
     teams: {
       for (final MapEntry(:key, :value)
           in (j['teams'] as Map<String, dynamic>? ?? const {}).entries)
@@ -174,6 +176,9 @@ class ReplayRound {
 
   /// Seconds the round lasted.
   final double length;
+
+  /// The demo tick of its freeze end (its t = 0), null from an older coach.
+  final int? tick0;
 
   /// steamid -> T or CT.
   final Map<String, String> teams;
@@ -229,6 +234,31 @@ class Replay {
 
   /// The rounds in order.
   final List<ReplayRound> rounds;
+
+  /// Where the moment at demo [tick] of flagged round [round] (1-based, as
+  /// coach/analyze.py counts) is: (round index, seconds into it). The round
+  /// is the one whose span holds the tick, else the one numbered
+  /// [round] - 1 (rounds count from 0 here); the time is his own death
+  /// within 2 s of the tick's, else the tick's, else (no tick0) his death
+  /// there; null when none is known.
+  (int, double?) locate(int round, int tick) {
+    var i = rounds.indexWhere(
+      (r) =>
+          r.tick0 != null &&
+          tick >= r.tick0! &&
+          tick <= r.tick0! + (r.length + 1) * 64,
+    );
+    if (i < 0) i = rounds.indexWhere((r) => r.number == round - 1);
+    if (i < 0) return (0, null);
+    final r = rounds[i];
+    final at = r.tick0 == null ? null : (tick - r.tick0!) / 64;
+    final death = r.kills
+        .where(
+          (k) => k.victim == player && (at == null || (k.t - at).abs() <= 2),
+        )
+        .firstOrNull;
+    return (i, death?.t ?? at);
+  }
 
   /// [steamid]'s pose in [round] at [t] seconds (between two samples
   /// interpolated), null while dead.
