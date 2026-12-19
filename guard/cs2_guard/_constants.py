@@ -63,12 +63,12 @@ MATCH: Final = "match"
 GAMES_FROM: Final = date(2026, 12, 19)
 """The first day the lock asks for game minutes apart (kuhy, 2026-12-18, "how do you
 plan to enforce filling those 3 hours of games?", then "a + b please")."""
-GAME_DUE: Final = MappingProxyType({5: 90, 6: 180, 0: 180})
-"""Weekday -> the game minutes the plan week (7-day steps from ``JUDGE_FROM``, a
-Tuesday: Tue..Mon) must hold by the end of that day: half the plan's 3 h of
-matches by Saturday, all of it by Sunday, Monday the week's last chance. Game
-minutes are ledger rows whose ``detail.drill`` is ``MATCH``: drills never pay
-them. A day asks at most its own quota in games (``_games``)."""
+GAME_DUE: Final = MappingProxyType({5: 90, 6: 180})
+"""Weekday -> the game minutes the plan week (Mon..Sun, kuhy 2026-12-19: "the week should
+start from monday and finish at sunday") must hold by the end of that day: half the plan's
+3 h of matches by Saturday, all of it by Sunday, the week's last day. Game minutes are
+ledger rows whose ``detail.drill`` is ``MATCH``: drills never pay them. A day asks at most
+its own quota in games (``_games``)."""
 
 LOCK_FROM_HOUR: Final = 9
 """No lock before 09:00 (the timer's first slot, like leetcode-guard)."""

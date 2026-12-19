@@ -66,18 +66,19 @@ def week_plan(coach: Path, **extra: object) -> None:
 
 
 def test_the_lock_asks_the_plan_weeks_drill_and_game_minutes(coach: Path) -> None:
-    """kuhy, 2026-12-19: "if a lock requires me to do n minutes it should require me n minutes"."""
+    """kuhy, 2026-12-19: "if a lock requires me to do n minutes it should require me n minutes"; the week
+    runs Mon..Sun ("the week should start from monday and finish at sunday")."""
     week_plan(coach)
-    days = [date(2026, 12, 15 + k) for k in range(7)]
-    assert [_drills.quota(d) for d in days] == [40, 40, 40, 80, 130, 130, 80]  # 8 h drills + 1 h games
+    days = [date(2026, 12, 14 + k) for k in range(7)]  # Mon 14 is before the plan's Tue 15: done
+    assert [_drills.quota(d) for d in days] == [80, 40, 40, 40, 80, 130, 130]  # 8 h drills + 1 h games
     (coach / "tracker.json").write_text(json.dumps({"sessions": [], "settings": {
-        "start_date": "2026-12-15", "week_drills_h": {"2026-12-15": 6}}}))
+        "start_date": "2026-12-15", "week_drills_h": {"2026-12-14": 6}}}))
     got = [_drills.quota(d) for d in days]
-    assert sum(got) == 420 and got[4] == 101  # 6 h + 1 h: the tiers' proportions, exact over the week
+    assert sum(got) == 420 and got[5] == 101  # 6 h + 1 h: the tiers' proportions, exact over the week
     (coach / "tracker.json").write_text(json.dumps({"sessions": [], "settings": {
-        "week_drills_h": {"2026-12-15": {"h": 9, "from": "2026-12-19"}}}}))
-    got = [_drills.quota(d) for d in days]  # set on Saturday: Tue..Fri keep what they asked
-    assert got[:4] == [40, 40, 40, 80] and sum(got) == 600
+        "week_drills_h": {"2026-12-14": {"h": 9, "from": "2026-12-19"}}}}))
+    got = [_drills.quota(d) for d in days]  # set on Saturday: Mon..Fri keep what they asked
+    assert got[:5] == [80, 40, 40, 40, 80] and sum(got) == 600
 
 
 def test_no_drill_hours_or_an_unreadable_plan_asks_the_base_tiers(coach: Path) -> None:

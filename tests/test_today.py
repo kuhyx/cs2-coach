@@ -139,7 +139,7 @@ class TodayTest(unittest.TestCase):
         # kuhy 2026-12-18: "if I did drill A minutes for given week (no matter on what day) I
         # should only be granted drill A minutes": a's days this week (15 and 19, 10' each) fill
         # in order; b's minutes and next week's never count for a
-        week = {"2026-12-17": {"a": 7, "b": 50}, "2026-12-21": {"a": 6}, "2026-12-22": {"a": 99}}
+        week = {"2026-12-17": {"a": 7, "b": 50}, "2026-12-20": {"a": 6}, "2026-12-21": {"a": 99}}  # Mon..Sun
         mon, fri = (items(PLAN, [], date(2026, 12, d), played=week)[0] for d in (15, 19))
         self.assertEqual([(i["drill"], i["played"], i["minutes"], i["drilled"]) for i in (mon, fri)],
                          [("a", 10, 0, True), ("a", 3, 7, False)])

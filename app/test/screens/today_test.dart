@@ -58,8 +58,8 @@ void main() {
       ..['played'] = {
         '2026-12-15': {'dm': 80},
         '2026-12-16': {'strafe': 6, 'nades': 4},
-        '2026-12-14': {'dm': 600},
-        '2026-12-22': {'dm': 600},
+        '2026-12-13': {'dm': 600}, // the week runs Mon 14..Sun 20
+        '2026-12-21': {'dm': 600},
       };
     await pumpScreen(tester, FakeCoach(state: json), TodayScreen.new);
     expect(find.textContaining('Drills 1.5/6 h'), findsOneWidget);
@@ -71,11 +71,11 @@ void main() {
     // kuhy, 2026-12-18: "regular ranked ones, the ones on mirage and de dust 2"
     final json = stateJson()
       ..['matches'] = [
-        {'_id': 'a', '_date': '2026-12-14', 'map': 'de_dust2', 'minutes': 35},
+        {'_id': 'a', '_date': '2026-12-13', 'map': 'de_dust2', 'minutes': 35},
         {'_id': 'b', '_date': '2026-12-15', 'map': 'de_dust2', 'minutes': 33},
         {'_id': 'c', '_date': '2026-12-15', 'map': 'de_mirage', 'minutes': 27},
-        {'_id': 'd', '_date': '2026-12-21', 'map': 'de_inferno'},
-        {'_id': 'e', '_date': '2026-12-22', 'map': 'de_nuke', 'minutes': 40},
+        {'_id': 'd', '_date': '2026-12-20', 'map': 'de_inferno'},
+        {'_id': 'e', '_date': '2026-12-21', 'map': 'de_nuke', 'minutes': 40},
       ];
     await pumpScreen(tester, FakeCoach(state: json), TodayScreen.new);
     expect(find.textContaining('Games 1/3 h'), findsOneWidget);

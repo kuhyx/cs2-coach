@@ -80,14 +80,20 @@ int phaseIndexForMonth(List<Phase> phases, int month) {
   return i < 0 ? phases.length - 1 : i;
 }
 
+/// The Monday of day number [n]'s week.
+int mondayOf(int n) => n - (n + 3) % 7;
+
 /// Where [today] sits in [plan].
 CycleInfo cycleInfo(Plan plan, String today) {
   final raw = dayNumber(today) - dayNumber(plan.startDate);
   final day = math.max(0, raw);
   final weeks = plan.cycleWeeks.length;
-  final weekNo = day ~/ 7;
+  // weeks run Mon..Sun whatever day the plan starts (kuhy, 2026-12-19: "the
+  // week should start from monday and finish at sunday"; coach/weekhours.py)
+  final start = mondayOf(dayNumber(today));
+  final first = mondayOf(dayNumber(plan.startDate));
+  final weekNo = math.max(0, (start - first) ~/ 7);
   final cycleWeek = weeks == 0 ? 0 : weekNo % weeks;
-  final start = dayNumber(plan.startDate) + weekNo * 7;
   final month = math.min(12, (day / _monthDays).floor() + 1);
   final phase = phaseIndexForMonth(plan.phases, month);
   return CycleInfo(
@@ -232,6 +238,8 @@ class TodayItem {
     for (final d in plan.drills)
       if (!d.off && !d.warmup && d.liveOn(day)) d,
   ];
+  // before the plan: its week's days there count as done (weekTarget)
+  if (day.compareTo(plan.startDate) < 0) return null;
   final fixed = {for (final d in live) ?d.weeklyDay: d};
   final pool = [
     for (final d in live)
@@ -259,11 +267,58 @@ class TodayItem {
   return (d, mins ?? d.minutes, passed);
 }
 
-/// The 7 days of the plan week [day] falls in (coach/today.py week_days).
+/// The 7 days, Mon..Sun, of the plan week [day] falls in (coach/today.py
+/// week_days).
 List<String> weekDays(Plan plan, String day) {
-  final start = dayNumber(plan.startDate);
-  final first = start + ((dayNumber(day) - start) / 7).floor() * 7;
+  final first = mondayOf(dayNumber(day));
   return [for (var k = 0; k < 7; k++) isoFromDay(first + k)];
+}
+
+/// The drill minutes [day]'s plan week asks of its days: [drillMinutes], less
+/// the share of its days before the plan's start, which count as done (kuhy,
+/// 2026-12-19: "If I started it on ... Tuesday count monday as if it was
+/// done"); null: no drill hours (coach/today.py week_target).
+int? weekTarget(Plan plan, List<Session> sessions, String day) {
+  final total = drillMinutes(plan, sessions, day);
+  if (total == null) return null;
+  var before = 0;
+  for (final x in weekDays(plan, day)) {
+    if (x.compareTo(plan.startDate) >= 0) break;
+    before +=
+        ownDays(plan, x)[weekday0(x)] ?? dayMinutesOf(plan, sessions, x) ?? 0;
+  }
+  return total - before;
+}
+
+/// The drill minutes played for [day]'s plan week, every drill but the
+/// match: the week card's count (coach/today.py week_played).
+int weekPlayed(Plan plan, String day, Map<String, Map<String, int>> played) => [
+  for (final x in weekDays(plan, day))
+    for (final e in (played[x] ?? const <String, int>{}).entries)
+      if (e.key != 'match') e.value,
+].fold(0, (a, b) => a + b);
+
+/// [day]'s drill, its minutes, the gates and its minutes paid: only the
+/// drill's own minutes in the plan week count, its earlier days first
+/// (coach/today.py _own).
+(Drill, int, Map<String, bool>, int)? _own(
+  Plan plan,
+  List<Session> sessions,
+  String day,
+  Map<String, Map<String, int>> played,
+) {
+  final got = pickDrill(plan, sessions, day);
+  if (got == null) return null;
+  final (d, minutes, passed) = got;
+  final week = weekDays(plan, day);
+  var pool = week.fold(0, (n, x) => n + (played[x]?[d.id] ?? 0));
+  for (final x in week.takeWhile((x) => x != day)) {
+    if (pickDrill(plan, sessions, x) case (final e, final m, _)
+        when e.id == d.id) {
+      pool -= math.min(pool, m);
+    }
+  }
+  return (d, minutes, passed, math.min(pool, minutes));
 }
 
 /// [day]'s one drill ([pickDrill]). Only that drill's own minutes count for
@@ -277,7 +332,11 @@ List<String> weekDays(Plan plan, String day) {
 /// Drilled: its minutes are all played, not offered again ("I see rule
 /// deathmatch as already done ... 90/90′ done"); a session for the day short
 /// of them is not ("88/90′ done, so is it DONE or is it 88/90 with 2 minutes
-/// remaining?"). Done: drilled, and the lock
+/// remaining?"). The days from [now] (today; default [today]) to the
+/// week's end never ask more in all than the week still misses
+/// ([weekTarget] less [weekPlayed]; kuhy, 2026-12-19: "I have 7.3/8 hr done
+/// so I am missing ... 42 minutes in total ... tomorrow play ahead shows 0
+/// minutes"). Done: drilled, and the lock
 /// wants nothing more for it ([owed], from the coach's "lock"): 5 minutes
 /// played ahead for Saturday aren't Saturday done while the lock still asks
 /// its 130 (kuhy, 2026-12-17).
@@ -287,31 +346,40 @@ List<TodayItem> todayPlan(
   String today, {
   Map<String, int> owed = const {},
   Map<String, Map<String, int>> played = const {},
+  String? now,
 }) {
-  final got = pickDrill(plan, sessions, today);
+  final got = _own(plan, sessions, today, played);
   if (got == null) return [];
-  final (d, minutes, passed) = got;
-  final week = weekDays(plan, today);
-  var pool = week.fold(0, (n, x) => n + (played[x]?[d.id] ?? 0));
-  for (final x in week.takeWhile((x) => x != today)) {
-    // its earlier days this week take theirs first
-    if (pickDrill(plan, sessions, x) case (final e, final m, _)
-        when e.id == d.id) {
-      pool -= math.min(pool, m);
+  final (d, minutes, passed, paid) = got;
+  var asked = minutes - paid;
+  final from = now ?? today;
+  final target = weekTarget(plan, sessions, today);
+  if (target != null &&
+      from.compareTo(today) <= 0 &&
+      !ownDays(plan, today).containsKey(weekday0(today))) {
+    // the days from [now] on never ask more in all than the week still
+    // misses: the weekly drills' own days in full, then the earlier days
+    var missing = target - weekPlayed(plan, today, played);
+    for (final x in weekDays(plan, today)) {
+      if (x.compareTo(from) < 0 || x == today) continue;
+      final own = ownDays(plan, x).containsKey(weekday0(x));
+      if (x.compareTo(today) > 0 && !own) continue;
+      if (_own(plan, sessions, x, played) case (_, final m, _, final p)) {
+        missing -= m - p;
+      }
     }
+    asked = math.max(0, math.min(asked, missing));
   }
-  final paid = math.min(pool, minutes);
-  final drilled = paid >= minutes;
   return [
     TodayItem(
       d,
-      minutes - paid,
+      asked,
       played: paid,
       focus: !passed[d.id]!,
       maintenance: passed[d.id]!,
-      done: (owed[today] ?? 0) == 0 && drilled,
+      done: (owed[today] ?? 0) == 0 && asked == 0,
       owed: owed[today] ?? 0,
-      drilled: drilled,
+      drilled: asked == 0,
       full: minutes,
     ),
   ];
@@ -353,8 +421,19 @@ List<(String, List<TodayItem>)> aheadPlan(
           day,
           owed: owed,
           played: played,
+          now: today,
         ).isNotEmpty)
-      (day, todayPlan(plan, sessions, day, owed: owed, played: played)),
+      (
+        day,
+        todayPlan(
+          plan,
+          sessions,
+          day,
+          owed: owed,
+          played: played,
+          now: today,
+        ),
+      ),
 ];
 
 /// The mean of [xs], null when empty.

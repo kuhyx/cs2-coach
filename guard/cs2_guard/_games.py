@@ -7,8 +7,8 @@ the lock asks game minutes apart. A game minute is a signed ledger row of the
 coach's ``match`` session (``detail.drill``), started from the lock or seen by
 GSI on its own.
 
-By the end of Saturday the plan week (Tue..Mon, 7-day steps from ``JUDGE_FROM``)
-must hold ``GAME_DUE[5]`` game minutes, by Sunday and Monday ``GAME_DUE[6]``. A
+By the end of Saturday the plan week (Mon..Sun, kuhy 2026-12-19: "the week should start from
+monday and finish at sunday") must hold ``GAME_DUE[5]`` game minutes, by Sunday ``GAME_DUE[6]``. A
 day asks what its week still lacks, at most its own quota, so no day asks more
 minutes than before, only which kind; a free or sick day asks none.
 
@@ -25,14 +25,14 @@ import logging
 from typing import Final
 
 from cs2_guard import _bank, _drills
-from cs2_guard._constants import GAME_DUE, GAMES_FROM, JUDGE_FROM
+from cs2_guard._constants import GAME_DUE, GAMES_FROM
 
 _logger: Final = logging.getLogger(__name__)
 
 
 def week_start(day: date) -> date:
-    """The first day (a Tuesday) of ``day``'s plan week."""
-    return day - timedelta(days=(day - JUDGE_FROM).days % 7)
+    """The first day (a Monday) of ``day``'s plan week; the lock judges nothing before ``JUDGE_FROM``."""
+    return day - timedelta(days=day.weekday())
 
 
 def due(day: date) -> int:

@@ -14,7 +14,7 @@ Map<String, dynamic> _drill(String id, [Map<String, dynamic> o = const {}]) => {
 };
 
 Plan _plan([Map<String, dynamic> o = const {}]) => Plan.fromJson({
-  'start_date': '2026-12-15',
+  'start_date': '2026-12-14',
   'pass_streak': 3,
   'games_h_until_gates': 1,
   'day_minutes': [50, 25, 25, 25, 50, 90, 90],
@@ -31,7 +31,7 @@ Plan _plan([Map<String, dynamic> o = const {}]) => Plan.fromJson({
 });
 
 final _week = [
-  for (var k = 0; k < 7; k++) isoFromDay(dayNumber('2026-12-15') + k),
+  for (var k = 0; k < 7; k++) isoFromDay(dayNumber('2026-12-14') + k),
 ];
 
 List<int> _minutes(Plan p) => [
@@ -43,7 +43,7 @@ int _sum(List<int> v) => v.fold(0, (a, b) => a + b);
 void main() {
   test('the days add up to the week\'s drill hours', () {
     final got = _minutes(_plan());
-    expect((_sum(got), got[5], got[4], got[0]), (480, 90, 132, 37));
+    expect((_sum(got), got[6], got[5], got[1]), (480, 90, 132, 36));
     expect(drillMinutes(_plan(), const [], _week[0]), 480);
   });
 
@@ -51,13 +51,13 @@ void main() {
     for (final (h, total) in [(6, 360), (9, 540), (1, 90)]) {
       final got = _minutes(
         _plan({
-          'week_drills_h': {'2026-12-15': h},
+          'week_drills_h': {'2026-12-14': h},
         }),
       );
-      expect((_sum(got), got[5]), (total, 90));
+      expect((_sum(got), got[6]), (total, 90));
     }
     final other = _plan({
-      'week_drills_h': {'2026-12-22': 9},
+      'week_drills_h': {'2026-12-21': 9},
     });
     expect(_minutes(other), _minutes(_plan()));
   });
@@ -69,13 +69,13 @@ void main() {
       ],
     });
     expect(_minutes(_plan({'cycle_weeks': <Object>[]})), [
+      50,
       25,
       25,
       25,
       50,
       90,
       90,
-      50,
     ]);
     expect(
       drillMinutes(_plan({'cycle_weeks': <Object>[]}), const [], _week[0]),
@@ -99,42 +99,42 @@ void main() {
       final got = _minutes(
         _plan({
           'week_drills_h': {
-            '2026-12-15': {'h': h, 'from': '2026-12-19'},
+            '2026-12-14': {'h': h, 'from': '2026-12-19'},
           },
         }),
       );
-      expect(got.sublist(0, 4), before.sublist(0, 4));
-      expect((_sum(got), got[5]), (total, 90));
+      expect(got.sublist(0, 5), before.sublist(0, 5));
+      expect((_sum(got), got[6]), (total, 90));
     }
     final one = _minutes(
       _plan({
         'week_drills_h': {
-          '2026-12-15': {'h': 1, 'from': '2026-12-19'},
+          '2026-12-14': {'h': 1, 'from': '2026-12-19'},
         },
       }),
     );
-    expect(one.sublist(4), [0, 90, 0]);
+    expect(one.sublist(5), [0, 90]);
     final early = _plan({
       'week_drills_h': {
-        '2026-12-15': {'h': 7, 'from': '2026-12-01'},
+        '2026-12-14': {'h': 7, 'from': '2026-12-01'},
       },
     });
-    expect(weekSetting(early, _week[2]), (7.0, '2026-12-15'));
+    expect(weekSetting(early, _week[2]), (7.0, '2026-12-14'));
     expect(
       weekSetting(
         _plan({
-          'week_drills_h': {'2026-12-15': 7},
+          'week_drills_h': {'2026-12-14': 7},
         }),
         _week[2],
       ),
-      (7.0, '2026-12-15'),
+      (7.0, '2026-12-14'),
     );
     final bare = _plan({
       'cycle_weeks': [
         {'name': 'Drill week'},
       ],
       'week_drills_h': {
-        '2026-12-15': {'h': 9, 'from': '2026-12-19'},
+        '2026-12-14': {'h': 9, 'from': '2026-12-19'},
       },
     });
     expect(_sum(_minutes(bare)), 540);
@@ -164,5 +164,58 @@ void main() {
       ]),
       before,
     );
+  });
+
+  test('the week runs monday to sunday whatever day the plan starts', () {
+    // kuhy, 2026-12-19: "If I started it on ... Tuesday count monday as if
+    // it was done"
+    final p = _plan({'start_date': '2026-12-15'});
+    expect(weekDays(p, '2026-12-20'), _week);
+    expect(weekDays(p, '2026-12-21').first, '2026-12-21');
+    expect(pickDrill(p, const [], _week[0]), isNull);
+    expect([
+      for (final d in _week.sublist(0, 6)) dayMinutesOf(p, const [], d),
+    ], _minutes(_plan()).sublist(0, 6));
+    expect(weekTarget(p, const [], _week[3]), 480 - 74);
+    expect(weekTarget(_plan(), const [], _week[3]), 480);
+    final c = cycleInfo(p, _week[0]);
+    expect((c.started, c.weekStart, c.weekEnd), (
+      false,
+      '2026-12-14',
+      '2026-12-20',
+    ));
+    expect(
+      weekTarget(
+        _plan({'cycle_weeks': <Object>[]}),
+        const [],
+        _week[3],
+      ),
+      isNull,
+    );
+  });
+
+  test('the days left never ask more than the week still misses', () {
+    // kuhy, 2026-12-19: "I have 7.3/8 hr done so I am missing ... 42
+    // minutes in total ... tomorrow play ahead shows 0 minutes left"
+    final p = _plan();
+    final sat = _week[5];
+    final played = {
+      '2026-12-14': {'zz': 300, 'match': 60},
+      sat: {pickDrill(p, const [], sat)!.$1.id: 20},
+    };
+    final it = todayPlan(p, const [], sat, played: played, now: sat).single;
+    expect((it.minutes, it.played, it.full), (480 - 320 - 90, 20, 132));
+    expect(
+      todayPlan(p, const [], _week[6], played: played, now: sat).single.minutes,
+      90,
+    );
+    played['2026-12-14']!['zz'] = 400;
+    final fri = todayPlan(p, const [], sat, played: played, now: _week[4]);
+    expect((fri.single.minutes, fri.single.drilled), (0, true));
+    expect(
+      todayPlan(p, const [], _week[4], played: played, now: sat).single.minutes,
+      74,
+    );
+    expect(weekPlayed(p, sat, played), 420);
   });
 }

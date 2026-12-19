@@ -20,7 +20,7 @@ void main() {
       [c.started, c.daysToStart, c.day, c.cycle, c.cycleWeek],
       [true, 0, 22, 2, 0],
     );
-    expect([c.weekStart, c.weekEnd], ['2027-01-05', '2027-01-11']);
+    expect([c.weekStart, c.weekEnd], ['2027-01-04', '2027-01-10']); // Mon..Sun
     expect(c.week!.name, 'Drill week');
     expect([c.month, c.phase!.name], [1, 'Base']);
     expect(c.yearShare, closeTo(22 / 365, 1e-9));

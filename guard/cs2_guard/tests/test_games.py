@@ -10,9 +10,10 @@ from .conftest import World
 SAT, SUN, MON = date(2026, 12, 19), date(2026, 12, 20), date(2026, 12, 21)
 
 
-def test_the_plan_week_starts_on_tuesday() -> None:
-    assert _games.week_start(MON) == date(2026, 12, 15)
-    assert _games.week_start(date(2026, 12, 22)) == date(2026, 12, 22)
+def test_the_plan_week_runs_monday_to_sunday() -> None:
+    assert _games.week_start(SUN) == date(2026, 12, 14)
+    assert _games.week_start(MON) == MON
+    assert _games.week_start(date(2026, 12, 27)) == MON
 
 
 def test_saturday_asks_half_sunday_the_rest_at_most_its_quota() -> None:
@@ -22,7 +23,7 @@ def test_saturday_asks_half_sunday_the_rest_at_most_its_quota() -> None:
     assert _games.asks(SAT, {"2026-12-16": 60}) == 30  # Wednesday's match counts
     assert _games.asks(SUN, {}) == 130  # 180 due, Sunday's quota caps it
     assert _games.asks(SUN, {"2026-12-19": 90}) == 90
-    assert _games.asks(MON, {"2026-12-19": 90, "2026-12-20": 90}) == 0
+    assert _games.asks(MON, {}) == 0  # a new week: nothing due before its Saturday
     assert _games.owed(SAT, {"2026-12-19": 40}) == 50
 
 
@@ -71,7 +72,7 @@ def test_an_open_gate_caps_the_week_at_an_hour_half_by_saturday(monkeypatch) -> 
     from cs2_guard import _drills  # noqa: PLC0415
 
     monkeypatch.setattr(_drills, "week_cap", lambda day: 60)
-    assert (_games.due(SAT), _games.due(SUN), _games.due(MON)) == (30, 60, 60)
+    assert (_games.due(SAT), _games.due(SUN), _games.due(MON)) == (30, 60, 0)
     assert _games.asks(SAT, {"2026-12-15": 60}) == 0  # Tuesday's hour pays the week
     assert _games.asks(SUN, {"2026-12-19": 20}) == 40
     assert _games.due(date(2026, 12, 18)) == 0  # Friday: no due

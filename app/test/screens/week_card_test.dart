@@ -20,13 +20,13 @@ void main() {
         '2026-12-15': {'dm': 30, 'match': 40},
       }
       ..['match_reviews'] = [
-        {'match': 'old', 'tick': 1, 'date': '2026-12-14', 'seconds': 900},
+        {'match': 'old', 'tick': 1, 'date': '2026-12-13', 'seconds': 900},
         {'match': 'm1', 'tick': 1, 'date': '2026-12-15', 'seconds': 900},
         {'match': 'm1', 'tick': 2, 'date': '2026-12-16', 'seconds': 900},
       ];
     (json['matches'] as List).add({
       '_id': 'm0',
-      '_date': '2026-12-14',
+      '_date': '2026-12-13',
       'map': 'de_dust2',
       'flagged_rounds': <Object>[],
     });
@@ -85,8 +85,8 @@ void main() {
     expect(
       [for (final (a, b) in coach.posts) if (a == 'settings') b],
       [
-        {'week': '2026-12-15', 'week_drills_h': 9},
-        {'week': '2026-12-15', 'week_drills_h': null},
+        {'week': '2026-12-14', 'week_drills_h': 9}, // the Monday
+        {'week': '2026-12-14', 'week_drills_h': null},
       ],
     );
   });

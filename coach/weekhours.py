@@ -53,17 +53,20 @@ def games_h(plan: dict, sessions: list[dict], day: date) -> float:
 
 
 def week(plan: dict, day: date) -> dict:
-    """The plan week `day` falls in: {index, name, drills_h, games_h, review_h, started}."""
-    raw = (day - date.fromisoformat(plan["start_date"])).days
+    """The plan week `day` falls in: {index, name, drills_h, games_h, review_h, started}. The first is
+    the one "start_date" falls in (week_start)."""
+    start = date.fromisoformat(plan["start_date"])
+    raw = (week_start(plan, day) - week_start(plan, start)).days // 7
     weeks = plan["cycle_weeks"]
-    i = (max(0, raw) // 7) % len(weeks)
-    return {"index": i, "started": raw >= 0, **weeks[i]}
+    i = max(0, raw) % len(weeks)
+    return {"index": i, "started": day >= start, **weeks[i]}
 
 
 def week_start(plan: dict, day: date) -> date:
-    """The first day of the plan week `day` falls in (weeks run from "start_date")."""
-    start = date.fromisoformat(plan["start_date"])
-    return date.fromordinal(start.toordinal() + (day - start).days // 7 * 7)
+    """The Monday of the plan week `day` falls in: weeks run Mon..Sun whatever day "start_date" is
+    (kuhy, 2026-12-19: "the week should start from monday and finish at sunday"); the days of the
+    first week before "start_date" count as done (today.week_target)."""
+    return date.fromordinal(day.toordinal() - day.weekday())
 
 
 def setting(plan: dict, day: date) -> tuple[float, str] | None:
