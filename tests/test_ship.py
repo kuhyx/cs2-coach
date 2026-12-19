@@ -91,51 +91,14 @@ class ShipTest(unittest.TestCase):
                 self.assertEqual(fl.call_args[0][1], S.fcntl.LOCK_EX)
         self.assertEqual(said, ["waiting: another ship is deploying TradeDrill"])
 
-    def test_behind(self) -> None:
-        for code, want in ((1, True), (0, False), (128, False)):
-            with mock.patch.object(S.subprocess, "run", side_effect=[Done(0), Done(code)]) as run:
-                self.assertEqual(S.behind(), want)
-            self.assertEqual(run.call_args_list[1][0][0][:3], ["git", "merge-base", "--is-ancestor"])
-
     def test_ship_without_a_deploy_or_an_e2e_takes_no_lock(self) -> None:
         with mock.patch.object(S, "run_all", return_value=True) as ra, mock.patch.object(S, "push", return_value=True), \
                 mock.patch.object(S, "deploy_lock") as lock:
             self.assertTrue(S.ship({"commit": ["c"], "e2e-trade": ["e"]}, deploy=False))
             self.assertTrue(S.ship({"commit": ["c"]}, deploy=True))
+            self.assertTrue(S.ship({}, deploy=True))  # commits made, none touching a plugin: the push alone
         lock.assert_not_called()
-        self.assertEqual(ra.call_count, 2)
-
-    def test_ship_deploys_under_the_lock_on_an_up_to_date_branch(self) -> None:
-        held, said = [], []
-
-        @S.contextmanager
-        def lock(plugin, say=print):
-            held.append(plugin)
-            yield
-
-        cmds = {"commit": ["c"], "e2e-trade": ["e"], "e2e-smokes": ["e"]}
-        with mock.patch.object(S, "deploy_lock", lock), mock.patch.object(S, "push", return_value=True) as push, \
-                mock.patch.object(S, "behind", return_value=False), \
-                mock.patch.object(S, "run_all", return_value=True) as ra:
-            self.assertTrue(S.ship(cmds, deploy=True, say=said.append))
-        self.assertEqual(held, ["NadeDrill", "TradeDrill"])
-        self.assertEqual([list(c[0][0]) for c in ra.call_args_list], [list(cmds)])  # all at once
-        push.assert_called_once()
-
-    def test_ship_behind_commits_and_rebases_before_the_e2e(self) -> None:
-        said = []
-        cmds = {"commit": ["c"], "e2e-trade": ["e"]}
-        with mock.patch.object(S, "deploy_lock", lambda p, say=print: S.ExitStack()), \
-                mock.patch.object(S, "behind", return_value=True), mock.patch.object(S, "rebase", return_value=True), \
-                mock.patch.object(S, "push", return_value=True), mock.patch.object(S, "run_all", return_value=True) as ra:
-            self.assertTrue(S.ship(cmds, deploy=True, say=said.append))
-        self.assertEqual([list(c[0][0]) for c in ra.call_args_list], [["commit"], ["e2e-trade"]])
-        self.assertIn("rebase first", said[0])
-        with mock.patch.object(S, "deploy_lock", lambda p, say=print: S.ExitStack()), \
-                mock.patch.object(S, "behind", return_value=True), mock.patch.object(S, "rebase", return_value=False), \
-                mock.patch.object(S, "run_all", return_value=True) as ra:
-            self.assertFalse(S.ship(cmds, deploy=True, say=said.append))
-        self.assertEqual(ra.call_count, 1)  # no e2e on a failed rebase
+        self.assertEqual(ra.call_count, 3)
 
     def test_rebase(self) -> None:
         said = []
@@ -146,8 +109,10 @@ class ShipTest(unittest.TestCase):
         self.assertEqual(said, ["git pull --rebase -q failed: not pushed"])
 
     def test_main(self) -> None:
-        with mock.patch.object(S, "staged", return_value=[]):
-            self.assertEqual(S.main(["-m", "x"]), 1)
+        with mock.patch.object(S, "staged", return_value=[]), mock.patch.object(S, "unpushed", return_value=(0, [])), \
+                mock.patch.object(S, "ship") as sh:
+            self.assertEqual(S.main(["-m", "x"]), 1)  # nothing staged, nothing to push: refused
+        sh.assert_not_called()
         with mock.patch.object(S, "staged", return_value=["plugins/TradeDrill/A.cs"]), \
                 mock.patch.object(S, "ship", return_value=True) as sh:
             self.assertEqual(S.main(["-m", "x", "--deploy"]), 0)
@@ -156,8 +121,10 @@ class ShipTest(unittest.TestCase):
             self.assertEqual((list(sh.call_args[0][0]), sh.call_args[0][1]), (["commit", "e2e-peeks"], False))
         with mock.patch.object(S, "staged", return_value=["a.py"]), mock.patch.object(S, "ship", return_value=False):
             self.assertEqual(S.main(["-m", "x"]), 1)
-        with mock.patch.object(S, "staged", return_value=[]), mock.patch.object(S, "ship", return_value=True) as sh:
+        with mock.patch.object(S, "staged", return_value=[]), mock.patch.object(S, "unpushed") as up, \
+                mock.patch.object(S, "ship", return_value=True) as sh:
             self.assertEqual(S.main(["-m", "x", "--empty"]), 0)
+            up.assert_not_called()
             self.assertEqual(sh.call_args[0], ({"commit": ["git", "commit", "-q", "-m", "x", "--allow-empty"]}, False))
             sh.return_value = False
             self.assertEqual(S.main(["-m", "x", "--empty"]), 1)
@@ -165,3 +132,35 @@ class ShipTest(unittest.TestCase):
     def test_staged(self) -> None:
         with mock.patch.object(S.subprocess, "run", return_value=Done(0, "a.py\nb.py\n")):
             self.assertEqual(S.staged(), ["a.py", "b.py"])
+
+    def test_main_ships_the_commits_made_when_nothing_is_staged(self) -> None:
+        said = []
+        with mock.patch.object(S, "staged", return_value=[]), mock.patch("builtins.print", side_effect=lambda *a: said.append(" ".join(a))), \
+                mock.patch.object(S, "unpushed", return_value=(2, ["plugins/TradeDrill/A.cs", "coach/x.py"])), \
+                mock.patch.object(S, "ship", return_value=True) as sh:
+            self.assertEqual(S.main(["-m", "x", "--deploy"]), 0)
+            cmds, deploy = sh.call_args[0]
+            self.assertEqual((list(cmds), deploy), (["e2e-trade"], True))  # no new commit, its plugin's e2e
+            self.assertIn("--deploy", cmds["e2e-trade"])
+            self.assertIn("2 commit(s) not on the upstream", said[0])
+            self.assertEqual(said[1], "e2e: trade")
+        with mock.patch.object(S, "staged", return_value=[]), mock.patch("builtins.print", side_effect=lambda *a: said.append(" ".join(a))), \
+                mock.patch.object(S, "unpushed", return_value=(1, [])), mock.patch.object(S, "ship", return_value=True) as sh:
+            self.assertEqual(S.main(["-m", "x"]), 0)  # an empty commit made by hand: pushed, no e2e
+            self.assertEqual(sh.call_args[0], ({}, False))
+            self.assertEqual(said[-1], "e2e: no drill touched")
+        with mock.patch.object(S, "staged", return_value=["a.py"]), mock.patch.object(S, "unpushed") as up, \
+                mock.patch.object(S, "ship", return_value=True) as sh:
+            self.assertEqual(S.main(["-m", "x"]), 0)  # staged: the commit as before, the commits ahead go with it
+            self.assertEqual(list(sh.call_args[0][0]), ["commit"])
+        up.assert_not_called()
+
+    def test_unpushed(self) -> None:
+        with mock.patch.object(S, "git", side_effect=["2", "a.py\nplugins/X/B.cs"]) as g:
+            self.assertEqual(S.unpushed(), (2, ["a.py", "plugins/X/B.cs"]))
+        self.assertEqual(g.call_args_list[0][0], ("rev-list", "--count", "@{u}..HEAD"))
+        with mock.patch.object(S, "git", return_value=""):  # no upstream
+            self.assertEqual(S.unpushed(), (0, []))
+
+    def test_jobs_without_the_commit(self) -> None:
+        self.assertEqual(list(S.jobs("m", ["trade"], deploy=True, commit=False)), ["e2e-trade"])

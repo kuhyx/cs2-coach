@@ -41,7 +41,8 @@ def rules(n: int) -> str:
             "are open: ideas of one drill run side by side too (kuhy, 2026-12-18: \"27 ideas left but only 4 "
             "agents are running\"). The lanes (one per drill, oldest first) only order the work: a free agent takes the oldest "
             "idea nobody has, from any lane. An idea that changes the very thing an idea in flight is changing (the "
-            "same rule, HUD line or score) waits for it. Ship with tools/ship.py --deploy: it holds each deployed "
-            "plugin's lock from the e2e to the push and rebases first when behind, so agents on one plugin take "
-            "turns deploying and none undoes another's change; resolve a rebase conflict, never drop the other "
+            "same rule, HUD line or score) waits for it. Ship with tools/ship.py --deploy: it runs the e2e unlocked, then "
+            "holds each deployed plugin's lock for the deploy and the push (the rebase and the e2e again too when "
+            "the upstream changed that plugin meanwhile), so agents on one plugin take turns deploying and none "
+            "undoes another's change; nothing staged, it ships the commits not pushed yet; resolve a rebase conflict, never drop the other "
             f"side. Bot e2e runs of all {n} agents go side by side (coach.testserver has {n} test servers).")
