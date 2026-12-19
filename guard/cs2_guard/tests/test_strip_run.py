@@ -248,10 +248,10 @@ def test_a_higher_lock_outranks_the_strip(monkeypatch, tmp_path) -> None:
     assert _strip.outranked()
 
 
-def test_play_hides_the_strip_while_tutor_holds_the_screen(fast, monkeypatch) -> None:
-    # kuhy, 2026-12-19: "I have two locks, one for tutor and one for cs2 premier match, why"
+def test_play_gives_way_to_a_higher_lock_at_once(fast, monkeypatch) -> None:
+    # kuhy, 2026-12-19: "it should be dropped when another lock is going on"
     monkeypatch.setattr(_strip, "outranked", lambda: True)
     loading = {"drill": "strafe", "stage": "run", "evidence": {"cs2": True}}
-    sessions(monkeypatch, [loading, loading])
-    assert _strip.run_play("strafe", {"strafe": "Strafe"}) == (Back.DONE, "session ended")
+    sessions(monkeypatch, [loading] * 1000)
+    assert _strip.run_play("strafe", {"strafe": "Strafe"}) == (Back.RELOCK, "a higher-ranked lock is up")
     assert all(t is None for t in Recorder.shown)

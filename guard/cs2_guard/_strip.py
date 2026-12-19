@@ -114,7 +114,7 @@ def visible(state: _State) -> bool:
 
 
 def outranked() -> bool:
-    """A higher-ranked lock (tutor, 150) holds the screen: the strip stays off it (kuhy, 2026-12-19:
+    """A higher-ranked lock (tutor, 150) holds the screen: the session gives way to it (kuhy, 2026-12-19:
     "I have two locks, one for tutor and one for cs2 premier match, why")."""
     claims = honoured(live_claims(default_runtime_dir() / CLAIMS_DIRNAME))
     return any(c.rank > RANK_CS2_GUARD for c in claims)
@@ -192,6 +192,12 @@ def run_play(drill: str, names: dict[str, str]) -> tuple[Back, str]:
         try:
             while state.back is Back.PLAY:
                 state.back = step(state, time.monotonic())
+                # a higher lock (tutor) is up: drop the session now, the gate queues behind it and
+                # re-arms when it ends (kuhy, 2026-12-19: "it should be dropped when another lock is
+                # going on ... it should restart once higher priority lock finishes")
+                if state.back is Back.PLAY and outranked():
+                    state.watch.why = "a higher-ranked lock is up"
+                    state.back = Back.RELOCK
                 verdict = decide()
                 if state.back is Back.PLAY and not verdict.locked:
                     state.watch.why = verdict.reason
@@ -200,7 +206,7 @@ def run_play(drill: str, names: dict[str, str]) -> tuple[Back, str]:
                     games = (verdict.games, verdict.games_ask)
                     owed = verdict.reason == "game minutes owed"
                     shown = content(state, verdict.minutes, verdict.quota, games if owed else None)
-                    strip.show(shown if visible(state) and not outranked() else None, state.cs2_rect)
+                    strip.show(shown if visible(state) else None, state.cs2_rect)
         except queue.Empty:
             pass
         if state.back is Back.PLAY:
