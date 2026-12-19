@@ -137,9 +137,9 @@ public sealed partial class PeekReplay : BasePlugin
         _repStart = Server.CurrentTime;
         RepAway(_repStart);
         ResetStop();
-        ResetSight();  // PeekReplay.Sight.cs
-        ResetDuel();   // PeekReplay.Duel.cs
-        ResetLeash();  // PeekReplay.Leash.cs
+        ResetSight();  // Sight.cs
+        ResetDuel();   // Duel.cs
+        ResetLeash();  // Leash.cs
         _idleRow = _safety.Take(me);  // before his fresh gun (PeekReplay.Safety.cs)
         var body = Body(s.Me);  // 1 HP, no armor (PeekReplay.Hp.cs)
         Game.Equip(me, body);
@@ -180,7 +180,7 @@ public sealed partial class PeekReplay : BasePlugin
         if (me == null || bot == null) return;
         OnGun(me, s, now);  // PeekReplay.Gun.cs
         Exposure(me, bot, s, now);  // PeekReplay.Expose.cs
-        if (Stayed(me, bot, now) || Prepping(me, bot, now)) return;  // Miss.cs, Prep.cs
+        if (Stayed(me, bot, now) || Prepping(me, bot, now) || NadeFight(me, now)) return;  // Miss, Prep, NadeFight
         _seen = _seen || Game.Spotted(me, bot) || Game.Spotted(bot, me);
         FirstSight(me, bot, now);  // PeekReplay.Sight.cs
         BotSaw(me, bot, now);      // PeekReplay.Duel.cs

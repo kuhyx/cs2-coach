@@ -5,9 +5,9 @@
 // (_botSawGt) the gun lock lets him hold a grenade (NadeHold in OnGun); after the throw, or once seen, it applies as before.
 // The throw is his projectile appearing (OnEntitySpawned). It is useful when, before the bot's first shot
 // (_botShotGt), a flash blinds the bot BlindMinS or more (player_blind) or a molly's fire hurts him. A death on a nade
-// spot with nothing thrown is "nade_unused", a loss (Loss, Miss.cs), told "YOU DIED WITH A FLASH: throw it first". A
+// spot with nothing thrown is "nade_unused", a loss (Loss, Miss.cs), told "YOU HAD FLASH: use one before he sees you". A
 // win there counts only after a useful throw (NadeClean; Recent.cs's 2 of the last 3 reps then clears it), else
-// "WON, no flash first: not counted". From the throw to the gun in his hands is "throw_rearm_s" (Gun.cs's "rearm_s" is
+// "WON, no FLASH first: not counted". From the throw to the gun in his hands is "throw_rearm_s" (Gun.cs's "rearm_s" is
 // the lock's put-back already); over RifleUpS a won or lost rep's result line says "RIFLE UP after the throw".
 // Every row: "nade_spot", "nades", "nade_used", "nade_kind", "nade_t" (throw, s into the rep), "nade_land" (where it
 // burst), "nade_useful", "blind_s" (null: no flash thrown), "throw_to_contact_s" (throw to the bot first seeing him),
@@ -54,7 +54,7 @@ public sealed partial class PeekReplay
     bool NadeSpot(Spot s)
     {
         SyncNades();
-        return _d.Test ? _testNade : s.Nades.Any(DuelNades.Contains);
+        return _d.Test ? _testNade : s.Nades.Any(SpotNade);
     }
 
     /// <summary>A win counts: no nade spot, or a useful throw.</summary>
@@ -73,13 +73,13 @@ public sealed partial class PeekReplay
     /// <summary>OnGun: measures throw to gun; true while he may hold a grenade (a nade spot, not seen yet, none thrown).</summary>
     bool NadeHold(CCSPlayerController me, Spot s, float now)
     {
-        var held = Held(me);
+        var held = NadeOut(me, now);  // PeekReplay.NadeFight.cs
         if (SameGun(held, s.Me.Weapon))
         {
             if (_thrownGt != null) _rifleGt ??= now;
             return false;
         }
-        if (!NadeSpot(s) || _botSawGt != null || _thrownGt != null || !NoGun.Skip(1).Take(3).Any(held.Contains)) return false;
+        if (!NadeSpot(s) || _botSawGt != null || _thrownGt != null || !NoGun.Skip(1).Take(3).Any(held.Contains) || NadeCapped(now)) return false;
         _offSince = null;
         return true;
     }
@@ -155,10 +155,9 @@ public sealed partial class PeekReplay
     double? ThrowRearmS => _thrownGt is { } t && _rifleGt is { } r ? Math.Round(r - t, 2) : null;
 
     /// <summary>Told: the result line's word for nade_unused, a dry win, or a slow rifle after the throw (null: Told's own).</summary>
-    string? NadeTold(string result) => result == NadeUnused
-        ? $"YOU DIED WITH A {(Current?.Nades.Contains("weapon_flashbang") != false ? "FLASH" : "MOLLY")}: throw it first"
-        : result == "won" && !NadeClean ? "WON, no flash first: not counted"
-        : result is "won" or "lost" && ThrowRearmS > RifleUpS ? $"RIFLE UP after the throw: {ThrowRearmS:0.0} s" : null;
+    string? NadeTold(string result) => FightTold(result)  // NadeFight.cs
+        ?? (result == "won" && !NadeClean ? $"WON, no {Had()} first: not counted"
+        : result is "won" or "lost" && ThrowRearmS > RifleUpS ? $"RIFLE UP after the throw: {ThrowRearmS:0.0} s" : null);
 
     /// <summary>The row's nade fields (in GunRow).</summary>
     void NadeRow(Dictionary<string, object?> row)
@@ -175,6 +174,7 @@ public sealed partial class PeekReplay
         row["throw_to_contact_s"] = _thrownGt is { } t && _botSawGt is { } c ? Math.Round(c - t, 2) : null;
         row["throw_rearm_s"] = ThrowRearmS;
         PrepRow(row, Server.CurrentTime);  // PeekReplay.Prep.cs
+        FightRow(row);  // PeekReplay.NadeFight.cs
         if (_d.Test) row["test_nade"] = _testNade;
     }
 
