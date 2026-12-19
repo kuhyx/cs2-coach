@@ -274,20 +274,27 @@ List<String> weekDays(Plan plan, String day) {
   return [for (var k = 0; k < 7; k++) isoFromDay(first + k)];
 }
 
-/// The drill minutes [day]'s plan week asks of its days: [drillMinutes], less
-/// the share of its days before the plan's start, which count as done (kuhy,
-/// 2026-12-19: "If I started it on ... Tuesday count monday as if it was
-/// done"); null: no drill hours (coach/today.py week_target).
-int? weekTarget(Plan plan, List<Session> sessions, String day) {
-  final total = drillMinutes(plan, sessions, day);
-  if (total == null) return null;
+/// The drill minutes of [day]'s plan week that count as done: the shares of
+/// its days before the plan's start (kuhy, 2026-12-19: "If I started it on
+/// ... Tuesday count monday as if it was done"). The week card adds them to
+/// the played count, so its target stays the week's own hours ("why did you
+/// move this drill week drills cap to 6.8 hours? ... why do those caps not
+/// sum up to 10hrs in total?"; coach/today.py week_credit).
+int weekCredit(Plan plan, List<Session> sessions, String day) {
   var before = 0;
   for (final x in weekDays(plan, day)) {
     if (x.compareTo(plan.startDate) >= 0) break;
     before +=
         ownDays(plan, x)[weekday0(x)] ?? dayMinutesOf(plan, sessions, x) ?? 0;
   }
-  return total - before;
+  return before;
+}
+
+/// The drill minutes [day]'s plan week still asks of its days: [drillMinutes]
+/// less [weekCredit]; null: no drill hours (coach/today.py week_target).
+int? weekTarget(Plan plan, List<Session> sessions, String day) {
+  final total = drillMinutes(plan, sessions, day);
+  return total == null ? null : total - weekCredit(plan, sessions, day);
 }
 
 /// The drill minutes played for [day]'s plan week, every drill but the
@@ -425,14 +432,7 @@ List<(String, List<TodayItem>)> aheadPlan(
         ).isNotEmpty)
       (
         day,
-        todayPlan(
-          plan,
-          sessions,
-          day,
-          owed: owed,
-          played: played,
-          now: today,
-        ),
+        todayPlan(plan, sessions, day, owed: owed, played: played, now: today),
       ),
 ];
 

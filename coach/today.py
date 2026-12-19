@@ -121,16 +121,22 @@ def week_days(plan: dict, day: date) -> list[date]:
     return [first + timedelta(days=k) for k in range(7)]
 
 
+def week_credit(plan: dict, sessions: list[dict], day: date) -> int:
+    """The drill minutes of `day`'s plan week that count as done: the shares of its days before
+    "start_date" (kuhy, 2026-12-19: "IF the plan starts IN THE MIDDLE OF WEEK, just count the remaining
+    days so If I started it on ... Tuesday count monday as if it was done"). The week card adds them to
+    the played count, so its target stays the week's own hours (kuhy, 2026-12-19: "why did you move this
+    drill week drills cap to 6.8 hours? ... why do those caps not sum up to 10hrs in total?")."""
+    start = date.fromisoformat(plan["start_date"])
+    return sum(own_days(plan, x).get(x.weekday()) or day_minutes(plan, sessions, x) or 0
+               for x in week_days(plan, day) if x < start)
+
+
 def week_target(plan: dict, sessions: list[dict], day: date) -> int | None:
-    """The drill minutes `day`'s plan week still asks of its days: drill_minutes, less the share of its
-    days before "start_date", which count as done (kuhy, 2026-12-19: "IF the plan starts IN THE MIDDLE
-    OF WEEK, just count the remaining days so If I started it on ... Tuesday count monday as if it was
-    done"). None: the week names no drill hours."""
-    total, start = drill_minutes(plan, sessions, day), date.fromisoformat(plan["start_date"])
-    if total is None:
-        return None
-    before = [x for x in week_days(plan, day) if x < start]
-    return total - sum(own_days(plan, x).get(x.weekday()) or day_minutes(plan, sessions, x) or 0 for x in before)
+    """The drill minutes `day`'s plan week still asks of its days: drill_minutes less week_credit.
+    None: the week names no drill hours."""
+    total = drill_minutes(plan, sessions, day)
+    return None if total is None else total - week_credit(plan, sessions, day)
 
 
 def week_played(plan: dict, day: date, played: dict[str, dict[str, int]] | None) -> int:
@@ -205,8 +211,9 @@ def today(day: date | None = None) -> dict:
     day = day or date.today()
     p = plan()
     sessions, w = load_tracker()["sessions"], week(p, day)
-    drills = week_target(p, sessions, day)  # his hours for the week, else drills_h + the games cut
-    w |= {"games_h": games_h(p, sessions, day), "drills_h": w.get("drills_h", 0) if drills is None else drills / 60}
+    drills = drill_minutes(p, sessions, day)  # his hours for the week, else drills_h + the games cut
+    w |= {"games_h": games_h(p, sessions, day), "drills_h": w.get("drills_h", 0) if drills is None else drills / 60,
+          "credit_h": week_credit(p, sessions, day) / 60}  # the days before the plan's start: done
     return {"day": day.isoformat(), "week": w,
             "items": items(p, sessions, day, lockdays.owed(), history.played(), date.today())}
 

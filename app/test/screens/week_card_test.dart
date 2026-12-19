@@ -1,4 +1,7 @@
+import 'package:cs2_coach/data/state.dart';
+import 'package:cs2_coach/data/weekhours.dart';
 import 'package:cs2_coach/screens/week_card.dart';
+import 'package:cs2_coach/ui/common.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -42,6 +45,21 @@ void main() {
     // the 2 h the open gates cut from games go to drills
     expect(find.text('Drills 0/8 h ✎'), findsOneWidget);
     expect(find.text('Games 0/1 h ⓘ'), findsOneWidget);
+    // kuhy, 2026-12-19: "cap total time should ALWAYS be 10hrs, even if a day
+    // in a week got done automatically": Monday 14, before the plan's Tuesday
+    // start, counts as played, and the cap stays the week's 8 h
+    final mid = stateJson();
+    (mid['plan'] as Map<String, dynamic>)
+      ..['games_h_until_gates'] = 1
+      ..['day_minutes'] = [50, 25, 25, 25, 50, 90, 90];
+    await pumpScreen(tester, FakeCoach(state: mid), WeekCard.new);
+    final monday = dayMinutesOf(
+      Plan.fromJson(mid['plan']! as Map<String, dynamic>),
+      const [],
+      '2026-12-14',
+    )!;
+    expect(find.text('Drills ${fmt(monday / 60)}/8 h ✎'), findsOneWidget);
+    expect(find.text('Games 0/1 h ⓘ'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('week-Review')));
     await tester.pumpAndSettle();
@@ -83,7 +101,10 @@ void main() {
     await enter('0');
     await enter(null); // cancelled: nothing sent
     expect(
-      [for (final (a, b) in coach.posts) if (a == 'settings') b],
+      [
+        for (final (a, b) in coach.posts)
+          if (a == 'settings') b,
+      ],
       [
         {'week': '2026-12-14', 'week_drills_h': 9}, // the Monday
         {'week': '2026-12-14', 'week_drills_h': null},

@@ -82,6 +82,9 @@ def test_the_week_runs_monday_to_sunday_whatever_day_the_plan_starts() -> None:
     assert T.pick(plan, [], WEEK[0]) is None  # before the plan: no drill
     assert [T.day_minutes(plan, [], d) for d in WEEK[:6]] == minutes(PLAN)[:6]  # each keeps its share; Monday's is done
     assert T.week_target(plan, [], WEEK[3]) == 480 - 74 and T.week_target(PLAN, [], WEEK[3]) == 480
+    # the card keeps the week's own 8 h and counts Monday's 74' as played (kuhy, 2026-12-19: "why did
+    # you move this drill week drills cap to 6.8 hours? ... why do those caps not sum up to 10hrs?")
+    assert (T.week_credit(plan, [], WEEK[3]), T.week_credit(PLAN, [], WEEK[3])) == (74, 0)
     assert W.week(plan, WEEK[0])["started"] is False and W.week(plan, WEEK[1])["started"] is True
     games = plan | {"cycle_weeks": [{"name": "Drill week", "drills_h": 6, "games_h": 3}, {"name": "Game week"}]}
     assert (W.week(games, WEEK[6])["index"], W.week(games, date(2026, 12, 21))["index"]) == (0, 1)

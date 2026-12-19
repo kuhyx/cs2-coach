@@ -206,7 +206,14 @@ class TodayFromFilesTest(unittest.TestCase):
         plan = PLAN | {"games_h_until_gates": 1, "cycle_weeks": [{"name": "Drill week", "drills_h": 6, "games_h": 3}]}
         (gui_data.DRILLS).write_text(json.dumps(plan))
         w = T.today(date(2026, 12, 19))["week"]
-        self.assertEqual((w["drills_h"], w["games_h"]), (8, 1))  # the 2 h cut go to drills
+        self.assertEqual((w["drills_h"], w["games_h"], w["credit_h"]), (8, 1, 0))  # the 2 h cut go to drills
+        week = {"name": "Drill week", "drills_h": 6, "games_h": 3, "review_h": 1}
+        mid = plan | {"day_minutes": [50, 25, 25, 25, 50, 90, 90], "start_date": "2026-12-15", "cycle_weeks": [week]}
+        (gui_data.DRILLS).write_text(json.dumps(mid))
+        w = T.today(date(2026, 12, 19))["week"]  # Monday 14, before the start, is done: the target stays 8 h
+        monday = T.day_minutes(mid, [], date(2026, 12, 14))
+        self.assertEqual((w["drills_h"], round(w["credit_h"] * 60)), (8, monday))
+        self.assertEqual(w["drills_h"] + w["games_h"] + w["review_h"], 10)  # "cap total time should ALWAYS be 10hrs"
         self.assertEqual([i["drill"] for i in t["items"]], ["r2"])  # a passed: b, r1, r2 take turns
         self.assertEqual(T.today()["day"], date.today().isoformat())
 

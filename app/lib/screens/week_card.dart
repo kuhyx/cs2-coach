@@ -55,7 +55,11 @@ class WeekCard extends StatelessWidget {
     // the minutes played for the week's days, every drill: the count today's
     // plan and the lock use (kuhy, 2026-12-18: "THE SAME EXACT LOGIC
     // EVERYWHERE"); a match started from the lock is a game, not a drill
-    final drills = weekPlayed(st.plan, st.today, st.played);
+    // the days before the plan's start count as done (weekCredit): played,
+    // so the target stays the week's own hours (drills + games + review)
+    final drills =
+        weekPlayed(st.plan, st.today, st.played) +
+        weekCredit(st.plan, st.sessions, st.today);
     // every match the coach fetched counts, Premier or not (kuhy, 2026-12-18:
     // "regular ranked ones, the ones on mirage and de dust 2")
     final games = st.matches
@@ -105,8 +109,7 @@ class WeekCard extends StatelessWidget {
               context,
               'Drills',
               drills / 60,
-              // the days before the plan's start count as done (weekTarget)
-              (weekTarget(st.plan, st.sessions, st.today) ?? 0) / 60,
+              (drillMinutes(st.plan, st.sessions, st.today) ?? 0) / 60,
               onTap: () => _setHours(context, c.weekStart),
             ),
             if (week != null) ...[
