@@ -229,7 +229,7 @@ class PracticeTest(unittest.TestCase):
     def test_tick_keeps_a_video_started_at_the_first_rep(self) -> None:
         self.session("strafe", "workshop/3070244462/aim_botz", "casual", 10.5, 5)
         self.longer()
-        with mock.patch.object(P.recording, "follow", lambda a: a.update(video=1.0) or True):
+        with mock.patch.object(P.recording, "follow", lambda a, ev: a.update(video=1.0) or True):
             P.tick()
         self.assertEqual(P._load_active()["video"], 1.0)
 
@@ -256,7 +256,7 @@ class PracticeTest(unittest.TestCase):
         self.assertEqual([r["detail"]["drill"] for r in rows], ["match"])
         self.assertGreaterEqual(rows[0]["detail"]["active_min"], 17)
         self.assertEqual(G.load_tracker()["sessions"], [])
-        self.assertEqual(self.video, ["start", "stop"])
+        self.assertEqual(self.video, ["stop"])  # no tick saw the map: no video (coach.matchvideo)
 
     def test_match_in_deathmatch_does_not_count(self) -> None:
         self.t0 = time.time() - 1400

@@ -148,4 +148,4 @@ class TickTest(unittest.TestCase):
         self.assertIsNone(practice._load_active())
         row = history.load()[-1]
         self.assertEqual((row["drill"], row["why"], row["queue_state"]), ("match", "no_queue", "idle"))
-        self.assertEqual(self.video, ["start", "stop"])  # its recording stopped too
+        self.assertEqual(self.video, ["stop"])  # its recording stopped too (none started off the map)

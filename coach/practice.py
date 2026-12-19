@@ -159,7 +159,7 @@ def _start(drill_id: str, day: str | None = None, part: int | None = None, avoid
         _save_active(a)
         SAMPLES.write_text("")
         if not sid:
-            recording.start()  # on video; a server drill's from its first rep
+            recording.start(a)  # on video; a server drill's from its first rep, a match's on its map
         if how == "netcon" and t["exec"] and not t["cmd"]:
             a["cfg_sent"] = time.time() if cs2ctl.netcon([f"exec {t['exec']}"]) else None
             _save_active(a)
@@ -271,7 +271,7 @@ def _tick() -> str | list | None:
             return None
         if (first := ev.get("joined_t") and not a.get("joined_t")):
             a["joined_t"] = ev["joined_t"]  # his first join, not a rejoin's
-        if recording.follow(a) or first:
+        if recording.follow(a, ev) or first:
             _save_active(a)
         pluginready.warn(a, ev, _save_active)  # on the map without the drill: he hears it now
         if _relaunch_if_stuck(a, ev) or rejoin.if_stuck(a, ev, _save_active) \

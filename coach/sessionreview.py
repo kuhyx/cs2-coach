@@ -20,7 +20,7 @@ import sys
 import time
 from pathlib import Path
 
-from coach import dmdemoread, drilldemo, drillchat, drillframes, drillplan, history, ideas, inputs, moments, peekserver, recording, reviewframes, serverdrills, throwreview, video
+from coach import dmdemoread, drilldemo, drillchat, drillframes, drillplan, history, ideas, inputs, matchvideo, moments, peekserver, recording, reviewframes, serverdrills, throwreview, video
 from coach.inputrec import INPUTS
 from coach.paths import ROOT, videos_dir
 
@@ -165,9 +165,9 @@ def video_problem(rec: dict, dur: float | None) -> str | None:
 
 def review(rec: dict) -> Path:
     i = sid(rec)
-    mkv = find_video(rec)
+    mkv, gone = matchvideo.unkept(rec, find_video(rec))  # a match off its map: none (1797685834)
     dur = reviewframes.duration(mkv) if mkv else None
-    bad = video_problem(rec, dur) if mkv else None
+    bad = gone or (video_problem(rec, dur) if mkv else None)
     mkv = None if bad else mkv
     firsts: list[tuple[float, str]] = []
     stops: dict[float, int] = {}

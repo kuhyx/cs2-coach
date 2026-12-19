@@ -105,4 +105,4 @@ class TickTest(unittest.TestCase):
         row = history.load()[-1]
         self.assertEqual((row["drill"], row["why"]), ("match", "left_cs2"))
         self.assertGreaterEqual(row["off_focus_s"], matchfocus.END_S)
-        self.assertEqual(self.video, ["start", "stop"])  # its recording stopped too
+        self.assertEqual(self.video, ["stop"])  # its recording stopped too (none started off the map)

@@ -22,6 +22,8 @@ shot (review 1797584299: the coach had to guess whether he was stopped, released
 was; None without an input log or the video's start. The gun: inside a rep, its row's "weapon"
 (review 1797609737: GSI still said the AK-47 at two Under A shots taken with the USP-S its row
 had), with "gun_gsi" GSI's when that differs; outside every rep, GSI's.
+A video with pauses (a ▶ match's, CS2 not in front: coach.videogaps) has its seconds less the
+pauses before them, and a moment inside a pause gets no frame.
 """
 from __future__ import annotations
 
@@ -29,7 +31,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from coach import inputs
+from coach import inputs, videogaps
 
 FRAMES = 12
 LEAD_S = 0.2          # before a moving first shot: his strafe key still down, the enemy in view
@@ -55,13 +57,13 @@ def duration(mkv: Path) -> float | None:
 
 def video_start(mkv: Path, dur: float) -> float | None:
     """The unix time of the video's first frame: its file's last write less its length (the
-    recorder starts 0.4-0.9 s after the stamp in its name), else that stamp; None without one."""
+    recorder starts 0.4-0.9 s after the stamp in its name) and its pauses, else that stamp; None without one."""
     try:
         stamp = time.mktime(time.strptime(mkv.name[:17], "%Y-%m-%d_%H%M%S"))
     except ValueError:
         return None
     try:
-        s = mkv.stat().st_mtime - dur
+        s = mkv.stat().st_mtime - dur - videogaps.total(videogaps.read(mkv))
     except OSError:
         return stamp
     return s if stamp <= s <= stamp + START_SLACK_S else stamp
@@ -79,23 +81,23 @@ def _free(t: float, taken: list[dict], gap: float) -> bool:
 
 
 def pick(evs: list[dict], start: float | None, dur: float, n: int = FRAMES, spread: bool = True,
-         gap: float = GAP_S) -> list[dict]:
+         gap: float = GAP_S, gaps: videogaps.Gaps = ()) -> list[dict]:
     """Up to n moments [{"t", "at", "u": unix time, exact}] inside the video, in time order (see the module); no
     start (the video's unix time unknown): spread ones only. `spread` False: no spread ones (coach.repframes);
-    `gap`: moments closer share a frame (the trade drill's cue and shot: coach.tradeframes)."""
+    `gap`: moments closer share a frame (the trade drill's cue and shot: coach.tradeframes); `gaps`: its pauses."""
     taken: list[dict] = []
     for tier in sorted({e["tier"] for e in evs}) if start is not None else []:
         cand: list[dict] = []
         for e in sorted((e for e in evs if e["tier"] == tier), key=lambda e: e["u"]):
-            t = e["u"] - e["lead"] - start
-            if 0 <= t <= dur and _free(t, taken + cand, gap):
+            t = videogaps.video_t(e["u"] - e["lead"], start, gaps)
+            if 0 <= t <= dur and not videogaps.paused(e["u"], gaps) and _free(t, taken + cand, gap):
                 cand.append({"t": round(t, 2), "at": e["at"], "u": e["u"]})  # exact: keys read at it
         left = n - len(taken)
         taken += cand if len(cand) <= left else [cand[int((j + 0.5) * len(cand) / left)] for j in range(left)]
     for k in range(n if spread else 0):
         t = round((k + 0.5) * dur / n, 1)
         if len(taken) < n and _free(t, taken, SPREAD_GAP_S):
-            taken.append({"t": t, "at": None, "u": start + t if start is not None else None})
+            taken.append({"t": t, "at": None, "u": videogaps.unix(t, start, gaps) if start is not None else None})
     return sorted(taken, key=lambda m: m["t"])
 
 
@@ -130,9 +132,10 @@ def weapons(rows: list[dict]) -> list[tuple[float, float, str]]:
 
 
 def shot(u: float, start: float, firsts: list[tuple[float, str]], stops: dict, kills: list | None,
-         deaths: list | None, guns: list | None, reps: list | None = None) -> dict | str:
+         deaths: list | None, guns: list | None, reps: list | None = None,
+         gaps: videogaps.Gaps = ()) -> dict | str:
     """The first shot nearest u (unix time) within NEAR_S, labelled (see the module), or "no shot";
-    `reps`: weapons(), the gun of a shot inside one."""
+    `reps`: weapons(), the gun of a shot inside one; `gaps`: the video's pauses."""
     near = min((f for f in firsts if abs(f[0] - u) <= NEAR_S), key=lambda f: abs(f[0] - u), default=None)
     if near is None:
         return "no shot"
@@ -140,7 +143,7 @@ def shot(u: float, start: float, firsts: list[tuple[float, str]], stops: dict, k
     gun = [g for t, g in guns or [] if t <= s]
     gsi = gun[-1] if gun else None
     row = next((w for a, b, w in reps or [] if a <= s <= b), None)
-    return {"t": round(s - start, 2), "class": c, "stop_to_shot_ms": stops.get(s), "gun": row or gsi,
+    return {"t": round(videogaps.video_t(s, start, gaps), 2), "class": c, "stop_to_shot_ms": stops.get(s), "gun": row or gsi,
             "kill": _after(s, kills), "death": _after(s, deaths)} | ({"gun_gsi": gsi} if row and gsi != row else {})
 
 
@@ -166,15 +169,15 @@ def frames(mkv: Path, out: Path, dur: float | None, firsts: list[tuple[float, st
     frames spread over the video (a duel drill's: coach.repframes); `gap`: see pick(); `reps`: weapons()."""
     if not dur:
         return []
-    start = video_start(mkv, dur)
-    picks = pick(events(firsts or [], deaths or []) if evs is None else evs, start, dur, n, spread, gap)
+    start, gaps = video_start(mkv, dur), videogaps.read(mkv)
+    picks = pick(events(firsts or [], deaths or []) if evs is None else evs, start, dur, n, spread, gap, gaps)
     keys: list = held(logs, [m["u"] for m in picks]) if logs and start is not None else [None] * len(picks)
     out.mkdir(parents=True, exist_ok=True)
     shots = []
     for k, (m, ks) in enumerate(zip(picks, keys)):
         f = out / f"f{k + 1:02d}.jpg"
         if grab(mkv, m["t"], f):
-            label = shot(m["u"], start, firsts or [], stops or {}, kills, deaths, guns, reps) if ks is not None and start is not None else None
+            label = shot(m["u"], start, firsts or [], stops or {}, kills, deaths, guns, reps, gaps) if ks is not None and start is not None else None
             u = round(m["u"], 2) if m["u"] is not None else None
             shots.append({"file": str(f), "t": m["t"], "at": m["at"], "u": u, "keys": ks, "shot": label})
     return shots

@@ -1,7 +1,8 @@
 """Every practice session on record, to watch back: a screen video and a CS2 demo.
 
 Video: scripts/record_match.sh through cs2-coach-video.service (coach.video), the CS2
-monitor into <XDG videos>/cs2/<time>_<drill>.mkv, from the session's start to its end.
+monitor into <XDG videos>/cs2/<time>_<drill>.mkv, from the session's start to its end (a server
+drill's from its first rep, a ▶ match's from its map: coach.matchvideo).
 Demo (server drills): GOTV on our drill server (coach.peekserver runs it with tv_enable 1)
 records the session: the drill plugin (DrillCore Drill.Record) runs `tv_record
 cs2coach_<plugin>_<time>` with the session's settings and `tv_stoprecord` when the drill
@@ -18,7 +19,7 @@ import shutil
 import time
 from pathlib import Path
 
-from coach import dmdemo, paths, serverdrills, video
+from coach import dmdemo, matchvideo, paths, serverdrills, video
 
 DRILL_DEMOS = paths.DEMOS / "drills"
 SETTLE_S = 20.0     # a demo unchanged this long is written out
@@ -30,15 +31,20 @@ def _csgo() -> Path | None:
     return d if d.is_dir() else None
 
 
-def start() -> None:
-    """The video of the session that was just saved as active (the script names it after it)."""
-    video.start()
+def start(a: dict | None = None) -> None:
+    """The video of the session `a` that was just saved as active (the script names it after it);
+    a ▶ match's waits for its map (follow)."""
+    if a is None or not matchvideo.waits(a):
+        video.start()
 
 
-def follow(a: dict) -> bool:
+def follow(a: dict, ev: dict | None = None) -> bool:
     """A server drill's video starts with his first rep (the plugin's clock.json), not at the
-    launch: a video started then held only CS2's menu and quit dialog (pick 1797509079-6).
+    launch: a video started then held only CS2's menu and quit dialog (pick 1797509079-6); a ▶
+    match's on the first tick whose evidence `ev` saw its map (coach.matchvideo).
     Sets a["video"]; True when it started it now."""
+    if matchvideo.waits(a):
+        return matchvideo.follow(a, ev or {})
     if not a.get("server") or a.get("video") or not serverdrills.started(a["drill"], a["server"]):
         return False
     video.start()

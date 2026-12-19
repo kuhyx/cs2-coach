@@ -108,7 +108,7 @@ class StartTest(FlowTest):
     def test_abort_of_a_match_stops_the_recording(self) -> None:
         P.start("match")
         P.abort()
-        self.assertEqual(self.video, ["start", "stop"])
+        self.assertEqual(self.video, ["stop"])  # not on its map yet: its video never started (coach.matchvideo)
         self.assertIsNone(P._load_active())
         self.assertTrue(self.stopped)  # the server's stop is always asked (it checks its mark)
 
