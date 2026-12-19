@@ -1,21 +1,19 @@
-"""coach.roundclips with everything faked: processes, clock, xdotool, ffmpeg, his Steam folder."""
+"""coach.roundclips with everything faked: processes, clock, xdotool, ffmpeg, the console log."""
 from __future__ import annotations
 
 import json
-import os
-import signal
-import subprocess
+import re
 from pathlib import Path
 from types import SimpleNamespace as NS
 
 import pytest
 
-from coach import cliplock, practice, roundclips as R
+from coach import clipuser, practice, roundclips as R
 
 
 class Proc:
-    def __init__(self, rc=None, pid=4242):
-        self.rc, self.pid, self.sent, self.killed = rc, pid, [], False
+    def __init__(self, rc=None, pid=4242, wait_rc=0):
+        self.rc, self.pid, self.sent, self.killed, self.wait_rc = rc, pid, [], False, wait_rc
         self.stdout = NS(close=lambda: None)
 
     def poll(self):
@@ -28,7 +26,7 @@ class Proc:
         self.sent.append(s)
 
     def wait(self, timeout=None):
-        return 0
+        return self.wait_rc
 
 
 class World:
@@ -41,7 +39,7 @@ class World:
         (self.cs2.parent / "SteamLinuxRuntime_sniper").mkdir()
         self.proc = tmp / "proc"
         self.display, self.ffmpeg_ok, self.gs_rc = ":7", True, None
-        self.procs, self.killed = [], []
+        self.procs, self.killed, self.cuts = [], [], []
         self.io = R.Io(run=self.run, popen=self.popen, now=lambda: self.t, sleep=self.sleep,
                        kill=lambda pid, sig: self.killed.append((pid, sig)), killpg=self.killpg, proc=self.proc)
 
@@ -51,18 +49,27 @@ class World:
             self.clip = ["77"]
             (self.proc / "77").mkdir(parents=True, exist_ok=True)
             (self.proc / "77" / "environ").write_bytes(b"A=1\0DISPLAY=" + self.display.encode() + b"\0")
-        if self.t > 8:  # the demo played
-            (self.cs2 / "game" / "csgo" / "console.log").write_text("x\n[Demo] Demo Skipping finished at tick 0\n")
+        con = self.cs2 / "game" / "csgo" / "console.log"
+        if self.t > 8 and not con.exists():  # the demo played
+            con.write_text("x\n[Demo] Demo Skipping finished at tick 0\n")
 
     def run(self, cmd, **kw):
         self.calls.append((cmd, kw.get("env", {}).get("DISPLAY")))
-        if cmd[0] == "nice":  # the ffmpeg cut: write its output file (last argument)
-            if self.ffmpeg_ok:
-                Path(cmd[-1]).write_bytes(b"clip")
-            return NS(returncode=0 if self.ffmpeg_ok else 1)
+        if cmd[0] == "xdotool":  # the game answers a goto with its log line, a playdemo with a load
+            cfg = self.cs2 / "game" / "csgo" / "cfg"
+            tick = {"F9": lambda: re.search(r"gototick (\d+)", (cfg / "cs2coachgo.cfg").read_text())[1],
+                    "F6": lambda: "183"}.get(cmd[2], lambda: "")()
+            if tick:
+                with (cfg.parent / "console.log").open("a") as f:
+                    f.write(f"[Demo] Demo Skipping finished at tick {tick}\n")
         return NS(returncode=0)
 
     def popen(self, cmd, **kw):
+        if "-ss" in cmd:  # a cut: write its output file (last argument)
+            if self.ffmpeg_ok:
+                Path(cmd[-1]).write_bytes(b"clip")
+            self.cuts.append(cmd)
+            return Proc(wait_rc=0 if self.ffmpeg_ok else 1)
         p = Proc(self.gs_rc if "gamescope" in cmd else None)
         if "gamescope" in cmd:
             kw["stdout"].write(b"[gamescope] pipewire: stream available on node ID: 90\n")
@@ -86,8 +93,8 @@ def w(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     monkeypatch.setattr(R, "MATCHES", tmp_path / "matches")
     monkeypatch.setattr(R, "DEMOS", tmp_path / "demos")
     monkeypatch.setattr(R, "cs2_dir", lambda: world.cs2)
-    monkeypatch.setattr(R, "steamid64", lambda: "76561198009649542")
-    monkeypatch.setattr(R, "steam_root", lambda: tmp_path / "steam")
+    monkeypatch.setattr(clipuser, "steamid64", lambda: "76561198009649542")
+    monkeypatch.setattr(clipuser, "steam_root", lambda: tmp_path / "steam")
     monkeypatch.setattr(practice, "ACTIVE", tmp_path / "active.json")
     (tmp_path / "matches").mkdir()
     (tmp_path / "demos").mkdir()
@@ -132,117 +139,8 @@ def test_wanted_dedupes_and_skips(w: World, tmp_path: Path) -> None:
     assert R._fails()["m1"] == 0
 
 
-def test_snapshot_restore(w: World, tmp_path: Path) -> None:
-    base = tmp_path / "steam" / "userdata" / "49383814" / "730"
-    (base / "local" / "cfg").mkdir(parents=True)
-    (base / "remote").mkdir()
-    (base / "local" / "cfg" / "a.vcfg").write_text("one")
-    (base / "local" / "cfg" / "dir").mkdir()
-    (base / "remote" / "b.vcfg").write_text("two")
-    snap = R.snapshot()
-    assert sorted(f.name for f in snap) == ["a.vcfg", "b.vcfg"]
-    (base / "local" / "cfg" / "a.vcfg").write_text("changed")
-    (base / "remote" / "b.vcfg").unlink()
-    w.his = ["5"]
-    R.restore(snap)  # his CS2 runs: not touched
-    assert (base / "local" / "cfg" / "a.vcfg").read_text() == "changed"
-    w.his = []
-    R.restore(snap)
-    assert (base / "local" / "cfg" / "a.vcfg").read_text() == "one" and (base / "remote" / "b.vcfg").read_text() == "two"
-    R.restore(snap)  # nothing changed: nothing written
-    assert R.snapshot().keys() == snap.keys()
-
-
-def test_snapshot_without_steam(w: World, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(R, "steamid64", lambda: None)
-    assert R.snapshot() == {}
-
-
-def test_run_match_records_cuts_and_cleans_up(w: World, tmp_path: Path) -> None:
-    match(tmp_path)
-    base = tmp_path / "steam" / "userdata" / "49383814" / "730" / "remote"
-    base.mkdir(parents=True)
-    (base / "keys.vcfg").write_text("mine")
-    cfg = w.cs2 / "game" / "csgo" / "cfg"
-    (cfg / "autoexec.cfg").write_text("his")
-    m = R.wanted()[0]
-    seen = {}
-    orig = w.popen
-
-    def popen(cmd, **kw):  # the cfgs exist while the game runs; CS2 rewrites his keys on its way
-        p = orig(cmd, **kw)
-        if "gamescope" in cmd:
-            seen["clipcfg"] = (cfg / "cs2coachclip.cfg").read_text()
-            seen["bind"] = (cfg / "cs2coachbind.cfg").read_text()
-            seen["spec"] = (cfg / "cs2coachspec.cfg").read_text()
-            (base / "keys.vcfg").write_text("clip binds")
-        return p
-
-    w.io.popen = popen
-    assert R.run_match(w.io, m, w.cs2) == 2
-    assert seen["clipcfg"] == f"playdemo {tmp_path}/demos/m1.dem\nexec cs2coachbind\n"
-    assert 'bind F9 "exec cs2coachgo"' in seen["bind"] and 'spec_player "kuhy"' in seen["spec"]
-    assert [n for n in os.listdir(cfg)] == ["autoexec.cfg"]  # ours deleted, his stay
-    assert (base / "keys.vcfg").read_text() == "mine"
-    assert (R.CLIPS / "m1" / "1000.mkv").read_bytes() == b"clip" and (R.CLIPS / "m1" / "5000.mkv").exists()
-    assert not list((R.CLIPS / "m1").glob("*.part")) and not R.WORK.joinpath("session.mkv").exists()
-    # F8 F9 .. F10 .. F11 (first clip only) F7 .. F8, per clip; xdotool only ever on the nested display
-    assert w.keys == ["F8", "F9", "F10", "F11", "F7", "F8", "F8", "F9", "F10", "F7", "F8"]
-    assert {c[1] for c in w.calls if c[0][0] == "xdotool"} == {":7"}
-    gs = next(c for c, p in w.procs if "gamescope" in c)
-    assert gs[:3] == ["nice", "-n", "19"] and "+exec" in gs and gs[-1] == "cs2coachclip" and "headless" in gs
-    gst = next(p for c, p in w.procs if "gst-launch-1.0" in c)
-    assert gst.sent == [signal.SIGINT] and "path=90" in next(c for c, p in w.procs if "gst-launch-1.0" in c)
-    cuts = [c[0] for c in w.calls if c[0][0] == "nice"]
-    assert cuts[0][cuts[0].index("-t") + 1] == "8" and ("pg", 4242, signal.SIGKILL) in w.killed
-    assert (["renice", "-n", "19", "-p", "77"], None) in w.calls
-
-
-def test_failed_cut_leaves_no_clip(w: World, tmp_path: Path) -> None:
-    match(tmp_path)
-    w.ffmpeg_ok = False
-    assert R.run_match(w.io, R.wanted()[0], w.cs2) == 0
-    assert not list((R.CLIPS / "m1").glob("*"))
-
-
-@pytest.mark.parametrize("display", [":0", ""])
-def test_never_types_into_his_desktop(w: World, tmp_path: Path, display: str) -> None:
-    match(tmp_path)
-    w.display = display
-    with pytest.raises(R.Gone):  # never found: no nested display
-        R.run_match(w.io, R.wanted()[0], w.cs2)
-    assert w.keys == []
-    job = R.Job(w.io, {}, w.cs2)
-    job.display = display
-    with pytest.raises(R.Gone):
-        job.key("F7")
-
-
-def test_dead_gamescope_is_gone(w: World, tmp_path: Path) -> None:
-    match(tmp_path)
-    w.gs_rc = 1
-    with pytest.raises(R.Gone, match="gamescope exited"):
-        R.run_match(w.io, R.wanted()[0], w.cs2)
-    assert not (w.cs2 / "game" / "csgo" / "cfg" / "cs2coachclip.cfg").exists()
-
-
-def test_his_cs2_ends_the_run_at_once(w: World, tmp_path: Path) -> None:
-    match(tmp_path)
-    orig = w.sleep
-
-    def sleep(s):
-        orig(s)
-        if w.keys.count("F7") == 1:
-            w.his = ["999"]
-
-    w.io.sleep = sleep
-    with pytest.raises(R.Yield):
-        R.run_match(w.io, R.wanted()[0], w.cs2)
-    assert not (R.CLIPS / "m1").exists() and w.killed  # nothing cut, ours killed
-
-
 def test_timeouts_and_odd_proc_files(w: World, tmp_path: Path) -> None:
-    job = R.Job(w.io, {}, w.cs2)
+    job = R.Job(w.io, w.cs2)
     job.gs = Proc()
     with pytest.raises(R.Gone, match="no demo"):
         job.wait(lambda: False, 3, "demo")
@@ -255,20 +153,63 @@ def test_timeouts_and_odd_proc_files(w: World, tmp_path: Path) -> None:
     assert job._display() == ":9"  # 1 has no environ, 2 is his desktop
     R.WORK.mkdir(parents=True)
     job.log.write_text("nothing yet")
-    assert job._node() == "" and not job._demo_up()
-    con = w.cs2 / "game" / "csgo" / "console.log"
-    con.write_text("old Demo Skipping finished\n")
-    job.mark = 4
-    assert job._demo_up()
-    job.mark = 10**6  # the log was started over, shorter than before
-    assert job._demo_up()
-    con.write_text("old Demo Skipping finished\n")
-    job.mark = len(con.read_bytes())
-    assert not job._demo_up()
+    assert job._node() == "" and not job._skipped()  # no console log yet
+    job.log.write_text("stream available on node ID: 31")
+    assert job._node() == "31"
+
+
+def test_skipped_reads_the_log_from_the_mark(w: World) -> None:
+    job = R.Job(w.io, w.cs2)
+    job.con.write_text("old Demo Skipping finished at tick 7\n")
+    assert job._skipped() and job._skipped(7) and not job._skipped(8)  # a load: any tick; a goto: that tick
+    job.mark = len(job.con.read_bytes())
+    assert not job._skipped() and not job._skipped(7)  # the old line is before the mark
+    job.con.write_text("Demo Skipping finished at tick 71\n")  # the log restarted, shorter than the mark
+    job.mark = 10**6
+    assert job._skipped() and job._skipped(71) and not job._skipped(7)  # tick 7 is not tick 71
+
+
+def test_key_marks_the_log_and_never_types_into_his_desktop(w: World) -> None:
+    job = R.Job(w.io, w.cs2)
+    job.gs = Proc()
+    for display in (":0", ""):
+        job.display = display
+        with pytest.raises(R.Gone, match="no nested display"):
+            job.key("F7")
+    assert w.keys == []
+    job.display = ":7"
+    job.key("F6")  # no console log yet: the mark is 0, the load line comes after
+    assert job.mark == 0 and job._skipped(183) and w.keys == ["F6"]
+    job.key("F10", 0)
+    assert job.mark == len(job.con.read_bytes()) and not job._skipped()
+    assert {c[1] for c in w.calls} == {":7"}
+
+
+def test_switch_plays_the_next_demo_on_the_same_launch(w: World, tmp_path: Path) -> None:
+    match(tmp_path, "b", [{"tick": 1000}])
+    job = R.Job(w.io, w.cs2)
+    job.gs, job.display = Proc(), ":7"
+    job.switch(R.wanted()[0])
+    cfg = w.cs2 / "game" / "csgo" / "cfg"
+    assert (cfg / "cs2coachplay.cfg").read_text() == f"playdemo {tmp_path}/demos/b.dem\n"
+    assert 'spec_player "kuhy"' in (cfg / "cs2coachspec.cfg").read_text() and w.keys == ["F6"]
+
+
+def test_record_goes_to_each_start_tick_and_marks_the_session(w: World, tmp_path: Path) -> None:
+    match(tmp_path)
+    job = R.Job(w.io, w.cs2)
+    job.gs, job.display, job.t0 = Proc(), ":7", 0.0
+    marks: list = []
+    job.record(R.wanted()[0], marks)
+    cfg = w.cs2 / "game" / "csgo" / "cfg"
+    assert w.keys == ["F9", "F11", "F10", "F9", "F10"]  # the demo bar goes off once per match
+    assert "demo_timescale 8\ndemo_gototick 5016\n" in (cfg / "cs2coachgo.cfg").read_text()
+    assert [t for t, _ in marks] == [1000, 5000]
+    assert marks[0][1] < marks[1][1] and marks[1][1] - marks[0][1] >= R.clipcut.CLIP / R.clipcut.SPEED
 
 
 def test_close_survives_lost_processes(w: World) -> None:
-    job = R.Job(w.io, {}, w.cs2)
+    job = R.Job(w.io, w.cs2)
     job.gst, job.ff = Proc(), Proc(rc=0)
     job.gs = Proc()
     w.io.killpg = lambda *a: (_ for _ in ()).throw(ProcessLookupError())
@@ -276,68 +217,4 @@ def test_close_survives_lost_processes(w: World) -> None:
     w.clip = ["5"]  # never dies
     job.close()
     assert job.gst.killed and not job.ff.killed and w.t == 5.0
-    R.Job(w.io, {}, w.cs2).close()  # nothing was started
-
-
-def test_main_paths(w: World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys) -> None:
-    assert R.main(w.io) == 0 and capsys.readouterr().out == ""  # nothing wanted
-    match(tmp_path)
-    w.his = ["1"]
-    assert R.main(w.io) == 0 and "his CS2 is running" in capsys.readouterr().out
-    w.his = []
-    practice.ACTIVE.write_text("{}")
-    assert R.main(w.io) == 0 and "drill session" in capsys.readouterr().out
-    practice.ACTIVE.unlink()
-    cliplock.LOCK.write_text(str(os.getpid()))
-    assert R.main(w.io) == 0 and "another recorder" in capsys.readouterr().out
-    cliplock.LOCK.unlink()
-    monkeypatch.setattr(R, "cs2_dir", lambda: None)
-    assert R.main(w.io) == 0 and not cliplock.recording()
-    monkeypatch.setattr(R, "cs2_dir", lambda: w.cs2)
-    taken = []
-    real = R.run_match
-
-    def run_match(io, m, cs2):
-        taken.append(cliplock.recording())  # the lock is held while it records
-        return real(io, m, cs2)
-
-    monkeypatch.setattr(R, "run_match", run_match)
-    assert R.main(w.io) == 0 and taken == [True] and "2 of 2 clips" in capsys.readouterr().out
-    assert not cliplock.recording() and R._fails()["m1"] == 0
-    assert R.main() == 0  # the real Io: everything is recorded already
-
-
-def test_main_failure_cap_and_yield(w: World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys) -> None:
-    match(tmp_path, "a")
-    match(tmp_path, "b")
-    calls = []
-
-    def run_match(io, m, cs2):
-        calls.append(m["id"])
-        raise {"a": OSError("no gamescope"), "b": R.Yield("his CS2 started")}[m["id"]]
-
-    monkeypatch.setattr(R, "run_match", run_match)
-    os.utime(tmp_path / "matches" / "a.json", (1, 1))  # b is newer: first
-    assert R.main(w.io) == 0
-    assert calls == ["b"] and "left for later" in capsys.readouterr().out and R._fails() == {}
-    os.utime(tmp_path / "matches" / "b.json", (1, 1))
-    os.utime(tmp_path / "matches" / "a.json", (9, 9))
-    calls.clear()
-    assert R.main(w.io) == 0 and calls == ["a", "b"]  # a failed (counted), b yields
-    assert R._fails() == {"a": 1} and "OSError: no gamescope" in capsys.readouterr().out
-    monkeypatch.setattr(R, "run_match", lambda io, m, cs2: 0)
-    R.main(w.io)
-    assert R._fails()["a"] == 2
-
-
-def test_main_stops_when_he_starts_cs2_between_matches(w: World, tmp_path: Path, monkeypatch, capsys) -> None:
-    match(tmp_path, "a")
-    match(tmp_path, "b")
-
-    def run_match(io, m, cs2):
-        w.his = ["3"]
-        return 1
-
-    monkeypatch.setattr(R, "run_match", run_match)
-    assert R.main(w.io) == 0
-    assert "stopped, his CS2 is running" in capsys.readouterr().out
+    R.Job(w.io, w.cs2).close()  # nothing was started
