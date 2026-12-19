@@ -10,6 +10,8 @@ here:
                   "won": his side won the round (None: the demo has no round_end for it),
                   "equip": his gear's value (coach.economy; None: no frame of him),
                   "mates_alive", "foes_alive": the others still alive on his side and theirs,
+                  "in_hand": the weapon in his hand ("AK-47", "High Explosive Grenade", "knife"; None: no
+                             frame of him), coach.roundout,
                   "mate_saw": s from his death when a living teammate first had his killer in sight
                               (the engine's spotted flag), from SIGHT_BEFORE_S before it to
                               SIGHT_AFTER_S after; None: no teammate saw him, no trade was on}}
@@ -23,7 +25,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-FIELDS = ["X", "Y", "team_num", "is_alive", "inventory", "approximate_spotted_by", "current_equip_value"]
+FIELDS = ["X", "Y", "team_num", "is_alive", "inventory", "approximate_spotted_by", "current_equip_value", "active_weapon_name"]
 NADES = {"Flashbang": "flashbang", "Smoke Grenade": "smoke", "High Explosive Grenade": "HE",
          "Molotov": "molotov", "Incendiary Grenade": "incendiary"}
 SIDE = {2: "T", 3: "CT"}
@@ -64,6 +66,7 @@ def context(pos: pd.DataFrame, my_deaths: pd.DataFrame, player: str, rounds_end:
             "seen_by": len(_items(row.get("approximate_spotted_by"))),
             "won": won[rnd] == side if rnd in won and side else None,
             "equip": int(v) if (v := row.get("current_equip_value")) is not None and not pd.isna(v) else None,
+            "in_hand": str(w) if isinstance(w := row.get("active_weapon_name"), str) else None,
             "mates_alive": len(mates), "foes_alive": int((alive.team_num.isin(SIDE) & (alive.team_num != d.user_team_num)).sum()),
         }
     return out

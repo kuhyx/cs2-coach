@@ -12,8 +12,8 @@ import subprocess
 import traceback
 from pathlib import Path
 
-from coach import (analyze, dmdrill, gamecredit, inputs, matchfetch, nadedrill, peekreplay, review, setups, spraydrill,
-                   strafedrill, throws, timingsdrill, tradedrill, utildrill, verdict, xhairreplay)
+from coach import (analyze, dmdrill, gamecredit, inputs, matchfetch, nadedrill, peekreplay, review, roundkinds, setups,
+                   spraydrill, strafedrill, throws, timingsdrill, tradedrill, utildrill, verdict, xhairreplay)
 from coach.inputrec import INPUTS
 from coach.paths import DEMOS, MATCHES, REPORTS, cs2_dir, steamid64
 
@@ -59,14 +59,15 @@ def _has_duels(report: Path) -> bool:
 def _current(report: Path) -> bool:
     """Also the throws (with their enemies), round paths, kill guns and trade chances (with their
     sight, coach.trades seen_s, and the closer enemies and height, coach.tradebusy) the nade, utility, timings, DM
-    and trade drills need."""
+    and trade drills need; every death flag's weapon in his hand (coach.roundout)."""
     try:
         m = json.loads(report.read_text())
     except (OSError, json.JSONDecodeError):
         return False
     return _has_duels(report) and all(k in m for k in ("throws", "paths", "kill_weapons", "trade_chances")) \
         and all("enemies" in t for t in throws.util(m["throws"])) \
-        and all("seen_s" in c and "busy" in c and "killer_dz" in c for c in m["trade_chances"])
+        and all("seen_s" in c and "busy" in c and "killer_dz" in c for c in m["trade_chances"]) \
+        and all("in_hand" in f or f.get("kind") in ("trade", *roundkinds.ROUND) for f in m.get("flagged_rounds") or [])
 
 
 def duplicates(demos: list[Path]) -> set[str]:

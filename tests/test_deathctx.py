@@ -16,9 +16,10 @@ def deaths(*rows: tuple) -> pd.DataFrame:
                          for t, team, r in rows])
 
 
-def pos(t: int, mate_alive: bool = True, inv: object = None, spotted: object = None, gear: object = None) -> list[dict]:
+def pos(t: int, mate_alive: bool = True, inv: object = None, spotted: object = None, gear: object = None,
+        hand: object = None) -> list[dict]:
     return [{"tick": t - 1, "steamid": ME, "X": 0.0, "Y": 0.0, "team_num": 3, "is_alive": True,
-             "inventory": inv, "approximate_spotted_by": spotted, "current_equip_value": gear},
+             "inventory": inv, "approximate_spotted_by": spotted, "current_equip_value": gear, "active_weapon_name": hand},
             {"tick": t - 1, "steamid": MATE, "X": 300.0, "Y": 400.0, "team_num": 3, "is_alive": mate_alive,
              "inventory": None, "approximate_spotted_by": None},
             {"tick": t - 1, "steamid": FOE, "X": 9.0, "Y": 9.0, "team_num": 2, "is_alive": True,
@@ -27,17 +28,17 @@ def pos(t: int, mate_alive: bool = True, inv: object = None, spotted: object = N
 
 class ContextTest(unittest.TestCase):
     def test_context(self) -> None:
-        p = pd.DataFrame(pos(100, inv=["AK-47", "Flashbang", "Decoy Grenade", "Molotov"], spotted=[FOE, "8"], gear=4300.0)
-                         + pos(200, mate_alive=False, inv=float("nan")) + pos(300))
+        p = pd.DataFrame(pos(100, inv=["AK-47", "Flashbang", "Decoy Grenade", "Molotov"], spotted=[FOE, "8"], gear=4300.0,
+                             hand="High Explosive Grenade") + pos(200, mate_alive=False, inv=float("nan"), hand=float("nan")) + pos(300))
         ends = pd.DataFrame({"round": [1, 2], "winner": ["CT", "T"]})
         got = C.context(p, deaths((100, 3, 0), (200, 3, 1), (300, 2, 5), (400, 3, 0)), ME, ends)
         self.assertEqual(got[100], {"mate_dist": 500, "nades": ["flashbang", "molotov"], "seen_by": 2, "won": True,
-                                    "equip": 4300, "mates_alive": 1, "foes_alive": 1})
+                                    "equip": 4300, "in_hand": "High Explosive Grenade", "mates_alive": 1, "foes_alive": 1})
         self.assertEqual(got[200], {"mate_dist": None, "nades": [], "seen_by": 0, "won": False,
-                                    "equip": None, "mates_alive": 0, "foes_alive": 1})
+                                    "equip": None, "in_hand": None, "mates_alive": 0, "foes_alive": 1})
         self.assertEqual(got[300]["won"], None)  # no round_end for round 6
         self.assertEqual(got[400], {"mate_dist": None, "nades": [], "seen_by": 0, "won": True,
-                                    "equip": None, "mates_alive": 0, "foes_alive": 0})  # no frame at all
+                                    "equip": None, "in_hand": None, "mates_alive": 0, "foes_alive": 0})  # no frame at all
 
     def test_winners(self) -> None:
         self.assertEqual(C.winners(pd.DataFrame({"tick": [1]})), {})

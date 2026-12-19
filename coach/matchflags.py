@@ -111,7 +111,7 @@ def flag(m: dict, leak: bool) -> dict:
             "why": m["reasons"][k], "cmd": f"demo_gototick {t}", "kind": k, "leak": leak, "death_tick": m["tick"],
             "also": [w for x, w in m["reasons"].items() if x != k],
             "mate_dist": m.get("mate_dist"), "seen_by": m.get("seen_by"), "held": m.get("nades") or []} | ({"eco": m["eco"]} if "eco" in m else {}) \
-        | ({"mate_saw": m["mate_saw"]} if "mate_saw" in m else {})
+        | ({"mate_saw": m["mate_saw"]} if "mate_saw" in m else {}) | ({"in_hand": m["in_hand"]} if "in_hand" in m else {})
 
 
 def pick(ms: list[dict], before: list[dict[str, int]], plan: dict | None = None,

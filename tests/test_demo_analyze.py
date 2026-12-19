@@ -86,7 +86,8 @@ def positions(ticks: list[int]) -> pd.DataFrame:
     rows = []
     for t in ticks:
         near = t + 1 in (2100, 3000)
-        rows += [{"tick": t, "steamid": int(ME), "X": 0.0, "Y": 0.0, "team_num": 3, "is_alive": True},
+        rows += [{"tick": t, "steamid": int(ME), "X": 0.0, "Y": 0.0, "team_num": 3, "is_alive": True,
+                  "active_weapon_name": "Flashbang" if t + 1 == 6000 else "AK-47"},
                  {"tick": t, "steamid": int(MATE), "X": 100.0 if near else 2000.0, "Y": 0.0, "team_num": 3,
                   "is_alive": t + 1 != 5100},
                  {"tick": t, "steamid": int(E1), "X": 10.0, "Y": 0.0, "team_num": 2, "is_alive": True,
@@ -157,6 +158,7 @@ class AnalyzeTest(unittest.TestCase):
         self.assertEqual(tick_calls[0][1], [2099, 2999, 3999, 5099, 5999, 6999, 7999, 8999])
         self.assertEqual({f["death_tick"]: f.get("mate_saw", "-") for f in r["flagged_rounds"]},
                          {4000: "-", 6000: None, 7000: 0.0, 8000: None, 3000: None})  # the world's kill: no sight read
+        self.assertEqual({f["death_tick"] for f in r["flagged_rounds"] if f["in_hand"] == "Flashbang"}, {6000})
 
         # every death in one kind; the leak (dying alone) first, then the other kinds
         self.assertEqual([(f["round"], f["death_tick"], f["place"], f["kind"], f["leak"]) for f in r["flagged_rounds"]],

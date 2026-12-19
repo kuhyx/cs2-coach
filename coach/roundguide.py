@@ -18,7 +18,7 @@ The app's review page (app/lib/screens/review_round.dart) asks each before it sh
 """
 from __future__ import annotations
 
-from coach import duelmath, roundkinds, tradeanswer
+from coach import duelmath, roundkinds, roundout, tradeanswer
 from coach.weapons import WEAPONS
 from coach.duelmath import FIRST_SHOT_GAP, TICKRATE, miss, speed  # noqa: F401 (tests use speed)
 
@@ -155,4 +155,5 @@ def guide(report: dict, flag: dict) -> dict | None:
     else:
         jumps.append(_jump(death, -1, "A second before you die: the radar, who sees you, who is near?", "; demo_pause"))
     roundkinds.ask(flag, f, facts, questions, len(jumps) - 1)
+    roundout.ask(flag, facts, questions, len(jumps) - 1)  # a grenade or knife out: no aim questions
     return {"jumps": jumps, "facts": facts, "questions": questions}
