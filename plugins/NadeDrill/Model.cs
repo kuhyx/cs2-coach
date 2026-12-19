@@ -197,10 +197,10 @@ public sealed partial class Tally
     /// session's tries (a ceiling).</summary>
     public bool Record(bool counts, bool landed, bool shown = false, bool test = false, float now = 0f)
     {
-        Throws++;
+        (Throws, RowWhy) = (Throws + 1, null);
         if (Retesting)
         {
-            RetestDone(landed, shown);   // Retest.cs
+            RetestThrow(landed, shown);   // Retest.cs, Comeback.cs
             return false;
         }
         if (counts)
@@ -228,6 +228,7 @@ public sealed partial class Tally
             if (Level != was) (MissRun, Brief) = (0, false);
         }
         else if (Level == "learn") Level = "hints";   // a big miss's exact try (Help.cs), then the marks
+        if (stuck && !passed) QueueComeback(Current, now);   // left on misses: Comeback.cs
         if (passed || stuck || ++Try >= _tries) Skip();
         return passed;
     }
@@ -263,6 +264,7 @@ public sealed partial class Tally
         "blind" or "test" => Streak > 0 ? $"Again blind ({Streak}/{InARow})" : (Try == 0 ? "" : "Blind"),
         "hints" => Streak > 0 ? $"Again with marks ({Streak}/{InARow})" : "Next: with the marks",
         "learn" => "Next: on the exact angles",
+        "retest" => "Next: RETEST blind",
         "fade" when Brief => Streak > 0 ? $"Again, the aim 1 s ({Streak}/{InARow})" : "Next: the aim for 1 s",
         _ => Streak > 0 ? $"Again, marks 3 s ({Streak}/{InARow})" : "Next: marks for 3 s",
     };

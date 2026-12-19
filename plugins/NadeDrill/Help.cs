@@ -61,5 +61,6 @@ public sealed partial class NadeDrill
             t.Helped(_help, Server.CurrentTime);
         }
         row["help_level"] = _help;
+        Comeback(row);   // Comeback.cs: retest_why; a bounced run's next try on the exact angles
     }
 }

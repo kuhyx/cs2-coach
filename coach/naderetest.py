@@ -21,14 +21,15 @@ def spaced(rows: list[dict], i: int) -> bool:
 def checks(rows: list[dict]) -> list[tuple[str, bool]]:
     """`rows`: the self-test's reps (those with "landed"), in order."""
     from coach import nadedrill, nadeplan
-    rt = [i for i, r in enumerate(rows) if r.get("retest")]
+    every = [r for r in rows if r.get("retest") and r.get("level") == "retest" and not r.get("shown")]   # a comeback's blind one too
+    rt = [i for i, r in enumerate(rows) if r.get("retest") and r.get("retest_why") != "left_on_misses"]   # coach.nadecomeback
     plain = [r for r in rows if not r.get("retest")]
-    landed = sum(bool(rows[i]["landed"]) for i in rt)
+    landed = sum(bool(r["landed"]) for r in every)
     return [("a spot landed twice with the marks came back blind 2 spots later, a retest: not first, not passed",
              bool(rt) and all(not rows[i].get("first") and rows[i].get("view") == "blind" and rows[i].get("level") == "retest"
                               and not rows[i].get("passed") and spaced(rows, i) for i in rt)),
             ("the retests were scored apart, in no test or stage",
-             bool(rt) and nadedrill.score(rows).get("retests") == f"{landed}/{len(rt)}"
+             bool(rt) and nadedrill.score(rows).get("retests") == f"{landed}/{len(every)}"
              and nadedrill.score(rows)["tried"] == nadedrill.score(plain)["tried"]
              and all(nadeplan.stage([r for r in rows if r.get("label") == rows[i].get("label")])
                      == nadeplan.stage([r for r in plain if r.get("label") == rows[i].get("label")]) for i in rt))]

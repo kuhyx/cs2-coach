@@ -69,6 +69,7 @@ class SelfTest(unittest.TestCase):
         self.assertEqual(landed, {s["label"] for s in ss[:-4] + ss[-2:]})   # every spot but the never-landed (and the moving) one
         self.assertEqual({r["map"] for r in rows if r["label"] == ss[-4]["label"]}, {"de_dust2", "de_other"})
 
+    @mock.patch.object(nadetest.nadecomeback, "checks", return_value=[])   # tests/test_nadecomeback.py
     @mock.patch.object(nadetest.nadevz, "checks", return_value=[])   # tests/test_nadevz.py
     @mock.patch.object(nadeaim, "checks", return_value=[])   # tests/test_nadeaim.py
     @mock.patch.object(nadehelp, "checks", return_value=[])   # tests/test_nadehelp.py

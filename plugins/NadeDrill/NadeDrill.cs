@@ -244,7 +244,7 @@ public sealed partial class NadeDrill : BasePlugin
             CamLand(land);
         }
         // what comes next on the ladder (Tally.Level)
-        var help = passed ? "\nPASSED: next lineup" : _tally.Try == 0 ? "\nNext lineup" : "\n" + _tally.Next();
+        var help = passed ? "\nPASSED: next lineup" : _tally is { Try: 0, Retesting: false } ? "\nNext lineup" : "\n" + _tally.Next();
         _d.Flash((how == "stuck" ? "STUCK"
                   : (landed ? "LANDED" : "MISSED") + (dist is { } y ? $" · {y:0} off" : " · no burst")
                     + (Note(landed) is { Length: > 0 } n ? $"\n{n}" : ""))

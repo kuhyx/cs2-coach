@@ -7,7 +7,7 @@ import math
 import re
 from pathlib import Path
 
-from coach import nadeaim, nadebias, nadebounce, nadedrill, nadehelp, nadeidle, naderecall, naderetest, nadesets, nadevz
+from coach import nadeaim, nadebias, nadebounce, nadecomeback, nadedrill, nadehelp, nadeidle, naderecall, naderetest, nadesets, nadevz
 from coach.xhairreplay import TEST_MAP, test_spots
 
 
@@ -135,7 +135,7 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             *release_checks(throws, rows), *picture_checks(rows), *moving_checks(reps, rows),
             *nadebounce.checks(rows), *nadeidle.checks(reps, BOARD_S, RESTART_S), *nadebias.checks(rows), *nadehelp.checks(rows),
             *naderetest.checks(rows), *nadevz.checks(throws, CLIMB),
-            *nadeaim.checks(rows), *naderecall.checks(rows)]
+            *nadeaim.checks(rows), *naderecall.checks(rows), *nadecomeback.checks(rows)]
 
 
 def release_checks(throws: list[dict], rows: list[dict]) -> list[tuple[str, bool]]:

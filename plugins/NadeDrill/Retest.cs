@@ -16,7 +16,7 @@ public sealed partial class Tally
     public const float RetestWaitS = 90f;  // no other spot left: this long after it was queued
 
     /// <summary>A retest waiting: the spot, the Visits from which it is due, the game time queued.</summary>
-    public sealed record Due(int Spot, int Visit, float At);
+    public sealed record Due(int Spot, int Visit, float At, bool Comeback = false);
 
     List<Due> _due = new();
     int _back;   // the spot the session goes on with after a retest
@@ -43,13 +43,22 @@ public sealed partial class Tally
         var due = _due.FirstOrDefault(d => Visits >= d.Visit || ended && now - d.At >= RetestWaitS);
         if (due == null) return ended ? _due.Min(d => d.At + RetestWaitS - now) : -1f;
         _due.Remove(due);
-        (_back, Current, Retesting, Level, Streak, MissRun, Misses) = (Current, due.Spot, true, "retest", 0, 0, 0);
+        (_back, Current, Retesting, Streak, MissRun, Misses, _comeback) = (Current, due.Spot, true, 0, 0, 0, due.Comeback);
+        Level = _comeback ? "learn" : "retest";   // a spot left on misses: learn -> hints -> blind (Comeback.cs)
         return 0f;
     }
 
-    /// <summary>A retest's throw: counted apart, then back to the spot the session was at.</summary>
+    /// <summary>A retest's throw: a comeback's next rung (Comeback.cs), else counted apart and back
+    /// to the spot the session was at.</summary>
+    void RetestThrow(bool landed, bool shown)
+    {
+        RowWhy = _comeback ? LeftOnMisses : LandedWithMarks;
+        if (!ComebackStep()) RetestDone(landed, shown);
+    }
+
     void RetestDone(bool landed, bool shown)
     {
+        _comeback = false;
         if (!shown) (Retests, RetestsLanded) = (Retests + 1, RetestsLanded + (landed ? 1 : 0));
         (Current, Retesting, Try, Misses, MissRun, Level, Streak) = (_back, false, 0, 0, 0, "blind", 0);
     }
@@ -57,21 +66,22 @@ public sealed partial class Tally
     bool Ended(int laps) => laps > 0 && Visits >= laps * _spots;
 
     /// <summary>Kept across a hot reload: the queue and a retest under way.</summary>
-    public sealed record Kept(List<Due> Due, int Back, bool Retesting, int Retests, int RetestsLanded);
-    Kept KeepRetests() => new(_due.ToList(), _back, Retesting, Retests, RetestsLanded);
+    public sealed record Kept(List<Due> Due, int Back, bool Retesting, int Retests, int RetestsLanded, bool Comeback = false);
+    Kept KeepRetests() => new(_due.ToList(), _back, Retesting, Retests, RetestsLanded, _comeback);
     void LoadRetests(Kept? k)
     {
         if (k == null) return;
         (_due, _back, Retesting, Retests, RetestsLanded) = (k.Due.Where(d => d.Spot >= 0 && d.Spot < _spots).ToList(),
             Math.Clamp(k.Back, 0, _spots - 1), k.Retesting, k.Retests, k.RetestsLanded);
-        if (Retesting) Level = "retest";
+        _comeback = Retesting && k.Comeback;   // its rung is the kept Level
+        if (Retesting && !_comeback) Level = "retest";
     }
 }
 
 public sealed partial class NadeDrill
 {
     /// <summary>The start flash's first line.</summary>
-    string StartWord(Spot s) => Resumed() + (_tally!.Retesting ? "RETEST: blind" : _tally.Try > 0 ? "Again"
+    string StartWord(Spot s) => Resumed() + (_tally!.Retesting ? (_view == "blind" ? "RETEST: blind" : "BACK: " + s.Hint(_view, false)) : _tally.Try > 0 ? "Again"
         : RecallWord(s) is { } rw ? rw : _shown ? "New lineup: learn it on the exact angles" : s.TargetSuspect ? "Target suspect: this one does not count" : "This one counts");
 
     /// <summary>The HUD's word for the view: a retest's blind throw says so ("RETEST: blind" for "BLIND").</summary>

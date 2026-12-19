@@ -37,8 +37,9 @@ def tested(r: dict) -> bool:
 
 
 def retests(reps: list[dict]) -> str | None:
-    """"2/3": the retests (not shown) landed of thrown; None without one."""
-    rt = [r for r in reps if r.get("retest") and not r.get("shown")]
+    """"2/3": the retests' blind throws (not shown; a comeback's learn and hints rows are not one,
+    NadeDrill Comeback.cs) landed of thrown; None without one."""
+    rt = [r for r in reps if r.get("retest") and not r.get("shown") and r.get("level", "retest") == "retest"]
     return f"{sum(bool(r.get('landed')) for r in rt)}/{len(rt)}" if rt else None
 
 
