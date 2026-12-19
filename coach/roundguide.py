@@ -5,10 +5,10 @@ support me in that").
 The stops to make in the replay, what happened there in numbers, and questions with the answer
 the demo holds (None: his own judgement). The questions follow the flag's kind (coach.matchflags,
 kuhy, 2026-12-19: "REALLY all review points are about either not trading or losing opening
-duels?"): a lost duel's trace (coach.duels) asks who shot first, where his crosshair was and if he
-stood still; coach.roundkinds adds the kind's own (teammates and angles, the grenades he held);
-a missed trade asks where his mate died and where he looked then, and coach.tradeanswer if he could
-have traded him.
+duels?"): a lost duel's trace (coach.duels) asks who shot first, where his crosshair was (in u at his
+range, coach.duelmath.miss) and if he stood still; coach.roundkinds adds the kind's own (teammates and
+angles, the grenades he held); a missed trade asks where his mate died and where he looked then, and
+coach.tradeanswer if he could have traded him.
 
     {"jumps": [{"label", "cmd", "t": s from his death (a missed trade: the mate's), < 0 before}],
      "facts": {...}, "questions": [{"q", "options", "answer", "why", "hint": what the data says,
@@ -20,10 +20,10 @@ from __future__ import annotations
 
 from coach import duelmath, roundkinds, tradeanswer
 from coach.weapons import WEAPONS
-from coach.duelmath import FIRST_SHOT_GAP, TICKRATE, aim_off, speed  # noqa: F401 (tests use speed)
+from coach.duelmath import FIRST_SHOT_GAP, TICKRATE, miss, speed  # noqa: F401 (tests use speed)
 
 FLAG_LEAD = 5 * TICKRATE        # coach.matchflags flags a moment this many ticks before it
-ON, CLOSE = 5.0, 20.0           # degrees off his head: crosshair on him, a small flick
+HEAD, BODY = 4.0, 30.0          # u off his head at his range: inside his 8 u head, within a body's width
 SAME = 0.1                      # s: two first shots this close are a draw
 PRE = FIRST_SHOT_GAP / TICKRATE  # s: stop this much before a shot
 NAMES = {v: k for k, v in WEAPONS.items()}
@@ -45,9 +45,30 @@ def _jump(death: int, t: float, label: str, tail: str = "") -> dict:
     return {"label": label, "cmd": f"demo_gototick {death + round(t * TICKRATE)}{tail}", "t": round(t, 2)}
 
 
-def aim(off: float) -> int:
-    """The crosshair answer: 0 on him, 1 a small flick, 2 the wrong angle."""
-    return 0 if off < ON else 1 if off < CLOSE else 2
+def aim(u: float) -> int:
+    """The crosshair answer from `u`, the u between his head and the crosshair at his range (kuhy, 2026-12-19,
+    "1°" on the neck, "18°" called a small flick: degrees alone ignore range): 0 on him, 1 a small flick, 2 the
+    wrong angle."""
+    return 0 if u < HEAD else 1 if u < BODY else 2
+
+
+def _where(m: dict) -> str:
+    """'4 u low, 2 u left': which way the crosshair was off his head; '' when off by a whole angle."""
+    if aim(m["u"]) == 2:
+        return ""
+    up, right = m["up"], m["right"]
+    return f", {abs(up):.0f} u {'high' if up > 0 else 'low'}, {abs(right):.0f} u {'right' if right > 0 else 'left'}"
+
+
+def aim_q(m: dict, facts: dict, q: str, him: str, lead: str, jump: int) -> dict:
+    """The crosshair question from `m` (coach.duelmath.miss): `him` ('him', 'his killer'), `lead` the hint's
+    first words; adds its numbers to `facts`."""
+    facts |= {"aim_off": m["deg"], "aim_u": m["u"], "aim_dist": m["dist"]}
+    return {"q": q, "options": [f"On {him}", "Close: a small flick", "Far off: the wrong angle"],
+            "answer": aim(m["u"]), "why": f"{m['u']:.0f} u at {m['dist']} u, {m['deg']:.1f}° off {him}", "jump": jump,
+            "hint": f"{lead} your crosshair was {m['u']:.0f} u from {'his' if him == 'him' else him + "'s"} head{_where(m)}, {m['dist']} u away"
+                    f" ({m['deg']:.1f}°; on {him}: under {HEAD:.0f} u, inside an 8 u head; a small flick: under"
+                    f" {BODY:.0f} u, a body's width)"}
 
 
 def _duel(f: dict, jumps: list[dict], questions: list[dict], facts: dict, death: int) -> None:
@@ -64,13 +85,8 @@ def _duel(f: dict, jumps: list[dict], questions: list[dict], facts: dict, death:
                                   if abs(gap) >= SAME else f"You both opened fire {ms}, under {SAME * 1000:.0f} ms: a draw"})
     if his is not None:
         jumps.append(_jump(death, his - PRE, "Paused just before he shoots: where is your crosshair?", "; demo_pause"))
-        off = f["off"]
-        facts["aim_off"] = off
-        questions.append({"q": "When he started shooting, where was your crosshair?",
-                          "options": ["On him", "Close: a small flick", "Far off: the wrong angle"],
-                          "answer": aim(off), "why": f"{off:.0f}° off him", "jump": len(jumps) - 1,
-                          "hint": f"At his first bullet your crosshair pointed {off:.0f}° away from him"
-                                  f" (on him: under {ON:.0f}°, a small flick: under {CLOSE:.0f}°)"})
+        questions.append(aim_q(f["miss"], facts, "When he started shooting, where was your crosshair?", "him",
+                               "At his first bullet", len(jumps) - 1))
     if mine is not None:
         jumps.append(_jump(death, mine - PRE, "Your first shot, at quarter speed: were you still?", "; demo_timescale 0.25"))
         v, top = f["speed"], f["limit"]
@@ -107,12 +123,9 @@ def _trade(report: dict, flag: dict, death: int) -> dict | None:
                           + (f"; {c['busy']} other {'enemy' if c['busy'] == 1 else 'enemies'} nearer you in sight too"
                              if c.get("busy") else "")}]
     if me.get("pos") and me.get("ang") and killer.get("pos"):
-        off = aim_off({"me": [*me["pos"], me["ang"][1], me["ang"][0]], "killer": [*killer["pos"], 0, 0]})
-        facts["aim_off"] = off
-        questions.append({"q": "When your mate died, where was your crosshair?",
-                          "options": ["On his killer", "Close: a small flick", "Far off: the wrong angle"],
-                          "answer": aim(off), "why": f"{off:.0f}° off his killer", "jump": 1,
-                          "hint": f"Pause at your mate's death: your crosshair was {off:.0f}° away from his killer"})
+        m = miss({"me": [*me["pos"], me["ang"][1], me["ang"][0]], "killer": [*killer["pos"], 0, 0]})
+        questions.append(aim_q(m, facts, "When your mate died, where was your crosshair?", "his killer",
+                               "Pause at your mate's death:", 1))
     questions.append({"q": "What held you back?", "options": [
         "I didn't see it happen", "Waiting for him to come to me", "Busy with another enemy", "Reloading or switching"],
         "answer": None, "why": "", "hint": f"His killer had a {gun(killer.get('weapon'))}, you a {gun(me.get('weapon'))};"

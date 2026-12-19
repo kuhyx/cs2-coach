@@ -39,14 +39,30 @@ def speed(frames: list[dict], t: float) -> float:
     return math.hypot(b["me"][0] - a["me"][0], b["me"][1] - a["me"][1]) / dt if dt else 0.0
 
 
-def aim_off(f: dict) -> float:
-    """Degrees between where he looked and the killer in frame `f`."""
+def _offs(f: dict) -> tuple[float, float, float]:
+    """Frame `f`'s yaw and pitch from the killer to where he looked (above 0: left of him, below him) and
+    the range between them (u)."""
     me, k = f["me"], f["killer"]
     dx, dy, dz = k[0] - me[0], k[1] - me[1], k[2] - me[2]
     yaw = math.degrees(math.atan2(dy, dx))
     pitch = -math.degrees(math.atan2(dz, math.hypot(dx, dy)))
-    dyaw = (me[3] - yaw + 180) % 360 - 180
-    return round(math.hypot(dyaw, me[4] - pitch), 1)
+    return (me[3] - yaw + 180) % 360 - 180, me[4] - pitch, math.dist(me[:3], k[:3])
+
+
+def aim_off(f: dict) -> float:
+    """Degrees between where he looked and the killer in frame `f`."""
+    dyaw, dpitch, _ = _offs(f)
+    return round(math.hypot(dyaw, dpitch), 1)
+
+
+def miss(f: dict) -> dict:
+    """How far his crosshair was from the killer's head in frame `f`, at the killer's range (kuhy,
+    2026-12-19: "on that distance the differnce was massice"): "u" (u between the head and his line of
+    sight, dist x sin(off): his whole range past 90°), "right" and "up" (u, below 0: left of it, low), "dist"
+    (u to him) and "deg" (aim_off). Feet to feet, so the head is level with his eyes."""
+    dyaw, dpitch, dist = _offs(f)
+    u = lambda a: round(dist * math.sin(math.radians(max(-90.0, min(a, 90.0)))), 1)
+    return {"u": u(math.hypot(dyaw, dpitch)), "right": -u(dyaw), "up": -u(dpitch), "dist": round(dist), "deg": aim_off(f)}
 
 
 def burst(shots: list[float]) -> float | None:
@@ -63,7 +79,8 @@ def burst(shots: list[float]) -> float | None:
 def facts(trace: dict | None) -> dict | None:
     """A lost duel's numbers: the first shot of his last burst and of the killer's ("mine", "his", s
     before the death), "gap" (mine - his: below 0, he shot first), his "speed" there against his gun's
-    "limit", "off" (degrees off the killer as the killer fired) and his "hp"; None without frames."""
+    "limit", "off" (degrees off the killer as the killer fired), "miss" (coach.duelmath.miss there) and his "hp"; None
+    without frames."""
     tr = trace or {}
     frames = tr.get("frames") or []
     if not frames:
@@ -73,4 +90,5 @@ def facts(trace: dict | None) -> dict | None:
     return {"mine": mine, "his": his, "gap": round(mine - his, 2) if mine is not None and his is not None else None,
             "speed": round(speed(frames, mine)) if mine is not None else None, "limit": round(limit(me.get("weapon"))),
             "off": aim_off(frames[frame(frames, his)]) if his is not None else None,
+            "miss": miss(frames[frame(frames, his)]) if his is not None else None,
             "gun": me.get("weapon"), "his_gun": (tr.get("killer") or {}).get("weapon"), "hp": me.get("health")}
