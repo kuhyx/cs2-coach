@@ -18,8 +18,8 @@ from typing import Final
 import freedays
 import sickdays
 
-from cs2_guard import _bank, _games, _ledger, _standdown
-from cs2_guard._constants import JUDGE_FROM, LEDGER, LOCK_FROM_HOUR, MATCH, quota_for
+from cs2_guard import _bank, _drills, _games, _ledger, _standdown
+from cs2_guard._constants import JUDGE_FROM, LEDGER, LOCK_FROM_HOUR, MATCH
 
 _logger: Final = logging.getLogger(__name__)
 KEY_FILE: Final = Path("/etc/workout-locker/hmac.key")
@@ -63,7 +63,7 @@ def decide(now: datetime | None = None, *, honor_hold: bool = True) -> Verdict:
     now = now or local_today()
     day = now.date()
     iso = day.isoformat()
-    quota = quota_for(day)
+    quota = _drills.quota(day)
     if day < JUDGE_FROM:
         return Verdict(iso, locked=False, reason="before the plan starts", quota=quota)
     if now.hour < LOCK_FROM_HOUR:

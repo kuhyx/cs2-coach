@@ -189,7 +189,6 @@ void main() {
       'drills': [drillJson('a')],
       'day_minutes': [50],
     });
-    expect(short.minutesOn('2026-12-15'), isNull);
     expect(todayPlan(short, const [], '2026-12-15').single.minutes, 10);
   });
 

@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from cs2_guard import _coach, _drills, _ledger, _standdown, _verdict
+from cs2_guard._constants import quota_for
 from cs2_guard.tests import _display_guard
 
 if TYPE_CHECKING:
@@ -75,4 +76,5 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
 
     monkeypatch.setattr(_coach, "_call", no_coach)
     monkeypatch.setattr(_drills, "week_cap", lambda day: None)  # every gate passed: the full game minutes
+    monkeypatch.setattr(_drills, "quota", quota_for)  # the plan week's minutes: the base tiers
     return fake

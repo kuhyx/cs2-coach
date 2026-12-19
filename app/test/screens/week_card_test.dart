@@ -33,14 +33,14 @@ void main() {
     await pumpScreen(tester, FakeCoach(state: json), WeekCard.new);
     expect(find.text('Drill week'), findsOneWidget);
     expect(find.textContaining('Cycle 1 · week 1'), findsOneWidget);
-    expect(find.text('Drills 0.5/6 h'), findsOneWidget);
+    expect(find.text('Drills 0.5/6 h ✎'), findsOneWidget);
     expect(find.text('Review 0.5/1 h ⓘ'), findsOneWidget);
     expect(find.text('Games 0/3 h ⓘ'), findsOneWidget); // no cap in the plan
     final capped = stateJson();
     (capped['plan'] as Map<String, dynamic>)['games_h_until_gates'] = 1;
     await pumpScreen(tester, FakeCoach(state: capped), WeekCard.new);
     // the 2 h the open gates cut from games go to drills
-    expect(find.text('Drills 0/8 h'), findsOneWidget);
+    expect(find.text('Drills 0/8 h ✎'), findsOneWidget);
     expect(find.text('Games 0/1 h ⓘ'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('week-Review')));
@@ -59,6 +59,36 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Rounds to review'), findsOneWidget);
     expect(find.text('lost opening duel'), findsOneWidget);
+  });
+
+  testWidgets('a tap on drills sets the week\'s hours, 0 the plan\'s', (
+    tester,
+  ) async {
+    final coach = FakeCoach(state: stateJson());
+    await pumpScreen(tester, coach, WeekCard.new);
+    Future<void> enter(String? text) async {
+      await tester.tap(find.byKey(const ValueKey('week-Drills')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining("0: the plan's own (6 h)"), findsOneWidget);
+      if (text == null) {
+        await tester.tap(find.text('Cancel'));
+      } else {
+        await tester.enterText(find.byKey(const ValueKey('number')), text);
+        await tester.tap(find.text('Save'));
+      }
+      await tester.pumpAndSettle();
+    }
+
+    await enter('9');
+    await enter('0');
+    await enter(null); // cancelled: nothing sent
+    expect(
+      [for (final (a, b) in coach.posts) if (a == 'settings') b],
+      [
+        {'week': '2026-12-15', 'week_drills_h': 9},
+        {'week': '2026-12-15', 'week_drills_h': null},
+      ],
+    );
   });
 
   testWidgets('every flagged round reviewed: no Review button', (tester) async {

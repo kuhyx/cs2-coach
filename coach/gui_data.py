@@ -64,6 +64,8 @@ def plan() -> dict:
     s = load_tracker()["settings"]
     if s.get("start_date"):
         p["start_date"] = s["start_date"]
+    if s.get("week_drills_h"):  # the drill hours he set for a plan week (week card; coach.weekhours)
+        p["week_drills_h"] = dict(s["week_drills_h"])
     return p
 
 
@@ -229,6 +231,13 @@ def apply(action: str, body: dict) -> None:
     elif action == "settings":
         if "start_date" in body:
             t["settings"]["start_date"] = _iso(body["start_date"])
+        if "week" in body:  # this plan week's drill hours (kuhy, 2026-12-19: "6 or maybe 9 hrs"); None: the plan's
+            weeks, h = t["settings"].setdefault("week_drills_h", {}), body.get("week_drills_h")
+            if h is None:
+                weeks.pop(_iso(body["week"]), None)
+            else:
+                # from today on: the days behind him keep what they asked (weekhours.shares)
+                weeks[_iso(body["week"])] = {"h": _num(h, 1, 40), "from": date.today().isoformat()}
     elif action == "ingest":
         subprocess.Popen(["systemctl", "--user", "start", "--no-block", "cs2-coach-ingest.service"])
         return

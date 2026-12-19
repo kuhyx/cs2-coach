@@ -7,6 +7,7 @@ import 'dart:math' as math;
 
 import 'package:cs2_coach/data/logic.dart';
 import 'package:cs2_coach/data/state.dart';
+import 'package:cs2_coach/data/weekhours.dart';
 import 'package:cs2_coach/screens/matches_screen.dart';
 import 'package:cs2_coach/services/store.dart';
 import 'package:cs2_coach/ui/common.dart';
@@ -101,14 +102,15 @@ class WeekCard extends StatelessWidget {
         ),
         Row(
           children: [
-            // the game hours an open gate cuts go to drills: the lock's
-            // daily minutes stay the same (kuhy, 2026-12-19: "maybe we should
-            // move those game hours to drill hours")
+            // the week's drill hours: his own for it, else the plan's plus the
+            // game hours an open gate cuts (coach/weekhours.py drill_minutes);
+            // a tap sets them (kuhy, 2026-12-19: "6 or maybe 9 hrs")
             _cell(
               context,
               'Drills',
               drills / 60,
-              (week?.drillsH ?? 0) + (week?.gamesH ?? 0) - gamesH,
+              (drillMinutes(st.plan, st.sessions, st.today) ?? 0) / 60,
+              onTap: () => _setHours(context, c.weekStart),
             ),
             if (week != null) ...[
               _cell(context, 'Games', games / 60, gamesH, how: gamesHow),
@@ -141,16 +143,46 @@ class WeekCard extends StatelessWidget {
     return newest == null ? null : (newest, left);
   }
 
+  /// Asks this week's drill hours; 0: the plan's own again. The days left
+  /// this week, today on, take the change.
+  Future<void> _setHours(BuildContext context, String week) async {
+    final st = store.state!;
+    final plan = drillMinutes(st.plan, st.sessions, st.today, mine: false);
+    final v = await askNumber(
+      context,
+      title: 'Drill hours this week',
+      label: 'Hours (1-40, 0: the plan)',
+      hint:
+          'The days left this week, today on, change to fit them. '
+          "0: the plan's own (${fmt((plan ?? 0) / 60)} h).",
+      initial: weekSetting(st.plan, st.today)?.$1,
+    );
+    if (v == null || !context.mounted) return;
+    await runAction(
+      context,
+      () => store.act('settings', {
+        'week': week,
+        'week_drills_h': v == 0 ? null : v,
+      }),
+      done: v == 0
+          ? "This week: the plan's drill hours"
+          : 'This week: ${fmt(v)} h of drills',
+    );
+  }
+
   static Widget _cell(
     BuildContext context,
     String label,
     double hours,
     double target, {
     String? how,
+    VoidCallback? onTap,
   }) => Expanded(
     child: InkWell(
       key: ValueKey('week-$label'),
-      onTap: how == null ? null : () => showSheet(context, label, [Text(how)]),
+      onTap:
+          onTap ??
+          (how == null ? null : () => showSheet(context, label, [Text(how)])),
       child: Padding(
         padding: const EdgeInsets.only(
           top: AppSpacing.xs,
@@ -160,7 +192,8 @@ class WeekCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '$label ${fmt(hours)}/${fmt(target)} h${how == null ? '' : ' ⓘ'}',
+              '$label ${fmt(hours)}/${fmt(target)} h'
+              '${how == null ? (onTap == null ? '' : ' ✎') : ' ⓘ'}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),

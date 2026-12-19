@@ -4,6 +4,7 @@ library;
 import 'dart:math' as math;
 
 import 'package:cs2_coach/data/state.dart';
+import 'package:cs2_coach/data/weekhours.dart';
 
 const _monthDays = 30.44;
 
@@ -217,8 +218,8 @@ class TodayItem {
 /// (all passed: every drill, as maintenance), never an off or warm-up one, nor
 /// one before its [Drill.fromDay] or after its [Drill.untilDay]. As
 /// many of them as rotation days a week (or a multiple): each lap moves on a
-/// day, so no drill keeps one weekday's length. The day's minutes are
-/// [Plan.dayMinutes] for its weekday. A day he played ahead for keeps that
+/// day, so no drill keeps one weekday's length ([turnOn]). The day's minutes:
+/// [dayMinutesOf]. A day he played ahead for keeps that
 /// drill: the last session for [day] ([Session.forDay]) of a live rotation
 /// drill, gate passed or not, never a weekly one (kuhy, 2026-12-19: 85′ of
 /// Peeks played for Saturday, then new drills moved it to Smoke lineups).
@@ -251,15 +252,11 @@ class TodayItem {
         for (final d in pool)
           if (d.id == s.drill) d,
   ];
-  if (ahead.isNotEmpty) {
-    return (ahead.last, plan.minutesOn(day) ?? ahead.last.minutes, passed);
-  }
+  final mins = dayMinutesOf(plan, sessions, day);
+  if (ahead.isNotEmpty) return (ahead.last, mins ?? ahead.last.minutes, passed);
   if (turns.isEmpty) return null;
-  final n = turns.length;
-  final r = rotationIndex(plan.startDate, day, fixed.keys.toSet());
-  final lap = n % (7 - fixed.length) == 0 ? r ~/ n : 0;
-  final d = turns[(r + lap) % n];
-  return (d, plan.minutesOn(day) ?? d.minutes, passed);
+  final d = turnOn(plan, sessions, day, turns, fixed.keys.toSet());
+  return (d, mins ?? d.minutes, passed);
 }
 
 /// The 7 days of the plan week [day] falls in (coach/today.py week_days).

@@ -1,0 +1,150 @@
+"""The plan week's hours and the drill gates: stdlib only, so the lock (guard/cs2_guard/_drills.py)
+loads this file by itself (coach.today re-exports every name here).
+"""
+from __future__ import annotations
+
+import math
+from datetime import date
+
+
+def passes(d: dict, v: float) -> bool:
+    return v >= d["target"] if d.get("higher") else v <= d["target"]
+
+
+def gated(s: dict) -> bool:
+    """Whether a logged session counts toward its gate: not one whose score says it can't reach it
+    (evidence log "countable" false: a lineups session under 5 first throws, coach.nadescore)."""
+    log = (s.get("evidence") or {}).get("log")
+    return not (isinstance(log, dict) and log.get("countable") is False)
+
+
+def gate_passed(d: dict, sessions: list[dict], need: int) -> bool:
+    """`need` passing sessions in a row, at any point in the drill's history; a session that
+    can't reach the gate (gated()) neither passes nor breaks the streak."""
+    streak = 0
+    for s in sorted((s for s in sessions if s.get("drill") == d["id"] and gated(s)), key=lambda s: s["date"]):
+        streak = streak + 1 if passes(d, s["value"]) else 0
+        if streak >= need:
+            return True
+    return False
+
+
+def live(plan: dict, day: date) -> list[dict]:
+    """The drills in play on `day`: never "off" or "warmup", nor before "from" or after "until"."""
+    iso = day.isoformat()
+    return [d for d in plan["drills"] if not d.get("off") and not d.get("warmup")
+            and d.get("from", iso) <= iso <= d.get("until", iso)]
+
+
+def gates_passed(plan: dict, sessions: list[dict], day: date) -> bool:
+    """Every drill in play on `day` has passed its gate: until then the week asks only the plan's
+    "games_h_until_gates" of games (kuhy, 2026-12-19: "are you sure we should have a total of 3hr
+    of games a week? I still did not master ... all peek drills", then "60 minutes", the gates'
+    percentages kept). The lock (guard/cs2_guard/_drills.py) loads this module to judge it."""
+    need = plan.get("pass_streak", 3)
+    return all(gate_passed(d, sessions, need) for d in live(plan, day))
+
+
+def games_h(plan: dict, sessions: list[dict], day: date) -> float:
+    """The game hours `day`'s plan week asks: its "games_h", at most the plan's "games_h_until_gates"
+    while a drill in play has not passed its gate (kuhy, 2026-12-19: 60 minutes a week until then)."""
+    h, cap = float(week(plan, day).get("games_h", 0)), plan.get("games_h_until_gates")
+    return h if cap is None or gates_passed(plan, sessions, day) else min(h, float(cap))
+
+
+def week(plan: dict, day: date) -> dict:
+    """The plan week `day` falls in: {index, name, drills_h, games_h, review_h, started}."""
+    raw = (day - date.fromisoformat(plan["start_date"])).days
+    weeks = plan["cycle_weeks"]
+    i = (max(0, raw) // 7) % len(weeks)
+    return {"index": i, "started": raw >= 0, **weeks[i]}
+
+
+def week_start(plan: dict, day: date) -> date:
+    """The first day of the plan week `day` falls in (weeks run from "start_date")."""
+    start = date.fromisoformat(plan["start_date"])
+    return date.fromordinal(start.toordinal() + (day - start).days // 7 * 7)
+
+
+def setting(plan: dict, day: date) -> tuple[float, str] | None:
+    """(hours, the day he set them) for `day`'s plan week, from the app's week card ("week_drills_h":
+    {week start: {"h", "from"}}; a bare number: set before the week began); None: the plan's own."""
+    first = week_start(plan, day).isoformat()
+    got = (plan.get("week_drills_h") or {}).get(first)
+    if isinstance(got, dict):
+        return float(got["h"]), max(first, str(got.get("from") or first))
+    return None if got is None else (float(got), first)
+
+
+def half_up(x: float) -> int:
+    """`x` rounded half up (Dart's round() for x >= 0: the app gets the same minutes)."""
+    return math.floor(x + 0.5)
+
+
+def drill_minutes(plan: dict, sessions: list[dict], day: date, mine: bool = True) -> int | None:
+    """The drill minutes `day`'s plan week asks (kuhy, 2026-12-19: "I want to do a total of 6 or maybe
+    9 hrs of drilling this week ... the plan NEEDS TO adjust to that"): the hours he set for that week
+    (setting(); `mine` False: not them), else the week's "drills_h" plus the game hours an open gate
+    cuts (games_h), never under its weekly drills' own minutes (fixed_minutes). None: the week names
+    no drill hours (the days keep "day_minutes" as they are)."""
+    got, w = setting(plan, day) if mine else None, week(plan, day)
+    if got is not None:
+        asked = half_up(got[0] * 60)
+    elif "drills_h" in w:
+        asked = half_up((float(w["drills_h"]) + float(w.get("games_h", 0)) - games_h(plan, sessions, day)) * 60)
+    else:
+        return None
+    return max(asked, fixed_minutes(plan, day))  # the weekly drills' own days are never cut
+
+
+def lock_minutes(plan: dict, sessions: list[dict], day: date, mine: bool = True) -> int | None:
+    """What the lock asks of `day`'s plan week: its drill minutes plus its game minutes, no more and no
+    less (kuhy, 2026-12-19: "if a lock requires me to do n minutes it should require me to do n minutes
+    and that should be it"). None: the week names no drill hours."""
+    drills = drill_minutes(plan, sessions, day, mine)
+    return None if drills is None else drills + half_up(games_h(plan, sessions, day) * 60)
+
+
+def shares(plan: dict, day: date, weights: list[float], total: int, base: int) -> list[int]:
+    """The 7 days' minutes of `day`'s plan week: `total` over `weights`. Once he set the week's hours
+    on a day past its first, the days before it keep their share of `base` (the week as it was) and
+    the rest of `total` goes to that day and the ones after it, so a change neither rewrites the days
+    behind him nor loses the hours they no longer can take."""
+    got = setting(plan, day)
+    cut = (date.fromisoformat(got[1]) - week_start(plan, day)).days if got else 0
+    if cut <= 0:
+        return spread(weights, total)
+    head = spread(weights, base)[:cut]
+    return head + spread(weights[cut:], max(0, total - sum(head)))
+
+
+def weekly(d: dict) -> tuple[int, int] | None:
+    """(weekday 0=Mon, minutes) of a drill with its own day every week ("weekly"), else None."""
+    w = d.get("weekly")
+    return (int(w["weekday"]), int(w["minutes"])) if isinstance(w, dict) else None
+
+
+def own_days(plan: dict, day: date) -> dict[int, int]:
+    """{weekday: minutes} of the weekly drills in play on `day` (Rule DM's Sunday 90')."""
+    return {w[0]: w[1] for d in live(plan, day) if (w := weekly(d))}
+
+
+def fixed_minutes(plan: dict, day: date) -> int:
+    """The minutes `day`'s plan week gives its weekly drills' own days."""
+    first = week_start(plan, day)
+    return sum(own_days(plan, x).get(x.weekday(), 0)
+               for x in (date.fromordinal(first.toordinal() + k) for k in range(7)))
+
+
+def spread(weights: list[float], total: int) -> list[int]:
+    """`total` minutes over `weights`, whole minutes that add up to exactly `total` (each share rounded
+    on the running sum); all weights 0: nothing."""
+    whole = sum(weights)
+    if whole <= 0:
+        return [0] * len(weights)
+    out, run, given = [], 0.0, 0
+    for w in weights:
+        run += w
+        out.append(half_up(total * run / whole) - given)
+        given += out[-1]
+    return out

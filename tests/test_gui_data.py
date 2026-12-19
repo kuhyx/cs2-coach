@@ -61,6 +61,8 @@ class GuiDataTest(Base):
         self.assertEqual(G.plan(), PLAN)
         G.save_tracker({"settings": {"start_date": "2027-01-04"}})
         self.assertEqual(G.plan()["start_date"], "2027-01-04")
+        G.save_tracker({"settings": {"week_drills_h": {"2026-12-15": 9}}})
+        self.assertEqual(G.plan()["week_drills_h"], {"2026-12-15": 9})
 
     def test_state_without_reports(self) -> None:
         s = G.state()
@@ -243,6 +245,13 @@ class ApplyTest(Base):
         self.assertEqual(self.tracker()["settings"]["start_date"], date.today().isoformat())
         with self.assertRaisesRegex(G.BadRequest, "date"):
             G.apply("settings", {"start_date": "soon"})
+        G.apply("settings", {"week": "2026-12-15", "week_drills_h": 9})  # his hours for the week
+        self.assertEqual(self.tracker()["settings"]["week_drills_h"],
+                         {"2026-12-15": {"h": 9.0, "from": date.today().isoformat()}})
+        G.apply("settings", {"week": "2026-12-15", "week_drills_h": None})  # back to the plan's
+        self.assertEqual(self.tracker()["settings"]["week_drills_h"], {})
+        with self.assertRaisesRegex(G.BadRequest, "range"):
+            G.apply("settings", {"week": "2026-12-15", "week_drills_h": 0})
 
     def test_ingest_and_unknown(self) -> None:
         popen = self.patch(G.subprocess, "Popen")

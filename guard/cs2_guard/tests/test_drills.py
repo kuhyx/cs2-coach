@@ -57,3 +57,32 @@ def test_a_missing_coach_module_is_an_import_error(coach: Path, monkeypatch: pyt
     monkeypatch.setattr(_drills, "_module", [])
     with pytest.raises(ImportError):
         _drills.week_cap(DAY)
+
+
+def week_plan(coach: Path, **extra: object) -> None:
+    plan = json.loads((coach / "drills.json").read_text()) | {
+        "start_date": "2026-12-15", "cycle_weeks": [{"name": "Drill week", "drills_h": 6, "games_h": 3}]} | extra
+    (coach / "drills.json").write_text(json.dumps(plan))
+
+
+def test_the_lock_asks_the_plan_weeks_drill_and_game_minutes(coach: Path) -> None:
+    """kuhy, 2026-12-19: "if a lock requires me to do n minutes it should require me n minutes"."""
+    week_plan(coach)
+    days = [date(2026, 12, 15 + k) for k in range(7)]
+    assert [_drills.quota(d) for d in days] == [40, 40, 40, 80, 130, 130, 80]  # 8 h drills + 1 h games
+    (coach / "tracker.json").write_text(json.dumps({"sessions": [], "settings": {
+        "start_date": "2026-12-15", "week_drills_h": {"2026-12-15": 6}}}))
+    got = [_drills.quota(d) for d in days]
+    assert sum(got) == 420 and got[4] == 101  # 6 h + 1 h: the tiers' proportions, exact over the week
+    (coach / "tracker.json").write_text(json.dumps({"sessions": [], "settings": {
+        "week_drills_h": {"2026-12-15": {"h": 9, "from": "2026-12-19"}}}}))
+    got = [_drills.quota(d) for d in days]  # set on Saturday: Tue..Fri keep what they asked
+    assert got[:4] == [40, 40, 40, 80] and sum(got) == 600
+
+
+def test_no_drill_hours_or_an_unreadable_plan_asks_the_base_tiers(coach: Path) -> None:
+    assert _drills.quota(DAY) == 130  # no start day nor weeks in the plan
+    week_plan(coach, cycle_weeks=[{"name": "Drill week"}])
+    assert _drills.quota(DAY) == 130
+    (coach / "drills.json").write_text("{")
+    assert _drills.quota(DAY) == 130

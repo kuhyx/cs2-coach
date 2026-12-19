@@ -22,7 +22,8 @@ from typing import Final, TypedDict
 import freedays
 import sickdays
 
-from cs2_guard._constants import BANK_CAP, BANK_FROM, quota_for
+from cs2_guard import _drills
+from cs2_guard._constants import BANK_CAP, BANK_FROM
 
 _logger: Final = logging.getLogger(__name__)
 
@@ -48,7 +49,7 @@ def asks(day: date) -> int:
                 return 0
         except (OSError, ValueError, KeyError, TypeError):
             _logger.exception("cannot read a day pool for %s: a normal day", day)
-    return quota_for(day)
+    return _drills.quota(day)
 
 
 def balance(today: date, minutes: dict[str, int]) -> int:

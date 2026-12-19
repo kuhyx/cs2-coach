@@ -179,6 +179,7 @@ class Plan {
     required this.passStreak,
     this.dayMinutes = const [],
     this.gamesHUntilGates,
+    this.weekDrillsH = const {},
   });
 
   /// Reads the plan.
@@ -199,6 +200,7 @@ class Plan {
     dayMinutes: [
       for (final m in j['day_minutes'] as List<dynamic>? ?? const []) int0(m),
     ],
+    weekDrillsH: obj(j['week_drills_h']),
   );
 
   /// The first day (YYYY-MM-DD).
@@ -223,13 +225,11 @@ class Plan {
   /// no cap (kuhy, 2026-12-19: "60 minutes" until the drills pass).
   final double? gamesHUntilGates;
 
+  /// His drill hours per plan week (coach/weekhours.py setting).
+  final Map<String, dynamic> weekDrillsH;
+
   /// The one drill's minutes per weekday, Mon..Sun (empty: the drill's own).
   final List<int> dayMinutes;
-
-  /// The minutes of [day] (YYYY-MM-DD), null without [dayMinutes].
-  int? minutesOn(String day) => dayMinutes.length == 7
-      ? dayMinutes[DateTime.parse(day).weekday - 1]
-      : null;
 
   /// The drill [id], null when the plan has none.
   Drill? drill(String id) {

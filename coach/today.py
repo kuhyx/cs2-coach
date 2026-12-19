@@ -23,72 +23,29 @@ import argparse
 import json
 from datetime import date, timedelta
 
+from coach.weekhours import (  # noqa: F401  (re-exported: the gates live there for the lock)
+    drill_minutes, fixed_minutes, games_h, gate_passed, gated, gates_passed, half_up, live, lock_minutes, own_days,
+    passes, setting, shares, spread, week, week_start, weekly)
+
 AHEAD_DAYS = 6  # the app lists the plan this many days after today
 
 
-def passes(d: dict, v: float) -> bool:
-    return v >= d["target"] if d.get("higher") else v <= d["target"]
-
-
-def gated(s: dict) -> bool:
-    """Whether a logged session counts toward its gate: not one whose score says it can't reach it
-    (evidence log "countable" false: a lineups session under 5 first throws, coach.nadescore)."""
-    log = (s.get("evidence") or {}).get("log")
-    return not (isinstance(log, dict) and log.get("countable") is False)
-
-
-def gate_passed(d: dict, sessions: list[dict], need: int) -> bool:
-    """`need` passing sessions in a row, at any point in the drill's history; a session that
-    can't reach the gate (gated()) neither passes nor breaks the streak."""
-    streak = 0
-    for s in sorted((s for s in sessions if s.get("drill") == d["id"] and gated(s)), key=lambda s: s["date"]):
-        streak = streak + 1 if passes(d, s["value"]) else 0
-        if streak >= need:
-            return True
-    return False
-
-
-def live(plan: dict, day: date) -> list[dict]:
-    """The drills in play on `day`: never "off" or "warmup", nor before "from" or after "until"."""
-    iso = day.isoformat()
-    return [d for d in plan["drills"] if not d.get("off") and not d.get("warmup")
-            and d.get("from", iso) <= iso <= d.get("until", iso)]
-
-
-def gates_passed(plan: dict, sessions: list[dict], day: date) -> bool:
-    """Every drill in play on `day` has passed its gate: until then the week asks only the plan's
-    "games_h_until_gates" of games (kuhy, 2026-12-19: "are you sure we should have a total of 3hr
-    of games a week? I still did not master ... all peek drills", then "60 minutes", the gates'
-    percentages kept). The lock (guard/cs2_guard/_drills.py) loads this module to judge it."""
-    need = plan.get("pass_streak", 3)
-    return all(gate_passed(d, sessions, need) for d in live(plan, day))
-
-
-def games_h(plan: dict, sessions: list[dict], day: date) -> float:
-    """The game hours `day`'s plan week asks: its "games_h", at most the plan's "games_h_until_gates"
-    while a drill in play has not passed its gate (kuhy, 2026-12-19: 60 minutes a week until then)."""
-    h, cap = float(week(plan, day).get("games_h", 0)), plan.get("games_h_until_gates")
-    return h if cap is None or gates_passed(plan, sessions, day) else min(h, float(cap))
-
-
-def week(plan: dict, day: date) -> dict:
-    """The plan week `day` falls in: {index, name, drills_h, games_h, review_h, started}."""
-    raw = (day - date.fromisoformat(plan["start_date"])).days
-    weeks = plan["cycle_weeks"]
-    i = (max(0, raw) // 7) % len(weeks)
-    return {"index": i, "started": raw >= 0, **weeks[i]}
-
-
-def day_minutes(plan: dict, day: date) -> int | None:
-    """The plan's minutes for `day`'s weekday ("day_minutes", Mon..Sun), None without them."""
+def day_minutes(plan: dict, sessions: list[dict], day: date) -> int | None:
+    """`day`'s minutes: the plan week's drill minutes (weekhours.drill_minutes) spread over its rotation
+    days by their weekday's "day_minutes" (Mon..Sun: weekends the longest, Tue-Thu the shortest), after
+    the weekly drills' own (Rule DM's 90'); hours he set mid-week change only that day on (shares).
+    A week without drill hours: "day_minutes" as they are.
+    None without "day_minutes"."""
     m = plan.get("day_minutes") or []
-    return m[day.weekday()] if len(m) == 7 else None
-
-
-def weekly(d: dict) -> tuple[int, int] | None:
-    """(weekday 0=Mon, minutes) of a drill with its own day every week ("weekly"), else None."""
-    w = d.get("weekly")
-    return (int(w["weekday"]), int(w["minutes"])) if isinstance(w, dict) else None
+    if len(m) != 7:
+        return None
+    total = drill_minutes(plan, sessions, day)
+    if total is None:
+        return m[day.weekday()]
+    days, fixed = week_days(plan, day), fixed_minutes(plan, day)
+    weights = [0 if x.weekday() in own_days(plan, x) else m[x.weekday()] for x in days]
+    base = drill_minutes(plan, sessions, day, mine=False)
+    return shares(plan, day, weights, total - fixed, (total if base is None else base) - fixed)[days.index(day)]
 
 
 def rotation_index(start: date, day: date, fixed: set[int]) -> int:
@@ -121,16 +78,39 @@ def pick(plan: dict, sessions: list[dict], day: date) -> tuple[dict, int, dict[s
         d, minutes = fixed[day.weekday()]
         return d, minutes, passed
     ahead = [d for s in sessions if s.get("for") == iso for d in pool if d["id"] == s.get("drill")]
+    mins = day_minutes(plan, sessions, day)
     if ahead:
-        return ahead[-1], day_minutes(plan, day) or ahead[-1]["minutes"], passed
+        return ahead[-1], ahead[-1]["minutes"] if mins is None else mins, passed
     if not turns:
         return None
-    n, r = len(turns), rotation_index(date.fromisoformat(plan["start_date"]), day, set(fixed))
+    d = _turn(plan, sessions, day, turns, set(fixed))
+    return d, d["minutes"] if mins is None else mins, passed
+
+
+def _turn(plan: dict, sessions: list[dict], day: date, turns: list[dict], fixed: set[int]) -> dict:
+    """`day`'s drill in the rotation. A day played ahead took drill X from X's own turn: that turn (the
+    one nearest it, within a lap) gets the drill the day played ahead pushed out, so no drill shows
+    twice in a lap and none drops out (kuhy, 2026-12-19: "why do I have Trade your mate TWICE on
+    Tuesday 22 December and Wednesday 23 December?": 21' of it played ahead for Tuesday, Mollies'
+    turn, and Wednesday was Trade's own)."""
+    start, n = date.fromisoformat(plan["start_date"]), len(turns)
     # n a multiple of the rotation days a week: each drill would keep its weekday (and its
     # length) forever, so each lap moves on one
-    lap = r // n if n % (7 - len(fixed)) == 0 else 0
-    d = turns[(r + lap) % n]
-    return d, day_minutes(plan, day) or d["minutes"], passed
+    def at(r: int) -> int:
+        return (r + (r // n if n % (7 - len(fixed)) == 0 else 0)) % n
+    ids = [t["id"] for t in turns]
+    r = rotation_index(start, day, fixed)
+    swaps = {}  # rotation index -> drill index it gets
+    for s in sessions:
+        p = date.fromisoformat(s["for"]) if s.get("for") else None
+        if p is None or p.weekday() in fixed or s.get("drill") not in ids or p == day:
+            continue
+        rp, x = rotation_index(start, p, fixed), ids.index(s["drill"])
+        near = [q for q in range(max(0, rp - n + 1), rp + n) if at(q) == x and q != rp]
+        if at(rp) != x and near:
+            swaps[min(near, key=lambda q: (abs(q - rp), -q))] = at(rp)
+    i = swaps.get(r, at(r))
+    return turns[i]
 
 
 def week_days(plan: dict, day: date) -> list[date]:
@@ -185,8 +165,8 @@ def today(day: date | None = None) -> dict:
     day = day or date.today()
     p = plan()
     sessions, w = load_tracker()["sessions"], week(p, day)
-    games = games_h(p, sessions, day)  # the game hours cut go to drills: the lock's quota is unchanged
-    w |= {"games_h": games, "drills_h": w.get("drills_h", 0) + w.get("games_h", 0) - games}
+    drills = drill_minutes(p, sessions, day)  # his hours for the week, else drills_h + the games cut
+    w |= {"games_h": games_h(p, sessions, day), "drills_h": w.get("drills_h", 0) if drills is None else drills / 60}
     return {"day": day.isoformat(), "week": w,
             "items": items(p, sessions, day, lockdays.owed(), history.played())}
 
