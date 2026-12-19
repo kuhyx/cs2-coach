@@ -63,5 +63,5 @@ public sealed partial class NadeDrill
 
     /// <summary>The HUD's first line: the call alone, else the set's call over the spot.</summary>
     string Head(Spot s) => _view == "call" ? s.Callout ?? s.Label
-        : (SetCall(s) is { Length: > 0 } c ? c + "\n" : "") + _tally!.Line(s);
+        : (SetCall(s) is { Length: > 0 } c ? c + "\n" : "") + SpotLine(s);
 }

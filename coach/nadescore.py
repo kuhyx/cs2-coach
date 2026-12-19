@@ -25,7 +25,7 @@ again 2 spots later) is no first throw and no test: "retests" counts its lands a
 """
 from __future__ import annotations
 
-from coach import nadebias
+from coach import nadebias, naderecall
 
 TESTS = ("aim", "call")
 LAST = 5
@@ -52,4 +52,4 @@ def firsts(reps: list[dict], first: list[dict]) -> dict:
         "tests": len(tests), "tests_landed": hit, "preview": len(preview),
         "firsts": f"tests {hit}/{len(tests)}, all firsts {all_hit}/{len(first)}", "retests": retests(reps),
     } | ({"countable": True} if len(tests) >= LAST else {"countable": False, "why": SHORT}) \
-        | nadebias.score(reps)
+        | nadebias.score(reps) | naderecall.score(first)

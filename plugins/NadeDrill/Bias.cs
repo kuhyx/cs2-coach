@@ -135,6 +135,7 @@ public sealed partial class NadeDrill
             _blind.Add(new Blind(Bias.Key(_d.Session?.Map, label),
                                  !landed && aim is { } e ? new[] { (float)Math.Round(e[0], 1), (float)Math.Round(e[1], 1) } : null));
         Helped(row);   // Help.cs: the next try's help, by the size of this miss
+        Recalled(row);   // Recall.cs
         return row;
     }
 }

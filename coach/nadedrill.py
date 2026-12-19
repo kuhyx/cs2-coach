@@ -237,7 +237,7 @@ def session(mp: str, folder: Path = OUT, laps: int = 1, tries: int = 20, show: b
         raise ValueError("every: a staged spot file only, a real session takes nadeplan.plan()'s")
     ss = [s for s in json.loads(spot_file(mp, folder).read_text()) if not only or s.get("nade") in only]
     rows = [] if every else nadeplan.past_rows(mp)
-    pick = [{**s, "stage": s.get("stage") or "aim"} for s in ss] if every else nadesuspect.mark(nadeplan.plan(ss, rows), rows)
+    pick = [{**s, "stage": s.get("stage") or "aim"} for s in ss] if every else nadesuspect.mark(nadeplan.plan(ss, rows, recall=True), rows)
     return {"laps": laps, "tries": tries if every else max(tries, LADDER), "show_angles": show, "stuck_s": stuck, "spots": pick,
             "plan": nadeplan.counts(pick) | {"every": every}} | ({"taught_from": taught} if taught else {})
 

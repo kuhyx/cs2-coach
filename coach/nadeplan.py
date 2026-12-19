@@ -5,14 +5,14 @@ a ring where it lands, how to throw it), then past them, kuhy 2026-12-18: "I wan
 nades to the point where someone goes 'throw smoke to smoke out this position' and I can just
 do it". Each lineup goes learn -> aim -> call (stage(), from the NadeDrill plugin's rows in
 results.jsonl); plan() picks a session's SESSION_SPOTS: the ones under way, NEW_SPOTS new ones,
-REVIEW mastered ones.
+REVIEW mastered ones; the recall lap (coach.naderecall) first.
 """
 from __future__ import annotations
 
 import json
 from collections import Counter
 
-from coach import nadesets, nadetech, nadeways
+from coach import naderecall, nadesets, nadetech, nadeways
 from coach.nadedrill import NAMES, ORDER
 
 SESSION_SPOTS = 12  # book lineups in one session (a map has up to ~100: plan() picks them)
@@ -65,7 +65,8 @@ def stage(rows: list[dict]) -> tuple[str, int]:
     return st, n
 
 
-def plan(ss: list[dict], rows: list[dict], size: int = SESSION_SPOTS, new: int = NEW_SPOTS) -> list[dict]:
+def plan(ss: list[dict], rows: list[dict], size: int = SESSION_SPOTS, new: int = NEW_SPOTS,
+         recall: bool = False) -> list[dict]:
     """A session's book lineups, each with its "stage" (and "callout" text): the ones under way
     first (calls, then aims, then learns; the least recently thrown first), then up to `new`
     never thrown (by technique in kuhy's order, only up to the one unlocked, coach.nadetech;
@@ -79,7 +80,7 @@ def plan(ss: list[dict], rows: list[dict], size: int = SESSION_SPOTS, new: int =
     (coach.nadeways) only the mastered and the easiest not yet mastered are served, its callout
     "Smoke: Window, 1 of 6 ways"; the others wait, a set's sibling among them too, as does a
     never-thrown one of a locked technique. Each carries the current "technique" while one is
-    locked ("standing throws, 1/3 at call")."""
+    locked ("standing throws, 1/3 at call"). `recall` (a real session): the recall lap first."""
     by: dict[str, list[dict]] = {}
     for r in rows:
         by.setdefault(r["label"], []).append(r)
@@ -118,6 +119,8 @@ def plan(ss: list[dict], rows: list[dict], size: int = SESSION_SPOTS, new: int =
              if x["label"] not in have][:max(0, min(new - took, room) if going else room)]
     pick += [x | {"plan": "review"} for *_, x in sorted(done, key=lambda t: t[:2])
              if x["label"] not in have][:max(REVIEW, size - len(pick))]
+    if recall:   # due lineups first, blind (coach.naderecall)
+        pick = naderecall.lap(pick, {k: x for k, x in each.items() if x["plan"] != "new"}, rows)
     return [nadeways.call(x) | ({"technique": tech} if tech else {}) for x in pick]
 
 

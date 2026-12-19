@@ -7,7 +7,7 @@ import math
 import re
 from pathlib import Path
 
-from coach import nadeaim, nadebias, nadebounce, nadedrill, nadehelp, nadeidle, naderetest, nadesets, nadevz
+from coach import nadeaim, nadebias, nadebounce, nadedrill, nadehelp, nadeidle, naderecall, naderetest, nadesets, nadevz
 from coach.xhairreplay import TEST_MAP, test_spots
 
 
@@ -75,7 +75,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     moved = [{**ss[0], "label": ss[0]["label"] + MOVED, "move": "running_one_step"}] if ss else []
     bounce = [nadehelp.stage(ss[0]), nadebounce.stage(ss[0])] if ss else []   # NEAR's exact throws miss near
     (tmp / "nades").mkdir(exist_ok=True)
-    nadedrill.spot_file(TEST_MAP, tmp / "nades").write_text(json.dumps(ss + learn + never + moved + bounce))
+    nadedrill.spot_file(TEST_MAP, tmp / "nades").write_text(json.dumps(naderecall.stage(ss) + learn + never + moved + bounce))
     old = {"map": TEST_MAP, "session": "e2e-earlier"}
     rows = [old | {"label": s["label"], "landed": True} for s in ss + learn + bounce] \
         + [old | {"label": s["label"], "landed": False} for s in never] \
@@ -135,7 +135,7 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             *release_checks(throws, rows), *picture_checks(rows), *moving_checks(reps, rows),
             *nadebounce.checks(rows), *nadeidle.checks(reps, BOARD_S, RESTART_S), *nadebias.checks(rows), *nadehelp.checks(rows),
             *naderetest.checks(rows), *nadevz.checks(throws, CLIMB),
-            *nadeaim.checks(rows)]
+            *nadeaim.checks(rows), *naderecall.checks(rows)]
 
 
 def release_checks(throws: list[dict], rows: list[dict]) -> list[tuple[str, bool]]:

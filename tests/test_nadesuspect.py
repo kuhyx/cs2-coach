@@ -65,7 +65,7 @@ class Suspect(unittest.TestCase):
     def test_session_marks_its_spots(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, \
                 mock.patch.object(nadeplan, "past_rows", return_value=[miss([1150.0, 0.0, 0.0])] * 2) as past, \
-                mock.patch.object(nadeplan, "plan", side_effect=lambda ss, rows: ss):
+                mock.patch.object(nadeplan, "plan", side_effect=lambda ss, rows, **_: ss):
             nd.spot_file("de_mirage", Path(tmp)).write_text(json.dumps([SPOT]))
             s = nd.session("de_mirage", Path(tmp))
             every = nd.session("de_mirage", Path(tmp), every=True)

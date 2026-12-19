@@ -56,8 +56,10 @@ class SelfTest(unittest.TestCase):
         self.assertEqual(ss[2]["technique"], "standing throws, 1/3 at call")
         self.assertTrue(ss[-5]["label"].endswith(nadetest.LEARN) and ss[-4]["label"].endswith(nadetest.NEVER))
         self.assertEqual((ss[-3]["label"], ss[-3]["move"]), (ss[0]["label"] + nadetest.MOVED, "running_one_step"))
-        self.assertEqual(ss[-2], nadehelp.stage(ss[0]))   # a near miss (Help.cs)
-        self.assertEqual(ss[-1], nadebounce.stage(ss[0]))   # last: thrown at the floor (Bounce.cs)
+        base = {k: v for k, v in ss[0].items() if k not in ("recall", "recall_n")}   # the first a recall spot, no copy
+        self.assertEqual((ss[0]["recall_n"], [s for s in ss if s.get("recall")]), ([1, 1], ss[:1]))
+        self.assertEqual(ss[-2], nadehelp.stage(base))   # a near miss (Help.cs)
+        self.assertEqual(ss[-1], nadebounce.stage(base))   # last: thrown at the floor (Bounce.cs)
         self.assertEqual([s.get("stage") for s in odd_ss], [None, "aim", None, None, None, "aim", None, None, None])   # n odd: no learn spot
         self.assertEqual((opts["tries"], opts["every"], opts["stuck"]), (nadetest.TRIES, True, 3.0))
         self.assertEqual(session["taught_from"], opts["taught"])
@@ -83,7 +85,7 @@ class SelfTest(unittest.TestCase):
             return {"spot": 5, "label": label, "stage": "aim", "landed": landed, "first": level == "blind",
                     "land": [1, 2, 3], "view": level, "level": level, "passed": passed, **rel} | k
         good = [{"spot": 1, "label": "A", "stage": "aim", "result": "landed", "landed": True, "first": True, "land": [1, 2, 3],
-                 "level": "blind", "passed": False, **rel},
+                 "level": "blind", "passed": False, "view": "blind", "recall": True, **rel},   # the recall spot first
                 {"spot": 2, "label": "B", "stage": "aim", "result": "missed", "landed": False, "first": True, "how": "stuck",
                  "land": None, "view": "blind", "level": "blind", "passed": False, "t": 90.0, "release_t": None, "leftover_smoke": 0},
                 {"spot": 2, "label": "B", "stage": "aim", "result": "missed", "landed": False, "first": False, "land": [1, 2, 3],
@@ -100,7 +102,7 @@ class SelfTest(unittest.TestCase):
         self.assertTrue(all(ok for _, ok in nadetest.test_checks(good)))
         self.assertFalse(any(ok for _, ok in nadetest.test_checks([])))
         unhelped = [*good[:2], {**good[2], "view": "blind"}, *good[3:]]   # stuck, yet the next try no more help
-        self.assertEqual([ok for _, ok in nadetest.test_checks(unhelped)], [True] * 3 + [False] + [True] * 11)
+        self.assertEqual([ok for _, ok in nadetest.test_checks(unhelped)], [True] * 3 + [False] + [True] * 12)
         learn = {**good[3], "spot": 4, "label": "A" + nadetest.LEARN}
         self.assertTrue(all(ok for _, ok in nadetest.test_checks([*good, learn])))
         counted = {**learn, "shown": False, "view": "blind"}   # a learn spot's first throw counted
