@@ -39,6 +39,7 @@ from coach import (
     practice,
     recording,
     review,
+    reviewplan,
     roundclips,
     roundreview,
     gui_data,
@@ -81,6 +82,8 @@ def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sessionreview, "queue", lambda rec: False)
     monkeypatch.setattr(roundreview, "queue", lambda i: False)  # nor Claude's read of a round review
     monkeypatch.setattr(roundreview, "MATCHES", tmp_path / "matches")
+    monkeypatch.setattr(reviewplan, "queue", lambda: False)  # nor the week's plan across them (coach.reviewplan)
+    monkeypatch.setattr(reviewplan, "REPORTS", tmp_path / "reports")
     monkeypatch.setattr(gui_data, "DATA", tmp_path / "tracker.json")  # never his tracker (its round reviews)
     monkeypatch.setattr(ideas, "BOARD", "http://127.0.0.1:9")  # never his todoImplementer board
     monkeypatch.setattr(ideas, "TASK", tmp_path / "ideas_task.json")

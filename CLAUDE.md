@@ -106,6 +106,9 @@
   `cs2-coach-ideas.timer` checks every 30 min, so a stopped task gets restarted without a
   review. It gets a keep-going note at most every 2 h.
 - A commit naming `[<review>-<n>]` marks that idea done. A line `Skip [<id>]: why` skips it.
+- Once a week, when every flagged round of the week has a round review Claude has read,
+  `coach/reviewplan.py` (run by the same timer, as a unit of its own) writes the plan across them:
+  `reports/review-plan-<date>.md` and its `.ideas.json`, then `coach.plan add` queues its items.
 
 ## One UI (kuhy, 2026-12-17)
 
