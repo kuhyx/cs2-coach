@@ -96,7 +96,7 @@ class SelfTestTest(unittest.TestCase):
                     mock.patch.object(T, "spot_file", side_effect=lambda mp, folder=Path(src): folder / f"trades_{mp}.json"):
                 opts = T.test_stage(Path(d), 2)
             ss = json.loads((Path(d) / "trades" / f"trades_{T.TEST_MAP}.json").read_text())
-        self.assertEqual((opts["wins_needed"], opts["park_reps"]), (1, 3))
+        self.assertEqual((opts["wins_needed"], opts["park_reps"], opts["past"]), (1, 3, []))  # no spot left out
         self.assertEqual([s["killer_dist"] for s in ss], [150.0, 1000.0])  # nearest first, one band each
         self.assertEqual({s["killer"]["health"] for s in ss}, {1})
         self.assertEqual((ss[0]["killer"]["pos"], ss[0]["killer"]["ang"]), ([1.0, 152.0, 3.0], [0.0, 90.0]))
@@ -122,6 +122,8 @@ class SelfTestTest(unittest.TestCase):
         for r in reps:
             r["lap"] = 1
         reps.append({"event": "swing_probe", "label": "x", "los_from_start": False, "swing_u": 120})
+        reps += [{"event": "swing_probe", "label": "y", "los_from_start": False, "swing_u": None},  # coach.tradereach
+                 {"event": "no_trade_spot", "spot": None, "label": "y", "me": [1, 2, 3], "killer": [4, 5, 6], "probe": True}]
         # spot 2 parked after its 3 reps (coach.tradepark.TEST_PARK); lap 2 opens with it, alone (1 of 3 traded), a miss
         # after a trade, parked again at its 3rd rep; lap 3: it alone (3 of 6), parked
         reps += [rep(res) | {"spot": 2, "lap": 2, "run": run, "hint": False, "stage": 1, "band": 1, "open": 1, "knifed": False,

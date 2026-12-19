@@ -45,13 +45,17 @@ public sealed partial class TradeDrill
         {
             _look = _looks[s] = Swing.Find(me, k, pawn);
             _d.Trace($"look: {s.Label}: los {_look.Los}, swing {_look.U:0} u at {_look.At}");
+            NoReach(_look, s.Label, s.Me.Pos, s.Killer.Pos, _progress?.Current + 1);  // TradeDrill.Reach.cs
         }
         if (!_d.Test || _probed || s.Probes.Count == 0) return;
         _probed = true;
         foreach (var p in s.Probes)
             if (At(p.Me) is { } pm && At(p.Killer) is { } pk && Swing.Find(pm, pk, pawn) is var l)
+            {
                 _d.Row(new Dictionary<string, object?> { ["event"] = "swing_probe", ["label"] = p.Label }.Concat(Fields(l))
                     .ToDictionary(kv => kv.Key, kv => kv.Value));
+                NoReach(l, p.Label, p.Me, p.Killer, null);
+            }
     }
 
     static Dictionary<string, object?> Fields(Look l) => new()

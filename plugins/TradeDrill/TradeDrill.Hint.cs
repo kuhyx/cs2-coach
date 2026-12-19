@@ -47,7 +47,7 @@ public sealed partial class TradeDrill
     }
 
     /// <summary>The hinted Wait's HUD line.</summary>
-    string Hud(Spot s) => s.KillerLine(_progress!.Places[_progress.Current]) + " (red line)" + SwingText(s);
+    string Hud(Spot s) => s.KillerLine(_progress!.Places[_progress.Current]) + " (red line)" + SwingText(s) + HeightText(s);
 
     /// <summary>At the cue: the killer's place name once he stands there, before he moves (ReactS).</summary>
     void NotePlace()
