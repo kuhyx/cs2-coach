@@ -27,7 +27,7 @@ def test_every_row_has_a_play_button_that_starts_its_drill() -> None:
                  {"drill": "dm", "name": "DM", "minutes": 10, "done": False}]
         column = build_lock(root, shared, items, pressed.append, week="Drill week")
         rows = [w for w in column.winfo_children() if str(w).split(".")[-1].startswith("row_")]
-        assert [str(r).split("row_")[-1] for r in rows] == ["strafe", "dm", "match"]
+        assert [str(r).split("row_")[-1] for r in rows] == ["dm", "match"]
         for r in rows:
             for b in r.winfo_children():
                 if isinstance(b, tk.Button):
@@ -40,7 +40,7 @@ def test_every_row_has_a_play_button_that_starts_its_drill() -> None:
         root.destroy()
 
 
-def test_a_drill_played_in_full_has_no_play_button() -> None:
+def test_a_drill_played_in_full_is_not_shown() -> None:
     root = tk.Tk()
     try:
         shared = make_vars(root)
@@ -48,11 +48,8 @@ def test_a_drill_played_in_full_has_no_play_button() -> None:
         items = [{"drill": "peeks", "name": "Peeks", "minutes": 0, "played": 90, "full": 90,
                   "done": False, "drilled": True}]
         column = build_lock(root, shared, items, lambda _d: None, games_first=True)
-        row = column.nametowidget("row_peeks")
-        assert not [b for b in row.winfo_children() if isinstance(b, tk.Button)]
-        texts = [w.cget("text") for w in row.winfo_children() if isinstance(w, tk.Label)]
-        assert "  90 / 90 min played" in texts
-        assert any(isinstance(b, tk.Button) for b in column.nametowidget("row_match").winfo_children())
+        rows = [str(w).split("row_")[-1] for w in column.winfo_children() if "row_" in str(w)]
+        assert rows == ["match"]
     finally:
         root.destroy()
 

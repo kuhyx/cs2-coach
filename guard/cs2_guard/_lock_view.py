@@ -29,7 +29,6 @@ CREDIT_MARGIN: Final = 16
 BAR_WIDTH: Final = 640
 BAR_HEIGHT: Final = 16
 PLAY: Final = "▶"
-DONE: Final = "✓"
 MATCH_ROW: Final = {"drill": MATCH, "name": "Premier match", "minutes": 0, "done": False}
 HINT: Final = (
     "Minutes count while you play the drill map. Alt-tab, idle or quit"
@@ -83,28 +82,17 @@ def _row(
     drill = str(item["drill"])
     row = tk.Frame(parent, bg=_PALETTE.bg, name=f"row_{drill}")
     row.pack(anchor="w", fill="x", pady=4)
-    # a drill played in full gets no ▶ (kuhy, 2026-12-19: "if I am done with peeks why the hell
-    # does the lock show me the option to play them"): only a ranked match pays what is left
-    played = bool(item.get("drilled") or item.get("done"))
-    if not played:
-        style = ButtonStyle(variant="primary" if primary else "secondary")
-        button = make_button(row, _CONFIG, PLAY, lambda: on_start(drill), style)
-        button.pack(side="left", padx=(0, 16))
-    done = played
+    style = ButtonStyle(variant="primary" if primary else "secondary")
+    button = make_button(row, _CONFIG, PLAY, lambda: on_start(drill), style)
+    button.pack(side="left", padx=(0, 16))
     tk.Label(
-        row, text=str(item.get("name") or drill), bg=_PALETTE.bg,
-        fg=_PALETTE.muted if done else _PALETTE.fg, font=(_FONT, 18),
+        row, text=str(item.get("name") or drill), bg=_PALETTE.bg, fg=_PALETTE.fg, font=(_FONT, 18),
     ).pack(side="left")
     minutes = int(item.get("minutes") or 0)
-    full = int(item.get("full") or 0)
-    extra = (f"  {full} / {full} min played" if played and full else f"  {minutes} min" if minutes
-             else "  played" if played else "  counts the whole match")
+    extra = f"  {minutes} min" if minutes else "  counts the whole match"
     tk.Label(row, text=extra, bg=_PALETTE.bg, fg=_PALETTE.muted, font=(_FONT, 14)).pack(
         side="left"
     )
-    if done:
-        tk.Label(row, text=f"  {DONE}", bg=_PALETTE.bg, fg=_PALETTE.success,
-                 font=(_FONT, 18, "bold")).pack(side="left")
 
 
 def build_lock(
@@ -130,8 +118,11 @@ def build_lock(
     gauge.pack(anchor="w", pady=(0, 24))
     _draw_bar(gauge, shared.fraction)
     shared.fraction.trace_add("write", lambda *_a: _draw_bar(gauge, shared.fraction))
-    first = MATCH_ROW if games_first else next(
-        (i for i in items if not (i.get("done") or i.get("drilled"))), None)
+    # a drill played in full is not shown at all (kuhy, 2026-12-19: "why the hell do you show me
+    # an option to play those drills in the first place if they are finished, just do not render
+    # the line"): only what can still pay the lock is on it
+    items = [i for i in items if not (i.get("done") or i.get("drilled"))]
+    first = MATCH_ROW if games_first else next(iter(items), None)
     for item in [*items, MATCH_ROW]:
         _row(column, item, on_start, primary=item is first or (first is None and item is MATCH_ROW))
     tk.Label(column, text=HINT, bg=_PALETTE.bg, fg=_PALETTE.muted, font=(_FONT, 12),
