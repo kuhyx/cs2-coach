@@ -19,8 +19,7 @@
 // Every rep is one JSON line in csgo/peekreplay/results.jsonl; coach.peekreplay scores it.
 // The parts every drill shares (session, ready file, result lines, test bots, HUD) are
 // plugins/DrillCore (the _d object); this file is the peek drill itself.
-// A miss serves its spot again at once, up to 3 tries in a row (Model.cs Progress.Next).
-// After a timeout_unseen or 2 losses in a row on a spot, its next 2 reps show where the fight was (PeekReplay.Hint.cs).
+// A miss: its spot again, up to 3 in a row (Progress.Next); hints: Hint.cs. Two enemies: Other.cs.
 // F6 (css_peek_again) restarts the current rep, F7 (css_peek_next) skips the spot.
 // No shooting between reps: his weapons held safe outside reps (PeekReplay.Safety.cs).
 // Once a spot has a counted win, the killer's timing varies (Jitter.cs).
@@ -122,6 +121,7 @@ public sealed partial class PeekReplay : BasePlugin
             return;
         }
         if (Away(Server.CurrentTime)) return;  // in a menu or away: the rep waits for him (Waiting)
+        if (!OtherReady(Current)) return;
         Place(me, bot, Current);
     }
 
@@ -249,7 +249,7 @@ public sealed partial class PeekReplay : BasePlugin
 
     HookResult OnDeath(EventPlayerDeath e, GameEventInfo info)
     {
-        if (_phase is not (Phase.Replay or Phase.Fight) || e.Userid == null) return HookResult.Continue;
+        if (_phase is not (Phase.Replay or Phase.Fight) || e.Userid == null || OtherDied(e)) return HookResult.Continue;
         if (_d.IsMe(e.Userid)) EndRep(Lost());
         else if (_d.IsMe(e.Attacker)) EndRep("won", e.Headshot);
         else Restart(skip: false);  // he fell or the world killed him: no result, again
@@ -267,7 +267,7 @@ public sealed partial class PeekReplay : BasePlugin
         _firstHead ??= won ? headshot : null;  // a one-shot kill logs its hurt first; this is a fallback
         result = Burst(result, _firstHead == true || _oneShot);  // PeekReplay.Burst.cs
         HideHint();
-        var counted = !afk && _progress.Record(won, (_firstHead == true || _oneShot) && !Moving && !Swapped && !Exposed && NadeClean && result != WonFollowup, _hint, result == "timeout_unseen", Loss(result));
+        var counted = !afk && _progress.Record(won, (_firstHead == true || _oneShot) && !Moving && !Swapped && !Exposed && NadeClean && !_otherFirst && result != WonFollowup, _hint, result == "timeout_unseen", Loss(result));
         if (afk && _d.Test) _testAway = 1;
         TestMoved(won);  // PeekReplay.Stop.cs
         if (_d.Test && won && !counted && _firstHead == false) _testBodyWin = true;

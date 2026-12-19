@@ -21,8 +21,7 @@ The plugin appends one JSON line per rep to csgo/peekreplay/results.jsonl:
 "run": its spot's try in a row; a miss brings the spot again at once, up to 3 (Model.cs Progress.Next).
 "varied", "jitter_s", "hold_s", "react_s": the killer's timing, varied once a spot has a counted win (coach.peekjitter).
 "hp" and "armor" are what he started the rep with, read a tick after the plugin set them: 1 HP, no
-armor (Game.Fragile), [1797519465-3] (review 1797519465 saw 100 HP and armor on his HUD: that session
-still ran the plugin from before Game.Fragile).
+armor (Game.Fragile), [1797519465-3]. A spot's "other": a second enemy's path (coach.peekother).
 
 A timeout tells why (plugins/PeekReplay/PeekReplay.Away.cs): timeout_unseen (neither ever
 spotted the other), timeout_noshot (no shot from me), timeout_missed (shots, no hit),
@@ -78,7 +77,7 @@ import math
 import re
 from pathlib import Path
 
-from coach import peeknades, peekpool, setups
+from coach import peeknades, peekother, peekpool, setups
 from coach.analyze import MAX_SPEED, MOVING_FRACTION
 from coach.paths import ROOT
 from coach.session_math import MOVING_MAX
@@ -160,7 +159,7 @@ def replay_spot(s: dict) -> dict | None:
         "frames": [[f["t"], *f["killer"]] for f in frames],
         "me_frames": [[f["t"], *f["me"]] for f in frames],  # my path: the self-test's bot walks it
         "engage_t": first_shot, "react_s": reaction(frames, first_shot),
-    }
+    } | peekother.spot(tr)
 
 
 def spots(matches: list[dict]) -> dict[str, list[dict]]:

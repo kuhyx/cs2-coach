@@ -67,6 +67,7 @@ def _current(report: Path) -> bool:
     return _has_duels(report) and all(k in m for k in ("throws", "paths", "kill_weapons", "trade_chances")) \
         and all("enemies" in t for t in throws.util(m["throws"])) \
         and all("seen_s" in c and "busy" in c and "killer_dz" in c for c in m["trade_chances"]) \
+        and all("other" in d["trace"] for d in m.get("lost_duels") or [] if "trace" in d) \
         and all("in_hand" in f or f.get("kind") in ("trade", *roundkinds.ROUND) for f in m.get("flagged_rounds") or [])
 
 

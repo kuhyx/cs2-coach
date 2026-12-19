@@ -25,6 +25,8 @@ public sealed class Spot
     [JsonPropertyName("limit")] public float Limit { get; set; }
     /// <summary>The grenades he died holding (me.nades, coach.peeknades): Place gives them (PeekReplay.Nades.cs).</summary>
     [JsonPropertyName("nades")] public List<string> Nades { get; set; } = new();
+    /// <summary>A second enemy's path, same layout (coach.peekother): a second bot walks it (PeekReplay.Other.cs).</summary>
+    [JsonPropertyName("other")] public List<float[]>? Other { get; set; }
 
     public float Start => Frames.Count > 0 ? Frames[0][0] : 0f;
     public float End => Frames.Count > 0 ? Frames[^1][0] : 0f;

@@ -81,7 +81,9 @@ class ReportsTest(Tmp):
                  (full | {"trade_chances": [{"outcome": "missed"}]}, False), (full | {"trade_chances": [{"seen_s": None}]}, False),
                  (full | {"trade_chances": [{"seen_s": None, "busy": 0, "killer_dz": 4}]}, True),
                  (full | {"flagged_rounds": [{"kind": "utility"}]}, False),  # no in_hand: re-read for coach.roundout
-                 (full | {"flagged_rounds": [{"kind": "utility", "in_hand": None}, {"kind": "trade"}, {"kind": "no_drop"}]}, True)]
+                 (full | {"flagged_rounds": [{"kind": "utility", "in_hand": None}, {"kind": "trade"}, {"kind": "no_drop"}]}, True),
+                 (full | {"lost_duels": [{"trace": {}}]}, False),  # no second enemy: re-read for coach.peekother
+                 (full | {"lost_duels": [{"trace": {"other": None}}, {"killer": "1"}]}, True)]
         for report, want in cases:
             f.write_text(json.dumps(report))
             self.assertEqual(I._current(f), want, report)

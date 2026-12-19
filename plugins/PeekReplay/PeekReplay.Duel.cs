@@ -21,18 +21,22 @@ public sealed partial class PeekReplay
         _dmgDealt = 0;
         _botSawGt = _botShotGt = null;
         _botHpEnd = null;
+        PlaceOther();  // PeekReplay.Other.cs
     }
 
     /// <summary>Every tick of a rep: the first one the bot spots him on.</summary>
     void BotSaw(CCSPlayerController me, CCSPlayerController bot, float now)
     {
         if (_botSawGt == null && Game.Spotted(me, bot)) _botSawGt = now;
+        OtherTick(now);
     }
 
     /// <summary>The bot fired (not a knife): its first shot of the rep.</summary>
     void BotFired(string weapon, float now)
     {
-        if (!weapon.Contains("knife")) _botShotGt ??= now;
+        if (weapon.Contains("knife")) return;
+        _botShotGt ??= now;
+        KillerShot();  // PeekReplay.Other.cs
     }
 
     double? RepT(float? gt) => gt is { } t ? Math.Round(t - _repStart, 2) : null;
@@ -41,11 +45,13 @@ public sealed partial class PeekReplay
     Dictionary<string, object?> DuelRow(CCSPlayerController? bot)
     {
         _botHpEnd = bot?.PlayerPawn.Value?.Health is { } hp ? Math.Max(hp, 0) : null;
-        return new()
+        var row = new Dictionary<string, object?>
         {
             ["dmg_dealt"] = _dmgDealt, ["bot_hp_end"] = _botHpEnd, ["saw_t"] = RepT(_botSawGt),
             ["first_shot_t"] = RepT(_shotGt), ["bot_first_shot_t"] = RepT(_botShotGt),
         };
+        OtherRow(row);
+        return row;
     }
 
     /// <summary>The flash's duel lines (after DuelRow): a head hit that left him alive (not on a no_followup:
