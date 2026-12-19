@@ -1,7 +1,7 @@
 import unittest
 from unittest import mock
 
-from coach import peekburst, peeknadeuse, peekrecent, peektest, serverdrills
+from coach import peekburst, peeknadeuse, peekprep, peekrecent, peektest, serverdrills
 
 
 def rep(label, counted, lap=1, result=None):
@@ -38,7 +38,7 @@ class Checks(unittest.TestCase):
 
     def ok(self, rows, **kw):
         with mock.patch.object(peektest, "checks", side_effect=lambda reps, more_maps: [("own", len(reps) == 4 and more_maps)]), \
-                mock.patch.object(peeknadeuse, "checks", return_value=[]):
+                mock.patch.object(peeknadeuse, "checks", return_value=[]), mock.patch.object(peekprep, "checks", return_value=[]):
             return dict(peekrecent.checks(rows, **kw))
 
     def test_nade_checks_staged_left_out_with_more_maps(self):

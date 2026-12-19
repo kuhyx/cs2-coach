@@ -23,8 +23,8 @@
 // After a timeout_unseen or 2 losses in a row on a spot, its next 2 reps show where the fight was (PeekReplay.Hint.cs).
 // F6 (css_peek_again) restarts the current rep, F7 (css_peek_next) skips the spot.
 // No shooting between reps: his weapons held safe outside reps (PeekReplay.Safety.cs).
-// Once a spot has a counted win, the killer's timing varies (PeekReplay.Jitter.cs).
-// Off the match gun in a rep, he is put back on it; its win doesn't count (PeekReplay.Gun.cs).
+// Once a spot has a counted win, the killer's timing varies (Jitter.cs).
+// Off the match gun in a rep, he is put back on it; its win doesn't count (Gun.cs).
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Commands;
@@ -171,7 +171,7 @@ public sealed partial class PeekReplay : BasePlugin
         if (_phase == Phase.Wait) Waiting(keys, now);
         if (_phase is not (Phase.Replay or Phase.Fight)) return;
         if (me != null) Sample(me, s, keys, now);  // his speed and keys: how he stops (PeekReplay.Stop.cs)
-        if (now - _repStart > _timing.Cap(s, RepExtraS))
+        if (RepSince(now) > _timing.Cap(s, RepExtraS))
         {
             EndRep(Timeout(now));
             return;
@@ -180,7 +180,7 @@ public sealed partial class PeekReplay : BasePlugin
         if (me == null || bot == null) return;
         OnGun(me, s, now);  // PeekReplay.Gun.cs
         Exposure(me, bot, s, now);  // PeekReplay.Expose.cs
-        if (Stayed(me, bot, now)) return;  // Miss.cs
+        if (Stayed(me, bot, now) || Prepping(me, bot, now)) return;  // Miss.cs, Prep.cs
         _seen = _seen || Game.Spotted(me, bot) || Game.Spotted(bot, me);
         FirstSight(me, bot, now);  // PeekReplay.Sight.cs
         BotSaw(me, bot, now);      // PeekReplay.Duel.cs

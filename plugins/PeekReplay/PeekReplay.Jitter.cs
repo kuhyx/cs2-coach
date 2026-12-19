@@ -48,8 +48,8 @@ public sealed partial class PeekReplay
     /// <summary>At the rep's start (Place): this rep's timing of the killer.</summary>
     void Vary(Spot s) => _timing = Timing.Of(s, _progress?.Varied == true, JitterRng, s.EngageT - BotLeadS);
 
-    float PathT(Spot s, float now) => _timing.PathT(s, now - _repStart);
-    Pose KillerAt(Spot s, float now) => _timing.At(s, now - _repStart);
+    float PathT(Spot s, float now) => _timing.PathT(s, RepSince(now));  // less a Prep (Prep.cs)
+    Pose KillerAt(Spot s, float now) => _timing.At(s, RepSince(now));
 
     Dictionary<string, object?> TimingRow() => new()
     {

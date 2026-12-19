@@ -58,14 +58,14 @@ public sealed partial class PeekReplay
     }
 
     /// <summary>A win counts: no nade spot, or a useful throw.</summary>
-    bool NadeClean => Current is not { } s || !NadeSpot(s) || _usefulGt != null;
+    bool NadeClean => (Current is not { } s || !NadeSpot(s) || _usefulGt != null) && PrepClean;  // PeekReplay.Prep.cs
 
     /// <summary>ResetGun (after the other staged reps are picked): his grenades next to the gun.</summary>
     void GiveNades(CCSPlayerController? me)
     {
         if (me == null || Current is not { } s) return;
         foreach (var n in s.Nades) me.GiveNamedItem(n);
-        if (!NadeSpot(s) || !_d.Test) return;
+        if (!NadeSpot(s) || !_d.Test || TestDry) return;  // TestDry: Prep.cs
         var rep = _repStart;
         AddTimer(TestThrowS, () => { if (_nadeRep == rep && _phase is (Phase.Replay or Phase.Fight)) TestFlash(); });
     }
@@ -174,6 +174,7 @@ public sealed partial class PeekReplay
         row["blind_s"] = _blindS;
         row["throw_to_contact_s"] = _thrownGt is { } t && _botSawGt is { } c ? Math.Round(c - t, 2) : null;
         row["throw_rearm_s"] = ThrowRearmS;
+        PrepRow(row, Server.CurrentTime);  // PeekReplay.Prep.cs
         if (_d.Test) row["test_nade"] = _testNade;
     }
 
