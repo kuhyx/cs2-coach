@@ -86,7 +86,7 @@ public sealed partial class NadeDrill
 
     /// <summary>The HUD's word for the view: a retest's blind throw says so ("RETEST: blind" for "BLIND").</summary>
     string HintOf(Spot s) => _tally is { Retesting: true } && _view == "blind" && _phase != Phase.Flying
-        ? "RETEST: blind" : s.Hint(_view, _phase == Phase.Flying);
+        ? "RETEST: blind" : s.OnGround(s.Hint(_view, _phase == Phase.Flying));   // Ground.cs
 
     /// <summary>At a new visit: the retest due, or a wait for one (true: StartRep waits).</summary>
     bool RetestWait()

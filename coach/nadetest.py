@@ -96,7 +96,8 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             by.setdefault(str(r.get("label")), []).append(r)
     climbed = [rs for rs in by.values() if not rs[0]["landed"] and rs[0].get("level") == "blind"
                and rs[-1].get("passed") and rs[-1].get("level") == "test" and {"hints", "fade"} <= {r.get("level") for r in rs}]
-    skipped = [rs for rs in by.values() if 3 <= len(rs) < TRIES and not any(r.get("passed") or r["landed"] for r in rs[-3:])
+    aimed = {k: [r for r in rs if not r.get("shown")] for k, rs in by.items()}   # a big miss's exact try (Help.cs) moves no level
+    skipped = [rs for rs in aimed.values() if 3 <= len(rs) < TRIES and not any(r.get("passed") or r["landed"] for r in rs[-3:])
                and len({r.get("level") for r in rs[-3:]}) == 1 and not any(r.get("passed") for r in rs)]
     helped = [b for a, b in zip(rows, rows[1:]) if a.get("how") == "stuck" and b.get("spot") == a.get("spot")]
     return [("a first throw landed on the target", any(r.get("first") and r["landed"] for r in throws)),
