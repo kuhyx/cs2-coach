@@ -84,6 +84,7 @@
   "trade"
  ],
  "pass_streak": 3,
+ "games_h_until_gates": 1,
  "day_minutes": [
   50,
   25,

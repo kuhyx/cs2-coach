@@ -20,8 +20,9 @@ const gamesHow =
     '…), Premier and Wingman. Queue it any way you like: the coach sees it '
     "live and it pays the lock's minutes, no ▶ needed (minutes you play, with "
     'keys or mouse). The lock asks for game minutes on its own, which drills '
-    "can't pay: 1.5 h of the week's 3 h by Saturday night, the rest on "
-    "Sunday (Monday if Sunday falls short). This count is each match's "
+    "can't pay: half the week's games by Saturday night, the rest on "
+    "Sunday (Monday if Sunday falls short); 1 h a week until every drill's "
+    "gate is passed. This count is each match's "
     'length, from its demo, fetched after the match. Only matches Valve '
     'lists as yours count: one the coach missed live is added from that '
     'list, and a demo you watch or a game you host (bots) is taken back.';
@@ -101,7 +102,13 @@ class WeekCard extends StatelessWidget {
           children: [
             _cell(context, 'Drills', drills / 60, week?.drillsH ?? 0),
             if (week != null) ...[
-              _cell(context, 'Games', games / 60, week.gamesH, how: gamesHow),
+              _cell(
+                context,
+                'Games',
+                games / 60,
+                gamesHours(st.plan, st.sessions, st.today),
+                how: gamesHow,
+              ),
               _cell(
                 context,
                 'Review',

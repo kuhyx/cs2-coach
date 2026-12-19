@@ -148,6 +148,23 @@ GateStatus gateStatus(Drill drill, List<Session> sessions, int need) {
   );
 }
 
+/// The game hours [day]'s week asks: its [CycleWeek.gamesH], at most
+/// [Plan.gamesHUntilGates] while a drill live on [day] has not passed its
+/// gate (coach/today.py games_h; the lock asks the same).
+double gamesHours(Plan plan, List<Session> sessions, String day) {
+  final h = cycleInfo(plan, day).week?.gamesH ?? 0;
+  final cap = plan.gamesHUntilGates;
+  if (cap == null) return h;
+  final open = plan.drills.any(
+    (d) =>
+        !d.off &&
+        !d.warmup &&
+        d.liveOn(day) &&
+        !gateStatus(d, sessions, plan.passStreak).passed,
+  );
+  return open ? math.min(h, cap) : h;
+}
+
 /// One drill on today's list.
 class TodayItem {
   /// See the fields.

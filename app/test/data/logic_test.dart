@@ -35,6 +35,20 @@ void main() {
     expect([empty.week, empty.phase, empty.cycle], [null, null, 1]);
   });
 
+  test("an open gate caps the week's games at the plan's hour", () {
+    final json = stateJson();
+    (json['plan'] as Map<String, dynamic>)['games_h_until_gates'] = 1;
+    final p = CoachState.fromJson(json).plan;
+    expect(gamesHours(p, const [], '2026-12-16'), 1);
+    expect(gamesHours(_plan(), const [], '2026-12-16'), 3); // no cap
+    final passed = [
+      for (final d in ['strafe', 'dm', 'nades', 'peeks'])
+        for (final day in ['2026-12-15', '2026-12-16'])
+          Session(d, day, d == 'dm' || d == 'peeks' ? 30 : 1),
+    ];
+    expect(gamesHours(p, passed, '2026-12-16'), 3);
+  });
+
   test('phases by month, the last when none covers it', () {
     final ps = [
       Phase.fromJson({'months': '2'}),

@@ -35,6 +35,7 @@ void main() {
     expect(find.textContaining('Cycle 1 · week 1'), findsOneWidget);
     expect(find.text('Drills 0.5/6 h'), findsOneWidget);
     expect(find.text('Review 0.5/1 h ⓘ'), findsOneWidget);
+    expect(find.text('Games 0/3 h ⓘ'), findsOneWidget); // no cap in the plan
 
     await tester.tap(find.byKey(const ValueKey('week-Review')));
     await tester.pumpAndSettle();

@@ -11,14 +11,23 @@ By the end of Saturday the plan week (Tue..Mon, 7-day steps from ``JUDGE_FROM``)
 must hold ``GAME_DUE[5]`` game minutes, by Sunday and Monday ``GAME_DUE[6]``. A
 day asks what its week still lacks, at most its own quota, so no day asks more
 minutes than before, only which kind; a free or sick day asks none.
+
+While a drill in play has not passed its gate the week holds only ``_drills.week_cap``
+(60 min), split the same way: half by Saturday (kuhy, 2026-12-19: "are you sure we
+should have a total of 3hr of games a week? I still did not master ... all peek
+drills", then "60 minutes").
 """
 
 from __future__ import annotations
 
 from datetime import date, timedelta
+import logging
+from typing import Final
 
-from cs2_guard import _bank
+from cs2_guard import _bank, _drills
 from cs2_guard._constants import GAME_DUE, GAMES_FROM, JUDGE_FROM
+
+_logger: Final = logging.getLogger(__name__)
 
 
 def week_start(day: date) -> date:
@@ -26,17 +35,29 @@ def week_start(day: date) -> date:
     return day - timedelta(days=(day - JUDGE_FROM).days % 7)
 
 
+def due(day: date) -> int:
+    """The game minutes ``day``'s week must hold by its end: ``GAME_DUE``, scaled to the week's
+    cap while a gate is open. The coach's files unreadable: the full due (fail closed)."""
+    full = GAME_DUE.get(day.weekday(), 0)
+    try:
+        cap = _drills.week_cap(day) if full else None
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, ImportError):
+        _logger.exception("cannot read the drill gates: the full game minutes")
+        cap = None
+    return full if cap is None else min(full, full * cap // max(GAME_DUE.values()))
+
+
 def asks(day: date, games: dict[str, int]) -> int:
     """The game minutes ``day`` asks: its week's due by then less its earlier days' games."""
-    due = GAME_DUE.get(day.weekday(), 0)
-    if day < GAMES_FROM or not due:
+    due_by = due(day)
+    if day < GAMES_FROM or not due_by:
         return 0
     quota = _bank.asks(day)
     first, earlier = week_start(day), 0
     while first < day:
         earlier += games.get(first.isoformat(), 0)
         first += timedelta(days=1)
-    return min(quota, max(0, due - earlier))
+    return min(quota, max(0, due_by - earlier))
 
 
 def owed(day: date, games: dict[str, int]) -> int:

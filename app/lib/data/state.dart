@@ -178,6 +178,7 @@ class Plan {
     required this.drills,
     required this.passStreak,
     this.dayMinutes = const [],
+    this.gamesHUntilGates,
   });
 
   /// Reads the plan.
@@ -191,6 +192,10 @@ class Plan {
     ],
     drills: [for (final d in objs(j['drills'])) Drill.fromJson(d)],
     passStreak: int0(j['pass_streak'], 3),
+    gamesHUntilGates: switch (j['games_h_until_gates']) {
+      final num h => h.toDouble(),
+      _ => null,
+    },
     dayMinutes: [
       for (final m in j['day_minutes'] as List<dynamic>? ?? const []) int0(m),
     ],
@@ -213,6 +218,10 @@ class Plan {
 
   /// Passing sessions in a row that pass a gate.
   final int passStreak;
+
+  /// The game hours a week asks at most while a drill's gate is open, null:
+  /// no cap (kuhy, 2026-12-19: "60 minutes" until the drills pass).
+  final double? gamesHUntilGates;
 
   /// The one drill's minutes per weekday, Mon..Sun (empty: the drill's own).
   final List<int> dayMinutes;

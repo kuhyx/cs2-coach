@@ -170,6 +170,14 @@ class TodayTest(unittest.TestCase):
         self.assertEqual([ids_of(plan, d)[0] for d in range(22, 29) if d != 27], ["d1", "d2", "d3", "d4", "d5", "d0"])
         self.assertEqual(T.rotation_index(date(2026, 12, 15), date(2026, 12, 14), {6}), 0)
 
+    def test_an_open_gate_caps_the_weeks_games(self) -> None:
+        plan = PLAN | {"games_h_until_gates": 1, "cycle_weeks": [{"name": "Drill week", "games_h": 3}]}
+        passed = [{"drill": d, "date": f"2026-12-1{i}", "value": 20} for d in ("a", "b", "r1", "r2") for i in range(3)]
+        day = date(2026, 12, 19)
+        self.assertEqual((T.gates_passed(plan, passed[:-1], day), T.games_h(plan, passed[:-1], day)), (False, 1.0))
+        self.assertEqual((T.gates_passed(plan, passed, day), T.games_h(plan, passed, day)), (True, 3.0))
+        self.assertEqual(T.games_h(PLAN | {"cycle_weeks": plan["cycle_weeks"]}, [], day), 3.0)  # no cap
+
     def test_week_cycle(self) -> None:
         self.assertEqual(week(PLAN, date(2026, 12, 15))["name"], "Drill week")
         self.assertEqual(week(PLAN, date(2026, 12, 29))["name"], "Game week")

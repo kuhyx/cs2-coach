@@ -48,6 +48,29 @@ def gate_passed(d: dict, sessions: list[dict], need: int) -> bool:
     return False
 
 
+def live(plan: dict, day: date) -> list[dict]:
+    """The drills in play on `day`: never "off" or "warmup", nor before "from" or after "until"."""
+    iso = day.isoformat()
+    return [d for d in plan["drills"] if not d.get("off") and not d.get("warmup")
+            and d.get("from", iso) <= iso <= d.get("until", iso)]
+
+
+def gates_passed(plan: dict, sessions: list[dict], day: date) -> bool:
+    """Every drill in play on `day` has passed its gate: until then the week asks only the plan's
+    "games_h_until_gates" of games (kuhy, 2026-12-19: "are you sure we should have a total of 3hr
+    of games a week? I still did not master ... all peek drills", then "60 minutes", the gates'
+    percentages kept). The lock (guard/cs2_guard/_drills.py) loads this module to judge it."""
+    need = plan.get("pass_streak", 3)
+    return all(gate_passed(d, sessions, need) for d in live(plan, day))
+
+
+def games_h(plan: dict, sessions: list[dict], day: date) -> float:
+    """The game hours `day`'s plan week asks: its "games_h", at most the plan's "games_h_until_gates"
+    while a drill in play has not passed its gate (kuhy, 2026-12-19: 60 minutes a week until then)."""
+    h, cap = float(week(plan, day).get("games_h", 0)), plan.get("games_h_until_gates")
+    return h if cap is None or gates_passed(plan, sessions, day) else min(h, float(cap))
+
+
 def week(plan: dict, day: date) -> dict:
     """The plan week `day` falls in: {index, name, drills_h, games_h, review_h, started}."""
     raw = (day - date.fromisoformat(plan["start_date"])).days
@@ -88,13 +111,11 @@ def pick(plan: dict, sessions: list[dict], day: date) -> tuple[dict, int, dict[s
     85' of Peeks for it, then lineup drills new from Saturday moved it to Smoke lineups): the last
     session "for" `day` (slot starts one only for the drill the day shows) whose drill is a live
     rotation one, gate passed or not. Never a weekly drill's: Rule DM keeps its own day only."""
-    iso = day.isoformat()
-    live = [d for d in plan["drills"] if not d.get("off") and not d.get("warmup")
-            and d.get("from", iso) <= iso <= d.get("until", iso)]
-    fixed = {w[0]: (d, w[1]) for d in live if (w := weekly(d))}
-    pool = [d for d in live if not weekly(d)]
+    iso, playing = day.isoformat(), live(plan, day)
+    fixed = {w[0]: (d, w[1]) for d in playing if (w := weekly(d))}
+    pool = [d for d in playing if not weekly(d)]
     need = plan.get("pass_streak", 3)
-    passed = {d["id"]: gate_passed(d, sessions, need) for d in live}
+    passed = {d["id"]: gate_passed(d, sessions, need) for d in playing}
     turns = [d for d in pool if not passed[d["id"]]] or pool
     if day.weekday() in fixed:
         d, minutes = fixed[day.weekday()]
@@ -163,8 +184,9 @@ def today(day: date | None = None) -> dict:
     from coach.gui_data import load_tracker, plan
     day = day or date.today()
     p = plan()
-    return {"day": day.isoformat(), "week": week(p, day),
-            "items": items(p, load_tracker()["sessions"], day, lockdays.owed(), history.played())}
+    sessions = load_tracker()["sessions"]
+    return {"day": day.isoformat(), "week": week(p, day) | {"games_h": games_h(p, sessions, day)},
+            "items": items(p, sessions, day, lockdays.owed(), history.played())}
 
 
 def minutes_for(drill_id: str, day: date | None = None) -> int | None:

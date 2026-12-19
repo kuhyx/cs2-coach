@@ -65,3 +65,24 @@ def test_the_lock_and_status_show_the_game_minutes(world: World, capsys) -> None
         assert buttons["match"].cget("bg") != buttons["dm"].cget("bg")
     finally:
         root.destroy()
+
+
+def test_an_open_gate_caps_the_week_at_an_hour_half_by_saturday(monkeypatch) -> None:
+    from cs2_guard import _drills  # noqa: PLC0415
+
+    monkeypatch.setattr(_drills, "week_cap", lambda day: 60)
+    assert (_games.due(SAT), _games.due(SUN), _games.due(MON)) == (30, 60, 60)
+    assert _games.asks(SAT, {"2026-12-15": 60}) == 0  # Tuesday's hour pays the week
+    assert _games.asks(SUN, {"2026-12-19": 20}) == 40
+    assert _games.due(date(2026, 12, 18)) == 0  # Friday: no due
+
+
+def test_unreadable_gates_ask_the_full_games(monkeypatch, caplog) -> None:
+    from cs2_guard import _drills  # noqa: PLC0415
+
+    def broken(day: date) -> int:
+        raise ValueError(day)
+
+    monkeypatch.setattr(_drills, "week_cap", broken)
+    assert _games.due(SUN) == 180
+    assert "cannot read the drill gates" in caplog.text
