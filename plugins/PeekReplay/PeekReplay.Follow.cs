@@ -71,6 +71,7 @@ public sealed partial class PeekReplay
     /// <summary>He died (OnDeath): "lost", or "no_followup" on a pistol spot whose head hit he didn't follow up.</summary>
     string Lost()
     {
+        if (Unthrown) return NadeUnused;  // PeekReplay.Nades.cs
         var pistol = _testFollow || Current is { } s && IsPistol(s.Me.Weapon.Replace("weapon_", ""));
         if (!Unfollowed(pistol, _headAt, FollowupS(_headAt, _shotAt))) return "lost";
         _d.Trace($"no follow-up: head hit, {_botHpAfter} HP left, no shot within {FollowS} s");

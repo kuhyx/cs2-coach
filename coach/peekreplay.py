@@ -217,7 +217,7 @@ def session(mp: str, wins_needed: int = WINS_NEEDED, folder: Path = OUT, lap_win
     his earlier sessions (coach.peekpool.past, the default; the self-test: none). `start_spot`: 1-based,
     a crash resumed (coach.history.resume)."""
     took, plan = peekpool.pick(json.loads(replay_file(mp, folder).read_text()), mp, wins_needed, past)
-    spots = [s | {"limit": limit((s.get("me") or {}).get("weapon") or FALLBACK_GUN)} for s in took]
+    spots = [s | {"limit": limit((m := s.get("me") or {}).get("weapon") or FALLBACK_GUN), "nades": m.get("nades", [])} for s in took]
     return {"wins_needed": wins_needed, "lap_wins": lap_wins, "spots": spots, "plan": plan} \
         | ({"minutes": plugin_minutes} if plugin_minutes else {}) | ({"more_maps": True} if more_maps else {}) \
         | ({"start_spot": start_spot} if start_spot else {})

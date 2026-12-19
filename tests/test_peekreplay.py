@@ -96,6 +96,7 @@ class ExportTest(unittest.TestCase):
             self.assertNotIn("test", body)
             self.assertEqual({sp["limit"] for sp in body["spots"]} - {peekreplay.limit(sp["me"]["weapon"]) for sp in body["spots"]}, set())
             self.assertTrue(all(sp["limit"] > 0 for sp in body["spots"]))
+            self.assertEqual([sp["nades"] for sp in body["spots"]], [sp["me"].get("nades", []) for sp in body["spots"]])  # Spot.Nades
             self.assertFalse(serverdrills.ready("peeks", "s1", srv))  # the old ready file is gone
             (srv / "ready.json").write_text('{"session": "s1", "map": "de_dust2"}')
             self.assertTrue(serverdrills.ready("peeks", "s1", srv))

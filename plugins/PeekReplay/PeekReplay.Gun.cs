@@ -58,6 +58,7 @@ public sealed partial class PeekReplay
         _testTaken = false;
         _testSwap = _d.Test && !TestAfk && !_testPush && !_testSpray && _testSpammed && !_testSwapped;
         ResetFollow(bot);
+        GiveNades(_d.Me());  // PeekReplay.Nades.cs
     }
 
     static string Bare(string weapon)
@@ -89,6 +90,7 @@ public sealed partial class PeekReplay
         var gun = s.Me.Weapon;
         if (NoGun.Any(gun.Contains)) return;
         if (_testSwap && !_testTaken && now - _repStart >= TestSwapS) TestTake(me, gun);
+        if (NadeHold(me, s, now)) return;  // a grenade out before the bot saw him (PeekReplay.Nades.cs)
         var held = Held(me);
         if (SameGun(held, gun))
         {
@@ -127,6 +129,7 @@ public sealed partial class PeekReplay
     {
         _testSwapped |= _testTaken && Swapped;
         var row = new Dictionary<string, object?> { ["swapped"] = Swapped, ["rearms"] = _rearms, ["off_gun"] = _offGun, ["rearm_s"] = _rearmS };
+        NadeRow(row);  // PeekReplay.Nades.cs
         if (_d.Test) row["test_swap"] = _testTaken;
         return row;
     }

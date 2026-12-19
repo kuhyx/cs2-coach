@@ -148,7 +148,7 @@ def sprays(reps: list[dict]) -> list[tuple[str, bool]]:
     ]
 
 
-LOSSES = ("lost", "spray_miss", *peekfollow.LOSSES, "moved_burst", peekmiss.STAYED)  # any other rep (win, timeout) ends a spot's losses in a row
+LOSSES = ("lost", "spray_miss", *peekfollow.LOSSES, "moved_burst", peekmiss.STAYED, "nade_unused")  # any other rep ends a spot's losses in a row
 HINTED = (f"after a timeout_unseen or {HINT_AFTER} losses ({', '.join(LOSSES)}) in a row on a spot, its next {HINT_REPS} reps were hinted, "
           "and only those; none counted")
 

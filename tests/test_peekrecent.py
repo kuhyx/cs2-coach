@@ -1,7 +1,7 @@
 import unittest
 from unittest import mock
 
-from coach import peekburst, peekrecent, peektest, serverdrills
+from coach import peekburst, peeknadeuse, peekrecent, peektest, serverdrills
 
 
 def rep(label, counted, lap=1, result=None):
@@ -37,8 +37,15 @@ class Checks(unittest.TestCase):
             {"event": "timeup", "cleared": 2, "spots": 3, "cleared_after": {"a": 2, "b": 1, "c": None}}]
 
     def ok(self, rows, **kw):
-        with mock.patch.object(peektest, "checks", side_effect=lambda reps, more_maps: [("own", len(reps) == 4 and more_maps)]):
+        with mock.patch.object(peektest, "checks", side_effect=lambda reps, more_maps: [("own", len(reps) == 4 and more_maps)]), \
+                mock.patch.object(peeknadeuse, "checks", return_value=[]):
             return dict(peekrecent.checks(rows, **kw))
+
+    def test_nade_checks_staged_left_out_with_more_maps(self):
+        with mock.patch.object(peektest, "checks", return_value=[]), \
+                mock.patch.object(peeknadeuse, "checks", return_value=[("l", True), ("r", True), ("s", False)]):
+            self.assertEqual([n for n, _ in peekrecent.checks([], more_maps=True)][:2], ["l", "r"])
+            self.assertEqual([n for n, _ in peekrecent.checks([])][:3], ["l", "r", "s"])
 
     def test_rule_and_end_row(self):
         self.assertEqual(self.ok(self.ROWS, more_maps=True), {"own": True, peekrecent.RULE: True, peekrecent.LOGGED: True})

@@ -23,6 +23,8 @@ public sealed class Spot
     [JsonPropertyName("react_s")] public float ReactS { get; set; } = 0.3f;
     /// <summary>My gun's accurate speed (u/s): a first shot faster is on the move (PeekReplay.Stop.cs).</summary>
     [JsonPropertyName("limit")] public float Limit { get; set; }
+    /// <summary>The grenades he died holding (me.nades, coach.peeknades): Place gives them (PeekReplay.Nades.cs).</summary>
+    [JsonPropertyName("nades")] public List<string> Nades { get; set; } = new();
 
     public float Start => Frames.Count > 0 ? Frames[0][0] : 0f;
     public float End => Frames.Count > 0 ? Frames[^1][0] : 0f;
