@@ -184,8 +184,10 @@ def today(day: date | None = None) -> dict:
     from coach.gui_data import load_tracker, plan
     day = day or date.today()
     p = plan()
-    sessions = load_tracker()["sessions"]
-    return {"day": day.isoformat(), "week": week(p, day) | {"games_h": games_h(p, sessions, day)},
+    sessions, w = load_tracker()["sessions"], week(p, day)
+    games = games_h(p, sessions, day)  # the game hours cut go to drills: the lock's quota is unchanged
+    w |= {"games_h": games, "drills_h": w.get("drills_h", 0) + w.get("games_h", 0) - games}
+    return {"day": day.isoformat(), "week": w,
             "items": items(p, sessions, day, lockdays.owed(), history.played())}
 
 

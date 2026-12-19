@@ -2,11 +2,13 @@
 library;
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:cs2_coach/app.dart';
 import 'package:cs2_coach/data/coach_api.dart';
 import 'package:cs2_coach/services/app_player.dart';
 import 'package:cs2_coach/services/connection.dart';
+import 'package:cs2_coach/services/self_update.dart';
 import 'package:cs2_coach/services/store.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
@@ -22,4 +24,6 @@ Future<void> main() async {
   store = CoachStore(CoachApi(config));
   unawaited(store.refresh());
   runApp(CoachApp(store: store, player: MediaKitPlayer.new));
+  // a new build installed while this window is open: it reopens on it
+  if (Platform.isLinux) SelfUpdate(SelfUpdateIo.system()).begin();
 }

@@ -43,9 +43,7 @@ void main() {
     expect(lastPost(coach), ['finish', <String, dynamic>{}]);
   });
 
-  testWidgets('off the weekly day it counts his 9-minute maps', (
-    tester,
-  ) async {
+  testWidgets('off the weekly day it counts his 9-minute maps', (tester) async {
     final coach = FakeCoach(
       state: stateJson(
         active: dm({

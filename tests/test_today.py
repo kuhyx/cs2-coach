@@ -203,6 +203,10 @@ class TodayFromFilesTest(unittest.TestCase):
     def test_today(self) -> None:
         t = T.today(date(2026, 12, 29))
         self.assertEqual((t["day"], t["week"]["name"]), ("2026-12-29", "Game week"))
+        plan = PLAN | {"games_h_until_gates": 1, "cycle_weeks": [{"name": "Drill week", "drills_h": 6, "games_h": 3}]}
+        (gui_data.DRILLS).write_text(json.dumps(plan))
+        w = T.today(date(2026, 12, 19))["week"]
+        self.assertEqual((w["drills_h"], w["games_h"]), (8, 1))  # the 2 h cut go to drills
         self.assertEqual([i["drill"] for i in t["items"]], ["r2"])  # a passed: b, r1, r2 take turns
         self.assertEqual(T.today()["day"], date.today().isoformat())
 

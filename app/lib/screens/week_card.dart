@@ -68,6 +68,7 @@ class WeekCard extends StatelessWidget {
         .where((r) => inWeek(r.date))
         .fold(0, (n, r) => n + r.seconds);
     final next = _nextReview(st);
+    final gamesH = gamesHours(st.plan, st.sessions, st.today);
     return Section(
       c.started ? (week?.name ?? 'This week') : 'Starts in ${c.daysToStart} d',
       trailing: next == null
@@ -100,15 +101,17 @@ class WeekCard extends StatelessWidget {
         ),
         Row(
           children: [
-            _cell(context, 'Drills', drills / 60, week?.drillsH ?? 0),
+            // the game hours an open gate cuts go to drills: the lock's
+            // daily minutes stay the same (kuhy, 2026-12-19: "maybe we should
+            // move those game hours to drill hours")
+            _cell(
+              context,
+              'Drills',
+              drills / 60,
+              (week?.drillsH ?? 0) + (week?.gamesH ?? 0) - gamesH,
+            ),
             if (week != null) ...[
-              _cell(
-                context,
-                'Games',
-                games / 60,
-                gamesHours(st.plan, st.sessions, st.today),
-                how: gamesHow,
-              ),
+              _cell(context, 'Games', games / 60, gamesH, how: gamesHow),
               _cell(
                 context,
                 'Review',

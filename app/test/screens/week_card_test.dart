@@ -36,6 +36,12 @@ void main() {
     expect(find.text('Drills 0.5/6 h'), findsOneWidget);
     expect(find.text('Review 0.5/1 h ⓘ'), findsOneWidget);
     expect(find.text('Games 0/3 h ⓘ'), findsOneWidget); // no cap in the plan
+    final capped = stateJson();
+    (capped['plan'] as Map<String, dynamic>)['games_h_until_gates'] = 1;
+    await pumpScreen(tester, FakeCoach(state: capped), WeekCard.new);
+    // the 2 h the open gates cut from games go to drills
+    expect(find.text('Drills 0/8 h'), findsOneWidget);
+    expect(find.text('Games 0/1 h ⓘ'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('week-Review')));
     await tester.pumpAndSettle();
