@@ -34,6 +34,9 @@ def test_reps_counts_shares_and_the_weakest_spot() -> None:
     assert s["counter_pct"] == 50.0 and s["worst"] == {"label": "D", "failed": 2, "of": 3}
     afk = review.reps([{"result": "won", "label": "E"}, {"result": "timeout_afk", "label": "E"}, {"result": "won", "label": "E"}])
     assert "worst" not in afk and afk["results"]["timeout_afk"] == 1  # a menu or AFK is no fail
+    b = review.reps([{"result": "won", "moving_shots": 0}, {"result": "won_moving_followup", "moving_shots": 2}, {"result": "won"}])
+    assert b["burst_moving_pct"] == 50.0 and "burst_moving_pct" not in review.reps([{"result": "won"}])
+    assert review.reps([{"result": "won_moving_followup", "label": "F"}, {"result": "won", "label": "F"}])["worst"]["failed"] == 1
     assert review.reps([{"result": "won", "stop": "release"}, {"result": "won", "stop": "counter"}])["release_pct"] == 50.0
 
 

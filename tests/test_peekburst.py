@@ -6,15 +6,17 @@ from coach.peekburst import MOVED_BURST
 
 
 def rep(**kw):
-    return {"result": "lost", "won": False, "counted": False, "shots": 3, "limit": 80.0,
-            "shot_speeds": [15.0, 20.0, 30.0], "burst_moving": 0, "max_burst_speed": 30.0} | kw
+    r = {"result": "lost", "won": False, "counted": False, "shots": 3, "limit": 80.0,
+         "shot_speeds": [15.0, 20.0, 30.0], "burst_moving": 0, "max_burst_speed": 30.0} | kw
+    v = r["shot_speeds"] or []
+    return {"moving_shots": r["burst_moving"], "first_moving_shot_n": next((i + 1 for i, x in enumerate(v[1:], 1) if x > 80.0), None)} | r
 
 
 MOVED = rep(result=MOVED_BURST, shot_speeds=[15.0, 120.0, 140.0], burst_moving=2, max_burst_speed=140.0)
 BODY = rep(result=MOVED_BURST, won=True, head_first=False, shot_speeds=[10.0, 90.0, 95.0], burst_moving=2,
            max_burst_speed=95.0, test_burst=True)
-HEAD = rep(result="won", won=True, head_first=True, counted=True, shot_speeds=[10.0, 90.0, 95.0], burst_moving=2,
-           max_burst_speed=95.0)  # head first: not judged on the burst
+HEAD = rep(result=peekburst.WON_FOLLOWUP, won=True, head_first=True, shot_speeds=[10.0, 90.0, 95.0], burst_moving=2,
+           max_burst_speed=95.0, moving_shots=2, first_moving_shot_n=2)  # head first, moved: not counted, not judged
 
 
 class PeekBurst(unittest.TestCase):
@@ -32,6 +34,8 @@ class PeekBurst(unittest.TestCase):
         self.assertFalse(self.ok([rep(shot_speeds=[1.0, 2.0])])[0])  # not one per shot
         self.assertFalse(self.ok([rep(shot_speeds=[1.0, True, 2.0])])[0])
         self.assertFalse(self.ok([rep(burst_moving=1)])[0])
+        self.assertFalse(self.ok([rep(moving_shots=1)])[0])
+        self.assertFalse(self.ok([rep(first_moving_shot_n=2)])[0])
         self.assertFalse(self.ok([rep(max_burst_speed=99.0)])[0])
         self.assertFalse(self.ok([rep(shots=1, shot_speeds=[1.0])])[0])  # one shot: no burst speed
         self.assertFalse(self.ok([MOVED | {"result": "lost"}])[1])  # moved, still "lost"
@@ -39,6 +43,27 @@ class PeekBurst(unittest.TestCase):
         self.assertFalse(self.ok([BODY | {"counted": True}])[1])
         self.assertFalse(self.ok([HEAD | {"result": MOVED_BURST, "counted": False}, rep()])[1])  # a head-first win
         self.assertFalse(self.ok([BODY | {"counted": True}])[2])
+
+    def test_won_followup(self):
+        one = rep(result=peekburst.WON_FOLLOWUP, won=True, head_first=True, shot_speeds=[10.0, 90.0, 20.0], burst_moving=1,
+                  max_burst_speed=90.0)
+        self.assertEqual(one["first_moving_shot_n"], 2)
+        self.assertEqual(self.ok([MOVED, BODY, HEAD, one])[:2], [True, True])
+        win = rep(result="won", won=True, head_first=True, counted=True)
+        self.assertEqual(self.ok([MOVED, BODY, win])[:2], [True, True])
+        self.assertFalse(self.ok([MOVED, BODY, one | {"result": "won"}])[1])  # moved, still a plain win
+        self.assertFalse(self.ok([MOVED, BODY, win | {"moving_shots": 1}])[1])
+        self.assertFalse(self.ok([MOVED, BODY, one | {"moving_shots": 0}])[1])  # still, told moved
+        self.assertFalse(self.ok([MOVED, BODY, one | {"counted": True}])[1])
+        self.assertFalse(self.ok([MOVED, BODY, one | {"won": False}])[1])
+
+    def test_score_share(self):
+        rows = [rep(t=1), rep(t=2, moving_shots=1), rep(t=3, moving_shots=3), {"result": "won", "t": 4}, {"event": "timeup"}]
+        with mock.patch.object(peekburst.peekfollow, "score", return_value={"reps": 4}) as f:
+            self.assertEqual(peekburst.score(rows), {"reps": 4, "burst_moving_pct": 66.7})
+            self.assertEqual(peekburst.score(rows, [(1.0, 2.0)], 0.0)["burst_moving_pct"], 50.0)
+            self.assertIsNone(peekburst.score([{"event": "timeup"}])["burst_moving_pct"])
+        f.assert_called_with([{"event": "timeup"}], None, 5.0)
 
     def test_selftest_adds_to_peekrecent(self):
         rows = [MOVED, BODY, {"event": "timeup"}]

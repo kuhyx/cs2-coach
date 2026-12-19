@@ -7,6 +7,10 @@
 // "moved_burst": a loss in Progress.Record, the flash's result line "STOPPED, THEN MOVED: 3 shots on the
 // move, hold still for the burst". won_moving, won_exposed, spray_miss, pistol_spam and no_followup keep
 // their own result. On a pistol spot under PistolFarU the flash's stop line lists his shots' speeds instead.
+// Idea 1797709033592-0: any other win with a shot after the first over the limit (burst_moving 1+, head first
+// included) is "won_moving_followup": not counted, not a loss, so it doesn't clear the spot; the result line says
+// "shot 3 on the move (140 u/s): stay still for the whole burst". The row adds "moving_shots" (= burst_moving)
+// and "first_moving_shot_n" (1-based, null: none).
 // Self-test: once a rep ended won_exposed (PeekReplay.Expose.cs), the next rep staged for nothing else is
 // the burst rep: the bot playing me is pushed sideways (unslowed, Push) after its first shot and its hits are told body,
 // until one ended moved_burst; its row says "test_burst" (coach.peekburst).
@@ -18,6 +22,7 @@ namespace PeekReplay;
 public sealed partial class PeekReplay
 {
     const string MovedBurst = "moved_burst";
+    const string WonFollowup = "won_moving_followup";
     const int BurstMovingMax = 2;   // this many shots after the first on the move: the burst moved
 
     readonly List<float> _shotSpeed = new();  // his speed at each shot this rep
@@ -57,9 +62,10 @@ public sealed partial class PeekReplay
     string Burst(string result, bool clean)
     {
         SyncBurst();
-        if (result != "lost" && !(result == "won" && !clean)) return result;
-        if (Current is not { } s || BurstMoving(_shotSpeed, Limit(s)) < BurstMovingMax) return result;
-        _d.Trace($"burst moved: {BurstMoving(_shotSpeed, Limit(s))} shots after the first over {Limit(s)} u/s");
+        if (result != "lost" && result != "won" || Current is not { } s) return result;
+        var n = BurstMoving(_shotSpeed, Limit(s));
+        if (n < BurstMovingMax || result == "won" && clean) return result == "won" && n > 0 ? WonFollowup : result;
+        _d.Trace($"burst moved: {n} shots after the first over {Limit(s)} u/s");
         _testBursted |= _d.Test;
         return MovedBurst;
     }
@@ -81,9 +87,18 @@ public sealed partial class PeekReplay
         {
             ["shot_speeds"] = _shotSpeed.Select(v => Math.Round(v, 1)).ToList(), ["burst_moving"] = BurstMoving(_shotSpeed, lim),
             ["max_burst_speed"] = after.Count > 0 ? Math.Round(after.Max(), 1) : null,
+            ["moving_shots"] = BurstMoving(_shotSpeed, lim), ["first_moving_shot_n"] = _shotSpeed.Count > 1 && _shotSpeed.FindIndex(1, v => v > lim) is >= 0 and var k ? k + 1 : null,
         };
         if (_d.Test) row["test_burst"] = _testBurst;
         return row;
+    }
+
+    /// <summary>The flash's headline for a won_moving_followup (Told): the first shot after the first that moved.</summary>
+    string FollowupText()
+    {
+        var lim = Current is { } s ? Limit(s) : DefaultLimit;
+        var i = _shotSpeed.FindIndex(1, v => v > lim);
+        return $"shot {i + 1} on the move ({(i < 0 ? 0 : _shotSpeed[i]):0} u/s): stay still for the whole burst";
     }
 
     /// <summary>The flash's headline for a moved_burst (Told).</summary>

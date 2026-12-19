@@ -35,7 +35,7 @@ STREAK = 3          # sessions at target in a row: maintenance
 FLAT_AFTER = 6      # sessions with no gain over the first ones: change the drill
 SHORT = {"ok_time": "active minutes", "ok_shots": "shots", "seen_map": "the drill map (never reached)",
          "ok_reps": "reps that got there (timings: arrivals)"}
-FAIL = {"lost", "spray_miss", "pistol_spam", "no_followup", "moved_burst", "stayed_after_miss", "nade_unused", "won_moving", "won_exposed", "traded_moving", "lost_hit", "moving",
+FAIL = {"lost", "spray_miss", "pistol_spam", "no_followup", "moved_burst", "won_moving_followup", "stayed_after_miss", "nade_unused", "won_moving", "won_exposed", "traded_moving", "lost_hit", "moving",
         "timeout", "missed", "wrong_lineup", "bounced", "miss",
         "height", "parked", "slow", "angle"}
 MATCH_MOVING = ("moving_first_shots_pct", 15.0)  # coach.report's target
@@ -61,6 +61,9 @@ def reps(rows: list[dict]) -> dict:
         known = [r[key] for r in rs if isinstance(r.get(key), bool)]
         if known:
             out[f"{key}_pct"] = round(100 * sum(known) / len(known), 1)
+    shots = [r["moving_shots"] > 0 for r in rs if isinstance(r.get("moving_shots"), int)]  # peeks: any shot after the first moving
+    if shots:
+        out["burst_moving_pct"] = round(100 * sum(shots) / len(shots), 1)
     stops = [r["stop"] for r in rs if r.get("stop")]  # the strafe drill since 2026-12-17
     if stops:
         out["counter_pct"] = round(100 * stops.count("counter") / len(stops), 1)
@@ -163,7 +166,7 @@ def drill(d: dict, h: list[dict], values: list[float]) -> tuple[list[str], list[
     r = reps([row for x in h[-5:] for row in x.get("rows") or []])
     if r["n"]:
         line = f"last {r['n']} reps: " + ", ".join(f"{n} {k}" for k, n in sorted(r["results"].items(), key=lambda x: -x[1]))
-        line += "".join(f"; {k.removesuffix('_pct')} {r[k]}%" for k in ("moving_pct", "counter_pct", "release_pct", "head_pct") if k in r)
+        line += "".join(f"; {k.removesuffix('_pct')} {r[k]}%" for k in ("moving_pct", "burst_moving_pct", "counter_pct", "release_pct", "head_pct") if k in r)
         facts.append(line)
         if "worst" in r:
             w = r["worst"]

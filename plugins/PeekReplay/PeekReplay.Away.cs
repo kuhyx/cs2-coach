@@ -127,6 +127,7 @@ public sealed partial class PeekReplay
         PistolSpam => SpamText(),
         NoFollowup => FollowText(),
         MovedBurst => BurstHead(),
+        WonFollowup => FollowupText(),
         StayedAfterMiss => "MISSED: off the angle, re-peek elsewhere",
         Afk => "Away: this rep doesn't count",
         "timeout_unseen" => "Time: he never showed",
