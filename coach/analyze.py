@@ -13,7 +13,7 @@ from pathlib import Path
 import pandas as pd
 from demoparser2 import DemoParser
 
-from coach import deathctx, deathkinds, economy, matchflags, roundpaths, throws, trades
+from coach import deathctx, deathkinds, economy, flagbudget, matchflags, roundpaths, throws, trades
 from coach.duels import add_traces
 from coach.paths import MATCHES, steamid64
 
@@ -200,7 +200,8 @@ def analyze(demo: Path, player: str) -> dict:
         eco = economy.rounds(money, buys, player, extra.get("round_freeze_end"))
     ms = economy.add(ms, eco, ctx, {int(d.tick): d.attacker_steamid for d in my_deaths.itertuples()},
                      deathctx.winners(rounds_end))
-    flagged, leak, kinds = matchflags.pick(ms, matchflags.recent(demo.name))
+    budget = flagbudget.budget(demo)  # as many as his review week has time for (coach.flagbudget)
+    flagged, leak, kinds = matchflags.pick(ms, matchflags.recent(demo.name), n=budget["n"])
     return {
         "demo": demo.name, "map": header.get("map_name"), "player": player, "name": me_name,
         "rounds": n_rounds, "kills": k,
@@ -222,7 +223,7 @@ def analyze(demo: Path, player: str) -> dict:
         "enemies_flashed_per_round": round(enemies_flashed / n_rounds, 2),
         "team_flashes": team_flashed,
         "death_places": dict(Counter(my_deaths.user_last_place_name.dropna()).most_common(5)),
-        "flagged_rounds": flagged, "leak": leak, "death_kinds": kinds, "economy": eco,
+        "flagged_rounds": flagged, "flag_budget": budget, "leak": leak, "death_kinds": kinds, "economy": eco,
         "lost_duels": duels,
         "kill_weapons": dict(Counter(str(w) for w in my_kills.weapon)),
         "first_shot_weapons": dict(Counter(first_shots.w)),

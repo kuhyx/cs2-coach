@@ -10,8 +10,12 @@ one "kind": the first of KINDS it has, the more concrete fault first. coach.econ
 economy kinds (a lost round's gun not saved, a death to an eco, a buy off the team's) and the
 rounds whose buy broke from the team's. The kinds are counted
 ("death_kinds"); the leak is the most counted, ties broken by his recent matches' counts. The
-flags: up to LEAK_FLAGS of the leak's clearest moments (lost rounds first), then the best one or
-two of each other kind, FLAGS in all, so never one kind only:
+flags (n of them, FLAGS at most: coach.flagbudget sizes n to his review week): one or two
+(LEAK_FLAGS) of the leak's clearest moments (lost rounds first), then the best one or two of each
+other kind, the kinds he reads wrong first (READ_WRONG) and the ones he reads right (READ_RIGHT) last
+(plan reports/review-plan-2026-12-19.md, R1: Claude found his read wrong in 9 of 21 round reviews,
+most on where he stood and when to fight; his moving and utility deaths he reads right), then more
+of the leak, so never one kind only. Shown in that order, each group by tick:
 
     flagged_rounds: [{"tick": 5 s before, "round", "place", "killer_weapon", "why", "cmd", "kind",
                       "leak": bool, "death_tick": the death (a missed trade: the mate's death),
@@ -39,9 +43,12 @@ from coach.paths import MATCHES
 
 LEAD = 5 * 64        # flags start this many ticks before the death (coach.roundguide.FLAG_LEAD)
 FLAGS = 7
-LEAK_FLAGS = 4
+LEAK_FLAGS = 2       # of the leak before the other kinds (more of it only to fill up)
 OTHER_FLAGS = 2      # of one kind that is not the leak
 RECENT = 5           # earlier matches whose counts break a tie
+# the kinds his round reviews read wrong (where he stood, when to fight) and right (R1)
+READ_WRONG = ("crosshair", "flank", "caught", "alone", "save", "first_lost")
+READ_RIGHT = ("moving", "utility")
 
 # kind -> (category, label, the in-game cue, the drills that train it, first in play wins)
 KINDS = {
@@ -115,9 +122,14 @@ def flag(m: dict, leak: bool) -> dict:
         | ({"mate_saw": m["mate_saw"]} if "mate_saw" in m else {}) | ({"in_hand": m["in_hand"]} if "in_hand" in m else {})
 
 
+def _order(k: str) -> int:
+    """Which other kinds are flagged first: those he reads wrong, then the rest, then those he reads right."""
+    return 0 if k in READ_WRONG else 2 if k in READ_RIGHT else 1
+
+
 def pick(ms: list[dict], before: list[dict[str, int]], plan: dict | None = None,
-         day: date | None = None) -> tuple[list[dict], dict | None, dict[str, int]]:
-    """The flags, the leak (None: nothing to watch) and the counts of moments `ms`."""
+         day: date | None = None, n: int = FLAGS) -> tuple[list[dict], dict | None, dict[str, int]]:
+    """The flags (`n` at most), the leak (None: nothing to watch) and the counts of moments `ms`."""
     c = counts(ms)
     real = [k for k in c if k != "other"]
     if not real:
@@ -126,16 +138,17 @@ def pick(ms: list[dict], before: list[dict[str, int]], plan: dict | None = None,
     for b in before:
         past.update(b)
     top = max(real, key=lambda k: (c[k], past[k], -list(KINDS).index(k)))
-    others = sorted((k for k in real if k != top), key=lambda k: (-c[k], -past[k], list(KINDS).index(k)))
-    chosen = [(m, True) for m in _best(ms, top)[:LEAK_FLAGS]]
+    others = sorted((k for k in real if k != top), key=lambda k: (_order(k), -c[k], -past[k], list(KINDS).index(k)))
+    first = min(LEAK_FLAGS, (n + 1) // 2)  # one of the leak when only 2 or 1 flags fit
+    chosen = [(m, True) for m in _best(ms, top)[:first]]
     for i in range(OTHER_FLAGS):
         for k in others:
-            if len(chosen) < FLAGS and len(best := _best(ms, k)) > i:
+            if len(chosen) < n and len(best := _best(ms, k)) > i:
                 chosen.append((best[i], False))
-    chosen += [(m, True) for m in _best(ms, top)[LEAK_FLAGS:FLAGS - len(chosen) + LEAK_FLAGS]]
+    chosen += [(m, True) for m in _best(ms, top)[first:first + n - len(chosen)]]
     _cat, label, cue, _ = KINDS[top]
     leak = {"kind": top, "label": label, "count": c[top], "of": len(ms), "cue": cue, "drill": drill(top, plan, day),
             "practice": PRACTICE.get(top)}
     leaks = sorted((f for f in chosen if f[1]), key=lambda f: f[0]["tick"])
-    rest = sorted((f for f in chosen if not f[1]), key=lambda f: f[0]["tick"])
+    rest = sorted((f for f in chosen if not f[1]), key=lambda f: (_order(kind(f[0])), f[0]["tick"]))
     return [flag(m, lk) for m, lk in leaks + rest], leak, c

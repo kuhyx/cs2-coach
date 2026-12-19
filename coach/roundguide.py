@@ -19,8 +19,8 @@ The app's review page (app/lib/screens/review_round.dart) asks each before it sh
 from __future__ import annotations
 
 from coach import duelmath, fightcall, roundkinds, roundout, tradeanswer
-from coach.weapons import WEAPONS
 from coach.duelmath import FIRST_SHOT_GAP, TICKRATE, miss, speed  # noqa: F401 (tests use speed)
+from coach.weapons import WEAPONS
 
 FLAG_LEAD = 5 * TICKRATE        # coach.matchflags flags a moment this many ticks before it
 HEAD, BODY = 4.0, 30.0          # u off his head at his range: inside his 8 u head, within a body's width

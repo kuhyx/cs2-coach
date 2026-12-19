@@ -61,10 +61,11 @@ class PickTest(unittest.TestCase):
         self.assertEqual(c, {"utility": 6, "moving": 3, "alone": 1, "other": 1})
         self.assertEqual(leak, {"kind": "utility", "label": "Dying with utility", "count": 6, "of": 11,
                                 "cue": F.KINDS["utility"][2], "drill": "flashes", "practice": None})
-        # the leak's 4 clearest (lost rounds, higher score), then 2 moving and 1 alone; each group by tick
+        # the leak's 2 clearest (lost rounds, higher score), 1 alone (read wrong) and 2 moving (read right),
+        # 2 more of the leak to fill up: the leak by tick, then alone before moving
         self.assertEqual([(f["death_tick"], f["kind"], f["leak"]) for f in flags], [
             (3000, "utility", True), (4000, "utility", True), (5000, "utility", True), (6000, "utility", True),
-            (10_000, "moving", False), (11_000, "moving", False), (13_000, "alone", False)])
+            (13_000, "alone", False), (10_000, "moving", False), (11_000, "moving", False)])
         f = flags[0]
         self.assertEqual((f["tick"], f["cmd"], f["why"], f["also"], f["held"], f["mate_dist"]),
                          (3000 - F.LEAD, f"demo_gototick {3000 - F.LEAD}", "utility why", [], ["HE"], 300))
