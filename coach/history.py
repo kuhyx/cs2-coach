@@ -20,7 +20,8 @@ coach.offline), "no_plugin" (on the drill map, unverified, its plugin never ran:
 its minutes still paid the lock), "stale_plugin" (unverified, the server ran an old build of its plugin:
 coach.pluginbuild), "crashed" (a server drill he had
 left before it ended, unverified: a crash or a disconnect; no skipped day, and resume() offers
-the rest), "stale" (past MAX_SESSION). coach.review reads it.
+the rest), "resumed" (a crashed lineups session the next one went on in, coach.naderesume:
+"resumed_by"), "stale" (past MAX_SESSION). coach.review reads it.
 
 A DM start that never reached the map and ended within RETRY_S writes no line (review
 1797514568: five such drops, 6 to 75 s, before one real session): it is a queue retry, kept in

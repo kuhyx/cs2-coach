@@ -88,7 +88,7 @@ public sealed partial class NadeDrill : BasePlugin
                     && Taught.Check(ses, rows) is > 0 and var n)
                     _d.Trace($"{n} lineups he never landed: learn first");
                 _tally = _d.Session is { } s ? new Tally(s.Spots.Count, s.Tries) : null;
-                if (_tally != null && _d.Kept<Tally.Saved>() is { } k) _tally.Load(k);
+                if (_tally != null && _d.Kept<Tally.Saved>() is { } k) _tally.Load(k); else Resume();   // a crash: Resume.cs
                 _phase = Phase.Idle;
                 _proj = null;
             },

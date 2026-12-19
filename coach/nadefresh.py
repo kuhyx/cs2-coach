@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from coach import nadedrill
+from coach import nadedrill, naderesume
 
 # kuhy, 2026-12-18: "Instead of [the] utility on enemies drill ... separate drills just for learning
 # smokes, separate for learning nice flashes and separate for learning all other nades, right now in
@@ -22,11 +22,17 @@ KINDS: dict[str, tuple[str, ...] | None] = {
 
 
 def of(drill: str):
-    """session() for one of KINDS: only its nades' lineups. `start_spot` is named (tests/test_resume_opts.py) and
-    ignored, as session() does."""
+    """session() for one of KINDS: only its nades' lineups. `start_spot` is named (tests/test_resume_opts.py), as
+    session()'s."""
     def kind(mp: str, start_spot: int = 0, **opts) -> dict:
-        return session(mp, only=KINDS[drill], **opts)
+        return session(mp, start_spot, only=KINDS[drill], **opts)
     return kind
+
+
+def _folder() -> Path:
+    """The plugin's folder on his server (its state.json, results.jsonl)."""
+    from coach import serverdrills   # serverdrills imports this module
+    return serverdrills.folder("nades")
 
 
 def sources() -> list[Path]:
@@ -49,8 +55,24 @@ def session(mp: str, start_spot: int = 0, **opts) -> dict:
     """nadedrill.session(), the spot files written again first when `mp`'s is stale (not for
     `every`: a staged file, the self-test's and nadecal's, is kept as staged). `start_spot`
     (coach.history.resume after a crash) is ignored: nadeplan.plan() orders the lineups again from
-    the plugin's rows, the crashed session's throws too, so it already goes on where he stopped and
-    the crashed plan's index would point at another lineup."""
+    the plugin's rows, the crashed session's throws too, and its index would point at another
+    lineup. It says a crash today on this map: coach.naderesume.carry() gives the crashed plan back
+    as it was, for the plugin to go on in it (Resume.cs). A real session's plan is kept for that."""
+    keep = not opts.get("every") and "folder" not in opts
+    if keep and start_spot and (body := naderesume.carry(mp, _folder())):
+        return body
     if not opts.get("every") and stale(mp, opts.get("folder")):
         nadedrill.write(out=opts.get("folder") or nadedrill.OUT)
-    return nadedrill.session(mp, **opts)
+    body = nadedrill.session(mp, **opts)
+    if keep:
+        naderesume.save(mp, body, _folder())
+    return body
+
+
+def score(rs: list[dict], wins: list[tuple[float, float]] | None = None) -> dict:
+    """nadedrill.score(); a resumed session's (its plugin's "resumed" row, Resume.cs) over the
+    crashed session's rows and windows too (coach.naderesume.before): the two are one session, its
+    first throws added up, as the plugin's HUD counts them on."""
+    of = next((r.get("of") for r in rs if r.get("event") == "resumed"), None)
+    old, at = naderesume.before(str(of)) if of else ([], [])
+    return nadedrill.score(old + rs, None if wins is None else at + list(wins))

@@ -114,6 +114,8 @@ public sealed class Session : DrillSession
     /// <summary>A self-test's staged rows (a results.jsonl): Taught.Check runs on its session too,
     /// with them (a real session's: its own results.jsonl).</summary>
     [JsonPropertyName("taught_from")] public string? TaughtFrom { get; set; }
+    /// <summary>The crashed session this one goes on from (coach.naderesume; Resume.cs).</summary>
+    [JsonPropertyName("resume_of")] public string? ResumeOf { get; set; }
     public const float StuckSpotS = 30f, StuckCallS = 45f;
     public float Stuck(string view) => StuckS ?? (view == "call" ? StuckCallS : StuckSpotS);
 }
