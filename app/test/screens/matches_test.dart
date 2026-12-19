@@ -1,10 +1,13 @@
 import 'package:cs2_coach/map/replay_view.dart';
 import 'package:cs2_coach/screens/matches_screen.dart';
+import 'package:cs2_coach/services/player_scope.dart';
+import 'package:cs2_coach/video/round_clip.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/fake_coach.dart';
+import '../support/fake_player.dart';
 import '../support/fixtures.dart';
 import '../support/harness.dart';
 
@@ -155,6 +158,39 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('review-done')));
     await settle(tester);
     expect(find.text('Review round 2'), findsOneWidget);
+  });
+
+  testWidgets('a round review plays its first-person clip under the replay', (
+    tester,
+  ) async {
+    final json = stateJson();
+    final m = (json['matches'] as List).first as Map<String, dynamic>;
+    final f = (m['flagged_rounds'] as List).first as Map<String, dynamic>;
+    f['clip'] = '/api/clip/m1/12615';
+    tester.view.physicalSize = const Size(1600, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final players = <FakePlayer>[];
+    final store = await loaded(tester, FakeCoach(state: json));
+    await tester.pumpWidget(
+      PlayerScope(
+        player: () {
+          final p = FakePlayer();
+          players.add(p);
+          return p;
+        },
+        child: host(
+          MatchScreen(store: store, match: store.state!.matches.first, tab: 2),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text('lost opening duel'));
+    await tester.pumpAndSettle();
+    final clip = tester.widget<RoundClip>(find.byType(RoundClip));
+    expect(clip.uri.toString(), 'http://pc:8765/api/clip/m1/12615');
+    expect(clip.headers, isNotEmpty);
+    expect(players, hasLength(1));
   });
 
   testWidgets('a bare match report', (tester) async {

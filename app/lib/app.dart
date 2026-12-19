@@ -11,6 +11,7 @@ import 'package:cs2_coach/screens/reviews_screen.dart';
 import 'package:cs2_coach/screens/steam_dialog.dart';
 import 'package:cs2_coach/screens/today_screen.dart';
 import 'package:cs2_coach/services/app_player.dart';
+import 'package:cs2_coach/services/player_scope.dart';
 import 'package:cs2_coach/services/store.dart';
 import 'package:cs2_coach/ui/fit.dart';
 import 'package:design_system/design_system.dart';
@@ -34,8 +35,12 @@ class CoachApp extends StatelessWidget {
     theme: buildDarkTheme(),
     // Screens are made to fit the phone without scrolling; a bigger system
     // font would push them off the bottom, so the text keeps its size.
-    builder: (context, child) =>
-        MediaQuery.withNoTextScaling(child: child ?? const SizedBox()),
+    // The player scope sits above the routes, so a review opened from any
+    // screen can play a clip.
+    builder: (context, child) => PlayerScope(
+      player: player,
+      child: MediaQuery.withNoTextScaling(child: child ?? const SizedBox()),
+    ),
     home: HomeShell(store: store, player: player),
   );
 }

@@ -344,6 +344,7 @@ class _MatchScreenState extends State<MatchScreen>
                         tick: tick,
                         guide: m.guides[i],
                         moment: _deathOf(m, i),
+                        clip: m.clips.elementAtOrNull(i),
                       ),
                     ),
                   ),

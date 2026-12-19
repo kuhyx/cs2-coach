@@ -409,6 +409,12 @@ class MatchSummary {
       RoundGuide.fromJson(f['guide']),
   ];
 
+  /// Each flagged round's first-person clip path, null: not recorded yet.
+  List<String?> get clips => [
+    for (final f in objs(raw['flagged_rounds']))
+      if (f['clip'] case final String c when c.isNotEmpty) c else null,
+  ];
+
   /// The flagged moments' ticks, each once (a death can be flagged twice).
   List<int> get flaggedTicks =>
       {for (final f in objs(raw['flagged_rounds'])) int0(f['tick'])}.toList();

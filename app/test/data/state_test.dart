@@ -62,6 +62,14 @@ void main() {
       (2, 'TRamp', 'lost opening duel', 'demo_gototick 12615'),
     ]);
     expect(m.deathPlaces, [('B', 3), ('A', 1)]);
+    expect(m.clips, [null]);
+    final clipped = MatchSummary({
+      'flagged_rounds': [
+        {'clip': '/api/clip/m1/12615'},
+        {'clip': ''},
+      ],
+    });
+    expect(clipped.clips, ['/api/clip/m1/12615', null]);
     const blank = MatchSummary({});
     expect([blank.summary, blank.good, blank.bad], ['', <String>[], isEmpty]);
   });

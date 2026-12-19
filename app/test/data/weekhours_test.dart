@@ -179,17 +179,12 @@ void main() {
     expect(weekTarget(p, const [], _week[3]), 480 - 74);
     expect(weekTarget(_plan(), const [], _week[3]), 480);
     final c = cycleInfo(p, _week[0]);
-    expect((c.started, c.weekStart, c.weekEnd), (
-      false,
-      '2026-12-14',
-      '2026-12-20',
-    ));
     expect(
-      weekTarget(
-        _plan({'cycle_weeks': <Object>[]}),
-        const [],
-        _week[3],
-      ),
+      (c.started, c.weekStart, c.weekEnd),
+      (false, '2026-12-14', '2026-12-20'),
+    );
+    expect(
+      weekTarget(_plan({'cycle_weeks': <Object>[]}), const [], _week[3]),
       isNull,
     );
   });

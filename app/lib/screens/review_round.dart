@@ -13,8 +13,10 @@ import 'package:cs2_coach/map/match_map.dart';
 import 'package:cs2_coach/map/replay_view.dart';
 import 'package:cs2_coach/screens/review_clock.dart';
 import 'package:cs2_coach/screens/round_guide_view.dart';
+import 'package:cs2_coach/services/player_scope.dart';
 import 'package:cs2_coach/services/store.dart';
 import 'package:cs2_coach/ui/common.dart';
+import 'package:cs2_coach/video/round_clip.dart';
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -40,11 +42,15 @@ class ReviewRoundScreen extends StatefulWidget {
     required this.tick,
     this.guide,
     this.moment,
+    this.clip,
     super.key,
   });
 
   /// The coach.
   final CoachStore store;
+
+  /// The path of its first-person clip, null while not recorded.
+  final String? clip;
 
   /// The match.
   final MatchSummary match;
@@ -166,11 +172,23 @@ class _ReviewRoundState extends State<ReviewRoundScreen> {
       start: w.guide?.jumps.firstOrNull?.t ?? -5,
       controller: _replay,
     );
+    final player = PlayerScope.maybeOf(context);
+    final api = w.store.api;
+    final clip = w.clip;
     return [
       if (height == null)
         Expanded(child: replay)
       else
         SizedBox(height: height, child: replay),
+      if (player != null) ...[
+        const SizedBox(height: AppSpacing.sm),
+        RoundClip(
+          key: ValueKey(clip),
+          player: player,
+          uri: clip == null ? null : api.config.url(clip),
+          headers: api.config.headers,
+        ),
+      ],
     ];
   }
 
