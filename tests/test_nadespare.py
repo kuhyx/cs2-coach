@@ -28,6 +28,16 @@ def test_spares_are_the_next_new_of_the_technique() -> None:
     assert "L4" not in [x["label"] for x in nadespare.spares(BOOK, rows, pick)]
 
 
+def test_spares_need_no_taught_or_moving_check() -> None:
+    """The plugin runs Taught.Check and DropMoving on the session's spots at load, not on the spares
+    it appends later. Neither is needed: a spare was never thrown, so it is "learn" (Taught.Check only
+    sends a spot past "learn" back), and the spot file it comes from is teachable only
+    (nadefresh.stale rewrites it otherwise), so none is on the move."""
+    from coach import nadedrill
+    got = nadespare.spares(BOOK, [], nadeplan.plan(BOOK[:4], []))
+    assert got and all(x["stage"] == "learn" and nadedrill.teachable(x) for x in got)
+
+
 def test_session_has_spares_and_fill(tmp_path: Path) -> None:
     (tmp_path / "nades_de_dust2.json").write_text(json.dumps([SMOKE, *BOOK]))
     with mock.patch.object(nadeplan, "past_rows", lambda mp: []), mock.patch.object(nadefresh, "stale", lambda mp, f=None: False):
