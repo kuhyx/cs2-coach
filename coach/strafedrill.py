@@ -33,7 +33,7 @@ Plugin rows in csgo/strafedrill/results.jsonl:
      "bot_react_s", "weight", "dist", "weapon", "secs", "away": ["idle"|"scoreboard", ...]|null (the
      rep's pauses), "away_s": their seconds|null, "streak": moving fails in a row at this close pistol
      spot before the rep, "held_s": the bot came this much later (streak 2+)|null, "trail": u/s every
-     50 ms over the 0.3 s to a close pistol moving shot|null}
+     50 ms over the 0.3 s to a close pistol moving shot|null, the burst: coach.strafeburst}
     {"t", "session", "map", "event": "complete|timeup", "reps", "spots"}
 result: won, lost, moving (a shot on the move), parked (stood still 1.5 s once the bot was
 due), trade (won with half his HP gone), prefire (first hit under 0.12 s: no win),
@@ -62,7 +62,7 @@ import math
 from collections import Counter
 from pathlib import Path
 
-from coach import setups, strafekinds
+from coach import setups, strafeburst, strafekinds
 from coach.paths import ROOT
 from coach.session_math import COUNTER_CAP, MOVING_MAX, RELEASE_MAX, counter_gate
 from coach.peekreplay import RIFLES, _side, keys_cfg, limit, pretty, reaction
@@ -223,7 +223,7 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
              and all(bool(r.get("held_s")) == ((r.get("streak") or 0) >= 2) for r in reps)
              and all(r.get("trail") for r in reps if r.get("result") == "moving" and _close(r))),
             ("damage and the bot's health were logged", any("dmg_dealt" in r and "bot_hp_end" in r for r in reps)),
-            *strafekinds.checks(reps)]
+            *strafekinds.checks(reps), *strafeburst.checks(reps)]
 
 
 def _close(r: dict) -> bool:

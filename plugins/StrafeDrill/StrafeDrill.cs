@@ -129,6 +129,7 @@ public sealed partial class StrafeDrill : BasePlugin
         _missing = false;
         ResetJudge(me, s);
         _fwd = PickForward(s);  // a W rep (StrafeDrill.Forward.cs)
+        ResetBurst(s);  // every shot's speed (StrafeDrill.Burst.cs)
         ResetAway(_repStart);
         if (_d.Started == null) _d.Flash("PART 2: now SHOOT. Strafe A-D, tap the other key, then shoot", 4f);  // the title card
         _d.Started ??= DrillKit.Now();
@@ -181,6 +182,7 @@ public sealed partial class StrafeDrill : BasePlugin
             return;
         }
         if (TestSpam(s)) TestPush(me, s, now - _repStart);  // self-test, a close pistol spot: it shoots on the move
+        if (_d.Test && _phase == Phase.Fight) TestBurstPush(me, s, now - _repStart);  // self-test: a burst that moves on
         if (_phase != Phase.Live) return;
         if (_d.Test) TestStrafe(me, s, now - _repStart);  // keeps strafing until it stops to shoot
         if (_engageAt is { } e && now >= e) { Engage("saw you"); return; }
@@ -206,6 +208,7 @@ public sealed partial class StrafeDrill : BasePlugin
         {
             var speed = Game.Speed(me);
             var first = _speed == null;
+            BurstShot(speed);  // every shot's speed (StrafeDrill.Burst.cs)
             if (first || speed > s.Limit) _speed = speed;  // the shot judged: the first, or a moving one
             if (first) _stop = StopKind(s.Limit, speed, Server.CurrentTime);
             if (speed > s.Limit) Missed(s.Limit, speed, Server.CurrentTime);  // near miss: over by, ms early

@@ -66,24 +66,29 @@ public sealed partial class StrafeDrill
     /// <summary>Self-test, after a rep (any spot): the close pistol spot is played until its
     /// streak breaks (at most TestTries reps: the bot playing me fires on the move or not by its
     /// own AI, mostly only in the first second, so 2 in a row is not every visit; bot e2e), the
-    /// held rep is its last (it drew 7 of 12 reps and left the long spot unplayed).</summary>
+    /// held rep is its last (it drew 7 of 12 reps and left the long spot unplayed); then a long
+    /// spot, then a DM seed, once each.</summary>
     void TestLeave(Spot s)
     {
         if (!_d.Test || _d.Session is not { } session || _tally == null) return;
         if (s.ClosePistol) { _testBroke |= _heldS != null; _testTries++; }
         if (s.Dist >= LongDist) _testLong = true;
+        if (s.Seed != null) _testSeeded = true;
         var close = session.Spots.FindIndex(x => x.ClosePistol);
         if (close < 0 || _wBlock || Current is not { } now) return;  // the W block draws its own far spots
         if (_testBroke)
         {
             if (now.ClosePistol) _tally.Skip();
             if (!_testLong && session.Spots.FindIndex(x => x.Dist >= LongDist) is var far and >= 0) _tally.Go(far);  // its first bullet's check
+            else if (!_testSeeded && session.Spots.FindIndex(x => x.Seed != null) is var sd and >= 0 && _tally.Weight(sd) > 0)
+                _tally.Go(sd);  // the DM seed's check: drawn at random it was missed in an A-D half (e2e 2026-12-19)
         }
         else if (_testTries < TestTries) _tally.Go(close);
     }
 
     bool _testBroke;  // self-test: the streak was broken once
     bool _testLong;   // self-test: a long spot was played
+    bool _testSeeded; // self-test: a DM seed was played
     int _testTries;   // self-test: reps at the close pistol spot
 
     /// <summary>Self-test, the first rep: the close pistol spot.</summary>

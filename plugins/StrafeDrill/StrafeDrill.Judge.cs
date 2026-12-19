@@ -7,6 +7,7 @@
 // Near misses (1797518682-2): how far over and how early a moving shot was (StrafeDrill.Miss.cs).
 // The first bullet's place, told at long spots (1797518682-4, StrafeDrill.First.cs).
 // A close pistol streak of moving fails: his speed trail, the bot held back (1797518682-5, StrafeDrill.Streak.cs).
+// Every shot of the burst is judged; the row says which one moved (StrafeDrill.Burst.cs).
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using DrillCore;
@@ -155,7 +156,7 @@ public sealed partial class StrafeDrill
             ["dist"] = s.Dist, ["seed"] = s.Seed, ["weapon"] = s.Me.Weapon, ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2),
             ["away"] = away, ["away_s"] = awayS,
             ["streak"] = _tally.Streak, ["held_s"] = _heldS, ["trail"] = result == "moving" && s.ClosePistol ? _trail : null,
-        });
+        }.Concat(BurstRow(s.Limit, result == "moving")).ToDictionary(x => x.Key, x => x.Value));  // shot_speeds, moving_shot_n, burst_moving
         var bad = result is "lost" or "moving" or "parked" || result.StartsWith("timeout");
         _tally.Record(new Outcome(moving, _stop == "counter" && moving == false, result == "parked", won, bad,
             clean, bad && s.ClosePistol, _stop == "release" && moving == false, _fwd));
