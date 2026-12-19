@@ -69,7 +69,7 @@ def reps(rows: list[dict]) -> dict:
 
 def _short(h: list[dict]) -> tuple[list[dict], str | None]:
     """Sessions that ended unverified, and what they most often lacked."""
-    bad = [x for x in h if x.get("why") in ("dropped", "no_queue", *history.OFF_MAP, "stale", "partial") and not (x.get("evidence") or {}).get("verified")]
+    bad = [x for x in h if x.get("why") in ("dropped", "no_queue", "long_queue", *history.OFF_MAP, "stale", "partial") and not (x.get("evidence") or {}).get("verified")]
     lack = Counter(k for x in bad for k in SHORT if (x.get("evidence") or {}).get(k) is False)
     return bad, (SHORT[lack.most_common(1)[0][0]] if lack else None)
 

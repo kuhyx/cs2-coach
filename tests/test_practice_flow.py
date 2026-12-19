@@ -55,7 +55,7 @@ class FlowTest(unittest.TestCase):
 class StateTest(FlowTest):
     def test_gsi_without_a_session_is_only_remembered(self) -> None:
         P.on_gsi(GSI)
-        self.assertEqual(P._LAST_GSI[0]["map"], "de_mirage")
+        self.assertEqual(P.automatch.LAST_GSI[0]["map"], "de_mirage")
         self.assertFalse(P.SAMPLES.exists())
         self.assertEqual(P._samples(), [])
 

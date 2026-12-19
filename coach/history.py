@@ -22,8 +22,9 @@ coach.pluginbuild), "crashed" (a server drill he had
 left before it ended, unverified: a crash or a disconnect; no skipped day, and resume() offers
 the rest), "resumed" (a crashed lineups session the next one went on in, coach.naderesume:
 "resumed_by"), "stale" (past MAX_SESSION), "left_cs2" (a ▶ match off its map, CS2 not in front for 5 min,
-coach.matchfocus: "off_focus_s"); a ▶ match "dropped" off its map is tagged no_queue, long_queue
-or left_cs2 (coach.matchnoshow). coach.review reads it.
+coach.matchfocus: "off_focus_s"), "no_queue" / "long_queue" (a ▶ match with no search seen in 6 min,
+or still searching at 15 min, coach.matchqueue: "queue_state"); a ▶ match "dropped" off its map is
+tagged no_queue, long_queue or left_cs2 (coach.matchnoshow). coach.review reads it.
 
 A DM start that never reached the map and ended within RETRY_S writes no line (review
 1797514568: five such drops, 6 to 75 s, before one real session): it is a queue retry, kept in
@@ -100,6 +101,8 @@ def record(active: Path, why: str, evidence: Callable[[dict], dict]) -> dict | N
     if q:
         row["queue_state"] = q
         log.info("history: DM off the map (%s), queue %s", why, q)
+    elif drill == "match" and a.get("queue_state"):
+        row["queue_state"] = a["queue_state"]  # a ▶ match's queue as CS2's GO button last showed it (coach.matchqueue)
     if a.get("off_focus_s"):
         row["off_focus_s"] = a["off_focus_s"]  # a ▶ match he left CS2 for (coach.matchfocus)
     if isinstance(then := a.get("then"), list) and then:

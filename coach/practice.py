@@ -2,19 +2,14 @@
 
 start(drill) launches CS2 into the drill (map + cfg, run by cs2ctl's session hook on map load)
 and opens a session; GSI posts map, mode and kills to /api/gsi, coach.inputrec records keys.
-finish() logs it only if the game shows it was done: its map (or mode) loaded, all its minutes
-active on it (minutes with input, no AFK: "active_min", the one count of minutes everywhere: the
-lock, today's plan, the week, the plugin's clock; kuhy, 2026-12-18: "use THE SAME EXACT LOGIC
-EVERYWHERE"), at least min_shots first shots. A short session
-(kuhy, 2026-12-17: "I should get those 44/72 minutes") still pays the lock its measured minutes
-(map or mode reached, min_shots fired): Finish ends it with them, but logs no drill and the day
-stays open.
+finish() logs it only if the game shows it was done: its map (or mode) loaded, all its active
+minutes ("active_min": minutes with input, no AFK; the one count everywhere, kuhy 2026-12-18:
+"use THE SAME EXACT LOGIC EVERYWHERE"), at least min_shots first shots. A short session still
+pays the lock its measured minutes (kuhy, 2026-12-17), but logs no drill; the day stays open.
 
-Scores: "input" (key log), "kills_10min" (DM, GSI), "dm" (DM rules: coach.dmdrill), "log" (a
-server plugin's lines or CS2's server log: coach.gamelog; none: typed, marked "typed"), "self"
-(typed once verified). A drill's "lead_in" runs first: coach.leadin.
-
-Launch, console: coach.cs2ctl. Lock rows: coach.ledger.
+Scores: "input" (key log), "kills_10min" (DM, GSI), "dm" (coach.dmdrill), "log" (a server
+plugin's lines or CS2's log: coach.gamelog; none: typed), "self" (typed once verified). Lead-in:
+coach.leadin. Launch: coach.cs2ctl. Lock rows: coach.ledger. His own ranked match: coach.automatch.
 CLI: python -m coach.practice --install-gsi | --start DRILL [--day DAY] | --live | --abort
 """
 from __future__ import annotations
@@ -25,8 +20,8 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import (blocks, cs2ctl, dmblock, dmdrill, gamelog, history, leadin, matchfocus, offline, peekserver, plugclock,
-                   pluginready, recording, refill, rejoin, serverdrills, sessionreview, today)
+from coach import (automatch, blocks, cs2ctl, dmblock, dmdrill, gamelog, history, leadin, matchfocus, matchqueue, offline, peekserver,
+                   plugclock, pluginready, recording, refill, rejoin, serverdrills, sessionreview, today)
 from coach.cs2ctl import NETCON_PORT, gsi_auth_ok, gsi_token, install_gsi  # noqa: F401  (re-exported)
 from coach.inputrec import INPUTS
 from coach.inputs import input_events
@@ -58,85 +53,23 @@ MATCH = {"id": "match", "name": "Premier match", "minutes": 20, "min_shots": 10,
          "launch": {"modes": ["competitive", "premier", "scrimcomp2v2"]}}
 """Not a drill: a real match, verified like one (GSI mode, active minutes). Wingman is
 "scrimcomp2v2" in GSI."""
-AUTO_END_S = 90.0  # an auto match session: this long off its match, it ends (credited, logged)
 
 
 def on_gsi(body: dict) -> None:
     """Store one GSI post while a session runs; run the drill cfg once its map is up. With no
-    session, a ranked match he queued himself opens one (_auto_match)."""
+    session, a ranked match he queued himself opens one (coach.automatch)."""
     with LOCK:
         a = _load_active()
         s = _sample(body)
-        _LAST_GSI[0] = s
-        arrived = _arrival(s)
-        if not a and not (a := _auto_match(s, arrived)):
+        automatch.LAST_GSI[0] = s
+        arrived = automatch.arrival(s)
+        if not a and not (a := automatch.open_(s, arrived)):
             return
         with SAMPLES.open("a") as f:
             f.write(json.dumps(s) + "\n")
         if not a.get("cfg_sent") and _on_target(a, s) and a.get("exec") and cs2ctl.netcon([f"exec {a['exec']}"]):
             a["cfg_sent"] = time.time()
             _save_active(a)
-
-
-_LAST_GSI: list[dict | None] = [None]
-_ARRIVED: dict = {"posts": 0, "map": None, "t": None}  # GSI's map and when it came up
-
-
-def _arrival(s: dict) -> float | None:
-    """When GSI's map came up, as this process saw it: None for the map it found at its first
-    post (it may be the map a drill left him on)."""
-    if s.get("map") != _ARRIVED["map"] or not _ARRIVED["posts"]:
-        _ARRIVED.update(map=s.get("map"), t=s["t"] if _ARRIVED["posts"] else None)
-    _ARRIVED["posts"] += 1
-    return _ARRIVED["t"]
-
-
-def _auto_match(s: dict, arrived: float | None) -> dict | None:
-    """A ranked match (Premier, Competitive, Wingman) he queued on his own: a match session
-    opens itself, so its minutes pay the lock and its game minutes without the lock's ▶
-    (kuhy, 2026-12-18, "how do you plan to enforce filling those 3 hours of games?", then
-    "a + b please"). Only on a map he reached after the last session ended (a drill leaves him
-    on its map), not a Workshop map, not with the coach's server up, not while CS2 plays a demo."""
-    mp = str(s.get("map") or "")
-    if not (s.get("me") and s.get("mode") in MATCH["launch"]["modes"] and mp and "workshop" not in mp):
-        return None
-    if arrived is None or arrived <= _last_end() or peekserver.running() or cs2ctl.demo_open():
-        return None
-    a = {"drill": MATCH["id"], "auto": True, "started": time.time(), "date": date.today().isoformat(),
-         "for": None, "how": "auto", "map": mp, "id": None, "mode": None, "modes": [s["mode"]], "exec": None,
-         "stage": "run", "cmd": None, "server": None, "minutes": MATCH["minutes"], "then": None, "block": None}
-    _save_active(a)
-    SAMPLES.write_text("")
-    return a
-
-
-def _last_end() -> float:
-    """When the last session ended (its history line), 0 if never."""
-    try:
-        return history.HISTORY.stat().st_mtime
-    except OSError:
-        return 0.0
-
-
-def _on_match(a: dict, s: dict) -> bool:
-    return _on_target(a, s) and s.get("map") == a["map"]
-
-
-def _end_auto(a: dict, grace: float) -> bool:
-    """End auto match session `a` once off its match for `grace` s (0: off it now, or GSI quiet).
-    True if it ended: credited, a verified one logged like a ▶ match, else partial or dropped."""
-    samples, now = _samples(), time.time()
-    last = max((x["t"] for x in samples if _on_match(a, x)), default=a["started"])
-    if not grace:
-        if samples and _on_match(a, samples[-1]) and now - samples[-1]["t"] <= GSI_ALIVE:
-            return False
-    elif now - last < grace:
-        return False
-    try:
-        finish()
-    except PracticeError:
-        _save_active(None)  # nothing countable: no minutes, no shots
-    return True
 
 
 # ---- session state
@@ -151,12 +84,12 @@ def _load_active() -> dict | None:
 def _save_active(a: dict | None, why: str = "dropped") -> None:
     DATA.mkdir(exist_ok=True)
     if a is None:
-        sessionreview.queue(history.record(ACTIVE, why, evidence))  # every end: history, Claude's review
+        sessionreview.queue(history.record(ACTIVE, why, evidence))  # history, Claude's review
         recording.stop()  # its video
         ACTIVE.unlink(missing_ok=True)
         SAMPLES.unlink(missing_ok=True)
         cs2ctl.set_session_cfg(None)
-        peekserver.stop()  # the server drill's server, if the coach started one (its demo ends)
+        peekserver.stop()  # the coach's server, if it started one
         return
     tmp = ACTIVE.with_suffix(".tmp")
     tmp.write_text(json.dumps(a, indent=1))
@@ -194,14 +127,14 @@ def start(drill_id: str, day: str | None = None, part: int | None = None, avoid:
 def _start(drill_id: str, day: str | None = None, part: int | None = None, avoid: list[str] | None = None) -> dict:
     with LOCK:
         a = _load_active()
-        if a and not (a.get("auto") and _end_auto(a, 0)):  # his own match over: it ends first
+        if a and not (a.get("auto") and automatch.end(a, 0)):  # his own match over: it ends first
             raise PracticeError("busy", a["drill"])
         d, mins, ahead, then = leadin.pick(_drill, drill_id, day, part)
         t = _target(d, avoid=avoid or [])
-        # after a crash today: from its spot (history.resume); its minutes are the day's left
+        # after a crash today: from its spot (history.resume), the day's minutes left
         minutes, block = blocks.cut(d, mins if ahead else mins or d["minutes"], ahead)
         opts = {} if ahead else history.resume(d["id"], t.get("map"), date.today().isoformat())
-    # Server drills: the server takes a while to load the map; GSI and the app keep going meanwhile.
+    # a server drill: its server loads the map meanwhile (outside LOCK)
     srv = t.get("server")
     if srv and refill.more(d, t["map"], ahead or date.today().isoformat()):
         opts |= {"more_maps": True}  # lap 1 cleared: another map (coach.refill)
@@ -221,12 +154,12 @@ def _start(drill_id: str, day: str | None = None, part: int | None = None, avoid
         a = {"drill": d["id"], "started": time.time(), "date": date.today().isoformat(), "for": ahead, "how": how,
              "map": t["map"], "id": t["id"], "mode": t["mode"], "modes": t["modes"], "exec": t["exec"], "stage": "run",
              "cmd": t["cmd"], "server": sid, "minutes": minutes, "then": then, "block": block}
-        if srv:  # a server drill: when its server was up (None: never), for history's reasons
+        if srv:  # a server drill: when its server was up (None: never)
             a["ready_t"] = (serverdrills.seen_at(srv, sid) or a["started"]) if sid else None
         _save_active(a)
         SAMPLES.write_text("")
         if not sid:
-            recording.start()  # every session on video; a server drill's from its first rep (follow)
+            recording.start()  # on video; a server drill's from its first rep
         if how == "netcon" and t["exec"] and not t["cmd"]:
             a["cfg_sent"] = time.time() if cs2ctl.netcon([f"exec {t['exec']}"]) else None
             _save_active(a)
@@ -267,7 +200,7 @@ def evidence(a: dict, now: float | None = None) -> dict:
         if kind == "b+" and code == "1":
             shots += 1
     kills, hs = _kill_counts(a, samples)
-    need_min = a.get("minutes") or d["minutes"]  # all of them: 80 % logged 47' with 38 played
+    need_min = a.get("minutes") or d["minutes"]  # all of them
     active_min = len(minutes)
     last = samples[-1] if samples else None
     ev = {
@@ -277,8 +210,8 @@ def evidence(a: dict, now: float | None = None) -> dict:
         "gsi": bool(last) and now - last["t"] <= GSI_ALIVE, "on_map": bool(last) and _on_target(a, last),
         "seen_map": any(_on_target(a, s) for s in samples), "cs2": cs2ctl.cs2_running(),
         "wins": [[round(x), round(b)] for x, b in wins],  # on the map (sessionreview)
-        "deaths_t": death_times(a, samples),  # the review's frames at his deaths (reviewframes)
-        "kills_t": kill_times(a, samples), "guns_t": gun_times(a, samples),  # and their shots' labels
+        "deaths_t": death_times(a, samples),  # review frames at his deaths
+        "kills_t": kill_times(a, samples), "guns_t": gun_times(a, samples),  # their shots' labels
     }
     ev["ok_time"] = active_min >= need_min
     ev["this_min"] = int(now // 60) in minutes  # the minute now already counts (plugclock.write)
@@ -288,9 +221,9 @@ def evidence(a: dict, now: float | None = None) -> dict:
     kind = d.get("score", "self")
     if not a.get("server"):  # a server drill on its console fallback may score another way
         kind = d.get("console_score", kind)
-    if "ready_t" in a:  # a server drill: its server up, him in (history's no_server, no_join)
+    if "ready_t" in a:  # a server drill: server up, him in (no_server, no_join)
         ev |= serverdrills.presence(a)
-    ev |= pluginready.evidence(a, ev, now)  # on the map, its plugin not running (history's no_plugin)
+    ev |= pluginready.evidence(a, ev, now)  # its plugin not running (no_plugin)
     if kind == "log" and a.get("server"):  # a server drill: its plugin's result lines
         serverdrills.evidence(a["drill"], ev, a["server"], wins, d["metric"], clicks)
     elif kind == "dm":
@@ -331,19 +264,19 @@ def _tick() -> str | list | None:
             _save_active(None, "stale")
             return None
         ev = evidence(a)
-        _credit(a, ev)  # minutes count as they come, not when the player leaves the map
+        _credit(a, ev)  # minutes count as they come
         plugclock.write(a, ev, time.time())  # the plugin's clock: these minutes too
         if a.get("auto"):  # his own match: no next drill after it
-            _end_auto(a, AUTO_END_S)
+            automatch.end(a, automatch.AUTO_END_S)
             return None
         if (first := ev.get("joined_t") and not a.get("joined_t")):
-            a["joined_t"] = ev["joined_t"]  # his first join kept, not a rejoin's or a hot reload's
+            a["joined_t"] = ev["joined_t"]  # his first join, not a rejoin's
         if recording.follow(a) or first:
             _save_active(a)
         pluginready.warn(a, ev, _save_active)  # on the map without the drill: he hears it now
         if _relaunch_if_stuck(a, ev) or rejoin.if_stuck(a, ev, _save_active) \
                 or offline.if_stuck(a, ev, _drill, _save_active) or dmblock.close(a, ev) \
-                or matchfocus.close(a, ev):  # a connect not landed; DM: 20 min off it; ▶ match: out of CS2
+                or matchfocus.close(a, ev) or matchqueue.close(a, ev):  # no connect; DM off it; ▶ match: no CS2 / queue
             return None
         if _complete(a, ev):
             return a.get("then") or refill.again(a, ev, _drill) or a["drill"]
@@ -351,7 +284,7 @@ def _tick() -> str | list | None:
             try:
                 finish()
             except PracticeError:
-                return None  # self-scored: now waits for the typed result; no score: left for the player
+                return None  # self-scored: waits for the typed result
             if ev["cs2"]:  # he left the map, not the game: on to the next drill (kuhy)
                 return a.get("then") or a["drill"]
         return None
@@ -377,7 +310,7 @@ def _complete(a: dict, ev: dict) -> bool:
     if not ev["verified"] or (ev["active_min"] < (a.get("minutes") or d["minutes"]) and not cleared):
         return False
     if ev.get("ask_score"):
-        return False  # a log drill whose log never came on: the player types the result
+        return False  # its log never came on: typed
     try:
         finish()
     except PracticeError:

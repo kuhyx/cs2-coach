@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from coach import (
+    automatch,
     dmblock,
     dmdemo,
     dmdemoread,
@@ -29,6 +30,7 @@ from coach import (
     ideas,
     lockdays,
     matchfetch,
+    matchqueue,
     peekserver,
     pluginready,
     practice,
@@ -57,6 +59,7 @@ def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(dmblock, "STATE", tmp_path / "dmblock.json")  # the block's queue and nudges
     monkeypatch.setattr(dmblock, "_send", lambda head, body: None)
     monkeypatch.setattr(dmblock, "front", lambda: True)  # not his X desktop
+    monkeypatch.setattr(matchqueue, "read", lambda: None)  # nor his CS2's GO button
     monkeypatch.setattr(dmvideo, "STATE", tmp_path / "dmvideo.json")
     monkeypatch.setattr(dmvideo, "VIDEOS", tmp_path / "videos")  # not his videos
     monkeypatch.setattr(dmvideo.video, "restart", lambda: None)  # nor his recorder
@@ -85,4 +88,4 @@ def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(pluginready, "_send", lambda head, body: None)  # no notification on his desktop
     monkeypatch.setattr(launch, "map_weights", lambda: {})  # not his matches (tests/test_map_pick.py)
     # GSI's map as this process saw it: each test starts as a fresh coach (no map arrived yet)
-    monkeypatch.setattr(practice, "_ARRIVED", {"posts": 0, "map": None, "t": None})
+    monkeypatch.setattr(automatch, "ARRIVED", {"posts": 0, "map": None, "t": None})
