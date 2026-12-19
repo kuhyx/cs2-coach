@@ -44,6 +44,47 @@ class ContextTest(unittest.TestCase):
         self.assertEqual(C.winners(pd.DataFrame({"round": [3], "winner": ["T"]})), {3: "T"})
 
 
+class Sight:
+    """demoparser2's parse_ticks of SIGHT_FIELDS: `spots` {tick: {steamid: (team, alive, spotted_by)}}."""
+    def __init__(self, spots: dict | None, empty: bool = False) -> None:
+        self.spots, self.empty, self.asked = spots, empty, []
+
+    def parse_ticks(self, fields, ticks=None):  # noqa: ANN001
+        self.asked.append((fields, ticks))
+        if self.spots is None:
+            return None
+        if self.empty:
+            return pd.DataFrame()
+        return pd.DataFrame([{"tick": t, "steamid": float(s), "team_num": tm, "is_alive": a, "approximate_spotted_by": by}
+                             for t, row in self.spots.items() if t in ticks for s, (tm, a, by) in row.items()])
+
+
+def mine(*rows: tuple) -> pd.DataFrame:
+    return pd.DataFrame([{"tick": t, "attacker_steamid": att, "user_team_num": 3} for t, att in rows])
+
+
+class SightTest(unittest.TestCase):
+    def test_when_a_mate_first_saw_his_killer(self) -> None:
+        spots = {
+            1032: {FOE: (2, True, [int(ME), 8]), MATE: (3, True, None)},  # only he and a stranger saw him
+            1056: {FOE: (2, True, [int(MATE)]), MATE: (3, True, None)},   # 0.88 s after the death
+            2000: {FOE: (2, True, float("nan")), MATE: (3, True, None)},  # nobody saw him at all
+            3000: {"5": (2, True, [int(MATE)]), MATE: (3, True, None)},   # a foe, but not his killer
+        }
+        p = Sight(spots)
+        got = C.sight(p, mine((1000, FOE), (2000, FOE), (3000, FOE), (4000, None), (5000, ME)), ME)
+        self.assertEqual(got, {1000: 0.88, 2000: None, 3000: None})
+        fields, ticks = p.asked[0]
+        self.assertEqual((fields, ticks[0], ticks[-1]), (C.SIGHT_FIELDS, 1000 - 64, 3000 + 192))
+        dead = {960: {FOE: (2, True, [int(MATE)]), MATE: (3, False, None)}}
+        self.assertEqual(C.sight(Sight(dead), mine((1000, FOE)), ME), {1000: None})  # a dead mate's sight
+
+    def test_no_frame(self) -> None:
+        self.assertEqual(C.sight(Sight({}), mine((10, None)), ME), {})  # no enemy's kill: nothing asked
+        self.assertEqual(C.sight(Sight(None), mine((1000, FOE)), ME), {})
+        self.assertEqual(C.sight(Sight({}, empty=True), mine((1000, FOE)), ME), {})
+
+
 def trace(mine: list[float], his: list[float], step: float = 0.0, gun: str = "AK-47") -> dict:
     frames = [{"t": round(-1 + i / 16, 4), "me": [i * step, 0, 0, 0, 0], "killer": [1000, 0, 0, 180, 0]}
               for i in range(17)]

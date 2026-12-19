@@ -89,7 +89,8 @@ def positions(ticks: list[int]) -> pd.DataFrame:
         rows += [{"tick": t, "steamid": int(ME), "X": 0.0, "Y": 0.0, "team_num": 3, "is_alive": True},
                  {"tick": t, "steamid": int(MATE), "X": 100.0 if near else 2000.0, "Y": 0.0, "team_num": 3,
                   "is_alive": t + 1 != 5100},
-                 {"tick": t, "steamid": int(E1), "X": 10.0, "Y": 0.0, "team_num": 2, "is_alive": True}]
+                 {"tick": t, "steamid": int(E1), "X": 10.0, "Y": 0.0, "team_num": 2, "is_alive": True,
+                  "approximate_spotted_by": [int(MATE)] if 7000 <= t <= 7010 else []}]  # the mate saw E1 as he killed him (7000)
     return pd.DataFrame(rows)
 
 
@@ -154,6 +155,8 @@ class AnalyzeTest(unittest.TestCase):
         self.assertEqual((r["enemies_flashed_per_round"], r["team_flashes"]), (0.1, 1))
         self.assertEqual(r["death_places"], {"Ramp": 3, "Mid": 2, "Jungle": 2})
         self.assertEqual(tick_calls[0][1], [2099, 2999, 3999, 5099, 5999, 6999, 7999, 8999])
+        self.assertEqual({f["death_tick"]: f.get("mate_saw", "-") for f in r["flagged_rounds"]},
+                         {4000: "-", 6000: None, 7000: 0.0, 8000: None, 3000: None})  # the world's kill: no sight read
 
         # every death in one kind; the leak (dying alone) first, then the other kinds
         self.assertEqual([(f["round"], f["death_tick"], f["place"], f["kind"], f["leak"]) for f in r["flagged_rounds"]],

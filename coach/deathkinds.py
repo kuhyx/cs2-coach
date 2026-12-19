@@ -71,7 +71,8 @@ def death(d, ctx: dict, trace: dict | None, opening: bool, thrown: int, where: t
     place = d.user_last_place_name if isinstance(d.user_last_place_name, str) else None
     mate, seen, held = ctx.get("mate_dist"), ctx.get("seen_by") or 0, ctx.get("nades") or []
     out = {"tick": int(d.tick), "round": int(d.total_rounds_played) + 1, "place": place, "killer_weapon": d.weapon,
-           "won": ctx.get("won"), "nades": held, "mate_dist": mate, "seen_by": seen, "reasons": reasons, "score": score}
+           "won": ctx.get("won"), "nades": held, "mate_dist": mate, "seen_by": seen, "reasons": reasons, "score": score} | (
+        {"mate_saw": ctx["mate_saw"]} if "mate_saw" in ctx else {})
     killer = getattr(d, "attacker_steamid", None)
     if not killer or killer == d.user_steamid or getattr(d, "attacker_team_num", None) == d.user_team_num:
         reasons["other"] = f"no enemy's kill: {d.weapon}"  # the world, himself or a teammate

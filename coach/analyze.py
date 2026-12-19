@@ -159,6 +159,8 @@ def analyze(demo: Path, player: str) -> dict:
         pos = p.parse_ticks(deathctx.FIELDS, ticks=sorted({int(t) - 1 for t in my_deaths.tick}))
         pos["steamid"] = pos["steamid"].map(_sid)
         ctx = deathctx.context(pos, my_deaths, player, rounds_end)
+        for t, saw in deathctx.sight(p, my_deaths, player).items():  # coach.roundkinds: could a mate trade him
+            ctx[t]["mate_saw"] = saw
     far = {t: c["mate_dist"] is None or c["mate_dist"] > ISOLATED_DIST for t, c in ctx.items()}  # None: no mate alive
     isolated = [t for t, f in far.items() if f]
     untraded_with_team = [d for d in untraded if not far.get(int(d.tick), False)]

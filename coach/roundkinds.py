@@ -8,6 +8,8 @@ data says, shown when he is "Not sure"; "jump" is the guide's stop that shows it
 """
 from __future__ import annotations
 
+from coach import deathctx
+
 ISOLATED_DIST = 1200        # as coach.deathkinds: no teammate within this, nobody can trade him
 SIDE, BEHIND = 20.0, 135.0  # degrees off where he looked: the killer to his side, behind him
 POSITIONING = {"alone", "crossfire", "flank", "caught", "spot"}
@@ -20,12 +22,27 @@ def _mates(flag: dict, at: int) -> dict:
             "Yes, he was close but late", "No, too far", "He was close but looking elsewhere"], "answer": None,
             "why": "", "hint": "", "jump": 0}
     d = flag["mate_dist"]
-    return {"q": "Where was your nearest teammate?", "options": [
-        "Close enough to trade you", "Too far to trade you", "No teammate alive"],
-        "answer": 2 if d is None else 1 if d > ISOLATED_DIST else 0,
-        "why": "no teammate alive" if d is None else f"nearest teammate {d} u away",
+    if "mate_saw" not in flag:  # a report from before the sight was read: the distance alone
+        return {"q": "Where was your nearest teammate?", "options": [
+            "Close enough to trade you", "Too far to trade you", "No teammate alive"],
+            "answer": 2 if d is None else 1 if d > ISOLATED_DIST else 0,
+            "why": "no teammate alive" if d is None else f"nearest teammate {d} u away",
+            "hint": "Every teammate was dead: a clutch, nobody to trade you" if d is None
+            else f"A tick before you died your nearest teammate was {d} u away (a trade needs under {ISOLATED_DIST} u)",
+            "jump": at}
+    saw = flag["mate_saw"]
+    answer = 3 if d is None else 0 if saw is not None else 2 if d > ISOLATED_DIST else 1
+    when = "" if saw is None else f"{-saw:.1f} s before you died" if saw < 0 else f"{saw:.1f} s after you died"
+    return {"q": "Could a teammate trade you?", "options": [
+        "Yes: a teammate saw your killer", "No: close, but no teammate could see him", "No: too far", "No teammate alive"],
+        "answer": answer,
+        "why": ["a teammate saw him " + when, f"nearest teammate {d} u away, none saw him",
+                f"nearest teammate {d} u away", "no teammate alive"][answer],
         "hint": "Every teammate was dead: a clutch, nobody to trade you" if d is None
-        else f"A tick before you died your nearest teammate was {d} u away (a trade needs under {ISOLATED_DIST} u)",
+        else f"Your nearest teammate was {d} u away; " + (
+            f"a teammate had your killer in sight {when}: a trade was on" if saw is not None else
+            f"no teammate had your killer in sight from {deathctx.SIGHT_BEFORE_S:.0f} s before you died to "
+            f"{deathctx.SIGHT_AFTER_S:.0f} s after (a wall, a smoke or another level): nobody could trade you"),
         "jump": at}
 
 
@@ -76,7 +93,9 @@ def ask(flag: dict, f: dict | None, facts: dict, questions: list[dict], at: int)
         questions.append({"q": "Did you have to take this duel first?", "options": [
             "Yes, my job this round", "No: I could wait for a teammate or utility", "Not sure"], "answer": None, "why": "",
             "hint": "The round's first death: your team played 4 v 5 from here"
-                    + (f"; your nearest teammate was {mate} u away" if mate is not None else ""), "jump": 0})
+                    + (f"; your nearest teammate was {mate} u away" if mate is not None else "")
+                    + ("" if "mate_saw" not in flag else ", and no teammate saw your killer" if flag["mate_saw"] is None
+                       else ", and a teammate saw your killer"), "jump": 0})
     elif kind not in POSITIONING:
         questions.append(_mates(flag, 0))
 
