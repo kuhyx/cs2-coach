@@ -8,6 +8,7 @@ library;
 
 import 'package:cs2_coach/data/logic.dart';
 import 'package:cs2_coach/data/round_guide.dart';
+import 'package:cs2_coach/data/round_review.dart';
 import 'package:cs2_coach/data/state.dart';
 import 'package:cs2_coach/map/match_map.dart';
 import 'package:cs2_coach/map/replay_view.dart';
@@ -85,9 +86,19 @@ class _ReviewRoundState extends State<ReviewRoundScreen> {
   final _replay = ReplayController();
   final _note = TextEditingController();
 
+  /// His latest review of this round, null when he has none.
+  RoundReview? get _earlier => reviewOf(
+    widget.store.state!.roundReviews,
+    widget.match.id,
+    widget.tick,
+    widget.round,
+  );
+
   @override
   void initState() {
     super.initState();
+    // reopened: his earlier note to edit or add to, not a blank field
+    _note.text = _earlier?.note ?? '';
     _note.addListener(() {
       _clock.input();
       setState(() {});
@@ -196,10 +207,7 @@ class _ReviewRoundState extends State<ReviewRoundScreen> {
   List<Widget> _review() {
     final w = widget;
     final m = w.match;
-    final earlier = [
-      for (final r in w.store.state!.roundReviews)
-        if (r.match == m.id && r.tick == w.tick) r.note,
-    ];
+    final earlier = _earlier;
     final g = w.guide;
     return [
       Text(
@@ -245,7 +253,12 @@ class _ReviewRoundState extends State<ReviewRoundScreen> {
       const SizedBox(height: AppSpacing.sm),
       const Text('Write what you will do instead next time.'),
       const SizedBox(height: AppSpacing.sm),
-      for (final n in earlier) Text('Last time: $n'),
+      if (earlier != null)
+        Text(
+          'Reviewed ${earlier.date}: your answer is below, edit it or add '
+          'to it.',
+          key: const ValueKey('reviewed'),
+        ),
       TextField(
         key: const ValueKey('review-note'),
         controller: _note,

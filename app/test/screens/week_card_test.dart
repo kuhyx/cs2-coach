@@ -120,4 +120,25 @@ void main() {
     await pumpScreen(tester, FakeCoach(state: json), WeekCard.new);
     expect(find.byKey(const ValueKey('review-next')), findsNothing);
   });
+
+  testWidgets('a round reviewed against a moved flag tick is still done', (
+    tester,
+  ) async {
+    final json = stateJson()
+      ..['match_reviews'] = [
+        {'match': 'm1', 'tick': 12000, 'round': 2, 'date': '2026-12-16'},
+      ];
+    await pumpScreen(tester, FakeCoach(state: json), WeekCard.new);
+    expect(find.byKey(const ValueKey('review-next')), findsNothing);
+  });
+
+  testWidgets('another round or match leaves it open', (tester) async {
+    final json = stateJson()
+      ..['match_reviews'] = [
+        {'match': 'm1', 'tick': 12000, 'round': 3, 'date': '2026-12-16'},
+        {'match': 'other', 'tick': 12615, 'round': 2, 'date': '2026-12-16'},
+      ];
+    await pumpScreen(tester, FakeCoach(state: json), WeekCard.new);
+    expect(find.text('Review (1 left)'), findsOneWidget);
+  });
 }

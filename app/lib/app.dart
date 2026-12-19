@@ -14,6 +14,7 @@ import 'package:cs2_coach/services/app_player.dart';
 import 'package:cs2_coach/services/player_scope.dart';
 import 'package:cs2_coach/services/store.dart';
 import 'package:cs2_coach/ui/fit.dart';
+import 'package:cs2_coach/ui/zoom.dart';
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -39,7 +40,10 @@ class CoachApp extends StatelessWidget {
     // screen can play a clip.
     builder: (context, child) => PlayerScope(
       player: player,
-      child: MediaQuery.withNoTextScaling(child: child ?? const SizedBox()),
+      // on the desktop the whole UI is scaled to the window (ui/zoom.dart)
+      child: AppZoom(
+        child: MediaQuery.withNoTextScaling(child: child ?? const SizedBox()),
+      ),
     ),
     home: HomeShell(store: store, player: player),
   );

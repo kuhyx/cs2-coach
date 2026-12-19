@@ -415,9 +415,11 @@ class MatchSummary {
       if (f['clip'] case final String c when c.isNotEmpty) c else null,
   ];
 
-  /// The flagged moments' ticks, each once (a death can be flagged twice).
-  List<int> get flaggedTicks =>
-      {for (final f in objs(raw['flagged_rounds'])) int0(f['tick'])}.toList();
+  /// Each flagged moment once, as (tick, round): what a review is matched on.
+  List<(int, int)> get flaggedKeys => {
+    for (final f in objs(raw['flagged_rounds']))
+      (int0(f['tick']), int0(f['round'])),
+  }.toList();
 
   /// Where he died, most first.
   List<(String, int)> get deathPlaces {

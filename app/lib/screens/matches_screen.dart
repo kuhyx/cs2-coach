@@ -4,6 +4,7 @@ library;
 
 import 'package:cs2_coach/data/json.dart';
 import 'package:cs2_coach/data/logic.dart';
+import 'package:cs2_coach/data/round_review.dart';
 import 'package:cs2_coach/data/state.dart';
 import 'package:cs2_coach/map/match_map.dart';
 import 'package:cs2_coach/screens/review_round.dart';
@@ -285,10 +286,21 @@ class _MatchScreenState extends State<MatchScreen>
   }
 
   Widget _rounds(MatchSummary m) {
-    final done = {
-      for (final r in widget.store.state!.roundReviews)
-        if (r.match == m.id) r.tick,
-    };
+    // his review of each flagged round (null: not yet), the open ones first
+    final seen = [
+      for (var i = 0; i < m.flagged.length; i++)
+        reviewOf(
+          widget.store.state!.roundReviews,
+          m.id,
+          _tickOf(m, i),
+          m.flagged[i].$1,
+        ),
+    ];
+    final order = [
+      for (final reviewed in [false, true])
+        for (var i = 0; i < seen.length; i++)
+          if ((seen[i] != null) == reviewed) i,
+    ];
     return _pad(
       Section(
         'Rounds to review',
@@ -307,23 +319,31 @@ class _MatchScreenState extends State<MatchScreen>
           Expanded(
             child: FitList(
               count: m.flagged.length,
-              extent: 64,
-              item: (_, i) {
+              extent: 72,
+              item: (_, k) {
+                final i = order[k];
                 final (round, place, why, cmd) = m.flagged[i];
                 final tick = _tickOf(m, i);
+                final r = seen[i];
                 return ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: CircleAvatar(
-                    child: done.contains(tick)
+                    child: r != null
                         ? const Icon(Icons.check, color: AppPalette.success)
                         : Text('$round'),
                   ),
                   title: Text(
                     why,
-                    maxLines: 2,
+                    maxLines: r == null ? 2 : 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  subtitle: Text(place, maxLines: 1),
+                  subtitle: Text(
+                    r == null
+                        ? place
+                        : 'Reviewed ${r.date}: ${r.note.replaceAll('\n', ' ')}',
+                    maxLines: r == null ? 1 : 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   trailing: IconButton(
                     key: ValueKey('map-$i'),
                     tooltip: 'Show on the map',

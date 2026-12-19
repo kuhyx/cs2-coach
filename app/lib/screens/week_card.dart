@@ -6,6 +6,7 @@ library;
 import 'dart:math' as math;
 
 import 'package:cs2_coach/data/logic.dart';
+import 'package:cs2_coach/data/round_review.dart';
 import 'package:cs2_coach/data/state.dart';
 import 'package:cs2_coach/data/weekhours.dart';
 import 'package:cs2_coach/screens/matches_screen.dart';
@@ -132,11 +133,12 @@ class WeekCard extends StatelessWidget {
   /// The newest match with a flagged round not reviewed yet, and how many
   /// rounds are left in every match; null when none.
   static (MatchSummary, int)? _nextReview(CoachState st) {
-    final done = {for (final r in st.roundReviews) '${r.match}@${r.tick}'};
     MatchSummary? newest;
     var left = 0;
     for (final m in st.matches) {
-      final open = m.flaggedTicks.where((t) => !done.contains('${m.id}@$t'));
+      final open = m.flaggedKeys.where(
+        (k) => reviewOf(st.roundReviews, m.id, k.$1, k.$2) == null,
+      );
       if (open.isEmpty) continue;
       left += open.length;
       newest = m;

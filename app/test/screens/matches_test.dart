@@ -131,17 +131,38 @@ void main() {
     expect(find.text('Review round 2'), findsNothing);
   });
 
-  testWidgets('a reviewed round shows done; a failed save stays', (
-    tester,
-  ) async {
+  testWidgets('a reviewed round shows done, last, with its note; it reopens '
+      'with that note to edit; a failed save stays', (tester) async {
     tester.view
       ..physicalSize = const Size(1000, 2400)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final json = stateJson()
-      ..['match_reviews'] = [
-        {'match': 'm1', 'tick': 12615, 'date': '2026-12-16', 'note': 'jiggle'},
-      ];
+    final json = stateJson();
+    final m = (json['matches'] as List).first as Map<String, dynamic>;
+    (m['flagged_rounds'] as List).add({
+      'round': 5,
+      'tick': 30000,
+      'place': 'BDoors',
+      'why': 'shot while moving',
+      'cmd': 'demo_gototick 30000',
+    });
+    // saved against an older analysis: its tick moved, its round did not
+    json['match_reviews'] = [
+      {
+        'match': 'm1',
+        'tick': 12000,
+        'round': 2,
+        'date': '2026-12-15',
+        'note': 'old',
+      },
+      {
+        'match': 'm1',
+        'tick': 12600,
+        'round': 2,
+        'date': '2026-12-16',
+        'note': 'jiggle\nand flash',
+      },
+    ];
     final coach = FakeCoach(state: json)..failing.add('/api/review');
     await pumpScreen(
       tester,
@@ -150,14 +171,52 @@ void main() {
           MatchScreen(store: store, match: store.state!.matches.first, tab: 2),
     );
     expect(find.byIcon(Icons.check), findsOneWidget);
+    expect(find.text('Reviewed 2026-12-16: jiggle and flash'), findsOneWidget);
+    // the open round first, the reviewed one after it
+    expect(
+      tester.getTopLeft(find.text('shot while moving')).dy,
+      lessThan(tester.getTopLeft(find.text('lost opening duel')).dy),
+    );
     await tester.tap(find.text('lost opening duel'));
     await tester.pumpAndSettle();
-    expect(find.text('Last time: jiggle'), findsOneWidget);
-    await tester.enterText(find.byKey(const ValueKey('review-note')), 'x');
+    expect(find.textContaining('Reviewed 2026-12-16'), findsWidgets);
+    expect(find.byKey(const ValueKey('reviewed')), findsOneWidget);
+    final note = find.byKey(const ValueKey('review-note'));
+    expect(
+      tester.widget<TextField>(note).controller!.text,
+      'jiggle\nand flash',
+    );
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const ValueKey('review-done')))
+          .onPressed,
+      isNotNull,
+    );
+    await tester.enterText(note, 'jiggle\nand flash, then peek');
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('review-done')));
     await settle(tester);
     expect(find.text('Review round 2'), findsOneWidget);
+  });
+
+  testWidgets('an unreviewed round opens with an empty note', (tester) async {
+    tester.view
+      ..physicalSize = const Size(1000, 2400)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final coach = FakeCoach(state: stateJson());
+    await pumpScreen(
+      tester,
+      coach,
+      (store) =>
+          MatchScreen(store: store, match: store.state!.matches.first, tab: 2),
+    );
+    expect(find.byIcon(Icons.check), findsNothing);
+    await tester.tap(find.text('lost opening duel'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('reviewed')), findsNothing);
+    final note = find.byKey(const ValueKey('review-note'));
+    expect(tester.widget<TextField>(note).controller!.text, '');
   });
 
   testWidgets('a round review plays its first-person clip under the replay', (

@@ -6,6 +6,8 @@ import 'package:cs2_coach/screens/progress_screen.dart';
 import 'package:cs2_coach/screens/reviews_screen.dart';
 import 'package:cs2_coach/screens/today_screen.dart';
 import 'package:cs2_coach/services/store.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -46,6 +48,29 @@ void main() {
       expect(find.byType(type), findsOneWidget);
     }
   });
+
+  testWidgets('the app is zoomed by Ctrl + on the desktop, not the phone', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view
+      ..physicalSize = const Size(2880, 1800)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = await start(tester, FakeCoach());
+    await store.refresh();
+    await tester.pump();
+    // laid out on half the window, drawn twice as big
+    expect(tester.getSize(find.byType(Scaffold)).width, 1440);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.equal);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+    expect(find.text('Zoom 110 %'), findsOneWidget);
+    expect(tester.getSize(find.byType(Scaffold)).width, closeTo(1309, 1));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 10));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets('a rail on the desktop; offline banner and retry', (
     tester,
