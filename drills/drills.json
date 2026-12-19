@@ -3,21 +3,21 @@
  "cycle_weeks": [
   {
    "name": "Drill week",
-   "drills_h": 6.5,
+   "drills_h": 6.58333,
    "games_h": 3,
-   "review_h": 0.5
+   "review_h": 0.41667
   },
   {
    "name": "Drill week",
-   "drills_h": 6.5,
+   "drills_h": 6.58333,
    "games_h": 3,
-   "review_h": 0.5
+   "review_h": 0.41667
   },
   {
    "name": "Game week",
-   "drills_h": 2.5,
+   "drills_h": 2.58333,
    "games_h": 7,
-   "review_h": 0.5
+   "review_h": 0.41667
   }
  ],
  "phases": [
