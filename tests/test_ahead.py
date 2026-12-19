@@ -43,6 +43,11 @@ class SlotTest(unittest.TestCase):
             T.slot(drill, day)
         return str(cm.exception.detail)
 
+    def test_a_drill_played_in_full_today_is_refused(self) -> None:
+        with mock.patch.object(T, "minutes_for", return_value=0), self.assertRaises(PracticeError) as cm:
+            T.slot("b")
+        self.assertEqual((cm.exception.code, cm.exception.detail), ("drilled", "b is played in full today"))
+
     def test_today_and_a_later_day(self) -> None:
         self.assertEqual((T.slot("b"), T.slot("r2", "2026-12-16")), ((15, None), (None, None)))
         self.assertEqual(T.slot("r2", "2026-12-18"), (10, "2026-12-18"))

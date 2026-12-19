@@ -17,6 +17,7 @@ const errorText = {
   'nocfg': 'No peek spots yet: download a Premier demo and scan it',
   'none': 'No drill is running',
   'ahead': 'That drill cannot be played ahead for that day',
+  'drilled': 'Played in full today: only a ranked match pays what is left',
   'app token': 'The coach refused the app token',
 };
 

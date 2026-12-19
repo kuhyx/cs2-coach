@@ -184,13 +184,17 @@ def next_drill(after: str) -> str | None:
 def slot(drill_id: str, day: str | None = None) -> tuple[int | None, str | None]:
     """(minutes, plan day) for a session of `drill_id` started for `day` (ISO; today when None).
 
-    Today: today's minutes (None when the drill is not on today's list) and no plan day. A later
+    Today: today's minutes (None when the drill is not on today's list) and no plan day; a drill
+    played in full today is refused ("drilled": a 0 fell back to its default minutes). A later
     day, up to AHEAD_DAYS on: that day's minutes; the drill must be on its list and not done.
     """
     from coach.launch import PracticeError
     now = date.today()
     if not day or day == now.isoformat():
-        return minutes_for(drill_id), None
+        mins = minutes_for(drill_id)
+        if mins == 0:  # kuhy, 2026-12-19: 90/90' Peeks, yet a 10' session started twice
+            raise PracticeError("drilled", f"{drill_id} is played in full today")
+        return mins, None
     try:
         d = date.fromisoformat(day)
     except ValueError:

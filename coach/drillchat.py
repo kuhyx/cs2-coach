@@ -121,11 +121,30 @@ def answer(drill: str, folder: Path, m: dict) -> str:
     return reply
 
 
+SAME_S = 2.0      # seconds: one line he wrote, as each loaded plugin passed it on
+
+
+def one_each(waiting: list[tuple[str, Path, dict]]) -> tuple[list, list]:
+    """(those to answer, the copies): every drill plugin is loaded, so each passes his line on
+    (kuhy, 2026-12-19: "why is there 8 of you ... there should be exactly one claude session").
+    One line is the same text within SAME_S; the drill with a session answers it."""
+    keep: list[tuple[str, Path, dict]] = []
+    copies: list[tuple[str, Path, dict]] = []
+    for w in sorted(waiting, key=lambda w: (w[2].get("session") is None, float(w[2].get("t") or 0))):
+        m = w[2]
+        same = any(k[2].get("text") == m.get("text")
+                   and abs(float(k[2].get("t") or 0) - float(m.get("t") or 0)) <= SAME_S for k in keep)
+        (copies if same else keep).append(w)
+    return keep, copies
+
+
 def run_once() -> int:
-    waiting = pending()
-    for d, f, m in waiting:
+    keep, copies = one_each(pending())
+    for d, _f, m in copies:  # logged, so never answered later
+        _append(LOG, {**m, "drill": d, "reply": None, "copy": True, "replied": time.time()})
+    for d, f, m in keep:
         answer(d, f, m)
-    return len(waiting)
+    return len(keep)
 
 
 def watch(more: Callable[[], bool] = lambda: True, sleep: Callable[[float], None] = time.sleep) -> None:

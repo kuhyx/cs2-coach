@@ -63,6 +63,21 @@ class DrillChat(unittest.TestCase):
             self.assertEqual(C.run_once(), 0)   # answered once only
         run.assert_not_called()
 
+    def test_one_line_passed_on_by_every_plugin_is_answered_once(self):
+        other = self.util.parent / "peekreplay"
+        other.mkdir()
+        # the last: the same words 5 s on, a new line
+        waiting = [("util", self.util, {"t": 100.0, "text": "hi", "session": None}),
+                   ("peeks", other, {"t": 100.03, "text": "hi", "session": "s9"}),
+                   ("util", self.util, {"t": 105.0, "text": "hi", "session": None})]
+        with um.patch.object(C, "pending", return_value=waiting), self.claude() as run:
+            self.assertEqual(C.run_once(), 2)
+        self.assertEqual(run.call_count, 2)
+        self.assertIn("peeks drill", run.call_args_list[0][0][0][2])
+        log = [json.loads(x) for x in self.log.read_text().splitlines()]
+        self.assertEqual([(r["drill"], r.get("copy", False)) for r in log],
+                         [("util", True), ("peeks", False), ("util", False)])
+
     def test_shared_folder_read_once(self):
         self.said("hi")
         with um.patch.object(serverdrills, "folder", lambda d: self.util):
