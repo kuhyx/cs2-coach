@@ -7,7 +7,7 @@ import math
 import re
 from pathlib import Path
 
-from coach import nadeaim, nadebias, nadebounce, nadecomeback, nadedrill, nadehelp, nadeidle, naderecall, naderetest, nadesets, nadevz
+from coach import nadeaim, nadebias, nadebounce, nadecomeback, nadedrill, nadehelp, nadeidle, naderecall, naderetest, nadesets, nadespare, nadevz
 from coach.xhairreplay import TEST_MAP, test_spots
 
 
@@ -83,7 +83,7 @@ def test_stage(tmp: Path, n: int) -> dict:
         + (nadebias.staged(TEST_MAP, ss[0]["label"]) if ss else [])
     taught = tmp / "nades" / "taught.jsonl"
     taught.write_text("".join(json.dumps(r) + "\n" for r in rows) + "{\n[1]\n")
-    return {"folder": tmp / "nades", "laps": 1, "tries": TRIES, "every": True, "stuck": 3.0, "taught": str(taught)}
+    return {"folder": tmp / "nades", "laps": 1, "tries": TRIES, "every": True, "stuck": 3.0, "taught": str(taught), "fill_laps": 1}
 
 
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
@@ -136,7 +136,7 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             *release_checks(throws, rows), *picture_checks(rows), *moving_checks(reps, rows),
             *nadebounce.checks(rows), *nadeidle.checks(reps, BOARD_S, RESTART_S), *nadebias.checks(rows), *nadehelp.checks(rows),
             *naderetest.checks(rows), *nadevz.checks(throws, CLIMB),
-            *nadeaim.checks(rows), *naderecall.checks(rows), *nadecomeback.checks(rows)]
+            *nadeaim.checks(rows), *naderecall.checks(rows), *nadecomeback.checks(rows), *nadespare.checks(reps)]
 
 
 def release_checks(throws: list[dict], rows: list[dict]) -> list[tuple[str, bool]]:

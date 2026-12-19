@@ -89,6 +89,7 @@ public sealed partial class NadeDrill : BasePlugin
                     _d.Trace($"{n} lineups he never landed: learn first");
                 _tally = _d.Session is { } s ? new Tally(s.Spots.Count, s.Tries) : null;
                 if (_tally != null && _d.Kept<Tally.Saved>() is { } k) _tally.Load(k); else Resume();   // a crash: Resume.cs
+                SyncSpares();
                 _phase = Phase.Idle;
                 _proj = null;
             },
@@ -250,7 +251,7 @@ public sealed partial class NadeDrill : BasePlugin
                     + (Note(landed) is { Length: > 0 } n ? $"\n{n}" : ""))
                  + (_shown ? " (shown)" : "") + help, PauseS + (landed ? 0f : 1.5f));
         _proj = null;
-        if (_d.TimeUp() || _tally.Done(session.Laps))
+        if (_d.TimeUp() || Over(session))
         {
             Finish(_d.TimeUp() ? "timeup" : "complete");
             return;
@@ -263,7 +264,7 @@ public sealed partial class NadeDrill : BasePlugin
     {
         if (_phase is Phase.Done or Phase.Idle || _tally == null || _d.Session is not { } session) return;
         if (skip) _tally.Skip();
-        if (_tally.Done(session.Laps))
+        if (Over(session))
         {
             Finish("complete");
             return;

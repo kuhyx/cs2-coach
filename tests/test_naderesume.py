@@ -80,6 +80,7 @@ class FreshTest(unittest.TestCase):
     def test_a_real_session_keeps_its_plan_and_a_crash_gets_it_back(self) -> None:
         f = serverdrills.folder("nades")
         with mock.patch.object(nadefresh, "stale", return_value=False), \
+                mock.patch.object(nadefresh.nadespare, "extra", return_value={}), \
                 mock.patch.object(nadefresh.nadedrill, "session", return_value={"spots": SPOTS}) as s:
             self.assertEqual(nadefresh.of("smokes")(MAP), {"spots": SPOTS})
             self.assertEqual(json.loads(naderesume.plan_file(MAP, f).read_text())["body"], {"spots": SPOTS})

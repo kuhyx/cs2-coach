@@ -1,0 +1,51 @@
+"""A lineups session fills its block (review 1797711069: the first flash session ended "complete" at
+303 s of a 20-minute block, 6 minutes credited, 14 left open, because its plan held only 4 new
+spots).
+
+A real session (not `every`) gets "spares": the next SPARES lineups coach.nadeplan.plan() would
+take new, of the techniques unlocked (coach.nadetech), none already in the session, each "plan":
+"spare", and "fill": true. The NadeDrill plugin (Spare.cs): with every spot done and more than
+Spare.MinLeftS left, it appends the spares (an {"event": "spares"} row) instead of ending
+"complete"; once they are used up, a blind lap of the spots passed this session (all of them if
+none passed), one throw each, as retests: "retest": true, "retest_why": "lap", counted in no score
+and no stage. The lap goes round again until the clock ends the session, "timeup".
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from coach import nadedrill
+
+SPARES = 4   # lineups held back for a session that runs out of spots
+LAP = "lap"  # a blind lap's rows' "retest_why" (NadeDrill Tally.LapWhy)
+
+
+def spares(ss: list[dict], rows: list[dict], pick: list[dict], n: int = SPARES) -> list[dict]:
+    """Up to `n` never-thrown lineups of `ss` plan() would take next, none of `pick`."""
+    from coach import nadeplan, nadesuspect   # both import nadedrill, as this does
+    have = {x["label"] for x in pick}
+    more = nadeplan.plan(ss, rows, size=len(ss), new=len(ss))
+    out = [x | {"plan": "spare"} for x in more if x["plan"] == "new" and x["label"] not in have][:n]
+    return nadesuspect.mark(out, rows)
+
+
+def extra(mp: str, body: dict, folder: Path = nadedrill.OUT, only: tuple[str, ...] | None = None) -> dict:
+    """The session body's "spares" and "fill" (its "plan" counts them too)."""
+    from coach import nadeplan
+    ss = [s for s in json.loads(nadedrill.spot_file(mp, folder).read_text()) if not only or s.get("nade") in only]
+    sp = spares(ss, nadeplan.past_rows(mp), body.get("spots") or [])
+    return {"spares": sp, "fill": True, "plan": {**(body.get("plan") or {}), "spares": len(sp)}}
+
+
+def checks(reps: list[dict]) -> list[tuple[str, bool]]:
+    """The self-test's (every row; "fill_laps" 1, no spares): its spots done, one blind lap of the
+    passed ones as retests, then "complete"."""
+    laps = [i for i, r in enumerate(reps) if r.get("event") == "lap"]
+    after = [r for r in reps[laps[0] + 1:] if "landed" in r] if laps else []
+    passed = {r.get("label") for r in reps[:laps[0]] if r.get("passed")} if laps else set()
+    return [("every spot done, a blind lap of the passed ones came instead of the end: one retest each, retest_why lap",
+             len(laps) == 1 and reps[laps[0]].get("n") == len(passed) > 0 and len(after) == len(passed)
+             and {r.get("label") for r in after} == passed
+             and all(r.get("retest") and r.get("retest_why") == LAP and r.get("view") == "blind" and not r.get("first")
+                     for r in after))]

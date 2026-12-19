@@ -55,7 +55,7 @@ public sealed partial class NadeDrill
     /// <summary>The row's "retest_why"; a bounced run's next try (on every row, Help.cs).</summary>
     void Comeback(Dictionary<string, object?> row)
     {
-        row["retest_why"] = _tally?.RowWhy;
+        row["retest_why"] = _tally?.Why;   // a blind lap's: "lap" (Spare.cs)
         row["wait_s"] = WaitS();   // Wait.cs
         _tally?.Bounced(row.GetValueOrDefault("spot") is int n ? n - 1 : -1, row.GetValueOrDefault("result") is "bounced", _shown);
     }

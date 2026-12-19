@@ -55,6 +55,7 @@ class ResumedTest(unittest.TestCase):
 
     def test_lineups_drop_it_before_nadedrill(self) -> None:
         with mock.patch.object(nadefresh, "stale", return_value=False), \
+                mock.patch.object(nadefresh.nadespare, "extra", return_value={}), \
                 mock.patch.object(nadefresh.nadedrill, "session", return_value={"spots": []}) as s:
             self.assertEqual(nadefresh.of("smokes")(MAP, start_spot=3, tries=5), {"spots": []})
             nadefresh.session(MAP, start_spot=2)

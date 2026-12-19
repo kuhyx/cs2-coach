@@ -98,7 +98,7 @@ public sealed partial class Spot
     };
 }
 
-public sealed class Session : DrillSession
+public sealed partial class Session : DrillSession
 {
     [JsonPropertyName("spots")] public List<Spot> Spots { get; set; } = new();
     [JsonPropertyName("laps")] public int Laps { get; set; } = 1;
@@ -161,7 +161,9 @@ public static class Throw
 /// <summary>Throws, first throws landed; which spot and try come next.</summary>
 public sealed partial class Tally
 {
-    readonly int _spots, _tries;
+    readonly int _tries;
+    int _spots;   // grows by the spares (Spare.cs)
+    public int Spots => _spots;
     int _first, _firstLanded, _tests;
     public int Current { get; private set; }
     public int Try { get; private set; }

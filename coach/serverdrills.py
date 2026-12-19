@@ -38,7 +38,7 @@ class SelfTest:
     map: str
     stage: Callable[[Path, int], dict]                       # (temp dir, n) -> session opts; writes test data
     checks: Callable[[list[dict]], list[tuple[str, bool]]]   # the drill's own checks on its rep lines
-    show: tuple[str, ...] = ()                               # result line keys printed while it runs
+    show: tuple[str, ...] = ()                               # result line keys shown while it runs
     timescale: float = 1.0                                   # the game this many times faster (host_timescale)
     minutes: float = 8                                       # the session's minutes (the coach's clock, e2e --minutes)
     end: str = "complete"                                    # how the plugin ends the session: its end row's event
@@ -88,7 +88,7 @@ DRILLS: dict[str, ServerDrill] = {
         "nades", "NadeDrill", nadedrill.maps, nadefresh.session, nadefresh.score,
         client_cfg=nadedrill.CLIENT_CFG,
         selftest=SelfTest(nadetest.TEST_MAP, nadetest.test_stage, nadetest.test_checks,
-                          ("spot", "label", "nade", "first", "result", "dist", "how", "event"), 4.0, rows=True)),
+                          ("spot", "label", "nade", "first", "result", "dist", "how", "event"), 4.0, 12, rows=True)),
     **{k: ServerDrill(k, "NadeDrill", nadedrill.maps, nadefresh.of(k), nadefresh.score, nadedrill.CLIENT_CFG)
        for k in nadefresh.KINDS if k != "nades"},
     "util": ServerDrill(
