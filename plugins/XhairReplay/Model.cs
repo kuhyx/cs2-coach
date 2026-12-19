@@ -8,6 +8,9 @@ namespace XhairReplay;
 public sealed class Spot
 {
     [JsonPropertyName("label")] public string Label { get; set; } = "";
+    /// <summary>An angle spot's second way in (coach.xhairdecoy): an estimate of the bot's place along
+    /// his match yaw; the plugin traces it to open floor (Decoy.cs) and draws killer or decoy per rep.</summary>
+    [JsonPropertyName("decoy")] public Side? Decoy { get; set; }
     /// <summary>Me: my gun, health, armor; where I stood LEAD_S before contact and how I looked.</summary>
     [JsonPropertyName("me")] public Side Me { get; set; } = new();
     /// <summary>The killer: his gun, health, armor; where he stood at contact and how he looked.</summary>

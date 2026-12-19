@@ -215,6 +215,7 @@ public sealed partial class XhairReplay
             ["ground"] = _ground is { } gd ? Math.Round(gd) : null,
         };
         foreach (var (key, val) in _tally.Test.Row()) row[key] = val;  // a test lap's (TestLap.cs)
+        foreach (var (key, val) in _fromRow) row[key] = val;  // which way in (XhairReplay.Decoy.cs)
         foreach (var (key, val) in _idleRow) row[key] = val;  // the pause before it (XhairReplay.Safety.cs)
         _d.Row(row);
         var played = _tally.Current;

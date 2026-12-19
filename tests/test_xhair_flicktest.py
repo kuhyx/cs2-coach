@@ -53,12 +53,12 @@ class StageTest(unittest.TestCase):
     def test_turned_spot_staged_first_and_played_first(self) -> None:
         opts, staged = self.stage([spot(yaw=5.0, label="x")])
         self.assertEqual(opts["start_spot"], 1)
-        self.assertEqual([s["label"] for s in staged], ["x (turned)", "x"])
+        self.assertEqual([s["label"] for s in staged], ["x (turned)", "x", "x (angle 1)", "x (angle 2)"])
 
-    def test_without_a_rifle_only_the_spots(self) -> None:
+    def test_without_a_rifle_no_turned_spot(self) -> None:
         opts, staged = self.stage([spot("weapon_p250", label="p")])
         self.assertEqual(opts["start_spot"], 0)
-        self.assertEqual([s["label"] for s in staged], ["p"])
+        self.assertEqual([s["label"] for s in staged], ["p", "p (angle 1)", "p (angle 2)"])
 
     def test_from_a_real_duel(self) -> None:
         s = xr.spot(duel(), "de_dust2")

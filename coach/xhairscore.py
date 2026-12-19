@@ -29,6 +29,8 @@ rep's end as "hidden_s" (null: never seen).
 """
 from __future__ import annotations
 
+from coach.xhairside import sides
+
 RUN_LEN = 5           # reps per run
 HEIGHT_TOL = 12.0     # units above or below the head his crosshair may sit when judged
 SIDE_TOL = 15.0       # degrees to the side: further, the height does not count
@@ -195,7 +197,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "runs": len(runs), "run_len": run_len, "clean_runs": clean_runs,
         "test_laps": len(tests), "clean_laps": clean_laps,
         "gate_runs": (clean_laps if spots_ok and deg_ok else 0) if reps else None,
-        "spots_ok": spots_ok, "deg_ok": deg_ok, "spots": per,
+        "spots_ok": spots_ok, "deg_ok": deg_ok, "spots": per, "from": sides(reps),
         "fails": {k: results.count(k) for k in sorted(set(results)) if k != "won"},
         "head_pct": round(100 * head / hits, 1) if hits else None,
         "height_pct": round(100 * sum(map(height_kept, judged)) / len(judged), 1) if judged else None,

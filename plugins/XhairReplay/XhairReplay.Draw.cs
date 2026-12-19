@@ -45,7 +45,7 @@ public sealed partial class XhairReplay
         if (!drawn) _d.Trace($"no gun out after {DrawCapS}s: the clock starts anyway");
         Game.Freeze(me, false);
         Game.Place(me, s.Me);
-        if (_d.Bot() is { } bot) Game.Place(bot, s.Killer);
+        if (_d.Bot() is { } bot) Game.Place(bot, BotSide(s));
         _repStart = now;
         _gunAt = GunReady();
         _drawS = waited;

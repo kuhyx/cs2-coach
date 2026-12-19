@@ -50,6 +50,9 @@ Since idea 1797519772-6: "hidden_s", and a dead rep ends early (coach.xhairscore
 Since idea 1797519772-7: "hint", the rep showed the head-height line (coach.xhairhint).
 Since 2026-12-18: "tol_lo", "tol_hi" (the band judged by, units under/over the head) and "ground".
 Since idea 1797519772-8: "idle", "idle_fired", "idle_armed", its pause held safe (coach.safety).
+Since idea 1797709033595-0: an angle spot carries a "decoy" bot position (coach.xhairdecoy), the rep
+logs "from" (killer|decoy; "from_fit": false: the decoy fit no open floor, the killer came) and score()
+reports each side's win rate under "from" (coach.xhairside).
 score(): coach.xhairscore. session() gives each spot his last 10 results there ("recent", the
 plugin draws weak spots more often) and "retired" (5 wins in a row with the height kept today),
 and a run_len of 7 once the gate is passed.
@@ -63,6 +66,7 @@ import math
 from pathlib import Path
 
 from coach import setups, xhairhint
+from coach.xhairdecoy import attach, staged
 from coach.paths import ROOT
 from coach.peekreplay import RIFLES, _side, keys_cfg, pretty, reaction
 from coach.xhairchecks import test_checks  # noqa: F401  (coach.serverdrills reads it here)
@@ -120,7 +124,7 @@ def spot(d: dict, mp: str) -> dict | None:
     x, y, z, yaw, pitch = me0["me"]
     kx, ky, kz, kyaw, kpitch = hit["killer"]
     me_d, killer_d = d.get("me") or {}, d.get("enemy") or {}
-    return {
+    return attach({
         "map": mp, "round": d.get("round"),
         "label": f"{pretty(me_d.get('place'))} vs {pretty(killer_d.get('place'))}",
         "me": _side(tr.get("me") or {}, None) | {"pos": [x, y, z], "ang": [pitch, yaw]},
@@ -128,7 +132,7 @@ def spot(d: dict, mp: str) -> dict | None:
         "me_frames": [[f["t"] - start, *f["me"]] for f in frames if start <= f["t"] <= contact],
         "react_s": reaction(frames, contact),
         "match_deg": off_deg(hit["me"], hit["killer"]),
-    }
+    })
 
 
 def fair(s: dict) -> bool:
@@ -212,7 +216,7 @@ def session(mp: str, folder: Path = OUT, run_len: int | None = None, laps: int =
     spots before the session is complete (0: until the time is up). `start_spot`: the first
     spot (1-based), a session resumed after a crash. `rows`: his earlier reps (default: history)."""
     from datetime import date
-    ss = [s for s in json.loads(spot_file(mp, folder).read_text()) if fair(s)]  # a file written before fair()
+    ss = [attach(s) for s in json.loads(spot_file(mp, folder).read_text()) if fair(s)]  # a file written before fair()
     return {"run_len": run_len or level_run_len(), "laps": laps, "height_tol": height_tol,
             "start_spot": start_spot, "test_after_s": test_after_s, "test_laps": TEST_LAPS,
             "spots": weigh(ss, past(mp) if rows is None else rows, day or date.today().isoformat())}
@@ -235,7 +239,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     ss = sorted(all_ss, key=lambda s: (s["me"]["weapon"] not in RIFLES, s["match_deg"]))[:n]
     first = turned(all_ss)
     (tmp / "xhair").mkdir(exist_ok=True)
-    spot_file(TEST_MAP, tmp / "xhair").write_text(json.dumps([first, *ss] if first else ss))
+    spot_file(TEST_MAP, tmp / "xhair").write_text(json.dumps([*([first] if first else []), *ss, *staged(ss)]))
     return {"folder": tmp / "xhair", "laps": 1, "run_len": RUN_LEN, "rows": xhairhint.stage_rows(first),
             "start_spot": 1 if first else 0, "test_after_s": 0}
 

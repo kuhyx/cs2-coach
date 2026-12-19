@@ -24,7 +24,7 @@ public sealed partial class XhairReplay
     void Hint(Spot s)
     {
         HideHint();
-        if (!_hint || s.Killer.Pos is not { Length: 3 } k) return;
+        if (!_hint || BotSide(s).Pos is not { Length: 3 } k) return;
         var head = new V3(k[0], k[1], k[2] + HeadZ);
         var me = s.Me.Pos is { Length: 3 } m ? new V3(m[0], m[1], m[2]) : head;
         var d = new V3(head.X - me.X, head.Y - me.Y, 0);

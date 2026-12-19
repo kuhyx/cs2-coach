@@ -142,9 +142,11 @@ public sealed partial class XhairReplay : BasePlugin
         }
         _idleRow = _safety.Take(me);  // the pause's idle clicks, before his fresh gun (XhairReplay.Safety.cs)
         Game.Equip(me, Game.Fragile(s.Me));
-        Game.Equip(bot, _d.Test ? s.Killer : Game.Sturdy(s.Killer));  // 100 HP, 100 armor (self-test: as in the match)
+        ChooseSide(s);  // killer or decoy (XhairReplay.Decoy.cs)
+        var src = BotSide(s);
+        Game.Equip(bot, _d.Test ? src : Game.Sturdy(src));  // 100 HP, 100 armor (self-test: as in the match)
         Game.Place(me, s.Me);
-        Game.Place(bot, s.Killer);
+        Game.Place(bot, src);
         _seenAt = _engageAt = _firstHitAt = _offDeg = _heightOff = _sideOff = _sideU = _ground = null;
         _seenT = _onAt = _fireAt = _onDeg = _lastSeenAt = _shotAt = _outSince = null;
         _startVisible = false;
@@ -163,7 +165,7 @@ public sealed partial class XhairReplay : BasePlugin
         AddTimer(0.1f, () =>
         {
             if (me.IsValid) me.ExecuteClientCommandFromServer($"use {s.Me.Weapon}");
-            if (bot.IsValid) bot.ExecuteClientCommandFromServer($"use {s.Killer.Weapon}");
+            if (bot.IsValid) bot.ExecuteClientCommandFromServer($"use {src.Weapon}");
         });
     }
 
