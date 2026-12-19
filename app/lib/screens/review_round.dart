@@ -14,6 +14,7 @@ import 'package:cs2_coach/map/match_map.dart';
 import 'package:cs2_coach/map/replay_view.dart';
 import 'package:cs2_coach/screens/review_clock.dart';
 import 'package:cs2_coach/screens/review_feedback.dart';
+import 'package:cs2_coach/screens/round_confirm.dart';
 import 'package:cs2_coach/screens/round_guide_view.dart';
 import 'package:cs2_coach/services/player_scope.dart';
 import 'package:cs2_coach/services/store.dart';
@@ -88,6 +89,9 @@ class _ReviewRoundState extends State<ReviewRoundScreen> {
   final _note = TextEditingController();
   final _answers = GuideAnswers();
 
+  /// His No to the guide's "Same as round X?", null while not answered.
+  bool? _same;
+
   /// His latest review of this round, null when he has none.
   RoundReview? get _earlier => reviewOf(
     widget.store.state!.roundReviews,
@@ -118,20 +122,35 @@ class _ReviewRoundState extends State<ReviewRoundScreen> {
   void _seek(GuideJump j) =>
       _replay.seek(j.t, speed: j.quarter ? 0.25 : 1, play: j.quarter);
 
-  Future<void> _done() async {
+  /// His answer to the guide's confirm: Yes saves it as the earlier round,
+  /// No opens the whole guide.
+  Future<void> _confirm(bool same) async {
+    if (same) {
+      await _done(yes: true);
+    } else {
+      setState(() => _same = false);
+    }
+  }
+
+  Future<void> _done({bool yes = false}) async {
     final w = widget;
     final s = _clock.seconds;
+    final g = w.guide;
+    final c = g?.confirm;
     final ok = await runAction(
       context,
       () => w.store.act('review', {
         'match': w.match.id,
         'tick': w.tick,
         'round': w.round,
-        'note': _note.text.trim(),
+        'note': yes ? c!.note : _note.text.trim(),
         'seconds': s,
         'date': w.store.state!.today,
         // his pick per question next to the demo's: Claude reads them
-        'answers': w.guide == null ? <Object>[] : _answers.toJson(w.guide!),
+        'answers': [
+          if (c != null && (yes || _same == false)) c.answer(same: yes),
+          if (g != null && !yes) ..._answers.toJson(g),
+        ],
       }),
       done: 'Reviewed: ${(s / 60).ceil()} min counted. Claude is reading it.',
     );
@@ -213,11 +232,20 @@ class _ReviewRoundState extends State<ReviewRoundScreen> {
     final m = w.match;
     final earlier = _earlier;
     final g = w.guide;
+    final title = Text(
+      w.place.isEmpty ? w.why : '${w.why}, at ${w.place}',
+      style: Theme.of(context).textTheme.titleMedium,
+    );
+    // a kind he reads right: one question before the rest (reopened: all)
+    if (g?.confirm case final c? when _same == null && earlier == null) {
+      return [
+        title,
+        const SizedBox(height: AppSpacing.sm),
+        RoundConfirm(confirm: c, onAnswer: _confirm),
+      ];
+    }
     return [
-      Text(
-        w.place.isEmpty ? w.why : '${w.why}, at ${w.place}',
-        style: Theme.of(context).textTheme.titleMedium,
-      ),
+      title,
       const SizedBox(height: AppSpacing.sm),
       if (g != null)
         RoundGuideView(guide: g, onSeek: _seek, answers: _answers)

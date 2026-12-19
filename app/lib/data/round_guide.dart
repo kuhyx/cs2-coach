@@ -89,6 +89,52 @@ class GuideQuestion {
   final double? t;
 }
 
+/// The one question a kind he already reads right asks first
+/// (coach/roundrepeat.py): "Same as round X?". Yes saves [note] and skips
+/// the rest; No opens the whole guide.
+class GuideConfirm {
+  /// A confirm; see the fields.
+  const new({
+    required this.q,
+    required this.note,
+    this.earlier = '',
+    this.read = '',
+  });
+
+  /// Reads a guide's "confirm", null when it has none.
+  static GuideConfirm? fromJson(Object? v) {
+    if (v is! Map<String, dynamic>) return null;
+    final q = str(v['q']);
+    final note = str(v['note']);
+    if (q.isEmpty || note.isEmpty) return null;
+    return GuideConfirm(
+      q: q,
+      note: note,
+      earlier: str(v['earlier']),
+      read: str(v['read']),
+    );
+  }
+
+  /// The question, such as `Same as round 14?`.
+  final String q;
+
+  /// The note a Yes saves: the question's round and his note then.
+  final String note;
+
+  /// What he wrote about that round.
+  final String earlier;
+
+  /// Claude's read of that review.
+  final String read;
+
+  /// His answer as the coach saves it with the review.
+  Map<String, Object?> answer({required bool same}) => {
+    'q': q,
+    'pick': same ? 'Yes' : 'No',
+    'demo': null,
+  };
+}
+
 /// The guide of one flagged round.
 class RoundGuide {
   /// A guide; see the fields.
@@ -99,6 +145,7 @@ class RoundGuide {
     this.hisGun = '',
     this.myHp,
     this.nades = const [],
+    this.confirm,
   });
 
   /// Reads a flagged round's "guide", null when it has none.
@@ -112,6 +159,7 @@ class RoundGuide {
       hisGun: str(f['his_gun']),
       myHp: f['my_hp'] is int ? f['my_hp'] as int : null,
       nades: strs(f['nades']),
+      confirm: .fromJson(v['confirm']),
     );
   }
 
@@ -132,6 +180,9 @@ class RoundGuide {
 
   /// The grenades he threw that round before he died.
   final List<String> nades;
+
+  /// The quick question asked before the rest, null: the whole guide.
+  final GuideConfirm? confirm;
 
   /// Where question [q]'s answer shows: its stop, or a bare time; null when
   /// it names neither.

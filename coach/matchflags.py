@@ -22,7 +22,9 @@ of the leak, so never one kind only. Shown in that order, each group by tick:
                       "also": the other reasons, "won": his side won the round (None: not
                       known; coach.fightcall), "mate_dist", "seen_by", "held": the grenades he still had
                       (coach.roundguide asks about them), "eco": the round's money (coach.economy;
-                      an economy kind's questions read it)}]
+                      an economy kind's questions read it), "repeat_of": the review of a flag of its kind he
+                      read right that week, from the week's 3rd flag of the kind on (coach.roundrepeat,
+                      added as the state is served)}]
     leak: {"kind", "label", "count", "of", "cue", "drill", "practice"}  (drill: a plan drill in play
           today; practice: PRACTICE's step for his next match, None for the other kinds)
 

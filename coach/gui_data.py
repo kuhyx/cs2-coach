@@ -11,7 +11,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import drillplan, history, lockdays, matchfetch, practice, roundclips, roundguide, roundreview, sessionreview, steamlogin
+from coach import drillplan, history, lockdays, matchfetch, practice, roundclips, roundguide, roundrepeat, roundreview, sessionreview, steamlogin
 from coach.paths import DEMOS, MATCHES, REPORTS, ROOT, library_folders
 from coach.report import INPUT_TARGETS, TARGETS
 
@@ -84,6 +84,7 @@ def state() -> dict:
             f["guide"] = roundguide.guide(m, f)
             f["clip"] = roundclips.clip_url(m["_id"], f)  # his POV mkv of the moment, or None
     matches.sort(key=lambda m: m["_played"])
+    roundrepeat.mark(matches, t.get("reviews", []))  # a kind he reads right: "Same as round X?" first
     return {
         "plan": p,
         "sessions": sorted(logged, key=lambda s: s["date"]),
