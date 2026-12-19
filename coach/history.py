@@ -21,7 +21,8 @@ its minutes still paid the lock), "stale_plugin" (unverified, the server ran an 
 coach.pluginbuild), "crashed" (a server drill he had
 left before it ended, unverified: a crash or a disconnect; no skipped day, and resume() offers
 the rest), "resumed" (a crashed lineups session the next one went on in, coach.naderesume:
-"resumed_by"), "stale" (past MAX_SESSION). coach.review reads it.
+"resumed_by"), "stale" (past MAX_SESSION), "left_cs2" (a ▶ match off its map, CS2 not in front for 5 min,
+coach.matchfocus: "off_focus_s"). coach.review reads it.
 
 A DM start that never reached the map and ended within RETRY_S writes no line (review
 1797514568: five such drops, 6 to 75 s, before one real session): it is a queue retry, kept in
@@ -96,6 +97,8 @@ def record(active: Path, why: str, evidence: Callable[[dict], dict]) -> dict | N
     if q:
         row["queue_state"] = q
         log.info("history: DM off the map (%s), queue %s", why, q)
+    if a.get("off_focus_s"):
+        row["off_focus_s"] = a["off_focus_s"]  # a ▶ match he left CS2 for (coach.matchfocus)
     if isinstance(then := a.get("then"), list) and then:
         row["lead_of"] = then[0]  # a lead-in: its minutes count for the drill after it (played)
     if drill == "dm" and (r := _pending()).get("date") == a.get("date") and r.get("n"):
