@@ -63,6 +63,9 @@
   "countable"); Finish ends it as "partial", logs no drill, and its day stays open.
 - A day is done once a verified session of any drill (not a warm-up) was for it: days played
   on the old lists, or before a passed gate moved the turns, stay done.
+- A day played ahead for keeps that drill (kuhy, 2026-12-19: 85' of Peeks played for Saturday,
+  then the lineup drills new from Saturday moved it to Smoke lineups): `pick` takes the last
+  session "for" the day whose drill is a live rotation one; a weekly day keeps its own drill.
 - ...and only once the lock owes nothing for it (kuhy, 2026-12-17: "did I already invest enough
   time to justify no drills on ... friday?"). The coach asks the lock itself (`cs2-guard owed`,
   `coach/lockdays.py`: quota, own minutes, bank run on past today), never a copy of its rules;

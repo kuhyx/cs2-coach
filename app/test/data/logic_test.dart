@@ -242,6 +242,44 @@ void main() {
     expect(todayPlan(only, const [], '2026-12-21'), isEmpty);
   });
 
+  test('a day played ahead for keeps its drill (kuhy 2026-12-19)', () {
+    final p = Plan.fromJson({
+      'start_date': '2026-12-15',
+      'drills': [
+        for (var i = 0; i < 4; i++) drillJson('d$i'),
+        {
+          ...drillJson('dm'),
+          'weekly': {'weekday': 6, 'minutes': 90},
+        },
+        {...drillJson('new'), 'from': '2026-12-19'},
+      ],
+    });
+    Session ahead(String d, String date, [String forDay = '']) =>
+        Session(d, date, 1, forDay: forDay);
+    // 2026-12-19 is a Saturday: the new drill's first turn
+    expect(todayPlan(p, const [], '2026-12-19').single.drill.id, 'new');
+    final s = [
+      ahead('d1', '2026-12-17', '2026-12-19'),
+      ahead('d0', '2026-12-18', '2026-12-19'),
+      ahead('d0', '2026-12-18', '2026-12-20'),
+      ahead('d0', '2026-12-19'),
+    ];
+    final sat = todayPlan(
+      p,
+      s,
+      '2026-12-19',
+      played: {
+        '2026-12-19': {'d0': 85},
+      },
+    ).single;
+    expect((sat.drill.id, sat.minutes, sat.drilled), ('d0', 0, true));
+    expect(todayPlan(p, s, '2026-12-20').single.drill.id, 'dm');
+    final gone = [
+      for (final d in ['dm', 'nades']) ahead(d, '2026-12-18', '2026-12-19'),
+    ];
+    expect(todayPlan(p, gone, '2026-12-19').single.drill.id, 'new');
+  });
+
   test('minutes short sessions paid for a day come off it', () {
     final p = Plan.fromJson({
       'start_date': '2026-12-15',

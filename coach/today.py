@@ -83,7 +83,11 @@ def pick(plan: dict, sessions: list[dict], day: date) -> tuple[dict, int, dict[s
     or not; on the other days the drills whose gate is still open take turns. Never "off" (kept
     for history) or "warmup" (a 5-minute lead-in, not a day's drill), nor before its "from" or
     after its "until" day (ISO dates: a drill swapped in or out from tomorrow, so today's pick
-    stays put). All gates passed: every drill takes turns, as maintenance."""
+    stays put). All gates passed: every drill takes turns, as maintenance.
+    A day he played ahead for keeps that drill (kuhy, 2026-12-19: Saturday showed Peeks, he played
+    85' of Peeks for it, then lineup drills new from Saturday moved it to Smoke lineups): the last
+    session "for" `day` (slot starts one only for the drill the day shows) whose drill is a live
+    rotation one, gate passed or not. Never a weekly drill's: Rule DM keeps its own day only."""
     iso = day.isoformat()
     live = [d for d in plan["drills"] if not d.get("off") and not d.get("warmup")
             and d.get("from", iso) <= iso <= d.get("until", iso)]
@@ -95,6 +99,9 @@ def pick(plan: dict, sessions: list[dict], day: date) -> tuple[dict, int, dict[s
     if day.weekday() in fixed:
         d, minutes = fixed[day.weekday()]
         return d, minutes, passed
+    ahead = [d for s in sessions if s.get("for") == iso for d in pool if d["id"] == s.get("drill")]
+    if ahead:
+        return ahead[-1], day_minutes(plan, day) or ahead[-1]["minutes"], passed
     if not turns:
         return None
     n, r = len(turns), rotation_index(date.fromisoformat(plan["start_date"]), day, set(fixed))

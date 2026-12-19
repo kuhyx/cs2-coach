@@ -82,13 +82,31 @@ class TodayTest(unittest.TestCase):
 
     def test_only_the_days_own_drill_does_it(self) -> None:
         # kuhy 2026-12-18: Saturday's Peek your lost duels read done from a Rule DM session for it
-        plan = PLAN | {"drills": [drill("w", warmup=True), *PLAN["drills"]]}
-        s = [{"drill": "r1", "date": "2026-12-15", "for": "2026-12-16", "value": 1, "verified": True}]
-        week = {"2026-12-16": {"a": 50, "w": 50}, "2026-12-17": {"w": 50}}  # r1 is only played for the 16th
+        plan = PLAN | {"drills": [drill("w", warmup=True), *PLAN["drills"],
+                                  drill("dm", weekly={"weekday": 6, "minutes": 90})]}
+        s = [{"drill": "dm", "date": "2026-12-15", "for": "2026-12-16", "value": 1, "verified": True}]
+        week = {"2026-12-16": {"a": 50, "w": 50, "dm": 50}, "2026-12-17": {"w": 50}}  # dm: only played for the 16th
         self.assertEqual([(i["drill"], i["done"]) for d in (16, 17) for i in items(plan, s, date(2026, 12, d), played=week)],
                          [("b", False), ("r1", False)])
         week["2026-12-15"] = {"b": 15}
         self.assertTrue(items(plan, s, date(2026, 12, 16), played=week)[0]["done"])
+
+    def test_a_day_played_ahead_for_keeps_its_drill(self) -> None:
+        # kuhy 2026-12-19: 85' of Peeks played ahead for Saturday; drills new from Saturday moved it to
+        # Smoke lineups. The last session for the day keeps its drill; a weekly day keeps its own.
+        plan = PLAN | {"drills": [*PLAN["drills"], drill("dm", weekly={"weekday": 6, "minutes": 90}),
+                                  drill("new", **{"from": "2026-12-19"})]}
+        sat, sun = date(2026, 12, 19), date(2026, 12, 20)
+        self.assertEqual(ids_of(plan, 19)[0], "new")
+        s = [{"drill": "b", "date": "2026-12-17", "for": "2026-12-19", "value": 1},
+             {"drill": "a", "date": "2026-12-18", "for": "2026-12-19", "value": 1},
+             {"drill": "a", "date": "2026-12-18", "for": "2026-12-20", "value": 1},
+             {"drill": "a", "date": "2026-12-19", "value": 1}]
+        it, = items(plan, s, sat, played={"2026-12-19": {"a": 85}})
+        self.assertEqual((it["drill"], it["played"], it["minutes"], it["drilled"]), ("a", 10, 0, True))
+        self.assertEqual(items(plan, s, sun)[0]["drill"], "dm")
+        gone = [{"drill": d, "date": "2026-12-18", "for": "2026-12-19", "value": 1} for d in ("dm", "nades")]
+        self.assertEqual(items(plan, gone, sat)[0]["drill"], "new")
 
     def test_an_off_drill_is_never_planned(self) -> None:
         plan = PLAN | {"drills": [*PLAN["drills"], drill("x", daily=False, off="retired")]}
