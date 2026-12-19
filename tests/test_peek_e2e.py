@@ -129,8 +129,33 @@ class SandboxTest(TempTest):
             self.assertFalse(P._complete({}, {"log": {"ended": None}}))  # its few test minutes in, the plugin on
             self.assertFalse(P._complete({}, {}))
             done.assert_not_called()
-            self.assertTrue(P._complete({}, {"log": {"ended": "timeup"}}))
-            done.assert_called_once_with({}, {"log": {"ended": "timeup"}})
+            ev = {"log": {"ended": "complete"}, "active_min": 1, "need_min": 8}
+            self.assertTrue(P._complete({}, ev))  # complete: the coach's own rules (short, cleared grace) as before
+            done.assert_called_once_with({}, ev)
+
+    def test_a_timeup_takes_the_minutes_the_coach_counted(self) -> None:
+        """The plugin's test clock is game time, 4x: its timeup came minutes before the coach's 8 wall
+        minutes (289 s of waiting after "timeup" on a failing nades run, 437 s on trade)."""
+        done = mock.Mock(return_value=True)
+        a = {"drill": "nades", "minutes": 8}
+        with mock.patch.object(P, "_complete", done), ExitStack() as stack:
+            E2E.sandbox(stack, self.tmp, {}, 8)
+            ev = {"log": {"ended": "timeup"}, "active_min": 2, "need_min": 8}
+            after = {"verified": True, "active_min": 2, "need_min": 2}
+            with mock.patch.object(P, "_save_active") as save, mock.patch.object(P, "evidence", return_value=after):
+                self.assertTrue(P._complete(a, ev))
+            self.assertEqual(a["minutes"], 2)  # the session's minutes are the ones played
+            save.assert_called_once_with(a)
+            done.assert_called_once_with(a, after)  # judged on the evidence with them in
+            for ev in ({"log": {"ended": "timeup"}, "active_min": 8, "need_min": 8},  # all in
+                       {"log": {"ended": "timeup"}, "active_min": 0, "need_min": 8}):  # no play: not made up
+                done.reset_mock()
+                a = {"drill": "nades", "minutes": 8}
+                with mock.patch.object(P, "_save_active") as save:
+                    self.assertTrue(P._complete(a, ev))
+                save.assert_not_called()
+                self.assertEqual(a["minutes"], 8)
+                done.assert_called_once_with(a, ev)
 
 
 class MainTest(TempTest):

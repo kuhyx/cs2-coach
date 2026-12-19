@@ -92,6 +92,22 @@ def clicks(_paths: list[Path], lo: float, hi: float) -> Iterator[tuple[float, st
         t += 0.05
 
 
+def complete_when_ended(done, a: dict, ev: dict) -> bool:
+    """P._complete in a test: it logs only once the plugin ended the session (its end row), not on
+    the coach's few test minutes. A "timeup" ends the session on the plugin's clock, which in a test
+    is game time (Played.cs: timescale 4 for nades, 6 for peeks) and so runs out minutes before the
+    coach's wall-clock minutes do; the coach used to wait out the rest (289 s with a failing nades run,
+    437 s with trade). Now the minutes the coach counted are the session's minutes, as the plugin
+    ended it. Its checks are the same: the end event is still judged and everything else is logged."""
+    if (ended := (ev.get("log") or {}).get("ended")) is None:
+        return False
+    if ended == "timeup" and 0 < ev["active_min"] < ev["need_min"]:
+        a["minutes"] = ev["active_min"]
+        P._save_active(a)
+        ev = P.evidence(a)
+    return done(a, ev)
+
+
 def sandbox(stack: ExitStack, tmp: Path, opts: dict, minutes: float, drill: str | None = None) -> None:
     """The coach's state in `tmp`; only the server and its plugin are real. Sessions are
     test sessions with `opts` (from the drill's SelfTest.stage), on its map (`drill`)."""
@@ -103,12 +119,11 @@ def sandbox(stack: ExitStack, tmp: Path, opts: dict, minutes: float, drill: str 
     (tmp / "hmac.key").write_bytes(b"e2e-test-key")
     write = functools.partial(serverdrills.write_session, test=True, **opts)
     his_cs2 = cs2ctl.cs2_running()  # before the sandbox says it runs
-    done = P._complete  # logs only once the plugin ended it (its end row): not on the coach's few test minutes
     for target, name, value in [
         (P, "DATA", tmp), (P, "ACTIVE", tmp / "active.json"), (P, "SAMPLES", tmp / "active_samples.jsonl"),
         (gui_data, "DATA", tmp / "tracker.json"), (ledger, "LEDGER", tmp / "ledger.json"),
         (ledger, "KEY_FILE", tmp / "hmac.key"), (peekserver, "MARK", tmp / "peekserver.json"),
-        (P, "_complete", lambda a, ev: (ev.get("log") or {}).get("ended") is not None and done(a, ev)),
+        (P, "_complete", functools.partial(complete_when_ended, P._complete)),
         (P, "_launch", lambda t: "e2e"), (P, "_advance", lambda after: None),
         (P, "_input_logs", lambda since: [tmp / "inputs.csv.gz"]), (P, "input_events", clicks),
         (cs2ctl, "set_session_cfg", lambda name: None), (cs2ctl, "cs2_running", lambda: True),
