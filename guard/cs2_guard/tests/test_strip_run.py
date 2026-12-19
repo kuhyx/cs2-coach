@@ -191,6 +191,7 @@ def fast(monkeypatch):
     monkeypatch.setattr(_strip, "threading", SimpleNamespace(Thread=thread))
     monkeypatch.setattr(_focus, "cs2_focused", lambda: None)
     monkeypatch.setattr(_focus, "cs2_rect", lambda: None)
+    monkeypatch.setattr(_strip, "outranked", lambda: False)
     yield
     for worker in workers:
         worker.join(timeout=5)
@@ -234,3 +235,23 @@ def test_setup_counts_down_then_returns(monkeypatch) -> None:
     assert first.title == "CS2 · fix first"
     assert first.lines == ("Subscribe first.", "The lock returns in 5:00")
     assert Recorder.shown[1:] == [None]
+
+
+def test_a_higher_lock_outranks_the_strip(monkeypatch, tmp_path) -> None:
+    claims: list[Any] = []
+    monkeypatch.setattr(_strip, "default_runtime_dir", lambda: tmp_path)
+    monkeypatch.setattr(_strip, "live_claims", lambda d: (d == tmp_path / "claims" or None) and tuple(claims))
+    assert not _strip.outranked()
+    claims.append(SimpleNamespace(app="cs2_guard", rank=120))
+    assert not _strip.outranked()
+    claims.append(SimpleNamespace(app="tutor_gate", rank=150))
+    assert _strip.outranked()
+
+
+def test_play_hides_the_strip_while_tutor_holds_the_screen(fast, monkeypatch) -> None:
+    # kuhy, 2026-12-19: "I have two locks, one for tutor and one for cs2 premier match, why"
+    monkeypatch.setattr(_strip, "outranked", lambda: True)
+    loading = {"drill": "strafe", "stage": "run", "evidence": {"cs2": True}}
+    sessions(monkeypatch, [loading, loading])
+    assert _strip.run_play("strafe", {"strafe": "Strafe"}) == (Back.DONE, "session ended")
+    assert all(t is None for t in Recorder.shown)

@@ -21,11 +21,14 @@ import time
 import tkinter as tk
 from typing import TYPE_CHECKING, Final
 
-from gatelock import LockConfig, enumerate_outputs
+from gatelock import LockConfig, default_runtime_dir, enumerate_outputs
+from gatelock._agent_proof import honoured
+from gatelock._claimfile import CLAIMS_DIRNAME
+from gatelock._claims import live_claims
 from gatelock.corner_strip import StripContent, build_corner_strip
 
 from cs2_guard import _coach, _focus
-from cs2_guard._constants import NO_CS2_GRACE_S, PLAY_POLL_S, SETUP_GRACE_S
+from cs2_guard._constants import NO_CS2_GRACE_S, PLAY_POLL_S, RANK_CS2_GUARD, SETUP_GRACE_S
 from cs2_guard._play import Back, Watch, judge
 from cs2_guard._verdict import decide
 
@@ -110,6 +113,13 @@ def visible(state: _State) -> bool:
     return not on_game or live.get("stage") == "score" or bool(live.get("hint"))  # off CS2's screen
 
 
+def outranked() -> bool:
+    """A higher-ranked lock (tutor, 150) holds the screen: the strip stays off it (kuhy, 2026-12-19:
+    "I have two locks, one for tutor and one for cs2 premier match, why")."""
+    claims = honoured(live_claims(default_runtime_dir() / CLAIMS_DIRNAME))
+    return any(c.rank > RANK_CS2_GUARD for c in claims)
+
+
 def _overlaps(rect: OutputRect, cs2: Rect) -> bool:
     x, y, w, h = cs2
     return (rect.x < x + w and x < rect.x + rect.width
@@ -190,7 +200,7 @@ def run_play(drill: str, names: dict[str, str]) -> tuple[Back, str]:
                     games = (verdict.games, verdict.games_ask)
                     owed = verdict.reason == "game minutes owed"
                     shown = content(state, verdict.minutes, verdict.quota, games if owed else None)
-                    strip.show(shown if visible(state) else None, state.cs2_rect)
+                    strip.show(shown if visible(state) and not outranked() else None, state.cs2_rect)
         except queue.Empty:
             pass
         if state.back is Back.PLAY:
