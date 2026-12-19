@@ -78,7 +78,7 @@ import math
 import re
 from pathlib import Path
 
-from coach import peekpool, setups
+from coach import peeknades, peekpool, setups
 from coach.analyze import MAX_SPEED, MOVING_FRACTION
 from coach.paths import ROOT
 from coach.session_math import MOVING_MAX
@@ -153,7 +153,7 @@ def replay_spot(s: dict) -> dict | None:
     first_shot = shots[0] if shots else t_end
     me = _side(tr.get("me") or {}, None)
     x, y, z, yaw, pitch = first["me"]
-    me |= {"pos": [x, y, z], "ang": [pitch, yaw]}
+    me |= {"pos": [x, y, z], "ang": [pitch, yaw], "nades": d.get("held", [])}
     return {
         "label": f"{pretty(s['mine'])} vs {pretty(s['theirs'])}", "count": s["count"],
         "me": me, "killer": _side(tr.get("killer") or {}, d.get("weapon")),
@@ -165,8 +165,7 @@ def replay_spot(s: dict) -> dict | None:
 
 def spots(matches: list[dict]) -> dict[str, list[dict]]:
     """map -> replay spots, most deaths first; only duels with a trace, all of them (coach.peekpool picks)."""
-    traced = [m | {"lost_duels": [d for d in m.get("lost_duels") or [] if (d.get("trace") or {}).get("frames")]}
-              for m in matches]
+    traced = [m | {"lost_duels": peeknades.traced(m)} for m in matches]
     out: dict[str, list[dict]] = {}
     for mp, ss in setups.spots(traced, cap=None).items():
         rs = [r for r in (replay_spot(s) for s in ss) if r]

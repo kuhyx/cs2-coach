@@ -62,7 +62,7 @@ class ExportTest(unittest.TestCase):
         top = s["de_dust2"][0]
         self.assertEqual((top["label"], top["count"]), ("Upper Tunnel vs Tunnel Stairs", 2))
         self.assertEqual(top["me"], {"weapon": "weapon_m4a1_silencer", "health": 77, "armor": 100, "helmet": True,
-                                     "pos": [500.0, 0.0, 0.0], "ang": [1.0, 180.0]})
+                                     "pos": [500.0, 0.0, 0.0], "ang": [1.0, 180.0], "nades": []})
         self.assertEqual(top["killer"]["weapon"], "weapon_sg556")
         self.assertEqual(top["frames"][0], [-1.0, 0.0, 0.0, 64.0, 90.0, 2.0])
         self.assertEqual(top["me_frames"][0], [-1.0, 500.0, 0.0, 0.0, 180.0, 1.0])  # my path, for the self-test
