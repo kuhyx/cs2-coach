@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 # 100 % test coverage is required to commit and to push (tools/coverage.sh). A pushed commit
-# whose tree already passed it (its pre-commit run, .git/coverage-passed) is not run again.
+# whose tree already passed it (its pre-commit run, .git/coverage-passed), or whose tree is the
+# remote's (only empty commits on top, e.g. a "Skip [id]: why" note), is not run again.
 REPO="$(git rev-parse --show-toplevel)"
 PASSED="$(git rev-parse --git-path coverage-passed)"
 ZERO=0000000000000000000000000000000000000000
-while read -r _ local_sha _ _; do
+while read -r _ local_sha _ remote_sha; do
     [[ "$local_sha" == "$ZERO" ]] && continue  # a deleted ref
     tree="$(git rev-parse "$local_sha^{tree}")"
-    grep -qx "$tree" "$PASSED" 2>/dev/null || exec "$REPO/tools/coverage.sh"
+    grep -qx "$tree" "$PASSED" 2>/dev/null && continue
+    [[ "$remote_sha" != "$ZERO" ]] && [[ "$(git rev-parse -q --verify "$remote_sha^{tree}" 2>/dev/null)" == "$tree" ]] && continue
+    exec "$REPO/tools/coverage.sh"
 done
 echo "pre-push: every pushed tree already passed tools/coverage.sh"

@@ -1,3 +1,8 @@
 #!/usr/bin/env bash
-# 100 % test coverage is required to commit and to push (tools/coverage.sh).
+# 100 % test coverage is required to commit and to push (tools/coverage.sh). An empty commit (the index's
+# tree is HEAD's, e.g. a "Skip [id]: why" note) changes nothing that HEAD's own commit did not already test.
+if head_tree="$(git rev-parse -q --verify 'HEAD^{tree}')" && [[ "$(git write-tree)" == "$head_tree" ]]; then
+    echo "pre-commit: the tree is HEAD's (an empty commit), nothing new to test"
+    exit 0
+fi
 exec "$(git rev-parse --show-toplevel)/tools/coverage.sh"

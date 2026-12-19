@@ -49,9 +49,9 @@ def staged() -> list[str]:
                           check=False).stdout.split()
 
 
-def jobs(message: str, drills: list[str], deploy: bool) -> dict[str, list[str]]:
+def jobs(message: str, drills: list[str], deploy: bool, empty: bool = False) -> dict[str, list[str]]:
     """name -> command: the commit and each drill's e2e."""
-    out = {"commit": ["git", "commit", "-q", "-m", message]}
+    out = {"commit": ["git", "commit", "-q", "-m", message] + (["--allow-empty"] if empty else [])}
     for d in drills:
         out[f"e2e-{d}"] = ["uv", "run", "python", "tools/peekserver/e2e.py", "--drill", d] + (["--deploy"] if deploy else [])
     return out
@@ -157,10 +157,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("-m", "--message", required=True)
     ap.add_argument("--drill", action="append", default=None, help="an e2e to run (default: the drills touched)")
     ap.add_argument("--deploy", action="store_true", help="e2e.py --deploy: all passed, the plugin goes live")
+    ap.add_argument("--empty", action="store_true", help="an empty commit (a 'Skip [id]: why' note): no e2e, "
+                    "the hooks skip a tree that is HEAD's")
     a = ap.parse_args(argv)
+    if a.empty:
+        print("empty commit: no e2e")
+        return 0 if ship(jobs(a.message, [], False, empty=True), False) else 1
     files = staged()
     if not files:
-        print("nothing staged")
+        print("nothing staged (an empty commit: --empty)")
         return 1
     drills = a.drill if a.drill is not None else drills_touched(files)
     print("commit + e2e at once:", ", ".join(drills) or "no drill touched, commit only")

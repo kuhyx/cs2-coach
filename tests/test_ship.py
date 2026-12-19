@@ -156,6 +156,11 @@ class ShipTest(unittest.TestCase):
             self.assertEqual((list(sh.call_args[0][0]), sh.call_args[0][1]), (["commit", "e2e-peeks"], False))
         with mock.patch.object(S, "staged", return_value=["a.py"]), mock.patch.object(S, "ship", return_value=False):
             self.assertEqual(S.main(["-m", "x"]), 1)
+        with mock.patch.object(S, "staged", return_value=[]), mock.patch.object(S, "ship", return_value=True) as sh:
+            self.assertEqual(S.main(["-m", "x", "--empty"]), 0)
+            self.assertEqual(sh.call_args[0], ({"commit": ["git", "commit", "-q", "-m", "x", "--allow-empty"]}, False))
+            sh.return_value = False
+            self.assertEqual(S.main(["-m", "x", "--empty"]), 1)
 
     def test_staged(self) -> None:
         with mock.patch.object(S.subprocess, "run", return_value=Done(0, "a.py\nb.py\n")):
