@@ -89,7 +89,7 @@ class WindowTest(unittest.TestCase):
 
     def test_cs2_pid_from_pgrep(self) -> None:
         with mock.patch.object(cs2ctl.cs2procs, "_pgrep", return_value=["123", "456"]), \
-                mock.patch.object(cs2ctl.cs2procs, "is_clip", lambda p: p == "123"):
+                mock.patch.object(cs2ctl.cs2procs, "_cmdline", lambda p: b"cs2coachclip" if p == "123" else b"cs2"):
             self.assertEqual(cs2ctl._cs2_pid(), "456")  # 123 is the clip recorder's
         with mock.patch.object(cs2ctl.subprocess, "run", return_value=done(1, "")):
             self.assertIsNone(cs2ctl._cs2_pid())

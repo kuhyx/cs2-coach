@@ -30,7 +30,7 @@ ID = re.compile(r"^[A-Za-z0-9_.-]{1,80}$")
 CLIPS = REPORTS / "clips"
 WORK = main_root() / "data" / "clips"  # session.mkv, gamescope.log, fails.json
 TPS, BEFORE, AFTER, DEATH_LAG = 64, 6, 2, 320  # the flag is 5 s (320 ticks) before the death
-PAD = 0.2  # F7 to the first playing frame
+PAD = 0.0  # the first run showed his death 0.3-0.5 s before the 6 s mark with 0.2
 MAX_TRIES = 3  # failed launches per match before it is left alone
 ACCOUNT = 76561197960265728  # steamid64 - this = the userdata folder
 CFGS = ("cs2coachclip", "cs2coachbind", "cs2coachgo", "cs2coachspec")

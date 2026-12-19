@@ -18,17 +18,20 @@ def _pgrep() -> list[str]:
     return subprocess.run(["pgrep", "-x", "cs2"], check=False, capture_output=True, text=True).stdout.split()
 
 
-def is_clip(pid: str) -> bool:
+def _cmdline(pid: str) -> bytes:
     try:
-        return CLIP_MARK.encode() in (PROC / pid / "cmdline").read_bytes()
+        return (PROC / pid / "cmdline").read_bytes()
     except OSError:
-        return False
+        return b""
 
 
 def split() -> tuple[list[str], list[str]]:
-    """(his cs2 pids, the clip recorder's), from one pgrep."""
-    pids = _pgrep()
-    return [p for p in pids if not is_clip(p)], [p for p in pids if is_clip(p)]
+    """(his cs2 pids, the clip recorder's), from one pgrep. A pid with no command line is a process
+    that just died (a SIGKILLed clip CS2 lingers a moment as a zombie): neither."""
+    cmds = {p: _cmdline(p) for p in _pgrep()}
+    cmds = {p: c for p, c in cmds.items() if c}
+    mark = CLIP_MARK.encode()
+    return [p for p, c in cmds.items() if mark not in c], [p for p, c in cmds.items() if mark in c]
 
 
 def his() -> list[str]:

@@ -21,9 +21,9 @@ CLIP = b"/game/bin/linuxsteamrt64/cs2\0-steam\0-insecure\0+exec\0cs2coachclip\0"
 
 
 def test_split_by_command_line(tmp_path, monkeypatch) -> None:
-    fake_proc(tmp_path, monkeypatch, {"10": HIS, "11": CLIP})
-    assert cs2procs.split() == (["10", "99"], ["11"])  # 99: gone, its cmdline unreadable: not ours
-    assert cs2procs.his() == ["10", "99"]
+    fake_proc(tmp_path, monkeypatch, {"10": HIS, "11": CLIP, "12": b""})
+    assert cs2procs.split() == (["10"], ["11"])  # 99 (gone) and 12 (a zombie, empty cmdline): neither
+    assert cs2procs.his() == ["10"]
     assert cs2procs.clip() == ["11"]
 
 

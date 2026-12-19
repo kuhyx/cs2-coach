@@ -184,6 +184,7 @@ def test_demo_open_sees_a_dem_file_in_cs2s_fds(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(cs2ctl.subprocess, "run",
                         lambda *a, **k: subprocess.CompletedProcess(a, 0, stdout="\n".join(pids)))
     assert cs2ctl.demo_open() is False  # no CS2
+    monkeypatch.setattr(cs2ctl.cs2procs, "_cmdline", lambda pid: b"cs2")  # a gone pid still listed by pgrep
     pids[:] = ["999999999", str(os.getpid())]  # one gone, one this process
     assert cs2ctl.demo_open() is False
     real = os.readlink
