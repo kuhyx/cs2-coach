@@ -98,7 +98,8 @@ def _trade(report: dict, flag: dict, death: int) -> dict | None:
     questions = [{"q": "Could you trade him?", "options": ["Yes: close and in sight", "No: too far", "No: no line of sight"],
                   "answer": 0, "why": f"{c.get('dist')} u from his body, the killer {when}", "jump": len(jumps) - 1,
                   "hint": f"Your mate fell {c.get('dist')} u from you; his killer, {c.get('killer_dist')} u from you, "
-                          f"was {when} and lived"}]
+                          f"was {when} and lived" + (f"; {c['busy']} other enemy nearer you in sight too (coach.tradebusy)"
+                                                     if c.get("busy") else "")}]
     if me.get("pos") and me.get("ang") and killer.get("pos"):
         off = aim_off({"me": [*me["pos"], me["ang"][1], me["ang"][0]], "killer": [*killer["pos"], 0, 0]})
         facts["aim_off"] = off

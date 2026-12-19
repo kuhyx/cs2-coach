@@ -64,6 +64,7 @@ class ChancesTest(unittest.TestCase):
         self.assertEqual(c["killer"], {"weapon": "ak47", "pos": [100.0, 0.0, 1.0], "ang": [2.0, 90.0]})
         self.assertEqual(c["mate"], {"pos": [100.0, 0.0, 1.0], "ang": [2.0, 90.0]})
         self.assertFalse(c["headshot"])
+        self.assertEqual((c["busy"], c["killer_dz"]), (0, 0))  # no enemy rows: none nearer (coach.tradebusy)
 
     def test_the_kills_headshot(self) -> None:
         deaths = pd.DataFrame([death(100, MATE, KILLER) | {"headshot": True}])

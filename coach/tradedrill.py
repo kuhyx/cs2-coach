@@ -51,7 +51,7 @@ import math
 from collections import Counter
 from pathlib import Path
 
-from coach import (pluginbuild, setups, tradeband, tradecue, tradefloor, tradefollow, tradehint, tradeknife, tradelap, tradeleash, tradepark, tradeready,
+from coach import (pluginbuild, setups, tradeband, tradebusy, tradecue, tradefloor, tradefollow, tradehint, tradeknife, tradelap, tradeleash, tradepark, tradeready,
                    tradestage, tradestop, tradeswing, tradevoid)
 from coach.paths import ROOT
 from coach.peekreplay import FALLBACK_GUN, classname, keys_cfg, limit, pretty
@@ -81,7 +81,7 @@ def spot(c: dict) -> dict:
                  "ang": c["mate"]["ang"]},
         "killer": {"weapon": classname(c["killer"].get("weapon")) or FALLBACK_GUN, "health": 100, "armor": 100,
                    "helmet": True, "pos": c["killer"]["pos"], "ang": c["killer"]["ang"]},
-        "killer_dist": c.get("killer_dist"),
+        "killer_dist": c.get("killer_dist"), "killer_dz": c.get("killer_dz"),
     }
 
 
@@ -90,7 +90,7 @@ def spots(matches: list[dict]) -> dict[str, list[dict]]:
     with sight (seen_s), none from a report older than it."""
     out: dict[str, list[tuple[int, int, dict]]] = {}
     for age, m in enumerate(reversed(matches)):
-        for c in (c for c in m.get("trade_chances") or [] if c.get("seen_s") is not None):
+        for c in (c for c in m.get("trade_chances") or [] if tradebusy.drill(c)):
             out.setdefault(m.get("map") or "?", []).append((ORDER.get(c.get("outcome"), 4), age, spot(c)))
     return {mp: [s for _, _, s in sorted(ss, key=lambda x: x[:2])][:MAX_SPOTS] for mp, ss in out.items()}
 

@@ -7,7 +7,8 @@ death), the killer's gun and kuhy's, and what came of it in TRADE_S:
 
     {"round", "tick", "place", "outcome": "traded|mate_traded|died|missed",
      "me": {"weapon", "pos": [x, y, z], "ang": [pitch, yaw]}, "mate": {"pos", "ang"},
-     "killer": {"weapon", "pos", "ang"}, "headshot" (his kill of the mate), "seen_s", "dist", "killer_dist"}
+     "killer": {"weapon", "pos", "ang"}, "headshot" (his kill of the mate), "seen_s", "dist", "killer_dist",
+     "busy" (closer enemies in sight), "killer_dz" (the killer's Z minus his: coach.tradebusy)}
 
 traded: he killed the killer; mate_traded: another mate did; died: the killer killed him too;
 missed: the killer lived.
@@ -23,6 +24,8 @@ from __future__ import annotations
 import math
 
 import pandas as pd
+
+from coach import tradebusy
 
 TICKRATE = 64
 TRADE_S = 5.0                 # as coach.analyze.TRADE_WINDOW
@@ -90,7 +93,7 @@ def chances(parser, deaths: pd.DataFrame, player: str) -> list[dict]:
         return []
     me_at = {int(r.tick): r for r in pos.itertuples()}
     seen = sight(parser, deaths, cand, player)
-    out = []
+    out, killers = [], {}
     for r in cand.itertuples():
         m = me_at.get(int(r.tick) - 1)
         if m is None or not m.is_alive or m.team_num != r.user_team_num:
@@ -113,4 +116,5 @@ def chances(parser, deaths: pd.DataFrame, player: str) -> list[dict]:
             "headshot": bool(getattr(r, "headshot", False)), "seen_s": seen.get(int(r.tick)),
             "dist": round(dist), "killer_dist": round(math.hypot(m.X - r.attacker_X, m.Y - r.attacker_Y)),
         })
-    return out
+        killers[int(r.tick)] = r.attacker_steamid
+    return tradebusy.mark(parser, out, killers, player)

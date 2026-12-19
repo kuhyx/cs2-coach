@@ -14,7 +14,8 @@ still lost), duel (still and on him, lost anyway: only when nothing else fits). 
 (nearest teammate past ISOLATED_DIST), crossfire (2+ enemies had him spotted), flank (shot from
 BEHIND degrees or more off his view), spot (a place he died SPOT_REPEAT times or more), caught
 (never fired back). utility: died holding grenades. decision:
-opening (the round's first death), trade (a mate died near him in sight of the killer, who lived).
+opening (the round's first death), trade (a mate died near him in sight of the killer, who lived; not when a
+closer enemy had him busy and the killer stood far, coach.tradebusy: kind "other", never flagged).
 other: no reason found (a grenade or fall death). Economy has no data in the demo parse yet.
 """
 from __future__ import annotations
@@ -22,7 +23,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 
-from coach import duelmath
+from coach import duelmath, tradebusy
 
 ISOLATED_DIST = 1200.0     # as coach.analyze: no teammate within this, nobody can trade him
 CLOSE = 20.0               # degrees off his head as the killer fired: past a small flick
@@ -110,12 +111,15 @@ def trade(c: dict) -> dict:
     """A missed trade chance (coach.trades) where he or the killer saw the other."""
     seen = c["seen_s"]
     when = "at once" if seen < SAME else f"{seen:.1f} s after"
+    busy = tradebusy.not_trade(c)
     return {"tick": c["tick"], "round": c["round"] + 1, "place": c.get("place"),
             "killer_weapon": (c.get("killer") or {}).get("weapon"), "won": None, "nades": [],
-            "dist": c.get("dist"), "killer_dist": c.get("killer_dist"), "seen_s": seen,
-            "reasons": {"trade": f"missed trade: your mate died {c.get('dist')} u from you, his killer in sight "
+            "dist": c.get("dist"), "killer_dist": c.get("killer_dist"), "seen_s": seen, "busy": c.get("busy"),
+            "reasons": {"other": f"{tradebusy.NOT_TRADE}: {c['busy']} {'enemy' if c['busy'] == 1 else 'enemies'} nearer you than his killer "
+                                 f"({c.get('killer_dist')} u)"} if busy else
+                       {"trade": f"missed trade: your mate died {c.get('dist')} u from you, his killer in sight "
                                  f"{when}, and you didn't swing"},
-            "score": {"trade": -(c.get("dist") or 0)}}
+            "score": {} if busy else {"trade": -(c.get("dist") or 0)}}
 
 
 def moments(my_deaths, ctx: dict[int, dict], duels: list[dict], openings: set[int], chances: list[dict],

@@ -106,6 +106,9 @@ class GuideTest(unittest.TestCase):
                          [(0, 2), (1, 1), (None, None)])
         self.assertIn("in sight 1.5 s after", g["questions"][0]["why"])
         self.assertIn("His killer had a M4A4, you a AK-47", g["questions"][2]["hint"])
+        self.assertNotIn("other enemy", g["questions"][0]["hint"])
+        hint = R.guide({"trade_chances": [c | {"busy": 1}], "throws": []}, flag)["questions"][0]["hint"]
+        self.assertIn("; 1 other enemy nearer you in sight too", hint)
         g = R.guide({"trade_chances": [c | {"seen_s": 0.0, "me": {}}]}, flag)
         self.assertEqual([j["t"] for j in g["jumps"]], [-5, 0])
         self.assertEqual((len(g["questions"]), g["questions"][0]["jump"]), (2, 1))
