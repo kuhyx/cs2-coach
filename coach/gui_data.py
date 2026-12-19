@@ -11,7 +11,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import drillplan, history, lockdays, matchfetch, practice, roundguide, sessionreview, steamlogin
+from coach import drillplan, history, lockdays, matchfetch, practice, roundclips, roundguide, sessionreview, steamlogin
 from coach.paths import DEMOS, MATCHES, REPORTS, ROOT, library_folders
 from coach.report import INPUT_TARGETS, TARGETS
 
@@ -82,6 +82,7 @@ def state() -> dict:
         m["_date"] = _day(m["_played"])
         for f in m.get("flagged_rounds") or []:  # what to stop at and ask while he watches it
             f["guide"] = roundguide.guide(m, f)
+            f["clip"] = roundclips.clip_url(m["_id"], f)  # his POV mkv of the moment, or None
     matches.sort(key=lambda m: m["_played"])
     return {
         "plan": p,

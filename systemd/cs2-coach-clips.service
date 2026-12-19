@@ -1,0 +1,9 @@
+[Unit]
+Description=cs2-coach: record his POV clip of each flagged round on a hidden headless CS2 (coach.roundclips)
+[Service]
+Type=oneshot
+WorkingDirectory=@REPO@
+ExecStart=@REPO@/.venv/bin/python -m coach.roundclips
+Nice=19
+CPUWeight=1
+IOWeight=1

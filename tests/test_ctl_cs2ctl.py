@@ -88,16 +88,16 @@ class WindowTest(unittest.TestCase):
             self.assertIsNone(cs2ctl.cs2_window())
 
     def test_cs2_pid_from_pgrep(self) -> None:
-        with mock.patch.object(cs2ctl.subprocess, "run", return_value=done(stdout="123\n456\n")) as run:
-            self.assertEqual(cs2ctl._cs2_pid(), "123")
-        self.assertEqual(run.call_args.args[0], ["pgrep", "-x", "cs2"])
+        with mock.patch.object(cs2ctl.cs2procs, "_pgrep", return_value=["123", "456"]), \
+                mock.patch.object(cs2ctl.cs2procs, "is_clip", lambda p: p == "123"):
+            self.assertEqual(cs2ctl._cs2_pid(), "456")  # 123 is the clip recorder's
         with mock.patch.object(cs2ctl.subprocess, "run", return_value=done(1, "")):
             self.assertIsNone(cs2ctl._cs2_pid())
 
     def test_cs2_running(self) -> None:
-        with mock.patch.object(cs2ctl.subprocess, "run", return_value=mock.Mock(returncode=0)):
+        with mock.patch.object(cs2ctl.cs2procs, "his", return_value=["5"]):
             self.assertTrue(cs2ctl.cs2_running())
-        with mock.patch.object(cs2ctl.subprocess, "run", return_value=mock.Mock(returncode=1)):
+        with mock.patch.object(cs2ctl.cs2procs, "his", return_value=[]):  # none, or only the clip one
             self.assertFalse(cs2ctl.cs2_running())
 
 

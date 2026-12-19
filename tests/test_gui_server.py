@@ -114,6 +114,17 @@ class ServerTest(unittest.TestCase):
         code, _h, body = self.req("POST", "/api/gsi", b"not json")
         self.assertEqual((code, json.loads(body)), (400, {"error": "bad json"}))
 
+    def test_gsi_ignored_while_the_clip_recorder_runs(self) -> None:
+        """Its headless CS2 loads the same GSI cfg: no match session, no fetch from its demo."""
+        self.patch(gui.practice, "gsi_auth_ok", return_value=True)
+        on_gsi = self.patch(gui.practice, "on_gsi")
+        fetch = self.patch(gui.matchfetch, "on_gsi")
+        self.patch(gui.cliplock, "recording", return_value=True)
+        code, _h, body = self.req("POST", "/api/gsi", b'{"map": {"mode": "competitive"}}')
+        self.assertEqual((code, json.loads(body)), (200, {"ok": True, "ignored": "clip"}))
+        on_gsi.assert_not_called()
+        fetch.assert_not_called()
+
     def test_writes_need_the_app_token(self) -> None:
         apply = self.patch(gui.gui_data, "apply")
         self.assertEqual(self.post("/api/abort", {}, **{"X-CS2C-App": "wrong"}), (403, {"error": "app token"}))

@@ -46,6 +46,7 @@ class SysfsTest(unittest.TestCase):
             (proc / "10").mkdir()
             (proc / "20").mkdir()
             (proc / "20" / "comm").write_text("cs2\n")
+            (proc / "20" / "cmdline").write_bytes(b"cs2\0")
             (proc / "self").mkdir()
             self.assertEqual(s.game_pids(proc), [20])
 

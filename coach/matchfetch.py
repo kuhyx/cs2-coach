@@ -29,6 +29,7 @@ import urllib.request
 from collections.abc import Callable
 from pathlib import Path
 
+from coach import cs2procs
 from coach.paths import DEMOS, MATCHES, ROOT
 
 DATA = ROOT / "data"
@@ -116,7 +117,7 @@ def token_state() -> str:
 
 
 def cs2_running() -> bool:
-    return subprocess.run(["pgrep", "-x", "cs2"], check=False, capture_output=True).returncode == 0
+    return bool(cs2procs.his())  # his game, not the POV clip recorder's headless one
 
 
 # ---- the Steam helper

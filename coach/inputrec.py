@@ -15,7 +15,6 @@ from __future__ import annotations
 import argparse
 import gzip
 import struct
-import subprocess
 import time
 from datetime import datetime
 from pathlib import Path
@@ -23,6 +22,7 @@ from pathlib import Path
 from Xlib import XK, display
 from Xlib.ext import ge, xinput
 
+from coach import cs2procs
 from coach.paths import ROOT
 
 INPUTS = ROOT / "inputs"
@@ -37,7 +37,8 @@ KEYSYM_NAMES = {getattr(XK, n): n[3:] for n in dir(XK) if n.startswith("XK_") an
 
 
 def cs2_running() -> bool:
-    return subprocess.run(["pgrep", "-x", "cs2"], capture_output=True).returncode == 0
+    """His CS2, not the POV clip recorder's headless one (its keys are not his)."""
+    return bool(cs2procs.his())
 
 
 def _fp3232(b: bytes, off: int) -> float:

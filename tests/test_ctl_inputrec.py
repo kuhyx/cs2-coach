@@ -118,9 +118,10 @@ class RecordTest(unittest.TestCase):
         self.assertEqual(IR._fp3232(struct.pack("<iI", -1, 2**30), 0), -0.75)
 
     def test_cs2_running(self) -> None:
-        with mock.patch.object(IR.subprocess, "run", return_value=mock.Mock(returncode=0)) as run:
+        with mock.patch.object(IR.cs2procs, "his", return_value=["7"]):
             self.assertTrue(IR.cs2_running())
-        self.assertEqual(run.call_args.args[0], ["pgrep", "-x", "cs2"])
+        with mock.patch.object(IR.cs2procs, "his", return_value=[]):  # only the clip recorder's CS2
+            self.assertFalse(IR.cs2_running())
 
 
 class Stop(Exception):

@@ -23,6 +23,7 @@ import subprocess
 import time
 from pathlib import Path
 
+from coach import cs2procs
 from coach.paths import ROOT, cs2_dir, library_folders
 
 DATA = ROOT / "data"
@@ -85,7 +86,7 @@ def cs2_window(visible: bool = True) -> str | None:
 
 
 def _cs2_pid() -> str | None:
-    out = subprocess.run(["pgrep", "-x", "cs2"], check=False, capture_output=True, text=True).stdout.split()
+    out = cs2procs.his()  # his game, never the POV clip recorder's headless one
     return out[0] if out else None
 
 
@@ -169,14 +170,14 @@ def gsi_auth_ok(body: dict) -> bool:
 # ---- CS2 control ----------------------------------------------------------------
 
 def cs2_running() -> bool:
-    return subprocess.run(["pgrep", "-x", "cs2"], check=False, capture_output=True).returncode == 0
+    """His CS2 runs (coach.cs2procs: not the clip recorder's own)."""
+    return bool(cs2procs.his())
 
 
 def demo_open() -> bool:
     """A CS2 process has a .dem file open (a demo playing back, as far as /proc shows): its
     GSI posts look like a match of his (mode competitive, his own view)."""
-    pids = subprocess.run(["pgrep", "-x", "cs2"], check=False, capture_output=True, text=True).stdout.split()
-    for pid in pids:
+    for pid in cs2procs.his():  # the clip recorder plays demos all the time
         try:
             fds = list(Path(f"/proc/{pid}/fd").iterdir())
         except OSError:

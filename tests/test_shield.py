@@ -67,12 +67,14 @@ class ProcTest(unittest.TestCase):
     def test_finds_exact_comm_only(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             proc = Path(d)
-            for pid, comm, cg in ((10, "cs2", "0::/user.slice/x.scope"),
-                                  (11, "cs2-coach", "0::/"),
-                                  (12, "cs2", "0::/game.slice/cs2-game-12.scope")):
+            for pid, comm, cg, cmd in ((10, "cs2", "0::/user.slice/x.scope", b"cs2\0+exec\0autoexec\0"),
+                                       (11, "cs2-coach", "0::/", b""),
+                                       (12, "cs2", "0::/game.slice/cs2-game-12.scope", b"cs2\0"),
+                                       (13, "cs2", "0::/user.slice/y.scope", b"cs2\0+exec\0cs2coachclip\0")):
                 (proc / str(pid)).mkdir()
                 (proc / str(pid) / "comm").write_text(comm + "\n")
                 (proc / str(pid) / "cgroup").write_text(cg + "\n")
+                (proc / str(pid) / "cmdline").write_bytes(cmd)
             (proc / "self").mkdir()
             self.assertEqual(s.game_pids(proc), [10, 12])
             self.assertFalse(s.in_game_scope(10, proc))

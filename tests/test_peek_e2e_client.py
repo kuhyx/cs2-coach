@@ -12,7 +12,7 @@ from contextlib import ExitStack, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from coach import cs2ctl, gui_data, launch, ledger, peekreplay, peekserver, peektest, serverdrills
+from coach import cs2ctl, cs2procs, gui_data, launch, ledger, peekreplay, peekserver, peektest, serverdrills
 from coach import practice as P
 
 REPO = Path(__file__).resolve().parents[1]
@@ -210,6 +210,7 @@ class MainTest(TempTest):
                   mock.patch.object(peekserver, "running", return_value=False),
                   mock.patch.object(peekserver, "stop"),
                   mock.patch.object(cs2ctl, "quit_cs2", return_value=True),
+                  mock.patch.object(cs2procs, "his", return_value=[]),  # subprocess.run is a Mock here
                   mock.patch.object(EC.tempfile, "mkdtemp", return_value=str(self.box))]:
             p.start()
             self.addCleanup(p.stop)

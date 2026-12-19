@@ -21,7 +21,7 @@ import secrets
 import subprocess
 from pathlib import Path
 
-from coach import gui_data, radar, replay, sessionreview
+from coach import gui_data, radar, replay, roundclips, sessionreview
 from coach.paths import MATCHES, ROOT
 
 APP_TOKEN = ROOT / "data" / "app_token"
@@ -113,6 +113,9 @@ def route(path: str) -> tuple[int, bytes, str, dict] | Path | None:
     if path == "/api/radar":
         return 200, json.dumps(radar.overviews()).encode(), js, {}
     parts = path.split("/")
+    if len(parts) == 5 and parts[1:3] == ["api", "clip"]:  # /api/clip/<match>/<tick>: the POV mkv
+        f = roundclips.clip_file(parts[3], parts[4])
+        return f if f else (404, b'{"error":"clip"}', js, {})
     if len(parts) != 4 or parts[1] != "api":
         return None
     kind, arg = parts[2], parts[3]

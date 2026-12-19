@@ -15,7 +15,7 @@ from unittest import mock
 
 import pytest
 
-from coach import gui, gui_app
+from coach import gui, gui_app, roundclips
 
 
 @pytest.fixture(autouse=True)
@@ -181,6 +181,18 @@ def test_video_streams_with_ranges(server, tmp_path: Path, monkeypatch: pytest.M
     assert (code, h["Content-Type"], h["Accept-Ranges"], body) == (200, "video/x-matroska", "bytes", data)
     code, h, body = req(srv, "GET", "/api/video/1", Range="bytes=10-19")
     assert (code, h["Content-Range"], body) == (206, f"bytes 10-19/{len(data)}", data[10:20])
+
+
+def test_clip_route_streams_the_recorded_mkv(server, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    srv = server()
+    monkeypatch.setattr(roundclips, "CLIPS", tmp_path / "clips")
+    (tmp_path / "clips" / "m1").mkdir(parents=True)
+    (tmp_path / "clips" / "m1" / "7.mkv").write_bytes(b"0123456789")
+    code, h, body = req(srv, "GET", "/api/clip/m1/7", Range="bytes=2-4")
+    assert (code, h["Content-Type"], body) == (206, "video/x-matroska", b"234")
+    for bad in ("/api/clip/m1/8", "/api/clip/m1/x", "/api/clip/../7", "/api/clip/m1/7/x"):
+        assert req(srv, "GET", bad)[0] == 404
+    assert gui_app.route("/api/clip/m1/8") == (404, b'{"error":"clip"}', "application/json", {})
 
 
 def test_send_file_stops_on_a_dropped_or_short_file(tmp_path: Path) -> None:

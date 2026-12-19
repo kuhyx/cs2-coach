@@ -23,7 +23,7 @@ import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
-from coach import gui_app, gui_data, matchfetch, practice
+from coach import cliplock, gui_app, gui_data, matchfetch, practice
 
 MAX_BODY = 64 * 1024
 STOP_WAIT_S = 170.0  # a drill start: its server boot (peekserver.READY_S 120 s) and CS2's launch
@@ -123,6 +123,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if not practice.gsi_auth_ok(body):
                 return self._json(403, {"error": "token"})
+            if cliplock.recording():  # the POV clip recorder's headless CS2 playing a demo, not him
+                return self._json(200, {"ok": True, "ignored": "clip"})
             practice.on_gsi(body)
             matchfetch.on_gsi(body)  # a match ended: its demo is due
             return self._json(200, {"ok": True})

@@ -35,6 +35,7 @@ import time
 from pathlib import Path
 
 GAME_COMM = "cs2"
+CLIP_MARK = b"cs2coachclip"  # coach.cs2procs: the POV clip recorder's headless CS2 stays idle
 GAME_SLICE = "game.slice"
 SCOPE_PREFIX = "cs2-game-"
 OTHERS_SLICE = "user.slice"
@@ -119,13 +120,14 @@ def cpu_mask_bytes(cpus: list[int]) -> list[int]:
 
 
 def game_pids(proc: Path = Path("/proc"), comm: str = GAME_COMM) -> list[int]:
-    """PIDs whose comm is exactly ``comm``."""
+    """PIDs whose comm is exactly ``comm``, but not the coach's clip recorder (its command line
+    has CLIP_MARK): it records at nice 19 and must not take his V-cache cores."""
     pids = []
     for entry in proc.iterdir():
         if not entry.name.isdigit():
             continue
         try:
-            if (entry / "comm").read_text().strip() == comm:
+            if (entry / "comm").read_text().strip() == comm and CLIP_MARK not in (entry / "cmdline").read_bytes():
                 pids.append(int(entry.name))
         except OSError:
             continue

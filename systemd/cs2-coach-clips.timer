@@ -1,0 +1,7 @@
+[Unit]
+Description=cs2-coach: look for flagged rounds still without a POV clip (coach.roundclips)
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=30min
+[Install]
+WantedBy=timers.target

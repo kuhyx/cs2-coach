@@ -60,9 +60,10 @@ def test_load_state_survives_bad_files() -> None:
 
 
 def test_cs2_running() -> None:
-    with mock.patch.object(M.subprocess, "run", return_value=mock.Mock(returncode=0)) as run:
+    with mock.patch.object(M.cs2procs, "his", return_value=["7"]):
         assert M.cs2_running()
-    run.assert_called_once_with(["pgrep", "-x", "cs2"], check=False, capture_output=True)
+    with mock.patch.object(M.cs2procs, "his", return_value=[]):  # only the clip recorder's CS2
+        assert not M.cs2_running()
 
 
 # ---- helper protocol (a fake helper script in node)
