@@ -23,6 +23,7 @@ def m(tick: int, *kinds: str, won: bool | None = False, score: float = 1.0) -> d
 class KindTest(unittest.TestCase):
     def test_kind_and_counts(self) -> None:
         self.assertEqual(F.kind(m(1, "opening", "moving")), "moving")  # the more concrete fault first
+        self.assertEqual(F.kind(m(1, "utility", "save")), "utility")  # a gun not saved: its grenades first
         self.assertEqual(F.counts([m(1, "alone"), m(2, "utility"), m(3, "utility")]), {"utility": 2, "alone": 1})
 
     def test_drill(self) -> None:
@@ -59,7 +60,7 @@ class PickTest(unittest.TestCase):
         flags, leak, c = self.pick(ms)
         self.assertEqual(c, {"utility": 6, "moving": 3, "alone": 1, "other": 1})
         self.assertEqual(leak, {"kind": "utility", "label": "Dying with utility", "count": 6, "of": 11,
-                                "cue": F.KINDS["utility"][2], "drill": "flashes"})
+                                "cue": F.KINDS["utility"][2], "drill": "flashes", "practice": None})
         # the leak's 4 clearest (lost rounds, higher score), then 2 moving and 1 alone; each group by tick
         self.assertEqual([(f["death_tick"], f["kind"], f["leak"]) for f in flags], [
             (3000, "utility", True), (4000, "utility", True), (5000, "utility", True), (6000, "utility", True),
@@ -75,6 +76,10 @@ class PickTest(unittest.TestCase):
         self.assertEqual([f["kind"] for f in flags], ["moving", "moving", "alone", "alone"])
         self.assertEqual(flags[3]["also"], ["spot why"])
         self.assertEqual(self.pick(ms)[1]["kind"], "moving")  # no history: KINDS order
+        eco = self.pick([m(1, "save"), m(2, "save"), m(3, "moving")])[1]  # economy: a step for the next match
+        self.assertEqual((eco["kind"], eco["drill"], eco["practice"]), ("save", None, F.PRACTICE["save"]))
+        self.assertEqual(self.pick([m(1, "anti_eco")], [])[1]["practice"], F.PRACTICE["anti_eco"])
+        self.assertEqual({k for k, v in F.KINDS.items() if v[0] == "economy"}, set(F.PRACTICE))
         many = [m(i, "moving") for i in range(9)]
         self.assertEqual(len(self.pick(many)[0]), F.FLAGS)  # one kind only: topped up with it
 

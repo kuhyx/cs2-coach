@@ -7,13 +7,15 @@ here:
                   "nades": the grenades still in his inventory ("flashbang", "smoke", "HE",
                            "molotov", "incendiary"; decoys left out),
                   "seen_by": how many enemies had him spotted (the engine's approximate flag),
-                  "won": his side won the round (None: the demo has no round_end for it)}}
+                  "won": his side won the round (None: the demo has no round_end for it),
+                  "equip": his gear's value (coach.economy; None: no frame of him),
+                  "mates_alive", "foes_alive": the others still alive on his side and theirs}}
 """
 from __future__ import annotations
 
 import pandas as pd
 
-FIELDS = ["X", "Y", "team_num", "is_alive", "inventory", "approximate_spotted_by"]
+FIELDS = ["X", "Y", "team_num", "is_alive", "inventory", "approximate_spotted_by", "current_equip_value"]
 NADES = {"Flashbang": "flashbang", "Smoke Grenade": "smoke", "High Explosive Grenade": "HE",
          "Molotov": "molotov", "Incendiary Grenade": "incendiary"}
 SIDE = {2: "T", 3: "CT"}
@@ -37,7 +39,8 @@ def context(pos: pd.DataFrame, my_deaths: pd.DataFrame, player: str, rounds_end:
     out = {}
     for d in my_deaths.itertuples():
         snap = pos[pos.tick == int(d.tick) - 1]
-        mates = snap[(snap.team_num == d.user_team_num) & (snap.steamid != player) & (snap.is_alive == True)]  # noqa: E712
+        alive = snap[snap.is_alive == True]  # noqa: E712
+        mates = alive[(alive.team_num == d.user_team_num) & (alive.steamid != player)]
         dist = ((mates.X - d.user_X) ** 2 + (mates.Y - d.user_Y) ** 2) ** 0.5
         me = snap[snap.steamid == player]
         row = me.iloc[0] if len(me) else pd.Series(dtype=object)
@@ -48,5 +51,7 @@ def context(pos: pd.DataFrame, my_deaths: pd.DataFrame, player: str, rounds_end:
             "nades": [NADES[n] for n in _items(row.get("inventory")) if n in NADES],
             "seen_by": len(_items(row.get("approximate_spotted_by"))),
             "won": won[rnd] == side if rnd in won and side else None,
+            "equip": int(v) if (v := row.get("current_equip_value")) is not None and not pd.isna(v) else None,
+            "mates_alive": len(mates), "foes_alive": int((alive.team_num.isin(SIDE) & (alive.team_num != d.user_team_num)).sum()),
         }
     return out

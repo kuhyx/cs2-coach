@@ -8,6 +8,7 @@ import json
 import statistics
 from datetime import date
 
+from coach.matchflags import KINDS
 from coach.paths import MATCHES, REPORTS
 
 INPUT_REPORTS = REPORTS / "inputs"
@@ -64,10 +65,14 @@ def build() -> str:
     out += ["", "## Rounds to watch (open the demo, paste the command in console)", ""]
     for m in recent[-3:]:
         if lk := m.get("leak"):  # coach.matchflags: the kind of death that repeats
-            out.append(f"- {m['demo']} ({m['map']}): your leak is **{lk['label']}**, {lk['count']} of {lk['of']}: {lk['cue']}")
+            out.append(f"- {m['demo']} ({m['map']}): your leak is **{lk['label']}**, {lk['count']} of {lk['of']}: {lk['cue']}"
+                       + (f" Practice: {lk['practice']}" if lk.get("practice") else ""))
         for f in m.get("flagged_rounds", []):
-            kind = f" [{f['kind']}{', the leak' if f.get('leak') else ''}]" if f.get("kind") else ""
-            out.append(f"- {m['demo']} ({m['map']}) round {f['round']} @ {f['place']}{kind}: {f['why']} — `{f['cmd']}`")
+            k = f.get("kind")
+            cat = f"{KINDS[k][0]}: " if KINDS.get(k, ("",))[0] == "economy" else ""  # coach.economy's: no place
+            kind = f" [{cat}{k}{', the leak' if f.get('leak') else ''}]" if k else ""
+            at = f" @ {f['place']}" if f.get("place") or not cat else ""
+            out.append(f"- {m['demo']} ({m['map']}) round {f['round']}{at}{kind}: {f['why']} — `{f['cmd']}`")
     deaths: dict[str, int] = {}
     for m in recent:
         for place, n in m.get("death_places", {}).items():

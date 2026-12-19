@@ -119,6 +119,8 @@ def guide(report: dict, flag: dict) -> dict | None:
     kind = flag.get("kind")
     if kind == "trade":
         return _trade(report, flag, death)
+    if kind in roundkinds.ROUND:
+        return roundkinds.buy(flag)
     duel = next((d for d in report.get("lost_duels") or [] if d.get("tick") == death), None)
     tr = (duel or {}).get("trace") or {}
     f = duelmath.facts(tr)

@@ -6,7 +6,9 @@ rankrise.net): sort every death into ONE category, find the one that repeats mor
 and leave him one leak, one in-game cue, one drill. Lost rounds first; won rounds still count.
 
 coach.deathkinds gives each death (and missed trade) every reason the demo shows. Here each gets
-one "kind": the first of KINDS it has, the more concrete fault first. The kinds are counted
+one "kind": the first of KINDS it has, the more concrete fault first. coach.economy adds the
+economy kinds (a lost round's gun not saved, a death to an eco, a buy off the team's) and the
+rounds whose buy broke from the team's. The kinds are counted
 ("death_kinds"); the leak is the most counted, ties broken by his recent matches' counts. The
 flags: up to LEAK_FLAGS of the leak's clearest moments (lost rounds first), then the best one or
 two of each other kind, FLAGS in all, so never one kind only:
@@ -14,8 +16,15 @@ two of each other kind, FLAGS in all, so never one kind only:
     flagged_rounds: [{"tick": 5 s before, "round", "place", "killer_weapon", "why", "cmd", "kind",
                       "leak": bool, "death_tick": the death (a missed trade: the mate's death),
                       "also": the other reasons, "mate_dist", "seen_by", "held": the grenades
-                      he still had (coach.roundguide asks about them)}]
-    leak: {"kind", "label", "count", "of", "cue", "drill"}  (drill: a plan drill in play today)
+                      he still had (coach.roundguide asks about them), "eco": the round's money
+                      (coach.economy; an economy kind's questions read it)}]
+    leak: {"kind", "label", "count", "of", "cue", "drill", "practice"}  (drill: a plan drill in play
+          today; practice: PRACTICE's step for his next match, None for the other kinds)
+
+The economy kinds are no aim or utility skill, so no drill on our server trains them: a buy is
+learned where it is made, in his matches. Each gets one PRACTICE step for the next match instead
+(the guides' own check: csdb.gg "buy decisions aligned with your team's economy", mapsense.gg
+"Were buys synchronised?"); anti_eco, lost to pistols up close, also takes the trade drill.
 """
 from __future__ import annotations
 
@@ -42,12 +51,25 @@ KINDS = {
     "flank": ("positioning", "Shot from an unwatched angle", "Know which angles are still open: a mate or a smoke on them before you turn away.", ["peeks"]),
     "trade": ("decision", "Missed trades", "Mate fighting next to you: swing right behind him while his killer is busy.", ["trade"]),
     "utility": ("utility", "Dying with utility", "A grenade you die with is wasted: flash or molly the angle before you peek it.", ["flashes", "smokes", "mollies", "nades", "util"]),
+    "save": ("economy", "Dying on a lost round's save", "Down 2 or more in a lost round: save the gun for the next buy, don't take the hero fight.", []),
+    "anti_eco": ("economy", "Dying to an eco", "They are on pistols: keep your distance, trade each other and never let one of them close in.", ["trade"]),
     "first_lost": ("aim", "Fired first, lost anyway", "First bullet still and at the head, then burst: don't hold the spray on the move.", ["spray"]),
     "caught": ("positioning", "Caught without a shot", "Clear one angle at a time, crosshair where he will appear.", ["peeks", "xhair"]),
     "spot": ("positioning", "The same death spot", "Same place again: play it another way (another angle, a flash first, or hold back).", ["peeks"]),
     "opening": ("decision", "Lost opening duels", "Don't take the first duel dry: wait for info, a flash or a mate who trades you.", ["peeks"]),
     "duel": ("aim", "Even duels lost", "Even duels are coin flips: take them with a flash or a mate, or not at all.", ["peeks"]),
+    "buy_alone": ("economy", "Buying while the team saves", "Look at the team's money before you buy: when they save, save with them.", []),
+    "save_alone": ("economy", "Saving while the team buys", "The team buys and you have the money: buy with them, five guns win rounds.", []),
+    "no_drop": ("economy", "No drop for a broke mate", "Money for two rifles and a mate on a pistol: drop him one before the round starts.", []),
     "other": ("other", "Other deaths", "", []),
+}
+# economy kind -> its step for the next match (none of the server drills trains a buy)
+PRACTICE = {
+    "save": "Next match, every lost round: once you are 2 down, say \"saving\" and hide with the gun until the round ends.",
+    "anti_eco": "Next match, when Tab shows them on pistols: hold long angles beside a mate and let none of them close in.",
+    "buy_alone": "Next match, every freeze time: Tab before you buy; if 3 or more teammates are under $2000, save with them.",
+    "save_alone": "Next match, every freeze time: Tab before you buy; if the team buys and you have $3700, buy with them.",
+    "no_drop": "Next match, every freeze time: Tab for a teammate under $3700; if you have $3700 over yours, buy him a rifle and drop it (G).",
 }
 
 
@@ -88,7 +110,7 @@ def flag(m: dict, leak: bool) -> dict:
     return {"tick": t, "round": m["round"], "place": m["place"], "killer_weapon": m["killer_weapon"],
             "why": m["reasons"][k], "cmd": f"demo_gototick {t}", "kind": k, "leak": leak, "death_tick": m["tick"],
             "also": [w for x, w in m["reasons"].items() if x != k],
-            "mate_dist": m.get("mate_dist"), "seen_by": m.get("seen_by"), "held": m.get("nades") or []}
+            "mate_dist": m.get("mate_dist"), "seen_by": m.get("seen_by"), "held": m.get("nades") or []} | ({"eco": m["eco"]} if "eco" in m else {})
 
 
 def pick(ms: list[dict], before: list[dict[str, int]], plan: dict | None = None,
@@ -110,7 +132,8 @@ def pick(ms: list[dict], before: list[dict[str, int]], plan: dict | None = None,
                 chosen.append((best[i], False))
     chosen += [(m, True) for m in _best(ms, top)[LEAK_FLAGS:FLAGS - len(chosen) + LEAK_FLAGS]]
     _cat, label, cue, _ = KINDS[top]
-    leak = {"kind": top, "label": label, "count": c[top], "of": len(ms), "cue": cue, "drill": drill(top, plan, day)}
+    leak = {"kind": top, "label": label, "count": c[top], "of": len(ms), "cue": cue, "drill": drill(top, plan, day),
+            "practice": PRACTICE.get(top)}
     leaks = sorted((f for f in chosen if f[1]), key=lambda f: f[0]["tick"])
     rest = sorted((f for f in chosen if not f[1]), key=lambda f: f[0]["tick"])
     return [flag(m, lk) for m, lk in leaks + rest], leak, c

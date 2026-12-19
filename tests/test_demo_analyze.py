@@ -161,6 +161,7 @@ class AnalyzeTest(unittest.TestCase):
                           (8, 8000, "Jungle", "alone", True), (3, 3000, "Ramp", "spot", False)])
         self.assertEqual(r["flagged_rounds"][0]["cmd"], "demo_gototick 3680")
         self.assertEqual(r["death_kinds"], {"alone": 4, "other": 3, "spot": 1})
+        self.assertEqual(r["economy"], [])  # no buytime_ended in the fake: no buys read
         self.assertEqual((r["leak"]["kind"], r["leak"]["count"], r["leak"]["of"]), ("alone", 4, 8))
         self.assertEqual(tick_calls[0][0], A.deathctx.FIELDS)
 

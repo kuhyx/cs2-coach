@@ -2,7 +2,8 @@
 
 The demo guides (csdb.gg, mapsense.gg, tapin.gg, boosteria.org): a positioning death is reviewed
 by where his teammates were and how many angles saw him; a utility death by the grenades he
-still held; an opening death by whether he had to take it. Each question's "hint" is what the
+still held; an opening death by whether he had to take it; an economy one (coach.economy) by the
+money: the team's buys, the gun he could have saved, what his killer had bought. Each question's "hint" is what the
 data says, shown when he is "Not sure"; "jump" is the guide's stop that shows it.
 """
 from __future__ import annotations
@@ -68,6 +69,8 @@ def ask(flag: dict, f: dict | None, facts: dict, questions: list[dict], at: int)
         questions.append({"q": "You keep dying here. What would you change?", "options": [
             "Another angle", "A flash or smoke first", "Hold back for a mate", "Skip the spot"], "answer": None,
             "why": "", "hint": f"{flag.get('why')}: watch the set-up, how you walked in", "jump": 0})
+    if kind in ("save", "anti_eco"):
+        questions += _economy(kind, flag.get("eco") or {})
     if kind == "opening" or "opening" in str(flag.get("why")):
         mate = flag.get("mate_dist")
         questions.append({"q": "Did you have to take this duel first?", "options": [
@@ -76,3 +79,67 @@ def ask(flag: dict, f: dict | None, facts: dict, questions: list[dict], at: int)
                     + (f"; your nearest teammate was {mate} u away" if mate is not None else ""), "jump": 0})
     elif kind not in POSITIONING:
         questions.append(_mates(flag, 0))
+
+
+ROUND = {"buy_alone", "save_alone", "no_drop"}   # coach.economy: a round's buy, not a death
+
+
+def _team(eco: dict) -> str:
+    return ", ".join(f"${b}" for b, _ in eco.get("mates") or []) or "none"
+
+
+def _alive(eco: dict) -> list[dict]:
+    us, them = ((eco.get("alive") or [None, None]) + [None, None])[:2]
+    if us is None or them is None:
+        return []
+    us += 1
+    return [{"q": "How many were alive on each side when you took this fight?",
+             "options": ["We had more", "About even", "They had 2 or more more"],
+             "answer": 0 if us > them else 2 if them - us >= 2 else 1, "why": f"{us} v {them}", "jump": 0,
+             "hint": f"A tick before you died it was {us} of you against {them}, and you carried ${eco.get('gear')} of gear"}]
+
+
+def _economy(kind: str, eco: dict) -> list[dict]:
+    """The questions of a death kind of coach.economy."""
+    nxt = eco.get("next_start")
+    if kind == "save":
+        return [*_alive(eco), {"q": "Could you have saved the gun?", "options": [
+            "Yes: hide and keep it", "No: the bomb or the clock forced it", "Not sure"], "answer": None, "why": "",
+            "hint": f"The round was lost; you died with ${eco.get('gear')} of gear"
+                    + (f" and started the next round with ${nxt} (a rifle and armor cost about $3700)" if nxt is not None else ""),
+            "jump": 0}]
+    kb, gear = eco.get("killer_buy"), eco.get("gear")
+    return [{"q": "What had your killer bought?", "options": ["A full buy", "A force", "An eco: a pistol"],
+             "answer": 2 if (kb or 0) < 1500 else 1, "why": f"${kb} of gear", "jump": 0,
+             "hint": f"At the end of buy time his gear was worth ${kb}, yours ${gear}"},
+            {"q": "What let him win it?", "options": [
+                "Too close: in his pistol's range", "I was alone, nobody traded", "I peeked him myself"], "answer": None,
+             "why": "", "jump": 0, "hint": "Watch the set-up: an eco wins by getting close or catching one player alone"}]
+
+
+def buy(flag: dict) -> dict:
+    """The guide of a round whose buy broke from the team's: the buy, then what came of it."""
+    k, eco = flag.get("kind"), flag.get("eco") or {}
+    t = int(flag.get("death_tick") or 0)
+    jumps = [{"label": "The buy: the team's money and what each one buys (scoreboard: Tab)",
+              "cmd": f"demo_gototick {t - 18 * 64}; demo_pause", "t": -18.0},
+             {"label": "Buy time ends: who has what", "cmd": f"demo_gototick {t}; demo_pause", "t": 0.0}]
+    team, start, left = _team(eco), eco.get("start"), eco.get("left")
+    q = [{"q": "What did your teammates buy?", "options": ["Full buys", "A mix", "They saved"],
+          "answer": 2 if k == "buy_alone" else 0 if k == "save_alone" else 1,
+          "why": f"their gear: {team}", "jump": 1, "hint": f"When buy time ended your teammates' gear was worth {team}"}]
+    if k == "buy_alone":
+        q.append({"q": "Why did you buy?", "options": ["Nobody called a save", "I had the money", "To force with them"],
+                  "answer": None, "why": "", "jump": 0,
+                  "hint": f"You spent ${eco.get('spent')} of ${start}; with them saving, that money buys you a rifle together next round"})
+    elif k == "save_alone":
+        q.append({"q": "Could you buy with them?", "options": ["Yes: a full buy", "Only a force", "No"], "answer": 0,
+                  "why": f"${start} at the round start", "jump": 0,
+                  "hint": f"You had ${start} as the round began; a rifle and armor cost about $3700"})
+    else:
+        q.append({"q": "Could you drop a teammate a gun?", "options": ["Yes", "No: not enough money"], "answer": 0,
+                  "why": f"${left} left after your buy", "jump": 1,
+                  "hint": f"You kept ${left} after buying; the teammates' money at the start: "
+                          + ", ".join(f"${s}" for _, s in eco.get("mates") or [])})
+    return {"jumps": jumps, "facts": {"buy": eco.get("buy"), "start": start, "spent": eco.get("spent"), "left": left,
+                                      "team": [b for b, _ in eco.get("mates") or []]}, "questions": q}

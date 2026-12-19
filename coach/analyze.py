@@ -13,7 +13,7 @@ from pathlib import Path
 import pandas as pd
 from demoparser2 import DemoParser
 
-from coach import deathctx, deathkinds, matchflags, roundpaths, throws, trades
+from coach import deathctx, deathkinds, economy, matchflags, roundpaths, throws, trades
 from coach.duels import add_traces
 from coach.paths import MATCHES, steamid64
 
@@ -84,7 +84,7 @@ def analyze(demo: Path, player: str) -> dict:
     blinds = _live(p.parse_event("player_blind", player=["team_num"], other=other))
     rounds_end = _live(p.parse_event("round_end", other=other))
     # grenade bursts and round starts; an event the demo lacks (decoys) is left out
-    extra = {k: _live(v) for k, v in p.parse_events(throws.EVENTS + ["round_freeze_end"], other=other)}
+    extra = {k: _live(v) for k, v in p.parse_events(throws.EVENTS + ["round_freeze_end", "buytime_ended"], other=other)}
 
     for df in (deaths, hurts, fires, blinds, *extra.values()):
         for c in ("attacker_steamid", "user_steamid", "assister_steamid"):
@@ -190,6 +190,14 @@ def analyze(demo: Path, player: str) -> dict:
     add_traces(p, duels, player, fires)  # the seconds before each one, to replay it
     # every death sorted into its kind, the moments to watch picked by the one that repeats
     ms = deathkinds.moments(my_deaths, ctx, duels, {int(d.tick) for d in opening_losses}, chances, found)
+    # the buys: everyone's money and gear once buying ends (coach.economy)
+    buys, eco = extra.get("buytime_ended"), []
+    if buys is not None and len(buys):
+        money = p.parse_ticks(economy.FIELDS, ticks=sorted({int(t) for t in buys.tick}))
+        money["steamid"] = money["steamid"].map(_sid)
+        eco = economy.rounds(money, buys, player, extra.get("round_freeze_end"))
+    ms = economy.add(ms, eco, ctx, {int(d.tick): d.attacker_steamid for d in my_deaths.itertuples()},
+                     deathctx.winners(rounds_end))
     flagged, leak, kinds = matchflags.pick(ms, matchflags.recent(demo.name))
     return {
         "demo": demo.name, "map": header.get("map_name"), "player": player, "name": me_name,
@@ -212,7 +220,7 @@ def analyze(demo: Path, player: str) -> dict:
         "enemies_flashed_per_round": round(enemies_flashed / n_rounds, 2),
         "team_flashes": team_flashed,
         "death_places": dict(Counter(my_deaths.user_last_place_name.dropna()).most_common(5)),
-        "flagged_rounds": flagged, "leak": leak, "death_kinds": kinds,
+        "flagged_rounds": flagged, "leak": leak, "death_kinds": kinds, "economy": eco,
         "lost_duels": duels,
         "kill_weapons": dict(Counter(str(w) for w in my_kills.weapon)),
         "first_shot_weapons": dict(Counter(first_shots.w)),
