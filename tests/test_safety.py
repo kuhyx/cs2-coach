@@ -6,6 +6,7 @@ from unittest import mock
 
 from coach import peektest, safety, serverdrills
 from coach import xhairreplay as xr
+from coach.paths import ROOT
 
 
 def rep(idle: int = 0, fired: int = 0, armed: bool = False) -> dict:
@@ -55,6 +56,15 @@ class PeeksTest(unittest.TestCase):
         with mock.patch.object(serverdrills, "rows", return_value=rows):
             serverdrills.evidence("peeks", ev, "s", [(0.0, 200.0)], "head_first_pct", clicks)
         self.assertEqual((ev["shots"], ev["ok_shots"], ev["verified"]), (31, False, False))
+
+    def test_held_from_the_reps_end(self) -> None:
+        # a rep's end holds his weapons at once: a shot in the tick after a timeout went off between reps (26d500c's ship)
+        d = ROOT / "plugins" / "PeekReplay"
+        main, end = (d / "PeekReplay.cs").read_text(), (d / "PeekReplay.End.cs").read_text()
+        self.assertIn('Server.ExecuteCommand("bot_stop 1");\n        Unarmed();', (d / "PeekReplay.Safety.cs").read_text())
+        self.assertEqual((main.count("RepOver();"), end.count("RepOver();")), (1, 1))
+        self.assertEqual(main.count('"bot_stop 1");'), 1)  # StartRep's, before a rep (none left at a rep's end)
+        self.assertNotIn('"bot_stop 1"', end)
 
 
 if __name__ == "__main__":

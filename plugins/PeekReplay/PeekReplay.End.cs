@@ -1,7 +1,5 @@
 // PeekReplay: F6/F7 (Restart) and the session's end row (Finish: "cleared_after" too, Recent.cs), out of
 // PeekReplay.cs for its size.
-using CounterStrikeSharp.API;
-
 namespace PeekReplay;
 
 public sealed partial class PeekReplay
@@ -9,7 +7,7 @@ public sealed partial class PeekReplay
     void Restart(bool skip)
     {
         if (_phase is Phase.Done or Phase.Idle || _progress == null) return;
-        Server.ExecuteCommand("bot_stop 1");
+        RepOver();
         if (skip && !_progress.Next(skip: true)) return;
         _phase = Phase.Pause;
         Later(0.2f);
