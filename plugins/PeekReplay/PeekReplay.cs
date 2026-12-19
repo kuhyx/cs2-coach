@@ -180,6 +180,7 @@ public sealed partial class PeekReplay : BasePlugin
         if (me == null || bot == null) return;
         OnGun(me, s, now);  // PeekReplay.Gun.cs
         Exposure(me, bot, s, now);  // PeekReplay.Expose.cs
+        if (Stayed(me, bot, now)) return;  // Miss.cs
         _seen = _seen || Game.Spotted(me, bot) || Game.Spotted(bot, me);
         FirstSight(me, bot, now);  // PeekReplay.Sight.cs
         BotSaw(me, bot, now);      // PeekReplay.Duel.cs
@@ -266,7 +267,7 @@ public sealed partial class PeekReplay : BasePlugin
         _firstHead ??= won ? headshot : null;  // a one-shot kill logs its hurt first; this is a fallback
         result = Burst(result, _firstHead == true || _oneShot);  // PeekReplay.Burst.cs
         HideHint();
-        var counted = !afk && _progress.Record(won, (_firstHead == true || _oneShot) && !Moving && !Swapped && !Exposed, _hint, result == "timeout_unseen", result is "lost" or SprayMiss or PistolSpam or NoFollowup or MovedBurst);  // head first or one shot, not moving, no hint
+        var counted = !afk && _progress.Record(won, (_firstHead == true || _oneShot) && !Moving && !Swapped && !Exposed, _hint, result == "timeout_unseen", Loss(result));  // head first or one shot, not moving, no hint
         if (afk && _d.Test) _testAway = 1;
         TestMoved(won);  // PeekReplay.Stop.cs
         if (_d.Test && won && !counted && _firstHead == false) _testBodyWin = true;
@@ -278,7 +279,7 @@ public sealed partial class PeekReplay : BasePlugin
             ["shots"] = _shots, ["engage"] = _engageReason, ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2),
             ["weapon"] = s.Me.Weapon, ["killer_weapon"] = s.Killer.Weapon, ["away"] = aways, ["away_s"] = awayS,
             ["hp"] = _hp, ["armor"] = _armor, ["hint"] = _hint, ["run"] = _progress.Run,
-        }.Concat(StopRow(s)).Concat(SightRow()).Concat(SprayRow()).Concat(LeashRow()).Concat(TimingRow()).Concat(DuelRow(_d.Bot())).Concat(GunRow()).Concat(ExposeRow(result)).Concat(_idleRow).ToDictionary(x => x.Key, x => x.Value));
+        }.Concat(StopRow(s)).Concat(SightRow()).Concat(SprayRow()).Concat(LeashRow()).Concat(TimingRow()).Concat(DuelRow(_d.Bot())).Concat(GunRow()).Concat(ExposeRow(result)).Concat(MissRow()).Concat(_idleRow).ToDictionary(x => x.Key, x => x.Value));
         _d.Flash(Told(result, _firstHead, _oneShot) + EndText(result) + DuelText(result) + StopText() + (afk ? "" : HintText()), 2.5f);
         Server.ExecuteCommand("bot_stop 1");
         var cleared = _progress.Cleared(_progress.Current);

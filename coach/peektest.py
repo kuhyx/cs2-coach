@@ -3,9 +3,9 @@
 A bot plays me (PeekReplay session "test": true) on TEST_MAP, sturdy (STURDY: PeekReplay.Hp.cs). The
 session is short: lap 1 needs one head-first win a spot, the later laps TEST_LAP_WINS in a row. The
 plugin ends it on "timeup" once every case it stages was played (PeekReplay.Test.cs TestCovered: the away
-rep, a body-first win, the pushed win, a spray, a pistol spam, a gun swap, a no_followup, an exposed win, a block repeat of a missed spot, a later lap's win, miss and
-one more rep at a spot), its clock (PLUGIN_MINUTES,
-in game time) only a cap, so a bot slow to win still gets there. The game runs TIMESCALE times faster
+rep, a body-first win, the pushed win, a spray, a pistol spam, a gun swap, a no_followup, an exposed win, a moved
+burst, an AWP miss held, a block repeat, a later lap's win, miss, one more rep at a spot), its clock
+(PLUGIN_MINUTES, game time) only a cap, so a slow bot still gets there. The game is TIMESCALE times faster
 (host_timescale; kuhy 2026-12-18: "the entire thing should not take longer than 1 minute"), so those
 minutes take PLUGIN_MINUTES / TIMESCALE on the wall. The coach's MINUTES are one active minute: in the
 e2e sandbox it logs only once the plugin wrote its end row (tools/peekserver/e2e.py), not on its minutes.
@@ -16,7 +16,7 @@ import json
 import math
 from pathlib import Path
 
-from coach import peekduel, peekexpose, peekfollow, peekgun, peekjitter, peekleash, peekreplay, safety
+from coach import peekduel, peekexpose, peekfollow, peekgun, peekjitter, peekleash, peekmiss, peekreplay, safety
 from coach.peekreplay import AWAY, RIFLES, STOPS, WON_MOVING
 
 TEST_MAP = "de_dust2"
@@ -148,8 +148,8 @@ def sprays(reps: list[dict]) -> list[tuple[str, bool]]:
     ]
 
 
-LOSSES = ("lost", "spray_miss", *peekfollow.LOSSES, "moved_burst")  # any other rep (a win, a timeout) ends a spot's losses in a row
-HINTED = (f"after a timeout_unseen or {HINT_AFTER} losses (lost, spray_miss, pistol_spam, no_followup, moved_burst) in a row on a spot, its next {HINT_REPS} reps were hinted, "
+LOSSES = ("lost", "spray_miss", *peekfollow.LOSSES, "moved_burst", peekmiss.STAYED)  # any other rep (win, timeout) ends a spot's losses in a row
+HINTED = (f"after a timeout_unseen or {HINT_AFTER} losses ({', '.join(LOSSES)}) in a row on a spot, its next {HINT_REPS} reps were hinted, "
           "and only those; none counted")
 
 
@@ -196,7 +196,7 @@ def blocks(reps: list[dict]) -> list[tuple[str, bool]]:
 
 
 MANY_REPS = ("a body-first win was not counted: its spot came up again", MOVED, SPRAYED, HINTED, BLOCKED, peekjitter.VARIED, *peekfollow.MANY, peekgun.SWAPPED,
-             peekexpose.STAGED)  # checks lap 1 alone may miss
+             peekexpose.STAGED, *peekmiss.MANY)  # checks lap 1 alone may miss
 
 
 def checks(reps: list[dict], more_maps: bool = False) -> list[tuple[str, bool]]:
@@ -226,6 +226,7 @@ def checks(reps: list[dict], more_maps: bool = False) -> list[tuple[str, bool]]:
         *peekfollow.checks(reps),  # pistols: one tap at range, a head hit followed up (Pistol.cs, Follow.cs)
         *peekgun.checks(reps),  # the rep's gun kept up (PeekReplay.Gun.cs)
         *peekexpose.checks(reps),  # an AWPer's view (PeekReplay.Expose.cs)
+        *peekmiss.checks(reps),  # off the angle after a miss (Miss.cs)
         *safety.checks(reps),  # no shooting between reps (PeekReplay.Safety.cs)
         ("the bot engaged on his own (replay -> fight)", any(r.get("engage") for r in reps)),
         ("a rep was won by a kill", any(r.get("won") for r in reps)),

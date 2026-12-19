@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from coach import peekexpose, peekleash, peekpistol, peekreplay, peektest, serverdrills
+from coach import peekexpose, peekleash, peekmiss, peekpistol, peekreplay, peektest, serverdrills
 
 S = dict(zip(("hp", "armor"), peektest.STURDY))
 
@@ -25,7 +25,7 @@ def rep(spot_no: int, result: str, lap: int = 1, head: bool | None = None, **kw)
           "varied": False, "jitter_s": 0.0, "hold_s": 0.0, "react_s": 0.3}  # the replay's own timing (coach.peekjitter)
     idle = {"idle": 0, "idle_fired": 0, "idle_armed": False}  # a held pause before it (coach.safety)
     gun = {"swapped": False, "rearms": 0, "off_gun": None, "rearm_s": None, "bot_hp_after": None, "followup_s": None,
-           "exposed_s": None}  # peekgun, peekfollow, peekexpose (no AWPer)
+           "exposed_s": None, "miss_to_cover_s": None}
     return {"spot": spot_no, "lap": lap, "result": result, "won": won, **S, **shot, **gt, **idle, **gun,
             **({"head_first": head, "counted": head is True} if won else {"counted": False}), **kw}
 
@@ -40,9 +40,10 @@ HINTED = [rep(1, "won", 2, True, counted=False, hint=True)] * 2  # after 2 losse
 SPAM = rep(1, peekpistol.SPAM, 2, my_hits=0, tap_gap_ms=104, test_pistol=True, **V)  # the staged pistol rep (a loss)
 FOLLOW = {"head_first": True, "bot_hp_after": 3, "test_follow": True}  # the staged no_followup (coach.peekfollow)
 EXPOSED = rep(1, peekexpose.WON_EXPOSED, 2, True, counted=False, exposed_s=0.4, test_expose=True)  # the staged AWP rep
+STAYED = rep(1, peekmiss.STAYED, 2, my_hits=0, test_miss=True, **V)  # an AWP miss held
 SWAP = {"swapped": True, "rearms": 1, "off_gun": "weapon_knife", "rearm_s": 0.11, "test_swap": True}  # the staged swap
-LAP2 = [MOVED, rep(1, "won", 2, True, **V), rep(1, "no_followup", 2, **V, **SWAP, **FOLLOW), SPAM, *HINTED, EXPOSED, rep(1, "won", 2, True),
-        rep(1, "won", 2, True, **V)]  # 2 losses in a row: the replay's timing until the next counted win
+LAP2 = [MOVED, rep(1, "won", 2, True, **V), rep(1, "no_followup", 2, **V, **SWAP, **FOLLOW), SPAM, *HINTED, EXPOSED, rep(1, "won", 2, True), STAYED,
+        rep(1, "won", 2, True, **V), rep(1, "won", 2, True, **V)]  # 2 losses in a row: the replay's timing until the next counted win
 
 
 def failed(reps: list[dict]) -> list[str]:
@@ -67,15 +68,14 @@ class PickTest(unittest.TestCase):
                 opts = peektest.stage(Path(tmp), 1)
             self.assertEqual(opts, {"folder": Path(tmp) / "peeks", "wins_needed": 1,
                                     "lap_wins": peektest.TEST_LAP_WINS, "plugin_minutes": peektest.PLUGIN_MINUTES,
-                                    "past": []})  # the self-test retires nothing (coach.peekpool)
+                                    "past": []})  # retires nothing (coach.peekpool)
             staged = json.loads((Path(tmp) / "peeks" / f"replay_{peektest.TEST_MAP}.json").read_text())
         self.assertEqual([s["me"]["weapon"] for s in staged], ["weapon_ak47"])
 
     def test_the_plugin_ends_it_on_its_clock_in_game_time_fast(self) -> None:
         st = serverdrills.DRILLS["peeks"].selftest
         self.assertEqual((st.end, st.minutes, st.timescale), ("timeup", peektest.MINUTES, peektest.TIMESCALE))
-        # the plugin's cap on the wall: under the e2e's minute (kuhy: "not longer than 1 minute"); it ends
-        # sooner, once every case was played (PeekReplay.Test.cs TestCovered)
+        # the plugin's cap on the wall: under the e2e's minute (kuhy: "not longer than 1 minute"); TestCovered ends it sooner
         self.assertLessEqual(peektest.PLUGIN_MINUTES * 60 / peektest.TIMESCALE, 50)
 
 
@@ -100,7 +100,7 @@ class ChecksTest(unittest.TestCase):
         self.assertIn("only head-first or one-shot wins counted, the first shot not moving, no hint", failed([LAP1[0], {**LAP1[1], "counted": True}, *LAP1[2:]]))
         self.assertIn("away: the first rep timed out as timeout_afk (no try), the same spot waited for a key, then counted",
                       failed([LAP1[0], {**LAP1[1], "spot": 2}]))
-        self.assertEqual(len(peektest.checks([{"won": False}])), 40)
+        self.assertEqual(len(peektest.checks([{"won": False}])), 43)
         self.assertFalse(any(ok for n, ok in peektest.checks([{"won": False}]) if "lap" not in n and "no spot" not in n))
 
     def test_a_body_shot_that_killed_counts_but_only_then(self) -> None:
@@ -181,7 +181,7 @@ class ChecksTest(unittest.TestCase):
     def test_an_away_rep_in_a_run_neither_counts_nor_breaks_it(self) -> None:
         away = rep(1, "timeout_afk", 2, hp=1, armor=0)
         self.assertEqual(failed([*LAP1, MOVED, rep(1, "won", 2, True, **V), rep(1, "no_followup", 2, **V, **SWAP, **FOLLOW), away, SPAM,
-                                 *HINTED, away, EXPOSED, rep(1, "won", 2, True), rep(1, "won", 2, True, **V)]), [])  # nor breaks 2 losses in a row
+                                 *HINTED, away, EXPOSED, rep(1, "won", 2, True), STAYED, *[rep(1, "won", 2, True, **V)] * 2]), [])  # nor breaks 2 losses in a row
 
 
 class SprayTest(unittest.TestCase):

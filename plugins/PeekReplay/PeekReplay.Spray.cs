@@ -47,7 +47,7 @@ public sealed partial class PeekReplay
         if (me.PlayerPawn.Value?.AbsOrigin is not { } a || _d.Bot()?.PlayerPawn.Value?.AbsOrigin is not { } b) return false;
         var d = MathF.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y) + (a.Z - b.Z) * (a.Z - b.Z));
         _dist = d;
-        if (_phase != Phase.Fight || _myHits > 0 || weapon.Contains("awp") || weapon.Contains("ssg08") || _shots < SprayBullets(d)) return false;
+        if (_phase != Phase.Fight || _myHits > 0 || weapon.Contains("awp") || weapon.Contains("ssg08") || TestMiss || _shots < SprayBullets(d)) return false;
         _d.Trace($"spray: {_shots} bullets, no hit, at {d:0} u: the rep ends");
         if (_d.Test) _testSprayed = _progress!.Current;  // self-test: its next reps too, until its hints
         return true;
@@ -56,7 +56,7 @@ public sealed partial class PeekReplay
     /// <summary>Self-test: a hit not told this rep (the spray rep).</summary>
     bool TestNoHit()
     {
-        if (!_testSpray) return false;
+        if (!_testSpray && !TestMiss) return false;  // the staged miss rep's too (PeekReplay.Miss.cs)
         _d.Trace("self-test: this hit is not told (a spray with no hit)");
         return true;
     }
