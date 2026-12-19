@@ -22,7 +22,8 @@ coach.pluginbuild), "crashed" (a server drill he had
 left before it ended, unverified: a crash or a disconnect; no skipped day, and resume() offers
 the rest), "resumed" (a crashed lineups session the next one went on in, coach.naderesume:
 "resumed_by"), "stale" (past MAX_SESSION), "left_cs2" (a ▶ match off its map, CS2 not in front for 5 min,
-coach.matchfocus: "off_focus_s"). coach.review reads it.
+coach.matchfocus: "off_focus_s"); a ▶ match "dropped" off its map is tagged no_queue, long_queue
+or left_cs2 (coach.matchnoshow). coach.review reads it.
 
 A DM start that never reached the map and ended within RETRY_S writes no line (review
 1797514568: five such drops, 6 to 75 s, before one real session): it is a queue retry, kept in
@@ -44,7 +45,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from coach import dmqueue, dmwarmup, serverdrills, spraydrill
+from coach import dmqueue, dmwarmup, matchnoshow, serverdrills, spraydrill
 from coach.paths import ROOT
 
 HISTORY = ROOT / "data" / "history.jsonl"
@@ -79,6 +80,8 @@ def record(active: Path, why: str, evidence: Callable[[dict], dict]) -> dict | N
         return None
     if why == "dropped" and q:
         why = "no_queue"  # ended in the menu: never queued (not: left a game)
+    elif why == "dropped" and drill == "match" and ev and ev.get("seen_map") is False:  # coach.matchnoshow
+        why = matchnoshow.kind({"drill": drill, "evidence": ev} | {k: a[k] for k in ("off_focus_s", "queue_state") if k in a}) or why
     elif why in ("dropped", "partial") and ev and ev.get("no_plugin") and not ev.get("verified"):
         why = "no_plugin"  # on the map, the drill's plugin never ran (coach.pluginready): not his attempt
     elif why in ("dropped", "partial") and ev and ev.get("stale_plugin") and not ev.get("verified"):
