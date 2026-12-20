@@ -74,13 +74,11 @@ public sealed partial class StrafeFlow
     }
 
     /// <summary>The median ms to stop of each TrendEvery stops (null: none of them stopped).</summary>
-    List<int?> Trend() => _n.Ms.Chunk(TrendEvery).Select(c => c.OfType<int>().Order().ToList())
-        .Select(c => c.Count == 0 ? (int?)null : c.Count % 2 == 1 ? c[c.Count / 2] : (c[c.Count / 2 - 1] + c[c.Count / 2]) / 2)
-        .ToList();
+    List<int?> Trend() => Medians(_n.Ms);
 
     string TrendLine()
     {
         var t = Trend();
-        return t.Count == 0 ? "" : $"\nms to stop, per {TrendEvery}: " + string.Join(" > ", t.Select(m => m?.ToString() ?? "-"));
+        return t.Count == 0 ? "" : $"\nms to stop, per {TrendEvery}: " + string.Join(" > ", t.Select(m => m?.ToString() ?? "-")) + GapLine();
     }
 }

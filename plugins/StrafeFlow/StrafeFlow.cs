@@ -45,7 +45,7 @@ public sealed class Session : DrillSession
     [JsonPropertyName("self_after")] public int SelfAfter { get; set; }    // self-test: self pace after this many stops
 }
 
-public sealed class Saved
+public sealed partial class Saved
 {
     public int Stops { get; set; }
     public int Clean { get; set; }
@@ -242,7 +242,7 @@ public sealed partial class StrafeFlow : BasePlugin
         Timed();
         if (!self) Sign(result, result == "let_go" ? null : _decelMs ?? ms);
         var me = _d.Me();
-        _last = Said(result, ms);
+        _last = self ? Gapped(result, ms, now) : Said(result, ms);  // his own pace: the gap to the tap (StrafeFlow.Gap.cs)
         var row = new Dictionary<string, object?>
         {
             ["stop"] = _n.Stops, ["dir"] = _dir > 0 ? "D" : "A", ["result"] = result, ["clean"] = clean,
@@ -269,7 +269,7 @@ public sealed partial class StrafeFlow : BasePlugin
         if (_phase == Phase.Done) return;
         _phase = Phase.Done;
         ScreenText.Clear();  // the end screen in the center text
-        _d.Row(new Dictionary<string, object?> { ["event"] = why, ["stops"] = _n.Stops, ["synced"] = _n.Synced, ["clean"] = _n.Clean, ["best"] = _n.Best, ["missed"] = _n.Missed, ["off_weapon"] = _n.Off, ["trend_ms"] = Trend() });
+        _d.Row(new Dictionary<string, object?> { ["event"] = why, ["stops"] = _n.Stops, ["synced"] = _n.Synced, ["clean"] = _n.Clean, ["best"] = _n.Best, ["missed"] = _n.Missed, ["off_weapon"] = _n.Off, ["trend_ms"] = Trend(), ["gap_trend_ms"] = Medians(_n.Gaps) });
     }
 
     string HudBody()

@@ -16,7 +16,7 @@
 // (still over the limit) is a short run, not judged (Saved.Short, the row's "short"). Streak and
 // best as in cue mode; no levels, no level window, no colored sign. The HUD is the streak alone, as
 // big text under the crosshair (DrillCore.ScreenText); the end screen stays. Each stop row says
-// "pace" ("cue" or "self"); in a self row react_ms, gap_ms, sounds and level_best are null.
+// "pace" ("cue" or "self"); in a self row react_ms, sounds and level_best are null and gap_ms is the gap to the tap (Gap.cs).
 // Self-test: the session's "self_after" switches it to self pace after that many (cue) stops. Its bot
 // runs TestRunS at Top, taps the counter key and stops dead; every third run it only lets go, and its
 // second run is a short one at TestShortTop x Top.
@@ -62,9 +62,9 @@ public sealed partial class StrafeFlow
         var keys = Keys(me);
         var tapped = _run != 0 && (keys & ~_keys & KeyOf(-_run)) != 0;
         _keys = keys;
-        Big(me, $"{_n.Streak}", System.Drawing.Color.White);  // the cue pace's big cue was green or red
+        Big(me, $"{_n.Streak}", _gapColor);  // the cue pace's big cue was green or red; here his last gap's color (StrafeFlow.Gap.cs)
         if (_phase == Phase.Rest) { if (now >= _nextAt) Free(now); return; }
-        if (_phase == Phase.Stop) Judging(s, now, v);
+        if (_phase == Phase.Stop) { GapWatch(keys, now); Judging(s, now, v); }
         else if (_run != 0)
         {
             _peak = MathF.Max(_peak, v);
@@ -134,7 +134,9 @@ public sealed partial class StrafeFlow
     {
         row["pace"] = self ? "self" : "cue";
         if (!self) return;
-        row["react_ms"] = row["gap_ms"] = row["sounds"] = row["level_best"] = null;
+        row["react_ms"] = row["sounds"] = row["level_best"] = null;
+        row["gap_ms"] = _tapGapMs;  // the key gap, not a cue gap (StrafeFlow.Gap.cs)
+        row["release_ms"] = _releaseMs;
         row["short"] = _n.Short;
     }
 

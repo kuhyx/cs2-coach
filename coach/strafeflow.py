@@ -15,7 +15,8 @@ csgo/strafeflow/results.jsonl:
      "sounds": how many of its two cues' sounds the engine played (2: the run beep and the STOP beep),
      "react_ms": STOP to his first A/D event, "decel_ms": his counter press (else the run key's
      release) to under the limit, "counter": he pressed the counter key, "keys": his A/D were read,
-     "weapon": what he held}
+     "weapon": what he held; a self-paced row's gap_ms is instead the run key's release to the
+     counter tap and its release_ms the release to under the limit: coach.strafeflowgap}
     {"t", "session", "map", "event": "level", "level", "name", "stop", "level_best"}   up a level
     {"t", "session", "map", "result": "no_move", ...}   a missed cue, no stop (coach.strafeflowmiss)
     {"t", "session", "map", "result": "wrong_weapon", ...}   off the AK, no stop (coach.strafeflowweapon)
@@ -62,6 +63,7 @@ from pathlib import Path
 
 from coach.analyze import MAX_SPEED
 from coach.strafeflowaxis import test_checks as axis_checks
+from coach.strafeflowgap import stats as gap_stats, test_checks as gap_checks
 from coach.strafeflowlevel import LEVELS, level_of, test_checks as level_checks
 from coach.strafeflowmiss import missed, test_checks as miss_checks
 from coach.strafeflowself import PACE, TEST_SELF, self_paced, test_checks as self_checks
@@ -178,7 +180,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "cue_missed": sum(missed(r) and inside(r) for r in rs),
         "off_weapon": sum(off(r) and inside(r) for r in rs),
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
-    } | faults(stops, standard, bool(end), MIN_STOPS)
+    } | faults(stops, standard, bool(end), MIN_STOPS) | gap_stats(stops)
 
 
 def trend_ms(stops: list[dict]) -> list[int | None]:
@@ -202,7 +204,7 @@ TEST_UP = 2  # the self-test's level up: 2 clean stops of 2
 TEST_REACT_MS = 250  # the self-test bot's reaction to STOP (StrafeFlow.Keys.cs TestReactS)
 RESULTS = ("clean", "slow", "let_go", "overshoot", "late", "early", "late_tap")
 TEST_FIELDS = ("stop", "missed", "off", "weapon", "level", "dir", "result", "stop_ms", "react_ms", "decel_ms", "cue_speed", "gap_ms", "sounds",
-               "streak", "pace", "short", "event", "yaw_off", "cue_big")
+               "streak", "pace", "short", "event", "yaw_off", "cue_big", "release_ms", "gap_trend_ms")
 
 
 def test_stage(tmp: Path, n: int) -> dict:
@@ -230,4 +232,4 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             ("an attack press was counted as a shot", any(r.get("shots", 0) >= 1 for r in rs)),
             ("every cue played its sound (run and STOP)", bool(rs) and all(r.get("sounds") == 2 for r in rs)),
             *level_checks(rs), *miss_checks([r for r in reps if "result" in r and not off(r)]),
-            *weapon_checks(reps, WEAPON), *self_checks(own, MAX_SPEED["ak47"]), *axis_checks(own), *sync_checks(own)]
+            *weapon_checks(reps, WEAPON), *self_checks(own, MAX_SPEED["ak47"]), *axis_checks(own), *sync_checks(own), *gap_checks(own)]

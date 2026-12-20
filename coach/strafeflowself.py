@@ -7,10 +7,11 @@ Clean: under the limit within 0.15 s of the tap and still under 0.1 s later; a r
 the gun's run speed is not judged (the row's "short": such runs so far); only letting go is
 "let_go"; a tap after he had already slowed under that speed is "late_tap" (plugin LateTap; clean
 false, streak 0, but a stop from speed: _cueSpeed is the run's peak, so it counts toward the
-session's synced stops; review 1797611987). The HUD is his streak alone, big. "pace": "cue" keeps the cued drill (levels and all)
-for reaction work. Each stop row says its "pace"; a self row's react_ms, gap_ms, sounds and
-level_best are null. Self rows are stops as any (clean_pct, streak) but have no level: standing()
-skips them and score() keeps their best streak as "self".
+session's synced stops; review 1797611987). The HUD is his streak alone, big. "pace": "cue" keeps the
+cued drill (levels and all) for reaction work. Each stop row says its "pace"; a self row's react_ms,
+sounds and level_best are null (its gap_ms is the gap to the tap, coach.strafeflowgap). Self rows are
+stops as any (clean_pct, streak) but have no level: standing() skips them and score() keeps their
+best streak as "self".
 """
 from __future__ import annotations
 
@@ -32,7 +33,7 @@ def test_checks(rs: list[dict], top: float) -> list[tuple[str, bool]]:
     streaks = [r.get("streak", 0) for r in own]
     counted = all(b == (a + 1 if r.get("clean") else 0) for a, b, r in zip(streaks, streaks[1:], own[1:]))
     return [("self pace: his own stops were judged, no cue", len(own) == TEST_SELF
-             and all(r.get("sounds") is None and r.get("gap_ms") is None for r in own)),
+             and all(r.get("sounds") is None and "gap_ms" in r for r in own)),
             ("self pace: a dead stop after a run at speed was clean, timed from the tap",
              any(r["result"] == "clean" and (r.get("cue_speed") or 0) >= AT_SPEED * top
                  and (r.get("stop_ms") or 999) <= SELF_STOP_MS for r in own)),

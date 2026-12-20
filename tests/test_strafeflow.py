@@ -111,13 +111,17 @@ def played() -> list[dict]:
     return out[:-1] + own() + out[-1:]  # its self-paced stops come after them; the cue ones last here, for good[-1]
 
 
+GAPS = {"clean": 0, "let_go": None, "late_tap": 60}  # the bot's key gaps: one tick, no tap, its 50 ms of slowing
+
+
 def own(streak: int = 0) -> list[dict]:
     """The self-test's self-paced stops: clean, (a short run), let_go, clean, clean, let_go, late_tap."""
     out = []
     for i, res in enumerate(("clean", "let_go", "clean", "clean", "let_go", "late_tap")):
         streak = streak + 1 if res == "clean" else 0
         out.append({**stop(res, streak, 16 if res == "clean" else 230), "pace": "self", "short": int(i > 0), "peak": 215,
-                    "cue_speed": 215, "sounds": None, "gap_ms": None, "react_ms": None, "keys": True, "weapon": "weapon_ak47",
+                    "cue_speed": 215, "sounds": None, "gap_ms": GAPS[res], "release_ms": None if res == "late_tap" else 230 if res == "let_go" else 16,
+                    "react_ms": None, "keys": True, "weapon": "weapon_ak47",
                     "level": 0, "stop": 13 + i, "yaw_off": 0, "turns": 1, "cue_big": None,
                     "in_sync": True, "synced": 13 + i})
     return out
