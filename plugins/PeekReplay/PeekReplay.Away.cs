@@ -122,6 +122,7 @@ public sealed partial class PeekReplay
     string Told(string result, bool? head, bool oneShot) => PrepTold(result) ?? DryTold(result) ?? NadeTold(result) ?? OtherTold(result)
         ?? UtilTold(result, head, oneShot)  // PeekReplay.UtilFirst.cs
         ?? CameTold(result)  // PeekReplay.Offset.cs
+        ?? FirstOffTold(result)  // PeekReplay.FirstOff.cs, before the bias: its own bullet wins
         ?? BiasTold(result, head, oneShot)  // PeekReplay.Bias.cs
         ?? result switch
     {

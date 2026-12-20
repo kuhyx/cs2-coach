@@ -54,6 +54,7 @@ public sealed partial class PeekReplay
     void FirstShot(CCSPlayerController me, Spot s, float now)
     {
         BurstShot(me);  // every shot's speed (PeekReplay.Burst.cs)
+        FirstOffShot(me);  // the first bullet at long range (PeekReplay.FirstOff.cs)
         MissShot(s, now);  // an AWP or Scout shot starts the miss clock (PeekReplay.Miss.cs)
         if (_first.Fire(Game.Speed(me), Limit(s), now))
             _d.Trace($"first shot at {_first.Speed:0} u/s (limit {Limit(s)}): {_first.Class}, stop {_first.StopS * 1000:0} ms");
