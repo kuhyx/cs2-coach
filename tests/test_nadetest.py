@@ -117,13 +117,15 @@ class SelfTest(unittest.TestCase):
                  row("C", "test", True, True)]
         skip = [row("D", "blind", False), *[row("D", "hints", False)] * 3]   # 3 misses in a row at hints
         good += climb + skip + [row("C", "retest", True, view="blind", retest=True)]   # C's retest: no part of its ladder
-        lap = [{"event": "lap", "n": 1}, row("C", "retest", True, view="blind", retest=True, retest_why="lap")]   # nadespare, last
+        pro = {"retest": False, "first": True, "promoted": True, "retest_why": "lap", "passed": False, "shown": False}   # nadepromote
+        lap = [{"event": "lap", "n": 1}, {**row("C", "retest", True, view="blind"), **pro, "stage": "aim"},
+               {"event": "lap", "n": 1}, {**row("C", "retest", True, view="call"), **pro, "stage": "call"}]   # nadespare, last
         good[0] |= {"paused_s": 0.5, "secs": 0.52, "foreign_bursts": 1}   # the scoreboard a moment: it went on; a stray burst
         good[2] |= {"paused_s": 10.6, "secs": 1.01}   # idle past RESTART_S: the throw again
         self.assertTrue(all(ok for _, ok in nadetest.test_checks([*good, *lap])))
         self.assertFalse(any(ok for _, ok in nadetest.test_checks([])))
         unhelped = [*good[:2], {**good[2], "view": "blind"}, *good[3:], *lap]   # stuck, yet the next try no more help
-        self.assertEqual([ok for _, ok in nadetest.test_checks(unhelped)], [True] * 3 + [False] + [True] * 15)
+        self.assertEqual([ok for _, ok in nadetest.test_checks(unhelped)], [True] * 3 + [False] + [True] * 16)
         learn = {**good[3], "spot": 4, "label": "A" + nadetest.LEARN}
         self.assertTrue(all(ok for _, ok in nadetest.test_checks([*good, learn, *lap])))
         counted = {**learn, "shown": False, "view": "blind"}   # a learn spot's first throw counted

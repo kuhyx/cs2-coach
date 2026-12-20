@@ -83,12 +83,12 @@ def test_stage(tmp: Path, n: int) -> dict:
         + (nadebias.staged(TEST_MAP, ss[0]["label"]) if ss else [])
     taught = tmp / "nades" / "taught.jsonl"
     taught.write_text("".join(json.dumps(r) + "\n" for r in rows) + "{\n[1]\n")
-    return {"folder": tmp / "nades", "laps": 1, "tries": TRIES, "every": True, "stuck": 3.0, "taught": str(taught), "fill_laps": 1}
+    return {"folder": tmp / "nades", "laps": 1, "tries": TRIES, "every": True, "stuck": 3.0, "taught": str(taught), "fill_laps": 2}
 
 
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
     """`reps`: every row (SelfTest rows=True), its reps those with "landed"."""
-    rows = [r for r in reps if "landed" in r]
+    rows = [r for r in reps if "landed" in r and not r.get("promoted")]   # promoted: nadepromote
     throws = [r for r in rows if r.get("how") != "stuck"]
     by: dict[str, list[dict]] = {}
     for r in rows:
@@ -96,7 +96,7 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             by.setdefault(str(r.get("label")), []).append(r)
     climbed = [rs for rs in by.values() if not rs[0]["landed"] and rs[0].get("level") == "blind"
                and rs[-1].get("passed") and rs[-1].get("level") == "test" and {"hints", "fade"} <= {r.get("level") for r in rs}]
-    aimed = {k: [r for r in rs if not r.get("shown")] for k, rs in by.items()}   # a big miss's exact try (Help.cs) moves no level
+    aimed = {k: [r for r in rs if not r.get("shown")] for k, rs in by.items()}
     skipped = [rs for rs in aimed.values() if 3 <= len(rs) < TRIES and not any(r.get("passed") or r["landed"] for r in rs[-3:])
                and len({r.get("level") for r in rs[-3:]}) == 1 and not any(r.get("passed") for r in rs)]
     helped = [b for a, b in zip(rows, rows[1:]) if a.get("how") == "stuck" and b.get("spot") == a.get("spot")]

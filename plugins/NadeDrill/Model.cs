@@ -199,6 +199,7 @@ public sealed partial class Tally
         if (VoidThrow()) return false;   // LearnVoid.cs
         if (Retesting)
         {
+            CountUp(counts, landed, test);   // Promote.cs
             RetestThrow(landed, shown);   // Retest.cs, Comeback.cs
             return false;
         }
@@ -247,15 +248,6 @@ public sealed partial class Tally
     }
 
     public bool Done(int laps) => Ended(laps) && _due.Count == 0 && !Retesting;
-
-    /// <summary>This throw's view: blind and test are blind (a call-stage lineup's blind is the
-    /// call, from spawn; a learn-stage one's first try is on the exact angles, not counted),
-    /// hints and fade as they say.</summary>
-    public string View(Spot s) => Level switch
-    {
-        "blind" => s.Stage switch { "call" => "call", "learn" when Try == 0 => "learn", _ => "blind" },
-        "test" or "retest" => "blind", "fade" when Brief => "nudge", _ => Level,
-    };
 
     /// <summary>What comes next, for the result's flash.</summary>
     public string Next() => Level switch

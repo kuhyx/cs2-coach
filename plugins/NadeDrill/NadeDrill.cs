@@ -89,7 +89,7 @@ public sealed partial class NadeDrill : BasePlugin
                     _d.Trace($"{n} lineups he never landed: learn first");
                 _tally = _d.Session is { } s ? new Tally(s.Spots.Count, s.Tries) : null;
                 if (_tally != null && _d.Kept<Tally.Saved>() is { } k) _tally.Load(k); else Resume();   // a crash: Resume.cs
-                SyncSpares();
+                SyncSpares(); SyncUp();
                 _phase = Phase.Idle;
                 _proj = null;
             },
@@ -217,13 +217,13 @@ public sealed partial class NadeDrill : BasePlugin
         if (_d.Session is not { } session || _tally == null || Current is not { } s) return;
         float? dist = land != null ? Throw.Dist(land, s.Land) : null;
         var landed = Landed(dist, s);   // Edge.cs
-        var retest = _tally.Retesting;   // Retest.cs: not a first throw, counts nowhere
+        var (retest, up) = _tally.Rep();   // Promote.cs
         var first = _tally.Try == 0 && !retest;
         var (spot, level) = (_tally.Current + 1, _tally.Level);   // before Record moves on: this throw's spot and rung
         var wrong = Wrong(s, land, landed, first || retest);   // Sets.cs
         var counts = first && !_shown && !s.TargetSuspect;
         var (bad, again) = LearnVoid(s);   // LearnVoid.cs: the wrong click or a moved mouse on a learn throw: repeated
-        var passed = _tally.Record(counts, landed, _shown, s.Stage != "learn", Server.CurrentTime);   // a test: coach.nadescore.tested
+        var passed = _tally.Record(counts, landed, _shown, s.Stage != "learn", Server.CurrentTime);
         _d.Row(Aimed(new Dictionary<string, object?>
         {
             ["spot"] = spot, ["label"] = s.Label, ["nade"] = s.Nade, ["first"] = first, ["retest"] = retest, ["shown"] = _shown,
@@ -237,6 +237,7 @@ public sealed partial class NadeDrill : BasePlugin
             ["jump_ms"] = _jumpMs is { } jm ? Math.Round(jm) : null, ["click"] = _clickName, ["vz"] = Math.Round(_vz),
             ["wrong_lineup"] = wrong?.Label, ["rushed"] = RushedRow(), ["pictured"] = Pictured(), ["learn_void"] = bad != null,
         }, landed, s));   // Bias.cs
+        Promote(s, spot - 1, passed, up, landed);   // Promote.cs
         _d.Trace($"throw end ({how}): {(landed ? "landed" : "missed")}, {dist:0} units off");
         if (land != null)
         {

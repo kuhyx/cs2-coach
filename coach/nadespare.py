@@ -59,15 +59,16 @@ def lap_only(reps: list[dict]) -> bool:
 
 
 def checks(reps: list[dict]) -> list[tuple[str, bool]]:
-    """The self-test's (every row; "fill_laps" 1, no spares): its spots done, one blind lap of the
-    passed ones as retests, then "complete"; coach.nadenospare's too."""
-    from coach import nadenospare
+    """The self-test's (every row; "fill_laps" 2, no spares): its spots done, a blind lap of the
+    passed ones (the first lap's reps: one each, retest_why lap; the lineups moved up a stage are
+    counted first throws instead, coach.nadepromote), then "complete"; coach.nadenospare's too."""
+    from coach import nadenospare, nadepromote
     laps = [i for i, r in enumerate(reps) if r.get("event") == "lap"]
-    after = [r for r in reps[laps[0] + 1:] if "landed" in r] if laps else []
+    after = [r for r in reps[laps[0] + 1:laps[1] if len(laps) > 1 else None] if "landed" in r] if laps else []
     passed = {r.get("label") for r in reps[:laps[0]] if r.get("passed")} if laps else set()
-    return [("every spot done, a blind lap of the passed ones came instead of the end: one retest each, retest_why lap",
-             len(laps) == 1 and reps[laps[0]].get("n") == len(passed) > 0 and len(after) == len(passed)
+    return [("every spot done, a blind lap of the passed ones came instead of the end: one rep each, retest_why lap",
+             bool(laps) and reps[laps[0]].get("n") == len(passed) > 0 and len(after) == len(passed)
              and {r.get("label") for r in after} == passed
-             and all(r.get("retest") and r.get("retest_why") == LAP and r.get("view") == "blind" and not r.get("first")
-                     for r in after)
-             and lap_only(reps)), *nadenospare.checks(reps)]
+             and all(r.get("retest_why") == LAP and not r.get("first") and r.get("view") == "blind" if r.get("retest")
+                     else nadepromote.counted(r) for r in after)
+             and lap_only(reps)), *nadenospare.checks(reps), *nadepromote.checks(reps)]

@@ -5,7 +5,8 @@
 // spots later, or RetestWaitS after it was queued once no other spot is left (a comeback
 // ComebackWaitS; the wait's countdown and wait_s: Wait.cs). A retest is one
 // throw, blind, from the spot: its row says "first": false, "retest": true, it counts toward no
-// score (landed_of_5) and moves no level; coach.nadeplan.stage skips it. The HUD's word for the
+// score (landed_of_5) and moves no level; coach.nadeplan.stage skips it (a blind-lap rep of a spot
+// moved up a stage is a counted first throw instead, Promote.cs). The HUD's word for the
 // view says "RETEST: blind" in place of "BLIND"; the review counts them apart, "retests 2/3".
 using CounterStrikeSharp.API;
 
@@ -70,7 +71,7 @@ public sealed partial class Tally
     {
         _comeback = false;
         _edgeOut.Remove(Current);   // Clean.cs: its retest is done
-        if (!shown) (Retests, RetestsLanded) = (Retests + 1, RetestsLanded + (landed && Centred ? 1 : 0));
+        if (!shown && !PromotedRep) (Retests, RetestsLanded) = (Retests + 1, RetestsLanded + (landed && Centred ? 1 : 0));
         (Current, Retesting, Try, Misses, MissRun, Level, Streak) = (_back, false, 0, 0, 0, "blind", 0);
     }
 
@@ -92,11 +93,11 @@ public sealed partial class Tally
 public sealed partial class NadeDrill
 {
     /// <summary>The start flash's first line.</summary>
-    string StartWord(Spot s) => Resumed() + (_tally!.Retesting ? (_view == "blind" ? "RETEST: blind" : "BACK: " + s.Hint(_view, false)) : _tally.Try > 0 ? "Again"
+    string StartWord(Spot s) => Resumed() + (_tally!.Retesting && !_tally.PromotedRep ? (_view == "blind" ? "RETEST: blind" : "BACK: " + s.Hint(_view, false)) : _tally.Try > 0 ? "Again"
         : RecallWord(s) is { } rw ? rw : _shown ? "New lineup: learn it on the exact angles" : s.TargetSuspect ? "Target suspect: this one does not count" : "This one counts");
 
     /// <summary>The HUD's word for the view: a retest's blind throw says so ("RETEST: blind" for "BLIND").</summary>
-    string HintOf(Spot s) => _tally is { Retesting: true } && _view == "blind" && _phase != Phase.Flying
+    string HintOf(Spot s) => _tally is { Retesting: true, PromotedRep: false } && _view == "blind" && _phase != Phase.Flying
         ? "RETEST: blind" : s.Previewed(s.OnGround(s.Hint(_view, _phase == Phase.Flying)));   // Ground.cs, Preview.cs
 
     /// <summary>At a new visit: the retest due, or a wait for one (true: StartRep waits).</summary>

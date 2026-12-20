@@ -48,7 +48,8 @@ def stage(rows: list[dict]) -> tuple[str, int]:
     "aim" (placed on its spot, the aim his own; AIM_SESSIONS sessions whose first throw landed),
     "call" (only the call, "Smoke: Window": he walks there from spawn and throws). A call whose
     first throw missed sends it back to "aim" until one lands. A retest (a blind throw later in the
-    session, "retest": true) moves no stage, nor does a "learn_void" learn throw. Returns (stage, call sessions
+    session, "retest": true) moves no stage, nor does a "learn_void" learn throw; a blind-lap rep of a lineup that
+    passed in the session is a counted first throw ("promoted": true, coach.nadepromote) and moves it like any. Returns (stage, call sessions
     landed since): MASTERED of them is mastered (only a review now and then)."""
     st, n = "learn", 0
     # a suspect target's throws don't count (coach.nadesuspect), nor a retest's (NadeDrill Retest.cs, review 1797596074),

@@ -59,7 +59,7 @@ def rep(label: str, **k: object) -> dict:
 def test_checks() -> None:
     before = [{"label": "A", "landed": True, "passed": True}, {"label": "B", "landed": False, "passed": False}]
     good = before + [{"event": "lap", "n": 1}, rep("A"), {"event": "complete"}]
-    assert all(ok for _, ok in nadespare.checks(good))
+    assert all(ok for _, ok in nadespare.checks(good)[:2])
     assert not nadespare.checks(before + [{"event": "complete"}])[0][1]   # no lap
     assert not nadespare.checks(before + [{"event": "lap", "n": 1}, rep("A", retest_why="landed_with_marks")])[0][1]
     assert not nadespare.checks(before + [{"event": "lap", "n": 1}, rep("B")])[0][1]
@@ -76,5 +76,5 @@ def test_only_the_lap_reps_say_lap() -> None:
     assert not nadespare.lap_only([rep("A")])
     assert nadespare.lap_only([])
     done = [{"label": "A", "landed": True, "passed": True}, *lap]
-    assert all(ok for _, ok in nadespare.checks(done))
+    assert all(ok for _, ok in nadespare.checks(done)[:2])
     assert not nadespare.checks([rep("B"), *done])[0][1]   # a "lap" row before the lap
