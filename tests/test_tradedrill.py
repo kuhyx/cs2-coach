@@ -132,6 +132,8 @@ class SelfTestTest(unittest.TestCase):
                                   "knifed": False, "parked": True, "los_from_start": True, "swing_u": 0}, {"event": "timeup", "lap": 3}]
         for r in reps:  # held on the spot; the first rep's staged drift put back once (coach.tradeleash)
             r |= {"drift_u": 100.0, "leash_resets": 1, "cue_s": 2.0} if r is reps[0] else {"drift_u": 2.5, "leash_resets": 0}
+        for r in (x for x in reps if "result" in x):  # the killer fought after the cue, the session's window (coach.tradesight)
+            r |= {"moved_u": 0.0, "fight_s": 1.0 if r is reps[0] else None, "from_sight": False, "trade_s": T.TRADE_S}
         ok = dict(T.test_checks(reps + [{"event": "ready", "build": pluginbuild.source_id("TradeDrill")}]))  # coach.pluginbuild
         self.assertEqual([k for k, v in ok.items() if not v], [])
         self.assertFalse(dict(T.test_checks([rep("traded") | {"saw_s": None}]))[

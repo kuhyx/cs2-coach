@@ -32,7 +32,7 @@ def reps(rows: list[dict]) -> list[dict]:
 
 
 def tier(r: dict, shot: float | None) -> int:
-    if str(r.get("result")).startswith("missed") and shot is None:  # missed_unseen|noshot|late, "missed" before
+    if (str(r.get("result")).startswith("missed") or r.get("result") == "no_swing") and shot is None:  # missed_unseen|noshot|late, "missed" before
         return 0
     return 1 if r.get("result") in ("lost", "lost_hit") and (r.get("my_hits") or 0) > 0 else 2
 

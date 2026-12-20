@@ -17,7 +17,7 @@ from coach import tradestop
 
 CUE_OFF_MAX = 30.0              # degrees off the killer's head at the cue: off_angle
 CAUSES = ("off_angle", "moving", "aim")
-NO_KILL = ("lost", "missed_unseen", "missed_noshot", "missed_late")
+NO_KILL = ("lost", "missed_unseen", "missed_noshot", "missed_late", "no_swing", "blind_fire")
 LOGGED = ("every rep logged his speed and view off the killer's head at the cue, "
           "and the view off at his first shot exactly when he shot")
 

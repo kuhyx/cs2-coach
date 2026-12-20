@@ -60,7 +60,7 @@ class PluginTest(unittest.TestCase):
         first = (ROOT / "plugins" / "PeekReplay" / "FirstStop.cs").read_text()
         self.assertIn(f"ReleaseMinS = {S.RELEASE_MIN_MS / 1000:g}f;", first)
         main = (PLUGIN / "TradeDrill.cs").read_text()
-        self.assertIn("result = Moved(result);", main)
+        self.assertIn("Moved(result)", main)
         self.assertIn(".Concat(StopRow(s))", main)
         self.assertIn('[JsonPropertyName("limit")] public float Limit', (PLUGIN / "Model.cs").read_text())
         self.assertIn("FirstShot(e.Userid, Current);", (PLUGIN / "TradeDrill.Late.cs").read_text())

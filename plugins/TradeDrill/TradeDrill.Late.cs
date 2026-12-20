@@ -30,6 +30,7 @@ public sealed partial class TradeDrill
         ResetArmor();  // TradeDrill.Armor.cs
         ResetVoid();  // TradeDrill.Void.cs
         ResetFollow();  // TradeDrill.Follow.cs
+        ResetSight();  // TradeDrill.Sight.cs
     }
 
     float SinceCue() => _cueT is { } t ? MathF.Round(Server.CurrentTime - t, 2) : 0f;
@@ -40,6 +41,7 @@ public sealed partial class TradeDrill
     {
         if (Killer() is { } killer) NoteArmor(killer);  // TradeDrill.Armor.cs
         if (_sawS == null && !_testMiss && _d.Me() is { } me && Killer() is { } k && Game.Spotted(k, me)) _sawS = SinceCue();
+        Watched();  // TradeDrill.Sight.cs
     }
 
     HookResult OnFire(EventWeaponFire e, GameEventInfo info)
@@ -57,7 +59,7 @@ public sealed partial class TradeDrill
     /// <summary>The rep row's timing and damage fields; a miss's time is kept for a late kill.</summary>
     Dictionary<string, object?> LateFields(string result)
     {
-        if (result.StartsWith("missed"))
+        if (result.StartsWith("missed") || result is NoSwing or BlindFire)
         {
             _missedAt = Server.CurrentTime;
             _missedSpot = _progress!.Current + 1;
@@ -67,7 +69,7 @@ public sealed partial class TradeDrill
         {
             ["saw_s"] = _sawS, ["first_shot_s"] = _shotS, ["dmg_dealt"] = _dmgDealt,
             ["killer_hp_end"] = k != null && Alive(k) ? k.PlayerPawn.Value?.Health : null,  // a dead pawn's is no reading (Void.cs)
-        }.Concat(ArmorFields()).Concat(FollowFields()).Concat(SwingFields()).ToDictionary(kv => kv.Key, kv => kv.Value);
+        }.Concat(ArmorFields()).Concat(FollowFields()).Concat(SwingFields()).Concat(SightFields()).ToDictionary(kv => kv.Key, kv => kv.Value);
     }
 
     /// <summary>He killed the killer after the rep ended missed: logged, flashed, not a trade.</summary>

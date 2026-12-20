@@ -23,7 +23,7 @@ def _num(v: object) -> bool:
 
 
 def sight(reps: list[dict]) -> list[dict]:
-    """Per spot (in spot order): its reps, median saw_s, its missed_unseen, los_from_start and swing_u (its last
+    """Per spot (in spot order): its reps, median saw_s, its missed_unseen (and no_swing), los_from_start and swing_u (its last
     rep's)."""
     out: dict[object, dict] = {}
     for r in reps:
@@ -31,7 +31,7 @@ def sight(reps: list[dict]) -> list[dict]:
             continue
         o = out.setdefault(r.get("spot"), {"spot": r.get("spot"), "label": r.get("label"), "reps": 0, "unseen": 0, "saws": []})
         o["reps"] += 1
-        o["unseen"] += r.get("result") == "missed_unseen"
+        o["unseen"] += r.get("result") in ("missed_unseen", "no_swing")  # no_swing: coach.tradesight
         if _num(r.get("saw_s")):
             o["saws"].append(r["saw_s"])
         o["los_from_start"], o["swing_u"] = r["los_from_start"], r.get("swing_u")

@@ -27,6 +27,7 @@ from coach import (
     tradedrill,
     tradefloor,
     tradereach,
+    tradesight,
 )
 from coach.paths import MATCHES, REPORTS
 
@@ -35,7 +36,7 @@ STREAK = 3          # sessions at target in a row: maintenance
 FLAT_AFTER = 6      # sessions with no gain over the first ones: change the drill
 SHORT = {"ok_time": "active minutes", "ok_shots": "shots", "seen_map": "the drill map (never reached)",
          "ok_reps": "reps that got there (timings: arrivals)"}
-FAIL = {"lost", "spray_miss", "pistol_spam", "no_followup", "moved_burst", "won_moving_followup", "stayed_after_miss", "nade_unused", "no_util", "peeked_with_nade", "wrong_target", "won_moving", "won_exposed", "traded_moving", "lost_hit", "moving",
+FAIL = {"lost", "spray_miss", "pistol_spam", "no_followup", "moved_burst", "won_moving_followup", "stayed_after_miss", "nade_unused", "no_util", "peeked_with_nade", "wrong_target", "won_moving", "won_exposed", "traded_moving", "lost_hit", "no_swing", "blind_fire", "moving",
         "timeout", "missed", "wrong_lineup", "bounced", "miss",
         "height", "parked", "slow", "angle"}
 MATCH_MOVING = ("moving_first_shots_pct", 15.0)  # coach.report's target
@@ -163,6 +164,7 @@ def drill(d: dict, h: list[dict], values: list[float]) -> tuple[list[str], list[
     if d.get("id") == "trade":  # its spots under the gate's per-spot floor, session by session (coach.tradefloor)
         facts += [f"{_day(x)}: {ln}" for x in h[-5:] if (ln := tradefloor.line(tradedrill.score(x.get("rows") or [])))]
         facts += tradereach.lines(h[-5:])  # the spots left out, out of reach (review 1797710241340)
+        facts += [f"{_day(x)}: {ln}" for x in h[-5:] if (ln := tradesight.line(tradedrill.score(x.get("rows") or [])))]  # review 1797757861
     r = reps([row for x in h[-5:] for row in x.get("rows") or []])
     if r["n"]:
         line = f"last {r['n']} reps: " + ", ".join(f"{n} {k}" for k, n in sorted(r["results"].items(), key=lambda x: -x[1]))

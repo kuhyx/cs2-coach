@@ -159,7 +159,7 @@ public sealed partial class Progress
         if (Hints[i] > 0) Hints[i]--;
         Row[i] = won ? 0 : Row[i] + 1;
         if (sawS < HintSawS) Hints[i] = 0;
-        else if (result is "missed_unseen" or "missed_noshot" || Row[i] >= HintRow) Hints[i] = HintReps;
+        else if (result is "missed_unseen" or "missed_noshot" or "no_swing" or "blind_fire" || Row[i] >= HintRow) Hints[i] = HintReps;
         Widened();
     }
 

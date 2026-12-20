@@ -7,7 +7,7 @@
 // random 1-2.5 s the killer stands where he stood when he shot him, looking where he looked, the
 // mate drops as his kill ("TRADE!", the killfeed shows the killer's gun), and after his reaction
 // time the killer fights for real. The rep ends when you kill him (traded), he kills you (lost; lost_hit: Follow.cs) or
-// TradeS pass (missed_unseen|missed_noshot|missed_late, Late.cs). A spot he keeps missing shows where the
+// TradeS pass (missed_unseen|missed_noshot|missed_late, Late.cs; no_swing|blind_fire, Sight.cs). A spot he keeps missing shows where the
 // killer will be (Hint.cs). Each spot starts slow, the killer holding 1 s after the cue; a trade brings
 // full speed (his react_s), 3 non-trades in a row there slow again; only full-speed trades clear (Model.cs Progress); near to far, Model.Band.cs. A miss serves its spot again at once, up to
 // 3 tries in a row ("again 2/3", Model.cs Progress.Next); a trade or the 3rd try moves on to the next spot. A spot is
@@ -178,7 +178,7 @@ public sealed partial class TradeDrill : BasePlugin
         }
         if (_phase == Phase.Wait) WaitInput(now);
         if (_phase == Phase.Wait && now >= _cueAt && !_waiting) Cue();
-        else if (_phase == Phase.Live && _cueT is { } t && _d.Session is { } ses && now - t > ses.TradeS) EndRep(Missed());
+        else if (_phase == Phase.Live && _cueT is { } t && _d.Session is { } ses && now - t > Window(ses)) EndRep(Missed());
         else if (_phase == Phase.Live) Watch();  // Late.cs
     }
 
@@ -206,7 +206,7 @@ public sealed partial class TradeDrill : BasePlugin
         _d.Trace($"cue: killer placed {_placed}");
         var staged = TestMiss();  // Test.cs: the bots stay stopped, a sure miss
         TestVoid(killer);  // Void.cs
-        AddTimer(_progress!.ReactS(s.ReactS), () => { if (_phase != Phase.Live || staged) return; _fight = true; Server.ExecuteCommand("bot_stop 0"); }, TimerFlags.STOP_ON_MAPCHANGE);
+        React(staged);  // Sight.cs
     }
 
     HookResult OnHurt(EventPlayerHurt e, GameEventInfo info)
@@ -237,7 +237,7 @@ public sealed partial class TradeDrill : BasePlugin
         if (_progress == null || Current is not { } s) return;
         result = Voided(result);
         if (_knifed && result == "traded") result = "knifed";  // the knife out: no trade
-        result = Moved(result);  // a shot on the move: no trade
+        result = Sight(Moved(result));  // a shot on the move: no trade
         var traded = result == "traded";
         _d.Trace($"rep end: {result}");
         HideHint();
@@ -255,8 +255,8 @@ public sealed partial class TradeDrill : BasePlugin
         {
             "traded" => "TRADED", "lost" => "LOST", LostHit => FollowText(), "missed_unseen" => "Too slow: never saw him",
             "missed_noshot" => "Too slow: saw him, no shot",
-            "knifed" => "KNIFED: not a trade, keep your gun out", TradedMoving => MovingText(), _ => "Too slow: no trade",
-        } + (result == LostHit ? "" : StopText()) + HintText() + StageText() + _progress.OpenedText + _progress.ParkText(s.Label), 2.5f);
+            "knifed" => "KNIFED: not a trade, keep your gun out", TradedMoving => MovingText(), _ => SightText(result),
+        } + (result is LostHit or BlindFire ? "" : StopText()) + HintText() + StageText() + _progress.OpenedText + _progress.ParkText(s.Label), 2.5f);
         Server.ExecuteCommand("bot_stop 1");
         TestLate();
         var cleared = _progress.Cleared(_progress.Current);

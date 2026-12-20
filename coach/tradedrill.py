@@ -1,21 +1,18 @@
 """Trade drill: a mate goes down next to him, trade his killer (plugins/TradeDrill).
 
-kuhy's matches show few trades (coach.trades: 32 chances in 3 demos, he traded 3, missed 20).
-Each chance of his matches (a mate died near him while he was alive) becomes a spot, per map,
-as data/trades/trades_<map>.json: where he, the mate and the killer stood, his gun and the
-killer's; only the chances where he or the killer saw the other in the match (coach.trades
-"seen_s"), the rest were no trade he could make. The ones he let go (missed) or died in come first. The plugin puts the killer where
-he stood on a random cue and drops the mate as his kill (the killfeed shows the killer's gun, a
-headshot if the match's kill was one); he trades him at 1 HP. Each spot starts slow, the killer
-holding 1 s; a trade brings full speed (coach.tradestage). A session serves the spots near to far, a farther band of
-killer distance once 2 spots of the nearer are at full speed (coach.tradeband). Rows in
+kuhy's matches show few trades (coach.trades).
+Each chance of his matches (a mate died near him while he was alive, he or the killer saw the other: "seen_s") becomes a
+spot, per map, as data/trades/trades_<map>.json, the ones he let go (missed) or died in first. The plugin puts the
+killer where he stood on a random cue and drops the mate as his kill; he trades him at 1 HP. Each spot starts slow
+(coach.tradestage), near to far in bands (coach.tradeband). Rows in
 csgo/tradedrill/results.jsonl:
 
     {"t", "session", "map", "spot", "label", "traded", "result": "traded|lost|missed_unseen (never saw
      him)|missed_noshot (saw him, no shot)|missed_late (shot, no kill in time)|knifed (killed him
      in a knifed rep)|traded_moving (his first shot on the move,
      coach.tradestop)|void (the killer died by another hand, coach.tradevoid)|lost_hit (died with no
-     shot within 0.25 s of a hit that left him alive, coach.tradefollow)" ("missed" before),
+     shot within 0.25 s of a hit that left him alive, coach.tradefollow)|no_swing|blind_fire (coach.tradesight)"
+     ("missed" before),
      "secs" (cue to the end), "cue_s", "my_hits", "killer_placed", "dmg_dealt", "killer_hp_end" (null: dead),
      "saw_s" (cue to the killer first spotted by him), "first_shot_s" (cue to his first shot),
      "mate_feed" (the killfeed's: the killer's gun, "ak47", or "suicide"), "match",
@@ -30,7 +27,7 @@ csgo/tradedrill/results.jsonl:
      next shot, coach.tradefollow; "test_follow" on the self-test), "los_from_start", "swing_u" (does he
      see the killer's head; if not, how far to swing, coach.tradeswing),
      "cue_speed", "cue_off_deg" (at the cue), "shot_off_deg" (at his first shot; coach.tradecue),
-     "drift_u", "leash_resets" (his hold in the wait, coach.tradeleash)}
+     "drift_u", "leash_resets" (his hold in the wait, coach.tradeleash), "moved_u"... (coach.tradesight)}
     {"t", "session", "map", "event": "ready", "build"}  (each load, coach.pluginbuild); "no_trade_spot": coach.tradereach
     {"t", "session", "map", "event": "late_kill", "lap", "spot", "late_s"}  (he killed him within 2 s of a miss)
     {"t", "session", "map", "event": "timeup" ("complete" before laps, coach.tradelap), "lap", "cleared", "spots"}
@@ -39,7 +36,8 @@ score() gives traded_pct (the drill metric, full-speed reps only; held under the
 them is under 34 %, coach.tradefloor), the median seconds to a full-speed trade and to seeing the killer (saw_s),
 the slow stage's apart, the late kills, the knifed reps, counter_pct and moving_pct (coach.tradestop), traded_pct for each lap (coach.tradelap), the lost_hit
 reps apart (coach.tradefollow), saw_s per spot with los and swing ("spot_sight", coach.tradeswing), the losses by
-cause (coach.tradecue), the leash resets (coach.tradeleash); void reps count nowhere but "void".
+cause (coach.tradecue), the leash resets (coach.tradeleash), coach.tradesight; void reps count nowhere but
+"void".
 
     python -m coach.tradedrill          # write data/trades/trades_<map>.json
 """
@@ -51,7 +49,7 @@ from collections import Counter
 from pathlib import Path
 
 from coach import (pluginbuild, setups, tradeband, tradebusy, tradecue, tradefloor, tradefollow, tradehint, tradeknife, tradelap, tradeleash, tradepark,
-                   tradereach, tradeready, tradestage, tradestop, tradeswing, tradevoid)
+                   tradereach, tradeready, tradesight, tradestage, tradestop, tradeswing, tradevoid)
 from coach.paths import ROOT
 from coach.peekreplay import FALLBACK_GUN, classname, keys_cfg, limit, pretty
 from coach.trades import TRADE_S
@@ -160,7 +158,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "cleared": end.get("cleared"), "spots": end.get("spots"),
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
         "spot_sight": tradeswing.sight(reps),
-    } | tradestop.stop_score(reps) | tradefollow.follow_score(reps) | tradecue.cue_score(reps) | tradeleash.leash_score(reps) | tradefloor.gate(pct, top)  # the per-spot floor
+    } | tradestop.stop_score(reps) | tradefollow.follow_score(reps) | tradecue.cue_score(reps) | tradeleash.leash_score(reps) | tradesight.score(reps) | tradefloor.gate(pct, top)
 
 
 # ---- the headless self-test (coach.serverdrills.SelfTest, tools/peekserver/e2e.py)
@@ -196,7 +194,7 @@ def test_checks(rows: list[dict]) -> list[tuple[str, bool]]:
     """Every row of the self-test (serverdrills SelfTest rows=True): its reps (the counted ones; its void one apart,
     coach.tradevoid) and its late_kill rows."""
     rs = tradevoid.counted([r for r in rows if "result" in r])
-    judged = ("traded", "lost", "missed_unseen", "missed_noshot", "missed_late", "knifed", tradestop.TRADED_MOVING, tradefollow.LOST_HIT)
+    judged = ("traded", "lost", "missed_unseen", "missed_noshot", "missed_late", "knifed", tradestop.TRADED_MOVING, tradefollow.LOST_HIT, *tradesight.RESULTS)
     return [("every rep was judged", bool(rs) and all(r["result"] in judged for r in rs)),
             ("a rep was traded (the killer died to me)", any(r["result"] == "traded" for r in rs)),
             ("a trade logged when I first saw and shot the killer, and my damage",
@@ -214,7 +212,8 @@ def test_checks(rows: list[dict]) -> list[tuple[str, bool]]:
             (LATE, any(r.get("event") == "late_kill" and 0 < r.get("late_s", 0) <= 2 for r in rows)), *tradestop.checks(rs),
             *tradelap.checks(tradevoid.counted(rows), tradepark.TEST_PARK), *tradepark.checks(tradevoid.counted(rows)),
             (BUILD, pluginbuild.current("TradeDrill", rows)), (tradevoid.CHECK, tradevoid.void_ok(rows)), *tradefollow.checks(rs),
-            *tradeswing.checks(rows), *tradecue.checks(rs), *tradeleash.checks(rs), *tradereach.checks(rows)]
+            *tradeswing.checks(rows), *tradecue.checks(rs), *tradeleash.checks(rs), *tradereach.checks(rows),
+            *tradesight.checks(rs, TRADE_S)]
 
 
 def main() -> None:

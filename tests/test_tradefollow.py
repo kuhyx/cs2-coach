@@ -53,7 +53,7 @@ class PluginTest(unittest.TestCase):
         self.assertIn("Bolt = { " + ", ".join(f'"{g}"' for g in F.BOLT) + " };", cs)
         self.assertIn('["killer_hp_after"] = _killerHpAfter, ["followup_s"] = FollowupS(_hitAt, _followAt),', cs)
         main = (PLUGIN / "TradeDrill.cs").read_text()
-        for line in ("NoteHit(e.Health);", "EndRep(Lost());", "LostHit => FollowText(),", '(result == LostHit ? "" : StopText())'):
+        for line in ("NoteHit(e.Health);", "EndRep(Lost());", "LostHit => FollowText(),", 'result is LostHit or BlindFire ? "" : StopText()'):
             self.assertIn(line, main)
         late = (PLUGIN / "TradeDrill.Late.cs").read_text()
         for line in ("ResetFollow();", "NoteFollow();", ".Concat(FollowFields())"):

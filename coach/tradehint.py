@@ -11,7 +11,7 @@ from __future__ import annotations
 HINT_REPS = 2          # hinted reps a trigger brings
 HINT_ROW = 2           # non-trades in a row that bring them
 HINT_SAW_S = 1.0       # seen this fast: no hints after the rep
-TRIGGERS = ("missed_unseen", "missed_noshot")
+TRIGGERS = ("missed_unseen", "missed_noshot", "no_swing", "blind_fire")  # a long swing's too (coach.tradesight)
 CHECK = "a spot missed unseen/no shot or twice in a row showed the killer's mark on its next 2 reps"
 
 
