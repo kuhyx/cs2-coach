@@ -13,11 +13,9 @@ results. They talk through files in the server's game/csgo/<plugin lowercased>/:
                    plugin's first line {"t", "session", "map", "event": "ready"} (coach.pluginready)
     played.json    the coach, each tick (coach.plugclock): his active minutes, the plugin's clock
 
-A new drill: its plugin, its coach module, one ServerDrill in DRILLS, and in
-drills/drills.json `"launch": {"maps": [...], "server": true}` with `"score": "log"`.
-coach.launch then sends it to the server (else its console fallback), coach.practice
-boots the server with its session and scores it from its lines, and
-tools/peekserver/e2e.py --drill <id> plays it with bots (its SelfTest).
+A new drill: its plugin, its coach module, one ServerDrill in DRILLS, and in drills/drills.json
+`"launch": {"maps": [...], "server": true}` with `"score": "log"`. coach.practice boots the server
+with its session and scores it from its lines; tools/peekserver/e2e.py --drill <id> plays it with bots.
 """
 from __future__ import annotations
 
@@ -27,8 +25,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from coach import (nadedrill, nadefresh, nadetest, peekburst, peekreplay, peektest, pluginbuild, spraydrill, strafedrill,
-                   strafeflow, strafeseed, timingsdrill, tradedrill, utildrill, xhairreplay)
+from coach import (idlephase, nadedrill, nadefresh, nadetest, peekburst, peekreplay, peektest, pluginbuild, spraydrill,
+                   strafedrill, strafeflow, strafeseed, timingsdrill, tradedrill, utildrill, xhairreplay)
 from coach.serverplay import live, played, short, windows
 
 
@@ -228,20 +226,20 @@ def rep_windows(drill: str | None, rs: list[dict]) -> list[tuple[float, float]]:
 
 def evidence(drill: str, ev: dict, sid: str, wins: list[tuple[float, float]], metric: str,
              clicks: list[tuple[float, str, str]] | None = None) -> None:
-    """coach.practice evidence for a server session, in place: score, lines, detail. A session
-    the plugin calls complete meets the drill's own requirement, whatever the minutes, if he
-    played it (played()); a clock drill's only in a self-test (review 1797520807: the
-    utility drill said complete after 2 of its 15 minutes and logged verified). Short of its
-    minutes, it credits only those and the rest stays open (short(), review 1797597201). A
-    live_shots drill counts only shots inside its reps (`clicks`: his mouse on the map;
-    coach.serverplay.live). A score with "shots_of" counts its reps as the shots (spray: whole
-    sprays, not clicks), "clicks" the mouse.
+    """coach.practice evidence for a server session, in place: score, lines, detail. A session the
+    plugin calls complete meets the drill's own requirement, whatever the minutes, if he played it
+    (played()); a clock drill's only in a self-test (review 1797520807). Short of its minutes, it
+    credits only those, the rest stays open (short(), review 1797597201). A live_shots drill counts
+    only shots inside its reps (`clicks`: his mouse on the map; coach.serverplay.live). A score with
+    "shots_of" counts its reps as the shots (spray: whole sprays), "clicks" the mouse.
     A drill's gate() can still fail it: "ok_reps" false, "why" (timings: "no arrivals")."""
     al = rows(drill, sid)
     rs = [r for r in al if r.get("event") != "ready"]  # its plugin up: no rep
     g = DRILLS[drill].score(rs, wins)
     if DRILLS[drill].live_shots and clicks is not None:
         live(ev, rs, clicks, DRILLS[drill].row_shots)
+        if DRILLS[drill].row_shots:  # peeks: idle shots by phase
+            idlephase.judge(ev, rs, clicks, folder(drill), sid)
     if "shots_of" in g:  # spray: sprays, not clicks; complete: every rep it planned
         ev |= {"clicks": ev["shots"], "shots": g["sprays"], "shots_of": g["shots_of"]}
         ev["ok_shots"] = g["sprays"] >= ev["need_shots"] or g["complete"]

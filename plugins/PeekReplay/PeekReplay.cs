@@ -163,7 +163,8 @@ public sealed partial class PeekReplay : BasePlugin
 
     void OnTick()
     {
-        if (_phase is not (Phase.Replay or Phase.Fight)) Unarmed();  // PeekReplay.Safety.cs
+        Phases();
+        if (_phase is not (Phase.Replay or Phase.Fight)) Unarmed();
         if (_phase == Phase.Done || Current is not { } s) return;
         var now = Server.CurrentTime;
         var me = _d.Me();

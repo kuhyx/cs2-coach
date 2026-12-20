@@ -23,6 +23,7 @@ from coach import (
     dmgun,
     dmwarmup,
     history,
+    idlephase,
     peekreplay,
     strafeflow,
     strafeflowside,
@@ -169,6 +170,7 @@ def drill(d: dict, h: list[dict], values: list[float]) -> tuple[list[str], list[
         facts += [f"{_day(x)}: {ln}" for x in h[-5:] if (ln := tradesight.line(tradedrill.score(x.get("rows") or [])))]  # review 1797757861
     if d.get("id") == "flow":  # each run side apart (review 1797611987)
         facts += [f"{_day(x)}: {ln}" for x in h[-5:] if (ln := strafeflowside.line(strafeflow.score(x.get("rows") or [])))]
+    facts += idlephase.facts(h)  # peeks: the idle shots by phase (idea 1797684198-4)
     r = reps([row for x in h[-5:] for row in x.get("rows") or []])
     if r["n"]:
         line = f"last {r['n']} reps: " + ", ".join(f"{n} {k}" for k, n in sorted(r["results"].items(), key=lambda x: -x[1]))

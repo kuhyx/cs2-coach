@@ -51,7 +51,7 @@ from coach.paths import ROOT
 
 HISTORY = ROOT / "data" / "history.jsonl"
 KEEP = ("elapsed_s", "on_map_min", "active_min", "need_min", "shots", "need_shots", "kills", "hs",
-        "seen_map", "ok_time", "ok_shots", "verified", "score", "log_lines", "rules", "wins", "idle_shots",
+        "seen_map", "ok_time", "ok_shots", "verified", "score", "log_lines", "rules", "wins", "idle_shots", "idle_by", "idle_line", "idle_flag",
         "ok_reps", "why", "countable", "server_ready", "ready_t", "joined", "joined_t", "rejoins",
         "offline_t", "no_plugin", "stale_plugin", "deaths_t", "plan", "kills_t", "guns_t", "moving_at",
         "credited_min", "open_min", "shots_of", "clicks")  # a complete session short of its minutes (coach.serverplay.short)
