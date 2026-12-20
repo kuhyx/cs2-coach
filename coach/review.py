@@ -24,8 +24,10 @@ from coach import (
     dmwarmup,
     history,
     idlephase,
+    peekburst,
     peekcounterreview,
     peekreplay,
+    peekwon,
     strafeflow,
     strafeflowside,
     tradedrill,
@@ -169,6 +171,8 @@ def drill(d: dict, h: list[dict], values: list[float]) -> tuple[list[str], list[
         facts += [f"{_day(x)}: {ln}" for x in h[-5:] if (ln := tradefloor.line(tradedrill.score(x.get("rows") or [])))]
         facts += tradereach.lines(h[-5:])  # the spots left out, out of reach (review 1797710241340)
         facts += [f"{_day(x)}: {ln}" for x in h[-5:] if (ln := tradesight.line(tradedrill.score(x.get("rows") or [])))]  # review 1797757861
+    if d.get("id") == "peeks":  # both numbers beside the gate's: head first, and head-first wins (review 1797710335)
+        facts += [f"{_day(x)}: {ln}" for x in h[-5:] if (ln := peekwon.line(peekburst.score(x.get("rows") or [])))]
     if d.get("id") == "flow":  # each run side apart (review 1797611987)
         facts += [f"{_day(x)}: {ln}" for x in h[-5:] if (ln := strafeflowside.line(strafeflow.score(x.get("rows") or [])))]
     facts += idlephase.facts(h)  # peeks: the idle shots by phase (idea 1797684198-4)

@@ -59,8 +59,10 @@ class PeekBurst(unittest.TestCase):
 
     def test_score_share(self):
         rows = [rep(t=1), rep(t=2, moving_shots=1), rep(t=3, moving_shots=3), {"result": "won", "t": 4}, {"event": "timeup"}]
-        with mock.patch.object(peekburst.peekfollow, "score", return_value={"reps": 4}) as f:
-            self.assertEqual(peekburst.score(rows), {"reps": 4, "burst_moving_pct": 66.7, "sight_avg": {}, **peekcounter.of({})})
+        g = {"reps": 4, "ended": "timeup", "moving_pct": None}
+        with mock.patch.object(peekburst.peekfollow, "score", return_value=g) as f:
+            self.assertEqual(peekburst.score(rows), {**g, "burst_moving_pct": 66.7, "sight_avg": {}, **peekcounter.of({}),
+                                                     "head_first_won": 0, "head_first_won_pct": 0.0})
             self.assertEqual(peekburst.score(rows, [(1.0, 2.0)], 0.0)["burst_moving_pct"], 50.0)
             self.assertIsNone(peekburst.score([{"event": "timeup"}])["burst_moving_pct"])
         f.assert_called_with([{"event": "timeup"}], None, 5.0)
