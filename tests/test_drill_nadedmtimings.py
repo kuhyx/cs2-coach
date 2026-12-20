@@ -117,7 +117,7 @@ class NadeTest(unittest.TestCase):
                 # review 1797593309: tries 3 let no spot that missed its blind throw pass
                 self.assertEqual(nd.session("de_dust2", out, tries=3)["tries"], nd.LADDER)
             self.assertEqual([(x["side"], x["source"], x["stage"]) for x in s["spots"]], [("T", "book", "learn")] * 2)
-            self.assertEqual(s["plan"], {"spots": 2, "going": 0, "new": 2, "review": 0, "every": False})
+            self.assertEqual(s["plan"], {"spots": 2, "going": 0, "new": 2, "review": 0, "habit": 1, "every": False})
             every = nd.session("de_dust2", out, every=True)   # the self-test's: all, on the spot
             self.assertEqual(nd.session("de_dust2", out, tries=2, every=True)["tries"], 2)   # staged: as asked
             self.assertEqual([x["stage"] for x in every["spots"]], ["aim"] * len(every["spots"]))

@@ -10,8 +10,8 @@ to stand, the exact angles, the throw (jump, movement, mouse button) and where i
 learn -> aim -> call; coach.nadeplan picks a session's.
 
 His own throws are not offered (kuhy: "my own throws are silly"); the spot files keep them
-for the self-test: demo throws (coach.throws) grouped by side, kind and burst within
-gamelog.LAND_R, HABIT or more a spot. A data/lineups.json spot no spot matches: "pos": null.
+for the self-test and to serve the book's like them first (coach.nadehabit): demo throws
+(coach.throws) grouped by side, kind and burst within gamelog.LAND_R, HABIT or more a spot. A data/lineups.json spot no spot matches: "pos": null.
 
 NadeDrill, by stage: learn stands him on the spot on the exact angles, marks drawn; aim
 there facing the target (his own aim, landing ring only); call at his side's spawn, only the
@@ -48,12 +48,11 @@ from __future__ import annotations
 
 import json
 import math
-import statistics
 from pathlib import Path
 
-from coach import gamelog, nadescore, setups
+from coach import gamelog, nadehabit, nadescore, setups
 from coach.paths import ROOT
-from coach.peekreplay import keys_cfg, pretty
+from coach.peekreplay import keys_cfg
 from coach.xhairreplay import median
 
 OUT = ROOT / "data" / "nades"
@@ -102,7 +101,8 @@ def weapon(k: str, side: str | None) -> str:
 
 
 def groups(throws: list[dict]) -> list[list[dict]]:
-    """Throws with a burst, grouped by side, kind and burst within LAND_R of the group's first."""
+    """Throws with a burst, grouped by side, kind and burst within LAND_R of the group's first
+    (habit groups near each other: one, coach.nadehabit)."""
     gs: list[list[dict]] = []
     for t in throws:
         k = kind(t.get("nade") or "")
@@ -115,24 +115,7 @@ def groups(throws: list[dict]) -> list[list[dict]]:
                 break
         else:
             gs.append([t])
-    return gs
-
-
-def _known(book: list[dict], k: str, land: list[float]) -> bool:
-    return any(kind(s.get("nade", "")) == k and math.dist(s["pos"], land) <= gamelog.LAND_R[k] for s in book)
-
-
-def spot(mp: str, g: list[dict], book: list[dict]) -> dict:
-    k = kind(g[0]["nade"])
-    land = [round(statistics.fmean(t["land"][i] for t in g), 1) for i in range(3)]
-    rep = min(g, key=lambda t: math.dist(t["land"], land))
-    x, y, z, yaw, pitch = rep["from"]
-    side = rep.get("side")
-    return {"map": mp, "nade": k, "weapon": weapon(k, side), "side": side,
-            "label": f"{side or '?'} {NAMES[k]} from {pretty(rep.get('place'))}", "count": len(g),
-            "pos": [x, y, z], "ang": [pitch, yaw], "land": land, "radius": gamelog.LAND_R[k],
-            "vel": rep.get("vel") or [0.0, 0.0, 0.0], "air": rep.get("air_s"), "source": "demo",
-            "learned": _known(book, k, land)}
+    return nadehabit.merge(gs, HABIT)
 
 
 def load_book(folder: Path | None = None) -> dict[str, list[dict]]:
@@ -177,7 +160,7 @@ def spots(matches: list[dict], book: dict | None = None, good: dict | None = Non
     for mp in sorted(set(by_map) | set(book) | set(good)):
         known = book.get(mp) or []
         ss = [book_spot(mp, e) for e in good.get(mp, []) if teachable(e)]
-        ss += sorted((spot(mp, g, known) for g in groups(by_map.get(mp, [])) if len(g) >= HABIT),
+        ss += sorted((nadehabit.spot(mp, g, known) for g in groups(by_map.get(mp, [])) if len(g) >= HABIT),
                      key=lambda s: (-s["count"], ORDER.index(s["nade"])))
         for b in known:
             k = kind(b.get("nade", ""))
