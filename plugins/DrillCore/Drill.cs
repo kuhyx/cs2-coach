@@ -122,6 +122,7 @@ public sealed partial class Drill<TSession> where TSession : DrillSession
         Elsewhere = Session == null && Directory.EnumerateDirectories(Path.GetDirectoryName(Dir)!)
             .Any(d => d != Dir && DrillSession.Load<DrillSession>(Path.Combine(d, "session.json"))?.Map == map);
         Started = null;
+        DropStaleReplies();   // ChatScope.cs
         OnSession(map);
         AddTimer(1f, () =>
         {

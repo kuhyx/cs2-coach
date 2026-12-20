@@ -6,7 +6,7 @@
 // His say / say_team (not a "!" or "/" command, not a bot's): a row {"event": "chat", "text", "hud"}
 // in results.jsonl (the session review reads it), the same line in chat_in.jsonl for
 // coach.drillchat, and "[Claude] got it" in his chat. coach.drillchat asks Claude and writes the
-// answer to chat_out.jsonl as {"text"}; polled every second, each is printed in his chat.
+// answer to chat_out.jsonl as {"text", "session", "drill"} (ChatScope.cs: only this session's are printed); polled every second, each is printed in his chat.
 //
 // Exactly one drill answers (review 1797757861: every loaded drill plugin printed "got it", 6 times
 // for one "test"): a claim file (csgo/chat_claim) picks the drill with a session, else the first other. Chat fades during reps, so the HUD's result line is borrowed
@@ -104,10 +104,7 @@ public sealed partial class Drill<TSession>
         catch (IOException) { return; }
         foreach (var l in lines.Where(l => l.Trim() != ""))
         {
-            string? text;
-            try { text = JsonDocument.Parse(l).RootElement.GetProperty("text").GetString(); }
-            catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException) { continue; }
-            if (string.IsNullOrWhiteSpace(text)) continue;
+            if (ReplyFor(l, Session?.Id) is not { } text) continue;   // ChatScope.cs: only this session's replies
             Trace($"chat reply: {text}");
             Answered(text);
             foreach (var part in Wrap(text, ChatLine))
