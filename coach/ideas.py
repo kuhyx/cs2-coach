@@ -29,7 +29,7 @@ import urllib.request
 from typing import Any
 from urllib.error import URLError
 
-from coach import lanes
+from coach import claudegate, lanes
 from coach.hudrule import SENTENCE
 from coach.throwrule import THROWS
 from coach.paths import ROOT
@@ -212,10 +212,13 @@ def accept_all() -> None:
 
 def ensure() -> str:
     """The one board task works on every idea left: 'none' left, 'told' (a note to the task: new ideas, or
-    keep going once it stopped), 'started' (a new task), 'busy' (it knows them all, nudged lately) or
-    'down' (the board, tried again next time)."""
+    keep going once it stopped), 'started' (a new task), 'busy' (it knows them all, nudged lately), 'paused'
+    (near his weekly usage limit: coach.claudegate, no task started or nudged) or 'down' (the board, tried again
+    next time)."""
     from coach import sessionreview as S
     accept_all()
+    if claudegate.paused():
+        return "paused"
     reviews = S.load()
     ids = [c["id"] for c in left(reviews, S._done())]
     if not ids:

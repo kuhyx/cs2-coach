@@ -6,7 +6,7 @@ read his Steam token or reach Steam (coach.matchfetch: no token, so nothing to f
 his CS2's menu (coach.dmqueue: a DM start would queue him), nor play a sound or keep his DM
 warning's or block's state (coach.dmwarn, coach.dmrun, coach.dmblock), nor watch or restart his video (coach.dmvideo), nor press a key in his CS2 or move its demos (coach.dmdemo, coach.dmdemoread), nor post a task to his
 todoImplementer board (coach.ideas), nor ask his real lock what it is owed (coach.lockdays) or write its ledger (coach.ledger), nor
-pop a notification on his desktop (coach.pluginready), nor rate or revert his changes (coach.changes, coach.changerevert)."""
+pop a notification on his desktop (coach.pluginready), nor rate or revert his changes (coach.changes, coach.changerevert), nor follow his Claude pause or live usage (coach.claudegate)."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -17,6 +17,7 @@ from coach import (
     automatch,
     changerevert,
     changes,
+    claudegate,
     cliplock,
     clipyield,
     dmblock,
@@ -83,6 +84,8 @@ def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(dmdemo, "_press", lambda cmd: True)  # no key in his CS2 (tests/test_dmdemo.py lifts it)
     monkeypatch.setattr(dmdemo, "folder", lambda: None)  # not his CS2's demos
     monkeypatch.setattr(dmdemoread, "WAIT_S", 0.0)
+    monkeypatch.setattr(claudegate, "PAUSE", tmp_path / "claude_pause.json")  # not his pause (coach.claudegate)
+    monkeypatch.setattr(claudegate, "PROBE", tmp_path / "usage-probe.json")  # nor the board's live usage reading
     # no real review job (systemd-run, claude), no writes to his reviews and choices
     monkeypatch.setattr(sessionreview, "queue", lambda rec: False)
     monkeypatch.setattr(roundreview, "queue", lambda i: False)  # nor Claude's read of a round review

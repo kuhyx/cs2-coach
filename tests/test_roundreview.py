@@ -8,6 +8,7 @@ from unittest import mock
 
 import pytest
 
+from coach import claudegate
 from coach import gui_data as G, ideas, roundreview as R, sessionreview as S
 
 FLAG = {"tick": 17283, "round": 3, "place": "Underpass", "killer_weapon": "ak47", "kind": "utility", "leak": True,
@@ -117,8 +118,10 @@ def test_context_for_session_reviews(env: Path) -> None:
     assert "HIS ROUND REVIEWS" in ask.call_args[0][0]  # a session review weighs them in its drills
 
 
-def test_queue_starts_a_unit(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_queue_starts_a_unit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.undo()  # conftest's fence on queue
+    monkeypatch.setattr(claudegate, "PAUSE", tmp_path / "pause.json")  # not his pause nor his live usage, again
+    monkeypatch.setattr(claudegate, "PROBE", tmp_path / "probe.json")
     with mock.patch.object(R.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)) as run:
         assert R.queue("5")
     cmd = run.call_args[0][0]

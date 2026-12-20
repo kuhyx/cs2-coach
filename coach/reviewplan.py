@@ -23,7 +23,7 @@ import sys
 import time
 from datetime import date
 
-from coach import changes, hudrule, ideas, plan, roundreview as R, throwrule
+from coach import changes, claudegate, hudrule, ideas, plan, roundreview as R, throwrule
 from coach.paths import DEMOS, REPORTS, ROOT
 
 RUN_S = 1500  # a run older than this is dead (sessionreview.CLAUDE_S is 1200)
@@ -190,8 +190,8 @@ def run(now: float) -> dict | None:
     """Write the week's plan and queue its items; None when none is due."""
     from coach import sessionreview as S
     new, why = due(now)
-    if not new:
-        print(why)
+    if not new or claudegate.paused(now):
+        print(why if not new else claudegate.paused(now))
         return None
     s = state()
     _save(s | {"status": "running", "tried": now})
@@ -229,6 +229,8 @@ def kick(now: float) -> str:
     new, why = due(now)
     if not new:
         return f"no plan: {why}"
+    if claudegate.paused(now):
+        return f"no plan: {claudegate.paused(now)}"
     return f"plan started on {len(new)} reviews" if queue() else "plan not started: one runs already"
 
 

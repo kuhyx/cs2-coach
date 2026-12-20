@@ -9,6 +9,7 @@ from unittest import mock
 
 import pytest
 
+from coach import claudegate
 from coach import sessionreview as S
 
 T0 = time.mktime(time.strptime("2026-12-15_200000", "%Y-%m-%d_%H%M%S"))
@@ -171,6 +172,8 @@ def test_review_queue_choices(env: Path, monkeypatch: pytest.MonkeyPatch) -> Non
 
 def test_queue_starts_a_unit(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.undo()  # conftest's fence on queue
+    monkeypatch.setattr(claudegate, "PAUSE", env / "pause.json")  # not his pause nor his live usage, again
+    monkeypatch.setattr(claudegate, "PROBE", env / "probe.json")
     monkeypatch.setattr(S, "REVIEWS", env / "reviews")
     assert not S.queue(None) and not S.queue(REC | {"ended": T0 + 30})
     with mock.patch.object(S.subprocess, "run", return_value=done()) as run:

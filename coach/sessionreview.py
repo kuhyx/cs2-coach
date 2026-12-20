@@ -20,7 +20,7 @@ import sys
 import time
 from pathlib import Path
 
-from coach import dmdemoread, drilldemo, drillchat, drillframes, drillplan, history, hudrule, ideas, inputs, matchvideo, moments, peekserver, recording, reviewframes, reviewinput, roundreview, serverdrills, throwreview, throwrule, video
+from coach import claudegate, dmdemoread, drilldemo, drillchat, drillframes, drillplan, history, hudrule, ideas, inputs, matchvideo, moments, peekserver, recording, reviewframes, reviewinput, roundreview, serverdrills, throwreview, throwrule, video
 from coach.reviewask import CLAUDE, LIMIT, LINE, WHY, ask, failed, fit  # noqa: F401  (roundreview, reviewplan: S.ask)
 from coach.inputrec import INPUTS
 from coach.paths import ROOT, videos_dir
@@ -183,8 +183,11 @@ def queue(rec: dict | None) -> bool:
     if not rec or (rec.get("ended") or 0) - (rec.get("started") or 0) < MIN_S:
         return False
     i = sid(rec)
+    why = claudegate.paused()  # near his limit: held for claudegate.resume
     _write(i, {"id": i, "drill": rec.get("drill"), "date": rec.get("date"), "started": rec.get("started"),
-               "status": "pending"})
+               "status": "pending"} | ({"paused": why} if why else {}))
+    if why:
+        return True
     cmd = ["systemd-run", "--user", f"--unit=cs2-coach-review-{i}", "--collect", "--quiet",
            f"--working-directory={ROOT}", "--property=Nice=19", "uv", "run", "--frozen",
            "python", "-m", "coach.sessionreview", i]
@@ -274,7 +277,8 @@ def main(argv: list[str] | None = None) -> int:
     if rec is None:
         return 1
     settle()
-    review(rec)
+    if not claudegate.paused() or not queue(rec):  # paused since: held as by queue()
+        review(rec)
     return 0
 
 

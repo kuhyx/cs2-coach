@@ -34,7 +34,7 @@ import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 
-from coach import changes as ratedchanges, hudrule, ideas, roundguide, throwrule
+from coach import changes as ratedchanges, claudegate, hudrule, ideas, roundguide, throwrule
 from coach.paths import MATCHES, ROOT
 
 SHAPE = ('{"feedback": str, "read": str, "plan": str, "corrections": [str], "lessons": [str], '
@@ -185,6 +185,9 @@ def run(i: str) -> dict | None:
     r = _find(t, i)
     if r is None:
         return None
+    why = claudegate.paused()
+    if why:  # near his weekly usage limit: pending, for claudegate.resume
+        return _hold(i, why)
     prior = ideas.earlier(S.load(), S._done(), skip=i)  # no repeats of earlier drill changes, none against them
     a = S.ask(prompt(brief(r, [o for o in t["reviews"] if o is not r])) + ideas.context(prior) + ratedchanges.rejected())
     fb: dict = {"status": "failed", "made": time.time()}
@@ -229,8 +232,26 @@ def context(n: int = EARLIER) -> str:
     return f"\n\n{ASK}\n" + json.dumps(rows, separators=(",", ":")) if rows else ""
 
 
+def _hold(i: str, why: str) -> dict:
+    """Review `i` pending while the coach's Claude calls are paused (coach.claudegate); its feedback."""
+    from coach import gui_data as G
+    fb = {"status": "pending", "paused": why}
+    with locked():
+        t = _tracker()
+        r = _find(t, i)
+        if r is not None:
+            r["feedback"] = fb
+            G.save_tracker(t)
+    return fb
+
+
 def queue(i: str) -> bool:
-    """Start Claude's read of review `i` in a user unit of its own: never waits for it. False if it did not start."""
+    """Start Claude's read of review `i` in a user unit of its own: never waits for it. False if it did not start.
+    While paused (coach.claudegate) it starts nothing: the review stays pending for claudegate.resume."""
+    why = claudegate.paused()
+    if why:
+        _hold(i, why)
+        return True
     cmd = ["systemd-run", "--user", f"--unit=cs2-coach-roundreview-{i}", "--collect", "--quiet",
            f"--working-directory={ROOT}", "--property=Nice=19", "uv", "run", "--frozen",
            "python", "-m", "coach.roundreview", i]

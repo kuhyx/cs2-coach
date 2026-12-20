@@ -30,7 +30,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from coach import chatlive, chatlock, drillplan, serverdrills
+from coach import chatlive, chatlock, claudegate, drillplan, serverdrills
 from coach.paths import ROOT, main_root
 
 # kuhy's checkout's log, from a worktree too: the watcher runs from whichever checkout started the server (the
@@ -117,7 +117,9 @@ def prompt(drill: str, m: dict) -> str:
 
 
 def ask(text: str) -> str | None:
-    """Claude headless, read-only; its answer, or None."""
+    """Claude headless, read-only; its answer, or None (also while paused: coach.claudegate)."""
+    if claudegate.paused():
+        return None
     try:
         out = subprocess.run([str(CLAUDE), "-p", text, "--output-format", "json",
                               "--allowedTools", "Read", "Glob", "Grep",
