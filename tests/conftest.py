@@ -33,6 +33,7 @@ from coach import (
     lockdays,
     matchfetch,
     matchqueue,
+    nadedeaths,
     peekserver,
     plan,
     pluginready,
@@ -109,3 +110,4 @@ def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(launch, "map_weights", lambda: {})  # not his matches (tests/test_map_pick.py)
     # GSI's map as this process saw it: each test starts as a fresh coach (no map arrived yet)
     monkeypatch.setattr(automatch, "ARRIVED", {"posts": 0, "map": None, "t": None})
+    monkeypatch.setattr(nadedeaths, "MATCHES", tmp_path / "matches")  # not his match reports (tests/test_nadedeaths.py)
