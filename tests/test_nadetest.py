@@ -11,6 +11,7 @@ from coach import (
     nadeaim,
     nadebias,
     nadebounce,
+    nadefirstbounce,
     nadehelp,
     nadeidle,
     naderetest,
@@ -70,7 +71,7 @@ class SelfTest(unittest.TestCase):
         base = {k: v for k, v in ss[0].items() if k not in ("recall", "recall_n")}   # the first a recall spot, no copy
         self.assertEqual((ss[0]["recall_n"], [s for s in ss if s.get("recall")]), ([1, 1], ss[:1]))
         self.assertEqual(ss[-7], nadetries.cap([nadehelp.stage(base)])[0])   # a near miss (Help.cs)
-        self.assertEqual(ss[-6], nadebounce.stage(base))   # thrown at the floor (Bounce.cs)
+        self.assertEqual(ss[-6], nadefirstbounce.stage(nadebounce.stage(base)))   # thrown at the floor (Bounce.cs)
         self.assertEqual(ss[-4], nadetries.cap([nadetest.nadeheld.stage(base)])[0])   # Held.cs
         self.assertEqual(ss[-3], nadetries.cap([nadetest.nadewrongcall.stage(base)])[0])
         self.assertEqual(ss[-2], nadeswitch.stage(base, []))   # jumped
@@ -104,6 +105,7 @@ class SelfTest(unittest.TestCase):
     @mock.patch.object(nadebias, "checks", return_value=[])
     @mock.patch.object(naderetest, "checks", return_value=[])
     @mock.patch.object(nadebounce, "checks", return_value=[])
+    @mock.patch.object(nadefirstbounce, "checks", return_value=[])   # tests/test_nadefirstbounce.py
     @mock.patch.object(nadeidle, "checks", return_value=[])
     @mock.patch.object(nadeselfflash, "checks", return_value=[])
     @mock.patch.object(nadetest, "moving_checks", return_value=[])   # tests/test_nadefresh.py

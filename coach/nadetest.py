@@ -17,6 +17,7 @@ from coach import (
     nadedrill,
     nadeedgehelp,
     nadeexact,
+    nadefirstbounce,
     nadeheld,
     nadehelp,
     nadeidle,
@@ -102,7 +103,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     never = [{**ss[0], "label": ss[0]["label"] + NEVER, "stage": "aim"}] if ss else []
     moved = [{**ss[0], "label": ss[0]["label"] + MOVED, "move": "running_one_step"}] if ss else []
     flash = nadeselfflash.stage(book) + nadeedgehelp.stage(book) + nadeexact.stage(nadecentre.stage(book)) if ss else []
-    bounce = [nadehelp.stage(ss[0]), nadebounce.stage(ss[0]), naderush.stage(ss[0]), nadeheld.stage(ss[0]), nadewrongcall.stage(ss[0]), nadeswitch.stage(ss[0], book), nadenudge.stage(ss[0])] if ss else []   # NEAR's exact throws miss near
+    bounce = [nadehelp.stage(ss[0]), nadefirstbounce.stage(nadebounce.stage(ss[0])), naderush.stage(ss[0]), nadeheld.stage(ss[0]), nadewrongcall.stage(ss[0]), nadeswitch.stage(ss[0], book), nadenudge.stage(ss[0])] if ss else []   # NEAR's exact throws miss near
     (tmp / "nades").mkdir(exist_ok=True)
     nadedrill.spot_file(TEST_MAP, tmp / "nades").write_text(json.dumps(nadetries.cap(naderecall.stage(ss) + learn + never + moved + bounce + flash)))
     old = {"map": TEST_MAP, "session": "e2e-earlier"}
@@ -165,7 +166,7 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
              and all(r.get("drift") == [DRIFT, 0.0] for r in throws if r.get("shown") and not nadeownpic.staged(r))
              and all(r.get("drift") is None for r in rows if r.get("view") not in ("learn", "hints"))),
             *release_checks(throws, rows), *nadepicture.checks(every), *moving_checks(reps, rows),
-            *nadebounce.checks(rows), *nadeselfflash.checks(rows, every), *nadeidle.checks(reps, BOARD_S, RESTART_S), *nadebias.checks(rows), *nadehelp.checks(rows),
+            *nadebounce.checks(rows), *nadefirstbounce.checks(rows), *nadeselfflash.checks(rows, every), *nadeidle.checks(reps, BOARD_S, RESTART_S), *nadebias.checks(rows), *nadehelp.checks(rows),
             *naderetest.checks(rows), *nadevz.checks(throws, CLIMB),
             *nadeaim.checks(rows), *naderecall.checks(rows), *nadecomeback.checks(rows), *nadespare.checks(reps),
             *nadelearnvoid.checks(rows), *nadeownpic.checks(rows), *nadeproven.checks(every), *naderush.checks(rows), *nadeheld.checks(reps), *nadewrongcall.checks(every), *nadestand.checks(every), *nadeswitch.checks(every)]

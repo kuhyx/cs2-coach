@@ -61,13 +61,21 @@ def bursts(rows: list[dict]) -> dict[str, list[float]]:
     return {r["label"]: r["land"] for r in rows if "landed" in r and not r.get("first") and r.get("land")}
 
 
+def first_bounces(rows: list[dict]) -> dict[str, list[float]]:
+    """label -> first ground contact of its on-angle throw (the plugin's FirstBounce.cs)."""
+    return {r["label"]: r["first_bounce"] for r in rows if "landed" in r and not r.get("first") and r.get("first_bounce")}
+
+
 def apply(mp: str, book: dict, got: dict[str, list[float]], say=print,
-          suspects: dict[str, list[float] | None] | None = None) -> int:
+          suspects: dict[str, list[float] | None] | None = None, firsts: dict[str, list[float]] | None = None) -> int:
     """Sets the bursts into `book` (one FAR from its radar spot: none; an imported lineup keeps
     cs2util's burst, only compared); a lineup in `suspects` is staged again at his burst there
-    (nadesuspect.restage), never at the server's; returns how many burst within FAR."""
+    (nadesuspect.restage), never at the server's; `firsts` (first_bounces): each lineup's
+    "first_bounce", the drill's "first bounce 140 u short" on an HE; returns how many burst within FAR."""
     n = 0
     for e, s in zip(book.get(mp, []), staged(mp, book)):
+        if (fb := (firsts or {}).get(s["label"])) is not None:
+            e["first_bounce"] = fb
         if s["label"] in (suspects or {}):
             n += suspect(e, s["label"], (suspects or {})[s["label"]], say)
             continue
@@ -147,7 +155,7 @@ def main(argv: list[str] | None = None, f: Path | None = None) -> int:
         e2e.main(["--drill", DRILL, "--minutes", str(args.minutes)])
     sus = nadesuspect.restage([nadedrill.book_spot(args.map, e) for e in book[args.map] if e.get("land")],
                               nadeplan.past_rows(args.map))
-    n = apply(args.map, book, bursts(rows), suspects=sus)
+    n = apply(args.map, book, bursts(rows), suspects=sus, firsts=first_bounces(rows))
     if n:
         save({args.map: book[args.map]}, f)
     print(f"{n} of {len(book[args.map])} lineups on {args.map} got their burst")

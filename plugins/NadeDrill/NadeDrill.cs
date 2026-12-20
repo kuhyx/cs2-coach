@@ -246,6 +246,7 @@ public sealed partial class NadeDrill : BasePlugin
             var at = new Vector3(land[0], land[1], land[2]);
             Marks.Cross(at, landed ? Color.LimeGreen : Color.Red, 24f);
             if (!landed) Marks.Line(at, at + new Vector3(0, 0, 150f), Color.Red, 3f);
+            FirstBounceMark(at);
             CamLand(land);
         }
         // what comes next on the ladder (Tally.Level)

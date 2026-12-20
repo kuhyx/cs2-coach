@@ -36,6 +36,7 @@ csgo/nadedrill/results.jsonl:
      "wrong_lineup": the set's sibling, else the session's lineup, a missed first throw burst on (coach.nadesets, nadewrongcall)|null,
      "pair_call": a lap rep of a wrong call's two lineups, served as calls (coach.nadewrongcall),
      "bounce_at": [x, y, z] where a "bounced" miss hit the wall in front (Bounce.cs)|null,
+     "first_bounce", "first_bounce_off": coach.nadefirstbounce,
      "rush": true if a MISS released within 1 s on the spot and over 12° off (coach.naderush: no aim error; a throw that landed is never judged by its time),
      "pictured": degrees his view was put back on the exact angles in a counted miss's picture before it|null,
      "stand_off": [dx, dy] his feet less the pos at the release, "stand_ring": the spot's rings back (coach.nadestand), "aim_in_range", "fragile" (coach.nadefragile), "aim_01", "knife_edge" (coach.nadeknife),
@@ -148,7 +149,7 @@ def book_spot(mp: str, e: dict, land: list[float] | None = None) -> dict:
             "vel": [0.0, 0.0, JUMP_VZ if e["how"] == "jumpthrow" else 0.0], "air": None,
             "source": "book", "id": e["id"], "how": e["how"], "move": e.get("move") or "standing",
             "click": e.get("click") or "left", "difficulty": e.get("difficulty"), "learned": False,
-            "callout": e.get("callout") or e["name"], "instruction": e.get("instruction") or ""}
+            "callout": e.get("callout") or e["name"], "instruction": e.get("instruction") or "", "first_bounce": e.get("first_bounce")}
 
 
 def spots(matches: list[dict], book: dict | None = None, good: dict | None = None) -> dict[str, list[dict]]:

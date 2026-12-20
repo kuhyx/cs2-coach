@@ -71,6 +71,15 @@ class NadecalTest(unittest.TestCase):
         self.assertEqual(said, ["  T Window (stand still, left click): 10 from cs2util's burst",
                                 "  T Jungle (jumpthrow): 2000 from cs2util's burst  << FAR: check it by hand"])
 
+    def test_first_bounces_from_the_on_angle_throw(self) -> None:
+        rows = [{**ROWS[0], "first_bounce": [9.0, 9.0, 9.0]}, {**ROWS[1], "first_bounce": [500.0, 0.0, 0.0]},
+                {**ROWS[2], "first_bounce": None}, {"event": "x", "first_bounce": [1.0, 1.0, 1.0]}]
+        got = CAL.first_bounces(rows)
+        self.assertEqual(got, {"T Window (stand still, left click)": [500.0, 0.0, 0.0]})
+        book = json.loads(json.dumps(BOOK))
+        CAL.apply("de_mirage", book, CAL.bursts(ROWS), [].append, firsts=got)
+        self.assertEqual([e.get("first_bounce") for e in book["de_mirage"]], [[500.0, 0.0, 0.0], None, None])
+
     def test_save_one_lineup_a_line_in_small_files(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             f = Path(tmp) / "b"

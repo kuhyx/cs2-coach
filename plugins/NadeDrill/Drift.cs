@@ -50,6 +50,6 @@ public sealed partial class NadeDrill
     /// bounce back (Bounce.cs, in every view), the
     /// mouse's move if past Drift.Max, a repeated miss (SameMiss.cs), else a miss's why or a landing's
     /// edge line (Edge.cs; a call: where he stood on a miss, StandOff.cs).</summary>
-    string Note(bool landed) => _wrong != null ? _why : _back != null ? Bounce.Text : _drift is { } d && Drift.Text(d) is { } m ? m
-        : _same != null && !_bounced && _view != "call" ? _same : _view == "call" ? CallNote(landed) : landed ? _edge ?? "" : _why;
+    string Note(bool landed) => _wrong != null ? _why : _back != null ? Bounce.Text : _firstText ?? (_drift is { } d && Drift.Text(d) is { } m ? m
+        : _same != null && !_bounced && _view != "call" ? _same : _view == "call" ? CallNote(landed) : landed ? _edge ?? "" : _why);
 }
