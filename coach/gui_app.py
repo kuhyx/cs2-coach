@@ -11,6 +11,7 @@ Routes (GET) on top of the web GUI's:
     /api/replay/<id>         its 2D replay (coach.replay), gzip
     /api/radar               map transforms (coach.radar); /api/radar/<name>.png the image
     /api/video/<review id>   the session's screen video, with Range for seeking
+    /api/change/<sha>        the whole message of a change he can rate (coach.changes)
 """
 from __future__ import annotations
 
@@ -21,7 +22,7 @@ import secrets
 import subprocess
 from pathlib import Path
 
-from coach import gui_data, radar, replay, roundclips, sessionreview
+from coach import changes, gui_data, radar, replay, roundclips, sessionreview
 from coach.paths import MATCHES, ROOT
 
 APP_TOKEN = ROOT / "data" / "app_token"
@@ -129,6 +130,9 @@ def route(path: str) -> tuple[int, bytes, str, dict] | Path | None:
         f = radar.image(arg.removesuffix(".png"))
         return (200, f.read_bytes(), "image/png", {"Cache-Control": "max-age=86400"}) if f \
             else (404, b'{"error":"radar"}', js, {})
+    if kind == "change":
+        b = changes.body(arg)
+        return (200, json.dumps({"body": b}).encode(), js, {}) if b is not None else (404, b'{"error":"change"}', js, {})
     if kind == "video":
         return video(arg) or (404, b'{"error":"video"}', js, {})
     return None

@@ -12,7 +12,7 @@ import json
 from collections import Counter
 from pathlib import Path
 
-from coach import ideas
+from coach import changes, ideas
 
 BUDGET = 40000      # bytes of the brief, about 17k tokens
 PART = 2000         # a list under this stays where it is
@@ -84,11 +84,11 @@ def shrink(b: dict, folder: Path, budget: int = BUDGET) -> dict:
 
 def earlier(prior: list[dict], drill: str, folder: Path) -> str:
     """ideas.context: all of `prior` when it is small, else this drill's own ideas, the rest in a file to Grep."""
-    if _size(prior) <= IDEAS:
-        return ideas.context(prior)
+    if _size(prior) <= IDEAS:  # and the changes he rated down and had reverted (coach.changes), every time
+        return ideas.context(prior) + changes.rejected()
     mine = [p for p in prior if drill in str(p.get("drill"))]
     rest = [p for p in prior if p not in mine]
     f = folder / "earlier_ideas.jsonl"
     _write(f, rest)
     return f"\n\n{ideas.ASK}\n" + json.dumps(mine, separators=(",", ":")) + (f"\nThe {len(rest)} earlier ideas of the other drills, one JSON line each: {f}. "
-                                  "Grep it before you suggest a change that may touch another drill.")
+                                  "Grep it before you suggest a change that may touch another drill.") + changes.rejected()

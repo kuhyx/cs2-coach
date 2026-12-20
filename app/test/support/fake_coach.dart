@@ -33,6 +33,9 @@ class FakeCoach {
 
   Map<String, dynamic> replay = replayJson();
 
+  /// /api/change/<sha>'s whole messages.
+  Map<String, String> bodies = {};
+
   /// /api/health's Steam part: the token and the login's step.
   String steamToken = 'ok';
   Map<String, dynamic> login = {'state': 'idle'};
@@ -80,6 +83,9 @@ class FakeCoach {
     if (path == '/api/radar') return _json(radar);
     if (path.startsWith('/api/radar/')) return http.Response.bytes(png, 200);
     if (path.startsWith('/api/replay/')) return _json(replay);
+    if (path.startsWith('/api/change/')) {
+      return _json({'body': bodies[path.split('/').last]});
+    }
     return http.Response('{"error":"not found"}', 404);
   }
 

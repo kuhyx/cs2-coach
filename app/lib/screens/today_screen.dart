@@ -10,6 +10,7 @@ import 'package:cs2_coach/data/metrics.dart';
 import 'package:cs2_coach/data/state.dart';
 import 'package:cs2_coach/map/replay_view.dart';
 import 'package:cs2_coach/screens/ahead_sheet.dart';
+import 'package:cs2_coach/screens/changes_sheet.dart';
 import 'package:cs2_coach/screens/week_card.dart';
 import 'package:cs2_coach/services/store.dart';
 import 'package:cs2_coach/ui/common.dart';
@@ -83,6 +84,7 @@ class TodayScreen extends StatelessWidget {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            ChangesButton(store, d.id, d.name),
             Text(
               it.played > 0
                   ? '${it.played}/${it.played + it.minutes}′'

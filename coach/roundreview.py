@@ -34,7 +34,7 @@ import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 
-from coach import hudrule, ideas, roundguide, throwrule
+from coach import changes as ratedchanges, hudrule, ideas, roundguide, throwrule
 from coach.paths import MATCHES, ROOT
 
 SHAPE = ('{"feedback": str, "read": str, "plan": str, "corrections": [str], "lessons": [str], '
@@ -186,7 +186,7 @@ def run(i: str) -> dict | None:
     if r is None:
         return None
     prior = ideas.earlier(S.load(), S._done(), skip=i)  # no repeats of earlier drill changes, none against them
-    a = S.ask(prompt(brief(r, [o for o in t["reviews"] if o is not r])) + ideas.context(prior))
+    a = S.ask(prompt(brief(r, [o for o in t["reviews"] if o is not r])) + ideas.context(prior) + ratedchanges.rejected())
     fb: dict = {"status": "failed", "made": time.time()}
     if a is None:  # into todoImplementer at once (kuhy, 2026-12-20)
         fb["error"] = S.WHY["error"]

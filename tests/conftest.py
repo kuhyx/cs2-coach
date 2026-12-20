@@ -6,7 +6,7 @@ read his Steam token or reach Steam (coach.matchfetch: no token, so nothing to f
 his CS2's menu (coach.dmqueue: a DM start would queue him), nor play a sound or keep his DM
 warning's or block's state (coach.dmwarn, coach.dmrun, coach.dmblock), nor watch or restart his video (coach.dmvideo), nor press a key in his CS2 or move its demos (coach.dmdemo, coach.dmdemoread), nor post a task to his
 todoImplementer board (coach.ideas), nor ask his real lock what it is owed (coach.lockdays) or write its ledger (coach.ledger), nor
-pop a notification on his desktop (coach.pluginready)."""
+pop a notification on his desktop (coach.pluginready), nor rate or revert his changes (coach.changes, coach.changerevert)."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -15,6 +15,8 @@ import pytest
 
 from coach import (
     automatch,
+    changerevert,
+    changes,
     cliplock,
     clipyield,
     dmblock,
@@ -110,4 +112,10 @@ def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(launch, "map_weights", lambda: {})  # not his matches (tests/test_map_pick.py)
     # GSI's map as this process saw it: each test starts as a fresh coach (no map arrived yet)
     monkeypatch.setattr(automatch, "ARRIVED", {"posts": 0, "map": None, "t": None})
+    monkeypatch.setattr(changes, "RATINGS", tmp_path / "change_ratings.json")  # never his ratings (coach.changes)
+    monkeypatch.setattr(changes, "REJECTED", tmp_path / "rejected_changes.jsonl")
+    monkeypatch.setattr(changes, "_CACHE", {})
+    monkeypatch.setattr(changes, "_log", lambda t: "")  # nor his repo's log
+    monkeypatch.setattr(changerevert, "queue", lambda sha: False)  # nor a real revert and ship
+    monkeypatch.setattr(changerevert, "WORK", tmp_path / "revert")
     monkeypatch.setattr(nadedeaths, "MATCHES", tmp_path / "matches")  # not his match reports (tests/test_nadedeaths.py)

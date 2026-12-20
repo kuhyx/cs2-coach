@@ -4,6 +4,7 @@ library;
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:cs2_coach/data/changes.dart';
 import 'package:cs2_coach/data/coach_api.dart';
 import 'package:cs2_coach/data/health.dart';
 import 'package:cs2_coach/data/json.dart';
@@ -36,6 +37,9 @@ class CoachStore extends ChangeNotifier {
   /// The last state, null before the first load.
   CoachState? state;
 
+  /// Each drill's changes since he last played it, to rate (by drill id).
+  Map<String, DrillChanges> changes = const {};
+
   /// Why the last load failed, null when it worked.
   String? error;
 
@@ -61,7 +65,9 @@ class CoachStore extends ChangeNotifier {
   Future<void> refresh() async {
     _timer?.cancel();
     try {
-      state = CoachState.fromJson(await api.getJson('/api/app/state'));
+      final raw = await api.getJson('/api/app/state');
+      state = CoachState.fromJson(raw);
+      changes = parseChanges(raw['changes']);
       error = null;
       errorStatus = null;
     } on CoachApiException catch (e) {
@@ -100,6 +106,10 @@ class CoachStore extends ChangeNotifier {
     await api.post(action, body);
     await refresh();
   }
+
+  /// The whole message of change [sha].
+  Future<String> changeBody(String sha) async =>
+      str((await api.getJson('/api/change/$sha'))['body']);
 
   /// The radar transforms per map.
   Future<Map<String, Overview>> overviews() => _once(

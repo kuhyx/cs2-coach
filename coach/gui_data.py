@@ -11,7 +11,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import drillplan, history, lockdays, matchfetch, practice, roundclips, roundguide, roundrepeat, roundreview, sessionreview, steamlogin
+from coach import changes, drillplan, history, lockdays, matchfetch, practice, roundclips, roundguide, roundrepeat, roundreview, sessionreview, steamlogin
 from coach.paths import DEMOS, MATCHES, REPORTS, ROOT, library_folders
 from coach.report import INPUT_TARGETS, TARGETS
 
@@ -102,6 +102,7 @@ def state() -> dict:
         "match_reviews": t.get("reviews", []),  # the rounds he reviewed (apply "review")
         "played": history.played(),  # plan day -> drill -> active minutes its sessions paid (coach.today)
         "lock": lockdays.days() or [],  # what the lock still wants today and the 6 days after
+        "changes": changes.state(),  # each drill's changes since he last played it, to rate (coach.changes)
     }
 
 
@@ -204,6 +205,12 @@ def apply(action: str, body: dict) -> None:
         return
     if action == "steam_cancel":
         steamlogin.cancel()
+        return
+    if action == "change_rating":  # his neutral/up/down of a change since he last played (a down reverts it)
+        try:
+            changes.rate(str(body.get("sha", "")), str(body.get("rating", "")), str(body.get("note") or ""))
+        except ValueError as e:
+            raise BadRequest(str(e)) from e
         return
     if action == "suggestion":  # his pick for one of Claude's drill changes (coach.sessionreview)
         try:

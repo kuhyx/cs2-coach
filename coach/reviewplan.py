@@ -23,7 +23,7 @@ import sys
 import time
 from datetime import date
 
-from coach import hudrule, ideas, plan, roundreview as R, throwrule
+from coach import changes, hudrule, ideas, plan, roundreview as R, throwrule
 from coach.paths import DEMOS, REPORTS, ROOT
 
 RUN_S = 1500  # a run older than this is dead (sessionreview.CLAUDE_S is 1200)
@@ -196,7 +196,7 @@ def run(now: float) -> dict | None:
     s = state()
     _save(s | {"status": "running", "tried": now})
     prior = ideas.earlier(S.load(), S._done())
-    a = S.ask(prompt(brief(new, matches())) + ideas.context(prior))
+    a = S.ask(prompt(brief(new, matches())) + ideas.context(prior) + changes.rejected())
     report = str((a or {}).get("report") or "").strip()
     if not report:
         _save(s | {"status": "failed", "tried": now, "error": S.WHY["error"] or "no report in the answer"})
