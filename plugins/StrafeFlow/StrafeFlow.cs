@@ -256,6 +256,7 @@ public sealed partial class StrafeFlow : BasePlugin
         AxisRow(row, self);
         SelfRow(row, self);
         SyncRow(s, row);
+        PromptRow(row, result, self);
         _d.Row(row);
         if (!self) Track(s, clean);  // his last stops at this level: up a level?
         _judgedAt = now;

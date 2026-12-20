@@ -18,7 +18,7 @@
 // big text under the crosshair (DrillCore.ScreenText); the end screen stays. Each stop row says
 // "pace" ("cue" or "self"); in a self row react_ms, sounds and level_best are null and gap_ms is the gap to the tap (Gap.cs).
 // Self-test: the session's "self_after" switches it to self pace after that many (cue) stops. Its bot
-// runs TestRunS at Top, taps the counter key and stops dead; every third run it only lets go, and its
+// runs TestRunS at Top, taps the counter key and stops dead; its runs 2 and 3 it only lets go, and its
 // second run is a short one at TestShortTop x Top.
 using CounterStrikeSharp.API.Core;
 using DrillCore;
@@ -62,7 +62,7 @@ public sealed partial class StrafeFlow
         var keys = Keys(me);
         var tapped = _run != 0 && (keys & ~_keys & KeyOf(-_run)) != 0;
         _keys = keys;
-        Big(me, $"{_n.Streak}", _gapColor);  // the cue pace's big cue was green or red; here his last gap's color (StrafeFlow.Gap.cs)
+        SelfBig(me);  // the streak, or the key to tap (Prompt.cs)
         if (_phase == Phase.Rest) { if (now >= _nextAt) Free(now); return; }
         if (_phase == Phase.Stop) { GapWatch(keys, now); Judging(s, now, v); }
         else if (_run != 0)
@@ -103,6 +103,7 @@ public sealed partial class StrafeFlow
     void Short()
     {
         _n.Short++;
+        PromptShort();
         _d.Trace($"short run ({_peak:0} u/s): not judged, {_n.Short} so far");
         _peak = 0;
     }
@@ -141,7 +142,7 @@ public sealed partial class StrafeFlow
     }
 
     /// <summary>Self-test at its own pace: runs TestRunS each way in turn, then a dead stop on a
-    /// counter tap, or every third run a let-go; its second run is a short one.</summary>
+    /// counter tap, or its runs 2 and 3 a let-go (the second brings the prompt); its second run is a short one.</summary>
     void SelfBot(CCSPlayerPawn pawn, Session s, float now)
     {
         if (_phase == Phase.Rest) { _testKeys = 0; return; }
@@ -170,7 +171,7 @@ public sealed partial class StrafeFlow
             pawn.Teleport(null, null, slow ? new Vector3(lx, ly, 0) * (TestLateTop * s.Top * _botDir) : Vector3.Zero);
             return;
         }
-        if (_botRun % 3 == 2) { _testKeys = 0; return; }  // lets go: it slows on its own
+        if (_botRun is 2 or 3) { _testKeys = 0; return; }  // lets go twice in a row (the prompt): it slows on its own
         _testKeys = t < TestRunS + TestTapS ? KeyOf(-_botDir) : 0;
         pawn.Teleport(null, null, Vector3.Zero);
     }
