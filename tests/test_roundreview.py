@@ -84,7 +84,7 @@ def test_run_writes_the_feedback(env: Path) -> None:
     assert R.run("nope") is None
     with mock.patch.object(S.subprocess, "run", return_value=claude(ANSWER)) as run:
         fb = R.run("5")
-    text = run.call_args[0][0][2]
+    text = run.call_args[1]["input"]
     assert "ROUND REVIEW" in text and "EARLIER IDEAS" in text and '"4-0"' in text  # the earlier drill ideas
     assert fb["status"] == "done" and fb["feedback"] == "Good plan." and fb["corrections"] == ["crosshair was on him"]
     assert fb["lessons"] == ["flash before the peek"] and "extra" not in fb

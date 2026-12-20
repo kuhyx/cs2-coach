@@ -167,7 +167,8 @@ def test_run_failed_read(env: Path) -> None:
     tracker(review("10", 100, 3), review("11", 200, 7))
     with mock.patch.object(S, "ask", return_value=None):
         assert RP.run(SAT) == {"status": "failed"}
-    assert RP.state() == {"status": "failed", "tried": SAT}
+    assert RP.state() == {"status": "failed", "tried": SAT, "error": "no report in the answer"}
+    assert [c["drill"] for c in P.changes()] == ["review"]  # the failure is an idea: todoImplementer fixes it
     with mock.patch.object(S, "ask", return_value={"report": " "}):
         assert RP.run(SAT + RP.RETRY_S) == {"status": "failed"}
 

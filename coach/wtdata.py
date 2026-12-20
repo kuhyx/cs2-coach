@@ -38,7 +38,8 @@ def ensure(root: Path = ROOT, say=print) -> list[str]:
         return []
     copied = [d for d in DIRS if not (root / "data" / d).exists() and (main / "data" / d).is_dir()]
     for d in copied:
-        shutil.copytree(main / "data" / d, root / "data" / d)
+        # dirs_exist_ok: e2e runs started together copy at once (ship.py, 2026-12-20: 5 of 9 died on FileExistsError)
+        shutil.copytree(main / "data" / d, root / "data" / d, dirs_exist_ok=True)
     if copied:
         say(f"data/ from {main}: {', '.join(copied)} (a worktree has none of its own)")
     return copied

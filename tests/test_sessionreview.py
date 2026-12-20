@@ -194,3 +194,41 @@ def test_settle_and_main(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     rv.assert_called_once()
     with mock.patch.object(S.sys, "argv", ["x", "1"]):
         assert S.main() == 1
+
+
+def test_prompt_cut_to_15_kb_the_rest_in_a_file(env: Path) -> None:
+    assert S.fit("short") == "short"
+    big = "ASK FIRST\n" + json.dumps({"rows": ["r" * 900] * 200})  # a 180 KB session (review 1797711430: 163 KB)
+    p = S.fit(big)
+    assert len(p.encode()) <= S.LIMIT and p.startswith("ASK FIRST")
+    f = Path(p[p.index("is /") + 3:p.index(".txt") + 4])
+    lines = f.read_text().splitlines()
+    assert max(map(len, lines)) <= S.LINE and "".join(lines[1:]) == big.split("\n", 1)[1]  # the whole input
+    assert S.fit("é" * 20000).endswith("before you answer.]")  # cut at a byte, never mid character
+    with mock.patch.object(S.subprocess, "run", return_value=done(json.dumps({"result": "{}"}))) as run:
+        S.ask(big)
+    assert run.call_args[1]["input"] == p and big not in run.call_args[0][0]  # on stdin, never one 128 KB argument
+
+
+def test_a_failed_review_says_why_and_goes_to_todoimplementer(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from coach import plan
+    monkeypatch.setattr(S, "brief", lambda rec, firsts, stops: {})
+    monkeypatch.setattr(S, "find_video", lambda rec: None)
+    with mock.patch.object(S.subprocess, "run", side_effect=OSError(7, "Argument list too long")):
+        r = json.loads(S.review(REC).read_text())
+    assert (r["status"], r["error"]) == ("failed", "OSError: [Errno 7] Argument list too long")
+    assert [c["title"] for c in plan.changes()] == [f"Session review {int(T0)} failed: make it pass, then rerun it"]
+    assert "Argument list too long" in plan.changes()[0]["why"]
+    assert S.failed(str(int(T0)), "Session review", "again") is None  # once queued, not again
+    with mock.patch.object(plan, "add", side_effect=ValueError("x")):
+        assert S.failed("9", "Session review", None) is None
+    with mock.patch.object(S.subprocess, "run", return_value=done(json.dumps({"result": "[1]"}))):
+        assert S.ask("p") is None and S.WHY["error"] == "ValueError: substring not found"
+    with mock.patch.object(S.subprocess, "run", return_value=done(json.dumps({"result": "{1: 2}"}))):
+        assert S.ask("p") is None and S.WHY["error"].startswith("JSONDecodeError")
+
+
+def test_demo_numbers_survive_a_demo_without_him(env: Path) -> None:
+    with mock.patch("coach.analyze.analyze", side_effect=SystemExit("player 7 not found in x.dem")), \
+            mock.patch("coach.ingest.steamid64", return_value="7"):
+        assert S.demo_numbers(env / "d.dem") is None  # review 1797611987 died here, pending since 12-18

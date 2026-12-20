@@ -51,6 +51,7 @@ from coach import (
 @pytest.fixture(autouse=True)
 def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(peekserver, "MARK", tmp_path / "peekserver.json")
+    monkeypatch.setitem(sessionreview.WHY, "error", None)  # the last ask()'s error is module state
     monkeypatch.setattr(cliplock, "LOCK", tmp_path / "clips.lock")  # never his clip recorder's lock
     monkeypatch.setattr(clipyield, "clear", lambda wait=0: True)  # nor signal his clip CS2 (tests/test_clipyield.py lifts it)
     monkeypatch.setattr(roundclips, "CLIPS", tmp_path / "clips")  # nor his recorded clips or its work files

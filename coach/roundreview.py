@@ -188,6 +188,9 @@ def run(i: str) -> dict | None:
     prior = ideas.earlier(S.load(), S._done(), skip=i)  # no repeats of earlier drill changes, none against them
     a = S.ask(prompt(brief(r, [o for o in t["reviews"] if o is not r])) + ideas.context(prior))
     fb: dict = {"status": "failed", "made": time.time()}
+    if a is None:  # into todoImplementer at once (kuhy, 2026-12-20)
+        fb["error"] = S.WHY["error"]
+        S.failed(i, "Round review", S.WHY["error"])
     with locked():
         if a is not None:  # deduped again here: a read that ran beside this one may have asked the same
             prior = ideas.earlier(S.load(), S._done(), skip=i)

@@ -199,7 +199,8 @@ def run(now: float) -> dict | None:
     a = S.ask(prompt(brief(new, matches())) + ideas.context(prior))
     report = str((a or {}).get("report") or "").strip()
     if not report:
-        _save(s | {"status": "failed", "tried": now})
+        _save(s | {"status": "failed", "tried": now, "error": S.WHY["error"] or "no report in the answer"})
+        S.failed(str(int(now)), "Week plan", S.WHY["error"] or "no report in the answer")
         return {"status": "failed"}
     name = _free(date.fromtimestamp(now).isoformat())
     REPORTS.mkdir(parents=True, exist_ok=True)

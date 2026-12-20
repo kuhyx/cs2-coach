@@ -14,6 +14,7 @@ change is accepted at once, never a repeat of an earlier one; one todoImplemente
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 import sys
@@ -34,6 +35,9 @@ MIN_S = 60          # a shorter session gets no review
 WAIT_S = 90         # for the video and the server to stop
 CLAUDE_S = 1200
 CHOICES = ("implement", "change", "skip")
+LIMIT = 15000       # bytes: the most a prompt sends (kuhy, 2026-12-20: "NO LONGER than 15 KB"); the rest goes to a file
+LINE = 400          # characters a line of that file: Read cuts long lines
+WHY: dict = {"error": None}  # why the last ask() got nothing
 SHAPE = ('{"summary": str, "right": [str], "wrong": [str], "improve": [str], '
          '"drills": [{"drill": str, "why": str}], '
          '"drill_changes": [{"drill": str, "title": str, "why": str, "change": str}], '
@@ -73,8 +77,8 @@ def demo_numbers(demo: Path | None) -> dict | None:
     try:
         from coach import analyze, ingest
         a = analyze.analyze(demo, ingest.steamid64())
-    except Exception:  # noqa: BLE001  (a drill demo may lack what a match has)
-        return None
+    except (Exception, SystemExit):  # noqa: BLE001  (a drill demo may lack what a match has; analyze exits
+        return None                  # "player not found": review 1797611987 died there, pending since 12-18)
     keys = ("kills", "deaths", "hs_pct", "shots", "moving_shots_pct", "first_shots", "moving_first_shots_pct",
             "kill_weapons")
     return {k: a.get(k) for k in keys}
@@ -131,18 +135,56 @@ def prompt(b: dict) -> str:
             + json.dumps(b, default=str))
 
 
+def fit(text: str) -> str:
+    """`text` as a prompt of at most LIMIT bytes: a longer one keeps its start (the ask, the shape) and the whole
+    of it goes to a file Claude reads (9 reviews failed 2026-12-17..19: a 155-163 KB prompt as one argument,
+    over Linux's 128 KB, "Argument list too long", and the review just said "failed")."""
+    raw = text.encode()
+    if len(raw) <= LIMIT:
+        return text
+    (REVIEWS / "inputs").mkdir(parents=True, exist_ok=True)
+    f = REVIEWS / "inputs" / f"{hashlib.sha1(raw).hexdigest()[:16]}.txt"
+    lines = [ln[k:k + LINE] for ln in text.splitlines() for k in range(0, max(len(ln), 1), LINE)]
+    f.write_text("\n".join(lines) + "\n")
+    tail = (f"\n\n[CUT HERE. The whole input, this part too, is {f} ({len(raw)} bytes, {len(lines)} lines; long "
+            "lines are broken every 400 characters). Read ALL of it, page by page (offset/limit), before you answer.]")
+    return raw[:LIMIT - len(tail.encode()) - 8].decode("utf-8", "ignore") + tail
+
+
 def ask(text: str) -> dict | None:
-    """Claude headless, read-only; the JSON object of its answer, or None."""
+    """Claude headless, read-only; the JSON object of its answer, or None (why: WHY["error"]). The prompt goes
+    on stdin, at most LIMIT bytes (fit)."""
+    WHY["error"] = None
     try:
-        out = subprocess.run([str(CLAUDE), "-p", text, "--output-format", "json",
+        out = subprocess.run([str(CLAUDE), "-p", "--output-format", "json",
                               "--allowedTools", "Read", "Glob", "Grep",
                               "--disallowedTools", "Edit", "Write", "Bash", "NotebookEdit"],
-                             cwd=ROOT, capture_output=True, text=True, timeout=CLAUDE_S, check=False)
+                             input=fit(text), cwd=ROOT, capture_output=True, text=True, timeout=CLAUDE_S, check=False)
         res = json.loads(out.stdout)["result"]
-        r = json.loads(res[res.index("{"):res.rindex("}") + 1])
-    except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
+        r: dict = json.loads(res[res.index("{"):res.rindex("}") + 1])
+    except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as e:
+        WHY["error"] = f"{type(e).__name__}: {str(e)[:300]}"
         return None
-    return r if isinstance(r, dict) else None
+    return r  # "{...}" that parses is an object
+
+
+def failed(i: str, what: str, error: str | None) -> dict | None:
+    """A review that failed becomes an idea of its own (drill "review"), so the one todoImplementer task fixes it
+    at once (kuhy, 2026-12-20: "if review EVER FAILS AGAIN this should be noted in todoImplementer and worked on
+    immediately"); the new plan, or None when that failure is queued already."""
+    from coach import plan
+    f = REVIEWS / f"{i}.failed.txt"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps({"source": f"{what} {i} failed", "drill_changes": [{
+        "drill": plan.LANE, "title": f"{what} {i} failed: make it pass, then rerun it",
+        "why": f"{what} {i} got no answer from Claude: {error or 'no reason recorded'}",
+        "change": f"Find why {what} {i} failed (the error above), fix the cause with a test, and rerun it so it "
+                  "is done."}]}))
+    try:
+        p = plan.add(f)
+    except (OSError, ValueError):
+        return None
+    return p if p["drill_changes"] else None
 
 
 def _write(i: str, body: dict) -> Path:
@@ -185,7 +227,9 @@ def review(rec: dict) -> Path:
         r["moments"] = moments.clean(r.get("moments"), dur) if mkv else []
     head = {"id": i, "drill": rec.get("drill"), "date": rec.get("date"), "started": rec.get("started"),
             "video": str(mkv) if mkv else None, "video_s": dur, "video_note": bad, "demo": str(find_demo(rec) or "") or None, "made": time.time()}
-    f = _write(i, head | ({"status": "done", "review": r} if r else {"status": "failed"}))
+    f = _write(i, head | ({"status": "done", "review": r} if r else {"status": "failed", "error": WHY["error"]}))
+    if r is None:
+        failed(i, "Session review", WHY["error"])
     ideas.ensure()  # he accepts them all: the one board task works them off
     return f
 
