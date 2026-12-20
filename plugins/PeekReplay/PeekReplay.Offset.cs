@@ -36,6 +36,7 @@ public sealed partial class PeekReplay
         var eye = new Vector3(o.X, o.Y, o.Z + (mp.ViewOffset?.Z is > 0 and var ez ? ez : EyeZ));
         var head = new Vector3(b.X, b.Y, b.Z + (bp.ViewOffset?.Z is > 0 and var hz ? hz : EyeZ));
         (_sightDpitch, _sightDyaw) = Offset(eye, mp.EyeAngles.X, mp.EyeAngles.Y, head);
+        _sightOnDeg = OnDegAt(Vector3.Distance(eye, head));  // PeekReplay.Bias.cs
     }
 
     /// <summary>The headline of a "lost" rep with no shot, once he had seen him (Told, before "LOST").</summary>

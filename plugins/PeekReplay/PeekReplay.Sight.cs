@@ -22,6 +22,7 @@ public sealed partial class PeekReplay
         _sightAt = null;
         _sightBy = null;
         _sightDpitch = _sightDyaw = null;  // PeekReplay.Offset.cs
+        BiasStart();  // PeekReplay.Bias.cs
     }
 
     /// <summary>Every tick of a rep: the first one he sees the bot's head on.</summary>
@@ -39,10 +40,10 @@ public sealed partial class PeekReplay
     static double? Gt(float? t) => t is { } v ? Math.Round(v, 3) : null;
 
     /// <summary>The row's game time fields.</summary>
-    Dictionary<string, object?> SightRow() => new()
+    Dictionary<string, object?> SightRow(string label, string result) => new Dictionary<string, object?>()
     {
         ["rep_gt"] = Gt(_repStart), ["sight_gt"] = Gt(_sightGt), ["shot_gt"] = Gt(_shotGt),
         ["sight_at"] = _sightAt?.Select(v => Math.Round(v, 1)).ToArray(), ["sight"] = _sightBy,
         ["sight_dpitch"] = _sightDpitch, ["sight_dyaw"] = _sightDyaw,
-    };
+    }.Concat(BiasRow(label, result)).ToDictionary(kv => kv.Key, kv => kv.Value);  // PeekReplay.Bias.cs
 }

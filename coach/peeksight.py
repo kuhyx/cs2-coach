@@ -8,7 +8,7 @@ place of "LOST": "LOST: he came 31° LEFT of your crosshair" ("on your crosshair
 the block (the end row, "timeup" or "complete") logs "sight_avg": {label: [mean dpitch, mean dyaw, reps]} over
 the session's reps with a sight, not an away one, and the Done screen lists them ("B vs Catwalk: 1.8° HIGH,
 12° RIGHT (7 reps)", the crosshair against the head). score() gives the same per spot for the drill's windows.
-Idea 1797684198-3 (the per-rep running mean of sight_dpitch on the HUD) is not this one.
+Idea 1797684198-3 (the per-rep running mean of sight_dpitch on the HUD) is coach.peekbias.
 
 checks() is the e2e's: both fields logged on every rep, numbers exactly when it had a sight; the end row's
 sight_avg is the rows' means.
