@@ -56,6 +56,7 @@ public sealed class Tally
     readonly int _routes, _per;
     int _onPace;
     public int Current { get; private set; }
+    public int OnPace => _onPace;
     public int Run { get; private set; }
     public int Runs { get; private set; }
     /// <summary>Routes finished (all runs done or skipped), over all laps.</summary>

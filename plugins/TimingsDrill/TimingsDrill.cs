@@ -27,7 +27,7 @@ using DrillCore;
 
 namespace TimingsDrill;
 
-public sealed class TimingsDrill : BasePlugin
+public sealed partial class TimingsDrill : BasePlugin
 {
     public override string ModuleName => "TimingsDrill";
     public override string ModuleVersion => "1.0.0";
@@ -47,7 +47,7 @@ public sealed class TimingsDrill : BasePlugin
     bool _pendingStart;
     string _ended = "";
 
-    public override void Unload(bool hotReload) => Marks.Clear();  // a reload: Marks.cs
+    public override void Unload(bool hotReload) { Marks.Clear(); ScreenText.Clear(); }  // a reload: Marks.cs
 
     public override void Load(bool hotReload)
     {
@@ -55,7 +55,7 @@ public sealed class TimingsDrill : BasePlugin
         {
             DrillCommands = new[] { "bot_kick", "bot_quota 0", "bot_quota_mode normal", "bot_chatter off", "bot_stop 1" },
             TestBots = new[] { "bot_add_ct" },
-            NoSession = "TimingsDrill: no timings session for this map (start the drill from the coach)",
+            NoSession = "No timings session here: start it from the coach",
             OnSession = _ =>
             {
                 _tally = _d.Session is { } s ? new Tally(s.Routes.Count, s.PerRoute) : null;
@@ -64,7 +64,9 @@ public sealed class TimingsDrill : BasePlugin
             },
             State = () => _tally?.Save(),
             Begin = StartRep,
-            HudBody = HudBody,
+            HudBody = HudBody,  // Big.cs
+            BigHud = true,
+            OneSentence = true,
         };
         RegisterListener<Listeners.OnTick>(OnTick);
         AddCommand("css_timing_again", "TimingsDrill: this run again", (p, _) => Restart(skip: false));
@@ -94,6 +96,7 @@ public sealed class TimingsDrill : BasePlugin
         Game.Freeze(me, true);
         _countStart = Server.CurrentTime;
         _d.Started ??= DrillKit.Now();
+        ConsoleLine(r);
         _phase = Phase.Count;
     }
 
@@ -165,15 +168,16 @@ public sealed class TimingsDrill : BasePlugin
         _noMoves++;
         var row = RunRow(r, secs, false, "no_move");
         row["far_u"] = Math.Round(_far, 1);
+        var end = _noMoves >= 2 || _d.TimeUp();
+        Told(row, (end ? Over(_d.TimeUp() ? "timeup" : "afk") : Again) + $"\nyou got {_far:0}u from the spawn in {secs:0.0}s: frozen? F6 runs it again", PauseS);
         _d.Row(row);
         _d.Trace($"no move: {_far:0.0}u from the start in {secs:0.00}s, {_noMoves} in a row");
         Game.Freeze(me, true);
-        if (_noMoves >= 2 || _d.TimeUp())
+        if (end)
         {
             Finish(_d.TimeUp() ? "timeup" : "afk");
             return;
         }
-        _d.Flash("You haven't moved: frozen? press F6", PauseS);
         _phase = Phase.Pause;
         Later(PauseS);
     }
@@ -184,10 +188,11 @@ public sealed class TimingsDrill : BasePlugin
         var ok = !timeout && r.OnPace(secs);
         var result = timeout ? "timeout" : ok ? "on pace" : "slow";
         _noMoves = 0;
-        _d.Row(RunRow(r, secs, ok, result));
+        var row = RunRow(r, secs, ok, result);
+        Told(row, Result(r, secs, result), PauseS);
+        _d.Row(row);
         _tally.Record(ok);
         _d.Trace($"run end: {result} in {secs:0.00}s (par {r.ParS}s)");
-        _d.Flash(timeout ? "Time out" : $"{secs:0.00}s · par {r.ParS:0.0}s · {(ok ? "ON PACE" : $"{secs - r.ParS:0.0}s slow")}", PauseS);
         if (_d.TimeUp() || _tally.Done(session.Laps))
         {
             Finish(_d.TimeUp() ? "timeup" : "complete");
@@ -217,19 +222,6 @@ public sealed class TimingsDrill : BasePlugin
         if (_d.Me() is { } me) Game.Freeze(me, false);
         if (_d.Session is not { } s || _tally == null) return;
         _d.Row(new Dictionary<string, object?> { ["event"] = why, ["runs"] = _tally.Runs, ["routes"] = s.Routes.Count });
-    }
-
-    string HudBody()
-    {
-        if (_tally == null || Current is not { } r) return "TimingsDrill: no routes on this map yet";
-        if (_phase == Phase.Done)
-            return (_ended == "afk" ? "Stopped: you didn't move in 2 runs in a row" : "Session over") + $" · {_tally.Footer(0)}";
-        var now = _phase switch
-        {
-            Phase.Count => $"{Math.Max(1, (int)MathF.Ceiling(CountLeft))}...",
-            Phase.Run => $"{Server.CurrentTime - _runStart:0.0}s → {r.Place}",
-            _ => "",
-        };
-        return _tally.Line(r) + "\n" + now + "\n" + _tally.Footer(_d.SecondsLeft());
+        _d.Console(Over(why) + " | " + _tally.Footer(_d.SecondsLeft()));
     }
 }

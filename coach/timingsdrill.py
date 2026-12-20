@@ -25,7 +25,8 @@ until his place is the target place or he is within the radius. Rows in
 csgo/timingsdrill/results.jsonl:
 
     {"t", "session", "map", "route", "label", "place", "secs", "par_s", "ok",
-     "result": "on pace|slow|timeout|no_move", "move": ["WALK/WALK", "WALK/WALK"], "walk_u"}
+     "result": "on pace|slow|timeout|no_move", "move": ["WALK/WALK", "WALK/WALK"], "walk_u",
+     "hud_lines": 1, "hud_result": "ON PACE 4.1s"}   (coach.timingsbig: one big sentence on the HUD)
     {"t", "session", "map", "event": "complete|timeup|afk", "runs", "routes"}
 
 "no_move": he was still within 50 u of the spawn pose 3 s into the run (frozen or away);
@@ -50,7 +51,7 @@ import math
 from collections import Counter
 from pathlib import Path
 
-from coach import setups
+from coach import setups, timingsbig
 from coach.keyscfg import keys_cfg
 from coach.paths import ROOT
 from coach.peekreplay import pretty
@@ -211,7 +212,7 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             ("a run reached its place on pace", any(r["ok"] for r in runs)),
             ("standing still paused the run (no_move), no timeout",
              any(r.get("result") == "no_move" for r in reps) and all(r.get("result") != "timeout" for r in reps)),
-            ("every run was timed", bool(runs) and all(isinstance(r.get("secs"), (int, float)) for r in runs))]
+            ("every run was timed", bool(runs) and all(isinstance(r.get("secs"), (int, float)) for r in runs)), *timingsbig.checks(reps)]
 
 
 def main() -> None:
