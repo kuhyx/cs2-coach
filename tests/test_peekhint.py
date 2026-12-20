@@ -21,6 +21,13 @@ class HintTest(unittest.TestCase):
     def test_a_timeout_unseen_brings_them_at_once(self) -> None:
         self.assertTrue(ok([rep(1, "timeout_unseen"), *HINTED[:1], rep(2, "won", head=True), *HINTED[1:]]))  # per spot
 
+    def test_a_slow_or_late_sighted_timeout_brings_them_too(self) -> None:  # idea 1797684198-1 (coach.peekslow)
+        self.assertTrue(ok([rep(1, "timeout_slow"), *HINTED]))
+        self.assertTrue(ok([rep(1, "timeout_noshot", saw_t=11.89, secs=12.02), *HINTED]))  # the bot saw him 0.13 s before the end
+        self.assertTrue(ok([rep(1, "timeout_noshot", saw_t=None, secs=12.02), *HINTED]))  # never
+        self.assertFalse(ok([rep(1, "timeout_noshot", saw_t=11.0, secs=12.02), *HINTED]))  # early enough: no marks
+        self.assertFalse(ok([rep(1, "timeout_noshot", saw_t=11.52, secs=12.02), *HINTED]))  # exactly 0.5 s: no marks
+
     def test_no_hint_seen_fails(self) -> None:
         self.assertFalse(ok([]))
         self.assertFalse(ok([rep(1, "lost"), rep(2, "lost"), rep(1, "won", head=True)]))  # not in a row on a spot

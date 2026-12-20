@@ -88,7 +88,7 @@ public sealed partial class PeekReplay
     /// <summary>Why the rep timed out.</summary>
     string Timeout(float now) =>
         _board || now - _inputAt >= AfkS ? Afk
-        : !_seen ? "timeout_unseen" : _shots == 0 ? "timeout_noshot" : _myHits == 0 ? "timeout_missed" : "timeout_hit";
+        : SlowTimeout(now) ?? (!_seen ? "timeout_unseen" : _shots == 0 ? "timeout_noshot" : _myHits == 0 ? "timeout_missed" : "timeout_hit");  // Slow.cs
 
     /// <summary>A new rep (Place): his view jumps, he is there; the self-test's away rep is the first.</summary>
     void RepAway(float now)
@@ -134,6 +134,7 @@ public sealed partial class PeekReplay
         Afk => "Away: this rep doesn't count",
         "timeout_unseen" => "Time: he never showed",
         "timeout_noshot" => "Time: you never shot",
+        TimeoutSlow => SlowText(),  // PeekReplay.Slow.cs
         "timeout_missed" => "Time: shots, no hit",
         _ => "Time: hit, no kill",
     };

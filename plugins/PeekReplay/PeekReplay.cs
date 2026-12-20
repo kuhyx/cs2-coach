@@ -171,7 +171,7 @@ public sealed partial class PeekReplay : BasePlugin
         if (_phase == Phase.Wait) Waiting(keys, now);
         if (_phase is not (Phase.Replay or Phase.Fight)) return;
         if (me != null) Sample(me, s, keys, now);  // his speed and keys: how he stops (PeekReplay.Stop.cs)
-        if (RepSince(now) > _timing.Cap(s, RepExtraS))
+        if (RepSince(now) > _timing.Cap(s, RepExtraS) || Slow(now))
         {
             EndRep(Timeout(now));
             return;
@@ -267,7 +267,7 @@ public sealed partial class PeekReplay : BasePlugin
         _firstHead ??= won ? headshot : null;  // a one-shot kill logs its hurt first; this is a fallback
         result = Burst(result, _firstHead == true || _oneShot);  // PeekReplay.Burst.cs
         HideHint();
-        var counted = !afk && _progress.Record(won, (_firstHead == true || _oneShot) && !Moving && !Swapped && !Exposed && NadeClean && !_otherFirst && result != WonFollowup, _hint, result == "timeout_unseen", Loss(result));
+        var counted = !afk && _progress.Record(won, (_firstHead == true || _oneShot) && !Moving && !Swapped && !Exposed && NadeClean && !_otherFirst && result != WonFollowup, _hint, Unseen(result), Loss(result));
         if (afk && _d.Test) _testAway = 1;
         TestMoved(won);  // PeekReplay.Stop.cs
         if (_d.Test && won && !counted && _firstHead == false) _testBodyWin = true;

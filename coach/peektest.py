@@ -16,6 +16,7 @@ import math
 from pathlib import Path
 
 from coach import peekduel, peekexpose, peekfollow, peekgun, peekjitter, peekleash, peekmiss, peekreplay, peekstage, safety
+from coach.peekhint import HINTED, LOSSES, hints  # noqa: F401  (LOSSES: tests)
 from coach.peekreplay import AWAY, RIFLES, STOPS, WON_MOVING
 
 TEST_MAP = "de_dust2"
@@ -26,7 +27,6 @@ TEST_LAP_WINS = 2              # head-first wins in a row after lap 1 (the real 
 PLUGIN_MINUTES = 5.0           # the plugin's clock (game time), a cap: it ends once every case was played
 TIMESCALE = 6.0                # the game this many times faster: 5 game minutes in 50 s
 MINUTES = 1.0                  # the coach's: the e2e logs on the plugin's end row (e2e.py sandbox)
-HINT_REPS, HINT_AFTER = 2, 2   # PeekReplay Model.cs Progress: hinted reps, after a timeout_unseen or this many LOSSES in a row
 RELEASE_MIN_MS = 80            # FirstStop.ReleaseMinS: a release shot sooner after the stop is on the move
 MOVED = f"a head-first win with the first shot moving was {WON_MOVING}, not counted"
 BLOCK = 3                      # Progress.Block: a miss serves its spot again at once, up to this many tries in a row
@@ -145,32 +145,6 @@ def sprays(reps: list[dict]) -> list[tuple[str, bool]]:
          bool(miss) and all(r.get("won") is False and r.get("counted") is False and r.get("my_hits") == 0
                             and r.get("shots") == (SPRAY_FAR if (r.get("dist") or 0) > SPRAY_FAR_U else SPRAY_NEAR) for r in miss)),
     ]
-
-
-LOSSES = ("lost", "spray_miss", *peekfollow.LOSSES, "moved_burst", peekmiss.STAYED, "nade_unused", "no_util", "wrong_target", "peeked_with_nade")
-HINTED = (f"after a timeout_unseen or {HINT_AFTER} losses ({', '.join(LOSSES)}) in a row on a spot, its next {HINT_REPS} reps were hinted, "
-          "and only those; none counted")
-
-
-def hints(reps: list[dict]) -> list[tuple[str, bool]]:
-    """Where the fight was (PeekReplay.Hint.cs), the rule replayed on the rows (a spot's count goes on across
-    laps; an away rep is none). The plugin hides the bot playing me's hits on its spray_miss spot's next
-    reps too, until that spot's losses in a row brought its hints, so the e2e sees them."""
-    left: dict = {}
-    lost: dict = {}
-    ok, seen = True, False
-    for r in reps:
-        if r.get("result") in AWAY:
-            continue
-        s = r.get("spot")
-        want = left.get(s, 0) > 0
-        ok &= bool(r.get("hint")) is want and not (want and r.get("counted"))
-        seen |= want
-        left[s] = left.get(s, 0) - want
-        lost[s] = lost.get(s, 0) + 1 if r.get("result") in LOSSES else 0
-        if r.get("result") == "timeout_unseen" or lost[s] >= HINT_AFTER:
-            left[s], lost[s] = HINT_REPS, 0
-    return [(HINTED, seen and ok)]
 
 
 BLOCKED = (f"a miss served its spot again at once, up to {BLOCK} tries in a row (its row's run), "

@@ -55,5 +55,6 @@ public sealed partial class PeekReplay
     {
         ["varied"] = _timing.Varied, ["jitter_s"] = Math.Round(_timing.JitterS, 2),
         ["hold_s"] = Math.Round(_timing.HoldS, 2), ["react_s"] = Math.Round(_timing.ReactS, 3),
+        ["slow_s"] = SlowS(),  // PeekReplay.Slow.cs
     };
 }
