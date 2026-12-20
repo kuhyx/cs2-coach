@@ -39,6 +39,7 @@ from coach import (
     practice,
     recording,
     review,
+    reviewask,
     reviewplan,
     roundclips,
     roundreview,
@@ -92,6 +93,7 @@ def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(plan, "PLANS", tmp_path / "plans")  # nor his plans' ideas (coach.plan)
     for k in ("REVIEWS", "DECISIONS", "QUEUE"):
         monkeypatch.setattr(sessionreview, k, tmp_path / "reviews" / k.lower())
+    monkeypatch.setattr(reviewask, "REVIEWS", tmp_path / "reviews" / "reviews")  # its inputs, failed.txt
     monkeypatch.setattr(lanes, "REVIEWS", tmp_path / "main" / "reviews")  # not his reviews (coach.lanes.count)
     monkeypatch.setattr(recording, "DRILL_DEMOS", tmp_path / "drill_demos")
     monkeypatch.setattr(matchfetch, "DATA", tmp_path / "mf")  # his Steam token, the fetch state

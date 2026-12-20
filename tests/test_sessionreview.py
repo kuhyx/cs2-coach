@@ -223,7 +223,7 @@ def test_a_failed_review_says_why_and_goes_to_todoimplementer(env: Path, monkeyp
     with mock.patch.object(plan, "add", side_effect=ValueError("x")):
         assert S.failed("9", "Session review", None) is None
     with mock.patch.object(S.subprocess, "run", return_value=done(json.dumps({"result": "[1]"}))):
-        assert S.ask("p") is None and S.WHY["error"] == "ValueError: substring not found"
+        assert S.ask("p") is None and S.WHY["error"] == "no JSON object in Claude's answer (None, None turns): [1]"
     with mock.patch.object(S.subprocess, "run", return_value=done(json.dumps({"result": "{1: 2}"}))):
         assert S.ask("p") is None and S.WHY["error"].startswith("JSONDecodeError")
 

@@ -14,14 +14,14 @@ change is accepted at once, never a repeat of an earlier one; one todoImplemente
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import subprocess
 import sys
 import time
 from pathlib import Path
 
-from coach import dmdemoread, drilldemo, drillchat, drillframes, drillplan, history, ideas, inputs, matchvideo, moments, peekserver, recording, reviewframes, roundreview, serverdrills, throwreview, video
+from coach import dmdemoread, drilldemo, drillchat, drillframes, drillplan, history, ideas, inputs, matchvideo, moments, peekserver, recording, reviewframes, reviewinput, roundreview, serverdrills, throwreview, video
+from coach.reviewask import CLAUDE, LIMIT, LINE, WHY, ask, failed, fit  # noqa: F401  (roundreview, reviewplan: S.ask)
 from coach.inputrec import INPUTS
 from coach.paths import ROOT, videos_dir
 
@@ -30,14 +30,9 @@ DECISIONS = ROOT / "data" / "suggestions.json"
 QUEUE = ROOT / "data" / "implement_queue.md"
 VIDEOS = videos_dir()
 DRILLS = ROOT / "drills" / "drills.json"
-CLAUDE = Path.home() / ".local" / "bin" / "claude"
 MIN_S = 60          # a shorter session gets no review
 WAIT_S = 90         # for the video and the server to stop
-CLAUDE_S = 1200
 CHOICES = ("implement", "change", "skip")
-LIMIT = 15000       # bytes: the most a prompt sends (kuhy, 2026-12-20: "NO LONGER than 15 KB"); the rest goes to a file
-LINE = 400          # characters a line of that file: Read cuts long lines
-WHY: dict = {"error": None}  # why the last ask() got nothing
 SHAPE = ('{"summary": str, "right": [str], "wrong": [str], "improve": [str], '
          '"drills": [{"drill": str, "why": str}], '
          '"drill_changes": [{"drill": str, "title": str, "why": str, "change": str}], '
@@ -135,58 +130,6 @@ def prompt(b: dict) -> str:
             + json.dumps(b, default=str))
 
 
-def fit(text: str) -> str:
-    """`text` as a prompt of at most LIMIT bytes: a longer one keeps its start (the ask, the shape) and the whole
-    of it goes to a file Claude reads (9 reviews failed 2026-12-17..19: a 155-163 KB prompt as one argument,
-    over Linux's 128 KB, "Argument list too long", and the review just said "failed")."""
-    raw = text.encode()
-    if len(raw) <= LIMIT:
-        return text
-    (REVIEWS / "inputs").mkdir(parents=True, exist_ok=True)
-    f = REVIEWS / "inputs" / f"{hashlib.sha1(raw).hexdigest()[:16]}.txt"
-    lines = [ln[k:k + LINE] for ln in text.splitlines() for k in range(0, max(len(ln), 1), LINE)]
-    f.write_text("\n".join(lines) + "\n")
-    tail = (f"\n\n[CUT HERE. The whole input, this part too, is {f} ({len(raw)} bytes, {len(lines)} lines; long "
-            "lines are broken every 400 characters). Read ALL of it, page by page (offset/limit), before you answer.]")
-    return raw[:LIMIT - len(tail.encode()) - 8].decode("utf-8", "ignore") + tail
-
-
-def ask(text: str) -> dict | None:
-    """Claude headless, read-only; the JSON object of its answer, or None (why: WHY["error"]). The prompt goes
-    on stdin, at most LIMIT bytes (fit)."""
-    WHY["error"] = None
-    try:
-        out = subprocess.run([str(CLAUDE), "-p", "--output-format", "json",
-                              "--allowedTools", "Read", "Glob", "Grep",
-                              "--disallowedTools", "Edit", "Write", "Bash", "NotebookEdit"],
-                             input=fit(text), cwd=ROOT, capture_output=True, text=True, timeout=CLAUDE_S, check=False)
-        res = json.loads(out.stdout)["result"]
-        r: dict = json.loads(res[res.index("{"):res.rindex("}") + 1])
-    except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as e:
-        WHY["error"] = f"{type(e).__name__}: {str(e)[:300]}"
-        return None
-    return r  # "{...}" that parses is an object
-
-
-def failed(i: str, what: str, error: str | None) -> dict | None:
-    """A review that failed becomes an idea of its own (drill "review"), so the one todoImplementer task fixes it
-    at once (kuhy, 2026-12-20: "if review EVER FAILS AGAIN this should be noted in todoImplementer and worked on
-    immediately"); the new plan, or None when that failure is queued already."""
-    from coach import plan
-    f = REVIEWS / f"{i}.failed.txt"
-    f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps({"source": f"{what} {i} failed", "drill_changes": [{
-        "drill": plan.LANE, "title": f"{what} {i} failed: make it pass, then rerun it",
-        "why": f"{what} {i} got no answer from Claude: {error or 'no reason recorded'}",
-        "change": f"Find why {what} {i} failed (the error above), fix the cause with a test, and rerun it so it "
-                  "is done."}]}))
-    try:
-        p = plan.add(f)
-    except (OSError, ValueError):
-        return None
-    return p if p["drill_changes"] else None
-
-
 def _write(i: str, body: dict) -> Path:
     REVIEWS.mkdir(parents=True, exist_ok=True)
     f = REVIEWS / f"{i}.json"
@@ -220,7 +163,8 @@ def review(rec: dict) -> Path:
                                       kills=ev.get("kills_t"), guns=ev.get("guns_t"), **p) if mkv else []  # in reps (1797601184)
     b["frames_gun_mismatch"] = drillframes.mismatch(b["frames"])  # shots whose rep row's gun GSI lagged (1797609737)
     prior = ideas.earlier(load(), _done(), skip=i)  # no repeats of earlier ideas, none against them
-    r = ask(prompt(b) + ideas.context(prior) + roundreview.context())
+    small = reviewinput.shrink(b, REVIEWS / i)  # whole in Claude's context (1797606364: 254 KB, stopped at its cap)
+    r = ask(prompt(small) + reviewinput.earlier(prior, str(rec.get("drill")), REVIEWS / i) + roundreview.context())
     if r is not None:  # each drill change gets an id his pick refers to
         new = ideas.dedupe([c for c in r.get("drill_changes") or [] if isinstance(c, dict)], prior)
         r["drill_changes"] = [c | {"id": f"{i}-{n}"} for n, c in enumerate(new)]

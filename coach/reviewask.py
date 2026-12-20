@@ -1,0 +1,82 @@
+"""Claude headless, read-only, for the session, round and week reviews (coach.sessionreview, roundreview, reviewplan):
+ask() sends a prompt of at most LIMIT bytes on stdin (fit) and returns the JSON object of its answer, or None with
+why in WHY["error"]; failed() turns a failed review into an idea of its own.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import subprocess
+from pathlib import Path
+
+from coach.paths import ROOT
+
+REVIEWS = ROOT / "data" / "reviews"
+CLAUDE = Path.home() / ".local" / "bin" / "claude"
+CLAUDE_S = 1200
+LIMIT = 15000       # bytes: the most a prompt sends (kuhy, 2026-12-20: "NO LONGER than 15 KB"); the rest goes to a file
+LINE = 400          # characters a line of that file: Read cuts long lines
+WHY: dict = {"error": None}  # why the last ask() got nothing
+# kuhy's context cap hook (CC_CONTINUE_CAP 120k in his Claude settings) stops a session at the cap and starts a new one
+# from its handoff: review 1797606364 read its 254 KB input up to 123k, was stopped with no answer ("ValueError:
+# substring not found") and a stray "Implement <handoff>" session went on in his checkout. CC_CONTINUE=0: never a new one.
+ENV = {"CC_CONTINUE": "0"}
+
+
+def fit(text: str) -> str:
+    """`text` as a prompt of at most LIMIT bytes: a longer one keeps its start (the ask, the shape) and the whole
+    of it goes to a file Claude reads (9 reviews failed 2026-12-17..19: a 155-163 KB prompt as one argument,
+    over Linux's 128 KB, "Argument list too long", and the review just said "failed")."""
+    raw = text.encode()
+    if len(raw) <= LIMIT:
+        return text
+    (REVIEWS / "inputs").mkdir(parents=True, exist_ok=True)
+    f = REVIEWS / "inputs" / f"{hashlib.sha1(raw).hexdigest()[:16]}.txt"
+    lines = [ln[k:k + LINE] for ln in text.splitlines() for k in range(0, max(len(ln), 1), LINE)]
+    f.write_text("\n".join(lines) + "\n")
+    tail = (f"\n\n[CUT HERE. The whole input, this part too, is {f} ({len(raw)} bytes, {len(lines)} lines; long "
+            "lines are broken every 400 characters). Read ALL of it, page by page (offset/limit), before you answer.]")
+    return raw[:LIMIT - len(tail.encode()) - 8].decode("utf-8", "ignore") + tail
+
+
+def ask(text: str) -> dict | None:
+    """Claude headless, read-only; the JSON object of its answer, or None (why: WHY["error"], with what it said
+    when that holds no object). The prompt goes on stdin, at most LIMIT bytes (fit)."""
+    WHY["error"] = None
+    try:
+        out = subprocess.run([str(CLAUDE), "-p", "--output-format", "json",
+                              "--allowedTools", "Read", "Glob", "Grep",
+                              "--disallowedTools", "Edit", "Write", "Bash", "NotebookEdit"],
+                             input=fit(text), cwd=ROOT, capture_output=True, text=True, timeout=CLAUDE_S, check=False,
+                             env=os.environ | ENV)
+        j = json.loads(out.stdout)
+        res = j["result"]
+        if "{" not in res or "}" not in res:
+            WHY["error"] = (f"no JSON object in Claude's answer ({j.get('subtype')}, {j.get('num_turns')} turns): "
+                            f"{(res or out.stderr).strip()[:300] or 'empty'}")
+            return None
+        r: dict = json.loads(res[res.index("{"):res.rindex("}") + 1])
+    except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as e:
+        WHY["error"] = f"{type(e).__name__}: {str(e)[:300]}"
+        return None
+    return r  # "{...}" that parses is an object
+
+
+def failed(i: str, what: str, error: str | None) -> dict | None:
+    """A review that failed becomes an idea of its own (drill "review"), so the one todoImplementer task fixes it
+    at once (kuhy, 2026-12-20: "if review EVER FAILS AGAIN this should be noted in todoImplementer and worked on
+    immediately"); the new plan, or None when that failure is queued already."""
+    from coach import plan
+    f = REVIEWS / f"{i}.failed.txt"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps({"source": f"{what} {i} failed", "drill_changes": [{
+        "drill": plan.LANE, "title": f"{what} {i} failed: make it pass, then rerun it",
+        "why": f"{what} {i} got no answer from Claude: {error or 'no reason recorded'}",
+        "change": f"Find why {what} {i} failed (the error above), fix the cause with a test, and rerun it so it "
+                  "is done."}]}))
+    try:
+        p = plan.add(f)
+    except (OSError, ValueError):
+        return None
+    return p if p["drill_changes"] else None
