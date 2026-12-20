@@ -21,7 +21,7 @@ namespace NadeDrill;
 public sealed partial class NadeDrill
 {
     const float PictureS = 2f;     // the picture held this long
-    const float ThinkS = 4f;       // a counted throw sooner is a guess
+    const float ThinkS = 0f;       // hotfix (kuhy, 2026-12-20): never take a throw back for speed
     const float TestThinkS = 0.75f;   // self-test: its first throw (1 s on, 0.5 s of it paused) is too fast
     const float RushedS = 2f;      // the flash, then the throw again
 
