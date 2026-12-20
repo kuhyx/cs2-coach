@@ -32,7 +32,7 @@ suites=()
 touches '^(coach|tests|tools|shield|plugins|drills|cfg|scripts|data)/|^[^/]+\.py$' && suites+=(coach)
 touches '^guard/' && suites+=(guard)
 touches '^tools/matchfetch/' && suites+=(matchfetch)
-touches '^(app|drills)/' && suites+=(app)
+touches '^app/' && suites+=(app)  # app/ reads nothing in drills/ (no asset, path or fixture of it)
 
 run_suite() {
     case "$1" in
