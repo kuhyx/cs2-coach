@@ -1,0 +1,75 @@
+"""The trigger clock (review 1797710777): coach.peektrigger, its report line and the plugin's rows."""
+from __future__ import annotations
+
+from coach import peekburst, peekpool, peektest, peektrigger as T, review
+
+
+def row(result: str = "won", s: float | None = 0.3, **kw: object) -> dict:
+    return {"result": result, "won": result.startswith("won"), "counted": result == "won", "label": "A", "rep_gt": 10.0,
+            "sight_gt": 11.0, "shot_gt": None if s is None else 11.0 + s, "trigger_s": s, "trigger_max_s": 0.45,
+            "bot_first_shot_t": None, "t": 100} | kw
+
+
+SLOW = row(T.WON_TRIG, 0.62)
+STAGED = row(T.WON_TRIG, 0.2, test_trigger=True, trigger_max_s=T.TEST_SLOW_MAX_S)
+
+
+def ok(reps: list[dict]) -> list[bool]:
+    return [o for _, o in T.checks(reps)]
+
+
+def test_rule_logged_and_staged() -> None:
+    assert ok([row(), SLOW, STAGED, row("lost", 0.7, won=False)]) == [True, True, True]
+    assert ok([row(), row(s=None, trigger_max_s=0.45, sight_gt=None)]) == [True, True, False]  # no sight: null, a plain win
+    assert ok([row(), SLOW]) == [True, True, False]
+    assert ok([]) == [False, False, False]
+
+
+def test_the_bot_shooting_raises_the_limit() -> None:
+    # the bot fired 0.9 s after his sight (rep_gt 10.0 + 1.9 = 11.9 against sight 11.0): a 0.62 s trigger is fast enough
+    fast = row(s=0.62, bot_first_shot_t=1.9, trigger_max_s=0.9)
+    assert ok([fast])[:2] == [True, True]
+    assert ok([row(s=0.62, bot_first_shot_t=1.9)])[1] is False  # the limit was not raised: it logged 0.45
+    assert ok([row(s=0.62, bot_first_shot_t=1.9, trigger_max_s=0.9, result=T.WON_TRIG, counted=False)])[1] is False
+    assert ok([row(s=0.3, bot_first_shot_t=0.2, trigger_max_s=0.45)])[1] is True  # a quick bot: the floor
+
+
+def test_bad_rows() -> None:
+    assert ok([SLOW | {"trigger_s": 0.3}])[1] is False  # slow in the result, not in the numbers
+    assert ok([row(s=0.62)])[1] is False  # slow in the numbers, told won
+    assert ok([SLOW | {"counted": True}])[1] is False
+    assert ok([row() | {"test_trigger": False, "trigger_max_s": 0.45}])[1] is False  # not the self-test's limit
+    assert ok([row() | {"test_trigger": False, "trigger_max_s": T.TEST_MAX_S}])[1] is True
+    assert ok([row() | {"trigger_s": 0.9}])[0] is False  # not his shot less his sight
+    assert ok([row() | {"trigger_s": None}])[0] is False  # null with a sight and a shot
+    assert ok([row(s=None) | {"trigger_s": 0.3}])[0] is False  # a number with no shot
+    assert ok([row() | {"trigger_s": -0.1}])[0] is False
+    assert ok([row() | {"trigger_max_s": None}])[0] is False
+    assert ok([{"result": "won"}])[0] is False  # no trigger_s key
+    assert ok([STAGED | {"counted": True}])[2] is False
+    assert ok([row(s=0.3, shot_gt=10.9)])[0] is False  # a shot before the sight logs 0, not -0.1 or 0.3
+    assert ok([row(s=0.0, shot_gt=10.9)])[0] is True
+
+
+def test_median_per_spot_and_the_report_line() -> None:
+    rs = [row(s=0.58, label="5"), row(s=0.68, label="5"), row(s=0.64, label="5", result="lost", won=False),
+          row(s=1.03, label="6"), row(s=1.08, label="6"), row(s=None, label="6"), row(s=2.0, label="6", result="timeout_afk"),
+          row(s=0.5, label=None)]
+    assert T.medians(rs) == {"5": 0.64, "6": 1.06, "": 0.5}
+    assert T.medians([]) == {} and T.line({}) == ""
+    assert T.line({"5": 0.64, "6": 1.06}) == "sight to first shot, median per spot: 6 1.06 s, 5 0.64 s"
+    assert T.score(rs)["trigger_median_s"]["5"] == 0.64
+    assert T.score(rs + [{"t": 1}], [(95, 105)])["trigger_median_s"]["6"] == 1.06
+    assert T.score(rs, [(500, 600)]) == {"trigger_median_s": {}}
+    assert peekburst.score(rs)["trigger_median_s"]["6"] == 1.06  # the drill's score carries it
+    h = [{"drill": "peeks", "date": "2026-12-20", "rows": rs}, {"drill": "peeks", "date": "2026-12-21", "rows": []}]
+    facts, _ = review.drill({"id": "peeks", "name": "Peeks"}, h, [])
+    assert f"2026-12-20: {T.line(T.medians(rs))}" in facts
+    assert not any(f.startswith("2026-12-21: sight") for f in facts)
+
+
+def test_a_slow_win_is_a_miss_everywhere() -> None:
+    assert T.WON_TRIG in review.FAIL
+    assert peekpool.why([SLOW]) == "won with a slow trigger"
+    assert peekpool.why([row(counted=False, head_first=False)]) == "won body first"
+    assert T.STAGED in peektest.MANY_REPS

@@ -28,6 +28,7 @@ from coach import (
     peekcounterreview,
     peekreplay,
     peekwon,
+    peektrigger,
     strafeflow,
     strafeflowside,
     tradedrill,
@@ -42,7 +43,7 @@ STREAK = 3          # sessions at target in a row: maintenance
 FLAT_AFTER = 6      # sessions with no gain over the first ones: change the drill
 SHORT = {"ok_time": "active minutes", "ok_shots": "shots", "seen_map": "the drill map (never reached)",
          "ok_reps": "reps that got there (timings: arrivals)"}
-FAIL = {"lost", "spray_miss", "pistol_spam", "no_followup", "won_slow_followup", "moved_burst", "won_moving_followup", "stayed_after_miss", "nade_unused", "no_util", "peeked_with_nade", "moving_again", "wrong_target", "won_moving", "won_exposed", "traded_moving", "traded_held", "lost_hit", "no_swing", "blind_fire", "moving",
+FAIL = {"lost", "spray_miss", "pistol_spam", "no_followup", "won_slow_followup", "moved_burst", "won_moving_followup", "stayed_after_miss", "nade_unused", "no_util", "peeked_with_nade", "moving_again", "wrong_target", "won_moving", "won_exposed", "won_slow_trigger", "traded_moving", "traded_held", "lost_hit", "no_swing", "blind_fire", "moving",
         "timeout", "missed", "wrong_lineup", "bounced", "miss",
         "height", "parked", "slow", "angle", "noscope", "sprayed"}
 MATCH_MOVING = ("moving_first_shots_pct", 15.0)  # coach.report's target
@@ -173,6 +174,7 @@ def drill(d: dict, h: list[dict], values: list[float]) -> tuple[list[str], list[
         facts += [f"{_day(x)}: {ln}" for x in h[-5:] if (ln := tradesight.line(tradedrill.score(x.get("rows") or [])))]  # review 1797757861
     if d.get("id") == "peeks":  # both numbers beside the gate's: head first, and head-first wins (review 1797710335)
         facts += [f"{_day(x)}: {ln}" for x in h[-5:] if (ln := peekwon.line(peekburst.score(x.get("rows") or [])))]
+        facts += [f"{_day(x)}: {ln}" for x in h[-5:] if (ln := peektrigger.line(peektrigger.medians(x.get("rows") or [])))]
     if d.get("id") == "flow":  # each run side apart (review 1797611987)
         facts += [f"{_day(x)}: {ln}" for x in h[-5:] if (ln := strafeflowside.line(strafeflow.score(x.get("rows") or [])))]
     facts += idlephase.facts(h)  # peeks: the idle shots by phase (idea 1797684198-4)

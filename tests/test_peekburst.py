@@ -62,7 +62,7 @@ class PeekBurst(unittest.TestCase):
         g = {"reps": 4, "ended": "timeup", "moving_pct": None}
         with mock.patch.object(peekburst.peekfollow, "score", return_value=g) as f:
             self.assertEqual(peekburst.score(rows), {**g, "burst_moving_pct": 66.7, "sight_avg": {}, **peekcounter.of({}),
-                                                     "head_first_won": 0, "head_first_won_pct": 0.0,
+                                                     "trigger_median_s": {}, "head_first_won": 0, "head_first_won_pct": 0.0,
                                                      "near_stop_n": 0, "near_stop_pct": None})
             self.assertEqual(peekburst.score(rows, [(1.0, 2.0)], 0.0)["burst_moving_pct"], 50.0)
             self.assertIsNone(peekburst.score([{"event": "timeup"}])["burst_moving_pct"])

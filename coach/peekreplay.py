@@ -83,13 +83,13 @@ from coach.weapons import classname
 OUT = ROOT / "data" / "peeks"
 CLIENT_CFG = "cs2coach_peekreplay"
 WINS_NEEDED = 2
-LAP_WINS = 3                   # after the first lap: head-first wins in a row a spot needs
-MIN_REPS = 10                  # reps needed for a head-first score (as gamelog.PEEK_MIN_COUNT)
-WON_MOVING = "won_moving"     # a win opened on the move (PeekReplay FirstStop.cs): not head first
-AWAY = peekpool.AWAY          # results of a rep he was not there for (menu, AFK): no rep at all
-HEAD_CAP = 59.0                # head_first_pct while more than MOVING_MAX % of first shots moved: under the gate
+LAP_WINS = 3  # after the first lap: head-first wins in a row a spot needs
+MIN_REPS = 10  # reps needed for a head-first score (as gamelog.PEEK_MIN_COUNT)
+WON_MOVING = "won_moving"  # a win opened on the move (PeekReplay FirstStop.cs): not head first
+AWAY = peekpool.AWAY  # results of a rep he was not there for (menu, AFK): no rep at all
+HEAD_CAP = 59.0  # head_first_pct while more than MOVING_MAX % of first shots moved: under the gate
 STOPS = ("counter", "release", "still", "moving")
-FLICK_DEG = 20.0              # his view this far off me: not on me yet (the flick starts after)
+FLICK_DEG = 20.0  # his view this far off me: not on me yet (the flick starts after)
 REACT_DEFAULT, REACT_MIN, REACT_MAX = 0.3, 0.15, 0.6
 FALLBACK_GUN = "weapon_ak47"
 RIFLES = {"weapon_ak47", "weapon_m4a1", "weapon_m4a1_silencer", "weapon_sg556", "weapon_aug", "weapon_famas",
@@ -230,7 +230,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     hit = [r for r in reps if r.get("head_first") is not None]
     shot = [r for r in reps if r.get("moving") is not None]  # rows before the stop was logged: none
     moving = sum(peeklate.moving(r) for r in shot)
-    head = sum(bool(r["head_first"]) and r.get("moving") is not True and r["result"] != WON_MOVING for r in hit if peekstage.top(r))
+    head = sum(bool(r["head_first"]) and r.get("moving") is not True and r["result"] not in (WON_MOVING, "won_slow_trigger") for r in hit if peekstage.top(r))
     end = ends[-1] if ends else {}
     complete = end.get("event") == "complete"
     # Enough reps, or the plugin ended the session (time up; before laps, all cleared too): score what there is.

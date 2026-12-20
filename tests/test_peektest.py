@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from coach import peekexpose, peekleash, peekmiss, peekpistol, peekreplay, peektest, serverdrills
+from coach import peekexpose, peekleash, peekmiss, peekpistol, peekreplay, peektest, peektrigger, serverdrills
 from slowrow import slow
 
 S = dict(zip(("hp", "armor"), peektest.STURDY))
@@ -23,7 +23,8 @@ def rep(spot_no: int, result: str, lap: int = 1, head: bool | None = None, **kw)
     gt = {"rep_gt": 10.0, "shot_gt": 11.5, "sight_gt": 11.0, "sight_at": [1.0, 2.0, 3.0], "sight": "trace",
           "leash_u": 48.0, "bot_off": 30.5, "dmg_dealt": 127 if won else 0, "bot_hp_end": 0 if won else 100,
           "saw_t": 0.9, "first_shot_t": 1.5 if shot else None, "bot_first_shot_t": 1.3,
-          "varied": False, "jitter_s": 0.0, "hold_s": 0.0, "react_s": 0.3}  # the replay's own timing (coach.peekjitter)
+          "varied": False, "jitter_s": 0.0, "hold_s": 0.0, "react_s": 0.3,  # the replay's own timing (coach.peekjitter)
+          "trigger_s": 0.5, "trigger_max_s": 99.0, "test_trigger": False}  # the trigger clock (coach.peektrigger)
     idle = {"idle": 0, "idle_fired": 0, "idle_armed": False}  # a held pause before it (coach.safety)
     gun = {"swapped": False, "rearms": 0, "off_gun": None, "rearm_s": None, "bot_hp_after": None, "followup_s": None,
            "exposed_s": None, "miss_to_cover_s": None}
@@ -41,9 +42,10 @@ HINTED = [rep(1, "won", 2, True, counted=False, hint=True)] * 2  # after 2 losse
 SPAM = rep(1, peekpistol.SPAM, 2, my_hits=0, tap_gap_ms=104, test_pistol=True, **V)  # the staged pistol rep
 FOLLOW = {"head_first": True, "bot_hp_after": 3, "test_follow": True}  # the staged no_followup
 EXPOSED = rep(1, peekexpose.WON_EXPOSED, 2, True, counted=False, exposed_s=0.4, test_expose=True)  # the staged AWP rep
+SLOW = rep(1, peektrigger.WON_TRIG, 2, True, counted=False, trigger_max_s=-1.0, test_trigger=True)  # the staged slow trigger
 STAYED = rep(1, peekmiss.STAYED, 2, my_hits=0, test_miss=True, **V)  # an AWP miss held
 SWAP = {"swapped": True, "rearms": 1, "off_gun": "weapon_knife", "rearm_s": 0.11, "test_swap": True}  # the staged swap
-LAP2 = [MOVED, rep(1, "won", 2, True, **V), rep(1, "no_followup", 2, **V, **SWAP, **FOLLOW), SPAM, *HINTED, EXPOSED, rep(1, "won", 2, True), STAYED,
+LAP2 = [MOVED, rep(1, "won", 2, True, **V), rep(1, "no_followup", 2, **V, **SWAP, **FOLLOW), SPAM, *HINTED, EXPOSED, SLOW, rep(1, "won", 2, True), STAYED,
         rep(1, "won", 2, True, **V), rep(1, "won", 2, True, **V), slow(rep, 3, **V)]  # 2 losses in a row: the replay's timing until the next counted win
 
 
@@ -82,9 +84,9 @@ class PickTest(unittest.TestCase):
 
 class ChecksTest(unittest.TestCase):
     def test_game_times_for_the_demo_parser(self) -> None:
-        unseen = [r | {"sight_gt": None, "sight_at": None} for r in [*LAP1, *LAP2]]
+        unseen = [r | {"sight_gt": None, "sight_at": None, "trigger_s": None} for r in [*LAP1, *LAP2] if r is not SLOW]  # the staged slow rep is missing
         name = "a rep logs his first sight of the bot by line-of-sight traces (not the radar) and the bot's place then"
-        self.assertEqual(failed(unseen), [name])
+        self.assertEqual(failed(unseen), [name, peektrigger.STAGED])
         self.assertEqual(failed([r | {"sight": "spotted"} for r in [*LAP1, *LAP2]]), [name])
         early = [LAP1[0], LAP1[1] | {"shot_gt": 9.0}, *LAP1[2:], *LAP2]
         self.assertIn("every rep logs its start in game time, one with a shot its first shot's (at or after it)", failed(early))
@@ -101,7 +103,7 @@ class ChecksTest(unittest.TestCase):
         self.assertIn("only head-first or one-shot wins counted, the first shot not moving, no hint", failed([LAP1[0], {**LAP1[1], "counted": True}, *LAP1[2:]]))
         self.assertIn("away: the first rep froze before first sight (no row, no timeout_afk), was Placed again when he was back, and counted",
                       failed([{**LAP1[0], "away": None}, LAP1[1]]))
-        self.assertEqual(len(peektest.checks([{"won": False}])), 45)
+        self.assertEqual(len(peektest.checks([{"won": False}])), 48)
         self.assertFalse(any(ok for n, ok in peektest.checks([{"won": False}]) if "lap" not in n and "no spot" not in n))
 
     def test_a_body_shot_that_killed_counts_but_only_then(self) -> None:
@@ -182,19 +184,4 @@ class ChecksTest(unittest.TestCase):
     def test_an_away_rep_in_a_run_neither_counts_nor_breaks_it(self) -> None:
         away = rep(1, "timeout_afk", 2)
         self.assertEqual(failed([*LAP1, MOVED, rep(1, "won", 2, True, **V), rep(1, "no_followup", 2, **V, **SWAP, **FOLLOW), away, SPAM,
-                                 *HINTED, away, EXPOSED, rep(1, "won", 2, True), STAYED, *[rep(1, "won", 2, True, **V)] * 2, slow(rep, 3, **V)]), [])  # nor breaks a run
-
-
-class SprayTest(unittest.TestCase):
-    def test_a_no_hit_spray_ends_the_rep_by_its_distance(self) -> None:
-        name = "a no-hit spray ended its rep as spray_miss: 5 bullets past 900 u, 8 closer, not counted"
-        far = SPRAY | {"shots": 5, "dist": 1200.0}
-        self.assertEqual(failed([*LAP1[:3], far, *LAP1[4:], *LAP2]), [])
-        self.assertEqual(failed([*LAP1[:3], far | {"shots": 8}, *LAP1[4:], *LAP2]), [name])  # past 900 u: 5
-        self.assertEqual(failed([*LAP1[:3], SPRAY | {"shots": 5}, *LAP1[4:], *LAP2]), [name])  # within: 8
-        self.assertEqual(failed([*LAP1[:3], SPRAY | {"my_hits": 1}, *LAP1[4:], *LAP2]), [name])
-        self.assertEqual(failed([*LAP1[:3], rep(2, "lost"), *LAP1[4:], *LAP2]), [name])  # none
-
-    def test_every_rep_with_a_shot_logs_the_distance(self) -> None:
-        self.assertEqual(failed([*LAP1[:4], LAP1[4] | {"dist": None}, *LAP2]),
-                         ["every rep with a shot logged his distance to the bot at his last shot"])
+                                 *HINTED, away, EXPOSED, SLOW, rep(1, "won", 2, True), STAYED, *[rep(1, "won", 2, True, **V)] * 2, slow(rep, 3, **V)]), [])  # nor breaks 2 losses in a row

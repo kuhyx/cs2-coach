@@ -58,7 +58,7 @@ public sealed partial class PeekReplay : BasePlugin
     int _myHits;
     bool _pendingStart;
 
-    public override void Unload(bool hotReload) => Marks.Clear();  // a reload: Marks.cs
+    public override void Unload(bool hotReload) => Marks.Clear();
 
     public override void Load(bool hotReload)
     {
@@ -68,7 +68,7 @@ public sealed partial class PeekReplay : BasePlugin
             NoSession = "PeekReplay: no peek session for this map (start the drill from the coach)",
             OnSession = _ =>
             {
-                _progress = NewProgress();  // PeekReplay.Stage.cs
+                _progress = NewProgress();
                 if (_progress != null && _d.Kept<Progress.Saved>() is { } k) _progress.Load(k);
                 _safety = new Safety();
                 _phase = Phase.Idle;
@@ -145,7 +145,7 @@ public sealed partial class PeekReplay : BasePlugin
         Game.Equip(me, body);
         EquipKiller(bot, s);  // 100 HP, 100 armor, no helmet below the top stage (Stage.cs; self-test: as in the match)
         ResetSpray(bot);  // after ResetStop and the bot's Equip: PeekReplay.Spray.cs
-        ResetGun(bot);  // PeekReplay.Gun.cs
+        ResetGun(bot);
         Game.Place(me, s.Me);
         Vary(s);
         Game.Move(bot, KillerAt(s, _repStart));
@@ -261,13 +261,13 @@ public sealed partial class PeekReplay : BasePlugin
         if (_progress == null || Current is not { } s) return;
         result = StopEnd(result);  // StopCheck.cs
         var won = result == "won";
-        if (won) result = WonResult();  // won_moving, won_exposed, won_slow_followup (PeekReplay.LateFollow.cs)
+        if (won) result = WonResult();  // won_moving, won_exposed, won_slow_followup, won_slow_trigger (PeekReplay.LateFollow.cs)
         var afk = NoTry(result);  // no try of the spot: the same spot again, once he is back
         _d.Trace($"rep end: {result}");
         _firstHead ??= won ? headshot : null;  // a one-shot kill logs its hurt first; this is a fallback
         result = Burst(result, _firstHead == true || _oneShot);  // PeekReplay.Burst.cs
         HideHint();
-        var counted = !afk && _progress.Record(won, (_firstHead == true || _oneShot) && !Moving && !Swapped && !Exposed && NadeClean && !_otherFirst && result != WonFollowup && result != WonSlow, _hint, Unseen(result), Loss(result));
+        var counted = !afk && _progress.Record(won, (_firstHead == true || _oneShot) && !Moving && !Swapped && !Exposed && NadeClean && !_otherFirst && result != WonFollowup && result != WonSlow && result != WonTrig, _hint, Unseen(result), Loss(result));
         TestAwayEnd(result);
         TestMoved(won);  // PeekReplay.Stop.cs
         if (_d.Test && won && !counted && _firstHead == false) _testBodyWin = true;

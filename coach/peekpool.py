@@ -82,6 +82,8 @@ def why(rows: list[dict]) -> str:
     r = next(r for r in rows if r.get("counted") is not True)
     if not str(r.get("result")).startswith("won"):
         return "lost"
+    if r.get("result") == "won_slow_trigger":
+        return "won with a slow trigger"
     return "won on the move" if r.get("result") == "won_moving" or r.get("moving") else \
         "won body first" if r.get("head_first") is False else "won, not counted"
 

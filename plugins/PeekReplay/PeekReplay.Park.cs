@@ -11,7 +11,7 @@ public sealed partial class PeekReplay
     /// <summary>The rep row's (after Record, before Next): an away rep, not recorded, parks nothing.</summary>
     Dictionary<string, object?> ParkRow(string result, Spot s)
     {
-        var why = result == Afk || _progress is not { } p ? null : p.Capped(Moving);
+        var why = NoTry(result) || _progress is not { } p ? null : p.Capped(Moving);
         _parkedNow = why == null ? null : (s.Label, _progress!.LaterReps, _progress.LaterMoving, _progress.Lap);
         return new() { ["parked_reason"] = why, ["slump_parked"] = SlumpRow(result, s) };  // Slump.cs
     }

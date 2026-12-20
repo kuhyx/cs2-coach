@@ -128,6 +128,7 @@ public sealed partial class PeekReplay
     {
         WonMoving => MovingText(),
         WonExposed => ExposedText(),
+        WonTrig => TriggerText(),  // PeekReplay.Trigger.cs
         "won" => Swapped ? "WON, off the gun: not counted" : head == true ? "WON, head first" : oneShot ? "WON, one shot" : "WON, body first: not counted",
         "lost" => "LOST",
         SprayMiss => "BURST 2-3, then reset",

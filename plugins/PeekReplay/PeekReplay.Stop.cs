@@ -103,5 +103,5 @@ public sealed partial class PeekReplay
     string StopText() => _stuck ? "" : BurstText() is { } b ? b : _first.Speed is not { } v || _nearShown ? "" : $"\nfirst shot at {v:0} u/s: " + _first.Class switch
     {
         "moving" => "MOVING", "counter" => "counter-strafed", "release" => "released (sliding stop)", _ => "standing still",
-    };
+    } + TriggerTail();  // PeekReplay.Trigger.cs
 }
