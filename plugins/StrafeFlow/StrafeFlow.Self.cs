@@ -10,10 +10,12 @@
 //   late       not under LateS after the tap
 //   let_go     under the limit with no counter tap: he only let go of the run key
 //   late_tap   a counter tap after he had already slowed under AtSpeed x Top (he let go, then tapped:
-//              the review's 65 of 66 "clean" stops): judged at the tap, not clean, streak 0; it counts
+//              the review's 65 of 66 "clean" stops) more than GapGreenMs after the run key went up (a
+//              roll within it is a tap, Peak.cs): judged at the tap, not clean, streak 0; it counts
 //              as a stop from speed (_cueSpeed = the run's peak). The HUD says LATE TAP in the result line.
-// A stop needs a run at AtSpeed x Top (0.8) since the last one; a counter tap from a slower run
-// (still over the limit) is a short run, not judged (Saved.Short, the row's "short"). Streak and
+// A stop needs a run that peaked at SyncPeak x Top (0.85, Peak.cs) since the last one; a counter tap
+// from a slower run (still over the limit), or any stop from a run that peaked under SyncPeak but at
+// AtSpeed, is a short run, not judged (Saved.Short, the row's "short"). Streak and
 // best as in cue mode; no levels, no level window, no colored sign. The HUD is the streak alone, as
 // big text under the crosshair (DrillCore.ScreenText); the end screen stays. Each stop row says
 // "pace" ("cue" or "self"); in a self row react_ms, sounds and level_best are null and gap_ms is the gap to the tap (Gap.cs).
@@ -69,10 +71,10 @@ public sealed partial class StrafeFlow
         {
             _peak = MathF.Max(_peak, v);
             _releaseAt = (keys & KeyOf(_run)) != 0 ? null : _releaseAt ?? now;
-            var fast = _peak >= AtSpeed * s.Top;
+            var fast = _peak >= SyncPeak * s.Top;  // StrafeFlow.Peak.cs
             if (Other(s) && fast && (tapped || v <= s.Limit)) Skip(s);
-            else if (tapped && fast) { if (v < AtSpeed * s.Top) LateTap(s, now); else Tap(now, v); }
-            else if (tapped && v > s.Limit) Short();
+            else if (tapped && fast) Roll(s, now, v);  // a tap, or late_tap (Peak.cs)
+            else if (tapped && v > s.Limit || Near(s) && (tapped || v <= s.Limit)) Short();
             else if (fast && v <= s.Limit) LetGo(s, now);
         }
         if (keys == KeyOf(1) || keys == KeyOf(-1)) _run = keys == KeyOf(1) ? 1 : -1;
@@ -100,7 +102,7 @@ public sealed partial class StrafeFlow
         Judge(s, now, "late_tap", _releaseAt is { } r ? now - r : null);
     }
 
-    /// <summary>A counter tap from a run under AtSpeed: not judged.</summary>
+    /// <summary>A counter tap from a run under SyncPeak, or a stop from a run under it but at AtSpeed: not judged.</summary>
     void Short()
     {
         _n.Short++;

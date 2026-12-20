@@ -31,6 +31,13 @@ class ScoreTest(unittest.TestCase):
         self.assertFalse(S.self_paced(stop("clean", 1)))
 
 
+class RollTest(unittest.TestCase):
+    def test_a_tap_within_30_ms_of_the_release_or_before_it_is_a_roll(self) -> None:
+        """Review 1797772732: stop 1, gap 0 ms, run peak 172 u/s (= 0.8 x 215) was LATE TAP."""
+        self.assertEqual([S.rolled(g) for g in (0, -20, 30, 31, 94, None)], [True, True, True, False, False, False])
+        self.assertEqual((round(S.AT_SPEED * TOP), round(S.SYNC_PEAK * TOP, 2)), (172, 182.75))
+
+
 class SelfChecksTest(unittest.TestCase):
     def failed(self, rs: list[dict]) -> list[str]:
         return [name for name, ok in S.test_checks(rs, TOP) if not ok]
@@ -55,7 +62,9 @@ class SelfChecksTest(unittest.TestCase):
         self.assertEqual(self.failed([{**r, "clean": True, "streak": 5} if r["result"] == "late_tap" else r for r in good]), [late, streak])
         self.assertEqual(self.failed([{**r, "streak": 1} if r["result"] == "late_tap" else r for r in good]), [late, streak])
         self.assertEqual(self.failed([{**r, "result": "let_go"} if r["result"] == "late_tap" else r for r in good]), [late])
+        self.assertEqual(self.failed([{**r, "gap_ms": 30} if r["result"] == "late_tap" else r for r in good]), [late])
         self.assertEqual(self.failed([{**r, "short": 2} if i == 5 else r for i, r in enumerate(good)]), [short])
+        self.assertEqual(self.failed([{**r, "peak": 182} if i == 2 else r for i, r in enumerate(good)]), [short])
         self.assertEqual(self.failed([{**r, "peak": 150} if i == 2 else r for i, r in enumerate(good)]), [short])
         self.assertEqual(self.failed([{**r, "streak": 5} if i == 2 else r for i, r in enumerate(good)]), [streak])
         self.assertEqual(self.failed([{**r, "streak": 1} if r["clean"] else r for r in good]), [streak])
