@@ -72,6 +72,7 @@ public sealed partial class NadeDrill
     {
         _missAt.Clear();
         _landAim.Clear();
+        _centAim.Clear();   // LandBox.cs
         _missAim.Clear();   // Edge.cs
         _same = null;
         var f = Path.Combine(_d.Dir, "results.jsonl");
@@ -87,16 +88,18 @@ public sealed partial class NadeDrill
                 var land = r.TryGetProperty("land", out var l) && l.ValueKind == JsonValueKind.Array && l.GetArrayLength() == 3
                     ? l.EnumerateArray().Select(c => c.GetSingle()).ToArray() : null;
                 var res = r.TryGetProperty("result", out var x) && x.ValueKind == JsonValueKind.String ? x.GetString() : null;
-                SameAdd(lb.GetString()!, res, land, Dbl(r, "dpitch") is { } p && Dbl(r, "dyaw") is { } y ? new[] { p, y } : null);
+                SameAdd(lb.GetString()!, res, land, Dbl(r, "dpitch") is { } p && Dbl(r, "dyaw") is { } y ? new[] { p, y } : null,
+                    r.TryGetProperty("grade", out var g) && g.ValueKind == JsonValueKind.String && g.GetString() == "centred");
             }
             catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException) { }
         }
     }
 
-    void SameAdd(string label, string? result, float[]? land, double[]? aim)
+    void SameAdd(string label, string? result, float[]? land, double[]? aim, bool centred)
     {
         if (result == "missed" && land != null) Get(_missAt, label).Add(land);
         if (result == "landed" && aim != null) Get(_landAim, label).Add(aim);
+        if (result == "landed" && aim != null && centred) Get(_centAim, label).Add(aim);   // LandBox.cs
         if (result is "missed" or "bounced" && aim != null) Get(_missAim, label).Add(aim);   // Edge.cs
     }
 
@@ -106,6 +109,8 @@ public sealed partial class NadeDrill
     void Repeated(Dictionary<string, object?> row, Spot s)
     {
         _same = null;
+        row["box_from"] = _boxFrom;   // LandBox.cs (null: no aim)
+        _boxFrom = null;
         if (row["rush"] is true)   // Rush.cs: not his aim
         {
             row["same_miss"] = null;
@@ -122,6 +127,6 @@ public sealed partial class NadeDrill
                     + (aim != null ? "\n" + SameMiss.Advice(_landAim.GetValueOrDefault(s.Label) ?? new(), aim) : "");
         }
         row["same_miss"] = _same;
-        SameAdd(s.Label, result, land, aim);
+        SameAdd(s.Label, result, land, aim, row["grade"] as string == "centred");
     }
 }
