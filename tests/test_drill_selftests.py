@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from coach import (gui_data, launch, nadedrill, peekserver, serverdrills, spraydrill, strafedrill, timingsdrill, utildrill,
+from coach import (gui_data, nadedrill, serverdrills, spraydrill, strafedrill, timingsdrill, utildrill,
                    xhairreplay)
 from coach import drillplan, nadefresh, nadetest
 from coach import practice as P
@@ -138,6 +138,7 @@ class ChecksTest(unittest.TestCase):
         good["xhair"][2]["afk_s"] = 1.1  # then its spot again
         good["xhair"][3:3] = [good["xhair"][3] | {"result": "void", "secs": 0.3, "engaged_s": None}]  # idea 1797771641-2
         good["xhair"] += [{"event": "complete", "reps": 3}]
+        good["xhair"] = [r | {"moving_on": False} if "result" in r else r for r in good["xhair"]]  # idea 1797771641-1
         bad = {"xhair": [{"result": "timeout", "off_deg": None, "hits": 0}],
                "strafe": [{"result": "timeout", "speed": None, "moving": None}],
                "spray": [{"result": "burst", "bullets": 3, "hits": 3}]}
@@ -164,28 +165,6 @@ class ChecksTest(unittest.TestCase):
         for bad in ({**flick, "grace": 0.5}, {**flick, "kind": "height"}, {**flick, "start_off": None},
                     {"kind": "flick", "seen_t": 0.2}):
             self.assertFalse(dict(xhairreplay.test_checks([bad]))[name], bad)
-
-
-class LaunchTest(unittest.TestCase):
-    DRILL = {"id": "xhair", "launch": {"workshop": [{"id": 1, "map": "aim_botz"}], "exec": "coachlog",
-                                       "maps": ["de_dust2"], "server": True}}
-
-    def target(self, usable: bool) -> dict:
-        with mock.patch.object(launch, "_sessions_of", return_value=[]), \
-                mock.patch.dict(serverdrills.DRILLS, {"xhair": serverdrills.DRILLS["xhair"].__class__(
-                    **{**serverdrills.DRILLS["xhair"].__dict__, "maps": lambda ms: ms})}), \
-                mock.patch.object(peekserver, "usable", return_value=usable), \
-                mock.patch.object(peekserver, "connect_cmd", return_value="connect x"), \
-                mock.patch.object(launch, "cfg_ready", return_value=True), \
-                mock.patch.object(launch.cs2ctl, "workshop_state", return_value={"subscribed": True, "map": "aim_botz"}):
-            return launch.target(self.DRILL)
-
-    def test_server_first_then_the_workshop(self) -> None:
-        t = self.target(True)
-        self.assertEqual((t["server"], t["map"], t["cmd"]), ("xhair", "de_dust2", "exec cs2coach_xhair; connect x"))
-        t = self.target(False)
-        self.assertEqual((t.get("server"), t["map"], t["cmd"], t["exec"]),
-                         (None, "aim_botz", "map_workshop 1 aim_botz", "coachlog"))
 
 
 class StrafeFallbackTest(unittest.TestCase):

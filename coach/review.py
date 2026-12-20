@@ -37,6 +37,8 @@ from coach import (
     tradefloor,
     tradereach,
     tradesight,
+    xhairmoving,
+    xhairscore,
 )
 from coach.paths import MATCHES, REPORTS
 
@@ -182,6 +184,7 @@ def drill(d: dict, h: list[dict], values: list[float]) -> tuple[list[str], list[
         facts += [f"{_day(x)}: {ln}" for x in h[-5:] if (ln := peekearly.line(x.get("rows") or []))]  # idea 1797710777-3
     if d.get("id") == "flow":  # each run side apart (review 1797611987), the gap target (review 1797772732)
         facts += [f"{_day(x)}: {ln}" for x in h[-5:] if (ln := strafeflowtarget.line(strafeflow.score(x.get("rows") or [])))]
+    facts += xhairmoving.facts(h, xhairscore.score)  # xhair: spots moving on his head (idea 1797771641-1)
     facts += idlephase.facts(h)  # peeks: the idle shots by phase (idea 1797684198-4)
     facts += peekcounterreview.facts(h)  # peeks: head first, moving and counter-strafes, the last info (idea 1797684756-4)
     r = reps([row for x in h[-5:] for row in x.get("rows") or []])

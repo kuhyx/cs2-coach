@@ -5,7 +5,8 @@
 // accurate speed, 34 % of its top speed, up to then; null while he was still over it). A "slow"
 // rep's result text names the one: "still moving: stop earlier" or "stopped 258 ms, on his head:
 // click". That text replaces the old "on his head 0.4s, no shot: shoot": no new HUD line.
-// The coach reports the median stopped_ms per spot (coach.xhairslow).
+// The coach reports the median stopped_ms per spot (coach.xhairslow). Every row also logs "moving_on"
+// (idea 1797771641-1): over the limit on his head and no clean win (coach.xhairmoving).
 using CounterStrikeSharp.API.Core;
 using DrillCore;
 
@@ -58,10 +59,24 @@ public sealed partial class XhairReplay
     string SlowNote() => _speedOn > _stillLimit ? "still moving: stop earlier"
         : $"stopped {_stoppedMs ?? 0:0} ms, on his head: click";
 
-    Dictionary<string, object?> SlowRow() => new()
+    /// <summary>Over the gun's accurate speed as his crosshair came onto the head, and no clean win
+    /// (idea 1797771641-1: he swung through the head; coach.xhairmoving).</summary>
+    bool MovingOn(bool clean) => _speedOn > _stillLimit && !clean;
+
+    bool _movingOn;  // this rep's moving_on, kept for its result sentence
+
+    /// <summary>The rep's one result sentence when he swung through the head (null: he didn't).</summary>
+    string? MovingSentence() => _movingOn ? $"MOVING {_speedOn:0} u/s ON HIS HEAD: stop before he shows" : null;
+
+    Dictionary<string, object?> SlowRow(bool clean)
     {
-        ["speed_on"] = _speedOn is { } v ? Math.Round(v, 1) : null,
-        ["stopped_ms"] = _stoppedMs is { } m ? Math.Round(m) : null,
-        ["still_limit"] = Math.Round(_stillLimit, 1),
-    };
+        _movingOn = MovingOn(clean);
+        return new()
+        {
+            ["speed_on"] = _speedOn is { } v ? Math.Round(v, 1) : null,
+            ["stopped_ms"] = _stoppedMs is { } m ? Math.Round(m) : null,
+            ["still_limit"] = Math.Round(_stillLimit, 1),
+            ["moving_on"] = _movingOn,
+        };
+    }
 }

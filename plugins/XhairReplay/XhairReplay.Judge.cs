@@ -223,7 +223,7 @@ public sealed partial class XhairReplay
         };
         foreach (var (key, val) in _tally.Test.Row()) row[key] = val;  // a test lap's (TestLap.cs)
         foreach (var (key, val) in _fromRow) row[key] = val;  // which way in (XhairReplay.Decoy.cs)
-        foreach (var (key, val) in SlowRow()) row[key] = val;  // XhairReplay.Slow.cs
+        foreach (var (key, val) in SlowRow(clean)) row[key] = val;  // Slow.cs
         foreach (var (key, val) in _idleRow) row[key] = val;  // the pause before it (XhairReplay.Safety.cs)
         foreach (var (key, val) in ScopeRow(result)) row[key] = val;  // XhairReplay.Scope.cs
         foreach (var (key, val) in BurstRow()) row[key] = val;  // XhairReplay.Burst.cs

@@ -33,6 +33,7 @@ rep's end as "hidden_s" (null: never seen).
 """
 from __future__ import annotations
 
+from coach import xhairmoving
 from coach.xhairscope import SNIPERS
 from coach.xhairside import sides, spot_sides
 from coach.xhairvoid import VOID, counted
@@ -167,7 +168,8 @@ def _mean(vals: list[float]) -> float | None:
 
 def spots(reps: list[dict]) -> dict[str, dict]:
     """Per spot: reps, wins, % won over its last 6 placement reps (None: flicks only), bias (mean height_off, + too high), the
-    median trigger time (on his head to the shot), each way in's recent win rate ("sides", None: no decoy)."""
+    median trigger time (on his head to the shot), each way in's recent win rate ("sides", None: no decoy),
+    the last 6 reps moving on his head ("moving_on", coach.xhairmoving)."""
     by: dict[str, list[dict]] = {}
     for r in reps:
         by.setdefault(str(r.get("spot")), []).append(r)
@@ -178,7 +180,8 @@ def spots(reps: list[dict]) -> dict[str, dict]:
                   "last_pct": round(100 * sum(map(won, last)) / len(last), 1) if last else None,
                   "bias": _mean([r["height_off"] for r in rs if _num(r.get("height_off"))]),
                   "trigger_s": median([r["trigger_s"] for r in rs if _num(r.get("trigger_s"))]),
-                  "stopped_ms": median([r["stopped_ms"] for r in rs if _num(r.get("stopped_ms"))]), "sides": spot_sides(rs)}
+                  "stopped_ms": median([r["stopped_ms"] for r in rs if _num(r.get("stopped_ms"))]), "sides": spot_sides(rs),
+                  "moving_on": xhairmoving.rate(rs[-SPOT_LAST:], clean)}  # idea 1797771641-1
     return out
 
 
