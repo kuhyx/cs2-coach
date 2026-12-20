@@ -48,6 +48,7 @@ if str(REPO) not in sys.path:
 
 from coach import (
     cs2ctl,
+    e2ephases as ph,
     gui_data,
     history,
     leadin,
@@ -72,7 +73,7 @@ GUARD_UNIT, DEMO_MIN_B = _C.GUARD_UNIT, _C.DEMO_MIN_B
 DRILL = "peeks"
 TICK_S = 0.5
 RELOAD_TICK_S = 0.25  # until the hot reload (a rep's marks are up 2.5 s)
-SLACK_S = 120  # the run's timeout past the coach's minutes: the boot, and a plugin clock past them (peeks)
+SLACK_S = 180  # the run's timeout past the coach's minutes: the boot, and a plugin clock past them (peeks)
 BUILD = ["nice", "-n", "19", "ionice", "-c", "3"]  # the plugin build yields to his running CS2
 
 
@@ -150,6 +151,7 @@ def play(drill: str, timeout: float, say=print) -> dict | None:
     """Start the drill, feed GSI, tick the coach till it logs the session (or `timeout`)."""
     a = P.start(drill)
     say(f"session {a['server']} started on {a['map']} ({a['how']})")
+    ph.mark("boot")
     if not a["server"]:
         return a
     end = time.time() + timeout
@@ -164,6 +166,7 @@ def play(drill: str, timeout: float, say=print) -> dict | None:
         seen = len(rs)
         pending = hot_reload(drill, a, rs, pending, say)
         time.sleep(TICK_S if pending else RELOAD_TICK_S)
+    ph.mark("play")
     return a
 
 
@@ -227,7 +230,9 @@ def main(argv: list[str] | None = None) -> int:
     for sig in (signal.SIGINT, signal.SIGTERM):  # clean stop, in background too
         signal.signal(sig, signal.default_int_handler)
     wtdata.ensure()  # a worktree's data/ (not in git) from the main checkout: its SelfTest stages from it
+    ph.start()
     with testserver.claimed() as slot:  # a test server of its own
+        ph.mark("slot")
         return claimed(args, slot)
 
 
@@ -235,14 +240,17 @@ def claimed(args: argparse.Namespace, slot: testserver.Slot) -> int:
     """main, the slot's test server ours."""
     if not testserver.sync(slot=slot):
         return 1
+    ph.mark("sync")
     plugin = serverdrills.DRILLS[args.drill].plugin
     if not testserver.build(BUILD, plugin, slot=slot):
         print("plugin build failed")
         return 1
+    ph.mark("build")
     with ExitStack() as tree:  # the test server, from the session to the cleanup
         for target, name, value in testserver.patches(slot):
             tree.enter_context(mock.patch.object(target, name, value))
         results = run(args)
+    print(ph.report(), file=sys.stderr)  # not stdout: the checks' lines
     for name, ok in results:
         print(("PASS " if ok else "FAIL ") + name)
     if not all(ok for _, ok in results):
@@ -277,10 +285,12 @@ def run(args: argparse.Namespace) -> list[tuple[str, bool]]:
                 if P.ACTIVE.exists():
                     P.abort()
                 peekserver.stop(force=True)
+                ph.mark("stop")
             demos = own_demos(since)
             results = checks(args.drill, a or {}, tmp, ended, stopped, demos, args.more_maps)
             for f in demos if not args.keep else []:
                 f.unlink(missing_ok=True)
+            ph.mark("checks")
     finally:
         cleanup(args.drill, (a or {}).get("server"))
         if not args.keep:

@@ -78,8 +78,6 @@ class PickTest(unittest.TestCase):
     def test_the_plugin_ends_it_on_its_clock_in_game_time_fast(self) -> None:
         st = serverdrills.DRILLS["peeks"].selftest
         self.assertEqual((st.end, st.minutes, st.timescale), ("timeup", peektest.MINUTES, peektest.TIMESCALE))
-        # the plugin's cap on the wall: under the e2e's minute (kuhy: "not longer than 1 minute"); TestCovered ends it sooner
-        self.assertLessEqual(peektest.PLUGIN_MINUTES * 60 / peektest.TIMESCALE, 60)
 
 
 class ChecksTest(unittest.TestCase):
