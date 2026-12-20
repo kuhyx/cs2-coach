@@ -70,6 +70,7 @@ public sealed partial class NadeDrill
             return true;
         }
         if (NoSpareEnd(s)) return false;   // NoSpare.cs: the next map, or every spot landed at call
+        if (DeadLaps(s)) return DeadFill(s);   // Preview.cs: laps that cannot count end, the previews first
         if (s.FillLaps > 0 && _tally.Lap >= s.FillLaps) return false;
         var passed = Passed(s);
         var lap = Enumerable.Range(0, s.Spots.Count).Where(i => passed.Count == 0 || passed.Contains(s.Spots[i].Label)).ToList();
@@ -106,6 +107,6 @@ public sealed partial class NadeDrill
     void SyncSpares()
     {
         if (_tally is { SparesIn: > 0 } t && _d.Session is { } s && s.Spots.Count < t.Spots)
-            s.Spots.AddRange(s.Spares.Take(t.Spots - s.Spots.Count));
+            s.Spots.AddRange(s.Spares.Concat(s.Previews).Take(t.Spots - s.Spots.Count));
     }
 }

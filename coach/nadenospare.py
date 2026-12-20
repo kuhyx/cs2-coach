@@ -16,14 +16,28 @@ from coach import nadespare, nadetech
 
 NEXT_MAP = "next_map"   # NadeDrill NoSpare.cs WhyNextMap
 NONE = "no_spares"      # NadeDrill NoSpare.cs WhyNoSpares
+DEAD = "dead_laps"      # NadeDrill Preview.cs WhyDeadLaps: the laps could not count
 
 
 def ahead(ss: list[dict], rows: list[dict], pick: list[dict], n: int = nadespare.SPARES) -> list[dict]:
-    """Up to `n` spares of the next technique past the unlocked one that has a never-thrown lineup."""
+    """Up to `n` spares of the next technique past the unlocked one that has a never-thrown lineup,
+    each a "preview" of its technique."""
     for up in range(1, len(nadetech.NAMES)):
         if sp := nadespare.spares(ss, rows, pick, n, up):
-            return sp
+            return [x | {"preview": nadetech.NAMES[nadetech.of(x)]} for x in sp]
     return []
+
+
+def left(ss: list[dict], rows: list[dict], pick: list[dict]) -> dict:
+    """What is left of the map's book when a session has no spares, for the review: the lineups of
+    the book `ss`, thrown, in the session, never thrown and held back (an alternate way of a
+    landing, a lineup that blinded him)."""
+    book = [s["label"] for s in ss if s.get("source") == "book"]
+    thrown, here = {r["label"] for r in rows}, {x["label"] for x in pick}
+    new = [x for x in book if x not in thrown and x not in here]
+    ready = {x["label"] for x in nadespare.spares(ss, rows, pick, len(ss), len(nadetech.NAMES) - 1)}
+    return {"book": len(book), "thrown": sum(x in thrown for x in book), "in_session": len(here),
+            "never_thrown": len(new), "held_back": sum(x not in ready for x in new)}
 
 
 def why(sp: list[dict], more_maps: bool) -> str | None:
@@ -37,4 +51,16 @@ def checks(reps: list[dict]) -> list[tuple[str, bool]]:
     called = {r.get("label") for r in reps if r.get("stage") == "call" and r.get("landed") and not r.get("shown")}
     thrown = {r.get("label") for r in reps if "landed" in r}
     ended = any(r.get("event") == "spares" and r.get("why") == NONE for r in reps)
-    return [("no spares: the session ends early only once every lineup landed at call", bool(thrown) and (not ended or thrown <= called))]
+    return [("no spares: the session ends early only once every lineup landed at call", bool(thrown) and (not ended or thrown <= called)),
+            ("dead laps: the session ends on them only after laps of landed retests", bool(reps) and dead_ok(reps))]
+
+
+def dead_ok(reps: list[dict]) -> bool:
+    """A "dead_laps" row (Preview.cs) only after "laps" laps whose every rep landed as a retest, none
+    served as a call: no row of the laps before it counted or missed."""
+    at = next((i for i, r in enumerate(reps) if r.get("why") == DEAD), None)
+    if at is None:
+        return True
+    laps = [i for i, r in enumerate(reps[:at]) if r.get("event") == "lap"]
+    since = reps[laps[-reps[at]["laps"]]:at] if len(laps) >= reps[at]["laps"] > 0 else None
+    return since is not None and all(r.get("landed") and r.get("retest") and r.get("view") != "call" for r in since if "landed" in r)

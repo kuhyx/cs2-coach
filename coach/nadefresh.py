@@ -68,7 +68,7 @@ def session(mp: str, start_spot: int = 0, more_maps: bool = False, **opts) -> di
     laps = opts.pop("fill_laps", None)   # the self-test's: its blind laps, no spares
     body = nadedrill.session(mp, **opts)
     if laps or not opts.get("every"):   # spare lineups and a blind lap fill the block (coach.nadespare)
-        body |= {"fill": True, "fill_laps": laps, "spares": [], "spares_why": "no_spares"} if laps \
+        body |= {"fill": True, "fill_laps": laps, "dead_laps": 1, "spares": [], "spares_why": "no_spares"} if laps \
             else nadespare.extra(mp, body, opts.get("folder") or nadedrill.OUT, opts.get("only"), more_maps)
     if keep:
         naderesume.save(mp, body, _folder())

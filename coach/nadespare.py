@@ -37,9 +37,15 @@ def extra(mp: str, body: dict, folder: Path = nadedrill.OUT, only: tuple[str, ..
     from coach import nadenospare, nadeplan
     ss = [s for s in json.loads(nadedrill.spot_file(mp, folder).read_text()) if not only or s.get("nade") in only]
     rows, pick = nadeplan.past_rows(mp), body.get("spots") or []
-    sp = spares(ss, rows, pick) or nadenospare.ahead(ss, rows, pick)
-    why = {"spares_why": w} if (w := nadenospare.why(sp, more_maps)) else {}
-    return {"spares": sp, "fill": True, "plan": {**(body.get("plan") or {}), "spares": len(sp)} | ({"why": w} if w else {})} | why
+    sp = spares(ss, rows, pick)
+    rest = spares(ss, rows, pick + sp, len(ss))   # more of the unlocked technique: not a preview
+    pv = nadenospare.ahead(ss, rows, pick + sp + rest)   # laps that cannot count: these next (Preview.cs)
+    if not sp:
+        sp, pv = pv, []
+    w = nadenospare.why(sp, more_maps)
+    plan = {**(body.get("plan") or {}), "spares": len(sp), "previews": len(pv)} \
+        | ({"why": w, "spares_why": w, "left": nadenospare.left(ss, rows, pick)} if w else {})
+    return {"spares": sp, "previews": pv, "more_maps": more_maps, "fill": True, "plan": plan} | ({"spares_why": w} if w else {})
 
 
 def lap_only(reps: list[dict]) -> bool:
