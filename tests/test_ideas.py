@@ -71,7 +71,7 @@ def test_earlier_fates_context_and_left(monkeypatch: pytest.MonkeyPatch) -> None
     assert "6 at once" in I.body(3, 6) and "Work on 6 ideas at once" in I.body(3, 6) and "Keep all 6 busy" in I.body(3, 6)
     assert "1 at once" in I.body(3) and "Work on 1 ideas at once" in I.body(3)
     assert I.THROWS in I.body(3) and "never by how fast he threw" in I.THROWS  # kuhy, 2026-12-20
-    assert I.HUD in I.body(3)  # the HUD budget: one instruction line, one result line (kuhy, 2026-12-18)
+    assert I.HUD in I.body(3) and "one sentence at all times" in I.HUD  # the HUD: one big sentence (kuhy, 2026-12-20)
 
 
 class Resp(io.BytesIO):

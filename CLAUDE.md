@@ -41,12 +41,18 @@
 - Releases are only for an agent's own test. Claude never lifts or weakens a lock because kuhy
   asks to use the PC, and never starts a release ahead of a lock.
 - Never run `git stash`: other agents share the tree.
-- The HUD budget (kuhy, 2026-12-18: "I get easily confused when I run them, not sure what to do"):
-  in game a drill shows one instruction line (its block's task, the clock) and one result line, one
-  word + one number (COUNTER 90 ms, MOVING +12 u/s); a title card flash only when the task changes.
-  One task per block, never mixed (the counter-strafe drill: PART 1 flow, PART 2 A-D, PART 3 W).
-  A change that adds something he must notice in game removes or replaces one; the detail goes to
-  the rows and the review (`coach/ideas.py` HUD tells the idea task so).
+- One sentence on the HUD (kuhy, 2026-12-20: "Crosshair height prefire suffers from extensive slop in
+  text, there should be at most one sentence at all times in ALL DRILLS EVERYWHERE, and the font size
+  should be MUCH BIGGER, see how trade your mate managed that for example"; it replaces the 2026-12-18
+  "one instruction line and one result line" budget, "I get easily confused when I run them"): in
+  every drill the screen holds at most ONE short sentence at any moment (center text, HUD chat,
+  ScreenText, flashes, menus during reps, start and end screens), big, as TradeDrill's (DrillCore
+  BigHud + OneSentence, plugins/TradeDrill/TradeDrill.Big.cs). A result's sentence is one word + one
+  number (COUNTER 90 ms, TRADED 0.4 s). One task per block, never mixed (the counter-strafe drill:
+  PART 1 flow, PART 2 A-D, PART 3 W). Anything new he must see REPLACES that sentence, never adds a
+  line, flash or menu; the detail goes to his console (Drill.Console), the rows and the review. Rows
+  log hud_lines (exactly 1) and the drill's e2e fails above it (coach/tradebig.py). The review, round,
+  weekly-plan and idea-task prompts carry this (`coach/hudrule.py`).
 - Nade throws are judged only by where they land, never by how fast he threw (kuhy, 2026-12-20: "the
   flashes are supposed to be thrown fast, who cares how much time I took to throw them if I did them
   correctly and hit the spot, same for all other nades"). No think-time, minimum-time or "too fast"

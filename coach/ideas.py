@@ -30,6 +30,7 @@ from typing import Any
 from urllib.error import URLError
 
 from coach import lanes
+from coach.hudrule import SENTENCE
 from coach.throwrule import THROWS
 from coach.paths import ROOT
 
@@ -155,9 +156,7 @@ def body(n: int, par: int = 1) -> str:
             "empty commit is fine). " + HUD + " " + THROWS)
 
 
-HUD = ("The HUD budget (kuhy, 2026-12-18: \"I get easily confused when I run them\"): a drill shows one instruction "
-       "line and one result line (one word + one number) while he plays. An idea that adds something he must notice "
-       "in game removes or replaces one; detail goes to the rows and the review, never another line or flash.")
+HUD = SENTENCE  # kuhy, 2026-12-20: one big sentence on screen at a time (coach.hudrule)
 
 
 def _state() -> dict:

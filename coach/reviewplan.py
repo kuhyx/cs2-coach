@@ -23,7 +23,7 @@ import sys
 import time
 from datetime import date
 
-from coach import ideas, plan, roundreview as R, throwrule
+from coach import hudrule, ideas, plan, roundreview as R, throwrule
 from coach.paths import DEMOS, REPORTS, ROOT
 
 RUN_S = 1500  # a run older than this is dead (sessionreview.CLAUDE_S is 1200)
@@ -173,7 +173,7 @@ def prompt(b: dict) -> str:
             "done, accepted or open idea already trains it (then name that id in the report instead); each why "
             f"starts with 'Plan <the report's path>' and cites counts; drill \"review\" for a change to the review "
             "itself (the app's review page, the flags, the guide, the reads). You may read drills/, plugins/ and "
-            "coach/. " + throwrule.THROWS + f" Answer with ONE JSON object only, no prose around it, shaped: {SHAPE}\n\nTHE WEEK:\n"
+            "coach/. " + throwrule.THROWS + " " + hudrule.SENTENCE + f" Answer with ONE JSON object only, no prose around it, shaped: {SHAPE}\n\nTHE WEEK:\n"
             + json.dumps(b, default=str))
 
 

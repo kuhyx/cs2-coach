@@ -41,7 +41,7 @@ def test_a_session_review_of_254_rows_and_235_ideas_fits_claudes_context(tmp_pat
     with mock.patch.object(S, "ask", return_value=None) as ask:
         S.review(rec)
     text = ask.call_args[0][0]
-    assert len(json.dumps(rec)) > 150000 and len(text.encode()) < 60000  # about 25k tokens, not 110k
+    assert len(json.dumps(rec)) > 150000 and len(text.encode()) < 61000  # about 25k tokens, not 110k (+500 B: coach.hudrule)
     rows = (S.REVIEWS / str(int(T0)) / "session.rows.jsonl").read_text().splitlines()
     assert [json.loads(r) for r in rows] == rec["rows"]  # every row, for Grep
     assert "Bombsite B vs Hole" in text and '"won"' in text  # the summary in their place

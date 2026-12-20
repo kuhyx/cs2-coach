@@ -34,7 +34,7 @@ import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 
-from coach import ideas, roundguide, throwrule
+from coach import hudrule, ideas, roundguide, throwrule
 from coach.paths import MATCHES, ROOT
 
 SHAPE = ('{"feedback": str, "read": str, "plan": str, "corrections": [str], "lessons": [str], '
@@ -156,7 +156,7 @@ def prompt(b: dict) -> str:
             "in any words, suggest none for it: add {id: that idea's id, note: what this round adds to it, one "
             "sentence} to builds_on, or leave both out. When an earlier review (earlier: its flag kind and the "
             "coach's read) shows he already read this pattern right, keep feedback to 2 or 3 sentences. "
-            + throwrule.THROWS + f" Answer with ONE JSON object only, no prose around it, shaped: {SHAPE}\n\nROUND REVIEW:\n"
+            + throwrule.THROWS + " " + hudrule.SENTENCE + f" Answer with ONE JSON object only, no prose around it, shaped: {SHAPE}\n\nROUND REVIEW:\n"
             + json.dumps(b, default=str))
 
 
