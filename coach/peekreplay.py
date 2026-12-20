@@ -74,7 +74,7 @@ import math
 import re
 from pathlib import Path
 
-from coach import peeknades, peekother, peekpool, peekstage, setups
+from coach import peeklate, peeknades, peekother, peekpool, peekstage, setups
 from coach.analyze import MAX_SPEED, MOVING_FRACTION
 from coach.paths import ROOT
 from coach.session_math import MOVING_MAX
@@ -229,7 +229,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     won = sum(bool(r.get("won")) for r in reps)
     hit = [r for r in reps if r.get("head_first") is not None]
     shot = [r for r in reps if r.get("moving") is not None]  # rows before the stop was logged: none
-    moving = sum(bool(r["moving"]) for r in shot)
+    moving = sum(peeklate.moving(r) for r in shot)
     head = sum(bool(r["head_first"]) and r.get("moving") is not True and r["result"] != WON_MOVING for r in hit if peekstage.top(r))
     end = ends[-1] if ends else {}
     complete = end.get("event") == "complete"

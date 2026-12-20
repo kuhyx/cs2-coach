@@ -88,6 +88,6 @@ public sealed class FirstStop
         ["stop_ms"] = StopS is { } s ? (int)MathF.Round(s * 1000) : null,
     };
 
-    /// <summary>Why the shot was on the move, for a HUD line: "142 u/s" or "40 u/s, 47 ms after the stop".</summary>
-    public string Why() => Class == "release" ? $"{Speed:0} u/s, {StopS * 1000:0} ms after the stop" : $"{Speed:0} u/s";
+    /// <summary>Why the shot was on the move, for a HUD line: "142 u/s" (a late release says its own ms, PeekReplay.Stop.cs).</summary>
+    public string Why() => $"{Speed:0} u/s";
 }

@@ -15,18 +15,14 @@ from __future__ import annotations
 from collections import Counter
 
 from coach.peekpool import AWAY
-from coach.peektest import RELEASE_MIN_MS, TEST_LAP_WINS
+from coach.peeklate import moving
+from coach.peektest import TEST_LAP_WINS
 
 LATER_CAP = 15      # Park.cs Progress.LaterCap: a spot's reps in the later laps of a block
 MOVING_CAP, MOVING_REPS = 4, 10  # moving first shots in its last later-lap reps that park it
 TEST_CAP = 3        # the self-test's cap (PeekReplay.Stage.cs NewProgress)
 CHECK = (f"later laps capped: a spot not cleared at its {TEST_CAP}th later-lap rep was parked (parked_reason reps), "
          "never played again while parked, every row's parked_reason by the rule")
-
-
-def moving(r: dict) -> bool:
-    """The rep's first shot was on the move as the plugin counts it (FirstStop.Moving): moving, or a late release."""
-    return r.get("moving") is True or (r.get("stop") == "release" and (r.get("stop_ms") or 0) < RELEASE_MIN_MS)
 
 
 def replay(reps: list[dict], need: int = TEST_LAP_WINS, cap: int = LATER_CAP) -> tuple[list[str | None], bool]:
