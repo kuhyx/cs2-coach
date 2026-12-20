@@ -24,11 +24,15 @@ class DrillChat(unittest.TestCase):
         self.log = root / "chat.jsonl"
         self.drills = root / "drills.json"
         self.drills.write_text(json.dumps({"drills": [{"id": "util", "how": "Flash the bots."}]}))
+        self.real_log = C.LOG
         for p, v in (("LOG", self.log), ("DRILLS", self.drills)):
             patcher = um.patch.object(C, p, v)
             patcher.start()
             self.addCleanup(patcher.stop)
         patcher = um.patch.object(serverdrills, "folder", lambda d: root / serverdrills.DRILLS[d].plugin.lower())
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        patcher = um.patch.object(C.time, "time", return_value=200.0)  # his lines here are fresh (t 1..105)
         patcher.start()
         self.addCleanup(patcher.stop)
         self.util = root / "utilitydrill"
@@ -77,6 +81,36 @@ class DrillChat(unittest.TestCase):
         log = [json.loads(x) for x in self.log.read_text().splitlines()]
         self.assertEqual([(r["drill"], r.get("copy", False)) for r in log],
                          [("util", True), ("peeks", False), ("util", False)])
+
+    def test_log_is_the_main_checkouts_from_a_worktree_too(self):
+        # 2026-12-20: a watcher started from an ideas worktree kept its own empty log and answered his old
+        # trade "test" again in the flash lineups drill
+        from coach.paths import main_root
+        self.assertEqual(self.real_log, main_root() / "data" / "chat.jsonl")
+
+    def test_old_line_noted_not_answered(self):
+        self.said("test", t=1.0)
+        self.said("why am I sent back", t=1000.0)
+        with self.claude("Lap two is blind.") as run:
+            self.assertEqual(C.run_once(lambda: 1000.0 + 10), 1)
+        self.assertEqual(run.call_count, 1)
+        self.assertIn("why am I sent back", run.call_args[0][0][2])
+        log = [json.loads(x) for x in self.log.read_text().splitlines()]
+        self.assertEqual([(r["text"], r["reply"], r.get("stale", False)) for r in log],
+                         [("test", None, True), ("why am I sent back", "Lap two is blind.", False)])
+        out = [json.loads(x) for x in (self.util / "chat_out.jsonl").read_text().splitlines()]
+        self.assertEqual(out, [{"text": "Lap two is blind."}])
+        with self.claude() as run:
+            self.assertEqual(C.run_once(lambda: 5000.0), 0)   # both noted: never again
+        run.assert_not_called()
+
+    def test_line_with_a_bad_time_is_stale(self):
+        self.assertTrue(C.stale({"t": "soon"}, 10.0))
+        self.assertTrue(C.stale({"t": [1]}, 10.0))
+        self.assertFalse(C.stale({"t": 9.0}, 10.0))
+
+    def test_prompt_asks_for_the_reply_only(self):
+        self.assertIn("no preamble", C.prompt("util", {"text": "hi", "session": "s1"}))
 
     def test_shared_folder_read_once(self):
         self.said("hi")

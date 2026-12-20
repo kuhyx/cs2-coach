@@ -25,9 +25,13 @@ from collections.abc import Callable
 from pathlib import Path
 
 from coach import drillplan, serverdrills
-from coach.paths import ROOT
+from coach.paths import ROOT, main_root
 
-LOG = ROOT / "data" / "chat.jsonl"
+# kuhy's checkout's log, from a worktree too: the watcher runs from whichever checkout started the server (the
+# ideas task's worktrees do), and a worktree's own empty log made each new watcher answer his old lines again
+# (kuhy, 2026-12-20, in the flash lineups drill: "why ... is claude still answering me about the trade problem":
+# the trade drill's "test" of 10:19 was answered at 10:19, 10:41 and 10:56, printed by the loaded TradeDrill)
+LOG = main_root() / "data" / "chat.jsonl"
 DRILLS = ROOT / "drills" / "drills.json"
 CLAUDE = Path.home() / ".local" / "bin" / "claude"
 UNIT = "cs2-coach-drillchat.service"
@@ -36,6 +40,7 @@ CLAUDE_S = 180
 POLL_S = 1.0
 MAX_REPLY = 400   # characters: a few lines of his chat
 ROWS = 30         # his last reps in the prompt
+STALE_S = 300     # seconds: a line older than this when first seen is noted, not answered in his chat now
 FALLBACK = "noted, I could not answer right now; it goes into your session review"
 REVIEW_ASK = ("Rows with event 'chat' are what he wrote to you in game chat during the drill: take each "
               "seriously, say in 'improve' what it tells you, and turn a drill problem he names into a drill_change. ")
@@ -94,8 +99,9 @@ def prompt(drill: str, m: dict) -> str:
     return (f"You are kuhy's CS2 coach. He is in the middle of the {drill} drill on {m.get('map')} and just wrote "
             f"to you in game chat: {json.dumps(m.get('text'))}. His HUD said: {json.dumps(m.get('hud', ''))}. "
             f"How the drill works: {how(drill)} His last reps (the plugin's rows): {json.dumps(rows)}. You may "
-            "read the repo (plugins/, coach/, drills/) to see how the drill really works. Reply to him in his game "
-            f"chat: plain text, no markdown, at most {MAX_REPLY - 100} characters, direct and practical: answer "
+            "read the repo (plugins/, coach/, drills/) to see how the drill really works. Your whole answer is "
+            "printed as is in his game chat, so it is only the reply itself, no preamble: plain text, no markdown, "
+            f"at most {MAX_REPLY - 100} characters, direct and practical: answer "
             "his question or tell him what to do right now. If he names a problem with the drill, say it is "
             "noted for his session review.")
 
@@ -139,13 +145,28 @@ def one_each(waiting: list[tuple[str, Path, dict]]) -> tuple[list, list]:
     return keep, copies
 
 
-def run_once() -> int:
+def stale(m: dict, now: float) -> bool:
+    """`m` was written over STALE_S ago: a reply now would land in another drill, minutes later."""
+    try:
+        return now - float(m.get("t") or 0) > STALE_S
+    except (TypeError, ValueError):
+        return True
+
+
+def run_once(now: Callable[[], float] | None = None) -> int:
+    now = now or time.time
     keep, copies = one_each(pending())
     for d, _f, m in copies:  # logged, so never answered later
-        _append(LOG, {**m, "drill": d, "reply": None, "copy": True, "replied": time.time()})
-    for d, f, m in keep:
+        _append(LOG, {**m, "drill": d, "reply": None, "copy": True, "replied": now()})
+    fresh = []
+    for d, f, m in keep:  # an old line: noted for his review (it reads chat rows), never sent to his chat
+        if stale(m, now()):
+            _append(LOG, {**m, "drill": d, "reply": None, "stale": True, "replied": now()})
+        else:
+            fresh.append((d, f, m))
+    for d, f, m in fresh:
         answer(d, f, m)
-    return len(keep)
+    return len(fresh)
 
 
 def watch(more: Callable[[], bool] = lambda: True, sleep: Callable[[float], None] = time.sleep) -> None:
