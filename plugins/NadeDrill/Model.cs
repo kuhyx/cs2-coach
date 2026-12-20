@@ -66,7 +66,7 @@ public sealed partial class Spot
 
     /// <summary>Why a throw from the lineup's spot went wrong: his place, angles, jump and button at the
     /// release against the lineup's (Nade Arena tells the same; Release.cs); "" when none stands out.</summary>
-    public string Why(float[] at, float pitch, float yaw, float vz, float? jumpMs = null, string? click = null)
+    public string Why(float[] at, float pitch, float yaw, float vz, float? jumpMs = null, string? click = null, string? box = null)
     {
         if (Pos is not { Length: 3 } p || Ang is not { Length: 2 } a) return "";
         var out_ = new List<string>();
@@ -75,11 +75,7 @@ public sealed partial class Spot
         if (off > 8f && Move is ("standing" or "crouching")) out_.Add($"spot {off:0} off");
         var dp = pitch - a[0];
         var dy = ((yaw - a[1]) % 360f + 540f) % 360f - 180f;
-        // the fix, not his aim (reviews 1797593309, 1797596074: "44.3° up" read as where he aimed): "aim 44° HIGHER, 10° more RIGHT"
-        var aim = new List<string>();
-        if (MathF.Abs(dp) > 0.5f) aim.Add($"{MathF.Abs(dp):0}° {(dp > 0 ? "HIGHER" : "LOWER")}");
-        if (MathF.Abs(dy) > 0.5f) aim.Add($"{MathF.Abs(dy):0}° more {(dy > 0 ? "RIGHT" : "LEFT")}");
-        if (aim.Count > 0) out_.Add("aim " + string.Join(", ", aim));
+        if ((box ?? LandBox.Book(dp, dy)) is { } aim) out_.Add(aim);   // the fix, not his aim (LandBox.cs)
         out_.AddRange(Release.Parts(this, vz, jumpMs, click));
         return string.Join(", ", out_);
     }
