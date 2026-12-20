@@ -131,6 +131,13 @@ class FinishTest(FlowTest):
             P.finish("lots")
         self.assertEqual(G.load_tracker()["sessions"], [])
 
+    def test_full_minutes_whose_finish_is_refused_stay_open(self) -> None:
+        a = self.active("strafe", minutes=10)  # log-scored, all its minutes: logs itself, unless finish refuses
+        ev = {"verified": True, "active_min": 10, "ask_score": False}
+        with mock.patch.object(P, "finish", side_effect=P.PracticeError("noscore")):
+            self.assertFalse(P._complete(a, ev))
+        self.assertIsNotNone(P._load_active())
+
     def test_auto_scored_without_a_score_is_refused(self) -> None:
         self.frozen("spray", score=None)
         e = self.refused()

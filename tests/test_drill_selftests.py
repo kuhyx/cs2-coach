@@ -66,7 +66,13 @@ class NewDrillsTest(unittest.TestCase):
 
     def test_every_server_drill_in_drills_json_scores_from_its_plugin(self) -> None:
         plan = {d["id"]: d for d in drillplan.read(gui_data.DRILLS)["drills"]}
+        # spray: Recoil Master, a workshop map in his own CS2, until he masters it (kuhy, 2026-12-20);
+        # its SprayDrill server drill stays registered, off the plan (its maps kept in "plugin_maps")
+        self.assertEqual(plan["spray"]["launch"]["workshop"], [{"id": 3100869952, "map": "recoil_master"}])
+        self.assertEqual((plan["spray"]["score"], plan["spray"]["launch"].get("server")), ("self", None))
         for drill, sd in serverdrills.DRILLS.items():
+            if drill == "spray":
+                continue
             d = plan[drill]
             self.assertTrue(d["launch"]["server"], drill)
             self.assertEqual(d["score"], "log", drill)

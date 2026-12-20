@@ -138,7 +138,7 @@ class PracticeTest(unittest.TestCase):
         self.assertEqual(P.finish(8)["logged"], 8)
 
     def test_log_scored_without_a_log_falls_back_to_typed(self) -> None:
-        self.session("spray", "workshop/3070244462/aim_botz", "casual", 10.5, 3)
+        self.session("xhair", "workshop/3267302800/prefire_mirage", "casual", 16.5, 3)
         with mock.patch.object(P.gamelog, "log_files", lambda since: []):
             self.assertEqual(self.refused().code, "score")  # logging never came on
             self.assertEqual(P.finish(7)["logged"], 7)
@@ -184,7 +184,7 @@ class PracticeTest(unittest.TestCase):
             P.tick()
         self.assertEqual(G.load_tracker()["sessions"][-1]["drill"], "strafe")
         self.assertEqual(P._load_active()["drill"], "spray")
-        self.assertIn("exec spray", (self.tmp / "cfg" / cs2ctl.SESSION_CFG).read_text())
+        self.assertIn("map_workshop 3100869952 recoil_master", P._load_active()["cmd"])  # Recoil Master (kuhy, 2026-12-20)
 
     def test_last_drill_of_the_day_just_ends(self) -> None:
         self.session("strafe", "workshop/3070244462/aim_botz", "casual", 10.5, 5)

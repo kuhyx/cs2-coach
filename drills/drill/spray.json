@@ -1,24 +1,23 @@
 {
  "id": "spray",
  "name": "Spray control AK/M4",
- "how": "Spray a full magazine into a still bot at your duel range.",
- "rules": "On our server, at your duel ranges with your guns: spray a whole magazine into a still bot. Score: your first 10 bullets on head/torso, the magazine is a control. Stay behind the red line or your gun won't fire. F6 = back on the spot, F7 = next spot Gate: 8 of the first 10 bullets on him. Where: Local CS2 server with the SprayDrill plugin; without it, Aim Botz + exec spray",
- "where": "Our server with the SprayDrill plugin.",
+ "how": "Recoil Master (workshop map): AK-47 first, then M4A4, then M4A1-S. Clear a rung when every shot of the spray lands in the map's green circle, then go one rung harder.",
+ "rules": "kuhy, 2026-12-20: Recoil Master - Spray Training (workshop 3100869952) is the spray drill until he masters it, not our own map. The ladder, at each bullet time from 10% up to 100%: mode 3 with the whole pattern, green dot size 3, impacts on; then impacts off; then impacts off with dot size 2; then dot size 1; then size 1 in mode 2; then mode 1. Clear a rung when every shot lands in the green circle. After 100% bullet time: the whole ladder again from 10% bullet time WITHOUT ANY HINTS, up to 100%. AK-47 first, then M4A4, then M4A1-S; other guns later, then real maps against real opponents. The coach records his screen and counts his minutes; at the end he types the rung he cleared.",
+ "where": "Recoil Master - Spray Training (workshop map) in his own CS2.",
  "minutes": 10,
  "daily": false,
- "gate": "8 of the first 10 bullets hit.",
- "metric": "hits_first10",
- "target": 8,
+ "gate": "All 180 rungs cleared: 6 rungs x 5 bullet times (10, 25, 50, 75, 100 %) x hints then no hints x AK-47, M4A4, M4A1-S.",
+ "metric": "rungs_cleared",
+ "target": 180,
  "higher": true,
  "launch": {
   "workshop": [
    {
-    "id": 3070244462,
-    "map": "aim_botz"
+    "id": 3100869952,
+    "map": "recoil_master"
    }
   ],
-  "exec": "spray",
-  "maps": [
+  "plugin_maps": [
    "de_mirage",
    "de_dust2",
    "de_inferno",
@@ -26,9 +25,8 @@
    "de_anubis",
    "de_nuke",
    "de_cache"
-  ],
-  "server": true
+  ]
  },
- "score": "log",
+ "score": "self",
  "min_shots": 20
 }
