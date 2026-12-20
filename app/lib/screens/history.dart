@@ -2,7 +2,7 @@
 /// first shot), every drill session and every rating, deletable.
 library;
 
-import 'package:cs2_coach/data/logic.dart';
+import 'package:cs2_coach/data/metrics.dart';
 import 'package:cs2_coach/data/state.dart';
 import 'package:cs2_coach/services/store.dart';
 import 'package:cs2_coach/ui/chart.dart';

@@ -63,9 +63,10 @@ from collections import Counter
 from pathlib import Path
 
 from coach import setups, strafeburst, strafekinds
+from coach.keyscfg import keys_cfg
 from coach.paths import ROOT
 from coach.session_math import COUNTER_CAP, MOVING_MAX, RELEASE_MAX, counter_gate
-from coach.peekreplay import RIFLES, _side, keys_cfg, limit, pretty, reaction
+from coach.peekreplay import RIFLES, _side, limit, pretty, reaction
 from coach.xhairreplay import TEST_MAP, _at, aim, median, test_spots
 
 OUT = ROOT / "data" / "strafe"

@@ -5,6 +5,7 @@ library;
 import 'dart:math' as math;
 
 import 'package:cs2_coach/data/logic.dart';
+import 'package:cs2_coach/data/metrics.dart';
 import 'package:cs2_coach/data/state.dart';
 import 'package:cs2_coach/screens/history.dart';
 import 'package:cs2_coach/services/store.dart';

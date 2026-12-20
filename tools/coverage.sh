@@ -22,6 +22,8 @@ trap 'rm -rf "$COVERAGE_FILE" "$LOGS"' EXIT
 # COVERAGE_ALL=1: every suite.
 changed="$( { git diff --cached --name-only HEAD 2>/dev/null; git diff --name-only HEAD 2>/dev/null;
               git diff --name-only '@{upstream}...HEAD' 2>/dev/null || echo ALL; } | sort -u)"
+# No changed file over 15000 bytes (CLAUDE.md "Limits"; the suites below may be narrowed, this never is).
+python3 tools/sizecheck.py <<<"$changed" || exit 1
 all=0
 [[ -z "$changed" ]] && all=1  # nothing changed (a run by hand): every suite
 [[ "${COVERAGE_ALL:-0}" == 1 ]] && all=1
@@ -35,6 +37,7 @@ touches '^tools/matchfetch/' && suites+=(matchfetch)
 touches '^app/' && suites+=(app)  # app/ reads nothing in drills/ (no asset, path or fixture of it)
 
 run_suite() {
+    export COVERAGE_FILE="$LOGS/$1.cov"  # one data file a suite: guard's pytest-cov and coach's coverage run at once and clobbered one file
     case "$1" in
         coach) uv run --frozen --group dev coverage run -m pytest -q -p no:cacheprovider tests \
                    && uv run --frozen --group dev coverage report ;;

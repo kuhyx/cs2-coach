@@ -6,7 +6,7 @@
 /// (review_clock.dart).
 library;
 
-import 'package:cs2_coach/data/logic.dart';
+import 'package:cs2_coach/data/metrics.dart';
 import 'package:cs2_coach/data/round_guide.dart';
 import 'package:cs2_coach/data/round_review.dart';
 import 'package:cs2_coach/data/state.dart';

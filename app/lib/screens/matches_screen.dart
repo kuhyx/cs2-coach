@@ -3,7 +3,7 @@
 library;
 
 import 'package:cs2_coach/data/json.dart';
-import 'package:cs2_coach/data/logic.dart';
+import 'package:cs2_coach/data/metrics.dart';
 import 'package:cs2_coach/data/round_review.dart';
 import 'package:cs2_coach/data/state.dart';
 import 'package:cs2_coach/map/match_map.dart';

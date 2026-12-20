@@ -51,8 +51,9 @@ from collections import Counter
 from pathlib import Path
 
 from coach import setups
+from coach.keyscfg import keys_cfg
 from coach.paths import ROOT
-from coach.peekreplay import keys_cfg, pretty
+from coach.peekreplay import pretty
 from coach.xhairreplay import TEST_MAP, test_spots
 
 OUT = ROOT / "data" / "timings"

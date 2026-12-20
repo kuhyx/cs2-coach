@@ -67,10 +67,10 @@ import json
 import math
 from pathlib import Path
 
-from coach import setups, xhairplace
+from coach import keyscfg, setups, xhairplace
 from coach.xhairdecoy import attach, staged
 from coach.paths import ROOT
-from coach.peekreplay import RIFLES, _side, keys_cfg, pretty, reaction
+from coach.peekreplay import RIFLES, _side, pretty, reaction
 from coach.xhairchecks import test_checks  # noqa: F401  (coach.serverdrills reads it here)
 from coach.xhairscore import (HEIGHT_TOL, MIN_REPS, RUN_LEN, TEST_AFTER_S, TEST_LAPS, clean, dead_ok, drawn_ok,  # noqa: F401
                               flick_ok, height_kept, kills_ok, laps_ok, median, score, won)
@@ -177,7 +177,7 @@ def write(matches: list[dict] | None = None, out: Path = OUT) -> list[Path]:
 
 
 def client_cfg() -> str:
-    return keys_cfg("crosshair", "xhairreplay", "xhair", "this rep again")
+    return keyscfg.keys_cfg("crosshair", "xhairreplay", "xhair", "this rep again")
 
 
 def maps(candidates: list[str], folder: Path = OUT) -> list[str]:

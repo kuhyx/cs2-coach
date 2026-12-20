@@ -49,8 +49,9 @@ from pathlib import Path
 
 from coach import (pluginbuild, setups, tradeafk, tradeband, tradebusy, tradecue, tradefloor, tradefollow, tradehint, tradehold, tradeknife, tradelap,
                    tradeleash, tradepark, tradereach, tradeready, tradesight, tradestage, tradestop, tradeswing, tradetap, tradevoid)
+from coach.keyscfg import keys_cfg
 from coach.paths import ROOT
-from coach.peekreplay import FALLBACK_GUN, classname, keys_cfg, limit, pretty
+from coach.peekreplay import FALLBACK_GUN, classname, limit, pretty
 from coach.trades import TRADE_S
 from coach.xhairscore import median
 

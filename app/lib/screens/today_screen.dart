@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'package:cs2_coach/data/coach_api.dart';
 import 'package:cs2_coach/data/live.dart';
 import 'package:cs2_coach/data/logic.dart';
+import 'package:cs2_coach/data/metrics.dart';
 import 'package:cs2_coach/data/state.dart';
 import 'package:cs2_coach/map/replay_view.dart';
 import 'package:cs2_coach/screens/ahead_sheet.dart';

@@ -52,8 +52,8 @@ import math
 from pathlib import Path
 
 from coach import gamelog, nadehabit, nadescore, setups
+from coach.keyscfg import keys_cfg
 from coach.paths import ROOT
-from coach.peekreplay import keys_cfg
 from coach.xhairreplay import median
 
 OUT = ROOT / "data" / "nades"

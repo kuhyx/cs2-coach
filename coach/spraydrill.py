@@ -63,8 +63,8 @@ from pathlib import Path
 
 from coach import drillplan, setups, strafedrill
 from coach.gamelog import SPRAY_MIN_BULLETS, SPRAY_MIN_COUNT
+from coach.keyscfg import keys_cfg
 from coach.paths import ROOT
-from coach.peekreplay import keys_cfg
 from coach.xhairreplay import TEST_MAP, test_spots
 
 OUT = ROOT / "data" / "spray"

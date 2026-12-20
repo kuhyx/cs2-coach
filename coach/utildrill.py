@@ -51,8 +51,9 @@ import math
 from pathlib import Path
 
 from coach import nadedrill, setups, utilgap, utilreact, utilrepeat, utiltarget
+from coach.keyscfg import keys_cfg
 from coach.paths import ROOT
-from coach.peekreplay import keys_cfg, pretty
+from coach.peekreplay import pretty
 from coach.throws import RANGE
 from coach.xhairreplay import TEST_MAP, median, test_spots
 
