@@ -53,7 +53,7 @@ public sealed partial class StrafeDrill : BasePlugin
     bool _pendingStart, _missing, _arrived;
     float _walkOff;  // he enters this far along the killer's path (up to 30 %)
 
-    public override void Unload(bool hotReload) => Marks.Clear();  // a reload: Marks.cs
+    public override void Unload(bool hotReload) { Marks.Clear(); ScreenText.Clear(); }  // a reload: Marks.cs, the big HUD
 
     public override void Load(bool hotReload)
     {
@@ -71,6 +71,8 @@ public sealed partial class StrafeDrill : BasePlugin
             State = () => _tally?.Save(),
             Begin = StartRep,
             HudBody = HudBody,
+            BigHud = true,
+            OneSentence = true,  // one big sentence at a time: StrafeDrill.Big.cs
         };
         RegisterListener<Listeners.OnTick>(OnTick);
         RegisterEventHandler<EventPlayerHurt>(OnHurt);
@@ -131,7 +133,7 @@ public sealed partial class StrafeDrill : BasePlugin
         _fwd = PickForward(s);  // a W rep (StrafeDrill.Forward.cs)
         ResetBurst(s);  // every shot's speed (StrafeDrill.Burst.cs)
         ResetAway(_repStart);
-        if (_d.Started == null) _d.Flash("PART 2: now SHOOT. Strafe A-D, tap the other key, then shoot", 4f);  // the title card
+        if (_d.Started == null) _d.Flash("PART 2: strafe A-D, tap the other key, then shoot", 4f);  // the title card
         _d.Started ??= DrillKit.Now();
         _phase = Phase.Wait;
         HoldRep();  // 2 close pistol moving fails in a row: he comes later (StrafeDrill.Streak.cs)
@@ -267,14 +269,7 @@ public sealed partial class StrafeDrill : BasePlugin
     {
         _phase = Phase.Done;
         if (_d.Session is not { } s || _tally == null) return;
+        _d.Console(_tally.Footer(0));  // the HUD says only "Session over" (StrafeDrill.Big.cs)
         _d.Row(new Dictionary<string, object?> { ["event"] = why, ["reps"] = _tally.Reps, ["spots"] = s.Spots.Count });
-    }
-
-    string HudBody()
-    {
-        if (_tally == null || Current is not { } s) return "StrafeDrill: no lost duels with a trace on this map yet";
-        if (_phase == Phase.Done) return $"Session over · {_tally.Footer(0)}";
-        if (_phase == Phase.Away) return AwayHud();
-        return $"{Task} · {DrillKit.Clock(_d.SecondsLeft())} left" + (_result == "" ? "" : "\n" + _result);  // 1 instruction, 1 result
     }
 }

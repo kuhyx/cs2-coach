@@ -37,7 +37,7 @@ public sealed partial class StrafeDrill
         _wBlock = true;
         _tally.Only = se.Spots.Select(Far).ToArray();
         if (!Far(se.Spots[_tally.Current])) _tally.Skip();
-        _d.Flash("PART 3: W. Walk forward at him, tap S to stop, then shoot", 4f);
+        _d.Flash("PART 3: walk W at him, tap S to stop, then shoot", 4f);
         _d.Row(new Dictionary<string, object?> { ["event"] = "w_block", ["reps"] = _tally.Reps });
     }
 

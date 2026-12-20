@@ -54,7 +54,7 @@ public sealed partial class StrafeDrill
             Finish("complete");  // no other spot left
             return false;
         }
-        _d.Flash($"{s.Label}: no place for him along your view there, skipped", PauseS);
+        _d.Flash($"{s.Label} skipped: no place for him", PauseS);
         _phase = Phase.Pause;
         Later(0.2f);
         return false;

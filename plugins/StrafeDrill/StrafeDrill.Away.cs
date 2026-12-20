@@ -44,6 +44,7 @@ public sealed partial class StrafeDrill
         _awayLeft = _d.SecondsLeft() + (now - _awayFrom);
         Server.ExecuteCommand("bot_stop 1");
         _d.Trace($"away ({_awayWhy}, last input {now - _inputAt:0.0}s ago): the rep and the clock wait");
+        _d.Console($"paused ({_awayWhy}): {DrillKit.Clock(_awayLeft)} left, the clock waits");  // the HUD: AwayHud alone
         return true;
     }
 
@@ -80,7 +81,7 @@ public sealed partial class StrafeDrill
         return r;
     }
 
-    string AwayHud() => $"PAUSED: {(_fwd ? "walk W" : "strafe A-D")} to go on · {DrillKit.Clock(_awayLeft)} left";
+    string AwayHud() => $"PAUSED: {(_fwd ? "walk W" : "strafe A-D")} to go on";  // one sentence; the time left is on his console
 
     /// <summary>Input: a key held (not the scoreboard) or his view turned; board: the scoreboard
     /// held. His buttons, or in the self-test the bot playing me's.</summary>

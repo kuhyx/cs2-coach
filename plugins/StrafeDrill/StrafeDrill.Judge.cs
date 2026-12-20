@@ -157,13 +157,13 @@ public sealed partial class StrafeDrill
             ["dist"] = s.Dist, ["seed"] = s.Seed, ["weapon"] = s.Me.Weapon, ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2),
             ["away"] = away, ["away_s"] = awayS,
             ["streak"] = _tally.Streak, ["held_s"] = _heldS, ["trail"] = result == "moving" && s.ClosePistol ? _trail : null,
-        }.Concat(BurstRow(s.Limit, result == "moving")).Concat(PeekRow(s)).ToDictionary(x => x.Key, x => x.Value));  // shot_speeds, moving_shot_n, burst_moving
+        }.Concat(BurstRow(s.Limit, result == "moving")).Concat(PeekRow(s)).Concat(BigRow(result, moving)).ToDictionary(x => x.Key, x => x.Value));  // shot_speeds, moving_shot_n, burst_moving
         var bad = result is "lost" or "moving" or "parked" or "released" || result.StartsWith("timeout");
         _tally.Record(new Outcome(moving, _stop == "counter" && moving == false, result == "parked", won, bad,
             clean, bad && s.ClosePistol, _stop == "release" && moving == false, _fwd));
+        ConsoleLine(s, result);  // StrafeDrill.Big.cs
         TestLeave(s);  // self-test: a close spot is left once held, or with no streak
         _d.Trace($"rep end: {result}, speed {_speed}, stop {_stop}, over {_over}, early {_earlyMs} ms, up {_upMs} ms, first hit {FirstHit}, dmg {_dmgDealt}/{_dmgTaken}, streak {_tally.Streak}, held {_heldS}");
-        _result = Result(result, moving);  // one word + one number, kept on the HUD until the next rep ends
         Server.ExecuteCommand("bot_stop 1");
         if (_d.TimeUp() || _tally.Done(session.Laps))
         {
@@ -174,9 +174,7 @@ public sealed partial class StrafeDrill
         Later(PauseS);
     }
 
-    string _result = "";  // the last rep's result line
-
-    /// <summary>The HUD's result line: one word and one number (the plan, kuhy 2026-12-18: "I get easily
+    /// <summary>The HUD's result sentence (BigRow flashes it through the pause): one word and one number (the plan, kuhy 2026-12-18: "I get easily
     /// confused"). Over/early, the first bullet, prefire or trade stay in the row and the review.</summary>
     string Result(string result, bool? moving) => _speed is not { } x ? (result == "parked" ? "PARKED" : "NO SHOT")
         : moving == true ? (_over is { } o ? $"MOVING +{o:0} u/s" : "MOVING")

@@ -183,6 +183,7 @@ public sealed class Tally
         $"counter-strafed {Pct(_counter)} (A/D {Pct(_counter - _counterW, _shots - _shotsW)}, W/S {Pct(_counterW, _shotsW)})" +
         $" · moving {Pct(_moving)} · released {Pct(_release)} of {_shots} · {DrillKit.Clock(secondsLeft)} left";
 
+    public string CounterPct => Pct(_counter);  // the session's end sentence (StrafeDrill.Big.cs)
     string Pct(int n) => Pct(n, _shots);
     static string Pct(int n, int of) => of > 0 ? $"{100 * n / of}%" : "-";
 }
