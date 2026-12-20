@@ -12,6 +12,9 @@ read-only, with the drill's rules, his HUD and his last reps, and writes the ans
 <folder>/chat_out.jsonl, which the plugin prints in his chat. Every message and its reply goes to
 data/chat.jsonl: {"t", "drill", "session", "map", "text", "hud", "reply", "replied"}.
 
+A line whose plugin had no session (map null) is answered about the live session's map and drill, in that
+drill's folder (coach.chatlive); the reply row is {"text", "session", "drill"}.
+
 Each line is answered once, however many watchers run: coach.chatlock holds a flock per line (session, t,
 text) in data/chat_locks while Claude is asked, and the log is read again under it.
 
@@ -27,7 +30,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from coach import chatlock, drillplan, serverdrills
+from coach import chatlive, chatlock, drillplan, serverdrills
 from coach.paths import ROOT, main_root
 
 # kuhy's checkout's log, from a worktree too: the watcher runs from whichever checkout started the server (the
@@ -97,9 +100,13 @@ def how(drill: str) -> str:
     return next((d.get("rules") or d.get("how", "") for d in ds if d.get("id") == drill), "")
 
 
+def on(m: dict) -> str:
+    return f" on {m['map']}" if m.get("map") else " (no map is up on the server; do not say the map is None)"
+
+
 def prompt(drill: str, m: dict) -> str:
     rows = [r for r in serverdrills.rows(drill, str(m.get("session"))) if r.get("event") != "chat"][-ROWS:]
-    return (f"You are kuhy's CS2 coach. He is in the middle of the {drill} drill on {m.get('map')} and just wrote "
+    return (f"You are kuhy's CS2 coach. He is in the middle of the {drill} drill{on(m)} and just wrote "
             f"to you in game chat: {json.dumps(m.get('text'))}. His HUD said: {json.dumps(m.get('hud', ''))}. "
             f"How the drill works: {how(drill)} His last reps (the plugin's rows): {json.dumps(rows)}. You may "
             "read the repo (plugins/, coach/, drills/) to see how the drill really works. Your whole answer is "
@@ -125,8 +132,9 @@ def ask(text: str) -> str | None:
 
 def answer(drill: str, folder: Path, m: dict) -> str:
     """Claude's reply to `m` into his chat (the plugin prints chat_out.jsonl) and the log."""
+    drill, folder, m = chatlive.resolve(drill, folder, m)  # the live session's map, not a copy's None
     reply = ask(prompt(drill, m)) or FALLBACK
-    _append(folder / "chat_out.jsonl", {"text": reply})
+    _append(folder / "chat_out.jsonl", {"text": reply, "session": m.get("session"), "drill": drill})
     _append(LOG, {**m, "drill": drill, "reply": reply, "replied": time.time()})
     return reply
 

@@ -60,7 +60,7 @@ class DrillChat(unittest.TestCase):
         self.assertIn('"spot": 5', text)
         self.assertNotIn('"event": "chat"', text)
         out = [json.loads(x) for x in (self.util / "chat_out.jsonl").read_text().splitlines()]
-        self.assertEqual(out, [{"text": "Flash the red dots."}])
+        self.assertEqual(out, [{"text": "Flash the red dots.", "session": "s1", "drill": "util"}])
         log = [json.loads(x) for x in self.log.read_text().splitlines()]
         self.assertEqual((log[0]["text"], log[0]["reply"], log[0]["drill"]), ("who am I supposed to flash", "Flash the red dots.", "util"))
         with self.claude() as run:
@@ -99,7 +99,7 @@ class DrillChat(unittest.TestCase):
         self.assertEqual([(r["text"], r["reply"], r.get("stale", False)) for r in log],
                          [("test", None, True), ("why am I sent back", "Lap two is blind.", False)])
         out = [json.loads(x) for x in (self.util / "chat_out.jsonl").read_text().splitlines()]
-        self.assertEqual(out, [{"text": "Lap two is blind."}])
+        self.assertEqual(out, [{"text": "Lap two is blind.", "session": "s1", "drill": "util"}])
         with self.claude() as run:
             self.assertEqual(C.run_once(lambda: 5000.0), 0)   # both noted: never again
         run.assert_not_called()
