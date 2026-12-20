@@ -23,7 +23,7 @@ class ScoreTest(unittest.TestCase):
     def test_self_stops_count_but_have_no_level(self) -> None:
         rs = [{**stop("clean", 1), "level": 1}, {**stop("clean", 2), "level": 1}, *own()]
         g = F.score(rs)
-        self.assertEqual((g["stops"], g["clean"], g["level"]), (8, 6, 1))
+        self.assertEqual((g["stops"], g["clean"], g["level"]), (8, 5, 1))
         self.assertEqual(g["bests"], {"fast": 2, "self": 2})  # a run starts over at the pace change
         self.assertEqual(F.standing(rs), (1, [0, 2, 0]))
         self.assertEqual(F.standing(own()), (0, [0, 0, 0]))
@@ -42,18 +42,24 @@ class SelfChecksTest(unittest.TestCase):
         judged = "self pace: his own stops were judged, no cue"
         clean = "self pace: a dead stop after a run at speed was clean, timed from the tap"
         let_go = "self pace: letting go was not clean (let_go)"
+        late = "self pace: a tap after he had slowed was late_tap, not clean, still a stop from speed"
         short = "self pace: a short run was not judged"
         streak = "self pace: clean stops in a row made the streak"
-        self.assertEqual(self.failed(good[:-1]), [judged])
+        self.assertEqual(self.failed(good[:-1]), [judged, late])
         self.assertEqual(self.failed([{**r, "sounds": 2} if i == 0 else r for i, r in enumerate(good)]), [judged])
         self.assertEqual(self.failed([{**r, "stop_ms": 160} if r["clean"] else r for r in good]), [clean])
         self.assertEqual(self.failed([{**r, "cue_speed": 150} if r["clean"] else r for r in good]), [clean])
         self.assertEqual(self.failed([{**r, "result": "slow"} if r["result"] == "let_go" else r for r in good]), [let_go])
+        for fault in ({"in_sync": False}, {"cue_speed": 150}):
+            self.assertEqual(self.failed([{**r, **fault} if r["result"] == "late_tap" else r for r in good]), [late], fault)
+        self.assertEqual(self.failed([{**r, "clean": True, "streak": 5} if r["result"] == "late_tap" else r for r in good]), [late, streak])
+        self.assertEqual(self.failed([{**r, "streak": 1} if r["result"] == "late_tap" else r for r in good]), [late, streak])
+        self.assertEqual(self.failed([{**r, "result": "let_go"} if r["result"] == "late_tap" else r for r in good]), [late])
         self.assertEqual(self.failed([{**r, "short": 2} if i == 5 else r for i, r in enumerate(good)]), [short])
         self.assertEqual(self.failed([{**r, "peak": 150} if i == 2 else r for i, r in enumerate(good)]), [short])
         self.assertEqual(self.failed([{**r, "streak": 5} if i == 2 else r for i, r in enumerate(good)]), [streak])
         self.assertEqual(self.failed([{**r, "streak": 1} if r["clean"] else r for r in good]), [streak])
-        self.assertEqual(self.failed([stop("clean", 1)]), [judged, clean, let_go, short, streak])
+        self.assertEqual(self.failed([stop("clean", 1)]), [judged, clean, let_go, late, short, streak])
 
 
 if __name__ == "__main__":

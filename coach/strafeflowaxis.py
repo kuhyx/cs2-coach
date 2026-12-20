@@ -29,7 +29,7 @@ def turned(r: dict) -> bool:
 def test_checks(rs: list[dict]) -> list[tuple[str, bool]]:
     """The self-test's turn (the e2e gets stop rows only, so their "turns"): warned once, as it turned; its yaw off the locked axis in the rows
     judged while turned, none before or after; each cue-paced stop judged under a big red STOP."""
-    stops = [r for r in rs if r.get("result") in ("clean", "slow", "let_go", "overshoot", "late", "early")]
+    stops = [r for r in rs if r.get("result") in ("clean", "slow", "let_go", "overshoot", "late", "early", "late_tap")]
     lo, hi = TEST_TURN
 
     def away(r: dict) -> bool:

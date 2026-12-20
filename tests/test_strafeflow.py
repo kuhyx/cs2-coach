@@ -112,9 +112,9 @@ def played() -> list[dict]:
 
 
 def own(streak: int = 0) -> list[dict]:
-    """The self-test's self-paced stops: clean, (a short run), let_go, clean, clean, let_go, clean."""
+    """The self-test's self-paced stops: clean, (a short run), let_go, clean, clean, let_go, late_tap."""
     out = []
-    for i, res in enumerate(("clean", "let_go", "clean", "clean", "let_go", "clean")):
+    for i, res in enumerate(("clean", "let_go", "clean", "clean", "let_go", "late_tap")):
         streak = streak + 1 if res == "clean" else 0
         out.append({**stop(res, streak, 16 if res == "clean" else 230), "pace": "self", "short": int(i > 0), "peak": 215,
                     "cue_speed": 215, "sounds": None, "gap_ms": None, "react_ms": None, "keys": True, "weapon": "weapon_ak47",

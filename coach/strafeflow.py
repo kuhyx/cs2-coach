@@ -6,7 +6,7 @@ a stop is clean when he is under the gun's accurate speed (strafedrill.limit) wi
 time (normal 0.15 s) of his counter-key press and stays under it. Plugin rows in
 csgo/strafeflow/results.jsonl:
 
-    {"t", "session", "map", "stop", "dir": "A|D", "result": "clean|slow|let_go|overshoot|late|early",
+    {"t", "session", "map", "stop", "dir": "A|D", "result": "clean|slow|let_go|overshoot|late|early|late_tap",
      "clean", "stop_ms": int|null (STOP to under the limit), "cue_speed", "peak", "limit", "streak",
      "best": the session's,
      "shots": his attack presses so far, "dry": he had nothing to shoot (rifle empty, no knife),
@@ -200,7 +200,7 @@ def gate(g: dict) -> str | None:
 
 TEST_UP = 2  # the self-test's level up: 2 clean stops of 2
 TEST_REACT_MS = 250  # the self-test bot's reaction to STOP (StrafeFlow.Keys.cs TestReactS)
-RESULTS = ("clean", "slow", "let_go", "overshoot", "late", "early")
+RESULTS = ("clean", "slow", "let_go", "overshoot", "late", "early", "late_tap")
 TEST_FIELDS = ("stop", "missed", "off", "weapon", "level", "dir", "result", "stop_ms", "react_ms", "decel_ms", "cue_speed", "gap_ms", "sounds",
                "streak", "pace", "short", "event", "yaw_off", "cue_big")
 

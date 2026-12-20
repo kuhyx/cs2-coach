@@ -91,6 +91,7 @@ public sealed partial class StrafeFlow
         "clean" => $"CLEAN {_decelMs ?? ms} ms",
         "slow" => $"SLOW {_decelMs ?? ms} ms",
         "let_go" => "LET GO",
+        "late_tap" => ms is { } m ? $"LATE TAP {m} ms" : "LATE TAP",  // he tapped after he had slowed
         "overshoot" => "OVERSHOOT",
         "late" => "LATE",
         _ => "EARLY",

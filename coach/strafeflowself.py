@@ -5,7 +5,9 @@ like his own A-D rhythm run against the cue timer. session.json's "pace": "self"
 has no cues: each time he runs A or D and taps the other key, that stop is judged from the tap.
 Clean: under the limit within 0.15 s of the tap and still under 0.1 s later; a run under 0.8 x
 the gun's run speed is not judged (the row's "short": such runs so far); only letting go is
-"let_go". The HUD is his streak alone, big. "pace": "cue" keeps the cued drill (levels and all)
+"let_go"; a tap after he had already slowed under that speed is "late_tap" (plugin LateTap; clean
+false, streak 0, but a stop from speed: _cueSpeed is the run's peak, so it counts toward the
+session's synced stops; review 1797611987). The HUD is his streak alone, big. "pace": "cue" keeps the cued drill (levels and all)
 for reaction work. Each stop row says its "pace"; a self row's react_ms, gap_ms, sounds and
 level_best are null. Self rows are stops as any (clean_pct, streak) but have no level: standing()
 skips them and score() keeps their best streak as "self".
@@ -36,6 +38,9 @@ def test_checks(rs: list[dict], top: float) -> list[tuple[str, bool]]:
                  and (r.get("stop_ms") or 999) <= SELF_STOP_MS for r in own)),
             ("self pace: letting go was not clean (let_go)",
              any(r["result"] == "let_go" and r.get("clean") is False for r in own)),
+            ("self pace: a tap after he had slowed was late_tap, not clean, still a stop from speed",
+             any(r["result"] == "late_tap" and r.get("clean") is False and r.get("streak") == 0
+                 and r.get("in_sync") is True and (r.get("cue_speed") or 0) >= AT_SPEED * top for r in own)),
             ("self pace: a short run was not judged", bool(own) and own[-1].get("short") == 1
              and all((r.get("peak") or 0) >= AT_SPEED * top for r in own)),
             ("self pace: clean stops in a row made the streak", counted and max(streaks, default=0) >= 2)]

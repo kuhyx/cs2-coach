@@ -7,7 +7,8 @@ at his own pace at his tap) >= AT_SPEED x the AK's run speed. score() adds fault
 
     "synced", "sync_pct": stops in sync, of all judged stops
     among the synced stops: "tap_pct" (clean on the 0.15 s standard: the drill metric),
-    "release_pct" (slow or let_go: he let go rather than tapped), "overshoot_pct", and
+    "release_pct" (slow or let_go: he let go rather than tapped), "late_tap_pct" (late_tap: he
+    let go, slowed under AT_SPEED x TOP, and only then tapped; review 1797611987), "overshoot_pct", and
     "sync_decel_ms" (the median decel_ms, his counter press to under the limit)
 
 The session is SESSION_STOPS synced stops (the plugin counts them, each stop row's "in_sync" and
@@ -46,6 +47,7 @@ def faults(stops: list[dict], clean: Callable[[dict], bool], ended: bool, least:
     return {"synced": n, "sync_pct": round(100 * n / len(stops), 1) if stops else None,
             "tap_pct": pct(sum(clean(r) for r in sync)),
             "release_pct": pct(sum(r["result"] in ("slow", "let_go") and not clean(r) for r in sync)),
+            "late_tap_pct": pct(sum(r["result"] == "late_tap" for r in sync)),
             "overshoot_pct": pct(sum(r["result"] == "overshoot" for r in sync)),
             "sync_decel_ms": median([r["decel_ms"] for r in sync if isinstance(r.get("decel_ms"), (int, float))])}
 
@@ -62,7 +64,7 @@ def gate(g: dict, stops: int) -> str | None:
 
 def test_checks(rs: list[dict]) -> list[tuple[str, bool]]:
     """The self-test's bot runs at speed every time: each stop in sync, the plugin's count with it."""
-    own = [r for r in rs if r.get("result") in ("clean", "slow", "let_go", "overshoot", "late", "early")]
+    own = [r for r in rs if r.get("result") in ("clean", "slow", "let_go", "overshoot", "late", "early", "late_tap")]
     return [("every stop from a run at speed was in sync, counted toward the session",
              bool(own) and all(r.get("in_sync") is True and synced({"cue_speed": r.get("cue_speed")}) for r in own)
              and sorted(r.get("synced") or 0 for r in own) == list(range(1, len(own) + 1)))]

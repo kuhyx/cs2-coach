@@ -54,6 +54,17 @@ class FaultsTest(unittest.TestCase):
         self.assertEqual(F.score([at("clean", 100)])["tap_pct"], None)
 
 
+class LateTapTest(unittest.TestCase):
+    def test_a_tap_after_he_slowed_is_its_own_fault_but_still_a_stop_from_speed(self) -> None:
+        """Review 1797611987: 65 of 66 "clean" stops began under 172 u/s; now late_tap, in sync, never a tap."""
+        late = {**at("late_tap", 215, None), "clean": False, "in_sync": True}
+        rs = [at("clean", 215, 40), at("let_go", 215), late, late, END]
+        g = F.score(rs)
+        self.assertEqual((g["synced"], g["tap_pct"], g["release_pct"], g["late_tap_pct"]), (4, 25.0, 25.0, 50.0))
+        self.assertEqual(F.score(rs[:1] + [at("clean", 215, 40), END])["late_tap_pct"], 0.0)
+        self.assertEqual(F.score([late])["late_tap_pct"], None)
+
+
 class GateTest(unittest.TestCase):
     def test_40_synced_stops_and_half_in_sync(self) -> None:
         synced = [at("clean", 215, 40, t=100.0 + i) for i in range(39)]

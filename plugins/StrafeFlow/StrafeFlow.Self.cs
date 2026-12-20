@@ -9,6 +9,9 @@
 //   overshoot  over the limit again before SelfHoldS
 //   late       not under LateS after the tap
 //   let_go     under the limit with no counter tap: he only let go of the run key
+//   late_tap   a counter tap after he had already slowed under AtSpeed x Top (he let go, then tapped:
+//              the review's 65 of 66 "clean" stops): judged at the tap, not clean, streak 0; it counts
+//              as a stop from speed (_cueSpeed = the run's peak). The HUD says LATE TAP in the result line.
 // A stop needs a run at AtSpeed x Top (0.8) since the last one; a counter tap from a slower run
 // (still over the limit) is a short run, not judged (Saved.Short, the row's "short"). Streak and
 // best as in cue mode; no levels, no level window, no colored sign. The HUD is the streak alone, as
@@ -31,6 +34,9 @@ public sealed partial class StrafeFlow
     const float TestStillS = 0.8f;    // then this long stopped
     const float TestTapS = 0.1f;      // its counter tap this long
     const float TestShortTop = 0.5f;  // its short run at this share of Top
+    const float TestLateTop = 0.6f;   // its late tap: slowed to this share of Top (under AtSpeed) ...
+    const float TestLateS = 0.05f;    // ... for this long after the run, then it taps
+    const int TestLateRun = 6;        // the run of its late tap
     const string SelfIntro = "PART 1: MOVE ONLY, no shooting. Run A or D, tap the other key to stop dead. The number: clean stops in a row";
 
     int _run;                          // the run key held alone last (+1 D, -1 A, 0 none yet)
@@ -64,7 +70,7 @@ public sealed partial class StrafeFlow
             _peak = MathF.Max(_peak, v);
             _releaseAt = (keys & KeyOf(_run)) != 0 ? null : _releaseAt ?? now;
             var fast = _peak >= AtSpeed * s.Top;
-            if (tapped && fast) Tap(now, v);
+            if (tapped && fast) { if (v < AtSpeed * s.Top) LateTap(s, now); else Tap(now, v); }
             else if (tapped && v > s.Limit) Short();
             else if (fast && v <= s.Limit) LetGo(s, now);
         }
@@ -80,6 +86,17 @@ public sealed partial class StrafeFlow
         _counterAt = now;
         _cueSpeed = v;
         _underAt = null;
+    }
+
+    /// <summary>His counter tap after he had slowed under AtSpeed x Top: late_tap, timed from his release.</summary>
+    void LateTap(Session s, float now)
+    {
+        _dir = _run;
+        _stopAt = _releaseAt ?? now;
+        _counterAt = now;
+        _underAt = null;
+        _cueSpeed = _peak;  // the stop began at speed, when he let go: in sync
+        Judge(s, now, "late_tap", _releaseAt is { } r ? now - r : null);
     }
 
     /// <summary>A counter tap from a run under AtSpeed: not judged.</summary>
@@ -143,6 +160,14 @@ public sealed partial class StrafeFlow
             return;
         }
         _pin = null;
+        if (_botRun == TestLateRun)  // lets go, slows under AtSpeed x Top, then taps
+        {
+            var (_, lx, ly) = Offset(pawn, _cx, _cy);
+            var slow = t < TestRunS + TestLateS;
+            _testKeys = slow || t >= TestRunS + TestLateS + TestTapS ? 0 : KeyOf(-_botDir);
+            pawn.Teleport(null, null, slow ? new Vector3(lx, ly, 0) * (TestLateTop * s.Top * _botDir) : Vector3.Zero);
+            return;
+        }
         if (_botRun % 3 == 2) { _testKeys = 0; return; }  // lets go: it slows on its own
         _testKeys = t < TestRunS + TestTapS ? KeyOf(-_botDir) : 0;
         pawn.Teleport(null, null, Vector3.Zero);
