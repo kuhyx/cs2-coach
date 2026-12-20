@@ -71,7 +71,10 @@ public sealed partial class XhairReplay
     {
         var judged = _heightOff is { } h && _tally!.Test.Lap == 0;
         _tally!.Place.Played(_tally.Current, _place, kept && _heightOff != null,
-            judged ? _heightOff : null, judged ? Places.Side(_heightOff!.Value, Band(session)) : null);
+            judged ? _heightOff : null, judged ? Places.Side(_heightOff!.Value, Band(session)) : null,
+            _tally.Test.Lap == 0 ? _sideOff : null, _tally.Test.Lap == 0 && !_startVisible ? _offDeg : null);  // PlaceSide.cs
+        if (PlaceSide.Bias(_tally.Place.Save()[_tally.Current].Side) is { Length: > 0 } side)
+            _d.Console($"this spot: avg {side} of his head, face him");  // the side bias: his console, not the HUD (one sentence)
     }
 
     /// <summary>The instruction line's second line while he places, in place of the bias readout.</summary>

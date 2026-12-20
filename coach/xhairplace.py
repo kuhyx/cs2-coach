@@ -9,6 +9,12 @@ starts after he has held his crosshair in the band for 0.5 s (row "place": true,
 seconds until he first held it there). The mode ends after PLACE_KEEP kept place reps in a row, and
 the heights start over (a place rep's own height is not counted). A test lap's rep takes no part.
 
+Since idea 1797771641-3 (review 1797771641: spot 22 went 0 for 5, always 3-11 degrees LEFT, its height
+miss under 2 x its band) a spot is stuck as well when its last SIDE_LAST measured side errors
+("side_off", any rep that logged one) all lie over SIDE_DEG the same way, or its last SIDE_LAST
+degrees off at first sight ("off_deg", not on a start_visible rep, as the gate) average over OFF_DEG
+(2 x GATE_DEG); state "side" and "deg" keep them (plugins/XhairReplay/PlaceSide.cs).
+
 session() gives each spot "place": its state from his earlier reps (state()); the self-test stages a
 stuck first spot (stage_rows).
 """
@@ -16,16 +22,19 @@ from __future__ import annotations
 
 from coach import xhairhint
 from coach.xhairvoid import counted
-from coach.xhairscore import HEIGHT_TOL, _num, height_kept
+from coach.xhairscore import GATE_DEG, HEIGHT_TOL, _num, height_kept
 
 PLACE_LAST = 5      # judged heights looked at
 PLACE_TIMES = 2.0   # mean |height| over this x the band: stuck
 PLACE_KEEP = 2      # kept place reps in a row end the mode
 STAGED_H = -60.0    # the self-test's staged misses: 60 u low against a 15 u band
+SIDE_LAST = 4       # side errors and degrees off looked at
+SIDE_DEG = 3.0      # all over this one way: stuck
+OFF_DEG = 2 * GATE_DEG  # mean degrees off over this: stuck
 
 
 def new() -> dict:
-    return {"on": False, "kept": 0, "h": [], "band": []}
+    return {"on": False, "kept": 0, "h": [], "band": [], "side": [], "deg": []}
 
 
 def band_side(r: dict) -> float:
@@ -39,6 +48,14 @@ def stuck(h: list[float], band: list[float]) -> bool:
             and sum(map(abs, h)) / len(h) > PLACE_TIMES * sum(band) / len(band))
 
 
+def leans(side: list[float]) -> bool:
+    return len(side) >= SIDE_LAST and (all(x > SIDE_DEG for x in side) or all(x < -SIDE_DEG for x in side))
+
+
+def wide(deg: list[float]) -> bool:
+    return len(deg) >= SIDE_LAST and round(sum(deg) / len(deg), 2) > OFF_DEG
+
+
 def step(st: dict, r: dict) -> bool:
     """The state after rep `r` (a spot's row, not a test lap's); True: the rep was a place rep."""
     placed = r.get("place") is True
@@ -46,11 +63,18 @@ def step(st: dict, r: dict) -> bool:
         st["kept"] = st["kept"] + 1 if _num(r.get("height_off")) and height_kept(r) else 0
         if st["kept"] >= PLACE_KEEP:
             st.update(new())
-    elif _num(r.get("height_off")):
+        return placed
+    st.setdefault("side", [])  # a state saved before idea 1797771641-3
+    st.setdefault("deg", [])
+    if _num(r.get("side_off")):
+        st["side"] = [*st["side"], r["side_off"]][-SIDE_LAST:]
+    if _num(r.get("off_deg")) and not r.get("start_visible"):
+        st["deg"] = [*st["deg"], r["off_deg"]][-SIDE_LAST:]
+    if _num(r.get("height_off")):
         st["h"] = [*st["h"], r["height_off"]][-PLACE_LAST:]
         st["band"] = [*st["band"], band_side(r)][-PLACE_LAST:]
-        if not st["on"] and stuck(st["h"], st["band"]):
-            st.update(on=True, kept=0)
+    if not st["on"] and (stuck(st["h"], st["band"]) or leans(st["side"]) or wide(st["deg"])):
+        st.update(on=True, kept=0)
     return placed
 
 
@@ -65,7 +89,7 @@ def state(rows: list[dict]) -> dict:
 
 def replay(reps: list[dict], start: dict[int, dict]) -> list[bool]:
     """Each rep row's expected "place" by the rule, from the spots' states before (`start`, by spot)."""
-    sts = {k: {**v, "h": list(v["h"]), "band": list(v["band"])} for k, v in start.items()}
+    sts = {k: {f: list(x) if isinstance(x, list) else x for f, x in v.items()} for k, v in start.items()}
     out = []
     for r in reps:
         st = sts.setdefault(r.get("spot"), new())
@@ -97,6 +121,7 @@ STAGED = {1: state(stage_rows({"label": "", "match_deg": 0}))}  # the self-test'
 
 
 def checks(reps: list[dict]) -> list[tuple[str, bool]]:
-    name = ("a spot whose last 5 heights all missed one way by over 2 x the band gets place reps (clock after "
+    name = ("a spot whose last 5 heights all missed one way by over 2 x the band, or last 4 side errors all over "
+            "3 degrees one way, or last 4 degrees off average over 6, gets place reps (clock after "
             "0.5 s in the band, row \"place\" and \"place_s\", never in a test lap, the rule replayed)")
     return [(name, place_ok(reps, STAGED))]

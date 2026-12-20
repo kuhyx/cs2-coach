@@ -18,6 +18,8 @@ public sealed class PlaceState
     [JsonPropertyName("kept")] public int Kept { get; set; }
     [JsonPropertyName("h")] public List<float> H { get; set; } = new();
     [JsonPropertyName("band")] public List<float> Band { get; set; } = new();
+    [JsonPropertyName("side")] public List<float> Side { get; set; } = new();  // PlaceSide.cs
+    [JsonPropertyName("deg")] public List<float> Deg { get; set; } = new();
 }
 
 public sealed class Places
@@ -29,7 +31,8 @@ public sealed class Places
 
     public Places(IEnumerable<PlaceState?> from) => _s = from.Select(Copy).ToList();
 
-    static PlaceState Copy(PlaceState? p) => new() { On = p?.On ?? false, Kept = p?.Kept ?? 0, H = p?.H.ToList() ?? new(), Band = p?.Band.ToList() ?? new() };
+    static PlaceState Copy(PlaceState? p) => new() { On = p?.On ?? false, Kept = p?.Kept ?? 0, H = p?.H.ToList() ?? new(), Band = p?.Band.ToList() ?? new(),
+        Side = p?.Side.ToList() ?? new(), Deg = p?.Deg.ToList() ?? new() };
 
     public bool On(int i) => _s[i].On;
 
@@ -39,8 +42,9 @@ public sealed class Places
         && h.Average(x => Math.Abs(x)) > Times * band.Average();
 
     /// <summary>A rep at spot i is over. `placed`: it was a place rep; `kept`: judged and kept;
-    /// `h`, `band`: its judged height and the band on its side (null: not judged, or a test lap's).</summary>
-    public void Played(int i, bool placed, bool kept, float? h, float? band)
+    /// `h`, `band`: its judged height and the band on its side (null: not judged, or a test lap's);
+    /// `side`, `deg`: its side error and degrees off at first sight (PlaceSide.cs; null: none).</summary>
+    public void Played(int i, bool placed, bool kept, float? h, float? band, float? side = null, float? deg = null)
     {
         var p = _s[i];
         if (placed)
@@ -51,8 +55,13 @@ public sealed class Places
             p.Kept = 0;
             p.H.Clear();
             p.Band.Clear();
+            p.Side.Clear();
+            p.Deg.Clear();
+            return;
         }
-        else if (h is { } x && band is { } b)
+        PlaceSide.Add(p.Side, side);
+        PlaceSide.Add(p.Deg, deg);
+        if (h is { } x && band is { } b)
         {
             p.H.Add(x);
             p.Band.Add(b);
@@ -61,11 +70,11 @@ public sealed class Places
                 p.H.RemoveAt(0);
                 p.Band.RemoveAt(0);
             }
-            if (!p.On && Stuck(p.H, p.Band))
-            {
-                p.On = true;
-                p.Kept = 0;
-            }
+        }
+        if (!p.On && (Stuck(p.H, p.Band) || PlaceSide.Leans(p.Side) || PlaceSide.Wide(p.Deg)))
+        {
+            p.On = true;
+            p.Kept = 0;
         }
     }
 
