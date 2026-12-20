@@ -65,6 +65,7 @@ public sealed partial class PeekReplay
     {
         if (me == null || Current is not { } s) return;
         foreach (var n in s.Nades) me.GiveNamedItem(n);
+        TestSmoke();  // self-test: the staged smoke rep (PeekReplay.Angle.cs)
         if (!NadeSpot(s) || !_d.Test || TestDry) return;  // TestDry: Prep.cs
         var rep = _repStart;
         AddTimer(TestThrowS, () => { if (_nadeRep == rep && _phase is (Phase.Replay or Phase.Fight)) TestFlash(); });
@@ -87,6 +88,7 @@ public sealed partial class PeekReplay
     void Thrown(string kind, float now)
     {
         SyncNades();
+        UtilThrown(kind, now);  // every grenade he throws (PeekReplay.Angle.cs)
         if (_thrownGt != null) return;
         _thrownGt = now;
         _nadeKind = kind;

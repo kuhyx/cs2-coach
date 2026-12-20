@@ -42,8 +42,8 @@ public sealed partial class PeekReplay
         _testFight = _d.Test && !TestAfk && !_testPush && !_testSpray && !_testSwap && !_testFollow && !_testExpose && !_testBurst && !_testMiss && !_testNade && _testOthered && !_testFought;
     }
 
-    /// <summary>NadeSpot: he died holding a flash, a molly or an HE.</summary>
-    static bool SpotNade(string n) => DuelNades.Contains(n) || n == "weapon_hegrenade";
+    /// <summary>NadeSpot: he died holding a flash, a molly, an HE or a smoke.</summary>
+    static bool SpotNade(string n) => DuelNades.Contains(n) || n is "weapon_hegrenade" or "weapon_smokegrenade";  // smoke: Angle.cs
 
     static bool InHand(string held) => HandNades.Any(held.Contains);
 
@@ -111,6 +111,7 @@ public sealed partial class PeekReplay
     {
         SyncFight();
         row["burst_dist"] = _burstDist;
+        AngleRow(row);  // PeekReplay.Angle.cs
         if (_d.Test) row["test_fight"] = _testFight;
     }
 }

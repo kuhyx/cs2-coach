@@ -13,7 +13,7 @@ checks() is the e2e's PeekReplay self-test: coach.peektest's checks on the reps,
 """
 from __future__ import annotations
 
-from coach import peeknadefight, peeknadeuse, peekother, peekprep, peektest
+from coach import peekangle, peeknadefight, peeknadeuse, peekother, peekprep, peektest
 from coach.peekreplay import AWAY
 
 RECENT = 3       # Recent.cs Progress.Recent: the reps a spot's clear looks at
@@ -57,6 +57,7 @@ def checks(rows: list[dict], more_maps: bool = False, need: int = TEST_NEED) -> 
         *peekprep.checks(reps)[:2 if more_maps else 3],  # Prep on nade spots (PeekReplay.Prep.cs), staged in a later lap too  # util first (PeekReplay.Nades.cs): its staged rep needs a later lap
         *peekother.checks(reps)[:2 if more_maps else 3],
         *peeknadefight.checks(reps)[:2 if more_maps else 3],  # no grenade in the fight (NadeFight.cs)
+        *peekangle.checks(reps)[:2 if more_maps else 3],  # util at his angle, not a dry peek (Angle.cs)
         (RULE, bool(want) and by_rule),
         (LOGGED, isinstance(logged, dict) and want.keys() <= logged.keys()
          and all(logged[k] == want.get(k) for k in logged)),
