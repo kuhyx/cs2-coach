@@ -11,6 +11,7 @@ hold_s 0) until its next counted win, so he can relearn it. Each rep row logs th
 from __future__ import annotations
 
 from coach.peekreplay import AWAY
+from coach.peekswing import HOLD_S as SWING_HOLD_S
 
 EARLY, LATE, MAX_HOLD = 0.5, 0.8, 1.0  # Timing.Early, Late, MaxHold (s)
 FAST_X, SLOW_X = 0.7, 1.2              # Timing.FastX, SlowX: his reaction scaled
@@ -29,8 +30,8 @@ def _num(v: object) -> bool:
 def _logged(r: dict) -> bool:
     if not (isinstance(r.get("varied"), bool) and all(_num(r.get(k)) for k in ("jitter_s", "hold_s", "react_s"))):
         return False
-    if not r["varied"]:
-        return r["jitter_s"] == 0 and r["hold_s"] == 0 and r["react_s"] > 0
+    if not r["varied"]:  # (a swing rep holds him SWING_HOLD_S: Swing.cs)
+        return r["jitter_s"] == 0 and r["hold_s"] == (SWING_HOLD_S if r.get("swing") is True else 0) and r["react_s"] > 0
     return -EARLY <= r["jitter_s"] <= LATE and 0 <= r["hold_s"] <= MAX_HOLD and r["react_s"] > 0
 
 

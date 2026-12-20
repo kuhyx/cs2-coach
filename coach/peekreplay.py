@@ -30,12 +30,12 @@ next row's "away" and "away_s" tell it.
 bullets with no hit while the bot is over 900 u away, 8 closer, end the rep, a loss ("BURST 2-3, then
 reset"; not with an AWP or Scout). "dist" is his distance to the bot at his last shot of the rep.
 "pistol_spam" (a loss) and "tap_gap_ms": a pistol at range, one tap then the reset (coach.peekpistol).
-"swapped", "rearms", "off_gun", "rearm_s": off the match gun he is put back on it, and its win is not counted (coach.peekgun).
+"swapped", "rearms", "off_gun", "rearm_s": put back on the match gun, the win not counted (coach.peekgun).
     {"t", "session", "map", "event": "timeup", "cleared", "spots", "lap", "cleared_after"}
 
 Laps, [1797519465-4] (review 1797519465: all 9 spots cleared after about 4 of his 10 minutes, and spot 1
 with 3 timeouts got the same 2 wins as Palace, won in one shot): once every spot is cleared, the next lap
-has only the spots with a miss in the last one (a loss, a timeout or a body-first win; none: all), each
+has only the spots with a miss in the last one (a miss; none: all), each
 LAP_WINS head-first wins in a row (a miss starts it again). Each rep row has its "lap". So the session
 ends on "timeup", unless another map has duels not cleared that day (session "more_maps", coach.refill.more;
 kuhy, 2026-12-18: "I still had like solid 70 minutes left ... practicing OTHER lost duels I had on OTHER
@@ -74,7 +74,7 @@ import math
 import re
 from pathlib import Path
 
-from coach import peeklate, peeknades, peekother, peekpool, peekstage, setups
+from coach import peeklate, peeknades, peekother, peekpool, peekstage, peekswing, setups
 from coach.analyze import MAX_SPEED, MOVING_FRACTION
 from coach.paths import ROOT
 from coach.session_math import MOVING_MAX
@@ -150,13 +150,13 @@ def replay_spot(s: dict) -> dict | None:
     me = _side(tr.get("me") or {}, None)
     x, y, z, yaw, pitch = first["me"]
     me |= {"pos": [x, y, z], "ang": [pitch, yaw], "nades": d.get("held", [])}
-    return {
+    return peekswing.apply({
         "label": f"{pretty(s['mine'])} vs {pretty(s['theirs'])}", "count": s["count"],
         "me": me, "killer": _side(tr.get("killer") or {}, d.get("weapon")),
         "frames": [[f["t"], *f["killer"]] for f in frames],
         "me_frames": [[f["t"], *f["me"]] for f in frames],  # my path: the self-test's bot walks it
         "engage_t": first_shot, "react_s": reaction(frames, first_shot),
-    } | peekother.spot(tr)
+    } | peekother.spot(tr), tr)
 
 
 def spots(matches: list[dict]) -> dict[str, list[dict]]:

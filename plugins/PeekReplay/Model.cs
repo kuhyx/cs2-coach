@@ -26,6 +26,7 @@ public sealed class Spot
     /// <summary>The grenades he died holding (me.nades, coach.peeknades): Place gives them (PeekReplay.Nades.cs).</summary>
     [JsonPropertyName("nades")] public List<string> Nades { get; set; } = new();
     /// <summary>A second enemy's path, same layout (coach.peekother): a second bot walks it (PeekReplay.Other.cs).</summary>
+    [JsonPropertyName("swing")] public float Swing { get; set; }  // he lost it moving at this u/s: a swing rep (Swing.cs)
     [JsonPropertyName("other")] public List<float[]>? Other { get; set; }
 
     /// <summary>Why it came back from rest (coach.peekpool came_back), null: it did not (Back.cs).</summary>

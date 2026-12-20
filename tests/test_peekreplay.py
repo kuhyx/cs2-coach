@@ -56,6 +56,14 @@ class WeaponTest(unittest.TestCase):
 
 
 class ExportTest(unittest.TestCase):
+    def test_a_duel_lost_while_moving_is_a_swing_spot(self) -> None:
+        d = duel("LongA", "LongDoors", 4)
+        for i, f in enumerate(d["trace"]["frames"]):
+            f["me"][0] = 500.0 + i * 50.0  # 200 u/s, his shot at -0.5: over the m4's limit
+        (top,) = peekreplay.spots([{"map": "de_dust2", "lost_duels": [d]}])["de_dust2"]
+        self.assertEqual(top["swing"], 200.0)
+        self.assertNotIn("swing", peekreplay.spots(MATCHES)["de_dust2"][0])  # a still shot: a plain spot
+
     def test_traced_spots_most_deaths_first(self) -> None:
         s = peekreplay.spots(MATCHES)
         self.assertEqual(list(s), ["de_dust2"])  # mirage has no trace yet

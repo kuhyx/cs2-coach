@@ -42,5 +42,8 @@ class JitterTest(unittest.TestCase):
             self.assertIn(peekjitter.LOGGED, failed([won, {**rep(1, "lost", **V), **bad}]))
         for bad in ({"jitter_s": 0.2}, {"hold_s": 0.3}, {"react_s": 0}):
             self.assertIn(peekjitter.LOGGED, failed([{**won, **bad}]))
+        swing = {**won, "swing": True}  # a swing rep holds him 1 s even with no variation (Swing.cs)
+        self.assertIn(peekjitter.LOGGED, failed([swing]))
+        self.assertNotIn(peekjitter.LOGGED, failed([{**swing, "hold_s": 1.0}]))
         del won["hold_s"]
         self.assertIn(peekjitter.LOGGED, failed([won]))

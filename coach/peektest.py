@@ -15,7 +15,7 @@ import json
 import math
 from pathlib import Path
 
-from coach import peekback, peekduel, peekexpose, peekfollow, peekgun, peekjitter, peekleash, peekmiss, peekreplay, peekstage, peektrigger, safety
+from coach import peekback, peekduel, peekexpose, peekfollow, peekgun, peekjitter, peekleash, peekmiss, peekreplay, peekstage, peekswing, peektrigger, safety
 from coach.peekhint import HINTED, LOSSES, hints  # noqa: F401  (LOSSES: tests)
 from coach.peekreplay import AWAY, RIFLES, STOPS, WON_MOVING
 
@@ -52,7 +52,7 @@ def pick(spots: list[dict], n: int) -> list[dict]:
 def stage(tmp: Path, n: int) -> dict:
     """`n` winnable spots of TEST_MAP into tmp/peeks/; the session opts (see the module doc)."""
     (tmp / "peeks").mkdir(exist_ok=True)
-    spots = pick(json.loads(peekreplay.replay_file(TEST_MAP).read_text()), n)
+    spots = peekswing.stage(pick(json.loads(peekreplay.replay_file(TEST_MAP).read_text()), n))  # the last a swing spot
     peekreplay.replay_file(TEST_MAP, tmp / "peeks").write_text(json.dumps(spots))
     return {"folder": tmp / "peeks", "wins_needed": 1, "lap_wins": TEST_LAP_WINS, "plugin_minutes": PLUGIN_MINUTES, "past": peekback.seed(TEST_MAP, spots[0].get("label", "")) if spots else []}
 
@@ -200,6 +200,7 @@ def checks(reps: list[dict], more_maps: bool = False) -> list[tuple[str, bool]]:
         *peekgun.checks(reps),  # the rep's gun kept up (PeekReplay.Gun.cs)
         *peekexpose.checks(reps),  # an AWPer's view (PeekReplay.Expose.cs)
         *peektrigger.checks(reps),  # sight to first shot (PeekReplay.Trigger.cs)
+        *peekswing.checks(reps),  # a moving duel is swung (Swing.cs)
         *peekmiss.checks(reps),  # off the angle after a miss (Miss.cs)
         *safety.checks(reps),  # no shooting between reps (PeekReplay.Safety.cs)
         ("the bot engaged on his own (replay -> fight)", any(r.get("engage") for r in reps)),

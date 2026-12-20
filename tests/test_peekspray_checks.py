@@ -17,5 +17,5 @@ class SprayTest(unittest.TestCase):
         self.assertEqual(failed([*LAP1[:3], rep(2, "lost"), *LAP1[4:], *LAP2]), [name])  # none
 
     def test_every_rep_with_a_shot_logs_the_distance(self) -> None:
-        self.assertEqual(failed([*LAP1[:4], LAP1[4] | {"dist": None}, *LAP2]),
+        self.assertEqual(failed([*LAP1[:5], LAP1[5] | {"dist": None}, *LAP2]),
                          ["every rep with a shot logged his distance to the bot at his last shot"])

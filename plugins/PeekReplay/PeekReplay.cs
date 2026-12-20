@@ -140,14 +140,14 @@ public sealed partial class PeekReplay : BasePlugin
         ResetSight();  // Sight.cs
         ResetDuel();   // Duel.cs
         ResetLeash();  // Leash.cs
-        _idleRow = _safety.Take(me);  // before his fresh gun (PeekReplay.Safety.cs)
-        var body = Body(s.Me);  // 1 HP, no armor (PeekReplay.Hp.cs)
+        _idleRow = _safety.Take(me);  // before his fresh gun (Safety.cs)
+        var body = Body(s.Me);  // 1 HP, no armor (Hp.cs)
         Game.Equip(me, body);
         EquipKiller(bot, s);  // 100 HP, 100 armor, no helmet below the top stage (Stage.cs; self-test: as in the match)
         ResetSpray(bot);  // after ResetStop and the bot's Equip: PeekReplay.Spray.cs
         ResetGun(bot);
         Game.Place(me, s.Me);
-        Vary(s);
+        Vary(s); SwingStart(me);
         Game.Move(bot, KillerAt(s, _repStart));
         Vitals(me, body);
         _seenSince = _engageAt = null;
@@ -158,7 +158,7 @@ public sealed partial class PeekReplay : BasePlugin
         _d.Started ??= DrillKit.Now();
         _phase = Phase.Replay;
         AddTimer(0.1f, () => { if (me.IsValid) me.ExecuteClientCommandFromServer($"use {s.Me.Weapon}"); });
-        Hint(s);  // after a timeout_unseen or 2 losses in a row: where the fight was (PeekReplay.Hint.cs)
+        Hint(s);  // after a timeout_unseen or 2 losses in a row: where the fight was (Hint.cs)
     }
 
     void OnTick()
@@ -168,7 +168,7 @@ public sealed partial class PeekReplay : BasePlugin
         if (_phase == Phase.Done || Current is not { } s) return;
         var now = Server.CurrentTime;
         var me = _d.Me();
-        var keys = me == null ? 0 : Watch(me, now);
+        var keys = me == null ? 0 : Watch(me, now); SwingTick(me, now);
         if (Paused(keys, now)) return;  // PeekReplay.Freeze.cs
         if (me != null) Sample(me, s, keys, now);  // his speed and keys: how he stops (PeekReplay.Stop.cs)
         if (RepSince(now) > _timing.Cap(s, RepExtraS) || Slow(now))
@@ -236,7 +236,7 @@ public sealed partial class PeekReplay : BasePlugin
     HookResult OnHurt(EventPlayerHurt e, GameEventInfo info)
     {
         if (_phase is not (Phase.Replay or Phase.Fight)) return HookResult.Continue;
-        if (_d.IsMe(e.Attacker) && _d.IsBot(e.Userid)) _dmgDealt += e.DmgHealth;  // PeekReplay.Duel.cs
+        if (_d.IsMe(e.Attacker) && _d.IsBot(e.Userid)) _dmgDealt += e.DmgHealth;  // Duel.cs
         if (_d.IsMe(e.Attacker) && _d.IsBot(e.Userid) && !TestNoHit())
         {
             _firstHead ??= TestHead(e.Hitgroup == HitgroupHead);
@@ -262,14 +262,15 @@ public sealed partial class PeekReplay : BasePlugin
         result = StopEnd(result);  // StopCheck.cs
         var won = result == "won";
         if (won) result = WonResult();  // won_moving, won_exposed, won_slow_followup, won_slow_trigger (PeekReplay.LateFollow.cs)
+        if (won && result == "won" && SwingJudge()) result = WonNoCounter;  // Swing.cs
         var afk = NoTry(result = OffJudge(result));  // Off.cs; no try of the spot: the same spot again, once he is back
         _d.Trace($"rep end: {result}");
         _firstHead ??= won ? headshot : null;  // a one-shot kill logs its hurt first; this is a fallback
-        result = Burst(result, _firstHead == true || _oneShot);  // PeekReplay.Burst.cs
+        result = Burst(result, _firstHead == true || _oneShot);  // Burst.cs
         HideHint();
-        var counted = !afk && _progress.Record(won, (_firstHead == true || _oneShot) && !Moving && !Swapped && !Exposed && NadeClean && !_otherFirst && result != WonFollowup && result != WonSlow && result != WonTrig, _hint, Unseen(result), Loss(result));
+        var counted = !afk && _progress.Record(won, (_firstHead == true || _oneShot) && !Moving && !Swapped && !Exposed && NadeClean && !_otherFirst && !NoCount(result) && result != WonSlow && result != WonTrig, _hint, Unseen(result), Loss(result));
         TestAwayEnd(result);
-        TestMoved(won);  // PeekReplay.Stop.cs
+        TestMoved(won);  // Stop.cs
         if (_d.Test && won && !counted && _firstHead == false) _testBodyWin = true;
         var (aways, awayS) = Aways();
         _d.Row(new Dictionary<string, object?>
@@ -279,9 +280,9 @@ public sealed partial class PeekReplay : BasePlugin
             ["shots"] = _shots, ["engage"] = _engageReason, ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2),
             ["weapon"] = s.Me.Weapon, ["killer_weapon"] = s.Killer.Weapon, ["away"] = aways, ["away_s"] = awayS,
             ["hp"] = _hp, ["armor"] = _armor, ["hint"] = _hint, ["run"] = _progress.Run,
-        }.Concat(StopRow(s)).Concat(SightRow(s.Label, result)).Concat(SprayRow()).Concat(LeashRow()).Concat(TimingRow()).Concat(DuelRow(_d.Bot())).Concat(GunRow()).Concat(ExposeRow(result)).Concat(MissRow()).Concat(StageRow()).Concat(ParkRow(result, s)).Concat(_idleRow).ToDictionary(x => x.Key, x => x.Value));
+        }.Concat(StopRow(s)).Concat(SightRow(s.Label, result)).Concat(SprayRow()).Concat(LeashRow()).Concat(TimingRow()).Concat(DuelRow(_d.Bot())).Concat(GunRow()).Concat(ExposeRow(result)).Concat(MissRow()).Concat(StageRow()).Concat(SwingRow()).Concat(ParkRow(result, s)).Concat(_idleRow).ToDictionary(x => x.Key, x => x.Value));
         _d.Flash(Told(result, _firstHead, _oneShot) + EndText(result) + DuelText(result) + StopText() + (afk ? "" : HintText()), 2.5f);
-        RepOver();  // Safety.cs
+        RepOver(); SwingFree();  // Safety.cs
         var cleared = _progress.Cleared(_progress.Current);
         if (TestCovered(_progress.Lap, _progress.Current) || _d.TimeUp())
         {
