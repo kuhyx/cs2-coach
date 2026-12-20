@@ -61,7 +61,7 @@ public sealed partial class SprayDrill
                 {
                     ["event"] = "blocked", ["spot"] = tally.Current + 1, ["label"] = s.Label, ["dist"] = s.Dist, ["weapon"] = s.Weapon,
                 });
-                _d.Flash($"Spot {tally.Current + 1} ({s.Label}): no line of sight to him from there, skipped", PauseS);
+                _d.Flash($"Spot {tally.Current + 1} skipped: no line of sight\n{s.Label}: he cannot be seen from your spot", PauseS);
                 tally.Skip();
                 if (_d.Session is { } ss && tally.Done(ss.Laps, Blind)) { Finish("complete"); return false; }
                 _phase = Phase.Pause;
@@ -76,7 +76,7 @@ public sealed partial class SprayDrill
     int Short(IReadOnlyList<Shot> shots) => Chest() is { } c ? Sight.Short(shots, c) : 0;
 
     static string BlockedText(int shortN, int n) =>
-        $"Something is between you and him: {shortN}/{n} bullets stopped short of him. F6 = back on the spot";
+        $"BLOCKED: {shortN}/{n} stopped short\nSomething is between you and him. F6 = back on the spot";
 
     static void SetHealth(CCSPlayerController c, int hp)
     {

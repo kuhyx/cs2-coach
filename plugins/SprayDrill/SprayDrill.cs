@@ -54,7 +54,7 @@ public sealed partial class SprayDrill : BasePlugin
     float _lastShot;
     bool _pendingStart;
 
-    public override void Unload(bool hotReload) => Marks.Clear();  // a reload: Marks.cs
+    public override void Unload(bool hotReload) { Marks.Clear(); ScreenText.Clear(); }  // a reload: Marks.cs
 
     public override void Load(bool hotReload)
     {
@@ -73,6 +73,8 @@ public sealed partial class SprayDrill : BasePlugin
             State = () => _tally?.Save(),
             Begin = StartSpot,
             HudBody = HudBody,
+            BigHud = true,
+            OneSentence = true,  // SprayDrill.Big.cs
         };
         RegisterListener<Listeners.OnTick>(OnTick);
         RegisterEventHandler<EventPlayerHurt>(OnHurt);
@@ -128,6 +130,7 @@ public sealed partial class SprayDrill : BasePlugin
         _d.Started ??= DrillKit.Now();
         _phase = Phase.Ready;
         SetScale(_d.Test ? 1f : _patterns.Speed(s.Weapon, SlowStart));
+        ConsoleLine(s);  // Big.cs
         AddTimer(0.1f, () => { if (me.IsValid) me.ExecuteClientCommandFromServer($"use {s.Weapon}"); });
         AddTimer(0.3f, () => { Marks.Clear(); Guide(); }, TimerFlags.STOP_ON_MAPCHANGE);
     }
@@ -264,19 +267,10 @@ public sealed partial class SprayDrill : BasePlugin
         if (within != null) { row["perfect"] = perfect; row["within"] = within; row["cone"] = MathF.Round(cone, 2); }
         if (result == "spray") row["tally"] = _tally.Sprays + 1;  // carried in too
         var first10 = result == "spray" ? Tally.Score(row, hitList, _mag) : 0;
+        var said = _d.Flash(ResultText(result, s, n, hits, first10, within, cone, perfect, advice, shortN, shots.Count, guide), ShowS * _scale);
+        BigRow(row, said);  // Big.cs
         _d.Row(row);
         _d.Trace($"spray: {result}, {hits}/{n} on target, mag {_mag}");
-        var learnt = guide ? "" : $"\nno {s.Weapon[7..]} pattern yet: empty one magazine, then the green path shows";
-        _d.Flash((result == "spray" ? $"First 10 bullets: {first10}/10 on him · all {_mag}: {hits}\n" : "") + result switch
-        {
-            "spray" when perfect && _scale >= 1f => $"PERFECT at full speed: {_mag}/{_mag}\n{advice}",
-            "spray" when perfect => $"PERFECT: speed {_scale:0.0#} -> {Math.Min(1f, _scale + SlowStep):0.0#}\n{advice}",
-            "spray" => $"{within}/{_mag} within {cone:0.0#}° of the chest at speed {_scale:0.0#}: all {_mag} to go faster\n{advice}{learnt}",
-            "released" => $"Released at bullet {n}/{_mag}: hold the whole magazine. Reload (R), again{learnt}",
-            "blocked" => BlockedText(shortN, shots.Count),
-            "partial" => $"{n} bullets: start with a full magazine. Reload (R) first",
-            _ => $"Too close: spray from {_line:0}+ u away, behind the red line (he is {s.Dist:0} u off your spot). F6 = back on it",
-        }, ShowS * _scale);
         if (result != "spray") return;
         if (perfect && !_d.Test) SetScale(_patterns.SetSpeed(s.Weapon, Math.Min(1f, _scale + SlowStep)));
         var nextSpot = _tally.Record(first10);
@@ -285,7 +279,7 @@ public sealed partial class SprayDrill : BasePlugin
             Finish(_d.TimeUp() ? "timeup" : "complete");
             return;
         }
-        if (!nextSpot) return;
+        if (!nextSpot) { ConsoleLine(s); return; }
         _phase = Phase.Pause;
         Later(ShowS * _scale);  // time to read it and to look at the red against the green
     }
@@ -308,6 +302,7 @@ public sealed partial class SprayDrill : BasePlugin
         Server.ExecuteCommand("bot_stop 1");
         SetScale(1f);
         if (_d.Session is not { } s || _tally == null) return;
+        _d.Console(_tally.Footer(0));
         _d.Row(new Dictionary<string, object?> { ["event"] = why, ["sprays"] = _tally.Sprays, ["spots"] = s.Spots.Count });
     }
 }

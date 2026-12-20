@@ -102,6 +102,7 @@ class StageTest(unittest.TestCase):
 
 
 IDLE = {"idle": 0, "idle_fired": 0, "idle_armed": False}  # a held pause before the rep (coach.safety)
+HUD = {"hud_lines": 1, "hud_said": "First 10: 7/10 on him"}  # one sentence on the HUD (coach.spraybig)
 
 
 class ChecksTest(unittest.TestCase):
@@ -123,7 +124,7 @@ class ChecksTest(unittest.TestCase):
                            {"result": "parked", "shown_fast_ms": None},
                            {"result": "won", "kind": "w", "taps": 1, "stop": "counter", "moving": False, "dist": 871}],
                 "spray": [{"result": "spray", "bullets": 10, "hits": 7, "hits_first10": 7, "hits_of_10": 3, "sight": "nudged", "held_off": 1,
-                           "within": 6, "perfect": False, "cone": 1.36, "tally": 2}, {"result": "released", "bullets": 4}]}
+                           "within": 6, "perfect": False, "cone": 1.36, "tally": 2, **HUD}, {"result": "released", "bullets": 4, **HUD}]}
         good["xhair"] = [{"burst_max": 1, "burst_u": 800, "weapon": "weapon_ak47"} | r for r in good["xhair"]]  # idea 1797606364-4
         good["xhair"] = [r | {"place": i == 0, "place_s": 0.5 if i == 0 else None} for i, r in enumerate(good["xhair"])]  # idea 1797606364-2
         good["xhair"].insert(1, {"event": "away", "why": "idle", "spot": 1, "idle_s": 0.05})  # idea 1797606364-0: the staged pause,

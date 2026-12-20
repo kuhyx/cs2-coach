@@ -4,7 +4,7 @@
 // distance (KeepMinU at least), and always a little ahead of his eye on the spot. It is drawn
 // on the floor as a red arc around the bot; a step sideways that keeps his distance stays
 // allowed. While he is past it his gun cannot fire (its next attack tick kept ahead) and the
-// HUD says "TOO CLOSE"; a hold started there stays blocked until he lets go, even once he backs
+// HUD says "TOO CLOSE" (SprayDrill.Big.cs); a hold started there stays blocked until he lets go, even once he backs
 // up (no half magazine from the line). Crossing it mid-spray ends the spray as "moved". Each
 // spray row: "line" (u) and "held_off" (holds blocked from too close since the last row).
 // Self-test: the first rep's line sits past his spot, so the bot playing me is held off, then F6
@@ -96,15 +96,5 @@ public sealed partial class SprayDrill
         const int n = 10;
         Vector3 At(int i) => new(k.X + r * MathF.Cos(a0 - half + 2 * half * i / n), k.Y + r * MathF.Sin(a0 - half + 2 * half * i / n), f.Z + 2f);
         for (var i = 0; i < n; i++) Marks.Line(At(i), At(i + 1), Color.Red, 1.2f);
-    }
-
-    string HudBody()
-    {
-        if (_tally == null || Current is not { } s) return "SprayDrill: no lost duels with a trace on this map yet";
-        if (_phase == Phase.Done) return $"Session over · {_tally.Footer(0)}";
-        var close = _phase != Phase.Ready ? ""
-            : _close ? $"TOO CLOSE: back up behind the red line ({_line:0}+ u, you are {_dist:0}) / F6\n"
-            : _closeHold ? "Behind the line now: let go, then spray\n" : "";
-        return close + _tally.Resumed() + _tally.Line(s) + $"\nOne hold, the whole magazine; green = where your crosshair goes · speed {_scale:0.0#}\n" + _tally.Footer(_d.SecondsLeft());
     }
 }

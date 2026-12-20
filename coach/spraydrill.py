@@ -30,7 +30,7 @@ it ("short" of them) is "blocked": something was in between, not a 0-hit spray.
 Too close (idea 1797521996-1, plugins/SprayDrill/SprayDrill.Close.cs): "moved" reps are stopped
 before they are fired. The "line" (u, eye to chest) is 80 % of the spot's distance (300 u at
 least, 16 u ahead of his eye on the spot at most), a red arc on the floor around the bot. Past
-it his gun does not fire and the HUD says "TOO CLOSE: back up ... / F6"; a hold started there
+it his gun does not fire and the HUD says "TOO CLOSE: back up behind the red line"; a hold started there
 stays held off until he lets go. "held_off": such holds since the last row. Crossing it
 mid-spray ends the spray as "moved".
 
@@ -61,7 +61,7 @@ import statistics
 from collections import Counter
 from pathlib import Path
 
-from coach import drillplan, setups, strafedrill
+from coach import drillplan, setups, spraybig, strafedrill
 from coach.gamelog import SPRAY_MIN_BULLETS, SPRAY_MIN_COUNT
 from coach.keyscfg import keys_cfg
 from coach.paths import ROOT
@@ -70,7 +70,7 @@ from coach.xhairreplay import TEST_MAP, test_spots
 OUT = ROOT / "data" / "spray"
 DRILLS = ROOT / "drills" / "drills.json"
 CLIENT_CFG = "cs2coach_spray"
-TEST_SHOW = ("spot", "label", "result", "bullets", "hits", "hits_first10", "hits_of_10", "sight", "short", "line", "held_off", "within", "cone", "tally", "event")  # e2e
+TEST_SHOW = ("spot", "label", "result", "bullets", "hits", "hits_first10", "hits_of_10", "sight", "short", "line", "held_off", "within", "cone", "tally", "hud_lines", "hud_said", "event")  # e2e
 SPRAYS_PER_SPOT = 3
 MIN_DIST = 300.0  # units: closer, the bot fills the screen and every bullet hits
 FALLBACK = "weapon_ak47"
@@ -228,7 +228,8 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
              any(0 < r.get("cone", 0) < 45 and 0 <= r.get("within", -1) <= r.get("bullets", 0) for r in full)
              and not any("within" in r or "perfect" in r for r in reps if r.get("result") != "spray")),
             ("a dropped session's spray was carried in: the tally went on from it",
-             bool(full) and [r.get("tally") for r in full] == list(range(2, len(full) + 2)))]
+             bool(full) and [r.get("tally") for r in full] == list(range(2, len(full) + 2))),
+            *spraybig.checks(reps)]
 
 
 def main() -> None:
