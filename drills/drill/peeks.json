@@ -7,7 +7,7 @@
  "minutes": 10,
  "block": 20,
  "daily": false,
- "gate": "Win 55 % of duels with the first hit on the head.",
+ "gate": "Win 55 % of duels with the first hit on the head, and 34 % on every spot with 4+ reps.",
  "metric": "head_first_won_pct",
  "target": 55,
  "higher": true,

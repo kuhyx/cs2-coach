@@ -26,6 +26,7 @@ from coach import (
     idlephase,
     peekburst,
     peekcounterreview,
+    peekfloor,
     peekreplay,
     peekwon,
     peektrigger,
@@ -174,6 +175,7 @@ def drill(d: dict, h: list[dict], values: list[float]) -> tuple[list[str], list[
         facts += [f"{_day(x)}: {ln}" for x in h[-5:] if (ln := tradesight.line(tradedrill.score(x.get("rows") or [])))]  # review 1797757861
     if d.get("id") == "peeks":  # both numbers beside the gate's: head first, and head-first wins (review 1797710335)
         facts += [f"{_day(x)}: {ln}" for x in h[-5:] if (ln := peekwon.line(peekburst.score(x.get("rows") or [])))]
+        facts += [f"{_day(x)}: {ln}" for x in h[-5:] if (ln := peekfloor.line(peekburst.score(x.get("rows") or [])))]  # idea 1797710335-1
         facts += [f"{_day(x)}: {ln}" for x in h[-5:] if (ln := peektrigger.line(peektrigger.medians(x.get("rows") or [])))]
     if d.get("id") == "flow":  # each run side apart (review 1797611987)
         facts += [f"{_day(x)}: {ln}" for x in h[-5:] if (ln := strafeflowside.line(strafeflow.score(x.get("rows") or [])))]

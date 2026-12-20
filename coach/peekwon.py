@@ -6,13 +6,14 @@ peeks.json, target 55) reads head_first_won_pct: of every rep on a spot's top st
 over), the share he WON with the first hit on the head, the first shot not on the move (no won_moving). head_first_pct
 stays as information; the coach's report line (line()) says both, "head first 61 %, head-first wins 41 %".
 
-head_first_won(r) is the one rule for a rep: later rules (a per-spot floor, wins with a hint not counted) change it
-there. A first-shot-on-the-move share past peekreplay.MOVING_MAX holds the metric at CAP, under the gate, as it
+head_first_won(r) is the one rule for a rep: later rules (wins with a hint not counted) change it there, and the
+per-spot floor (coach.peekfloor: a spot with 4+ reps under 34 % holds the metric at CAP too) follows it. A
+first-shot-on-the-move share past peekreplay.MOVING_MAX holds the metric at CAP, under the gate, as it
 holds head_first_pct at peekreplay.HEAD_CAP.
 """
 from __future__ import annotations
 
-from coach import peekreplay, peekstage
+from coach import peekfloor, peekreplay, peekstage
 
 TARGET = 55            # drills/drill/peeks.json
 CAP = 54.9             # head_first_won_pct while too many first shots moved: under the gate
@@ -31,7 +32,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None, slack: float, 
     pct = peekreplay.pct(n, len(top)) if g["reps"] >= peekreplay.MIN_REPS or g["ended"] else None
     if pct is not None and (g["moving_pct"] or 0) > peekreplay.MOVING_MAX:
         pct = min(pct, CAP)
-    return {"head_first_won": n, "head_first_won_pct": pct}
+    return {"head_first_won": n} | peekfloor.gate(pct, top, head_first_won)  # the per-spot floor, coach.peekfloor
 
 
 def line(g: dict) -> str | None:
