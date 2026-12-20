@@ -36,6 +36,8 @@ public sealed partial class PeekReplay
     void ResetStop()
     {
         _first.Reset();
+        _near.Reset();
+        _nearShown = false;  // PeekReplay.Near.cs
         _testPush = _d.Test && !TestAfk && !_testMoved;
     }
 
@@ -46,6 +48,7 @@ public sealed partial class PeekReplay
         if (_d.Test && _phase == Phase.Fight)  // self-test: on the move to its first shot, or held once it sees (its whole burst)
             if (_testPush) { if (_first.Speed == null) Push(me); }
             else if (_sightGt != null && !(_testBurst && _shotSpeed.Count > 0)) Game.Push(me, 0, 0);
+        _near.Sample(keys, now);  // PeekReplay.Near.cs
         if (me.PlayerPawn.Value is not { AbsVelocity: { } v } pawn) return;
         _first.Sample(v.X, v.Y, pawn.EyeAngles.Y, keys, Limit(s), now);
     }
@@ -58,6 +61,7 @@ public sealed partial class PeekReplay
         MissShot(s, now);  // an AWP or Scout shot starts the miss clock (PeekReplay.Miss.cs)
         if (_first.Fire(Game.Speed(me), Limit(s), now))
             _d.Trace($"first shot at {_first.Speed:0} u/s (limit {Limit(s)}): {_first.Class}, stop {_first.StopS * 1000:0} ms");
+        NearShot(now);  // PeekReplay.Near.cs
     }
 
     /// <summary>Self-test: a pushed rep won on a shot over the limit ends the pushing. Not a release under
@@ -87,14 +91,14 @@ public sealed partial class PeekReplay
     {
         var row = _first.Row();
         row["limit"] = Limit(s);
-        return row.Concat(BurstRow()).ToDictionary(x => x.Key, x => x.Value);  // PeekReplay.Burst.cs
+        return row.Concat(BurstRow()).Concat(NearRow()).ToDictionary(x => x.Key, x => x.Value);  // PeekReplay.Burst.cs
     }
 
     /// <summary>The flash's first line for a win on the move.</summary>
     string MovingText() => $"WON, moving shot ({_first.Why()}): not counted. Stop first";
 
     /// <summary>The flash's second line: his first shot's speed and stop (a close pistol spot: every shot's, Burst.cs).</summary>
-    string StopText() => _stuck ? "" : BurstText() is { } b ? b : _first.Speed is not { } v ? "" : $"\nfirst shot at {v:0} u/s: " + _first.Class switch
+    string StopText() => _stuck ? "" : BurstText() is { } b ? b : _first.Speed is not { } v || _nearShown ? "" : $"\nfirst shot at {v:0} u/s: " + _first.Class switch
     {
         "moving" => "MOVING", "counter" => "counter-strafed", "release" => "released (sliding stop)", _ => "standing still",
     };

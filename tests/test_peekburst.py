@@ -1,7 +1,7 @@
 import unittest
 from unittest import mock
 
-from coach import peekburst, peekcounter, peekrecent
+from coach import peekburst, peekcounter, peeknear, peekrecent
 from coach.peekburst import MOVED_BURST
 
 
@@ -62,7 +62,8 @@ class PeekBurst(unittest.TestCase):
         g = {"reps": 4, "ended": "timeup", "moving_pct": None}
         with mock.patch.object(peekburst.peekfollow, "score", return_value=g) as f:
             self.assertEqual(peekburst.score(rows), {**g, "burst_moving_pct": 66.7, "sight_avg": {}, **peekcounter.of({}),
-                                                     "head_first_won": 0, "head_first_won_pct": 0.0})
+                                                     "head_first_won": 0, "head_first_won_pct": 0.0,
+                                                     "near_stop_n": 0, "near_stop_pct": None})
             self.assertEqual(peekburst.score(rows, [(1.0, 2.0)], 0.0)["burst_moving_pct"], 50.0)
             self.assertIsNone(peekburst.score([{"event": "timeup"}])["burst_moving_pct"])
         f.assert_called_with([{"event": "timeup"}], None, 5.0)
@@ -70,8 +71,8 @@ class PeekBurst(unittest.TestCase):
     def test_selftest_adds_to_peekrecent(self):
         rows = [MOVED, BODY, {"event": "timeup"}]
         with mock.patch.object(peekrecent, "checks", return_value=[("own", True)]) as c:
-            self.assertEqual([n for n, _ in peekburst.selftest(rows)], ["own", peekburst.LOGGED, peekburst.RULE, peekburst.STAGED])
-            self.assertEqual([n for n, _ in peekburst.selftest(rows, more_maps=True)], ["own", peekburst.LOGGED, peekburst.RULE])
+            self.assertEqual([n for n, _ in peekburst.selftest(rows)], ["own", peekburst.LOGGED, peekburst.RULE, peekburst.STAGED, peeknear.LOGGED])
+            self.assertEqual([n for n, _ in peekburst.selftest(rows, more_maps=True)], ["own", peekburst.LOGGED, peekburst.RULE, peeknear.LOGGED])
         c.assert_called_with(rows, more_maps=True)
 
 

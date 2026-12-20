@@ -16,7 +16,7 @@ selftest() is the e2e's PeekReplay self-test: coach.peekrecent's checks, then th
 """
 from __future__ import annotations
 
-from coach import peekcounter, peekfollow, peekrecent, peeksight, peekwon
+from coach import peekcounter, peekfollow, peeknear, peekrecent, peeksight, peekwon
 
 MOVED_BURST = "moved_burst"
 WON_FOLLOWUP = "won_moving_followup"
@@ -70,7 +70,8 @@ def checks(reps: list[dict]) -> list[tuple[str, bool]]:
 def selftest(rows: list[dict], more_maps: bool = False) -> list[tuple[str, bool]]:
     """The self-test's checks on every row: coach.peekrecent's, then the burst's (STAGED needs a later lap)."""
     out = checks([r for r in rows if "result" in r])
-    return [*peekrecent.checks(rows, more_maps=more_maps), *(out[:2] if more_maps else out)]
+    return [*peekrecent.checks(rows, more_maps=more_maps), *(out[:2] if more_maps else out),
+            *peeknear.checks([r for r in rows if "result" in r])]  # near-miss stop fields (PeekReplay.Near.cs)
 
 
 def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0) -> dict:
@@ -79,5 +80,5 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
             and (wins is None or any(a - slack <= r.get("t", 0) <= b + slack for a, b in wins))]
     g = peekfollow.score(rs, wins, slack) | {
         "burst_moving_pct": round(100 * sum(r["moving_shots"] > 0 for r in shot) / len(shot), 1) if shot else None} \
-        | peeksight.score(rs, wins, slack)
+        | peeksight.score(rs, wins, slack) | peeknear.score(rs, wins, slack)
     return g | peekcounter.of(g) | peekwon.score(rs, wins, slack, g)  # the gate metric, coach.peekwon
