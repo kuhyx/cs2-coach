@@ -137,6 +137,9 @@ class SelfTestTest(unittest.TestCase):
         for r in (x for x in reps if "result" in x):  # the killer fought after the cue, the session's window (coach.tradesight)
             r |= {"moved_u": 0.0, "fight_s": 1.0 if r is reps[0] else None, "from_sight": False, "trade_s": T.TRADE_S}
             r |= {"hold_u": 24.0, "killer_drift_u": 20.0, "killer_pulls": 2} if "secs" in r else {}  # coach.tradehold
+            r |= {"tap_far": False, "held": False, "tap_gap_ms": None}  # coach.tradetap
+        lost2 = next(r for r in reps if r.get("lap") == 2 and r["result"] == "lost")  # the lap-2 loss becomes a held kill (a non-trade too)
+        lost2 |= {"result": "traded_held", "tap_far": True, "held": True, "tap_gap_ms": 110}
         ok = dict(T.test_checks(reps + [{"event": "ready", "build": pluginbuild.source_id("TradeDrill")}]))  # coach.pluginbuild
         self.assertEqual([k for k, v in ok.items() if not v], [])
         self.assertFalse(dict(T.test_checks([rep("traded") | {"saw_s": None}]))[

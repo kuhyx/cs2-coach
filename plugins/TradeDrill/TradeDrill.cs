@@ -1,18 +1,18 @@
 // TradeDrill: a mate goes down next to you, trade him, on a local dedicated server.
 //
-// The coach writes csgo/tradedrill/session.json (map, spots, trades needed, minutes) from the
-// trade chances of his matches (coach.trades: a mate died near him while he was alive). Each rep:
-// you stand where you stood, with your gun at 1 HP, no armor (Game.Fragile); a CT bot (your mate)
-// stands where he fell; the killer, an expert T bot with his gun, waits out of sight. After a
-// random 1-2.5 s the killer stands where he stood when he shot him, looking where he looked, the
-// mate drops as his kill ("TRADE!", the killfeed shows the killer's gun), and after his reaction
-// time the killer fights for real. The rep ends when you kill him (traded), he kills you (lost; lost_hit: Follow.cs) or
-// TradeS pass (missed_unseen|missed_noshot|missed_late, Late.cs; no_swing|blind_fire, Sight.cs). A spot he keeps missing shows where the
-// killer will be (Hint.cs). Each spot starts slow, the killer holding 1 s after the cue; a trade brings
-// full speed (his react_s), 3 non-trades in a row there slow again; only full-speed trades clear (Model.cs Progress); near to far, Model.Band.cs. A miss serves its spot again at once, up to
-// 3 tries in a row ("again 2/3", Model.cs Progress.Next); a trade or the 3rd try moves on to the next spot. A spot is
-// cleared after N trades; then laps of weak and parked spots (Model.Lap.cs, .Park.cs) till time's up. The knife out is no trade (Knife.cs),
-// nor a kill opened by a shot on the move (traded_moving, Stop.cs); his killer dead by another hand: void (Void.cs).
+// The coach writes csgo/tradedrill/session.json (map, spots, trades needed, minutes) from the trade chances of his
+// matches (coach.trades). Each rep: you stand where you stood, your gun at 1 HP, no armor (Game.Fragile); a CT bot
+// (your mate) stands where he fell; the killer, an expert T bot with his gun, waits out of sight. After a random
+// 1-2.5 s the killer stands where he stood, looking where he looked, the mate drops as his kill ("TRADE!"), and
+// after his reaction time the killer fights for real. The rep ends when you kill him (traded), he kills you (lost;
+// lost_hit: Follow.cs) or TradeS pass (missed_unseen|missed_noshot|missed_late, Late.cs; no_swing|blind_fire,
+// Sight.cs). A spot he keeps missing shows where the killer will be (Hint.cs). Each spot starts slow, the killer
+// holding 1 s after the cue; a trade brings full speed (his react_s), 3 non-trades in a row there slow again; only
+// full-speed trades clear (Model.cs Progress); near to far, Model.Band.cs. A miss serves its spot again at once, up
+// to 3 tries ("again 2/3", Progress.Next); a trade or the 3rd try moves on. A spot is cleared after N trades; then
+// laps of weak and parked spots (Model.Lap.cs, .Park.cs) till time's up. The knife out is no trade (Knife.cs), nor
+// a kill opened by a shot on the move (traded_moving, Stop.cs) or by held shots at range (traded_held, Tap.cs);
+// his killer dead by another hand: void (Void.cs).
 // Wait: his input (Ready.cs), the leash (Leash.cs).
 //
 // Every rep is one JSON line in csgo/tradedrill/results.jsonl; coach.tradedrill scores it.
@@ -238,7 +238,7 @@ public sealed partial class TradeDrill : BasePlugin
         if (_progress == null || Current is not { } s) return;
         result = Voided(result);
         if (_knifed && result == "traded") result = "knifed";  // the knife out: no trade
-        result = Sight(Moved(result));  // a shot on the move: no trade
+        result = Tapped(Sight(Moved(result)));  // a shot on the move, held shots (Tap.cs): no trade
         var traded = result == "traded";
         _d.Trace($"rep end: {result}");
         HideHint();
@@ -254,6 +254,7 @@ public sealed partial class TradeDrill : BasePlugin
         }).Concat(StopRow(s)).Concat(VoidRow(result)).Concat(LeashRow()).Concat(AfkRow()).ToDictionary(kv => kv.Key, kv => kv.Value));
         _d.Flash(result == Void ? VoidText() : result switch
         {
+            _ when TapText(result) is { } tap => tap,
             "traded" => "TRADED", "lost" => "LOST", LostHit => FollowText(), "missed_unseen" => "Too slow: never saw him",
             "missed_noshot" => "Too slow: saw him, no shot",
             "knifed" => "KNIFED: not a trade, keep your gun out", TradedMoving => MovingText(), _ => SightText(result),

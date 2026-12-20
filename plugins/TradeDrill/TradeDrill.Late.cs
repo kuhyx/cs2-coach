@@ -36,6 +36,7 @@ public sealed partial class TradeDrill
         ResetSight();  // TradeDrill.Sight.cs
         ResetSeen();  // TradeDrill.Seen.cs
         ResetHold();  // TradeDrill.Hold.cs
+        ResetTap();  // TradeDrill.Tap.cs
     }
 
     float SinceCue() => _cueT is { } t ? MathF.Round(Server.CurrentTime - t, 2) : 0f;
@@ -54,6 +55,7 @@ public sealed partial class TradeDrill
         _shotS ??= SinceCue();
         FirstShot(e.Userid, Current);  // TradeDrill.Stop.cs
         NoteFollow();  // TradeDrill.Follow.cs
+        NoteTap();  // TradeDrill.Tap.cs
         return HookResult.Continue;
     }
 
@@ -73,7 +75,8 @@ public sealed partial class TradeDrill
         {
             ["saw_s"] = _sawS, ["first_shot_s"] = _shotS, ["dmg_dealt"] = _dmgDealt,
             ["killer_hp_end"] = k != null && Alive(k) ? k.PlayerPawn.Value?.Health : null,  // a dead pawn's is no reading (Void.cs)
-        }.Concat(ArmorFields()).Concat(FollowFields()).Concat(FlinchFields()).Concat(SwingFields()).Concat(SightFields()).Concat(SeenFields()).Concat(HoldRow()).ToDictionary(kv => kv.Key, kv => kv.Value);
+        }.Concat(ArmorFields()).Concat(FollowFields()).Concat(FlinchFields()).Concat(SwingFields()).Concat(SightFields()).Concat(SeenFields()).Concat(HoldRow())
+            .Concat(TapRow()).ToDictionary(kv => kv.Key, kv => kv.Value);
     }
 
     /// <summary>He killed the killer after the rep ended missed: logged, flashed, not a trade.</summary>
