@@ -167,7 +167,7 @@ def spots(reps: list[dict]) -> dict[str, dict]:
                   "last_pct": round(100 * sum(map(won, last)) / len(last), 1) if last else None,
                   "bias": _mean([r["height_off"] for r in rs if _num(r.get("height_off"))]),
                   "trigger_s": median([r["trigger_s"] for r in rs if _num(r.get("trigger_s"))]),
-                  "sides": spot_sides(rs)}
+                  "stopped_ms": median([r["stopped_ms"] for r in rs if _num(r.get("stopped_ms"))]), "sides": spot_sides(rs)}
     return out
 
 

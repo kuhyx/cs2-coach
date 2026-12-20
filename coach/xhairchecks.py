@@ -4,7 +4,7 @@ coach.safety (no shooting between reps, idea 1797519772-8) and coach.xhairhint.
 """
 from __future__ import annotations
 
-from coach import safety, xhairhint, xhairscope, xhairside
+from coach import safety, xhairhint, xhairscope, xhairside, xhairslow
 from coach.xhairscore import dead_ok, drawn_ok, flick_ok, kills_ok, laps_ok
 
 
@@ -24,4 +24,4 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             ("shots and first hit logged; a kill is won only in 3 shots or fewer, the first hit on his head", kills_ok(reps)),
             ("a test lap: different spots drawn evenly, numbered, played whole (at most 3)", laps_ok(reps)),
             ("his head out of sight 1 s after a shot (2 s with none) ends the rep", dead_ok(reps)), *safety.checks(reps),
-            *xhairside.checks(reps), *xhairscope.checks(reps), *xhairhint.checks(reps)]
+            *xhairside.checks(reps), *xhairscope.checks(reps), *xhairslow.checks(reps), *xhairhint.checks(reps)]

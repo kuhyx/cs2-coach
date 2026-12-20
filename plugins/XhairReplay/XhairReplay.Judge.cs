@@ -84,6 +84,7 @@ public sealed partial class XhairReplay
             EndRep(_seenAt == null ? "timeout_unseen" : _shots == 0 ? "timeout_noshot" : "timeout_missed");
             return;
         }
+        StillTick(me, s, now);
         var bot = _d.Bot();
         if (bot == null) return;
         if (me.PawnIsAlive && me.PlayerPawn.Value is { AbsOrigin: { } o } mp)
@@ -129,10 +130,13 @@ public sealed partial class XhairReplay
         }
         if (_fireAt == null && !sees) _onAt = null;  // the 'slow' clock runs only while his head is in sight
         if (sees && _onAt == null && OffDeg(me, bot) is { } off && (_onDeg = OnDeg(me, bot)) is { } od && off < od)
+        {
             _onAt = Math.Max(now, GunReady());
+            OnHead(_onAt.Value);
+        }
         if (!_d.Test && _onAt is { } on && _fireAt == null && now - on > SlowS)
         {
-            _note = $"on his head {now - on:0.0}s, no shot: shoot";
+            _note = SlowNote();  // XhairReplay.Slow.cs: moving or hesitating
             EndRep("slow");
             return;
         }
@@ -217,6 +221,7 @@ public sealed partial class XhairReplay
         };
         foreach (var (key, val) in _tally.Test.Row()) row[key] = val;  // a test lap's (TestLap.cs)
         foreach (var (key, val) in _fromRow) row[key] = val;  // which way in (XhairReplay.Decoy.cs)
+        foreach (var (key, val) in SlowRow()) row[key] = val;  // XhairReplay.Slow.cs
         foreach (var (key, val) in _idleRow) row[key] = val;  // the pause before it (XhairReplay.Safety.cs)
         foreach (var (key, val) in ScopeRow(result)) row[key] = val;  // XhairReplay.Scope.cs
         _d.Row(row);
