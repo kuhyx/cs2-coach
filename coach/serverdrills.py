@@ -11,7 +11,7 @@ results. They talk through files in the server's game/csgo/<plugin lowercased>/:
     results.jsonl  the plugin: a line per rep {"t", "session", "map", ...} and a last line
                    {"t", "session", "map", "event": "complete" | "timeup", ...}; a ready_row
                    plugin's first line {"t", "session", "map", "event": "ready"} (coach.pluginready)
-    played.json    the coach, each tick (coach.plugclock): his active minutes, the plugin's clock
+    played.json    the coach, each tick (coach.plugclock): his active minutes
 
 A new drill: its plugin, its coach module, one ServerDrill in DRILLS, and in drills/drills.json
 `"launch": {"maps": [...], "server": true}` with `"score": "log"`. coach.practice boots the server
@@ -40,7 +40,7 @@ class SelfTest:
     timescale: float = 1.0                                   # the game this many times faster (host_timescale)
     minutes: float = 8                                       # the session's minutes (the coach's clock, e2e --minutes)
     end: str = "complete"                                    # how the plugin ends the session: its end row's event
-    rows: bool = False                                       # checks get every row, not only reps
+    rows: bool = False                                       # checks get every row, not reps only
 
 
 @dataclass(frozen=True)
@@ -71,7 +71,7 @@ DRILLS: dict[str, ServerDrill] = {
         "xhair", "XhairReplay", xhairreplay.maps, xhairreplay.session, xhairreplay.score,
         client_cfg=xhairreplay.CLIENT_CFG, live_shots=True,
         selftest=SelfTest(xhairreplay.TEST_MAP, xhairreplay.test_stage, xhairreplay.test_checks,
-                          ("spot", "label", "result", "hint", "off_deg", "match_deg", "hits", "head_hits", "hidden_s", "idle", "event"))),
+                          ("spot", "label", "result", "hint", "off_deg", "match_deg", "hits", "head_hits", "hidden_s", "idle", "event"), rows=True)),
     "strafe": ServerDrill(
         "strafe", "StrafeDrill", strafeseed.maps, strafeseed.session, strafeseed.score,
         client_cfg=strafedrill.CLIENT_CFG,

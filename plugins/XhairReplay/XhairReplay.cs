@@ -64,7 +64,7 @@ public sealed partial class XhairReplay : BasePlugin
     const float AngleDelayS = 1f;   // an angle spot: the bot fights no sooner than this into the rep
     const int HitgroupHead = 1;
 
-    enum Phase { Idle, Draw, Hold, Fight, Pause, Done }
+    enum Phase { Idle, Draw, Hold, Fight, Pause, Done, Afk }
 
     Drill<Session> _d = null!;
     Tally? _tally;
@@ -272,6 +272,7 @@ public sealed partial class XhairReplay : BasePlugin
     {
         if (_tally == null || Current is not { } s) return "XhairReplay: no lost duels with a trace on this map yet";
         if (_phase == Phase.Done) return $"Session over · {_tally.Footer(0)}";
+        if (_phase == Phase.Afk) return AwayHud();  // XhairReplay.Away.cs
         var note = (_phase == Phase.Pause && _note != "" ? _note + "\n" : "") + IdleHud();
         var line = _phase == Phase.Pause && _played != "" ? _played : _tally.Line(s, PlaceHud());
         return note + line + "\n" + _tally.Footer(_d.SecondsLeft());

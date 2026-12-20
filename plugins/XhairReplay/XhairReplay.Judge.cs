@@ -5,7 +5,7 @@
 // to the head (Sight.cs, idea 1797519772-0), the radar's Game.Spotted only where there is no trace.
 // "On his head" is the head plus a hair at his distance (Aim.OnDeg, idea 1797519772-1), not 2.5°.
 // Seen within Aim.FlickS of the start: a flick rep (kind "flick", idea 1797519772-2), its grace
-// Aim.FlickGrace from how far off he starts; the coach keeps it out of the spot check and median.
+// Aim.FlickGrace from how far off he starts; the coach keeps it out of the spot check, the median.
 // The view more than Aim.SideTol to the side at the grace fails every spot as "angle", height
 // spots too; react_s counts from first sight or his gun out, the later (idea 1797519772-3).
 // A kill is "won" only in Aim.SprayShots shots or fewer with the first hit on his head; else
@@ -18,8 +18,7 @@
 // "sometimes I fail by just moving, or when I am not moving at all"): in the band once, kept;
 // out of it Aim.OutS on end, failed, with a note that says how far and which way. The band is
 // Aim.Band: the session's units or 1 degree at his distance, the wider; a sniper's reaches lower.
-// "idle", "idle_fired", "idle_armed": the pause before it, his weapons held safe
-// (XhairReplay.Safety.cs, idea 1797519772-8).
+// "idle", "idle_fired", "idle_armed": the pause before it (Safety.cs, idea 1797519772-8).
 using System.Numerics;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
@@ -64,6 +63,7 @@ public sealed partial class XhairReplay
     void OnTick()
     {
         if (_phase is Phase.Pause or Phase.Idle or Phase.Done) Unarmed();
+        if (Away()) return;  // Away.cs
         if (_phase is not (Phase.Draw or Phase.Hold or Phase.Fight) || Current is not { } s) return;
         var now = Server.CurrentTime;
         var t = now - _repStart;
@@ -227,6 +227,7 @@ public sealed partial class XhairReplay
         foreach (var (key, val) in ScopeRow(result)) row[key] = val;  // XhairReplay.Scope.cs
         foreach (var (key, val) in BurstRow()) row[key] = val;  // XhairReplay.Burst.cs
         foreach (var (key, val) in PlaceRow()) row[key] = val;  // XhairReplay.Place.cs
+        foreach (var (key, val) in AwayRow()) row[key] = val;
         _d.Row(row);
         var played = _tally.Current;
         _played = _tally.Line(s);  // the pause's HUD tells this spot, not the next one
