@@ -4,7 +4,10 @@ and none his crosshair at the release of a missed first throw).
 
 events() gives coach.reviewframes moments from the plugin's rows (NadeDrill, coach.nadedrill):
   release  RELEASE_LEAD_S before the row's release_t: his crosshair as he lets go
-  burst    BURST_AFTER_S after the row's t (the burst): the camera over the landing ring
+  burst    the camera over the landing ring once his self-blind wore off (review 1797758181: the
+           landing views were pure white): the row's self_blind_s + BLIND_PAD_S after its t (the
+           burst), at least BURST_AFTER_S, at most LAND_MAX_S and inside the landing view
+           (LAND_VIEW_S); while white it is taken again 0.5 s later up to there (coach.framewhite)
 Throws first: his missed first throws, then the first landed throw with the marks shown on each
 spot; a throw's frames stay together, at most FRAMES, the missed ones spread over the session if
 they do not all fit. A row from before release_t (2026-12-18) gets its burst frame only, a stuck
@@ -18,6 +21,16 @@ from coach.reviewframes import FRAMES
 RELEASE_LEAD_S = 0.1   # his crosshair just before he lets go
 BURST_AFTER_S = 0.5    # the camera over the landing (CamLand runs right after the row)
 MARKS = ("hints", "learn", "fade")   # views that draw the lineup's marks
+BLIND_PAD_S = 0.2      # after his self-blind (self_blind_s) wore off
+LAND_MAX_S = 3.0       # the landing frame at most this long after the burst
+LAND_VIEW_S = {True: 2.5, False: 4.0}   # the camera stays over the landing (NadeDrill PauseS, +1.5 s on a miss)
+
+
+def _after(r: dict) -> tuple[float, float]:
+    """The landing frame's seconds after the burst, and the latest a white one is retaken at."""
+    last = min(LAND_MAX_S, LAND_VIEW_S[bool(r.get("landed"))] - BLIND_PAD_S)
+    sb = r.get("self_blind_s")
+    return round(min(last, max(BURST_AFTER_S, sb + BLIND_PAD_S if _num(sb) else 0.0)), 2), last
 
 
 def _num(x: object) -> bool:
@@ -34,7 +47,9 @@ def _moments(r: dict, n: int) -> list[dict]:
         out.append({"u": float(r["release_t"]), "lead": RELEASE_LEAD_S, "tier": 0,
                     "at": f"his crosshair {RELEASE_LEAD_S} s before the release, {what}"})
     if r.get("land") is not None and _num(r.get("t")):
-        out.append({"u": float(r["t"]), "lead": -BURST_AFTER_S, "tier": 0, "at": f"the landing view after the burst, {what}"})
+        after, last = _after(r)
+        out.append({"u": float(r["t"]), "lead": -after, "tier": 0, "clear_s": round(last - after, 2),
+                    "at": f"the landing view {after:g} s after the burst, {what}"})
     return out
 
 

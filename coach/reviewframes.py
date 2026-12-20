@@ -10,7 +10,8 @@ At most FRAMES: tier 0 first, then tier 1; a tier with more moments than frames 
 spread over the session, and a moment under GAP_S from a taken one shares its frame. Frames left
 over go to times spread over the video, as before (a drill without shooting has no moments).
 Moments are generic ({"u": unix time, "lead": s before it, "at": what it shows, "tier"}): a drill
-can give its own instead of events() (the lineups drill: coach.nadeframes, release and burst).
+can give its own instead of events() (the lineups drill: coach.nadeframes, release and burst);
+one with "clear_s" is taken again later while white (coach.framewhite).
 
 Each frame: {"file", "t": seconds into the video (Claude's moments cite it), "at": what it shows
 (None: a spread frame), "u": the moment's unix time (the shot, the death; a spread frame's own),
@@ -31,7 +32,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from coach import inputs, videogaps
+from coach import framewhite, inputs, videogaps
 
 FRAMES = 12
 LEAD_S = 0.2          # before a moving first shot: his strafe key still down, the enemy in view
@@ -91,7 +92,7 @@ def pick(evs: list[dict], start: float | None, dur: float, n: int = FRAMES, spre
         for e in sorted((e for e in evs if e["tier"] == tier), key=lambda e: e["u"]):
             t = videogaps.video_t(e["u"] - e["lead"], start, gaps)
             if 0 <= t <= dur and not videogaps.paused(e["u"], gaps) and _free(t, taken + cand, gap):
-                cand.append({"t": round(t, 2), "at": e["at"], "u": e["u"]})  # exact: keys read at it
+                cand.append({"t": round(t, 2), "at": e["at"], "u": e["u"]} | {k: e[k] for k in ("clear_s",) if k in e})  # exact: keys read at it
         left = n - len(taken)
         taken += cand if len(cand) <= left else [cand[int((j + 0.5) * len(cand) / left)] for j in range(left)]
     for k in range(n if spread else 0):
@@ -177,6 +178,7 @@ def frames(mkv: Path, out: Path, dur: float | None, firsts: list[tuple[float, st
     for k, (m, ks) in enumerate(zip(picks, keys)):
         f = out / f"f{k + 1:02d}.jpg"
         if grab(mkv, m["t"], f):
+            m = framewhite.clear(mkv, m, f, grab)  # a whited-out landing view, again later (review 1797758181)
             label = shot(m["u"], start, firsts or [], stops or {}, kills, deaths, guns, reps, gaps) if ks is not None and start is not None else None
             u = round(m["u"], 2) if m["u"] is not None else None
             shots.append({"file": str(f), "t": m["t"], "at": m["at"], "u": u, "keys": ks, "shot": label})

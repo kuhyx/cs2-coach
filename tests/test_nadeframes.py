@@ -25,8 +25,8 @@ def test_release_and_burst_of_a_missed_first_throw_labelled() -> None:
     ev = N.events([row(4, 100.0, first=True)])
     assert ev == [{"u": 98.5, "lead": 0.1, "tier": 0,
                    "at": "his crosshair 0.1 s before the release, spot 4 (S4), try 1 (blind): missed 170 u off, 9.3° down"},
-                  {"u": 100.0, "lead": -0.5, "tier": 0,
-                   "at": "the landing view after the burst, spot 4 (S4), try 1 (blind): missed 170 u off, 9.3° down"}]
+                  {"u": 100.0, "lead": -0.5, "tier": 0, "clear_s": 2.5,
+                   "at": "the landing view 0.5 s after the burst, spot 4 (S4), try 1 (blind): missed 170 u off, 9.3° down"}]
 
     wrong = N.events([row(5, 100.0, first=True, result="wrong_lineup", why="you threw MID DOORS", dist=240.0)])   # coach.nadesets
     assert len(wrong) == 2 and wrong[1]["at"].endswith("try 1 (blind): wrong_lineup 240 u off, you threw MID DOORS")
