@@ -22,6 +22,7 @@ public sealed partial class PeekReplay
         if (_d.Session is not { } s) return null;
         var p = new Progress(s.Spots.Count, s.WinsNeeded, s.LapWins, s.StartSpot - 1);
         if (_d.Test && p.Count > 1) p.Stage[p.Count - 1] = 0;
+        if (_d.Test) p.Cap = Progress.TestCap;  // Park.cs
         return p;
     }
 

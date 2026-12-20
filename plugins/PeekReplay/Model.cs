@@ -96,6 +96,7 @@ public sealed partial class Progress
         Last = Enumerable.Repeat("", spots).ToArray();
         After = new int[spots];
         StageInit(spots);  // Stage.cs
+        ParkInit(spots);   // Park.cs
     }
 
     public int Count => Wins.Length;
@@ -105,10 +106,10 @@ public sealed partial class Progress
     public sealed record Saved(int[] Wins, int[] Tries, int Current, int[]? Body = null,
         int Lap = 1, int[]? Streak = null, bool[]? In = null, bool[]? Miss = null, int[]? Hints = null, int[]? Lost = null,
         int Run = 1, bool Again = false, bool[]? Steady = null, string[]? Last = null, int[]? After = null,
-        int[]? Stage = null, string[]? Steps = null);
+        int[]? Stage = null, string[]? Steps = null, int[]? Parked = null, int[]? Later = null, string[]? Moves = null);
     public Saved Save() => new(Wins.ToArray(), Tries.ToArray(), Current, Body.ToArray(), Lap, Streak.ToArray(),
         In.ToArray(), Miss.ToArray(), Hints.ToArray(), Lost.ToArray(), Run, _again, Steady.ToArray(),
-        Last.ToArray(), After.ToArray(), SaveStage, SaveSteps);
+        Last.ToArray(), After.ToArray(), SaveStage, SaveSteps, _parked.ToArray(), _later.ToArray(), _moves.ToArray());
     public void Load(Saved k)
     {
         if (k.Wins.Length != Count || k.Tries.Length != Count) return;
@@ -133,6 +134,7 @@ public sealed partial class Progress
         _again = k.Again;
         LoadRecent(k);
         LoadStage(k);
+        LoadPark(k);
     }
     /// <summary>Cleared in this lap (a spot not in the lap is done).</summary>
     public bool Cleared(int i) => !In[i] || (Lap == 1 ? After[i] > 0 : Streak[i] >= Need);
@@ -184,7 +186,7 @@ public sealed partial class Progress
     /// robin over the spots of this lap not cleared yet, after the current one. False when all are cleared.</summary>
     public bool Next(bool skip = false)
     {
-        var again = _again && !skip && Run < Block && !Cleared(Current);
+        var again = _again && !skip && Run < Block && Open(Current);  // Park.cs: not parked
         _again = false;
         if (again)
         {
@@ -195,7 +197,7 @@ public sealed partial class Progress
         for (var k = 1; k <= Count; k++)
         {
             var i = (Current + k) % Count;
-            if (!Cleared(i))
+            if (Open(i))
             {
                 Current = i;
                 return true;
@@ -208,9 +210,10 @@ public sealed partial class Progress
     /// Returns the flash that tells it.</summary>
     public string NewLap()
     {
-        var next = Enumerable.Range(0, Count).Where(i => In[i] && Miss[i]).ToArray();
+        Unpark();  // Park.cs: a spot parked for the block stays out
+        var next = Enumerable.Range(0, Count).Where(i => In[i] && Miss[i] && Back(i)).ToArray();
         var clean = next.Length == 0;
-        if (clean) next = Enumerable.Range(0, Count).ToArray();
+        if (clean) next = Enumerable.Range(0, Count).Where(Back).ToArray();
         Lap++;
         for (var i = 0; i < Count; i++)
         {
@@ -219,7 +222,7 @@ public sealed partial class Progress
             Streak[i] = 0;
         }
         Current = next[0];
-        return $"Lap {Lap}: " + (clean ? "no miss in the last one, every spot again" : $"the {next.Length} spots you missed")
+        return $"Lap {Lap}: " + (clean ? (Benched ? "every spot but the parked again" : "no miss in the last one, every spot again") : $"the {next.Length} spots you missed")
             + $", {_lapNeed} head-first or one-shot wins in a row each";
     }
 
