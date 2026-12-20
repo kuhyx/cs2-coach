@@ -75,6 +75,6 @@ public sealed partial class NadeDrill
         _edge = !landed || aim == null ? null
             : Edge.NearMiss(_missAim.GetValueOrDefault(s.Label) ?? new(), aim) ?? (_centred ? null : Edge.Fix(aim));
         row["grade"] = landed ? (_centred ? "centred" : "edge") : null;
-        row["edge"] = _edge;
+        (row["edge"], row["edge_held"], row["edge_out"]) = (_edge, _tally!.EdgeHeld, _tally.EdgeOut);   // Clean.cs
     }
 }

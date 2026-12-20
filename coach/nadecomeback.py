@@ -118,7 +118,7 @@ def wait_summary(rows: list[dict]) -> str:
 def checks(rows: list[dict]) -> list[tuple[str, bool]]:
     """`rows`: the self-test's throw rows (with "landed"), in order."""
     learns, backs = bounced_learns(rows), comebacks(rows)
-    whys = {r.get("retest_why") for r in rows if r.get("retest")} <= {LEFT, "landed_with_marks", "lap"}
+    whys = {r.get("retest_why") for r in rows if r.get("retest")} <= {LEFT, "landed_with_marks", "lap", "edge"}
     return [(f"{BOUNCES_TO_LEARN} bounced in a row on a spot: its next try was on the exact angles, shown",
              bool(learns) and all(ok for ok, _ in learns)),
             (f"a spot that left on misses came back {COMEBACK_AFTER} spots later: learn (shown), hints, a blind retest, "

@@ -6,9 +6,10 @@ public sealed partial class Tally
     /// <summary>Kept across a hot reload (DrillCore Keep.cs).</summary>
     public sealed record Saved(int First, int FirstLanded, int Current, int Try, int Throws, int Visits, int Misses = 0,
                                string Level = "blind", int Streak = 0, int MissRun = 0, double IdleS = 0, int Tests = -1,
-                               Kept? Retest = null, bool Brief = false, int SparesIn = 0, int Lap = 0);
+                               Kept? Retest = null, bool Brief = false, int SparesIn = 0, int Lap = 0,
+                               bool LastCentred = true, int Edges = 0, int[]? EdgeOut = null);
     public Saved Save() => new(_first, _firstLanded, Current, Try, Throws, Visits, Misses, Level, Streak, MissRun, IdleS, _tests,
-        KeepRetests(), Brief, SparesIn, Lap);
+        KeepRetests(), Brief, SparesIn, Lap, _lastCentred, _edges, _edgeOut.ToArray());
     public void Load(Saved k)
     {
         (_spots, SparesIn, Lap) = (_spots - SparesIn + Math.Max(0, k.SparesIn), Math.Max(0, k.SparesIn), k.Lap);   // Spare.cs
@@ -18,6 +19,8 @@ public sealed partial class Tally
          k.Tests < 0 ? k.First : k.Tests);   // saved before Tests: its counted first throws
         LoadRetests(k.Retest);
         Brief = k.Brief;   // Help.cs
+        _lastCentred = k.LastCentred;   // Clean.cs
+        LoadEdge(k.Edges, k.EdgeOut);
     }
 
     /// <summary>The session's seconds with no input (Idle.cs), kept with the rest.</summary>

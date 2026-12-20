@@ -62,13 +62,14 @@ public sealed partial class Tally
     /// to the spot the session was at.</summary>
     void RetestThrow(bool landed, bool shown)
     {
-        RowWhy = _comeback ? LeftOnMisses : LandedWithMarks;
+        RowWhy = _comeback ? LeftOnMisses : MarksWhy();   // Clean.cs
         if (!ComebackStep()) RetestDone(landed, shown);
     }
 
     void RetestDone(bool landed, bool shown)
     {
         _comeback = false;
+        _edgeOut.Remove(Current);   // Clean.cs: its retest is done
         if (!shown) (Retests, RetestsLanded) = (Retests + 1, RetestsLanded + (landed && Centred ? 1 : 0));
         (Current, Retesting, Try, Misses, MissRun, Level, Streak) = (_back, false, 0, 0, 0, "blind", 0);
     }

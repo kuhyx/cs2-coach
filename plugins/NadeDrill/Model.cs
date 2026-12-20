@@ -199,7 +199,7 @@ public sealed partial class Tally
     /// session's tries (a ceiling).</summary>
     public bool Record(bool counts, bool landed, bool shown = false, bool test = false, float now = 0f)
     {
-        (Throws, RowWhy) = (Throws + 1, null);
+        (Throws, RowWhy, EdgeHeld) = (Throws + 1, null, false);
         if (VoidThrow()) return false;   // LearnVoid.cs
         if (Retesting)
         {
@@ -218,7 +218,7 @@ public sealed partial class Tally
         if (!shown)
         {
             var was = Level;
-            Streak = landed ? Streak + 1 : 0;
+            Streak = Clean(landed, now);   // Clean.cs: edge lands
             MissRun = landed ? 0 : MissRun + 1;
             stuck = MissRun >= MissesToSkip;
             if (!landed) Level = "hints";
@@ -232,7 +232,7 @@ public sealed partial class Tally
         }
         else if (Level == "learn") Level = "hints";   // a big miss's exact try (Help.cs), then the marks
         if (stuck && !passed) QueueComeback(Current, now);   // left on misses: Comeback.cs
-        if (passed || stuck || ++Try >= _tries) Skip();
+        if (passed || stuck || EdgeOut || ++Try >= _tries) Skip();
         return passed;
     }
 
@@ -264,7 +264,7 @@ public sealed partial class Tally
     /// <summary>What comes next, for the result's flash.</summary>
     public string Next() => Level switch
     {
-        "blind" or "test" => Streak > 0 ? $"Again blind ({Streak}/{InARow})" : (Try == 0 ? "" : "Blind"),
+        "blind" or "test" => BlindNext(),   // Clean.cs
         "hints" => Streak > 0 ? $"Again with marks ({Streak}/{InARow})" : "Next: with the marks",
         "learn" => "Next: on the exact angles",
         "retest" => "Next: RETEST blind",

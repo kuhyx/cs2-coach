@@ -22,6 +22,7 @@ Under LAST tests the session can't reach the gate (review 1797596074: a 5-minute
 needed" in place of the score until then (NadeDrill Tally.Score, the same tests).
 A retest (NadeDrill Retest.cs, review 1797596074: a spot landed twice with the marks, thrown blind
 again 2 spots later) is no first throw and no test: "retests" counts its lands apart, "2/3".
+clean_of_5 is landed_of_5 counting only the centred lands (clean(), coach.nadeclean); not the gate.
 """
 from __future__ import annotations
 
@@ -55,6 +56,7 @@ def firsts(reps: list[dict], first: list[dict]) -> dict:
     preview = [r for r in reps if r.get("first") and not r.get("suspect") and not tested(r)]
     return {
         "landed_of_5": sum(bool(r["landed"]) for r in tests[-LAST:]) if tests else None,
+        "clean_of_5": sum(map(clean, tests[-LAST:])) if tests else None,   # centred lands: coach.nadeclean
         "tests": len(tests), "tests_landed": hit, "preview": len(preview),
         "firsts": f"tests {hit}/{len(tests)}, all firsts {all_hit}/{len(first)}", "retests": retests(reps),
     } | ({"countable": True} if len(tests) >= LAST else {"countable": False, "why": SHORT}) \
