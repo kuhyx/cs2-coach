@@ -220,7 +220,7 @@ public sealed partial class PeekReplay : BasePlugin
     {
         IdleFire(e);
         if (_phase is (Phase.Replay or Phase.Fight) && _d.IsBot(e.Userid)) BotFired(e.Weapon, Server.CurrentTime);
-        if (_phase is not (Phase.Replay or Phase.Fight) || !_d.IsMe(e.Userid) || e.Weapon.Contains("knife")) return HookResult.Continue;
+        if (_phase is not (Phase.Replay or Phase.Fight) || !_d.IsMe(e.Userid) || NoGun.Any(e.Weapon.Contains)) return HookResult.Continue;
         _shots++;
         _inputAt = Server.CurrentTime;
         _shotGt ??= Server.CurrentTime;

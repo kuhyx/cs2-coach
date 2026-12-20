@@ -1,7 +1,7 @@
 import unittest
 from unittest import mock
 
-from coach import peekangle, peekburst, peeknadefight, peeknadeuse, peekother, peekprep, peekrecent, peektest, serverdrills
+from coach import peekangle, peekburst, peeknadefight, peeknadeuse, peekother, peekprep, peekrecent, peektest, peekutilfirst, serverdrills
 
 
 def rep(label, counted, lap=1, result=None):
@@ -40,7 +40,8 @@ class Checks(unittest.TestCase):
         with mock.patch.object(peektest, "checks", side_effect=lambda reps, more_maps: [("own", len(reps) == 4 and more_maps)]), \
                 mock.patch.object(peeknadeuse, "checks", return_value=[]), mock.patch.object(peekprep, "checks", return_value=[]), \
                 mock.patch.object(peekother, "checks", return_value=[]), mock.patch.object(peeknadefight, "checks", return_value=[]), \
-                mock.patch.object(peekangle, "checks", return_value=[]):
+                mock.patch.object(peekangle, "checks", return_value=[]), \
+                mock.patch.object(peekutilfirst, "checks", return_value=[]):
             return dict(peekrecent.checks(rows, **kw))
 
     def test_nade_checks_staged_left_out_with_more_maps(self):
@@ -49,7 +50,8 @@ class Checks(unittest.TestCase):
                 mock.patch.object(peekprep, "checks", return_value=[]), \
                 mock.patch.object(peekother, "checks", return_value=[("ol", True), ("or", True), ("os", False)]), \
                 mock.patch.object(peeknadefight, "checks", return_value=[]), \
-                mock.patch.object(peekangle, "checks", return_value=[]):
+                mock.patch.object(peekangle, "checks", return_value=[]), \
+                mock.patch.object(peekutilfirst, "checks", return_value=[]):
             self.assertEqual([n for n, _ in peekrecent.checks([], more_maps=True)][:4], ["l", "r", "ol", "or"])
             self.assertEqual([n for n, _ in peekrecent.checks([])][:6], ["l", "r", "s", "ol", "or", "os"])
 

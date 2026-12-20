@@ -57,8 +57,8 @@ public sealed partial class PeekReplay
         return _d.Test ? _testNade : s.Nades.Any(SpotNade);
     }
 
-    /// <summary>A win counts: no nade spot, or a useful throw.</summary>
-    bool NadeClean => (Current is not { } s || !NadeSpot(s) || _usefulGt != null) && PrepClean;  // PeekReplay.Prep.cs
+    /// <summary>A win counts: no nade spot, or a useful throw before his first shot.</summary>
+    bool NadeClean => (Current is not { } s || !NadeSpot(s) || UtilFirst) && PrepClean;  // UtilFirst.cs, Prep.cs
 
     /// <summary>ResetGun (after the other staged reps are picked): his grenades next to the gun.</summary>
     void GiveNades(CCSPlayerController? me)
@@ -177,6 +177,7 @@ public sealed partial class PeekReplay
         row["throw_rearm_s"] = ThrowRearmS;
         PrepRow(row, Server.CurrentTime);  // PeekReplay.Prep.cs
         FightRow(row);  // PeekReplay.NadeFight.cs
+        UtilRow(row);  // PeekReplay.UtilFirst.cs
         if (_d.Test) row["test_nade"] = _testNade;
     }
 
