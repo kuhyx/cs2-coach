@@ -13,12 +13,13 @@ public sealed partial class PeekReplay
     {
         var why = result == Afk || _progress is not { } p ? null : p.Capped(Moving);
         _parkedNow = why == null ? null : (s.Label, _progress!.LaterReps, _progress.LaterMoving, _progress.Lap);
-        return new() { ["parked_reason"] = why };
+        return new() { ["parked_reason"] = why, ["slump_parked"] = SlumpRow(result, s) };  // Slump.cs
     }
 
     /// <summary>After Next: the parking rep's flash replaces its result (and the lap's title, if it ended the lap).</summary>
     void ParkFlash()
     {
+        SlumpFlash();  // Slump.cs
         if (_parkedNow is not { } k || _progress is not { } p) return;
         var lap = p.Lap > k.Lap ? $". Lap {p.Lap}: {p.LapCount} spots, {p.Need} head-first wins in a row each" : "";
         _d.Flash($"{k.Label} parked: {k.Reps} reps, {k.Moving} moving. Off for this block{lap}", lap == "" ? 2.5f : 4f);

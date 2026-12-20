@@ -13,7 +13,7 @@ checks() is the e2e's PeekReplay self-test: coach.peektest's checks on the reps,
 """
 from __future__ import annotations
 
-from coach import peekangle, peekback, peekbias, peekfirstoff, peeknadefight, peeknadeuse, peekother, peekpark, peekprep, peeksight, peekslow, peekstage, peekstopcheck, peekstuck, peektest, peekutilfirst
+from coach import peekangle, peekback, peekbias, peekfirstoff, peeknadefight, peeknadeuse, peekother, peekpark, peekprep, peeksight, peekslow, peekslump, peekstage, peekstopcheck, peekstuck, peektest, peekutilfirst
 from coach.peekreplay import AWAY
 
 RECENT = 3       # Recent.cs Progress.Recent: the reps a spot's clear looks at
@@ -62,6 +62,7 @@ def checks(rows: list[dict], more_maps: bool = False, need: int = TEST_NEED) -> 
         *peekstage.checks(reps),  # the stage ladder (Stage.cs)
         *([] if more_maps else peekpark.checks(reps)),  # the later laps' cap (Park.cs)
         *peekstopcheck.checks(reps),  # a stop-check rep after moving shots (StopCheck.cs)
+        *peekslump.checks(reps),  # a spot lost in a row is parked till the next lap (Slump.cs)
         *peekslow.checks(reps)[:2 if more_maps else 3],  # no shot on an AWP spot, a late sighting (Slow.cs)
         *peekback.checks(reps),  # a spot back from rest comes first (Back.cs)
         *peekstuck.checks(reps)[:3 if more_maps else 4],  # a bot that never came is no timeout_afk (Stuck.cs)
