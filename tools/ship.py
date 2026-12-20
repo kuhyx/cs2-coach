@@ -193,14 +193,19 @@ def rebase(say=print) -> bool:
     return ok
 
 
+PUSH_TRIES = 4  # a push that lost the race to another lane's (main moved, "cannot lock ref"): rebase, push again
+
+
 def push(say=print) -> bool:
-    if not rebase(say):
-        return False
-    if subprocess.run(cmd := push_cmd(), cwd=REPO, check=False).returncode != 0:
-        say(f"{' '.join(cmd)} failed: not pushed")
-        return False
-    say("pushed")
-    return True
+    """Rebase, push; a refused push rebases and pushes again, not a whole new ship (its commit and e2e passed)."""
+    for k in range(1, PUSH_TRIES + 1):
+        if not rebase(say):
+            return False
+        if subprocess.run(cmd := push_cmd(), cwd=REPO, check=False).returncode == 0:
+            say("pushed")
+            return True
+        say(f"{' '.join(cmd)} failed: " + ("not pushed" if k == PUSH_TRIES else f"rebase and push again ({k + 1}/{PUSH_TRIES})"))
+    return False
 
 
 def main(argv: list[str] | None = None) -> int:

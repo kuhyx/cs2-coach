@@ -73,9 +73,23 @@ class ShipTest(unittest.TestCase):
             self.assertFalse(S.push(say=said.append))
         self.assertIn("not pushed", said[0])
         with mock.patch.object(S, "push_cmd", return_value=["git", "push"]), \
-                mock.patch.object(S.subprocess, "run", side_effect=[Done(0), Done(1)]):
+                mock.patch.object(S.subprocess, "run", side_effect=[Done(0), Done(1)] * S.PUSH_TRIES) as run:
             self.assertFalse(S.push(say=said.append))
-        self.assertEqual(said[-1], "git push failed: not pushed")
+        self.assertEqual(run.call_count, 2 * S.PUSH_TRIES)  # each try rebases first
+        self.assertEqual(said[-2:], [f"git push failed: rebase and push again ({S.PUSH_TRIES}/{S.PUSH_TRIES})",
+                                     "git push failed: not pushed"])
+
+    def test_a_push_that_lost_the_race_rebases_and_pushes_again(self) -> None:
+        said = []
+        with mock.patch.object(S, "push_cmd", return_value=["git", "push"]), \
+                mock.patch.object(S.subprocess, "run", side_effect=[Done(0), Done(1), Done(0), Done(0)]) as run:
+            self.assertTrue(S.push(say=said.append))
+        self.assertEqual(run.call_count, 4)
+        self.assertEqual(said, [f"git push failed: rebase and push again (2/{S.PUSH_TRIES})", "pushed"])
+        with mock.patch.object(S, "push_cmd", return_value=["git", "push"]), \
+                mock.patch.object(S.subprocess, "run", side_effect=[Done(0), Done(1), Done(1)]):
+            self.assertFalse(S.push(say=said.append))  # the second try's rebase failed: no third push
+        self.assertEqual(said[-1], "git pull --rebase -q failed: not pushed")
 
     def test_plugins_of_the_drills(self) -> None:
         self.assertEqual(S.plugins(["trade", "nades", "smokes", "nope"]), ["NadeDrill", "TradeDrill"])
