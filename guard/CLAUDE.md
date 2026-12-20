@@ -18,6 +18,5 @@ This is `guard/` in the cs2-coach repo (merged from the old cs2-guard repo on 20
 - Coach refusals `subscribe`/`downloading`/`restart` need the desktop: the lock lets go for 5 min (`run_setup`), then re-judges. Other refusals stay locked with the reason in red.
 - The corner strip shows only while the game is not in front, and only on an output the visible CS2 window does not cover (a secondary one first, since CS2 opens on the primary): CS2 stays on top of everything. No free output: no strip.
 - Rank 120: the last lock (`DOCS-lock-order.md`, copied in every guard repo; `test_lock_order.py`).
-- Agent releases (gatelock 0.18.0, kuhy 2026-12-15): `python3 -m gatelock.agent_release` makes the lock that holds the grab step back for a Claude agent's own test run (cs2-coach's `tools/peekserver/release.py`). gatelock checks it runs under Claude Code, started after the lock, 20 min at most. No ledger is touched. Claude never lifts or weakens a lock because kuhy asks to use the PC, and never starts a release ahead of a lock or for anything but its own test.
 - Test holds: `_standdown.active()` (`holds.covers("cs2")`) stands the gate down; the debt re-arms when the hold ends.
 - Morning session carrot and tonight's night lockdown: the gate does not lock on that run (`_gate.gate_hold`).
