@@ -15,7 +15,7 @@ import json
 import math
 from pathlib import Path
 
-from coach import peekback, peekduel, peekexpose, peekfollow, peekgun, peekjitter, peekleash, peekmiss, peekreplay, peekstage, peekswing, peektrigger, safety
+from coach import peekback, peekduel, peekexpose, peekfollow, peekgun, peekheld, peekjitter, peekleash, peekmiss, peekreplay, peekstage, peekswing, peektrigger, safety
 from coach.peekhint import HINTED, LOSSES, hints  # noqa: F401  (LOSSES: tests)
 from coach.peekreplay import AWAY, RIFLES, STOPS, WON_MOVING
 
@@ -169,7 +169,7 @@ def blocks(reps: list[dict]) -> list[tuple[str, bool]]:
     return [(BLOCKED, seen and ok)]
 
 
-MANY_REPS = ("a body-first win was not counted: its spot came up again", MOVED, SPRAYED, HINTED, BLOCKED, peekjitter.VARIED, *peekfollow.MANY, peekgun.SWAPPED,
+MANY_REPS = ("a body-first win was not counted: its spot came up again", MOVED, SPRAYED, HINTED, BLOCKED, peekjitter.VARIED, *peekfollow.MANY, *peekheld.MANY, peekgun.SWAPPED,
              peekexpose.STAGED, peektrigger.STAGED, *peekmiss.MANY)  # checks lap 1 alone may miss
 
 
@@ -198,6 +198,7 @@ def checks(reps: list[dict], more_maps: bool = False) -> list[tuple[str, bool]]:
         *peekduel.checks(reps),
         *peekjitter.checks(reps),  # varied timing once a spot is won (PeekReplay.Jitter.cs)
         *peekfollow.checks(reps),  # pistols: one tap at range, a head hit followed up (Pistol.cs, Follow.cs)
+        *peekheld.checks(reps),  # a held CZ trigger is no tap (PeekReplay.Held.cs)
         *peekgun.checks(reps),  # the rep's gun kept up (PeekReplay.Gun.cs)
         *peekexpose.checks(reps),  # an AWPer's view (PeekReplay.Expose.cs)
         *peektrigger.checks(reps),  # sight to first shot (PeekReplay.Trigger.cs)

@@ -31,8 +31,9 @@ public sealed partial class PeekReplay
     {
         _headAt = null;
         _botHpAfter = null;
-        _testFollow = _d.Test && !TestAfk && !_testPush && !_testSpray && !_testSwap && _testSwapped && !_testFollowed;
+        _testFollow = _d.Test && !TestAfk && !_testPush && !_testSpray && !_testSwap && _testSwapped && !(_testFollowed && HeldStaged);
         ResetLate();  // PeekReplay.LateFollow.cs: the first follow-up rep is a slow win
+        ResetHeld();  // PeekReplay.Held.cs: then two held ones
         if (!_testFollow || bot.PlayerPawn.Value is not { } pawn) return;
         pawn.Health = TestSprayHp;  // self-test: the head hit never kills
         Utilities.SetStateChanged(pawn, "CBaseEntity", "m_iHealth");
@@ -52,6 +53,7 @@ public sealed partial class PeekReplay
     /// and dies to the next hit.</summary>
     void TestNoFollow()
     {
+        if (TestHeldHit(_d.Bot(), _d.Me())) return;  // PeekReplay.Held.cs
         var slow = TestLateHit(_d.Bot(), _d.Me());
         if (_d.Me()?.PlayerPawn.Value is not { } pawn) return;
         if (!slow) Set(_d.Me(), 1);
@@ -75,6 +77,7 @@ public sealed partial class PeekReplay
     string Lost()
     {
         if (Unthrown) return NadeUnused;  // PeekReplay.Nades.cs
+        if (HeldLost() is { } held) return held;  // PeekReplay.Held.cs
         if (!Unfollowed(FollowPistol, _headAt, FollowupS(_headAt, _shotAt))) return "lost";
         _d.Trace($"no follow-up: head hit, {_botHpAfter} HP left, no shot within {FollowS} s");
         _testFollowed |= _d.Test;
@@ -87,6 +90,7 @@ public sealed partial class PeekReplay
         row["bot_hp_after"] = _botHpAfter;
         row["followup_s"] = FollowupS(_headAt, _shotAt);
         LateRow(row);  // PeekReplay.LateFollow.cs
+        HeldRow(row);  // PeekReplay.Held.cs
         if (_d.Test) row["test_follow"] = _testFollow;
     }
 

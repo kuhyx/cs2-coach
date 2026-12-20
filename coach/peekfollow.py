@@ -18,12 +18,12 @@ from __future__ import annotations
 
 from statistics import median
 
-from coach import peekpistol, peekreplay
+from coach import peekheld, peekpistol, peekreplay
 
 FOLLOW_S = 0.45  # PeekReplay.Follow.cs FollowS
 NO = "no_followup"
 SLOW = "won_slow_followup"  # PeekReplay.LateFollow.cs, idea 1797684756-2: a win whose follow-up was late, not counted, a loss
-LOSSES = (peekpistol.SPAM, NO, SLOW)  # the pistol losses (Model.cs Progress.Record's lost)
+LOSSES = (peekpistol.SPAM, NO, peekheld.HELD, SLOW)  # the pistol losses (Model.cs Progress.Record's lost)
 LOGGED = ("every rep logs bot_hp_after (a first hit on the head that left the bot alive, else null) and followup_s "
           "(null with no such hit); every lost pistol rep with one had its follow-up in time")
 STAGED = (f"a rep he died in with no shot within {FOLLOW_S} s of a head hit that left the bot alive ended {NO} "

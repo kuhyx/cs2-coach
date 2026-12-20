@@ -45,7 +45,7 @@ public sealed partial class PeekReplay
     /// <summary>A win on a swing spot without a counter-strafe: not counted.</summary>
     bool SwingJudge()
     {
-        var no = SwingRep && _first.Class != "counter" && !(_d.Test && _testSwung);
+        var no = SwingRep && _first.Class != "counter" && !(_d.Test && (_testSwung || TestHeldCounter));
         _testSwung |= _d.Test && no;
         return no;
     }
@@ -64,7 +64,7 @@ public sealed partial class PeekReplay
         {
             ["swing"] = swing, ["swing_speed"] = swing ? Current!.Swing : null,
             ["swing_hold_s"] = swing ? Math.Round(_timing.HoldS, 2) : null,
-            ["test_counter"] = _d.Test && _testSwung && swing,
+            ["test_counter"] = _d.Test && (_testSwung || TestHeldCounter) && swing,
         };
     }
 }

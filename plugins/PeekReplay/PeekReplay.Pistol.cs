@@ -52,6 +52,7 @@ public sealed partial class PeekReplay
         float? gap = _shotAt.Count > 0 ? now - _shotAt[^1] : null;
         _shotAt.Add(now);
         _gun = weapon.Replace("weapon_", "");
+        HeldShot(me, now);  // PeekReplay.Held.cs
         var spam = _testPistol ? gap < ResetS && _myHits == 0 : Spam(_gun, _dist, gap, _myHits);
         if (WrongShot(me)) return WrongTarget;  // PeekReplay.Other.cs
         if (sprayed) return SprayMiss;

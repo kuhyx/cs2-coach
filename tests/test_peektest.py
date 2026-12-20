@@ -18,7 +18,7 @@ def rep(spot_no: int, result: str, lap: int = 1, head: bool | None = None, **kw)
           "varied": False, "jitter_s": 0.0, "hold_s": 0.0, "react_s": 0.3,  # the replay's own timing (coach.peekjitter)
           "trigger_s": 0.5, "trigger_max_s": 99.0, "test_trigger": False}  # the trigger clock (coach.peektrigger)
     idle = {"idle": 0, "idle_fired": 0, "idle_armed": False}  # a held pause before it (coach.safety)
-    gun = {"swapped": False, "rearms": 0, "off_gun": None, "rearm_s": None, "bot_hp_after": None, "followup_s": None,
+    gun = {"swapped": False, "rearms": 0, "off_gun": None, "rearm_s": None, "bot_hp_after": None, "followup_s": None, "held_auto": False,
            "exposed_s": None, "miss_to_cover_s": None,
            "swing": False, "swing_speed": None, "swing_hold_s": None}  # no swing spot (coach.peekswing)
     return {"spot": spot_no, "lap": lap, "result": result, "won": won, **S, **shot, **gt, **idle, **gun,
@@ -40,9 +40,11 @@ SPAM = rep(1, peekpistol.SPAM, 2, my_hits=0, tap_gap_ms=104, test_pistol=True, *
 FOLLOW = {"head_first": True, "bot_hp_after": 3, "test_follow": True}  # the staged no_followup
 EXPOSED = rep(1, peekexpose.WON_EXPOSED, 2, True, counted=False, exposed_s=0.4, test_expose=True)  # the staged AWP rep
 SLOW = rep(1, peektrigger.WON_TRIG, 2, True, counted=False, trigger_max_s=-1.0, test_trigger=True)  # the staged slow trigger
+HELD_WON = rep(1, "won", 2, True, bot_hp_after=1, followup_s=0.1, held_auto=True, test_held=True)  # the staged held win
+HELD_LOSS = rep(1, "held_auto", 2, head_first=True, bot_hp_after=1, followup_s=0.1, held_auto=True, test_held=True, **V)  # the staged held loss
 STAYED = rep(1, peekmiss.STAYED, 2, my_hits=0, test_miss=True, **V)  # an AWP miss held
 SWAP = {"swapped": True, "rearms": 1, "off_gun": "weapon_knife", "rearm_s": 0.11, "test_swap": True}  # the staged swap
-LAP2 = [MOVED, rep(1, "won", 2, True, **V), rep(1, "no_followup", 2, **V, **SWAP, **FOLLOW), SPAM, *HINTED, EXPOSED, SLOW, rep(1, "won", 2, True), STAYED,
+LAP2 = [MOVED, rep(1, "won", 2, True, **V), rep(1, "no_followup", 2, **V, **SWAP, **FOLLOW), SPAM, *HINTED, EXPOSED, SLOW, HELD_WON, HELD_LOSS, rep(1, "won", 2, True, **V), STAYED,
         rep(1, "won", 2, True, **V), rep(1, "won", 2, True, **V), slow(rep, 3, **V)]  # 2 losses in a row: the replay's timing until the next counted win
 
 
@@ -72,7 +74,7 @@ class ChecksTest(unittest.TestCase):
         self.assertIn("only head-first or one-shot wins counted, the first shot not moving, no hint", failed([LAP1[0], {**LAP1[1], "counted": True}, *LAP1[2:]]))
         self.assertIn("away: the first rep froze before first sight (no row, no timeout_afk), was Placed again when he was back, and counted",
                       failed([{**LAP1[0], "away": None}, LAP1[1]]))
-        self.assertEqual(len(peektest.checks([{"won": False}])), 51)
+        self.assertEqual(len(peektest.checks([{"won": False}])), 55)
         self.assertFalse(any(ok for n, ok in peektest.checks([{"won": False}]) if "lap" not in n and "no spot" not in n))
 
     def test_a_body_shot_that_killed_counts_but_only_then(self) -> None:
@@ -154,4 +156,4 @@ class ChecksTest(unittest.TestCase):
     def test_an_away_rep_in_a_run_neither_counts_nor_breaks_it(self) -> None:
         away = rep(1, "timeout_afk", 2)
         self.assertEqual(failed([*LAP1, MOVED, rep(1, "won", 2, True, **V), rep(1, "no_followup", 2, **V, **SWAP, **FOLLOW), away, SPAM,
-                                 *HINTED, away, EXPOSED, SLOW, rep(1, "won", 2, True), STAYED, *[rep(1, "won", 2, True, **V)] * 2, slow(rep, 3, **V)]), [])  # nor breaks 2 losses in a row
+                                 *HINTED, away, EXPOSED, SLOW, HELD_WON, HELD_LOSS, rep(1, "won", 2, True, **V), STAYED, *[rep(1, "won", 2, True, **V)] * 2, slow(rep, 3, **V)]), [])  # nor breaks 2 losses in a row

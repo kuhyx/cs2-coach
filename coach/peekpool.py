@@ -41,7 +41,12 @@ def clean(rows: list[dict], label: str, need: int) -> bool | None:
     mine = [r for r in rows if r.get("label") == label and r.get("result") not in AWAY]
     if not mine:
         return None
-    return len(mine) >= need and all(r.get("counted") is True for r in mine)
+    return len(mine) >= need and all(kept(r) for r in mine)
+
+
+def kept(r: dict) -> bool:
+    """A rep that counts toward a clean session: counted, and not a win with a held CZ trigger (it clears, rests no spot)."""
+    return r.get("counted") is True and r.get("held_auto") is not True
 
 
 def played(rows: list[dict], label: str) -> list[dict]:
@@ -66,7 +71,7 @@ def runs(label: str, sessions: list[dict], mp: str, need: int) -> list[tuple]:
         if s.get("map") != mp or (c := clean(s["rows"], label, need)) is None:
             continue
         mine = played(s["rows"], label)
-        if not c and all(r.get("counted") is True for r in mine) and rested(out, s["date"]):
+        if not c and all(kept(r) for r in mine) and rested(out, s["date"]):
             continue
         out.append((s["date"], c, mine))
     return out
@@ -79,9 +84,11 @@ def retired(labels: list[str], sessions: list[dict], mp: str, day: str, need: in
 
 def why(rows: list[dict]) -> str:
     """Why a recheck was not clean: its first rep that did not count."""
-    r = next(r for r in rows if r.get("counted") is not True)
+    r = next(r for r in rows if not kept(r))
     if not str(r.get("result")).startswith("won"):
         return "lost"
+    if r.get("held_auto") is True and r.get("counted") is True:
+        return "won with a held CZ trigger"
     if r.get("result") == "won_slow_trigger":
         return "won with a slow trigger"
     return "won on the move" if r.get("result") == "won_moving" or r.get("moving") else \
