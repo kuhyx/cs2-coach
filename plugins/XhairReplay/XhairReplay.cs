@@ -120,6 +120,7 @@ public sealed partial class XhairReplay : BasePlugin
     {
         _pendingStart = false;
         if (_phase == Phase.Done || Current is not { } s) return;
+        if (_d.ChatHeld(StartRep)) return;  // he just chatted: the rep waits for a movement key (DrillCore ChatHud.cs)
         var me = _d.Me();
         var bot = _d.Bot();
         _d.Trace($"start rep: phase {_phase}, me {me?.PlayerName}/{me?.Team}, bot {bot?.PlayerName}/{bot?.Team}");

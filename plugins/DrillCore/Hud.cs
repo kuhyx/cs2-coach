@@ -1,5 +1,6 @@
 // What the player sees: one center text block, refreshed twice a second, with an
-// optional flash line (a rep's result) above the drill's own text.
+// optional flash line (a rep's result) above the drill's own text; his chat to Claude borrows
+// that line (ChatHud.cs).
 using CounterStrikeSharp.API;
 
 namespace DrillCore;
@@ -20,6 +21,7 @@ public sealed partial class Drill<TSession>
     {
         _flash = text;
         _flashUntil = Server.CurrentTime + s;
+        _flashAt = Server.CurrentTime;
     }
 
     // Plain center text: PrintToCenterHtml shows only an empty white box in current CS2.
@@ -33,8 +35,7 @@ public sealed partial class Drill<TSession>
             if (!Elsewhere) me.PrintToCenter(NoSession);
             return;
         }
-        var body = HudBody();
-        if (Server.CurrentTime < _flashUntil) body = body == "" ? _flash : _flash + "\n" + body;
+        var body = WithChat(HudBody(), Server.CurrentTime < _flashUntil ? _flash : "");  // ChatHud.cs
         if (BigHud) ScreenText.Show(me, body);
         else if (body != "") me.PrintToCenter(body);
     }

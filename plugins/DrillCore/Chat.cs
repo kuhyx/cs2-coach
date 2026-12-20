@@ -7,6 +7,11 @@
 // in results.jsonl (the session review reads it), the same line in chat_in.jsonl for
 // coach.drillchat, and "[Claude] got it" in his chat. coach.drillchat asks Claude and writes the
 // answer to chat_out.jsonl as {"text"}; polled every second, each is printed in his chat.
+//
+// Only the drill with a session answers (review 1797757861: every loaded drill plugin printed "got
+// it", 6 times for one "test"). Chat fades during reps, so the HUD's result line is borrowed
+// (ChatHud.cs): "Claude: thinking…" until the answer, then its first 110 characters for 6 s. And the
+// next rep waits for a movement key once he chatted (ChatHeld), so none starts while he reads.
 using System.Text.Json;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Commands;
@@ -22,11 +27,12 @@ public sealed partial class Drill<TSession>
     {
         _p.AddCommandListener("say", Said);
         _p.AddCommandListener("say_team", Said);
+        _p.RegisterListener<Listeners.OnTick>(ChatTick);   // ChatHud.cs: the hold ends on a movement key
     }
 
     HookResult Said(CCSPlayerController? p, CommandInfo info)
     {
-        if (p is not { IsValid: true, IsBot: false, IsHLTV: false }) return HookResult.Continue;
+        if (p is not { IsValid: true, IsBot: false, IsHLTV: false } || Session == null) return HookResult.Continue;
         var text = info.ArgString.Trim().Trim('"').Trim();
         if (text == "" || text[0] is '!' or '/') return HookResult.Continue;
         var hud = "";
@@ -42,6 +48,7 @@ public sealed partial class Drill<TSession>
         {
             File.AppendAllText(Path.Combine(Dir, "chat_in.jsonl"), JsonSerializer.Serialize(line) + "\n");
             p.PrintToChat($" {ChatColors.Green}[Claude]{ChatColors.Default} got it, answering in a moment");
+            Asked();
         }
         catch (IOException ex)
         {
@@ -72,6 +79,7 @@ public sealed partial class Drill<TSession>
             catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException) { continue; }
             if (string.IsNullOrWhiteSpace(text)) continue;
             Trace($"chat reply: {text}");
+            Answered(text);
             foreach (var part in Wrap(text, ChatLine))
                 me.PrintToChat($" {ChatColors.Green}[Claude]{ChatColors.Default} {part}");
         }

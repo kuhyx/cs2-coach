@@ -1,0 +1,87 @@
+// His chat to Claude on the HUD (review 1797757861: he typed "test", the answer went to chat, which
+// fades during reps, and he spent the next reps in the menu waiting for it). The HUD budget (kuhy,
+// 2026-12-18: one instruction line, one result line) holds: these only follow a chat he typed.
+//  - The result line (the flash's slot, Hud.cs) is borrowed: "Claude: thinking…" from the ack until
+//    the answer is printed, then "Claude: <its first 110 characters>" for 6 s. A rep's result
+//    flashed after it takes the slot back while it shows; the newer one wins.
+//  - The next rep waits: a drill's rep start asks ChatHeld(start) first, and once he chatted it is
+//    held until a movement key (W/A/S/D), then started. Meanwhile the instruction line says so.
+using CounterStrikeSharp.API;
+using CounterStrikeSharp.API.Core;
+
+namespace DrillCore;
+
+public sealed partial class Drill<TSession>
+{
+    const float ThinkS = 90f;      // no answer this long: the drill chat unit is down, stop saying it thinks
+    const float AnswerS = 6f;      // the answer's first characters stay this long
+    const int AnswerChars = 110;   // that many of them, in lines of at most:
+    const int HudLine = 60, BigLine = 40;   // the center text's; the big text's (ScreenText: 1.5-2 degrees a letter)
+    const PlayerButtons Moves = PlayerButtons.Forward | PlayerButtons.Back | PlayerButtons.Moveleft | PlayerButtons.Moveright;
+    public const string ChatWait = "Chat sent: move (W/A/S/D) to go on";
+
+    string _chatLine = "";
+    float _chatAt = -1, _chatUntil, _flashAt = -1;
+    bool _chatHold;
+    Action? _chatStart;
+
+    /// <summary>A rep start's first question: true while he hasn't moved since his chat; `start`
+    /// then runs once he does.</summary>
+    public bool ChatHeld(Action start)
+    {
+        if (!_chatHold) return false;
+        if (_chatStart == null) Trace("chat: the next rep waits for a movement key");
+        _chatStart = start;
+        return true;
+    }
+
+    /// <summary>The ack went out: thinking, and the next rep waits.</summary>
+    void Asked()
+    {
+        ChatShow("Claude: thinking…", ThinkS);
+        _chatHold = true;
+    }
+
+    /// <summary>An answer printed in his chat: its start on the HUD for a while.</summary>
+    void Answered(string text) =>
+        ChatShow(string.Join("\n", Wrap("Claude: " + Clip(text, AnswerChars), BigHud ? BigLine : HudLine)), AnswerS);
+
+    void ChatShow(string line, float s)
+    {
+        _chatLine = line;
+        _chatAt = Server.CurrentTime;
+        _chatUntil = _chatAt + s;
+    }
+
+    /// <summary>`text` cut to at most `n` characters at a space, "…" when cut.</summary>
+    public static string Clip(string text, int n)
+    {
+        text = text.Trim();
+        if (text.Length <= n) return text;
+        var cut = text[..n];
+        var sp = cut.LastIndexOf(' ');
+        return (sp > n / 2 ? cut[..sp] : cut).TrimEnd() + "…";
+    }
+
+    /// <summary>The HUD: the chat line in the result line's slot, the wait in the instruction's.</summary>
+    string WithChat(string body, string flash)
+    {
+        var now = Server.CurrentTime;
+        if (_chatHold && _chatStart != null) body = ChatWait;
+        var chat = now < _chatUntil && !(flash != "" && _flashAt >= _chatAt) ? _chatLine : flash;
+        return chat == "" ? body : body == "" ? chat : chat + "\n" + body;
+    }
+
+    /// <summary>Every tick while held: a movement key ends the hold and starts the waiting rep.</summary>
+    void ChatTick()
+    {
+        if (!_chatHold || Me() is not { } me) return;
+        var keys = me.Pawn.Value?.MovementServices is { } m ? (PlayerButtons)m.Buttons.ButtonStates[0] : 0;
+        if ((keys & Moves) == 0) return;
+        _chatHold = false;
+        if (_chatStart is not { } start) return;
+        _chatStart = null;
+        Trace("chat: moved, the rep starts");
+        AddTimer(0.2f, start);
+    }
+}
