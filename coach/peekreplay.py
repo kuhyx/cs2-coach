@@ -222,7 +222,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     hit = [r for r in reps if r.get("head_first") is not None]
     shot = [r for r in reps if r.get("moving") is not None]  # rows before the stop was logged: none
     moving = sum(peeklate.moving(r) for r in shot)
-    head = sum(bool(r["head_first"]) and r.get("moving") is not True and r["result"] not in (WON_MOVING, "won_slow_trigger") for r in hit if peekstage.top(r))
+    head = sum(bool(r["head_first"]) and r.get("moving") is not True and not r.get("hint") and r["result"] not in (WON_MOVING, "won_slow_trigger") for r in hit if peekstage.top(r))
     end = ends[-1] if ends else {}
     complete = end.get("event") == "complete"
     # Enough reps, or the plugin ended the session (time up; before laps, all cleared too): score what there is.

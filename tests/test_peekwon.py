@@ -73,3 +73,39 @@ def test_the_report_line_says_both_numbers() -> None:
     facts, _ = review.drill({"id": "peeks", "name": "Peeks"}, h, [])
     assert "2026-12-18: head first 50 %, head-first wins 25 % (the gate: 55 %)" in facts
     assert not [f for f in facts if f.startswith("2026-12-19")]
+
+
+def test_a_hint_win_stays_in_the_denominator_and_never_counts() -> None:
+    """Review 1797710777: 19 of 26 head-first wins, 3 of them with the marks on, is 16 of 26, not 73 %."""
+    rs = [rep(i, True, True, spot=1, label="A") for i in range(8)] + [rep(10 + i, True, True, spot=2, label="B", hint=i < 3) for i in range(8)]
+    rs += [rep(20 + i, False, True, spot=1, label="A", hint=False) for i in range(4)]
+    g = peekburst.score(rs)
+    assert (g["head_first"], g["head_first_pct"]) == (17, 85.0)  # the 4 lost head hits count there; the 3 hint wins do not (20 reps)
+    assert (g["head_first_won"], g["head_first_won_pct"], g["hint_wins"]) == (13, 65.0, 3)
+    assert not peekwon.head_first_won(rep(1, True, True, hint=True))
+    assert peekwon.head_first_won(rep(1, True, True, hint=False)) and peekwon.head_first_won(rep(1, True, True, hint=None))
+    assert not peekwon.clean_won(rep(1, True, True, WON_MOVING, hint=True)) and peekwon.clean_won(rep(1, True, True, hint=True))
+
+
+def test_the_hint_wins_are_the_difference_to_the_old_percentage() -> None:
+    rs = [rep(i, True, True, spot=i % 2, label="S", hint=i < 3) for i in range(8)] + [rep(10 + i, False, True, spot=i % 2, label="S") for i in range(2)]
+    g = peekburst.score(rs)
+    assert (g["head_first_won"], g["hint_wins"], g["head_first_won_pct"]) == (5, 3, 50.0)  # 8 of 10 before the marks were taken off
+
+
+def test_a_hint_win_moves_the_per_spot_floor_too() -> None:
+    """Spot B won 3 of 6 with the marks off, 3 of 6 more with them on: 3/6, not 6/6, and under 34 % at 1/6."""
+    rs = [rep(i, True, True, spot=1, label="A") for i in range(12)]
+    rs += [rep(20 + i, True, True, spot=2, label="B", hint=i >= 1) for i in range(6)]
+    g = peekburst.score(rs)
+    assert g["under_floor"] == ["B 1/6"]
+    assert g["head_first_won_pct"] == peekwon.CAP and g["held_from"] == 72.2
+    assert peekburst.score([r | {"hint": False} for r in rs])["under_floor"] == []
+
+
+def test_the_report_line_names_the_hint_wins_on_their_own() -> None:
+    rs = [rep(i, True, True, hint=i < 3) for i in range(10)]
+    assert peekwon.line(peekburst.score(rs)) == "head first 70 %, head-first wins 70 % (the gate: 55 %); 3 hint wins, not counted"
+    one = [rep(i, True, True, hint=i < 1) for i in range(10)]
+    assert peekwon.line(peekburst.score(one)).endswith("; 1 hint win, not counted")
+    assert "hint" not in peekwon.line(peekburst.score(SESSION))
