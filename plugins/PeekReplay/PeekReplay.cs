@@ -261,14 +261,13 @@ public sealed partial class PeekReplay : BasePlugin
         if (_progress == null || Current is not { } s) return;
         result = StopEnd(result);  // StopCheck.cs
         var won = result == "won";
-        if (won && Moving) result = WonMoving;  // Stop.cs
-        else if (won && Exposed) result = WonExposed;  // PeekReplay.Expose.cs
+        if (won) result = WonResult();  // won_moving, won_exposed, won_slow_followup (PeekReplay.LateFollow.cs)
         var afk = NoTry(result);  // no try of the spot: the same spot again, once he is back
         _d.Trace($"rep end: {result}");
         _firstHead ??= won ? headshot : null;  // a one-shot kill logs its hurt first; this is a fallback
         result = Burst(result, _firstHead == true || _oneShot);  // PeekReplay.Burst.cs
         HideHint();
-        var counted = !afk && _progress.Record(won, (_firstHead == true || _oneShot) && !Moving && !Swapped && !Exposed && NadeClean && !_otherFirst && result != WonFollowup, _hint, Unseen(result), Loss(result));
+        var counted = !afk && _progress.Record(won, (_firstHead == true || _oneShot) && !Moving && !Swapped && !Exposed && NadeClean && !_otherFirst && result != WonFollowup && result != WonSlow, _hint, Unseen(result), Loss(result));
         TestAwayEnd(result);
         TestMoved(won);  // PeekReplay.Stop.cs
         if (_d.Test && won && !counted && _firstHead == false) _testBodyWin = true;

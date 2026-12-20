@@ -7,7 +7,10 @@ bot lives, logs the bot's HP after it ("bot_hp_after", else null) and "followup_
 (null: none). On a pistol spot, a rep he dies in with no shot within FOLLOW_S of that hit is "no_followup", a
 loss ("HEAD HIT, 30 HP LEFT: TAP AGAIN"). With pistol_spam (coach.peekpistol, only before any hit, its reset
 0.30 s) the two pistol rules agree: one tap at range, then after a head hit the next tap by 0.45 s.
-The self-test stages one rep where any gun counts and the bot playing me can't fire after its hit ("test_follow").
+A pistol win whose follow-up came later than FOLLOW_S is SLOW ("WON, follow-up 0.52 s: not counted"), idea
+1797684756-2 (CZ wins with 0.46, 0.48 and 0.52 s counted): not counted, a loss for the spot (the hints).
+The self-test stages one rep where any gun counts and the bot playing me can't fire after its hit ("test_follow"):
+first a slow win ("test_slow": the bot playing me waits 0.6 s, the bot has 1 HP left), then the no_followup.
 score() adds "followup_s", the median of the pistol reps' followup_s, "head_hits_alive", the pistol reps whose
 head hit left the bot alive, and "no_followup", those he died in without the follow-up.
 """
@@ -19,12 +22,16 @@ from coach import peekpistol, peekreplay
 
 FOLLOW_S = 0.45  # PeekReplay.Follow.cs FollowS
 NO = "no_followup"
-LOSSES = (peekpistol.SPAM, NO)  # the pistol losses (Model.cs Progress.Record's lost)
+SLOW = "won_slow_followup"  # PeekReplay.LateFollow.cs, idea 1797684756-2: a win whose follow-up was late, not counted, a loss
+LOSSES = (peekpistol.SPAM, NO, SLOW)  # the pistol losses (Model.cs Progress.Record's lost)
 LOGGED = ("every rep logs bot_hp_after (a first hit on the head that left the bot alive, else null) and followup_s "
           "(null with no such hit); every lost pistol rep with one had its follow-up in time")
 STAGED = (f"a rep he died in with no shot within {FOLLOW_S} s of a head hit that left the bot alive ended {NO} "
           "(the self-test's staged rep: any gun), a loss, not counted")
-MANY = (peekpistol.SPAMMED, STAGED)  # checks lap 1 alone may miss (coach.peektest.MANY_REPS)
+SLOW_RULE = (f"a pistol win after a head hit the bot lived was {SLOW} exactly when its followup_s passed {FOLLOW_S} s "
+             "(a moving or exposed win stays that), and never counted")
+SLOW_STAGED = f"the self-test's first follow-up rep was won with a slow follow-up: {SLOW}, not counted"
+MANY = (peekpistol.SPAMMED, STAGED, SLOW_STAGED)  # checks lap 1 alone may miss (coach.peektest.MANY_REPS)
 
 
 def _num(v: object) -> bool:
@@ -51,11 +58,26 @@ def _staged(r: dict) -> bool:
             and r.get("won") is False and r.get("counted") is False)
 
 
+def _slow(r: dict) -> bool:
+    """A pistol win's follow-up after a head hit that left the bot alive came late."""
+    return ((r.get("test_follow") is True or r.get("weapon") in peekpistol.PISTOLS) and _num(r.get("bot_hp_after"))
+            and _num(r.get("followup_s")) and r["followup_s"] > FOLLOW_S)
+
+
+def slow_checks(reps: list[dict]) -> list[tuple[str, bool]]:
+    """The slow-win rule (idea 1797684756-2) on the rows."""
+    won = [r for r in reps if r.get("won") is True and r.get("result") not in ("won_moving", "won_exposed")]
+    slow = [r for r in reps if r.get("result") == SLOW]
+    return [(SLOW_RULE, bool(won) and all((r["result"] == SLOW) is _slow(r) for r in won)
+             and all(r.get("counted") is False and r.get("head_first") is True for r in slow)),
+            (SLOW_STAGED, any(r.get("test_slow") is True for r in slow))]
+
+
 def checks(reps: list[dict]) -> list[tuple[str, bool]]:
     """Both pistol rules on the self-test's rows: pistol_spam (coach.peekpistol) and the follow-up."""
     ended = [r for r in reps if r.get("result") == NO]
     return [*peekpistol.checks(reps), (LOGGED, bool(reps) and all(_row(r) for r in reps)),
-            (STAGED, bool(ended) and all(_staged(r) for r in ended))]
+            (STAGED, bool(ended) and all(_staged(r) for r in ended)), *slow_checks(reps)]
 
 
 def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0) -> dict:

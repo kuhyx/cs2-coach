@@ -133,6 +133,7 @@ public sealed partial class PeekReplay
         SprayMiss => "BURST 2-3, then reset",
         PistolSpam => SpamText(),
         NoFollowup => FollowText(),
+        WonSlow => LateText(),
         MovedBurst => BurstHead(),
         WonFollowup => FollowupText(),
         StayedAfterMiss => "MISSED: off the angle, re-peek elsewhere",

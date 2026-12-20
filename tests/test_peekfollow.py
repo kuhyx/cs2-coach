@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import unittest
 
-from coach import peekfollow, peekpistol, peektest
+from coach import peekfollow, peekjitter, peekpistol, peektest, review
+from slowrow import slow
 from test_peektest import FOLLOW, LAP1, LAP2, rep
 
 USP = {"weapon": "weapon_usp_silencer", "head_first": True, "bot_hp_after": 30}
@@ -24,7 +25,8 @@ class ChecksTest(unittest.TestCase):
         self.assertIn(peekfollow.NO, peektest.LOSSES)
 
     def test_no_rows_or_no_staged_rep_fail(self) -> None:
-        self.assertEqual(failed([]), [peekpistol.LOGGED, peekpistol.SPAMMED, peekfollow.LOGGED, peekfollow.STAGED])
+        self.assertEqual(failed([]), [peekpistol.LOGGED, peekpistol.SPAMMED, peekfollow.LOGGED, peekfollow.STAGED,
+                                       peekfollow.SLOW_RULE, peekfollow.SLOW_STAGED])
         self.assertIn(peekfollow.STAGED, failed(LAP1))
 
     def test_the_rows_must_log_the_follow_up(self) -> None:
@@ -48,6 +50,34 @@ class ChecksTest(unittest.TestCase):
                     {"won": True}, {"counted": True}, {"test_follow": False}):
             self.assertIn(peekfollow.STAGED, failed([*LAP1, *LAP2, staged | bad]), bad)
         self.assertEqual(failed([*LAP1, *LAP2, staged | {"followup_s": 0.46}]), [])
+
+
+class SlowWinTest(unittest.TestCase):
+    """A pistol win with a follow-up over 0.45 s is won_slow_followup, not counted (idea 1797684756-2)."""
+
+    def test_the_staged_slow_win_passes(self) -> None:
+        self.assertEqual(failed([*LAP1, *LAP2]), [])
+        self.assertIn(peekfollow.SLOW_STAGED, peektest.MANY_REPS)
+        self.assertNotIn(peekfollow.SLOW_STAGED, dict(peektest.checks(LAP1, more_maps=True)))
+        self.assertIn(peekfollow.SLOW, peektest.LOSSES)
+        self.assertIn(peekfollow.SLOW, peekjitter.LOSSES)
+        self.assertIn(peekfollow.SLOW, review.FAIL)
+
+    def test_no_staged_slow_win_fails(self) -> None:
+        self.assertIn(peekfollow.SLOW_STAGED, failed(LAP1))
+        self.assertIn(peekfollow.SLOW_STAGED, failed([*LAP1, *LAP2[:-1], slow(rep, 3) | {"test_slow": False}]))
+
+    def test_a_slow_pistol_win_must_be_won_slow_and_not_counted(self) -> None:
+        late = rep(1, "won", 2, True, **USP, followup_s=0.46)  # counted: the rule was not enforced
+        self.assertIn(peekfollow.SLOW_RULE, failed([*LAP1, *LAP2, late]))
+        self.assertIn(peekfollow.SLOW_RULE, failed([*LAP1, *LAP2, slow(rep) | {"counted": True}]))
+        self.assertIn(peekfollow.SLOW_RULE, failed([*LAP1, *LAP2, slow(rep) | {"head_first": False}]))
+        self.assertIn(peekfollow.SLOW_RULE, failed([*LAP1, *LAP2, slow(rep) | {"followup_s": 0.45}]))  # in time: a normal win
+        self.assertNotIn(peekfollow.SLOW_RULE, failed([*LAP1, *LAP2, rep(1, "won", 2, True, **USP, followup_s=0.45)]))
+        self.assertNotIn(peekfollow.SLOW_RULE, failed([*LAP1, *LAP2, rep(1, "won", 2, True, **USP | {"weapon": "weapon_ak47"}, followup_s=0.9)]))
+        for stays in ("won_moving", "won_exposed"):  # a moving or exposed win stays that
+            self.assertNotIn(peekfollow.SLOW_RULE, failed([*LAP1, *LAP2, rep(1, stays, 2, True, **USP, followup_s=0.9)]))
+        self.assertIn(peekfollow.SLOW_RULE, failed([]))
 
 
 class ScoreTest(unittest.TestCase):
