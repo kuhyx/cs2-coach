@@ -57,6 +57,7 @@ public sealed partial class NadeDrill
     string ResultText(string how, bool landed, float? dist, string help, string? bad)
     {
         if (bad != null) return bad + help;
+        if (_rushText is { } rush) return rush + help;   // Rush.cs: in place of the result
         var line = how == "stuck" ? "STUCK"
             : Word(landed, dist)   // SelfFlash.cs
               + (Note(landed) is { Length: > 0 } n ? $"\n{n}" : "");

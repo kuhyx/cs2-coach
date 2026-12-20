@@ -82,7 +82,7 @@ public sealed partial class NadeDrill
             {
                 using var doc = JsonDocument.Parse(line);
                 var r = doc.RootElement;
-                if (r.ValueKind != JsonValueKind.Object || !r.TryGetProperty("session", out var id) || id.ValueKind != JsonValueKind.String
+                if (r.ValueKind != JsonValueKind.Object || Rush.Row(r) || !r.TryGetProperty("session", out var id) || id.ValueKind != JsonValueKind.String
                     || id.GetString() != s.Id || !r.TryGetProperty("label", out var lb) || lb.ValueKind != JsonValueKind.String) continue;
                 var land = r.TryGetProperty("land", out var l) && l.ValueKind == JsonValueKind.Array && l.GetArrayLength() == 3
                     ? l.EnumerateArray().Select(c => c.GetSingle()).ToArray() : null;
@@ -106,6 +106,11 @@ public sealed partial class NadeDrill
     void Repeated(Dictionary<string, object?> row, Spot s)
     {
         _same = null;
+        if (row["rush"] is true)   // Rush.cs: not his aim
+        {
+            row["same_miss"] = null;
+            return;
+        }
         var land = row["land"] is double[] d ? d.Select(c => (float)c).ToArray() : null;
         var aim = row["dpitch"] is double p && row["dyaw"] is double y ? new[] { p, y } : null;
         var result = row["result"] as string;

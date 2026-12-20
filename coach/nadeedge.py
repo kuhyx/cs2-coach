@@ -71,6 +71,9 @@ def expected(rows: list[dict]) -> list[tuple[str | None, str | None]]:
     out = []
     for r in rows:
         key, aim, land = (r.get("session"), r.get("label")), _aim(r), bool(r.get("landed"))
+        if r.get("rush") is True:   # coach.naderush: no part of his aim
+            out.append((None, None))
+            continue
         grade = edge = None
         if land and isinstance(r.get("dist"), (int, float)):
             grade = "centred" if centred(r["dist"], r.get("nade", "smokegrenade")) else "edge"
@@ -91,7 +94,7 @@ def lineups(rows: list[dict]) -> dict:
         b = by.setdefault(k, {"landed": [], "missed": [], "rows": []})
         if r.get("landed"):
             b["rows"].append(r)
-        if (a := _aim(r)) and (r.get("landed") or r.get("result") in MISS):
+        if (a := _aim(r)) and (r.get("landed") or r.get("result") in MISS) and r.get("rush") is not True:
             b["landed" if r.get("landed") else "missed"].append(a)
     gaps = {k: min((_gap(a, m) for a in v["landed"] for m in v["missed"]), default=None) for k, v in by.items()}
     return {k: {"centred": sum(r.get("grade") != "edge" for r in v["rows"]), "edge": sum(r.get("grade") == "edge" for r in v["rows"]),

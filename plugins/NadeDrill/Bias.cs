@@ -48,7 +48,7 @@ public static class Bias
     {
         bool Is(string k, JsonValueKind v) => r.TryGetProperty(k, out var x) && x.ValueKind == v;
         string? Str(string k) => r.TryGetProperty(k, out var x) && x.ValueKind == JsonValueKind.String ? x.GetString() : null;
-        if (r.ValueKind != JsonValueKind.Object || Str("view") != "blind" || Is("shown", JsonValueKind.True)
+        if (r.ValueKind != JsonValueKind.Object || Rush.Row(r) || Str("view") != "blind" || Is("shown", JsonValueKind.True)
             || Is("suspect", JsonValueKind.True) || Is("wrong_lineup", JsonValueKind.String)) return null;
         var key = Key(Str("map"), Str("label"));
         double? t = Is("t", JsonValueKind.Number) ? r.GetProperty("t").GetDouble() : null;
@@ -131,13 +131,14 @@ public sealed partial class NadeDrill
     Dictionary<string, object?> Aimed(Dictionary<string, object?> row, bool landed, Spot s)
     {
         var aim = _aim;
+        var rush = Hasty(row, aim);   // Rush.cs: no part of his aim
         row["dpitch"] = aim is { } a ? Math.Round(a[0], 1) : null;
         row["dyaw"] = aim is { } b ? Math.Round(b[1], 1) : null;
         var label = row.GetValueOrDefault("label") as string;
         row["bias"] = BiasLine(label ?? "", row.GetValueOrDefault("first") is true);
         Graded(row, landed, s);   // Edge.cs
         Repeated(row, s);   // SameMiss.cs
-        if ((landed || aim != null) && _view == "blind" && !_shown && row.GetValueOrDefault("suspect") is not true && _wrong == null)
+        if (!rush && (landed || aim != null) && _view == "blind" && !_shown && row.GetValueOrDefault("suspect") is not true && _wrong == null)
             _blind.Add(new Blind(Bias.Key(_d.Session?.Map, label),
                                  !landed && aim is { } e ? new[] { (float)Math.Round(e[0], 1), (float)Math.Round(e[1], 1) } : null, DrillKit.Now()));
         Helped(row);   // Help.cs: the next try's help, by the size of this miss

@@ -62,6 +62,9 @@ def expected(rows: list[dict]) -> list[tuple[str, str | None] | None]:
     for r in rows:
         key, land, aim = (r.get("session"), r.get("label")), r.get("land"), _aim(r)
         got = None
+        if r.get("rush") is True:   # coach.naderush: no part of his aim
+            out.append(None)
+            continue
         if r.get("result") == "missed" and isinstance(land, list) and len(land) == 3:
             n = sum(math.dist(m, land) <= SAME_U for m in misses.get(key, []))
             if n:
@@ -85,7 +88,7 @@ def ranges(rows: list[dict]) -> dict:
     is left out."""
     by: dict[str, dict[str, list]] = {}
     for r in rows:
-        if isinstance(r, dict) and "result" in r and (a := _aim(r)) and r.get("how") != "stuck":
+        if isinstance(r, dict) and "result" in r and (a := _aim(r)) and r.get("how") != "stuck" and r.get("rush") is not True:
             side = "landed" if r["result"] == "landed" else "missed"
             by.setdefault(str(r.get("label", r.get("spot"))), {"landed": [], "missed": []})[side].append(a)
     return {k: {s: _span(v[s]) for s in ("landed", "missed")} for k, v in by.items()}

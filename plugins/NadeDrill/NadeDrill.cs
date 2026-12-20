@@ -124,7 +124,7 @@ public sealed partial class NadeDrill : BasePlugin
     {
         _pendingStart = false;
         CamOff();
-        if (_phase == Phase.Done || RetestWait() || Current is not { } s || _d.Session is not { } session) return;
+        if (_phase == Phase.Done || NoTimeFor() || RetestWait() || Current is not { } s || _d.Session is not { } session) return;
         var me = _d.Me();
         _d.Trace($"start throw: spot {_tally!.Current + 1} try {_tally.Try + 1}, me {me?.PlayerName}/{me?.Team}");
         if (me == null) return;
@@ -162,7 +162,7 @@ public sealed partial class NadeDrill : BasePlugin
         _phase = Phase.Ready;
         _d.Flash(StartWord(s) + (SetCall(s) is { Length: > 0 } c ? "\n" + c : ""), 2f);
         AddTimer(0.1f, () => { if (me.IsValid) me.ExecuteClientCommandFromServer($"use {s.Weapon}"); });
-        if (_d.Test) AddTimer(TestThrowS, () => TestThrow(s), TimerFlags.STOP_ON_MAPCHANGE);
+        if (_d.Test) TestStart(s);   // Rush.cs
     }
 
     void Later(float s)
@@ -284,7 +284,7 @@ public sealed partial class NadeDrill : BasePlugin
     string HudBody()
     {
         if (_tally == null || Current is not { } s) return "NadeDrill: no lineups on this map yet";
-        if (_phase == Phase.Done) return $"Done · {_tally.Footer(0)}";
+        if (_phase == Phase.Done) return DoneHud();   // Rush.cs
         if (_camFrom != null) return "";   // the smoke camera: nothing in its way
         if ((PictureHud() ?? WaitHud()) is { } pic) return pic;   // Wait.cs
         if (_awayFrom != null) return AwayHud(Server.CurrentTime);   // Idle.cs

@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 from coach import nadedrill as nd
-from coach import nadeaim, nadebias, nadebounce, nadehelp, nadeidle, naderetest, nadeselfflash, nadetest
+from coach import nadeaim, nadebias, nadebounce, nadehelp, nadeidle, naderetest, naderush, nadeselfflash, nadetest
 from tests.test_drill_nadedmtimings import GOOD, THROWS, lineup, throw
 
 
@@ -38,10 +38,11 @@ class SelfTest(unittest.TestCase):
                           ("demo", "molotov", 3, None),
                           ("demo", "molotov", 3, None), ("book", "smokegrenade", 0, "throw"),
                           ("demo", "smokegrenade", 3, None), ("demo", "smokegrenade", 3, None),
-                          ("demo", "smokegrenade", 3, None), ("demo", "smokegrenade", 3, None), ("demo", "smokegrenade", 3, None)])
+                          ("demo", "smokegrenade", 3, None), ("demo", "smokegrenade", 3, None), ("demo", "smokegrenade", 3, None),
+                          ("demo", "smokegrenade", 3, None)])
         # the first again to learn (n even), and again at "aim" with no landed row: Taught.Check's
         # the second the first again at "aim" to climb the ladder (only a habit's exact throw lands)
-        self.assertEqual([s.get("stage") for s in ss], [None, "aim", None, None, None, None, "learn", "aim", None, None, None])
+        self.assertEqual([s.get("stage") for s in ss], [None, "aim", None, None, None, None, "learn", "aim", None, None, None, None])
         self.assertEqual(ss[1]["label"], ss[0]["label"] + nadetest.CLIMB)
         self.assertEqual(ss[1]["click"], "left")   # the bot right-clicks it (Release.cs)
         self.assertEqual(ss[1]["vz_ok"], nadetest.nadevz.TEST_OK)   # his landed range: the bot jumps faster (coach.nadevz)
@@ -54,20 +55,20 @@ class SelfTest(unittest.TestCase):
         self.assertEqual(ss[2]["set"]["siblings"], [{"label": ss[0]["label"], "call": ss[0]["label"].upper(), "land": None}])
         self.assertEqual(ss[2]["ways"], [1, 2])
         self.assertEqual(ss[2]["technique"], "standing throws, 1/3 at call")
-        self.assertTrue(ss[-5]["label"].endswith(nadetest.LEARN) and ss[-4]["label"].endswith(nadetest.NEVER))
-        self.assertEqual((ss[-3]["label"], ss[-3]["move"]), (ss[0]["label"] + nadetest.MOVED, "running_one_step"))
+        self.assertTrue(ss[-6]["label"].endswith(nadetest.LEARN) and ss[-5]["label"].endswith(nadetest.NEVER))
+        self.assertEqual((ss[-4]["label"], ss[-4]["move"]), (ss[0]["label"] + nadetest.MOVED, "running_one_step"))
         base = {k: v for k, v in ss[0].items() if k not in ("recall", "recall_n")}   # the first a recall spot, no copy
         self.assertEqual((ss[0]["recall_n"], [s for s in ss if s.get("recall")]), ([1, 1], ss[:1]))
-        self.assertEqual(ss[-2], nadehelp.stage(base))   # a near miss (Help.cs)
-        self.assertEqual(ss[-1], nadebounce.stage(base))   # last: thrown at the floor (Bounce.cs)
-        self.assertEqual([s.get("stage") for s in odd_ss], [None, "aim", None, None, None, "aim", None, None, None])   # n odd: no learn spot
+        self.assertEqual(ss[-3], nadehelp.stage(base))   # a near miss (Help.cs)
+        self.assertEqual(ss[-2], nadebounce.stage(base))   # thrown at the floor (Bounce.cs)
+        self.assertEqual([s.get("stage") for s in odd_ss], [None, "aim", None, None, None, "aim", None, None, None, None])   # n odd: no learn spot
         self.assertEqual((opts["tries"], opts["every"], opts["stuck"]), (nadetest.TRIES, True, 3.0))
         self.assertEqual(session["taught_from"], opts["taught"])
         rows = [json.loads(x) for x in taught[:-2]]
         self.assertEqual(taught[-2:], ["{", "[1]"])   # lines Taught.Landed must skip
         landed = {r["label"] for r in rows if r["landed"] and r["map"] == "de_dust2"}
-        self.assertEqual(landed, {s["label"] for s in ss[:-4] + ss[-2:]})   # every spot but the never-landed (and the moving) one
-        self.assertEqual({r["map"] for r in rows if r["label"] == ss[-4]["label"]}, {"de_dust2", "de_other"})
+        self.assertEqual(landed, {s["label"] for s in ss[:-5] + ss[-3:]})   # every spot but the never-landed (and the moving) one
+        self.assertEqual({r["map"] for r in rows if r["label"] == ss[-5]["label"]}, {"de_dust2", "de_other"})
 
     def test_stage_flash(self) -> None:
         flash = {**lineup(name="Car Bottom Flash"), "label": "F (self flash) (learn)", "stage": "learn"}
@@ -84,6 +85,7 @@ class SelfTest(unittest.TestCase):
         self.assertEqual([s["label"] for s in ss[-2:]], [flash["label"], face["label"]])   # last, after the bounce copy
         self.assertLessEqual({flash["label"], face["label"]}, {r["label"] for r in rows if r["landed"]})
 
+    @mock.patch.object(naderush, "checks", return_value=[])   # tests/test_naderush.py
     @mock.patch.object(nadetest.nadelearnvoid, "checks", return_value=[])   # tests/test_nadelearnvoid.py
     @mock.patch.object(nadetest.nadecomeback, "checks", return_value=[])   # tests/test_nadecomeback.py
     @mock.patch.object(nadetest.nadevz, "checks", return_value=[])   # tests/test_nadevz.py

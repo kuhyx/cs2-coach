@@ -152,7 +152,7 @@ public sealed partial class NadeDrill
             _d.Trace("test: no throw, stuck");
             return;
         }
-        var off = odd && (_tally.Try == wait || test && k == 3) ? TestOffDeg : 0f;
+        var off = TestHasty(s) || odd && (_tally.Try == wait || test && k == 3) ? TestOffDeg : 0f;   // Rush.cs
         var (src, vel) = Throw.From(pos, ang[0], ang[1] + off, s.Vel);
         var proj = Utilities.CreateEntityByName<CBaseCSGrenadeProjectile>(Throw.Projectile(s.Nade));
         if (proj == null)

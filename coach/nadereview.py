@@ -24,7 +24,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 
-from coach import nadeaim, nadeedge, nadeidle
+from coach import nadeaim, nadeedge, nadeidle, naderush
 from coach.nadescore import retests
 
 NOTE = "grenade drill: throws are judged in rows (release, jump, aim)"
@@ -52,7 +52,7 @@ def throws(rows: list[dict]) -> dict:
     blind = [r for r in rs if r.get("view") == "blind"]
     firsts = [r for r in blind if r.get("first")]
     aims = [_aim(r) for r in rs if r["result"] in MISSED and isinstance(r.get("why"), str)
-            and r.get("how") != "stuck"]  # a stuck row was never thrown
+            and r.get("how") != "stuck" and r.get("rush") is not True]  # a stuck row was never thrown; a rushed one is no aim error (coach.naderush)
     mean = (lambda i: round(sum(a[i] for a in aims) / len(aims), 1)) if aims else (lambda i: None)
     drift = [r["drift"] for r in rs if isinstance(r.get("drift"), list) and len(r["drift"]) == 2]
     return {"throws": len(rs), "blind_first_throws": len(firsts),
@@ -66,4 +66,4 @@ def throws(rows: list[dict]) -> dict:
             "exact_angle_throws": len(drift), "drifted": sum(max(map(abs, d)) > DRIFT for d in drift),
             "max_drift": max((round(max(map(abs, d)), 1) for d in drift), default=None),
             "drift_sign": "drift [dpitch, dyaw]: his view's move from the exact angles to the release, pitch + down, yaw + left",
-            "aim_ranges": nadeaim.ranges(rs), "landings": nadeedge.lineups(rs), **nadeidle.lost(rows)}
+            **naderush.evidence(rs), "aim_ranges": nadeaim.ranges(rs), "landings": nadeedge.lineups(rs), **nadeidle.lost(rows)}

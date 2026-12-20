@@ -47,7 +47,7 @@ def small(r: dict) -> bool:
 def blind(rows: list[dict]) -> list[dict]:
     """His blind throws (landed, or missed with their error), oldest first."""
     return [r for r in rows if isinstance(r, dict) and r.get("view") == "blind" and not r.get("shown")
-            and not r.get("suspect") and not r.get("wrong_lineup")
+            and not r.get("suspect") and not r.get("wrong_lineup") and not r.get("rush")
             and (r.get("landed") is True or r.get("landed") is False and _err(r))]
 
 
