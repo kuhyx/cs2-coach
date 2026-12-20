@@ -48,7 +48,7 @@ from collections import Counter
 from pathlib import Path
 
 from coach import (pluginbuild, setups, tradeafk, tradeband, tradebig, tradebusy, tradecue, tradefloor, tradefollow, tradehint, tradehold, tradeknife, tradelap,
-                   tradeleash, tradepark, tradereach, tradeready, tradesight, tradestage, tradestop, tradeswing, tradetap, tradevoid)
+                   tradeleash, tradepark, tradepool, tradereach, tradeready, tradesight, tradestage, tradestop, tradeswing, tradetap, tradevoid)
 from coach.keyscfg import keys_cfg
 from coach.paths import ROOT
 from coach.peekreplay import FALLBACK_GUN, classname, limit, pretty
@@ -113,8 +113,8 @@ def write(matches: list[dict] | None = None, out: Path = OUT) -> list[Path]:
 
 
 def maps(candidates: list[str], folder: Path = OUT) -> list[str]:
-    """Those of `candidates` with trade spots."""
-    return [m for m in candidates if spot_file(m, folder).exists()]
+    """Those with 5+ spots, else the most (coach.tradepool)."""
+    return tradepool.maps({m: spot_file(m, folder) for m in candidates})
 
 
 def session(mp: str, wins_needed: int = WINS_NEEDED, folder: Path = OUT, start_spot: int = 0,
