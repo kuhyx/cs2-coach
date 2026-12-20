@@ -48,6 +48,19 @@ class ShipTest(unittest.TestCase):
         self.assertIn("FAILED (1)", said[1])
         self.assertIn(f"{d}/b.log", said[1])
 
+    def test_run_all_reruns_a_failed_e2e_once(self) -> None:
+        said = []
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(S, "logdir", return_value=Path(d)), \
+                mock.patch.object(S.subprocess, "Popen", side_effect=[Done(1), Done(1), Done(0)]) as po:
+            ok = S.run_all({"e2e-a": ["x"], "b": ["y"]}, say=said.append)
+            self.assertTrue((Path(d) / "e2e-a.first.log").exists())
+        self.assertFalse(ok)  # b is no e2e: not rerun, still failed
+        self.assertEqual(po.call_count, 3)
+        self.assertIn("rerun once: e2e-a", said)
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(S, "logdir", return_value=Path(d)), \
+                mock.patch.object(S.subprocess, "Popen", side_effect=[Done(1), Done(0)]):
+            self.assertTrue(S.run_all({"e2e-a": ["x"]}, say=said.append))
+
     def test_git_and_logdir(self) -> None:
         with mock.patch.object(S.subprocess, "run", return_value=Done(0, " x \n")):
             self.assertEqual(S.git("a"), "x")

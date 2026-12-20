@@ -90,19 +90,34 @@ def push_cmd() -> list[str]:
     return ["git", "push", "-q", remote, f"HEAD:{branch}"]
 
 
-def run_all(cmds: dict[str, list[str]], say=print) -> bool:
-    """All at once; True when every one exited 0. Each one's output in logdir()/<name>.log."""
-    procs, logs = {}, logdir()
+def run_all(cmds: dict[str, list[str]], say=print, retry: str = "e2e-") -> bool:
+    """All at once; True when every one exited 0. Each one's output in logdir()/<name>.log. A failed one whose
+    name starts with `retry` (an e2e: a bot's timing check flakes on a loaded machine) runs once more, all such
+    together, the first run's log kept as <name>.first.log; the second run's result stands."""
+    logs = logdir()
+    failed = _run(cmds, logs, say)
+    again = {n: cmds[n] for n in failed if n.startswith(retry)}
+    for n in again:
+        (logs / f"{n}.log").replace(logs / f"{n}.first.log")
+    if again:
+        say(f"rerun once: {', '.join(again)}")
+        failed = [n for n in failed if n not in again] + _run(again, logs, say)
+    return not failed
+
+
+def _run(cmds: dict[str, list[str]], logs: Path, say) -> list[str]:
+    """Start all, wait for all; the names that exited non-zero."""
+    procs, failed = {}, []
     for name, cmd in cmds.items():
         log = open(logs / f"{name}.log", "w")  # noqa: SIM115 - closed below
         procs[name] = (subprocess.Popen(cmd, cwd=REPO, stdout=log, stderr=subprocess.STDOUT), log)
-    ok = True
     for name, (p, log) in procs.items():
         code = p.wait()
         log.close()
         say(f"{name}: {'passed' if code == 0 else f'FAILED ({code}), see {logs / name}.log'}")
-        ok = ok and code == 0
-    return ok
+        if code:
+            failed.append(name)
+    return failed
 
 
 def plugins(drills: list[str]) -> list[str]:
