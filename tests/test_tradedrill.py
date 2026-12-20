@@ -24,7 +24,8 @@ def rep(result: str, secs: float | None = 1.2, t: float = 100.0) -> dict:
             "mate_feed": "tec9", "killer_weapon": "weapon_tec9", "saw_s": 0.5, "saw_by": "trace", "first_shot_s": 0.7, "dmg_dealt": 1,
             "killer_hp_end": None if result == "traded" else 1, "speed": 3.0, "limit": 73.1, "moving": False, "stop": "still",
             "killer_armor": 0, "killer_helmet": False, "killer_hp_after": None, "followup_s": None,
-            "cue_speed": 2.0, "cue_off_deg": 8.5, "shot_off_deg": 1.2}
+            "cue_speed": 2.0, "cue_off_deg": 8.5, "shot_off_deg": 1.2,
+            "flinch": False, "flinch_shot_s": None}
 
 
 class SpotsTest(unittest.TestCase):
@@ -111,7 +112,7 @@ class SelfTestTest(unittest.TestCase):
                 rep("traded") | {"spot": 2, "run": 3, "hint": True}, late,
                 {"result": "afk", "spot": 1, "run": 1, "traded": False, "why": "idle", "phase": "wait", "idle_s": 2.0},  # tradeafk
                 rep("lost_hit") | {"spot": 1, "run": 1, "hint": False, "stage": 1, "killer_hp_after": 6, "my_hits": 1,
-                                     "test_follow": True, "afk_s": 3.5},
+                                     "test_follow": True, "afk_s": 3.5, "flinch": True, "flinch_shot_s": 0.25},
                 rep("traded") | {"spot": 1, "run": 2, "hint": False, "stage": 1}]
         for r in reps[:5]:
             r["stage"] = 0
@@ -142,7 +143,8 @@ class SelfTestTest(unittest.TestCase):
             "a trade logged when I first saw and shot the killer, and my damage"])
         bad = dict(T.test_checks([rep("lost") | {"result": "?", "killer_placed": False, "cue_s": 4.0,
                                                     "mate_feed": "suicide", "stop": None, "killer_armor": 100,
-                                                    "killer_hp_after": 0, "cue_off_deg": None, "saw_by": None}]))
+                                                    "killer_hp_after": 0, "cue_off_deg": None, "saw_by": None,
+                                                    "flinch": None}]))
         self.assertFalse(any(bad.values()))
         self.assertFalse(any(dict(T.test_checks([])).values()))
         self.assertFalse(dict(T.test_checks([rep("traded") | {"killer_helmet": None}]))[T.ARMOR])  # not logged

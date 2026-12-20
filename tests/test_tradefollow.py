@@ -14,7 +14,7 @@ PLUGIN = ROOT / "plugins" / "TradeDrill"
 
 def rep(result: str, hp: int | None = None, f: float | None = None, hits: int = 1, weapon: str = "weapon_p250") -> dict:
     return {"result": result, "traded": result == "traded", "killer_hp_after": hp, "followup_s": f, "my_hits": hits,
-            "weapon": weapon}
+            "weapon": weapon, "flinch": False, "flinch_shot_s": None}
 
 
 class ScoreTest(unittest.TestCase):
@@ -22,7 +22,7 @@ class ScoreTest(unittest.TestCase):
         g = T.score([rep(F.LOST_HIT, 6), rep("lost", 30, 0.2), rep("traded", 40, 0.4), rep("lost"), rep("traded")])
         self.assertEqual((g["lost_hit"], g["hits_alive"], g["followup_s"]), (1, 3, 0.3))
         self.assertEqual(g["results"][F.LOST_HIT], 1)
-        self.assertEqual(F.follow_score([rep("lost")]), {"lost_hit": 0, "hits_alive": 0, "followup_s": None})
+        self.assertEqual(F.follow_score([rep("lost")]), {"lost_hit": 0, "hits_alive": 0, "followup_s": None, "flinches": 0, "flinch_lost": 0})
 
     def test_a_lost_hit_is_a_failed_rep_and_a_loss_with_hits(self) -> None:
         self.assertIn(F.LOST_HIT, review.FAIL)
@@ -31,9 +31,9 @@ class ScoreTest(unittest.TestCase):
 
 class ChecksTest(unittest.TestCase):
     def test_the_self_tests_checks(self) -> None:
-        staged = rep(F.LOST_HIT, 6, 1.1) | {"test_follow": True}
+        staged = rep(F.LOST_HIT, 6, 1.1) | {"test_follow": True, "flinch": True, "flinch_shot_s": 0.22}
         good = [rep("traded"), rep("lost"), rep("lost", 30, 0.25), rep("lost", 30, None, weapon="weapon_awp"),
-                rep("traded", 20, 0.1), staged, rep(F.LOST_HIT, 400) | {"test_follow": True}]
+                rep("traded", 20, 0.1), staged, rep(F.LOST_HIT, 400) | {"test_follow": True, "flinch": True}]
         self.assertTrue(all(dict(F.checks(good)).values()))
         self.assertFalse(any(dict(F.checks([])).values()))
         for bad in ({"result": "lost"}, rep("lost", None, 0.2), rep("lost", 0, 0.1), rep("lost", 30, 0.1, hits=0),
