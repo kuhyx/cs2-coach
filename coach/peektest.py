@@ -153,13 +153,14 @@ BLOCKED = (f"a miss served its spot again at once, up to {BLOCK} tries in a row 
 
 def blocks(reps: list[dict]) -> list[tuple[str, bool]]:
     """Block repeats (Model.cs Progress.Next), the rule replayed on the rows: after a miss short of BLOCK tries
-    in a row, the next rep (an away one is none) is the same spot, its run one more; else its run is 1."""
+    in a row, the next rep (an away one is none) is the same spot, its run one more; else its run is 1. A miss that
+    parked its spot (Park.cs "parked_reason", Slump.cs "slump_parked") ends its block: Next skips a parked spot."""
     prev: dict | None = None
     run, ok, seen = 0, True, False
     for r in reps:
         if r.get("result") in AWAY:
             continue
-        again = prev is not None and _missed(prev) and run < BLOCK
+        again = prev is not None and _missed(prev) and run < BLOCK and not (prev.get("parked_reason") or prev.get("slump_parked"))
         same = prev is not None and (r.get("lap", 1), r.get("spot")) == (prev.get("lap", 1), prev.get("spot"))
         run = run + 1 if again else 1
         ok &= (same or not again) and r.get("run", run) == run

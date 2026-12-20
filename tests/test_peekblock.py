@@ -25,6 +25,13 @@ class BlockTest(unittest.TestCase):
         self.assertFalse(ok([*three, rep(4, "lost", run=4)]))  # a 4th try in a row
         self.assertTrue(ok([*three, rep(4, "lost", run=1), rep(4, "won", head=True, run=2)]))  # the lap's last spot: a new block
 
+    def test_a_miss_that_parked_its_spot_ends_its_block(self) -> None:
+        for park in ({"parked_reason": "reps"}, {"slump_parked": True}):  # Park.cs, Slump.cs: Next skips a parked spot
+            two = [rep(1, "lost", run=1), rep(1, "lost", run=2) | park]
+            self.assertTrue(ok([*two, rep(2, "lost", run=1), rep(2, "won", head=True, run=2)]))
+            self.assertFalse(ok([*two, rep(1, "lost", run=3)]))  # played on while parked, as a repeat
+        self.assertTrue(ok([rep(1, "lost", run=1), rep(1, "won", head=True, run=2, parked_reason=None)]))
+
     def test_an_away_rep_is_no_try(self) -> None:
         self.assertTrue(ok([rep(1, "lost", run=1), rep(1, "timeout_afk", run=2), rep(1, "won", head=True, run=2)]))
 
