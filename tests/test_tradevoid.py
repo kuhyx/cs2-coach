@@ -18,7 +18,7 @@ def void(spot: int = 2, run: int = 2, by: object = "world") -> dict:
 
 class ScoreTest(unittest.TestCase):
     def test_void_reps_count_nowhere(self) -> None:
-        rs = [row("traded")] * 5 + [row("lost")] * 5 + [void()] * 3
+        rs = [row("traded")] * 5 + [row("lost")] * 5 + [void()] * 3 + [row("afk")]
         g = T.score(rs)
         self.assertEqual((g["reps"], g["full_reps"], g["traded_pct"], g["void"]), (10, 10, 50.0, 3))
         self.assertNotIn(V.VOID, g["results"])
@@ -31,6 +31,7 @@ class VoidOkTest(unittest.TestCase):
 
     def test_the_staged_void_and_its_spot_again(self) -> None:
         self.assertTrue(V.void_ok(self.rows(void(), row("traded", 2, 2))))
+        self.assertTrue(V.void_ok(self.rows(row("afk", 2, 2), void(), row("traded", 2, 2))))  # an afk rep not counted
 
     def test_a_wrong_void(self) -> None:
         self.assertFalse(V.void_ok(self.rows()))                                   # none

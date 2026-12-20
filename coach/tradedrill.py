@@ -10,7 +10,7 @@ csgo/tradedrill/results.jsonl:
     {"t", "session", "map", "spot", "label", "traded", "result": "traded|lost|missed_unseen (never saw
      him)|missed_noshot (saw him, no shot)|missed_late (shot, no kill in time)|knifed (killed him
      in a knifed rep)|traded_moving (his first shot on the move,
-     coach.tradestop)|void (the killer died by another hand, coach.tradevoid)|lost_hit (died with no
+     coach.tradestop)|void (the killer died by another hand, coach.tradevoid)|afk (coach.tradeafk)|lost_hit (died with no
      shot within 0.25 s of a hit that left him alive, coach.tradefollow)|no_swing|blind_fire (coach.tradesight)"
      ("missed" before),
      "secs" (cue to the end), "cue_s", "my_hits", "killer_placed", "dmg_dealt", "killer_hp_end" (null: dead),
@@ -36,8 +36,8 @@ score() gives traded_pct (the drill metric, full-speed reps only; held under the
 them is under 34 %, coach.tradefloor), the median seconds to a full-speed trade and to seeing the killer (saw_s),
 the slow stage's apart, the late kills, the knifed reps, counter_pct and moving_pct (coach.tradestop), traded_pct for each lap (coach.tradelap), the lost_hit
 reps apart (coach.tradefollow), saw_s per spot with los and swing ("spot_sight", coach.tradeswing), the losses by
-cause (coach.tradecue), the leash resets (coach.tradeleash), coach.tradesight; void reps count nowhere but
-"void".
+cause (coach.tradecue), the leash resets (coach.tradeleash), coach.tradesight; void and afk reps count only as
+"void", "afk".
 
     python -m coach.tradedrill          # write data/trades/trades_<map>.json
 """
@@ -48,8 +48,8 @@ import math
 from collections import Counter
 from pathlib import Path
 
-from coach import (pluginbuild, setups, tradeband, tradebusy, tradecue, tradefloor, tradefollow, tradehint, tradehold, tradeknife, tradelap, tradeleash, tradepark,
-                   tradereach, tradeready, tradesight, tradestage, tradestop, tradeswing, tradevoid)
+from coach import (pluginbuild, setups, tradeafk, tradeband, tradebusy, tradecue, tradefloor, tradefollow, tradehint, tradehold, tradeknife, tradelap,
+                   tradeleash, tradepark, tradereach, tradeready, tradesight, tradestage, tradestop, tradeswing, tradevoid)
 from coach.paths import ROOT
 from coach.peekreplay import FALLBACK_GUN, classname, keys_cfg, limit, pretty
 from coach.trades import TRADE_S
@@ -137,7 +137,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     def inside(r: dict) -> bool:
         return wins is None or any(a - slack <= r.get("t", 0) <= b + slack for a, b in wins)
     reps = [r for r in rs if "result" in r and inside(r)]
-    void, reps = tradevoid.voided(reps), tradevoid.counted(reps)
+    void, afk, reps = tradevoid.voided(reps), tradeafk.away(reps), tradevoid.counted(reps)
     ends = [r for r in rs if r.get("event") in ("complete", "timeup")]
     end = ends[-1] if ends else {}
     top = tradestage.full(reps)
@@ -153,7 +153,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "results": dict(Counter(r["result"] for r in reps)),
         "secs": median([r["secs"] for r in traded if isinstance(r.get("secs"), (int, float))]),
         "saw_s": median([r["saw_s"] for r in reps if isinstance(r.get("saw_s"), (int, float))]),
-        "late_kills": len(late), "knifed": tradeknife.knifed(reps), "laps": tradelap.score(reps), "void": void,
+        "late_kills": len(late), "knifed": tradeknife.knifed(reps), "laps": tradelap.score(reps), "void": void, "afk": afk,
         "no_ladder": tradestage.no_ladder(reps),
         "cleared": end.get("cleared"), "spots": end.get("spots"),
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
@@ -211,7 +211,7 @@ def test_checks(rows: list[dict]) -> list[tuple[str, bool]]:
             (tradeband.CHECK, tradeband.bands_ok(rs)), (tradeready.CHECK, tradeready.ready_ok(rs)),
             (LATE, any(r.get("event") == "late_kill" and 0 < r.get("late_s", 0) <= 2 for r in rows)), *tradestop.checks(rs),
             *tradelap.checks(tradevoid.counted(rows), tradepark.TEST_PARK), *tradepark.checks(tradevoid.counted(rows)),
-            (BUILD, pluginbuild.current("TradeDrill", rows)), (tradevoid.CHECK, tradevoid.void_ok(rows)), *tradefollow.checks(rs),
+            (BUILD, pluginbuild.current("TradeDrill", rows)), (tradevoid.CHECK, tradevoid.void_ok(rows)), *tradeafk.checks(rows), *tradefollow.checks(rs),
             *tradeswing.checks(rows), *tradecue.checks(rs), *tradeleash.checks(rs), *tradereach.checks(rows),
             *tradesight.checks(rs, TRADE_S), *tradehold.checks(rs)]
 

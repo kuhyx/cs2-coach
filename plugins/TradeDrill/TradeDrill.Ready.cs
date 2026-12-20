@@ -50,6 +50,7 @@ public sealed partial class TradeDrill
         _repStart = now;
         _cueAt = now + CueMinS + (float)_rng.NextDouble() * (CueMaxS - CueMinS);
         ResetLeash();  // TradeDrill.Leash.cs: he holds his spot from here to the cue
+        ResumeCue(now);  // TradeDrill.Afk.cs: back from a pause, the cue ResumeS after his input
     }
 
     /// <summary>Wait, each tick of the wait: his first input, then ReadyS, then the rep's clock.</summary>

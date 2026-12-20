@@ -37,7 +37,7 @@ public sealed partial class TradeDrill : BasePlugin
     const float AddEveryS = 3f;             // a missing bot is added again only after this
     const float PlacedU = 50f;              // the killer this close to his spot at the cue: placed
 
-    enum Phase { Idle, Wait, Live, Pause, Done }
+    enum Phase { Idle, Wait, Live, Pause, Done, Afk }
 
     Drill<Session> _d = null!;
     Progress? _progress;
@@ -171,6 +171,7 @@ public sealed partial class TradeDrill : BasePlugin
     void OnTick()
     {
         var now = Server.CurrentTime;
+        if (Away(now)) return;  // Afk.cs
         if (_phase is Phase.Wait or Phase.Live && Current is { } cur)
         {
             NoKnife(cur, now);  // Knife.cs
@@ -250,7 +251,7 @@ public sealed partial class TradeDrill : BasePlugin
             ["cue_s"] = Math.Round(_cueAt - _repStart, 2), ["ready_s"] = _readyS, ["my_hits"] = _myHits, ["killer_placed"] = _placed,
             ["mate_feed"] = _mateFeed, ["hint"] = _hint, ["killer_place"] = _progress.Places[_progress.Current],
             ["match"] = s.Outcome, ["weapon"] = s.Me.Weapon, ["killer_weapon"] = s.Killer.Weapon,
-        }).Concat(StopRow(s)).Concat(VoidRow(result)).Concat(LeashRow()).ToDictionary(kv => kv.Key, kv => kv.Value));
+        }).Concat(StopRow(s)).Concat(VoidRow(result)).Concat(LeashRow()).Concat(AfkRow()).ToDictionary(kv => kv.Key, kv => kv.Value));
         _d.Flash(result == Void ? VoidText() : result switch
         {
             "traded" => "TRADED", "lost" => "LOST", LostHit => FollowText(), "missed_unseen" => "Too slow: never saw him",

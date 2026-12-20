@@ -8,14 +8,16 @@ the score (coach.tradedrill.score) and the self-test's check of its staged void.
 """
 from __future__ import annotations
 
+from coach.tradeafk import AFK
+
 VOID = "void"
 TEST_REP = 3            # the self-test voids the rep after its 3rd counted one (TradeDrill.Void.cs TestVoidTries)
 CHECK = "a rep whose killer died by another hand was void, logged who killed him, and its spot and try came again"
 
 
 def counted(reps: list[dict]) -> list[dict]:
-    """The reps that count: all but the void ones."""
-    return [r for r in reps if r.get("result") != VOID]
+    """The reps that count: all but the void ones and the afk ones (coach.tradeafk)."""
+    return [r for r in reps if r.get("result") not in (VOID, AFK)]
 
 
 def voided(reps: list[dict]) -> int:
@@ -25,7 +27,7 @@ def voided(reps: list[dict]) -> int:
 def void_ok(rows: list[dict]) -> bool:
     """The self-test's one void rep: after TEST_REP counted reps, the killer's death by another hand logged, no trade,
     no killer_hp_end; the next rep the same spot and try."""
-    rs = [r for r in rows if "result" in r]
+    rs = [r for r in rows if "result" in r and r["result"] != AFK]
     at = [i for i, r in enumerate(rs) if r["result"] == VOID]
     if len(at) != 1 or at[0] != TEST_REP or at[0] + 1 >= len(rs):
         return False
