@@ -13,13 +13,21 @@ CORE = ROOT / "plugins" / "DrillCore"
 
 def said() -> str:
     src = (CORE / "Chat.cs").read_text()
-    return src[src.index("HookResult Said("):src.index("void PollChat(")]
+    return src[src.index("void Take("):src.index("void PollChat(")]
 
 
 class ChatOnceTest(unittest.TestCase):
-    def test_only_the_drill_with_a_session_answers(self) -> None:
+    def test_exactly_one_drill_takes_his_line(self) -> None:
+        src = (CORE / "Chat.cs").read_text()
+        heard = src[src.index("HookResult Said("):src.index("string ClaimFile")]
+        # the drill with a session claims at once, the others a frame later: a line with no session loaded still
+        # gets one answer (bc91981 dropped those), never 9
+        self.assertIn("if (Session != null) Take(p, key, text);", heard)
+        self.assertIn("else Server.NextFrame(() => Take(p, key, text));", heard)
+        self.assertNotIn("PrintToChat", heard)
+        self.assertIn('Path.GetDirectoryName(Dir)!, "chat_claim"', src)  # one file beside every drill's folder
         body = said()
-        guard = body.index("Session == null) return HookResult.Continue;")
+        guard = body.index("!Claim(ClaimFile, key)) return;")
         # no row, no chat_in line and no ack before the session check
         self.assertLess(guard, body.index("Row("))
         self.assertLess(guard, body.index("chat_in.jsonl"))

@@ -8,11 +8,12 @@
 // coach.drillchat, and "[Claude] got it" in his chat. coach.drillchat asks Claude and writes the
 // answer to chat_out.jsonl as {"text"}; polled every second, each is printed in his chat.
 //
-// Only the drill with a session answers (review 1797757861: every loaded drill plugin printed "got
-// it", 6 times for one "test"). Chat fades during reps, so the HUD's result line is borrowed
+// Exactly one drill answers (review 1797757861: every loaded drill plugin printed "got it", 6 times
+// for one "test"): a claim file (csgo/chat_claim) picks the drill with a session, else the first other. Chat fades during reps, so the HUD's result line is borrowed
 // (ChatHud.cs): "Claude: thinking…" until the answer, then its first 110 characters for 6 s. And the
 // next rep waits for a movement key once he chatted (ChatHeld), so none starts while he reads.
 using System.Text.Json;
+using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Commands;
 using CounterStrikeSharp.API.Modules.Utils;
@@ -32,9 +33,39 @@ public sealed partial class Drill<TSession>
 
     HookResult Said(CCSPlayerController? p, CommandInfo info)
     {
-        if (p is not { IsValid: true, IsBot: false, IsHLTV: false } || Session == null) return HookResult.Continue;
+        if (p is not { IsValid: true, IsBot: false, IsHLTV: false }) return HookResult.Continue;
         var text = info.ArgString.Trim().Trim('"').Trim();
         if (text == "" || text[0] is '!' or '/') return HookResult.Continue;
+        // Exactly one plugin takes the line, a session or not (kuhy, 2026-12-20, the third time: "I WANT EXACTLY
+        // ONE ALWAYS"): the one with this map's session claims it now; the rest wait a frame and the first of them
+        // claims it only if nobody did (no drill loaded: still one answer, not none).
+        var key = $"{Server.TickCount}|{p.Slot}|{text}";
+        if (Session != null) Take(p, key, text);
+        else Server.NextFrame(() => Take(p, key, text));
+        return HookResult.Continue;
+    }
+
+    string ClaimFile => Path.Combine(Path.GetDirectoryName(Dir)!, "chat_claim");
+
+    /// <summary>True for the first plugin to claim line `key` (csgo/chat_claim, beside every drill's folder):
+    /// it alone passes the line on. The say listeners and NextFrame run one after another on the game thread.</summary>
+    public static bool Claim(string file, string key)
+    {
+        try
+        {
+            if (File.Exists(file) && File.ReadAllText(file) == key) return false;
+            File.WriteAllText(file, key);
+        }
+        catch (IOException)
+        {
+            // an unwritable claim: this plugin answers rather than nobody
+        }
+        return true;
+    }
+
+    void Take(CCSPlayerController p, string key, string text)
+    {
+        if (!p.IsValid || !Claim(ClaimFile, key)) return;
         var hud = "";
         try { hud = HudBody(); }
         catch (Exception ex) when (ex is InvalidOperationException or NullReferenceException) { }
@@ -55,7 +86,6 @@ public sealed partial class Drill<TSession>
             Trace($"chat not passed on: {ex.Message}");
         }
         Trace($"chat: {text}");
-        return HookResult.Continue;
     }
 
     /// <summary>chat_out.jsonl: Claude's answers, each printed in his chat, then the file goes.</summary>
