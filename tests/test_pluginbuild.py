@@ -49,6 +49,7 @@ def test_the_trade_plugin_is_checked() -> None:
     assert 'Include="DrillBuild" Value="$(DrillBuild)"' in (ROOT / "plugins/TradeDrill/TradeDrill.csproj").read_text()
     assert "ReadyRow();" in (ROOT / "plugins/TradeDrill/TradeDrill.cs").read_text()
     assert '-p:DrillBuild="$id"' in (ROOT / "tools/peekserver/install.sh").read_text()
+    assert '> "$out/$name.build"' in (ROOT / "tools/peekserver/install.sh").read_text()  # coach.plugindeployed
 
 
 def test_running_is_the_last_ready_row() -> None:

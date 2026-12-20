@@ -17,7 +17,7 @@ import time
 from collections.abc import Iterator
 from pathlib import Path
 
-from coach import clipyield, cs2ctl, dmqueue, peekserver, serverdrills
+from coach import clipyield, cs2ctl, dmqueue, peekserver, plugindeployed, serverdrills
 from coach.cs2ctl import NETCON_PORT
 from coach.paths import ROOT
 
@@ -135,7 +135,8 @@ def target(drill: dict, server: bool = True, avoid: list[str] | tuple[str, ...] 
     L = drill.get("launch") or {}
     t = {"exec": L.get("exec"), "mode": L.get("mode"), "modes": L.get("modes"), "map": None, "id": None, "cmd": None}
     if L.get("maps") and server and L.get("server") and (sd := serverdrills.get(drill["id"])) \
-            and (rmaps := [m for m in sd.maps(L["maps"]) if m not in avoid]) and peekserver.usable(sd.id):
+            and (rmaps := [m for m in sd.maps(L["maps"]) if m not in avoid]) and peekserver.usable(sd.id) \
+            and plugindeployed.ok(sd.id):  # deployed from these sources (idea 1797770943-1)
         # A server drill: the local dedicated server runs the map, the client connects to it.
         # It comes first: the workshop map or console cfg below is its fallback.
         m = _pick(rmaps, drill["id"], "map")

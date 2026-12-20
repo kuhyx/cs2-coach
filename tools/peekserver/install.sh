@@ -146,6 +146,7 @@ build_plugin() {
     fi
     mkdir -p "$out" "$CSGO/${name,,}"  # the drill's data folder (session, ready, results)
     cp "$build/$name.dll" "$out/"
+    (cd "$REPO" && python3 -m coach.pluginbuild "$name") > "$out/$name.build"  # what is deployed (coach.plugindeployed)
     stamp_set "$stamp" "$want"
 }
 
