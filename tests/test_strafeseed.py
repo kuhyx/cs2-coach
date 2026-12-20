@@ -152,14 +152,14 @@ class SelfTestTest(unittest.TestCase):
                     opts = ss.test_stage(Path(d), 3)
                 got = json.loads(strafedrill.spot_file(strafedrill.TEST_MAP, opts["folder"]).read_text())
             seed = got[-1]
-            self.assertEqual(len(got), len(staged) + 1)
+            self.assertEqual(len(got), len(staged) + 2)  # the seed, last, and a peeks spot
             self.assertEqual((seed["seed"], seed["weight"], seed["me"]["ang"]), ([0.0, 0.0, 0.0], ss.WEIGHT, ang))
             self.assertNotIn("pos", seed["killer"])
             self.assertIn(staged[-1]["label"], seed["label"])
 
     def test_checks(self) -> None:
         last = lambda reps: ss.test_checks(reps)[-1][1]
-        self.assertEqual(len(ss.test_checks([])), len(strafedrill.test_checks([])) + 1)
+        self.assertEqual(len(ss.test_checks([])), len(strafedrill.test_checks([])) + 2)  # the peeks spot's check, the seed's
         self.assertFalse(last([]))
         self.assertTrue(last([{"seed": [1, 2, 3], "weight": 3.0, "dist": 400}, {"seed": [1, 2, 3], "dist": 380}]))
         self.assertFalse(last([{"seed": [1, 2, 3], "weight": 1.0, "dist": 400}]))

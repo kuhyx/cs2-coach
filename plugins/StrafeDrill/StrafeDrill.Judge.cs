@@ -105,12 +105,12 @@ public sealed partial class StrafeDrill
     /// <summary>Moving: above the limit at the shot; still: not above it in the last HistS;
     /// counter: the other key tapped within CounterS before the shot; release: else, however fast
     /// he slowed. _speedStop: the old rule (counter: above the limit within CounterS).</summary>
-    string StopKind(float limit, float speed, float now)
+    string StopKind(float limit, float speed, float now, bool only = false)
     {
         _tapMs = _tapAt is { } t ? Math.Round((now - t) * 1000) : null;
         LetGo(now);
         _speedStop = speed > limit ? "moving" : LastFast(limit) is not { } f ? "still" : now - f <= CounterS ? "counter" : "release";
-        return _speedStop is "moving" or "still" ? _speedStop : now - _tapAt <= CounterS ? "counter" : "release";
+        return _speedStop is "moving" or "still" ? _speedStop : (only ? PeekCounter() : now - _tapAt <= CounterS) ? "counter" : "release";
     }
 
     float? LastFast(float limit)
@@ -137,6 +137,7 @@ public sealed partial class StrafeDrill
         var prefire = react < PrefireS;
         if (result == "won") result = prefire ? "prefire" : _dmgTaken > 0 && _dmgTaken >= _startHp / 2 ? "trade" : "won";
         if (result == "timeout") result = _seenAt == null ? "timeout_unseen" : "timeout_alive";
+        result = PeekReleased(s, result);  // a peeks spot: a release is no win (StrafeDrill.Peek.cs)
         var won = result == "won";
         _head ??= won ? headshot : null;
         bool? moving = _stop == "moving" ? true : _speed is { } v ? v > s.Limit : null;
@@ -156,8 +157,8 @@ public sealed partial class StrafeDrill
             ["dist"] = s.Dist, ["seed"] = s.Seed, ["weapon"] = s.Me.Weapon, ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2),
             ["away"] = away, ["away_s"] = awayS,
             ["streak"] = _tally.Streak, ["held_s"] = _heldS, ["trail"] = result == "moving" && s.ClosePistol ? _trail : null,
-        }.Concat(BurstRow(s.Limit, result == "moving")).ToDictionary(x => x.Key, x => x.Value));  // shot_speeds, moving_shot_n, burst_moving
-        var bad = result is "lost" or "moving" or "parked" || result.StartsWith("timeout");
+        }.Concat(BurstRow(s.Limit, result == "moving")).Concat(PeekRow(s)).ToDictionary(x => x.Key, x => x.Value));  // shot_speeds, moving_shot_n, burst_moving
+        var bad = result is "lost" or "moving" or "parked" or "released" || result.StartsWith("timeout");
         _tally.Record(new Outcome(moving, _stop == "counter" && moving == false, result == "parked", won, bad,
             clean, bad && s.ClosePistol, _stop == "release" && moving == false, _fwd));
         TestLeave(s);  // self-test: a close spot is left once held, or with no streak

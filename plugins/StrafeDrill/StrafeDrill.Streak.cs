@@ -74,6 +74,7 @@ public sealed partial class StrafeDrill
         if (s.ClosePistol) { _testBroke |= _heldS != null; _testTries++; }
         if (s.Dist >= LongDist) _testLong = true;
         if (s.Seed != null) _testSeeded = true;
+        if (s.Peek != null) _testPeeked = true;
         var close = session.Spots.FindIndex(x => x.ClosePistol);
         if (close < 0 || _wBlock || Current is not { } now) return;  // the W block draws its own far spots
         if (_testBroke)
@@ -82,6 +83,7 @@ public sealed partial class StrafeDrill
             if (!_testLong && session.Spots.FindIndex(x => x.Dist >= LongDist) is var far and >= 0) _tally.Go(far);  // its first bullet's check
             else if (!_testSeeded && session.Spots.FindIndex(x => x.Seed != null) is var sd and >= 0 && _tally.Weight(sd) > 0)
                 _tally.Go(sd);  // the DM seed's check: drawn at random it was missed in an A-D half (e2e 2026-12-19)
+            else TestPeek(session);  // the peeks spot's check (StrafeDrill.Peek.cs)
         }
         else if (_testTries < TestTries) _tally.Go(close);
     }

@@ -16,7 +16,8 @@ he wins it clean; one within RADIUS of a past clean win at a seed (history's str
 
 The spot's extra fields: "seed": [x, y, z] (his place), "weight" (the start weight); the
 plugin's rows carry "seed" too. Only the real session gets seeds (folder OUT): the self-test
-stages one of its own, from a staged test spot (test_stage)."""
+stages one of its own, from a staged test spot (test_stage). The real session also gets his open
+peeks spots (idea 1797601701-3, coach.strafepeek), counter-strafe only."""
 from __future__ import annotations
 
 import json
@@ -25,7 +26,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from coach import history, strafedrill, strafekinds
+from coach import history, strafedrill, strafekinds, strafepeek
 from coach.peekreplay import RIFLES, classname, limit
 
 DAYS = 30           # DM sessions this recent
@@ -111,7 +112,7 @@ def session(mp: str, folder: Path = strafedrill.OUT, laps: int = 0, w_block: boo
     f = strafedrill.spot_file(mp, folder)
     ss = json.loads(f.read_text()) if f.exists() else []
     real = folder == strafedrill.OUT
-    return {"laps": laps, "spots": ss + (seeds(mp) if real else []),
+    return {"laps": laps, "spots": ss + (seeds(mp) + strafepeek.spots(mp) if real else []),
             "w_block": strafekinds.unlocked() if w_block is None else w_block}
 
 
@@ -124,6 +125,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     ss = json.loads(f.read_text())
     src = max(ss, key=lambda s: s.get("dist") or 0)
     me, k = src["me"], src["killer"].get("pos") or src["killer_frames"][-1][1:4]
+    ss.append(strafepeek.stage(ss))  # his open peeks spot (coach.strafepeek)
     d = [b - a for a, b in zip(me["pos"], k)]
     ang = [round(-math.degrees(math.atan2(d[2], math.hypot(d[0], d[1]))), 1), round(math.degrees(math.atan2(d[1], d[0])), 1)]
     ss.append({"map": strafedrill.TEST_MAP, "label": f"DM seed (test, {src['label']})", "seed": me["pos"],
@@ -133,8 +135,14 @@ def test_stage(tmp: Path, n: int) -> dict:
     return opts
 
 
+def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0) -> dict:
+    """strafedrill.score plus "peek_counter": counter_pct per peeks spot (coach.strafepeek)."""
+    reps = [r for r in rs if "result" in r and (wins is None or any(a - slack <= r.get("t", 0) <= b + slack for a, b in wins))]
+    return strafedrill.score(rs, wins, slack) | strafepeek.score(reps)
+
+
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
     seeded = [r for r in reps if r.get("seed")]
-    return [*strafedrill.test_checks(reps),
+    return [*strafedrill.test_checks(reps), *strafepeek.checks(reps),
             ("a DM seed was played: the bot placed by a trace along his view (its distance traced), first at weight 3",
              bool(seeded) and seeded[0].get("weight") == WEIGHT and all((r.get("dist") or 0) > 0 for r in seeded))]

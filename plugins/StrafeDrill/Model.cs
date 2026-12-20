@@ -26,6 +26,11 @@ public sealed class Spot
     /// <summary>Its weight until he wins it clean (a seed: 3, so it comes up first), then 1.</summary>
     [JsonPropertyName("weight")] public float Start { get; set; } = 1f;
 
+    /// <summary>One of his open peeks spots (coach.strafepeek): its peeks label, and a stop there counts as a
+    /// counter-strafe only within PeekCounterS of letting go (StrafeDrill.Peek.cs).</summary>
+    [JsonPropertyName("peek")] public string? Peek { get; set; }
+    [JsonPropertyName("counter_only")] public bool CounterOnly { get; set; }
+
     public float Walk => KillerFrames.Count > 1 ? KillerFrames[^1][0] : 0f;
 
     static readonly string[] Pistols = { "glock", "usp_silencer", "hkp2000", "p250", "fiveseven", "tec9", "cz75a", "deagle", "elite", "revolver" };
