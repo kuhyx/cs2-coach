@@ -21,6 +21,7 @@ public sealed partial class TradeDrill
     void LoadLate()
     {
         RegisterEventHandler<EventWeaponFire>(OnFire);
+        RegisterListener<Listeners.OnTick>(Hold);  // TradeDrill.Hold.cs
     }
 
     void ResetLate()
@@ -31,6 +32,7 @@ public sealed partial class TradeDrill
         ResetVoid();  // TradeDrill.Void.cs
         ResetFollow();  // TradeDrill.Follow.cs
         ResetSight();  // TradeDrill.Sight.cs
+        ResetHold();  // TradeDrill.Hold.cs
     }
 
     float SinceCue() => _cueT is { } t ? MathF.Round(Server.CurrentTime - t, 2) : 0f;
@@ -69,7 +71,7 @@ public sealed partial class TradeDrill
         {
             ["saw_s"] = _sawS, ["first_shot_s"] = _shotS, ["dmg_dealt"] = _dmgDealt,
             ["killer_hp_end"] = k != null && Alive(k) ? k.PlayerPawn.Value?.Health : null,  // a dead pawn's is no reading (Void.cs)
-        }.Concat(ArmorFields()).Concat(FollowFields()).Concat(SwingFields()).Concat(SightFields()).ToDictionary(kv => kv.Key, kv => kv.Value);
+        }.Concat(ArmorFields()).Concat(FollowFields()).Concat(SwingFields()).Concat(SightFields()).Concat(HoldRow()).ToDictionary(kv => kv.Key, kv => kv.Value);
     }
 
     /// <summary>He killed the killer after the rep ended missed: logged, flashed, not a trade.</summary>
