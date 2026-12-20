@@ -3,24 +3,30 @@
 kuhy, 2026-12-19, Mirage spot 2/2 (Underpass, killer 951 u off): "it is literally impossible to do spot 2/2 when the
 bot goes the fuck away". From bot_stop 0 the game's bot AI walked the killer 41-447 u off his spot (the session's
 demo), out of sight of the hint's swing point, and 12 of 41 reps ended missed_unseen. As the peeks drill's leash
-(coach.peekleash), from the cue the killer stays within HOLD_U of where he stood then: each rep row logs "hold_u",
-"killer_off" (his farthest before a pull, null with no cue) and "killer_pulls". A spot with no sight of him within 250 u (swing_u null) is not held (killer_off null): only the AI
-walking into view shows him there.
+(coach.peekleash), then as the player's own (coach.tradeleash), from the cue the killer stays within HOLD_U of his spot
+(review 1797711430, idea 1797711430-0: the first 48 u let him run off once hurt, "4 to 26 HP after 72 to 94 damage"; a
+step past it puts him back on the spot): each rep row logs "hold_u", "killer_drift_u" (his farthest from the spot
+before a pull, null with no cue; "killer_off" in rows before) and "killer_pulls". A spot with no sight of him within
+250 u (swing_u null) is not held (null): only the AI walking into view shows him there.
 """
 from __future__ import annotations
 
-HOLD_U = 48.0      # TradeDrill.Hold.cs HoldU
+HOLD_U = 24.0      # TradeDrill.Hold.cs HoldU
 SLACK_U = 16.0     # one tick's step of a running bot past the edge before the pull
-CHECK = f"the killer held his spot: every cued rep logged killer_off, never past {HOLD_U:g} u + one step"
+CHECK = f"the killer held his spot: every cued rep logged killer_drift_u, never past {HOLD_U:g} u + one step from his spot"
 
 
 def _num(v: object) -> bool:
     return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
+def _drift(r: dict) -> object:
+    return r.get("killer_drift_u", r.get("killer_off"))
+
+
 def held(r: dict) -> bool:
-    """The rep's killer stayed within the hold (a rep with no cue: killer_off null)."""
-    off = r.get("killer_off")
+    """The rep's killer stayed within the hold (a rep with no cue: killer_drift_u null)."""
+    off = _drift(r)
     if r.get("secs") is None or (r.get("los_from_start") is False and r.get("swing_u") is None):
         return off is None
     return _num(off) and _num(r.get("hold_u")) and off <= r["hold_u"] + SLACK_U and _num(r.get("killer_pulls"))
@@ -28,10 +34,10 @@ def held(r: dict) -> bool:
 
 def hold_score(reps: list[dict]) -> dict:
     """For the review: the killer's farthest step off his spot and the reps that pulled him; None before the hold."""
-    rs = [r for r in reps if _num(r.get("killer_off"))]
+    rs = [r for r in reps if _num(_drift(r))]
     if not rs:
-        return {"killer_off_max": None, "killer_pulled_reps": None}
-    return {"killer_off_max": max(r["killer_off"] for r in rs),
+        return {"killer_drift_max": None, "killer_pulled_reps": None}
+    return {"killer_drift_max": max(_drift(r) for r in rs),
             "killer_pulled_reps": sum(_num(r.get("killer_pulls")) and r["killer_pulls"] > 0 for r in rs)}
 
 
