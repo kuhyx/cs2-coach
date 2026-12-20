@@ -1,7 +1,7 @@
 import unittest
 from unittest import mock
 
-from coach import peekburst, peekrecent
+from coach import peekburst, peekcounter, peekrecent
 from coach.peekburst import MOVED_BURST
 
 
@@ -60,7 +60,7 @@ class PeekBurst(unittest.TestCase):
     def test_score_share(self):
         rows = [rep(t=1), rep(t=2, moving_shots=1), rep(t=3, moving_shots=3), {"result": "won", "t": 4}, {"event": "timeup"}]
         with mock.patch.object(peekburst.peekfollow, "score", return_value={"reps": 4}) as f:
-            self.assertEqual(peekburst.score(rows), {"reps": 4, "burst_moving_pct": 66.7, "sight_avg": {}})
+            self.assertEqual(peekburst.score(rows), {"reps": 4, "burst_moving_pct": 66.7, "sight_avg": {}, **peekcounter.of({})})
             self.assertEqual(peekburst.score(rows, [(1.0, 2.0)], 0.0)["burst_moving_pct"], 50.0)
             self.assertIsNone(peekburst.score([{"event": "timeup"}])["burst_moving_pct"])
         f.assert_called_with([{"event": "timeup"}], None, 5.0)

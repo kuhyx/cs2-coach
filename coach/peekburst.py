@@ -11,11 +11,12 @@ Idea 1797709033592-0: any other win with a shot after the first over the limit (
 one too) is WON_FOLLOWUP: never counted, not a loss, flashed "shot 3 on the move (140 u/s): stay still for the
 whole burst". Rows add "moving_shots" (= burst_moving) and "first_moving_shot_n" (1-based, null: none); score()
 adds burst_moving_pct, the share of reps with a shot whose burst had any shot on the move.
+score() also adds coach.peekcounter's counter-strafe share of stops from movement, an info check.
 selftest() is the e2e's PeekReplay self-test: coach.peekrecent's checks, then these.
 """
 from __future__ import annotations
 
-from coach import peekfollow, peekrecent, peeksight
+from coach import peekcounter, peekfollow, peekrecent, peeksight
 
 MOVED_BURST = "moved_burst"
 WON_FOLLOWUP = "won_moving_followup"
@@ -76,6 +77,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     """coach.peekfollow.score, and burst_moving_pct: the share of reps with a shot whose burst had a shot on the move."""
     shot = [r for r in rs if "result" in r and isinstance(r.get("moving_shots"), int)
             and (wins is None or any(a - slack <= r.get("t", 0) <= b + slack for a, b in wins))]
-    return peekfollow.score(rs, wins, slack) | {
+    g = peekfollow.score(rs, wins, slack) | {
         "burst_moving_pct": round(100 * sum(r["moving_shots"] > 0 for r in shot) / len(shot), 1) if shot else None} \
         | peeksight.score(rs, wins, slack)
+    return g | peekcounter.of(g)
