@@ -1,6 +1,8 @@
 """The crosshair drill's long-range burst rule (idea 1797606364-4; review 1797606364: spot 30's rep 93
 was a 10-shot loss with 0 headshots, spot 7 had an 8-shot USP rep (218), and a "lost" with 10 shots
-got the same label as a "lost" with 1; his round 3 lesson: short bursts at about 1000u).
+got the same label as a "lost" with 1; his round 3 lesson: short bursts at about 1000u). Idea
+1797771641-4 lowered RIFLE_U from 1200 to 800 u (review 1797771641: spot 25, Long A vs Long Doors at
+910 u, went 0 for 8 with bursts of 5, 4, 13, 6, 6, 7 and 4 shots, and the rule never stepped in).
 
 The plugin (XhairReplay Burst.cs) logs "burst_max", the longest run of shots with less than GAP_S
 between them, and "burst_u", his ground distance when that run last grew. A burst of more than
@@ -15,7 +17,7 @@ from __future__ import annotations
 
 GAP_S = 0.25           # shots closer together than this are one burst
 BURST_SHOTS = 3        # a burst of more shots than this, at range, is a spray
-RIFLE_U = 1200.0       # ground units past which a burst fails: rifles and the rest ...
+RIFLE_U = 800.0        # ground units past which a burst fails: rifles and the rest ...
 PISTOL_U = 700.0       # ... and pistols
 NOTE = "tap 1\u20133 at this range, then reset"
 PISTOLS = {"weapon_glock", "weapon_hkp2000", "weapon_usp_silencer", "weapon_p250", "weapon_fiveseven",
@@ -46,4 +48,4 @@ def sprayed_ok(reps: list[dict]) -> bool:
 
 
 def checks(reps: list[dict]) -> list[tuple[str, bool]]:
-    return [("a burst of over 3 shots past 1200 u (700 u a pistol) ends the rep sprayed, its burst logged", sprayed_ok(reps))]
+    return [("a burst of over 3 shots past 800 u (700 u a pistol) ends the rep sprayed, its burst logged", sprayed_ok(reps))]

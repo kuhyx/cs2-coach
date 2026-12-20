@@ -4,7 +4,9 @@
 // run of shots with less than GapS between them; the longest is logged as "burst_max". Farther than
 // RifleU (PistolU for a pistol) a burst of more than Shots ends the rep at its 4th shot as
 // "sprayed", a loss for the spot's weight and streak, the note line telling the fix (the result
-// line stays one picture and the word on the board: no new line or flash).
+// line stays one picture and the word on the board: no new line or flash). Idea 1797771641-4 lowered
+// RifleU from 1200 to 800 u (review 1797771641: spot 25, Long A vs Long Doors at 910 u, went 0 for 8
+// with bursts of 5, 4, 13, 6, 6, 7 and 4 shots and the rule never stepped in).
 namespace XhairReplay;
 
 public static class Burst
@@ -16,7 +18,7 @@ public static class Burst
     public const int Shots = 3;
 
     /// <summary>Ground distance (units) past which a held burst fails: rifles and the rest, pistols.</summary>
-    public const float RifleU = 1200f, PistolU = 700f;
+    public const float RifleU = 800f, PistolU = 700f;
 
     /// <summary>The rep's note (the line the pause already shows) when it ends sprayed.</summary>
     public const string Note = "tap 1–3 at this range, then reset";

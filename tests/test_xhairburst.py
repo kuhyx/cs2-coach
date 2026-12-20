@@ -18,7 +18,7 @@ def rep(result: str = "lost", n: int = 1, u: float | None = 900, weapon: str = "
 
 class BurstRule(unittest.TestCase):
     def test_limits_and_the_plugin_agree(self) -> None:
-        self.assertEqual((B.limit("weapon_ak47"), B.limit("weapon_usp_silencer"), B.limit(None)), (1200.0, 700.0, 1200.0))
+        self.assertEqual((B.limit("weapon_ak47"), B.limit("weapon_usp_silencer"), B.limit(None)), (800.0, 700.0, 800.0))
         pistols = set(re.findall(r'"(weapon_\w+)"', CS))
         self.assertEqual(pistols, B.PISTOLS)
         for name, val in (("GapS", B.GAP_S), ("Shots", B.BURST_SHOTS), ("RifleU", B.RIFLE_U), ("PistolU", B.PISTOL_U)):
@@ -27,7 +27,8 @@ class BurstRule(unittest.TestCase):
 
     def test_expected(self) -> None:
         self.assertTrue(B.expected(rep(n=4, u=1300)))
-        self.assertFalse(B.expected(rep(n=4, u=1200)))      # at the limit, not past it
+        self.assertFalse(B.expected(rep(n=4, u=800)))       # at the limit, not past it
+        self.assertTrue(B.expected(rep(n=4, u=910)))        # spot 25 of review 1797771641
         self.assertFalse(B.expected(rep(n=3, u=2000)))      # a burst of 3 is a tap
         self.assertTrue(B.expected(rep(n=4, u=800, weapon="weapon_usp_silencer")))
         self.assertFalse(B.expected(rep(n=8, u=None)))
