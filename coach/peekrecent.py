@@ -13,7 +13,7 @@ checks() is the e2e's PeekReplay self-test: coach.peektest's checks on the reps,
 """
 from __future__ import annotations
 
-from coach import peekangle, peekback, peekbias, peekfirstoff, peeknadefight, peeknadeuse, peekother, peekpark, peekprep, peeksight, peekslow, peekslump, peekstage, peekstopcheck, peekstuck, peektest, peekutilfirst
+from coach import peekangle, peekback, peekbias, peekfirstoff, peeknadefight, peeknadeuse, peekoff, peekother, peekpark, peekprep, peeksight, peekslow, peekslump, peekstage, peekstopcheck, peekstuck, peektest, peekutilfirst
 from coach.peekreplay import AWAY
 
 RECENT = 3       # Recent.cs Progress.Recent: the reps a spot's clear looks at
@@ -66,6 +66,7 @@ def checks(rows: list[dict], more_maps: bool = False, need: int = TEST_NEED) -> 
         *peekslow.checks(reps)[:2 if more_maps else 3],  # no shot on an AWP spot, a late sighting (Slow.cs)
         *peekback.checks(reps),  # a spot back from rest comes first (Back.cs)
         *peekstuck.checks(reps)[:3 if more_maps else 4],  # a bot that never came is no timeout_afk (Stuck.cs)
+        *peekoff.checks(reps)[:3 if more_maps else 4],  # an off-script duel counts neither way (Off.cs)
         *peeksight.checks(rows),  # his crosshair at first sight (PeekReplay.Offset.cs)
         *peekbias.checks(reps),  # its height bias per spot (PeekReplay.Bias.cs)
         *peekfirstoff.checks(reps),  # where his first bullet passed the head (PeekReplay.FirstOff.cs)

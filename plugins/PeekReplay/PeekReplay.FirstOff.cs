@@ -54,7 +54,7 @@ public sealed partial class PeekReplay
             try
             {
                 var r = JsonDocument.Parse(line).RootElement;
-                if (Str(r, "session") == s.Id && Str(r, "map") == s.Map && r.TryGetProperty("first_off", out var o) && o.ValueKind == JsonValueKind.Array && o.GetArrayLength() == 2)
+                if (Str(r, "session") == s.Id && Str(r, "map") == s.Map && Str(r, "result") is { } res && !NoTry(res) && r.TryGetProperty("first_off", out var o) && o.ValueKind == JsonValueKind.Array && o.GetArrayLength() == 2)
                     FirstAdd(Str(r, "label") ?? "", o[0].GetDouble(), o[1].GetDouble());
             }
             catch (JsonException) { }  // a torn line
@@ -87,9 +87,9 @@ public sealed partial class PeekReplay
     }
 
     /// <summary>The rep's row fields (SightRow): this rep folded into its spot's mean.</summary>
-    Dictionary<string, object?> FirstOffRow(string label)
+    Dictionary<string, object?> FirstOffRow(string label, string result)
     {
-        if (_firstSum != null && _firstOff is { } o) FirstAdd(label, o[0], o[1]);
+        if (_firstSum != null && !NoTry(result) && _firstOff is { } o) FirstAdd(label, o[0], o[1]);
         _firstAvg = _firstSum != null && _firstSum.TryGetValue(label, out var t) && _firstOff != null ? (Math.Round(t.Up / t.N, 1), Math.Round(t.Left / t.N, 1), t.N) : null;
         return new()
         {

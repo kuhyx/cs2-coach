@@ -51,8 +51,8 @@ public sealed partial class PeekReplay
         pawn.Teleport(new Vector3(a[0] + ux * LeashU, a[1] + uy * LeashU, o.Z), null, vel);
     }
 
-    Dictionary<string, object?> LeashRow() => new()
+    Dictionary<string, object?> LeashRow() => new Dictionary<string, object?>()
     {
         ["leash_u"] = LeashU, ["bot_off"] = _anchor == null ? null : Math.Round(_botOff, 1), ["leashed"] = _leashed, ["gave_input"] = _gave,
-    };
+    }.Concat(OffRow()).ToDictionary(kv => kv.Key, kv => kv.Value);  // PeekReplay.Off.cs
 }

@@ -25,6 +25,7 @@ public sealed partial class PeekReplay
     void ResetStuck()
     {
         _gave = _stuck = false;
+        ResetOff();  // PeekReplay.Off.cs
         _testStuck = _d.Test && _testSlowed && !_testStucked;
     }
 
@@ -45,7 +46,7 @@ public sealed partial class PeekReplay
     }
 
     /// <summary>A result that is no try of the spot: he was away, or the bot never came.</summary>
-    static bool NoTry(string result) => result is Afk or BotStuck;
+    static bool NoTry(string result) => result is Afk or BotStuck or OffScript;
 
     /// <summary>The self-test's away step is the first rep's alone.</summary>
     void TestAwayEnd(string result)

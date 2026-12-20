@@ -55,7 +55,7 @@ public sealed partial class PeekReplay
                 try
                 {
                     var r = JsonDocument.Parse(line).RootElement;
-                    if (Str(r, "session") != s.Id || Str(r, "map") != s.Map || Str(r, "result") is not { } res || res == Afk
+                    if (Str(r, "session") != s.Id || Str(r, "map") != s.Map || Str(r, "result") is not { } res || NoTry(res)
                         || Num(r, "sight_dpitch") is not { } p || Num(r, "sight_dyaw") is not { } y) continue;
                     var label = Str(r, "label") ?? "";
                     (by.TryGetValue(label, out var l) ? l : by[label] = new()).Add((p, y));

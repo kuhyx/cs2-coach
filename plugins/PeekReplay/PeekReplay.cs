@@ -262,7 +262,7 @@ public sealed partial class PeekReplay : BasePlugin
         result = StopEnd(result);  // StopCheck.cs
         var won = result == "won";
         if (won) result = WonResult();  // won_moving, won_exposed, won_slow_followup, won_slow_trigger (PeekReplay.LateFollow.cs)
-        var afk = NoTry(result);  // no try of the spot: the same spot again, once he is back
+        var afk = NoTry(result = OffJudge(result));  // Off.cs; no try of the spot: the same spot again, once he is back
         _d.Trace($"rep end: {result}");
         _firstHead ??= won ? headshot : null;  // a one-shot kill logs its hurt first; this is a fallback
         result = Burst(result, _firstHead == true || _oneShot);  // PeekReplay.Burst.cs
@@ -275,7 +275,7 @@ public sealed partial class PeekReplay : BasePlugin
         _d.Row(new Dictionary<string, object?>
         {
             ["spot"] = _progress.Current + 1, ["lap"] = _progress.Lap,
-            ["label"] = s.Label, ["result"] = result, ["won"] = won, ["head_first"] = _firstHead, ["one_shot"] = _oneShot, ["counted"] = counted, ["my_hits"] = _myHits,
+            ["label"] = s.Label, ["result"] = result, ["won"] = won && !afk, ["head_first"] = _firstHead, ["one_shot"] = _oneShot, ["counted"] = counted, ["my_hits"] = _myHits,
             ["shots"] = _shots, ["engage"] = _engageReason, ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2),
             ["weapon"] = s.Me.Weapon, ["killer_weapon"] = s.Killer.Weapon, ["away"] = aways, ["away_s"] = awayS,
             ["hp"] = _hp, ["armor"] = _armor, ["hint"] = _hint, ["run"] = _progress.Run,

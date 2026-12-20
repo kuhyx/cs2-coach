@@ -140,6 +140,7 @@ public sealed partial class PeekReplay
         StayedAfterMiss => "MISSED: off the angle, re-peek elsewhere",
         Afk => "Away: this rep doesn't count",
         BotStuck => "Bot stuck, rep again",
+        OffScript => OffText(),  // PeekReplay.Off.cs
         "timeout_unseen" => "Time: he never showed",
         "timeout_noshot" => "Time: you never shot",
         TimeoutSlow => SlowText(),  // PeekReplay.Slow.cs

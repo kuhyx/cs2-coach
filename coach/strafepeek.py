@@ -30,8 +30,8 @@ SIDE = ("weapon", "health", "armor", "helmet")
 
 
 def sights(rows: list[dict], label: str) -> list[list[float]]:
-    return [r["sight_at"] for r in rows if r.get("label") == label and isinstance(r.get("sight_at"), list)
-            and len(r["sight_at"]) == 3 and all(isinstance(c, (int, float)) for c in r["sight_at"])]
+    return [r["sight_at"] for r in rows if r.get("label") == label and r.get("result") not in peekpool.AWAY
+            and isinstance(r.get("sight_at"), list) and len(r["sight_at"]) == 3 and all(isinstance(c, (int, float)) for c in r["sight_at"])]
 
 
 def spot(s: dict, mp: str, target: list[float]) -> dict | None:

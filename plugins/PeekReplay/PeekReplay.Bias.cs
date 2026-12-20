@@ -36,7 +36,7 @@ public sealed partial class PeekReplay
             try
             {
                 var r = JsonDocument.Parse(line).RootElement;
-                if (Str(r, "session") == s.Id && Str(r, "map") == s.Map && Str(r, "result") is { } res && res != Afk
+                if (Str(r, "session") == s.Id && Str(r, "map") == s.Map && Str(r, "result") is { } res && !NoTry(res)
                     && Num(r, "sight_dpitch") is { } p && Num(r, "sight_on_deg") is { } od)
                     BiasAdd(Str(r, "label") ?? "", p, od, r.TryGetProperty("head_first", out var h) && h.ValueKind == JsonValueKind.True);
             }
@@ -53,7 +53,7 @@ public sealed partial class PeekReplay
     /// <summary>The rep's row fields (EndRep, via SightRow): folds this rep into its spot's mean.</summary>
     Dictionary<string, object?> BiasRow(string label, string result)
     {
-        if (_bias != null && result != Afk && _sightDpitch is { } p && _sightOnDeg is { } od) BiasAdd(label, p, od, _firstHead);
+        if (_bias != null && !NoTry(result) && _sightDpitch is { } p && _sightOnDeg is { } od) BiasAdd(label, p, od, _firstHead);
         _biasNow = _bias != null && _bias.TryGetValue(label, out var t) ? (Math.Round(t.Sum / t.N, 1), t.N) : null;
         return new()
         {
