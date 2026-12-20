@@ -216,6 +216,7 @@ public sealed partial class XhairReplay : BasePlugin
         IdleFire(e);
         if (_phase is not (Phase.Hold or Phase.Fight) || !_d.IsMe(e.Userid) || e.Weapon.Contains("knife") || Current is not { } s)
             return HookResult.Continue;
+        if (NoScope()) { EndRep("noscope"); return HookResult.Continue; }  // XhairReplay.Scope.cs
         var now = Server.CurrentTime;
         _shots++;
         _shotAt ??= now;

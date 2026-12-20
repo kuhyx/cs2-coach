@@ -38,7 +38,7 @@ SHORT = {"ok_time": "active minutes", "ok_shots": "shots", "seen_map": "the dril
          "ok_reps": "reps that got there (timings: arrivals)"}
 FAIL = {"lost", "spray_miss", "pistol_spam", "no_followup", "moved_burst", "won_moving_followup", "stayed_after_miss", "nade_unused", "no_util", "peeked_with_nade", "wrong_target", "won_moving", "won_exposed", "traded_moving", "lost_hit", "no_swing", "blind_fire", "moving",
         "timeout", "missed", "wrong_lineup", "bounced", "miss",
-        "height", "parked", "slow", "angle"}
+        "height", "parked", "slow", "angle", "noscope"}
 MATCH_MOVING = ("moving_first_shots_pct", 15.0)  # coach.report's target
 
 

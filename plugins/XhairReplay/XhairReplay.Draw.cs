@@ -43,6 +43,7 @@ public sealed partial class XhairReplay
         var drawn = GunOut(me);
         if (waited < DrawMinS || (!drawn && waited < DrawCapS)) return;
         if (!drawn) _d.Trace($"no gun out after {DrawCapS}s: the clock starts anyway");
+        ScopeIn(me, s);  // XhairReplay.Scope.cs: an AWP or Scout rep starts scoped
         Game.Freeze(me, false);
         Game.Place(me, s.Me);
         if (_d.Bot() is { } bot) Game.Place(bot, BotSide(s));

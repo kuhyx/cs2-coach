@@ -88,6 +88,7 @@ public sealed partial class XhairReplay
         if (bot == null) return;
         if (me.PawnIsAlive && me.PlayerPawn.Value is { AbsOrigin: { } o } mp)
             _view = new Board(new Vector3(o.X, o.Y, o.Z + (mp.ViewOffset?.Z ?? HeadZ)), mp.EyeAngles.X, mp.EyeAngles.Y);
+        ScopeTick(me);
         var sees = Sees(me, bot, t);
         if (_seenAt == null && sees)
         {
@@ -107,7 +108,7 @@ public sealed partial class XhairReplay
             return;
         }
         if (_startVisible && _offDeg == null && t >= _grace) _offDeg = OffDeg(me, bot);
-        if (_seenAt != null && _heightOff == null && t >= _grace && Judge(me, bot) is { } h)
+        if (_seenAt != null && _heightOff == null && t >= _grace && Scoped() && Judge(me, bot) is { } h)
         {
             var sideOk = Math.Abs(_sideOff ?? 0) <= Aim.SideTol;
             var band = _d.Session is { HeightTol: > 0 } ss ? Aim.Band(ss.HeightTol, _ground, s.Me.Weapon) : ((float, float)?)null;
@@ -217,6 +218,7 @@ public sealed partial class XhairReplay
         foreach (var (key, val) in _tally.Test.Row()) row[key] = val;  // a test lap's (TestLap.cs)
         foreach (var (key, val) in _fromRow) row[key] = val;  // which way in (XhairReplay.Decoy.cs)
         foreach (var (key, val) in _idleRow) row[key] = val;  // the pause before it (XhairReplay.Safety.cs)
+        foreach (var (key, val) in ScopeRow(result)) row[key] = val;  // XhairReplay.Scope.cs
         _d.Row(row);
         var played = _tally.Current;
         _played = _tally.Line(s);  // the pause's HUD tells this spot, not the next one

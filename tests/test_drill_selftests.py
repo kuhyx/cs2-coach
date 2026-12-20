@@ -107,7 +107,7 @@ IDLE = {"idle": 0, "idle_fired": 0, "idle_armed": False}  # a held pause before 
 class ChecksTest(unittest.TestCase):
     def test_checks_pass_on_good_reps_only(self) -> None:
         good = {"xhair": [{"result": "timeout_missed", "spot": 1, "hint": True, "from": "killer", "seen_t": 0.5, "hidden_s": 1.0,
-                          "shots": 1, "hits": 0, "first_head": None, "won": False, "draw_s": 0.7, "idle_armed": True, "idle": 0},
+                          "shots": 1, "hits": 0, "first_head": None, "won": False, "draw_s": 0.7, "idle_armed": True, "idle": 0, "scoped": None},
                          {"result": "won", "hint": False, "off_deg": 4.2, "height_off": -3.0, "hits": 2, "grace": 0.5, "seen_t": 0.7, "sight": "trace", "on_deg": 0.62,
                           "kind": "height", "from": "decoy", "draw_s": 0.62, "won": True, "shots": 2, "first_head": True,
                           "spot": 1, "test": 1, "test_rep": 1, "test_len": 2, "hidden_s": 0.0, **IDLE, "idle": 1},

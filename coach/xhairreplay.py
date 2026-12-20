@@ -48,6 +48,7 @@ Since idea 1797519772-5: after test_after_s of training up to test_laps test lap
 different spots drawn evenly, rows "test" (lap), "test_rep", "test_len"; the gate counts clean laps.
 Since idea 1797519772-6: "hidden_s", and a dead rep ends early (coach.xhairscore.dead_ok).
 Since idea 1797519772-7: "hint", the rep showed the head-height line (coach.xhairhint).
+Since idea 1797606364-1: "scoped", "scope_forced", result "noscope" (coach.xhairscope).
 Since 2026-12-18: "tol_lo", "tol_hi" (the band judged by, units under/over the head) and "ground".
 Since idea 1797519772-8: "idle", "idle_fired", "idle_armed", its pause held safe (coach.safety).
 Since idea 1797709033595-0: an angle spot carries a "decoy" bot position (coach.xhairdecoy), the rep
