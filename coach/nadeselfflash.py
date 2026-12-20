@@ -12,13 +12,19 @@ LIMIT s. coach.nadeplan serves another way of its landing group (coach.nadeways)
 drops a lone one from the session; one learn throw that does not blind him clears the tag.
 
 The self-test stages SPOT, the Dust2 flash he complained about, at learn: its rows' self_blind_s
-is a number, no other nade's has one.
+is a number, no other nade's has one. Then FACE, SPOT again thrown straight up (PITCH): it bursts
+over him in the view he threw it with, so its learn rows blind him for more than LIMIT s (2.1 s on
+the bot, e2e 2026-12-20; SPOT's own, bursting about 183 u ahead, read 0.2 to 0.7 s, and one at his
+feet with the view 87° down 1.0 s), tags() takes it, and a plan over the two as one landing spot
+(two ways, coach.nadeways) serves SPOT's copy, not FACE.
 """
 from __future__ import annotations
 
 LIMIT = 1.0                  # s: the plugin's SelfFlashS
 SELF = " (self flash) (learn)"   # the staged copy's label ends so (as a learn copy, coach.nadetest.LEARN)
 SPOT = "Car Bottom Flash"    # de_dust2's CT A flash, which lands about 186 u ahead of him
+FACE = " (face flash) (learn)"   # SPOT's second copy: thrown straight up
+PITCH = -89.0                # degrees: straight up, it bursts over him in the view he threw it with
 
 
 def tags(rows: list[dict]) -> set[str]:
@@ -31,9 +37,10 @@ def tags(rows: list[dict]) -> set[str]:
 
 
 def stage(spots: list[dict]) -> list[dict]:
-    """SPOT's lineup from `spots` (the map's), staged at learn; none when the map has none."""
+    """SPOT's lineup from `spots` (the map's), staged at learn, and FACE; none when the map has none."""
     s = next((s for s in spots if s["nade"] == "flashbang" and SPOT in s["label"]), None)
-    return [{**s, "label": s["label"] + SELF, "stage": "learn"}] if s else []
+    return [{**s, "label": s["label"] + SELF, "stage": "learn"},
+            {**s, "label": s["label"] + FACE, "stage": "learn", "ang": [PITCH, s["ang"][1]]}] if s else []
 
 
 def checks(rows: list[dict]) -> list[tuple[str, bool]]:
@@ -42,4 +49,20 @@ def checks(rows: list[dict]) -> list[tuple[str, bool]]:
     flash = [r for r in rows if str(r.get("label")).endswith(SELF)]
     return [("a flashbang's row says how long it blinded him at his throw spot (self_blind_s, seconds); no other nade's row has one",
              bool(flash) and all(isinstance(r.get("self_blind_s"), (int, float)) and r["self_blind_s"] >= 0 for r in flash)
-             and all((r.get("nade") == "flashbang") == isinstance(r.get("self_blind_s"), (int, float)) for r in rows))]
+             and all((r.get("nade") == "flashbang") == isinstance(r.get("self_blind_s"), (int, float)) for r in rows)),
+            *face_checks(rows)]
+
+
+def face_checks(rows: list[dict]) -> list[tuple[str, bool]]:
+    """FACE's: `rows` the bursts."""
+    from coach import nadeplan   # nadeplan imports this module
+    face = [r for r in rows if str(r.get("label")).endswith(FACE) and r.get("view") == "learn"]
+    car = next((str(r["label"]) for r in rows if str(r.get("label")).endswith(SELF)), None)
+    bad = tags(rows)
+    book = [{"label": k, "nade": "flashbang", "source": "book", "side": "CT", "land": [0.0, 0.0, 0.0], "radius": 1.0}
+            for k in (car, face[0]["label"] if face else None) if k]   # one landing spot: two ways
+    served = {x["label"] for x in nadeplan.plan(book, rows)}
+    return [(f"a flash thrown straight up blinded him over {LIMIT:g} s on the exact angles "
+             f"(self_blind_s {[r.get('self_blind_s') for r in face]}): tagged self_flash, the next plan serves the other way, not it",
+             bool(face) and all(isinstance(r.get("self_blind_s"), (int, float)) and r["self_blind_s"] > LIMIT for r in face)
+             and face[0]["label"] in bad and served == {car})]

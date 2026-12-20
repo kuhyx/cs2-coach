@@ -57,7 +57,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     move, MOVED (a stale spot file's, review 1797595598): the plugin drops it on load. Then
     coach.nadehelp's NEAR, its target 2 rings off: a near miss. Last a copy thrown at the floor,
     coach.nadebounce's BOUNCE: every throw of it bounces back (Bounce.cs). Then coach.nadeselfflash's
-    flash (last: bot throws go by visit).
+    flashes (last: bot throws go by visit).
     taught.jsonl also has 3 earlier small blind misses, all low, and a big one of the first spot
     (coach.nadebias.staged: Bias.cs's HUD)."""
     book = test_spots(nadedrill.spot_file(TEST_MAP), nadedrill.spots)

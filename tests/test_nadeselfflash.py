@@ -21,11 +21,12 @@ class SelfFlash(unittest.TestCase):
         self.assertEqual(S.tags([]), set())
 
     def test_stage(self) -> None:
-        car = {"label": "CT A Car Bottom Flash(x)", "nade": "flashbang", "pos": [1, 2, 3]}
+        car = {"label": "CT A Car Bottom Flash(x)", "nade": "flashbang", "pos": [1, 2, 3], "ang": [28.6, 127.3]}
         smoke = {**car, "nade": "smokegrenade"}
         got = S.stage([smoke, {**car, "label": "Other flash"}, car])
-        self.assertEqual(got, [{**car, "label": car["label"] + S.SELF, "stage": "learn"}])
-        self.assertTrue(got[0]["label"].endswith(nadetest.LEARN))   # a learn copy to the self-test's other checks
+        self.assertEqual(got, [{**car, "label": car["label"] + S.SELF, "stage": "learn"},
+                               {**car, "label": car["label"] + S.FACE, "stage": "learn", "ang": [S.PITCH, 127.3]}])   # straight up
+        self.assertTrue(all(s["label"].endswith(nadetest.LEARN) for s in got))   # learn copies to the self-test's other checks
         self.assertEqual(S.stage([smoke]), [])
 
     def test_checks(self) -> None:
@@ -39,3 +40,15 @@ class SelfFlash(unittest.TestCase):
         self.assertFalse(ok([row(lab, 1.0), row("S", 1.0, nade="smokegrenade")]))   # one on a smoke
         self.assertFalse(ok([row(lab, -1.0)]))
         self.assertIn(S.checks([other])[0], nadetest.test_checks([other]))   # in the self-test's checks
+
+    def test_face_checks(self) -> None:
+        car, face = "F" + S.SELF, "F" + S.FACE
+        ok = lambda rows: S.checks(rows)[1][1]   # noqa: E731
+        self.assertTrue(ok([row(car, 0.3, t=1), row(face, 2.5, t=2), row(face, 1.9, t=3)]))
+        self.assertIn("[2.5]", S.checks([row(car, 0.3), row(face, 2.5)])[1][0])   # the measured blinds in its name
+        self.assertTrue(ok([row(car, 0.3), row(face, 2.5), row(face, 0.0, view="blind")]))   # a blind throw: not the exact angles
+        self.assertFalse(ok([row(car, 0.3), row(face, 0.9)]))   # under LIMIT
+        self.assertFalse(ok([row(car, 0.3), row(face, 2.5), row(face, None)]))
+        self.assertFalse(ok([row(car, 0.3)]))   # never thrown
+        self.assertFalse(ok([row(face, 2.5)]))   # no other way to serve
+        self.assertFalse(ok([row(car, 2.0), row(face, 2.5)]))   # both bad: the plan serves neither
