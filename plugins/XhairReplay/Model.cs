@@ -27,6 +27,8 @@ public sealed class Spot
     [JsonPropertyName("recent")] public List<bool> Recent { get; set; } = new();
     /// <summary>Five wins in a row with the height kept earlier today: not drawn again today.</summary>
     [JsonPropertyName("retired")] public bool Retired { get; set; }
+    /// <summary>Where the spot stands for a placement rep before this session (coach.xhairplace).</summary>
+    [JsonPropertyName("place")] public PlaceState? Place { get; set; }
 
     public float Lead => MeFrames.Count > 0 ? MeFrames[^1][0] : 1.5f;
     /// <summary>In the match he looked elsewhere (more than AngleDeg off): a wrong-angle spot,

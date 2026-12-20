@@ -19,6 +19,8 @@ public sealed class Tally
     public TestLaps Test { get; }
     /// <summary>Which reps show the head-height line (Hint.cs, idea 1797519772-7).</summary>
     public Hints Hint { get; }
+    /// <summary>Which spots get a placement rep (Place.cs, idea 1797606364-2).</summary>
+    public Places Place { get; }
 
     /// <param name="elapsed">the session's active seconds so far (the test laps start after testAfterS)</param>
     public Tally(IReadOnlyList<Spot> spots, int runLen, int startSpot = 0, Random? rng = null,
@@ -29,6 +31,7 @@ public sealed class Tally
         Test = new TestLaps(runLen, testAfterS, testLaps, elapsed ?? (() => 0), _rng);
         _recent = _s.Select(s => s.Recent.TakeLast(Window).ToList()).ToList();
         Hint = new Hints(_recent);
+        Place = new Places(_s.Select(s => s.Place));
         _streak = _s.Select(_ => 0).ToList();
         _height = _s.Select(_ => new List<float>()).ToList();
         Current = startSpot >= 1 && startSpot <= _s.Count ? startSpot - 1 : -1;
@@ -41,6 +44,9 @@ public sealed class Tally
 
     /// <summary>This rep shows the head-height line: its spot has hinted reps left, and it is no test lap's.</summary>
     public bool Hinted => Test.Lap == 0 && Hint.Left(Current) > 0;
+
+    /// <summary>This rep is a place rep: its spot is stuck, and it is no test lap's.</summary>
+    public bool Placing => Test.Lap == 0 && Place.On(Current);
 
     public bool Retired(int i) => _s[i].Retired || _streak[i] >= RetireWins;
 
@@ -110,8 +116,9 @@ public sealed class Tally
 
     /// <summary>Kept across a hot reload (DrillCore Keep.cs).</summary>
     public sealed record Saved(List<bool> Clean, List<float> Deg, int Current, List<List<bool>>? Recent = null,
-        List<int>? Streak = null, List<List<float>>? Height = null, TestLaps.Saved? Laps = null, List<int>? Hints = null);
-    public Saved Save() => new(_clean.ToList(), _deg.ToList(), Current, _recent, _streak, _height, Test.Save(), Hint.Save());
+        List<int>? Streak = null, List<List<float>>? Height = null, TestLaps.Saved? Laps = null, List<int>? Hints = null,
+        List<PlaceState>? Placed = null);
+    public Saved Save() => new(_clean.ToList(), _deg.ToList(), Current, _recent, _streak, _height, Test.Save(), Hint.Save(), Place.Save());
     public void Load(Saved k)
     {
         _clean.AddRange(k.Clean);
@@ -122,13 +129,14 @@ public sealed class Tally
         if (k.Height?.Count == Spots) _height = k.Height;
         Test.Load(k.Laps, Spots);
         Hint.Load(k.Hints);
+        Place.Load(k.Placed);
     }
 
     /// <summary>Done after `laps` rounds over the spots (0: never, the time ends it), never inside a test lap.</summary>
     public bool Done(int laps) => laps > 0 && Reps >= laps * Spots && Test.Between;
 
-    public string Line(Spot s) => Test.Head() + $"Spot {Current + 1}/{Spots}: {s.Label}  (in the match: {s.MatchDeg:0}° off" +
-        (s.Angle ? ", turn to him first)" : ")") + (Bias(Current) is { Length: > 0 } b ? $"\n{b}" : "");
+    public string Line(Spot s, string? bias = null) => Test.Head() + $"Spot {Current + 1}/{Spots}: {s.Label}  (in the match: {s.MatchDeg:0}° off" +
+        (s.Angle ? ", turn to him first)" : ")") + ((bias ?? Bias(Current)) is { Length: > 0 } b ? $"\n{b}" : "");
 
     public string Footer(double secondsLeft) =>
         $"median {(Median is { } m ? $"{m:0.0}°" : "-")} · {Test.Foot()} · {DrillKit.Clock(secondsLeft)} left";

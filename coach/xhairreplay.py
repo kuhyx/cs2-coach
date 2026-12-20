@@ -3,12 +3,11 @@
 Each lost duel with a demo trace (coach.duels) becomes one spot. Contact is the
 killer's first shot in the trace. Kuhy starts LEAD_S before contact where he stood
 then, looking where he looked, frozen there until the match's gun is out; the rep's clock
-starts only then (plugins/XhairReplay/XhairReplay.Draw.cs). A bot stands where the killer stood at contact,
+starts only then (Draw.cs). A bot stands where the killer stood at contact,
 looking where he looked, and holds still. The XhairReplay plugin measures how far
 kuhy's crosshair is from the bot's head when he first sees it: his eye's line of sight to the
-head, neck and shoulder, 2 of 3 clear (plugins/XhairReplay/Sight.cs; the radar's spotting only on
-a server without traces). The bot then fights back after the killer's own reaction time, counted from when
-his gun can fire (the CZ75's slow draw is not held against him).
+head, neck and shoulder, 2 of 3 clear (Sight.cs; the radar's spotting only on a server without traces). The bot then fights back after the killer's own reaction time, counted from when
+his gun can fire.
 
 Crosshair height is judged from first sight on (no earlier than the grace, 0.5 s into the rep,
 as a rep starts with the match's view), every tick: his crosshair out of the band for 0.15 s on
@@ -18,7 +17,7 @@ or Scout's reaches 24 units further down (a body shot kills). His view more than
 degrees to the side of the head as long fails it as "angle", on every spot. Spots nearer than
 MIN_GROUND or steeper than MAX_STEEP_DEG are left out (fair()). After each rep the plugin hangs a picture in front of his view, no words: the bot's
 head, the height band, his crosshair, an arrow to the head, the match's miss as a ring, and
-won or lost (plugins/XhairReplay/Picture.cs).
+won or lost.
 
 `match_deg` is the same measure in the match, at contact: the baseline to beat.
 
@@ -49,6 +48,7 @@ different spots drawn evenly, rows "test" (lap), "test_rep", "test_len"; the gat
 Since idea 1797519772-6: "hidden_s", and a dead rep ends early (coach.xhairscore.dead_ok).
 Since idea 1797606364-4: "burst_max", "sprayed" (xhairburst).
 Since idea 1797519772-7: "hint", the rep showed the head-height line (coach.xhairhint).
+Since idea 1797606364-2: "place", "place_s" (coach.xhairplace).
 Since idea 1797606364-1: "scoped", "scope_forced", result "noscope" (coach.xhairscope).
 Since 2026-12-18: "tol_lo", "tol_hi" (the band judged by, units under/over the head) and "ground".
 Since idea 1797519772-8: "idle", "idle_fired", "idle_armed", its pause held safe (coach.safety).
@@ -67,7 +67,7 @@ import json
 import math
 from pathlib import Path
 
-from coach import setups, xhairhint
+from coach import setups, xhairplace
 from coach.xhairdecoy import attach, staged
 from coach.paths import ROOT
 from coach.peekreplay import RIFLES, _side, keys_cfg, pretty, reaction
@@ -207,7 +207,8 @@ def weigh(ss: list[dict], rows: list[dict], day: str) -> list[dict]:
         mine = [r for r in rows if r.get("label") == s["label"] and r.get("match_deg") == s["match_deg"]]
         last = [r for r in mine if r.get("_date") == day][-RETIRE:]
         out.append(s | {"recent": [won(r) for r in mine][-RECENT:],
-                        "retired": len(last) == RETIRE and all(won(r) and height_kept(r) for r in last)})
+                        "retired": len(last) == RETIRE and all(won(r) and height_kept(r) for r in last),
+                        "place": xhairplace.state(mine)})
     return out
 
 
@@ -242,7 +243,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     first = turned(all_ss)
     (tmp / "xhair").mkdir(exist_ok=True)
     spot_file(TEST_MAP, tmp / "xhair").write_text(json.dumps([*([first] if first else []), *ss, *staged(ss)]))
-    return {"folder": tmp / "xhair", "laps": 1, "run_len": RUN_LEN, "rows": xhairhint.stage_rows(first),
+    return {"folder": tmp / "xhair", "laps": 1, "run_len": RUN_LEN, "rows": xhairplace.stage_rows(first),
             "start_spot": 1 if first else 0, "test_after_s": 0}
 
 

@@ -59,9 +59,10 @@ class RuleTest(unittest.TestCase):
              "killer": {"pos": [300, 0, 0]}, "me_frames": [[0, 0, 0, 0, 0, 0]]}
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(xr, "test_spots", return_value=[s]):
             opts = xr.test_stage(Path(tmp), 1)
-            self.assertEqual(len(opts["rows"]), 6)
+            self.assertEqual(len(opts["rows"]), 6 + 5)  # the hint's and the placement rep's (xhairplace)
             body = xr.session(xr.TEST_MAP, **opts)
-            self.assertEqual(body["spots"][0]["recent"], [False] * 6)
+            self.assertEqual(body["spots"][0]["recent"], [False] * 10)
+            self.assertTrue(body["spots"][0]["place"]["on"])
             staged = json.loads(xr.spot_file(xr.TEST_MAP, opts["folder"]).read_text())
             self.assertEqual(staged[0]["label"], "x (turned)")
 

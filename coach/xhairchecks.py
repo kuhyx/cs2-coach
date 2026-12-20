@@ -1,10 +1,10 @@
 """The crosshair drill's bot e2e checks (coach.serverdrills: xhairreplay.test_checks), out of
 coach.xhairreplay so each file stays under 15000 bytes. The rows' judges are in coach.xhairscore,
-coach.safety (no shooting between reps, idea 1797519772-8) and coach.xhairhint.
+coach.safety (no shooting between reps, idea 1797519772-8) and coach.xhairhint and coach.xhairplace.
 """
 from __future__ import annotations
 
-from coach import safety, xhairburst, xhairhint, xhairscope, xhairside, xhairslow
+from coach import safety, xhairburst, xhairhint, xhairplace, xhairscope, xhairside, xhairslow
 from coach.xhairscore import dead_ok, drawn_ok, flick_ok, kills_ok, laps_ok
 
 
@@ -25,4 +25,4 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             ("a test lap: different spots drawn evenly, numbered, played whole (at most 3)", laps_ok(reps)),
             ("his head out of sight 1 s after a shot (2 s with none) ends the rep", dead_ok(reps)), *safety.checks(reps),
             *xhairside.checks(reps), *xhairscope.checks(reps), *xhairslow.checks(reps), *xhairhint.checks(reps),
-            *xhairburst.checks(reps)]
+            *xhairburst.checks(reps), *xhairplace.checks(reps)]

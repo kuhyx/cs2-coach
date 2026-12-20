@@ -226,9 +226,11 @@ public sealed partial class XhairReplay
         foreach (var (key, val) in _idleRow) row[key] = val;  // the pause before it (XhairReplay.Safety.cs)
         foreach (var (key, val) in ScopeRow(result)) row[key] = val;  // XhairReplay.Scope.cs
         foreach (var (key, val) in BurstRow()) row[key] = val;  // XhairReplay.Burst.cs
+        foreach (var (key, val) in PlaceRow()) row[key] = val;  // XhairReplay.Place.cs
         _d.Row(row);
         var played = _tally.Current;
         _played = _tally.Line(s);  // the pause's HUD tells this spot, not the next one
+        PlaceDone(session, kept);  // XhairReplay.Place.cs
         _tally.Record(won, clean, kept, _startVisible ? null : _offDeg, _heightOff, _hint);
         HideHint();
         if (_note == "") _note = _tally.Bias(played);

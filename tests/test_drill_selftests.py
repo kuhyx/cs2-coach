@@ -125,6 +125,7 @@ class ChecksTest(unittest.TestCase):
                 "spray": [{"result": "spray", "bullets": 10, "hits": 7, "hits_first10": 7, "hits_of_10": 3, "sight": "nudged", "held_off": 1,
                            "within": 6, "perfect": False, "cone": 1.36, "tally": 2}, {"result": "released", "bullets": 4}]}
         good["xhair"] = [{"burst_max": 1, "burst_u": 800, "weapon": "weapon_ak47"} | r for r in good["xhair"]]  # idea 1797606364-4
+        good["xhair"] = [r | {"place": i == 0, "place_s": 0.5 if i == 0 else None} for i, r in enumerate(good["xhair"])]  # idea 1797606364-2
         bad = {"xhair": [{"result": "timeout", "off_deg": None, "hits": 0}],
                "strafe": [{"result": "timeout", "speed": None, "moving": None}],
                "spray": [{"result": "burst", "bullets": 3, "hits": 3}]}

@@ -158,6 +158,7 @@ public sealed partial class XhairReplay : BasePlugin
         _view = null;
         Marks.Clear();
         HideHint();
+        PlaceInit();  // a stuck spot's placement rep (XhairReplay.Place.cs)
         _hint = _tally!.Hinted;  // the head-height line once the clock starts (XhairReplay.Hint.cs)
         _hits = _headHits = _shots = 0;
         _burst = new();
@@ -272,7 +273,7 @@ public sealed partial class XhairReplay : BasePlugin
         if (_tally == null || Current is not { } s) return "XhairReplay: no lost duels with a trace on this map yet";
         if (_phase == Phase.Done) return $"Session over · {_tally.Footer(0)}";
         var note = (_phase == Phase.Pause && _note != "" ? _note + "\n" : "") + IdleHud();
-        var line = _phase == Phase.Pause && _played != "" ? _played : _tally.Line(s);
+        var line = _phase == Phase.Pause && _played != "" ? _played : _tally.Line(s, PlaceHud());
         return note + line + "\n" + _tally.Footer(_d.SecondsLeft());
     }
 }

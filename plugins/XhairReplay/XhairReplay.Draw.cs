@@ -43,13 +43,14 @@ public sealed partial class XhairReplay
         var drawn = GunOut(me);
         if (waited < DrawMinS || (!drawn && waited < DrawCapS)) return;
         if (!drawn) _d.Trace($"no gun out after {DrawCapS}s: the clock starts anyway");
+        if (PlaceWait(me, s, now)) return;  // a place rep: his crosshair in the band first (XhairReplay.Place.cs)
         ScopeIn(me, s);  // XhairReplay.Scope.cs: an AWP or Scout rep starts scoped
         Game.Freeze(me, false);
-        Game.Place(me, s.Me);
+        if (!_place) Game.Place(me, s.Me);  // a place rep keeps the view he placed
         if (_d.Bot() is { } bot) Game.Place(bot, BotSide(s));
         _repStart = now;
         _gunAt = GunReady();
-        _drawS = waited;
+        _drawS = _place ? _placeFrom - _drawFrom : waited;
         _d.Trace($"gun out after {waited:0.00}s: the clock starts");
         _phase = Phase.Hold;
         Hint(s);  // a hinted rep's head-height line (XhairReplay.Hint.cs)
