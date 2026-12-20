@@ -39,6 +39,7 @@ public sealed partial class PeekReplay
         _near.Reset();
         _nearShown = false;  // PeekReplay.Near.cs
         _testPush = _d.Test && !TestAfk && !_testMoved;
+        ResetCheck();  // PeekReplay.StopCheck.cs
     }
 
     /// <summary>Every tick of a rep: his velocity, view and keys (FirstStop.Sample).</summary>
@@ -91,7 +92,7 @@ public sealed partial class PeekReplay
     {
         var row = _first.Row();
         row["limit"] = Limit(s);
-        return row.Concat(BurstRow()).Concat(NearRow()).ToDictionary(x => x.Key, x => x.Value);  // PeekReplay.Burst.cs
+        return row.Concat(BurstRow()).Concat(NearRow()).Concat(CheckRow()).ToDictionary(x => x.Key, x => x.Value);  // PeekReplay.Burst.cs
     }
 
     /// <summary>The flash's first line for a win on the move.</summary>

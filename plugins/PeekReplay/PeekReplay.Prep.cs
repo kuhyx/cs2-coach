@@ -27,7 +27,7 @@ public sealed partial class PeekReplay
     float PrepS(float now) => PrepRep ? Math.Clamp((_thrownGt ?? now) - _repStart, 0f, PrepMaxS) : 0f;
 
     /// <summary>Seconds into the replay (the rep less its Prep): the killer's path and the timeout run on it.</summary>
-    float RepSince(float now) => now - _repStart - PrepS(now);
+    float RepSince(float now) => now - _repStart - PrepS(now) - CheckS(now);
 
     bool RifleFirst => _rifleGt is { } r && (_botSawGt is not { } c || r <= c);
 

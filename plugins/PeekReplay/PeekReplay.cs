@@ -180,10 +180,10 @@ public sealed partial class PeekReplay : BasePlugin
         if (me == null || bot == null) return;
         OnGun(me, s, now);  // PeekReplay.Gun.cs
         Exposure(me, bot, s, now);  // PeekReplay.Expose.cs
-        if (Stayed(me, bot, now) || Prepping(me, bot, now) || NadeFight(me, now)) return;  // Miss, Prep, NadeFight
+        if (Stayed(me, bot, now) || Prepping(me, bot, now) || Checking(me, bot, now) || NadeFight(me, now)) return;
         _seen = _seen || Game.Spotted(me, bot) || Game.Spotted(bot, me);
         FirstSight(me, bot, now);  // PeekReplay.Sight.cs
-        BotSaw(me, bot, now);      // PeekReplay.Duel.cs
+        BotSaw(me, bot, now);      // Duel.cs
         if (_phase == Phase.Fight) Leash(bot);  // he stays at the duel (PeekReplay.Leash.cs)
         if (_phase != Phase.Replay) return;
         var t = PathT(s, now);
@@ -259,8 +259,9 @@ public sealed partial class PeekReplay : BasePlugin
     void EndRep(string result, bool headshot = false)
     {
         if (_progress == null || Current is not { } s) return;
+        result = StopEnd(result);  // StopCheck.cs
         var won = result == "won";
-        if (won && Moving) result = WonMoving;  // a win opened on the move (PeekReplay.Stop.cs)
+        if (won && Moving) result = WonMoving;  // Stop.cs
         else if (won && Exposed) result = WonExposed;  // PeekReplay.Expose.cs
         var afk = NoTry(result);  // no try of the spot: the same spot again, once he is back
         _d.Trace($"rep end: {result}");
@@ -281,7 +282,7 @@ public sealed partial class PeekReplay : BasePlugin
             ["hp"] = _hp, ["armor"] = _armor, ["hint"] = _hint, ["run"] = _progress.Run,
         }.Concat(StopRow(s)).Concat(SightRow(s.Label, result)).Concat(SprayRow()).Concat(LeashRow()).Concat(TimingRow()).Concat(DuelRow(_d.Bot())).Concat(GunRow()).Concat(ExposeRow(result)).Concat(MissRow()).Concat(StageRow()).Concat(ParkRow(result, s)).Concat(_idleRow).ToDictionary(x => x.Key, x => x.Value));
         _d.Flash(Told(result, _firstHead, _oneShot) + EndText(result) + DuelText(result) + StopText() + (afk ? "" : HintText()), 2.5f);
-        RepOver();  // PeekReplay.Safety.cs
+        RepOver();  // Safety.cs
         var cleared = _progress.Cleared(_progress.Current);
         if (TestCovered(_progress.Lap, _progress.Current) || _d.TimeUp())
         {

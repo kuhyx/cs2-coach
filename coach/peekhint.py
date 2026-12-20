@@ -4,11 +4,11 @@ spot, its next HINT_REPS reps are hinted, and a hinted win never counts.
 """
 from __future__ import annotations
 
-from coach import peekfollow, peekmiss, peekslow
+from coach import peekfollow, peekmiss, peekslow, peekstopcheck
 from coach.peekreplay import AWAY
 
 HINT_REPS, HINT_AFTER = 2, 2   # PeekReplay Model.cs Progress: hinted reps, after an unseen rep or this many LOSSES in a row
-LOSSES = ("lost", "spray_miss", *peekfollow.LOSSES, "moved_burst", peekmiss.STAYED, "nade_unused", "no_util", "wrong_target", "peeked_with_nade")
+LOSSES = ("lost", "spray_miss", *peekfollow.LOSSES, "moved_burst", peekmiss.STAYED, "nade_unused", "no_util", "wrong_target", "peeked_with_nade", peekstopcheck.MOVING_AGAIN)
 HINTED = (f"after an unseen rep (a timeout_unseen or timeout_slow, or a timeout_noshot the bot saw him late in) or {HINT_AFTER} losses ({', '.join(LOSSES)}) in a row on a spot, its next {HINT_REPS} reps were hinted, "
           "and only those; none counted")
 

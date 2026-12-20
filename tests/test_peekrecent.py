@@ -1,7 +1,7 @@
 import unittest
 from unittest import mock
 
-from coach import peekangle, peekback, peekbias, peekburst, peekfirstoff, peeknadefight, peeknadeuse, peekother, peekprep, peekrecent, peeksight, peekslow, peekstage, peekstuck, peektest, peekutilfirst, serverdrills
+from coach import peekangle, peekback, peekbias, peekburst, peekfirstoff, peeknadefight, peeknadeuse, peekother, peekprep, peekrecent, peeksight, peekslow, peekstage, peekstopcheck, peekstuck, peektest, peekutilfirst, serverdrills
 
 
 def rep(label, counted, lap=1, result=None):
@@ -42,7 +42,7 @@ class Checks(unittest.TestCase):
                 mock.patch.object(peekother, "checks", return_value=[]), mock.patch.object(peeknadefight, "checks", return_value=[]), \
                 mock.patch.object(peekangle, "checks", return_value=[]), \
                 mock.patch.object(peekutilfirst, "checks", return_value=[]), mock.patch.object(peekstage, "checks", return_value=[]), \
-                mock.patch.object(peekslow, "checks", return_value=[]), mock.patch.object(peekstuck, "checks", return_value=[]), \
+                mock.patch.object(peekslow, "checks", return_value=[]), mock.patch.object(peekstopcheck, "checks", return_value=[]), mock.patch.object(peekstuck, "checks", return_value=[]), \
                 mock.patch.object(peeksight, "checks", return_value=[]), \
                 mock.patch.object(peekbias, "checks", return_value=[]), \
                 mock.patch.object(peekfirstoff, "checks", return_value=[]), \
@@ -57,7 +57,7 @@ class Checks(unittest.TestCase):
                 mock.patch.object(peeknadefight, "checks", return_value=[]), \
                 mock.patch.object(peekangle, "checks", return_value=[]), \
                 mock.patch.object(peekutilfirst, "checks", return_value=[]), mock.patch.object(peekstage, "checks", return_value=[]), \
-                mock.patch.object(peekslow, "checks", return_value=[]), mock.patch.object(peekstuck, "checks", return_value=[]), \
+                mock.patch.object(peekslow, "checks", return_value=[]), mock.patch.object(peekstopcheck, "checks", return_value=[]), mock.patch.object(peekstuck, "checks", return_value=[]), \
                 mock.patch.object(peeksight, "checks", return_value=[]), \
                 mock.patch.object(peekbias, "checks", return_value=[]), \
                 mock.patch.object(peekfirstoff, "checks", return_value=[]), \
