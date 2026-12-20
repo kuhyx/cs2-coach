@@ -15,7 +15,7 @@ import json
 import math
 from pathlib import Path
 
-from coach import peekback, peekduel, peekexpose, peekfollow, peekgun, peekjitter, peekleash, peekmiss, peekreplay, peekstage, peekstuck, safety
+from coach import peekback, peekduel, peekexpose, peekfollow, peekgun, peekjitter, peekleash, peekmiss, peekreplay, peekstage, safety
 from coach.peekhint import HINTED, LOSSES, hints  # noqa: F401  (LOSSES: tests)
 from coach.peekreplay import AWAY, RIFLES, STOPS, WON_MOVING
 
@@ -24,8 +24,8 @@ STURDY = (300, 100)            # the bot playing me starts at this HP and armor 
 FAIR_RANGE = 800.0             # the bot playing me and his killer find each other within this (units)
 SPRAY_FAR_U, SPRAY_FAR, SPRAY_NEAR = 900.0, 5, 8  # PeekReplay.Spray.cs: no-hit bullets that end a rep, past / within
 TEST_LAP_WINS = 2              # head-first wins in a row after lap 1 (the real drill: LAP_WINS)
-PLUGIN_MINUTES = 5.0           # the plugin's clock (game time), a cap: it ends once every case was played
-TIMESCALE = 6.0                # the game this many times faster: 5 game minutes in 50 s
+PLUGIN_MINUTES = 6.0           # the plugin's clock (game time), a cap: it ends once every case was played
+TIMESCALE = 6.0                # the game this many times faster: 6 game minutes in 60 s
 MINUTES = 1.0                  # the coach's: the e2e logs on the plugin's end row (e2e.py sandbox)
 RELEASE_MIN_MS = 80            # FirstStop.ReleaseMinS: a release shot sooner after the stop is on the move
 MOVED = f"a head-first win with the first shot moving was {WON_MOVING}, not counted"
@@ -204,12 +204,11 @@ def checks(reps: list[dict], more_maps: bool = False) -> list[tuple[str, bool]]:
         ("the bot engaged on his own (replay -> fight)", any(r.get("engage") for r in reps)),
         ("a rep was won by a kill", any(r.get("won") for r in reps)),
         ("a first hit was told head or body", any(r.get("head_first") is not None for r in reps)),
-        ("away: the first rep timed out as timeout_afk (no try), the same spot waited for a key, then counted",
-         len(reps) > 1 and reps[0].get("result") in AWAY and reps[1].get("spot") == reps[0].get("spot")
-         and "idle" in (reps[1].get("away") or []) and (reps[1].get("away_s") or 0) > 0
-         and reps[1].get("result") not in AWAY),
-        ("rep start HP: the away rep at 1 HP, no armor (Game.Fragile, as the real drill), the rest sturdy",
-         bool(reps) and all((r.get("hp"), r.get("armor")) == ((1, 0) if r.get("result") == peekstuck.AFK else STURDY) for r in reps)),
+        ("away: the first rep froze before first sight (no row, no timeout_afk), was Placed again when he was back, and counted",
+         bool(reps) and "idle" in (reps[0].get("away") or []) and (reps[0].get("away_s") or 0) > 0
+         and reps[0].get("result") not in AWAY and reps[0].get("spot") == 1),
+        ("rep start HP: sturdy for the bot playing me (the frozen away rep was Game.Fragile, as the real drill: no row)",
+         bool(reps) and all((r.get("hp"), r.get("armor")) == STURDY for r in reps)),
         *(laps(reps) if not more_maps else [
             ("more maps: lap 1 cleared ended it, no lap 2", bool(reps) and all(r.get("lap", 1) == 1 for r in reps))]),
     ]

@@ -169,8 +169,7 @@ public sealed partial class PeekReplay : BasePlugin
         var now = Server.CurrentTime;
         var me = _d.Me();
         var keys = me == null ? 0 : Watch(me, now);
-        if (_phase == Phase.Wait) Waiting(keys, now);
-        if (_phase is not (Phase.Replay or Phase.Fight)) return;
+        if (Paused(keys, now)) return;  // PeekReplay.Freeze.cs
         if (me != null) Sample(me, s, keys, now);  // his speed and keys: how he stops (PeekReplay.Stop.cs)
         if (RepSince(now) > _timing.Cap(s, RepExtraS) || Slow(now))
         {

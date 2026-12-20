@@ -57,9 +57,9 @@ public sealed partial class PeekReplay
     }
 
     /// <summary>Before Place: true if he is away (the rep waits for him).</summary>
-    bool Away(float now)
+    bool Away(float now, float idle = IdleS)
     {
-        if (!_board && now - _inputAt < IdleS) return false;
+        if (!_board && now - _inputAt < idle) return false;
         _phase = Phase.Wait;
         _awayWhy = _board ? "scoreboard" : "idle";
         _awayFrom = _board ? now : _inputAt;
@@ -116,8 +116,7 @@ public sealed partial class PeekReplay
         return r;
     }
 
-    string AwayHud() => $"PAUSED ({(_awayWhy == "idle" ? "no input" : "scoreboard open")}): the rep waits for you.\n" +
-        "Move (W/A/S/D) or click to start it";
+    string AwayHud() => $"PAUSED ({(_awayWhy == "idle" ? "no input" : "scoreboard open")}): move (W/A/S/D) or click, the rep starts again";
 
     string Told(string result, bool? head, bool oneShot) => PrepTold(result) ?? DryTold(result) ?? NadeTold(result) ?? OtherTold(result)
         ?? UtilTold(result, head, oneShot)  // PeekReplay.UtilFirst.cs

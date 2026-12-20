@@ -22,10 +22,10 @@ armor (Game.Fragile), [1797519465-3]. A spot's "other": a second enemy's path (c
 
 A timeout tells why (plugins/PeekReplay/PeekReplay.Away.cs): timeout_unseen (neither ever
 spotted the other), timeout_noshot (no shot from me), timeout_missed (shots, no hit),
-timeout_hit (hits, no kill), timeout_afk (no key, turn or shot in its last 6 s, or the
-scoreboard held: a menu or AFK; no try of the spot, the same spot again). Before a rep, no
-input for 3 s or the scoreboard held makes it wait for a movement key or a shot; its row's
-"away" and "away_s" tell those pauses.
+timeout_hit (hits, no kill), timeout_afk (after first sight: no key, turn or shot in its last 6 s, or the
+scoreboard held; no try, the same spot again). No input for 3 s before a rep, 2 s in one before
+first sight (it is Placed again, no row), or the scoreboard held: it waits for a key or a shot; the
+next row's "away" and "away_s" tell it.
 "spray_miss", [1797596495-0] (review 1797596495: reps of 15, 13 and 7 shots, no hit): in the fight, 5
 bullets with no hit while the bot is over 900 u away, 8 closer, end the rep, a loss ("BURST 2-3, then
 reset"; not with an AWP or Scout). "dist" is his distance to the bot at his last shot of the rep.

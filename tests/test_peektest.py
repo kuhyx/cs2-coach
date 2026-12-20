@@ -31,9 +31,9 @@ def rep(spot_no: int, result: str, lap: int = 1, head: bool | None = None, **kw)
 
 
 SPRAY = rep(2, "spray_miss", my_hits=0, shots=8)
-# lap 1: spot 1 afk, body-first, then head-first; spot 2 a no-hit spray (a loss), then head-first. lap 2 (2 in a row): only spot 1
-LAP1 = [{**rep(1, "timeout_afk", hp=1, armor=0, away=["idle"], away_s=4.0)}, rep(1, "won", head=False, engage="saw you",
-        away=["idle"], away_s=13.1, idle=1), rep(1, "won", head=True, run=2), SPRAY, rep(2, "won", head=True)]  # missed: again (2/3)
+# lap 1: spot 1 lost after a pause, body-first, head-first; spot 2 a no-hit spray (a loss), then head-first. lap 2 (2 in a row): only spot 1
+LAP1 = [rep(1, "lost", away=["idle"], away_s=4.0), rep(1, "won", head=False, engage="saw you", run=2,
+        away=["idle"], away_s=13.1, idle=1), rep(1, "won", head=True, run=3), SPRAY, rep(2, "won", head=True)]  # missed: again (2/3)
 V = {"varied": True, "jitter_s": -0.31, "hold_s": 0.62, "react_s": 0.274}  # a spot with a counted win (coach.peekjitter)
 MOVED = rep(1, peekreplay.WON_MOVING, 2, True, counted=False, speed=180.5, moving=True, stop="moving", **V)  # the pushed rep
 HINTED = [rep(1, "won", 2, True, counted=False, hint=True)] * 2  # after 2 losses in a row (PeekReplay.Hint.cs)
@@ -76,7 +76,7 @@ class PickTest(unittest.TestCase):
         st = serverdrills.DRILLS["peeks"].selftest
         self.assertEqual((st.end, st.minutes, st.timescale), ("timeup", peektest.MINUTES, peektest.TIMESCALE))
         # the plugin's cap on the wall: under the e2e's minute (kuhy: "not longer than 1 minute"); TestCovered ends it sooner
-        self.assertLessEqual(peektest.PLUGIN_MINUTES * 60 / peektest.TIMESCALE, 50)
+        self.assertLessEqual(peektest.PLUGIN_MINUTES * 60 / peektest.TIMESCALE, 60)
 
 
 class ChecksTest(unittest.TestCase):
@@ -98,8 +98,8 @@ class ChecksTest(unittest.TestCase):
         self.assertIn("a body-first win was not counted: its spot came up again",
                       failed([*LAP1[:2], *LAP1[3:], *LAP2]))  # the spot did not come up again
         self.assertIn("only head-first or one-shot wins counted, the first shot not moving, no hint", failed([LAP1[0], {**LAP1[1], "counted": True}, *LAP1[2:]]))
-        self.assertIn("away: the first rep timed out as timeout_afk (no try), the same spot waited for a key, then counted",
-                      failed([LAP1[0], {**LAP1[1], "spot": 2}]))
+        self.assertIn("away: the first rep froze before first sight (no row, no timeout_afk), was Placed again when he was back, and counted",
+                      failed([{**LAP1[0], "away": None}, LAP1[1]]))
         self.assertEqual(len(peektest.checks([{"won": False}])), 43)
         self.assertFalse(any(ok for n, ok in peektest.checks([{"won": False}]) if "lap" not in n and "no spot" not in n))
 
@@ -129,7 +129,7 @@ class ChecksTest(unittest.TestCase):
         self.assertIn(name, [n for n, ok in peekleash.checks([{**r, "engage": None} for r in LAP1]) if not ok])  # no fight
 
     def test_the_rep_start_hp_is_read(self) -> None:
-        hp = "rep start HP: the away rep at 1 HP, no armor (Game.Fragile, as the real drill), the rest sturdy"
+        hp = "rep start HP: sturdy for the bot playing me (the frozen away rep was Game.Fragile, as the real drill: no row)"
         self.assertEqual(failed([{**LAP1[0], "hp": 100, "armor": 87}, *LAP1[1:], *LAP2]), [hp])  # Fragile did not take
         self.assertEqual(failed([*LAP1[:4], {**LAP1[4], "hp": None}, *LAP2]), [hp])  # no HP read: an old plugin
 
@@ -157,7 +157,7 @@ class ChecksTest(unittest.TestCase):
         self.assertIn("lap 2 came once every spot was cleared, with only the spots that had a miss in lap 1", names)
 
     def test_lap_1_with_no_miss_brings_every_spot_into_lap_2(self) -> None:
-        clean = [LAP1[0], rep(1, "won", head=True), rep(2, "won", head=True)]  # Progress.NewLap: no miss, all
+        clean = [rep(1, "won", head=True), rep(2, "won", head=True)]  # Progress.NewLap: no miss, all
         name = "lap 2 came once every spot was cleared, with only the spots that had a miss in lap 1"
         self.assertNotIn(name, [n for n, ok in peektest.laps([*clean, rep(1, "won", 2, True), rep(2, "lost", 2)]) if not ok])
         self.assertIn(name, [n for n, ok in peektest.laps([*clean, rep(3, "won", 2, True)]) if not ok])
@@ -179,7 +179,7 @@ class ChecksTest(unittest.TestCase):
                          ["lap 2: a miss after a head-first win started the spot's run again"])
 
     def test_an_away_rep_in_a_run_neither_counts_nor_breaks_it(self) -> None:
-        away = rep(1, "timeout_afk", 2, hp=1, armor=0)
+        away = rep(1, "timeout_afk", 2)
         self.assertEqual(failed([*LAP1, MOVED, rep(1, "won", 2, True, **V), rep(1, "no_followup", 2, **V, **SWAP, **FOLLOW), away, SPAM,
                                  *HINTED, away, EXPOSED, rep(1, "won", 2, True), STAYED, *[rep(1, "won", 2, True, **V)] * 2]), [])  # nor breaks 2 losses in a row
 
