@@ -216,7 +216,7 @@ public sealed partial class NadeDrill : BasePlugin
     {
         if (_d.Session is not { } session || _tally == null || Current is not { } s) return;
         float? dist = land != null ? Throw.Dist(land, s.Land) : null;
-        var landed = dist is { } d && d <= s.Radius;
+        var landed = Landed(dist, s);   // Edge.cs
         var retest = _tally.Retesting;   // Retest.cs: not a first throw, counts nowhere
         var first = _tally.Try == 0 && !retest;
         var (spot, level) = (_tally.Current + 1, _tally.Level);   // before Record moves on: this throw's spot and rung

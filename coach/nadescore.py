@@ -36,11 +36,16 @@ def tested(r: dict) -> bool:
     return (r.get("stage") or "aim") in TESTS
 
 
+def clean(r: dict) -> bool:
+    """A retest's land: centred only, an edge landing is none (coach.nadeedge, review 1797758181)."""
+    return bool(r.get("landed")) and r.get("grade") != "edge"
+
+
 def retests(reps: list[dict]) -> str | None:
     """"2/3": the retests' blind throws (not shown; a comeback's learn and hints rows are not one,
-    NadeDrill Comeback.cs) landed of thrown; None without one."""
+    NadeDrill Comeback.cs) landed centred (clean) of thrown; None without one."""
     rt = [r for r in reps if r.get("retest") and not r.get("shown") and r.get("level", "retest") == "retest"]
-    return f"{sum(bool(r.get('landed')) for r in rt)}/{len(rt)}" if rt else None
+    return f"{sum(map(clean, rt))}/{len(rt)}" if rt else None
 
 
 def firsts(reps: list[dict], first: list[dict]) -> dict:

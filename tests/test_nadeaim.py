@@ -59,7 +59,7 @@ def test_checks() -> None:
     again = row("missed", MISS, 0.0, 20.0, same_miss="SAME MISS AGAIN (2x): short\n" + A.advice([(-0.1, 0.0), (0.3, 0.1)], (0.0, 20.0)))
     stuck = row("missed", None, None, None, how="stuck")
     good = [*LANDS, first, again, stuck]
-    ok = lambda rows: [c[1] for c in A.checks(rows)]
+    ok = lambda rows: [c[1] for c in A.checks(rows)[:2]]
     assert ok(good) == [True, True]
     assert ok([{**LANDS[0], "dpitch": None}, *good[1:]])[0] is False      # a landed one without its aim
     assert ok([*good[:-1], {**stuck, "dyaw": 1.0}])[0] is False           # a stuck one with one
@@ -80,7 +80,7 @@ def test_checks_a_spot_moved_on_keeps_its_own_lineup() -> None:
     misses = [row("missed", MISS, 0.0, 0.0, label="Near") for _ in range(5)]
     said = [None] + [f"SAME MISS AGAIN ({n}x): long-right\n{A.NO_LAND}" for n in range(2, 6)]
     good = [prev, *({**m, "same_miss": s} for m, s in zip(misses, said))]
-    assert [c[1] for c in A.checks(good)] == [True, True]
+    assert [c[1] for c in A.checks(good)[:2]] == [True, True]
     bad = [*good[:-1], {**good[-1], "same_miss": None}]   # its last miss filed under the next spot
     assert A.checks(bad)[1][1] is False
     other = A.advice([(0.0, 0.0)], (0.0, 0.0))   # the spot before's landed aim

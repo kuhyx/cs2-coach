@@ -24,7 +24,7 @@ def checks(rows: list[dict]) -> list[tuple[str, bool]]:
     every = [r for r in rows if r.get("retest") and r.get("level") == "retest" and not r.get("shown")]   # a comeback's blind one too
     rt = [i for i, r in enumerate(rows) if r.get("retest") and r.get("retest_why") not in ("left_on_misses", "lap")]   # coach.nadecomeback, nadespare
     plain = [r for r in rows if not r.get("retest")]
-    landed = sum(bool(r["landed"]) for r in every)
+    landed = sum(map(nadedrill.nadescore.clean, every))
     return [("a spot landed twice with the marks came back blind 2 spots later, a retest: not first, not passed",
              bool(rt) and all(not rows[i].get("first") and rows[i].get("view") == "blind" and rows[i].get("level") == "retest"
                               and not rows[i].get("passed") and spaced(rows, i) for i in rt)),

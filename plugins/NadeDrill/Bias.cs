@@ -130,6 +130,7 @@ public sealed partial class NadeDrill
         row["dyaw"] = aim is { } b ? Math.Round(b[1], 1) : null;
         var label = row.GetValueOrDefault("label") as string;
         row["bias"] = BiasLine(label ?? "", row.GetValueOrDefault("first") is true);
+        Graded(row, landed, s);   // Edge.cs
         Repeated(row, s);   // SameMiss.cs
         if ((landed || aim != null) && _view == "blind" && !_shown && row.GetValueOrDefault("suspect") is not true && _wrong == null)
             _blind.Add(new Blind(Bias.Key(_d.Session?.Map, label),

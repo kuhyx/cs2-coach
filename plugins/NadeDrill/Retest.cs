@@ -28,6 +28,8 @@ public sealed partial class Tally
     public bool Retesting { get; private set; }
     public int Retests { get; private set; }
     public int RetestsLanded { get; private set; }
+    /// <summary>This throw burst centred (Edge.cs): only then a retest counts as landed.</summary>
+    public bool Centred { get; set; } = true;
     public int Waiting => _due.Count;
 
     /// <summary>Queue `spot` for a blind retest RetestAfter spots after this one (none twice).</summary>
@@ -67,7 +69,7 @@ public sealed partial class Tally
     void RetestDone(bool landed, bool shown)
     {
         _comeback = false;
-        if (!shown) (Retests, RetestsLanded) = (Retests + 1, RetestsLanded + (landed ? 1 : 0));
+        if (!shown) (Retests, RetestsLanded) = (Retests + 1, RetestsLanded + (landed && Centred ? 1 : 0));
         (Current, Retesting, Try, Misses, MissRun, Level, Streak) = (_back, false, 0, 0, 0, "blind", 0);
     }
 

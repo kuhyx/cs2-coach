@@ -1,0 +1,113 @@
+"""How close to the centre a lineup's landing burst (NadeDrill Edge.cs, review 1797758181: T B Rush
+landed 65 to 69 u off, yaw 3° off the book, for about 30 laps and counted clean every time; Car
+Bottom landed 9 to 12 u off, about 0.2° from a 291 u miss).
+
+A landing is "centred" under SHARE of its ring's radius (gamelog.LAND_R), at most CAP_U units (a
+flash's ring is 250 u: half of it would call T B Rush's 68 u centred), else "edge": the row's
+"grade" (null: no landing). The HUD's result word says EDGE for LANDED on an edge landing, and the
+line a miss's why takes names its bigger aim error, fix(): "aim 3.1° more RIGHT". A landing whose aim
+sits within NEAR degrees of a missed or bounced aim of its lineup in the session says instead
+near_miss(): "EDGE: 0.2° from a miss, aim 0.5° LOWER" (away from that miss). The row's "edge" is
+that line (null: none). A retest counts as landed only if centred (coach.nadescore.clean).
+lineups() gives the review each lineup's centred and edge landings and its closest landed aim to a
+missed one ("landings").
+"""
+from __future__ import annotations
+
+import math
+
+from coach import gamelog
+
+SHARE, CAP_U = 0.5, 60.0   # the plugin's Edge.Share, Edge.CapU
+NEAR = 0.5                 # Edge.Near: degrees from a missed aim
+MIN = 0.5                  # Edge.Min: the smallest aim error named
+MISS = ("missed", "bounced")
+AXES = ("dpitch", "dyaw")
+
+
+def _aim(r: dict) -> tuple[float, float] | None:
+    return (r["dpitch"], r["dyaw"]) if all(isinstance(r.get(k), (int, float)) for k in AXES) else None
+
+
+def centred(dist: float, nade: str) -> bool:
+    """Edge.Centred with the ring of `nade`."""
+    return dist < min(SHARE * gamelog.LAND_R[nade], CAP_U)
+
+
+def _big(p: float, y: float) -> tuple[int, float]:
+    return (1, y) if abs(y) > abs(p) else (0, p)
+
+
+def fix(aim: tuple[float, float]) -> str | None:
+    """Edge.Fix: an edge landing's bigger aim error as the fix (pitch + higher, yaw + more right)."""
+    k, v = _big(*aim)
+    if abs(v) <= MIN:
+        return None
+    return f"aim {abs(v):.1f}° " + (("HIGHER" if v > 0 else "LOWER") if k == 0 else ("more RIGHT" if v > 0 else "more LEFT"))
+
+
+def _gap(a: tuple[float, float], b: tuple[float, float]) -> float:
+    return math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]))
+
+
+def near_miss(missed: list[tuple[float, float]], aim: tuple[float, float]) -> str | None:
+    """Edge.NearMiss: `aim` within NEAR of the nearest of `missed`, the fix away from it."""
+    if not missed:
+        return None
+    m = min(missed, key=lambda x: _gap(x, aim))
+    gap = _gap(m, aim)
+    if gap > NEAR + 1e-9:
+        return None
+    k, v = _big(aim[0] - m[0], aim[1] - m[1])
+    text = f"EDGE: {gap:.1f}° from a miss"
+    if abs(v) < 0.05:
+        return text
+    return text + f", aim {NEAR:.1f}° " + (("LOWER" if v > 0 else "HIGHER") if k == 0 else ("more LEFT" if v > 0 else "more RIGHT"))
+
+
+def expected(rows: list[dict]) -> list[tuple[str | None, str | None]]:
+    """Per row (in order): its (grade, edge) as the plugin writes them."""
+    missed: dict[tuple, list] = {}
+    out = []
+    for r in rows:
+        key, aim, land = (r.get("session"), r.get("label")), _aim(r), bool(r.get("landed"))
+        grade = edge = None
+        if land and isinstance(r.get("dist"), (int, float)):
+            grade = "centred" if centred(r["dist"], r.get("nade", "smokegrenade")) else "edge"
+            if aim:
+                edge = near_miss(missed.get(key, []), aim) or (None if grade == "centred" else fix(aim))
+        if r.get("result") in MISS and aim:
+            missed.setdefault(key, []).append(aim)
+        out.append((grade, edge))
+    return out
+
+
+def lineups(rows: list[dict]) -> dict:
+    """label -> {"centred", "edge": landings, "near_miss": landings told EDGE near a miss, "gap": the
+    closest of a landed aim to a missed one in degrees (None: no pair)}; lineups with no landing left out."""
+    by: dict[str, dict[str, list]] = {}
+    for r in rows:
+        k = str(r.get("label", r.get("spot")))
+        b = by.setdefault(k, {"landed": [], "missed": [], "rows": []})
+        if r.get("landed"):
+            b["rows"].append(r)
+        if (a := _aim(r)) and (r.get("landed") or r.get("result") in MISS):
+            b["landed" if r.get("landed") else "missed"].append(a)
+    gaps = {k: min((_gap(a, m) for a in v["landed"] for m in v["missed"]), default=None) for k, v in by.items()}
+    return {k: {"centred": sum(r.get("grade") != "edge" for r in v["rows"]), "edge": sum(r.get("grade") == "edge" for r in v["rows"]),
+                "near_miss": sum(str(r.get("edge")).startswith("EDGE:") for r in v["rows"]),
+                "gap": None if gaps[k] is None else round(gaps[k], 1)} for k, v in by.items() if v["rows"]}
+
+
+def checks(rows: list[dict]) -> list[tuple[str, bool]]:
+    """`rows`: the self-test's reps (those with "landed"), in order."""
+    from coach import nadescore
+    want = expected(rows)
+    edge = [r for r in rows if r.get("grade") == "edge"]
+    rt = [r for r in edge if r.get("retest") and r.get("level") == "retest" and not r.get("shown")]
+    return [(f"every landing was graded centred (under half its ring, at most {CAP_U:.0f} u) or edge, a miss none; "
+             "an edge one said its aim's fix, one near a miss EDGE, no other did",
+             bool(edge) and any(g == "centred" for g, _ in want)
+             and all((r.get("grade"), r.get("edge")) == w for r, w in zip(rows, want))),
+            ("a retest that landed on the edge counted as no land",
+             bool(rt) and all(not nadescore.clean(r) for r in rt))]

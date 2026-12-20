@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import math
 
+from coach import nadeedge
+
 SAME_U = 25.0   # the plugin's SameMiss.U: units between two bursts, the same miss
 HAIR = 0.1      # SameMiss's Hair: degrees from the middle of his landed aim, none to name
 NO_LAND = "no land yet: move the aim a hair, not the jump"
@@ -105,4 +107,4 @@ def checks(rows: list[dict]) -> list[tuple[str, bool]]:
              any(r["landed"] for r in thrown) and all(_aim(r) for r in thrown)
              and all(r.get("dpitch") is None and r.get("dyaw") is None for r in rows if r.get("how") == "stuck")),
             (f"a miss bursting within {SAME_U:.0f} u of an earlier miss of its lineup said SAME MISS AGAIN with his landed aim, no other did",
-             bool(same) and all(fits(r, w) for r, w in zip(rows, want)))]
+             bool(same) and all(fits(r, w) for r, w in zip(rows, want))), *nadeedge.checks(rows)]

@@ -72,6 +72,7 @@ public sealed partial class NadeDrill
     {
         _missAt.Clear();
         _landAim.Clear();
+        _missAim.Clear();   // Edge.cs
         _same = null;
         var f = Path.Combine(_d.Dir, "results.jsonl");
         if (_d.Session is not { } s || !File.Exists(f)) return;
@@ -96,6 +97,7 @@ public sealed partial class NadeDrill
     {
         if (result == "missed" && land != null) Get(_missAt, label).Add(land);
         if (result == "landed" && aim != null) Get(_landAim, label).Add(aim);
+        if (result is "missed" or "bounced" && aim != null) Get(_missAim, label).Add(aim);   // Edge.cs
     }
 
     static List<T> Get<T>(Dictionary<string, List<T>> d, string k) => d.TryGetValue(k, out var v) ? v : d[k] = new List<T>();

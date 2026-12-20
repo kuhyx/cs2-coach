@@ -66,8 +66,8 @@ public sealed partial class NadeDrill
         row["self_blind_s"] = read is { } b ? Math.Round(b, 1) : null;
     }
 
-    /// <summary>The result word: SELF-FLASHED in place of LANDED/MISSED when the blind was long.</summary>
+    /// <summary>The result word: SELF-FLASHED in place of LANDED/EDGE/MISSED when the blind was long (EDGE: Edge.cs).</summary>
     string Word(bool landed, float? dist) =>
-        (_selfBlind is > SelfFlashS and { } b ? $"SELF-FLASHED {b:0.#} s" : landed ? "LANDED" : "MISSED")
+        (_selfBlind is > SelfFlashS and { } b ? $"SELF-FLASHED {b:0.#} s" : landed ? (_centred ? "LANDED" : "EDGE") : "MISSED")
         + (dist is { } y ? $" · {y:0} off" : " · no burst");
 }
