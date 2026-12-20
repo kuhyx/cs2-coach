@@ -11,8 +11,8 @@ error). Only his last LAST misses under SMALL degrees off (hypot(dpitch, dyaw)) 
 (review 1797683317: "3/4 HIGH (avg 5°)" on a first throw that then went 12° LOW; that day's first
 throws missed 15 high, 15 high, 10 low and 12 low on 4 lineups: pictures he did not know, no
 height habit). Once MIN or more of them from LINEUPS or more lineups and SHARE share a direction,
-a blind throw's HUD says so in place of the technique line, "your blind misses: 3/3 LOW (avg 4°):
-check the height anchor". A blind first throw whose last blind throw of that lineup missed by
+a blind throw's HUD says so in place of the technique line, "A Car Bottom Flash: 3 misses LOW
+(avg 4°): check the height anchor", until it expires (coach.nadestale). A blind first throw whose last blind throw of that lineup missed by
 SMALL or more shows FRESH there instead (one landed since: no new picture). The row's "bias" is
 the line its throw showed. score() is the same over a session's rows (coach.nadedrill.score's
 "aim_bias").
@@ -24,6 +24,8 @@ test session reads as its past rows): 3 small low ones on 3 lineups, so a blind 
 from __future__ import annotations
 
 import math
+
+from coach import nadestale
 
 LAST, MIN, LINEUPS, SHARE, DEG, SMALL = 10, 3, 2, 0.75, 0.5, 6.0   # the plugin's Bias.Last, Min, Lineups, Share, Deg, Small
 FRESH = "NEW PICTURE: name your height and side anchors first"   # the plugin's Bias.Fresh
@@ -58,19 +60,22 @@ def key(r: dict) -> tuple:
     return r.get("map"), r.get("label")
 
 
-def line(rows: list[dict]) -> str | None:
-    """The plugin's Bias.Line: the HUD's line over `rows`' misses(), None without a shared direction."""
-    ms = misses(rows)
+def line(rows: list[dict], now: float | None = None) -> str | None:
+    """The plugin's Bias.Line: the HUD's line over `rows`' misses() at unix time `now`, None without a
+    shared direction or once expired (coach.nadestale: the lineup named, old lines dropped)."""
+    bl, ms = blind(rows), misses(rows)
     n, best, top = len(ms), None, -1.0
-    if n < MIN or len({key(r) for r in ms}) < LINEUPS:
+    last = max((i for i, r in enumerate(bl) if small(r)), default=0)
+    if n < MIN or len({key(r) for r in ms}) < LINEUPS or nadestale.expired(bl[last + 1:], bl[last], now):
         return None
     for k, plus, minus, anchor in AXES:
         mean = sum(r[k] for r in ms) / n
         p, q = sum(r[k] > DEG for r in ms), sum(r[k] < -DEG for r in ms)
         if max(p, q) < SHARE * n or abs(mean) <= top:
             continue
-        best, top = f"{max(p, q)}/{n} {plus if p >= q else minus} (avg {abs(mean):.0f}°): check the {anchor} anchor", abs(mean)
-    return "your blind misses: " + best if best else None
+        way = [r for r in ms if (r[k] if p >= q else -r[k]) > DEG]
+        best, top = f"{nadestale.named(way)} {plus if p >= q else minus} (avg {abs(mean):.0f}°): check the {anchor} anchor", abs(mean)
+    return best
 
 
 def new(rows: list[dict], lineup: tuple) -> bool:
@@ -89,7 +94,7 @@ def score(rows: list[dict]) -> dict:
         return {"aim_bias": None if not big else {"n": 0, "big": big, "line": None}}
     mean = {k: round(sum(r[k] for r in ms) / len(ms), 1) for k, *_ in AXES}
     ways = {w: sum(s * r[k] > DEG for r in ms) for k, plus, minus, _ in AXES for w, s in ((plus.lower(), 1), (minus.lower(), -1))}
-    return {"aim_bias": {"n": len(ms), "big": big, **mean, **ways, "line": line(rows),
+    return {"aim_bias": {"n": len(ms), "big": big, **mean, **ways, "line": line(rows, nadestale.now(rows)),
                          "sign": "dpitch > 0 aimed low (aim higher), dyaw > 0 aimed left (aim more right)"}}
 
 
@@ -107,6 +112,11 @@ def checks(rows: list[dict]) -> list[tuple[str, bool]]:
     missed = [r for r in thrown if not r["landed"]]
     err = [r for r in missed if _err(r)]
     first = line(staged("de_x", "x")[:-1])
+    prior, off = staged("de_x", "x")[:-1], []   # the line each blind throw should show (coach.nadestale)
+    for r in rows:
+        if r.get("view") == "blind" and not r.get("shown") and r.get("bias") not in (FRESH, line(prior, r.get("t"))):
+            off.append(r)
+        prior.append(r)
     return [("every missed throw logged its signed error (dpitch, dyaw), a stuck one none",
              bool(missed) and err == missed
              and all(r.get("dpitch") is None and r.get("dyaw") is None for r in rows if r.get("how") == "stuck")),
@@ -118,4 +128,7 @@ def checks(rows: list[dict]) -> list[tuple[str, bool]]:
              and all(r.get("bias") is None for r in rows if r.get("view") != "blind" or r.get("shown"))),
             (f"a lineup missed {math.hypot(*STAGED_BIG):.0f}° off before: its blind first throw's HUD \"{FRESH}\", no other throw's",
              any(r.get("bias") == FRESH for r in rows if r.get("first") and r.get("view") == "blind")
-             and all(r.get("bias") != FRESH for r in rows if not r.get("first")))]
+             and all(r.get("bias") != FRESH for r in rows if not r.get("first"))),
+            (f"every blind throw's line is the rule's over the throws before it: its lineup named, none once {nadestale.CLEAN} "
+             f"landed in a row or its newest miss is over {nadestale.STALE_S / 60:.0f} min old",
+             any(r.get("view") == "blind" for r in rows) and not off)]

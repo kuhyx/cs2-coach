@@ -17,18 +17,18 @@ REVIEW = [miss(-14.7, -12.9, "1"), miss(-14.8, -2.5, "2"), miss(-1.4, 6.9, "2"),
 
 
 def test_small_misses_from_lineups_make_the_line() -> None:
-    assert B.line(SMALL) == "your blind misses: 3/3 LOW (avg 3°): check the height anchor"
+    assert B.line(SMALL) == "c + 2 more: 3 misses LOW (avg 3°): check the height anchor"
     assert B.line([miss(-1.0, 4.0, "a"), miss(1.0, 5.0, "b"), miss(0.0, 5.5, "a")]) \
-        == "your blind misses: 3/3 LEFT (avg 5°): check the side anchor"
+        == "a + 1 more: 3 misses LEFT (avg 5°): check the side anchor"
     assert B.line([miss(-3.0, -2.0, "a"), miss(-5.0, -1.0, "b"), miss(-1.0, 0.0, "c")]) \
-        == "your blind misses: 3/3 HIGH (avg 3°): check the height anchor"
+        == "c + 2 more: 3 misses HIGH (avg 3°): check the height anchor"
     assert B.line([miss(0.0, -4.0, "a"), miss(0.0, -4.0, "b"), miss(0.0, -4.0, "a")]) \
-        == "your blind misses: 3/3 RIGHT (avg 4°): check the side anchor"
+        == "a + 1 more: 3 misses RIGHT (avg 4°): check the side anchor"
     assert B.line(SMALL[:2]) is None                                            # under MIN
     assert B.line([miss(3.0, 0.0, "a"), miss(-3.0, 0.0, "b"), miss(3.0, 0.0, "c")]) is None   # 2/3: under SHARE
     assert B.line([miss(3.0, 0.0, "a")] * 3) is None                            # one lineup only
     many = [miss(3.0, 0.0, "a"), miss(3.0, 0.0, "b")] * 4
-    assert B.line(many[:6] + [miss(-3.0, 0.0, "c")] * 2) == "your blind misses: 6/8 LOW (avg 2°): check the height anchor"
+    assert B.line(many[:6] + [miss(-3.0, 0.0, "c")] * 2) == "b + 1 more: 6 misses LOW (avg 2°): check the height anchor"
     assert B.line(many[:5] + [miss(-3.0, 0.0, "c")] * 2) is None               # 5/7: under 75 %
 
 
@@ -59,7 +59,7 @@ def test_score_is_in_the_drill_score() -> None:
     got = nd.score([{**r, "t": i, "stage": "aim"} for i, r in enumerate(SMALL + REVIEW + [miss(-1.0, 1.0, "d")])])["aim_bias"]
     assert {k: got[k] for k in ("n", "big", "dpitch", "dyaw", "low", "high", "left", "right")} \
         == {"n": 4, "big": 5, "dpitch": 2.2, "dyaw": 1.3, "low": 3, "high": 1, "left": 4, "right": 0}
-    assert got["line"] == "your blind misses: 3/4 LOW (avg 2°): check the height anchor" and "aimed low" in got["sign"]   # 75 %: enough
+    assert got["line"] == "c + 2 more: 3 misses LOW (avg 2°): check the height anchor" and "aimed low" in got["sign"]   # 75 %: enough
     assert nd.score([{**r, "t": i, "stage": "aim"} for i, r in enumerate(SMALL)])["aim_bias"]["line"] == B.line(SMALL)
     assert nd.score([{**REVIEW[0], "t": 0, "stage": "aim"}])["aim_bias"] == {"n": 0, "big": 1, "line": None}
     assert nd.score([miss(1.0, 1.0, landed=True)])["aim_bias"] is None
@@ -74,7 +74,7 @@ def test_staged_and_checks() -> None:
     good = [off, {"view": "blind", "landed": True, "dpitch": None, "dyaw": None, "bias": shown},
             {"view": "hints", "landed": False, "how": "stuck", "bias": None}]
     ok = lambda rows: [c[1] for c in B.checks(rows)]
-    assert ok(good) == [True, True, True, True]
+    assert ok(good) == [True, True, True, True, True]
     assert ok([{**off, "dyaw": None}, *good[1:]])[0] is False                 # a miss without its error
     assert ok([off, {**good[1], "dpitch": 1.0}, good[2]])[0] is True           # a landed one logs it too (coach.nadeaim)
     assert ok([off, good[1], {**good[2], "dpitch": 1.0}])[0] is False          # a stuck one with one
@@ -84,3 +84,5 @@ def test_staged_and_checks() -> None:
     assert ok([{**off, "bias": None}, *good[1:]])[3] is False                 # no new picture
     assert ok([*good, {**off, "first": False}])[3] is False                    # on a later try
     assert B.checks(good)[0] in nadetest.test_checks(good)
+    assert ok([off, {**good[1], "bias": "your blind misses: 3/3 LOW (avg 4°): check the height anchor"}, good[2]])[4] is False   # the old line
+    assert ok([good[2]])[4] is False                                           # no blind throw
