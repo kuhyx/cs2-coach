@@ -17,11 +17,14 @@ public sealed partial class Drill<TSession>
     /// <summary>The HUD as big text under the crosshair (ScreenText) instead of CS2's small center text.</summary>
     public bool BigHud { get; init; }
 
-    public void Flash(string text, float s)
+    /// <summary>A line over the drill's text for `s` seconds; returns what the HUD shows of it (OneSentence, Sentence.cs: its first line).</summary>
+    public string Flash(string text, float s)
     {
+        if (OneSentence) text = Said(text);
         _flash = text;
         _flashUntil = Server.CurrentTime + s;
         _flashAt = Server.CurrentTime;
+        return text;
     }
 
     // Plain center text: PrintToCenterHtml shows only an empty white box in current CS2.
@@ -35,7 +38,9 @@ public sealed partial class Drill<TSession>
             if (!Elsewhere) me.PrintToCenter(NoSession);
             return;
         }
-        var body = WithChat(HudBody(), Server.CurrentTime < _flashUntil ? _flash : "");  // ChatHud.cs
+        var flash = Server.CurrentTime < _flashUntil ? _flash : "";
+        var body = WithChat(OneSentence && flash != "" ? "" : HudBody(), flash);  // ChatHud.cs; Sentence.cs
+        Shown(body);
         if (BigHud) ScreenText.Show(me, body);
         else if (body != "") me.PrintToCenter(body);
     }

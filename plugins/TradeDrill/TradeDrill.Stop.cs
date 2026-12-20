@@ -75,7 +75,7 @@ public sealed partial class TradeDrill
     }
 
     /// <summary>The flash's first line for a trade on the move.</summary>
-    string MovingText() => $"TRADED, moving shot ({_first.Why()}): not counted. Stop first";
+    string MovingText() => $"TRADED, but moving\n({_first.Why()}): not counted. Stop first";
 
     /// <summary>The flash's line on his first shot's speed and stop.</summary>
     string StopText() => _first.Speed is not { } v ? "" : $"\nfirst shot at {v:0} u/s: " + _first.Class switch

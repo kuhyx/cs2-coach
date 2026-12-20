@@ -65,7 +65,7 @@ def test_self_test_check() -> None:
 def test_the_plugin_names_them_in_place_of_the_result_line() -> None:
     cs = (ROOT / "plugins" / "TradeDrill" / "TradeDrill.Sight.cs").read_text()
     for s in ('NoSwing = "no_swing", BlindFire = "blind_fire"', "LongU = 100f", "PerU = 250f", "StillU = 50f",
-              "You never swung: go to the green ring on TRADE!", "Shot before you saw him: walk, then shoot",
+              "Never swung: walk to the green ring", "Shot before you saw him: walk, then shoot",
               '["moved_u"]', '["fight_s"]', '["trade_s"]', '["from_sight"]', "_look is { Los: false, U: > LongU }"):
         assert s in cs, s
     main = (ROOT / "plugins" / "TradeDrill" / "TradeDrill.cs").read_text()

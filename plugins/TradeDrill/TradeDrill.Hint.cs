@@ -36,6 +36,7 @@ public sealed partial class TradeDrill
             if (Marks.Line(a, b, Color.Red, w) is { } beam) _hintBeams.Add(beam);
         Ring();
         _d.Trace($"hint: the killer at {head.X:0} {head.Y:0} {head.Z:0}, {Hud(s)}");
+        _d.Console(Hud(s));  // Big.cs: the HUD says it short
     }
 
     /// <summary>The mark away (the cue, the rep's end, a restart); the green ring not at the cue.</summary>

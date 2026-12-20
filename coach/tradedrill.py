@@ -47,7 +47,7 @@ import math
 from collections import Counter
 from pathlib import Path
 
-from coach import (pluginbuild, setups, tradeafk, tradeband, tradebusy, tradecue, tradefloor, tradefollow, tradehint, tradehold, tradeknife, tradelap,
+from coach import (pluginbuild, setups, tradeafk, tradeband, tradebig, tradebusy, tradecue, tradefloor, tradefollow, tradehint, tradehold, tradeknife, tradelap,
                    tradeleash, tradepark, tradereach, tradeready, tradesight, tradestage, tradestop, tradeswing, tradetap, tradevoid)
 from coach.keyscfg import keys_cfg
 from coach.paths import ROOT
@@ -212,7 +212,7 @@ def test_checks(rows: list[dict]) -> list[tuple[str, bool]]:
             (LATE, any(r.get("event") == "late_kill" and 0 < r.get("late_s", 0) <= 2 for r in rows)), *tradestop.checks(rs),
             *tradelap.checks(tradevoid.counted(rows), tradepark.TEST_PARK), *tradepark.checks(tradevoid.counted(rows)),
             (BUILD, pluginbuild.current("TradeDrill", rows)), (tradevoid.CHECK, tradevoid.void_ok(rows)), *tradeafk.checks(rows), *tradefollow.checks(rs),
-            *tradeswing.checks(rows), *tradecue.checks(rs), *tradeleash.checks(rs), *tradereach.checks(rows),
+            *tradeswing.checks(rows), *tradebig.checks(rs), *tradecue.checks(rs), *tradeleash.checks(rs), *tradereach.checks(rows),
             *tradesight.checks(rs, TRADE_S), *tradehold.checks(rs), *tradetap.checks(rs)]
 
 

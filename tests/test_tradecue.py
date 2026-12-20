@@ -56,7 +56,7 @@ class PluginTest(unittest.TestCase):
             self.assertIn(f'["{field}"]', cs)
         self.assertIn('_cueOff > CueOffMax ? $"  looking {_cueOff:0}° away"', cs)
         self.assertIn('_cueSpeed > Limit(s) ? $"  moving at the cue: {_cueSpeed:0} u/s"', cs)
-        self.assertIn('_d.Flash("TRADE!" + CueNote(s, killer), 1.5f);', (PLUGIN / "TradeDrill.cs").read_text())
+        self.assertIn('_d.Flash("TRADE!\\n" + CueNote(s, killer), 1.5f);', (PLUGIN / "TradeDrill.cs").read_text())
         stop = (PLUGIN / "TradeDrill.Stop.cs").read_text()
         self.assertIn("_shotOff = OffDeg(me, Killer());", stop)
         self.assertIn("row.Concat(CueRow())", stop)

@@ -1,0 +1,66 @@
+"""The trade drill's one-sentence HUD (review 1797711430): coach.tradebig and the plugin's Big.cs, Sentence.cs."""
+from __future__ import annotations
+
+import unittest
+
+from coach import tradebig as B
+from coach import tradedrill as T
+from coach.paths import ROOT
+
+PLUGIN = ROOT / "plugins" / "TradeDrill"
+CORE = ROOT / "plugins" / "DrillCore"
+
+
+def rep(**kw: object) -> dict:
+    return {"result": "traded", "hud_lines": 1, "hud_cue": "TRADE!", **kw}
+
+
+class RuleTest(unittest.TestCase):
+    def test_a_row_shows_one_sentence_and_the_cue_alone(self) -> None:
+        self.assertTrue(B.one_sentence(rep()))
+        self.assertFalse(B.one_sentence(rep(hud_lines=2)))                     # a second line on the screen
+        self.assertFalse(B.one_sentence(rep(hud_lines=0)))                     # nothing shown in the whole rep
+        self.assertFalse(B.one_sentence(rep(hud_cue="TRADE!  looking 85° away")))  # the note stays on the console
+        self.assertFalse(B.one_sentence({"result": "traded"}))                 # an old plugin's row
+
+    def test_the_self_tests_check(self) -> None:
+        self.assertEqual(B.checks([rep(), rep(result="lost")]), [(B.CHECK, True)])
+        self.assertEqual(B.checks([rep(), rep(hud_lines=3)]), [(B.CHECK, False)])
+        self.assertEqual(B.checks([]), [(B.CHECK, False)])
+        self.assertEqual(dict(T.test_checks([rep()]))[B.CHECK], True)
+        self.assertIn(B.CHECK, dict(T.test_checks([])))
+
+
+class PluginTest(unittest.TestCase):
+    def test_the_drill_runs_one_big_sentence(self) -> None:
+        main = (PLUGIN / "TradeDrill.cs").read_text()
+        for s in ("BigHud = true,", "OneSentence = true,", "ScreenText.Clear()", '_hudCue = _d.Flash("TRADE!\\n" + CueNote(s, killer), 1.5f);',
+                  ".Concat(BigRow())", "ConsoleLine(s);"):
+            self.assertIn(s, main)
+        self.assertNotIn("string HudBody()", main)
+        big = (PLUGIN / "TradeDrill.Big.cs").read_text()
+        for s in ('"Walk to the green ring"', '"Your mate is about to go down"', '"Ready: move to start"', '["hud_cue"] = _hudCue, ["hud_lines"] = _d.ShownLines',
+                  "_d.ResetShown();"):
+            self.assertIn(s, big)
+        self.assertEqual(B.CUE, "TRADE!")
+
+    def test_the_lines_moved_to_the_console(self) -> None:
+        self.assertIn("_d.Console(Hud(s));", (PLUGIN / "TradeDrill.Hint.cs").read_text())
+        lap = (PLUGIN / "Model.Lap.cs").read_text()
+        self.assertIn('$"LAP {Lap}: " + (weak.Length > 0 ? $"your {weak.Length} weak spots" : "every spot again")', lap)
+        self.assertIn('"TRADED, but moving\\n(', (PLUGIN / "TradeDrill.Stop.cs").read_text())
+        self.assertIn('"VOID: not your kill, again\\n', (PLUGIN / "TradeDrill.Void.cs").read_text())
+
+    def test_drillcore_splits_a_flash_into_the_sentence_and_the_rest(self) -> None:
+        sentence = (CORE / "Sentence.cs").read_text()
+        for s in ("public bool OneSentence { get; init; }", "public static string First(string text)", "foreach (var l in Sentence.Rest(text)) Console(l);",
+                  "if (Me() is { IsBot: false } me) me.PrintToConsole(line);", "ShownLines = Math.Max(ShownLines, Sentence.Count(body))"):
+            self.assertIn(s, sentence)
+        hud = (CORE / "Hud.cs").read_text()
+        self.assertIn("if (OneSentence) text = Said(text);", hud)
+        self.assertIn('WithChat(OneSentence && flash != "" ? "" : HudBody(), flash)', hud)
+        self.assertIn("Shown(body);", hud)
+
+
+if __name__ == "__main__":
+    unittest.main()

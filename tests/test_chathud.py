@@ -50,7 +50,8 @@ class BudgetTest(unittest.TestCase):
     def test_the_chat_borrows_the_result_line(self) -> None:
         # one composition: the chat line or the flash (the newer wins), never both stacked
         hud = (CORE / "Hud.cs").read_text()
-        self.assertIn("WithChat(HudBody(), Server.CurrentTime < _flashUntil ? _flash : \"\")", hud)
+        self.assertIn('var flash = Server.CurrentTime < _flashUntil ? _flash : "";', hud)
+        self.assertIn("WithChat(OneSentence && flash != \"\" ? \"\" : HudBody(), flash)", hud)
         self.assertNotIn('_flash + "\\n"', hud)
         core = (CORE / "ChatHud.cs").read_text()
         self.assertIn("_flashAt >= _chatAt", core)

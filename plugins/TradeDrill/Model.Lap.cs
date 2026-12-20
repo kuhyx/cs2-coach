@@ -38,8 +38,8 @@ public sealed partial class Progress
         Lap++;
         for (var i = 0; i < Count; i++) (In[i], Streak[i]) = (next.Contains(i), 0);
         (Current, Run, _again) = (Unpark(next), 1, false);
-        return $"LAP {Lap}: " + (weak.Length > 0 ? $"your {weak.Length} weak spots (under {_lapPct}% traded)" : "every spot again")
-            + $"\n{_lapNeed} trades in a row clear one";
+        return $"LAP {Lap}: " + (weak.Length > 0 ? $"your {weak.Length} weak spots" : "every spot again")
+            + (weak.Length > 0 ? $"\n(under {_lapPct}% traded)" : "") + $"\n{_lapNeed} trades in a row clear one";
     }
 
     void LoadLap(Saved k)

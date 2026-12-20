@@ -5,7 +5,7 @@
 // (saw_s, TradeDrill.Late.cs Watch) and fights his ReactS after that, not after the cue; the trade window grows by
 // swing_u / PerU s. A rep there with no kill (lost, lost_hit, missed_*) whose first shot came over BlindS before he
 // saw the killer, or never saw him, ends "blind_fire", flashed "Shot before you saw him: walk, then shoot"; a
-// missed_unseen with him never over StillU from his spot ends "no_swing", flashed "You never swung: go to the green
+// missed_unseen with him never over StillU from his spot ends "no_swing", flashed "Never swung: walk to the green
 // ring on TRADE!". Each in place of the result line (the HUD budget), no stop line under it; both are misses for the
 // ladder, tries and hints (Model.cs Progress.Record). A trade stays a trade (the spotted flag lags a prefire). Every
 // rep row logs "moved_u" (his farthest from his spot in the fight, 2D), "fight_s" (cue to the killer's fight; null
@@ -92,7 +92,7 @@ public sealed partial class TradeDrill
     /// <summary>The flash's result line for a miss: no_swing, blind_fire, else "Too slow".</summary>
     static string SightText(string result) => result switch
     {
-        NoSwing => "You never swung: go to the green ring on TRADE!",
+        NoSwing => "Never swung: walk to the green ring",
         BlindFire => "Shot before you saw him: walk, then shoot",
         _ => "Too slow: no trade",
     };

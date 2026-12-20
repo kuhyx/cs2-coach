@@ -32,7 +32,7 @@ class PluginTest(unittest.TestCase):
         self.assertIn(f"ReadyS = {R.READY_S:g}f;", cs)
         self.assertIn(f"TestInputS = {R.TEST_INPUT_S:g}f;", cs)
         main = (ROOT / "plugins" / "TradeDrill" / "TradeDrill.cs").read_text()
-        self.assertIn('"\\nReady: move to start"', main)
+        self.assertIn('return "Ready: move to start";', (ROOT / "plugins" / "TradeDrill" / "TradeDrill.Big.cs").read_text())
         self.assertIn('["ready_s"] = _readyS', main)
         self.assertIn("Arm(Server.CurrentTime);", main)
 

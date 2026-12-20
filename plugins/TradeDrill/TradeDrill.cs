@@ -48,7 +48,7 @@ public sealed partial class TradeDrill : BasePlugin
     bool _pendingStart, _placed;
     readonly Random _rng = new();
 
-    public override void Unload(bool hotReload) => Marks.Clear();
+    public override void Unload(bool hotReload) { Marks.Clear(); ScreenText.Clear(); }
 
     public override void Load(bool hotReload)
     {
@@ -69,6 +69,8 @@ public sealed partial class TradeDrill : BasePlugin
             State = () => _progress?.Save(),
             Begin = StartRep,
             HudBody = HudBody,
+            BigHud = true,
+            OneSentence = true,  // Big.cs
         };
         RegisterListener<Listeners.OnTick>(OnTick);
         RegisterEventHandler<EventPlayerHurt>(OnHurt);
@@ -203,7 +205,7 @@ public sealed partial class TradeDrill : BasePlugin
             && MathF.Sqrt((o.X - p[0]) * (o.X - p[0]) + (o.Y - p[1]) * (o.Y - p[1])) < PlacedU;
         _cueT = Server.CurrentTime;
         _phase = Phase.Live;
-        _d.Flash("TRADE!" + CueNote(s, killer), 1.5f);
+        _hudCue = _d.Flash("TRADE!\n" + CueNote(s, killer), 1.5f);  // Big.cs: the note to his console
         _d.Trace($"cue: killer placed {_placed}");
         var staged = TestMiss();  // Test.cs: the bots stay stopped, a sure miss
         TestVoid(killer);  // Void.cs
@@ -251,14 +253,15 @@ public sealed partial class TradeDrill : BasePlugin
             ["cue_s"] = Math.Round(_cueAt - _repStart, 2), ["ready_s"] = _readyS, ["my_hits"] = _myHits, ["killer_placed"] = _placed,
             ["mate_feed"] = _mateFeed, ["hint"] = _hint, ["killer_place"] = _progress.Places[_progress.Current],
             ["match"] = s.Outcome, ["weapon"] = s.Me.Weapon, ["killer_weapon"] = s.Killer.Weapon,
-        }).Concat(StopRow(s)).Concat(VoidRow(result)).Concat(LeashRow()).Concat(AfkRow()).ToDictionary(kv => kv.Key, kv => kv.Value));
+        }).Concat(StopRow(s)).Concat(VoidRow(result)).Concat(LeashRow()).Concat(AfkRow()).Concat(BigRow()).ToDictionary(kv => kv.Key, kv => kv.Value));
         _d.Flash(result == Void ? VoidText() : result switch
         {
             _ when TapText(result) is { } tap => tap,
             "traded" => "TRADED", "lost" => "LOST", LostHit => FollowText(), "missed_unseen" => "Too slow: never saw him",
             "missed_noshot" => "Too slow: saw him, no shot",
-            "knifed" => "KNIFED: not a trade, keep your gun out", TradedMoving => MovingText(), _ => SightText(result),
+            "knifed" => "KNIFED: keep your gun out", TradedMoving => MovingText(), _ => SightText(result),
         } + (result is LostHit or BlindFire ? "" : StopText()) + HintText() + StageText() + _progress.OpenedText + _progress.ParkText(s.Label), 2.5f);
+        ConsoleLine(s);  // Big.cs
         Server.ExecuteCommand("bot_stop 1");
         TestLate();
         var cleared = _progress.Cleared(_progress.Current);
@@ -299,13 +302,5 @@ public sealed partial class TradeDrill : BasePlugin
         _phase = Phase.Done;
         if (_progress == null) return;
         _d.Row(new Dictionary<string, object?> { ["event"] = why, ["lap"] = _progress.Lap, ["cleared"] = _progress.ClearedCount, ["spots"] = _progress.Count });
-    }
-
-    string HudBody()
-    {
-        if (_progress == null || _progress.Count == 0) return "TradeDrill: no trade chances on this map yet";
-        if (_phase == Phase.Done) return $"Time's up: {_progress.ClearedCount}/{_progress.Count} spots cleared, lap {_progress.Lap}";
-        var hint = _phase != Phase.Wait ? "" : _waiting && _inputAt == null ? "\nReady: move to start" : "\nYour mate is about to go down: trade him" + (_hint ? "\n" + Hud(Current!) : "");
-        return _progress.Line(Current!.Label) + hint + "\n" + _progress.Footer(_d.SecondsLeft());
     }
 }

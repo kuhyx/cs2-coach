@@ -55,7 +55,7 @@ public sealed partial class TradeDrill
         ["parked"] = result != Void && _progress!.Returned,
     };
 
-    string VoidText() => $"VOID: the killer died ({_killerDied?["by"]}), not your kill: not counted, again";
+    string VoidText() => $"VOID: not your kill, again\nthe killer died ({_killerDied?["by"]}): not counted";
 
     /// <summary>Self-test, at the cue: the rep after TestVoidTries counted ones, once, the killer takes his own life.</summary>
     void TestVoid(CCSPlayerController killer)
