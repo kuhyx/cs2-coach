@@ -1,15 +1,11 @@
 """Replayed peek drill: lost duels for the PeekReplay plugin, and its results scored.
 
-coach.setups turns lost duels into console cfgs (the bot frozen on the killer's
-spot). This module feeds the dedicated server instead (tools/peekserver/,
-plugins/PeekReplay): per map, the spots with a demo trace (coach.duels), most
-deaths first, as data/peeks/replay_<map>.json. Each spot carries where I stood
+For the dedicated server (tools/peekserver/): per map, the spots with a demo trace (coach.duels),
+most deaths first, as data/peeks/replay_<map>.json. Each spot carries where I stood
 4 s before I died, my gun/health/armor, the killer's gun/health/armor and his
 path at 16 Hz, when he opened fire and how fast he reacted.
 
-A drill session copies one map's spots into the server's
-csgo/peekreplay/session.json (coach.serverdrills writes it: session id, minutes, and
-from session() here the wins needed per spot and the spots).
+coach.serverdrills writes csgo/peekreplay/session.json (id, minutes; session() here: wins needed, spots).
 The plugin appends one JSON line per rep to csgo/peekreplay/results.jsonl:
 
     {"t", "session", "map", "spot", "label", "result": "won|won_moving|lost|timeout_<why>", "won",
@@ -18,6 +14,7 @@ The plugin appends one JSON line per rep to csgo/peekreplay/results.jsonl:
      "moving": bool|null, "stop": "counter|release|still|moving"|null, "stop_ms", "hint", "run",
      "dmg_dealt", "bot_hp_end", "saw_t", "first_shot_t", "bot_first_shot_t" (coach.peekduel), ...}
 "hint": the rep showed where the fight was (PeekReplay.Hint.cs), so a win of it is not "counted".
+"stage", "stage_moved", "stage_win", "killer_helmet": the spot's difficulty ladder (coach.peekstage).
 "run": its spot's try in a row; a miss brings the spot again at once, up to 3 (Model.cs Progress.Next).
 "varied", "jitter_s", "hold_s", "react_s": the killer's timing, varied once a spot has a counted win (coach.peekjitter).
 "hp" and "armor" are what he started the rep with, read a tick after the plugin set them: 1 HP, no
@@ -61,7 +58,7 @@ win doesn't clear the spot. Nor one released under 80 ms before it, [1797597201-
 of first shots moving, 1.3 % counter-strafed, every head-first win counted): such a win is "won_moving".
 
 score() reads those lines back: duel win %, head-first % (the drill gate: of all
-reps, won, lost or timed out, the first hit was on the head and the first shot not on the move, no won_moving;
+reps on a spot's top stage (coach.peekstage), won, lost or timed out, the first hit was on the head and the first shot not on the move, no won_moving;
 a duel he never took counts against it, [1797519465-0]). moving_pct (of the reps with a shot) is
 in the gate too, as the strafe drill's: past MOVING_MAX, head_first_pct counts at most HEAD_CAP. Reps whose result is in AWAY (a timeout from
 a menu or AFK) are left out of every count, as "away". hit_head_pct keeps the old number, of
@@ -77,7 +74,7 @@ import math
 import re
 from pathlib import Path
 
-from coach import peeknades, peekother, peekpool, setups
+from coach import peeknades, peekother, peekpool, peekstage, setups
 from coach.analyze import MAX_SPEED, MOVING_FRACTION
 from coach.paths import ROOT
 from coach.session_math import MOVING_MAX
@@ -233,20 +230,20 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     hit = [r for r in reps if r.get("head_first") is not None]
     shot = [r for r in reps if r.get("moving") is not None]  # rows before the stop was logged: none
     moving = sum(bool(r["moving"]) for r in shot)
-    head = sum(bool(r["head_first"]) and r.get("moving") is not True and r["result"] != WON_MOVING for r in hit)
+    head = sum(bool(r["head_first"]) and r.get("moving") is not True and r["result"] != WON_MOVING for r in hit if peekstage.top(r))
     end = ends[-1] if ends else {}
     complete = end.get("event") == "complete"
     # Enough reps, or the plugin ended the session (time up; before laps, all cleared too): score what there is.
     # A rep with no hit on him (a loss, a timeout) has no first hit on the head.
     enough = len(reps) >= MIN_REPS or bool(end)
     moving_pct = pct(moving, len(shot)) if enough else None
-    head_pct = pct(head, len(reps)) if enough else None
+    head_pct = pct(head, sum(map(peekstage.top, reps))) if enough else None
     if head_pct is not None and moving_pct is not None and moving_pct > MOVING_MAX:
         head_pct = min(head_pct, HEAD_CAP)
     return {
         "reps": len(reps), "won": won, "won_pct": pct(won, len(reps)), "away": len(mine) - len(reps),
         "peeks": len(hit), "head_first": head, "hit_head_pct": pct(sum(bool(r["head_first"]) for r in hit), len(hit)),
-        "head_first_pct": head_pct, "shots": len(shot), "moving": moving, "moving_pct": moving_pct,
+        "head_first_pct": head_pct, **peekstage.low(reps), "shots": len(shot), "moving": moving, "moving_pct": moving_pct,
         "stops": {k: sum(r.get("stop") == k for r in shot) for k in STOPS},
         "cleared": end.get("cleared"), "spots": end.get("spots"), "complete": complete,
         "ended": end.get("event"), "ended_t": end.get("t"),

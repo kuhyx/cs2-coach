@@ -3,7 +3,7 @@
 // The coach writes csgo/peekreplay/session.json (map, spots, wins needed, minutes) and
 // starts the server. Each rep: you stand where you stood 4 s before you died, with your
 // gun at 1 HP, no armor (Game.Fragile, checked a tick later: PeekReplay.Hp.cs); one expert bot is the
-// killer, with his gun, at 100 HP, 100 armor and a helmet (Game.Sturdy). The bot walks and looks
+// killer, with his gun, at 100 HP, 100 armor and a helmet (Game.Sturdy; a spot he can't win goes a stage down: Stage.cs). The bot walks and looks
 // the way he did (his recorded path, interpolated to the tick) until he opened fire in
 // the match, saw you for his reaction time, heard you shoot, or got hit. Then he fights
 // for real, on a leash at his spot (PeekReplay.Leash.cs). The rep ends when one of you dies, his spray misses
@@ -68,7 +68,7 @@ public sealed partial class PeekReplay : BasePlugin
             NoSession = "PeekReplay: no peek session for this map (start the drill from the coach)",
             OnSession = _ =>
             {
-                _progress = _d.Session == null ? null : new Progress(_d.Session.Spots.Count, _d.Session.WinsNeeded, _d.Session.LapWins, _d.Session.StartSpot - 1);
+                _progress = NewProgress();  // PeekReplay.Stage.cs
                 if (_progress != null && _d.Kept<Progress.Saved>() is { } k) _progress.Load(k);
                 _safety = new Safety();
                 _phase = Phase.Idle;
@@ -143,7 +143,7 @@ public sealed partial class PeekReplay : BasePlugin
         _idleRow = _safety.Take(me);  // before his fresh gun (PeekReplay.Safety.cs)
         var body = Body(s.Me);  // 1 HP, no armor (PeekReplay.Hp.cs)
         Game.Equip(me, body);
-        Game.Equip(bot, _d.Test ? s.Killer : Game.Sturdy(s.Killer));  // 100 HP, 100 armor (self-test: as in the match)
+        EquipKiller(bot, s);  // 100 HP, 100 armor, no helmet below the top stage (Stage.cs; self-test: as in the match)
         ResetSpray(bot);  // after ResetStop and the bot's Equip: PeekReplay.Spray.cs
         ResetGun(bot);  // PeekReplay.Gun.cs
         Game.Place(me, s.Me);
@@ -279,7 +279,7 @@ public sealed partial class PeekReplay : BasePlugin
             ["shots"] = _shots, ["engage"] = _engageReason, ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2),
             ["weapon"] = s.Me.Weapon, ["killer_weapon"] = s.Killer.Weapon, ["away"] = aways, ["away_s"] = awayS,
             ["hp"] = _hp, ["armor"] = _armor, ["hint"] = _hint, ["run"] = _progress.Run,
-        }.Concat(StopRow(s)).Concat(SightRow()).Concat(SprayRow()).Concat(LeashRow()).Concat(TimingRow()).Concat(DuelRow(_d.Bot())).Concat(GunRow()).Concat(ExposeRow(result)).Concat(MissRow()).Concat(_idleRow).ToDictionary(x => x.Key, x => x.Value));
+        }.Concat(StopRow(s)).Concat(SightRow()).Concat(SprayRow()).Concat(LeashRow()).Concat(TimingRow()).Concat(DuelRow(_d.Bot())).Concat(GunRow()).Concat(ExposeRow(result)).Concat(MissRow()).Concat(StageRow()).Concat(_idleRow).ToDictionary(x => x.Key, x => x.Value));
         _d.Flash(Told(result, _firstHead, _oneShot) + EndText(result) + DuelText(result) + StopText() + (afk ? "" : HintText()), 2.5f);
         RepOver();  // PeekReplay.Safety.cs
         var cleared = _progress.Cleared(_progress.Current);

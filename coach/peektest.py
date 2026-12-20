@@ -6,8 +6,7 @@ plugin ends it on "timeup" once every case it stages was played (PeekReplay.Test
 rep, a body-first win, the pushed win, a spray, a pistol spam, a gun swap, a no_followup, an exposed win, a moved
 burst, an AWP miss held, a block repeat, a later lap's win, miss, one more rep at a spot), its clock
 (PLUGIN_MINUTES, game time) only a cap, so a slow bot still gets there. The game is TIMESCALE times faster
-(host_timescale; kuhy 2026-12-18: "the entire thing should not take longer than 1 minute"), so those
-minutes take PLUGIN_MINUTES / TIMESCALE on the wall. The coach's MINUTES are one active minute: in the
+(host_timescale; kuhy 2026-12-18: "the entire thing should not take longer than 1 minute"). The coach's MINUTES are one active minute: in the
 e2e sandbox it logs only once the plugin wrote its end row (tools/peekserver/e2e.py), not on its minutes.
 """
 from __future__ import annotations
@@ -16,7 +15,7 @@ import json
 import math
 from pathlib import Path
 
-from coach import peekduel, peekexpose, peekfollow, peekgun, peekjitter, peekleash, peekmiss, peekreplay, safety
+from coach import peekduel, peekexpose, peekfollow, peekgun, peekjitter, peekleash, peekmiss, peekreplay, peekstage, safety
 from coach.peekreplay import AWAY, RIFLES, STOPS, WON_MOVING
 
 TEST_MAP = "de_dust2"
@@ -213,7 +212,7 @@ def checks(reps: list[dict], more_maps: bool = False) -> list[tuple[str, bool]]:
          any(r.get("head_first") is True and r.get("counted") is True and r.get("lap", 1) == 1 and not _later(reps, i)
              for i, r in wins)),
         ("only head-first or one-shot wins counted, the first shot not moving, no hint",
-         bool(wins) and all(r.get("counted") is ((r.get("head_first") is True or r.get("one_shot") is True)
+         bool(wins) and all(r.get("counted") is ((r.get("head_first") is True or r.get("one_shot") is True) and peekstage.top(r)
                                                  and r.get("result") == "won" and not r.get("hint") and not r.get("swapped")) for _, r in wins)),
         *stops(reps),
         *times(reps),

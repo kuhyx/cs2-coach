@@ -89,6 +89,6 @@ public sealed partial class PeekReplay
     }
 
     /// <summary>The flash's line when this rep brought the spot's hints.</summary>
-    string HintText() => _progress?.NewHint == true
-        ? $"\nNext {Progress.HintReps} reps here: marks show where the fight was" : "";
+    string HintText() => StageText() + (_progress?.NewHint == true
+        ? $"\nNext {Progress.HintReps} reps here: marks show where the fight was" : "");
 }

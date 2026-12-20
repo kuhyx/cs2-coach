@@ -55,6 +55,6 @@ public sealed partial class PeekReplay
         _testHintRan |= _hint;  // the rep that just ended was hinted (PeekReplay.Hint.cs)
         if (!_d.Test || !_testBroke.Contains((lap, spot))) return false;
         var n = _testAfterBroke[(lap, spot)] = _testAfterBroke.GetValueOrDefault((lap, spot)) + 1;
-        return n >= 2 && _testAway == 2 && _testMoved && _testSprayed >= 0 && _testHintRan && _testBodyWin && _testSpammed && _testSwapped && _testFollowed && _testExposed && _testBursted && _testStayed && _testNaded && _testOthered && _testFought && _testSmoked;
+        return n >= 2 && _testAway == 2 && _testMoved && _testSprayed >= 0 && _testHintRan && _testBodyWin && _testSpammed && _testSwapped && _testFollowed && _testExposed && _testBursted && _testStayed && _testNaded && _testOthered && _testFought && _testSmoked && TestStaged;
     }
 }

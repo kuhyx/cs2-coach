@@ -70,7 +70,7 @@ public sealed partial class PeekReplay
         _otherPath = _d.Test ? (TestOther ? s.Frames.Select(f => f.Select((v, i) => i == 0 ? v + OtherLagS : v).ToArray()).ToList() : null)
             : s.Other is { Count: > 1 } p ? p : null;
         if (_otherPath == null || OtherBot() is not { PawnIsAlive: true } o) return;
-        Game.Equip(o, _d.Test ? s.Killer : Game.Sturdy(s.Killer));
+        Game.Equip(o, Staged(s.Killer));  // PeekReplay.Stage.cs
         Game.Move(o, Path16.At(_otherPath, s.Start));
     }
 
