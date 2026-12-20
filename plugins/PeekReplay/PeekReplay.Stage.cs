@@ -23,6 +23,7 @@ public sealed partial class PeekReplay
         var p = new Progress(s.Spots.Count, s.WinsNeeded, s.LapWins, s.StartSpot - 1);
         if (_d.Test && p.Count > 1) p.Stage[p.Count - 1] = 0;
         if (_d.Test) p.Cap = Progress.TestCap;  // Park.cs
+        p.BackInit(s.Spots);  // Back.cs
         return p;
     }
 
@@ -57,7 +58,7 @@ public sealed partial class PeekReplay
         var now = _progress is { Count: > 0 } p ? p.Stage[p.Current] : Progress.Top;
         var was = _repStage ?? now;
         _testRaised |= _d.Test && now > was;
-        return new() { ["stage"] = was, ["stage_moved"] = now - was, ["stage_win"] = _progress?.StageWin, ["killer_helmet"] = _killerHelmet };
+        return new() { ["stage"] = was, ["stage_moved"] = now - was, ["stage_win"] = _progress?.StageWin, ["killer_helmet"] = _killerHelmet, ["back_from_rest"] = _progress?.BackWhy(_progress.Current) };
     }
 
     /// <summary>The result flash's line when this rep moved its spot a stage.</summary>

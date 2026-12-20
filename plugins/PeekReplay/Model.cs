@@ -28,6 +28,9 @@ public sealed class Spot
     /// <summary>A second enemy's path, same layout (coach.peekother): a second bot walks it (PeekReplay.Other.cs).</summary>
     [JsonPropertyName("other")] public List<float[]>? Other { get; set; }
 
+    /// <summary>Why it came back from rest (coach.peekpool came_back), null: it did not (Back.cs).</summary>
+    [JsonPropertyName("back")] public string? Back { get; set; }
+
     public float Start => Frames.Count > 0 ? Frames[0][0] : 0f;
     public float End => Frames.Count > 0 ? Frames[^1][0] : 0f;
 }

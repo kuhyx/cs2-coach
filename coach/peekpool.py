@@ -10,7 +10,10 @@ body-first or moving win, no hinted one; a rep he was away for is none), so clea
 by the recent record (its "cleared_after", coach.peekrecent). His next lost duels take the
 free slots. Every RECHECK_EVERY-th session (of his peek sessions with reps) ends with RECHECK retired spots
 of the map, the longest retired first ("recheck"): clean again, it stays retired 7 more days; else it is
-back in the pool. A map with every spot retired is no session's (replay_maps), so the drill moves on to
+back in the pool (a recheck cut short with every rep counted changes nothing). A spot back after a recheck with a
+lost rep, or a win body-first or on the move, comes first in its next session as "back" (came_back: why;
+the plugin shows it on the spot's line in place of "last 3: - - -" until its first rep, and every row of it logs
+"back_from_rest"), [1797684198-2]; it rests again only after the same 2 clean sessions in a row. A map with every spot retired is no session's (replay_maps), so the drill moves on to
 another map of launch.maps with duels left. session.json's "plan" says what it took.
 """
 from __future__ import annotations
@@ -41,16 +44,56 @@ def clean(rows: list[dict], label: str, need: int) -> bool | None:
     return len(mine) >= need and all(r.get("counted") is True for r in mine)
 
 
+def played(rows: list[dict], label: str) -> list[dict]:
+    return [r for r in rows if r.get("label") == label and r.get("result") not in AWAY]
+
+
+def rested(runs: list[tuple], day: object) -> str | None:
+    """The day its retirement began, if the runs so far (oldest first) retired the spot and `day` is inside the 7 days."""
+    last = runs[-CLEAN_IN_A_ROW:]
+    if len(last) == CLEAN_IN_A_ROW and all(c for _, c, _ in last) and isinstance(last[-1][0], str) and isinstance(day, str):
+        since = last[-1][0]
+        if day < (date.fromisoformat(since) + timedelta(days=RETIRE_DAYS)).isoformat():
+            return since
+    return None
+
+
+def runs(label: str, sessions: list[dict], mp: str, need: int) -> list[tuple]:
+    """(date, clean, rows) of the map's sessions that played the spot, oldest first. A recheck of a rested spot
+    cut short with every rep counted (fewer than `need`) is left out: it neither renews nor breaks the rest."""
+    out: list[tuple] = []
+    for s in sessions:
+        if s.get("map") != mp or (c := clean(s["rows"], label, need)) is None:
+            continue
+        mine = played(s["rows"], label)
+        if not c and all(r.get("counted") is True for r in mine) and rested(out, s["date"]):
+            continue
+        out.append((s["date"], c, mine))
+    return out
+
+
 def retired(labels: list[str], sessions: list[dict], mp: str, day: str, need: int) -> dict[str, str]:
     """label -> the day its retirement began (its last clean session), for the spots retired on `day`."""
+    return {label: since for label in labels if (since := rested(runs(label, sessions, mp, need), day))}
+
+
+def why(rows: list[dict]) -> str:
+    """Why a recheck was not clean: its first rep that did not count."""
+    r = next(r for r in rows if r.get("counted") is not True)
+    if not str(r.get("result")).startswith("won"):
+        return "lost"
+    return "won on the move" if r.get("result") == "won_moving" or r.get("moving") else \
+        "won body first" if r.get("head_first") is False else "won, not counted"
+
+
+def came_back(labels: list[str], sessions: list[dict], mp: str, need: int) -> dict[str, str]:
+    """label -> why, for the spots whose last session was a recheck that was not clean (rested before it):
+    back in the pool, shown first. Its next session ends it, and 2 clean ones in a row rest it again."""
     out = {}
     for label in labels:
-        runs = [(s["date"], c) for s in sessions if s.get("map") == mp
-                and (c := clean(s["rows"], label, need)) is not None][-CLEAN_IN_A_ROW:]
-        if len(runs) == CLEAN_IN_A_ROW and all(c for _, c in runs) and isinstance(runs[-1][0], str):
-            since = runs[-1][0]
-            if day < (date.fromisoformat(since) + timedelta(days=RETIRE_DAYS)).isoformat():
-                out[label] = since
+        rs = runs(label, sessions, mp, need)
+        if rs and not rs[-1][1] and rested(rs[:-1], rs[-1][0]):
+            out[label] = why(rs[-1][2])
     return out
 
 
@@ -65,10 +108,12 @@ def pick(spots: list[dict], mp: str, need: int, sessions: list[dict] | None = No
     sessions = past() if sessions is None else sessions
     day = day or date.today().isoformat()
     off = retired([s["label"] for s in spots], sessions, mp, day, need)
-    pool = [s for s in spots if s["label"] not in off][:POOL]
+    back = came_back([s["label"] for s in spots if s["label"] not in off], sessions, mp, need)
+    free = [s for s in spots if s["label"] not in off and s["label"] not in back]
+    pool = [s | {"back": back[s["label"]]} for s in spots if s["label"] in back] + free[:POOL - len(back)]
     due = (len(sessions) + 1) % RECHECK_EVERY == 0
     again = sorted((s for s in spots if s["label"] in off), key=lambda s: off[s["label"]])[:RECHECK] if due else []
     top = {s["label"] for s in spots[:POOL]}
     filled = [s["label"] for s in pool if s["label"] not in top]
-    plan = {"pool": len(pool), "retired": sorted(off), "filled": filled, "recheck": [s["label"] for s in again]}
+    plan = {"pool": len(pool), "retired": sorted(off), "filled": filled, "recheck": [s["label"] for s in again]} | ({"back": back} if back else {})
     return pool + [s | {"recheck": True} for s in again], plan

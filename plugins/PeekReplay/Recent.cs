@@ -17,7 +17,7 @@ public sealed partial class Progress
     /// <summary>Per spot, its reps (Tries) when lap 1 cleared it; 0: not cleared in lap 1.</summary>
     public readonly int[] After;
 
-    public string LastText => Low ? StageLast : $"last {Window}: " + string.Join(' ', Last[Current].PadRight(Window, '-').ToCharArray());
+    public string LastText => BackText ?? (Low ? StageLast : $"last {Window}: " + string.Join(' ', Last[Current].PadRight(Window, '-').ToCharArray()));
 
     /// <summary>A rep recorded at the current spot (Record): its record, and lap 1's clear once N of it are wins.</summary>
     void Mark(bool counted)

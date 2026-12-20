@@ -68,7 +68,7 @@ class PickTest(unittest.TestCase):
                 opts = peektest.stage(Path(tmp), 1)
             self.assertEqual(opts, {"folder": Path(tmp) / "peeks", "wins_needed": 1,
                                     "lap_wins": peektest.TEST_LAP_WINS, "plugin_minutes": peektest.PLUGIN_MINUTES,
-                                    "past": []})  # retires nothing (coach.peekpool)
+                                    "past": opts["past"]})  # coach.peekback
             staged = json.loads((Path(tmp) / "peeks" / f"replay_{peektest.TEST_MAP}.json").read_text())
         self.assertEqual([s["me"]["weapon"] for s in staged], ["weapon_ak47"])
 

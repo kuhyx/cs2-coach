@@ -15,7 +15,7 @@ import json
 import math
 from pathlib import Path
 
-from coach import peekduel, peekexpose, peekfollow, peekgun, peekjitter, peekleash, peekmiss, peekreplay, peekstage, safety
+from coach import peekback, peekduel, peekexpose, peekfollow, peekgun, peekjitter, peekleash, peekmiss, peekreplay, peekstage, safety
 from coach.peekhint import HINTED, LOSSES, hints  # noqa: F401  (LOSSES: tests)
 from coach.peekreplay import AWAY, RIFLES, STOPS, WON_MOVING
 
@@ -54,7 +54,7 @@ def stage(tmp: Path, n: int) -> dict:
     (tmp / "peeks").mkdir(exist_ok=True)
     spots = pick(json.loads(peekreplay.replay_file(TEST_MAP).read_text()), n)
     peekreplay.replay_file(TEST_MAP, tmp / "peeks").write_text(json.dumps(spots))
-    return {"folder": tmp / "peeks", "wins_needed": 1, "lap_wins": TEST_LAP_WINS, "plugin_minutes": PLUGIN_MINUTES, "past": []}
+    return {"folder": tmp / "peeks", "wins_needed": 1, "lap_wins": TEST_LAP_WINS, "plugin_minutes": PLUGIN_MINUTES, "past": peekback.seed(TEST_MAP, spots[0].get("label", "")) if spots else []}
 
 
 def _next(reps: list[dict], i: int) -> int | None:
