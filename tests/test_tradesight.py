@@ -8,7 +8,8 @@ from coach.paths import ROOT
 
 def row(result: str = "lost", **kw: object) -> dict:
     return {"result": result, "traded": result == "traded", "stage": 1, "los_from_start": True, "swing_u": 0,
-            "moved_u": 0.0, "fight_s": 0.4, "from_sight": False, "trade_s": 5.0, "saw_s": 0.8, "saw_by": "trace"} | kw
+            "moved_u": 0.0, "fight_s": 0.8, "from_sight": False, "trade_s": 5.0, "saw_s": 0.3, "saw_by": "trace",
+            "killer_first_shot_s": None} | kw
 
 
 def test_score_and_the_report_line() -> None:
@@ -38,14 +39,24 @@ def test_window() -> None:
     assert S.window(None, 5.0) == 5.0 and S.window(True, 5.0) == 5.0
 
 
+def test_the_clock_starts_at_mutual_sight() -> None:
+    cs = (ROOT / "plugins" / "TradeDrill" / "TradeDrill.Sight.cs").read_text()
+    for s in ("if (staged) Fight();", "if (!_clockOn && _sawS != null && KillerSees()) Fight();",
+              "Seen.HeadVisible(k, me) ?? true", "_killerShotS ??= SinceCue()", '["killer_first_shot_s"] = _killerShotS'):
+        assert s in cs, s
+    assert "if (_phase == Phase.Live) NoteKillerShot(e.Userid);" in (ROOT / "plugins" / "TradeDrill" / "TradeDrill.Late.cs").read_text()
+
+
 def test_self_test_check() -> None:
-    ok = [row(), row("missed_unseen", fight_s=None), row("traded", stage=0, fight_s=1.05),
+    ok = [row(), row("missed_unseen", fight_s=None), row("traded", stage=0, fight_s=1.35, killer_first_shot_s=1.4),
           row("missed_unseen", los_from_start=False, swing_u=226, from_sight=True, trade_s=5.9, fight_s=None, moved_u=12.0)]
     assert S.checks(ok, 5.0)[0] == (S.LOGGED, True) and all(v for _, v in S.checks(ok, 5.0))
     for bad in ({"moved_u": None}, {"moved_u": -1}, {"from_sight": None}, {"fight_s": "x"}, {"trade_s": 5.9},
-                {"from_sight": True}, {"fight_s": 0.6}, {"stage": 0}):
+                {"from_sight": True}, {"fight_s": 0.5}, {"stage": 0}, {"saw_s": None}, {"saw_s": True}):
         assert not S.checks([row() | bad], 5.0)[0][1], bad
     assert not S.checks([row(fight_s=None)], 5.0)[0][1]  # no fight seen
+    early = row(stage=0, fight_s=1.35, killer_first_shot_s=0.6)  # shot 0.3 s after saw_s: coach.tradekiller
+    assert S.checks([early], 5.0)[0][1] and not S.checks([early], 5.0)[-1][1]
     assert not S.checks([], 5.0)[0][1]
     judged = dict(tradedrill.test_checks([row("no_swing")]))
     assert judged["every rep was judged"]

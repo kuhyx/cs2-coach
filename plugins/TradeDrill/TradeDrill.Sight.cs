@@ -9,8 +9,14 @@
 // ring on TRADE!". Each in place of the result line (the HUD budget), no stop line under it; both are misses for the
 // ladder, tries and hints (Model.cs Progress.Record). A trade stays a trade (the spotted flag lags a prefire). Every
 // rep row logs "moved_u" (his farthest from his spot in the fight, 2D), "fight_s" (cue to the killer's fight; null
-// none), "trade_s" (its window) and "from_sight" (the killer's clock from his first sight); coach.tradesight.
+// none), "trade_s" (its window) and "from_sight" (a long swing: the window's extra time); coach.tradesight.
+// Review 1797711430 (spot 2, slow killer): he killed him 0.11-0.47 s after saw_s, because 1 s from the cue had run out
+// before he saw him. Now EVERY rep's clock starts at mutual sight, the later of his first sight (saw_s) and the
+// killer's own head trace to him (Seen.HeadVisible the other way; no trace: his sight alone), and the killer fires no
+// sooner than ReactS after it. The row logs "killer_first_shot_s" (cue to the killer's first weapon_fire; null none);
+// the self-test checks it on stage 0 (coach.tradekiller). No new HUD line: only the killer's clock moves.
 using CounterStrikeSharp.API;
+using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Timers;
 
 namespace TradeDrill;
@@ -25,7 +31,7 @@ public sealed partial class TradeDrill
 
     bool _fromSight, _clockOn, _staged;
     float _movedU;
-    float? _fightS;
+    float? _fightS, _killerShotS;
 
     /// <summary>The current spot's swing point is over LongU away.</summary>
     bool LongSwing => _look is { Los: false, U: > LongU };
@@ -34,13 +40,13 @@ public sealed partial class TradeDrill
     float Window(Session ses) => ses.TradeS + (_fromSight ? MathF.Round(_look.U!.Value) / PerU : 0f);
 
     /// <summary>A new rep (ResetLate).</summary>
-    void ResetSight() => (_fromSight, _clockOn, _staged, _movedU, _fightS) = (false, false, false, 0f, null);
+    void ResetSight() => (_fromSight, _clockOn, _staged, _movedU, _fightS, _killerShotS) = (false, false, false, 0f, null, null);
 
-    /// <summary>At the cue: the killer fights ReactS after it, or on a long swing after his first sight (Watched).</summary>
+    /// <summary>At the cue: the killer fights ReactS after mutual sight (Watched); the staged miss never starts it.</summary>
     void React(bool staged)
     {
         (_fromSight, _staged) = (LongSwing, staged);
-        if (!_fromSight) Fight();
+        if (staged) Fight();
     }
 
     /// <summary>The killer's clock: ReactS on, the bots fight (bot_stop 0), not on the self-test's staged miss.</summary>
@@ -56,12 +62,21 @@ public sealed partial class TradeDrill
         }, TimerFlags.STOP_ON_MAPCHANGE);
     }
 
-    /// <summary>Live, each tick (Watch): his farthest from his spot; on a long swing his first sight starts the clock.</summary>
+    /// <summary>Live, each tick (Watch): his farthest from his spot; mutual sight starts the killer's clock.</summary>
     void Watched()
     {
         if (Current?.Me.Pos is { Length: 3 } p && _d.Me()?.PlayerPawn.Value?.AbsOrigin is { } o)
             _movedU = MathF.Max(_movedU, MathF.Sqrt((o.X - p[0]) * (o.X - p[0]) + (o.Y - p[1]) * (o.Y - p[1])));
-        if (_fromSight && !_clockOn && _sawS != null) Fight();
+        if (!_clockOn && _sawS != null && KillerSees()) Fight();
+    }
+
+    /// <summary>The killer's head trace reaches him (no trace on the server: yes, his sight alone then starts it).</summary>
+    bool KillerSees() => _d.Me() is not { } me || Killer() is not { } k || (Seen.HeadVisible(k, me) ?? true);
+
+    /// <summary>The killer's weapon_fire while live: the first one's time (OnFire).</summary>
+    void NoteKillerShot(CCSPlayerController? who)
+    {
+        if (IsKiller(who)) _killerShotS ??= SinceCue();
     }
 
     /// <summary>A first shot over BlindS before his first sight, or with none.</summary>
@@ -85,7 +100,7 @@ public sealed partial class TradeDrill
     /// <summary>The row's sight fields (LateFields).</summary>
     Dictionary<string, object?> SightFields() => new()
     {
-        ["moved_u"] = MathF.Round(_movedU), ["fight_s"] = _fightS, ["from_sight"] = _fromSight,
+        ["moved_u"] = MathF.Round(_movedU), ["fight_s"] = _fightS, ["killer_first_shot_s"] = _killerShotS, ["from_sight"] = _fromSight,
         ["trade_s"] = _d.Session is { } ses ? MathF.Round(Window(ses), 2) : null,
     };
 }

@@ -51,6 +51,7 @@ public sealed partial class TradeDrill
 
     HookResult OnFire(EventWeaponFire e, GameEventInfo info)
     {
+        if (_phase == Phase.Live) NoteKillerShot(e.Userid);  // TradeDrill.Sight.cs
         if (_phase != Phase.Live || !_d.IsMe(e.Userid) || e.Weapon.Contains("knife")) return HookResult.Continue;
         _shotS ??= SinceCue();
         FirstShot(e.Userid, Current);  // TradeDrill.Stop.cs

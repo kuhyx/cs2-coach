@@ -7,11 +7,13 @@ killer fights his react time after the first tick he is spotted by him, not afte
 grows by swing_u / PER_U s. There a rep with no kill whose first shot came before he saw the killer ends
 "blind_fire"; a missed_unseen with him never STILL_U from his spot ends "no_swing". Both are misses (ladder,
 tries, hints). Every rep row logs "moved_u", "fight_s" (cue to the killer's fight, null none), "trade_s" (its
-window) and "from_sight". score() counts both next to traded_pct; line() is the coach's report line.
+window) and "from_sight" (a long swing: the window's extra time). Review 1797711430 (the slow killer fired 0.11-0.47 s
+after saw_s on spot 2): since idea 1797711430-2 every rep's killer clock starts at mutual sight, his sight and the
+killer's own trace to him, so fight_s is at least his react time after saw_s (coach.tradekiller checks the shot). score() counts both next to traded_pct; line() is the coach's report line.
 """
 from __future__ import annotations
 
-from coach import tradeseen
+from coach import tradekiller, tradeseen
 
 NO_SWING, BLIND_FIRE = "no_swing", "blind_fire"
 RESULTS = (NO_SWING, BLIND_FIRE)
@@ -20,8 +22,8 @@ PER_U = 250.0                  # ... PerU
 STILL_U = 50.0                 # ... StillU
 SLOW_REACT_S, TOP_REACT_S = 1.0, 0.4   # the killer's hold: slow stage, full speed (coach.tradedrill REACT_S)
 FIGHT_TOL_S = 0.1
-LOGGED = ("every rep logged moved_u, fight_s, trade_s and from_sight; on a spot in sight or a short swing the killer "
-          "fought his react time after the cue, the window the session's")
+LOGGED = ("every rep logged moved_u, fight_s, trade_s and from_sight; the killer fought no sooner than his react time "
+          "after he saw him, the window the session's (longer on a long swing)")
 
 
 def _num(v: object) -> bool:
@@ -48,17 +50,17 @@ def window(swing_u: object, trade_s: float) -> float:
 
 
 def fine(r: dict, trade_s: float) -> bool:
-    """A rep row's sight fields as the plugin gives them; on a spot in sight or a short swing the clock from the cue."""
+    """A rep row's sight fields as the plugin gives them; the killer's fight no sooner than his react time after saw_s."""
     if not (_num(r.get("moved_u")) and r["moved_u"] >= 0 and isinstance(r.get("from_sight"), bool)
             and (r.get("fight_s") is None or _num(r.get("fight_s")))):
         return False
     if r.get("trade_s") != window(r.get("swing_u"), trade_s) or r["from_sight"] is not (window(r.get("swing_u"), 0) > 0):
         return False
     react = TOP_REACT_S if r.get("stage", 1) else SLOW_REACT_S
-    return r["from_sight"] or r["fight_s"] is None or abs(r["fight_s"] - react) <= FIGHT_TOL_S
+    return r["fight_s"] is None or _num(r.get("saw_s")) and r["fight_s"] - r["saw_s"] >= react - FIGHT_TOL_S
 
 
 def checks(reps: list[dict], trade_s: float) -> list[tuple[str, bool]]:
     """The self-test's: every rep's sight fields, and a fight seen."""
     return [(LOGGED, bool(reps) and all(fine(r, trade_s) for r in reps) and any(_num(r.get("fight_s")) for r in reps)),
-            *tradeseen.checks(reps)]
+            *tradeseen.checks(reps), *tradekiller.checks(reps)]
