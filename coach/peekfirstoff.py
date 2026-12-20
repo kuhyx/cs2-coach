@@ -2,7 +2,7 @@
 
 Review 1797684756: on spot 7 (about 1400 u) the bursts missed (spray_miss twice, 26 damage once) and he never
 learned where the first bullet went. Ports the strafe drill's first bullet (idea 1797518682-4, which only names
-the hitgroup). From a first shot LONG_U (1200 u) or more from the bot's head, the plugin takes the line the
+the hitgroup). From a first shot LONG_U (1200 u; a rifle's from MID_U, 400 u: coach.peekearly, idea 1797710777-3) or more from the bot's head, the plugin takes the line the
 bullet flew (his eye to its first bullet_impact: spread and recoil in it) and where it passed the head: "first_off"
 [up, left] in units (+ up: over the head, + left: left of it), "first_dist" on every rep with a shot, and "first_avg"
 [up, left, reps]: the spot's mean over this session and map so far. HUD budget: no new line: a rep with no hit at

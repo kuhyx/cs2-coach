@@ -26,6 +26,7 @@ from coach import (
     idlephase,
     peekburst,
     peekcounterreview,
+    peekearly,
     peekfloor,
     peekreplay,
     peekwon,
@@ -177,6 +178,7 @@ def drill(d: dict, h: list[dict], values: list[float]) -> tuple[list[str], list[
         facts += [f"{_day(x)}: {ln}" for x in h[-5:] if (ln := peekwon.line(peekburst.score(x.get("rows") or [])))]
         facts += [f"{_day(x)}: {ln}" for x in h[-5:] if (ln := peekfloor.line(peekburst.score(x.get("rows") or [])))]  # idea 1797710335-1
         facts += [f"{_day(x)}: {ln}" for x in h[-5:] if (ln := peektrigger.line(peektrigger.medians(x.get("rows") or [])))]
+        facts += [f"{_day(x)}: {ln}" for x in h[-5:] if (ln := peekearly.line(x.get("rows") or []))]  # idea 1797710777-3
     if d.get("id") == "flow":  # each run side apart (review 1797611987)
         facts += [f"{_day(x)}: {ln}" for x in h[-5:] if (ln := strafeflowside.line(strafeflow.score(x.get("rows") or [])))]
     facts += idlephase.facts(h)  # peeks: the idle shots by phase (idea 1797684198-4)

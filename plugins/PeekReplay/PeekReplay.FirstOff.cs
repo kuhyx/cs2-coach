@@ -1,7 +1,7 @@
 // PeekReplay: where his first bullet went at long range (idea 1797684756-3, review 1797684756: on spot 7, about
 // 1400 u, the bursts missed (spray_miss twice, 26 damage once) and he never learned where the first bullet went;
 // ports the strafe drill's first bullet at long range, idea 1797518682-4, which only names the hitgroup).
-// His first shot of a rep, from FirstOffLong (1200 u; the self-test: from any distance) away: the bot's head
+// His first shot of a rep, from FirstOffLong (1200 u; a rifle's from 400 u, PeekReplay.Early.cs; the self-test: from any distance) away: the bot's head
 // and his eye are kept at the shot, and the bullet's first impact (bullet_impact, the same tick, spread and
 // recoil in it) gives the line the bullet flew. Where that line passed the head, at the head's range: "first_off"
 // [up, left] in units (+ up: over the head, + left: left of it), "first_dist" (eye to head; on every rep with a
@@ -74,7 +74,7 @@ public sealed partial class PeekReplay
         var eye = new Vector3(o.X, o.Y, o.Z + (mp.ViewOffset?.Z is > 0 and var ez ? ez : EyeZ));
         var head = new Vector3(b.X, b.Y, b.Z + (bp.ViewOffset?.Z is > 0 and var hz ? hz : EyeZ));
         _firstDist = Vector3.Distance(eye, head);
-        if (_firstDist >= (_d.Test ? 0 : FirstOffLong)) _firstPend = (eye, head);
+        if (_firstDist >= FirstOffFrom()) _firstPend = (eye, head);
     }
 
     HookResult OnFirstImpact(EventBulletImpact e, GameEventInfo info)

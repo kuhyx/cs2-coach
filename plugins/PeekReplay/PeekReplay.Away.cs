@@ -122,6 +122,7 @@ public sealed partial class PeekReplay
         ?? UtilTold(result, head, oneShot)  // PeekReplay.UtilFirst.cs
         ?? CameTold(result)  // PeekReplay.Offset.cs
         ?? NearTold(result)  // PeekReplay.Near.cs, before the first bullet and the bias: still sliding at the shot beats them
+        ?? EarlyTold(result)  // PeekReplay.Early.cs: a shot before the head showed beats the first bullet
         ?? FirstOffTold(result)  // PeekReplay.FirstOff.cs, before the bias: its own bullet wins
         ?? BiasTold(result, head, oneShot)  // PeekReplay.Bias.cs
         ?? result switch

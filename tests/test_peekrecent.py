@@ -1,7 +1,7 @@
 import unittest
 from unittest import mock
 
-from coach import peekangle, peekback, peekbias, peekburst, peekfirstoff, peeknadefight, peeknadeuse, peekoff, peekother, peekprep, peekrecent, peeksight, peekslow, peekslump, peekstage, peekstopcheck, peekstuck, peektest, peekutilfirst, serverdrills
+from coach import peekangle, peekback, peekbias, peekburst, peekearly, peekfirstoff, peeknadefight, peeknadeuse, peekoff, peekother, peekprep, peekrecent, peeksight, peekslow, peekslump, peekstage, peekstopcheck, peekstuck, peektest, peekutilfirst, serverdrills
 
 
 def rep(label, counted, lap=1, result=None):
@@ -47,6 +47,7 @@ class Checks(unittest.TestCase):
                 mock.patch.object(peeksight, "checks", return_value=[]), \
                 mock.patch.object(peekbias, "checks", return_value=[]), \
                 mock.patch.object(peekfirstoff, "checks", return_value=[]), \
+                mock.patch.object(peekearly, "checks", return_value=[]), \
                 mock.patch.object(peekback, "checks", return_value=[]):
             return dict(peekrecent.checks(rows, **kw))
 
@@ -63,6 +64,7 @@ class Checks(unittest.TestCase):
                 mock.patch.object(peeksight, "checks", return_value=[]), \
                 mock.patch.object(peekbias, "checks", return_value=[]), \
                 mock.patch.object(peekfirstoff, "checks", return_value=[]), \
+                mock.patch.object(peekearly, "checks", return_value=[]), \
                 mock.patch.object(peekback, "checks", return_value=[]):
             self.assertEqual([n for n, _ in peekrecent.checks([], more_maps=True)][:4], ["l", "r", "ol", "or"])
             self.assertEqual([n for n, _ in peekrecent.checks([])][:6], ["l", "r", "s", "ol", "or", "os"])
