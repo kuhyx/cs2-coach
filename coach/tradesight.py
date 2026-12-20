@@ -11,6 +11,8 @@ window) and "from_sight". score() counts both next to traded_pct; line() is the 
 """
 from __future__ import annotations
 
+from coach import tradeseen
+
 NO_SWING, BLIND_FIRE = "no_swing", "blind_fire"
 RESULTS = (NO_SWING, BLIND_FIRE)
 LONG_U = 100.0                 # TradeDrill.Sight.cs LongU
@@ -58,4 +60,5 @@ def fine(r: dict, trade_s: float) -> bool:
 
 def checks(reps: list[dict], trade_s: float) -> list[tuple[str, bool]]:
     """The self-test's: every rep's sight fields, and a fight seen."""
-    return [(LOGGED, bool(reps) and all(fine(r, trade_s) for r in reps) and any(_num(r.get("fight_s")) for r in reps))]
+    return [(LOGGED, bool(reps) and all(fine(r, trade_s) for r in reps) and any(_num(r.get("fight_s")) for r in reps)),
+            *tradeseen.checks(reps)]

@@ -8,7 +8,7 @@ from coach.paths import ROOT
 
 def row(result: str = "lost", **kw: object) -> dict:
     return {"result": result, "traded": result == "traded", "stage": 1, "los_from_start": True, "swing_u": 0,
-            "moved_u": 0.0, "fight_s": 0.4, "from_sight": False, "trade_s": 5.0} | kw
+            "moved_u": 0.0, "fight_s": 0.4, "from_sight": False, "trade_s": 5.0, "saw_s": 0.8, "saw_by": "trace"} | kw
 
 
 def test_score_and_the_report_line() -> None:
@@ -41,7 +41,7 @@ def test_window() -> None:
 def test_self_test_check() -> None:
     ok = [row(), row("missed_unseen", fight_s=None), row("traded", stage=0, fight_s=1.05),
           row("missed_unseen", los_from_start=False, swing_u=226, from_sight=True, trade_s=5.9, fight_s=None, moved_u=12.0)]
-    assert S.checks(ok, 5.0) == [(S.LOGGED, True)]
+    assert S.checks(ok, 5.0)[0] == (S.LOGGED, True) and all(v for _, v in S.checks(ok, 5.0))
     for bad in ({"moved_u": None}, {"moved_u": -1}, {"from_sight": None}, {"fight_s": "x"}, {"trade_s": 5.9},
                 {"from_sight": True}, {"fight_s": 0.6}, {"stage": 0}):
         assert not S.checks([row() | bad], 5.0)[0][1], bad

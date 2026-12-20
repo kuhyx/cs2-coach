@@ -40,6 +40,7 @@ public sealed partial class TradeDrill
     /// <summary>His hit on the killer (OnHurt): the first one that leaves him alive is kept.</summary>
     void NoteHit(int health)
     {
+        HitSaw();  // TradeDrill.Seen.cs: a hit is a sight
         if (health <= 0 || _hitAt != null) return;
         (_hitAt, _killerHpAfter) = (Server.CurrentTime, health);
         if (_testFollow) TestNoFollow();

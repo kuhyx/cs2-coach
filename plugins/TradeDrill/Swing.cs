@@ -75,9 +75,11 @@ public static class Swing
     }
 
     /// <summary>His standing eye over `feet` sees 2 of the head, neck and right shoulder.</summary>
-    static bool Sees(Vector3 feet, Vector3 head, CBaseEntity? me)
+    static bool Sees(Vector3 feet, Vector3 head, CBaseEntity? me) => SeesFrom(feet with { Z = feet.Z + EyeZ }, head, me);
+
+    /// <summary>`eye` sees 2 of the head, neck and right shoulder (TradeDrill.Seen.cs: his eye as it is now).</summary>
+    public static bool SeesFrom(Vector3 eye, Vector3 head, CBaseEntity? me)
     {
-        var eye = feet with { Z = feet.Z + EyeZ };
         float dx = head.X - eye.X, dy = head.Y - eye.Y, len = MathF.Sqrt(dx * dx + dy * dy);
         var right = len > 0 ? new Vector3(dy / len, -dx / len, 0) : Vector3.Zero;
         var clear = 0;

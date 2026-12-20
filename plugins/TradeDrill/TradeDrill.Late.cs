@@ -1,7 +1,7 @@
 // When he found the killer, and kills that came too late (review 1797606066: 3 of his 4 kills
 // came 0.45-1.38 s after the rep ended "missed" and were lost, the rows could not tell "never
-// found him" from "found him late"). Each rep row gets saw_s (the first tick the killer is
-// spotted by him, Game.Spotted), first_shot_s (his first shot), both seconds after the cue,
+// found him" from "found him late"). Each rep row gets saw_s (the first tick he sees the killer: a head
+// trace or his first hit, TradeDrill.Seen.cs), first_shot_s (his first shot), both seconds after the cue,
 // dmg_dealt and killer_hp_end (null when his pawn is dead); a miss says why: missed_unseen (never saw him), missed_noshot
 // (saw him, no shot) or missed_late (shot, no kill in time). A kill of the killer within LateS
 // of a miss is logged {event: "late_kill", spot, late_s} and flashed "LATE by 0.4 s: not a trade".
@@ -32,17 +32,17 @@ public sealed partial class TradeDrill
         ResetVoid();  // TradeDrill.Void.cs
         ResetFollow();  // TradeDrill.Follow.cs
         ResetSight();  // TradeDrill.Sight.cs
+        ResetSeen();  // TradeDrill.Seen.cs
         ResetHold();  // TradeDrill.Hold.cs
     }
 
     float SinceCue() => _cueT is { } t ? MathF.Round(Server.CurrentTime - t, 2) : 0f;
 
-    /// <summary>Live, each tick: the first one the killer is spotted by him (not on the self-test's staged miss,
-    /// TradeDrill.Test.cs), and his armor, once.</summary>
+    /// <summary>Live, each tick: the first one he sees the killer (TradeDrill.Seen.cs), and his armor, once.</summary>
     void Watch()
     {
         if (Killer() is { } killer) NoteArmor(killer);  // TradeDrill.Armor.cs
-        if (_sawS == null && !_testMiss && _d.Me() is { } me && Killer() is { } k && Game.Spotted(k, me)) _sawS = SinceCue();
+        WatchSeen();  // TradeDrill.Seen.cs
         Watched();  // TradeDrill.Sight.cs
     }
 
@@ -71,7 +71,7 @@ public sealed partial class TradeDrill
         {
             ["saw_s"] = _sawS, ["first_shot_s"] = _shotS, ["dmg_dealt"] = _dmgDealt,
             ["killer_hp_end"] = k != null && Alive(k) ? k.PlayerPawn.Value?.Health : null,  // a dead pawn's is no reading (Void.cs)
-        }.Concat(ArmorFields()).Concat(FollowFields()).Concat(SwingFields()).Concat(SightFields()).Concat(HoldRow()).ToDictionary(kv => kv.Key, kv => kv.Value);
+        }.Concat(ArmorFields()).Concat(FollowFields()).Concat(SwingFields()).Concat(SightFields()).Concat(SeenFields()).Concat(HoldRow()).ToDictionary(kv => kv.Key, kv => kv.Value);
     }
 
     /// <summary>He killed the killer after the rep ended missed: logged, flashed, not a trade.</summary>
