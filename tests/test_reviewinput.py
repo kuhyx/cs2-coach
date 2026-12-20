@@ -82,12 +82,14 @@ def done(out: str, err: str = "") -> subprocess.CompletedProcess:
     return subprocess.CompletedProcess([], 0, out, err)
 
 
-def test_an_answer_without_json_says_what_claude_said() -> None:
+def test_an_answer_without_json_says_what_claude_said(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CC_CONTINUE_HANDOFF_DIR", "/tmp/handoff")  # a review started by todoImplementer's agent
     stopped = json.dumps({"type": "result", "subtype": "success", "num_turns": 13, "result": ""})
     with mock.patch.object(reviewask.subprocess, "run", return_value=done(stopped, "context 123k >= 120k cap")) as run:
         assert reviewask.ask("p") is None
     assert reviewask.WHY["error"] == "no JSON object in Claude's answer (success, 13 turns): context 123k >= 120k cap"
     assert run.call_args[1]["env"]["CC_CONTINUE"] == "0"  # his cap hook never starts a session in its place
+    assert "CC_CONTINUE_HANDOFF_DIR" not in run.call_args[1]["env"]  # nor writes a handoff for the runner's
     with mock.patch.object(reviewask.subprocess, "run", return_value=done(json.dumps({"result": "I read it all."}))):
         assert reviewask.ask("p") is None
     assert reviewask.WHY["error"] == "no JSON object in Claude's answer (None, None turns): I read it all."

@@ -20,8 +20,10 @@ LINE = 400          # characters a line of that file: Read cuts long lines
 WHY: dict = {"error": None}  # why the last ask() got nothing
 # kuhy's context cap hook (CC_CONTINUE_CAP 120k in his Claude settings) stops a session at the cap and starts a new one
 # from its handoff: review 1797606364 read its 254 KB input up to 123k, was stopped with no answer ("ValueError:
-# substring not found") and a stray "Implement <handoff>" session went on in his checkout. CC_CONTINUE=0: never a new one.
+# substring not found") and a stray "Implement <handoff>" session went on in his checkout. CC_CONTINUE=0: never a new one;
+# CC_CONTINUE_HANDOFF_DIR (set by a runner that started the review, e.g. todoImplementer) dropped: no handoff for it either.
 ENV = {"CC_CONTINUE": "0"}
+DROP = ("CC_CONTINUE_HANDOFF_DIR",)
 
 
 def fit(text: str) -> str:
@@ -49,7 +51,7 @@ def ask(text: str) -> dict | None:
                               "--allowedTools", "Read", "Glob", "Grep",
                               "--disallowedTools", "Edit", "Write", "Bash", "NotebookEdit"],
                              input=fit(text), cwd=ROOT, capture_output=True, text=True, timeout=CLAUDE_S, check=False,
-                             env=os.environ | ENV)
+                             env={k: v for k, v in os.environ.items() if k not in DROP} | ENV)
         j = json.loads(out.stdout)
         res = j["result"]
         if "{" not in res or "}" not in res:
