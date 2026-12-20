@@ -92,7 +92,7 @@ def pick(evs: list[dict], start: float | None, dur: float, n: int = FRAMES, spre
         for e in sorted((e for e in evs if e["tier"] == tier), key=lambda e: e["u"]):
             t = videogaps.video_t(e["u"] - e["lead"], start, gaps)
             if 0 <= t <= dur and not videogaps.paused(e["u"], gaps) and _free(t, taken + cand, gap):
-                cand.append({"t": round(t, 2), "at": e["at"], "u": e["u"]} | {k: e[k] for k in ("clear_s",) if k in e})  # exact: keys read at it
+                cand.append({"t": round(t, 2), "at": e["at"], "u": e["u"]} | {k: e[k] for k in ("clear_s", "lead") if "clear_s" in e})  # exact: keys read at it
         left = n - len(taken)
         taken += cand if len(cand) <= left else [cand[int((j + 0.5) * len(cand) / left)] for j in range(left)]
     for k in range(n if spread else 0):

@@ -3,24 +3,30 @@ views at t=11.9 and t=96.8 were pure white, a self-flash or the camera on the bu
 flash landed, the 430 u miss too).
 
 A moment with "clear_s" (coach.nadeframes' landing view) has its frame looked at once grabbed:
-over WHITE_SHARE of its pixels at WHITE_LEVEL or brighter is white, and it is grabbed again
-RETAKE_S later, as long as that is at most clear_s after the first, until one is not white.
-Its "at" says so: "(retaken 1.5 s later: white)", and ", still white" when the last one was too.
+a mean brightness over WHITE_MEAN is white (review 1797759620: a frame at 0.96 had only 80 % of its
+pixels at 235), and it is grabbed again RETAKE_S later, as long as that is at most clear_s after
+the first, until one is not white. Its "at" says so: "(retaken 1.5 s later: white)".
+Still white at the end (review 1797759620: three landing views stayed white 1.5 to 2 s later): the
+frame LATE_S after the burst (his own view again), and if that is white too the one JUST_BEFORE_S
+before the burst, the flash in the air over the ring, "just before the pop". When none of them
+helps the first frame stays, ", still white".
 """
 from __future__ import annotations
 
+import re
 import subprocess
 from pathlib import Path
 from typing import Callable
 
-WHITE_LEVEL = 235     # a grey this bright counts as white (0..255)
-WHITE_SHARE = 0.95    # over this share of white pixels: the frame shows nothing
+WHITE_MEAN = 0.9      # a mean grey over this share of 255: the frame shows nothing
 RETAKE_S = 0.5        # a white frame is taken again this much later
+LATE_S = 4.0          # a landing view still white is taken again this long after the burst
+JUST_BEFORE_S = 0.2   # and, if that is white too, this long before it
 SMALL_W = 96          # the frame is judged at this width
 
 
 def white(f: Path) -> bool:
-    """Whether the frame at f is over WHITE_SHARE white; False without it or ffmpeg."""
+    """Whether the frame at f is brighter than WHITE_MEAN; False without it or ffmpeg."""
     if not f.is_file():
         return False
     try:
@@ -29,7 +35,21 @@ def white(f: Path) -> bool:
                             check=False).stdout
     except (OSError, subprocess.TimeoutExpired):
         return False
-    return bool(px) and sum(b >= WHITE_LEVEL for b in px) > WHITE_SHARE * len(px)
+    return bool(px) and sum(px) > WHITE_MEAN * 255 * len(px)
+
+
+def _other(mkv: Path, m: dict, f: Path, nxt: Path, grab: Callable[[Path, float, Path], bool]) -> dict | None:
+    """The moment m with its frame at f replaced by the one LATE_S after its burst, or else JUST_BEFORE_S
+    before it (a landing view white to its end; see the module); None when neither could be taken."""
+    burst = m["t"] + m["lead"]
+    for dt, name in ((LATE_S, f"the view {LATE_S:g} s after the burst"),
+                     (-JUST_BEFORE_S, f"just before the pop, {JUST_BEFORE_S:g} s before the burst")):
+        if burst + dt >= 0 and grab(mkv, round(burst + dt, 2), nxt):
+            if dt < 0 or not white(nxt):
+                nxt.replace(f)
+                at = re.sub(r"^the landing view [\d.]+ s after the burst", f"{name} (the landing view stayed white)", m["at"])
+                return m | {"t": round(burst + dt, 2), "at": at}
+    return None
 
 
 def clear(mkv: Path, m: dict, f: Path, grab: Callable[[Path, float, Path], bool]) -> dict:
@@ -43,5 +63,8 @@ def clear(mkv: Path, m: dict, f: Path, grab: Callable[[Path, float, Path], bool]
             break
         nxt.replace(f)
         t = round(t + RETAKE_S, 2)
+    if w and (o := _other(mkv, m, f, nxt, grab)):
+        return o
+    nxt.unlink(missing_ok=True)
     at = m["at"] + (f" (retaken {t - t0:.1f} s later: white)" if t > t0 else "") + (", still white" if w else "")
     return m | {"t": t, "at": at}
