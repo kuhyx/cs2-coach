@@ -21,7 +21,9 @@ A spray kill is no win (idea 1797519772-4: spot 1's three wins took 17, 5 and 16
 counts as won only in SPRAY_SHOTS shots or fewer with the first hit on his head. The plugin logs
 any other kill as "won_spray", "won" false; won() judges older rows the same way by their
 "shots" and head_hits (no head hit at all: the first was not), for the score and the spots'
-recent lists (coach.xhairreplay.weigh).
+recent lists (coach.xhairreplay.weigh). A kill in one AWP or Scout shot is won wherever it hit
+(idea 1797771641-0: all 14 AWP kills of review 1797771641 were one body shot, each "won_spray",
+spot 5 went 0 for 14): one_shot(); won() rescores the older "won_spray" rows of one sniper shot.
 
 A dead rep ends early (idea 1797519772-6: Mirage spot 6 ran 9 time-outs of 7.45 s, mostly shots
 at a box): once seen, his head out of sight HIDDEN_SHOT_S after his first shot (timed from the
@@ -31,6 +33,7 @@ rep's end as "hidden_s" (null: never seen).
 """
 from __future__ import annotations
 
+from coach.xhairscope import SNIPERS
 from coach.xhairside import sides, spot_sides
 
 RUN_LEN = 5           # reps per run
@@ -71,8 +74,15 @@ def height_kept(r: dict) -> bool:
     return not _num(h) or (lo <= h <= hi and not (_num(side) and abs(side) > SIDE_TOL))
 
 
+def one_shot(r: dict) -> bool:
+    """A kill in one AWP or Scout shot: a body shot kills, so it is a win and clean, head or not."""
+    return r.get("weapon") in SNIPERS and r.get("shots") == 1
+
+
 def spray(r: dict) -> bool:
-    """A kill in more than SPRAY_SHOTS shots or with its first hit off the head: no win."""
+    """A kill in more than SPRAY_SHOTS shots or with its first hit off the head: no win (one_shot: never)."""
+    if one_shot(r):
+        return False
     if r.get("result") != "won":
         return r.get("result") == "won_spray"
     first = r.get("first_head", not (r.get("hits", 0) > 0 and r.get("head_hits") == 0))
@@ -80,20 +90,20 @@ def spray(r: dict) -> bool:
 
 
 def won(r: dict) -> bool:
-    """A rep he won: a kill, and no spray."""
-    return bool(r.get("won")) and not spray(r)
+    """A rep he won: a kill, and no spray (an older "won_spray" row of one sniper shot too)."""
+    return (bool(r.get("won")) or (r.get("result") == "won_spray" and one_shot(r))) and not spray(r)
 
 
 def kills_ok(reps: list[dict]) -> bool:
     """The self-test's check: every rep logs its shots and whether its first hit was on the head
     (None exactly when he never hit), and a kill is "won" exactly when it took SPRAY_SHOTS shots
-    or fewer with the first hit on his head (else "won_spray", won false). A bot run may have no
+    or fewer with the first hit on his head, or one sniper shot (else "won_spray", won false). A bot run may have no
     kill at all, so the rule holds for every kill there is."""
     rs = [r for r in reps if "result" in r]
     return bool(rs) and all("first_head" in r and _num(r.get("shots")) and (r["first_head"] is None) == (not r.get("hits"))
                             and bool(r.get("won")) == (r["result"] == "won")
                             and (r["result"] not in ("won", "won_spray")
-                                 or (r["result"] == "won") == (r["shots"] <= SPRAY_SHOTS and r["first_head"] is True))
+                                 or (r["result"] == "won") == (one_shot(r) or (r["shots"] <= SPRAY_SHOTS and r["first_head"] is True)))
                             for r in rs)
 
 
@@ -121,8 +131,8 @@ def _dead_row_ok(r: dict) -> bool:
 
 
 def clean(r: dict) -> bool:
-    """A rep he won with every hit on the head and the height and angle kept."""
-    return won(r) and r.get("hits", 0) > 0 and r.get("head_hits") == r.get("hits") and height_kept(r)
+    """A rep he won with every hit on the head (one_shot: anywhere) and the height and angle kept."""
+    return won(r) and r.get("hits", 0) > 0 and (r.get("head_hits") == r.get("hits") or one_shot(r)) and height_kept(r)
 
 
 def laps(reps: list[dict]) -> list[list[dict]]:
@@ -195,7 +205,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     spots_ok = bool(per) and all((s["last_pct"] is None or s["last_pct"] >= SPOT_PCT)
                                  and (s["sides"] is None or s["sides"]["ok"]) for s in per.values())
     deg_ok = deg is not None and len(seen) >= GATE_SEEN and deg <= GATE_DEG
-    results = [str(r.get("result")) for r in reps]
+    results = [str("won" if one_shot(r) and won(r) else r.get("result")) for r in reps]  # an old one-shot "won_spray": won
     return {
         "reps": len(reps), "won": wins, "won_pct": round(100 * wins / len(reps), 1) if reps else None,
         "runs": len(runs), "run_len": run_len, "clean_runs": clean_runs,

@@ -7,7 +7,7 @@ from coach import xhairreplay as xr
 from coach import xhairscore as xs
 from tests.test_xhairscore import rep
 
-CHECK = "shots and first hit logged; a kill is won only in 3 shots or fewer, the first hit on his head"
+CHECK = "shots and first hit logged; a kill is won only in 3 shots or fewer, the first hit on his head, or one sniper shot"
 
 
 def sprayed(spot: int = 1, **kw: object) -> dict:

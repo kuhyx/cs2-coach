@@ -8,8 +8,8 @@
 // Aim.FlickGrace from how far off he starts; the coach keeps it out of the spot check, the median.
 // The view more than Aim.SideTol to the side at the grace fails every spot as "angle", height
 // spots too; react_s counts from first sight or his gun out, the later (idea 1797519772-3).
-// A kill is "won" only in Aim.SprayShots shots or fewer with the first hit on his head; else
-// "won_spray", a loss for the spot's weight and streak, on an orange board (idea 1797519772-4).
+// A kill is "won" in Aim.SprayShots shots or fewer, the first hit on his head, or one sniper
+// shot (Aim.OneShot); else "won_spray", a loss (idea 1797519772-4).
 // Seen once, his head out of sight Aim.HiddenShotS after a shot ends the rep "timeout_missed",
 // Aim.HiddenNoShotS with no shot "timeout_noshot"; RepExtraS caps the rest (idea 1797519772-6).
 // "sprayed": a burst of over 3 shots at range ends it (Burst.cs, idea 1797606364-4), "burst_max".
@@ -194,11 +194,11 @@ public sealed partial class XhairReplay
             _headHits = headshot ? 1 : 0;
             _firstHead = headshot;
         }
-        result = Aim.Kill(result, _shots, _firstHead);
+        result = Aim.Kill(result, _shots, _firstHead, s.Me.Weapon);
         var won = result == "won";
         if (result == "won_spray") _note = $"{_shots} shots, first hit {(_firstHead == true ? "head" : "body")}: a spray kill is no win";
         var kept = HeightKept(session);
-        var clean = won && _hits > 0 && _headHits == _hits && kept;
+        var clean = won && Aim.AllHead(_hits, _headHits, _shots, s.Me.Weapon) && kept;
         _d.Trace($"rep end: {result}, {_offDeg}° off, hits {_headHits}/{_hits} head");
         var row = new Dictionary<string, object?>
         {

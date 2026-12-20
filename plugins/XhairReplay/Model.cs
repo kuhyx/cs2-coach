@@ -109,9 +109,19 @@ public static class Aim
 
     /// <summary>A rep's result: a kill ("won") stays won only in SprayShots shots or fewer with
     /// his first hit on the head (`firstHead`), else "won_spray" (spot 1 of review 1797519772 was
-    /// "won" in 17, 5 and 16 shots, which lowered its weight and hid the problem).</summary>
-    public static string Kill(string result, int shots, bool? firstHead) =>
-        result == "won" && (shots > SprayShots || firstHead != true) ? "won_spray" : result;
+    /// "won" in 17, 5 and 16 shots, which lowered its weight and hid the problem). A one-shot AWP or
+    /// Scout kill is won wherever it hit (OneShot).</summary>
+    public static string Kill(string result, int shots, bool? firstHead, string weapon) =>
+        result == "won" && !OneShot(weapon, shots) && (shots > SprayShots || firstHead != true) ? "won_spray" : result;
+
+    /// <summary>A kill in one AWP or Scout shot: a body shot kills, so it is a win and clean, head or
+    /// not (idea 1797771641-0: all 14 AWP kills of review 1797771641 were one body shot, each logged
+    /// "won_spray", and spot 5 went 0 for 14; SniperLowU's band already says a body shot kills).</summary>
+    public static bool OneShot(string weapon, int shots) => shots == 1 && weapon is "weapon_awp" or "weapon_ssg08";
+
+    /// <summary>A won rep is clean with every hit on his head (a one-shot sniper kill: anywhere).</summary>
+    public static bool AllHead(int hits, int headHits, int shots, string weapon) =>
+        hits > 0 && (headHits == hits || OneShot(weapon, shots));
 
     /// <summary>Seen this soon into the rep: he is in view at its start, a flick rep.</summary>
     public const float FlickS = 0.1f;

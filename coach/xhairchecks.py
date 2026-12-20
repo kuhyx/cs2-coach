@@ -21,7 +21,7 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             ("the clock started with his gun out (draw_s logged, under the 4 s cap)", drawn_ok(reps)),
             ("a flick from over 30 degrees off gets the longer grace (the turned spot)",
              any(r.get("kind") == "flick" and (r.get("start_off") or 0) > 30 and r.get("grace", 0) > 0.5 for r in reps)),
-            ("shots and first hit logged; a kill is won only in 3 shots or fewer, the first hit on his head", kills_ok(reps)),
+            ("shots and first hit logged; a kill is won only in 3 shots or fewer, the first hit on his head, or one sniper shot", kills_ok(reps)),
             ("a test lap: different spots drawn evenly, numbered, played whole (at most 3)", laps_ok(reps)),
             ("his head out of sight 1 s after a shot (2 s with none) ends the rep", dead_ok(reps)), *safety.checks(reps),
             *xhairside.checks(reps), *xhairscope.checks(reps), *xhairslow.checks(reps), *xhairhint.checks(reps),
