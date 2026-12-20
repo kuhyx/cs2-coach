@@ -1,0 +1,109 @@
+"""coach.strafeflowside: each run side scored apart, the weak side first (review 1797611987)."""
+from __future__ import annotations
+
+import unittest
+import unittest.mock
+
+from coach import strafeflow as F
+from coach import strafeflowside as S
+from tests.test_strafeflow import own, stop
+
+
+def run(side: str, result: str, n: int = 1, session: str = "s1") -> list[dict]:
+    return [{**stop(result, 0), "dir": side, "session": session, "in_sync": True} for _ in range(n)]
+
+
+END = {"t": 900.0, "event": "complete", "stops": 6, "session": "s1"}
+
+
+class SidesTest(unittest.TestCase):
+    def test_taps_let_gos_and_late_taps_per_run_side(self) -> None:
+        """Review 1797611987: runs on A were let-gos 22 of 53 (41.5 %), runs on D 17 of 54 (31.5 %)."""
+        rs = run("A", "let_go", 22) + run("A", "clean", 29) + run("A", "late_tap", 2) \
+            + run("D", "let_go", 17) + run("D", "clean", 35) + run("D", "late_tap", 2) + [END]
+        a, d = F.score(rs)["sides"]["A"], F.score(rs)["sides"]["D"]
+        self.assertEqual((a["synced"], a["let_go_pct"], a["tap_pct"], a["late_tap_pct"]), (53, 41.5, 54.7, 3.8))
+        self.assertEqual((d["synced"], d["let_go_pct"], d["tap_pct"], d["late_tap_pct"]), (54, 31.5, 64.8, 3.7))
+        self.assertEqual(S.lead_side(F.score(rs)), "A")
+
+    def test_a_side_with_no_synced_stop_is_none_and_a_short_session_has_no_pct(self) -> None:
+        g = F.score(run("D", "clean", 2) + [{**stop("clean", 1), "dir": "A", "in_sync": False}])
+        self.assertEqual(g["sides"], {"A": None, "D": {"synced": 2, "tap_pct": None, "let_go_pct": None, "late_tap_pct": None}})
+        self.assertIsNone(S.line(g))
+        self.assertEqual(F.score([])["sides"], {"A": None, "D": None})
+
+    def test_the_report_line(self) -> None:
+        g = F.score(run("A", "let_go", 4) + run("A", "clean", 6) + run("D", "clean", 10) + [END])
+        self.assertEqual(S.line(g), "A runs 60.0 % taps, 40.0 % let go, 0.0 % late (10 stops); "
+                                    "D runs 100.0 % taps, 0.0 % let go, 0.0 % late (10 stops)")
+
+
+class LeadSideTest(unittest.TestCase):
+    def score(self, a: int, d: int, n: int = 10) -> dict:
+        """a, d: clean stops of n on A and D."""
+        rs = run("A", "clean", a) + run("A", "let_go", n - a) + run("D", "clean", d) + run("D", "let_go", n - d)
+        return F.score(rs + [END])
+
+    def test_a_side_ten_points_worse_leads_the_next_session(self) -> None:
+        self.assertEqual(S.lead_side(self.score(5, 6)), "A")
+        self.assertEqual(S.lead_side(self.score(7, 5)), "D")
+        self.assertIsNone(S.lead_side(self.score(5, 5)))
+        self.assertEqual(S.lead_side(self.score(9, 10)), "A")   # exactly 10 points
+        self.assertIsNone(S.lead_side(self.score(10, 9, n=20)))  # 5 points
+
+    def test_no_lead_without_both_sides_or_enough_stops(self) -> None:
+        self.assertIsNone(S.lead_side({}))
+        self.assertIsNone(S.lead_side(F.score(run("A", "clean", 12) + [END])))
+        self.assertIsNone(S.lead_side(self.score(1, 5, n=S.SIDE_MIN - 1)))
+        self.assertIsNone(S.lead_side({"sides": {"A": {"synced": 9, "tap_pct": None}, "D": {"synced": 9, "tap_pct": 50.0}}}))
+
+    def test_the_last_session_decides(self) -> None:
+        old = run("A", "clean", 9, "s0") + run("A", "let_go", 1, "s0") + run("D", "let_go", 10, "s0") + [{**END, "session": "s0"}]
+        new = run("A", "let_go", 10, "s1") + run("D", "clean", 10, "s1") + [END]
+        self.assertEqual(S.last_rows(old + new), new)
+        self.assertEqual(S.last_rows([{"session": "s1", "event": "ready"}]), [])
+        self.assertEqual(S.last_rows([]), [])
+        self.assertEqual(S.lead_for(old + new, F.score), "A")
+        self.assertEqual(S.lead_for(old, F.score), "D")
+        self.assertIsNone(S.lead_for([], F.score))
+
+    def test_session_json_gets_the_side_at_his_own_pace(self) -> None:
+        rows = run("A", "let_go", 10) + run("D", "clean", 10) + [END]
+        with unittest.mock.patch.object(F, "past_rows", return_value=rows):
+            s = F.session("de_dust2")
+            cued = F.session("de_dust2", pace="cue", self_after=18)
+            given = F.session("de_dust2", lead="D", lead_stops=19)
+        self.assertEqual((s["lead_side"], s["lead_stops"]), ("A", S.LEAD_STOPS))
+        self.assertNotIn("lead_side", cued)
+        self.assertEqual((given["lead_side"], given["lead_stops"]), ("D", 19))
+        with unittest.mock.patch.object(F, "past_rows", return_value=[]):
+            self.assertNotIn("lead_side", F.session("de_dust2"))
+        self.assertNotIn("lead_side", F.session("de_dust2", level=0, bests=[0, 0, 0]))
+
+    def test_the_hud_words(self) -> None:
+        self.assertEqual(S.text("A"), "LEFT RUNS ONLY: stop with D")
+        self.assertEqual(S.text("D"), "RIGHT RUNS ONLY: stop with A")
+
+
+class SelfTestChecksTest(unittest.TestCase):
+    def failed(self, rs: list[dict]) -> list[str]:
+        return [name for name, ok in S.test_checks(rs) if not ok]
+
+    def test_the_bot_s_lead(self) -> None:
+        self.assertEqual(self.failed(own()), [])
+        self.assertEqual(len(self.failed([])), 2)
+        wrong = [{**r, "lead_skipped": 0} for r in own()]
+        self.assertEqual(len(self.failed(wrong)), 1)
+        both = [{**r, "lead": True} for r in own()]
+        self.assertEqual(len(self.failed(both)), 1)
+        other = [{**r, "dir": "A"} for r in own()]
+        self.assertEqual(len(self.failed(other)), 1)
+
+
+class ReviewTest(unittest.TestCase):
+    def test_the_review_lists_each_side_of_the_last_flow_sessions(self) -> None:
+        from coach import review
+        rows = run("A", "let_go", 4) + run("A", "clean", 6) + run("D", "clean", 10) + [END]
+        facts, _ = review.drill({"id": "flow", "name": "Flow"}, [{"date": "2026-12-19", "rows": rows}, {"date": "2026-12-20"}], [])
+        self.assertIn("2026-12-19: " + str(S.line(F.score(rows))), facts)
+        self.assertEqual(sum("runs" in f and "taps" in f for f in facts), 1)

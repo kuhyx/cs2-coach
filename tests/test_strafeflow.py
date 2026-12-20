@@ -123,8 +123,8 @@ def own(streak: int = 0) -> list[dict]:
         out.append({**stop(res, streak, 16 if res == "clean" else 230), "pace": "self", "short": int(i > 0), "peak": 215,
                     "cue_speed": 215, "sounds": None, "gap_ms": GAPS[res], "release_ms": None if res == "late_tap" else 230 if res == "let_go" else 16,
                     "react_ms": None, "keys": True, "weapon": "weapon_ak47",
-                    "level": 0, "stop": 13 + i, "yaw_off": 0, "turns": 1, "cue_big": None,
-                    "in_sync": True, "synced": 13 + i, "dir": "AADADA"[i], "prompted": i == 3,
+                    "level": 0, "stop": 13 + i, "yaw_off": 0, "turns": 1, "cue_big": None, "dir": "DADADA"[i],
+                    "lead": i == 0, "lead_skipped": 1, "in_sync": True, "synced": 13 + i, "prompted": i == 3,
                     "tap_key": "D" if i == 3 else None, "prompt_big": "TAP D #ffa500" if i == 3 else None})
     return out
 
@@ -133,7 +133,7 @@ class SelfTestTest(unittest.TestCase):
     def test_stage_and_checks(self) -> None:
         self.assertEqual(F.test_stage(Path("/nonexistent"), 2),
                          {"stops": F.TEST_STOPS + 6, "level": 0, "bests": [0, 0, 0], "up": 2, "pace": "cue",
-                          "self_after": F.TEST_STOPS})
+                          "self_after": F.TEST_STOPS, "lead": "D", "lead_stops": F.TEST_STOPS + 1})
         good = played()
         self.assertTrue(all(ok for _, ok in F.test_checks(good)), F.test_checks(good))
         armed = [*good[:-1], {**good[-1], "dry": False, "shots": 0}]

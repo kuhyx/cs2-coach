@@ -69,6 +69,7 @@ from coach.strafeflowlevel import LEVELS, level_of, test_checks as level_checks
 from coach.strafeflowmiss import missed, test_checks as miss_checks
 from coach.strafeflowprompt import prompts, test_checks as prompt_checks
 from coach.strafeflowself import PACE, TEST_SELF, self_paced, test_checks as self_checks
+from coach.strafeflowside import LEAD_STOPS, TEST_LEAD, lead_for, test_checks as side_checks
 from coach.strafeflowsync import faults, gate as sync_gate, test_checks as sync_checks
 from coach.strafeflowweapon import off, test_checks as weapon_checks
 from coach.strafedrill import limit
@@ -122,16 +123,20 @@ def standing(rs: list[dict]) -> tuple[int, list[int]]:
 
 def session(mp: str, stops: int = SESSION_STOPS, weapon: str = WEAPON, level: int | None = None,
             bests: list[int] | None = None, up: int = UP_STOPS, pace: str = PACE, self_after: int = 0,
-            start_spot: int = 0) -> dict:
+            start_spot: int = 0, lead: str | None = None, lead_stops: int = LEAD_STOPS) -> dict:
     """The drill part of session.json. `stops`: complete after this many (0: when time is up).
     `level`, `bests`: his own from the past rows unless given (the self-test's). `start_spot`
-    (coach.history.resume) is ignored: the flow has no spots, its stops are counted where he stands."""
+    (coach.history.resume) is ignored: the flow has no spots, its stops are counted where he stands.
+    `lead`: the side to run first, from his last session's weaker side unless given (coach.strafeflowside)."""
     if level is None or bests is None:
-        was, best = standing(past_rows())
+        rows = past_rows()
+        was, best = standing(rows)
+        lead = lead_for(rows, score) if lead is None and pace == "self" else lead
         level, bests = was if level is None else level, best if bests is None else bests
     return {"weapon": weapon, "limit": limit(weapon),
             "top": MAX_SPEED.get(weapon.removeprefix("weapon_"), 230), "stops": stops,
-            "level": level, "bests": list(bests), "up": up, "pace": pace} | ({"self_after": self_after} if self_after else {})
+            "level": level, "bests": list(bests), "up": up, "pace": pace} | ({"self_after": self_after} if self_after else {}) \
+        | ({"lead_side": lead, "lead_stops": lead_stops} if lead else {})
 
 
 def standard(r: dict) -> bool:
@@ -206,7 +211,7 @@ TEST_UP = 2  # the self-test's level up: 2 clean stops of 2
 TEST_REACT_MS = 250  # the self-test bot's reaction to STOP (StrafeFlow.Keys.cs TestReactS)
 RESULTS = ("clean", "slow", "let_go", "overshoot", "late", "early", "late_tap")
 TEST_FIELDS = ("stop", "missed", "off", "weapon", "level", "dir", "result", "stop_ms", "react_ms", "decel_ms", "cue_speed", "gap_ms", "sounds",
-               "streak", "pace", "short", "event", "yaw_off", "cue_big", "release_ms", "gap_trend_ms", "prompted", "tap_key", "prompt_big")
+               "streak", "pace", "short", "event", "yaw_off", "cue_big", "release_ms", "gap_trend_ms", "prompted", "tap_key", "prompt_big", "lead", "lead_skipped")
 
 
 def test_stage(tmp: Path, n: int) -> dict:
@@ -216,7 +221,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     (one shot). It ignores the first cue (a no_move). So clean, clean: fast after stop 2; slow,
     clean, clean: chain after stop 5. Then TEST_SELF stops at its own pace (coach.strafeflowself)."""
     return {"stops": TEST_STOPS + TEST_SELF, "level": 0, "bests": [0] * len(LEVELS), "up": TEST_UP, "pace": "cue",
-            "self_after": TEST_STOPS}
+            "self_after": TEST_STOPS, "lead": TEST_LEAD, "lead_stops": TEST_STOPS + 1}
 
 
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
@@ -234,4 +239,4 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             ("an attack press was counted as a shot", any(r.get("shots", 0) >= 1 for r in rs)),
             ("every cue played its sound (run and STOP)", bool(rs) and all(r.get("sounds") == 2 for r in rs)),
             *level_checks(rs), *miss_checks([r for r in reps if "result" in r and not off(r)]),
-            *weapon_checks(reps, WEAPON), *self_checks(own, MAX_SPEED["ak47"]), *axis_checks(own), *sync_checks(own), *gap_checks(own), *prompt_checks(own)]
+            *weapon_checks(reps, WEAPON), *self_checks(own, MAX_SPEED["ak47"]), *axis_checks(own), *sync_checks(own), *gap_checks(own), *prompt_checks(own), *side_checks(own)]

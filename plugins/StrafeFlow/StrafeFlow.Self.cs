@@ -18,8 +18,8 @@
 // big text under the crosshair (DrillCore.ScreenText); the end screen stays. Each stop row says
 // "pace" ("cue" or "self"); in a self row react_ms, sounds and level_best are null and gap_ms is the gap to the tap (Gap.cs).
 // Self-test: the session's "self_after" switches it to self pace after that many (cue) stops. Its bot
-// runs TestRunS at Top, taps the counter key and stops dead; its runs 2 and 3 it only lets go, and its
-// second run is a short one at TestShortTop x Top.
+// runs TestRunS at Top, taps the counter key and stops dead; its runs 3 and 4 it only lets go, its
+// third run is a short one at TestShortTop x Top.
 using CounterStrikeSharp.API.Core;
 using DrillCore;
 using Vector3 = System.Numerics.Vector3;
@@ -36,7 +36,7 @@ public sealed partial class StrafeFlow
     const float TestShortTop = 0.5f;  // its short run at this share of Top
     const float TestLateTop = 0.6f;   // its late tap: slowed to this share of Top (under AtSpeed) ...
     const float TestLateS = 0.05f;    // ... for this long after the run, then it taps
-    const int TestLateRun = 6;        // the run of its late tap
+    const int TestLateRun = 7;        // the run of its late tap
     const string SelfIntro = "PART 1: MOVE ONLY, no shooting. Run A or D, tap the other key to stop dead. The number: clean stops in a row";
 
     int _run;                          // the run key held alone last (+1 D, -1 A, 0 none yet)
@@ -70,7 +70,8 @@ public sealed partial class StrafeFlow
             _peak = MathF.Max(_peak, v);
             _releaseAt = (keys & KeyOf(_run)) != 0 ? null : _releaseAt ?? now;
             var fast = _peak >= AtSpeed * s.Top;
-            if (tapped && fast) { if (v < AtSpeed * s.Top) LateTap(s, now); else Tap(now, v); }
+            if (Other(s) && fast && (tapped || v <= s.Limit)) Skip(s);
+            else if (tapped && fast) { if (v < AtSpeed * s.Top) LateTap(s, now); else Tap(now, v); }
             else if (tapped && v > s.Limit) Short();
             else if (fast && v <= s.Limit) LetGo(s, now);
         }
@@ -156,7 +157,7 @@ public sealed partial class StrafeFlow
         {
             var (_, rx, ry) = Offset(pawn, _cx, _cy);
             var o = pawn.AbsOrigin!;
-            var speed = (_botRun == 1 ? TestShortTop : 1f) * s.Top * _botDir;
+            var speed = (_botRun == 2 ? TestShortTop : 1f) * s.Top * _botDir;
             _testKeys = KeyOf(_botDir);
             _pin ??= new Vector3(o.X, o.Y, o.Z);
             pawn.Teleport(_pin, null, new Vector3(rx * speed, ry * speed, 0));
@@ -171,7 +172,7 @@ public sealed partial class StrafeFlow
             pawn.Teleport(null, null, slow ? new Vector3(lx, ly, 0) * (TestLateTop * s.Top * _botDir) : Vector3.Zero);
             return;
         }
-        if (_botRun is 2 or 3) { _testKeys = 0; return; }  // lets go twice in a row (the prompt): it slows on its own
+        if (_botRun is 3 or 4) { _testKeys = 0; return; }  // lets go twice in a row (the prompt): it slows on its own
         _testKeys = t < TestRunS + TestTapS ? KeyOf(-_botDir) : 0;
         pawn.Teleport(null, null, Vector3.Zero);
     }

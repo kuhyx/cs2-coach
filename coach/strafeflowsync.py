@@ -9,7 +9,8 @@ at his own pace at his tap) >= AT_SPEED x the AK's run speed. score() adds fault
     among the synced stops: "tap_pct" (clean on the 0.15 s standard: the drill metric),
     "release_pct" (slow or let_go: he let go rather than tapped), "late_tap_pct" (late_tap: he
     let go, slowed under AT_SPEED x TOP, and only then tapped; review 1797611987), "overshoot_pct", and
-    "sync_decel_ms" (the median decel_ms, his counter press to under the limit)
+    "sync_decel_ms" (the median decel_ms, his counter press to under the limit), and "sides" (the
+    same per run side, A and D apart: coach.strafeflowside; review 1797611987)
 
 The session is SESSION_STOPS synced stops (the plugin counts them, each stop row's "in_sync" and
 "synced"); the gate takes tap_pct >= 80 % over them, and a session under SYNC_MIN_PCT % in sync is
@@ -21,6 +22,7 @@ from collections.abc import Callable
 
 from coach.analyze import MAX_SPEED
 from coach.strafeflowself import AT_SPEED
+from coach.strafeflowside import sides
 from coach.xhairscore import median
 
 TOP = MAX_SPEED["ak47"]   # the AK only (coach.strafeflowweapon)
@@ -49,6 +51,7 @@ def faults(stops: list[dict], clean: Callable[[dict], bool], ended: bool, least:
             "release_pct": pct(sum(r["result"] in ("slow", "let_go") and not clean(r) for r in sync)),
             "late_tap_pct": pct(sum(r["result"] == "late_tap" for r in sync)),
             "overshoot_pct": pct(sum(r["result"] == "overshoot" for r in sync)),
+            "sides": sides(sync, clean, enough),
             "sync_decel_ms": median([r["decel_ms"] for r in sync if isinstance(r.get("decel_ms"), (int, float))])}
 
 

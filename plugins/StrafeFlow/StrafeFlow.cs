@@ -32,7 +32,7 @@ using DrillCore;
 
 namespace StrafeFlow;
 
-public sealed class Session : DrillSession
+public sealed partial class Session : DrillSession
 {
     [JsonPropertyName("weapon")] public string Weapon { get; set; } = "weapon_ak47";
     [JsonPropertyName("limit")] public float Limit { get; set; } = 73.1f;  // accurate under this (u/s)
@@ -164,7 +164,7 @@ public sealed partial class StrafeFlow : BasePlugin
             Dry(me);  // a frame after the equip: the given guns are set up by then
         });
         if (!_centered) Center(me);  // the start and its axis, once (StrafeFlow.Axis.cs)
-        Say(Self(s) ? SelfIntro : "PART 1: MOVE ONLY, no shooting. Hold the key shown; on STOP, tap the other key to stop dead.", 3f, Server.CurrentTime);
+        Say(Self(s) ? Intro(s) : "PART 1: MOVE ONLY, no shooting. Hold the key shown; on STOP, tap the other key to stop dead.", 3f, Server.CurrentTime);
         _d.Trace($"begin: me {me.PlayerName}, {_n.Stops} stops so far");
         _judgedAt = null;  // the first cue has no gap
         Rest(Server.CurrentTime + FirstCueS);
@@ -276,7 +276,7 @@ public sealed partial class StrafeFlow : BasePlugin
     string HudBody()
     {
         if (_d.Session is not { } s) return "";
-        if (Self(s) && _phase != Phase.Done) return _last;  // self: the streak big, its last stop in one line
+        if (Self(s) && _phase != Phase.Done) return Result(s);  // self: the streak big, its last stop in one line
         var cue = _phase switch  // the cue itself is big, alone (BigCue)
         {
             Phase.Move or Phase.Stop => "",

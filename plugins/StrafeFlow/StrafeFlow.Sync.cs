@@ -10,6 +10,7 @@ public sealed partial class StrafeFlow
     /// <summary>The stop row's sync, counted toward the session.</summary>
     void SyncRow(Session s, Dictionary<string, object?> row)
     {
+        LeadRow(s, row);  // before this stop counts
         var sync = _cueSpeed >= AtSpeed * s.Top;
         if (sync) _n.Synced++;
         row["in_sync"] = sync;
