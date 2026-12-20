@@ -3,7 +3,7 @@
 // teach, yet the retry landed 870 units off on spot 1 and 575 on spot 5: he guessed). The
 // target: a green ring and pillar where his match nade burst (Spot.Land), a red dot at each
 // bot's eyes with a red line from the burst (what a flash must see), his own burst in orange
-// with a line to the green; a wasted throw's HUD says "340 u short-left" (Miss.cs).
+// with a line to the green; a wasted throw's console line says "340 u short-left" (Miss.cs).
 // It stays for the spot's next tries and goes with the spot. F8 (css_util_show) puts him on his
 // match spot and angles and draws the target; that throw does not count (as NadeDrill's F8).
 using System.Drawing;
@@ -29,7 +29,7 @@ public sealed partial class UtilityDrill
                            pawn.EyeAngles.X, pawn.EyeAngles.Y, pawn.AbsOrigin is { } o ? new[] { o.X, o.Y, o.Z } : null);
     }
 
-    /// <summary>Why a throw was wasted, for its result flash: "MOVING 143 u/s" (the nade took 1.25 x
+    /// <summary>Why a throw was wasted, for his console after the result: "MOVING 143 u/s" (the nade took 1.25 x
     /// of it), else where it burst, "340 u short-left"; null for a useful one or a self-flash.</summary>
     string? Why(Spot s, Miss? miss) =>
         _fx.Useful(s) || _fx.SelfFail(s) ? null : _release is { Moving: true } r ? $"MOVING {r.Speed:0} u/s" : miss?.Line;
@@ -56,12 +56,11 @@ public sealed partial class UtilityDrill
         Marks.Line(his, land, Color.Orange, 1.5f);
     }
 
-    /// <summary>After a throw with another try at the spot to come: the target, and a word in chat.</summary>
+    /// <summary>After a throw with another try at the spot to come: the target, and a word on his console.</summary>
     void Teach(Spot s)
     {
         DrawTarget(s, _land);
-        _d.Me()?.PrintToChat($" {ChatColors.Green}green{ChatColors.Default}: where your match one burst, "
-            + $"{ChatColors.Red}red{ChatColors.Default}: their eyes, {ChatColors.Orange}orange{ChatColors.Default}: yours. F8 = your match angles (does not count)");
+        _d.Console("green: where your match one burst, red: their eyes, orange: yours. F8 = your match angles (does not count)");
     }
 
     /// <summary>F8: on his match spot and angles, the target drawn; this throw does not count.</summary>

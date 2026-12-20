@@ -50,7 +50,7 @@ import json
 import math
 from pathlib import Path
 
-from coach import nadedrill, setups, utilgap, utilreact, utilrepeat, utiltarget
+from coach import nadedrill, setups, utilbig, utilgap, utilreact, utilrepeat, utiltarget
 from coach.keyscfg import keys_cfg
 from coach.paths import ROOT
 from coach.peekreplay import pretty
@@ -220,7 +220,7 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             ("the bots looked where the enemies did", bool(throws) and all(r.get("eyes_off", 360) <= EYES_OFF
                                                                           for r in throws)),
             ("a spot behind the match came again in its lap, only then", utilgap.served(throws))] + utiltarget.checks(throws) + utilreact.checks(throws) \
-        + utilrepeat.checks(throws)
+        + utilrepeat.checks(throws) + utilbig.checks(throws)
 
 
 def released(throws: list[dict]) -> bool:

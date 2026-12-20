@@ -3,8 +3,8 @@
 Review 1797520807: the first throw at a spot is the test, the second should teach, yet on
 spot 1 the retry landed 870 units off and on spot 5 575 off: he guessed. After a throw with
 another try at the spot to come, the UtilityDrill plugin draws where his match nade burst
-(a green ring), the bots' eyes (red) and his own burst (orange), and a wasted throw's HUD says
-how far off he was ("WASTED 0.8 s · 340 u short-left"). F8 puts him on his match spot and angles;
+(a green ring), the bots' eyes (red) and his own burst (orange); a wasted throw's HUD says
+"WASTED 0.8 s" and his console how far off he was ("340 u short-left"; coach.utilbig). F8 puts him on his match spot and angles;
 that throw does not count ("first" false, "shown" true). Each throw's row adds:
 
     "try": the try at this spot visit (1 = the first), "shown": thrown after F8,

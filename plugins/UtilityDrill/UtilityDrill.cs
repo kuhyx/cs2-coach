@@ -12,7 +12,7 @@
 // of the spots not cleared, wasted first throws first; one behind the match twice a lap (Gap.cs).
 // A flash spot thrown useful 3 times in a row gets bots that react (React.cs). His last useful
 // throw at a spot shows as a blue ring and dot to repeat (Repeat.cs).
-// What he reads on screen, big and short: UtilityDrill.Hud.cs.
+// What he reads on screen, one big sentence at a time: UtilityDrill.Big.cs.
 //
 // The throw is the projectile appearing (OnEntitySpawned). Self-test: the plugin spawns the
 // projectile for the bot (UtilityDrill.Test.cs), the first throw of every other spot 20
@@ -68,7 +68,7 @@ public sealed partial class UtilityDrill : BasePlugin
             DrillCommands = new[] { "bot_join_team T", "bot_quota_mode normal", "bot_difficulty 0", "bot_chatter off",
                                     "bot_stop 1", "sv_infinite_ammo 0", "ammo_grenade_limit_total 5" },
             TestBots = new[] { "bot_add_ct" },   // me; StartRep adds the T bots
-            NoSession = "UtilityDrill: no utility session for this map (start the drill from the coach)",
+            NoSession = "No utility session here: start it from the coach",
             OnSession = _ =>
             {
                 _tally = _d.Session is { } s ? new Tally(s.Spots.Count, s.Tries, s.Spots) : null;
@@ -80,6 +80,7 @@ public sealed partial class UtilityDrill : BasePlugin
             Begin = StartRep,
             HudBody = HudBody,
             BigHud = true,
+            OneSentence = true,   // UtilityDrill.Big.cs
         };
         RegisterListener<Listeners.OnTick>(OnTick);
         RegisterListener<Listeners.OnEntitySpawned>(OnSpawned);
@@ -160,7 +161,8 @@ public sealed partial class UtilityDrill : BasePlugin
         Repeat();
         _d.Started ??= DrillKit.Now();
         _phase = Phase.Ready;
-        _d.Flash(Cue(_tally), 2.5f);
+        _cue = _d.Flash(Cue(_tally), 2.5f);
+        ConsoleLine(s);
         AddTimer(0.1f, () => { if (me.IsValid) me.ExecuteClientCommandFromServer($"use {s.Weapon}"); });
         if (_d.Test) TestRep(s);
     }
@@ -257,7 +259,7 @@ public sealed partial class UtilityDrill : BasePlugin
         var useful = _fx.Useful(s);
         var selfFail = _fx.SelfFail(s);
         var streak = _shown ? _tally.Streak : useful ? _tally.Streak + 1 : 0;
-        _d.Row(new Dictionary<string, object?>
+        _d.Row(Told(new Dictionary<string, object?>
         {
             ["spot"] = _tally.Current + 1, ["label"] = s.Label, ["nade"] = s.Fire ? "molotov" : s.Nade, ["first"] = first,
             ["hit"] = Math.Round(_fx.Hit, 1), ["self"] = Math.Round(_fx.Self, 1), ["value"] = Math.Round(_fx.Value, 1),
@@ -268,12 +270,10 @@ public sealed partial class UtilityDrill : BasePlugin
             ["try"] = _tally.Try + 1, ["shown"] = _shown, ["target"] = _target, ["land_off"] = miss?.Row(),
             ["again"] = _tally.Again, ["behind"] = _tally.BehindAfter(_fx.Hit, _shown), ["run"] = _tally.Run, ["react"] = ReactRow(),
             ["repeat"] = _repeat != null, ["rel_off"] = _repeat?.Off(_release), ["release_t"] = Math.Round(_releaseT, 3),
-        });
+        }, Result(s, how, miss)));
         _tally.Keep(useful, _shown, _release);
         _tally.Record(useful, s.Flash ? _fx.Self : 0f, _shown, _fx.Hit);
         _d.Trace($"throw end ({how}): hit {_fx.Hit:0.#}, self {_fx.Self:0.#}, {(useful ? "useful" : "wasted")}");
-        _d.Flash((how == "burst" ? _fx.Line(s) : "NO BURST") + (Why(s, miss) is { } why ? " · " + why : ""), PauseS);
-        if (selfFail) _d.Me()?.PrintToChat($" {ChatColors.Red}SELF-FLASHED {_fx.Self:0.#} s{ChatColors.Default}: wasted, look away as it pops");
         _proj = null;
         if (_d.TimeUp() || _tally.Done(session.Laps))
         {

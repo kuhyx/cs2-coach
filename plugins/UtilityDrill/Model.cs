@@ -43,7 +43,7 @@ public sealed class Spot
     /// <summary>The unit, short: "s" (blind seconds) or "HP".</summary>
     public string Short => Unit == "s blind" ? "s" : Unit;
 
-    /// <summary>The goal on the HUD: "BLIND 2 s", "BURN 20 HP", "HURT 25 HP".</summary>
+    /// <summary>The goal on the HUD ("BLIND 2 s: CT flash from Long A", UtilityDrill.Big.cs): "BLIND 2 s", "BURN 20 HP", "HURT 25 HP".</summary>
     public string Goal => (Flash ? "BLIND" : Fire ? "BURN" : "HURT") + $" {Need:0.#} {Short}";
 }
 
@@ -78,7 +78,7 @@ public sealed class Effect
     public bool Useful(Spot s) => Value >= s.Need && !SelfFail(s);
 
     /// <summary>The result, one word and one number: "USEFUL 2.4 s", "WASTED 12 HP", "SELF-FLASHED 1.1 s"
-    /// (the chat says a self-flash in red, UtilityDrill.EndThrow; the match's numbers are in the row).</summary>
+    /// (the HUD's one sentence, UtilityDrill.Big.cs; the match's numbers are in the row).</summary>
     public string Line(Spot s) =>
         SelfFail(s) ? $"SELF-FLASHED {Self:0.#} s" : $"{(Useful(s) ? "USEFUL" : "WASTED")} {Hit:0.#} {s.Short}";
 }
@@ -86,7 +86,7 @@ public sealed class Effect
 /// <summary>How he released a throw, read as the projectile appears (review 1797520807: 57% of
 /// first actions moving, the nade takes 1.25 x his velocity, landings scattered 575-870 units):
 /// his ground speed, in the air, crouched, his eye angles. The row's "release"; a wasted throw
-/// thrown on the move says "MOVING 143 u/s" on the HUD (UtilityDrill.Why).</summary>
+/// thrown on the move says "MOVING 143 u/s" on his console (UtilityDrill.Why).</summary>
 public sealed record Release(float Speed, bool Air, bool Duck, float Pitch, float Yaw, float[]? Pos = null)
 {
     public const float MovingU = 10f;   // coach.nadedrill.MOVING: faster is a running throw
@@ -233,7 +233,7 @@ public sealed partial class Tally
         if (k.Best?.Length == _spots) _best = k.Best.Select(b => b is { Ok: true } ? b : null).ToArray();
     }
 
-    /// <summary>The HUD's first line: "5/8 CT flash from Long A". The try, lap, streak and the
+    /// <summary>His console's line at a rep's start: "5/8 CT flash from Long A". The try, lap, streak and the
     /// rest are in the rows; the rep's start flash says what is new (UtilityDrill.StartRep).</summary>
     public string Line(Spot s) => $"{Current + 1}/{_spots} {s.Label}";
 
