@@ -10,8 +10,7 @@ from unittest import mock
 from coach import xhairhint as xh
 from coach import xhairreplay as xr
 
-HINT = dict(xr.test_checks([]))  # the check names
-HINT_CHECK = list(HINT)[-1]
+HINT_CHECK = xh.checks([])[0][0]  # by name, not last: other checks may come after it
 
 
 def rep(spot: int, won: bool, test: int | None = None, hint: bool = False) -> dict:

@@ -12,6 +12,7 @@
 // "won_spray", a loss for the spot's weight and streak, on an orange board (idea 1797519772-4).
 // Seen once, his head out of sight Aim.HiddenShotS after a shot ends the rep "timeout_missed",
 // Aim.HiddenNoShotS with no shot "timeout_noshot"; RepExtraS caps the rest (idea 1797519772-6).
+// "sprayed": a burst of over 3 shots at range ends it (Burst.cs, idea 1797606364-4), "burst_max".
 // "hint": the rep showed the head-height line (Hint.cs, idea 1797519772-7).
 // Height and side are judged from the grace on, each tick, not at one instant (kuhy, 2026-12-18:
 // "sometimes I fail by just moving, or when I am not moving at all"): in the band once, kept;
@@ -224,6 +225,7 @@ public sealed partial class XhairReplay
         foreach (var (key, val) in SlowRow()) row[key] = val;  // XhairReplay.Slow.cs
         foreach (var (key, val) in _idleRow) row[key] = val;  // the pause before it (XhairReplay.Safety.cs)
         foreach (var (key, val) in ScopeRow(result)) row[key] = val;  // XhairReplay.Scope.cs
+        foreach (var (key, val) in BurstRow()) row[key] = val;  // XhairReplay.Burst.cs
         _d.Row(row);
         var played = _tally.Current;
         _played = _tally.Line(s);  // the pause's HUD tells this spot, not the next one

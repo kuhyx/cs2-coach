@@ -160,6 +160,7 @@ public sealed partial class XhairReplay : BasePlugin
         HideHint();
         _hint = _tally!.Hinted;  // the head-height line once the clock starts (XhairReplay.Hint.cs)
         _hits = _headHits = _shots = 0;
+        _burst = new();
         _why = _note = "";
         _d.Started ??= DrillKit.Now();
         BeginDraw(me);  // the clock starts once his gun is out (XhairReplay.Draw.cs)
@@ -221,6 +222,7 @@ public sealed partial class XhairReplay : BasePlugin
         _shots++;
         _shotAt ??= now;
         if (_onAt is { } on && _fireAt == null && now >= on) _fireAt = now;
+        BurstShot(now, s);  // XhairReplay.Burst.cs: a held spray at range ends the rep
         if (_phase == Phase.Hold) Arm(now + s.ReactS, "heard you");
         return HookResult.Continue;
     }
