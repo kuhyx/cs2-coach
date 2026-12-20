@@ -30,7 +30,6 @@ LEARN, NEVER, CLIMB = " (learn)", " (never landed)", " (climb)"   # the staged c
 SUSPECT = " (suspect)"   # the last spot's label, staged target_suspect (coach.nadesuspect)
 WRONG = " (wrong lineup)"   # the third spot's: the first's throw, its own target far off (Sets.cs)
 JUMP_MS = 60.0   # the plugin's TestJumpMs (Release.cs): a jumpthrow lineup's release after the jump
-THINK_S = 0.75   # the plugin's TestThinkS (Picture.cs): a counted throw sooner is taken back, thrown again
 MOVED = " (run one step)"   # a copy of the first staged on the move: the plugin drops it on load (Moving.cs)
 ON_MOVE = re.compile(r"\b(hold [WAD]|run|walk)\b")   # nadedrill.how_text()'s moves in a label
 
@@ -56,7 +55,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     Taught.Check must put it back to "learn" when the session loads. Then a copy thrown on the
     move, MOVED (a stale spot file's, review 1797595598): the plugin drops it on load. Then
     the stages of coach.nadehelp (NEAR: a near miss), nadebounce (BOUNCE: a throw at the floor),
-    naderush (RUSH: thrown too fast and off) and nadeselfflash (last: bot throws go by visit).
+    naderush (RUSH: a miss thrown within 1 s and off) and nadeselfflash (last: bot throws go by visit).
     taught.jsonl also has 3 earlier small blind misses, all low, and a big one of the first spot
     (coach.nadebias.staged: Bias.cs's HUD)."""
     book = test_spots(nadedrill.spot_file(TEST_MAP), nadedrill.spots)
@@ -121,7 +120,7 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
              and all(r.get("release_t") is None for r in rows if r.get("how") == "stuck")),
             ("the scoreboard paused a throw a moment, it went on: paused_s on its row, not in its secs",
              any(BOARD_S / 2 <= (r.get("paused_s") or 0) < RESTART_S
-                 and r.get("secs", THROW_S) <= THROW_S + (THINK_S if r.get("rushed") else 0) - BOARD_S / 2
+                 and r.get("secs", THROW_S) <= THROW_S - BOARD_S / 2
                  for r in throws)),
             ("no input past RESTART_S paused a throw, back it started again: no row for it, paused_s on the next",
              any((r.get("paused_s") or 0) >= RESTART_S and r.get("secs", RESTART_S) < 2 * THROW_S for r in throws)),
@@ -159,17 +158,13 @@ def release_checks(throws: list[dict], rows: list[dict]) -> list[tuple[str, bool
 
 
 def picture_checks(rows: list[dict]) -> list[tuple[str, bool]]:
-    """Picture.cs's: a counted (or retest's, Retest.cs) miss's picture before the next throw, a counted throw too soon taken back."""
+    """Picture.cs's: a counted (or retest's, Retest.cs) miss's picture before the next throw."""
     after = [b for a, b in zip(rows, rows[1:])
              if (a.get("first") and not a.get("suspect") or a.get("retest")) and not a.get("shown") and not a["landed"]
              and a.get("help_level") != "fade"]   # a near miss: no picture (coach.nadehelp)
-    rushed = [r for r in rows if r.get("rushed")]
     return [("after a counted miss its picture held his view on the exact angles: the next row's pictured, no other's",
              bool(after) and all(isinstance(b.get("pictured"), (int, float)) and b["pictured"] >= 0 for b in after)
-             and sum(r.get("pictured") is not None for r in rows) == len(after)),
-            ("a counted throw under THINK_S was taken back and thrown again: the counted row lists it, rushed",
-             bool(rushed) and all(r.get("first") and not r.get("shown") and r.get("secs", 0) >= THINK_S
-                                  and all(x < THINK_S for x in r["rushed"]) for r in rushed))]
+             and sum(r.get("pictured") is not None for r in rows) == len(after))]
 
 
 def moving_checks(reps: list[dict], rows: list[dict]) -> list[tuple[str, bool]]:

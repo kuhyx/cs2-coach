@@ -47,6 +47,14 @@
   One task per block, never mixed (the counter-strafe drill: PART 1 flow, PART 2 A-D, PART 3 W).
   A change that adds something he must notice in game removes or replaces one; the detail goes to
   the rows and the review (`coach/ideas.py` HUD tells the idea task so).
+- Nade throws are judged only by where they land, never by how fast he threw (kuhy, 2026-12-20: "the
+  flashes are supposed to be thrown fast, who cares how much time I took to throw them if I did them
+  correctly and hit the spot, same for all other nades"). No think-time, minimum-time or "too fast"
+  rule in any nade drill; a throw that lands right is never taken back, flagged or commented on for
+  its time. Only a MISS released within 1 s of reaching the spot and over 12° off is "rushed" (NadeDrill
+  Rush.cs, kuhy 2026-12-20: "OVER 3 SECONDS? thats crazy, I would expect a rushed flash to be i dunno
+  maybe 1 second at most"). The idea generator's prompts carry this (`coach/throwrule.py`: the session,
+  round and weekly reviews and the board task).
 - What he writes in game chat during a drill is always answered and noted (kuhy, 2026-12-18: "claude
   should always react and make a note of what I wrote in chat"): DrillCore Chat.cs -> chat_in.jsonl,
   `coach/drillchat.py` (a unit beside the server) replies in his chat and logs to data/chat.jsonl;

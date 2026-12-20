@@ -2,7 +2,12 @@
 27.5° off after 1.86 s, 18° off after 1.5 s and 57° off after 3.0 s; the last two in the final 20 s of
 the block, each blinded him 3.5 and 5 s; the "rushed" field was empty on all 140 rows).
 
-The plugin (NadeDrill Rush.cs) marks a throw released under SECS after its start with an aim error
+A throw that lands right is never judged by how fast it was thrown (kuhy, 2026-12-20: "the flashes are
+supposed to be thrown fast, who cares how much time I took to throw them if I did them correctly and hit
+the spot", then "OVER 3 SECONDS? thats crazy, I would expect a rushed flash to be i dunno maybe 1 second
+at most"): only a miss released within SECS (1 s) of reaching the spot may be called rushed.
+
+The plugin (NadeDrill Rush.cs) marks a miss released under SECS after its start with an aim error
 (hypot(dpitch, dyaw)) over DEG: its row says "rush": true. A rushed throw is no part of his aim: not
 his blind throws (coach.nadebias: no bias line, no NEW PICTURE), not a lineup's misses or landed aims
 (coach.nadeaim: no SAME MISS, its ranges; coach.nadeedge). The HUD's result line says "RUSHED: 1.5 s on
@@ -19,7 +24,7 @@ from __future__ import annotations
 
 import math
 
-SECS, DEG, MIN_LEFT_S, TEST_SECS = 3.2, 12.0, 20.0, 0.95   # the plugin's Rush.Secs, Deg, MinLeftS, TestSecs
+SECS, DEG, MIN_LEFT_S, TEST_SECS = 1.0, 12.0, 20.0, 0.95   # the plugin's Rush.Secs, Deg, MinLeftS, TestSecs
 RUSH = " (rushed)"   # the staged copy's label ends so (Rush.Test)
 
 
@@ -37,7 +42,7 @@ def evidence(rows: list[dict]) -> dict:
     """The review's: each rushed throw (label, secs, error in degrees, its result)."""
     got = [{"label": r.get("label"), "secs": r.get("secs"), "err_deg": round(math.hypot(r["dpitch"], r["dyaw"]), 1),
             "result": r.get("result")} for r in rows if rush(r)]
-    return {"rushed_throws": got, "rushed_note": f"released under {SECS} s on the spot, over {DEG:.0f}° off: not aim errors, "
+    return {"rushed_throws": got, "rushed_note": f"released within {SECS:g} s on the spot, over {DEG:.0f}° off: not aim errors, "
                                                 f"left out of the aim means and the bias"} if got else {}
 
 
@@ -49,7 +54,8 @@ def checks(rows: list[dict]) -> list[tuple[str, bool]]:
            and isinstance(r.get("dpitch"), (int, float)) and math.hypot(r["dpitch"], r["dyaw"] or 0) > DEG]
     return [("a throw under the limit and over 12° off was a rushed throw: \"rush\" on its row and on no other, no SAME MISS (its bias line is checked with the bias ones)",
              bool(rushed) and len(rushed) == len(off) and all(r in off for r in rushed)
-             and all(str(r.get("label")).endswith(RUSH) and r.get("same_miss") is None for r in rushed)),
+             and all(str(r.get("label")).endswith(RUSH) and r.get("same_miss") is None for r in rushed)
+             and not any(r.get("rush") for r in rows if r.get("landed"))),   # never a throw that landed
             ("the rushed spot's repeated misses at one burst were no SAME MISS",
              sum(r.get("result") == "missed" for r in rushed) >= 2
              and len({r.get("spot") for r in own}) == 1 and all(r.get("same_miss") is None for r in own))]

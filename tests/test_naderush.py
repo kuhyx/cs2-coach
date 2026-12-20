@@ -5,7 +5,7 @@ from coach import nadeaim, nadebias, nadeedge, naderush, nadereview
 
 def row(**kw) -> dict:
     return {"session": "s", "label": "A", "view": "blind", "shown": False, "landed": False, "result": "missed", "spot": 1,
-            "land": [100.0, 0.0, 0.0], "dpitch": 18.0, "dyaw": 0.0, "secs": 1.5, "how": "burst", "rush": False} | kw
+            "land": [100.0, 0.0, 0.0], "dpitch": 18.0, "dyaw": 0.0, "secs": 0.8, "how": "burst", "rush": False} | kw
 
 
 class TestRush(unittest.TestCase):
@@ -13,7 +13,7 @@ class TestRush(unittest.TestCase):
         self.assertEqual(naderush.stage({"label": "A", "x": 1}), {"label": "A (rushed)", "x": 1})
         self.assertEqual(naderush.evidence([row()]), {})
         ev = naderush.evidence([row(rush=True, dpitch=3.0, dyaw=4.0)])
-        self.assertEqual(ev["rushed_throws"], [{"label": "A", "secs": 1.5, "err_deg": 5.0, "result": "missed"}])
+        self.assertEqual(ev["rushed_throws"], [{"label": "A", "secs": 0.8, "err_deg": 5.0, "result": "missed"}])
         self.assertIn("rushed_note", ev)
 
     def test_excluded_from_aim(self) -> None:
@@ -34,6 +34,10 @@ class TestRush(unittest.TestCase):
         self.assertFalse(naderush.checks(rushed + [row(label="A (rushed)", rush=False, secs=0.8)])[0][1])
         self.assertFalse(naderush.checks(rushed + [row(label="B", rush=True, secs=0.8)])[0][1])
         self.assertFalse(naderush.checks([row(secs=1.0)])[0][1])
+        self.assertFalse(naderush.checks(rushed + [row(rush=True, landed=True, secs=0.5)])[0][1])   # a throw that landed is never rushed
+
+    def test_limit(self) -> None:
+        self.assertEqual(naderush.SECS, 1.0)   # kuhy, 2026-12-20: "maybe 1 second at most"
 
 
 if __name__ == "__main__":

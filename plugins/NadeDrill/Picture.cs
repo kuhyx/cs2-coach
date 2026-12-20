@@ -1,4 +1,4 @@
-// NadeDrill: the lineup's picture after a counted miss, and no counted guess (review 1797593309:
+// NadeDrill: the lineup's picture after a counted miss (review 1797593309:
 // 22 of 28 blind first throws stayed near the level start view, a median 8.5° too low, some thrown
 // in 3-5 s as guesses; he never saw the lineup's view from his own seat before the marks came).
 // After a counted miss (a first throw, not shown, not target_suspect; a stuck one too), once the
@@ -6,9 +6,9 @@
 // exact angles, the marks drawn and the aim circle ringed white, "THIS is the picture"; then the
 // next try (the marks). The next row's "pictured" is how far his view was put back on those
 // angles over the picture, in degrees (0: he held still; the self-test's bot turns its head).
-// A counted throw released under ThinkS after its start (paused time not counted) is a guess: its
-// grenade is taken away, "TOO FAST: think first: aim, then throw", and the throw starts again, still
-// the counted one, no row; the row that counts lists their seconds, "rushed".
+// A throw is never taken back or judged for how fast it was thrown (kuhy, 2026-12-20: "the flashes
+// are supposed to be thrown fast, who cares how much time I took to throw them if I did them
+// correctly and hit the spot"); the old ThinkS take-back (7d31048) is gone.
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Timers;
@@ -21,15 +21,9 @@ namespace NadeDrill;
 public sealed partial class NadeDrill
 {
     const float PictureS = 2f;     // the picture held this long
-    const float ThinkS = 0f;       // hotfix (kuhy, 2026-12-20): never take a throw back for speed
-    const float TestThinkS = 0.75f;   // self-test: its first throw (1 s on, 0.5 s of it paused) is too fast
-    const float RushedS = 2f;      // the flash, then the throw again
 
     Spot? _picture;                // the lineup pictured now
     float? _pictured;              // degrees his view was put back on its exact angles, over the picture
-    readonly List<double> _rushed = new();   // seconds of the counted throws taken back since the last row
-
-    float Think => _d.Test ? TestThinkS : ThinkS;
 
     /// <summary>A throw's end: the next throw after the pause, with the picture first after a counted miss.</summary>
     void After(Spot s, bool picture)
@@ -91,36 +85,5 @@ public sealed partial class NadeDrill
         var p = _pictured is { } x ? Math.Round(x, 1) : (double?)null;
         _pictured = null;
         return p;
-    }
-
-    /// <summary>At the release: a counted throw under Think is taken back and starts again (true).</summary>
-    bool Rushed(CBaseCSGrenadeProjectile proj)
-    {
-        var secs = Server.CurrentTime - _repStart;
-        if (_tally is not { Try: 0, Retesting: false } || _shown || Current is not { TargetSuspect: false } || secs >= Think) return false;
-        _rushed.Add(Math.Round(secs, 2));
-        proj.Remove();
-        _d.Trace($"too fast: thrown {secs:0.0}s after the start, this throw again");
-        _d.Flash($"TOO FAST ({secs:0.0} s): think first: aim, then throw\nThis one again, it counts", RushedS);
-        _phase = Phase.Pause;
-        Later(RushedS);
-        return true;
-    }
-
-    /// <summary>The row's "rushed" (null: none), then cleared.</summary>
-    List<double>? RushedRow()
-    {
-        var r = _rushed.Count > 0 ? _rushed.ToList() : null;
-        _rushed.Clear();
-        return r;
-    }
-
-    /// <summary>Self-test: after a throw taken back, the bot waits out Think before it throws again.</summary>
-    bool TestWait(Spot s)
-    {
-        if (_rushed.Count == 0 || _tally is not { Try: 0, Retesting: false } || Server.CurrentTime - _repStart >= Think) return false;
-        var rep = _rep;
-        AddTimer(Think, () => { if (rep == _rep) TestThrow(s); }, TimerFlags.STOP_ON_MAPCHANGE);
-        return true;
     }
 }

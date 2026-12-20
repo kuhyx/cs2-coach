@@ -111,7 +111,6 @@ public sealed partial class NadeDrill
     void Thrown(CBaseCSGrenadeProjectile proj)
     {
         Unpause(Server.CurrentTime);   // thrown with the scoreboard up: the pause is over
-        if (Rushed(proj)) return;      // a counted guess: taken back (Picture.cs)
         _proj = proj;
         _projIdx = proj.Index;
         _thrownAt = _lastTick = Server.CurrentTime;
@@ -141,7 +140,6 @@ public sealed partial class NadeDrill
             _d.Trace("test: idle, no throw (paused)");
             return;
         }
-        if (TestWait(s)) return;
         var k = _tally!.Retesting ? 0 : _tally.Visits % 4;   // a retest (Retest.cs): exact, it lands
         var odd = k % 2 == 1;
         var test = _d.Session?.StuckS != null;

@@ -30,6 +30,7 @@ from typing import Any
 from urllib.error import URLError
 
 from coach import lanes
+from coach.throwrule import THROWS
 from coach.paths import ROOT
 
 BOARD = "http://127.0.0.1:8786"
@@ -151,7 +152,7 @@ def body(n: int, par: int = 1) -> str:
             "already, or undone or replaced by a later one; kuhy's own words (CLAUDE.md, commit messages) win. "
             "Then implement it with its tests (100 % coverage), commit and push, naming [<id>] in the commit "
             "message: that marks it done. An idea you drop gets a commit message line 'Skip [<id>]: why' (an "
-            "empty commit is fine). " + HUD)
+            "empty commit is fine). " + HUD + " " + THROWS)
 
 
 HUD = ("The HUD budget (kuhy, 2026-12-18: \"I get easily confused when I run them\"): a drill shows one instruction "

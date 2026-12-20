@@ -76,6 +76,7 @@ def test_flag_of_verdict_brief(env: Path) -> None:
     assert "not saved" in old["answers_note"]
     p = R.prompt(b)
     assert "Distance alone does not mean a trade" in p and "mate_saw" in p and p.endswith(json.dumps(b))
+    assert "never by how fast he threw" in p  # coach.throwrule, kuhy 2026-12-20
 
 
 def test_run_writes_the_feedback(env: Path) -> None:

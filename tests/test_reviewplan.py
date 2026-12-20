@@ -131,6 +131,7 @@ def test_brief_holds_the_week_the_matches_and_each_read(env: Path) -> None:
     assert r["coach"]["read"] == "r" and r["drill_changes"] == ["10-0"] and b["reviews"][1]["drill_changes"] == []
     assert b["earlier_plans"] == ["reports/review-plan-2026-12-19.md"]
     assert "THE WEEK" in RP.prompt(b) and RP.SHAPE in RP.prompt(b)
+    assert "never by how fast he threw" in RP.prompt(b)  # coach.throwrule, kuhy 2026-12-20
     with mock.patch.object(G, "plan", side_effect=KeyError("start_date")):
         assert RP.brief(new, {})["week"]["review_h"] is None
 

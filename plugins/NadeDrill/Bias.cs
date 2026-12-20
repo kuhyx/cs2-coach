@@ -131,7 +131,7 @@ public sealed partial class NadeDrill
     Dictionary<string, object?> Aimed(Dictionary<string, object?> row, bool landed, Spot s)
     {
         var aim = _aim;
-        var rush = Hasty(row, aim);   // Rush.cs: no part of his aim
+        var rush = Hasty(row, aim, landed);   // Rush.cs: no part of his aim
         row["dpitch"] = aim is { } a ? Math.Round(a[0], 1) : null;
         row["dyaw"] = aim is { } b ? Math.Round(b[1], 1) : null;
         var label = row.GetValueOrDefault("label") as string;

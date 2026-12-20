@@ -15,7 +15,7 @@
 // missed throw), sends the spot to the marks (Tally.Level: blind -> hints -> fade -> test ->
 // passed; Tally.MissesToSkip misses in a row at one level move it on); stalled with the marks shown, it puts you back on the exact angles.
 // No input for 3 s or the scoreboard pauses the throw (its clocks; a long pause starts it again; Idle.cs).
-// A counted miss shows the lineup's picture, a counted guess thrown too soon starts again (Picture.cs).
+// A counted miss shows the lineup's picture (Picture.cs).
 // F8 (css_nade_show) shows the angles at once (that throw does not count). F6
 // (css_nade_again) re-places you, F7 (css_nade_next) skips.
 //
@@ -235,7 +235,7 @@ public sealed partial class NadeDrill : BasePlugin
             ["paused_s"] = PausedS(), ["idle_s"] = IdleTotal(), ["drift"] = _drift?.Select(c => Math.Round(c, 1)).ToArray(),
             ["foreign_bursts"] = _foreign, ["leftover_smoke"] = _left, ["suspect"] = s.TargetSuspect,
             ["jump_ms"] = _jumpMs is { } jm ? Math.Round(jm) : null, ["click"] = _clickName, ["vz"] = Math.Round(_vz),
-            ["wrong_lineup"] = wrong?.Label, ["rushed"] = RushedRow(), ["pictured"] = Pictured(), ["learn_void"] = bad != null,
+            ["wrong_lineup"] = wrong?.Label, ["pictured"] = Pictured(), ["learn_void"] = bad != null,
         }, landed, s));   // Bias.cs
         Promote(s, spot - 1, passed, up, landed);   // Promote.cs
         _d.Trace($"throw end ({how}): {(landed ? "landed" : "missed")}, {dist:0} units off");

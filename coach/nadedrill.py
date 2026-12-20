@@ -35,8 +35,7 @@ csgo/nadedrill/results.jsonl:
      "suspect": a target_suspect spot's throw, not counted (coach.nadesuspect),
      "wrong_lineup": the set's sibling a missed first throw burst on (coach.nadesets)|null,
      "bounce_at": [x, y, z] where a "bounced" miss hit the wall in front (Bounce.cs)|null,
-     "rushed": seconds of counted throws under 4 s taken back before this one|null,
-     "rush": true if released under 3.2 s on the spot and over 12° off (coach.naderush: no aim error),
+     "rush": true if a MISS released within 1 s on the spot and over 12° off (coach.naderush: no aim error; a throw that landed is never judged by its time),
      "pictured": degrees his view was put back on the exact angles in a counted miss's picture before it|null}
     {"t", "session", "map", "event": "complete|timeup", "throws", "spots", "idle_s"}
 

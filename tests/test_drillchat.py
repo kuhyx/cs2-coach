@@ -163,6 +163,7 @@ class DrillChat(unittest.TestCase):
     def test_review_asks_about_chat(self):
         from coach import sessionreview
         self.assertIn("game chat", sessionreview.prompt({}))
+        self.assertIn("never by how fast he threw", sessionreview.prompt({}))   # coach.throwrule
 
 
 if __name__ == "__main__":
