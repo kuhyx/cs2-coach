@@ -13,7 +13,7 @@ checks() is the e2e's PeekReplay self-test: coach.peektest's checks on the reps,
 """
 from __future__ import annotations
 
-from coach import peekangle, peeknadefight, peeknadeuse, peekother, peekpark, peekprep, peekslow, peekstage, peektest, peekutilfirst
+from coach import peekangle, peeknadefight, peeknadeuse, peekother, peekpark, peekprep, peeksight, peekslow, peekstage, peektest, peekutilfirst
 from coach.peekreplay import AWAY
 
 RECENT = 3       # Recent.cs Progress.Recent: the reps a spot's clear looks at
@@ -62,6 +62,7 @@ def checks(rows: list[dict], more_maps: bool = False, need: int = TEST_NEED) -> 
         *peekstage.checks(reps),  # the stage ladder (Stage.cs)
         *([] if more_maps else peekpark.checks(reps)),  # the later laps' cap (Park.cs)
         *peekslow.checks(reps)[:2 if more_maps else 3],  # no shot on an AWP spot, a late sighting (Slow.cs)
+        *peeksight.checks(rows),  # his crosshair at first sight (PeekReplay.Offset.cs)
         (RULE, bool(want) and by_rule),
         (LOGGED, isinstance(logged, dict) and want.keys() <= logged.keys()
          and all(logged[k] == want.get(k) for k in logged)),

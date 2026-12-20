@@ -15,7 +15,7 @@ selftest() is the e2e's PeekReplay self-test: coach.peekrecent's checks, then th
 """
 from __future__ import annotations
 
-from coach import peekfollow, peekrecent
+from coach import peekfollow, peekrecent, peeksight
 
 MOVED_BURST = "moved_burst"
 WON_FOLLOWUP = "won_moving_followup"
@@ -77,4 +77,5 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     shot = [r for r in rs if "result" in r and isinstance(r.get("moving_shots"), int)
             and (wins is None or any(a - slack <= r.get("t", 0) <= b + slack for a, b in wins))]
     return peekfollow.score(rs, wins, slack) | {
-        "burst_moving_pct": round(100 * sum(r["moving_shots"] > 0 for r in shot) / len(shot), 1) if shot else None}
+        "burst_moving_pct": round(100 * sum(r["moving_shots"] > 0 for r in shot) / len(shot), 1) if shot else None} \
+        | peeksight.score(rs, wins, slack)

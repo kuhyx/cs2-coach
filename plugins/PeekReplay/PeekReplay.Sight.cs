@@ -21,6 +21,7 @@ public sealed partial class PeekReplay
         _sightGt = _shotGt = null;
         _sightAt = null;
         _sightBy = null;
+        _sightDpitch = _sightDyaw = null;  // PeekReplay.Offset.cs
     }
 
     /// <summary>Every tick of a rep: the first one he sees the bot's head on.</summary>
@@ -32,6 +33,7 @@ public sealed partial class PeekReplay
         _sightGt = now;
         _sightAt = new[] { o.X, o.Y, o.Z };
         _sightBy = head == null ? "spotted" : "trace";
+        SightOffset(me, bot);  // PeekReplay.Offset.cs
     }
 
     static double? Gt(float? t) => t is { } v ? Math.Round(v, 3) : null;
@@ -41,5 +43,6 @@ public sealed partial class PeekReplay
     {
         ["rep_gt"] = Gt(_repStart), ["sight_gt"] = Gt(_sightGt), ["shot_gt"] = Gt(_shotGt),
         ["sight_at"] = _sightAt?.Select(v => Math.Round(v, 1)).ToArray(), ["sight"] = _sightBy,
+        ["sight_dpitch"] = _sightDpitch, ["sight_dyaw"] = _sightDyaw,
     };
 }
