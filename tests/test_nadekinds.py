@@ -38,7 +38,7 @@ class Kinds(unittest.TestCase):
             self.assertEqual((sd.id, sd.plugin, sd.selftest), (k, "NadeDrill", None))
             with mock.patch.object(nadefresh, "session", return_value={}) as s:
                 sd.session("de_mirage", laps=1)
-            s.assert_called_once_with("de_mirage", 0, only=nadefresh.KINDS[k], laps=1)   # start_spot: a crash
+            s.assert_called_once_with("de_mirage", 0, False, only=nadefresh.KINDS[k], laps=1)   # start_spot: a crash; more_maps
         self.assertTrue({"smokes", "flashes", "mollies", "nades", "util"} <= set(throwreview.GRENADE))
         drills = {d["id"]: d for d in drillplan.read()["drills"]}
         self.assertTrue(all(drills[k]["launch"]["server"] for k in ("smokes", "flashes", "mollies")))

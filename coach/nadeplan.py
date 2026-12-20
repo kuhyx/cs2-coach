@@ -67,7 +67,7 @@ def stage(rows: list[dict]) -> tuple[str, int]:
 
 
 def plan(ss: list[dict], rows: list[dict], size: int = SESSION_SPOTS, new: int = NEW_SPOTS,
-         recall: bool = False) -> list[dict]:
+         recall: bool = False, up: int = 0) -> list[dict]:
     """A session's book lineups, each with its "stage" (and "callout" text): the ones under way
     first (calls, then aims, then learns; the least recently thrown first), then up to `new`
     never thrown (by technique in kuhy's order, only up to the one unlocked, coach.nadetech;
@@ -82,7 +82,8 @@ def plan(ss: list[dict], rows: list[dict], size: int = SESSION_SPOTS, new: int =
     (coach.nadeways) only the mastered and the easiest not yet mastered are served, its callout
     "Smoke: Window, 1 of 6 ways"; the others wait (a lineup that blinded him, coach.nadeselfflash, too), a set's sibling among them too, as does a
     never-thrown one of a locked technique. Each carries the current "technique" while one is
-    locked ("standing throws, 1/3 at call"). `recall` (a real session): the recall lap first."""
+    locked ("standing throws, 1/3 at call"). `recall` (a real session): the recall lap first. `up`:
+    techniques past the unlocked one whose never-thrown lineups may come too (coach.nadenospare)."""
     by: dict[str, list[dict]] = {}
     for r in rows:
         by.setdefault(r["label"], []).append(r)
@@ -96,6 +97,7 @@ def plan(ss: list[dict], rows: list[dict], size: int = SESSION_SPOTS, new: int =
     wait, ways = nadeways.ways(book, {k for k, (st, n) in at.items() if st == "call" and n >= MASTERED}, bad)
     wait |= bad
     tk, tech = nadetech.current(book, {k: st for k, (st, _) in at.items()}, wait)
+    tk += up
     for i, s in enumerate(book):
         if s["label"] in wait or (s["label"] not in by and nadetech.of(s) > tk):
             continue

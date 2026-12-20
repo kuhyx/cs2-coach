@@ -24,8 +24,8 @@ KINDS: dict[str, tuple[str, ...] | None] = {
 def of(drill: str):
     """session() for one of KINDS: only its nades' lineups. `start_spot` is named (tests/test_resume_opts.py), as
     session()'s."""
-    def kind(mp: str, start_spot: int = 0, **opts) -> dict:
-        return session(mp, start_spot, only=KINDS[drill], **opts)
+    def kind(mp: str, start_spot: int = 0, more_maps: bool = False, **opts) -> dict:
+        return session(mp, start_spot, more_maps, only=KINDS[drill], **opts)
     return kind
 
 
@@ -51,13 +51,15 @@ def stale(mp: str, folder: Path | None = None, srcs: list[Path] | None = None) -
     return at < newest or not isinstance(ss, list) or not all(isinstance(s, dict) and nadedrill.teachable(s) for s in ss)
 
 
-def session(mp: str, start_spot: int = 0, **opts) -> dict:
+def session(mp: str, start_spot: int = 0, more_maps: bool = False, **opts) -> dict:
     """nadedrill.session(), the spot files written again first when `mp`'s is stale (not for
     `every`: a staged file, the self-test's and nadecal's, is kept as staged). `start_spot`
     (coach.history.resume after a crash) is ignored: nadeplan.plan() orders the lineups again from
     the plugin's rows, the crashed session's throws too, and its index would point at another
     lineup. It says a crash today on this map: coach.naderesume.carry() gives the crashed plan back
-    as it was, for the plugin to go on in it (Resume.cs). A real session's plan is kept for that."""
+    as it was, for the plugin to go on in it (Resume.cs). A real session's plan is kept for that.
+    `more_maps` (coach.refill.more): another map is left today, for a session with no spares
+    (coach.nadenospare)."""
     keep = not opts.get("every") and "folder" not in opts
     if keep and start_spot and (body := naderesume.carry(mp, _folder())):
         return body
@@ -66,8 +68,8 @@ def session(mp: str, start_spot: int = 0, **opts) -> dict:
     laps = opts.pop("fill_laps", None)   # the self-test's: its blind laps, no spares
     body = nadedrill.session(mp, **opts)
     if laps or not opts.get("every"):   # spare lineups and a blind lap fill the block (coach.nadespare)
-        body |= {"fill": True, "fill_laps": laps, "spares": []} if laps \
-            else nadespare.extra(mp, body, opts.get("folder") or nadedrill.OUT, opts.get("only"))
+        body |= {"fill": True, "fill_laps": laps, "spares": [], "spares_why": "no_spares"} if laps \
+            else nadespare.extra(mp, body, opts.get("folder") or nadedrill.OUT, opts.get("only"), more_maps)
     if keep:
         naderesume.save(mp, body, _folder())
     return body

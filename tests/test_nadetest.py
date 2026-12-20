@@ -121,7 +121,7 @@ class SelfTest(unittest.TestCase):
         self.assertTrue(all(ok for _, ok in nadetest.test_checks([*good, *lap])))
         self.assertFalse(any(ok for _, ok in nadetest.test_checks([])))
         unhelped = [*good[:2], {**good[2], "view": "blind"}, *good[3:], *lap]   # stuck, yet the next try no more help
-        self.assertEqual([ok for _, ok in nadetest.test_checks(unhelped)], [True] * 3 + [False] + [True] * 13)
+        self.assertEqual([ok for _, ok in nadetest.test_checks(unhelped)], [True] * 3 + [False] + [True] * 14)
         learn = {**good[3], "spot": 4, "label": "A" + nadetest.LEARN}
         self.assertTrue(all(ok for _, ok in nadetest.test_checks([*good, learn, *lap])))
         counted = {**learn, "shown": False, "view": "blind"}   # a learn spot's first throw counted

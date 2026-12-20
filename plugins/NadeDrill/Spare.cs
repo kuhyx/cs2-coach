@@ -69,6 +69,7 @@ public sealed partial class NadeDrill
             _d.Row(new Dictionary<string, object?> { ["event"] = "spares", ["n"] = s.Spares.Count, ["left_s"] = Math.Round(_d.SecondsLeft()) });
             return true;
         }
+        if (NoSpareEnd(s)) return false;   // NoSpare.cs: the next map, or every spot landed at call
         if (s.FillLaps > 0 && _tally.Lap >= s.FillLaps) return false;
         var passed = Passed(s);
         var lap = Enumerable.Range(0, s.Spots.Count).Where(i => passed.Count == 0 || passed.Contains(s.Spots[i].Label)).ToList();

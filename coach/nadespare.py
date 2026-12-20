@@ -21,21 +21,25 @@ SPARES = 4   # lineups held back for a session that runs out of spots
 LAP = "lap"  # a blind lap's rows' "retest_why" (NadeDrill Tally.LapWhy)
 
 
-def spares(ss: list[dict], rows: list[dict], pick: list[dict], n: int = SPARES) -> list[dict]:
-    """Up to `n` never-thrown lineups of `ss` plan() would take next, none of `pick`."""
+def spares(ss: list[dict], rows: list[dict], pick: list[dict], n: int = SPARES, up: int = 0) -> list[dict]:
+    """Up to `n` never-thrown lineups of `ss` plan() would take next, none of `pick` (`up`: plan()'s)."""
     from coach import nadeplan, nadesuspect   # both import nadedrill, as this does
     have = {x["label"] for x in pick}
-    more = nadeplan.plan(ss, rows, size=len(ss), new=len(ss))
+    more = nadeplan.plan(ss, rows, size=len(ss), new=len(ss), up=up)
     out = [x | {"plan": "spare"} for x in more if x["plan"] == "new" and x["label"] not in have][:n]
     return nadesuspect.mark(out, rows)
 
 
-def extra(mp: str, body: dict, folder: Path = nadedrill.OUT, only: tuple[str, ...] | None = None) -> dict:
-    """The session body's "spares" and "fill" (its "plan" counts them too)."""
-    from coach import nadeplan
+def extra(mp: str, body: dict, folder: Path = nadedrill.OUT, only: tuple[str, ...] | None = None,
+          more_maps: bool = False) -> dict:
+    """The session body's "spares" and "fill" (its "plan" counts them too); none: the next
+    technique's, else why none (coach.nadenospare: `more_maps`, another map is left today)."""
+    from coach import nadenospare, nadeplan
     ss = [s for s in json.loads(nadedrill.spot_file(mp, folder).read_text()) if not only or s.get("nade") in only]
-    sp = spares(ss, nadeplan.past_rows(mp), body.get("spots") or [])
-    return {"spares": sp, "fill": True, "plan": {**(body.get("plan") or {}), "spares": len(sp)}}
+    rows, pick = nadeplan.past_rows(mp), body.get("spots") or []
+    sp = spares(ss, rows, pick) or nadenospare.ahead(ss, rows, pick)
+    why = {"spares_why": w} if (w := nadenospare.why(sp, more_maps)) else {}
+    return {"spares": sp, "fill": True, "plan": {**(body.get("plan") or {}), "spares": len(sp)} | ({"why": w} if w else {})} | why
 
 
 def lap_only(reps: list[dict]) -> bool:
@@ -50,7 +54,8 @@ def lap_only(reps: list[dict]) -> bool:
 
 def checks(reps: list[dict]) -> list[tuple[str, bool]]:
     """The self-test's (every row; "fill_laps" 1, no spares): its spots done, one blind lap of the
-    passed ones as retests, then "complete"."""
+    passed ones as retests, then "complete"; coach.nadenospare's too."""
+    from coach import nadenospare
     laps = [i for i, r in enumerate(reps) if r.get("event") == "lap"]
     after = [r for r in reps[laps[0] + 1:] if "landed" in r] if laps else []
     passed = {r.get("label") for r in reps[:laps[0]] if r.get("passed")} if laps else set()
@@ -59,4 +64,4 @@ def checks(reps: list[dict]) -> list[tuple[str, bool]]:
              and {r.get("label") for r in after} == passed
              and all(r.get("retest") and r.get("retest_why") == LAP and r.get("view") == "blind" and not r.get("first")
                      for r in after)
-             and lap_only(reps))]
+             and lap_only(reps)), *nadenospare.checks(reps)]
