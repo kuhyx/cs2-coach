@@ -12,6 +12,9 @@ read-only, with the drill's rules, his HUD and his last reps, and writes the ans
 <folder>/chat_out.jsonl, which the plugin prints in his chat. Every message and its reply goes to
 data/chat.jsonl: {"t", "drill", "session", "map", "text", "hud", "reply", "replied"}.
 
+Each line is answered once, however many watchers run: coach.chatlock holds a flock per line (session, t,
+text) in data/chat_locks while Claude is asked, and the log is read again under it.
+
     python -m coach.drillchat            # answer what is waiting, once
     python -m coach.drillchat --watch    # keep answering (the unit)
 """
@@ -24,7 +27,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from coach import drillplan, serverdrills
+from coach import chatlock, drillplan, serverdrills
 from coach.paths import ROOT, main_root
 
 # kuhy's checkout's log, from a worktree too: the watcher runs from whichever checkout started the server (the
@@ -131,16 +134,17 @@ def answer(drill: str, folder: Path, m: dict) -> str:
 SAME_S = 2.0      # seconds: one line he wrote, as each loaded plugin passed it on
 
 
-def one_each(waiting: list[tuple[str, Path, dict]]) -> tuple[list, list]:
+def one_each(waiting: list[tuple[str, Path, dict]], logged: list[dict] | None = None) -> tuple[list, list]:
     """(those to answer, the copies): every drill plugin is loaded, so each passes his line on
     (kuhy, 2026-12-19: "why is there 8 of you ... there should be exactly one claude session").
-    One line is the same text within SAME_S; the drill with a session answers it."""
+    One line is the same text within SAME_S; the drill with a session answers it. A copy that turns up
+    after its line was answered (`logged`: the log's rows) is a copy too, never a second line."""
     keep: list[tuple[str, Path, dict]] = []
     copies: list[tuple[str, Path, dict]] = []
     for w in sorted(waiting, key=lambda w: (w[2].get("session") is None, float(w[2].get("t") or 0))):
         m = w[2]
-        same = any(k[2].get("text") == m.get("text")
-                   and abs(float(k[2].get("t") or 0) - float(m.get("t") or 0)) <= SAME_S for k in keep)
+        same = any(k.get("text") == m.get("text") and abs(float(k.get("t") or 0) - float(m.get("t") or 0)) <= SAME_S
+                   for k in [k[2] for k in keep] + (logged or []))
         (copies if same else keep).append(w)
     return keep, copies
 
@@ -153,20 +157,29 @@ def stale(m: dict, now: float) -> bool:
         return True
 
 
+def once(m: dict, act: Callable[[], None]) -> bool:
+    """`act` for line `m` unless some process has already: under the line's lock (coach.chatlock, in data/
+    beside the log), and only if the log has no row for it yet (a watcher that got the lock after another
+    finished). One chat line, one reply, however many watchers run."""
+    with chatlock.locked(LOG.parent / "chat_locks", m) as got:
+        if not got or key(m) in {key(r) for r in _jsonl(LOG)}:
+            return False
+        act()
+        return True
+
+
 def run_once(now: Callable[[], float] | None = None) -> int:
     now = now or time.time
-    keep, copies = one_each(pending())
+    keep, copies = one_each(pending(), _jsonl(LOG))
     for d, _f, m in copies:  # logged, so never answered later
-        _append(LOG, {**m, "drill": d, "reply": None, "copy": True, "replied": now()})
-    fresh = []
+        once(m, lambda d=d, m=m: _append(LOG, {**m, "drill": d, "reply": None, "copy": True, "replied": now()}))
+    fresh = 0
     for d, f, m in keep:  # an old line: noted for his review (it reads chat rows), never sent to his chat
         if stale(m, now()):
-            _append(LOG, {**m, "drill": d, "reply": None, "stale": True, "replied": now()})
+            once(m, lambda d=d, m=m: _append(LOG, {**m, "drill": d, "reply": None, "stale": True, "replied": now()}))
         else:
-            fresh.append((d, f, m))
-    for d, f, m in fresh:
-        answer(d, f, m)
-    return len(fresh)
+            fresh += once(m, lambda d=d, f=f, m=m: answer(d, f, m))
+    return fresh
 
 
 def watch(more: Callable[[], bool] = lambda: True, sleep: Callable[[float], None] = time.sleep) -> None:

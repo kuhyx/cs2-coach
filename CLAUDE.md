@@ -51,6 +51,8 @@
   should always react and make a note of what I wrote in chat"): DrillCore Chat.cs -> chat_in.jsonl,
   `coach/drillchat.py` (a unit beside the server) replies in his chat and logs to data/chat.jsonl;
   the session review gets the chat rows and turns drill problems he names into drill_changes.
+  One line, one reply (kuhy, 2026-12-19/20: "there should be exactly one claude session"): Chat.cs claims it,
+  `coach/chatlock.py` locks (session, t, text) across watchers; a stale lock cannot exist (flock).
 
 ## One drill a day (kuhy, 2026-12-17)
 
