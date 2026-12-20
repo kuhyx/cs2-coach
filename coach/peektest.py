@@ -15,7 +15,7 @@ import json
 import math
 from pathlib import Path
 
-from coach import peekback, peekduel, peekexpose, peekfollow, peekgun, peekjitter, peekleash, peekmiss, peekreplay, peekstage, safety
+from coach import peekback, peekduel, peekexpose, peekfollow, peekgun, peekjitter, peekleash, peekmiss, peekreplay, peekstage, peekstuck, safety
 from coach.peekhint import HINTED, LOSSES, hints  # noqa: F401  (LOSSES: tests)
 from coach.peekreplay import AWAY, RIFLES, STOPS, WON_MOVING
 
@@ -209,7 +209,7 @@ def checks(reps: list[dict], more_maps: bool = False) -> list[tuple[str, bool]]:
          and "idle" in (reps[1].get("away") or []) and (reps[1].get("away_s") or 0) > 0
          and reps[1].get("result") not in AWAY),
         ("rep start HP: the away rep at 1 HP, no armor (Game.Fragile, as the real drill), the rest sturdy",
-         bool(reps) and all((r.get("hp"), r.get("armor")) == ((1, 0) if r.get("result") in AWAY else STURDY) for r in reps)),
+         bool(reps) and all((r.get("hp"), r.get("armor")) == ((1, 0) if r.get("result") == peekstuck.AFK else STURDY) for r in reps)),
         *(laps(reps) if not more_maps else [
             ("more maps: lap 1 cleared ended it, no lap 2", bool(reps) and all(r.get("lap", 1) == 1 for r in reps))]),
     ]

@@ -53,6 +53,6 @@ public sealed partial class PeekReplay
 
     Dictionary<string, object?> LeashRow() => new()
     {
-        ["leash_u"] = LeashU, ["bot_off"] = _anchor == null ? null : Math.Round(_botOff, 1), ["leashed"] = _leashed,
+        ["leash_u"] = LeashU, ["bot_off"] = _anchor == null ? null : Math.Round(_botOff, 1), ["leashed"] = _leashed, ["gave_input"] = _gave,
     };
 }

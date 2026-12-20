@@ -93,7 +93,7 @@ public sealed partial class PeekReplay
     string MovingText() => $"WON, moving shot ({_first.Why()}): not counted. Stop first";
 
     /// <summary>The flash's second line: his first shot's speed and stop (a close pistol spot: every shot's, Burst.cs).</summary>
-    string StopText() => BurstText() is { } b ? b : _first.Speed is not { } v ? "" : $"\nfirst shot at {v:0} u/s: " + _first.Class switch
+    string StopText() => _stuck ? "" : BurstText() is { } b ? b : _first.Speed is not { } v ? "" : $"\nfirst shot at {v:0} u/s: " + _first.Class switch
     {
         "moving" => "MOVING", "counter" => "counter-strafed", "release" => "released (sliding stop)", _ => "standing still",
     };

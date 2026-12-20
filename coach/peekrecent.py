@@ -13,7 +13,7 @@ checks() is the e2e's PeekReplay self-test: coach.peektest's checks on the reps,
 """
 from __future__ import annotations
 
-from coach import peekangle, peekback, peekbias, peeknadefight, peeknadeuse, peekother, peekpark, peekprep, peeksight, peekslow, peekstage, peektest, peekutilfirst
+from coach import peekangle, peekback, peekbias, peeknadefight, peeknadeuse, peekother, peekpark, peekprep, peeksight, peekslow, peekstage, peekstuck, peektest, peekutilfirst
 from coach.peekreplay import AWAY
 
 RECENT = 3       # Recent.cs Progress.Recent: the reps a spot's clear looks at
@@ -63,6 +63,7 @@ def checks(rows: list[dict], more_maps: bool = False, need: int = TEST_NEED) -> 
         *([] if more_maps else peekpark.checks(reps)),  # the later laps' cap (Park.cs)
         *peekslow.checks(reps)[:2 if more_maps else 3],  # no shot on an AWP spot, a late sighting (Slow.cs)
         *peekback.checks(reps),  # a spot back from rest comes first (Back.cs)
+        *peekstuck.checks(reps)[:3 if more_maps else 4],  # a bot that never came is no timeout_afk (Stuck.cs)
         *peeksight.checks(rows),  # his crosshair at first sight (PeekReplay.Offset.cs)
         *peekbias.checks(reps),  # its height bias per spot (PeekReplay.Bias.cs)
         (RULE, bool(want) and by_rule),

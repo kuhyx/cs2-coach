@@ -263,13 +263,13 @@ public sealed partial class PeekReplay : BasePlugin
         var won = result == "won";
         if (won && Moving) result = WonMoving;  // a win opened on the move (PeekReplay.Stop.cs)
         else if (won && Exposed) result = WonExposed;  // PeekReplay.Expose.cs
-        var afk = result == Afk;  // no try of the spot: the same spot again, once he is back
+        var afk = NoTry(result);  // no try of the spot: the same spot again, once he is back
         _d.Trace($"rep end: {result}");
         _firstHead ??= won ? headshot : null;  // a one-shot kill logs its hurt first; this is a fallback
         result = Burst(result, _firstHead == true || _oneShot);  // PeekReplay.Burst.cs
         HideHint();
         var counted = !afk && _progress.Record(won, (_firstHead == true || _oneShot) && !Moving && !Swapped && !Exposed && NadeClean && !_otherFirst && result != WonFollowup, _hint, Unseen(result), Loss(result));
-        if (afk && _d.Test) _testAway = 1;
+        TestAwayEnd(result);
         TestMoved(won);  // PeekReplay.Stop.cs
         if (_d.Test && won && !counted && _firstHead == false) _testBodyWin = true;
         var (aways, awayS) = Aways();

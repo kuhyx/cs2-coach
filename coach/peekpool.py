@@ -25,7 +25,7 @@ RETIRE_DAYS = 7
 CLEAN_IN_A_ROW = 2    # clean sessions in a row that retire a spot
 RECHECK_EVERY = 3     # every third session rechecks retired spots, at its end
 RECHECK = 2           # how many
-AWAY = {"timeout_afk"}  # a rep he was away for (a menu, AFK): coach.peekreplay.AWAY
+AWAY = {"timeout_afk", "bot_stuck"}  # no try of the spot: he was away (a menu, AFK) or the bot never came (coach.peekstuck)
 
 
 def past(drill: str = "peeks") -> list[dict]:

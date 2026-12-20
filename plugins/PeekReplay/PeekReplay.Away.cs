@@ -43,6 +43,7 @@ public sealed partial class PeekReplay
         var turned = !_d.Test && Turned(me) && now >= _settleUntil;  // a bot's view is its AI's
         _board = (keys & PlayerButtons.Scoreboard) != 0;
         if ((keys & ~PlayerButtons.Scoreboard) != 0 || turned) _inputAt = now;
+        StuckWatch(keys, turned, now);  // PeekReplay.Stuck.cs
         return keys;
     }
 
@@ -87,8 +88,8 @@ public sealed partial class PeekReplay
 
     /// <summary>Why the rep timed out.</summary>
     string Timeout(float now) =>
-        _board || now - _inputAt >= AfkS ? Afk
-        : SlowTimeout(now) ?? (!_seen ? "timeout_unseen" : _shots == 0 ? "timeout_noshot" : _myHits == 0 ? "timeout_missed" : "timeout_hit");  // Slow.cs
+        _board ? Afk : StuckTimeout() ?? (now - _inputAt >= AfkS ? Afk  // Stuck.cs
+        : SlowTimeout(now) ?? (!_seen ? "timeout_unseen" : _shots == 0 ? "timeout_noshot" : _myHits == 0 ? "timeout_missed" : "timeout_hit"));  // Slow.cs
 
     /// <summary>A new rep (Place): his view jumps, he is there; the self-test's away rep is the first.</summary>
     void RepAway(float now)
@@ -97,6 +98,7 @@ public sealed partial class PeekReplay
         _settleUntil = now + SettleS;
         _seen = false;
         _shots = 0;
+        ResetStuck();  // PeekReplay.Stuck.cs
         if (!_d.Test) return;
         if (_testAway == 0 && _progress!.Tries.Sum() > 0) _testAway = 2;  // a hot reload: done before it
         _testKeys = _testAway == 0 ? 0 : PlayerButtons.Forward;
@@ -134,6 +136,7 @@ public sealed partial class PeekReplay
         WonFollowup => FollowupText(),
         StayedAfterMiss => "MISSED: off the angle, re-peek elsewhere",
         Afk => "Away: this rep doesn't count",
+        BotStuck => "Bot stuck, rep again",
         "timeout_unseen" => "Time: he never showed",
         "timeout_noshot" => "Time: you never shot",
         TimeoutSlow => SlowText(),  // PeekReplay.Slow.cs
