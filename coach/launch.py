@@ -253,7 +253,7 @@ def launch(t: dict) -> str:
     if t.get("server"):
         return launch_server(t)
     how = _client(t)
-    if t.get("mode") == "deathmatch" and not t.get("cmd"):
+    if t.get("mode") == "deathmatch" and not t.get("cmd") and not dmqueue.in_dm():  # in one already: stay
         dmqueue.start(time.time(), disconnect=how != "launched")  # CS2 was up: leave any map first
     return how
 

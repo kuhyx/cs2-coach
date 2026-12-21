@@ -18,6 +18,12 @@ deathmatch": a queue left running clicked PLAY into his live game every 0.5 s, m
 and shooting): before every click drive() asks `in_map` (a GSI sample from after the queue began
 shows a map, coach.dmqueue.on_map) and, if so, ends as "in_map" with no click.
 
+Nor does a Start while he is already in a Deathmatch queue or disconnect (kuhy, 2026-12-21: "yes I
+want the change"; a new DM session 5 s after the last one was dropped sent `disconnect` to his
+live match): coach.launch asks in_dm() first, the last GSI post (note(), written by every post,
+session or not) being fresh and in mode deathmatch on a map, and the new session just starts on
+the game he is in.
+
 Points are fractions of the CS2 window, measured on his 3840x2160 (Panorama scales with the
 height, so any 16:9 size has them at the same place). Another aspect ratio: not tried, the app
 says to queue by hand (coach.dmhint.QUEUE). The state goes to data/dmqueue.json for the
@@ -50,6 +56,7 @@ GO_WAIT = 1.0
 SAME_S = 30.0
 TIMEOUT = 180.0  # CS2 from cold takes ~50 s to its menu
 
+LAST = ROOT / "data" / "last_gsi.json"  # the newest GSI post (note()), with or without a session
 SAMPLES = ROOT / "data" / "active_samples.jsonl"  # coach.practice's GSI samples of the session
 GSI_FRESH = 25.0  # s: GSI heartbeats every 10 s, an older sample says nothing (practice.GSI_ALIVE)
 
@@ -86,6 +93,26 @@ def lit(geo: tuple[int, int, int, int], grab: Grab) -> bool:
     """The DEATHMATCH tab is the picked one: a letter of its label is blue (others are white)."""
     x0, x1, fy = DM_ROW
     return any(color([grab(*at(geo, (x0 + (x1 - x0) * i / 24, fy)))]) == "blue" for i in range(25))
+
+
+def note(smp: dict) -> None:
+    """Keep the newest GSI post's map, mode and time for in_dm() (every post, session or not)."""
+    try:
+        LAST.parent.mkdir(exist_ok=True)
+        tmp = LAST.with_suffix(".tmp")
+        tmp.write_text(json.dumps({k: smp.get(k) for k in ("t", "map", "mode")}))
+        tmp.replace(LAST)
+    except OSError:
+        pass  # a missed note only means a queue where none was needed
+
+
+def in_dm(path=None, wall: Callable[[], float] = time.time) -> bool:
+    """He is in a Deathmatch now: the last GSI post is fresh, on a map, in mode deathmatch."""
+    try:
+        smp = json.loads((path or LAST).read_text())
+        return bool(smp.get("map")) and smp.get("mode") == "deathmatch" and wall() - smp["t"] <= GSI_FRESH
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
 
 
 def on_map(since: float, path=None, wall: Callable[[], float] = time.time) -> bool:

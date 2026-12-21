@@ -70,6 +70,7 @@ def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(dmqueue, "run", lambda started, disconnect: "off")  # no clicks in his CS2
     monkeypatch.setattr(dmqueue, "_spawn", lambda cmd: None)  # nor from a detached queue
     monkeypatch.setattr(dmqueue, "STATE", tmp_path / "dmqueue.json")
+    monkeypatch.setattr(dmqueue, "LAST", tmp_path / "last_gsi.json")
     monkeypatch.setattr(dmwarn, "STATE", tmp_path / "dmwarn.json")
     monkeypatch.setattr(dmwarn, "_play", lambda *a: None)  # no sound on his desktop
     monkeypatch.setattr(dmrun, "STATE", tmp_path / "dmrun.json")

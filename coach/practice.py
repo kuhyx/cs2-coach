@@ -20,7 +20,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import (automatch, blocks, cs2ctl, dmblock, dmdrill, gamelog, history, leadin, matchfocus, matchqueue, offline, peekserver,
+from coach import (automatch, blocks, cs2ctl, dmblock, dmdrill, dmqueue, gamelog, history, leadin, matchfocus, matchqueue, offline, peekserver,
                    plugclock, pluginready, recording, refill, rejoin, serverdrills, sessionreview, today)
 from coach.cs2ctl import NETCON_PORT, gsi_auth_ok, gsi_token, install_gsi  # noqa: F401  (re-exported)
 from coach.inputrec import INPUTS
@@ -62,6 +62,7 @@ def on_gsi(body: dict) -> None:
         a = _load_active()
         s = _sample(body)
         automatch.LAST_GSI[0] = s
+        dmqueue.note(s)
         arrived = automatch.arrival(s)
         if not a and not (a := automatch.open_(s, arrived)):
             return

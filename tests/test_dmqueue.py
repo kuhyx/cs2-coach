@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import time
 from unittest import mock
 
 import pytest
@@ -144,6 +145,36 @@ def test_launch_queues_only_valve_deathmatch(monkeypatch) -> None:
         launch.launch({"mode": "deathmatch", "cmd": "map de_dust2"})  # a DM map of ours: no queue
         launch.launch({"mode": None, "cmd": None})
     assert started == [False, True]  # CS2 already up: leave any map first
+
+
+def test_start_in_a_deathmatch_neither_queues_nor_disconnects(monkeypatch) -> None:
+    """kuhy, 2026-12-21: a new DM session sent `disconnect` to the DM he was playing."""
+    started = []
+    monkeypatch.setattr(dmqueue, "start", lambda t, disconnect: started.append(disconnect))
+    monkeypatch.setattr(launch, "_client", lambda t: "running")
+    dmqueue.note({"t": time.time(), "map": "de_inferno", "mode": "deathmatch"})
+    assert launch.launch({"mode": "deathmatch", "cmd": None}) == "running" and started == []
+    dmqueue.note({"t": time.time(), "map": None, "mode": None})  # in the menu now: queue as before
+    launch.launch({"mode": "deathmatch", "cmd": None})
+    assert started == [True]
+
+
+def test_in_dm_needs_a_fresh_deathmatch_post(tmp_path) -> None:
+    p = tmp_path / "g.json"
+    assert not dmqueue.in_dm(p)  # no post yet
+    for smp, wall, want in (({"t": 100.0, "map": "de_dust2", "mode": "deathmatch"}, 110.0, True),
+                            ({"t": 100.0, "map": "de_dust2", "mode": "deathmatch"}, 200.0, False),  # GSI silent
+                            ({"t": 100.0, "map": "de_dust2", "mode": "competitive"}, 110.0, False),
+                            ({"t": 100.0, "map": None, "mode": "deathmatch"}, 110.0, False)):
+        p.write_text(json.dumps(smp))
+        assert dmqueue.in_dm(p, lambda w=wall: w) is want
+
+
+def test_note_survives_an_unwritable_folder(monkeypatch, tmp_path) -> None:
+    (tmp_path / "f").write_text("")
+    monkeypatch.setattr(dmqueue, "LAST", tmp_path / "f" / "last.json")  # its parent is a file
+    dmqueue.note({"t": 1.0, "map": "x", "mode": "deathmatch"})
+    assert not dmqueue.in_dm()
 
 
 def test_start_runs_in_the_background(monkeypatch) -> None:
