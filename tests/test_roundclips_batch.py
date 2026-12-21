@@ -240,3 +240,33 @@ def test_term_unwinds_with_143() -> None:
     with pytest.raises(SystemExit) as e:
         R._term(signal.SIGTERM, None)
     assert e.value.code == 143
+
+
+def test_the_batch_publishes_every_stage_and_ends_with_all_steps_done(w: World, tmp_path: Path, monkeypatch) -> None:
+    """kuhy, 2026-12-21: "no progress bar ... is it encoding the video now? make it as atomic as possible"."""
+    two(tmp_path)
+    seen = []
+    put = R.clipstatus.Tracker.put
+    monkeypatch.setattr(R.clipstatus.Tracker, "put", lambda t, state: (seen.append((t.label, t.finished, t.total)), put(t, state))[1])
+    assert R.run_batch(w.io, R.wanted(), w.cs2) == (3, 0)
+    labels = [s[0] for s in seen]
+    for part in ("Starting the hidden CS2", "loading the demo", "connecting the video capture", "Match 1 of 2: Recording clip 1 of 2, playing it",
+                 "Match 2 of 2: Loading its demo", "Match 2 of 2: Recorded clip 1 of 1", "Stopping the capture",
+                 "(encoding)", "are smooth", "3 of 3 clips recorded"):
+        assert any(part in label for label in labels), part
+    assert {s[2] for s in seen} == {1 + 1 + 3 + 1} and [s[1] for s in seen] == sorted(s[1] for s in seen)  # steps only go up
+    last = R.clipstatus._read("progress.json")
+    assert (last["state"], last["done"], last["total"]) == ("done", 6, 6)
+
+
+def test_a_click_that_finds_nothing_to_do_closes_its_queued_bar_and_its_priority(w: World, tmp_path: Path) -> None:
+    """A second "Record now" after the first finished left now.json and a queued bar behind."""
+    from coach import clipstatus as S
+    match(tmp_path)
+    S._write("now.json", {"id": "m1"})
+    S.queue("m1")
+    assert S.progress("m1")
+    (tmp_path / "demos" / "m1.dem").unlink()  # nothing wanted any more
+    assert R.main(w.io) == 0
+    assert S.progress("m1") is None and S.priority() is None
+    assert S._read("progress.json")["label"] == "Nothing to record"

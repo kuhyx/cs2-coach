@@ -9,6 +9,7 @@ import 'package:cs2_coach/data/round_guide.dart';
 import 'package:cs2_coach/data/round_review.dart';
 
 export 'package:cs2_coach/data/rating_target.dart';
+export 'package:cs2_coach/data/round_clips.dart';
 
 /// One week of the 3-week cycle: hours of drills, games and review.
 class CycleWeek {
@@ -365,18 +366,6 @@ class MatchSummary {
   List<RoundGuide?> get guides => [
     for (final f in objs(raw['flagged_rounds']))
       RoundGuide.fromJson(f['guide']),
-  ];
-
-  /// Each flagged round's first-person clip path, null: not recorded yet.
-  List<String?> get clips => [
-    for (final f in objs(raw['flagged_rounds']))
-      if (f['clip'] case final String c when c.isNotEmpty) c else null,
-  ];
-
-  /// Why each flagged round's clip is not recorded yet, null once it is.
-  List<String?> get clipStatuses => [
-    for (final f in objs(raw['flagged_rounds']))
-      if (f['clip_status'] case final String c when c.isNotEmpty) c else null,
   ];
 
   /// Each flagged moment once, as (tick, round): what a review is matched on.

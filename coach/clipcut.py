@@ -69,14 +69,17 @@ def distinct_all(popen: Callable, clips: list[Path]) -> dict[Path, int]:
     return out
 
 
-def finish(popen: Callable, sess: Path, jobs: list[tuple[float, Path]], speed: int) -> tuple[list[Path], list[Path]]:
+def finish(popen: Callable, sess: Path, jobs: list[tuple[float, Path]], speed: int,
+           say: Callable[[str], None] = lambda _: None) -> tuple[list[Path], list[Path]]:
     """Cut the clips out of the session recording (deleted after) and count their distinct frames: (smooth clips,
     rough ones). A smooth take replaces the clip. A rough one is deleted for a slower pass, but at the last speed
     the best rough take stays, marked `<tick>.rough` with its count (main records it again on a later run): he
     never ends up with fewer clips."""
     take = lambda d: d.with_name(d.name + ".take")  # noqa: E731
+    say(f"Cutting {len(jobs)} clips out of the recording (encoding)")
     made = cut_all(popen, sess, [(off, take(d)) for off, d in jobs], speed)
     sess.unlink(missing_ok=True)
+    say(f"Checking that {len(made)} clips are smooth")
     dst, counts = {take(d): d for _, d in jobs}, distinct_all(popen, made)
     good, rough = [], []
     for t in made:

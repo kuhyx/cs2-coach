@@ -211,10 +211,6 @@ class _ReviewRoundState extends State<ReviewRoundScreen> {
       controller: _replay,
     );
     final player = PlayerScope.maybeOf(context);
-    final api = w.store.api;
-    final clip = w.clip;
-    final source = clip == null ? null : w.store.clipSource(clip);
-    final clipStatus = w.clipStatus;
     return [
       if (height == null)
         Expanded(child: replay)
@@ -222,13 +218,29 @@ class _ReviewRoundState extends State<ReviewRoundScreen> {
         SizedBox(height: height, child: replay),
       if (player != null) ...[
         const SizedBox(height: AppSpacing.sm),
-        RoundClip(
-          key: ValueKey(clip),
-          player: player,
-          uri: source?.uri,
-          headers: source?.headers ?? const {},
-          status: clipStatus,
-          onRecord: () => api.post('clip_now', {'match': w.match.id}),
+        // the coach's newest word on this round's clip, not the state the
+        // screen was opened with: the recording runs while he watches
+        ListenableBuilder(
+          listenable: w.store,
+          builder: (context, _) {
+            final live = [
+              ...?w.store.state?.matches,
+              w.match,
+            ].firstWhere((m) => m.id == w.match.id).clipAt(w.tick);
+            final clip = live.clip;
+            final source = clip == null ? null : w.store.clipSource(clip);
+            return RoundClip(
+              key: ValueKey(clip),
+              player: player,
+              uri: source?.uri,
+              headers: source?.headers ?? const {},
+              status: live.status,
+              progress: live.progress,
+              onRecord: () =>
+                  w.store.api.post('clip_now', {'match': w.match.id}),
+              onChanged: w.store.refresh,
+            );
+          },
         ),
       ],
     ];

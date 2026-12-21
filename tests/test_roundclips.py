@@ -141,6 +141,7 @@ def test_wanted_dedupes_and_skips(w: World, tmp_path: Path) -> None:
     (R.CLIPS / "done").mkdir(parents=True)
     (R.CLIPS / "done" / "7.mkv").write_text("x")
     R._bump("failed", R.MAX_TRIES)
+    R.clipstatus.note("failed", "no clips, Gone: no nested display in 150 s")  # tried just now: benched for hours
     got = R.wanted()
     assert [(m["id"], m["name"], m["clips"]) for m in got] == [("m1", "kuhy", [(1000, 936), (5000, 5016)])]
     match(tmp_path, "q", [{"tick": 1}], name='a"b;c')

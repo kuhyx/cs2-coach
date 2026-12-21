@@ -283,6 +283,81 @@ void main() {
     expect(coach.posts.last.$2, {'match': store.state!.matches.first.id});
   });
 
+  testWidgets('the recording shows its step, survives leaving the round and '
+      'turns into the clip when done', (tester) async {
+    final json = stateJson();
+    final m = (json['matches'] as List).first as Map<String, dynamic>;
+    final f = (m['flagged_rounds'] as List).first as Map<String, dynamic>;
+    f['clip_status'] = 'Waiting for the next background pass';
+    tester.view.physicalSize = const Size(1600, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final coach = FakeCoach(state: json);
+    final store = await loaded(tester, coach);
+    await tester.pumpWidget(
+      PlayerScope(
+        player: FakePlayer.new,
+        child: host(
+          MatchScreen(store: store, match: store.state!.matches.first, tab: 2),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text('lost opening duel'));
+    await tester.pumpAndSettle();
+    bool enabled() => tester
+        .widget<TextButton>(find.byKey(const ValueKey('clip-record-now')))
+        .enabled;
+    expect(enabled(), isTrue);
+
+    // the coach starts: the click refreshes, the bar and the stage show at once
+    f['clip_progress'] = {
+      'label': 'Starting the hidden CS2, waiting for its window, 12 s',
+      'done': 0,
+      'total': 8,
+    };
+    await tester.tap(find.byKey(const ValueKey('clip-record-now')));
+    await tester.pumpAndSettle();
+    expect(coach.posts.last.$1, 'clip_now');
+    expect(
+      find.textContaining('Step 0 of 8: Starting the hidden CS2'),
+      findsOne,
+    );
+    expect(enabled(), isFalse);
+
+    // out of the round and back in: still the coach's progress, button grey
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('lost opening duel'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Step 0 of 8'), findsOne);
+    expect(enabled(), isFalse);
+
+    // a later poll: the next step, then the clip is there and plays
+    f['clip_progress'] = {
+      'label': 'Recording clip 1 of 1',
+      'done': 3,
+      'total': 8,
+    };
+    await store.refresh();
+    await tester.pumpAndSettle();
+    expect(find.text('Step 3 of 8: Recording clip 1 of 1'), findsOneWidget);
+    f
+      ..remove('clip_progress')
+      ..remove('clip_status')
+      ..['clip'] = '/api/clip/m1/12615';
+    await store.refresh();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('clip-record-now')), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(RoundClip),
+        matching: find.byKey(const ValueKey('clip-rate')),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('a bare match report', (tester) async {
     final coach = FakeCoach(
       state: stateJson(

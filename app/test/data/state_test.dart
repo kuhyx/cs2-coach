@@ -77,6 +77,31 @@ void main() {
       ],
     });
     expect(waiting.clipStatuses, ['Gave up after 3 failed recordings.', null]);
+    final running = MatchSummary({
+      'flagged_rounds': [
+        {
+          'tick': 7,
+          'clip_status': 'Waiting',
+          'clip_progress': {
+            'label': 'Recording clip 1 of 2',
+            'done': 3,
+            'total': 6,
+          },
+        },
+        {'tick': 9, 'clip': '/api/clip/m1/9'},
+      ],
+    });
+    final at7 = running.clipAt(7);
+    expect([at7.clip, at7.status], [null, 'Waiting']);
+    expect(
+      [at7.progress!.label, at7.progress!.fraction],
+      ['Recording clip 1 of 2', 0.5],
+    );
+    expect(running.clipAt(9).clip, '/api/clip/m1/9');
+    expect(running.clipAt(9).progress, isNull);
+    expect(running.clipAt(1), (clip: null, status: null, progress: null));
+    expect([running.recordingClips, waiting.recordingClips], [true, false]);
+    expect(const ClipProgress('x', 9, 6).fraction, 1);
     const blank = MatchSummary({});
     expect([blank.summary, blank.good, blank.bad], ['', <String>[], isEmpty]);
   });

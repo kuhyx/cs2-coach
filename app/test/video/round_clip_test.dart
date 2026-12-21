@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:cs2_coach/data/state.dart';
 import 'package:cs2_coach/video/round_clip.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -50,10 +53,76 @@ void main() {
     expect(find.text(clipPending), findsNothing);
     await tester.tap(find.byKey(const ValueKey('clip-record-now')));
     await tester.pump();
-    expect(find.textContaining('Recording started'), findsOneWidget);
+    expect(find.textContaining('Recording started'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('clip-record-now')));
     await tester.pump();
     expect(find.textContaining('his CS2 is running'), findsOneWidget);
+  });
+
+  testWidgets('the button is grey while it asks and the bar shows each step', (
+    tester,
+  ) async {
+    final asking = Completer<void>();
+    var asked = 0;
+    Future<void> record() {
+      asked++;
+      return asking.future;
+    }
+
+    Widget host({ClipProgress? progress}) => MaterialApp(
+      home: Scaffold(
+        body: RoundClip(
+          player: FakePlayer.new,
+          uri: null,
+          headers: headers,
+          status: 'Waiting for the next background pass',
+          progress: progress,
+          onRecord: record,
+        ),
+      ),
+    );
+    bool enabled() => tester
+        .widget<TextButton>(find.byKey(const ValueKey('clip-record-now')))
+        .enabled;
+
+    await tester.pumpWidget(host());
+    expect(enabled(), isTrue);
+    expect(find.byKey(const ValueKey('clip-progress')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('clip-record-now')));
+    await tester.pump();
+    expect(enabled(), isFalse); // grey at once, before the coach answers
+    await tester.tap(
+      find.byKey(const ValueKey('clip-record-now')),
+      warnIfMissed: false,
+    );
+    asking.complete();
+    await tester.pump();
+    expect(asked, 1);
+
+    // the coach says it records: a bar, the step, the stage; still grey
+    await tester.pumpWidget(
+      host(
+        progress: const ClipProgress('Recording clip 2 of 3, playing it', 4, 8),
+      ),
+    );
+    expect(enabled(), isFalse);
+    expect(find.text('Waiting for the next background pass'), findsNothing);
+    expect(
+      find.text('Step 4 of 8: Recording clip 2 of 3, playing it'),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<LinearProgressIndicator>(
+            find.byKey(const ValueKey('clip-progress')),
+          )
+          .value,
+      0.5,
+    );
+
+    // it ended without a clip: the button is back and the text says why
+    await tester.pumpWidget(host());
+    expect(enabled(), isTrue);
   });
 
   testWidgets('opens paused at 1x, plays and pauses', (tester) async {

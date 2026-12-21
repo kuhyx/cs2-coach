@@ -4,6 +4,7 @@ library;
 
 import 'dart:async';
 
+import 'package:cs2_coach/data/state.dart';
 import 'package:cs2_coach/map/replay_view.dart';
 import 'package:cs2_coach/services/app_player.dart';
 import 'package:design_system/design_system.dart';
@@ -36,13 +37,23 @@ class RoundClip extends StatefulWidget {
     required this.uri,
     required this.headers,
     this.status,
+    this.progress,
     this.onRecord,
+    this.onChanged,
     super.key,
   });
 
   /// Why the clip is not there yet and when it was tried last (the coach's
   /// `clip_status`), shown instead of [clipPending] when there is one.
   final String? status;
+
+  /// How far the coach is with recording it while it records, else null. It is
+  /// the coach's own record, so it survives leaving the round and coming back.
+  final ClipProgress? progress;
+
+  /// Asks for a fresh state from the coach (after a click, so the progress
+  /// shows at once).
+  final Future<void> Function()? onChanged;
 
   /// Records the clip now; throws with the reason when it cannot. Null: no
   /// button.
@@ -63,6 +74,7 @@ class RoundClip extends StatefulWidget {
 
 class _RoundClipState extends State<RoundClip> {
   String? _asked;
+  bool _asking = false;
   double _pos = 0;
   double _len = clipSeconds;
   bool _playing = false;
@@ -119,14 +131,19 @@ class _RoundClipState extends State<RoundClip> {
   }
 
   Future<void> _record() async {
-    setState(() => _asked = 'Starting the recording...');
+    if (_asking) return;
+    setState(() {
+      _asking = true;
+      _asked = 'Asking the coach to record...';
+    });
     try {
       await widget.onRecord!();
-      if (mounted) {
-        setState(() => _asked = 'Recording started, it takes minutes');
-      }
+      await widget.onChanged?.call();
+      if (mounted) setState(() => _asked = null);
     } on Object catch (e) {
       if (mounted) setState(() => _asked = '$e');
+    } finally {
+      if (mounted) setState(() => _asking = false);
     }
   }
 
@@ -140,16 +157,35 @@ class _RoundClipState extends State<RoundClip> {
   Widget build(BuildContext context) {
     final p = _player;
     if (widget.uri == null || p == null) {
+      final progress = widget.progress;
       return Padding(
         padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(
           children: [
-            Text(widget.status ?? clipPending, textAlign: TextAlign.center),
+            if (progress != null) ...[
+              const Text(
+                'Recording this round now',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              LinearProgressIndicator(
+                key: const ValueKey('clip-progress'),
+                value: progress.fraction,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'Step ${progress.done} of ${progress.total}: ${progress.label}',
+                key: const ValueKey('clip-stage'),
+                textAlign: TextAlign.center,
+              ),
+            ] else
+              Text(widget.status ?? clipPending, textAlign: TextAlign.center),
             if (_asked != null) Text(_asked!, textAlign: TextAlign.center),
             if (widget.onRecord != null)
               TextButton(
                 key: const ValueKey('clip-record-now'),
-                onPressed: _record,
+                // grey while it asks and for as long as the coach records
+                onPressed: _asking || progress != null ? null : _record,
                 child: const Text(clipRecordNow),
               ),
           ],

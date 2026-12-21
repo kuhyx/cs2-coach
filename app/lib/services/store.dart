@@ -127,7 +127,8 @@ class CoachStore extends ChangeNotifier {
     }
     if (_disposed) return;
     notifyListeners();
-    _timer = Timer(state?.active == null ? idle : busy, refresh);
+    final recording = state?.matches.any((m) => m.recordingClips) ?? false;
+    _timer = Timer(state?.active == null && !recording ? idle : busy, refresh);
     if (error == null) unawaited(sync?.run());
   }
 

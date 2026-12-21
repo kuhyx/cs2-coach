@@ -83,8 +83,10 @@ def state() -> dict:
         for f in m.get("flagged_rounds") or []:  # what to stop at and ask while he watches it
             f["guide"] = roundguide.guide(m, f)
             f["clip"] = roundclips.clip_url(m["_id"], f)  # his POV mkv of the moment, or None
-            if not f["clip"]:  # why not yet, when it was tried last (coach.clipstatus)
+            if not f["clip"]:  # why not yet, when it was tried last, or how far it is now (coach.clipstatus)
                 f["clip_status"] = clipstatus.text(m["_id"], dem.is_file())
+                if prog := clipstatus.progress(m["_id"]):
+                    f["clip_progress"] = prog
     matches.sort(key=lambda m: m["_played"])
     roundrepeat.mark(matches, t.get("reviews", []))  # a kind he reads right: "Same as round X?" first
     return {
