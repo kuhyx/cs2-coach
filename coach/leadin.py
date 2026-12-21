@@ -44,6 +44,8 @@ def pick(drill: Callable[[str], dict], drill_id: str, day: str | None,
     else:
         lead = drill(d["lead_in"])
         lead_min = lead["minutes"]
+        if share := d.get("lead_share"):  # a lead-in that is half the day, not a 5' warm-up (Trade, then Peeks)
+            lead_min = max(lead_min, round((mins or d["minutes"]) * share))
         if _played(d["lead_in"], ahead or date.today().isoformat()):
             return d, _floor(d, mins), ahead, None
     rest = (mins or d["minutes"]) - lead_min  # the two add up to the day's minutes left, exactly

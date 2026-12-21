@@ -28,5 +28,10 @@
   ]
  },
  "score": "self",
- "min_shots": 20
+ "min_shots": 20,
+ "weekly": {
+  "weekday": 4,
+  "from": "2026-12-22"
+ },
+ "note_weekly": "2026-12-21, kuhy: \"Friday Spray contorl\": Friday every week, its minutes the day's share of the week's hours. From Tue 22 Dec: Mon 21 Dec was played as it was (80' of flashes)."
 }

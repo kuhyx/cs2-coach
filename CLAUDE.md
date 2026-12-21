@@ -86,6 +86,16 @@
   time to justify no drills on ... friday?"). The coach asks the lock itself (`cs2-guard owed`,
   `coach/lockdays.py`: quota, own minutes, bank run on past today), never a copy of its rules;
   the app gets it as state "lock". 5 minutes played ahead for Saturday don't make Saturday done.
+- 7 drills, one a weekday, every week (kuhy, 2026-12-21: "every week will be consistent"), from Tue 22 Dec: Mon Smoke
+  lineups, Tue Crosshair height, Wed Counter-strafe (the flow is its first part), Thu Flash, Molotov and HE lineups
+  (never with smokes; `mollies` ended, `merged_into` flashes), Fri Spray control, Sat Peek your lost duels and trade
+  your mate (Trade is its first half: `lead_in` trade, `lead_share` 0.5; the gate is the peeks'), Sun Rule DM.
+  drills.json "weekly" {weekday, from} gives a drill its weekday and NO minutes: its day is the day's share of the
+  week's hours (`day_minutes` = the lock's tiers 80/40/130, so the weekend is always the longest and no cap is a
+  hardcoded number; "minutes" in "weekly" still fixes one). Minutes played over a day's cap are not lost: they fill the
+  days AFTER that drill's last one, the earliest first (`coach/today.py` `_fill`, twin `_fill` in logic.dart; kuhy:
+  130' of Spray on its Friday, "the extra 40 minutes ... moved to Saturday"). A first part's and a merged drill's
+  minutes count for the drill. This replaces the fixed 90' below.
 - Rule DM is every Sunday, 90 min, ALWAYS (kuhy, 2026-12-17: "EVERY WEEK ALWAYS ... not
   swapped/changed"): drills.json "weekly" {weekday, minutes} fixes a drill to its weekday, gate
   passed or not; the other drills take turns on the remaining days (`rotation_index`).

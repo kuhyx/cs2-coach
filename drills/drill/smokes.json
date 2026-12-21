@@ -22,5 +22,10 @@
   "server": true
  },
  "score": "log",
- "min_shots": 5
+ "min_shots": 5,
+ "weekly": {
+  "weekday": 0,
+  "from": "2026-12-22"
+ },
+ "note_weekly": "2026-12-21, kuhy: Smoke lineups Monday every week (Spray control is Friday), its minutes the day's share of the week's hours. From Tue 22 Dec: Mon 21 Dec was played as it was (80' of flashes)."
 }

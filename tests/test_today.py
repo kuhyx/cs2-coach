@@ -131,7 +131,7 @@ class TodayTest(unittest.TestCase):
         plan = PLAN | {"drills": [*PLAN["drills"], drill("dm", weekly={"weekday": 6, "minutes": 90})]}
         sun = date(2026, 12, 20)
         for paid, left in ((0, 90), (44, 46), (88, 2)):
-            it, = items(plan, [], sun, played={"2026-12-20": {"dm": paid, "a": 30}, "2026-12-22": {"dm": 50}})
+            it, = items(plan, [], sun, played={"2026-12-20": {"dm": paid, "a": 5}, "2026-12-22": {"dm": 50}})
             self.assertEqual((it["minutes"], it["played"], it["drilled"]), (left, paid, False))
         self.assertEqual(items(plan, [], sun)[0]["played"], 0)
 

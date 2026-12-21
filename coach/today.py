@@ -23,6 +23,8 @@ import argparse
 import json
 from datetime import date, timedelta
 
+from coach.rotation import rotation_index, turn  # noqa: F401  (rotation_index: re-exported)
+
 from coach.weekhours import (  # noqa: F401  (re-exported: the gates live there for the lock)
     drill_minutes, fixed_minutes, games_h, gate_passed, gated, gates_passed, half_up, live, lock_minutes, own_days,
     passes, setting, shares, spread, week, week_start, weekly)
@@ -48,19 +50,14 @@ def day_minutes(plan: dict, sessions: list[dict], day: date) -> int | None:
     return shares(plan, day, weights, total - fixed, (total if base is None else base) - fixed)[days.index(day)]
 
 
-def rotation_index(start: date, day: date, fixed: set[int]) -> int:
-    """How many rotation days (weekdays not in `fixed`) lie between `start` and `day`."""
-    days = max(0, (day - start).days)
-    rest = sum((start + timedelta(days=k)).weekday() not in fixed for k in range(days % 7))
-    return days // 7 * (7 - len(fixed)) + rest
-
-
 def pick(plan: dict, sessions: list[dict], day: date) -> tuple[dict, int, dict[str, bool]] | None:
     """`day`'s one drill, its minutes and every live drill's gate (passed or not); None: no drill.
 
     A drill with its own weekday ("weekly", kuhy 2026-12-17: Rule DM "EVERY WEEK ALWAYS,
     constantly in rotation not swapped/changed") has that day, at its own minutes, gate passed
-    or not; on the other days the drills whose gate is still open take turns. Never "off" (kept
+    or not; a weekly drill with no minutes of its own owns its weekday, not its length (kuhy, 2026-12-21:
+    "every week will be consistent": 7 drills, one a weekday, the day's share of the week's hours);
+    on the other days the drills whose gate is still open take turns. Never "off" (kept
     for history) or "warmup" (a 5-minute lead-in, not a day's drill), nor before its "from" or
     after its "until" day (ISO dates: a drill swapped in or out from tomorrow, so today's pick
     stays put). All gates passed: every drill takes turns, as maintenance.
@@ -71,13 +68,16 @@ def pick(plan: dict, sessions: list[dict], day: date) -> tuple[dict, int, dict[s
     iso, playing = day.isoformat(), live(plan, day)
     if day < date.fromisoformat(plan["start_date"]):
         return None  # before the plan: its week's days there count as done (week_target)
-    fixed = {w[0]: (d, w[1]) for d in playing if (w := weekly(d))}
-    pool = [d for d in playing if not weekly(d)]
+    fixed = {w[0]: (d, w[1]) for d in playing if (w := weekly(d, day))}
+    pool = [d for d in playing if not weekly(d, day)]
     need = plan.get("pass_streak", 3)
     passed = {d["id"]: gate_passed(d, sessions, need) for d in playing}
     turns = [d for d in pool if not passed[d["id"]]] or pool
     if day.weekday() in fixed:
         d, minutes = fixed[day.weekday()]
+        if minutes is None:  # its weekday only: the day's share of the week's hours
+            mins = day_minutes(plan, sessions, day)
+            minutes = d["minutes"] if mins is None else mins
         return d, minutes, passed
     ahead = [d for s in sessions if s.get("for") == iso for d in pool if d["id"] == s.get("drill")]
     mins = day_minutes(plan, sessions, day)
@@ -85,34 +85,8 @@ def pick(plan: dict, sessions: list[dict], day: date) -> tuple[dict, int, dict[s
         return ahead[-1], ahead[-1]["minutes"] if mins is None else mins, passed
     if not turns:
         return None
-    d = _turn(plan, sessions, day, turns, set(fixed))
+    d = turn(plan, sessions, day, turns, set(fixed))
     return d, d["minutes"] if mins is None else mins, passed
-
-
-def _turn(plan: dict, sessions: list[dict], day: date, turns: list[dict], fixed: set[int]) -> dict:
-    """`day`'s drill in the rotation. A day played ahead took drill X from X's own turn: that turn (the
-    one nearest it, within a lap) gets the drill the day played ahead pushed out, so no drill shows
-    twice in a lap and none drops out (kuhy, 2026-12-19: "why do I have Trade your mate TWICE on
-    Tuesday 22 December and Wednesday 23 December?": 21' of it played ahead for Tuesday, Mollies'
-    turn, and Wednesday was Trade's own)."""
-    start, n = date.fromisoformat(plan["start_date"]), len(turns)
-    # n a multiple of the rotation days a week: each drill would keep its weekday (and its
-    # length) forever, so each lap moves on one
-    def at(r: int) -> int:
-        return (r + (r // n if n % (7 - len(fixed)) == 0 else 0)) % n
-    ids = [t["id"] for t in turns]
-    r = rotation_index(start, day, fixed)
-    swaps = {}  # rotation index -> drill index it gets
-    for s in sessions:
-        p = date.fromisoformat(s["for"]) if s.get("for") else None
-        if p is None or p.weekday() in fixed or s.get("drill") not in ids or p == day:
-            continue
-        rp, x = rotation_index(start, p, fixed), ids.index(s["drill"])
-        near = [q for q in range(max(0, rp - n + 1), rp + n) if at(q) == x and q != rp]
-        if at(rp) != x and near:
-            swaps[min(near, key=lambda q: (abs(q - rp), -q))] = at(rp)
-    i = swaps.get(r, at(r))
-    return turns[i]
 
 
 def week_days(plan: dict, day: date) -> list[date]:
@@ -145,19 +119,37 @@ def week_played(plan: dict, day: date, played: dict[str, dict[str, int]] | None)
                if k != "match")
 
 
+def _fill(plan: dict, sessions: list[dict], day: date,
+          played: dict[str, dict[str, int]] | None) -> dict[date, tuple[dict, int, dict[str, bool], int]]:
+    """The plan week's days as {day: (drill, day's minutes, gates, its minutes paid)}. Only the drill's own
+    minutes in the plan week count for it (its first part's too, trade before peeks; a drill merged into it, mollies
+    into flashes), its earlier days
+    taking theirs first. What a drill played over its days' minutes is not lost (kuhy, 2026-12-21: 130' of
+    Spray on its 90' Friday: "the extra 40 minutes ... should be moved to Saturday"): it fills what the
+    days AFTER the drill's last one still miss, the earliest first, so Saturday's Peek/Trade reads
+    40 + the 30 it has of its own. The same logic for any week, no day named."""
+    week, out = week_days(plan, day), {}
+    for x in week:
+        if got := pick(plan, sessions, x):
+            out[x] = [*got, 0]
+    left: dict[str, int] = {}
+    for x, (d, m, _, _) in out.items():
+        if d["id"] not in left:
+            ids = {d["id"], d.get("lead_in")} | {y["id"] for y in plan["drills"] if y.get("merged_into") == d["id"]}
+            left[d["id"]] = sum(n for w in week for k, n in (played or {}).get(w.isoformat(), {}).items() if k in ids)
+        out[x][3] = take = min(left[d["id"]], m)
+        left[d["id"]] -= take
+    for last, drill_id in sorted((max(x for x in out if out[x][0]["id"] == i), i) for i in left):
+        for x in week:
+            if x > last and x in out and left[drill_id] > 0:
+                out[x][3] += (give := min(left[drill_id], out[x][1] - out[x][3]))
+                left[drill_id] -= give
+    return {x: (d, m, g, p) for x, (d, m, g, p) in out.items()}
+
+
 def _own(plan: dict, sessions: list[dict], day: date, played: dict[str, dict[str, int]] | None):
-    """(drill, day's minutes, gates, its minutes paid) of `day`, or None: no drill. Only the drill's own
-    minutes in the plan week count for it; its earlier days this week take theirs first."""
-    got = pick(plan, sessions, day)
-    if not got:
-        return None
-    d, minutes, passed = got
-    week = week_days(plan, day)
-    pool = sum((played or {}).get(x.isoformat(), {}).get(d["id"], 0) for x in week)
-    for x in week[:week.index(day)]:
-        if (p := pick(plan, sessions, x)) and p[0]["id"] == d["id"]:
-            pool -= min(pool, p[1])
-    return d, minutes, passed, min(pool, minutes)
+    """(drill, day's minutes, gates, its minutes paid) of `day`, or None: no drill (_fill)."""
+    return _fill(plan, sessions, day, played).get(day)
 
 
 def items(plan: dict, sessions: list[dict], day: date, owed: dict[str, int] | None = None,

@@ -34,5 +34,10 @@
  "min_first_shots": 30,
  "console_score": "input",
  "lead_in": "flow",
- "note_lead_in": "2026-12-17, kuhy: \"Counter-strafe flow ... merge it together with counter-strafe taps\": Start runs the flow (its 5 min) first, then the taps for the rest of the day"
+ "note_lead_in": "2026-12-17, kuhy: \"Counter-strafe flow ... merge it together with counter-strafe taps\": Start runs the flow (its 5 min) first, then the taps for the rest of the day",
+ "weekly": {
+  "weekday": 2,
+  "from": "2026-12-22"
+ },
+ "note_weekly": "2026-12-21, kuhy: \"Counter-strafe on fri 25 december 80 minutes is too much ... it should be moved to a 40' minutes drills category\": Wednesday every week, a workday of the lock (40'). From Tue 22 Dec: Mon 21 Dec was played as it was (80' of flashes)."
 }

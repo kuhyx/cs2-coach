@@ -100,12 +100,23 @@ def score(a: dict, samples: list[dict], shots: list[tuple[float, str]], clicks: 
     return out
 
 
-def _weekly_dm() -> tuple[int, int] | None:
+def _weekly_dm() -> tuple[int, int | None] | None:
     try:
         ds = drillplan.read(DRILLS)["drills"]
     except (OSError, json.JSONDecodeError, KeyError):
         return None
     return next((w for d in ds if d.get("id") == "dm" and (w := today.weekly(d))), None)
+
+
+def _day_minutes(day: date) -> int:
+    """The DM day's minutes: its share of the plan week's hours (today.day_minutes), else the drill's own."""
+    try:
+        from coach.gui_data import load_tracker
+        plan = drillplan.read(DRILLS)
+        return today.day_minutes(plan, load_tracker()["sessions"], day) or next(
+            d["minutes"] for d in plan["drills"] if d.get("id") == "dm")
+    except (OSError, ValueError, KeyError, StopIteration):
+        return 0
 
 
 def weekly(a: dict, maps: list[dict]) -> dict | None:
@@ -117,7 +128,8 @@ def weekly(a: dict, maps: list[dict]) -> dict | None:
             and h.get("started", 0) < a.get("started", 0)
             for m in ((h.get("evidence") or {}).get("rules") or {}).get("maps") or []]
     played = [m for m in past + maps if m.get("min", 0) * 60 >= PLAYED_S]
-    return {"of": round(w[1] * 60 / MAP_S), "played": len(played), "kept": sum(m.get("kept") is True for m in played)}
+    mins = w[1] if w[1] is not None else _day_minutes(date.fromisoformat(day))  # no minutes of its own: the day's share
+    return {"of": round(mins * 60 / MAP_S), "played": len(played), "kept": sum(m.get("kept") is True for m in played)}
 
 
 def line(rules: dict) -> str:

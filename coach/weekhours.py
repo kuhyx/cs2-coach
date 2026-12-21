@@ -121,15 +121,22 @@ def shares(plan: dict, day: date, weights: list[float], total: int, base: int) -
     return head + spread(weights[cut:], max(0, total - sum(head)))
 
 
-def weekly(d: dict) -> tuple[int, int] | None:
-    """(weekday 0=Mon, minutes) of a drill with its own day every week ("weekly"), else None."""
+def weekly(d: dict, day: date | None = None) -> tuple[int, int | None] | None:
+    """(weekday 0=Mon, minutes) of a drill with its own day every week ("weekly"), else None. Minutes None:
+    the drill owns the weekday but not its length (kuhy, 2026-12-21: every drill on its own weekday, "every
+    week will be consistent"): the day's share of the week's hours (today.day_minutes), like a rotation day.
+    "from" (ISO): its weekday is its own from that day on, so a day already played stays as it was (kuhy,
+    2026-12-21: Monday's 80' of flashes); `day` None: judged without it."""
     w = d.get("weekly")
-    return (int(w["weekday"]), int(w["minutes"])) if isinstance(w, dict) else None
+    if not isinstance(w, dict) or (day is not None and day.isoformat() < w.get("from", "")):
+        return None
+    return int(w["weekday"]), (int(w["minutes"]) if w.get("minutes") is not None else None)
 
 
 def own_days(plan: dict, day: date) -> dict[int, int]:
-    """{weekday: minutes} of the weekly drills in play on `day` (Rule DM's Sunday 90')."""
-    return {w[0]: w[1] for d in live(plan, day) if (w := weekly(d))}
+    """{weekday: minutes} of the weekly drills in play on `day` with minutes of their own (Rule DM's
+    Sunday 90'); a weekly drill without minutes (weekly()) has its weekday only, so its day is no fixed one."""
+    return {w[0]: w[1] for d in live(plan, day) if (w := weekly(d, day)) and w[1] is not None}
 
 
 def fixed_minutes(plan: dict, day: date) -> int:

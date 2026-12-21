@@ -35,5 +35,10 @@
   "server": true
  },
  "score": "log",
- "min_shots": 30
+ "min_shots": 30,
+ "weekly": {
+  "weekday": 1,
+  "from": "2026-12-22"
+ },
+ "note_weekly": "2026-12-21, kuhy: \"Wednesday-Thursday including should be crosshair height, counter-strafe and flash/molotov/he lineups\": Tuesday every week (Tue-Thu are the 3 workdays). From Tue 22 Dec: Mon 21 Dec was played as it was (80' of flashes)."
 }

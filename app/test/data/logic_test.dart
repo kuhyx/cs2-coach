@@ -253,6 +253,46 @@ void main() {
     expect(todayPlan(only, const [], '2026-12-21'), isEmpty);
   });
 
+  test(
+    'minutes over a day\'s cap fill the days after it (kuhy 2026-12-21)',
+    () {
+      // m: 25 played on a 10' day; n: its first part's 3; q: merged o's 4
+      final p = Plan.fromJson({
+        'start_date': '2026-12-15',
+        'day_minutes': [10, 10, 10, 10, 10, 10, 10],
+        'drills': [
+          {
+            ...drillJson('m'),
+            'weekly': {'weekday': 0},
+          },
+          {
+            ...drillJson('n'),
+            'weekly': {'weekday': 1, 'from': '2026-12-22'},
+            'lead_in': 'p',
+          },
+          {...drillJson('p'), 'warmup': true},
+          {
+            ...drillJson('q'),
+            'weekly': {'weekday': 2},
+          },
+          {...drillJson('o'), 'until': '2026-12-20', 'merged_into': 'q'},
+        ],
+      });
+      final played = {
+        '2026-12-21': {'m': 25, 'p': 3},
+        '2026-12-22': {'o': 4},
+      };
+      final got = [
+        for (final n in [21, 22, 23])
+          todayPlan(p, const [], '2026-12-$n', played: played).single,
+      ];
+      expect(
+        [for (final i in got) (i.drill.id, i.played)],
+        [('m', 10), ('n', 10), ('q', 10)],
+      );
+    },
+  );
+
   test('a day played ahead for keeps its drill (kuhy 2026-12-19)', () {
     final p = Plan.fromJson({
       'start_date': '2026-12-15',

@@ -79,7 +79,9 @@ class Drill {
     this.fromDay = '',
     this.untilDay = '',
     this.weeklyDay,
-    this.weeklyMinutes = 0,
+    this.weeklyMinutes,
+    this.weeklyFrom = '',
+    this.mergedInto = '',
     this.leadIn = '',
   });
 
@@ -98,7 +100,11 @@ class Drill {
     weeklyDay: j['weekly'] is Map<String, dynamic>
         ? int0(obj(j['weekly'])['weekday'])
         : null,
-    weeklyMinutes: int0(obj(j['weekly'])['minutes']),
+    weeklyMinutes: obj(j['weekly'])['minutes'] == null
+        ? null
+        : int0(obj(j['weekly'])['minutes']),
+    weeklyFrom: str(obj(j['weekly'])['from']),
+    mergedInto: str(j['merged_into']),
     leadIn: str(j['lead_in']),
     gate: str(j['gate']),
     metric: str(j['metric']),
@@ -146,8 +152,20 @@ class Drill {
   /// Its own day every week (0 = Monday), null when it takes turns.
   final int? weeklyDay;
 
-  /// Its minutes on [weeklyDay].
-  final int weeklyMinutes;
+  /// The first day (ISO) [weeklyDay] is its own, '' for always.
+  final String weeklyFrom;
+
+  /// The drill whose lineups this one's minutes count for (mollies: flashes).
+  final String mergedInto;
+
+  /// Its own weekday on [day] (0 = Monday), null: it takes turns that day
+  /// (coach/weekhours.py weekly).
+  int? weekdayOn(String day) =>
+      weeklyFrom.compareTo(day) <= 0 ? weeklyDay : null;
+
+  /// Its minutes on [weeklyDay]; null: it owns the weekday, not its length
+  /// (the day's share of the week's hours, like a rotation day).
+  final int? weeklyMinutes;
 
   /// The drill played as its first part (flow before strafe), '' for none.
   final String leadIn;

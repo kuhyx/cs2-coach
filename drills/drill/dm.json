@@ -16,9 +16,8 @@
  "score": "dm",
  "min_shots": 30,
  "weekly": {
-  "weekday": 6,
-  "minutes": 90
+  "weekday": 6
  },
- "note_weekly": "2026-12-17, kuhy: \"rule deathmatch is fun, and its the most realistic warmup, can we make it take up 90 minutes always?\" and \"I would like rule deathmatch to be there EVERY WEEK ALWAYS, constantly in rotation not swapped/changed\": every Sunday, 90 min, gate passed or not",
+ "note_weekly": "2026-12-17, kuhy: \"rule deathmatch is fun, and its the most realistic warmup, can we make it take up 90 minutes always?\" and \"I would like rule deathmatch to be there EVERY WEEK ALWAYS, constantly in rotation not swapped/changed\": every Sunday, 90 min, gate passed or not | 2026-12-21, kuhy: \"its cap should reflect ... the actual weekend cap not some hardcoded number\": Sunday every week as before, but no hardcoded 90: the weekend's share of the week's hours.",
  "note_lead_in": "2026-12-21, kuhy: \"drop this warmup\" (Play ahead on Sun 27 Dec opened the Counter-strafe flow instead of Rule Deathmatch): no lead_in, Rule DM starts straight into Deathmatch (was flow first since 2026-12-18, review 1797520982)"
 }

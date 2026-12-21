@@ -17,8 +17,11 @@ from coach import nadedrill, naderesume, nadespare
 # this utility I am just throwing random nades and not learning anything". Each is the lineups
 # drill (the NadeDrill plugin, its folder and its progress per lineup) on one kind of nade; "nades"
 # is all of them (from 2026-12-19 off the rotation, as is "util", drills/drills.json "until").
+# kuhy, 2026-12-21: "molotow and he lineups should be merged with flash lineups (but critically NOT with
+# smoke lineups) into one drill": "flashes" is flash, molotov and HE; "mollies" ended that day.
 KINDS: dict[str, tuple[str, ...] | None] = {
-    "nades": None, "smokes": ("smokegrenade",), "flashes": ("flashbang",), "mollies": ("molotov", "hegrenade")}
+    "nades": None, "smokes": ("smokegrenade",), "flashes": ("flashbang", "molotov", "hegrenade"),
+    "mollies": ("molotov", "hegrenade")}
 
 
 def of(drill: str):

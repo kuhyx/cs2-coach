@@ -28,11 +28,17 @@ int halfUp(double x) => (x + 0.5).floor();
   };
 }
 
-/// {weekday: minutes} of the weekly drills live on [day] (Rule DM's Sunday).
+/// {weekday: minutes} of the weekly drills live on [day] with minutes of
+/// their own (Rule DM's Sunday); a weekly drill without minutes has its
+/// weekday only, so its day is no fixed one (coach/weekhours.py own_days).
 Map<int, int> ownDays(Plan plan, String day) => {
   for (final d in plan.drills)
-    if (!d.off && !d.warmup && d.liveOn(day) && d.weeklyDay != null)
-      d.weeklyDay!: d.weeklyMinutes,
+    if (!d.off &&
+        !d.warmup &&
+        d.liveOn(day) &&
+        d.weekdayOn(day) != null &&
+        d.weeklyMinutes != null)
+      d.weekdayOn(day)!: d.weeklyMinutes!,
 };
 
 /// The minutes [day]'s plan week gives its weekly drills' own days.

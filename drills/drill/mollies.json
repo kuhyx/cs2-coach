@@ -22,5 +22,7 @@
   "server": true
  },
  "score": "log",
- "min_shots": 5
+ "min_shots": 5,
+ "until": "2026-12-21",
+ "merged_into": "flashes"
 }

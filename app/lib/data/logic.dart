@@ -4,6 +4,7 @@ library;
 import 'dart:math' as math;
 
 import 'package:cs2_coach/data/state.dart';
+import 'package:cs2_coach/data/weekfill.dart';
 import 'package:cs2_coach/data/weekhours.dart';
 
 /// Days in a plan month.
@@ -241,10 +242,10 @@ class TodayItem {
   ];
   // before the plan: its week's days there count as done (weekTarget)
   if (day.compareTo(plan.startDate) < 0) return null;
-  final fixed = {for (final d in live) ?d.weeklyDay: d};
+  final fixed = {for (final d in live) ?d.weekdayOn(day): d};
   final pool = [
     for (final d in live)
-      if (d.weeklyDay == null) d,
+      if (d.weekdayOn(day) == null) d,
   ];
   final passed = {
     for (final d in live) d.id: gateStatus(d, sessions, plan.passStreak).passed,
@@ -254,14 +255,17 @@ class TodayItem {
       if (!passed[d.id]!) d,
   ];
   final turns = open.isEmpty ? pool : open;
-  if (fixed[weekday0(day)] case final w?) return (w, w.weeklyMinutes, passed);
+  final mins = dayMinutesOf(plan, sessions, day);
+  if (fixed[weekday0(day)] case final w?) {
+    // its weekday only: the day's share of the week's hours
+    return (w, w.weeklyMinutes ?? mins ?? w.minutes, passed);
+  }
   final ahead = [
     for (final s in sessions)
       if (s.forDay == day)
         for (final d in pool)
           if (d.id == s.drill) d,
   ];
-  final mins = dayMinutesOf(plan, sessions, day);
   if (ahead.isNotEmpty) return (ahead.last, mins ?? ahead.last.minutes, passed);
   if (turns.isEmpty) return null;
   final d = turnOn(plan, sessions, day, turns, fixed.keys.toSet());
@@ -306,29 +310,6 @@ int weekPlayed(Plan plan, String day, Map<String, Map<String, int>> played) => [
       if (e.key != 'match') e.value,
 ].fold(0, (a, b) => a + b);
 
-/// [day]'s drill, its minutes, the gates and its minutes paid: only the
-/// drill's own minutes in the plan week count, its earlier days first
-/// (coach/today.py _own).
-(Drill, int, Map<String, bool>, int)? _own(
-  Plan plan,
-  List<Session> sessions,
-  String day,
-  Map<String, Map<String, int>> played,
-) {
-  final got = pickDrill(plan, sessions, day);
-  if (got == null) return null;
-  final (d, minutes, passed) = got;
-  final week = weekDays(plan, day);
-  var pool = week.fold(0, (n, x) => n + (played[x]?[d.id] ?? 0));
-  for (final x in week.takeWhile((x) => x != day)) {
-    if (pickDrill(plan, sessions, x) case (final e, final m, _)
-        when e.id == d.id) {
-      pool -= math.min(pool, m);
-    }
-  }
-  return (d, minutes, passed, math.min(pool, minutes));
-}
-
 /// [day]'s one drill ([pickDrill]). Only that drill's own minutes count for
 /// it (kuhy, 2026-12-18: "if I did drill A minutes for given week (no matter
 /// on what day) I should only be granted drill A minutes"; Saturday's Peek
@@ -356,7 +337,7 @@ List<TodayItem> todayPlan(
   Map<String, Map<String, int>> played = const {},
   String? now,
 }) {
-  final got = _own(plan, sessions, today, played);
+  final got = ownDay(plan, sessions, today, played);
   if (got == null) return [];
   final (d, minutes, passed, paid) = got;
   var asked = minutes - paid;
@@ -372,7 +353,7 @@ List<TodayItem> todayPlan(
       if (x.compareTo(from) < 0 || x == today) continue;
       final own = ownDays(plan, x).containsKey(weekday0(x));
       if (x.compareTo(today) > 0 && !own) continue;
-      if (_own(plan, sessions, x, played) case (_, final m, _, final p)) {
+      if (ownDay(plan, sessions, x, played) case (_, final m, _, final p)) {
         missing -= m - p;
       }
     }

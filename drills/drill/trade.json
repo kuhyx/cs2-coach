@@ -24,5 +24,7 @@
   "server": true
  },
  "score": "log",
- "min_shots": 20
+ "min_shots": 20,
+ "warmup": true,
+ "note_lead_in": "2026-12-21, kuhy: \"merge Peek your lost duels and Trade your mate into one drill\": no drill of its own, the first half of Peek your lost duels and trade your mate (peeks' lead_in); its gate no longer holds a day."
 }

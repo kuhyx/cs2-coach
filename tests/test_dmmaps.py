@@ -118,7 +118,19 @@ def test_no_weekly_without_its_plan(tmp_path: Path, monkeypatch: pytest.MonkeyPa
 
 
 def test_the_real_plan_has_the_sunday_block() -> None:
-    assert dmmaps._weekly_dm() == (6, 90)
+    assert dmmaps._weekly_dm() == (6, None)  # Sunday, no minutes of its own: the weekend share
+
+
+def test_a_weekly_dm_without_minutes_takes_the_days_share(monkeypatch: pytest.MonkeyPatch) -> None:
+    """kuhy 2026-12-21: the weekend cap is the day's share of the week's hours, no number of its own."""
+    from datetime import date
+    monkeypatch.setattr(dmmaps.today, "day_minutes", lambda *_a: 120)
+    monkeypatch.setattr("coach.gui_data.load_tracker", lambda: {"sessions": []})
+    assert dmmaps._day_minutes(date(2026, 12, 27)) == 120
+    monkeypatch.setattr(dmmaps.today, "day_minutes", lambda *_a: None)  # no hours: the drill's own minutes
+    assert dmmaps._day_minutes(date(2026, 12, 27)) > 0
+    monkeypatch.setattr(dmmaps, "DRILLS", Path("/nonexistent/drills.json"))
+    assert dmmaps._day_minutes(date(2026, 12, 27)) == 0
 
 
 def test_a_stray_short_map_is_left_out() -> None:

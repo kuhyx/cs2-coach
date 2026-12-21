@@ -29,7 +29,7 @@ class Kinds(unittest.TestCase):
             nades = {k: [s["nade"] for s in nadedrill.session("de_dust2", folder=folder, every=True, only=only)["spots"]]
                      for k, only in nadefresh.KINDS.items()}
         self.assertEqual(nades, {"nades": ["smokegrenade", "flashbang", "molotov", "hegrenade", "flashbang"],
-                                 "smokes": ["smokegrenade"], "flashes": ["flashbang", "flashbang"],
+                                 "smokes": ["smokegrenade"], "flashes": ["flashbang", "molotov", "hegrenade", "flashbang"],
                                  "mollies": ["molotov", "hegrenade"]})
 
     def test_each_kind_a_server_drill_on_the_lineups_plugin(self) -> None:
@@ -66,7 +66,7 @@ class Days(unittest.TestCase):
         day = date(2026, 12, 18)
         self.assertEqual(today.pick(plan, [], day)[0]["id"], today.pick(old, [], day)[0]["id"])
         later = {today.pick(plan, [], date(2026, 12, 19) + timedelta(days=k))[0]["id"] for k in range(14)}
-        self.assertTrue({"smokes", "flashes", "mollies"} <= later)
+        self.assertTrue({"smokes", "flashes"} <= later)  # mollies ended 2026-12-21, merged into flashes
         self.assertFalse({"nades", "util"} & later)
 
 
