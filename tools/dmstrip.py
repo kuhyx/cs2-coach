@@ -1,7 +1,9 @@
-"""A corner strip with his DM moving share, for any DM session however it was started (kuhy,
-2026-12-21: "I do not see on screen moving first shots N % line", the lock's strip only runs under
-the guard's play phase). Read-only: it polls `coach.practice --live` and draws the guard's strip
-(one line, his last 5 first shots' moving share and how the last one was taken, at the lower middle of DP-1, his main screen, over CS2). Ends when no DM session runs.
+"""The strip over CS2 with his DM first shots (kuhy, 2026-12-21: "I do not see on screen moving first
+shots N % line", "it should appear within 100 ms of me shooting"): one line at the lower middle of DP-1,
+his main screen: the moving share of his last 5 first shots and how the last one was taken. Shots come
+from his keys and clicks as they happen (coach.inputlive, coach.dmlast.Live); `coach.practice --live`,
+every 2 s on a thread, says only whether a DM session is on its map and gives the first line. Ends when
+no DM session runs.
 Run: python3 tools/dmstrip.py
 """
 from __future__ import annotations
@@ -10,6 +12,7 @@ import fcntl
 import json
 import subprocess
 import sys
+import threading
 import tkinter as tk
 from pathlib import Path
 
@@ -40,14 +43,45 @@ def poll() -> dict | None:
         return None
 
 
+def gate(live: dict | None) -> bool:
+    """A DM session is on its map now: his clicks are shots (not the menu's)."""
+    return bool(live and live.get("drill") == "dm" and (live.get("evidence") or {}).get("on_map"))
+
+
+def follow(st: dict, stop: threading.Event) -> None:
+    """The coach's word every 2 s (a thread: it never holds up the strip): is a DM session on, and the
+    sentence for the shots it already has. Five misses in a row end the strip."""
+    while not stop.is_set():
+        live = poll()
+        st["seed"], st["on"] = sentence(live), gate(live)
+        st["misses"] = 0 if st["seed"] else st["misses"] + 1
+        stop.wait(POLL_MS / 1000)
+
+
+def listen(st: dict) -> None:  # pragma: no cover - his X server
+    """His keys and clicks as they happen (coach.inputlive): a first shot sets the text at once."""
+    from coach import inputlive
+    live = dmlast.Live()
+    for ev in inputlive.stream():
+        text = live.feed(*ev)
+        if not st["on"]:
+            live.shots.clear()  # the menu's clicks are no shots
+        elif text:
+            st["text"] = text
+
+
 def main() -> None:  # pragma: no cover - his desktop
     """One small line at the lower middle of his main screen (DP-1), over CS2: no focus, no input
-    (override-redirect), the pointer and keys stay in the game."""
+    (override-redirect), the pointer and keys stay in the game. A shot shows within ~20 ms."""
     lock = (ROOT / "data" / "dmstrip.lock").open("a")  # one strip at a time: practice.start launches one per DM session
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         return
+    st: dict = {"seed": None, "on": False, "misses": 0, "text": None}
+    stop = threading.Event()
+    threading.Thread(target=follow, args=(st, stop), daemon=True).start()
+    threading.Thread(target=listen, args=(st,), daemon=True).start()
     root = tk.Tk()
     root.withdraw()
     win = tk.Toplevel(root)
@@ -56,23 +90,21 @@ def main() -> None:  # pragma: no cover - his desktop
     win.configure(bg="#111111")
     label = tk.Label(win, text="", fg="#e0a030", bg="#111111", font=("sans", 22, "bold"), padx=18, pady=4)
     label.pack()
-    misses = [0]
-
-    def place() -> None:
-        win.update_idletasks()
-        win.geometry(f"+{(3840 - win.winfo_reqwidth()) // 2}+{round(2160 * Y_FRAC) - win.winfo_reqheight()}")  # DP-1: 3840x2160 at 0,0
-        win.lift()
+    shown = [""]
 
     def tick() -> None:
-        text = sentence(poll())
-        misses[0] = 0 if text else misses[0] + 1
-        if misses[0] >= 5:  # no DM session for ~10 s: done
+        if st["misses"] >= 5:  # no DM session for ~10 s: done
+            stop.set()
             root.destroy()
             return
-        if text:
-            label.configure(text=text)
-            place()
-        root.after(POLL_MS, tick)
+        if text := st["text"] or st["seed"]:
+            if text != shown[0]:
+                shown[0] = text
+                label.configure(text=text)
+                win.update_idletasks()
+                win.geometry(f"+{(3840 - win.winfo_reqwidth()) // 2}+{round(2160 * Y_FRAC) - win.winfo_reqheight()}")  # DP-1: 3840x2160 at 0,0
+                win.lift()
+        root.after(10, tick)
 
     root.after(0, tick)
     root.mainloop()

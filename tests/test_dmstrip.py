@@ -56,3 +56,22 @@ def test_launch_runs_the_strip_detached_and_never_fails_the_start(monkeypatch) -
         raise OSError("no python")
     monkeypatch.setattr(dmstripstart.subprocess, "Popen", boom)
     REAL_LAUNCH()
+
+
+def test_gate_and_follow(monkeypatch) -> None:
+    import threading
+    assert not dmstrip.gate(None) and not dmstrip.gate({"drill": "flow"}) and not dmstrip.gate(live())
+    assert dmstrip.gate({"drill": "dm", "evidence": {"on_map": True}})
+    stop, st = threading.Event(), {"misses": 0}
+    polls = iter([{"drill": "dm", "evidence": {"on_map": True}}, None])
+
+    def poll():
+        try:
+            return next(polls)
+        except StopIteration:
+            stop.set()
+            return None
+    monkeypatch.setattr(dmstrip, "poll", poll)
+    monkeypatch.setattr(dmstrip, "POLL_MS", 0)
+    dmstrip.follow(st, stop)
+    assert st == {"seed": None, "on": False, "misses": 2}
