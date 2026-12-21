@@ -57,8 +57,7 @@ def carry(day: date, games: dict[str, int]) -> int:
     passes on what it held plus what it was carried, less its own Sunday due."""
     left, first = 0, week_start(GAMES_FROM)
     while first < week_start(day):
-        played = sum(games.get((first + timedelta(days=k)).isoformat(), 0) for k in range(7)
-                     if first + timedelta(days=k) >= GAMES_FROM)
+        played = sum(games.get((first + timedelta(days=k)).isoformat(), 0) for k in range(7))
         left = max(0, left + played - due(first + timedelta(days=6)))
         first += timedelta(days=7)
     return left

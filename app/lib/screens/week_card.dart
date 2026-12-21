@@ -64,9 +64,13 @@ class WeekCard extends StatelessWidget {
         weekCredit(st.plan, st.sessions, st.today);
     // every match the coach fetched counts, Premier or not (kuhy, 2026-12-18:
     // "regular ranked ones, the ones on mirage and de dust 2")
-    final games = st.matches
-        .where((m) => inWeek(m.date))
-        .fold(0, (n, m) => n + m.minutes);
+    // what earlier weeks played beyond their hours is moved in: the lock's
+    // count (cs2-guard owed, games_carry), never a second copy of its rule
+    final games =
+        st.matches
+            .where((m) => inWeek(m.date))
+            .fold(0, (n, m) => n + m.minutes) +
+        (st.gamesCarry[st.today] ?? 0);
     final review = st.roundReviews
         .where((r) => inWeek(r.date))
         .fold(0, (n, r) => n + r.seconds);

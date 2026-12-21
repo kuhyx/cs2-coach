@@ -39,6 +39,8 @@ class Day(TypedDict):
     """Minutes still wanted, at least its game minutes owed."""
     games_asks: int
     games_owed: int
+    games_carry: int
+    """Game minutes earlier weeks held beyond their hours, carried into this day's week (``_games.carry``)."""
 
 
 def asks(day: date) -> int:
@@ -78,7 +80,8 @@ def ahead(today: date, minutes: dict[str, int], days: int = 7,
         game_owed = _games.owed(day, games)
         out.append(Day(day=day.isoformat(), asks=asked, minutes=own, bank=bank,
                        owed=max(game_owed, asked - own - bank),
-                       games_asks=_games.asks(day, games), games_owed=game_owed))
+                       games_asks=_games.asks(day, games), games_owed=game_owed,
+                       games_carry=_games.carry(day, games)))
         bank = min(BANK_CAP, max(0, bank + own - asked))
         day += timedelta(days=1)
     return out

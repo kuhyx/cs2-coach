@@ -3,9 +3,12 @@ library;
 
 import 'package:cs2_coach/data/json.dart';
 import 'package:cs2_coach/data/live.dart';
+import 'package:cs2_coach/data/rating_target.dart';
 import 'package:cs2_coach/data/review.dart';
 import 'package:cs2_coach/data/round_guide.dart';
 import 'package:cs2_coach/data/round_review.dart';
+
+export 'package:cs2_coach/data/rating_target.dart';
 
 /// One week of the 3-week cycle: hours of drills, games and review.
 class CycleWeek {
@@ -308,51 +311,6 @@ class Session {
   String get planDay => forDay.isEmpty ? date : forDay;
 }
 
-/// A rating entered by kuhy.
-class Rating {
-  /// [rating] on [date].
-  const new(this.date, this.rating, this.index);
-
-  /// Reads one rating.
-  factory fromJson(Map<String, dynamic> j) =>
-      Rating(str(j['date']), num0(j['rating']), int0(j['_i'], -1));
-
-  /// The day.
-  final String date;
-
-  /// The Premier rating.
-  final double rating;
-
-  /// Its index (for delete).
-  final int index;
-}
-
-/// A metric's target (report.py).
-class Target {
-  /// A target of [target], [higher] better, called [label].
-  const new(this.target, this.higher, this.label);
-
-  /// Reads one target.
-  factory fromJson(Map<String, dynamic> j) =>
-      Target(num0(j['target']), j['higher'] != false, str(j['label']));
-
-  /// The number.
-  final double target;
-
-  /// Whether higher is better.
-  final bool higher;
-
-  /// What it means.
-  final String label;
-
-  /// Relative distance to the target; above 0 is short of it.
-  double gap(double value) => target == 0
-      ? 0
-      : higher
-      ? (target - value) / target
-      : (value - target) / target;
-}
-
 Map<String, Target> _targets(Object? v) => {
   for (final MapEntry(:key, :value) in obj(v).entries)
     key: Target.fromJson(obj(value)),
@@ -447,6 +405,7 @@ class CoachState {
     this.inputTargets = const {},
     this.resume = const {},
     this.owed = const {},
+    this.gamesCarry = const {},
     this.played = const {},
     this.roundReviews = const [],
   });
@@ -472,6 +431,10 @@ class CoachState {
     owed: {
       for (final d in objs(j['lock']))
         if (d['day'] is String) d['day'] as String: int0(d['owed']),
+    },
+    gamesCarry: {
+      for (final d in objs(j['lock']))
+        if (d['day'] is String) d['day'] as String: int0(d['games_carry']),
     },
     played: {
       for (final e in obj(j['played']).entries)
@@ -523,6 +486,10 @@ class CoachState {
   /// Day (YYYY-MM-DD) -> minutes the lock (cs2-guard) still wants for it, today
   /// and the 6 days after; a day not here owes nothing more.
   final Map<String, int> owed;
+
+  /// Day (YYYY-MM-DD) -> game minutes earlier weeks played beyond their hours
+  /// and carried into that day's week (the lock's, cs2-guard `games_carry`).
+  final Map<String, int> gamesCarry;
 
   /// Plan day -> drill -> minutes short sessions already paid the lock for it
   /// (the coach's "played"): they come off that day's drill ([todayPlan]).

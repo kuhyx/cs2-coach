@@ -8,8 +8,8 @@ import tkinter as tk
 
 import pytest
 
-from cs2_guard import _bank, _cli
-from cs2_guard._constants import BANK_CAP, BANK_FROM
+from cs2_guard import _bank, _cli, _drills
+from cs2_guard._constants import BANK_CAP, BANK_FROM, MATCH
 from cs2_guard._lock_view import fill_vars, make_vars
 from cs2_guard._verdict import decide
 from cs2_guard.tests.conftest import World
@@ -102,3 +102,14 @@ def test_owed_fails_on_an_unreadable_ledger(world: World, capsys: pytest.Capture
     assert _cli.main(["owed"]) == 1
     out = capsys.readouterr()
     assert out.out == "" and "cannot read the CS2 ledger" in out.err
+
+
+def test_owed_carries_last_weeks_extra_game_minutes_into_this_one(
+        world: World, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    """One source for the coach app's week card: the 36 min over last week's hour (kuhy, 2026-12-21)."""
+    monkeypatch.setattr(_drills, "week_cap", lambda day: 60)
+    world.credit(date(2026, 12, 19), 60, drill=MATCH)
+    world.credit(date(2026, 12, 20), 36, drill=MATCH)
+    assert _cli.main(["owed", "--day", "2026-12-20", "--days", "2"]) == 0
+    days = json.loads(capsys.readouterr().out)
+    assert [d["games_carry"] for d in days] == [0, 36]
