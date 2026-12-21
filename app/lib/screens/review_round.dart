@@ -213,6 +213,7 @@ class _ReviewRoundState extends State<ReviewRoundScreen> {
     final player = PlayerScope.maybeOf(context);
     final api = w.store.api;
     final clip = w.clip;
+    final source = clip == null ? null : w.store.clipSource(clip);
     final clipStatus = w.clipStatus;
     return [
       if (height == null)
@@ -224,8 +225,8 @@ class _ReviewRoundState extends State<ReviewRoundScreen> {
         RoundClip(
           key: ValueKey(clip),
           player: player,
-          uri: clip == null ? null : api.config.url(clip),
-          headers: api.config.headers,
+          uri: source?.uri,
+          headers: source?.headers ?? const {},
           status: clipStatus,
           onRecord: () => api.post('clip_now', {'match': w.match.id}),
         ),

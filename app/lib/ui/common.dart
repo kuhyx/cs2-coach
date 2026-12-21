@@ -3,6 +3,7 @@
 library;
 
 import 'package:cs2_coach/data/coach_api.dart';
+import 'package:cs2_coach/offline/outbox.dart';
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -38,13 +39,17 @@ Future<bool> runAction(
   Future<void> Function() call, {
   String? done,
 }) async {
+  var shown = done;
   try {
     await call();
+  } on QueuedAction catch (e) {
+    // kept on the phone: it is his work all the same, the coach gets it later
+    shown = '$e';
   } on CoachApiException catch (e) {
     if (context.mounted) showError(context, describe(e));
     return false;
   }
-  if (done != null && context.mounted) showToast(context, done);
+  if (shown != null && context.mounted) showToast(context, shown);
   return true;
 }
 

@@ -5,6 +5,7 @@ library;
 import 'package:cs2_coach/screens/connect_dialog.dart';
 import 'package:cs2_coach/screens/health_dialog.dart';
 import 'package:cs2_coach/screens/matches_screen.dart';
+import 'package:cs2_coach/screens/offline_dialog.dart';
 import 'package:cs2_coach/screens/plan_screen.dart';
 import 'package:cs2_coach/screens/progress_screen.dart';
 import 'package:cs2_coach/screens/reviews_screen.dart';
@@ -108,6 +109,12 @@ class _HomeShellState extends State<HomeShell> {
                 ),
               ),
             ?healthButton(context, _store),
+            if (_store.sync case final sync?)
+              IconButton(
+                tooltip: 'Offline copy',
+                icon: const Icon(Icons.download_for_offline),
+                onPressed: () => showOfflineCopy(context, _store, sync),
+              ),
             IconButton(
               tooltip: 'Coach connection',
               icon: const Icon(Icons.settings_ethernet),
@@ -124,7 +131,7 @@ class _HomeShellState extends State<HomeShell> {
           children: [
             if (_store.error != null && st != null)
               MaterialBanner(
-                content: Text('Offline: ${_store.error}'),
+                content: Text(offlineText(_store)),
                 leading: const Icon(Icons.cloud_off),
                 actions: [
                   TextButton(

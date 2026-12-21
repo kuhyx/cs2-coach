@@ -9,6 +9,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
 
 /// Where the coach runs and the token it wants.
 class CoachConfig {
@@ -86,7 +87,12 @@ class CoachApi {
     http.Client? client,
     this.restartWait = const Duration(seconds: 10),
     this.retryEvery = const Duration(milliseconds: 500),
-  }) : _client = client ?? http.Client();
+  }) : _client =
+           client ?? IOClient(HttpClient()..connectionTimeout = connectWait);
+
+  /// How long a connect waits: the phone in airplane mode or off the network
+  /// must find out it is offline in seconds, not minutes.
+  static const connectWait = Duration(seconds: 8);
 
   /// How long a call waits out a coach restart (run.sh restarts it for new
   /// code, mid-drill too): it resends while the coach refuses the connection
@@ -101,11 +107,52 @@ class CoachApi {
   final http.Client _client;
 
   /// GETs [path] and decodes its JSON object.
-  Future<Map<String, dynamic>> getJson(String path) async {
+  Future<Map<String, dynamic>> getJson(String path) async =>
+      decodeObject(await getText(path));
+
+  /// GETs [path] as text (what the app keeps on the phone as it came).
+  Future<String> getText(String path) async {
     final response = await _send(
       () => _client.get(config.url(path), headers: config.headers),
     );
-    return _object(response);
+    return utf8.decode(response.bodyBytes);
+  }
+
+  /// Downloads [path] into [part], continuing what it already holds (HTTP
+  /// Range), so a video that was cut off by the network is not fetched again
+  /// from the start. Throws the coach's answer when it is not the file: 409
+  /// `preparing` while the coach still makes the phone-sized copy.
+  Future<void> download(String path, File part) async {
+    final have = part.existsSync() ? part.lengthSync() : 0;
+    final request = http.Request('GET', config.url(path))
+      ..headers.addAll({
+        ...config.headers,
+        if (have > 0) 'Range': 'bytes=$have-',
+      });
+    final http.StreamedResponse response;
+    try {
+      response = await _client.send(request);
+    } on Exception catch (error) {
+      throw CoachApiException(0, 'The coach is not reachable: $error');
+    }
+    final code = response.statusCode;
+    if (code == 416) return; // the part is already the whole file
+    if (code != 200 && code != 206) {
+      final (message, detail) = _error(
+        await http.Response.fromStream(response),
+      );
+      throw CoachApiException(code, message, detail);
+    }
+    final out = part.openSync(
+      mode: code == 206 ? FileMode.append : FileMode.write,
+    );
+    try {
+      await response.stream.forEach(out.writeFromSync);
+    } on Exception catch (error) {
+      throw CoachApiException(0, 'The download broke off: $error');
+    } finally {
+      out.closeSync();
+    }
   }
 
   /// GETs [path] as raw bytes (the radar images).
@@ -129,6 +176,9 @@ class CoachApi {
 
   /// The radar image URL of [map] (`de_nuke_lower` for a lower floor).
   Uri radarImage(String map) => config.url('/api/radar/$map.png');
+
+  /// The phone-sized copy of review [reviewId]'s video (coach.phonevideo).
+  String phoneVideo(String reviewId) => '/api/phonevideo/$reviewId';
 
   /// The session video URL of review [reviewId] (HTTP Range for seeking).
   Uri video(String reviewId) => config.url('/api/video/$reviewId');
@@ -171,8 +221,9 @@ class CoachApi {
     return (response.body, null);
   }
 
-  static Map<String, dynamic> _object(http.Response response) {
-    final body = jsonDecode(utf8.decode(response.bodyBytes));
+  /// [text] as a JSON object.
+  static Map<String, dynamic> decodeObject(String text) {
+    final body = jsonDecode(text);
     if (body is Map<String, dynamic>) return body;
     throw const CoachApiException(200, 'not a JSON object');
   }

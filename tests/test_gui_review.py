@@ -46,3 +46,21 @@ class ReviewTest(Base):
         self.assertEqual(r["feedback"], {"status": "pending"})
         queue.assert_called_once_with(r["id"])
         self.assertEqual(G.state()["match_reviews"][0]["feedback"], {"status": "pending"})
+
+    def test_queued_offline_is_sent_late_and_counted_once(self) -> None:
+        """The phone queues a review it made offline: it keeps its day and seconds, and a resend adds nothing."""
+        body = {"match": "m1", "tick": 7, "round": 4, "note": "late", "seconds": 600, "date": "2026-12-19",
+                "uid": "phone-1"}
+        G.apply("review", body)
+        G.apply("review", body)  # the first send arrived, its answer did not
+        G.apply("review", body | {"uid": "phone-2", "tick": 8})
+        G.apply("review", {k: v for k, v in body.items() if k != "uid"})  # no uid: always counted
+        got = self.tracker()["reviews"]
+        self.assertEqual([(r["date"], r["seconds"], r.get("uid")) for r in got],
+                         [("2026-12-19", 600, "phone-1"), ("2026-12-19", 600, "phone-2"), ("2026-12-19", 600, None)])
+
+    def test_a_resent_rating_is_not_logged_twice(self) -> None:
+        G.apply("rating", {"date": "2026-12-19", "rating": 15000})
+        G.apply("rating", {"date": "2026-12-19", "rating": 15000})
+        G.apply("rating", {"date": "2026-12-19", "rating": 15100})
+        self.assertEqual([r["rating"] for r in self.tracker()["ratings"]], [15000, 15100])

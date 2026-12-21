@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:cs2_coach/data/changes.dart';
@@ -11,6 +12,9 @@ import 'package:cs2_coach/data/json.dart';
 import 'package:cs2_coach/data/overview.dart';
 import 'package:cs2_coach/data/replay.dart';
 import 'package:cs2_coach/data/state.dart';
+import 'package:cs2_coach/offline/disk.dart';
+import 'package:cs2_coach/offline/outbox.dart';
+import 'package:cs2_coach/offline/sync.dart';
 import 'package:cs2_coach/services/connection.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -23,7 +27,21 @@ class CoachStore extends ChangeNotifier {
     this.api, {
     this.idle = const Duration(seconds: 30),
     this.busy = const Duration(seconds: 2),
-  });
+    this.disk,
+  }) : outbox = disk == null ? null : Outbox(disk);
+
+  /// The phone's own copy of what the coach sent, null where the app keeps
+  /// none (tests).
+  final OfflineDisk? disk;
+
+  /// What waits for the coach to be reachable, null with no [disk].
+  final Outbox? outbox;
+
+  /// Fetches the videos and map data for the phone after each good load.
+  OfflineSync? sync;
+
+  /// When the coach last answered, null when it never did.
+  DateTime? lastSync;
 
   /// The coach.
   final CoachApi api;
@@ -61,13 +79,38 @@ class CoachStore extends ChangeNotifier {
   final _replays = <String, Future<Replay>>{};
   final _images = <String, Future<Uint8List>>{};
 
+  /// How many of his actions wait for the coach.
+  int get pending => outbox?.length ?? 0;
+
+  /// Shows the state the phone kept, before the coach answers (the app opens
+  /// with the PC off or in airplane mode). Nothing runs on the PC any more
+  /// than the last time it answered, so no drill is shown as running.
+  void restore() {
+    final text = disk?.readText(_stateFile);
+    if (text == null) return;
+    _apply(CoachApi.decodeObject(text)..['active'] = null);
+    _saved = text;
+    final at = disk?.readText(_syncFile);
+    lastSync = at == null ? null : DateTime.tryParse(at);
+  }
+
+  void _apply(Map<String, dynamic> raw) {
+    state = CoachState.fromJson(raw);
+    changes = parseChanges(raw['changes']);
+  }
+
+  static const _stateFile = 'state.json';
+  static const _syncFile = 'synced.txt';
+  String? _saved;
+
   /// Loads the state now and keeps polling.
   Future<void> refresh() async {
     _timer?.cancel();
     try {
-      final raw = await api.getJson('/api/app/state');
-      state = CoachState.fromJson(raw);
-      changes = parseChanges(raw['changes']);
+      var raw = await api.getJson('/api/app/state');
+      if (await _flush()) raw = await api.getJson('/api/app/state');
+      _apply(raw);
+      _keep(raw);
       error = null;
       errorStatus = null;
     } on CoachApiException catch (e) {
@@ -85,6 +128,20 @@ class CoachStore extends ChangeNotifier {
     if (_disposed) return;
     notifyListeners();
     _timer = Timer(state?.active == null ? idle : busy, refresh);
+    if (error == null) unawaited(sync?.run());
+  }
+
+  /// Sends what waited for the coach; whether anything went.
+  Future<bool> _flush() async => (await outbox?.flush(api) ?? 0) > 0;
+
+  /// Keeps the state as the coach sent it, when it differs from the copy.
+  void _keep(Map<String, dynamic> raw) {
+    lastSync = DateTime.now();
+    disk?.writeText(_syncFile, lastSync!.toIso8601String());
+    final text = jsonEncode(raw);
+    if (text == _saved) return;
+    _saved = text;
+    disk?.writeText(_stateFile, text);
   }
 
   /// Points the app at [config], keeps it and loads from there.
@@ -101,38 +158,97 @@ class CoachStore extends ChangeNotifier {
   /// the Steam login.
   Future<Map<String, dynamic>> health() => api.getJson('/api/health');
 
-  /// Posts [action] with [body], then reloads; a failure is rethrown.
+  /// Posts [action] with [body], then reloads; a failure is rethrown. A review,
+  /// a suggestion or a rating that the coach cannot be reached for is kept on
+  /// the phone and sent when it is back: a [QueuedAction] says so.
   Future<void> act(String action, Map<String, Object?> body) async {
-    await api.post(action, body);
+    final box = outbox;
+    final sent = box?.stamped(action, body) ?? body;
+    try {
+      await api.post(action, sent);
+    } on CoachApiException catch (e) {
+      if (box == null || !queued.contains(action) || !undelivered(e)) rethrow;
+      box.add(action, sent);
+      notifyListeners();
+      throw const QueuedAction();
+    }
     await refresh();
   }
 
+  /// [name]'s text from the coach, kept on the phone; while the coach is out of
+  /// reach, or when it fails, the kept copy.
+  Future<String> _text(String name, String path) async {
+    final kept = disk?.readText(name);
+    if (kept != null && error != null) return kept;
+    try {
+      final text = await api.getText(path);
+      disk?.writeText(name, text);
+      return text;
+    } on CoachApiException {
+      if (kept == null) rethrow;
+      return kept;
+    }
+  }
+
   /// The whole message of change [sha].
-  Future<String> changeBody(String sha) async =>
-      str((await api.getJson('/api/change/$sha'))['body']);
+  Future<String> changeBody(String sha) async => str(
+    CoachApi.decodeObject(
+      await _text('change/$sha.json', '/api/change/$sha'),
+    )['body'],
+  );
 
   /// The radar transforms per map.
   Future<Map<String, Overview>> overviews() => _once(
     _overviews,
     '',
     () async => {
-      for (final MapEntry(:key, :value) in (await api.getJson(
-        '/api/radar',
-      )).entries)
+      for (final MapEntry(:key, :value) in CoachApi.decodeObject(
+        await _text('radar.json', '/api/radar'),
+      ).entries)
         if (value is Map<String, dynamic>) key: Overview.fromJson(value),
     },
   );
 
   /// The radar image [name] (`de_nuke` or `de_nuke_lower`).
-  Future<Uint8List> radarImage(String name) =>
-      _once(_images, name, () => api.getBytes('/api/radar/$name.png'));
+  Future<Uint8List> radarImage(String name) => _once(_images, name, () async {
+    final file = 'radar/$name.png';
+    final kept = disk?.readBytes(file);
+    if (kept != null && error != null) return kept;
+    try {
+      final bytes = await api.getBytes('/api/radar/$name.png');
+      disk?.writeBytes(file, bytes);
+      return bytes;
+    } on CoachApiException {
+      if (kept == null) rethrow;
+      return kept;
+    }
+  });
 
   /// Match [id]'s 2D replay (the coach builds it on first ask).
   Future<Replay> replay(String id) => _once(
     _replays,
     id,
-    () async => Replay.fromJson(await api.getJson('/api/replay/$id')),
+    () async => Replay.fromJson(
+      CoachApi.decodeObject(await _text('replay/$id.json', '/api/replay/$id')),
+    ),
   );
+
+  /// Where review [id]'s video plays from: the phone-sized copy kept on the
+  /// phone, else the coach's original over the network.
+  ({Uri uri, Map<String, String> headers}) videoSource(String id) =>
+      _source('videos/$id.mp4', api.config.url('/api/video/$id'));
+
+  /// Where the round clip at coach path [clip] plays from, likewise.
+  ({Uri uri, Map<String, String> headers}) clipSource(String clip) =>
+      _source(clipFile(clip), api.config.url(clip));
+
+  ({Uri uri, Map<String, String> headers}) _source(String name, Uri remote) {
+    final d = disk;
+    if (d != null && d.has(name)) {
+      return (uri: d.file(name).uri, headers: const {});
+    }
+    return (uri: remote, headers: api.config.headers);
+  }
 
   /// [cache]'s [key], loaded once; a failed load is asked again next time.
   static Future<T> _once<T>(

@@ -1,4 +1,5 @@
 import 'package:cs2_coach/data/coach_api.dart';
+import 'package:cs2_coach/offline/outbox.dart';
 import 'package:cs2_coach/ui/common.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -54,6 +55,13 @@ void main() {
     );
     await tester.pump();
     expect(find.text('No drill is running'), findsOneWidget);
+    expect(
+      await runAction(ctx, () async => throw const QueuedAction(), done: 'Yes'),
+      isTrue,
+    );
+    await tester.pump();
+    expect(find.textContaining('Saved on this phone'), findsOneWidget);
+    expect(find.text('Yes'), findsNothing);
     await tester.pumpAndSettle(const Duration(seconds: 10));
   });
 

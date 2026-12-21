@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:cs2_coach/data/coach_api.dart';
 import 'package:http/http.dart' as http;
@@ -22,6 +23,14 @@ class FakeCoach {
 
   /// Answers POST action -> (status, body); default 200 {"ok": true}.
   final postReplies = <String, (int, Object?)>{};
+
+  /// Whether the phone cannot reach the coach at all (airplane mode).
+  bool down = false;
+
+  /// The phone-sized copies the coach serves (path -> bytes); a path in
+  /// [preparing] answers 409 instead.
+  final phone = <String, List<int>>{};
+  final preparing = <String>{};
 
   /// Paths that fail with 500.
   final failing = <String>{};
@@ -52,9 +61,18 @@ class FakeCoach {
     'releases': {'active': false, 'recent': <Object>[]},
   };
 
+  late final client = MockClient(_handle);
   late final api = CoachApi(
     const CoachConfig(baseUrl: 'http://pc:8765', token: 't'),
-    client: MockClient(_handle),
+    client: client,
+  );
+
+  /// The same coach, whose restarts (502/503) are not waited out.
+  CoachApi get impatient => CoachApi(
+    api.config,
+    client: client,
+    restartWait: Duration.zero,
+    retryEvery: Duration.zero,
   );
 
   /// The token the coach wants; null takes any.
@@ -62,10 +80,12 @@ class FakeCoach {
 
   Future<http.Response> _handle(http.Request r) async {
     final path = r.url.path;
+    if (down) throw const SocketException('Network is unreachable');
     if (token != null && r.headers['X-CS2C-App'] != token) {
       return http.Response('{"error":"token"}', 403);
     }
     if (failing.contains(path)) return http.Response('{"error":"down"}', 500);
+    if (path.startsWith('/api/phone')) return _phone(r, path);
     if (r.method == 'POST') {
       final action = path.split('/').last;
       posts.add((action, jsonDecode(r.body) as Map<String, dynamic>));
@@ -87,6 +107,19 @@ class FakeCoach {
       return _json({'body': bodies[path.split('/').last]});
     }
     return http.Response('{"error":"not found"}', 404);
+  }
+
+  http.Response _phone(http.Request r, String path) {
+    if (preparing.contains(path)) {
+      return http.Response('{"error":"preparing"}', 409);
+    }
+    final bytes = phone[path];
+    if (bytes == null) return http.Response('{"error":"video"}', 404);
+    final from = RegExp(r'bytes=(\d+)-').firstMatch(r.headers['Range'] ?? '');
+    if (from == null) return http.Response.bytes(bytes, 200);
+    final at = int.parse(from.group(1)!);
+    if (at >= bytes.length) return http.Response('', 416);
+    return http.Response.bytes(bytes.sublist(at), 206);
   }
 
   static http.Response _json(Object body) => http.Response(

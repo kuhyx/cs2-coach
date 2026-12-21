@@ -11,6 +11,8 @@ Routes (GET) on top of the web GUI's:
     /api/replay/<id>         its 2D replay (coach.replay), gzip
     /api/radar               map transforms (coach.radar); /api/radar/<name>.png the image
     /api/video/<review id>   the session's screen video, with Range for seeking
+    /api/phonevideo/<review id>  its phone-sized copy (coach.phonevideo, 409 "preparing" until made)
+    /api/phoneclip/<match>/<tick>  a round clip's phone-sized copy, the same way
     /api/change/<sha>        the whole message of a change he can rate (coach.changes)
 """
 from __future__ import annotations
@@ -22,7 +24,7 @@ import secrets
 import subprocess
 from pathlib import Path
 
-from coach import changes, gui_data, radar, replay, roundclips, sessionreview
+from coach import changes, gui_data, phonevideo, radar, replay, roundclips, sessionreview
 from coach.paths import MATCHES, ROOT
 
 APP_TOKEN = ROOT / "data" / "app_token"
@@ -117,6 +119,9 @@ def route(path: str) -> tuple[int, bytes, str, dict] | Path | None:
     if len(parts) == 5 and parts[1:3] == ["api", "clip"]:  # /api/clip/<match>/<tick>: the POV mkv
         f = roundclips.clip_file(parts[3], parts[4])
         return f if f else (404, b'{"error":"clip"}', js, {})
+    if len(parts) == 5 and parts[1:3] == ["api", "phoneclip"]:  # its phone-sized copy
+        f = roundclips.clip_file(parts[3], parts[4])
+        return phonevideo.serve(f, phonevideo.clip_out(parts[3], parts[4])) if f else (404, b'{"error":"clip"}', js, {})
     if len(parts) != 4 or parts[1] != "api":
         return None
     kind, arg = parts[2], parts[3]
@@ -135,6 +140,9 @@ def route(path: str) -> tuple[int, bytes, str, dict] | Path | None:
         return (200, json.dumps({"body": b}).encode(), js, {}) if b is not None else (404, b'{"error":"change"}', js, {})
     if kind == "video":
         return video(arg) or (404, b'{"error":"video"}', js, {})
+    if kind == "phonevideo":
+        f = video(arg)
+        return phonevideo.serve(f, phonevideo.video_out(arg)) if f else (404, b'{"error":"video"}', js, {})
     return None
 
 

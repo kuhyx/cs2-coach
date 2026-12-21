@@ -140,7 +140,7 @@ class _ReviewScreenState extends State<ReviewScreen>
         orElse: () =>
             Review(id: widget.id, drill: '', date: '', status: 'gone'),
       );
-      final api = store.api;
+      final video = store.videoSource(r.id);
       final notes = [
         for (final t in r.right) (Icons.thumb_up, AppPalette.success, t),
         for (final t in r.wrong) (Icons.thumb_down, AppPalette.danger, t),
@@ -176,8 +176,8 @@ class _ReviewScreenState extends State<ReviewScreen>
                 children: [
                   ReviewVideo(
                     player: widget.player,
-                    uri: api.video(r.id),
-                    headers: api.config.headers,
+                    uri: video.uri,
+                    headers: video.headers,
                     moments: r.moments,
                     length: r.videoSeconds,
                     onSwipeLeft: () => _tabs.animateTo(1),

@@ -6,6 +6,8 @@ import 'dart:io';
 
 import 'package:cs2_coach/app.dart';
 import 'package:cs2_coach/data/coach_api.dart';
+import 'package:cs2_coach/offline/disk.dart';
+import 'package:cs2_coach/offline/sync.dart';
 import 'package:cs2_coach/services/app_player.dart';
 import 'package:cs2_coach/services/connection.dart';
 import 'package:cs2_coach/services/self_update.dart';
@@ -21,7 +23,10 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
   final config = await loadConfig(CoachConfig.fromEnvironment());
-  store = CoachStore(CoachApi(config));
+  // what the phone kept shows at once, the coach reachable or not
+  final disk = await OfflineDisk.open();
+  store = CoachStore(CoachApi(config), disk: disk)..restore();
+  store.sync = OfflineSync(store, disk);
   unawaited(store.refresh());
   runApp(CoachApp(store: store, player: MediaKitPlayer.new));
   // a new build installed while this window is open: it reopens on it

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:cs2_coach/app.dart';
 import 'package:cs2_coach/main.dart' as app;
 import 'package:cs2_coach/screens/matches_screen.dart';
@@ -116,9 +118,17 @@ void main() {
 
   testWidgets('main boots the app', (tester) async {
     SharedPreferences.setMockInitialValues({});
+    final dir = Directory.systemTemp.createTempSync('cs2c-main');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/path_provider'),
+          (call) async => dir.path,
+        );
     await app.main();
     await tester.pump();
     expect(find.byType(CoachApp), findsOneWidget);
+    expect(app.store.sync, isNotNull);
     await tester.pumpWidget(const SizedBox());
     app.store.dispose();
   });

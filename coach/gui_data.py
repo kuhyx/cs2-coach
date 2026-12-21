@@ -228,7 +228,9 @@ def apply(action: str, body: dict) -> None:
         return
     t = load_tracker()
     if action == "rating":
-        t["ratings"].append({"date": _iso(body.get("date")), "rating": int(_num(body.get("rating"), 0, 40000))})
+        row = {"date": _iso(body.get("date")), "rating": int(_num(body.get("rating"), 0, 40000))}
+        if row not in t["ratings"]:  # the phone resends what it queued offline: never twice
+            t["ratings"].append(row)
         t["ratings"].sort(key=lambda r: r["date"])
     elif action == "delete":
         key = {"session": "sessions", "rating": "ratings"}.get(body.get("kind"))
@@ -242,6 +244,9 @@ def apply(action: str, body: dict) -> None:
         match, note = str(body.get("match") or ""), str(body.get("note") or "").strip()
         if not match or not note:
             raise BadRequest("match and note")
+        uid = str(body.get("uid") or "")[:64]  # the phone's own id for a review it queued offline
+        if uid and any(r.get("uid") == uid for r in t.get("reviews", [])):
+            return  # already counted (the first send arrived, its answer did not): its seconds are paid once
         rid = roundreview.stamp(t.setdefault("reviews", []))
         t["reviews"].append({
             "date": _iso(body.get("date")), "match": match, "tick": int(_num(body.get("tick"), 0, 1e9)),
@@ -249,7 +254,8 @@ def apply(action: str, body: dict) -> None:
             # the seconds he was active on its page (the app's review_clock.dart)
             "seconds": min(REVIEW_MAX_S, int(_num(body.get("seconds"), 0, 1e7))),
             # his pick per guide question next to the demo's; Claude's read of it all (coach.roundreview)
-            "id": rid, "answers": roundreview.answers(body.get("answers")), "feedback": {"status": "pending"}})
+            "id": rid, "answers": roundreview.answers(body.get("answers")), "feedback": {"status": "pending"},
+            **({"uid": uid} if uid else {})})
         save_tracker(t)
         if not roundreview.queue(rid):  # in the background: the request never waits for Claude
             t["reviews"][-1]["feedback"] = {"status": "failed"}

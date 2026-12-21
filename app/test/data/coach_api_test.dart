@@ -185,4 +185,88 @@ void main() {
       expect('${api.video('17')}', 'http://pc:8765/api/video/17');
     });
   });
+
+  group('download and text', () {
+    Directory tmp() {
+      final d = Directory.systemTemp.createTempSync('cs2c-dl');
+      addTearDown(() => d.deleteSync(recursive: true));
+      return d;
+    }
+
+    test('the default client and the text of a path', () async {
+      expect(CoachApi(config), isNotNull);
+      final api = CoachApi(
+        config,
+        client: MockClient((_) async => http.Response('{"a": 1}', 200)),
+      );
+      expect(await api.getText('/x'), '{"a": 1}');
+      expect(api.phoneVideo('17'), '/api/phonevideo/17');
+    });
+
+    test('a whole file, then the rest of a cut-off one', () async {
+      final seen = <String?>[];
+      final api = CoachApi(
+        config,
+        client: MockClient((r) async {
+          seen.add(r.headers['Range']);
+          return r.headers['Range'] == null
+              ? http.Response.bytes([1, 2, 3, 4], 200)
+              : http.Response.bytes([3, 4], 206);
+        }),
+      );
+      final part = File('${tmp().path}/v.part');
+      await api.download('/v', part);
+      expect(part.readAsBytesSync(), [1, 2, 3, 4]);
+      part.writeAsBytesSync([1, 2]);
+      await api.download('/v', part);
+      expect(part.readAsBytesSync(), [1, 2, 3, 4]);
+      expect(seen, [null, 'bytes=2-']);
+    });
+
+    test('a refusal, a finished part and a lost connection', () async {
+      var answer = http.Response('{"error":"preparing"}', 409);
+      final api = CoachApi(config, client: MockClient((_) async => answer));
+      final part = File('${tmp().path}/v.part');
+      await expectLater(
+        api.download('/v', part),
+        throwsA(
+          isA<CoachApiException>()
+              .having((e) => e.status, 'status', 409)
+              .having((e) => e.message, 'message', 'preparing'),
+        ),
+      );
+      part.writeAsBytesSync([1]);
+      answer = http.Response('', 416);
+      await api.download('/v', part);
+      expect(part.readAsBytesSync(), [1]);
+      final down = CoachApi(
+        config,
+        client: MockClient((_) async => throw const SocketException('gone')),
+      );
+      await expectLater(
+        down.download('/v', part),
+        throwsA(isA<CoachApiException>().having((e) => e.status, 's', 0)),
+      );
+    });
+
+    test('a stream that breaks off keeps what came', () async {
+      final api = CoachApi(
+        config,
+        client: MockClient.streaming((r, _) async {
+          Stream<List<int>> body() async* {
+            yield [1, 2];
+            throw const SocketException('cut');
+          }
+
+          return http.StreamedResponse(body(), 200);
+        }),
+      );
+      final part = File('${tmp().path}/v.part');
+      await expectLater(
+        api.download('/v', part),
+        throwsA(isA<CoachApiException>().having((e) => e.status, 's', 0)),
+      );
+      expect(part.readAsBytesSync(), [1, 2]);
+    });
+  });
 }
