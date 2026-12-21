@@ -373,6 +373,12 @@ class MatchSummary {
       if (f['clip'] case final String c when c.isNotEmpty) c else null,
   ];
 
+  /// Why each flagged round's clip is not recorded yet, null once it is.
+  List<String?> get clipStatuses => [
+    for (final f in objs(raw['flagged_rounds']))
+      if (f['clip_status'] case final String c when c.isNotEmpty) c else null,
+  ];
+
   /// Each flagged moment once, as (tick, round): what a review is matched on.
   List<(int, int)> get flaggedKeys => {
     for (final f in objs(raw['flagged_rounds']))

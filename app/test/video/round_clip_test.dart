@@ -25,6 +25,37 @@ void main() {
     expect(fake.calls, isEmpty);
   });
 
+  testWidgets('without a clip it says why and records it on a tap', (
+    tester,
+  ) async {
+    var asked = 0;
+    Future<void> record() async {
+      if (++asked == 2) throw Exception('not now, his CS2 is running');
+    }
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: RoundClip(
+            player: FakePlayer.new,
+            uri: null,
+            headers: headers,
+            status: 'Gave up after 3 failed recordings.',
+            onRecord: record,
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Gave up after 3 failed recordings.'), findsOneWidget);
+    expect(find.text(clipPending), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('clip-record-now')));
+    await tester.pump();
+    expect(find.textContaining('Recording started'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('clip-record-now')));
+    await tester.pump();
+    expect(find.textContaining('his CS2 is running'), findsOneWidget);
+  });
+
   testWidgets('opens paused at 1x, plays and pauses', (tester) async {
     final fake = FakePlayer();
     await tester.pumpWidget(host(fake, clip));

@@ -17,6 +17,9 @@ const clipRates = [0.25, 0.5, 1.0];
 const clipPending =
     'Your view of this round gets recorded in the background soon';
 
+/// The button that records the round's view now.
+const clipRecordNow = 'Record now';
+
 /// The clip's length in seconds until the player knows it (6 s + 2 s).
 const clipSeconds = 8.0;
 
@@ -32,8 +35,18 @@ class RoundClip extends StatefulWidget {
     required this.player,
     required this.uri,
     required this.headers,
+    this.status,
+    this.onRecord,
     super.key,
   });
+
+  /// Why the clip is not there yet and when it was tried last (the coach's
+  /// `clip_status`), shown instead of [clipPending] when there is one.
+  final String? status;
+
+  /// Records the clip now; throws with the reason when it cannot. Null: no
+  /// button.
+  final Future<void> Function()? onRecord;
 
   /// Makes the player (owned and disposed by this widget).
   final AppPlayerFactory player;
@@ -49,6 +62,7 @@ class RoundClip extends StatefulWidget {
 }
 
 class _RoundClipState extends State<RoundClip> {
+  String? _asked;
   double _pos = 0;
   double _len = clipSeconds;
   bool _playing = false;
@@ -104,6 +118,18 @@ class _RoundClipState extends State<RoundClip> {
     await p.pause();
   }
 
+  Future<void> _record() async {
+    setState(() => _asked = 'Starting the recording...');
+    try {
+      await widget.onRecord!();
+      if (mounted) {
+        setState(() => _asked = 'Recording started, it takes minutes');
+      }
+    } on Object catch (e) {
+      if (mounted) setState(() => _asked = '$e');
+    }
+  }
+
   void _cycle() {
     final next = clipRates[(clipRates.indexOf(_rate) + 1) % clipRates.length];
     setState(() => _rate = next);
@@ -114,9 +140,20 @@ class _RoundClipState extends State<RoundClip> {
   Widget build(BuildContext context) {
     final p = _player;
     if (widget.uri == null || p == null) {
-      return const Padding(
-        padding: EdgeInsets.all(AppSpacing.md),
-        child: Center(child: Text(clipPending, textAlign: TextAlign.center)),
+      return Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          children: [
+            Text(widget.status ?? clipPending, textAlign: TextAlign.center),
+            if (_asked != null) Text(_asked!, textAlign: TextAlign.center),
+            if (widget.onRecord != null)
+              TextButton(
+                key: const ValueKey('clip-record-now'),
+                onPressed: _record,
+                child: const Text(clipRecordNow),
+              ),
+          ],
+        ),
       );
     }
     return Column(

@@ -47,9 +47,10 @@ void main() {
     expect(find.text('Games 0/1 h ⓘ'), findsOneWidget);
     // kuhy, 2026-12-21: last week's extra game minutes move in, as the lock
     // counts them (games_carry): 36 of the 60 min already played
-    final carried = stateJson()..['lock'] = [
-      {'day': '2026-12-16', 'owed': 0, 'games_carry': 36},
-    ];
+    final carried = stateJson()
+      ..['lock'] = [
+        {'day': '2026-12-16', 'owed': 0, 'games_carry': 36},
+      ];
     (carried['plan'] as Map<String, dynamic>)['games_h_until_gates'] = 1;
     await pumpScreen(tester, FakeCoach(state: carried), WeekCard.new);
     expect(find.text('Games 0.6/1 h ⓘ'), findsOneWidget);

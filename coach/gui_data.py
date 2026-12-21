@@ -11,7 +11,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import changes, drillplan, history, lockdays, matchfetch, practice, roundclips, roundguide, roundrepeat, roundreview, sessionreview, steamlogin
+from coach import changes, drillplan, history, lockdays, matchfetch, practice, clipstatus, roundclips, roundguide, roundrepeat, roundreview, sessionreview, steamlogin
 from coach.paths import DEMOS, MATCHES, REPORTS, ROOT, library_folders
 from coach.report import INPUT_TARGETS, TARGETS
 
@@ -83,6 +83,8 @@ def state() -> dict:
         for f in m.get("flagged_rounds") or []:  # what to stop at and ask while he watches it
             f["guide"] = roundguide.guide(m, f)
             f["clip"] = roundclips.clip_url(m["_id"], f)  # his POV mkv of the moment, or None
+            if not f["clip"]:  # why not yet, when it was tried last (coach.clipstatus)
+                f["clip_status"] = clipstatus.text(m["_id"], dem.is_file())
     matches.sort(key=lambda m: m["_played"])
     roundrepeat.mark(matches, t.get("reviews", []))  # a kind he reads right: "Same as round X?" first
     return {
@@ -195,6 +197,12 @@ def apply(action: str, body: dict) -> None:
         return
     if action == "abort":
         practice.abort()
+        return
+    if action == "clip_now":  # "record this round's view now" (coach.clipstatus)
+        try:
+            clipstatus.record_now(str(body.get("match", "")))
+        except clipstatus.Refused as e:
+            raise BadRequest(str(e)) from e
         return
     if action == "steam_login":  # 'Connect Steam for match demos': account + password, or a QR code
         steamlogin.start_login(str(body.get("account") or ""), str(body.get("password") or ""))

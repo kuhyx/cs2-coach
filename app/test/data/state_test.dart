@@ -70,6 +70,13 @@ void main() {
       ],
     });
     expect(clipped.clips, ['/api/clip/m1/12615', null]);
+    final waiting = MatchSummary({
+      'flagged_rounds': [
+        {'clip_status': 'Gave up after 3 failed recordings.'},
+        {'clip_status': ''},
+      ],
+    });
+    expect(waiting.clipStatuses, ['Gave up after 3 failed recordings.', null]);
     const blank = MatchSummary({});
     expect([blank.summary, blank.good, blank.bad], ['', <String>[], isEmpty]);
   });

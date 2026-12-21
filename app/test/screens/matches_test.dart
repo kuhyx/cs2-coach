@@ -253,6 +253,36 @@ void main() {
     expect(players, hasLength(1));
   });
 
+  testWidgets('a round without a clip says why and records it on a tap', (
+    tester,
+  ) async {
+    final json = stateJson();
+    final m = (json['matches'] as List).first as Map<String, dynamic>;
+    final f = (m['flagged_rounds'] as List).first as Map<String, dynamic>;
+    f['clip_status'] = 'Gave up after 3 failed recordings.';
+    tester.view.physicalSize = const Size(1600, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final coach = FakeCoach(state: json);
+    final store = await loaded(tester, coach);
+    await tester.pumpWidget(
+      PlayerScope(
+        player: FakePlayer.new,
+        child: host(
+          MatchScreen(store: store, match: store.state!.matches.first, tab: 2),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text('lost opening duel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Gave up after 3 failed recordings.'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('clip-record-now')));
+    await tester.pumpAndSettle();
+    expect(coach.posts.last.$1, 'clip_now');
+    expect(coach.posts.last.$2, {'match': store.state!.matches.first.id});
+  });
+
   testWidgets('a bare match report', (tester) async {
     final coach = FakeCoach(
       state: stateJson(

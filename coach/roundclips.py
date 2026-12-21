@@ -23,7 +23,8 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
-from coach import cliplock, clipcut, clipwait, cs2procs
+from coach import cliplock, clipcut, clipstatus, clipwait, cs2procs
+from coach.clipcfg import CFGS, write_cfgs
 from coach.clipio import Gone, Io, Yield
 from coach.clipwait import refuse
 from coach.clipuser import restore, snapshot
@@ -37,8 +38,6 @@ PAD = -0.05  # session seconds from the resume key to the clip's start, see the 
 TAIL = 0.15  # session seconds recorded past the last clip of a match
 KEY_NAP = 0.1  # after a key
 MAX_TRIES = 3  # failed launches per match before it is left alone
-CFGS = ("cs2coachclip", "cs2coachbind", "cs2coachgo", "cs2coachspec", "cs2coachplay")
-BINDS = {"F6": "exec cs2coachplay", "F9": "exec cs2coachgo", "F10": "exec cs2coachspec", "F11": "demoui"}
 RENICE = ["renice", "-n", "19", "-p"]
 
 
@@ -85,14 +84,8 @@ def wanted() -> list[dict]:
         dem = DEMOS / f"{p.stem}.dem"
         if todo and dem.is_file() and fails.get(p.stem, 0) < MAX_TRIES:
             out.append({"id": p.stem, "dem": dem, "name": re.sub(r'["\\;\n]', "", m.get("name") or ""), "clips": todo})
-    return out
-
-
-def write_cfgs(cfg: Path, m: dict) -> None:
-    keys = "".join(f"bind {k} \"{v}\"\n" for k, v in BINDS.items())
-    (cfg / "cs2coachclip.cfg").write_text(f"playdemo {m['dem']}\nexec cs2coachbind\n")
-    (cfg / "cs2coachbind.cfg").write_text(keys)
-    (cfg / "cs2coachspec.cfg").write_text(f"spec_mode 2\nspec_player \"{m['name']}\"\ndemo_resume\n")
+    first = clipstatus.priority()  # the app's "Record now" match leads
+    return sorted(out, key=lambda m: m["id"] != first)
 
 
 class Job:
@@ -267,6 +260,7 @@ def run_batch(io: Io, todo: list[dict], cs2: Path, speed: int = clipcut.SPEED) -
                 raise
             except Exception as e:  # noqa: BLE001 - a dead gamescope, a missing tool: no more clips this time
                 print(f"clips: {m['id']}: no clips, {type(e).__name__}: {e}")
+                clipstatus.note(m["id"], f"no clips, {e}")
                 _bump(m["id"])
                 break
         if started and job.ff:
@@ -282,6 +276,7 @@ def run_batch(io: Io, todo: list[dict], cs2: Path, speed: int = clipcut.SPEED) -
         files = [CLIPS / m["id"] / f"{t}.mkv" for t, _ in marks]
         n, bad = sum(f in kept for f in files), sum(f in rough for f in files)
         print(f"clips: {m['id']}: {n} of {len(m['clips'])} clips at {speed}x" + (f", {bad} too jumpy" if bad else ""))
+        clipstatus.note(m["id"], f"{n} of {len(m['clips'])} clips" + (f", {bad} too jumpy" if bad else ""))
         _bump(m["id"], None if (bad and speed == 1) or not (n or bad) else 0)
     return len(kept), len(rough)
 
@@ -296,25 +291,33 @@ def main(io: Io | None = None) -> int:
     cs2 = cs2_dir()
     todo = wanted()
     if not todo or not cs2 or not (cs2.parent / "SteamLinuxRuntime_sniper").is_dir():
+        clipstatus.note_pass("nothing to record" if not todo else "no CS2 install")
         return 0
     if why := refuse():
         print(f"clips: skipped, {why}")
+        clipstatus.note_pass(f"aside, {why}")
         return 0
     if not cliplock.take():
         print("clips: skipped, another recorder runs")
+        clipstatus.note_pass("another recorder runs")
         return 0
     try:
         for speed in clipcut.LADDER:  # a jumpy clip is recorded again, slower, on a quiet machine
             clipwait.calm(io)
             if not run_batch(io, todo, cs2, speed)[1] or not (todo := wanted()):
                 break
+        clipstatus.note_pass("recorded")
     except Yield as e:
         print(f"clips: {e}, left for later")
+        clipstatus.note_pass(f"stopped, {e}")
     except Exception as e:  # noqa: BLE001 - a missing tool, a stuck recorder: no clips this time
         print(f"clips: no clips, {type(e).__name__}: {e}")
+        clipstatus.note(todo[0]["id"], f"no clips, {e}")
+        clipstatus.note_pass(f"failed, {e}")
         _bump(todo[0]["id"])
     finally:
         cliplock.drop()
+        clipstatus.clear_priority()
     return 0
 
 

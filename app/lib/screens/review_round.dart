@@ -46,6 +46,7 @@ class ReviewRoundScreen extends StatefulWidget {
     this.guide,
     this.moment,
     this.clip,
+    this.clipStatus,
     super.key,
   });
 
@@ -54,6 +55,9 @@ class ReviewRoundScreen extends StatefulWidget {
 
   /// The path of its first-person clip, null while not recorded.
   final String? clip;
+
+  /// Why the clip is not recorded yet and when it was tried last.
+  final String? clipStatus;
 
   /// The match.
   final MatchSummary match;
@@ -209,6 +213,7 @@ class _ReviewRoundState extends State<ReviewRoundScreen> {
     final player = PlayerScope.maybeOf(context);
     final api = w.store.api;
     final clip = w.clip;
+    final clipStatus = w.clipStatus;
     return [
       if (height == null)
         Expanded(child: replay)
@@ -221,6 +226,8 @@ class _ReviewRoundState extends State<ReviewRoundScreen> {
           player: player,
           uri: clip == null ? null : api.config.url(clip),
           headers: api.config.headers,
+          status: clipStatus,
+          onRecord: () => api.post('clip_now', {'match': w.match.id}),
         ),
       ],
     ];
