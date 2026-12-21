@@ -58,13 +58,13 @@ def test_practice_starts_the_drill_after_its_lead_in() -> None:
     nxt.assert_not_called()
 
 
-def test_rule_dm_starts_with_the_flow_then_dm_for_the_rest_of_sunday(tracker: Path,
-                                                                     monkeypatch: pytest.MonkeyPatch) -> None:
-    """Review 1797520982 (idea 4): straight into DM at 4.3 % counter-strafes; the flow warms the stop up first."""
+def test_rule_dm_starts_straight_into_deathmatch_with_no_flow(tracker: Path,
+                                                             monkeypatch: pytest.MonkeyPatch) -> None:
+    """kuhy, 2026-12-21: "drop this warmup" (Play ahead on Sun 27 Dec opened the Counter-strafe flow, not Rule DM)."""
     monkeypatch.setattr(leadin.today, "slot", lambda d, day: (90, day))
-    lead, mins, ahead, then = leadin.pick(P._drill, "dm", "2026-12-20", None)
-    assert (lead["id"], mins, ahead, then) == ("flow", 5, "2026-12-20", ["dm", "2026-12-20", 85])
-    assert leadin.pick(P._drill, *then)[:2] == (P._drill("dm"), 85)  # no flow again before the DM part
+    assert "lead_in" not in P._drill("dm")
+    assert leadin.pick(P._drill, "dm", "2026-12-27", None) == (P._drill("dm"), 90, "2026-12-27", None)
+    assert leadin.pick(P._drill, "dm", None, None)[3] is None
 
 
 def test_no_more_left_than_the_lead_in_is_the_drill_itself(tracker: Path, monkeypatch: pytest.MonkeyPatch) -> None:

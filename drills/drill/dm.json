@@ -1,8 +1,8 @@
 {
  "id": "dm",
  "name": "Rule Deathmatch",
- "how": "Counter-strafe flow first, then Valve's Deathmatch with one rifle and your pistol, only stopped taps or headshots.",
- "rules": "Counter-strafe flow first (40 A/D stops, no shooting), then Valve's Deathmatch (official servers): the coach starts CS2 and queues it (else Play > Deathmatch > GO). Your guns: one rifle a session (your first rifle kill's), your pistol. Rule tap (stop, 30 %+ of stops counter-strafed) or headshot only, at most 5 bullets; the coach says if you kept it. Live on the lock's strip from your 10th first shot: the session's moving % (≤ 15), a bell on each moving one; over 15 % of your last 15 (every 30 s): STOP before click, with a sound Gate: >= 25 kills in 10 min with your guns, rules kept. Where: Official Deathmatch (matchmaking): the coach starts CS2 and queues it",
+ "how": "Valve's Deathmatch with one rifle and your pistol, only stopped taps or headshots.",
+ "rules": "Valve's Deathmatch (official servers): the coach starts CS2 and queues it (else Play > Deathmatch > GO). Your guns: one rifle a session (your first rifle kill's), your pistol. Rule tap (stop, 30 %+ of stops counter-strafed) or headshot only, at most 5 bullets; the coach says if you kept it. Live on the lock's strip from your 10th first shot: the session's moving % (≤ 15), a bell on each moving one; over 15 % of your last 15 (every 30 s): STOP before click, with a sound Gate: >= 25 kills in 10 min with your guns, rules kept. Where: Official Deathmatch (matchmaking): the coach starts CS2 and queues it",
  "where": "Official Deathmatch, which the coach starts and queues.",
  "minutes": 10,
  "daily": true,
@@ -20,6 +20,5 @@
   "minutes": 90
  },
  "note_weekly": "2026-12-17, kuhy: \"rule deathmatch is fun, and its the most realistic warmup, can we make it take up 90 minutes always?\" and \"I would like rule deathmatch to be there EVERY WEEK ALWAYS, constantly in rotation not swapped/changed\": every Sunday, 90 min, gate passed or not",
- "lead_in": "flow",
- "note_lead_in": "2026-12-18, review 1797520982: straight into DM at 4.3 % counter-strafes is minutes of moving shots; the flow warms the stop up first, its 40 stops part of the 90 min"
+ "note_lead_in": "2026-12-21, kuhy: \"drop this warmup\" (Play ahead on Sun 27 Dec opened the Counter-strafe flow instead of Rule Deathmatch): no lead_in, Rule DM starts straight into Deathmatch (was flow first since 2026-12-18, review 1797520982)"
 }

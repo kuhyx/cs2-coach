@@ -98,7 +98,7 @@ def record(active: Path, why: str, evidence: Callable[[dict], dict]) -> dict | N
            "rows": serverdrills.rows(drill, sid) if sid and serverdrills.get(drill) else []}
     if drill == "dm" and row["evidence"] is not None:  # the flow before it, if any (coach.dmwarmup)
         row["evidence"]["warmup"] = dmwarmup.pairing(load(), a.get("started"))
-    if drill == "flow" and row["evidence"] is not None:  # raw clean % and sync % beside its score, for dmwarmup.say
+    if drill == "flow" and row["evidence"] is not None:  # raw clean % and sync % beside its score (dmwarmup.facts)
         row["evidence"] |= dmwarmup.facts((ev or {}).get("log"))
     if q:
         row["queue_state"] = q

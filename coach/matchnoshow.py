@@ -21,7 +21,7 @@ MATCH = "match"
 WHYS = ("no_queue", "long_queue", "left_cs2")
 SEARCHING = ("searching", "queued")  # a match queue state that was searching (coach.dmqueue: "queued")
 FLOW = "flow"
-FLOW_MIN = 3  # minutes of flow before the match (coach.dmwarmup.AGAIN_MIN's length)
+FLOW_MIN = 3  # minutes of flow before the match
 HEAD, BODY = "Match: queue now", "PLAY > Premier, then GO ({n} start(s) today never reached a map)"
 
 

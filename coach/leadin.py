@@ -3,8 +3,8 @@
 kuhy, 2026-12-17: "Counter-strafe flow ... merge it together with counter-strafe taps". Start
 on strafe runs the flow first, for the flow's own minutes; when it is logged, coach.practice
 starts the taps for what is left of the day's minutes (the session's "then"). The flow already
-logged for that plan day (or a part start, `part`): straight to the drill itself. Rule DM after
-a DM that broke the rule on moving first shots: the flow again, for its AGAIN_MIN (coach.dmwarmup).
+logged for that plan day (or a part start, `part`): straight to the drill itself. Rule DM has no
+lead-in (kuhy, 2026-12-21: "drop this warmup"): it starts straight into Deathmatch.
 A DM session is never shorter than DM_MIN (review 1797522606: a 5-minute DM had 3.9 on the map).
 A ▶ match after a match that never reached its map today: the flow first, for matchnoshow.FLOW_MIN,
 then the match, its queue nudged at once (coach.matchnoshow, review 1797685834).
@@ -14,7 +14,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import date
 
-from coach import dmwarmup, history, matchnoshow, today
+from coach import history, matchnoshow, today
 
 DM_MIN = 10  # minutes: queue, map vote and warmup eat a short DM, too few first shots are left
 
@@ -45,11 +45,7 @@ def pick(drill: Callable[[str], dict], drill_id: str, day: str | None,
         lead = drill(d["lead_in"])
         lead_min = lead["minutes"]
         if _played(d["lead_in"], ahead or date.today().isoformat()):
-            h, today_ = history.load(), date.today().isoformat()
-            if d["id"] != "dm" or not dmwarmup.again(h, today_):
-                return d, _floor(d, mins), ahead, None
-            lead_min = dmwarmup.AGAIN_MIN  # the last DM broke the rule on moving first shots
-            dmwarmup.tell(h, today_)  # "flow today: 2.5 % real taps (61.7 % raw): 3 more minutes of flow first"
+            return d, _floor(d, mins), ahead, None
     rest = (mins or d["minutes"]) - lead_min  # the two add up to the day's minutes left, exactly
     if rest <= 0:  # no more left than the lead-in's: the drill itself
         return d, _floor(d, mins), ahead, None
