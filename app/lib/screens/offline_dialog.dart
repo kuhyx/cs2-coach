@@ -13,7 +13,9 @@ String offlineText(CoachStore store) {
   final at = store.lastSync;
   final waiting = store.pending;
   return [
-    'Offline: ${store.error}',
+    store.errorStatus == 0
+        ? 'Offline: the coach is not reachable.'
+        : 'Offline: ${store.error}',
     if (at != null) 'Showing the copy from ${_when(at)}.',
     if (waiting > 0) '$waiting waiting to send when the coach is back.',
   ].join(' ');

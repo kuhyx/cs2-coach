@@ -50,5 +50,7 @@ void main() {
     final (store, _) = phoneStore(richCoach(), tempDisk());
     store.error = 'down';
     expect(offlineText(store), 'Offline: down');
+    store.errorStatus = 0;
+    expect(offlineText(store), 'Offline: the coach is not reachable.');
   });
 }
