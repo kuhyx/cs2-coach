@@ -13,7 +13,7 @@ triangles (Source2Viewer-CLI from his install) put under a replay that starts at
 speed and yaw (his floor under his demo positions within 2 u for 97 %), with the mouse's yaw: 99 of 116 first
 shots right without walls and 100-101 with them 0.7-1.5 s after the start, 96 with them at 3 s (a 20 u drift
 stops him at a corner the demo walked past). GSI sends no position of his own, so live the start is unknown
-and walls can only do worse: not shipped. Yaw from the mouse alone: 102 of 115 either way."""
+and walls do worse: started at a wrong place (his speed and yaw right) 92 of 116 at 1.5 s and 83 at 3 s, against 99 and 100 without walls. Not shipped. Yaw from the mouse alone: 102 of 115 either way."""
 from __future__ import annotations
 
 import math
