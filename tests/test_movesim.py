@@ -35,3 +35,16 @@ def test_shift_ctrl_and_the_air() -> None:
     in_air = run([(0, "k+", "space"), (10, "k+", "w")], 600)
     assert in_air <= 31  # a key in the air only reaches 30 u/s
     assert run([(0, "k+", "w"), (1000, "k+", "space"), (1010, "k-", "w")], 1400) > 200  # no friction in the air
+
+
+def test_a_faster_gun_and_a_dead_player() -> None:
+    def top(gun_top, stop):
+        s = Speed()
+        s.top = gun_top
+        s.feed(0, "k+", "w")
+        if stop:
+            s.speed(500)
+            s.dead = True
+        return s.speed(1500)
+    assert abs(top(250.0, False) - 250) < 1 and abs(top(TOP, False) - TOP) < 1
+    assert top(TOP, True) < 5  # dead after half a second: keys held, no speed

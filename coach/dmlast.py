@@ -9,7 +9,8 @@ rifle's top speed), or not and then how he got there: still, counter-strafed or 
 called 38 of 79 "moving" shots right that his demos' speed said were not)."""
 from __future__ import annotations
 
-from coach.movesim import MOVING, Speed
+from coach.duelmath import MAX_SPEED, MOVING_FRACTION
+from coach.movesim import TOP, Speed
 
 N = 5  # his last first shots the share is over
 
@@ -17,7 +18,7 @@ N = 5  # his last first shots the share is over
 class Live:
     """His first shots as his keys and buttons arrive (coach.inputlive), no log between: feed() each
     (X time ms, kind, code) and a first shot returns the strip's sentence at once. A first shot is a
-    click 500 ms after the last; "moving" when his replayed speed (coach.movesim) is over MOVING,
+    click 500 ms after the last; "moving" when his replayed speed (coach.movesim) is over 34 % of his gun's top speed,
     else as coach.inputs.analyze_log names how he stood: a counter-strafe when the opposite key was
     tapped within 120 ms of the release, "release" for a let-go stop, "still" for neither."""
     MOVE = {"w": "s", "s": "w", "a": "d", "d": "a"}
@@ -51,11 +52,17 @@ class Live:
     def classify(self, t: int) -> str:
         self.speed[t] = round(sp := self.sim.speed(t))
         c = self.by_keys(t)
-        if sp > MOVING:
+        if sp > self.sim.top * MOVING_FRACTION:
             touched = {**self.released, **self.pressed, **{k: t for k in self.down}}
             self.moved[t] = "ad" if max(touched, key=touched.__getitem__, default="w") in "ad" else "ws"
             return "moving"
         return "still" if c == "moving" else c
+
+    def context(self, gun: str | None, hp: int | None) -> None:
+        """What the keys cannot say (GSI, coach.dmqueue.gun_hp): the gun's top speed sets how fast
+        he gets and how fast is "moving" (34 % of it); dead, he does not move whatever he holds."""
+        self.sim.top = MAX_SPEED.get(gun.removeprefix("weapon_"), 230) if gun else TOP
+        self.sim.dead = hp == 0
 
     def by_keys(self, t: int) -> str:
         if [k for k in self.down if self.MOVE[k] not in self.down]:

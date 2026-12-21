@@ -28,11 +28,14 @@ class Speed:
         self.vx = self.vy = 0.0
         self.t: float | None = None
         self.air_until = -1.0
+        self.top = TOP  # the held gun's (Live.context)
+        self.dead = False  # dead: no speed whatever keys are down
 
     def speed(self, t: float) -> float:
         """Step to t ms (whole 4 ms steps; at rest with no key: straight to t)."""
-        if self.t is None:
+        if self.t is None or self.dead:
             self.t = t
+            self.vx = self.vy = 0.0
         while self.t + STEP_MS <= t:
             if not (self.vx or self.vy or self.down):
                 self.t = t
@@ -62,7 +65,7 @@ class Speed:
             self.vx, self.vy = self.vx * keep, self.vy * keep
         fx, fy = ("w" in self.down) - ("s" in self.down), ("d" in self.down) - ("a" in self.down)
         if fx or fy:
-            top = TOP * min((SLOW[m] for m in self.mods), default=1.0)
+            top = self.top * min((SLOW[m] for m in self.mods), default=1.0)
             n = math.hypot(fx, fy)
             wx, wy = fx / n, fy / n
             add = (min(top, 30.0) if air else top) - (self.vx * wx + self.vy * wy)

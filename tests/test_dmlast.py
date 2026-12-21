@@ -82,3 +82,17 @@ def test_replay_gives_the_unix_time_and_class() -> None:
     ev = [(100.0, "k+", "a"), (102.0, "b+", "1"), (102.1, "b-", "1"), (105.0, "b+", "1")]
     assert dmlast.replay(ev) == [(102.0, "moving"), (105.0, "moving")]
     assert dmlast.replay([]) == []
+
+
+def test_context_the_guns_top_speed_and_death() -> None:
+    live = dmlast.Live()
+    live.context("weapon_awp", 100)
+    assert live.sim.top == 200
+    live.context("weapon_ak47", 100)
+    live.feed(1000, "k+", "w")
+    assert live.feed(2500, "b+", "1").startswith("Last 1: 100 % moving")
+    live.context(None, 100)
+    assert live.sim.top == dmlast.TOP
+    live.feed(2900, "b-", "1")
+    live.context("weapon_ak47", 0)  # dead: no speed though the key is held
+    assert live.feed(3600, "b+", "1").startswith("Last 2: 50 % moving · last shot: ✓ standing still · 0 u/s")

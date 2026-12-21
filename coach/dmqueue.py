@@ -96,14 +96,24 @@ def lit(geo: tuple[int, int, int, int], grab: Grab) -> bool:
 
 
 def note(smp: dict) -> None:
-    """Keep the newest GSI post's map, mode and time for in_dm() (every post, session or not)."""
+    """Keep the newest GSI post's map, mode and time for in_dm() (every post, session or not), and his
+    gun and health for the strip's speed replay (coach.dmlast.Live.context)."""
     try:
         LAST.parent.mkdir(exist_ok=True)
         tmp = LAST.with_suffix(".tmp")
-        tmp.write_text(json.dumps({k: smp.get(k) for k in ("t", "map", "mode")}))
+        tmp.write_text(json.dumps({k: smp.get(k) for k in ("t", "map", "mode", "gun", "hp")}))
         tmp.replace(LAST)
     except OSError:
         pass  # a missed note only means a queue where none was needed
+
+
+def gun_hp(path=None) -> tuple[str | None, int | None]:
+    """His gun and health in the newest GSI post ((None, None) without one)."""
+    try:
+        smp = json.loads((path or LAST).read_text())
+        return smp.get("gun"), smp.get("hp")
+    except (OSError, ValueError, AttributeError):
+        return None, None
 
 
 def in_dm(path=None, wall: Callable[[], float] = time.time) -> bool:

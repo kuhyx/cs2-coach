@@ -13,6 +13,7 @@ import json
 import subprocess
 import sys
 import threading
+import time
 import tkinter as tk
 from pathlib import Path
 
@@ -60,9 +61,12 @@ def follow(st: dict, stop: threading.Event) -> None:
 
 def listen(st: dict) -> None:  # pragma: no cover - his X server
     """His keys and clicks as they happen (coach.inputlive): a first shot sets the text at once."""
-    from coach import inputlive
-    live = dmlast.Live()
+    from coach import dmqueue, inputlive
+    live, read = dmlast.Live(), 0.0
     for ev in inputlive.stream():
+        if time.time() - read > 0.25:  # his gun and health, as the game last posted them
+            read = time.time()
+            live.context(*dmqueue.gun_hp())
         text = live.feed(*ev)
         if not st["on"]:
             live.shots.clear()  # the menu's clicks are no shots

@@ -238,3 +238,11 @@ def test_on_map_without_samples_is_not_on_a_map(tmp_path) -> None:
     assert not dmqueue.on_map(0.0, tmp_path / "none.jsonl")
     (tmp_path / "e.jsonl").write_text("")
     assert not dmqueue.on_map(0.0, tmp_path / "e.jsonl")
+
+
+def test_gun_and_health_of_the_last_post(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(dmqueue, "LAST", tmp_path / "last.json")
+    assert dmqueue.gun_hp() == (None, None)  # none yet
+    dmqueue.note({"t": 1.0, "map": "x", "mode": "deathmatch", "gun": "weapon_ak47", "hp": 55})
+    assert dmqueue.gun_hp() == ("weapon_ak47", 55)
+    assert dmqueue.gun_hp(tmp_path / "none.json") == (None, None)
