@@ -102,16 +102,17 @@ def test_attach_each_map(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     r = rec()
     history.HISTORY.write_text("{\n" + json.dumps({"drill": "dm", "started": 1}) + "\n" + json.dumps(r) + "\n")
 
-    def firsts(logs, wins, shots, slide_ms):  # the key log's first shot at f1
-        shots.append((T0 + 12 + 1.5, "release"))
+    def replay(events):  # the strip's first shot at f1, from the key log's events
+        assert events == ["ev"]
+        return [(T0 + 12 + 1.5, "release")]
     with mock.patch("demoparser2.DemoParser", parser()), mock.patch("coach.ingest.steamid64", return_value=ME), \
-            mock.patch("coach.inputs.analyze_log_window", firsts):
+            mock.patch("coach.dmlast.replay", replay), mock.patch("coach.inputs.input_events", return_value=["ev"]):
         assert R.attach(r, []) == 2
     d = r["evidence"]["rules"]["maps"][0]["demo"]
     assert d["files"] == [f"cs2coach_dm_{time.strftime('%Y%m%d_%H%M%S', time.localtime(T0 + t))}.dem" for t in (12, 13)]
     assert {k: d[k] for k in ("first_shots", "moving_pct", "release_moving", "pitch_err_med", "deaths", "wall_deaths")} \
         == {"first_shots": 4, "moving_pct": 50.0, "release_moving": [2, 2], "pitch_err_med": 2.5, "deaths": 2, "wall_deaths": 2}
-    assert d["strip_off"] == [0, 0, 2]  # both key-log shots are releases: neither a ✓ nor a "moving" the speed contradicts
+    assert d["strip_off"] == [2, 0, 2]  # both key-log shots are releases (✓ at the strip's speed): the demo had both moving
     assert d["shots"][0] == [round(T0 + 13.5, 2), 100, True, 200, 0.0, False, "release"]
     assert "demo" not in r["evidence"]["rules"]["maps"][1]
     assert history.load()[-1]["evidence"]["rules"]["maps"][0]["demo"] == d  # his history line has it
@@ -140,4 +141,4 @@ def test_the_review_attaches_it(tmp_path: Path) -> None:
 def test_strip_off_counts_the_strips_marks_the_speed_contradicts() -> None:
     row = lambda key, moving: {"t": 0, "speed": 0, "ad_ms": None, "key": key, "moving": moving, "pitch_err": None, "died": False}  # noqa: E731
     rows = [row("still", True), row("counter", False), row("moving", False), row("moving", True), row("release", True), row(None, True)]
-    assert R.summary([], rows)["strip_off"] == [1, 1, 5]
+    assert R.summary([], rows)["strip_off"] == [2, 1, 5]

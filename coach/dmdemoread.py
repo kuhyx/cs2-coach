@@ -17,7 +17,7 @@ first shot), and for each:
 
 A demo's game time is put on the unix clock by its name's time (its start), then by his kills
 (the demo's against GSI's kills_t, within KILL_S). Each map gets "demo": {"files", "first_shots",
-"moving_pct", "release_moving": [moving, of key-log releases], "strip_off" [the strip's ✓ that were
+"moving_pct", "release_moving": [moving, of key-log releases], "strip_off" [the strip's ✓ (any shot it did not call moving) that were
 moving at the demo's speed, its ✗ moving that were not, of shots with a key class: coach.dmlast], "pitch_err_med" (|deg|), "deaths",
 "wall_deaths" (died with |pitch_err| >= WALL_DEG), "cols", "shots": a row per first shot}, and the
 session's line in data/history.jsonl is written again with it (coach.history.rewrite, under its lock).
@@ -31,8 +31,9 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from coach import analyze, dmdemo, drilldemo, history, recording, xhairreplay
+from coach import analyze, dmdemo, dmlast, drilldemo, history, recording, xhairreplay
 
+LEAD_S = 5.0       # of keys before the session, for the speed the strip replays from them
 WAIT_S = 60.0      # for the last demo to be written out (the session's end pressed `stop`)
 POLL_S = 2.0
 VIEW_DEG = 30.0    # an enemy this far off his crosshair is not the one he shot at
@@ -143,7 +144,7 @@ def summary(files: list[str], rows: list[dict]) -> dict:
             "moving_pct": round(100 * sum(r["moving"] for r in rows) / n, 1) if n else None,
             "release_moving": [sum(r["moving"] for r in rel), len(rel)],
             # the strip's marks (coach.dmlast) against the demo's speed: [✓ shots that were moving, ✗ "moving" shots that were not, key-log shots]
-            "strip_off": [sum(r["moving"] for r in rows if r["key"] in ("still", "counter")),
+            "strip_off": [sum(r["moving"] for r in rows if r["key"] not in (None, "moving")),
                           sum(not r["moving"] for r in rows if r["key"] == "moving"), sum(bool(r["key"]) for r in rows)],
             "pitch_err_med": round(statistics.median(errs), 1) if errs else None,
             "deaths": sum(r["died"] for r in rows),
@@ -161,8 +162,8 @@ def attach(rec: dict, logs: list[Path], wait: float = WAIT_S) -> int:
     if not demos:
         return 0
     from coach import ingest, inputs
-    me, firsts = str(ingest.steamid64()), []
-    inputs.analyze_log_window(logs, [tuple(w) for w in ev.get("wins") or []], firsts, slide_ms=inputs.FAST_RELEASE_MS)
+    me, wins = str(ingest.steamid64()), [tuple(w) for w in ev.get("wins") or []]
+    firsts = dmlast.replay(inputs.input_events(logs, min((w[0] for w in wins), default=0) - LEAD_S, max((w[1] for w in wins), default=0)))
     got: dict[int, tuple[list[str], list[dict]]] = {}
     for t, f in demos:
         i = max((i for i, m in enumerate(maps) if m["start"] <= t + dmdemo.OPEN_S), default=None)

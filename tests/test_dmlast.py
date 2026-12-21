@@ -11,7 +11,7 @@ def test_no_first_shot_yet() -> None:
 def test_share_over_the_last_five_and_the_last_shot() -> None:
     shots = [(1.0, "moving"), (2.0, "still"), (3.0, "moving"), (4.0, "still"), (5.0, "still"), (6.0, "moving")]
     got = dmlast.last_shots(shots, {6.0: "ws", 3.0: "ad"}, {})
-    assert got == {"n": 5, "moving_pct": 40.0, "last": {"class": "moving", "key": "ws", "ms": None}}
+    assert got == {"n": 5, "moving_pct": 40.0, "last": {"class": "moving", "key": "ws", "ms": None, "speed": None}}
     assert dmlast.say(got) == "Last 5: 40 % moving · last shot: ✗ moving W/S"
 
 
@@ -22,14 +22,14 @@ def test_every_way_a_last_shot_reads() -> None:
     assert one("moving") == "Last 1: 100 % moving · last shot: ✗ moving"
     assert one("still") == "Last 1: 0 % moving · last shot: ✓ standing still"
     assert one("counter", ms=83) == "Last 1: 0 % moving · last shot: ✓ counter-strafed 83 ms before"
-    assert one("release", ms=120) == "Last 1: 0 % moving · last shot: ~ let go 120 ms before"
-    assert one("release", ms=150) == "Last 1: 0 % moving · last shot: ✓ let go 150 ms before"
-    assert one("release", ms=400) == "Last 1: 0 % moving · last shot: ✓ let go 400 ms before"
-    assert one("release") == "Last 1: 0 % moving · last shot: ✗ let go"
+    assert one("release", ms=120) == "Last 1: 0 % moving · last shot: ✓ let go 120 ms before"
+    assert one("release") == "Last 1: 0 % moving · last shot: ✓ let go"
+    assert dmlast.say(dmlast.last_shots([(1.0, "moving")], {1.0: "ad"}, {}, {1.0: 112})) == "Last 1: 100 % moving · last shot: ✗ moving A/D · 112 u/s"
 
 
 def test_live_classifies_like_the_log(tmp_path) -> None:
-    """The strip's Live and coach.inputs.analyze_log read the same keys the same way."""
+    """The strip's Live and coach.inputs.analyze_log name how he stood from the same keys the same way
+    (Live's speed forced to 0: a held key is then "still", and the log's let-go under SLIDE_MS "release")."""
     import gzip
     import random
     from coach import inputs
@@ -43,16 +43,42 @@ def test_live_classifies_like_the_log(tmp_path) -> None:
     with gzip.open(tmp_path / "x.csv.gz", "wt") as f:
         f.write("# anchor unix=1000.0 xtime=0\n" + "".join(f"{t},{k},{c},,\n" for t, k, c in ev))
     shots: list = []
-    inputs.analyze_log(tmp_path / "x.csv.gz", [(0, 1e9)], shots, dmlast.Live.SLIDE, skip=[])
-    live, got = dmlast.Live(), []
+    inputs.analyze_log(tmp_path / "x.csv.gz", [(0, 1e9)], shots, None, skip=[])
+    live = dmlast.Live()
+    live.sim.speed = lambda t: 0.0
     for e in ev:
         live.feed(*e)
-    assert shots and [c for _, c in live.shots] == [c for _, c in shots]
+    assert shots and [c for _, c in live.shots] == ["still" if c == "moving" else c for _, c in shots]
     assert [round(1000 + t / 1000, 3) for t, _ in live.shots] == [round(u, 3) for u, _ in shots]
 
 
 def test_live_counter_strafe() -> None:
     live = dmlast.Live()
-    for e in [(1000, "k+", "a"), (1500, "k-", "a"), (1510, "k+", "d"), (1560, "k-", "d")]:
+    for e in [(1000, "k+", "a"), (1500, "k-", "a"), (1510, "k+", "d"), (1640, "k-", "d")]:
         assert live.feed(*e) is None
-    assert live.feed(1600, "b+", "1") == "Last 1: 0 % moving · last shot: ✓ counter-strafed 40 ms before"
+    assert live.feed(1660, "b+", "1") == "Last 1: 0 % moving · last shot: ✓ counter-strafed 20 ms before · 9 u/s"
+    live = dmlast.Live()  # the same tap only 50 ms long: still too fast to have stopped him
+    for e in [(1000, "k+", "a"), (1500, "k-", "a"), (1510, "k+", "d"), (1560, "k-", "d")]:
+        live.feed(*e)
+    assert live.feed(1600, "b+", "1").startswith("Last 1: 100 % moving · last shot: ✗ moving A/D")
+
+
+def test_live_names_moving_by_the_speed_not_the_held_key() -> None:
+    def shot(events, at):
+        live = dmlast.Live()
+        for e in events:
+            live.feed(*e)
+        live.feed(at, "b+", "1")
+        return live.shots[0][1], live.speed[at], live.moved.get(at)
+    assert shot([(1000, "k+", "d")], 1030) == ("still", 23, None)  # a key just pressed: no speed yet
+    assert shot([(1000, "k+", "d")], 2500) == ("moving", 215, "ad")  # held 1.5 s: at top speed
+    assert shot([(1000, "k+", "w"), (2000, "k-", "w")], 2020)[0] == "moving"  # let go 20 ms ago: still sliding
+    assert shot([(1000, "k+", "w"), (2000, "k-", "w")], 2300)[0] == "release"  # let go 300 ms ago: stopped by now
+    assert shot([(1000, "k+", "a"), (2000, "k-", "a")], 2020)[2] == "ad"
+    assert shot([(1000, "k+", "space"), (1100, "k+", "w")], 1200)[0] == "still"  # in the air a key barely moves him
+
+
+def test_replay_gives_the_unix_time_and_class() -> None:
+    ev = [(100.0, "k+", "a"), (102.0, "b+", "1"), (102.1, "b-", "1"), (105.0, "b+", "1")]
+    assert dmlast.replay(ev) == [(102.0, "moving"), (105.0, "moving")]
+    assert dmlast.replay([]) == []
