@@ -55,6 +55,7 @@ from pathlib import Path
 
 from coach import dmbursts, dmcounter, dmgun, dmhs, dmmaps, dmoffgun, dmopen, dmrate, dmspots, dmstep, history, paths, setups
 from coach.dmhint import hint, recent  # noqa: F401  (hint: practice.live)
+from coach.dmlast import last_shots
 from coach.dmopen import gun_kills  # noqa: F401  (tests, test_dm_retries)
 from coach.dmrule import HARD_AFTER, MOVING_CHECK, counter_hard, moving, pick, rule  # noqa: F401
 from coach.inputs import FAST_RELEASE_MS, analyze_log_window
@@ -191,7 +192,8 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     d = load(folder)
     shots: list[tuple[float, str]] = []
     moved: dict[float, str] = {}  # a moving one's key (coach.dmfault)
-    first = analyze_log_window(logs, wins, shots, FAST_RELEASE_MS, moved_at=moved) or {}
+    stopped: dict[float, int] = {}  # stop to shot, ms
+    first = analyze_log_window(logs, wins, shots, FAST_RELEASE_MS, stop_at=stopped, moved_at=moved) or {}
     by = gun_kills(a, samples, shots, clicks)
     gun, mine = dmgun.pick(by, d["guns"])  # one rifle a session, his first rifle kill's (coach.dmgun)
     own = [by[g] for g in by if g in mine]
@@ -216,18 +218,18 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     raw = round(n_counted * per10, 1) if per10 else None
     if (score := dmcounter.gate(raw, checks)) != raw:  # counter-strafes broken: under the gate
         rules["held_from"] = raw
-    # the gap to the gate split into skill and rules (kuhy's picks 1797510961-3, 1797511038-3)
     rules["raw_10min"] = round(kills * per10, 1) if per10 else None
     rules["lost"] = {g: c[0] for g, c in by.items() if g not in mine}  # off-list guns
     if d["rule"] == "hs" and (body := sum(k - h for k, h, _ in own)):
         rules["lost"]["not headshots"] = body
     if d["rule"] == "tap":
         rules["lost"] |= dmopen.lost(own)
-    if d["rule"] == "tap":  # the live warnings (coach.dmhint): his moving first shots, his last ones
+    if d["rule"] == "tap":  # the live warnings (coach.dmhint)
         rules["moving_n"] = sum(c == "moving" for _, c in shots)
         if last := recent(shots, moved):
             rules["recent"] = last
-    if d["rule"] == "tap":  # each map's moving target, stepping down from his last session (coach.dmstep)
+        rules["last_shots"] = last_shots(shots, moved, stopped)  # tools/dmstrip.py
+    if d["rule"] == "tap":  # each map's moving target (coach.dmstep)
         dmstep.mark(maps, dmstep.last(a, past), bool(local))
     rules["maps"] = maps  # each DM map on its own, and the weekly block's maps (coach.dmmaps)
     if (week := dmmaps.weekly(a, maps)) is not None:

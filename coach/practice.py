@@ -3,13 +3,13 @@
 start(drill) launches CS2 into the drill (map + cfg, run by cs2ctl's session hook on map load)
 and opens a session; GSI posts map, mode and kills to /api/gsi, coach.inputrec records keys.
 finish() logs it only if the game shows it was done: its map (or mode) loaded, all its active
-minutes ("active_min": minutes with input, no AFK; the one count everywhere, kuhy 2026-12-18:
+minutes ("active_min": minutes with input, no AFK; the one count, kuhy 2026-12-18:
 "use THE SAME EXACT LOGIC EVERYWHERE"), at least min_shots first shots. A short session still
 pays the lock its measured minutes (kuhy, 2026-12-17), but logs no drill; the day stays open.
 
 Scores: "input" (key log), "kills_10min" (DM, GSI), "dm" (coach.dmdrill), "log" (a server
 plugin's lines or CS2's log: coach.gamelog; none: typed), "self" (typed once verified). Lead-in:
-coach.leadin. Launch: coach.cs2ctl. Lock rows: coach.ledger. His own ranked match: coach.automatch.
+coach.leadin. Launch: coach.cs2ctl. Lock rows: coach.ledger. Ranked match: coach.automatch.
 CLI: python -m coach.practice --install-gsi | --start DRILL [--day DAY] | --live | --abort
 """
 from __future__ import annotations
@@ -22,6 +22,7 @@ from pathlib import Path
 
 from coach import (automatch, blocks, cs2ctl, dmblock, dmdrill, dmqueue, gamelog, history, leadin, matchfocus, matchqueue, offline, peekserver,
                    plugclock, pluginready, recording, refill, rejoin, serverdrills, sessionreview, today)
+from coach import dmstripstart
 from coach.cs2ctl import NETCON_PORT, gsi_auth_ok, gsi_token, install_gsi  # noqa: F401  (re-exported)
 from coach.inputrec import INPUTS
 from coach.inputs import input_events
@@ -122,7 +123,7 @@ def _drill(drill_id: str) -> dict:
 def start(drill_id: str, day: str | None = None, part: int | None = None, avoid: list[str] | None = None) -> dict:
     """`avoid`: maps not to start on (a server drill's maps cleared today, _again)."""
     with one_start(DATA / "starting.lock", drill_id):
-        return _start(drill_id, day, part, avoid or [])
+        return dmstripstart.after(_start(drill_id, day, part, avoid or []))
 
 
 def _start(drill_id: str, day: str | None = None, part: int | None = None, avoid: list[str] | None = None) -> dict:
@@ -274,10 +275,10 @@ def _tick() -> str | list | None:
             a["joined_t"] = ev["joined_t"]  # his first join, not a rejoin's
         if recording.follow(a, ev) or first:
             _save_active(a)
-        pluginready.warn(a, ev, _save_active)  # on the map without the drill: he hears it now
+        pluginready.warn(a, ev, _save_active)  # on the map without the drill
         if _relaunch_if_stuck(a, ev) or rejoin.if_stuck(a, ev, _save_active) \
                 or offline.if_stuck(a, ev, _drill, _save_active) or dmblock.close(a, ev) \
-                or matchfocus.close(a, ev) or matchqueue.close(a, ev):  # no connect; DM off it; ▶ match: no CS2 / queue
+                or matchfocus.close(a, ev) or matchqueue.close(a, ev):  # no connect; DM off it; match: no CS2
             return None
         if _complete(a, ev):
             return a.get("then") or refill.again(a, ev, _drill) or a["drill"]

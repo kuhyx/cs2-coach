@@ -1,11 +1,12 @@
 """A corner strip with his DM moving share, for any DM session however it was started (kuhy,
 2026-12-21: "I do not see on screen moving first shots N % line", the lock's strip only runs under
 the guard's play phase). Read-only: it polls `coach.practice --live` and draws the guard's strip
-(one line at the lower middle of DP-1, his main screen, over CS2). Ends when no DM session runs.
+(one line, his last 5 first shots' moving share and how the last one was taken, at the lower middle of DP-1, his main screen, over CS2). Ends when no DM session runs.
 Run: python3 tools/dmstrip.py
 """
 from __future__ import annotations
 
+import fcntl
 import json
 import subprocess
 import sys
@@ -13,22 +14,20 @@ import tkinter as tk
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from coach import dmlast  # noqa: E402
 POLL_MS = 2000
-Y_FRAC = 0.70  # of DP-1's height: above CS2's "Invulnerability cancelled" memo (lower middle), kuhy 2026-12-21
+Y_FRAC = 0.74  # of DP-1's height: above CS2's "Invulnerability cancelled" memo (lower middle), kuhy 2026-12-21 (0.70, then "a little bit lower")
 
 
-def lines(live: dict | None) -> tuple[str, ...] | None:
-    """The strip's lines for a running DM session, None when there is none."""
+def sentence(live: dict | None) -> str | None:
+    """The strip's one sentence for a running DM session ("Last 5: 40 % moving · last shot: moving A/D"),
+    None when there is none (coach.dmlast)."""
     if not live or live.get("drill") != "dm":
         return None
     r = (live.get("evidence") or {}).get("rules") or {}
-    if r.get("moving_pct") is None:
-        return ("Moving first shots: waiting for your first shots",)
-    recent = r.get("recent") or {}
-    out = [f"Moving first shots {r['moving_pct']:.0f} % ({r.get('first_shots', 0)} shots)"]
-    if recent:
-        out.append(f"last {recent.get('n')}: {recent.get('moving_pct'):.0f} % moving, mid-strafe {recent.get('fault_n')}")
-    return tuple(out)
+    return dmlast.say(r.get("last_shots")) or "Waiting for your first shots"
 
 
 def poll() -> dict | None:
@@ -41,16 +40,14 @@ def poll() -> dict | None:
         return None
 
 
-def one(ls: tuple[str, ...]) -> str:
-    """The strip's lines as ONE short sentence (CLAUDE.md: one sentence on the screen)."""
-    last = ls[1].split(" moving")[0].replace("last ", "last ") if len(ls) > 1 else ""
-    head = ls[0].replace("Moving first shots", "Moving").split(" (")[0]
-    return f"{head} · {last}" if last else head
-
-
 def main() -> None:  # pragma: no cover - his desktop
     """One small line at the lower middle of his main screen (DP-1), over CS2: no focus, no input
     (override-redirect), the pointer and keys stay in the game."""
+    lock = (ROOT / "data" / "dmstrip.lock").open("a")  # one strip at a time: practice.start launches one per DM session
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return
     root = tk.Tk()
     root.withdraw()
     win = tk.Toplevel(root)
@@ -67,13 +64,13 @@ def main() -> None:  # pragma: no cover - his desktop
         win.lift()
 
     def tick() -> None:
-        ls = lines(poll())
-        misses[0] = 0 if ls else misses[0] + 1
+        text = sentence(poll())
+        misses[0] = 0 if text else misses[0] + 1
         if misses[0] >= 5:  # no DM session for ~10 s: done
             root.destroy()
             return
-        if ls:
-            label.configure(text=one(ls))
+        if text:
+            label.configure(text=text)
             place()
         root.after(POLL_MS, tick)
 
