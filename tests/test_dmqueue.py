@@ -172,3 +172,38 @@ def test_main_runs_the_queue(monkeypatch) -> None:
     for bad in ([], ["1", "--x"], ["1", "--disconnect", "x"]):
         with pytest.raises(SystemExit):
             dmqueue.main(bad)
+
+
+def test_on_a_map_it_never_clicks() -> None:
+    """kuhy, 2026-12-21: a queue left running clicked PLAY into his live DM, moving his mouse."""
+    m = Menu()
+    how, _ = drive(m, in_map=lambda: True, timeout=5.0)
+    assert how == "in_map" and m.clicks == []
+
+
+def test_a_map_that_appears_mid_queue_stops_the_clicks() -> None:
+    m, polls = Menu(loading=99), iter(range(10**6))
+    how, _ = drive(m, in_map=lambda: next(polls) > 60, timeout=60.0)
+    assert how == "in_map" and set(m.clicks) <= {"PLAY"} and 1 <= len(m.clicks) <= 3
+
+
+def _sample(tmp_path, rows):
+    p = tmp_path / "s.jsonl"
+    p.write_text("\n".join(json.dumps(s) for s in rows) + "\n")
+    return p
+
+
+def test_on_map_reads_the_newest_fresh_sample_after_the_start(tmp_path) -> None:
+    rows = [{"t": 100.0, "map": "de_dust2"}, {"t": 130.0, "map": "de_inferno"}]
+    p = _sample(tmp_path, rows)
+    assert dmqueue.on_map(120.0, p, wall=lambda: 140.0)           # live map after the start
+    assert not dmqueue.on_map(131.0, p, wall=lambda: 140.0)       # the map he was leaving
+    assert not dmqueue.on_map(120.0, p, wall=lambda: 200.0)       # GSI silent: no signal
+    p = _sample(tmp_path, rows + [{"t": 135.0, "map": None}])     # in the menu now
+    assert not dmqueue.on_map(120.0, p, wall=lambda: 140.0)
+
+
+def test_on_map_without_samples_is_not_on_a_map(tmp_path) -> None:
+    assert not dmqueue.on_map(0.0, tmp_path / "none.jsonl")
+    (tmp_path / "e.jsonl").write_text("")
+    assert not dmqueue.on_map(0.0, tmp_path / "e.jsonl")

@@ -13,6 +13,11 @@ clicks the moment the menu shows each step:
   GO red, after our GO  CANCEL SEARCH: it is queued, done (CS2's loading screen can be red
                         there too: red before the coach pressed GO is not a search)
 
+Never while he is on a map (kuhy, 2026-12-21: "cs2-coach is hijacking my mouse while I am in
+deathmatch": a queue left running clicked PLAY into his live game every 0.5 s, moving his mouse
+and shooting): before every click drive() asks `in_map` (a GSI sample from after the queue began
+shows a map, coach.dmqueue.on_map) and, if so, ends as "in_map" with no click.
+
 Points are fractions of the CS2 window, measured on his 3840x2160 (Panorama scales with the
 height, so any 16:9 size has them at the same place). Another aspect ratio: not tried, the app
 says to queue by hand (coach.dmhint.QUEUE). The state goes to data/dmqueue.json for the
@@ -44,6 +49,9 @@ PLAY_EVERY = 0.5
 GO_WAIT = 1.0
 SAME_S = 30.0
 TIMEOUT = 180.0  # CS2 from cold takes ~50 s to its menu
+
+SAMPLES = ROOT / "data" / "active_samples.jsonl"  # coach.practice's GSI samples of the session
+GSI_FRESH = 25.0  # s: GSI heartbeats every 10 s, an older sample says nothing (practice.GSI_ALIVE)
 
 Grab = Callable[[int, int], tuple[int, int, int]]   # screen x, y -> r, g, b
 Click = Callable[[int, int], None]
@@ -80,12 +88,26 @@ def lit(geo: tuple[int, int, int, int], grab: Grab) -> bool:
     return any(color([grab(*at(geo, (x0 + (x1 - x0) * i / 24, fy)))]) == "blue" for i in range(25))
 
 
+def on_map(since: float, path=None, wall: Callable[[], float] = time.time) -> bool:
+    """He is on a map right now: the newest GSI sample is fresh, named a map, and came after
+    `since` (wall time: a map he is leaving on purpose, before our disconnect, does not count)."""
+    try:
+        last = (path or SAMPLES).read_text().rstrip().rsplit("\n", 1)[-1]
+        smp = json.loads(last)
+        return bool(smp.get("map")) and smp["t"] >= since and wall() - smp["t"] <= GSI_FRESH
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
 def drive(geo: Callable[[], tuple[int, int, int, int] | None], grab: Grab, click: Click,
           now: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep,
-          timeout: float = TIMEOUT) -> str:
-    """Click CS2's menu into a Deathmatch search. 'queued', 'aspect' (never 16:9) or 'timeout'."""
+          timeout: float = TIMEOUT, in_map: Callable[[], bool] = lambda: False) -> str:
+    """Click CS2's menu into a Deathmatch search. 'queued', 'in_map' (he is on a map: no click),
+    'aspect' (never 16:9) or 'timeout'."""
     end, last_play, pressed, odd = now() + timeout, -1e9, None, False
     while now() < end:
+        if in_map():
+            return "in_map"
         g = geo()
         if g is None:  # no CS2 window yet
             sleep(POLL)
@@ -119,7 +141,7 @@ def _save(state: str, started: float) -> None:
 
 
 def state(started: float) -> str | None:
-    """The queue state for a session started at `started`: 'trying', 'queued', 'aspect',
+    """The queue state for a session started at `started`: 'trying', 'queued', 'in_map', 'aspect',
     'timeout', 'error' or None. coach.launch starts the queue just before the session is
     written, so it is the one launched in the SAME_S before it."""
     try:
@@ -176,7 +198,8 @@ def run(started: float, disconnect: bool) -> str:  # pragma: no cover - drives h
         if disconnect:
             cs2ctl.switch_map("disconnect")
         geo, grab, click = _x()
-        how = drive(geo, grab, click)
+        begun = time.time()
+        how = drive(geo, grab, click, in_map=lambda: on_map(begun))
     except Exception:  # noqa: BLE001 - X gone, xdotool missing: he queues by hand
         how = "error"
     _save(how, started)
