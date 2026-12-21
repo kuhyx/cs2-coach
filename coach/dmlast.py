@@ -8,6 +8,7 @@ how many ms before the shot)."""
 from __future__ import annotations
 
 N = 5  # his last first shots the share is over
+LET_GO_OK = 150  # ms: a let-go stop this long before the shot is right, shorter "~" (kuhy, 2026-12-21: "over 150ms should be a pass, less than that should be a ~")
 GOOD = ("still", "counter")  # a first shot taken right (kuhy, 2026-12-21: a check mark or an X on the last shot)
 
 
@@ -83,5 +84,5 @@ def say(last: dict | None) -> str | None:
         what = "standing still"
     else:
         what = {"counter": "counter-strafed", "release": "let go"}.get(c, c) + (f" {s['ms']} ms before" if s["ms"] is not None else "")
-    mark = "✓" if c in GOOD else "✗"  # the rule's: standing still or counter-strafed (coach.dmfault: the rest are faults)
+    mark = "✓" if c in GOOD or (c == "release" and (s["ms"] or 0) >= LET_GO_OK) else "~" if c == "release" and s["ms"] else "✗"
     return f"Last {last['n']}: {last['moving_pct']:.0f} % moving · last shot: {mark} {what.strip()}"

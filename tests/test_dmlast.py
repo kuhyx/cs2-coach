@@ -22,7 +22,9 @@ def test_every_way_a_last_shot_reads() -> None:
     assert one("moving") == "Last 1: 100 % moving · last shot: ✗ moving"
     assert one("still") == "Last 1: 0 % moving · last shot: ✓ standing still"
     assert one("counter", ms=83) == "Last 1: 0 % moving · last shot: ✓ counter-strafed 83 ms before"
-    assert one("release", ms=120) == "Last 1: 0 % moving · last shot: ✗ let go 120 ms before"
+    assert one("release", ms=120) == "Last 1: 0 % moving · last shot: ~ let go 120 ms before"
+    assert one("release", ms=150) == "Last 1: 0 % moving · last shot: ✓ let go 150 ms before"
+    assert one("release", ms=400) == "Last 1: 0 % moving · last shot: ✓ let go 400 ms before"
     assert one("release") == "Last 1: 0 % moving · last shot: ✗ let go"
 
 
