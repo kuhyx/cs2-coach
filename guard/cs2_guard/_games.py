@@ -16,6 +16,11 @@ While a drill in play has not passed its gate the week holds only ``_drills.week
 (60 min), split the same way: half by Saturday (kuhy, 2026-12-19: "are you sure we
 should have a total of 3hr of games a week? I still did not master ... all peek
 drills", then "60 minutes").
+
+Surplus carries over (kuhy, 2026-12-21: "any extra time should transfer to next week, and if it
+fills the next week fully the next week and so on"): the minutes a week holds beyond its own
+requirement (its Sunday due) lower the next week's dues, and what they do not use up goes on to
+the week after (``carry``).
 """
 
 from __future__ import annotations
@@ -47,9 +52,24 @@ def due(day: date) -> int:
     return full if cap is None else min(full, full * cap // max(GAME_DUE.values()))
 
 
+def carry(day: date, games: dict[str, int]) -> int:
+    """The game minutes carried into ``day``'s week: each earlier week (from ``GAMES_FROM``'s)
+    passes on what it held plus what it was carried, less its own Sunday due."""
+    left, first = 0, week_start(GAMES_FROM)
+    while first < week_start(day):
+        played = sum(games.get((first + timedelta(days=k)).isoformat(), 0) for k in range(7)
+                     if first + timedelta(days=k) >= GAMES_FROM)
+        left = max(0, left + played - due(first + timedelta(days=6)))
+        first += timedelta(days=7)
+    return left
+
+
 def asks(day: date, games: dict[str, int]) -> int:
-    """The game minutes ``day`` asks: its week's due by then less its earlier days' games."""
+    """The game minutes ``day`` asks: its week's due by then, less what earlier weeks carried in,
+    less its earlier days' games."""
     due_by = due(day)
+    if due_by:
+        due_by = max(0, due_by - carry(day, games))
     if day < GAMES_FROM or not due_by:
         return 0
     quota = _bank.asks(day)

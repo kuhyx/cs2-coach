@@ -87,3 +87,18 @@ def test_unreadable_gates_ask_the_full_games(monkeypatch, caplog) -> None:
     monkeypatch.setattr(_drills, "week_cap", broken)
     assert _games.due(SUN) == 180
     assert "cannot read the drill gates" in caplog.text
+
+
+def test_extra_game_minutes_carry_into_the_next_weeks(monkeypatch) -> None:
+    """kuhy, 2026-12-21: 1.6 h of a 1 h week; the 36 min left over lower the next week's dues."""
+    from cs2_guard import _drills  # noqa: PLC0415
+
+    monkeypatch.setattr(_drills, "week_cap", lambda day: 60)
+    last = {"2026-12-19": 60, "2026-12-20": 36}
+    assert _games.carry(MON, last) == 36
+    assert (_games.asks(date(2026, 12, 26), last), _games.asks(date(2026, 12, 27), last)) == (0, 24)
+    assert _games.carry(date(2026, 12, 28), {**last, "2026-12-27": 24}) == 0
+    big = {"2026-12-19": 150}  # 2.5 h: the next week is full, 30 min go on to the one after
+    assert (_games.carry(MON, big), _games.asks(date(2026, 12, 27), big)) == (90, 0)
+    assert _games.carry(date(2026, 12, 28), big) == 30
+    assert _games.carry(MON, {}) == 0
