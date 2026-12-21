@@ -36,11 +36,37 @@ touches '^guard/' && suites+=(guard)
 touches '^tools/matchfetch/' && suites+=(matchfetch)
 touches '^app/' && suites+=(app)  # app/ reads nothing in drills/ (no asset, path or fixture of it)
 
+# The coach suite in SHARDS (2026-12-21, a hook: "optimize what you wait for"): the test files split over
+# SHARDS pytest processes, each with its own coverage data file, combined and reported once. With
+# coverage's sys.monitoring core (COVERAGE_CORE=sysmon, Python 3.12+; the C tracer ran the two heavy files
+# at 10 s) the suite takes ~7 s instead of ~31 s on one core; the same 100 % line report.
+SHARDS=12
+coach_suite() {
+    local d="$LOGS/coach" files i j p rc=0 sh=() pids=()
+    mkdir -p "$d"
+    mapfile -t files < <(find tests \( -name 'test_*.py' -o -name '*_test.py' \) | sort)
+    for ((i = 0; i < SHARDS; i++)); do
+        sh=()
+        for j in "${!files[@]}"; do
+            if ((j % SHARDS == i)); then sh+=("${files[j]}"); fi
+        done
+        COVERAGE_CORE=sysmon COVERAGE_FILE="$d/.cov.$i" \
+            uv run --frozen --group dev coverage run -m pytest -q -p no:cacheprovider "${sh[@]}" > "$d/$i.log" 2>&1 &
+        pids+=($!)
+    done
+    for i in "${!pids[@]}"; do
+        wait "${pids[i]}" || { rc=1; cat "$d/$i.log"; }
+    done
+    ((rc == 0)) || return 1
+    cat "$d"/*.log | grep -E "passed|failed" || true
+    export COVERAGE_FILE="$d/.cov"
+    uv run --frozen --group dev coverage combine -q "$d"/.cov.* && uv run --frozen --group dev coverage report
+}
+
 run_suite() {
     export COVERAGE_FILE="$LOGS/$1.cov"  # one data file a suite: guard's pytest-cov and coach's coverage run at once and clobbered one file
     case "$1" in
-        coach) uv run --frozen --group dev coverage run -m pytest -q -p no:cacheprovider tests \
-                   && uv run --frozen --group dev coverage report ;;
+        coach) coach_suite ;;
         guard) (cd guard && python3 scripts/test.py) ;;
         matchfetch) pnpm -C tools/matchfetch test ;;
         app) tools/app_coverage.sh ;;
