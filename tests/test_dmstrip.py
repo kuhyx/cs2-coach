@@ -21,7 +21,7 @@ def test_sentence_for_a_dm_session() -> None:
     assert dmstrip.sentence(None) is None and dmstrip.sentence({"drill": "flow"}) is None
     assert dmstrip.sentence(live()) == "Waiting for your first shots"
     ls = {"n": 5, "moving_pct": 40.0, "last": {"class": "moving", "key": "ad", "ms": None}}
-    assert dmstrip.sentence(live(last_shots=ls)) == "Last 5: 40 % moving · last shot: moving A/D"
+    assert dmstrip.sentence(live(last_shots=ls)) == "Last 5: 40 % moving · last shot: ✗ moving A/D"
 
 
 def test_poll_reads_the_coach_and_survives_its_failures(monkeypatch) -> None:

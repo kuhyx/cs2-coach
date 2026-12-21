@@ -12,18 +12,18 @@ def test_share_over_the_last_five_and_the_last_shot() -> None:
     shots = [(1.0, "moving"), (2.0, "still"), (3.0, "moving"), (4.0, "still"), (5.0, "still"), (6.0, "moving")]
     got = dmlast.last_shots(shots, {6.0: "ws", 3.0: "ad"}, {})
     assert got == {"n": 5, "moving_pct": 40.0, "last": {"class": "moving", "key": "ws", "ms": None}}
-    assert dmlast.say(got) == "Last 5: 40 % moving · last shot: moving W/S"
+    assert dmlast.say(got) == "Last 5: 40 % moving · last shot: ✗ moving W/S"
 
 
 def test_every_way_a_last_shot_reads() -> None:
     def one(c, key=None, ms=None):
         return dmlast.say(dmlast.last_shots([(1.0, c)], {1.0: key} if key else {}, {1.0: ms} if ms is not None else {}))
-    assert one("moving", "ad") == "Last 1: 100 % moving · last shot: moving A/D"
-    assert one("moving") == "Last 1: 100 % moving · last shot: moving"
-    assert one("still") == "Last 1: 0 % moving · last shot: standing still"
-    assert one("counter", ms=83) == "Last 1: 0 % moving · last shot: counter-strafed 83 ms before"
-    assert one("release", ms=120) == "Last 1: 0 % moving · last shot: let go 120 ms before"
-    assert one("release") == "Last 1: 0 % moving · last shot: let go"
+    assert one("moving", "ad") == "Last 1: 100 % moving · last shot: ✗ moving A/D"
+    assert one("moving") == "Last 1: 100 % moving · last shot: ✗ moving"
+    assert one("still") == "Last 1: 0 % moving · last shot: ✓ standing still"
+    assert one("counter", ms=83) == "Last 1: 0 % moving · last shot: ✓ counter-strafed 83 ms before"
+    assert one("release", ms=120) == "Last 1: 0 % moving · last shot: ✗ let go 120 ms before"
+    assert one("release") == "Last 1: 0 % moving · last shot: ✗ let go"
 
 
 def test_live_classifies_like_the_log(tmp_path) -> None:
@@ -53,4 +53,4 @@ def test_live_counter_strafe() -> None:
     live = dmlast.Live()
     for e in [(1000, "k+", "a"), (1500, "k-", "a"), (1510, "k+", "d"), (1560, "k-", "d")]:
         assert live.feed(*e) is None
-    assert live.feed(1600, "b+", "1") == "Last 1: 0 % moving · last shot: counter-strafed 40 ms before"
+    assert live.feed(1600, "b+", "1") == "Last 1: 0 % moving · last shot: ✓ counter-strafed 40 ms before"

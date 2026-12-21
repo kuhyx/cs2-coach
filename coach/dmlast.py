@@ -8,6 +8,7 @@ how many ms before the shot)."""
 from __future__ import annotations
 
 N = 5  # his last first shots the share is over
+GOOD = ("still", "counter")  # a first shot taken right (kuhy, 2026-12-21: a check mark or an X on the last shot)
 
 
 class Live:
@@ -82,4 +83,5 @@ def say(last: dict | None) -> str | None:
         what = "standing still"
     else:
         what = {"counter": "counter-strafed", "release": "let go"}.get(c, c) + (f" {s['ms']} ms before" if s["ms"] is not None else "")
-    return f"Last {last['n']}: {last['moving_pct']:.0f} % moving · last shot: {what.strip()}"
+    mark = "✓" if c in GOOD else "✗"  # the rule's: standing still or counter-strafed (coach.dmfault: the rest are faults)
+    return f"Last {last['n']}: {last['moving_pct']:.0f} % moving · last shot: {mark} {what.strip()}"
