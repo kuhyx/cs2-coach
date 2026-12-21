@@ -111,6 +111,7 @@ def test_attach_each_map(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     assert d["files"] == [f"cs2coach_dm_{time.strftime('%Y%m%d_%H%M%S', time.localtime(T0 + t))}.dem" for t in (12, 13)]
     assert {k: d[k] for k in ("first_shots", "moving_pct", "release_moving", "pitch_err_med", "deaths", "wall_deaths")} \
         == {"first_shots": 4, "moving_pct": 50.0, "release_moving": [2, 2], "pitch_err_med": 2.5, "deaths": 2, "wall_deaths": 2}
+    assert d["strip_off"] == [0, 0, 2]  # both key-log shots are releases: neither a ✓ nor a "moving" the speed contradicts
     assert d["shots"][0] == [round(T0 + 13.5, 2), 100, True, 200, 0.0, False, "release"]
     assert "demo" not in r["evidence"]["rules"]["maps"][1]
     assert history.load()[-1]["evidence"]["rules"]["maps"][0]["demo"] == d  # his history line has it
@@ -134,3 +135,9 @@ def test_the_review_attaches_it(tmp_path: Path) -> None:
     with mock.patch.object(R, "attach") as att, mock.patch.object(sessionreview, "ask", return_value=None):
         sessionreview.review({"drill": "dm", "started": T0, "ended": T0 + 100, "date": "2026-12-18"})
     assert att.call_args.args[0]["started"] == T0
+
+
+def test_strip_off_counts_the_strips_marks_the_speed_contradicts() -> None:
+    row = lambda key, moving: {"t": 0, "speed": 0, "ad_ms": None, "key": key, "moving": moving, "pitch_err": None, "died": False}  # noqa: E731
+    rows = [row("still", True), row("counter", False), row("moving", False), row("moving", True), row("release", True), row(None, True)]
+    assert R.summary([], rows)["strip_off"] == [1, 1, 5]
