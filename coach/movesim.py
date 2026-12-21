@@ -6,7 +6,14 @@ Source movement replayed from the keys as they come (coach.inputlive): sv_accele
 wished direction, sv_friction 5.2 (stopspeed 80) on the ground, a jump 0.7 s of air (no friction, 30 u/s
 wished), Shift 0.52 and Ctrl 0.34 of the top speed. Against his three competitive demos' first shots
 it names moving (over 34 % of a rifle's top speed) right for 103 of 115 (the old key rule: 57 of 96);
-what it cannot see (a wall under a held key, a ladder, a push) is the rest."""
+what it cannot see (a wall under a held key, a ladder, a push) is the rest.
+
+Walls were tried (kuhy, 2026-12-21: "the map is out there"): de_mirage's and de_dust2's world_physics
+triangles (Source2Viewer-CLI from his install) put under a replay that starts at the demo's true position,
+speed and yaw (his floor under his demo positions within 2 u for 97 %), with the mouse's yaw: 99 of 116 first
+shots right without walls and 100-101 with them 0.7-1.5 s after the start, 96 with them at 3 s (a 20 u drift
+stops him at a corner the demo walked past). GSI sends no position of his own, so live the start is unknown
+and walls can only do worse: not shipped. Yaw from the mouse alone: 102 of 115 either way."""
 from __future__ import annotations
 
 import math
