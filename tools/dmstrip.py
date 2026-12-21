@@ -1,7 +1,7 @@
 """A corner strip with his DM moving share, for any DM session however it was started (kuhy,
 2026-12-21: "I do not see on screen moving first shots N % line", the lock's strip only runs under
 the guard's play phase). Read-only: it polls `coach.practice --live` and draws the guard's strip
-(one line at the top centre of DP-1, his main screen, over CS2). Ends when no DM session runs.
+(one line at the lower middle of DP-1, his main screen, over CS2). Ends when no DM session runs.
 Run: python3 tools/dmstrip.py
 """
 from __future__ import annotations
@@ -14,6 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 POLL_MS = 2000
+Y_FRAC = 0.70  # of DP-1's height: above CS2's "Invulnerability cancelled" memo (lower middle), kuhy 2026-12-21
 
 
 def lines(live: dict | None) -> tuple[str, ...] | None:
@@ -48,7 +49,7 @@ def one(ls: tuple[str, ...]) -> str:
 
 
 def main() -> None:  # pragma: no cover - his desktop
-    """One small line at the top centre of his main screen (DP-1), over CS2: no focus, no input
+    """One small line at the lower middle of his main screen (DP-1), over CS2: no focus, no input
     (override-redirect), the pointer and keys stay in the game."""
     root = tk.Tk()
     root.withdraw()
@@ -62,7 +63,7 @@ def main() -> None:  # pragma: no cover - his desktop
 
     def place() -> None:
         win.update_idletasks()
-        win.geometry(f"+{(3840 - win.winfo_reqwidth()) // 2}+6")  # DP-1 is 3840 wide at x 0
+        win.geometry(f"+{(3840 - win.winfo_reqwidth()) // 2}+{round(2160 * Y_FRAC) - win.winfo_reqheight()}")  # DP-1: 3840x2160 at 0,0
         win.lift()
 
     def tick() -> None:
