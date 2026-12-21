@@ -33,3 +33,8 @@ def test_poll_reads_the_coach_and_survives_its_failures(monkeypatch) -> None:
     assert dmstrip.poll() is None
     monkeypatch.setattr(dmstrip.subprocess, "run", run("not json"))
     assert dmstrip.poll() is None
+
+
+def test_one_sentence() -> None:
+    assert dmstrip.one(("Moving first shots 40 % (77 shots)", "last 20: 60 % moving, mid-strafe 11")) == "Moving 40 % · last 20: 60 %"
+    assert dmstrip.one(("Moving first shots: waiting for your first shots",)) == "Moving: waiting for your first shots"

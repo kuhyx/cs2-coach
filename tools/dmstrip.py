@@ -1,8 +1,8 @@
 """A corner strip with his DM moving share, for any DM session however it was started (kuhy,
 2026-12-21: "I do not see on screen moving first shots N % line", the lock's strip only runs under
 the guard's play phase). Read-only: it polls `coach.practice --live` and draws the guard's strip
-(cs2_guard._strip._Strip: on an output CS2 does not cover, here HDMI-1). Ends when no DM session runs.
-Run: PYTHONPATH=guard:/home/kuhy/src/utils/gatelock python3 tools/dmstrip.py
+(one line at the top centre of DP-1, his main screen, over CS2). Ends when no DM session runs.
+Run: python3 tools/dmstrip.py
 """
 from __future__ import annotations
 
@@ -40,13 +40,30 @@ def poll() -> dict | None:
         return None
 
 
-def main() -> None:  # pragma: no cover - his desktop
-    from gatelock.corner_strip import StripContent
+def one(ls: tuple[str, ...]) -> str:
+    """The strip's lines as ONE short sentence (CLAUDE.md: one sentence on the screen)."""
+    last = ls[1].split(" moving")[0].replace("last ", "last ") if len(ls) > 1 else ""
+    head = ls[0].replace("Moving first shots", "Moving").split(" (")[0]
+    return f"{head} · {last}" if last else head
 
-    from cs2_guard._strip import _Strip
+
+def main() -> None:  # pragma: no cover - his desktop
+    """One small line at the top centre of his main screen (DP-1), over CS2: no focus, no input
+    (override-redirect), the pointer and keys stay in the game."""
     root = tk.Tk()
     root.withdraw()
-    strip, misses = _Strip(root), [0]
+    win = tk.Toplevel(root)
+    win.overrideredirect(True)
+    win.attributes("-topmost", True)
+    win.configure(bg="#111111")
+    label = tk.Label(win, text="", fg="#e0a030", bg="#111111", font=("sans", 22, "bold"), padx=18, pady=4)
+    label.pack()
+    misses = [0]
+
+    def place() -> None:
+        win.update_idletasks()
+        win.geometry(f"+{(3840 - win.winfo_reqwidth()) // 2}+6")  # DP-1 is 3840 wide at x 0
+        win.lift()
 
     def tick() -> None:
         ls = lines(poll())
@@ -55,7 +72,8 @@ def main() -> None:  # pragma: no cover - his desktop
             root.destroy()
             return
         if ls:
-            strip.show(StripContent("CS2 · Deathmatch", ls))
+            label.configure(text=one(ls))
+            place()
         root.after(POLL_MS, tick)
 
     root.after(0, tick)
