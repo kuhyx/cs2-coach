@@ -35,6 +35,7 @@ class Live:
         self.speed: dict[float, int] = {}
         self.sim = Speed()
         self.last: dict | None = None  # the last first shot's last_shots(), for detail() on his console
+        self.rule: str | None = "tap"  # the DM rule (coach.dmrule), for slid(): tools/dmstrip sets it from the coach
 
     def feed(self, t: int, kind: str, code: str) -> str | None:
         self.sim.feed(t, kind, code)
@@ -48,7 +49,7 @@ class Live:
             if first and not self.sim.dead:  # dead, a click fires nothing (coach.dmdead)
                 self.shots.append((t, self.classify(t)))
                 self.last = last_shots(self.shots, self.moved, self.stop, self.speed)
-                return say(self.last)
+                return say(self.last, self.rule)
         return None
 
     def classify(self, t: int) -> str:
@@ -101,19 +102,29 @@ def last_shots(shots: list[tuple[float, str]], moved: dict[float, str], stop_at:
             "last": {"class": c, "key": moved.get(u), "ms": stop_at.get(u), "speed": (speed or {}).get(u)}}
 
 
-def say(last: dict | None) -> str | None:
-    """The strip's short text, read between fights (idea 1797840367-0): the last shot's mark and speed,
-    then the last 5's moving share, "✗ 143 u/s · 40 %" ("✗ 40 %" with no speed); None: no shot yet.
-    The key, the stop and its ms go to detail() (his console) and the rows (coach.dmdrill)."""
+def slid(c: str, rule: str | None) -> bool:
+    """A let-go stop the score will not count: under "tap" a kill opened on a release is lost
+    (coach.dmopen.LOST, "released stop (slid)"); under "hs" the opening is not judged. No import of
+    coach.dmopen: the strip runs on the system Python (coach.dmstripstart), which has no Xlib for its imports."""
+    return c == "release" and (rule or "tap") == "tap"
+
+
+def say(last: dict | None, rule: str | None = "tap") -> str | None:
+    """The strip's one short sentence, read between fights (idea 1797840757-2): the last shot's speed and
+    word, then how many of the last 5 were moving, "107 moving, 3/5", "0 stopped, 1/5", or "64 slid, 1/5"
+    for a let-go stop the score will not count (slid()); no speed yet (the coach's rows): "moving, 3/5".
+    None: no shot yet. The key, the stop and its ms go to detail() (his console) and the rows (coach.dmdrill)."""
     if not last:
         return None
-    s = last["last"]
-    where = f"{s['speed']} u/s · " if s.get("speed") is not None else ""
-    return f"{'✗' if s['class'] == 'moving' else '✓'} {where}{last['moving_pct']:.0f} %"
+    s, c = last["last"], last["last"]["class"]
+    word = "moving" if c == "moving" else "slid" if slid(c, rule) else "stopped"
+    where = f"{s['speed']} " if s.get("speed") is not None else ""
+    return f"{where}{word}, {round(last['moving_pct'] * last['n'] / 100)}/{last['n']}"
 
 
-def detail(last: dict | None) -> str | None:
-    """The long form for his console: "Last 5: 40 % moving · last shot: ✗ moving A/D · 120 u/s"."""
+def detail(last: dict | None, rule: str | None = "tap") -> str | None:
+    """The long form for his console: "Last 5: 40 % moving · last shot: ✗ moving A/D · 120 u/s"; a
+    slid() stop is ✗ too, "✗ let go 64 ms before (slid)"."""
     if not last:
         return None
     s, c = last["last"], last["last"]["class"]
@@ -123,5 +134,7 @@ def detail(last: dict | None) -> str | None:
         what = "standing still"
     else:
         what = {"counter": "counter-strafed", "release": "let go"}.get(c, c) + (f" {s['ms']} ms before" if s["ms"] is not None else "")
+    bad = c == "moving" or slid(c, rule)
+    what = what.strip() + (" (slid)" if slid(c, rule) else "")
     where = f" · {s['speed']} u/s" if s.get("speed") is not None else ""
-    return f"Last {last['n']}: {last['moving_pct']:.0f} % moving · last shot: {'✗' if c == 'moving' else '✓'} {what.strip()}{where}"
+    return f"Last {last['n']}: {last['moving_pct']:.0f} % moving · last shot: {'✗' if bad else '✓'} {what}{where}"

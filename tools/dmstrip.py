@@ -1,9 +1,9 @@
 """The strip over CS2 with his DM first shots (kuhy, 2026-12-21: "I do not see on screen moving first
 shots N % line", "it should appear within 100 ms of me shooting"): one line at the lower middle of DP-1,
-his main screen: the last first shot's mark and speed and his last 5 first shots' moving share, short and
-big, "✗ 143 u/s · 40 %" in red (moving) or green (stopped) at 64 pt like the drills' BigHud (idea
-1797840367-0); the key, the stop and its ms go to his console (this strip's stdout, data/dmstrip.log) and
-the rows. Shots come
+his main screen: one short sentence, the last first shot's speed and word and how many of his last 5
+first shots were moving, "107 moving, 3/5" or "64 slid, 3/5" in red (moving, or a let-go stop the score
+will not count) or "0 stopped, 1/5" in green, at 72 pt (idea 1797840757-2); the key, the stop and its ms
+go to his console (this strip's stdout, data/dmstrip.log) and the rows. Shots come
 from his keys and clicks as they happen (coach.inputlive, coach.dmlast.Live); `coach.practice --live`,
 every 2 s on a thread, says only whether a DM session is on its map and gives the first line. Ends when
 no DM session runs.
@@ -25,23 +25,23 @@ sys.path.insert(0, str(ROOT))
 
 from coach import dmlast  # noqa: E402
 POLL_MS = 2000
-FONT_PT = 64  # BigHud's size (kuhy, 2026-12-20: "the font size should be MUCH BIGGER"); 22 pt was hard to read between fights
-COLOURS = {"✗": "#ff4040", "✓": "#40e060"}  # moving red, stopped green; anything else (waiting) amber
+FONT_PT = 72  # past BigHud's 64 (kuhy, 2026-12-20: "the font size should be MUCH BIGGER"); 22 pt was hard to read between fights
+COLOURS = {"moving": "#ff4040", "slid": "#ff4040", "stopped": "#40e060"}  # by say()'s word; anything else (waiting) amber
 Y_FRAC = 0.74  # of DP-1's height: above CS2's "Invulnerability cancelled" memo (lower middle), kuhy 2026-12-21 (0.70, then "a little bit lower")
 
 
 def sentence(live: dict | None) -> str | None:
-    """The strip's one sentence for a running DM session ("✓ 40 %": the coach's rows have no speed),
+    """The strip's one sentence for a running DM session ("stopped, 2/5": the coach's rows have no speed),
     None when there is none (coach.dmlast)."""
     if not live or live.get("drill") != "dm":
         return None
     r = (live.get("evidence") or {}).get("rules") or {}
-    return dmlast.say(r.get("last_shots")) or "Waiting for your first shots"
+    return dmlast.say(r.get("last_shots"), r.get("rule")) or "Waiting for your first shots"
 
 
 def colour(text: str) -> str:
-    """The text's colour: red when the last shot was moving (✗), green when he stopped (✓)."""
-    return COLOURS.get(text[:1], "#e0a030")
+    """The text's colour: red when the last shot was moving or slid, green when he stopped."""
+    return COLOURS.get(text.split(",")[0].split(" ")[-1], "#e0a030")
 
 
 def poll() -> dict | None:
@@ -65,6 +65,7 @@ def follow(st: dict, stop: threading.Event) -> None:
     while not stop.is_set():
         live = poll()
         st["seed"], st["on"] = sentence(live), gate(live)
+        st["rule"] = (((live or {}).get("evidence") or {}).get("rules") or {}).get("rule") or st.get("rule")
         st["misses"] = 0 if st["seed"] else st["misses"] + 1
         stop.wait(POLL_MS / 1000)
 
@@ -77,12 +78,13 @@ def listen(st: dict) -> None:  # pragma: no cover - his X server
         if time.time() - read > 0.25:  # his gun and health, as the game last posted them
             read = time.time()
             live.context(*dmqueue.gun_hp())
+            live.rule = st.get("rule") or "tap"
         text = live.feed(*ev)
         if not st["on"]:
             live.shots.clear()  # the menu's clicks are no shots
         elif text:
             st["text"] = text
-            print(time.strftime("%H:%M:%S"), dmlast.detail(live.last), flush=True)  # his console: the key, the stop, its ms
+            print(time.strftime("%H:%M:%S"), dmlast.detail(live.last, live.rule), flush=True)  # his console: the key, the stop, its ms
 
 
 def window(root: tk.Tk) -> tuple[tk.Toplevel, tk.Label]:  # pragma: no cover - a display
