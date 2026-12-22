@@ -174,13 +174,13 @@ public sealed partial class StrafeDrill
         TestUnseenGo();  // self-test: then a plain spot unseen twice (StrafeDrill.Unseen.cs)
         _d.Trace($"rep end: {result}, speed {_speed}, stop {_stop}, over {_over}, early {_earlyMs} ms, up {_upMs} ms, first hit {FirstHit}, dmg {_dmgDealt}/{_dmgTaken}, streak {_tally.Streak}, held {_heldS}");
         Server.ExecuteCommand("bot_stop 1");
-        if (_d.TimeUp() || _tally.Done(session.Laps) || GoalMet)  // GoalMet: the COUNTER target (StrafeDrill.Goal.cs)
+        if (_d.TimeUp() || _tally.Done(session.Laps) || TestWCapped() || GoalMet)  // TestWCapped: StrafeDrill.TestSpeed.cs; GoalMet: the COUNTER target (StrafeDrill.Goal.cs)
         {
             Finish(_d.TimeUp() && !GoalMet ? "timeup" : "complete");
             return;
         }
         _phase = Phase.Pause;
-        Later(PauseS);
+        Later(RestS);
     }
 
     /// <summary>The HUD's result sentence (BigRow flashes it through the pause): one word and one number (the plan, kuhy 2026-12-18: "I get easily

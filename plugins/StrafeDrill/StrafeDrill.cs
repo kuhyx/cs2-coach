@@ -157,7 +157,7 @@ public sealed partial class StrafeDrill : BasePlugin
         var dt = now - _lastTick;
         _lastTick = now;
         // The clock first: a rep, and so the session's time, ends with no bot or no player too.
-        if ((_shownAt is { } shown && now - shown > FightS + s.Walk) || now - _repStart > RepMaxS + s.Walk)
+        if ((_shownAt is { } shown && now - shown > FightForS + s.Walk) || now - _repStart > RepMaxS + s.Walk)
         {
             EndRep("timeout");
             return;
@@ -179,7 +179,7 @@ public sealed partial class StrafeDrill : BasePlugin
             if (Away(me, now)) return;  // no input for 3 s, or the scoreboard: the rep waits
             if (v > s.Limit) _movedS += dt;
             if (_appearAt == null && (_movedS >= MoveNeedS || now - _repStart > WaitS))
-                _appearAt = now + (float)(_heldS ?? 0) + AppearMinS + (float)_rng.NextDouble() * ((_fwd ? ForwardAppearMaxS : AppearMaxS) - AppearMinS);
+                _appearAt = now + (float)(_heldS ?? 0) + AppearMinS + (float)_rng.NextDouble() * (AppearTopS - AppearMinS);
             if (_appearAt is not { } at || now < at) return;
             if (Strafing(s.Limit, now) is { } ago) Appear(bot, s, ago);  // only while you strafe: above the limit in the last 0.3 s (W rep: forward)
             else Parked(now);

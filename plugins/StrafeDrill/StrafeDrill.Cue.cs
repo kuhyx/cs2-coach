@@ -61,8 +61,8 @@ public sealed partial class StrafeDrill
         else _d.Trace($"cue {CueSound}: not played");
     }
 
-    /// <summary>StopKind, the first shot: ms since the last tick.</summary>
-    void CueShot(float now) => _cueToShotMs = _cueAt is { } c ? Math.Round((now - c) * 1000) : null;
+    /// <summary>StopKind, the first shot: ms since the tick of his last tap (null: a later tap had none, e.g. still too fast).</summary>
+    void CueShot(float now) => _cueToShotMs = _cueAt is { } c && _cuedTap == _tapAt ? Math.Round((now - c) * 1000) : null;
 
     IEnumerable<KeyValuePair<string, object?>> CueRow() => new Dictionary<string, object?> { ["cue"] = _cueOn == true, ["cue_to_shot_ms"] = _cueToShotMs };
 }

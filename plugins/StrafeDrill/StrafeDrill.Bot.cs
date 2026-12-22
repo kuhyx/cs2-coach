@@ -27,7 +27,7 @@ public sealed partial class StrafeDrill
         Game.Freeze(bot, false);
         Arm(bot, s);  // the killer's gun (self-test, a long spot: his knife, StrafeDrill.First.cs)
         TestTough(bot, s);  // self-test: a FINISH rep's killer outlives the first hit (StrafeDrill.TestBlock.cs)
-        _walkOff = s.Walk * 0.3f * (float)_rng.NextDouble();
+        _walkOff = WalkOff(s, _rng.NextDouble());  // StrafeDrill.TestSpeed.cs
         if (s.Walk > 0) Game.Move(bot, Path16.At(s.KillerFrames, _walkOff));
         else Game.Place(bot, s.Killer);
         _arrived = s.Walk <= 0;
