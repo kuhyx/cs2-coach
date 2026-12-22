@@ -178,7 +178,13 @@ class PracticeTest(unittest.TestCase):
         a["minutes"] = minutes
         P._save_active(a)
 
+    def last_block(self) -> None:  # no next block (Wednesdays: strafe again)
+        p = mock.patch.object(P.blocks, "cut", lambda d, minutes, ahead: (minutes, None))
+        p.start()
+        self.addCleanup(p.stop)
+
     def test_full_minutes_log_the_drill_and_start_the_next(self) -> None:
+        self.last_block()
         self.session("strafe", "workshop/3070244462/aim_botz", "casual", 10.5, 5)
         with mock.patch.object(P, "next_drill", return_value="spray"):
             P.tick()
@@ -187,6 +193,7 @@ class PracticeTest(unittest.TestCase):
         self.assertIn("map_workshop 3100869952 recoil_master", P._load_active()["cmd"])  # Recoil Master (kuhy, 2026-12-20)
 
     def test_last_drill_of_the_day_just_ends(self) -> None:
+        self.last_block()
         self.session("strafe", "workshop/3070244462/aim_botz", "casual", 10.5, 5)
         with mock.patch.object(P, "next_drill", return_value=None):
             P.tick()

@@ -1,5 +1,5 @@
 """The e2e's hot reload mid-session (tools/peekserver/e2e.py; --deploy while he plays, kuhy 2026-12-17: "it
-all works seamlessly"): once, right after the first rep and once the plugin kept its tally, the plugin's DLL is
+all works seamlessly"): once, right after the first rep, however fast the next ones come, the plugin's DLL is
 rewritten (CounterStrikeSharp reloads it); then a["kept"]: the new plugin took back the state the old one left
 and runs with it, read from its took.json (DrillCore Keep.cs: written by its first keep after the load).
 
@@ -14,11 +14,9 @@ import time
 
 from coach import serverdrills
 
-# a HUD keep after the rep's row (twice a second): the row's own keep (Drill.Row) is from before a drill that
-# tallies after its row (strafe: Row, then _tally.Record) took the rep in, so the rewrite waits for the next one.
-# Not on state.json's time: Keep writes it only when the state changed, so after a rep that changed nothing
-# (spray's "released") it stayed older than the last row and the rewrite came only after the session ended
-# (the spray e2e of 2026-12-22 18:50: no verdict). Its session is this one's: the plugin kept its tally.
+# After the first rep, for its marks to show. Counted from that rep, not the last one: at 4 times the speed reps
+# come faster than this, and the rewrite waited for the first pause, flow's staged !skip after stop 11 (2 of 3
+# runs, 2026-12-22). No wait for the tally: the old plugin keeps its state as it unloads (Keep.cs Unloaded).
 KEEP_S = 0.6
 
 
@@ -31,14 +29,14 @@ def _json(drill: str, name: str) -> dict | None:
 
 
 def hot_reload(drill: str, a: dict, rows: list[dict], pending: float | None, say=print) -> float | None:
-    """Once, right after the first rep (its marks still up) and once the plugin kept its tally:
+    """Once, right after the first rep (its marks still up), once the plugin kept this session's state:
     rewrite the plugin's DLL; returns its time, then a["kept"] once the new plugin wrote took.json."""
     if "kept" in a:
         return pending
     folder = serverdrills.folder(drill)
     if pending is None:
         reps = [r["t"] for r in rows if "result" in r]
-        if not reps or time.time() < reps[-1] + KEEP_S \
+        if not reps or time.time() < reps[0] + KEEP_S \
                 or (_json(drill, "state.json") or {}).get("session") != a.get("server"):
             return None
         p = serverdrills.DRILLS[drill].plugin

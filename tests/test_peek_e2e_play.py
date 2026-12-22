@@ -103,10 +103,12 @@ class HotReloadTest(TempTest):
         self.assertIsNone(E2E.hot_reload("peeks", a, self.rows, None, said.append))  # half written
         self.state('{"session": "s", "state": 1}', 5)  # older than the rep's row: a rep that changed nothing
         with mock.patch.object(E2E.time, "time", return_value=10.5):
-            self.assertIsNone(E2E.hot_reload("peeks", a, self.rows, None, said.append))  # no HUD keep after it yet
+            self.assertIsNone(E2E.hot_reload("peeks", a, self.rows, None, said.append))  # its marks are not up long enough
         os.utime(self.dll, (1, 1))
+        # counted from the first rep: at 4 times the speed another rep lands before each check (flow, 2026-12-22)
+        rows = [*self.rows, {"t": 49.9, "result": "won"}]
         with mock.patch.object(E2E.time, "time", return_value=50.0):
-            self.assertEqual(E2E.hot_reload("peeks", a, self.rows, None, said.append), 50.0)
+            self.assertEqual(E2E.hot_reload("peeks", a, rows, None, said.append), 50.0)
         self.assertGreater(self.dll.stat().st_mtime, 1)  # rewritten: CounterStrikeSharp reloads it
         self.assertEqual(self.dll.read_bytes(), b"MZ")
         self.assertEqual((a, said), ({"server": "s"}, ["hot reload: the plugin's DLL rewritten mid-session"]))

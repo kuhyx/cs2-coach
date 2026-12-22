@@ -30,7 +30,9 @@ public sealed partial class StrafeFlow
     PlayerButtons _keys, _testKeys;  // A/D held at the last tick; the self-test bot's
     bool _keysSeen;                  // A or D seen down since the cue: his buttons can be read
     float? _counterAt, _releaseAt;   // after STOP: the counter key went down; the run key came up
-    System.Numerics.Vector3? _pin;   // the self-test bot's place while it runs
+    // The self-test bot's place: every run from where it first ran. A let-go slide while it is turned (StrafeFlow.Axis.cs)
+    // glides about 180 u; it once ran on from there, against a ledge, never at speed again (2026-12-22, flow's e2e stalled).
+    System.Numerics.Vector3? _pin;
     int? _reactMs, _decelMs;         // the judged stop's
 
     static PlayerButtons KeyOf(int dir) => dir > 0 ? PlayerButtons.Moveright : PlayerButtons.Moveleft;
@@ -115,7 +117,6 @@ public sealed partial class StrafeFlow
             pawn.Teleport(_pin, null, new System.Numerics.Vector3(rx * _dir * s.Top, ry * _dir * s.Top, 0));
             return;
         }
-        _pin = null;
         if (dead) pawn.Teleport(null, null, new System.Numerics.Vector3(0, 0, 0));
     }
 }

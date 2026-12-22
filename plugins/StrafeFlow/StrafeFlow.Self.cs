@@ -145,7 +145,7 @@ public sealed partial class StrafeFlow
         if (_botAt < 0 || now - _botAt >= TestRunS + TestStillS)
         {
             if (_botAt >= 0) _botRun++;
-            (_botAt, _botDir, _pin) = (now, -_botDir, null);
+            (_botAt, _botDir) = (now, -_botDir);
         }
         var t = now - _botAt;
         if (t < TestRunS)
@@ -158,7 +158,6 @@ public sealed partial class StrafeFlow
             pawn.Teleport(_pin, null, new Vector3(rx * speed, ry * speed, 0));
             return;
         }
-        _pin = null;
         if (_botRun is >= TestLateRun and < TestLateRun + LateAfter)  // lets go, slows under AtSpeed x Top, then taps
         {
             var (_, lx, ly) = Offset(pawn, _cx, _cy);

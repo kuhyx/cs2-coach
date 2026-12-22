@@ -101,6 +101,7 @@ public sealed partial class StrafeFlow : BasePlugin
                 _n = Standing(_d.Kept<Saved>());
                 _phase = Phase.Idle;
                 _centered = false;
+                _pin = null;  // the self-test bot's place on this map
                 // Loaded with a session: the coach knows the drill runs (coach.pluginready; none: it warns him)
                 _d.Row(new Dictionary<string, object?> { ["event"] = "ready" });
             },

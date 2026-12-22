@@ -94,9 +94,10 @@ class PickTest(unittest.TestCase):
 
     def test_a_map_with_every_spot_retired_is_no_sessions(self) -> None:
         few = SPOTS[:2]
-        past = [sess(d, CLEAN, rows("S1", "won", "won")) for d in ("2026-12-17", "2026-12-18")]
-        self.assertFalse(peekpool.live(few, "de_dust2", 2, past, "2026-12-19"))
-        self.assertTrue(peekpool.live(few, "de_dust2", 2, past, "2026-12-25"))
+        now = date.today()  # replay_maps reads the clock: fixed dates failed from 2026-12-25 on
+        past = [sess((now - timedelta(days=n)).isoformat(), CLEAN, rows("S1", "won", "won")) for n in (2, 1)]
+        self.assertFalse(peekpool.live(few, "de_dust2", 2, past, now.isoformat()))
+        self.assertTrue(peekpool.live(few, "de_dust2", 2, past, (now + timedelta(days=6)).isoformat()))
         with tempfile.TemporaryDirectory() as tmp:
             for mp in ("de_dust2", "de_mirage"):
                 peekreplay.replay_file(mp, Path(tmp)).write_text(json.dumps(few))
