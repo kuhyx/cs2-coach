@@ -143,7 +143,7 @@ public sealed partial class XhairReplay
         }
         if (_phase != Phase.Hold) return;
         if (_d.Test && s.MeFrames.Count > 1) Game.Move(me, Path16.At(s.MeFrames, t));
-        if (_engageAt is { } at && now >= at) { Engage(_why); return; }
+        if (_engageAt is { } at && now >= Math.Max(at, FlickHold())) { Engage(_why); return; }  // XhairReplay.Void.cs
         if (Game.Spotted(me, bot)) Arm(now + s.ReactS, "saw you");
         else if (_seenAt != null) Arm(now + s.ReactS, "you saw him");
     }
@@ -228,7 +228,9 @@ public sealed partial class XhairReplay
         foreach (var (key, val) in BurstRow()) row[key] = val;  // XhairReplay.Burst.cs
         foreach (var (key, val) in PlaceRow()) row[key] = val;  // XhairReplay.Place.cs
         foreach (var (key, val) in AwayRow()) row[key] = val;
+        foreach (var (key, val) in VoidRow()) row[key] = val;  // XhairReplay.Void.cs
         _d.Row(row);
+        if (result == "void") { VoidEnd(s); return; }  // no fair rep: counts nowhere, the spot again
         var played = _tally.Current;
         _played = _tally.Line(s);  // the pause's HUD tells this spot, not the next one
         PlaceDone(session, kept);  // XhairReplay.Place.cs
@@ -246,12 +248,4 @@ public sealed partial class XhairReplay
         _phase = Phase.Pause;
         Later(PauseS);
     }
-
-    /// <summary>Height within the tolerance and his view within SideTol of the head sideways, or
-    /// not judged (never seen past the grace, or off).</summary>
-    bool HeightKept(Session session) => _heightOff is not { } h
-        || ((session.HeightTol <= 0 || (Band(session) is var (lo, hi) && h >= lo && h <= hi)) && Math.Abs(_sideOff ?? 0) <= Aim.SideTol);
-
-    /// <summary>This rep's height band, at the distance it was judged at.</summary>
-    (float Lo, float Hi) Band(Session session) => Aim.Band(session.HeightTol, _ground, Current?.Me.Weapon ?? "");
 }

@@ -35,6 +35,7 @@ from __future__ import annotations
 
 from coach.xhairscope import SNIPERS
 from coach.xhairside import sides, spot_sides
+from coach.xhairvoid import VOID, counted
 
 RUN_LEN = 5           # reps per run
 HEIGHT_TOL = 12.0     # units above or below the head his crosshair may sit when judged
@@ -187,7 +188,8 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     same reps, the spots and why reps failed."""
     def inside(r: dict) -> bool:
         return wins is None or any(a - slack <= r.get("t", 0) <= b + slack for a, b in wins)
-    reps = [r for r in rs if "result" in r and inside(r)]
+    reps = [r for r in rs if counted(r) and inside(r)]  # a void rep counts nowhere (coach.xhairvoid)
+    void = sum(r.get("result") == VOID and inside(r) for r in rs)
     ends = [r for r in rs if r.get("event") in ("complete", "timeup")]
     end = ends[-1] if ends else {}
     run_len = next((r["run_len"] for r in reversed(reps) if _num(r.get("run_len"))), run_len)
@@ -213,6 +215,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "gate_runs": (clean_laps if spots_ok and deg_ok else 0) if reps else None,
         "spots_ok": spots_ok, "deg_ok": deg_ok, "spots": per, "from": sides(reps),
         "fails": {k: results.count(k) for k in sorted(set(results)) if k != "won"},
+        "void": void,
         "head_pct": round(100 * head / hits, 1) if hits else None,
         "height_pct": round(100 * sum(map(height_kept, judged)) / len(judged), 1) if judged else None,
         "seen": len(seen), "xhair_deg": deg if len(seen) >= MIN_REPS or end else None,

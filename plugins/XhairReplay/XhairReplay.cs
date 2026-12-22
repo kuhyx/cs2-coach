@@ -149,7 +149,7 @@ public sealed partial class XhairReplay : BasePlugin
         Game.Place(me, s.Me);
         Game.Place(bot, src);
         _seenAt = _engageAt = _firstHitAt = _offDeg = _heightOff = _sideOff = _sideU = _ground = null;
-        _seenT = _onAt = _fireAt = _onDeg = _lastSeenAt = _shotAt = _outSince = null;
+        _seenT = _onAt = _fireAt = _onDeg = _lastSeenAt = _shotAt = _outSince = _engagedT = null;
         _startVisible = false;
         _startOff = null;
         _firstHead = null;
@@ -209,6 +209,7 @@ public sealed partial class XhairReplay : BasePlugin
         _phase = Phase.Fight;
         _d.Trace($"engage: {why}, he holds {_d.Bot()?.PlayerPawn.Value?.WeaponServices?.ActiveWeapon.Value?.DesignerName}");
         Server.ExecuteCommand("bot_stop 0");
+        Released(why);  // XhairReplay.Void.cs
     }
 
     /// <summary>His shots in a live rep only (a shot while loading or between reps is no rep's);
@@ -245,7 +246,7 @@ public sealed partial class XhairReplay : BasePlugin
     HookResult OnDeath(EventPlayerDeath e, GameEventInfo info)
     {
         if (_phase is not (Phase.Hold or Phase.Fight) || e.Userid == null) return HookResult.Continue;
-        if (_d.IsMe(e.Userid)) EndRep("lost");
+        if (_d.IsMe(e.Userid)) EndRep(VoidRep() ? "void" : "lost");  // XhairReplay.Void.cs
         else if (_d.IsMe(e.Attacker)) EndRep("won", e.Headshot);
         else Restart(skip: false);  // he fell or the world killed him: no result, again
         return HookResult.Continue;

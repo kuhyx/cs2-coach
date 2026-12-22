@@ -55,6 +55,7 @@ Since idea 1797519772-8: "idle", "idle_fired", "idle_armed", its pause held safe
 Since idea 1797709033595-0: an angle spot carries a "decoy" bot position (coach.xhairdecoy), the rep
 logs "from" (killer|decoy; "from_fit": false: the decoy fit no open floor, the killer came) and score()
 reports each side's win rate under "from" (coach.xhairside).
+Since idea 1797771641-2: "fire_from", "engaged_s", "engaged_by", result "void" (coach.xhairvoid).
 score(): coach.xhairscore. session() gives each spot his last 10 results there ("recent", the
 plugin draws weak spots more often) and "retired" (5 wins in a row with the height kept today),
 and a run_len of 7 once the gate is passed.
@@ -69,6 +70,7 @@ from pathlib import Path
 
 from coach import keyscfg, setups, xhairplace
 from coach.xhairdecoy import attach, staged
+from coach.xhairvoid import past  # his counted reps, void ones left out (idea 1797771641-2)
 from coach.paths import ROOT
 from coach.peekreplay import RIFLES, _side, pretty, reaction
 from coach.xhairchecks import test_checks  # noqa: F401  (coach.serverdrills reads it here)
@@ -191,13 +193,6 @@ def level_run_len() -> int:
     from coach.gui_data import load_tracker, plan
     d = next((d for d in plan()["drills"] if d["id"] == "xhair"), None)
     return RUN_LEN_UP if d and today.gate_passed(d, load_tracker()["sessions"], 3) else RUN_LEN
-
-
-def past(mp: str) -> list[dict]:
-    """His earlier xhair reps on `mp`, oldest first (coach.history)."""
-    from coach import history
-    return [r | {"_date": h.get("date")} for h in history.load() if h.get("drill") == "xhair"
-            for r in h.get("rows") or [] if r.get("map") == mp and "result" in r]
 
 
 def weigh(ss: list[dict], rows: list[dict], day: str) -> list[dict]:
