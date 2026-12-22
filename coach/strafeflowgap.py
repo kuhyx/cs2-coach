@@ -5,7 +5,7 @@ only said ms from the tap. At his own pace (plugins/StrafeFlow/StrafeFlow.Gap.cs
 "gap_ms" (the counter key down minus the run key up; negative: the counter key went down first, an
 overlap, good; null: no tap, a let_go) and "release_ms" (the run key up to under the limit). A cue
 row's gap_ms is the gap between cues: only self-paced rows are read here. The result line's one
-number is the gap ("CLEAN · gap 0 ms"); the streak takes its color (green up to GREEN_MS, yellow up to
+number is the gap ("LATE 62"); the streak takes its color (green up to GREEN_MS, yellow up to
 YELLOW_MS, red above). score() gives the median gap_ms and release_ms and "gap_trend_ms", the median
 gap of each TREND_EVERY self stops in turn, as the end screen and the end row show it, and the late
 taps' timing (coach.strafeflowlate).

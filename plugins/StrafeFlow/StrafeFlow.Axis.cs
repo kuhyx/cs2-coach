@@ -3,18 +3,17 @@
 // frame's width; his yaw drifted a lot, the arch on his right at t=9 s, centred at t=188 s, and the
 // strafe axis moved with it).
 //   - Cue pace: the cue alone in big text under the crosshair (DrillCore.ScreenText), green "D  >>>"
-//     or "<<<  A", red STOP, nothing between cues. The center text keeps the last result (between
-//     cues) and the stats under it, small. Self pace has no cue: its big text stays the streak, white.
+//     or "<<<  A", red STOP; between cues the last result in the same big text, the stats on his console
+//     (one big sentence since review 1797861550, StrafeFlow.Big.cs). Self pace has no cue.
 //   - The axis is his view's yaw at the first Begin (with the start's centre), not his view now, so
 //     the cue's way back toward the start (Offset) holds however he turns.
 //   - Cue pace: TurnDeg (15) or more off it, "Keep your crosshair still" flashes once per turn away
-//     (again once he was back within BackDeg) and stays on the center text while he is off; a
+//     (again once he was back within BackDeg) and is the big text between cues while he is off; a
 //     "turned" row. Self pace: no warning, the axis plays no part in its judging (any way he runs).
 //   - Every stop row says "yaw_off", his view's yaw from the axis (degrees, + left), "turns", his
 //     warnings so far, and in cue
 //     pace "cue_big", the big text and its color as he was judged ("STOP #ff0000").
 // Self-test: the bot turns TestTurnDeg after stop TestTurnAt, back after stop TestTurnBack.
-using System.Drawing;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using DrillCore;
@@ -63,27 +62,6 @@ public sealed partial class StrafeFlow
         _turns++;
         _d.Trace(StillSay);  // off the HUD: one instruction line, one result line (kuhy, 2026-12-18)
         _d.Row(new Dictionary<string, object?> { ["event"] = "turned", ["yaw_off"] = MathF.Round(_yawOff), ["after"] = _n.Stops, ["turns"] = _turns, ["level"] = _n.Level });
-    }
-
-    /// <summary>The center text's line while he is turned away.</summary>
-    string Still() => _away ? $"\nKeep your crosshair still ({MathF.Abs(_yawOff):0}° off)" : "";
-
-    /// <summary>Cue pace, each tick: the cue alone, big, green to run, red to STOP.</summary>
-    void BigCue(CCSPlayerController me) => Big(me, _phase switch
-    {
-        Phase.Move => _dir > 0 ? "D  >>>" : "<<<  A",
-        Phase.Stop => "STOP",
-        _ => "",
-    }, _phase == Phase.Stop ? Color.Red : Color.Lime);
-
-    /// <summary>The big text under his crosshair, in this color.</summary>
-    static void Big(CCSPlayerController me, string text, Color c)
-    {
-        ScreenText.Show(me, text);
-        ScreenText.Follow();
-        if (ScreenText.Entity is not { } t || t.Color.ToArgb() == c.ToArgb()) return;
-        t.Color = c;
-        Utilities.SetStateChanged(t, "CPointWorldText", "m_Color");
     }
 
     void AxisRow(Dictionary<string, object?> row, bool self)

@@ -5,9 +5,9 @@
 //               down first (an overlap, good). null: no counter tap (a let_go). A cue row's gap_ms is
 //               the cue gap (StrafeFlow.Level.cs), so read it with the row's "pace".
 //   release_ms  the run key up to under the limit (null: never under, or the key was never read up)
-// HUD budget (kuhy, 2026-12-18): no new line. The result line's one number is the gap, "CLEAN · gap 0 ms"
-// or "LATE TAP · gap 140 ms" (a let-go has no tap: "LET GO · 240 ms", its release_ms), in place of the
-// ms from the tap. The big streak under his crosshair takes the gap's color: green up to GapGreenMs,
+// HUD budget (kuhy, 2026-12-18): no new line. The result's one number is the gap, "LATE 140" (a clean stop
+// says its streak, "STREAK 3"; a slow one its ms from the tap, "SLOW 210"; a let-go its release_ms, "LET GO
+// 240"; Words, review 1797861550). That one big sentence (Big.cs) takes the gap's color: green up to GapGreenMs,
 // yellow up to GapYellowMs, red above (a let-go: red). The end screen adds the median gap per
 // TrendEvery stops under the ms trend, and the end row "gap_trend_ms" (coach.strafeflowgap).
 // The result line ends with the gap target, "✓79" or "✗79" (StrafeFlow.Target.cs).
@@ -46,8 +46,16 @@ public sealed partial class StrafeFlow
         _releaseMs = _releaseAt is { } r && _underAt is { } u && u >= r ? Span(r, u) : null;
         _n.Gaps.Add(_tapGapMs);
         _gapColor = GapShade(_tapGapMs);
-        var word = result.Replace('_', ' ').ToUpperInvariant();
-        return (_tapGapMs is { } g ? $"{word} · gap {g} ms" : _releaseMs is { } m ? $"{word} · {m} ms" : word) + Aimed(_tapGapMs);  // Target.cs
+        return Words(result, ms) + Aimed(_tapGapMs);  // Target.cs
+    }
+
+    /// <summary>The self stop's sentence, one word and one number (review 1797861550): "STREAK 3" after a clean
+    /// stop, "LATE 62" (the gap), "SLOW 210" (tap to under the limit), "LET GO 240" (its release_ms).</summary>
+    string Words(string result, int? ms)
+    {
+        var n = result switch { "clean" => _n.Streak, "slow" or "late" => ms, "let_go" => _releaseMs, _ => _tapGapMs };
+        var word = result switch { "clean" => "STREAK", "late_tap" => "LATE", "late" => "NO STOP", _ => result.Replace('_', ' ').ToUpperInvariant() };
+        return n is { } x ? $"{word} {x}" : word;
     }
 
     /// <summary>The median of each TrendEvery in turn (null: none of them had one).</summary>

@@ -12,12 +12,12 @@
 //   late_tap   a counter tap after he had already slowed under AtSpeed x Top (he let go, then tapped:
 //              the review's 65 of 66 "clean" stops) more than GapGreenMs after the run key went up (a
 //              roll within it is a tap, Peak.cs): not clean, streak 0, judged once he is under the limit
-//              (Late.cs); it counts as a stop from speed (_cueSpeed = the run's peak). The HUD says LATE TAP.
+//              (Late.cs); it counts as a stop from speed (_cueSpeed = the run's peak). The HUD says LATE and the gap.
 // A stop needs a run that peaked at SyncPeak x Top (0.85, Peak.cs) since the last one; a counter tap
 // from a slower run (still over the limit), or any stop from a run that peaked under SyncPeak but at
 // AtSpeed, is a short run, not judged (Saved.Short, the row's "short"). Streak and
-// best as in cue mode; no levels, no level window, no colored sign. The HUD is the streak alone, as
-// big text under the crosshair (DrillCore.ScreenText); the end screen stays. Each stop row says
+// best as in cue mode; no levels, no level window, no colored sign. The HUD is the last result alone, as
+// big text under the crosshair (one sentence, StrafeFlow.Big.cs). Each stop row says
 // "pace" ("cue" or "self"); in a self row react_ms and level_best are null, sounds is its result's (Ding.cs) and gap_ms is the gap to the tap (Gap.cs).
 // Self-test: the session's "self_after" switches it to self pace after that many (cue) stops. Its bot
 // runs TestRunS at Top, taps the counter key and stops dead; its runs 3 and 4 it only lets go, its
@@ -39,7 +39,7 @@ public sealed partial class StrafeFlow
     const float TestLateTop = 0.6f;   // its late tap: slowed to this share of Top (under AtSpeed) ...
     const float TestLateS = 0.05f;    // ... for this long after the run, then it taps
     const int TestLateRun = 7;        // the first run of its LateAfter late taps in a row
-    const string SelfIntro = "PART 1: MOVE ONLY, no shooting. Run A or D, tap the other key to stop dead. The number: clean stops in a row";
+    const string SelfIntro = PressLift + "\nPART 1: MOVE ONLY, no shooting. Run A or D, tap the other key to stop dead. STREAK: clean stops in a row";
 
     int _run;                          // the run key held alone last (+1 D, -1 A, 0 none yet)
     float _botAt = -1f;                // self-test: its run began then
@@ -64,7 +64,7 @@ public sealed partial class StrafeFlow
         var keys = Keys(me);
         var tapped = _run != 0 && (keys & ~_keys & KeyOf(-_run)) != 0;
         _keys = keys;
-        SelfBig(me);  // the streak, or the key to tap (Prompt.cs)
+        Draw(me);  // the result, or the key to tap (Big.cs, Prompt.cs)
         if (_phase == Phase.Rest) { if (now >= _nextAt) Free(now); return; }
         if (_phase == Phase.Stop) { GapWatch(keys, now); Judging(s, now, v); }
         else if (_run != 0)

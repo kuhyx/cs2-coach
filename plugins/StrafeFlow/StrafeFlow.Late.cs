@@ -7,7 +7,7 @@
 //   tap_v     his speed at the tap, u/s (null on any other row)
 //   under_ms  the run key's release to under the limit, ms (null on any other row); release_ms stays
 //             null on a late tap, so the taps' release median (coach.strafeflowgap) keeps its meaning
-// HUD budget: no new text. The result line is the usual "LATE TAP · gap N ms", shown when he is under.
+// HUD budget: no new text. The one sentence is the usual "LATE N" (the gap, Gap.cs Words), shown when he is under.
 namespace StrafeFlow;
 
 public sealed partial class StrafeFlow

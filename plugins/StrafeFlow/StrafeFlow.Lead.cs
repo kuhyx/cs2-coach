@@ -36,10 +36,7 @@ public sealed partial class StrafeFlow
     string LeadText(Session s) => s.LeadSide == "A" ? "LEFT RUNS ONLY: stop with D" : "RIGHT RUNS ONLY: stop with A";
 
     /// <summary>The instruction line when it starts: the lead's words, else his pace's.</summary>
-    string Intro(Session s) => Lead(s) ? $"PART 1: MOVE ONLY, no shooting. {LeadText(s)}" : SelfIntro;
-
-    /// <summary>The result line at his own pace: before the first stop, the lead's words.</summary>
-    string Result(Session s) => _last == "" && Lead(s) ? LeadText(s) : _last;
+    string Intro(Session s) => Lead(s) ? $"{LeadText(s)}\nPART 1: MOVE ONLY, no shooting." : SelfIntro;
 
     /// <summary>A run from the other side, tapped or let go: not judged.</summary>
     void Skip(Session s)

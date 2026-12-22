@@ -5,8 +5,8 @@
 // gap_ms (Gap.cs) is at most the target is a hit (Saved.Hits); after TargetRun hits in a row the target
 // drops TargetStep ms, never under GapGreenMs (79 > 64 > 49 > 34 > 32). A miss or a let-go (no tap)
 // starts the run over. Clean, the streak and the gate are as they were.
-// HUD budget / one sentence: no new line, the result line's sentence ends with the target, "LATE TAP ·
-// gap 62 ms ✓79" on a hit, "✗79" on a miss (a let-go: no mark). Each self stop row says "gap_target"
+// HUD budget / one sentence: no new line, the result line's sentence ends with the target, "LATE 62
+// ✓79" on a hit, "✗79" on a miss (a let-go: no mark). Each self stop row says "gap_target"
 // (the target it was judged against; null: none), "gap_hit" and "said" (that result line); the end row
 // "gap_target_start", "gap_target_end" and "gap_hits".
 using System.Text.Json.Serialization;

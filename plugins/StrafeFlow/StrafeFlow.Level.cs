@@ -102,8 +102,8 @@ public sealed partial class StrafeFlow
             ["event"] = "level", ["level"] = _n.Level, ["name"] = L.Name, ["stop"] = _n.Stops,
             ["level_best"] = _n.Bests[_n.Level],
         });
-        Say(L.Chain ? "LEVEL UP: CHAIN. No rest: STOP, then straight the other way."
-            : $"LEVEL UP: {L.Name.ToUpperInvariant()}. Stop within {L.StopS * 1000:0} ms.", 3f, Server.CurrentTime);
+        Say(L.Chain ? "LEVEL UP: CHAIN\nNo rest: STOP, then straight the other way."  // one sentence on the HUD, the rest on his console
+            : $"LEVEL UP: {L.Name.ToUpperInvariant()}\nStop within {L.StopS * 1000:0} ms.", 3f, Server.CurrentTime);
         _d.Trace($"level {_n.Level} ({L.Name}) after stop {_n.Stops}");
     }
 }

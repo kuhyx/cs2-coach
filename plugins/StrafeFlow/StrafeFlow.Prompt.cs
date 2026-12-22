@@ -1,7 +1,7 @@
 // StrafeFlow: after 2 let-gos in a row, the big text names the key to tap (review 1797611987: his
 // let-gos came in clusters, 7 in a row, 5 right after his best streak, 4 twice; self pace showed only
 // the streak, so nothing broke a run of them). Self pace only. After the 2nd let_go row in a row the
-// big streak number is swapped for the counter key of his current run, "TAP D" on an A run and "TAP A"
+// big streak number (the result's sentence since review 1797861550, Big.cs) is swapped for the counter key of his current run, "TAP D" on an A run and "TAP A"
 // on a D run (orange), for his next PromptRuns runs (each judged stop or short run is one; another
 // let-go starts the count over). A clean stop from a run at speed ends it early and the streak is back.
 // After LateAfter (3) late_tap rows in a row (review 1797772732: 38 of his 40 stops were late taps,
@@ -12,9 +12,7 @@
 // says "prompted" (the stop came while a prompt was shown), its "prompt_kind" ("let_go" or "late"), its
 // "tap_key" and the "prompt_big" (the text and color on screen); the coach tells prompted stops from
 // the rest (coach.strafeflowprompt).
-using CounterStrikeSharp.API.Core;
 using DrillCore;
-using Color = System.Drawing.Color;
 
 namespace StrafeFlow;
 
@@ -32,14 +30,13 @@ public sealed partial class StrafeFlow
     const int LateAfter = 3;    // late taps in a row that bring the roll
     const int PromptRuns = 3;   // runs it stays for
 
-    /// <summary>The big text at his own pace: the streak, or the prompt while prompted.</summary>
-    void SelfBig(CCSPlayerController me)
+    /// <summary>The big text's prompt at his own pace (orange, in the result's place: Big.cs); null: none.</summary>
+    string? Prompted()
     {
         var run = _phase == Phase.Stop ? _dir : _run;  // his tap itself is the other key alone: _run flips to it, _dir is the run
-        var tap = _n.Prompt > 0 && run != 0;
+        if (_n.Prompt <= 0 || run == 0) return null;
         var (key, held) = run > 0 ? ("A", "D") : ("D", "A");
-        var text = !tap ? $"{_n.Streak}" : _n.PromptKind == "late" ? $"{key} DOWN, THEN LIFT {held}" : $"TAP {key}";
-        Big(me, text, tap ? Color.Orange : _gapColor);  // else his last gap's color (Gap.cs)
+        return _n.PromptKind == "late" ? $"{key} DOWN, THEN LIFT {held}" : $"TAP {key}";
     }
 
     /// <summary>A short run is a run of the prompt too.</summary>

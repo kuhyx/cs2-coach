@@ -22,7 +22,7 @@ csgo/strafeflow/results.jsonl:
     {"t", "session", "map", "result": "wrong_weapon", ...}   off the AK, no stop (coach.strafeflowweapon)
     {"t", "session", "map", "event": "shot", "shot", "phase": "rest|move|stop", "weapon", "ammo"}
                  an attack press (review 1797520644: he fired in a no-shooting drill; now his
-                 rifle is empty, his knife gone; his PART 1 title card says no shooting, the row and trace log each click)
+                 rifle is empty, his knife gone; his intro says no shooting, the row and trace log each click)
     {"t", "session", "map", "event": "complete|timeup", "stops", "clean", "best", "missed", "off_weapon", "trend_ms"}
     {"t", "session", "map", "event": "ready"}   first, once it loads with the session (coach.pluginready)
 
@@ -36,14 +36,13 @@ with no rest, each cue the other way, a jiggle). Up one when his last UP_STOPS s
 stop under 0.15 s counts) so a level up never sinks the gate; score() adds his top level and the
 best streak per level name.
 
-Scored by stops, not minutes (review 1797520644: need_min 4.0 of 5 for a warm-up, so one slow
-launch failed it): a session is SESSION_STOPS judged stops, the plugin says complete after the
-last one and the coach logs it then. gate(): fewer judged stops never count, whatever the minutes.
+Scored by stops, not minutes (review 1797520644: one slow launch failed need_min): a session is
+SESSION_STOPS judged stops; the plugin says complete after the last and the coach logs it. gate(): fewer judged stops never count, whatever the minutes.
 The plugin's clock (a cap) runs from his first cue, not the launch.
 
 Sound cues as well as text (review 1797520644: reading the center text adds reaction time to
-stop_ms; plugins/StrafeFlow/StrafeFlow.Cues.cs): a beep on each cue, the last stop's ms in color,
-on the end screen his ms to stop per TREND_EVERY stops (trend_ms(), as the end row and score()).
+stop_ms; plugins/StrafeFlow/StrafeFlow.Cues.cs): a beep on each cue,
+at the end his ms to stop per TREND_EVERY stops (trend_ms(), as the end row and score()).
 
 Timed from his keys, not the cue (review 1797522918; plugins/StrafeFlow/StrafeFlow.Keys.cs): the
 0.15 s from STOP held his reaction (~0.2-0.25 s), so no human stop was clean (his 110: 0). Now
@@ -55,14 +54,14 @@ The AK only: a cue he was off it for is no stop, "off_weapon" (coach.strafefloww
 His own pace (the default) or cued: coach.strafeflowself. Big cue, locked axis: strafeflowaxis.
 The faults apart (in sync or not; taps, releases, overshoots): coach.strafeflowsync.
 The key to tap after 2 let-gos in a row, prompted stops apart: coach.strafeflowprompt.
-A gap target that steps down: coach.strafeflowtarget.
+A gap target that steps down: coach.strafeflowtarget. One big sentence: strafeflowbig.
 """
 from __future__ import annotations
 
 from collections import Counter
 from pathlib import Path
 
-from coach import strafeflowtarget as aim
+from coach import strafeflowbig as big, strafeflowtarget as aim
 from coach.analyze import MAX_SPEED
 from coach.strafeflowaxis import test_checks as axis_checks
 from coach.strafeflowgap import FIELDS as GAP_FIELDS, stats as gap_stats, test_checks as gap_checks
@@ -198,7 +197,7 @@ TEST_UP = 2  # the self-test's level up: 2 clean stops of 2
 TEST_REACT_MS = 250  # the self-test bot's reaction to STOP (StrafeFlow.Keys.cs TestReactS)
 RESULTS = ("clean", "slow", "let_go", "overshoot", "late", "early", "late_tap")
 TEST_FIELDS = ("stop", "missed", "off", "weapon", "level", "dir", "result", "stop_ms", "react_ms", "decel_ms", "cue_speed", "gap_ms", "sounds",
-               "streak", "pace", "short", "event", "yaw_off", "cue_big", *GAP_FIELDS, *PROMPT_FIELDS, *SIDE_FIELDS, *aim.FIELDS)
+               "streak", "pace", "short", "event", "yaw_off", "cue_big", *GAP_FIELDS, *PROMPT_FIELDS, *SIDE_FIELDS, *aim.FIELDS, *big.FIELDS)
 
 
 def test_stage(tmp: Path, n: int) -> dict:
@@ -226,4 +225,4 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             ("an attack press was counted as a shot", any(r.get("shots", 0) >= 1 for r in rs)),
             ("every cue played its sound (run and STOP)", bool(rs) and all(r.get("sounds") == 2 for r in rs)),
             *level_checks(rs), *miss_checks([r for r in reps if "result" in r and not off(r)]),
-            *weapon_checks(reps, WEAPON), *self_checks(own, MAX_SPEED["ak47"]), *axis_checks(own), *sync_checks(own), *gap_checks(own), *prompt_checks(own), *side_checks(own), *aim.test_checks(own)]
+            *weapon_checks(reps, WEAPON), *self_checks(own, MAX_SPEED["ak47"]), *axis_checks(own), *sync_checks(own), *gap_checks(own), *prompt_checks(own), *side_checks(own), *aim.test_checks(own), *big.test_checks(own)]
