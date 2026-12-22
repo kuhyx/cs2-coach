@@ -1,0 +1,43 @@
+"""coach.rmstall: 15 sprays on one rung with no clear suggest one bullet time down."""
+from __future__ import annotations
+
+from test_rmladder import SPRAY, row
+
+from coach import rmladder as R
+from coach import rmnow as N
+from coach import rmstall as S
+
+PLAN = {"drills": [SPRAY]}
+
+
+def spray(gun: str, bt: int, hit: int, hold: float | None = 3.0) -> dict:
+    return row(gun, bt, hit, 30) | {"hold_s": hold}
+
+
+def test_below() -> None:
+    assert [S.below(b) for b in R.BTS] == [None, 10, 25, 50, 75]
+
+
+def test_fifteen_misses_on_the_rung_step_down_and_a_clean_one_there_comes_back() -> None:
+    miss = [spray("ak47", 50, 28) for _ in range(S.STALL - 1)]
+    off = [spray("ak47", 50, 28, 0.6), spray("ak47", 50, 28, None), spray("ak47", 75, 28), spray("m4a1", 50, 28),
+           spray("ak47", 50, 30)]  # short holds, unread, another bullet time, another gun, clean but not armed
+    w = R.walk([spray("ak47", 50, 30)] + off + miss, {"ak47": 12})
+    assert (w["rung"], w["stuck"]) == (13, None)  # the clear at rung 12 started rung 13's count: 14 misses
+    w = R.walk(miss + [spray("ak47", 50, 28)], {"ak47": 13})
+    assert w["stuck"] == {"rung": "AK-47 50% mode 3, dot 3, impacts off", "sprays": 15, "bt": 25}
+    assert N.live({"drill": "spray", "evidence": {"log": w}}, PLAN)["rung"] == "Stuck: practise at 25%."
+    low = [spray("ak47", 25, 27), spray("ak47", 10, 27)]
+    w = R.walk(miss + [spray("ak47", 50, 28)] + low, {"ak47": 13})
+    assert [x["ladder"] for x in low] == [True, False]  # practising where the line says counts as ladder minutes
+    assert (w["rung"], w["stuck"]["bt"]) == (13, 25)  # the pointer never moves back; 25% clears nothing
+    w = R.walk(miss + [spray("ak47", 50, 28), spray("ak47", 25, 30)], {"ak47": 13})
+    assert (w["rung"], w["stuck"]) == (13, None)  # a clean one there: back to the rung
+    assert N.live({"drill": "spray", "evidence": {"log": w}}, PLAN)["rung"] == "AK 50%: mode 3, dot 3, impacts off."
+
+
+def test_the_lowest_bullet_time_keeps_its_rung_and_a_finished_ladder_never_stalls() -> None:
+    w = R.walk([spray("ak47", 10, 28) for _ in range(20)], {"ak47": 0})
+    assert w["stuck"] is None
+    full = dict.fromkeys(("ak47", "m4a1", "m4a1_silencer"), 60)
+    assert R.walk([spray("ak47", 100, 28) for _ in range(20)], full)["stuck"] is None

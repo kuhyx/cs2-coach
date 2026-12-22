@@ -24,8 +24,10 @@ def live(a: dict | None, p: dict) -> dict | None:
     """The live session with the spray ladder's rung to do now (unchanged for other drills)."""
     if not a or not (d := _drill(p, a.get("drill"))):
         return a
-    cl = ((a.get("evidence") or {}).get("log") or {}).get("ladder") or rmgun.load(d)
-    return a | {"rung": rmgun.sentence(cl) or "Every rung cleared.", "ask_rung": not rmgun.known(d)}
+    lg = (a.get("evidence") or {}).get("log") or {}
+    cl = lg.get("ladder") or rmgun.load(d)
+    from coach import rmstall  # a stalled rung: one bullet time down (idea 1797797687-3)
+    return a | {"rung": rmstall.line(lg) or rmgun.sentence(cl) or "Every rung cleared.", "ask_rung": not rmgun.known(d)}
 
 
 def set_rung(p: dict, n: int) -> None:
