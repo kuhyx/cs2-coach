@@ -307,7 +307,7 @@ class LiveCard extends StatelessWidget {
     await runAction(
       context,
       () => store.act('finish', {'value': v}),
-      done: 'Logged',
+      done: ev.verified ? 'Logged' : 'Rung saved, the drill stays open',
     );
   }
 }

@@ -302,7 +302,10 @@ void main() {
     await tester.tap(find.text('Finish'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('number')), '14');
+    coach.postReplies.remove('finish'); // the short session's rung is kept
     await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rung saved, the drill stays open'), findsOneWidget);
     await settle(tester);
     expect(lastPost(coach), [
       'finish',

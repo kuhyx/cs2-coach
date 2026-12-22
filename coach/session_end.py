@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import time
 
-from coach import gamelog, ledger, rmgun
+from coach import gamelog, ledger, rmgun, rmpartial
 from coach.launch import PracticeError
 
 
@@ -37,7 +37,7 @@ def finish(value: object = None) -> dict:
             credit(a, ev)
             if not a.get("credited_min"):
                 raise PracticeError("unverified", ev)
-            rmgun.save(d, ev)  # the spray ladder's measured clears are kept (coach.rmgun)
+            rmpartial.save(d, ev, value)  # the spray ladder's rung, asked for and kept (coach.rmpartial)
             P._save_active(None, "partial")  # short: its minutes paid the lock, no drill logged
             return {"logged": None, "credited": a["credited_min"], "evidence": ev}
         credit(a, ev)
