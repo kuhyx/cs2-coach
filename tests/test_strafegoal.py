@@ -55,7 +55,8 @@ class ChecksTest(unittest.TestCase):
         ok = lambda reps: G.checks(reps)[0][1]
         self.assertFalse(ok([]))
         good = [rep("release"), rep("counter", n=1, said="COUNTER 1/99"), rep("counter", True, n=1, said="MOVING"),
-                rep("counter", n=2, said="FINISH 40", result="unfinished"), rep("still", n=2, said="STILL")]
+                rep("counter", n=2, said="FINISH 40", result="unfinished"), rep("still", n=2, said="STILL"),
+                rep("counter", n=3, said="SPRAYED 5", result="sprayed")]  # SPRAYED outranks it too
         self.assertTrue(ok(good))
         self.assertTrue(ok([rep("release")]))  # no COUNTER in the run: still fine
         self.assertFalse(ok([rep("counter", n=1, said="COUNTER 120 ms")]))  # the ms, not the count

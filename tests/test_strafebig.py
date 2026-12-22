@@ -42,7 +42,7 @@ class PluginTest(unittest.TestCase):
         self.assertNotIn("string HudBody()", main)
         big = (PLUGIN / "StrafeDrill.Big.cs").read_text()
         for s in ('GoalDone() ?? (', '"Session over" : $"Session over: {_tally.CounterPct} counter-strafed")', '_phase is Phase.Live or Phase.Fight ? "" : Task',
-                  "var shown = _d.Flash(FinishHud(result) ?? Result(result, moving), PauseS);", '["hud_result"] = shown, ["hud_lines"] = _d.ShownLines',
+                  "var shown = _d.Flash(FinishHud(result) ?? SprayHud(result) ?? Result(result, moving), PauseS);", '["hud_result"] = shown, ["hud_lines"] = _d.ShownLines',
                   "_d.ResetShown();", "| {_tally.Footer(_d.SecondsLeft())}"):
             self.assertIn(s, big)
         judge = (PLUGIN / "StrafeDrill.Judge.cs").read_text()

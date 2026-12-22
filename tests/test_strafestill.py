@@ -24,6 +24,7 @@ class StillTest(unittest.TestCase):
         ok = [row("STILL 690 ms", 690.0), row("STILL"), row("MOVING", 300.0, moving=True), row("COUNTER 80 ms", 80.0, "counter")]
         self.assertEqual(strafestill.checks(ok), [(strafestill.CHECK, True)])
         self.assertTrue(strafestill.checks([{**row("FINISH 40", 690.0), "result": "unfinished"}])[0][1])
+        self.assertTrue(strafestill.checks([{**row("SPRAYED 5", 690.0), "result": "sprayed"}])[0][1])
         self.assertFalse(strafestill.checks([row("STILL", 690.0)])[0][1])
         self.assertFalse(strafestill.checks([row("STILL 690 ms")])[0][1])
         self.assertIn((strafestill.CHECK, False), strafeseed.test_checks([row("STILL", 359.0)]))

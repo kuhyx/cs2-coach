@@ -133,6 +133,7 @@ public sealed partial class StrafeDrill : BasePlugin
         _fwd = PickForward(s);  // a W rep (StrafeDrill.Forward.cs)
         ResetBurst(s);  // every shot's speed (StrafeDrill.Burst.cs)
         ResetFollow(s);  // the follow-up after a first hit that left the bot alive (StrafeDrill.Follow.cs)
+        ResetSpray(s);  // a long held spray ends the rep (StrafeDrill.Spray.cs)
         ResetAway(_repStart);
         ResetLook();  // his eye to the bot's chest (StrafeDrill.Blocked.cs)
         if (_d.Started == null) _d.Flash(TitleCard(), 4f);  // the title card
@@ -226,6 +227,7 @@ public sealed partial class StrafeDrill : BasePlugin
                 EndRep("moving");  // any shot on the move fails the rep, kill or no kill
                 return HookResult.Continue;
             }
+            SprayShot(s, Server.CurrentTime);  // StrafeDrill.Spray.cs
         }
         if (_phase == Phase.Live) _engageAt ??= Server.CurrentTime + _tally!.React(s);
         return HookResult.Continue;

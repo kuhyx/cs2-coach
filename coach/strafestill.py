@@ -18,6 +18,6 @@ def shown(r: dict) -> str:
 
 
 def checks(reps: list[dict]) -> list[tuple[str, bool]]:
-    """The self-test's: every still first shot (not ended moving) showed shown(); an unfinished rep shows FINISH (coach.strafefollow)."""
+    """The self-test's: every still first shot (not ended moving) showed shown(); an unfinished rep shows FINISH (coach.strafefollow), a sprayed one SPRAYED (coach.strafespray)."""
     return [(CHECK, all(r.get("hud_result") == shown(r) for r in reps
-                        if r.get("stop") == "still" and r.get("moving") is False and r.get("result") != "unfinished"))]
+                        if r.get("stop") == "still" and r.get("moving") is False and r.get("result") not in ("unfinished", "sprayed")))]

@@ -27,6 +27,7 @@ public sealed partial class StrafeDrill
     void Arm(CCSPlayerController bot, Spot s)
     {
         Game.Equip(bot, _d.Test ? s.Killer : Game.Sturdy(s.Killer));  // 100 HP, 100 armor (self-test: as in the match)
+        TestSprayArm(bot);  // self-test: a staged spray rep's bot (StrafeDrill.Spray.cs)
         if (!_d.Test || (s.Dist < LongDist && !s.ClosePistol)) return;
         bot.RemoveWeapons();
         if (!s.ClosePistol) bot.GiveNamedItem("weapon_knife");

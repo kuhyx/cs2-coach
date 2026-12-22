@@ -56,6 +56,7 @@ class LateTest(unittest.TestCase):
         unfinished = row("late", 230) | {"result": "unfinished", "hud_result": "FINISH 44"}
         self.assertFalse(strafelate.checks([unfinished])[0][1])  # FINISH is fine for it, but no LATE was shown
         self.assertTrue(strafelate.checks([unfinished, row("late", 190)])[0][1])
+        self.assertTrue(strafelate.checks([row("late", 230) | {"result": "sprayed", "hud_result": "SPRAYED 5"}, row("late", 190)])[0][1])
         self.assertFalse(strafelate.checks([unfinished | {"late_ms": 100, "tap_ms": 100}, row("late", 190)])[0][1])
 
     def test_the_e2e_log_shows_the_staged_rep(self) -> None:

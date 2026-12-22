@@ -90,7 +90,7 @@ class PluginTest(unittest.TestCase):
         for k in ("follow_need", "first_hit_hp", "finish_hp", "follow_ms", "follow_hit", "follow_speed", "finish_ms"):
             self.assertIn(f'["{k}"]', code)
         big = (PLUGIN / "StrafeDrill.Big.cs").read_text()
-        self.assertIn("FinishHud(result) ?? Result(result, moving)", big)
+        self.assertIn("FinishHud(result) ?? SprayHud(result) ?? Result(result, moving)", big)
         self.assertIn("+ FollowText()", big)
 
     def test_the_self_test_staging_cannot_miss(self) -> None:  # e2e 1797947111, 1797947353: spot 3 only, too few reps

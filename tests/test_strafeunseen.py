@@ -59,7 +59,7 @@ class ScoreTest(unittest.TestCase):
 class PluginTest(unittest.TestCase):
     def test_the_plugin_parks_and_weighs(self) -> None:
         judge = (PLUGIN / "StrafeDrill.Judge.cs").read_text()
-        self.assertIn('or "unfinished" or "timeout_alive" && !BlindPark(result, s);', judge)
+        self.assertIn('or "unfinished" or "timeout_alive" or "sprayed" && !BlindPark(result, s);', judge)
         self.assertNotIn('result.StartsWith("timeout");', judge)
         for s in (".Concat(UnseenRow(result))", 'result is "timeout_unseen" or BlockedResult, result == BlockedResult));', "SpotUnseen();", "TestUnseenGo();"):
             self.assertIn(s, judge)

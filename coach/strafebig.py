@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 
 WORDS = ("COUNTER", "MOVING", "RELEASED", "LATE", "STILL", "PARKED", "NO SHOT", "BLOCKED")  # LATE: coach.strafelate; BLOCKED: coach.strafeblocked
-RESULT = re.compile(rf"(?:{'|'.join(WORDS)})(?: \+?\d+ (?:ms|u/s)| \d+/\d+)?|FINISH \d+")  # n/target: coach.strafegoal  # FINISH <bot hp>: coach.strafefollow
+RESULT = re.compile(rf"(?:{'|'.join(WORDS)})(?: \+?\d+ (?:ms|u/s)| \d+/\d+)?|FINISH \d+|SPRAYED \d+")  # n/target: coach.strafegoal  # FINISH <bot hp>: coach.strafefollow; SPRAYED: coach.strafespray
 CHECK = "the HUD held one sentence at a time (hud_lines 1) and each result was one word and one number"
 
 

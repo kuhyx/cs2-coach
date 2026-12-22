@@ -54,6 +54,6 @@ def checks(reps: list[dict]) -> list[tuple[str, bool]]:
     for r in reps:
         n += counted(r)
         ok = ok and r.get("counter_target") == TEST_TARGET and r.get("counters") == n
-        if counted(r) and r.get("result") != "unfinished":  # FINISH <hp> outranks it (coach.strafefollow)
+        if counted(r) and r.get("result") not in ("unfinished", "sprayed"):  # FINISH <hp> (coach.strafefollow), SPRAYED (coach.strafespray) outrank it
             ok = ok and r.get("hud_result") == f"COUNTER {n}/{TEST_TARGET}"
     return [(CHECK, ok)]

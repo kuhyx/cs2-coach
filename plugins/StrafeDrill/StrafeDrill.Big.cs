@@ -31,7 +31,7 @@ public sealed partial class StrafeDrill
     /// <summary>The rep row's HUD fields: the result flashed through the pause (its sentence), the lines counted start again.</summary>
     Dictionary<string, object?> BigRow(string result, bool? moving)
     {
-        var shown = _d.Flash(FinishHud(result) ?? Result(result, moving), PauseS);
+        var shown = _d.Flash(FinishHud(result) ?? SprayHud(result) ?? Result(result, moving), PauseS);
         var row = new Dictionary<string, object?> { ["hud_result"] = shown, ["hud_lines"] = _d.ShownLines };
         _d.ResetShown();
         return row;
