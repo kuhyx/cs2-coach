@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# The phone app: app/ as a release APK, installed on kuhy's Pixel 6a (kuhy, 2026-12-17:
+# The phone app: app/ as a release APK, put on kuhy's app store for his phone (kuhy, 2026-12-17:
 # "There's no script for building the phone APK ... erm, then create one?").
 #
 # It wraps ~/.claude/scripts/phone_deploy.sh, the one deploy of every com.kuhy.* app: a release
-# build signed with the shared kuhy key (~/.android/release), the signer checked before install,
-# `adb install -r` only (never an uninstall, so the saved address and token stay), then the app
-# opens. run.sh runs this when app/ changed since the last install and the phone is on adb.
+# build signed with the shared kuhy key (~/.android/release) onto the app store, from which the
+# phone installs it as an update (the saved address and token stay). No phone has to be attached.
+# run.sh runs this when app/ changed since the last build.
 #
 # Usage: scripts/phone_app.sh [phone_deploy.sh options]
-# Exit: 0 installed | 30 the phone is not on adb | 36 no release key | phone_deploy.sh's others
+# Exit: 0 on the store | 34 does not build | 36 no release key | 48 the store failed: fix it, rerun
 set -euo pipefail
 REPO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
 DEPLOY="${PHONE_DEPLOY:-$HOME/.claude/scripts/phone_deploy.sh}"

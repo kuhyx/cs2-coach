@@ -143,8 +143,8 @@
   a new view goes into `app/` once and shows on both (wide windows get the NavigationRail).
 - `coach/gui.py` serves only the JSON API the app reads.
 - The phone gets every app/ change: `scripts/phone_app.sh` (release APK, the shared kuhy key,
-  `adb install -r` through ~/.claude/scripts/phone_deploy.sh); run.sh runs it when app/ sources
-  changed and the phone is on adb (`scripts/phone_step.sh`).
+  onto kuhy's app store through ~/.claude/scripts/phone_deploy.sh; the phone installs it from there);
+  run.sh runs it when app/ sources changed (`scripts/phone_step.sh`).
 
 ## Limits
 
