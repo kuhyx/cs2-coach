@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import io
 import json
-import subprocess
 from pathlib import Path
 from unittest import mock
 from urllib.error import URLError
@@ -13,8 +12,6 @@ import pytest
 
 from coach import ideas as I
 from coach import sessionreview as S
-
-MARKS = I.marks  # the real one: conftest stubs it
 
 
 def ch(i: str, drill: str = "spray", title: str = "longer spray reps", **kw: str) -> dict:
@@ -30,15 +27,6 @@ def test_same_and_dedupe() -> None:
     assert I.same(ch("x", title="A b "), ch("y", title="a b"))
     new = [ch("n0", title="longer spray reps!"), ch("n1", title="fewer bots"), ch("n2", title="fewer bots now")]
     assert [c["id"] for c in I.dedupe(new, [a])] == ["n1"]
-
-
-def test_marks_from_commit_messages() -> None:
-    log = ("abc\x00Fix x ([12-3])\n\nSkip [4-0]: done by 12-3\n[a-b]\x1e\n"
-           "old\x00[12-3] first try\n[4-0] then\x1e\n")
-    with mock.patch.object(I.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, log, "")):
-        assert MARKS() == {"12-3": "Done: abc", "4-0": "Skipped (abc: Skip [4-0]: done by 12-3)"}
-    with mock.patch.object(I.subprocess, "run", side_effect=OSError):
-        assert MARKS() == {}
 
 
 REVIEWS = [  # newest first, as sessionreview.load() gives them
@@ -158,12 +146,18 @@ def test_ensure_one_task_for_every_idea(monkeypatch: pytest.MonkeyPatch, capsys:
     monkeypatch.setattr(I, "_call", lambda p, t, b=None: {"ok": True, "note": "n"} if b else {"card": {}})
     I.TASK.write_text("[]")
     assert I.ensure() == "started" and json.loads(I.TASK.read_text())["task"] == ""  # no card id: no pin
-    monkeypatch.setattr(I, "marks", lambda: {"5-0": "Done: a", "5-1": "Done: b", "6-0": "Skipped (c: Skip [6-0])"})
+    monkeypatch.setattr(I.ideamarks, "marks", lambda: {"5-0": "Done: a", "5-1": "Done: b", "6-0": "Skipped (c: Skip [6-0])"})
     assert I.ensure() == "none"
     assert I.main(["next"]) == 0 and capsys.readouterr().out.strip() == I.NONE
-    monkeypatch.setattr(I, "marks", dict)
+    monkeypatch.setattr(I.ideamarks, "marks", dict)
     assert I.main(["list"]) == 0 and "## [6-0]" in capsys.readouterr().out
     assert I.main(["next"]) == 0 and "## [6-0]" not in capsys.readouterr().out
+    monkeypatch.setattr(I.ideamarks, "unshipped", lambda done: {"5-0": "abc on todo/a, 2 days ago"})
+    assert I.main(["next", "spray"]) == 0  # the one on a branch only is not handed out while another is left
+    assert "## [5-1]" in (out := capsys.readouterr().out) and "NOT SHIPPED" not in out
+    assert I.main(["list"]) == 0
+    assert "NOT SHIPPED: abc on todo/a, 2 days ago. Minutes old" in capsys.readouterr().out
+    monkeypatch.setattr(I.ideamarks, "unshipped", lambda done: {})
     assert I.main(["next", "nope"]) == 0 and capsys.readouterr().out.strip() == I.NONE  # a lane with none left
     assert I.main(["next", "spray"]) == 0 and "## [5-0]" in capsys.readouterr().out
     with mock.patch.object(I.sys, "argv", ["x"]), mock.patch.object(I, "ensure", return_value="busy"):

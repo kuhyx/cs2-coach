@@ -20,7 +20,7 @@ import sys
 import time
 from pathlib import Path
 
-from coach import claudegate, dmdemoread, dmshots, drilldemo, drillchat, drillframes, drillplan, history, hudrule, ideas, inputs, matchvideo, moments, peekserver, recording, reviewframes, reviewgate, reviewhistory, reviewinput, roundreview, serverdrills, throwreview, throwrule, video, videofloor
+from coach import claudegate, dmdemoread, dmshots, drilldemo, drillchat, drillframes, drillplan, history, hudrule, ideamarks, ideas, inputs, matchvideo, moments, peekserver, recording, reviewframes, reviewgate, reviewhistory, reviewinput, roundreview, serverdrills, throwreview, throwrule, video, videofloor
 from coach.reviewask import CLAUDE, LIMIT, LINE, WHY, ask, failed, fit  # noqa: F401  (roundreview, reviewplan: S.ask)
 from coach.inputrec import INPUTS
 from coach.paths import ROOT, videos_dir
@@ -246,7 +246,7 @@ def _done() -> dict[str, str]:
             sug = ln[4:ln.find("]")]
         elif ln.startswith(("Done:", "Skipped")) and sug:
             out[sug] = ln
-    return ideas.marks() | out  # a commit naming [<id>] marks it too
+    return ideamarks.marks() | out  # a commit naming [<id>] marks it too
 
 
 def write_queue() -> Path:

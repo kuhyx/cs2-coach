@@ -8,7 +8,7 @@ from coach import wtdata
 
 
 def _git(*a: str, cwd: Path) -> None:
-    subprocess.run(["git", *a], cwd=cwd, check=True, capture_output=True, env=wtdata._no_git_env())
+    subprocess.run(["git", *a], cwd=cwd, check=True, capture_output=True, env=wtdata.no_git_env())
 
 
 def _repo(tmp: Path) -> tuple[Path, Path]:

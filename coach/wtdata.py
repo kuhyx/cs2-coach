@@ -17,7 +17,7 @@ from coach.paths import ROOT
 DIRS = ("dm", "nades", "peeks", "spray", "strafe", "timings", "trades", "util", "xhair")   # ROOT / "data" / <dir>: the drills' OUT
 
 
-def _no_git_env() -> dict[str, str]:
+def no_git_env() -> dict[str, str]:
     """The environment without GIT_DIR and the like (a git hook sets them): root's own repo, not the hook's."""
     return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
 
@@ -26,7 +26,7 @@ def main_checkout(root: Path = ROOT) -> Path | None:
     """The checkout whose .git the worktree shares, None when root is that checkout or not in git."""
     try:
         common = subprocess.run(["git", "-C", str(root), "rev-parse", "--path-format=absolute", "--git-common-dir"],
-                                capture_output=True, text=True, check=True, env=_no_git_env()).stdout.strip()
+                                capture_output=True, text=True, check=True, env=no_git_env()).stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         return None
     main = Path(common).parent

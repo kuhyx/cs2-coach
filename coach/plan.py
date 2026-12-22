@@ -3,7 +3,7 @@ you make tdo implemetner implement its ideas automatically same way as it does w
 
 A plan (say reports/review-plan-<date>.md, Claude's read across his round reviews) lists its items in a JSON file:
 {"source": str, "drill_changes": [{"drill", "title", "why", "change"}]} (or the bare list). `python -m coach.plan add
-FILE` gives them fresh ids "<plan id>-<n>" (coach.ideas.marks reads "[<id>]" in a commit message as done), drops
+FILE` gives them fresh ids "<plan id>-<n>" (coach.ideamarks reads "[<id>]" in a commit message as done), drops
 repeats of every earlier idea (coach.ideas.same) and of each other, writes data/plans/<id>.json {"id", "made",
 "source", "drill_changes"} and calls coach.ideas.ensure(). coach.ideas._changes reads them after the session and
 round reviews', so they are deduped, accepted, laned and worked off by the one todoImplementer task like the

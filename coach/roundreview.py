@@ -61,7 +61,7 @@ def answers(v: object) -> list[dict]:
 
 
 def stamp(reviews: list[dict]) -> str:
-    """A new review's id: ms now, all digits (coach.ideas.marks reads "<id>-<n>"), above every earlier one."""
+    """A new review's id: ms now, all digits (coach.ideamarks reads "<id>-<n>"), above every earlier one."""
     return str(max([int(time.time() * 1000)] + [int(r["id"]) + 1 for r in reviews if str(r.get("id", "")).isdigit()]))
 
 

@@ -7,11 +7,10 @@ make each of them a separate todoImplementer task because then we will get 80 of
 that just continues working until ALL of the ideas get implemented").
 
 context(): the earlier ideas with their fate for the review prompt; dedupe(): a review's changes without
-repeats of earlier ones or of each other. marks(): done and skipped come from commit messages ("[<id>]"
-marks it done, a line "Skip [<id>]: why" skipped), on every branch, so a board task's worktree commit
-counts at once. ensure() (after each review, and every 30 min: systemd/cs2-coach-ideas.timer): every idea is accepted; with
-any left, the one task (data/ideas_task.json) gets a note of the new ones while its card is open, else a
-new one starts (POST /api/new-task presses Start), pinned to Opus 5.5 (effort high is the board's default).
+repeats of earlier ones or of each other. Done, skipped or on a branch only: coach.ideamarks. ensure() (after
+each review, and every 30 min: systemd/cs2-coach-ideas.timer): every idea is accepted; with any left, the one
+task (data/ideas_task.json) gets a note of the new ones while its card is open, else a new one starts (POST
+/api/new-task presses Start), pinned to Opus 5.5 (effort high is the board's default).
 The task loops (kuhy: "pick oldest idea, work on it until completion, clear context, pick next idea ... until
 ALL OF THEM are implemented"): `python -m coach.ideas next` gives the oldest idea left (new reviews add some
 while it works), a fresh subagent implements it, then the next, until it prints NONE. Since 2026-12-18 that
@@ -22,14 +21,13 @@ from __future__ import annotations
 
 import json
 import re
-import subprocess
 import sys
 import time
 import urllib.request
 from typing import Any
 from urllib.error import URLError
 
-from coach import claudegate, lanes
+from coach import claudegate, ideamarks, lanes
 from coach.hudrule import SENTENCE
 from coach.throwrule import THROWS
 from coach.paths import ROOT
@@ -63,23 +61,6 @@ def same(a: dict, b: dict) -> bool:
     if not (x and y):  # a title of short words only: the same title
         return (a.get("title") or "").strip().lower() == (b.get("title") or "").strip().lower()
     return len(x & y) / min(len(x), len(y)) >= SAME
-
-
-def marks() -> dict[str, str]:
-    """'Done: <sha>' or 'Skipped (<sha>: <line>)' per change id named in a commit message, newest wins."""
-    try:
-        log = subprocess.run(["git", "-C", str(ROOT), "log", "--all", "--format=%h%x00%B%x1e"],
-                             capture_output=True, text=True, check=False, timeout=30).stdout
-    except (OSError, subprocess.SubprocessError):
-        return {}
-    out: dict[str, str] = {}
-    for commit in log.split("\x1e"):
-        sha, _, msg = commit.strip().partition("\x00")
-        for ln in msg.splitlines():
-            skip = ln.lstrip().lower().startswith("skip")
-            for i in re.findall(r"\[(\d+-\d+)\]", ln):
-                out.setdefault(i, f"Skipped ({sha}: {ln.strip()[:200]})" if skip else f"Done: {sha}")
-    return out
 
 
 def _fate(c: dict, done: dict[str, str]) -> str:
@@ -125,15 +106,20 @@ def left(reviews: list[dict], done: dict[str, str]) -> list[dict]:
     return [c for c in _changes(reviews) if c.get("id") and _fate(c, done) in ("accepted", "open")]
 
 
-def listing(todo: list[dict], first: bool = False, par: int = 1) -> str:
-    """The list the board task works from (`first`: the oldest idea only): each idea in full, his note too."""
+def listing(todo: list[dict], first: bool = False, par: int = 1, branch: dict[str, str] | None = None) -> str:
+    """The list the board task works from (`first`: the oldest idea only): each idea in full, his note too, and
+    the commit of one that is on a `branch` only (ideamarks.unshipped())."""
+    branch = branch or {}
     out = [f"{len(todo)} ideas left, oldest first. Review files: {ROOT}/data/reviews/<review id>.json",
            f"Work {par} at once, a subagent each, several per lane too. Lanes (one per drill, oldest first): "
            + "; ".join(f"{d}: {', '.join(i)}" for d, i in lanes.lanes(todo).items()), ""]
     for c in todo[:1] if first else todo:
         out += [f"## [{c['id']}] {c.get('drill')}: {c.get('title')}", f"Change: {c.get('change')}",
                 f"Why: {c.get('why')}"] + ([f"kuhy's note (it wins): {c['note']}"] if c.get("note") else []) \
-            + [f"Builds on it: {a}" for a in c.get("also") or []] + [""]
+            + [f"Builds on it: {a}" for a in c.get("also") or []] \
+            + ([f"NOT SHIPPED: {branch[c['id']]}. Minutes old: an agent is shipping it, leave it. Older: "
+                "ship that commit, do not start over."]
+               if c["id"] in branch else []) + [""]
     return "\n".join(out) if todo else NONE
 
 
@@ -152,7 +138,7 @@ def body(n: int, par: int = 1) -> str:
             "The rules for each idea: first check it against the code and the git log. An older idea may be done "
             "already, or undone or replaced by a later one; kuhy's own words (CLAUDE.md, commit messages) win. "
             "Then implement it with its tests (100 % coverage), commit and push, naming [<id>] in the commit "
-            "message: that marks it done. An idea you drop gets a commit message line 'Skip [<id>]: why' (an "
+            "message: on origin/main that marks it done. An idea you drop gets a commit message line 'Skip [<id>]: why' (an "
             "empty commit is fine). " + HUD + " " + THROWS)
 
 
@@ -259,9 +245,13 @@ def main(argv: list[str] | None = None) -> int:
     if args[:1] in (["list"], ["next"]):
         from coach import roundreview, sessionreview as S
         reviews = S.load()
-        todo = roundreview.also([c for c in left(reviews, S._done())  # with later round reviews' builds_on notes
-                                 if args[0] == "list" or not args[1:] or c.get("drill") in args[1:]])
-        print(listing(todo, first=args[0] == "next", par=lanes.parallel(reviews)))
+        done = S._done()
+        todo, branch = left(reviews, done), ideamarks.unshipped(done)
+        if args[0] == "next":  # the ones on a branch last: most are being shipped right now
+            todo = sorted((c for c in todo if not args[1:] or c.get("drill") in args[1:]),
+                          key=lambda c: c["id"] in branch)
+        print(listing(roundreview.also(todo),  # with later round reviews' builds_on notes
+                      first=args[0] == "next", par=lanes.parallel(reviews), branch=branch))
     else:
         print(ensure())
     return 0

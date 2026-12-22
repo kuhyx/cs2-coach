@@ -6,7 +6,7 @@ so the app's request never waits. run(sha): a fresh worktree off origin/main (WO
 revert/<sha12> tracking origin/main), `git revert --no-commit <sha>`, then tools/ship.py --deploy there: it commits
 the revert (its hook runs tools/coverage.sh), runs the bot e2e of every drill whose plugin the revert touches,
 deploys them and pushes to main. The message names his words; an idea id goes in as plain text, never in square
-brackets (coach.ideas.marks reads "[<id>]" as a done idea). The state in data/change_ratings.json: reverting,
+brackets (coach.ideamarks reads "[<id>]" as a done idea). The state in data/change_ratings.json: reverting,
 then live, or failed with why. A revert that conflicts with later commits, or a ship that fails, becomes an agent
 task (coach.plan.add, as coach.reviewask.failed), so the todoImplementer board finishes it by hand.
 """

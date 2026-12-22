@@ -6,9 +6,12 @@ read his Steam token or reach Steam (coach.matchfetch: no token, so nothing to f
 his CS2's menu (coach.dmqueue: a DM start would queue him), nor play a sound or keep his DM
 warning's, block's or console's state (coach.dmwarn, coach.dmrun, coach.dmblock, coach.dmconsole), nor watch or restart his video (coach.dmvideo), nor press a key in his CS2 or move its demos (coach.dmdemo, coach.dmdemoread), nor post a task to his
 todoImplementer board (coach.ideas), nor ask his real lock what it is owed (coach.lockdays) or write its ledger (coach.ledger), nor
-pop a notification on his desktop (coach.pluginready), nor rate or revert his changes (coach.changes, coach.changerevert), nor follow his Claude pause or live usage (coach.claudegate)."""
+pop a notification on his desktop (coach.pluginready), nor rate or revert his changes (coach.changes, coach.changerevert), nor follow his Claude pause or live usage (coach.claudegate). Nor does a test's git
+reach the real repo: a commit hook sets GIT_DIR, which wins over -C, so a test's `git init` in a temp dir made the shared
+repo bare and committed to the branch being shipped (2026-12-22)."""
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
@@ -33,6 +36,7 @@ from coach import (
     ledger,
     dmqueue,
     history,
+    ideamarks,
     ideas,
     lockdays,
     matchfetch,
@@ -58,6 +62,9 @@ from coach import (
     sessionreview,
     steamlogin,
 )
+
+for _k in [k for k in os.environ if k.startswith("GIT_")]:
+    del os.environ[_k]
 
 
 @pytest.fixture(autouse=True)
@@ -113,7 +120,8 @@ def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(gui_data, "DATA", tmp_path / "tracker.json")  # never his tracker (its round reviews)
     monkeypatch.setattr(ideas, "BOARD", "http://127.0.0.1:9")  # never his todoImplementer board
     monkeypatch.setattr(ideas, "TASK", tmp_path / "ideas_task.json")
-    monkeypatch.setattr(ideas, "marks", dict)  # not his repo's commit marks
+    monkeypatch.setattr(ideamarks, "marks", dict)  # not his repo's commit marks
+    monkeypatch.setattr(ideamarks, "unshipped", lambda done: {})  # nor its branches'
     monkeypatch.setattr(plan, "PLANS", tmp_path / "plans")  # nor his plans' ideas (coach.plan)
     for k in ("REVIEWS", "DECISIONS", "QUEUE"):
         monkeypatch.setattr(sessionreview, k, tmp_path / "reviews" / k.lower())
