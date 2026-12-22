@@ -50,14 +50,18 @@ def stage(spots: list[dict]) -> list[dict]:
             {**s, "label": s["label"] + FACE, "stage": "learn", "ang": [PITCH, s["ang"][1]]}] if s else []
 
 
-def checks(rows: list[dict]) -> list[tuple[str, bool]]:
-    """`rows`: the plugin's throw rows."""
-    rows = [r for r in rows if r.get("how") == "burst"]   # a stuck or a timed-out throw read no blind
+def checks(rows: list[dict], every: list[dict] | None = None) -> list[tuple[str, bool]]:
+    """`rows`: the plugin's throw rows; `every`: all of them, the promoted and weak ones too, as the
+    real plan reads them (coach.nadeplan.past_rows; `rows` when None). FACE's plan goes over `every`:
+    without SELF's 3rd blind landing, a promoted lap rep, its 2 left gave no landed range
+    (nadefragile.CENTRED_MIN) to clear the 1.8 s of its learn throw's staged 2° drift miss (e2e 2026-12-22)."""
+    burst = lambda rs: [r for r in rs if r.get("how") == "burst"]   # noqa: E731  a stuck or a timed-out throw read no blind
+    rows = burst(rows)
     flash = [r for r in rows if str(r.get("label")).endswith(SELF)]
     return [("a flashbang's row says how long it blinded him at his throw spot (self_blind_s, seconds); no other nade's row has one",
              bool(flash) and all(isinstance(r.get("self_blind_s"), (int, float)) and r["self_blind_s"] >= 0 for r in flash)
              and all((r.get("nade") == "flashbang") == isinstance(r.get("self_blind_s"), (int, float)) for r in rows)),
-            *face_checks(rows), *nadebig.checks(rows)]   # the one sentence: coach.nadebig
+            *face_checks(rows if every is None else burst(every)), *nadebig.checks(rows)]   # the one sentence: coach.nadebig
 
 
 def face_checks(rows: list[dict]) -> list[tuple[str, bool]]:

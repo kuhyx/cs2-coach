@@ -66,3 +66,14 @@ class SelfFlash(unittest.TestCase):
         self.assertFalse(ok([row(car, 0.3)]))   # never thrown
         self.assertFalse(ok([row(face, 2.5)]))   # no other way to serve
         self.assertFalse(ok([row(car, 2.0), row(face, 2.5)]))   # both bad: the plan serves neither
+
+    def test_face_checks_plan_over_every_row(self) -> None:
+        car, face = "F" + S.SELF, "F" + S.FACE   # e2e 2026-12-22: SELF's learn drift miss read 1.8 s
+        land = lambda b, **k: row(car, b, view="blind", session="s", result="landed", grade="centred", dpitch=0, dyaw=0) | k  # noqa: E731
+        rows = [row(car, 1.8, session="s", result="missed", dpitch=2, dyaw=0, t=1), land(0.3, t=2), land(0.7, t=3),
+                row(face, 2.1, session="s", result="landed", dpitch=0, dyaw=0, t=4)]
+        every = rows + [land(0.3, t=5, promoted=True)]   # its 3rd landing: a promoted lap rep
+        self.assertFalse(S.checks(rows)[1][1])   # 2 landings: no landed range, the learn miss keeps SELF tagged
+        self.assertTrue(S.checks(rows, every)[1][1])   # the real plan's rows: the range clears it
+        self.assertEqual(S.checks(rows, every)[0], S.checks(rows)[0])   # the other checks keep `rows`
+        self.assertEqual(S.checks(rows, every)[1][0], S.checks(rows)[1][0])
