@@ -72,6 +72,14 @@ void main() {
     expect((await state(coach())).sessions, hasLength(1));
   });
 
+  test('an impossible rating is refused', () async {
+    final c = coach()..clear();
+    for (final Object rating in [83909100, -1, 'x']) {
+      await fails(c, 'rating', {'date': '2026-03-10', 'rating': rating});
+    }
+    expect((await state(c)).ratings, isEmpty);
+  });
+
   test('ratings, reviews, settings, callouts and deletion', () async {
     final c = coach()..clear();
     await api(c).post('rating', {'date': '2026-03-10', 'rating': 9000});

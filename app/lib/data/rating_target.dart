@@ -3,6 +3,9 @@ library;
 
 import 'package:cs2_coach/data/json.dart';
 
+/// The highest Premier rating that is accepted (coach/gui_data.py has it too).
+const maxRating = 40000;
+
 /// A rating entered by kuhy.
 class Rating {
   /// [rating] on [date].

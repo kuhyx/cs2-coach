@@ -289,23 +289,24 @@ class _ReviewRoundState extends State<ReviewRoundScreen> {
           ),
         ),
       ],
-      InCs2(
-        how:
-            'In CS2: Watch → Your Matches → ${mapName(m.map)}, ${m.date} → '
-            'Watch.',
-        cmds: [
-          if (g == null || g.jumps.isEmpty)
-            ('', w.cmd)
-          else
-            for (final j in g.jumps) (j.label, j.cmd),
-        ],
-        ids: [
-          if (g == null || g.jumps.isEmpty)
-            const ValueKey('copy-cmd')
-          else
-            for (var i = 0; i < g.jumps.length; i++) ValueKey('copy-$i'),
-        ],
-      ),
+      if (!siteApp)
+        InCs2(
+          how:
+              'In CS2: Watch → Your Matches → ${mapName(m.map)}, ${m.date} → '
+              'Watch.',
+          cmds: [
+            if (g == null || g.jumps.isEmpty)
+              ('', w.cmd)
+            else
+              for (final j in g.jumps) (j.label, j.cmd),
+          ],
+          ids: [
+            if (g == null || g.jumps.isEmpty)
+              const ValueKey('copy-cmd')
+            else
+              for (var i = 0; i < g.jumps.length; i++) ValueKey('copy-$i'),
+          ],
+        ),
       const SizedBox(height: AppSpacing.sm),
       const Text('Write what you will do instead next time.'),
       const SizedBox(height: AppSpacing.sm),

@@ -254,6 +254,16 @@ void main() {
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(coach.posts, isEmpty);
+    for (final bad in ['83909100', '-1', 'NaN']) {
+      await tester.tap(find.byTooltip('Log rating'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('number')), bad);
+      await tester.tap(find.text('Save'));
+      await tester.pump();
+      expect(find.text('A rating is 0 to 40000'), findsOneWidget);
+      await settle(tester);
+      expect(coach.posts, isEmpty);
+    }
     await tester.tap(find.byTooltip('Log rating'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('number')), '9400');

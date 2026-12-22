@@ -174,6 +174,11 @@ class TodayScreen extends StatelessWidget {
             initial: last,
           );
           if (v == null || !context.mounted) return;
+          // written this way round so that NaN is refused too
+          if (!(v >= 0 && v <= maxRating)) {
+            showError(context, 'A rating is 0 to $maxRating');
+            return;
+          }
           await runAction(
             context,
             () => store.act('rating', {'rating': v, 'date': st.today}),

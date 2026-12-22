@@ -7,6 +7,7 @@ import 'dart:convert';
 
 import 'package:cs2_coach/data/callouts.dart';
 import 'package:cs2_coach/data/json.dart';
+import 'package:cs2_coach/data/rating_target.dart';
 import 'package:cs2_coach/site/plan_data.dart';
 import 'package:cs2_coach/site/samples.dart';
 import 'package:cs2_coach/site/sandbox_map.dart';
@@ -250,6 +251,10 @@ class SiteCoach {
       case 'abort':
         _data['active'] = null;
       case 'rating':
+        final rating = body['rating'];
+        if (rating is! num || !(rating >= 0 && rating <= maxRating)) {
+          return 'range';
+        }
         _list('ratings')
           ..add({'date': body['date'], 'rating': body['rating']})
           ..sort((a, b) => str(a['date']).compareTo(str(b['date'])));

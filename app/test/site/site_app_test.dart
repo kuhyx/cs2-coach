@@ -103,6 +103,7 @@ void main() {
       }
 
       await frames();
+      expect(find.byKey(const ValueKey('in-cs2')), findsNothing);
       await tester.enterText(
         find.byKey(const ValueKey('review-note')),
         'hold the angle',
