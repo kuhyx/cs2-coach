@@ -21,7 +21,13 @@ def test_sentence_for_a_dm_session() -> None:
     assert dmstrip.sentence(None) is None and dmstrip.sentence({"drill": "flow"}) is None
     assert dmstrip.sentence(live()) == "Waiting for your first shots"
     ls = {"n": 5, "moving_pct": 40.0, "last": {"class": "moving", "key": "ad", "ms": None}}
-    assert dmstrip.sentence(live(last_shots=ls)) == "Last 5: 40 % moving · last shot: ✗ moving A/D"
+    assert dmstrip.sentence(live(last_shots=ls)) == "✗ 40 %"
+
+
+def test_red_when_moving_green_when_stopped_at_bighud_size() -> None:
+    assert dmstrip.colour("✗ 143 u/s · 40 %") == "#ff4040" and dmstrip.colour("✓ 9 u/s · 0 %") == "#40e060"
+    assert dmstrip.colour("Waiting for your first shots") == dmstrip.colour("") == "#e0a030"
+    assert dmstrip.FONT_PT == 64 and dmstrip.Y_FRAC == 0.74  # his placement stays
 
 
 def test_poll_reads_the_coach_and_survives_its_failures(monkeypatch) -> None:
@@ -45,12 +51,14 @@ def test_a_dm_start_gets_the_strip_and_no_other_drill_does(monkeypatch) -> None:
     assert dmstripstart.after({"drill": "dm"}) == {"drill": "dm"} and calls == [1]
 
 
-def test_launch_runs_the_strip_detached_and_never_fails_the_start(monkeypatch) -> None:
+def test_launch_runs_the_strip_detached_and_never_fails_the_start(monkeypatch, tmp_path) -> None:
     started = []
+    monkeypatch.setattr(dmstripstart, "LOG", tmp_path / "dmstrip.log")
     monkeypatch.setattr(dmstripstart.subprocess, "Popen", lambda cmd, **kw: started.append((cmd, kw)))
     REAL_LAUNCH()
     cmd, kw = started[0]
     assert cmd[1].endswith("tools/dmstrip.py") and kw["env"]["DISPLAY"] and kw["start_new_session"]
+    assert kw["stdout"].name == str(tmp_path / "dmstrip.log")  # his console: the strip's detail lines
 
     def boom(*a, **k):
         raise OSError("no python")

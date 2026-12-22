@@ -5,26 +5,36 @@ from coach import dmlast
 
 
 def test_no_first_shot_yet() -> None:
-    assert dmlast.last_shots([], {}, {}) is None and dmlast.say(None) is None
+    assert dmlast.last_shots([], {}, {}) is None and dmlast.say(None) is None and dmlast.detail(None) is None
 
 
 def test_share_over_the_last_five_and_the_last_shot() -> None:
     shots = [(1.0, "moving"), (2.0, "still"), (3.0, "moving"), (4.0, "still"), (5.0, "still"), (6.0, "moving")]
     got = dmlast.last_shots(shots, {6.0: "ws", 3.0: "ad"}, {})
     assert got == {"n": 5, "moving_pct": 40.0, "last": {"class": "moving", "key": "ws", "ms": None, "speed": None}}
-    assert dmlast.say(got) == "Last 5: 40 % moving · last shot: ✗ moving W/S"
+    assert dmlast.say(got) == "✗ 40 %"
+    assert dmlast.detail(got) == "Last 5: 40 % moving · last shot: ✗ moving W/S"
 
 
 def test_every_way_a_last_shot_reads() -> None:
     def one(c, key=None, ms=None):
-        return dmlast.say(dmlast.last_shots([(1.0, c)], {1.0: key} if key else {}, {1.0: ms} if ms is not None else {}))
+        return dmlast.detail(dmlast.last_shots([(1.0, c)], {1.0: key} if key else {}, {1.0: ms} if ms is not None else {}))
     assert one("moving", "ad") == "Last 1: 100 % moving · last shot: ✗ moving A/D"
     assert one("moving") == "Last 1: 100 % moving · last shot: ✗ moving"
     assert one("still") == "Last 1: 0 % moving · last shot: ✓ standing still"
     assert one("counter", ms=83) == "Last 1: 0 % moving · last shot: ✓ counter-strafed 83 ms before"
     assert one("release", ms=120) == "Last 1: 0 % moving · last shot: ✓ let go 120 ms before"
     assert one("release") == "Last 1: 0 % moving · last shot: ✓ let go"
-    assert dmlast.say(dmlast.last_shots([(1.0, "moving")], {1.0: "ad"}, {}, {1.0: 112})) == "Last 1: 100 % moving · last shot: ✗ moving A/D · 112 u/s"
+    got = dmlast.last_shots([(1.0, "moving")], {1.0: "ad"}, {}, {1.0: 112})
+    assert dmlast.detail(got) == "Last 1: 100 % moving · last shot: ✗ moving A/D · 112 u/s"
+
+
+def test_the_strip_text_is_short() -> None:
+    """The strip: the mark, the speed and the share only (idea 1797840367-0); the key, stop and ms are detail()'s."""
+    assert dmlast.say(dmlast.last_shots([(1.0, "moving")], {1.0: "ad"}, {}, {1.0: 143})) == "✗ 143 u/s · 100 %"
+    shots = [(1.0, "moving"), (2.0, "moving"), (3.0, "still"), (4.0, "still"), (5.0, "counter")]
+    assert dmlast.say(dmlast.last_shots(shots, {}, {5.0: 83}, {5.0: 9})) == "✓ 9 u/s · 40 %"
+    assert dmlast.say(dmlast.last_shots([(1.0, "release")], {}, {1.0: 120})) == "✓ 0 %"
 
 
 def test_live_classifies_like_the_log(tmp_path) -> None:
@@ -56,11 +66,13 @@ def test_live_counter_strafe() -> None:
     live = dmlast.Live()
     for e in [(1000, "k+", "a"), (1500, "k-", "a"), (1510, "k+", "d"), (1640, "k-", "d")]:
         assert live.feed(*e) is None
-    assert live.feed(1660, "b+", "1") == "Last 1: 0 % moving · last shot: ✓ counter-strafed 20 ms before · 9 u/s"
+    assert live.feed(1660, "b+", "1") == "✓ 9 u/s · 0 %"
+    assert dmlast.detail(live.last) == "Last 1: 0 % moving · last shot: ✓ counter-strafed 20 ms before · 9 u/s"
     live = dmlast.Live()  # the same tap only 50 ms long: still too fast to have stopped him
     for e in [(1000, "k+", "a"), (1500, "k-", "a"), (1510, "k+", "d"), (1560, "k-", "d")]:
         live.feed(*e)
-    assert live.feed(1600, "b+", "1").startswith("Last 1: 100 % moving · last shot: ✗ moving A/D")
+    assert live.feed(1600, "b+", "1").startswith("✗ ")
+    assert dmlast.detail(live.last).startswith("Last 1: 100 % moving · last shot: ✗ moving A/D")
 
 
 def test_live_names_moving_by_the_speed_not_the_held_key() -> None:
@@ -90,9 +102,10 @@ def test_context_the_guns_top_speed_and_death() -> None:
     assert live.sim.top == 200
     live.context("weapon_ak47", 100)
     live.feed(1000, "k+", "w")
-    assert live.feed(2500, "b+", "1").startswith("Last 1: 100 % moving")
+    assert live.feed(2500, "b+", "1").endswith(" · 100 %")
     live.context(None, 100)
     assert live.sim.top == dmlast.TOP
     live.feed(2900, "b-", "1")
     live.context("weapon_ak47", 0)  # dead: no speed though the key is held
-    assert live.feed(3600, "b+", "1").startswith("Last 2: 50 % moving · last shot: ✓ standing still · 0 u/s")
+    assert live.feed(3600, "b+", "1") == "✓ 0 u/s · 50 %"
+    assert dmlast.detail(live.last) == "Last 2: 50 % moving · last shot: ✓ standing still · 0 u/s"

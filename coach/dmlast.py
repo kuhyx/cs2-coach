@@ -34,6 +34,7 @@ class Live:
         self.stop: dict[float, int] = {}
         self.speed: dict[float, int] = {}
         self.sim = Speed()
+        self.last: dict | None = None  # the last first shot's last_shots(), for detail() on his console
 
     def feed(self, t: int, kind: str, code: str) -> str | None:
         self.sim.feed(t, kind, code)
@@ -46,7 +47,8 @@ class Live:
             first, self.shot = t - self.shot > self.GAP, t
             if first:
                 self.shots.append((t, self.classify(t)))
-                return say(last_shots(self.shots, self.moved, self.stop, self.speed))
+                self.last = last_shots(self.shots, self.moved, self.stop, self.speed)
+                return say(self.last)
         return None
 
     def classify(self, t: int) -> str:
@@ -100,7 +102,18 @@ def last_shots(shots: list[tuple[float, str]], moved: dict[float, str], stop_at:
 
 
 def say(last: dict | None) -> str | None:
-    """The strip's one sentence: "Last 5: 40 % moving · last shot: moving A/D", None: no shot yet."""
+    """The strip's short text, read between fights (idea 1797840367-0): the last shot's mark and speed,
+    then the last 5's moving share, "✗ 143 u/s · 40 %" ("✗ 40 %" with no speed); None: no shot yet.
+    The key, the stop and its ms go to detail() (his console) and the rows (coach.dmdrill)."""
+    if not last:
+        return None
+    s = last["last"]
+    where = f"{s['speed']} u/s · " if s.get("speed") is not None else ""
+    return f"{'✗' if s['class'] == 'moving' else '✓'} {where}{last['moving_pct']:.0f} %"
+
+
+def detail(last: dict | None) -> str | None:
+    """The long form for his console: "Last 5: 40 % moving · last shot: ✗ moving A/D · 120 u/s"."""
     if not last:
         return None
     s, c = last["last"], last["last"]["class"]

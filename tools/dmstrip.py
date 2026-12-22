@@ -1,6 +1,9 @@
 """The strip over CS2 with his DM first shots (kuhy, 2026-12-21: "I do not see on screen moving first
 shots N % line", "it should appear within 100 ms of me shooting"): one line at the lower middle of DP-1,
-his main screen: the moving share of his last 5 first shots and how the last one was taken. Shots come
+his main screen: the last first shot's mark and speed and his last 5 first shots' moving share, short and
+big, "✗ 143 u/s · 40 %" in red (moving) or green (stopped) at 64 pt like the drills' BigHud (idea
+1797840367-0); the key, the stop and its ms go to his console (this strip's stdout, data/dmstrip.log) and
+the rows. Shots come
 from his keys and clicks as they happen (coach.inputlive, coach.dmlast.Live); `coach.practice --live`,
 every 2 s on a thread, says only whether a DM session is on its map and gives the first line. Ends when
 no DM session runs.
@@ -22,16 +25,23 @@ sys.path.insert(0, str(ROOT))
 
 from coach import dmlast  # noqa: E402
 POLL_MS = 2000
+FONT_PT = 64  # BigHud's size (kuhy, 2026-12-20: "the font size should be MUCH BIGGER"); 22 pt was hard to read between fights
+COLOURS = {"✗": "#ff4040", "✓": "#40e060"}  # moving red, stopped green; anything else (waiting) amber
 Y_FRAC = 0.74  # of DP-1's height: above CS2's "Invulnerability cancelled" memo (lower middle), kuhy 2026-12-21 (0.70, then "a little bit lower")
 
 
 def sentence(live: dict | None) -> str | None:
-    """The strip's one sentence for a running DM session ("Last 5: 40 % moving · last shot: moving A/D"),
+    """The strip's one sentence for a running DM session ("✓ 40 %": the coach's rows have no speed),
     None when there is none (coach.dmlast)."""
     if not live or live.get("drill") != "dm":
         return None
     r = (live.get("evidence") or {}).get("rules") or {}
     return dmlast.say(r.get("last_shots")) or "Waiting for your first shots"
+
+
+def colour(text: str) -> str:
+    """The text's colour: red when the last shot was moving (✗), green when he stopped (✓)."""
+    return COLOURS.get(text[:1], "#e0a030")
 
 
 def poll() -> dict | None:
@@ -72,11 +82,30 @@ def listen(st: dict) -> None:  # pragma: no cover - his X server
             live.shots.clear()  # the menu's clicks are no shots
         elif text:
             st["text"] = text
+            print(time.strftime("%H:%M:%S"), dmlast.detail(live.last), flush=True)  # his console: the key, the stop, its ms
+
+
+def window(root: tk.Tk) -> tuple[tk.Toplevel, tk.Label]:  # pragma: no cover - a display
+    """The strip: no focus, no input (override-redirect), on top; the pointer and keys stay in the game."""
+    win = tk.Toplevel(root)
+    win.overrideredirect(True)
+    win.attributes("-topmost", True)
+    win.configure(bg="#111111")
+    label = tk.Label(win, text="", fg=colour(""), bg="#111111", font=("sans", FONT_PT, "bold"), padx=36, pady=4)
+    label.pack()
+    return win, label
+
+
+def show(win: tk.Toplevel, label: tk.Label, text: str) -> None:  # pragma: no cover - a display
+    """`text` in its colour, centred on DP-1 (3840x2160 at 0,0) with its bottom edge at Y_FRAC."""
+    label.configure(text=text, fg=colour(text))
+    win.update_idletasks()
+    win.geometry(f"+{(3840 - win.winfo_reqwidth()) // 2}+{round(2160 * Y_FRAC) - win.winfo_reqheight()}")
+    win.lift()
 
 
 def main() -> None:  # pragma: no cover - his desktop
-    """One small line at the lower middle of his main screen (DP-1), over CS2: no focus, no input
-    (override-redirect), the pointer and keys stay in the game. A shot shows within ~20 ms."""
+    """One short big line at the lower middle of his main screen (DP-1), over CS2. A shot shows within ~20 ms."""
     lock = (ROOT / "data" / "dmstrip.lock").open("a")  # one strip at a time: practice.start launches one per DM session
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -88,12 +117,7 @@ def main() -> None:  # pragma: no cover - his desktop
     threading.Thread(target=listen, args=(st,), daemon=True).start()
     root = tk.Tk()
     root.withdraw()
-    win = tk.Toplevel(root)
-    win.overrideredirect(True)
-    win.attributes("-topmost", True)
-    win.configure(bg="#111111")
-    label = tk.Label(win, text="", fg="#e0a030", bg="#111111", font=("sans", 22, "bold"), padx=18, pady=4)
-    label.pack()
+    win, label = window(root)
     shown = [""]
 
     def tick() -> None:
@@ -101,13 +125,9 @@ def main() -> None:  # pragma: no cover - his desktop
             stop.set()
             root.destroy()
             return
-        if text := st["text"] or st["seed"]:
-            if text != shown[0]:
-                shown[0] = text
-                label.configure(text=text)
-                win.update_idletasks()
-                win.geometry(f"+{(3840 - win.winfo_reqwidth()) // 2}+{round(2160 * Y_FRAC) - win.winfo_reqheight()}")  # DP-1: 3840x2160 at 0,0
-                win.lift()
+        if (text := st["text"] or st["seed"]) and text != shown[0]:
+            shown[0] = text
+            show(win, label, text)
         root.after(10, tick)
 
     root.after(0, tick)

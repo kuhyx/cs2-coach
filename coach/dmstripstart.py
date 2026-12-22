@@ -12,6 +12,7 @@ from coach.paths import ROOT
 
 # the system Python: its Tk 8.6 draws the strip's font at size; the venv's Tk 9 shows it tiny
 PYTHON = "/usr/bin/python3" if os.access("/usr/bin/python3", os.X_OK) else sys.executable
+LOG = ROOT / "data" / "dmstrip.log"  # the strip's stdout, his console: each shot's key, stop and ms (coach.dmlast.detail)
 
 
 def after(a: dict) -> dict:
@@ -23,7 +24,8 @@ def after(a: dict) -> dict:
 
 def launch() -> None:
     try:
-        subprocess.Popen([PYTHON, str(ROOT / "tools" / "dmstrip.py")], cwd=ROOT, env={"DISPLAY": ":0", **os.environ},
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        with LOG.open("a") as log:
+            subprocess.Popen([PYTHON, str(ROOT / "tools" / "dmstrip.py")], cwd=ROOT, env={"DISPLAY": ":0", **os.environ},
+                             stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
     except OSError:
         pass  # no strip is no reason to fail the start
