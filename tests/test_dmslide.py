@@ -10,6 +10,7 @@ from pathlib import Path
 from coach import dmdrill as dm
 from coach import inputs as IN
 from tests.test_ctl_inputs import log
+from tests.test_dmnokill import DM, ONE_KILL  # a map of no kill judges nothing (coach.dmnokill)
 
 # three release stops (40, 79 and 150 ms to the shot) and a counter-strafe (40 ms after d up)
 LINES = ["1000,k+,a,,", "1200,k-,a,,", "1240,b+,1,,",
@@ -42,7 +43,7 @@ def test_judge_counts_a_fast_release_as_moving() -> None:
         with gzip.open(p, "wt") as f:
             f.write("# anchor unix=100.000 xtime=0\n" + "".join(ln + "\n" for ln in LINES))
         (Path(tmp) / "dm.json").write_text(json.dumps({"rule": "tap", "guns": ["weapon_ak47"]}))
-        out = dm.judge({"started": 99.0, "ended": 200.0}, [], [p], [], [(100.0, 110.0)], 600.0, Path(tmp), Path(tmp))
+        out = dm.judge(DM | {"started": 99.0, "ended": 200.0}, ONE_KILL, [p], [], [(100.0, 110.0)], 600.0, Path(tmp), Path(tmp))
     r = out["rules"]
     assert (r["moving_pct"], r["moving_n"]) == (50.0, 2)
     assert (r["stop_to_shot_ms"], r["counter_stop_ms"], r["release_stop_ms"]) == (59.5, 40, 79)

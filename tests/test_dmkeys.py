@@ -11,6 +11,7 @@ from coach import dmcounter as dc
 from coach import dmdrill as dm
 from coach import inputs as IN
 from tests.test_ctl_inputs import log
+from tests.test_dmnokill import DM, ONE_KILL  # a map of no kill judges nothing (coach.dmnokill)
 
 # W held, A held, W+A held (A/D: it needs the strafe's counter-tap too), S let go 40 ms before,
 # A let go last 50 ms before (W a little earlier), D let go 150 ms before (a release stop), still
@@ -48,7 +49,7 @@ def test_judge_and_report() -> None:
         with gzip.open(p, "wt") as f:
             f.write("# anchor unix=100.000 xtime=0\n" + "".join(ln + "\n" for ln in LINES))
         (Path(tmp) / "dm.json").write_text(json.dumps({"rule": "tap", "guns": ["weapon_ak47"]}))
-        out = dm.judge({"started": 99.0, "ended": 200.0}, [], [p], [], [(100.0, 110.0)], 600.0, Path(tmp), Path(tmp))
+        out = dm.judge(DM | {"started": 99.0, "ended": 200.0}, ONE_KILL, [p], [], [(100.0, 110.0)], 600.0, Path(tmp), Path(tmp))
     r = out["rules"]
     assert (r["moving_pct"], r["moving_ws_pct"], r["moving_ad_pct"]) == (71.4, 28.6, 42.9)
     assert "; moving first shots W/S 28.6 %, A/D 42.9 %; median stop to shot" in dm.report(r)

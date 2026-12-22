@@ -53,7 +53,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from coach import dmbursts, dmcounter, dmgun, dmhs, dmmaps, dmoffgun, dmopen, dmrate, dmspots, dmstep, history, paths, setups
+from coach import dmbursts, dmcounter, dmgun, dmhs, dmmaps, dmnokill, dmoffgun, dmopen, dmrate, dmspots, dmstep, history, paths, setups
 from coach.dmhint import hint, recent  # noqa: F401  (hint: practice.live)
 from coach.dmlast import last_shots
 from coach.dmopen import gun_kills  # noqa: F401  (tests, test_dm_retries)
@@ -198,14 +198,16 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     gun, mine = dmgun.pick(by, d["guns"])  # one rifle a session, his first rifle kill's (coach.dmgun)
     own = [by[g] for g in by if g in mine]
     bc = dmbursts.count(clicks, samples, wins)  # presses, bursts, bullets... (coach.dmbursts)
-    checks, kills, n_counted = _checks(d["rule"], mine, by, first, bc)
+    local = local_games(wins, logs_dir)
+    maps = dmmaps.score(a, samples, shots, clicks, wins, lambda b, f, c: _checks(d["rule"], mine, b, f, c), bool(local))
     past, tap = history.load(), d["rule"] == "tap"
+    if tap:
+        first = dmnokill.first(first, maps, samples, wins, logs)
+    checks, kills, n_counted = _checks(d["rule"], mine, by, first, bc)
     hs = {"hs_pct": dmhs.pct(own)} | ({"hs_baseline": dmhs.baseline(a, past)} if tap else {})
     if tap:  # his headshots, next to the counter-strafe check (coach.dmhs)
         checks.append(dmhs.check(hs["hs_pct"], hs["hs_baseline"], dmhs.hard(a, past)))
     judged = [c["ok"] for c in checks if c["ok"] is not None]
-    local = local_games(wins, logs_dir)
-    maps = dmmaps.score(a, samples, shots, clicks, wins, lambda b, f, c: _checks(d["rule"], mine, b, f, c), bool(local))
     checks.append(_check("offline games (bots, not Valve's DM)", local, 0, False))
     opened = dmrate.count(by, shots)  # kills and first shots by opening (coach.dmrate)
     checks += [c for c in [dmrate.check(opened)] if c]

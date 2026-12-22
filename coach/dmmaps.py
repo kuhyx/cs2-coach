@@ -28,7 +28,7 @@ from collections import Counter
 from collections.abc import Callable
 from datetime import date
 
-from coach import dmbursts, drillplan, history, today
+from coach import dmbursts, dmnokill, drillplan, history, today
 from coach.dmopen import gun_kills
 from coach.paths import ROOT
 
@@ -96,7 +96,7 @@ def score(a: dict, samples: list[dict], shots: list[tuple[float, str]], clicks: 
         judged = [c["ok"] for c in checks if c["ok"] is not None]
         out.append({"start": round(lo), "end": round(hi), "min": round(sum(b - x for x, b in mw) / 60, 1),
                     "kills": kills, "counted": counted, "hs": sum(c[1] for c in by.values()), **f,
-                    "kept": False if local else all(judged) if judged else None})
+                    "kept": False if local else all(judged) if judged and kills else None})  # no kill: coach.dmnokill
     return out
 
 
@@ -134,16 +134,19 @@ def weekly(a: dict, maps: list[dict]) -> dict | None:
 
 def line(rules: dict) -> str:
     """The review line's part: each map's moving first shots (hs %, rule "hs"), and the block.
-    A map under JUDGE_S live is too short to judge: not in "maps kept" nor its count."""
+    A map under JUDGE_S live is too short to judge: not in "maps kept" nor its count; a map of
+    no kill is not either, it is named "not judged" (coach.dmnokill)."""
     out, maps = "", [m for m in rules.get("maps") or [] if m.get("min", 0) * 60 >= JUDGE_S]
     if len(maps) > 1:
-        hs = rules.get("rule") == "hs"
+        hs, kills = rules.get("rule") == "hs", [m for m in maps if not dmnokill.none(m)]
 
         def val(m: dict) -> str:
             v = (100 * m["hs"] / m["kills"] if m.get("kills") else None) if hs else m.get("moving_pct")
             return "-" if v is None else f"{v:.0f}"
-        out += (f"; maps kept {sum(m.get('kept') is True for m in maps)}/{len(maps)}: "
-                + "/".join(val(m) for m in maps) + (" % hs" if hs else " % moving"))
+        if kills:
+            out += (f"; maps kept {sum(m.get('kept') is True for m in kills)}/{len(kills)}: "
+                    + "/".join(val(m) for m in kills) + (" % hs" if hs else " % moving"))
+        out += dmnokill.line(maps)
     if w := rules.get("weekly"):
         out += f"; weekly: {w['played']} of {w['of']} maps played, {w['kept']} kept"
     return out

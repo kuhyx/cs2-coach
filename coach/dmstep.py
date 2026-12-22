@@ -11,14 +11,15 @@ each map gets a reachable target of its own to beat:
 
 mark(): each map of rules["maps"] gets "target" (whole %) and "step_kept": its moving share at or
 under the target as the strip rounds it; None (not judged) under JUDGE_S live, under MIN_SHOTS
-first shots, or with an offline game in the session. coach.dmrule.counter_hard counts these maps
-in a row instead of whole sessions.
+first shots, with no kill on it (coach.dmnokill), or with an offline game in the session.
+coach.dmrule.counter_hard counts these maps in a row instead of whole sessions.
 live(): the strip line on the map from his first spawn, "Map 2 target: ≤ 25 % moving · now 31 %"
 ("now" from the map's RUN_N-th first shot, as the session's running share).
 line(): the review line's "; steps kept 2/4: ≤ 25/26/21/16 %".
 """
 from __future__ import annotations
 
+from coach import dmnokill
 from coach.dmmaps import JUDGE_S
 from coach.dmrule import session
 from coach.dmrun import RUN_N
@@ -49,7 +50,7 @@ def mark(maps: list[dict], before: float | None, local: bool) -> None:
     for m in maps:
         mv = m.get("moving_pct")
         judged = (not local and mv is not None and (m.get("first_shots") or 0) >= MIN_SHOTS
-                  and m.get("min", 0) * 60 >= JUDGE_S)
+                  and m.get("min", 0) * 60 >= JUDGE_S and not dmnokill.none(m))
         m["target"], m["step_kept"] = t, round(mv) <= t if judged else None
         if judged:
             t = _next(mv)

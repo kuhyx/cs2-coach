@@ -72,8 +72,9 @@ def test_unjudged_and_offline_maps(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     quiet = [s(0, 0), s(300, 0), s(305, 0, "gameover"), s(320, 0), s(600, 0)]
     r = judge(quiet, [(0, 305), (320, 600)], [], tmp_path, monkeypatch)
     assert [m["kept"] for m in r["maps"]] == [None, None]
-    assert dmmaps.line(r) == "; maps kept 0/2: -/- % moving"
-    assert dmmaps.line({"rule": "hs", "maps": [{"kills": 0, "hs": 0, "min": 1}] * 2}) == "; maps kept 0/2: -/- % hs"
+    assert dmmaps.line(r) == "; not judged: 0 kills on maps 1, 2"  # coach.dmnokill
+    assert dmmaps.line({"rule": "hs", "maps": [{"kills": 0, "hs": 0, "min": 1}] * 2}) == "; not judged: 0 kills on maps 1, 2"
+    assert dmmaps.line({"rule": "hs", "maps": [{"hs": 0, "min": 1}] * 2}) == "; maps kept 0/2: -/- % hs"
     off = judge(TWO, [(0, 305), (320, 600)], [], tmp_path, monkeypatch, local=1)
     assert [m["kept"] for m in off["maps"]] == [False, False]
     one = judge(TWO[:3], [(0, 305)], [], tmp_path, monkeypatch)
