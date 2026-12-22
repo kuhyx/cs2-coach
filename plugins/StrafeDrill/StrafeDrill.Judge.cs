@@ -138,13 +138,14 @@ public sealed partial class StrafeDrill
         var prefire = react < PrefireS;
         if (result == "won") result = prefire ? "prefire" : _dmgTaken > 0 && _dmgTaken >= _startHp / 2 ? "trade" : "won";
         if (result == "timeout") result = _seenAt == null ? "timeout_unseen" : "timeout_alive";
+        result = Unfinished(result);  // a first hit left the bot alive, no kill (StrafeDrill.Follow.cs)
         result = PeekReleased(s, result);  // a peeks spot: a release is no win (StrafeDrill.Peek.cs)
         var won = result == "won";
         _head ??= won ? headshot : null;
         bool? moving = _stop == "moving" ? true : _speed is { } v ? v > s.Limit : null;
         var (away, awayS) = Aways();  // its pauses (StrafeDrill.Away.cs)
         var stood = _stop == "still" || (_stop is "release" or "late" && _speed < RestV);  // holding an angle, no strafe
-        var clean = won && _head == true && react < CleanS && !stood;  // _head: the first hit's, a body-first win keeps its weight
+        var clean = won && _head == true && react < CleanS && !stood && FinishedFast;  // _head: the first hit's, a body-first win keeps its weight
         _d.Row(new Dictionary<string, object?>
         {
             ["spot"] = _tally.Current + 1, ["label"] = s.Label, ["kind"] = Kind, ["result"] = result, ["won"] = won,
@@ -158,8 +159,8 @@ public sealed partial class StrafeDrill
             ["dist"] = s.Dist, ["seed"] = s.Seed, ["weapon"] = s.Me.Weapon, ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2),
             ["away"] = away, ["away_s"] = awayS,
             ["streak"] = _tally.Streak, ["held_s"] = _heldS, ["trail"] = result == "moving" && s.ClosePistol ? _trail : null,
-        }.Concat(BurstRow(s.Limit, result == "moving")).Concat(PeekRow(s)).Concat(LateRow()).Concat(BigRow(result, moving)).ToDictionary(x => x.Key, x => x.Value));  // shot_speeds, moving_shot_n, burst_moving
-        var bad = result is "lost" or "moving" or "parked" or "released" || result.StartsWith("timeout");
+        }.Concat(BurstRow(s.Limit, result == "moving")).Concat(PeekRow(s)).Concat(LateRow()).Concat(BigRow(result, moving)).Concat(FollowRow(result)).ToDictionary(x => x.Key, x => x.Value));  // shot_speeds, moving_shot_n, burst_moving
+        var bad = result is "lost" or "moving" or "parked" or "released" or "unfinished" || result.StartsWith("timeout");
         _tally.Record(new Outcome(moving, _stop == "counter" && moving == false, result == "parked", won, bad,
             clean, bad && s.ClosePistol, _stop is "release" or "late" && moving == false, _fwd));
         ConsoleLine(s, result);  // StrafeDrill.Big.cs

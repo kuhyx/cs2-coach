@@ -132,6 +132,7 @@ public sealed partial class StrafeDrill : BasePlugin
         ResetJudge(me, s);
         _fwd = PickForward(s);  // a W rep (StrafeDrill.Forward.cs)
         ResetBurst(s);  // every shot's speed (StrafeDrill.Burst.cs)
+        ResetFollow(s);  // the follow-up after a first hit that left the bot alive (StrafeDrill.Follow.cs)
         ResetAway(_repStart);
         if (_d.Started == null) _d.Flash("PART 2: strafe A-D, tap the other key, then shoot", 4f);  // the title card
         _d.Started ??= DrillKit.Now();
@@ -211,6 +212,7 @@ public sealed partial class StrafeDrill : BasePlugin
             var speed = Game.Speed(me);
             var first = _speed == null;
             BurstShot(speed);  // every shot's speed (StrafeDrill.Burst.cs)
+            FollowShot(me, speed);  // StrafeDrill.Follow.cs
             if (first || speed > s.Limit) _speed = speed;  // the shot judged: the first, or a moving one
             if (first) _stop = StopKind(s.Limit, speed, Server.CurrentTime, s.CounterOnly);
             if (speed > s.Limit) Missed(s.Limit, speed, Server.CurrentTime);  // near miss: over by, ms early
@@ -231,6 +233,7 @@ public sealed partial class StrafeDrill : BasePlugin
         if (_phase is not (Phase.Live or Phase.Fight)) return HookResult.Continue;
         if (_d.IsMe(e.Attacker) && _d.IsBot(e.Userid))
         {
+            FollowHurt(e.Health, _firstHitAt == null);  // StrafeDrill.Follow.cs
             _firstHitAt ??= Server.CurrentTime;
             _head ??= e.Hitgroup == HitgroupHead;
             _firstGroup ??= e.Hitgroup;  // its place: StrafeDrill.First.cs

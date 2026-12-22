@@ -16,7 +16,7 @@ def rep(**kw: object) -> dict:
 
 class RuleTest(unittest.TestCase):
     def test_a_row_shows_one_sentence_and_a_short_result(self) -> None:
-        for shown in ("COUNTER 85 ms", "COUNTER", "MOVING +12 u/s", "MOVING", "RELEASED", "STILL", "PARKED", "NO SHOT"):
+        for shown in ("COUNTER 85 ms", "COUNTER", "MOVING +12 u/s", "MOVING", "RELEASED", "STILL", "PARKED", "NO SHOT", "FINISH 44"):
             self.assertTrue(B.one_sentence(rep(hud_result=shown)), shown)
         self.assertFalse(B.one_sentence(rep(hud_lines=2)))                          # a second line on the screen
         self.assertFalse(B.one_sentence(rep(hud_lines=0)))                          # nothing shown in the whole rep
@@ -42,7 +42,7 @@ class PluginTest(unittest.TestCase):
         self.assertNotIn("string HudBody()", main)
         big = (PLUGIN / "StrafeDrill.Big.cs").read_text()
         for s in ('"Session over" : $"Session over: {_tally.CounterPct} counter-strafed"', '_phase is Phase.Live or Phase.Fight ? "" : Task',
-                  "var shown = _d.Flash(Result(result, moving), PauseS);", '["hud_result"] = shown, ["hud_lines"] = _d.ShownLines',
+                  "var shown = _d.Flash(FinishHud(result) ?? Result(result, moving), PauseS);", '["hud_result"] = shown, ["hud_lines"] = _d.ShownLines',
                   "_d.ResetShown();", "| {_tally.Footer(_d.SecondsLeft())}"):
             self.assertIn(s, big)
         judge = (PLUGIN / "StrafeDrill.Judge.cs").read_text()
