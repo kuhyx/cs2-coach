@@ -38,11 +38,19 @@ def score(reps: list[dict], base: dict) -> dict:
             "late_ms": statistics.median(ms) if ms else None}
 
 
+def told(r: dict) -> bool:
+    """A late stop's row: its tap COUNTER_MS to LATE_MS before the shot, logged as late_ms, and shown "LATE <ms> ms"
+    (an unfinished rep shows "FINISH <hp>" instead: coach.strafefollow)."""
+    return late(r.get("late_ms")) and r.get("late_ms") == r.get("tap_ms") and (
+        r.get("result") == "unfinished" or str(r.get("hud_result")) == f"{WORD} {r['late_ms']:.0f} ms")
+
+
 def checks(reps: list[dict]) -> list[tuple[str, bool]]:
-    """The self-test's: every release whose tap came COUNTER_MS to LATE_MS before the shot was told late, and every
-    late stop's tap was that long before it, logged as late_ms, and shown "LATE <ms> ms" unless it ended moving."""
+    """The self-test's: every release whose tap came COUNTER_MS to LATE_MS before the shot was told late, every late
+    stop is told(), and at least one late stop was played and shown LATE (the staged one, StrafeDrill.LateTest.cs:
+    with none the check passed on nothing, e2e 1797945793)."""
     stopped = [r for r in reps if r.get("moving") is False]
+    lates = [r for r in stopped if r.get("stop") == "late"]
     return [("a tap 150 to 500 ms before the shot was told LATE, not RELEASED (late_ms logged, the gate still a release)",
-             not any(r.get("stop") == "release" and late(r.get("tap_ms")) for r in stopped)
-             and all(late(r.get("late_ms")) and r.get("late_ms") == r.get("tap_ms")
-                     and str(r.get("hud_result")) == f"{WORD} {r['late_ms']:.0f} ms" for r in stopped if r.get("stop") == "late"))]
+             not any(r.get("stop") == "release" and late(r.get("tap_ms")) for r in stopped) and all(map(told, lates))
+             and any(told(r) and r.get("result") != "unfinished" for r in lates))]

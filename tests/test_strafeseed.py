@@ -155,6 +155,7 @@ class SelfTestTest(unittest.TestCase):
             self.assertEqual(len(got), len(staged) + 2)  # the seed, last, and a peeks spot
             self.assertEqual((seed["seed"], seed["weight"], seed["me"]["ang"]), ([0.0, 0.0, 0.0], ss.WEIGHT, ang))
             self.assertNotIn("pos", seed["killer"])
+            self.assertEqual(opts["laps"], ss.TEST_LAPS)  # 5: in 4 the A-D half ran out before the unseen reps (e2e 1797949961)
             self.assertIn(staged[-1]["label"], seed["label"])
 
     def test_checks(self) -> None:

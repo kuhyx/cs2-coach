@@ -76,7 +76,7 @@ DRILLS: dict[str, ServerDrill] = {
         "strafe", "StrafeDrill", strafeseed.maps, strafeseed.session, strafeseed.score,
         client_cfg=strafedrill.CLIENT_CFG,
         selftest=SelfTest(strafedrill.TEST_MAP, strafeseed.test_stage, strafeseed.test_checks,
-                          ("spot", "label", "kind", "result", "speed", "limit", "moving", "dist", "weight", "event"))),
+                          strafeseed.TEST_SHOW)),
     "spray": ServerDrill(
         "spray", "SprayDrill", spraydrill.maps, spraydrill.session, spraydrill.score,
         client_cfg=spraydrill.CLIENT_CFG,

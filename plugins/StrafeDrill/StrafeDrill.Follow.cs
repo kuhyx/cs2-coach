@@ -7,8 +7,8 @@
 // and the HUD's one sentence is "FINISH <the bot's HP left>" (one word + one number, it replaces the result,
 // no new line; the detail goes to his console). A kill within FinishS of the first hit is a clean kill as
 // usual; a slower one is not clean. A shot on the move still ends the rep MOVING first (coach.strafefollow).
-// Self-test: at the first plain A-D rep (no close pistol, peeks, seed or burst rep) whose first hit left
-// the bot alive, the bot playing me dies right after its follow-up shot, so one rep ends "unfinished".
+// Self-test: at a follow-up shot (no close pistol spot, burst, late or unseen rep), the bot playing me dies
+// right after it, until one rep ends "unfinished" (StrafeDrill.FollowTest.cs).
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 
@@ -34,7 +34,7 @@ public sealed partial class StrafeDrill
         _followAt = _followSpeed = null;
         _followHit = null;
         _finishMs = null;
-        _testFollow = _d.Test && !_testFollowed && !s.ClosePistol && !s.CounterOnly && s.Seed == null && !_fwd && !_testBurst;
+        _testFollow = false;  // self-test: staged at the follow-up shot (StrafeDrill.FollowTest.cs)
     }
 
     /// <summary>His hit on the bot (OnHurt, before _firstHitAt is set): `hp` left. A hit by the first hit's
@@ -52,7 +52,7 @@ public sealed partial class StrafeDrill
     {
         if (_followN > 0 || !NeedsFinish || _shotSpeeds.Count <= _hitN) return;
         (_followN, _followAt, _followSpeed, _followHit) = (_shotSpeeds.Count, Server.CurrentTime, speed, false);
-        if (!_testFollow) return;
+        if (!(_testFollow = TestFollowHere())) return;
         var rep = _repStart;
         AddTimer(0.05f, () =>
         {

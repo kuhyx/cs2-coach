@@ -53,13 +53,14 @@ public sealed partial class StrafeDrill
     bool TestSpam(Spot s) => _d.Test && _phase == Phase.Fight && s.ClosePistol && !Breaking;
 
     /// <summary>Self-test, TestSpam: its sideways speed only (a teleport each tick took its aim:
-    /// it never fired), flipped every 0.6 s like TestStrafe.</summary>
+    /// it never fired), flipped every 0.6 s like TestStrafe. Its keys are down only while it really moves over the
+    /// limit: slowed under it (a wall), a shot was "release" with a key held and no up_ms (e2e 1797949961).</summary>
     void TestPush(CCSPlayerController me, Spot s, float t)
     {
         if (s.Me.Ang is not { Length: 2 } a) return;
         var yaw = a[1] * MathF.PI / 180f;
         var v = s.Limit * 1.3f * (MathF.Sin(t * MathF.PI / 0.6f) >= 0 ? 1f : -1f);
-        _testKeys = v > 0 ? PlayerButtons.Moveleft : PlayerButtons.Moveright;
+        _testKeys = Game.Speed(me) <= s.Limit ? 0 : v > 0 ? PlayerButtons.Moveleft : PlayerButtons.Moveright;
         Game.Push(me, -MathF.Sin(yaw) * v, MathF.Cos(yaw) * v);
     }
 

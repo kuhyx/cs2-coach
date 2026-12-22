@@ -59,7 +59,7 @@ public sealed partial class StrafeDrill : BasePlugin
     {
         _d = new Drill<Session>(this)
         {
-            DrillCommands = new[] { "bot_join_team T", "bot_quota_mode normal", "bot_difficulty 3", "bot_kick", "bot_chatter off", "bot_quota 1", "bot_stop 1" },
+            DrillCommands = new[] { "bot_join_team T", "bot_quota_mode normal", "bot_difficulty 3", "bot_kick", "bot_chatter off", "bot_quota 1", "bot_stop 1", "bot_dont_shoot 0" },
             NoSession = "StrafeDrill: no strafe session for this map (start the drill from the coach)",
             OnSession = _ =>
             {
@@ -186,7 +186,7 @@ public sealed partial class StrafeDrill : BasePlugin
             return;
         }
         if (TestSpam(s)) TestPush(me, s, now - _repStart);  // self-test, a close pistol spot: it shoots on the move
-        if (_d.Test && _phase == Phase.Fight) TestBurstPush(me, s, now - _repStart);  // self-test: a burst that moves on
+        if (_d.Test && _phase == Phase.Fight) { TestBurstPush(me, s, now - _repStart); TestLateFight(me, s, now); }  // self-test: a burst that moves on; a late tap (LateTest.cs)
         if (_phase != Phase.Live) return;
         if (_d.Test) TestStrafe(me, s, now - _repStart);  // keeps strafing until it stops to shoot
         if (_engageAt is { } e && now >= e) { Engage("saw you"); return; }
@@ -201,7 +201,7 @@ public sealed partial class StrafeDrill : BasePlugin
     void Engage(string why)
     {
         _phase = Phase.Fight;
-        _testKeys = 0;  // self-test: the bot fights on its own, its keys let go
+        TestLetGo();  // self-test: the bot fights on its own, its keys let go (StrafeDrill.FollowTest.cs)
         _d.Trace("engage: " + why);
         Server.ExecuteCommand("bot_stop 0");
     }

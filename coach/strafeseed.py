@@ -37,6 +37,10 @@ AGREE_DEG = 30.0    # views this close agree
 WEIGHT = 3.0        # a new seed's start weight
 FALLBACK_GUN = "weapon_ak47"
 ARMOUR = {"health": 100, "armor": 100, "helmet": True}
+TEST_LAPS = 5       # the self-test's laps: its A-D half (laps x spots / 2 reps) holds the close pistol streak
+#                     (up to 8 reps), the long, seed and peeks reps and the 2 unseen ones (4 laps: 12 reps, too few)
+TEST_SHOW = ("spot", "label", "kind", "result", "speed", "limit", "moving", "dist", "weight",  # the self-test's e2e log
+             "stop", "tap_ms", "late_ms", "test_late", "event")  # test_late: the staged late rep (StrafeDrill.LateTest.cs)
 GUNS = (RIFLES - {"weapon_awp"}) | {"weapon_" + p for p in strafedrill.PISTOLS}
 
 
@@ -120,7 +124,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     """strafedrill.test_stage plus one seed: at the staged spot with the longest view (a match
     start's view can meet a wall 30 u away: bot e2e 2026-12-18), looking at its killer's eyes,
     with no killer place."""
-    opts = strafedrill.test_stage(tmp, n) | {"w_block": True}
+    opts = strafedrill.test_stage(tmp, n) | {"w_block": True, "laps": TEST_LAPS}
     f = strafedrill.spot_file(strafedrill.TEST_MAP, opts["folder"])
     ss = json.loads(f.read_text())
     src = max(ss, key=lambda s: s.get("dist") or 0)

@@ -93,6 +93,29 @@ class PluginTest(unittest.TestCase):
         self.assertIn("FinishHud(result) ?? Result(result, moving)", big)
         self.assertIn("+ FollowText()", big)
 
+    def test_the_self_test_staging_cannot_miss(self) -> None:  # e2e 1797947111, 1797947353: spot 3 only, too few reps
+        code = (PLUGIN / "StrafeDrill.Follow.cs").read_text()
+        self.assertIn("_testFollow = false;", code)
+        self.assertIn("if (!(_testFollow = TestFollowHere())) return;", code)  # at the follow-up shot, so it had one
+        self.assertIn('if (_testFollow && result == "unfinished") _testFollowed = true;', code)  # else the next rep
+        test = (PLUGIN / "StrafeDrill.FollowTest.cs").read_text()
+        here = test[test.index("bool TestFollowHere()"):].split(";")[0]
+        for s in ("!_testFollowed", "ClosePistol: false", "!_testBurst", "_testLate != true", "!TestUnseen"):
+            self.assertIn(s, here)
+        for s in ("Seed", "CounterOnly", "_fwd"):  # any spot, a W rep too: the unseen staging may park the plain one
+            self.assertNotIn(s, here)
+
+    def test_the_bot_lets_go_at_the_fight_for_the_judge(self) -> None:  # up_ms was null at a release (e2e 1797947353)
+        main = (PLUGIN / "StrafeDrill.cs").read_text()
+        engage = main[main.index("void Engage("):main.index("HookResult OnFire(")]
+        self.assertIn("TestLetGo();", engage)
+        self.assertNotIn("_testKeys = 0;", engage)
+        test = (PLUGIN / "StrafeDrill.FollowTest.cs").read_text()
+        let = test[test.index("void TestLetGo()"):]
+        for s in ("_testKeys = 0;", "if (!_d.Test) return;", "KeyUp(0, Server.CurrentTime);", "_keys = 0;"):
+            self.assertIn(s, let)
+        self.assertLess(let.index("KeyUp(0"), let.index("_keys = 0;"))  # KeyUp reads the keys held before
+
 
 if __name__ == "__main__":
     unittest.main()

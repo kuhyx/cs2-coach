@@ -62,7 +62,7 @@ public sealed partial class StrafeDrill
     {
         if (s.Me.Pos is not { Length: 3 } p || s.Me.Ang is not { Length: 2 } a) return;
         var lap = _tally!.Reps / Math.Max(1, _d.Session?.Spots.Count ?? 1);
-        var stop = _phase == Phase.Live && TestStop(s, lap);  // a close pistol spot: StrafeDrill.Streak.cs
+        var stop = _phase == Phase.Live && (TestLate(s) ?? TestStop(s, lap));  // a close pistol spot: StrafeDrill.Streak.cs; a late one: LateTest.cs
         var yaw = a[1] * MathF.PI / 180f;
         var dir = MathF.Sin(t * MathF.PI / 0.6f) >= 0 ? 1f : -1f;   // flip every 0.6 s
         var v = stop ? 0f : StrafeSpeed * dir;

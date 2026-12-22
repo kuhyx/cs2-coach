@@ -12,7 +12,11 @@ public sealed partial class StrafeDrill
 
     double? _lateMs;  // a late stop: ms from his tap to the shot
 
-    void ResetLate() => _lateMs = null;
+    void ResetLate()
+    {
+        _lateMs = null;
+        ResetTestLate();  // StrafeDrill.LateTest.cs
+    }
 
     /// <summary>A release with a tap CounterS to LateS before the shot is "late"; any other stop stays.</summary>
     string Late(string stop, float now)
@@ -22,5 +26,5 @@ public sealed partial class StrafeDrill
         return "late";
     }
 
-    IEnumerable<KeyValuePair<string, object?>> LateRow() => new Dictionary<string, object?> { ["late_ms"] = _stop == "late" ? _lateMs : null };
+    IEnumerable<KeyValuePair<string, object?>> LateRow(string result) => new Dictionary<string, object?> { ["late_ms"] = _stop == "late" ? _lateMs : null }.Concat(TestLateRow(result));
 }

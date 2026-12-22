@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 from pathlib import Path
 
-from coach import review, strafebig, strafedrill, strafelate, strafepeek, strafeseed
+from coach import review, serverdrills, strafebig, strafedrill, strafelate, strafepeek, strafeseed
 from coach import inputs as IN
 from tests.test_ctl_inputs import log
 
@@ -48,6 +48,22 @@ class LateTest(unittest.TestCase):
         self.assertFalse(strafelate.checks([row("late", 100)])[0][1])  # a counter's tap told LATE
         self.assertFalse(strafelate.checks([row("late", 190) | {"hud_result": "RELEASED"}])[0][1])
         self.assertTrue(any(c[0] == strafelate.checks([])[0][0] for c in strafeseed.test_checks(ok)))
+
+    def test_no_late_stop_played_fails(self) -> None:  # the staged late rep (StrafeDrill.LateTest.cs) must be there
+        self.assertFalse(strafelate.checks([row("release", 600), row("counter", 90), row("still")])[0][1])
+        self.assertFalse(strafelate.checks([])[0][1])
+        self.assertFalse(strafelate.checks([row("late", 210, moving=True)])[0][1])  # it ended moving: not shown LATE
+        unfinished = row("late", 230) | {"result": "unfinished", "hud_result": "FINISH 44"}
+        self.assertFalse(strafelate.checks([unfinished])[0][1])  # FINISH is fine for it, but no LATE was shown
+        self.assertTrue(strafelate.checks([unfinished, row("late", 190)])[0][1])
+        self.assertFalse(strafelate.checks([unfinished | {"late_ms": 100, "tap_ms": 100}, row("late", 190)])[0][1])
+
+    def test_the_e2e_log_shows_the_staged_rep(self) -> None:
+        self.assertTrue({"stop", "tap_ms", "late_ms", "test_late"} <= set(strafeseed.TEST_SHOW))
+        self.assertIs(strafeseed.TEST_SHOW, serverdrills.DRILLS["strafe"].selftest.show)
+        test = (ROOT / "plugins/StrafeDrill/StrafeDrill.LateTest.cs").read_text()
+        self.assertIn('["test_late"]', test)
+        self.assertLess(strafelate.COUNTER_MS / 1000, float(test.split("TestLateLeadS = ")[1].split("f")[0]))
 
     def test_the_hud_word_is_one_sentence(self) -> None:
         self.assertTrue(strafebig.one_sentence({"hud_lines": 1, "hud_result": "LATE 190 ms"}))
