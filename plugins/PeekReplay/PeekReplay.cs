@@ -75,7 +75,7 @@ public sealed partial class PeekReplay : BasePlugin
             },
             State = () => _progress?.Save(),
             Begin = StartRep,
-            HudBody = HudBody,
+            HudBody = HudBody, BigHud = true, OneSentence = true,  // PeekReplay.Big.cs
         };
         RegisterListener<Listeners.OnTick>(OnTick);
         RegisterEventHandler<EventPlayerHurt>(OnHurt);
@@ -273,15 +273,14 @@ public sealed partial class PeekReplay : BasePlugin
         TestMoved(won);  // Stop.cs
         if (_d.Test && won && !counted && _firstHead == false) _testBodyWin = true;
         var (aways, awayS) = Aways();
-        _d.Row(new Dictionary<string, object?>
+        BigEnd(new Dictionary<string, object?>
         {
             ["spot"] = _progress.Current + 1, ["lap"] = _progress.Lap,
             ["label"] = s.Label, ["result"] = result, ["won"] = won && !afk, ["head_first"] = _firstHead, ["one_shot"] = _oneShot, ["counted"] = counted, ["my_hits"] = _myHits,
             ["shots"] = _shots, ["engage"] = _engageReason, ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2),
             ["weapon"] = s.Me.Weapon, ["killer_weapon"] = s.Killer.Weapon, ["away"] = aways, ["away_s"] = awayS,
             ["hp"] = _hp, ["armor"] = _armor, ["hint"] = _hint, ["run"] = _progress.Run,
-        }.Concat(StopRow(s)).Concat(SightRow(s.Label, result)).Concat(SprayRow()).Concat(LeashRow()).Concat(TimingRow()).Concat(DuelRow(_d.Bot())).Concat(GunRow()).Concat(ExposeRow(result)).Concat(MissRow()).Concat(StageRow()).Concat(SwingRow()).Concat(ParkRow(result, s)).Concat(_idleRow).ToDictionary(x => x.Key, x => x.Value));
-        _d.Flash(Told(result, _firstHead, _oneShot) + EndText(result) + DuelText(result) + StopText() + (afk ? "" : HintText()), 2.5f);
+        }.Concat(StopRow(s)).Concat(SightRow(s.Label, result)).Concat(SprayRow()).Concat(LeashRow()).Concat(TimingRow()).Concat(DuelRow(_d.Bot())).Concat(GunRow()).Concat(ExposeRow(result)).Concat(MissRow()).Concat(StageRow()).Concat(SwingRow()).Concat(ParkRow(result, s)).Concat(_idleRow).ToDictionary(x => x.Key, x => x.Value), result, afk, s);  // the flash, his console, the row
         RepOver(); SwingFree();  // Safety.cs
         var cleared = _progress.Cleared(_progress.Current);
         if (TestCovered(_progress.Lap, _progress.Current) || _d.TimeUp())
@@ -299,7 +298,7 @@ public sealed partial class PeekReplay : BasePlugin
             }
             _d.Flash(_progress.NewLap(), 4f);  // no other map left: the time is his, laps until time up
         }
-        else if (cleared) _d.Flash($"Spot cleared: {s.Label}", 2.5f);
+        else if (cleared) _d.Console($"Spot cleared: {s.Label}");
         ParkFlash();
         _phase = Phase.Pause;
         Later(PauseS);

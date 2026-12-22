@@ -225,7 +225,7 @@ public sealed partial class Progress
         }
         Current = next[0];
         return $"Lap {Lap}: " + (clean ? (Benched ? "every spot but the parked again" : "no miss in the last one, every spot again") : $"the {next.Length} spots you missed")
-            + $", {_lapNeed} head-first or one-shot wins in a row each";
+            + $"\n{_lapNeed} head-first or one-shot wins in a row each";  // the second line: his console (OneSentence)
     }
 
     public string Line(string label) => (Lap == 1

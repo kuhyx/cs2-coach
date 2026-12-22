@@ -43,8 +43,4 @@ public sealed partial class PeekReplay
             _d.Trace($"a shot went off between reps: {e.Weapon}");
         }
     }
-
-    /// <summary>The HUD's idle line, between reps once he clicked there.</summary>
-    string IdleHud() => _phase is (Phase.Pause or Phase.Wait or Phase.Idle) && _safety.Total > 0
-        ? $"\nidle {_safety.Total}: no shooting between reps" : "";
 }

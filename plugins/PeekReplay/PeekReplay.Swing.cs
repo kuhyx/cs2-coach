@@ -55,7 +55,7 @@ public sealed partial class PeekReplay
 
     string? SwingTold(string result) => result == WonNoCounter ? "WON, no counter-strafe: not counted" : null;
 
-    string SwingFooter(string footer) => SwingRep ? $"SWING: tap, then click · {DrillKit.Clock(_d.SecondsLeft())} left" : footer;
+    string? SwingHud() => SwingRep ? "SWING: tap, then click" : null;  // the HUD's sentence before a swing rep (PeekReplay.Big.cs)
 
     Dictionary<string, object?> SwingRow()
     {

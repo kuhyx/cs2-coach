@@ -116,7 +116,7 @@ public sealed partial class PeekReplay
         return r;
     }
 
-    string AwayHud() => $"PAUSED ({(_awayWhy == "idle" ? "no input" : "scoreboard open")}): move (W/A/S/D) or click, the rep starts again";
+    string AwayHud() => _awayWhy == "idle" ? "PAUSED: move or click" : "PAUSED: close the scoreboard";
 
     string Told(string result, bool? head, bool oneShot) => SwingTold(result) ?? OtherTold(result) ?? CheckTold(result)
         ?? CameTold(result)  // PeekReplay.Offset.cs

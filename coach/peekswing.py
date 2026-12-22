@@ -7,7 +7,7 @@ apply() reads his speed at his match first shot (the first shot of his last burs
 gun's limit, marks the spot "swing" (its speed, u/s): he starts SWING_BACK_S back along his own match path from
 that shot (never past MIN_WALK_S before the killer's first shot), the killer's path and his own start there
 (the frames before it are cut), and the plugin holds him frozen and the killer still for HOLD_S, then both go.
-HUD budget: "SWING: tap, then click" takes the place of the instruction line's text (the footer), no new line.
+HUD budget: "SWING: tap, then click" is the one sentence before a swing rep (PeekReplay.Big.cs), no new line.
 On a swing spot a win counts only if its first shot was a counter-strafe (a key against his way within 0.15 s,
 idea 1797518682-0): a still or released win is WON_NOCOUNTER, "WON, no counter-strafe: not counted"; a moving
 one stays won_moving. The killer's sight is not traced: no map geometry
