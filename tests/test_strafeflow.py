@@ -116,23 +116,25 @@ GAPS = {"clean": 0, "let_go": None, "late_tap": 60}  # the bot's key gaps: one t
 
 def own(streak: int = 0) -> list[dict]:
     """The self-test's self-paced stops: clean, (a short run), let_go, let_go (the prompt), clean (prompted,
-    in sync: it ends), clean, late_tap."""
+    in sync: it ends), clean, late_tap x 3 (the roll), clean (prompted, a roll: it ends), clean."""
     out = []
-    for i, res in enumerate(("clean", "let_go", "let_go", "clean", "clean", "late_tap")):
+    for i, res in enumerate(("clean", "let_go", "let_go", "clean", "clean", "late_tap", "late_tap", "late_tap", "clean", "clean")):
+        on = i in (3, 8)
         streak = streak + 1 if res == "clean" else 0
         out.append({**stop(res, streak, 16 if res == "clean" else 230), "pace": "self", "short": int(i > 0), "peak": 215,
                     "cue_speed": 215, "sounds": None, "gap_ms": GAPS[res], "release_ms": None if res == "late_tap" else 230 if res == "let_go" else 16,
                     "react_ms": None, "keys": True, "weapon": "weapon_ak47",
-                    "level": 0, "stop": 13 + i, "yaw_off": 0, "turns": 1, "cue_big": None, "dir": "DADADA"[i],
-                    "lead": i == 0, "lead_skipped": 1, "in_sync": True, "synced": 13 + i, "prompted": i == 3,
-                    "tap_key": "D" if i == 3 else None, "prompt_big": "TAP D #ffa500" if i == 3 else None})
+                    "level": 0, "stop": 13 + i, "yaw_off": 0, "turns": 1, "cue_big": None, "dir": "DDADADADAD"[i],
+                    "lead": i == 0, "lead_skipped": 1, "in_sync": True, "synced": 13 + i, "prompted": on,
+                    "prompt_kind": {3: "let_go", 8: "late"}.get(i), "tap_key": {3: "A", 8: "D"}.get(i),
+                    "prompt_big": {3: "TAP A #ffa500", 8: "D DOWN, THEN LIFT A #ffa500"}.get(i)})
     return out
 
 
 class SelfTestTest(unittest.TestCase):
     def test_stage_and_checks(self) -> None:
         self.assertEqual(F.test_stage(Path("/nonexistent"), 2),
-                         {"stops": F.TEST_STOPS + 6, "level": 0, "bests": [0, 0, 0], "up": 2, "pace": "cue",
+                         {"stops": F.TEST_STOPS + 10, "level": 0, "bests": [0, 0, 0], "up": 2, "pace": "cue",
                           "self_after": F.TEST_STOPS, "lead": "D", "lead_stops": F.TEST_STOPS + 1})
         good = played()
         self.assertTrue(all(ok for _, ok in F.test_checks(good)), F.test_checks(good))

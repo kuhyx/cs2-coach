@@ -22,7 +22,7 @@ stop 1 had a gap of 0 ms but was LATE TAP because its run peaked at exactly 172 
 from __future__ import annotations
 
 PACE = "self"        # the session's pace: "self" (his own) or "cue"
-TEST_SELF = 6        # the self-test: this many self-paced stops after its cue ones
+TEST_SELF = 10       # the self-test: this many self-paced stops after its cue ones
 SELF_STOP_MS = 150   # clean: under the limit this soon after his tap (plugin SelfStopS)
 AT_SPEED = 0.8       # under this share of the gun's run speed at the tap: he had slowed (plugin AtSpeed)
 SYNC_PEAK = 0.85     # a stop needs a run that peaked at this share of it (plugin SyncPeak)

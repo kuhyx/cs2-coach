@@ -23,7 +23,7 @@ class ScoreTest(unittest.TestCase):
     def test_self_stops_count_but_have_no_level(self) -> None:
         rs = [{**stop("clean", 1), "level": 1}, {**stop("clean", 2), "level": 1}, *own()]
         g = F.score(rs)
-        self.assertEqual((g["stops"], g["clean"], g["level"]), (8, 5, 1))
+        self.assertEqual((g["stops"], g["clean"], g["level"]), (12, 7, 1))
         self.assertEqual(g["bests"], {"fast": 2, "self": 2})  # a run starts over at the pace change
         self.assertEqual(F.standing(rs), (1, [0, 2, 0]))
         self.assertEqual(F.standing(own()), (0, [0, 0, 0]))
@@ -52,7 +52,7 @@ class SelfChecksTest(unittest.TestCase):
         late = "self pace: a tap after he had slowed was late_tap, not clean, still a stop from speed"
         short = "self pace: a short run was not judged"
         streak = "self pace: clean stops in a row made the streak"
-        self.assertEqual(self.failed(good[:-1]), [judged, late])
+        self.assertEqual(self.failed(good[:-5]), [judged, late])
         self.assertEqual(self.failed([{**r, "sounds": 2} if i == 0 else r for i, r in enumerate(good)]), [judged])
         self.assertEqual(self.failed([{**r, "stop_ms": 160} if r["clean"] else r for r in good]), [clean])
         self.assertEqual(self.failed([{**r, "cue_speed": 150} if r["clean"] else r for r in good]), [clean])
@@ -63,7 +63,7 @@ class SelfChecksTest(unittest.TestCase):
         self.assertEqual(self.failed([{**r, "streak": 1} if r["result"] == "late_tap" else r for r in good]), [late, streak])
         self.assertEqual(self.failed([{**r, "result": "let_go"} if r["result"] == "late_tap" else r for r in good]), [late])
         self.assertEqual(self.failed([{**r, "gap_ms": 30} if r["result"] == "late_tap" else r for r in good]), [late])
-        self.assertEqual(self.failed([{**r, "short": 2} if i == 5 else r for i, r in enumerate(good)]), [short])
+        self.assertEqual(self.failed([{**r, "short": 2} if i == 9 else r for i, r in enumerate(good)]), [short])
         self.assertEqual(self.failed([{**r, "peak": 182} if i == 2 else r for i, r in enumerate(good)]), [short])
         self.assertEqual(self.failed([{**r, "peak": 150} if i == 2 else r for i, r in enumerate(good)]), [short])
         self.assertEqual(self.failed([{**r, "streak": 5} if i == 2 else r for i, r in enumerate(good)]), [streak])

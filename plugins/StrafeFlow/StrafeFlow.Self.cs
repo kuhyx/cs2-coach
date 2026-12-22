@@ -21,7 +21,7 @@
 // "pace" ("cue" or "self"); in a self row react_ms, sounds and level_best are null and gap_ms is the gap to the tap (Gap.cs).
 // Self-test: the session's "self_after" switches it to self pace after that many (cue) stops. Its bot
 // runs TestRunS at Top, taps the counter key and stops dead; its runs 3 and 4 it only lets go, its
-// third run is a short one at TestShortTop x Top.
+// third run is a short one at TestShortTop x Top; its runs 7 to 9 are late taps (the roll prompt, Prompt.cs).
 using CounterStrikeSharp.API.Core;
 using DrillCore;
 using Vector3 = System.Numerics.Vector3;
@@ -38,7 +38,7 @@ public sealed partial class StrafeFlow
     const float TestShortTop = 0.5f;  // its short run at this share of Top
     const float TestLateTop = 0.6f;   // its late tap: slowed to this share of Top (under AtSpeed) ...
     const float TestLateS = 0.05f;    // ... for this long after the run, then it taps
-    const int TestLateRun = 7;        // the run of its late tap
+    const int TestLateRun = 7;        // the first run of its LateAfter late taps in a row
     const string SelfIntro = "PART 1: MOVE ONLY, no shooting. Run A or D, tap the other key to stop dead. The number: clean stops in a row";
 
     int _run;                          // the run key held alone last (+1 D, -1 A, 0 none yet)
@@ -166,7 +166,7 @@ public sealed partial class StrafeFlow
             return;
         }
         _pin = null;
-        if (_botRun == TestLateRun)  // lets go, slows under AtSpeed x Top, then taps
+        if (_botRun is >= TestLateRun and < TestLateRun + LateAfter)  // lets go, slows under AtSpeed x Top, then taps
         {
             var (_, lx, ly) = Offset(pawn, _cx, _cy);
             var slow = t < TestRunS + TestLateS;

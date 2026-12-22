@@ -67,7 +67,7 @@ from coach.strafeflowaxis import test_checks as axis_checks
 from coach.strafeflowgap import stats as gap_stats, test_checks as gap_checks
 from coach.strafeflowlevel import LEVELS, level_of, test_checks as level_checks
 from coach.strafeflowmiss import missed, test_checks as miss_checks
-from coach.strafeflowprompt import prompts, test_checks as prompt_checks
+from coach.strafeflowprompt import FIELDS as PROMPT_FIELDS, prompts, test_checks as prompt_checks
 from coach.strafeflowself import PACE, TEST_SELF, self_paced, test_checks as self_checks
 from coach.strafeflowside import LEAD_STOPS, TEST_LEAD, lead_for, test_checks as side_checks
 from coach.strafeflowsync import faults, gate as sync_gate, test_checks as sync_checks
@@ -211,7 +211,7 @@ TEST_UP = 2  # the self-test's level up: 2 clean stops of 2
 TEST_REACT_MS = 250  # the self-test bot's reaction to STOP (StrafeFlow.Keys.cs TestReactS)
 RESULTS = ("clean", "slow", "let_go", "overshoot", "late", "early", "late_tap")
 TEST_FIELDS = ("stop", "missed", "off", "weapon", "level", "dir", "result", "stop_ms", "react_ms", "decel_ms", "cue_speed", "gap_ms", "sounds",
-               "streak", "pace", "short", "event", "yaw_off", "cue_big", "release_ms", "gap_trend_ms", "prompted", "tap_key", "prompt_big", "lead", "lead_skipped")
+               "streak", "pace", "short", "event", "yaw_off", "cue_big", "release_ms", "gap_trend_ms", *PROMPT_FIELDS, "lead", "lead_skipped")
 
 
 def test_stage(tmp: Path, n: int) -> dict:
