@@ -60,7 +60,7 @@ def expected(rows: list[dict], test: bool = True) -> list[tuple[list[float] | No
 def stage(spots: list[dict]) -> list[dict]:
     """TEST: the map's Car Bottom flash thrown straight up at "aim" (as coach.nadeedgehelp's, it bursts
     about 178 u off, an edge landing of its 250 u ring, the bot's throws exact); none without one."""
-    s = next((s for s in spots if s["nade"] == "flashbang" and nadeselfflash.SPOT in s["label"]), None)
+    s = next((s for s in spots if s["nade"] == "flashbang" and nadeselfflash.CAR in s["label"]), None)
     return [{**s, "label": s["label"] + TEST, "stage": "aim", "ang": [nadeselfflash.PITCH, s["ang"][1]],
              "centre_test": True}] if s else []
 

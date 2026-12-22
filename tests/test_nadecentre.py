@@ -82,8 +82,8 @@ def test_near() -> None:
 
 
 def test_stage() -> None:
-    car = {"label": "CT A " + nadeselfflash.SPOT, "nade": "flashbang", "ang": [-10.0, 90.0], "stage": "learn"}
-    smoke = {"label": nadeselfflash.SPOT + " smoke", "nade": "smokegrenade", "ang": [0.0, 0.0]}
+    car = {"label": "CT A " + nadeselfflash.CAR, "nade": "flashbang", "ang": [-10.0, 90.0], "stage": "learn"}
+    smoke = {"label": nadeselfflash.CAR + " smoke", "nade": "smokegrenade", "ang": [0.0, 0.0]}
     assert C.stage([smoke, car]) == [{**car, "label": car["label"] + C.TEST, "stage": "aim",
                                       "ang": [nadeselfflash.PITCH, 90.0], "centre_test": True}]
     assert C.stage([smoke]) == []

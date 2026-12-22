@@ -50,7 +50,7 @@ public sealed partial class NadeDrill
         (_picture, _pictured) = (s, 0f);
         _view = "learn";     // every mark (StartRep sets the next throw's)
         DrawMarks(s);
-        AimCross(s, Color.White, 24f / Spot.AimSize);   // Ground.cs
+        AimCross(s, Color.White, AimReach(s), 24f / Spot.AimSize);   // Ground.cs, AimWall.cs
         _d.Flash("THIS is the picture: crosshair on the yellow circle", PictureS);
         _d.Console(s.Callout ?? s.Label);   // NadeDrill.Big.cs: one sentence
         _d.Trace($"picture: {s.Label} on its exact angles for {PictureS:0} s");

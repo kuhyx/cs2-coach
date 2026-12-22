@@ -102,7 +102,7 @@ public sealed partial class NadeDrill
         if (_nudge == null || _nudged || _view != "call" || Current is not { Pos: { Length: 3 } at } s
             || _d.Me()?.PlayerPawn.Value?.AbsOrigin is not { } o || MathF.Sqrt((o.X - at[0]) * (o.X - at[0]) + (o.Y - at[1]) * (o.Y - at[1])) > CallNudge.ReachU) return;
         _nudged = true;
-        AimCross(s, Color.Yellow);   // Ground.cs
+        AimCross(s, Color.Yellow, AimReach(s));   // Ground.cs, AimWall.cs
         _d.Console(_nudge);
         var rep = _rep;
         AddTimer(NudgeS, () => { if (rep == _rep && _phase == Phase.Ready) DrawMarks(s); }, TimerFlags.STOP_ON_MAPCHANGE);

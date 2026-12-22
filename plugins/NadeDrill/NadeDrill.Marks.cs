@@ -56,7 +56,7 @@ public sealed partial class NadeDrill
         }
         Marks.Ring(new Vector3(s.Land[0], s.Land[1], s.Land[2]), s.Radius, Color.LimeGreen, 32, 2f);
         Marks.Line(new Vector3(s.Land[0], s.Land[1], s.Land[2]), new Vector3(s.Land[0], s.Land[1], s.Land[2] + 120f), Color.LimeGreen, 2f);
-        if (how || _view == "nudge" && !_faded) AimCross(s, Color.Yellow);   // nudge: the aim only (Help.cs); above the floor (Ground.cs)
+        if (how || _view == "nudge" && !_faded) AimCross(s, Color.Yellow, AimReach(s));   // nudge: the aim only (Help.cs); above the floor (Ground.cs), short of a wall (AimWall.cs)
     }
 
     const float PillarHideR = 20f, PillarShowR = 32f;   // in it: hidden; out again: back
@@ -123,6 +123,7 @@ public sealed partial class NadeDrill
         if (_d.Me()?.PlayerPawn.Value is { AbsOrigin: { } o } pawn && Current is { } s)
         {
             DriftAt(pawn);
+            ThrowPose(pawn, o);   // SelfFlash.cs
             ReleaseAt(s, Up(pawn.AbsVelocity.Z));   // Release.cs; TechSwitch.cs
             if (HeldThrow(s, proj, o.Z)) return;   // Held.cs: the server held his jump
             _aim = Bias.Of(s, pawn.EyeAngles.X, pawn.EyeAngles.Y);   // Bias.cs

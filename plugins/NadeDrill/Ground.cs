@@ -3,7 +3,7 @@
 // cross was drawn AimDist (200 u) along the lineup's angles from his eye: aimed that far down, 200 u
 // is under the floor (his eye 64 u up meets the floor at 134 u), so it was hidden on every view.
 // Now it goes where the line of the angles is still GroundClear above the floor under his feet
-// (the plugin has no ray trace: the floor is the spot's own height), as big to his eye as before:
+// (the floor is the spot's own height; a wall in front: AimWall.cs), as big to his eye as before:
 // any point on that line is the same picture. A lineup aimed over GroundPitch down says so in the
 // HUD's word for its view ("MARKS: cross on the ground" in place of "MARKS", "MARKS FOR 3 S: ..."), not on a line of its own.
 using System.Drawing;
@@ -32,11 +32,11 @@ public sealed partial class Spot
 
 public sealed partial class NadeDrill
 {
-    /// <summary>The aim cross (a ring and a red dot), `scale` x its size, where his eye sees it on the lineup's angles.</summary>
-    static void AimCross(Spot s, Color ring, float scale = 1f)
+    /// <summary>The aim cross (a ring and a red dot), `scale` x its size, `at` along the lineup's angles (AimReach).</summary>
+    static void AimCross(Spot s, Color ring, float at, float scale = 1f)
     {
-        if (s.Pos is not { Length: 3 } q || s.AimPoint(s.AimAt()) is not { } a) return;
-        var (aim, eye, k) = (new Vector3(a[0], a[1], a[2]), new Vector3(q[0], q[1], q[2] + s.Eye), s.AimAt() / Spot.AimDist);
+        if (s.Pos is not { Length: 3 } q || s.AimPoint(at) is not { } a) return;
+        var (aim, eye, k) = (new Vector3(a[0], a[1], a[2]), new Vector3(q[0], q[1], q[2] + s.Eye), at / Spot.AimDist);
         Marks.Text(aim, eye, "\u25CB", ring, Spot.AimSize * scale * k);   // a ring (Arial's white circle)
         if (scale == 1f) Marks.Text(aim, eye, "+", Color.Red, 5f * k);
     }

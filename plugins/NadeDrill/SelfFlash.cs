@@ -2,8 +2,10 @@
 // f02, f04, f07 and f09 are white, in chat he wrote that spot 4, "CT A Car Bottom", flashes him).
 // The row's "self_blind_s" is the game's own player_blind duration for his pawn at his throw spot
 // and in the view he had at the release: his camera (Cam.cs) has moved the pawn 80 u behind the
-// flashbang by then, so the last ticks before the burst put him back at _camFrom (his throw-time
-// angles) for the game to measure, and the blind is cancelled the moment it is read, as the
+// flashbang by then, so from BackS before the burst he is held each tick at _throwPose (his spot
+// and the angles his row records, taken at the release: _camFrom, 0.3 s later, had what the bot's
+// view left, and 2.5 ticks were one or two moves, so FACE read 2.1 or 1.1 s and SPOT up to 3.2 s)
+// for the game to measure, and the blind is cancelled the moment it is read, as the
 // camera must see the landing ring (m_flFlashMaxAlpha is held at 0 while it flies, 255 after).
 // The burst's EndThrow waits one frame for it, whichever of the two events comes first.
 // Over SelfFlashS on the exact angles of a learn throw tags the lineup "self_flash" (coach/nadeselfflash.py).
@@ -18,6 +20,11 @@ public sealed partial class NadeDrill
 {
     const float SelfFlashS = 1.0f;   // a blind longer than this is "SELF-FLASHED"
     float? _selfBlind;               // this flashbang's blind on him, null: none read (every other nade)
+    const float BackS = 0.1f;        // s before the burst: held at the throw pose every tick from then
+    Pose? _throwPose;                // his pose at the release (Thrown, after DriftAt): where the blind is read
+
+    /// <summary>The release: his spot and the angles his row records, for the burst to blind him in.</summary>
+    void ThrowPose(CCSPlayerPawn pawn, Vector o) => _throwPose = new Pose(o.X, o.Y, o.Z, pawn.EyeAngles.Y, pawn.EyeAngles.X, 0, 0, 0);
 
     void SelfFlashLoad() => RegisterEventHandler<EventPlayerBlind>((e, _) =>
     {
@@ -37,11 +44,11 @@ public sealed partial class NadeDrill
         Server.NextFrame(() => { if (_phase == Phase.Flying && rep == _rep) EndThrow(land, "burst"); });
     }
 
-    /// <summary>The flashbang's last ticks: his pawn back at the throw spot and view, the blind live, to be measured.</summary>
+    /// <summary>The flashbang's last BackS: his pawn back at the throw spot and view, the blind live, to be measured.</summary>
     bool FlashBack(CCSPlayerController me, CCSPlayerPawn pawn)
     {
-        if (Current is not { Nade: "flashbang" } || _proj is not { } p || _camFrom is not { } from
-            || p.DetonateTime - Server.CurrentTime > 2.5f * Server.TickInterval) return false;
+        if (Current is not { Nade: "flashbang" } || _proj is not { } p || _throwPose is not { } from
+            || p.DetonateTime - Server.CurrentTime > BackS) return false;
         FlashAlpha(pawn, 255f);
         Game.Move(me, from);
         return true;

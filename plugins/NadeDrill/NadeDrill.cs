@@ -238,6 +238,7 @@ public sealed partial class NadeDrill : BasePlugin
             ["jump_ms"] = _jumpMs is { } jm ? Math.Round(jm) : null, ["click"] = _clickName, ["vz"] = Math.Round(_vz),
             ["wrong_lineup"] = wrong?.Label, ["pictured"] = Pictured(), ["learn_void"] = bad != null,
             ["hud_lines"] = HudLines(), ["technique"] = s.Technique,   // NadeDrill.Big.cs
+            ["aim_at"] = Math.Round(AimReach(s)),   // AimWall.cs
         }, landed, s)));   // Bias.cs
         Promote(s, spot - 1, passed, up, landed);   // Promote.cs
         _d.Trace($"throw end ({how}): {(landed ? "landed" : "missed")}, {dist:0} units off");

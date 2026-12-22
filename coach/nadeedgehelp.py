@@ -49,7 +49,7 @@ def edge(r: dict) -> bool:
 
 def stage(spots: list[dict]) -> list[dict]:
     """TEST: the map's Car Bottom flash thrown straight up, at aim; none when the map has none."""
-    s = next((s for s in spots if s["nade"] == "flashbang" and nadeselfflash.SPOT in s["label"]), None)
+    s = next((s for s in spots if s["nade"] == "flashbang" and nadeselfflash.CAR in s["label"]), None)
     return [{**s, "label": s["label"] + TEST, "stage": "aim", "ang": [nadeselfflash.PITCH, s["ang"][1]]}] if s else []
 
 

@@ -32,13 +32,14 @@ class SelfFlash(unittest.TestCase):
         self.assertEqual(S.tags([{**r, "session": f"s{i}"} for i, r in enumerate(real)]), set())   # the range is a session's
 
     def test_stage(self) -> None:
-        car = {"label": "CT A Car Bottom Flash(x)", "nade": "flashbang", "pos": [1, 2, 3], "ang": [28.6, 127.3]}
+        far = {"label": f"CT {S.SPOT}(x)", "nade": "flashbang", "pos": [1, 2, 3], "ang": [28.6, 127.3]}
+        car = {**far, "label": f"CT {S.CAR}(x)", "pos": [4, 5, 6], "ang": [12.0, 90.5]}
         smoke = {**car, "nade": "smokegrenade"}
-        got = S.stage([smoke, {**car, "label": "Other flash"}, car])
-        self.assertEqual(got, [{**car, "label": car["label"] + S.SELF, "stage": "learn"},
-                               {**car, "label": car["label"] + S.FACE, "stage": "learn", "ang": [S.PITCH, 127.3]}])   # straight up
+        got = S.stage([smoke, {**car, "label": "Other flash"}, car, far])
+        self.assertEqual(got, [{**far, "label": far["label"] + S.SELF, "stage": "learn"},
+                               {**car, "label": car["label"] + S.FACE, "stage": "learn", "ang": [S.PITCH, 90.5]}])   # CAR, straight up
         self.assertTrue(all(s["label"].endswith(nadetest.LEARN) for s in got))   # learn copies to the self-test's other checks
-        self.assertEqual(S.stage([smoke]), [])
+        self.assertEqual([S.stage([smoke]), S.stage([far]), S.stage([car])], [[], [], []])
 
     def test_checks(self) -> None:
         lab = "F" + S.SELF

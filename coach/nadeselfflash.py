@@ -12,12 +12,13 @@ its aim in the lineup's landed range (coach.nadefragile), blinded him for more t
 coach.nadeplan serves another way of its landing group (coach.nadeways) in its place, or drops a
 lone one from the session; one such throw that does not blind him clears the tag.
 
-The self-test stages SPOT, the Dust2 flash he complained about, at learn: its rows' self_blind_s
-is a number, no other nade's has one. Then FACE, SPOT again thrown straight up (PITCH): it bursts
-over him in the view he threw it with, so its learn rows blind him for more than LIMIT s (2.1 s on
-the bot, e2e 2026-12-20; SPOT's own, bursting about 183 u ahead, read 0.2 to 0.7 s, and one at his
-feet with the view 87° down 1.0 s), tags() takes it, and a plan over the two as one landing spot
-(two ways, coach.nadeways) serves SPOT's copy, not FACE.
+The self-test stages SPOT, a Dust2 flash that does not blind him (0.0 s on the bot, e2e
+2026-12-22), at learn: its rows' self_blind_s is a number, no other nade's has one. Then FACE, CAR
+thrown straight up (PITCH; SPOT's own burst reads 0.0 s so, and is no edge landing, which
+coach.nadeedgestood's retest needs): it bursts over him in the view he threw it with, so its learn
+rows blind him for more than LIMIT s, tags() takes it, and a plan over the two as one landing spot
+(two ways, coach.nadeways) serves SPOT's copy, not FACE. SPOT was CT A Car Bottom until the blind was
+read at the release pose: it then read 1.7 s (0.2 to 0.7 s before, read after the view had left).
 """
 from __future__ import annotations
 
@@ -25,8 +26,9 @@ from coach import nadebig
 
 LIMIT = 1.0                  # s: the plugin's SelfFlashS
 SELF = " (self flash) (learn)"   # the staged copy's label ends so (as a learn copy, coach.nadetest.LEARN)
-SPOT = "Car Bottom Flash"    # de_dust2's CT A flash, which lands about 186 u ahead of him
-FACE = " (face flash) (learn)"   # SPOT's second copy: thrown straight up
+SPOT = "Delay Push Pop Flash From Boost"   # de_dust2's CT A Long flash, which lands about 886 u away
+CAR = "Car Bottom Flash"     # its CT A flash, 186 u ahead: FACE, coach.nadeedgehelp and nadecentre throw it straight up
+FACE = " (face flash) (learn)"   # CAR's copy: thrown straight up
 PITCH = -89.0                # degrees: straight up, it bursts over him in the view he threw it with
 
 
@@ -44,10 +46,11 @@ def tags(rows: list[dict]) -> set[str]:
 
 
 def stage(spots: list[dict]) -> list[dict]:
-    """SPOT's lineup from `spots` (the map's), staged at learn, and FACE; none when the map has none."""
-    s = next((s for s in spots if s["nade"] == "flashbang" and SPOT in s["label"]), None)
+    """SPOT's lineup from `spots` (the map's) and CAR's thrown straight up (FACE), both at learn; none
+    when the map lacks either."""
+    s, car = (next((s for s in spots if s["nade"] == "flashbang" and name in s["label"]), None) for name in (SPOT, CAR))
     return [{**s, "label": s["label"] + SELF, "stage": "learn"},
-            {**s, "label": s["label"] + FACE, "stage": "learn", "ang": [PITCH, s["ang"][1]]}] if s else []
+            {**car, "label": car["label"] + FACE, "stage": "learn", "ang": [PITCH, car["ang"][1]]}] if s and car else []
 
 
 def checks(rows: list[dict], every: list[dict] | None = None) -> list[tuple[str, bool]]:

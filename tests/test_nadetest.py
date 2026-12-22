@@ -111,6 +111,7 @@ class SelfTest(unittest.TestCase):
     @mock.patch.object(nadetest, "moving_checks", return_value=[])   # tests/test_nadefresh.py
     @mock.patch.object(nadetest.nadepicture, "checks", return_value=[])   # tests/test_nadepicture.py
     @mock.patch.object(nadetest, "release_checks", return_value=[])   # tests/test_nadesuspect.py
+    @mock.patch.object(nadetest.nademarks, "checks", return_value=[])   # tests/test_nademarks.py
     def test_checks(self, *_: mock.Mock) -> None:
         rel = {"t": 100.0, "release_t": 98.5, "leftover_smoke": 0}   # the release 1.5 s before the burst; the clear left none
         def row(label: str, level: str, landed: bool, passed: bool = False, **k: object) -> dict:

@@ -17,7 +17,7 @@ from __future__ import annotations
 
 SWITCH_DEG, SWITCH_CLEAR, TEST_VZ = 1.5, 2, 250.0   # the plugin's TechHint.SwitchDeg, SwitchClear, TestTechVz
 SWITCH = " (switch)"   # the staged copy's label ends so (TechHint.Test)
-FLASH = "Car Bottom Flash"   # de_dust2's CT A flash (coach.nadeselfflash.SPOT): exact, it bursts 0.3 u from its target
+FLASH = "Car Bottom Flash"   # de_dust2's CT A flash (coach.nadeselfflash.CAR): exact, it bursts 0.3 u from its target
 
 
 def stand(vz: float) -> str:
