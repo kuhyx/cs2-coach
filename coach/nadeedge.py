@@ -66,18 +66,20 @@ def near_miss(missed: list[tuple[float, float]], aim: tuple[float, float]) -> st
     return text + f", aim {NEAR:.1f}° " + (("LOWER" if v > 0 else "HIGHER") if k == 0 else ("more LEFT" if v > 0 else "more RIGHT"))
 
 
-def expected(rows: list[dict]) -> list[tuple[str | None, str | None]]:
-    """Per row (in order): its (grade, edge) as the plugin writes them."""
+def expected(rows: list[dict], test: bool = True) -> list[tuple[str | None, str | None]]:
+    """Per row (in order): its (grade, edge) as the plugin writes them (`test`: coach.nadecentre's)."""
+    from coach import nadecentre
     missed: dict[tuple, list] = {}
     out = []
-    for r, box in zip(rows, nadebox.expected(rows)):
+    for r, box, (_, own) in zip(rows, nadebox.expected(rows), nadecentre.expected(rows, test)):
         key, aim, land = (r.get("session"), r.get("label")), _aim(r), bool(r.get("landed"))
         if r.get("rush") is True:   # coach.naderush: no part of his aim
             out.append((None, None))
             continue
         grade = edge = None
         if land and isinstance(r.get("dist"), (int, float)):
-            grade = "centred" if centred(r["dist"], r.get("nade", "smokegrenade")) else "edge"
+            nade = r.get("nade", "smokegrenade")
+            grade = "centred" if centred(r["dist"], nade) or own is not None and centred(own, nade) else "edge"
             if aim:
                 edge = (nadeedgestood.line(r, box, aim) if grade == "edge" else None) or near_miss(missed.get(key, []), aim) or (None if grade == "centred" else fix(aim))
         if r.get("result") in MISS and aim:

@@ -74,6 +74,7 @@ public sealed partial class NadeDrill
         _landAim.Clear();
         _centAim.Clear();   // LandBox.cs
         _missAim.Clear();   // Edge.cs
+        _onBook.Clear();   // Centre.cs
         _fragileN.Clear();   // Fragile.cs
         _same = null;
         var f = Path.Combine(_d.Dir, "results.jsonl");
@@ -103,6 +104,7 @@ public sealed partial class NadeDrill
         if (result == "landed" && aim != null) Get(_landAim, label).Add(aim);
         if (result == "landed" && aim != null && centred) Get(_centAim, label).Add(aim);   // LandBox.cs
         if (result is "missed" or "bounced" && aim != null) Get(_missAim, label).Add(aim);   // Edge.cs
+        if (result == "landed" && aim != null && land != null) CentreAdd(label, land, aim);   // Centre.cs
     }
 
     static List<T> Get<T>(Dictionary<string, List<T>> d, string k) => d.TryGetValue(k, out var v) ? v : d[k] = new List<T>();

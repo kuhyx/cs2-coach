@@ -16,6 +16,7 @@ TRIES = {
     " (held)": 3,           # nadeheld.HELD: stuck, the held jump, a big miss, its exact try
     " (wrong call)": 2,     # nadewrongcall.CALL: its wrong_lineup (the next laps' pair) and the picture
     " (self flash) (learn)": 3,   # nadeselfflash.SELF: its bursts' self_blind_s
+    " (own centre)": 5,     # nadecentre.TEST: 3 edge landings, then graded by their own centre
 }
 
 

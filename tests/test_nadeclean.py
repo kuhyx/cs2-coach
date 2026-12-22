@@ -31,7 +31,7 @@ def test_checks_pass_on_the_plugin_rows_and_fail_on_a_lie():
     for r, w, g in zip(rows, C.held(rows), C.moved(rows)):
         r["edge_held"], r["edge_out"] = w, g
     assert [ok for _, ok in C.checks(rows)] == [True, True]
-    assert nadeaim.checks(rows)[-4:-2] == C.checks(rows)
+    assert nadeaim.checks(rows)[-6:-4] == C.checks(rows)
     rows[1]["passed"] = True   # two edge lands passed it
     assert not C.checks(rows)[0][1]
     rows[1]["passed"], rows[2]["edge_held"] = False, True

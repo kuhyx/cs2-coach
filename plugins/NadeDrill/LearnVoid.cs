@@ -65,7 +65,7 @@ public sealed partial class NadeDrill
         if (_rushText is { } rush) return rush + help;   // Rush.cs: in place of the result
         if (_wrongLine is { } w) return w + help;   // WrongCall.cs: in place of the result
         var line = how == "stuck" ? "STUCK"
-            : Word(landed, dist)   // SelfFlash.cs
+            : Word(landed, GradeDist(landed, dist))   // SelfFlash.cs, Centre.cs
               + (Note(landed) is { Length: > 0 } n ? $"\n{n}" : "");
         return TechLead(line, landed || how == "stuck") + (_shown ? " (shown)" : "") + help;   // TechSwitch.cs
     }

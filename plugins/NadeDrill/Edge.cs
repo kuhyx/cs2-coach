@@ -61,11 +61,13 @@ public sealed partial class NadeDrill
     string? _edge;          // this landing's line (null: none)
 
     /// <summary>EndThrow's: within the ring (a landing), and its grade for the retest's count.</summary>
-    bool Landed(float? dist, Spot s)
+    bool Landed(float? dist, Spot s, float[]? land)
     {
-        _centred = dist is { } d && Edge.Centred(d, s.Radius);
+        var own = OwnCentred(land, s);   // Centre.cs: or centred on where the lineup really lands
+        var landed = dist is { } e && e <= s.Radius;
+        _centred = landed && (Edge.Centred(dist!.Value, s.Radius) || own);
         _tally!.Centred = _centred;
-        return dist is { } e && e <= s.Radius;
+        return landed;
     }
 
     /// <summary>The row's "grade" and "edge" (see the file), before the throw joins its lineup's.</summary>
@@ -75,6 +77,7 @@ public sealed partial class NadeDrill
         _edge = !landed || aim == null ? null : EdgeStoodLine(landed, aim, s)   // EdgeStood.cs
             ?? Edge.NearMiss(_missAim.GetValueOrDefault(s.Label) ?? new(), aim) ?? (_centred ? null : Edge.Fix(aim));
         row["grade"] = landed ? (_centred ? "centred" : "edge") : null;
+        CentreRow(row, landed, s);   // Centre.cs
         (row["edge"], row["edge_held"], row["edge_out"]) = (_edge, _tally!.EdgeHeld, _tally.EdgeOut);   // Clean.cs
     }
 }
