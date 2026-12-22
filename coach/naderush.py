@@ -16,7 +16,7 @@ under MIN_LEFT_S on the clock: the session ends "timeup", the HUD says "time up"
 throws() lists the rushed ones (evidence()) and leaves them out of the mean aim error.
 
 Self-test: stage() is a copy of the first spot whose first and later blind tries the plugin throws
-0.85 s in, 20° off (Rush.Test); the bot's other throws come at 1 s, so the plugin's test limit is
+0.55 s in, 20° off (Rush.Test); the bot's other throws come at 0.7 s, so the plugin's test limit is
 TEST_SECS. Its rows are all rushed, none says same_miss, none is in the bias count (the bias line it shows
 is the earlier throws': nadebias.checks pins it).
 """
@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import math
 
-SECS, DEG, MIN_LEFT_S, TEST_SECS = 1.0, 12.0, 20.0, 0.95   # the plugin's Rush.Secs, Deg, MinLeftS, TestSecs
+SECS, DEG, MIN_LEFT_S, TEST_SECS = 1.0, 12.0, 20.0, 0.65   # the plugin's Rush.Secs, Deg, MinLeftS, TestSecs
 RUSH = " (rushed)"   # the staged copy's label ends so (Rush.Test)
 
 

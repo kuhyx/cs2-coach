@@ -21,7 +21,8 @@ public sealed partial class NadeDrill
 {
     const float IdleS = 3f;        // no input this long: he is away, the throw pauses
     const float TurnDeg = 0.01f;   // his view turned more than this in a tick: input
-    const float RestartS = 10f;    // paused this long (a menu, alt-tab): back, the throw starts again
+    const float RealRestartS = 10f, TestRestartS = 4f;   // paused this long (a menu, alt-tab): back, the throw starts again
+    float RestartS => _d.Test ? TestRestartS : RealRestartS;   // self-test: its idle rep idles past it (TestKeys)
     const float TestBoardS = 0.5f; // self-test: the bot playing me holds the scoreboard this long on the first throw
 
     float _stuckFrom, _inputAt, _pitch, _yaw, _testFrom;

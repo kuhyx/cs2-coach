@@ -45,7 +45,7 @@ public sealed partial class NadeDrill : BasePlugin
 
     const float FlyMaxS = 15f;      // no burst by then: read where it is
     const float GoneS = 0.5f;       // the projectile went with no burst event this long after
-    const float TestThrowS = 1f;    // self-test: the plugin throws this long after the bot is placed
+    const float TestThrowS = 0.7f;   // self-test: the plugin throws this long after the bot is placed
     const float TestOffDeg = 20f;
 
     enum Phase { Idle, Ready, Flying, Pause, Done }

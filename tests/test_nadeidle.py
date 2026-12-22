@@ -37,6 +37,6 @@ class Idle(unittest.TestCase):
         self.assertFalse(ok([row(0.0, B), row(10.6, R + 0.6), row(0.0), GOOD[3]]))   # it went back
         self.assertFalse(ok([row(0.5, B), *GOOD[1:]]))                      # the scoreboard counted as idle
         self.assertFalse(ok([row(0.0), *GOOD[1:]]))                         # no scoreboard pause
-        self.assertFalse(ok([GOOD[0], row(4.0, R + 0.6), row(4.0), {"event": "complete", "idle_s": 4.0}]))   # short
+        self.assertFalse(ok([GOOD[0], row(R - 1, R + 0.6), row(R - 1), {"event": "complete", "idle_s": R - 1}]))   # short
         self.assertFalse(ok([GOOD[0], row(0.0), {"event": "complete", "idle_s": 0.0}]))   # never idle
         self.assertIn(I.checks(GOOD, B, R)[0], nadetest.test_checks(GOOD))

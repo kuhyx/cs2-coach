@@ -54,7 +54,7 @@ def _replayable(s: dict) -> tuple:
 
 
 TRIES = 20   # nadedrill.session()'s: a ceiling, the ladder moves a spot on
-THROW_S, BOARD_S, RESTART_S = 1.0, 0.5, 10.0   # the plugin's TestThrowS, TestBoardS, RestartS (NadeDrill.Stuck.cs)
+THROW_S, BOARD_S, RESTART_S = 0.7, 0.5, 4.0   # the plugin's TestThrowS, TestBoardS, TestRestartS (NadeDrill.Stuck.cs)
 DRIFT = 2.0   # the plugin's TestDriftDeg (Drift.cs): the bot's view moved down on a throw from the exact angles
 LEARN, NEVER, CLIMB = " (learn)", " (never landed)", " (climb)"   # the staged copies' labels end so
 SUSPECT = " (suspect)"   # the last spot's label, staged target_suspect (coach.nadesuspect)

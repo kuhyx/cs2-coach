@@ -58,6 +58,9 @@ class SelfFlash(unittest.TestCase):
         self.assertTrue(ok([row(car, 0.3, t=1), row(face, 2.5, t=2), row(face, 1.9, t=3)]))
         self.assertIn("[2.5]", S.checks([row(car, 0.3), row(face, 2.5)])[1][0])   # the measured blinds in its name
         self.assertTrue(ok([row(car, 0.3), row(face, 2.5), row(face, 0.0, view="blind")]))   # a blind throw: not the exact angles
+        off = row(face, 1.0, stand_off=[0, 40])   # thrown off the spot (the self-test moves its retest)
+        self.assertTrue(ok([row(car, 0.3, t=1), row(face, 2.5, t=2), off]))
+        self.assertFalse(ok([row(car, 0.3, t=1), row(face, 2.5, t=2), off | {"stand_off": [0, 2]}]))   # on the spot: it clears the tag
         self.assertFalse(ok([row(car, 0.3), row(face, 0.9)]))   # under LIMIT
         self.assertFalse(ok([row(car, 0.3), row(face, 2.5), row(face, None)]))
         self.assertFalse(ok([row(car, 0.3)]))   # never thrown

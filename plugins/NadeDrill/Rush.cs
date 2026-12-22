@@ -11,15 +11,15 @@
 // result's text (the drill's one result line, no new line): "RUSHED: 0.8 s on the spot, 18° off: set
 // the crosshair, then click". A new rep with under Rush.MinLeftS on the clock does not start: the
 // session ends "timeup" and the HUD's first line says "time up" (in place of "Done").
-// Self-test: a staged spot (coach.naderush) throws 0.85 s in, always 20° off on a first or later try
-// (not a shown or retest one); the bot's other throws come at 1 s, so the test's Rush.TestSecs is 0.95 s.
+// Self-test: a staged spot (coach.naderush) throws 0.55 s in, always 20° off on a first or later try
+// (not a shown or retest one); the bot's other throws come at 0.7 s, so the test's Rush.TestSecs is 0.65 s.
 using DrillCore;
 
 namespace NadeDrill;
 
 public static class Rush
 {
-    public const float Secs = 1f, Deg = 12f, MinLeftS = 20f, TestSecs = 0.95f;
+    public const float Secs = 1f, Deg = 12f, MinLeftS = 20f, TestSecs = 0.65f;
     public const string Test = " (rushed)";   // the staged spot's label ends so (coach.naderush.RUSH)
 
     /// <summary>A MISS released `secs` after the start with `aim` ([dpitch, dyaw]) over Deg off. A throw
@@ -66,5 +66,5 @@ public sealed partial class NadeDrill
     bool TestHasty(Spot s) => s.Label.EndsWith(Rush.Test) && !_shown && _tally is { Retesting: false };
 
     void TestStart(Spot s) =>
-        AddTimer(s.Label.EndsWith(Rush.Test) ? 0.85f : TestThrowS, () => TestThrow(s), CounterStrikeSharp.API.Modules.Timers.TimerFlags.STOP_ON_MAPCHANGE);
+        AddTimer(s.Label.EndsWith(Rush.Test) ? 0.55f : TestThrowS, () => TestThrow(s), CounterStrikeSharp.API.Modules.Timers.TimerFlags.STOP_ON_MAPCHANGE);
 }

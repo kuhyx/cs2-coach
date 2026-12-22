@@ -20,7 +20,6 @@ namespace NadeDrill;
 
 public sealed partial class NadeDrill
 {
-    const float PictureS = 2f;     // the picture held this long
 
     Spot? _picture;                // the lineup pictured now
     float? _pictured;              // degrees his view was put back on its exact angles, over the picture

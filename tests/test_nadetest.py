@@ -130,8 +130,8 @@ class SelfTest(unittest.TestCase):
         pro = {"retest": False, "first": True, "promoted": True, "retest_why": "lap", "passed": False, "shown": False}   # nadepromote
         lap = [{"event": "lap", "n": 1}, {**row("C", "retest", True, view="blind"), **pro, "stage": "aim"},
                {"event": "lap", "n": 1}, {**row("C", "retest", True, view="call"), **pro, "stage": "call"}]   # nadespare, last
-        good[0] |= {"paused_s": 0.5, "secs": 0.52, "foreign_bursts": 1}   # the scoreboard a moment: it went on; a stray burst
-        good[2] |= {"paused_s": 10.6, "secs": 1.01}   # idle past RESTART_S: the throw again
+        good[0] |= {"paused_s": 0.5, "secs": 0.22, "foreign_bursts": 1}   # the scoreboard a moment: it went on; a stray burst
+        good[2] |= {"paused_s": 4.6, "secs": 0.71}   # idle past RESTART_S: the throw again
         self.assertTrue(all(ok for _, ok in nadetest.test_checks([*good, *lap])))
         self.assertFalse(any(ok for _, ok in nadetest.test_checks([])))
         unhelped = [*good[:2], {**good[2], "view": "blind"}, *good[3:], *lap]   # stuck, yet the next try no more help
@@ -157,10 +157,10 @@ class SelfTest(unittest.TestCase):
         for bad in ({**good[0], "release_t": None}, {**good[0], "release_t": 101.0}):   # none, or after the burst
             self.assertFalse(nadetest.test_checks([bad, *good[1:]])[9][1])
         self.assertFalse(nadetest.test_checks([good[0], {**good[1], "release_t": 89.0}, *good[2:]])[9][1])   # stuck: none
-        self.assertFalse(nadetest.test_checks([{**good[0], "secs": 1.02}, *good[1:]])[10][1])   # the pause stayed in secs
+        self.assertFalse(nadetest.test_checks([{**good[0], "secs": 0.52}, *good[1:]])[10][1])   # the pause stayed in secs
         self.assertFalse(nadetest.test_checks([{**good[0], "paused_s": None}, *good[1:]])[10][1])
         self.assertFalse(nadetest.test_checks([*good[:2], {**good[2], "secs": 11.6}, *good[3:]])[11][1])   # not started again
-        self.assertFalse(nadetest.test_checks([*good[:2], {**good[2], "paused_s": 4.0}, *good[3:]])[11][1])
+        self.assertFalse(nadetest.test_checks([*good[:2], {**good[2], "paused_s": nadetest.RESTART_S - 1}, *good[3:]])[11][1])
         self.assertFalse(nadetest.test_checks([{**good[0], "foreign_bursts": 0}, *good[1:]])[12][1])   # none ignored
         self.assertFalse(nadetest.test_checks([{**good[0], "how": "burst"}, *good[1:]])[12][1])   # the stray was taken
         self.assertFalse(nadetest.test_checks([*good[:3], {**good[3], "leftover_smoke": 1}, *good[4:]])[13][1])

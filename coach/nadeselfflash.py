@@ -61,9 +61,12 @@ def checks(rows: list[dict]) -> list[tuple[str, bool]]:
 
 
 def face_checks(rows: list[dict]) -> list[tuple[str, bool]]:
-    """FACE's: `rows` the bursts."""
-    from coach import nadeplan   # nadeplan imports this module
-    face = [r for r in rows if str(r.get("label")).endswith(FACE) and r.get("view") == "learn"]
+    """FACE's: `rows` the bursts, but the ones thrown with his feet off the spot: the self-test moves
+    the bot 40 u left for FACE's retest (coach.nadeedgestood), a blind throw with the aim in range
+    that read 1.0 s there and cleared the tag in 2 of 3 runs (e2e 2026-12-22)."""
+    from coach import nadeedgestood, nadeplan, nadestand   # nadeplan, nadestand import this module
+    rows = [r for r in rows if (nadestand.off(r) or 0.0) <= nadeedgestood.SAY]
+    face =[r for r in rows if str(r.get("label")).endswith(FACE) and r.get("view") == "learn"]
     car = next((str(r["label"]) for r in rows if str(r.get("label")).endswith(SELF)), None)
     bad = tags(rows)
     book = [{"label": k, "nade": "flashbang", "source": "book", "side": "CT", "land": [0.0, 0.0, 0.0], "radius": 1.0}

@@ -4,7 +4,10 @@
 // tries: each special copy is thrown only as often as its checks need. And in the self-test the
 // result's pause before the next rep is TestPauseS and a smoke at rest is read after TestRestS
 // (its smokes never burst, each one waited the whole rest): the game's speed stays as it is (the
-// physics under test). Neither is ever set on his own sessions.
+// physics under test); so is a counted miss's picture (TestPictureS), the bot's throw (TestThrowS,
+// Rush.TestSecs) and its idle rep's pause (TestRestartS). e2e 2026-12-22 (2): still ~90 reps in
+// ~124 s of play at ~1.15 s each, these waits about half of a smoke rep's game time. None is ever
+// set on his own sessions.
 using System.Text.Json.Serialization;
 
 namespace NadeDrill;
@@ -23,11 +26,15 @@ public sealed partial class Tally
 
 public sealed partial class NadeDrill
 {
-    const float RealPauseS = 2.5f, TestPauseS = 1f;
-    const float RealRestS = 2f, TestRestS = 1f;
+    const float RealPauseS = 2.5f, TestPauseS = 0.2f;
+    const float RealRestS = 2f, TestRestS = 0.2f;
+    const float RealPictureS = 2f, TestPictureS = 0.5f;
 
     /// <summary>The result's pause before the next rep (a picture's wait too, Picture.cs).</summary>
     float PauseS => _d.Test ? TestPauseS : RealPauseS;
+
+    /// <summary>The picture held this long (Picture.cs).</summary>
+    float PictureS => _d.Test ? TestPictureS : RealPictureS;
 
     /// <summary>A smoke at rest this long with no burst: read where it rests.</summary>
     float RestS => _d.Test ? TestRestS : RealRestS;

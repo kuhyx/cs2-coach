@@ -28,11 +28,11 @@ class TestRush(unittest.TestCase):
         self.assertEqual(len(nadereview.throws([a])["rushed_throws"]), 1)
 
     def test_checks(self) -> None:
-        rushed = [row(label="A (rushed)", rush=True, secs=0.85, same_miss=None, bias=None) for _ in range(2)]
-        self.assertTrue(all(ok for _, ok in naderush.checks(rushed + [row(secs=1.0, dpitch=20.0)])))
+        rushed = [row(label="A (rushed)", rush=True, secs=0.55, same_miss=None, bias=None) for _ in range(2)]
+        self.assertTrue(all(ok for _, ok in naderush.checks(rushed + [row(secs=0.7, dpitch=20.0)])))
         self.assertFalse(naderush.checks(rushed[:1])[1][1])
-        self.assertFalse(naderush.checks(rushed + [row(label="A (rushed)", rush=False, secs=0.8)])[0][1])
-        self.assertFalse(naderush.checks(rushed + [row(label="B", rush=True, secs=0.8)])[0][1])
+        self.assertFalse(naderush.checks(rushed + [row(label="A (rushed)", rush=False, secs=0.55)])[0][1])
+        self.assertFalse(naderush.checks(rushed + [row(label="B", rush=True, secs=0.55)])[0][1])
         self.assertFalse(naderush.checks([row(secs=1.0)])[0][1])
         self.assertFalse(naderush.checks(rushed + [row(rush=True, landed=True, secs=0.5)])[0][1])   # a throw that landed is never rushed
 
