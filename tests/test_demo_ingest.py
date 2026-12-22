@@ -137,6 +137,7 @@ class MainTest(Tmp):
                 mock.patch.object(I.nadedrill, "write", return_value=[Path("/x/nades_de_mirage.json")] if replays else []), \
                 mock.patch.object(I.timingsdrill, "write", return_value=[]), \
                 mock.patch.object(I.utildrill, "write", return_value=[]), \
+                mock.patch.object(I.tradedrill, "write", return_value=[]), \
                 mock.patch.object(I.dmdrill, "write", return_value=[Path("/x/dm.json")] if replays else []), \
                 mock.patch.object(I.inputs, "analyze_log", return_value={"moving_pct": 5.0}) as al, \
                 redirect_stdout(out), redirect_stderr(err):

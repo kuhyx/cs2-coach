@@ -2,7 +2,9 @@
 drill's SelfTest then stages its spots from what is left (the lineups drill: a book lineup, whose
 throws land 94 u off by design, so every check that needs a landed throw fails; flashes -4's ship,
 2026-12-19, and peeks 592's e2e failed so, with nothing wrong in their change). ensure() copies each
-drill's data folder the worktree lacks from the main checkout (all of them under 1 MB)."""
+drill's data folder the worktree lacks from the main checkout (all of them under 1 MB), and the files a folder it
+has lacks: a test once wrote data/trades/ with only the key cfg, so trades_de_dust2.json never came and both trade
+e2e runs of wt-1797770943-3 failed before a rep (2026-12-22). A file the worktree has is never overwritten."""
 from __future__ import annotations
 
 import os
@@ -31,15 +33,32 @@ def main_checkout(root: Path = ROOT) -> Path | None:
     return None if main.resolve() == root.resolve() else main
 
 
+def _fill(src: Path, dst: Path) -> bool:
+    """Copies the files of src dst lacks (subfolders too), none it has; whether it copied one."""
+    copied = False
+    for f in sorted(p for p in src.rglob("*") if p.is_file()):
+        to = dst / f.relative_to(src)
+        if to.exists():
+            continue
+        to.parent.mkdir(parents=True, exist_ok=True)
+        tmp = to.with_name(f".{to.name}.{os.getpid()}.tmp")
+        shutil.copy2(f, tmp)
+        try:
+            os.link(tmp, to)   # never over a file: e2e runs started together copy at once (ship.py, 2026-12-20)
+            copied = True
+        except FileExistsError:
+            pass
+        finally:
+            tmp.unlink()
+    return copied
+
+
 def ensure(root: Path = ROOT, say=print) -> list[str]:
-    """Copies the drill data folders root/data lacks from the main checkout; their names."""
+    """Copies the drill data folders, and their files, root/data lacks from the main checkout; the folders' names."""
     main = main_checkout(root)
     if main is None:
         return []
-    copied = [d for d in DIRS if not (root / "data" / d).exists() and (main / "data" / d).is_dir()]
-    for d in copied:
-        # dirs_exist_ok: e2e runs started together copy at once (ship.py, 2026-12-20: 5 of 9 died on FileExistsError)
-        shutil.copytree(main / "data" / d, root / "data" / d, dirs_exist_ok=True)
+    copied = [d for d in DIRS if (main / "data" / d).is_dir() and _fill(main / "data" / d, root / "data" / d)]
     if copied:
-        say(f"data/ from {main}: {', '.join(copied)} (a worktree has none of its own)")
+        say(f"data/ from {main}: {', '.join(copied)} (what a worktree lacks of its own)")
     return copied
