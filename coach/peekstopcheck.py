@@ -6,7 +6,7 @@ moving win doesn't clear, "won_moving"). After NEED of a spot's last WINDOW reps
 shot, its next rep is a stop check: the killer is held at his path's start until he has stood still (under
 STILL_SPEED u/s) STILL_S in a row (or MAX_S); the HUD's instruction line says "STOP CHECK: stand still, then
 peek" in place of the footer. A moving first shot in that rep, won or lost, is MOVING_AGAIN: a loss, never a win. A
-still one clears the spot's window; a moving one keeps it. Not on a nade spot (its Prep waits there). Every row logs
+still one clears the spot's window; a moving one keeps it. Every row logs
 "stop_check" and "stop_check_s" (the hold, null off a check rep). The self-test's window is 1 moving shot (TEST_NEED):
 the first check is pushed (moving_again), the next held still.
 """

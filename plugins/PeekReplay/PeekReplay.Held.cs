@@ -68,7 +68,7 @@ public sealed partial class PeekReplay
         var rep = _repStart;
         AddTimer(TestHeldDieS, () =>
         {
-            if (rep != _repStart || !Live || !me.IsValid || !me.PawnIsAlive) return;
+            if (rep != _repStart || _phase is not (Phase.Replay or Phase.Fight) || !me.IsValid || !me.PawnIsAlive) return;
             _d.Trace($"self-test: held loss, no killer hit in {TestHeldDieS} s: he dies");
             me.PlayerPawn.Value?.CommitSuicide(false, true);
         });

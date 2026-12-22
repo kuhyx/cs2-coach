@@ -18,6 +18,7 @@ namespace PeekReplay;
 
 public sealed partial class PeekReplay
 {
+    const float EyeZ = 64f;            // eye over the feet, without a view offset (XhairReplay/Sight.cs HeadZ)
     const float FirstOffLong = 1200f;  // a first shot from this far or more is traced
     bool _firstImpactReg, _firstFired;
     (Vector3 Eye, Vector3 Head)? _firstPend;  // his first shot's eye and the bot's head, waiting for the impact

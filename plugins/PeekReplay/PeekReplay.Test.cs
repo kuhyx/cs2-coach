@@ -50,7 +50,7 @@ public sealed partial class PeekReplay
     /// cap). The away rep, a body-first win, the pushed moving win, a no-hit spray, a pistol spam, a gun swap, a head
     /// hit not followed up, an exposed win, a burst on the move, an AWP miss held, a slow rep (Slow.cs), a hinted rep, and in a later lap a spot's head-first win,
     /// a miss after it (TestHead) and one more rep there (coach.peektest.laps).</summary>
-    bool TestAll => _testAway == 2 && _testMoved && _testSprayed >= 0 && _testHintRan && _testBodyWin && _testSpammed && _testSwapped && _testFollowed && _testLated && _testExposed && _testBursted && _testStayed && _testNaded && _testOthered && _testFought && _testSmoked && TestStaged && _testSlowed && _testStucked && _testOffed;  // every case but the lap ones (PeekReplay.Trigger.cs stages one rep once these are)
+    bool TestAll => _testAway == 2 && _testMoved && _testSprayed >= 0 && _testHintRan && _testBodyWin && _testSpammed && _testSwapped && _testFollowed && _testLated && _testExposed && _testBursted && _testStayed && _testOthered && TestStaged && _testSlowed && _testStucked && _testOffed;  // every case but the lap ones (PeekReplay.Trigger.cs stages one rep once these are)
 
     bool TestCovered(int lap, int spot)
     {

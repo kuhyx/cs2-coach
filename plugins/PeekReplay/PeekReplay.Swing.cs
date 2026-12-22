@@ -1,7 +1,7 @@
 // Swing reps (coach.peekswing, [1797710777-0]): a spot he lost while moving (Spot.Swing, his u/s at the first shot)
 // starts him SWING_BACK_S back along his own path. He is frozen and the killer held for SwingHoldS, then both
 // go; a win there counts only on a counter-strafe (FirstStop "counter"): a still or released win is WonNoCounter.
-// HUD budget: the footer's text is replaced, no line is added. Nade spots (Prep) are none.
+// HUD budget: the footer's text is replaced, no line is added.
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using DrillCore;
@@ -15,7 +15,7 @@ public sealed partial class PeekReplay
     bool _swingFrozen;
     bool _testSwung;                      // self-test: a swing win was refused; the next ones are told counter-strafed
 
-    bool SwingRep => Current is { Swing: > 0 } s && !NadeSpot(s);
+    bool SwingRep => Current is { Swing: > 0 };
 
     /// <summary>In Place, after Vary: a swing rep holds him and the killer for SwingHoldS.</summary>
     void SwingStart(CCSPlayerController me)

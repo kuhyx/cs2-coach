@@ -10,7 +10,7 @@ that shot (never past MIN_WALK_S before the killer's first shot), the killer's p
 HUD budget: "SWING: tap, then click" takes the place of the instruction line's text (the footer), no new line.
 On a swing spot a win counts only if its first shot was a counter-strafe (a key against his way within 0.15 s,
 idea 1797518682-0): a still or released win is WON_NOCOUNTER, "WON, no counter-strafe: not counted"; a moving
-one stays won_moving. Nade spots (Prep) are no swing spots. The killer's sight is not traced: no map geometry
+one stays won_moving. The killer's sight is not traced: no map geometry
 here, the start is just earlier on the path he walked.
 Every row logs "swing" (bool), "swing_speed" (the demo speed, null on a spot that is none) and "swing_hold_s" (the
 freeze, null likewise); a self-test row "test_counter": the staged swing spot has no keys, so once one swing win

@@ -144,7 +144,7 @@ class SandboxTest(TempTest):
             self.assertIs(cs2ctl.cs2_running, EC.REAL_RUNNING)
             self.assertEqual(ledger.LEDGER, box / "ledger.json")
             body = json.loads(serverdrills.write_session("peeks", "de_dust2", "sid", 3, dest=box / "srv").read_text())
-        self.assertEqual((body.get("test"), body["wins_needed"], body["spots"]), (None, 1, [{"label": "x", "limit": 73.1, "nades": []}]))
+        self.assertEqual((body.get("test"), body["wins_needed"], body["spots"]), (None, 1, [{"label": "x", "limit": 73.1}]))
 
 
 class PlayTest(unittest.TestCase):

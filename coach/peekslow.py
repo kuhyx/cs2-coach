@@ -8,8 +8,8 @@ bot saw him at 11.89 s on one and never on the other, so neither was a timeout_u
 null or within LATE_S of its "secs". On a spot whose killer had an AWP or a Scout (SNIPERS) a rep with no shot
 from him ends SLOW_EXTRA_S after the recorded death instead of 8 s (every recorded path is 4 s: 6 s, not 12),
 TIMEOUT_SLOW, a miss that is no loss; its spot's next 2 reps show where the AWP stands. Every row logs
-"slow_s", that cut-off in seconds into the replay (less a nade spot's Prep), on such a spot, else null.
-The self-test's session has no AWP spot: once a staged smoke was useful (coach.peekangle) the next rep staged
+"slow_s", that cut-off in seconds into the replay (less a stop check's hold), on such a spot, else null.
+The self-test's session has no AWP spot: once the two-bot rep logged its first target (coach.peekother) the next rep staged
 for nothing else gets TEST_SLOW_S, until one ended TIMEOUT_SLOW.
 """
 from __future__ import annotations

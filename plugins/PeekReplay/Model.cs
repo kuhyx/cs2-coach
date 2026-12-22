@@ -23,8 +23,6 @@ public sealed class Spot
     [JsonPropertyName("react_s")] public float ReactS { get; set; } = 0.3f;
     /// <summary>My gun's accurate speed (u/s): a first shot faster is on the move (PeekReplay.Stop.cs).</summary>
     [JsonPropertyName("limit")] public float Limit { get; set; }
-    /// <summary>The grenades he died holding (me.nades, coach.peeknades): Place gives them (PeekReplay.Nades.cs).</summary>
-    [JsonPropertyName("nades")] public List<string> Nades { get; set; } = new();
     /// <summary>A second enemy's path, same layout (coach.peekother): a second bot walks it (PeekReplay.Other.cs).</summary>
     [JsonPropertyName("swing")] public float Swing { get; set; }  // he lost it moving at this u/s: a swing rep (Swing.cs)
     [JsonPropertyName("other")] public List<float[]>? Other { get; set; }

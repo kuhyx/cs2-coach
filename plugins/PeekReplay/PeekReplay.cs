@@ -180,7 +180,7 @@ public sealed partial class PeekReplay : BasePlugin
         if (me == null || bot == null) return;
         OnGun(me, s, now);  // PeekReplay.Gun.cs
         Exposure(me, bot, s, now);  // PeekReplay.Expose.cs
-        if (Stayed(me, bot, now) || Prepping(me, bot, now) || Checking(me, bot, now) || NadeFight(me, now)) return;
+        if (Stayed(me, bot, now) || Checking(me, bot, now)) return;
         _seen = _seen || Game.Spotted(me, bot) || Game.Spotted(bot, me);
         FirstSight(me, bot, now);  // PeekReplay.Sight.cs
         BotSaw(me, bot, now);      // Duel.cs
@@ -268,7 +268,7 @@ public sealed partial class PeekReplay : BasePlugin
         _firstHead ??= won ? headshot : null;  // a one-shot kill logs its hurt first; this is a fallback
         result = Burst(result, _firstHead == true || _oneShot);  // Burst.cs
         HideHint();
-        var counted = !afk && _progress.Record(won, (_firstHead == true || _oneShot) && !Moving && !Swapped && !Exposed && NadeClean && !_otherFirst && !NoCount(result) && result != WonSlow && result != WonTrig, _hint, Unseen(result), Loss(result));
+        var counted = !afk && _progress.Record(won, (_firstHead == true || _oneShot) && !Moving && !Swapped && !Exposed && !_otherFirst && !NoCount(result) && result != WonSlow && result != WonTrig, _hint, Unseen(result), Loss(result));
         TestAwayEnd(result);
         TestMoved(won);  // Stop.cs
         if (_d.Test && won && !counted && _firstHead == false) _testBodyWin = true;

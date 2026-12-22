@@ -74,7 +74,7 @@ class SandboxTest(TempTest):
                              peekserver.IDLE)  # idle priority next to his CS2
             f = serverdrills.write_session("peeks", "de_dust2", "sid", 7, dest=box / "srv")
             body = json.loads(f.read_text())
-            self.assertEqual((body["test"], body["wins_needed"], body["spots"]), (True, 1, [s | {"limit": 73.1, "nades": []} for s in spots]))
+            self.assertEqual((body["test"], body["wins_needed"], body["spots"]), (True, 1, [s | {"limit": 73.1} for s in spots]))
         self.assertEqual(P.ACTIVE, active)  # patches end with the stack
 
     def test_no_real_tracker_no_copy(self) -> None:

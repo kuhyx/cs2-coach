@@ -13,7 +13,7 @@ checks() is the e2e's PeekReplay self-test: coach.peektest's checks on the reps,
 """
 from __future__ import annotations
 
-from coach import peekangle, peekback, peekbias, peekearly, peekfirstoff, peeknadefight, peeknadeuse, peekoff, peekother, peekpark, peekprep, peeksight, peekslow, peekslump, peekstage, peekstopcheck, peekstuck, peektest, peekutilfirst
+from coach import peekback, peekbias, peekearly, peekfirstoff, peekoff, peekother, peekpark, peeksight, peekslow, peekslump, peekstage, peekstopcheck, peekstuck, peektest
 from coach.peekreplay import AWAY
 
 RECENT = 3       # Recent.cs Progress.Recent: the reps a spot's clear looks at
@@ -53,12 +53,7 @@ def checks(rows: list[dict], more_maps: bool = False, need: int = TEST_NEED) -> 
     logged = end.get("cleared_after")
     return [
         *peektest.checks(reps, more_maps=more_maps),
-        *peeknadeuse.checks(reps)[:2 if more_maps else 3],
-        *peekprep.checks(reps)[:2 if more_maps else 3],  # Prep on nade spots (PeekReplay.Prep.cs), staged in a later lap too  # util first (PeekReplay.Nades.cs): its staged rep needs a later lap
         *peekother.checks(reps)[:2 if more_maps else 3],
-        *peeknadefight.checks(reps)[:2 if more_maps else 3],  # no grenade in the fight (NadeFight.cs)
-        *peekangle.checks(reps)[:2 if more_maps else 3],  # util at his angle, not a dry peek (Angle.cs)
-        *peekutilfirst.checks(reps)[:2 if more_maps else 3],  # util first (UtilFirst.cs)
         *peekstage.checks(reps),  # the stage ladder (Stage.cs)
         *([] if more_maps else peekpark.checks(reps)),  # the later laps' cap (Park.cs)
         *peekstopcheck.checks(reps),  # a stop-check rep after moving shots (StopCheck.cs)

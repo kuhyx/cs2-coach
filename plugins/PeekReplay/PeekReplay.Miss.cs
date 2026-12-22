@@ -94,7 +94,7 @@ public sealed partial class PeekReplay
     }
 
     /// <summary>The rep's result is a loss (Progress.Record's lost: the hints and the jitter's losses in a row).</summary>
-    static bool Loss(string r) => r is "lost" or SprayMiss or PistolSpam or NoFollowup or HeldLoss or WonSlow or MovedBurst or StayedAfterMiss or NadeUnused or NoUtil or WrongTarget or PeekedWithNade or MovingAgain;
+    static bool Loss(string r) => r is "lost" or SprayMiss or PistolSpam or NoFollowup or HeldLoss or WonSlow or MovedBurst or StayedAfterMiss or WrongTarget or MovingAgain;
 
     /// <summary>The row's miss fields (EndRep).</summary>
     Dictionary<string, object?> MissRow()

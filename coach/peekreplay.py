@@ -74,7 +74,7 @@ import math
 import re
 from pathlib import Path
 
-from coach import peeklate, peeknades, peekother, peekpool, peekstage, peekswing, setups
+from coach import peeklate, peekother, peekpool, peekstage, peekswing, setups
 from coach.analyze import MAX_SPEED, MOVING_FRACTION
 from coach.keyscfg import keys_cfg
 from coach.paths import ROOT
@@ -150,7 +150,7 @@ def replay_spot(s: dict) -> dict | None:
     first_shot = shots[0] if shots else t_end
     me = _side(tr.get("me") or {}, None)
     x, y, z, yaw, pitch = first["me"]
-    me |= {"pos": [x, y, z], "ang": [pitch, yaw], "nades": d.get("held", [])}
+    me |= {"pos": [x, y, z], "ang": [pitch, yaw]}
     return peekswing.apply({
         "label": f"{pretty(s['mine'])} vs {pretty(s['theirs'])}", "count": s["count"],
         "me": me, "killer": _side(tr.get("killer") or {}, d.get("weapon")),
@@ -162,7 +162,7 @@ def replay_spot(s: dict) -> dict | None:
 
 def spots(matches: list[dict]) -> dict[str, list[dict]]:
     """map -> replay spots, most deaths first; only duels with a trace, all of them (coach.peekpool picks)."""
-    traced = [m | {"lost_duels": peeknades.traced(m)} for m in matches]
+    traced = [m | {"lost_duels": [d for d in m.get("lost_duels") or [] if (d.get("trace") or {}).get("frames")]} for m in matches]
     out: dict[str, list[dict]] = {}
     for mp, ss in setups.spots(traced, cap=None).items():
         rs = [r for r in (replay_spot(s) for s in ss) if r]
@@ -205,7 +205,7 @@ def session(mp: str, wins_needed: int = WINS_NEEDED, folder: Path = OUT, lap_win
     his earlier sessions (coach.peekpool.past, the default; the self-test: none). `start_spot`: 1-based,
     a crash resumed (coach.history.resume)."""
     took, plan = peekpool.pick(json.loads(replay_file(mp, folder).read_text()), mp, wins_needed, past)
-    spots = [s | {"limit": limit((m := s.get("me") or {}).get("weapon") or FALLBACK_GUN), "nades": m.get("nades", [])} for s in took]
+    spots = [s | {"limit": limit((s.get("me") or {}).get("weapon") or FALLBACK_GUN)} for s in took]
     return {"wins_needed": wins_needed, "lap_wins": lap_wins, "spots": spots, "plan": plan} \
         | ({"minutes": plugin_minutes} if plugin_minutes else {}) | ({"more_maps": True} if more_maps else {}) \
         | ({"start_spot": start_spot} if start_spot else {})

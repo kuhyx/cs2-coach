@@ -7,8 +7,8 @@
 // AWP or a Scout (Expose.cs Snipers) a rep with no shot from him ends SlowExtraS after the recorded death instead
 // of RepExtraS (every recorded path is 4 s: 6 s, not 12), "timeout_slow", told "Time: no shot in 6 s" in place of
 // the timeout's line; it counts as unseen too, so its spot's next 2 reps show where the AWP stands. Every row logs
-// "slow_s": that cut-off, seconds into the replay (less a Prep), on such a spot, else null (coach.peekslow).
-// Self-test (its session has no AWP spot): once a staged smoke was useful (Angle.cs), the next rep staged for
+// "slow_s": that cut-off, seconds into the replay, on such a spot, else null (coach.peekslow).
+// Self-test (its session has no AWP spot): once the two-bot rep logged its first target (Other.cs), the next rep staged for
 // nothing else ends timeout_slow TestSlowS in if the bot playing me has not shot by then, until one did.
 using CounterStrikeSharp.API;
 
@@ -27,9 +27,9 @@ public sealed partial class PeekReplay
     void SyncSlow()
     {
         if (_slowRep == _repStart) return;
-        SyncAngle();  // and through it Fight, Nades, Miss, Burst, Expose
+        SyncMiss();  // and through it Burst, Expose
         _slowRep = _repStart;
-        _testSlow = _d.Test && !TestAfk && !_testPush && !_testSpray && !_testSwap && !_testFollow && !_testExpose && !_testBurst && !_testMiss && !_testNade && !_testFight && !_testSmoke && _testSmoked && !_testSlowed;
+        _testSlow = _d.Test && !TestAfk && !_testPush && !_testSpray && !_testSwap && !_testFollow && !_testExpose && !_testBurst && !_testMiss && _testOthered && !_testSlowed;
     }
 
     /// <summary>The rep's slow cut-off (seconds into the replay): an AWP or Scout spot's, the staged rep's, else null.</summary>

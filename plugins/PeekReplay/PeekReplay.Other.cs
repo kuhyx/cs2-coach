@@ -7,7 +7,7 @@
 // could see him ends the rep "wrong_target" (a loss, told "WRONG TARGET: he could see you, shoot him first"). The
 // other bot dying doesn't end the rep ("other_first"), but then a win is not counted. Every row: "other" (a two-bot
 // rep), "first_target" (killer / other / null), "killer_off_deg" (his crosshair off the killer at the killer's first
-// shot) and "other_first". Self-test: once the nade reps are done, one rep has an other bot on the killer's own path
+// shot) and "other_first". Self-test: once the stayed-after-miss rep is done (Miss.cs), one rep has an other bot on the killer's own path
 // OtherLagS behind; it is played until its first target is logged ("test_other", TestCovered).
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
@@ -29,7 +29,7 @@ public sealed partial class PeekReplay
     int _otherAsks;
     bool _testOthered;               // self-test: a two-bot rep logged his first target
 
-    bool TestOther => _d.Test && _testNaded && !_testOthered;
+    bool TestOther => _d.Test && _testStayed && !_testOthered;
 
     CCSPlayerController? OtherBot() => Utilities.GetPlayers().FirstOrDefault(p =>
         p.IsValid && p.IsBot && !p.IsHLTV && p.Team != CsTeam.CounterTerrorist && p.Index != _d.Bot()?.Index);
