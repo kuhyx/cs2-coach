@@ -92,6 +92,7 @@ public sealed partial class Progress
         (_lapNeed, _lapPct) = (Math.Max(1, lapWins), lapPct);
         Traded = new int[spots];
         Streak = new int[spots];
+        (CleanRun, Standing) = (new int[spots], new bool[spots]);
         In = Enumerable.Repeat(true, spots).ToArray();
         (LapReps, Parked, Back, _park) = (new int[spots], new bool[spots], new bool[spots], Math.Max(1, park));
         Wins = new int[spots];
@@ -114,10 +115,11 @@ public sealed partial class Progress
     /// <summary>Kept across a hot reload (DrillCore Keep.cs); a build before blocks keeps none: run 1.</summary>
     public sealed record Saved(int[] Wins, int[] Tries, int Current, int Run = 1, int[]? Hints = null, int[]? Row = null,
         string[]? Places = null, int[]? Stage = null, int[]? Fails = null, int Open = 0, int Lap = 1, int[]? Traded = null,
-        int[]? Streak = null, bool[]? In = null, int[]? LapReps = null, bool[]? Parked = null, bool[]? Back = null);
+        int[]? Streak = null, bool[]? In = null, int[]? LapReps = null, bool[]? Parked = null, bool[]? Back = null,
+        int[]? CleanRun = null, bool[]? Standing = null);
     public Saved Save() => new(Wins.ToArray(), Tries.ToArray(), Current, Run, Hints.ToArray(), Row.ToArray(), Places.ToArray(),
         Stage.ToArray(), Fails.ToArray(), Open, Lap, Traded.ToArray(), Streak.ToArray(), In.ToArray(),
-        LapReps.ToArray(), Parked.ToArray(), Back.ToArray());
+        LapReps.ToArray(), Parked.ToArray(), Back.ToArray(), CleanRun.ToArray(), Standing.ToArray());
     public void Load(Saved k)
     {
         if (k.Wins.Length != Count || k.Tries.Length != Count) return;

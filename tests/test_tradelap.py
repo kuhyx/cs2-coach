@@ -17,6 +17,15 @@ LAP2 = [rep(2, True, 2), rep(2, False, 2), rep(2, True, 2), rep(2, True, 2)]
 GOOD = [*LAP1, {"event": "late_kill", "lap": 1}, *LAP2, rep(1, True, 3), {"event": "timeup", "lap": 3}]
 
 
+def sight(spot: int, traded: bool, lap: int = 1, los: bool | None = True, stage: int = 1) -> dict:
+    return rep(spot, traded, lap, stage) | {"los_from_start": los}
+
+
+# Spot 1 stands (the killer in sight from its start) and is traded 3 times, spot 2 needs a swing.
+CLEAN = [sight(1, True), sight(1, True), sight(1, True), sight(2, True, los=False), sight(2, True, los=False),
+         sight(2, True, los=False)]
+
+
 class LapTest(unittest.TestCase):
     def test_weak_spots_under_60_pct(self) -> None:
         self.assertEqual(L.weak(LAP1), {2})  # 2 of 4
@@ -47,6 +56,31 @@ class LapTest(unittest.TestCase):
             self.assertFalse(dict(L.checks(rows))[name], name)
         self.assertFalse(dict(L.checks([*LAP1, rep(2, True), {"event": "timeup", "lap": 1}]))[L.ENDED])  # no lap logged
         self.assertFalse(dict(L.checks([*LAP1, *LAP2[:2], rep(1, True, 3)]))[L.RUNS])  # lap 2 over, its spot not cleared
+
+    def test_a_clean_standing_spot(self) -> None:
+        self.assertEqual(L.standing([*CLEAN, sight(3, True, los=None)]), {1})
+        self.assertEqual(L.clean(CLEAN), {1, 2})
+        self.assertEqual(L.clean(CLEAN[1:3]), set())  # two in a row
+        self.assertEqual(L.clean([*CLEAN[:3], sight(1, False)]), set())  # a miss starts the run again
+        self.assertEqual(L.clean([*CLEAN[:2], sight(1, True, stage=0)]), set())  # a slowed killer's trade not counted,
+        self.assertEqual(L.clean([*CLEAN[:2], sight(1, True, stage=0), sight(1, True, 2)]), {1})  # nor breaks the run
+
+    def test_it_comes_back_every_third_lap(self) -> None:
+        self.assertEqual([L.held(CLEAN, k) for k in (2, 3, 4, 5, 6)], [{1}, set(), {1}, {1}, set()])
+
+    def test_checks_hold_a_clean_standing_spot(self) -> None:
+        lap2 = [sight(2, True, 2, los=False), sight(2, True, 2, los=False)]
+        lap3 = [sight(1, True, 3), sight(1, True, 3), sight(2, True, 3, los=False)]
+        end = {"event": "timeup", "lap": 3}
+        self.assertTrue(dict(L.checks([*CLEAN, *lap2, *lap3, end]))[L.CAME])
+        both = [sight(1, True, 2), sight(1, True, 2), *lap2]
+        self.assertFalse(dict(L.checks([*CLEAN, *both, *lap3, end]))[L.CAME])  # served in lap 2
+        weak = [*CLEAN, *[sight(2, False, los=False)] * 3]  # spot 2 under 60 %
+        parked = [sight(1, True, 2) | {"parked": True}, sight(1, True, 2), *lap2]  # parked in lap 1: never held
+        self.assertTrue(dict(L.checks([*weak, *parked, *lap3, end]))[L.CAME])
+        alone = [r for r in CLEAN if r["spot"] == 1]  # every spot clean: the lap holds none
+        again = [sight(1, True, 2), sight(1, True, 2), sight(1, True, 3)]
+        self.assertTrue(dict(L.checks([*alone, *again, end]))[L.CAME])
 
 
 if __name__ == "__main__":

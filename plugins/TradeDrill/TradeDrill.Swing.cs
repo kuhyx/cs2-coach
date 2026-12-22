@@ -47,6 +47,7 @@ public sealed partial class TradeDrill
             _d.Trace($"look: {s.Label}: los {_look.Los}, swing {_look.U:0} u at {_look.At}");
             NoReach(_look, s.Label, s.Me.Pos, s.Killer.Pos, _progress?.Current + 1);  // TradeDrill.Reach.cs
         }
+        if (_progress != null) _progress.Standing[_progress.Current] = _look.Los == true;  // Model.Lap.cs: clean spots
         if (!_d.Test || _probed || s.Probes.Count == 0) return;
         _probed = true;
         foreach (var p in s.Probes)

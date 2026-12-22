@@ -47,7 +47,7 @@ class PluginTest(unittest.TestCase):
     def test_the_lines_moved_to_the_console(self) -> None:
         self.assertIn("_d.Console(Hud(s));", (PLUGIN / "TradeDrill.Hint.cs").read_text())
         lap = (PLUGIN / "Model.Lap.cs").read_text()
-        self.assertIn('$"LAP {Lap}: " + (weak.Length > 0 ? $"your {weak.Length} weak spots" : "every spot again")', lap)
+        self.assertIn('$"LAP {Lap}: " + (weak.Length > 0 ? $"your {next.Length} weak spots" : held ? "every spot but the clean ones" : "every spot again")', lap)
         self.assertIn('"TRADED, but moving\\n(', (PLUGIN / "TradeDrill.Stop.cs").read_text())
         self.assertIn('"VOID: not your kill, again\\n', (PLUGIN / "TradeDrill.Void.cs").read_text())
 
