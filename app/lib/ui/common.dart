@@ -19,6 +19,7 @@ const errorText = {
   'none': 'No drill is running',
   'ahead': 'That drill cannot be played ahead for that day',
   'drilled': 'Played in full today: only a ranked match pays what is left',
+  'rung': 'Save the rung asked above first',
   'app token': 'The coach refused the app token',
 };
 

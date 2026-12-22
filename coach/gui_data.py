@@ -11,7 +11,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import changes, drillplan, history, lockdays, matchfetch, practice, clipstatus, rmgun, rmnow, roundclips, roundguide, roundrepeat, roundreview, sessionreview, steamlogin
+from coach import changes, drillplan, history, lockdays, matchfetch, practice, clipstatus, rmask, rmgun, rmnow, roundclips, roundguide, roundrepeat, roundreview, sessionreview, steamlogin
 from coach.paths import DEMOS, MATCHES, REPORTS, ROOT, library_folders
 from coach.report import INPUT_TARGETS, TARGETS
 
@@ -107,6 +107,7 @@ def state() -> dict:
         "played": history.played(),  # plan day -> drill -> active minutes its sessions paid (coach.today)
         "lock": lockdays.days() or [],  # what the lock still wants today and the 6 days after
         "changes": changes.state(),  # each drill's changes since he last played it, to rate (coach.changes)
+        "rung_ask": rmask.pending(),  # a verified spray session's rung, asked however it ended (coach.rmask)
     }
 
 
@@ -190,6 +191,8 @@ def _num(v: object, lo: float, hi: float) -> float:
 def apply(action: str, body: dict) -> None:
     """Change the tracker or the drill session. Raises BadRequest for bad input,
     practice.PracticeError when the game state refuses it, KeyError for an unknown action."""
+    if rmask.apply(action, body):  # the spray rung asked (coach.rmask); its drill's start waits for it
+        return
     if action == "start":
         practice.start(str(body.get("drill", "")), str(body["day"]) if body.get("day") else None)
         return

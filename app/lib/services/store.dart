@@ -11,6 +11,7 @@ import 'package:cs2_coach/data/health.dart';
 import 'package:cs2_coach/data/json.dart';
 import 'package:cs2_coach/data/overview.dart';
 import 'package:cs2_coach/data/replay.dart';
+import 'package:cs2_coach/data/rung_ask.dart';
 import 'package:cs2_coach/data/state.dart';
 import 'package:cs2_coach/offline/disk.dart';
 import 'package:cs2_coach/offline/outbox.dart';
@@ -58,6 +59,9 @@ class CoachStore extends ChangeNotifier {
   /// Each drill's changes since he last played it, to rate (by drill id).
   Map<String, DrillChanges> changes = const {};
 
+  /// The spray rung asked after a verified session saved none, null if none.
+  RungAsk? rungAsk;
+
   /// Why the last load failed, null when it worked.
   String? error;
 
@@ -97,6 +101,7 @@ class CoachStore extends ChangeNotifier {
   void _apply(Map<String, dynamic> raw) {
     state = CoachState.fromJson(raw);
     changes = parseChanges(raw['changes']);
+    rungAsk = RungAsk.parse(raw['rung_ask']);
   }
 
   static const _stateFile = 'state.json';
