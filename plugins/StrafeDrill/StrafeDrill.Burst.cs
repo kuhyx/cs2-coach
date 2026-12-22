@@ -24,7 +24,7 @@ public sealed partial class StrafeDrill
     void ResetBurst(Spot s)
     {
         _shotSpeeds.Clear();
-        _testBurst = _d.Test && !_testBursted && _testBurstTries < TestBurstTries && !s.ClosePistol && !_fwd;
+        _testBurst = _d.Test && !_testBursted && _testBurstTries < TestBurstTries && !s.ClosePistol && !_fwd && !_tapRep;
     }
 
     /// <summary>Self-test, every fight tick: a burst rep whose first shot was not moving moves on.</summary>

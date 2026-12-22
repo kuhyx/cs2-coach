@@ -169,9 +169,9 @@ public sealed partial class Tally
     /// <summary>Kept across a hot reload (DrillCore Keep.cs).</summary>
     public sealed record Saved(int Shots, int Moving, int Current, int Reps, int Counter = 0, float ReactScale = 1f,
         int LapReps = 0, int LapWins = 0, bool Again = false, List<int[]>? Recent = null, int Release = 0, int Streak = 0,
-        int ShotsW = 0, int CounterW = 0, List<int>? Cleaned = null, List<int>? Dropped = null, List<bool>? Last = null, List<int>? Unseen = null);
+        int ShotsW = 0, int CounterW = 0, List<int>? Cleaned = null, List<int>? Dropped = null, List<bool>? Last = null, List<int>? Unseen = null, int TapReps = 0);
     public Saved Save() => new(_shots, _moving, Current, Reps, _counter, ReactScale, _lapReps, _lapWins, _again, _recent, _release, Streak,
-        _shotsW, _counterW, _cleaned.ToList(), _dropped.ToList(), _last.ToList(), _unseen.ToList());
+        _shotsW, _counterW, _cleaned.ToList(), _dropped.ToList(), _last.ToList(), _unseen.ToList(), TapReps);
     public void Load(Saved k)
     {
         (_shots, _moving, Current, Reps) = (k.Shots, k.Moving, Math.Clamp(k.Current, 0, _spots - 1), k.Reps);
@@ -180,6 +180,7 @@ public sealed partial class Tally
         _recent = (k.Recent ?? new()).Where(r => r is { Length: 3 } && r[0] < _spots).ToList();
         (_cleaned, _dropped) = ((k.Cleaned ?? new()).ToHashSet(), (k.Dropped ?? new()).Where(i => i < _spots).ToHashSet());
         _last = k.Last ?? new();
+        TapReps = k.TapReps;  // StrafeDrill.Taps.cs
         _unseen = Enumerable.Range(0, _spots).Select(i => k.Unseen?.ElementAtOrDefault(i) ?? 0).ToArray();
     }
 

@@ -27,7 +27,7 @@ from collections import Counter
 from pathlib import Path
 
 from coach import (history, strafebig, strafeblocked, strafecue, strafedrill, strafefollow, strafehit, strafekinds, strafegoal, strafelate,
-                   strafepeek, strafespray, strafestill, strafeunseen)
+                   strafepeek, strafespray, strafestill, strafetaps, strafeunseen)
 from coach.peekreplay import RIFLES, classname, limit
 
 DAYS = 30           # DM sessions this recent
@@ -144,17 +144,19 @@ def test_stage(tmp: Path, n: int) -> dict:
 
 def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0) -> dict:
     """strafedrill.score plus "peek_counter": counter_pct per peeks spot (coach.strafepeek), the late taps (coach.strafelate)."""
+    taps, rs = strafetaps.score(rs), strafetaps.out(rs)  # the tap-and-click opening: out of the gate
     reps = [r for r in rs if "result" in r and (wins is None or any(a - slack <= r.get("t", 0) <= b + slack for a, b in wins))]
     base = strafedrill.score(strafeblocked.judged(rs), wins, slack)  # a blocked rep is no rep (coach.strafeblocked)
     return (base | strafepeek.score(reps) | strafelate.score(reps, base) | strafefollow.score(reps) | strafeunseen.score(rs, reps)
             | strafeblocked.score(reps) | strafecue.score(reps) | strafegoal.score(rs, reps) | strafehit.score(reps)
-            | strafespray.score(reps))
+            | strafespray.score(reps) | taps)
 
 
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
     seeded = [r for r in reps if r.get("seed")]
     return [*strafedrill.test_checks(reps), *strafepeek.checks(reps), *strafebig.checks(reps), *strafelate.checks(reps),
             *strafefollow.checks(reps), *strafeunseen.checks(reps), *strafeblocked.checks(reps), *strafecue.checks(reps),
-            *strafestill.checks(reps), *strafespray.checks(reps), *strafegoal.checks(reps), *strafehit.checks(reps),
+            *strafestill.checks(reps), *strafespray.checks(reps), *strafegoal.checks(strafetaps.out(reps)), *strafehit.checks(reps),
+            *strafetaps.checks(reps),
             ("a DM seed was played: the bot placed by a trace along his view (its distance traced), first at weight 3",
              bool(seeded) and seeded[0].get("weight") == WEIGHT and all((r.get("dist") or 0) > 0 for r in seeded))]

@@ -31,8 +31,8 @@ public sealed partial class StrafeDrill
     /// <summary>The target was reached (after Record).</summary>
     bool GoalMet => Goal > 0 && CountersNow(false) >= Goal;
 
-    /// <summary>A COUNTER's sentence: "COUNTER 3/10" with a target, else its ms as before.</summary>
-    string CounterHud() => Goal > 0 ? $"COUNTER {CountersNow(true)}/{Goal}" : _tapMs is { } t ? $"COUNTER {t:0} ms" : "COUNTER";
+    /// <summary>A COUNTER's sentence: "COUNTER 3/10" with a target, else (or a tap rep: it counts nothing, StrafeDrill.Taps.cs) its ms as before.</summary>
+    string CounterHud() => Goal > 0 && !_tapRep ? $"COUNTER {CountersNow(true)}/{Goal}" : _tapMs is { } t ? $"COUNTER {t:0} ms" : "COUNTER";
 
     /// <summary>The title card of the taps.</summary>
     string TitleCard() => Goal > 0 ? $"PART 2: {Goal} COUNTERs to finish: strafe A-D, tap the other key, shoot"

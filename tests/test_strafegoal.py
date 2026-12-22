@@ -74,7 +74,7 @@ class PluginTest(unittest.TestCase):
                   '(row["counter_target"], row["counters"], row["goal_met"]) = (Goal, CountersNow(false), GoalMet)'):
             self.assertIn(s, goal)
         judge = (PLUGIN / "StrafeDrill.Judge.cs").read_text()
-        for s in ('"counter" => CounterHud(),', '.Concat(GoalRow(_stop == "counter" && moving == false))',
+        for s in ('"counter" => CounterHud(),', '.Concat(GoalRow(_stop == "counter" && moving == false && !_tapRep))',
                   '|| GoalMet)', 'Finish(_d.TimeUp() && !GoalMet ? "timeup" : "complete");',
                   '_tally.Record(new Outcome(moving, _stop == "counter" && moving == false,'):
             self.assertIn(s, judge)

@@ -43,9 +43,9 @@ public sealed partial class StrafeDrill
     }
 
     /// <summary>The HUD's one instruction line for the block.</summary>
-    string Task => _wBlock ? "W: walk forward, tap S, shoot" : "Strafe A-D, tap the other key, shoot";
+    string Task => _tapRep ? TapTask : _wBlock ? "W: walk forward, tap S, shoot" : "Strafe A-D, tap the other key, shoot";
 
-    string Kind => _fwd ? "w" : "ad";
+    string Kind => _tapRep ? "tap" : _fwd ? "w" : "ad";
 
     /// <summary>The key that moves him his way (+1: left in an A-D rep, forward in a W rep).</summary>
     PlayerButtons WayKey(int side) => _fwd

@@ -68,7 +68,7 @@ class PluginTest(unittest.TestCase):
         main = (PLUGIN / "StrafeDrill.cs").read_text()
         self.assertLess(main.index("WalkIn(bot, s, now);"), main.index("TestHide(bot);"))
         model = (PLUGIN / "Model.cs").read_text()
-        for s in ("bool Unseen = false, bool Blocked = false);", "Unseen(o.Unseen, o.Parked);", "List<int>? Unseen = null);", "_unseen.ToList()"):
+        for s in ("bool Unseen = false, bool Blocked = false);", "Unseen(o.Unseen, o.Parked);", "List<int>? Unseen = null", "_unseen.ToList()"):
             self.assertIn(s, model)
         code = (PLUGIN / "StrafeDrill.Unseen.cs").read_text()
         for s in (f"public const int UnseenN = {U.UNSEEN_N};", '["event"] = "spot_unseen"', '["dist"] = s.Dist', "_d.Console(",

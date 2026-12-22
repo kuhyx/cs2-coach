@@ -45,7 +45,7 @@ public sealed partial class StrafeDrill
 
     /// <summary>Self-test, at a close pistol spot: the bot playing me keeps strafing into the shot
     /// until the streak breaks, then stops with a tap.</summary>
-    bool TestStop(Spot s, int lap) => s.ClosePistol ? Breaking : _fwd || (lap + _tally!.Current) % 2 == 0;  // a W rep: an S tap
+    bool TestStop(Spot s, int lap) => s.ClosePistol ? Breaking : _fwd || _tapRep || (lap + _tally!.Current) % 2 == 0;  // a W rep: an S tap
 
     /// <summary>Self-test, the fight at a close pistol spot: it keeps strafing (its shots move)
     /// until the streak breaks. There the killer has no weapon (Arm): at 98 units he won every

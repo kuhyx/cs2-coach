@@ -89,6 +89,7 @@ public sealed partial class StrafeDrill : BasePlugin
     {
         _pendingStart = false;
         TestOnce();  // self-test: the close pistol spot once (StrafeDrill.Streak.cs)
+        TapStart();  // the opening's tap-and-click reps (StrafeDrill.Taps.cs)
         Block();  // the W block: the session's second half (StrafeDrill.Forward.cs)
         if (_phase == Phase.Done || Current is not { } s) return;
         var me = _d.Me();
@@ -188,8 +189,9 @@ public sealed partial class StrafeDrill : BasePlugin
         }
         if (TestSpam(s)) { TestPush(me, s, now - _repStart); TestFire(me, s, now); }  // self-test, a close pistol spot: it shoots on the move (TestBlock.cs)
         if (_d.Test && _phase == Phase.Fight) { TestBurstPush(me, s, now - _repStart); TestLateFight(me, s, now); TestSprayFire(me, s, now); }  // self-test: a burst that moves on; a late tap (LateTest.cs); a spray
+        TapPin(me, bot);  // a tap rep: the bot on his crosshair line (StrafeDrill.Taps.cs)
         if (_phase != Phase.Live) return;
-        if (_d.Test) TestStrafe(me, s, now - _repStart);  // keeps strafing until it stops to shoot
+        if (_d.Test) { TestStrafe(me, s, now - _repStart); TestTapFire(me, s, now - _repStart); }  // keeps strafing until it stops to shoot; a tap rep: then clicks (Taps.cs)
         if (_engageAt is { } e && now >= e) { Engage("saw you"); return; }
         WalkIn(bot, s, now);
         TestHide(bot);  // self-test: a staged unseen rep (StrafeDrill.Unseen.cs)
@@ -227,6 +229,7 @@ public sealed partial class StrafeDrill : BasePlugin
                 EndRep("moving");  // any shot on the move fails the rep, kill or no kill
                 return HookResult.Continue;
             }
+            if (first && TapShot()) return HookResult.Continue;  // a tap rep ends at its first shot (StrafeDrill.Taps.cs)
             SprayShot(s, Server.CurrentTime);  // StrafeDrill.Spray.cs
         }
         if (_phase == Phase.Live) _engageAt ??= Server.CurrentTime + _tally!.React(s);

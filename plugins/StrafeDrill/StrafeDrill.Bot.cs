@@ -33,6 +33,7 @@ public sealed partial class StrafeDrill
         _arrived = s.Walk <= 0;
         _shownAt = Server.CurrentTime;
         _phase = Phase.Live;
+        TapShow(bot);  // a tap rep: knife only, frozen on his crosshair line (StrafeDrill.Taps.cs)
         _d.Trace($"he comes in after {_shownAt - _repStart:0.0}s, {s.Walk - _walkOff:0.0}s of a {s.Walk:0.0}s walk");
     }
 
