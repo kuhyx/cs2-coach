@@ -42,6 +42,25 @@ def fit(text: str) -> str:
     return raw[:LIMIT - len(tail.encode()) - 8].decode("utf-8", "ignore") + tail
 
 
+def first_object(res: str) -> dict:
+    """The largest JSON object in Claude's answer, prose or braces around it or not (week plan 1797945237 failed
+    2026-12-22: "Extra data: line 1 column 6067", the text from the first "{" to the last "}" held more than the
+    object). Raises the first decode error when no "{" starts an object."""
+    dec, best, err, i = json.JSONDecoder(), None, None, res.find("{")
+    while i >= 0:
+        try:
+            o, end = dec.raw_decode(res, i)
+        except ValueError as e:
+            err, end = err or e, i + 1
+        else:
+            if isinstance(o, dict) and (best is None or end - i > best[1]):
+                best = (o, end - i)
+        i = res.find("{", end)
+    if best is None:
+        raise err or ValueError("no JSON object")
+    return best[0]
+
+
 def ask(text: str) -> dict | None:
     """Claude headless, read-only; the JSON object of its answer, or None (why: WHY["error"], with what it said
     when that holds no object). The prompt goes on stdin, at most LIMIT bytes (fit)."""
@@ -58,7 +77,7 @@ def ask(text: str) -> dict | None:
             WHY["error"] = (f"no JSON object in Claude's answer ({j.get('subtype')}, {j.get('num_turns')} turns): "
                             f"{(res or out.stderr).strip()[:300] or 'empty'}")
             return None
-        r: dict = json.loads(res[res.index("{"):res.rindex("}") + 1])
+        r: dict = first_object(res)
     except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as e:
         WHY["error"] = f"{type(e).__name__}: {str(e)[:300]}"
         return None
