@@ -131,7 +131,7 @@ public sealed partial class TradeDrill : BasePlugin
             Later(0.3f);
             return;
         }
-        Game.Equip(me, Game.Fragile(s.Me));
+        Game.Equip(me, Game.Fragile(Armed(s)));
         TestKnife(me);
         Game.Place(me, s.Me);
         Game.Equip(mate, s.Mate);
@@ -151,7 +151,7 @@ public sealed partial class TradeDrill : BasePlugin
         _d.Started ??= DrillKit.Now();
         _phase = Phase.Wait;
         Hint(s);  // Hint.cs: where the killer will be, on a hinted rep
-        AddTimer(0.1f, () => { if (me.IsValid) me.ExecuteClientCommandFromServer($"use {s.Me.Weapon}"); });
+        AddTimer(0.1f, () => { if (me.IsValid) me.ExecuteClientCommandFromServer($"use {Gun(s)}"); });
     }
 
     /// <summary>The killer out of sight until the cue: on a T spawn, held still.</summary>
@@ -245,14 +245,14 @@ public sealed partial class TradeDrill : BasePlugin
         _d.Trace($"rep end: {result}");
         HideHint();
         var (stage, open) = (_progress.StageNow, _progress.Open);
-        if (result != Void) _progress.Record(traded, result, _sawS);
+        if (Counts(result)) _progress.Record(traded, result, _sawS);
         _d.Row(LateFields(result).Concat(new Dictionary<string, object?>
         {
             ["spot"] = _progress.Current + 1, ["lap"] = _progress.Lap, ["label"] = s.Label, ["result"] = result, ["traded"] = traded, ["run"] = _progress.Run, ["stage"] = stage, ["band"] = s.Band, ["open"] = open, ["knifed"] = _knifed,
             ["secs"] = _cueT is { } t ? Math.Round(Server.CurrentTime - t, 2) : null,
             ["cue_s"] = Math.Round(_cueAt - _repStart, 2), ["ready_s"] = _readyS, ["my_hits"] = _myHits, ["killer_placed"] = _placed,
             ["mate_feed"] = _mateFeed, ["hint"] = _hint, ["killer_place"] = _progress.Places[_progress.Current],
-            ["match"] = s.Outcome, ["weapon"] = s.Me.Weapon, ["killer_weapon"] = s.Killer.Weapon,
+            ["match"] = s.Outcome, ["weapon"] = Gun(s), ["killer_weapon"] = s.Killer.Weapon,
         }).Concat(StopRow(s)).Concat(VoidRow(result)).Concat(LeashRow()).Concat(AfkRow()).Concat(BigRow()).ToDictionary(kv => kv.Key, kv => kv.Value));
         _d.Flash(result == Void ? VoidText() : result switch
         {
@@ -270,7 +270,7 @@ public sealed partial class TradeDrill : BasePlugin
             Finish("timeup");
             return;
         }
-        if (result != Void)  // void: the same spot and try again
+        if (Moves(result))  // void, a scaffold rep (Scaffold.cs): the same spot
         {
             if (!_progress.Next()) _d.Flash(_progress.NewLap(), 4f);  // never "complete": the block's time is his
             else if (cleared) _d.Flash($"Spot cleared: {s.Label}", 2.5f);

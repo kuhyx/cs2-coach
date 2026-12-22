@@ -56,7 +56,7 @@ public sealed partial class TradeDrill
         if (!_testKill || !IsKiller(e.Userid) || _d.Me() is not { } me || Current is not { } s) return HookResult.Continue;
         _testKill = false;
         e.Attacker = me;
-        e.Weapon = FeedWeapon(s.Me.Weapon);
+        e.Weapon = FeedWeapon(Gun(s));
         return HookResult.Changed;
     }
 }

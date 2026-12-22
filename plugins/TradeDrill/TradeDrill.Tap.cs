@@ -4,9 +4,10 @@
 // 1797597201-2). On a spot whose killer is over TapFarU from him (2D, as the hint's) with a pistol, every shot of
 // the rep is timed (OnFire, Late.cs). A rep with two shots under TapGapS apart is "held": a kill in it ends
 // "traded_held", no trade (traded false: a non-trade for the ladder, tries and hints, so it never counts toward
-// WinsNeeded), flashed "NOT COUNTED: tap, don't hold" in place of "TRADED"; a loss in it keeps "lost" and its line
-// says "LOST: tap, don't hold" in place of "LOST". One result line either way, no new line or flash (the HUD
-// budget); the first shot's stop line stays as it was. Every rep row logs "tap_far" (the gate), "held" and
+// WinsNeeded); a loss in it keeps "lost". Either way its result line names his gap, "HELD: 100 ms between shots,
+// tap every 0.25 s" (idea 1797770943-3, in place of "NOT COUNTED: tap, don't hold" and "LOST: tap, don't hold"),
+// one result line, no new line or flash (the HUD budget); the first shot's stop line stays as it was. Two held CZ
+// reps in a row of a spot bring two P250 reps (Scaffold.cs). Every rep row logs "tap_far" (the gate), "held" and
 // "tap_gap_ms" (his shortest gap between shots, null under 2 shots); coach.tradetap.
 // Self-test: the gate is off there (its killer stands 150 u off with whatever gun the spot had). Once a rep ended
 // lost_hit (Follow.cs) each rep is the tap rep until one ends traded_held: the killer has TestTapHp, so the bot
@@ -41,7 +42,7 @@ public sealed partial class TradeDrill
     void ResetTap()
     {
         _tapAt.Clear();
-        _testTap = _d.Test && _testFollowed && !_testHeld;
+        _testTap = _d.Test && _testFollowed && !_testHeld && !_scaffold;
         _tapFar = _testTap || Current is { } s && TapSpot(s.Me.Weapon, s.Me.Pos, s.Killer.Pos);
         if (!_testTap || Killer()?.PlayerPawn.Value is not { } pawn) return;
         pawn.Health = TestTapHp;
@@ -56,8 +57,16 @@ public sealed partial class TradeDrill
 
     bool Held => TapGapMs(_tapAt) < TapGapS * 1000;
 
-    /// <summary>A kill in a held rep is none: traded_held.</summary>
+    /// <summary>A rep's final result (EndRep): a held kill is traded_held; the scaffold's count (Scaffold.cs).</summary>
     string Tapped(string result)
+    {
+        result = HeldKill(result);
+        NoteScaffold(result);
+        return result;
+    }
+
+    /// <summary>A kill in a held rep is none: traded_held.</summary>
+    string HeldKill(string result)
     {
         if (result != "traded" || !Held) return result;
         _testHeld |= _d.Test;
@@ -68,15 +77,14 @@ public sealed partial class TradeDrill
     /// <summary>The flash's result line for a held rep's kill or loss, else null (the usual line).</summary>
     string? TapText(string result) => result switch
     {
-        TradedHeld => "NOT COUNTED: tap, don't hold",
-        "lost" when Held => "LOST: tap, don't hold",
+        TradedHeld or "lost" when Held => $"HELD: {TapGapMs(_tapAt)} ms between shots, tap every 0.25 s" + ScaffoldNote(),
         _ => null,
     };
 
     /// <summary>The row's tap fields (LateFields).</summary>
     Dictionary<string, object?> TapRow()
     {
-        var row = new Dictionary<string, object?> { ["tap_far"] = _tapFar, ["held"] = Held, ["tap_gap_ms"] = TapGapMs(_tapAt) };
+        var row = new Dictionary<string, object?> { ["tap_far"] = _tapFar, ["held"] = Held, ["tap_gap_ms"] = TapGapMs(_tapAt), ["scaffold"] = _scaffold };
         if (_d.Test) row["test_tap"] = _testTap;
         return row;
     }

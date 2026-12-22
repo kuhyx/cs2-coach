@@ -32,9 +32,9 @@ public sealed partial class TradeDrill
         _knifeAt ??= now;
         if (now - _knifeAt <= KnifeS) return;
         _knifeAt = now;
-        if (!_knifed) _d.Trace($"knife out over {KnifeS} s in {_phase}: back on {s.Me.Weapon}, the rep knifed");
+        if (!_knifed) _d.Trace($"knife out over {KnifeS} s in {_phase}: back on {Gun(s)}, the rep knifed");
         _knifed = true;
-        me.ExecuteClientCommandFromServer($"use {s.Me.Weapon}");
+        me.ExecuteClientCommandFromServer($"use {Gun(s)}");
         _d.Flash("GUN OUT: no knife in a trade", 1.5f);
     }
 

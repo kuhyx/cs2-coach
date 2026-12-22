@@ -16,8 +16,8 @@ CHECK = "a rep whose killer died by another hand was void, logged who killed him
 
 
 def counted(reps: list[dict]) -> list[dict]:
-    """The reps that count: all but the void ones and the afk ones (coach.tradeafk)."""
-    return [r for r in reps if r.get("result") not in (VOID, AFK)]
+    """The reps that count: all but the void ones, the afk ones (coach.tradeafk) and the P250 ones (coach.tradescaffold)."""
+    return [r for r in reps if r.get("result") not in (VOID, AFK) and not r.get("scaffold")]
 
 
 def voided(reps: list[dict]) -> int:

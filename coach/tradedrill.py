@@ -17,8 +17,7 @@ csgo/tradedrill/results.jsonl:
      "secs" (cue to the end), "cue_s", "my_hits", "killer_placed", "dmg_dealt", "killer_hp_end" (null: dead),
      "saw_s" (cue to the killer first seen by him, coach.tradeseen), "first_shot_s" (cue to his first shot),
      "mate_feed" (the killfeed's: the killer's gun, "ak47", or "suicide"), "match",
-     "weapon", "killer_weapon", "run" (its spot's try in a row: a miss brings the spot again at once, up to
-     3, plugins/TradeDrill/Model.cs Progress.Next), "hint" (the killer's mark, coach.tradehint),
+     "weapon", "killer_weapon", "run" (its spot's try in a row, Model.cs Progress.Next), "hint" (the killer's mark, coach.tradehint),
      "killer_place" (his place name, "" until the spot's first cue), "stage" (0 slow, 1 full speed),
      "knifed" (the knife out over 0.3 s in the rep, coach.tradeknife), "speed", "limit", "moving", "stop",
      "stop_ms" (his first shot after the cue, coach.tradestop), "killer_armor", "killer_helmet" (the
@@ -28,15 +27,16 @@ csgo/tradedrill/results.jsonl:
      next shot, coach.tradefollow; "test_follow" on the self-test), "los_from_start", "swing_u" (does he
      see the killer's head; if not, how far to swing, coach.tradeswing),
      "cue_speed", "cue_off_deg" (at the cue), "shot_off_deg" (at his first shot; coach.tradecue),
-     "drift_u", "leash_resets" (his hold in the wait, coach.tradeleash), "moved_u"... (coach.tradesight)}
+     "drift_u", "leash_resets" (his hold, coach.tradeleash), "moved_u"... (coach.tradesight),
+     "scaffold" (a P250 rep, coach.tradescaffold)}
     {"t", "session", "map", "event": "ready", "build"}  (each load, coach.pluginbuild); "no_trade_spot": coach.tradereach
     {"t", "session", "map", "event": "late_kill", "lap", "spot", "late_s"}  (he killed him within 2 s of a miss)
     {"t", "session", "map", "event": "timeup" ("complete" before laps, coach.tradelap), "lap", "cleared", "spots"}
 
-score() gives traded_pct (the drill metric, full-speed reps only; held under the gate while a spot with 4+ of
-them is under 34 %, coach.tradefloor) and the keys of each coach.trade* helper (stop, follow, cue, leash, sight, hold,
-tap, laps), the median seconds to a full-speed trade and to seeing the killer, the slow stage's apart, the late kills,
-the knifed reps; void and afk reps count only as "void", "afk".
+score() gives traded_pct (the drill metric, full-speed reps only, gated by coach.tradefloor) and the keys of each
+coach.trade* helper (stop, follow, cue, leash, sight, hold, tap, scaffold, laps), the median seconds to a full-speed
+trade and to seeing him, the slow stage's apart, the late kills, the knifed reps; void, afk and scaffold reps
+count only there.
 
     python -m coach.tradedrill          # write data/trades/trades_<map>.json
 """
@@ -48,7 +48,7 @@ from collections import Counter
 from pathlib import Path
 
 from coach import (pluginbuild, setups, tradeafk, tradeband, tradebig, tradebusy, tradecue, tradefloor, tradefollow, tradehint, tradehold, tradeknife, tradelap,
-                   tradeleash, tradepark, tradepool, tradereach, tradeready, tradesight, tradestage, tradestop, tradeswing, tradetap, tradevoid)
+                   tradeleash, tradepark, tradepool, tradereach, tradeready, tradescaffold, tradesight, tradestage, tradestop, tradeswing, tradetap, tradevoid)
 from coach.keyscfg import keys_cfg
 from coach.paths import ROOT
 from coach.peekreplay import FALLBACK_GUN, classname, limit, pretty
@@ -137,7 +137,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     def inside(r: dict) -> bool:
         return wins is None or any(a - slack <= r.get("t", 0) <= b + slack for a, b in wins)
     reps = [r for r in rs if "result" in r and inside(r)]
-    void, afk, reps = tradevoid.voided(reps), tradeafk.away(reps), tradevoid.counted(reps)
+    void, afk, sc, reps = tradevoid.voided(reps), tradeafk.away(reps), tradescaffold.score(reps), tradevoid.counted(reps)
     ends = [r for r in rs if r.get("event") in ("complete", "timeup")]
     end = ends[-1] if ends else {}
     top = tradestage.full(reps)
@@ -158,7 +158,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "cleared": end.get("cleared"), "spots": end.get("spots"),
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
         "spot_sight": tradeswing.sight(reps),
-    } | tradestop.stop_score(reps) | tradefollow.follow_score(reps) | tradecue.cue_score(reps) | tradeleash.leash_score(reps) | tradesight.score(reps) | tradehold.hold_score(reps) | tradetap.tap_score(reps) | tradefloor.gate(pct, top)
+    } | tradestop.stop_score(reps) | tradefollow.follow_score(reps) | tradecue.cue_score(reps) | tradeleash.leash_score(reps) | tradesight.score(reps) | tradehold.hold_score(reps) | tradetap.tap_score(reps) | tradefloor.gate(pct, top) | sc
 
 
 # ---- the headless self-test (coach.serverdrills.SelfTest, tools/peekserver/e2e.py)
@@ -213,7 +213,7 @@ def test_checks(rows: list[dict]) -> list[tuple[str, bool]]:
             *tradelap.checks(tradevoid.counted(rows), tradepark.TEST_PARK), *tradepark.checks(tradevoid.counted(rows)),
             (BUILD, pluginbuild.current("TradeDrill", rows)), (tradevoid.CHECK, tradevoid.void_ok(rows)), *tradeafk.checks(rows), *tradefollow.checks(rs),
             *tradeswing.checks(rows), *tradebig.checks(rs), *tradecue.checks(rs), *tradeleash.checks(rs), *tradereach.checks(rows),
-            *tradesight.checks(rs, TRADE_S), *tradehold.checks(rs), *tradetap.checks(rs)]
+            *tradesight.checks(rs, TRADE_S), *tradehold.checks(rs), *tradetap.checks(rs), *tradescaffold.checks(rows)]
 
 
 def main() -> None:

@@ -25,7 +25,7 @@ public sealed partial class TradeDrill
         if (_phase == Phase.Live) return _ringBeams.Count > 0 ? "Walk to the green ring" : "";
         if (_phase != Phase.Wait) return "";
         if (_waiting && _inputAt == null) return "Ready: move to start";
-        return _hint ? KillerShort(Current!.KillerLine(_progress.Places[_progress.Current])) : "Your mate is about to go down";
+        return _hint ? KillerShort(Current!.KillerLine(_progress.Places[_progress.Current])) : _scaffold ? ScaffoldLine : "Your mate is about to go down";
     }
 
     /// <summary>"killer: Long Doors, 1580 u, front-left" as "Killer: Long Doors, front-left".</summary>
