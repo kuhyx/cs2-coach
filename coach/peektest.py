@@ -133,6 +133,15 @@ def times(reps: list[dict]) -> list[tuple[str, bool]]:
 SPRAYED = f"a no-hit spray ended its rep as spray_miss: {SPRAY_FAR} bullets past {SPRAY_FAR_U:.0f} u, {SPRAY_NEAR} closer, not counted"
 
 
+def _spray_end(r: dict) -> bool:
+    """Its last bullet was the first that could end it: the near count, or past SPRAY_FAR_U the far one, more
+    only when the bullet before was still within (he crossed it mid-spray: 6 bullets at 942 u, 2026-12-22)."""
+    n = r.get("killer_bullets") or 0
+    if (r.get("dist") or 0) <= SPRAY_FAR_U:
+        return n == SPRAY_NEAR
+    return n == SPRAY_FAR or SPRAY_FAR < n <= SPRAY_NEAR and (r.get("dist_prev") or math.inf) <= SPRAY_FAR_U
+
+
 def sprays(reps: list[dict]) -> list[tuple[str, bool]]:
     """A no-hit spray ends the rep (PeekReplay.Spray.cs); the plugin tells no hit of the bot playing me
     once its pushed rep is done, until a rep ended so. Its count is of the bullets at the killer ("killer_bullets"): shots
@@ -144,7 +153,7 @@ def sprays(reps: list[dict]) -> list[tuple[str, bool]]:
          bool(shot) and all(isinstance(r.get("dist"), (int, float)) for r in shot)),
         (SPRAYED,
          bool(miss) and all(r.get("won") is False and r.get("counted") is False and r.get("my_hits") == 0
-                            and r.get("killer_bullets") == (SPRAY_FAR if (r.get("dist") or 0) > SPRAY_FAR_U else SPRAY_NEAR)
+                            and _spray_end(r)
                             and r.get("shots", 0) >= r["killer_bullets"] for r in miss)),
     ]
 

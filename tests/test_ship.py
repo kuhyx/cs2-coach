@@ -32,8 +32,8 @@ class ShipTest(unittest.TestCase):
         self.assertEqual(S.drills_touched(["coach/nadeselfflash.py"]), ["nades", "util"])  # d917a44 ran none
         self.assertEqual(S.drills_touched(["coach/tradedrill.py", "plugins/StrafeDrill/A.cs"]), ["strafe", "trade"])
         self.assertEqual(S.drills_touched(["coach/practice.py"]), [])  # the e2e harness's: no drill's
-        self.assertNotIn("spray", alld)  # Recoil Master in his own CS2: no server, no e2e
-        self.assertEqual(S.drills_touched(["plugins/SprayDrill/SprayDrill.cs"]), [])
+        self.assertIn("spray", alld)  # off the plan, its e2e still plays it on its server (e2e_checks.OFF_PLAN)
+        self.assertEqual(S.drills_touched(["plugins/SprayDrill/SprayDrill.cs"]), ["spray"])
 
     def test_jobs(self) -> None:
         j = S.jobs("msg", ["trade"], deploy=True)

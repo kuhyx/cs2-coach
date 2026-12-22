@@ -66,7 +66,7 @@ public sealed partial class PeekReplay
         var n = BurstMoving(_shotSpeed, Limit(s));
         if (n < BurstMovingMax || result == "won" && clean) return result == "won" && n > 0 ? WonFollowup : result;
         _d.Trace($"burst moved: {n} shots after the first over {Limit(s)} u/s");
-        _testBursted |= _d.Test;
+        _testBursted |= _testBurst;  // the staged rep only: another rep that moved left it unplayed (e2e, 2026-12-22)
         return MovedBurst;
     }
 

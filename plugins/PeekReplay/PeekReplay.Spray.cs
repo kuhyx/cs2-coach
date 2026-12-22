@@ -28,6 +28,7 @@ public sealed partial class PeekReplay
     const int TestSprayHp = 5000;  // self-test: the bot's HP on the spray rep (8 helmet headshots are ~900)
 
     float? _dist;                  // him to the bot at his last shot of the rep (units)
+    float? _distPrev;              // the same at the shot before it (a bot past SprayFarU mid-spray ends on 6 or 7)
     int _killerBullets;            // his shots since the killer showed (and since the other bot died)
     bool _testSpray;               // self-test: this rep's hits are not told (the pistol rep's too)
     int _testSprayed = -1;         // self-test: the spot whose rep ended spray_miss
@@ -35,7 +36,7 @@ public sealed partial class PeekReplay
 
     void ResetSpray(CCSPlayerController bot)
     {
-        _dist = null;
+        _dist = _distPrev = null;
         _killerBullets = 0;
         _testHinted |= _testSprayed >= 0 && _progress?.Hints[_testSprayed] > 0;
         _testSpray = ResetPistol() || (_d.Test && !TestAfk && !_testPush && !_testHinted && (_testSprayed < 0 || _testSprayed == _progress?.Current));
@@ -52,7 +53,7 @@ public sealed partial class PeekReplay
     {
         if (me.PlayerPawn.Value?.AbsOrigin is not { } a || _d.Bot()?.PlayerPawn.Value?.AbsOrigin is not { } b) return false;
         var d = MathF.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y) + (a.Z - b.Z) * (a.Z - b.Z));
-        _dist = d;
+        (_distPrev, _dist) = (_dist, d);
         if (_sightGt != null) _killerBullets++;  // Sight.cs: a shot before the killer showed was not at him
         if (_phase != Phase.Fight || _myHits > 0 || weapon.Contains("awp") || weapon.Contains("ssg08") || TestMiss || _killerBullets < SprayBullets(d)) return false;
         _d.Trace($"spray: {_killerBullets} bullets, no hit, at {d:0} u: the rep ends");
@@ -71,7 +72,7 @@ public sealed partial class PeekReplay
     /// <summary>The row's spray field.</summary>
     Dictionary<string, object?> SprayRow()
     {
-        var row = new Dictionary<string, object?> { ["dist"] = _dist is { } d ? Math.Round(d, 1) : null, ["killer_bullets"] = _killerBullets };
+        var row = new Dictionary<string, object?> { ["dist"] = _dist is { } d ? Math.Round(d, 1) : null, ["dist_prev"] = _distPrev is { } q ? Math.Round(q, 1) : null, ["killer_bullets"] = _killerBullets };
         PistolRow(row);  // PeekReplay.Pistol.cs
         return row;
     }

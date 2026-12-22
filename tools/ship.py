@@ -49,7 +49,7 @@ sys.path.insert(0, str(REPO / "tools"))
 
 import shipmap
 import shipmsg
-from coach import drillplan, serverdrills, testserver
+from coach import serverdrills, testserver
 
 BUILD = ["nice", "-n", "19", "ionice", "-c", "3"]  # a deploy's rebuild yields to his running CS2 (e2e.py's)
 
@@ -60,10 +60,9 @@ def drills_touched(paths: list[str]) -> list[str]:
 
 
 def plugin_drills(paths: list[str]) -> list[str]:
-    """The self-tested drills whose plugin a path is in (DrillCore: all of them), of those the plan runs on a
-    server (spray, Recoil Master in his own CS2 since fe8be73: its e2e would play a client drill and fail)."""
-    served = {d["id"] for d in drillplan.read()["drills"] if d.get("launch", {}).get("server")}
-    tested = {d.plugin: k for k, d in serverdrills.DRILLS.items() if d.selftest and k in served}
+    """The self-tested drills whose plugin a path is in (DrillCore: all of them). Spray too, off the plan:
+    its e2e plays SprayDrill on its server again since 5e9e46a (e2e_checks.OFF_PLAN)."""
+    tested = {d.plugin: k for k, d in serverdrills.DRILLS.items() if d.selftest}
     plugins = {p.split("/")[1] for p in paths if p.startswith("plugins/") and p.count("/") >= 2}
     plugins |= {proj.parent.name for proj in (REPO / "plugins").glob("*/*.csproj") for p in paths
                 if p.startswith("plugins/") and f'Include="../{p.removeprefix("plugins/")}"' in proj.read_text()}
