@@ -44,3 +44,4 @@ def test_checks() -> None:
     assert not lv.checks(good + [row(shown=False, learn_void=True)])[0][1]      # an aimed throw voided
     assert not lv.checks([bad()])[0][1]                                         # never thrown again
     assert not lv.checks([*good, row(drift=[2.0, 20.0])])[0][1]                 # a drifted throw not void
+    assert lv.checks([*good, row(drift=[6.0, 0.0], own_pic=True)])[0][1]        # his own picture's repeat (coach.nadeownpic)

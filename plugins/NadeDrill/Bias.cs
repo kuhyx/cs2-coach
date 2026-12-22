@@ -114,7 +114,7 @@ public sealed partial class NadeDrill
         _blind = _d.Session is { } s && (s.Test ? s.TaughtFrom : Path.Combine(_d.Dir, "results.jsonl")) is { } f
             ? Bias.Read(f) : new();
         if (_d.Session is { Test: true } t) _blind.AddRange(BiasStale.Session(Path.Combine(_d.Dir, "results.jsonl"), t.Id));   // a hot reload (BiasStale.cs)
-        SameLoad();
+        OwnLoad(); SameLoad();   // OwnPic.cs first
     }
 
     /// <summary>On a blind throw of `label`: Bias.Fresh on a first throw of a picture he missed big,
@@ -145,6 +145,7 @@ public sealed partial class NadeDrill
         Recalled(row);   // Recall.cs
         SelfBlind(row);   // SelfFlash.cs
         Settled(row);   // Held.cs
+        Owned(row, s);   // OwnPic.cs
         return row;
     }
 }

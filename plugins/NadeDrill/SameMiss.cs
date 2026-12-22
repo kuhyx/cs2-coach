@@ -88,7 +88,7 @@ public sealed partial class NadeDrill
                 var land = r.TryGetProperty("land", out var l) && l.ValueKind == JsonValueKind.Array && l.GetArrayLength() == 3
                     ? l.EnumerateArray().Select(c => c.GetSingle()).ToArray() : null;
                 var res = r.TryGetProperty("result", out var x) && x.ValueKind == JsonValueKind.String ? x.GetString() : null;
-                SameAdd(lb.GetString()!, res, land, Dbl(r, "dpitch") is { } p && Dbl(r, "dyaw") is { } y ? new[] { p, y } : null,
+                SameAdd(lb.GetString()!, res, land, OwnFramed(lb.GetString()!, r, Dbl(r, "dpitch") is { } p && Dbl(r, "dyaw") is { } y ? new[] { p, y } : null),
                     r.TryGetProperty("grade", out var g) && g.ValueKind == JsonValueKind.String && g.GetString() == "centred");
             }
             catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException) { }

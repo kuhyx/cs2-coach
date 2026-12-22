@@ -8,6 +8,7 @@
 // "learn_void": true. Tally.Void repeats it: no try, no level moves (Tally.Record), at most MaxVoids
 // in a row, the next goes on as it is (a lineup whose click is wrong in its file must not trap him).
 // coach.nadeplan.stage counts none toward its learn landings; coach.nadelearnvoid checks the self-test.
+// A void only for its drift that landed centred is his own picture's candidate (OwnPic.cs).
 namespace NadeDrill;
 
 public sealed partial class Tally
@@ -40,23 +41,27 @@ public sealed partial class NadeDrill
 
     /// <summary>The WRONG text of a shown throw with the wrong click or a drifted mouse (else null), and
     /// whether the throw is repeated (Tally.Void).</summary>
-    (string? Text, bool Again) LearnVoid(Spot s)
+    (string? Text, bool Again) LearnVoid(Spot s, float? dist)
     {
         var wrong = new List<string>();
         if (_shown && _clickName != null && s.Click != null && _clickName != s.Click && Release.Name(_clickName) is { } nm)
             wrong.Add(nm[..^6].ToUpper() + nm[^6..]);   // "RIGHT click"
         var moved = _shown && _drift is { } d ? MathF.Max(MathF.Abs(d[0]), MathF.Abs(d[1])) : 0f;
+        var drift = moved > VoidDeg && wrong.Count == 0;
+        if (OwnRepeat(s, drift && dist <= s.Radius)) return (null, _tally!.Void(false));   // OwnPic.cs: his own picture
         if (moved > VoidDeg) wrong.Add($"mouse moved {moved:0}°");
         if (wrong.Count == 0) return (null, _tally!.Void(false));
         var again = Release.Name(s.Click) is { } c ? $"again, {c}, hands off the mouse" : "again, hands off the mouse";
-        return ($"WRONG: {string.Join(" / ", wrong)}\n{again}", _tally!.Void(true));
+        var v = _tally!.Void(true);
+        return ((drift ? OwnSave(s, v, dist) : null) ?? $"WRONG: {string.Join(" / ", wrong)}\n{again}", v);
     }
 
     /// <summary>The result's HUD text: `bad` (a void learn throw) in place of the result line, else the
-    /// result with its note and "(shown)"; then `help`.</summary>
+    /// result with its note and "(shown)" (his own picture's: OwnPic.Mine); then `help`.</summary>
     string ResultText(string how, bool landed, float? dist, string help, string? bad)
     {
-        if (bad != null) return bad + help;
+        if (bad != null) return bad + (_ownTry != null ? "" : help);   // OwnPic.cs: one sentence
+        if (_ownPic) return OwnPic.Mine + help;
         if (_rushText is { } rush) return rush + help;   // Rush.cs: in place of the result
         if (_wrongLine is { } w) return w + help;   // WrongCall.cs: in place of the result
         var line = how == "stuck" ? "STUCK"

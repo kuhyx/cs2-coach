@@ -136,7 +136,7 @@ public sealed partial class NadeDrill
     void TestThrow(Spot s)
     {
         if (_phase != Phase.Ready || _d.Me() is not { } me || me.PlayerPawn.Value is not { } pawn
-            || s.Pos is not { Length: 3 } pos || s.Ang is not { Length: 2 } ang) return;
+            || s.Pos is not { Length: 3 } pos || (s.Book ?? s.Ang) is not { Length: 2 } ang) return;
         if (TestIdle)
         {
             _d.Trace("test: idle, no throw (paused)");
@@ -181,7 +181,7 @@ public sealed partial class NadeDrill
         var now = Server.CurrentTime;
         if (fuse > 0 && (proj.DetonateTime <= now || proj.DetonateTime > now + 5f)) proj.DetonateTime = now + fuse;
         _d.Trace($"test throw {s.Nade}{(off != 0 ? $" {off} deg off" : "")}: vel {vel[0]:0},{vel[1]:0},{vel[2]:0}");
-        (pawn.EyeAngles.X, pawn.EyeAngles.Y) = (ang[0], ang[1] + off);   // the bot aims as it throws (Bias.cs)
+        (pawn.EyeAngles.X, pawn.EyeAngles.Y) = (s.Ang![0], s.Ang[1] + off);   // the bot aims as it throws (Bias.cs), at his own picture (OwnPic.cs)
         Thrown(proj);
         if (_phase != Phase.Flying) return;   // held (Held.cs)
         if (test && k == 2) TestStray(me, pawn, s);

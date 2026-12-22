@@ -223,7 +223,7 @@ public sealed partial class NadeDrill : BasePlugin
         var (spot, level) = (_tally.Current + 1, _tally.Level);   // before Record moves on: this throw's spot and rung
         var wrong = Wrong(s, land, landed, first || retest);   // Sets.cs
         var counts = first && !_shown && !s.TargetSuspect;
-        var (bad, again) = LearnVoid(s);   // LearnVoid.cs: the wrong click or a moved mouse on a learn throw: repeated
+        var (bad, again) = LearnVoid(s, dist);   // LearnVoid.cs: the wrong click or a moved mouse on a learn throw: repeated
         var passed = _tally.Record(counts, landed, _shown, s.Stage != "learn", Server.CurrentTime);
         _d.Row(Aimed(new Dictionary<string, object?>
         {

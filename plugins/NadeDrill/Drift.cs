@@ -38,7 +38,7 @@ public sealed partial class NadeDrill
         if (_placed is not { } a) return;
         if (_d.Test)
         {
-            pawn.EyeAngles.X = a[0] + TestDriftDeg;
+            pawn.EyeAngles.X = a[0] + TestDrift();   // OwnPic.cs
             pawn.EyeAngles.Y = a[1];
         }
         _drift = Drift.Of(a, pawn.EyeAngles.X, pawn.EyeAngles.Y);

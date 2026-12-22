@@ -7,7 +7,7 @@ import math
 import re
 from pathlib import Path
 
-from coach import nadeaim, nadebias, nadebounce, nadecomeback, nadedrill, nadeheld, nadehelp, nadeidle, nadelearnvoid, naderecall, naderetest, naderush, nadeselfflash, nadesets, nadespare, nadevz, nadewrongcall
+from coach import nadeaim, nadebias, nadebounce, nadecomeback, nadedrill, nadeheld, nadehelp, nadeidle, nadelearnvoid, nadeownpic, naderecall, naderetest, naderush, nadeselfflash, nadesets, nadespare, nadevz, nadewrongcall
 from coach.xhairreplay import TEST_MAP, test_spots
 
 
@@ -68,7 +68,7 @@ def test_stage(tmp: Path, n: int) -> dict:
                      "siblings": [{"label": ss[0]["label"], "call": nadesets.call(ss[0]), "land": None}]},
              "ways": [1, 2], "technique": "standing throws, 1/3 at call"} if ss else {}   # Ways.cs, Technique.cs read them
     ss = ss[:1] + [{**ss[0], **climb}, wrong] + ss[1:] if ss else []
-    learn = [{**ss[0], "label": ss[0]["label"] + LEARN, "stage": "learn"}] if ss and n % 2 == 0 else []
+    learn = [{**ss[0], "label": ss[0]["label"] + LEARN, "stage": "learn", **nadeownpic.STAGE}] if ss and n % 2 == 0 else []
     never = [{**ss[0], "label": ss[0]["label"] + NEVER, "stage": "aim"}] if ss else []
     moved = [{**ss[0], "label": ss[0]["label"] + MOVED, "move": "running_one_step"}] if ss else []
     flash = nadeselfflash.stage(book) if ss else []
@@ -131,13 +131,13 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
              bool(rows) and all(r.get("leftover_smoke") == 0 for r in rows)),
             ("a throw from the exact angles logged his mouse's drift at the release, one he aimed himself none",
              any(r.get("shown") for r in throws)
-             and all(r.get("drift") == [DRIFT, 0.0] for r in throws if r.get("shown"))
+             and all(r.get("drift") == [DRIFT, 0.0] for r in throws if r.get("shown") and not nadeownpic.staged(r))
              and all(r.get("drift") is None for r in rows if r.get("view") not in ("learn", "hints"))),
             *release_checks(throws, rows), *picture_checks(every), *moving_checks(reps, rows),
             *nadebounce.checks(rows), *nadeselfflash.checks(rows), *nadeidle.checks(reps, BOARD_S, RESTART_S), *nadebias.checks(rows), *nadehelp.checks(rows),
             *naderetest.checks(rows), *nadevz.checks(throws, CLIMB),
             *nadeaim.checks(rows), *naderecall.checks(rows), *nadecomeback.checks(rows), *nadespare.checks(reps),
-            *nadelearnvoid.checks(rows), *naderush.checks(rows), *nadeheld.checks(reps), *nadewrongcall.checks(every)]
+            *nadelearnvoid.checks(rows), *nadeownpic.checks(rows), *naderush.checks(rows), *nadeheld.checks(reps), *nadewrongcall.checks(every)]
 
 
 def release_checks(throws: list[dict], rows: list[dict]) -> list[tuple[str, bool]]:

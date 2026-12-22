@@ -8,7 +8,8 @@ and logs "learn_void": true on its row. It is thrown again: the next row is the 
 level, shown, the same "first" (no try used, no level moved), at most MAX_VOIDS times in a row, the one
 after that goes on as it is (a lineup whose click is wrong in its file must not trap him). The self-test
 throws a jumpthrow lineup with a right click, a left-click lineup's, so its learn throws are void.
-coach.nadeplan.stage counts none of them toward the learn landings.
+coach.nadeplan.stage counts none of them toward the learn landings. A void only for its drift that
+landed centred is his own picture once repeated (coach.nadeownpic): that repeat is drifted, no void.
 """
 from __future__ import annotations
 
@@ -46,4 +47,4 @@ def checks(rows: list[dict]) -> list[tuple[str, bool]]:
              f"on the same level and try, at most {MAX_VOIDS} times in a row ({len(void)} void)",
              bool(void) and all(r.get("shown") and (r.get("click") is not None or drifted(r)) for r in void)
              and not any(r.get("learn_void") for r in rows if not r.get("shown")) and repeated(rows)
-             and not any(drifted(r) for r in rows if r.get("shown") and not r.get("learn_void")))]
+             and not any(drifted(r) for r in rows if r.get("shown") and not r.get("learn_void") and not r.get("own_pic")))]
