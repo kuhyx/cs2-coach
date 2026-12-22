@@ -129,7 +129,15 @@ class FreshenTest(Box):
             s.write_text("x")
         with mock.patch.object(testserver, "live", return_value=live), \
                 mock.patch.object(serverdrills, "server_home", return_value=home):
+            for tree in (live, testserver.root(testserver.FIRST)):
+                for f in ("peekreplay/chat_in.jsonl", "strafeflow/chat_out.jsonl", "strafeflow/results.jsonl"):
+                    (tree / "game" / "csgo" / f).parent.mkdir(parents=True, exist_ok=True)
+                    (tree / "game" / "csgo" / f).write_text("x")
             chatprobe.freshen(testserver.FIRST, "PeekReplay")
+            # the last run's chat lines are gone from the test server only: his live chat is never touched
+            left = [sorted(p.name for p in (t / "game" / "csgo").glob("*/*.jsonl"))
+                    for t in (live, testserver.root(testserver.FIRST))]
+        self.assertEqual(left, [["chat_in.jsonl", "chat_out.jsonl", "results.jsonl"], ["results.jsonl"]])
         self.assertEqual((dst / "XhairReplay" / "XhairReplay.dll").read_text(), "live")
         self.assertEqual((dst / "PeekReplay" / "PeekReplay.dll").read_text(), "built")  # the one under test stays
         self.assertEqual([s.exists() for s in stamps], [True, False])

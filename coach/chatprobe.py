@@ -32,7 +32,12 @@ PLUGINS = Path("game/csgo/addons/counterstrikesharp/plugins")
 def freshen(slot: testserver.Slot, built: str) -> None:
     """The live server's other drill plugins into the slot's tree: its copy of them is as old as its last sync
     (testserver.stamp), and the probe counts who answers among the plugins he really runs. Their build stamps
-    go, so a later e2e of one of them builds its own again."""
+    go, so a later e2e of one of them builds its own again. The chat lines of the last e2e on this slot go too:
+    each run logs its answers in its own temp dir, so the next one within drillchat.STALE_S answered them again
+    ("e2e: another line"), drawn over StrafeFlow's STOP cue (2026-12-22)."""
+    for d in serverdrills.DRILLS.values():
+        for f in ("chat_in.jsonl", "chat_out.jsonl"):
+            (testserver.root(slot) / "game" / "csgo" / d.plugin.lower() / f).unlink(missing_ok=True)
     src, dst = testserver.live() / PLUGINS, testserver.root(slot) / PLUGINS
     for name in {d.plugin for d in serverdrills.DRILLS.values()} - {built}:
         if (src / name).is_dir():
