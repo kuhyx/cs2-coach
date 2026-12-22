@@ -10,7 +10,8 @@ drop it: kept in a row, as a seen rep shows he does see the bot there); the drop
 line give his place ("me") and the bot's ("killer"). A PARKED rep at such a spot (its unseen run on, or its
 contact point blocked from his eye) adds no weight, and leaves the run as it was (he never saw the bot in it).
 score() leaves blocked reps out of the reps and wins (strafeseed.score) and counts them as "blocked".
-The self-test's staged unseen reps keep the bot far under the map, so their traces are blocked.
+The self-test's staged unseen reps keep the bot far under the map, so their traces are blocked. Its check also wants
+a clear trace on a rep where his bullet hit the bot, won or not: 2 of 15 runs (2026-12-22) had no won rep, and failed.
 """
 from __future__ import annotations
 
@@ -28,9 +29,9 @@ def blocked(r: dict) -> bool:
 
 
 def checks(reps: list[dict]) -> list[tuple[str, bool]]:
-    """The self-test's: every staged rep blocked with BLOCKED on its HUD, and a won rep had a clear trace."""
+    """The self-test's: every staged rep blocked with BLOCKED on its HUD, and a rep he hit the bot in had a clear trace."""
     staged = [r for r in reps if r.get("test_unseen")]
-    clear = any(r.get("won") and _n(r.get("sight_clear")) and r["sight_clear"] >= 1 for r in reps)
+    clear = any((r.get("won") or r.get("dmg_dealt")) and _n(r.get("sight_clear")) and r["sight_clear"] >= 1 for r in reps)
     return [(STAGED, bool(staged) and all(blocked(r) and r.get("hud_result") == "BLOCKED" for r in staged) and clear)]
 
 

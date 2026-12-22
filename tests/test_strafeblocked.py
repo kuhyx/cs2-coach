@@ -26,6 +26,11 @@ class ChecksTest(unittest.TestCase):
     def test_staged_reps_blocked_and_a_clear_win(self) -> None:
         self.assertTrue(self.ok([staged(), staged(), rep("won", 4, 2)]))
 
+    def test_a_hit_without_a_win_shows_the_trace_too(self) -> None:  # 2 of 15 runs on 2026-12-22 had no won rep
+        self.assertTrue(self.ok([staged(), rep("moving", 4, 2, dmg_dealt=27)]))
+        self.assertFalse(self.ok([staged(), rep("moving", 4, 0, dmg_dealt=27)]))   # hit, but no clear trace
+        self.assertFalse(self.ok([staged(), rep("moving", 4, 2, dmg_dealt=0)]))    # clear, but never hit
+
     def test_what_fails(self) -> None:
         self.assertFalse(self.ok([]))
         self.assertFalse(self.ok([rep("won", 4, 2)]))                              # nothing staged

@@ -73,6 +73,7 @@ public sealed partial class StrafeDrill : BasePlugin
             HudBody = HudBody,
             BigHud = true,
             OneSentence = true,  // one big sentence at a time: StrafeDrill.Big.cs
+            TestDelay = TestDelayS,  // StrafeDrill.TestSpeed.cs
         };
         RegisterListener<Listeners.OnTick>(OnTick);
         RegisterEventHandler<EventPlayerHurt>(OnHurt);

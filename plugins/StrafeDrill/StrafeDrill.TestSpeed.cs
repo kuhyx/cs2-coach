@@ -12,7 +12,8 @@ namespace StrafeDrill;
 
 public sealed partial class StrafeDrill
 {
-    const float TestPauseS = 0.5f;        // the plugin only needs the next tick: the bots stand, then StartRep places them
+    const float TestPauseS = 0.25f;       // the plugin only needs the next tick: the bots stand, then StartRep places them
+    const float TestDelayS = 2f;          // the bots play this long after they are added, not DrillCore's 4 s (start and reload)
     const float TestAppearMaxS = 1.2f;    // two of the bot playing me's 0.6 s strafe flips
     const float TestUnseenFightS = 1.5f;  // the staged unseen rep: hidden all the way, nothing to wait for
     const float TestWalkLeftS = 1.3f;     // the most walk left when he enters (his own sessions: 70-100 % of it)

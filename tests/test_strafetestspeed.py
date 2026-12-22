@@ -32,6 +32,7 @@ def test_wired():
     assert "(AppearTopS - AppearMinS)" in main
     assert "_tally.Done(session.Laps) || TestWCapped()" in judge
     assert "Later(RestS);" in judge and "Later(PauseS)" not in judge
+    assert "TestDelay = TestDelayS," in main  # DrillCore reads it only on a test session (Drill.StartTest)
 
 
 def test_cue_times_only_its_tap():
