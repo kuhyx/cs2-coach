@@ -20,7 +20,7 @@ import sys
 import time
 from pathlib import Path
 
-from coach import claudegate, dmdemoread, drilldemo, drillchat, drillframes, drillplan, history, hudrule, ideas, inputs, matchvideo, moments, peekserver, recording, reviewframes, reviewinput, roundreview, serverdrills, throwreview, throwrule, video
+from coach import claudegate, dmdemoread, drilldemo, drillchat, drillframes, drillplan, history, hudrule, ideas, inputs, matchvideo, moments, peekserver, recording, reviewframes, reviewgate, reviewinput, roundreview, serverdrills, throwreview, throwrule, video
 from coach.reviewask import CLAUDE, LIMIT, LINE, WHY, ask, failed, fit  # noqa: F401  (roundreview, reviewplan: S.ask)
 from coach.inputrec import INPUTS
 from coach.paths import ROOT, videos_dir
@@ -179,8 +179,8 @@ def review(rec: dict) -> Path:
 
 
 def queue(rec: dict | None) -> bool:
-    """Start the review job of a session that just ended (long enough). False if none."""
-    if not rec or (rec.get("ended") or 0) - (rec.get("started") or 0) < MIN_S:
+    """Start the review job of a session that just ended. False if none."""
+    if reviewgate.skip(rec, MIN_S):  # too short, or never on its map
         return False
     i = sid(rec)
     why = claudegate.paused()  # near his limit: held for claudegate.resume
