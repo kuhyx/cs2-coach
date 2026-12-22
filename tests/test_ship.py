@@ -29,6 +29,9 @@ class ShipTest(unittest.TestCase):
         alld = S.drills_touched(["plugins/DrillCore/Keep.cs"])
         self.assertIn("trade", alld)
         self.assertGreater(len(alld), 3)
+        self.assertEqual(S.drills_touched(["coach/nadeselfflash.py"]), ["nades", "util"])  # d917a44 ran none
+        self.assertEqual(S.drills_touched(["coach/tradedrill.py", "plugins/StrafeDrill/A.cs"]), ["strafe", "trade"])
+        self.assertEqual(S.drills_touched(["coach/practice.py"]), [])  # the e2e harness's: no drill's
 
     def test_jobs(self) -> None:
         j = S.jobs("msg", ["trade"], deploy=True)

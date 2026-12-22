@@ -5,7 +5,8 @@ same time": one after the other, commit + e2e + push took about 65 s, side by si
 
 Commits what is staged. The drills: --drill, else every server drill whose plugin the staged change
 touches (plugins/<plugin>/, coach.serverdrills.DRILLS; plugins/DrillCore/ is all of them; a file another
-plugin's .csproj links, as TradeDrill links PeekReplay/FirstStop.cs, is that plugin's too). git commit
+plugin's .csproj links, as TradeDrill links PeekReplay/FirstStop.cs, is that plugin's too) and every one
+whose coach side imports a staged coach/ module (tools/shipmap.py). git commit
 (its hook runs tools/coverage.sh) and one tools/peekserver/e2e.py per drill start together, each e2e on
 its own test server slot. Once all passed: git pull --rebase, then git push to the branch's upstream
 (a worktree branch todo/x that tracks origin/main pushes HEAD:main; a bare push refuses that). Anything
@@ -38,13 +39,20 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
+sys.path.insert(0, str(REPO / "tools"))
 
+import shipmap
 from coach import serverdrills, testserver
 
 BUILD = ["nice", "-n", "19", "ionice", "-c", "3"]  # a deploy's rebuild yields to his running CS2 (e2e.py's)
 
 
 def drills_touched(paths: list[str]) -> list[str]:
+    """The self-tested drills whose plugin a path is in, or whose coach side imports a changed coach module."""
+    return sorted(set(plugin_drills(paths)) | set(shipmap.coach_drills(paths, serverdrills.DRILLS)))
+
+
+def plugin_drills(paths: list[str]) -> list[str]:
     """The self-tested drills whose plugin a path is in (DrillCore: all of them)."""
     tested = {d.plugin: k for k, d in serverdrills.DRILLS.items() if d.selftest}
     plugins = {p.split("/")[1] for p in paths if p.startswith("plugins/") and p.count("/") >= 2}
@@ -148,7 +156,7 @@ def moved(drills: list[str], tested: str) -> list[str]:
     """The plugins of these drills the upstream changed since `tested`'s base (fetched first): their build is
     not the one the e2e passed, so it must run again."""
     subprocess.run(["git", "fetch", "-q"], cwd=REPO, check=False)
-    return sorted(set(plugins(drills_touched(git("diff", "--name-only", f"{tested}...@{{u}}").split()))) & set(plugins(drills)))
+    return sorted(set(plugins(plugin_drills(git("diff", "--name-only", f"{tested}...@{{u}}").split()))) & set(plugins(drills)))
 
 
 def coverage() -> dict[str, list[str]]:

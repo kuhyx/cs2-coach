@@ -120,6 +120,7 @@ class OptimisticTest(unittest.TestCase):
 
     def test_moved(self) -> None:
         diffs = {"plugins/TradeDrill/A.cs\ncoach/x.py": ["TradeDrill"], "coach/x.py": [],
+                 "coach/nadeselfflash.py\ncoach/tradedrill.py": [],  # plugins only: their DLL is the e2e's
                  "plugins/PeekReplay/FirstStop.cs": ["TradeDrill"],  # TradeDrill links it
                  "plugins/DrillCore/Keep.cs": ["NadeDrill", "TradeDrill"], "": []}
         for diff, want in diffs.items():
