@@ -24,6 +24,12 @@ WHY: dict = {"error": None}  # why the last ask() got nothing
 # CC_CONTINUE_HANDOFF_DIR (set by a runner that started the review, e.g. todoImplementer) dropped: no handoff for it either.
 ENV = {"CC_CONTINUE": "0"}
 DROP = ("CC_CONTINUE_HANDOFF_DIR",)
+# The cap still stops a review: the hook denies and ends the run at CC_CONTINUE_CAP, whatever CC_CONTINUE is, and the
+# answer is empty (reviews 1797865499 and 1797866339, 2026-12-22: stopped at 133k and 126k, "no JSON object ... empty").
+# The hook reads the cap from the settings env, which beats the process env, but a --settings env beats that. So this
+# run only gets 170k: the model's window is 200k and one Read adds up to ~25k tokens, so no run passes the window.
+REVIEW_CAP = "170000"
+SETTINGS = json.dumps({"env": {"CC_CONTINUE_CAP": REVIEW_CAP}})
 
 
 def fit(text: str) -> str:
@@ -66,7 +72,7 @@ def ask(text: str) -> dict | None:
     when that holds no object). The prompt goes on stdin, at most LIMIT bytes (fit)."""
     WHY["error"] = None
     try:
-        out = subprocess.run([str(CLAUDE), "-p", "--output-format", "json",
+        out = subprocess.run([str(CLAUDE), "-p", "--output-format", "json", "--settings", SETTINGS,
                               "--allowedTools", "Read", "Glob", "Grep",
                               "--disallowedTools", "Edit", "Write", "Bash", "NotebookEdit"],
                              input=fit(text), cwd=ROOT, capture_output=True, text=True, timeout=CLAUDE_S, check=False,
