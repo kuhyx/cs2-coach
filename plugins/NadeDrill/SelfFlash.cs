@@ -68,6 +68,6 @@ public sealed partial class NadeDrill
 
     /// <summary>The result, "LANDED 3", "EDGE 158", "MISSED 292": SELF-FLASHED 4.8 s in its place when the blind was long (EDGE: Edge.cs).</summary>
     string Word(bool landed, float? dist) =>
-        (_selfBlind is > SelfFlashS and { } b ? $"SELF-FLASHED {b:0.#} s" : landed ? (_centred ? "LANDED" : "EDGE") : "MISSED")
+        (_selfBlind is > SelfFlashS and { } b ? $"SELF-FLASHED {b:0.#} s" : landed ? (_centred ? "LANDED" : "EDGE") : _bounced ? Fragile.Word : "MISSED")
         + (_selfBlind is > SelfFlashS ? "" : dist is { } y ? $" {y:0}" : ": no burst");   // one word and one number (NadeDrill.Big.cs)
 }

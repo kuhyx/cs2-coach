@@ -74,6 +74,7 @@ public sealed partial class NadeDrill
         _landAim.Clear();
         _centAim.Clear();   // LandBox.cs
         _missAim.Clear();   // Edge.cs
+        _fragileN.Clear();   // Fragile.cs
         _same = null;
         var f = Path.Combine(_d.Dir, "results.jsonl");
         if (_d.Session is not { } s || !File.Exists(f)) return;
@@ -90,6 +91,7 @@ public sealed partial class NadeDrill
                 var res = r.TryGetProperty("result", out var x) && x.ValueKind == JsonValueKind.String ? x.GetString() : null;
                 SameAdd(lb.GetString()!, res, land, OwnFramed(lb.GetString()!, r, Dbl(r, "dpitch") is { } p && Dbl(r, "dyaw") is { } y ? new[] { p, y } : null),
                     r.TryGetProperty("grade", out var g) && g.ValueKind == JsonValueKind.String && g.GetString() == "centred");
+                FragileAdd(lb.GetString()!, r);   // Fragile.cs
             }
             catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException) { }
         }

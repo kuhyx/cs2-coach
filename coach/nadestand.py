@@ -33,7 +33,7 @@ def far(r: dict) -> bool:
 
 def checks(rows: list[dict]) -> list[tuple[str, bool]]:
     """`rows`: the self-test's throw rows (with "landed", a promoted one too), in order; and coach.nadeedgestood's."""
-    from coach import nadeedgestood  # it imports this module
+    from coach import nadeedgestood, nadefragile  # they import this module
     staged = [i for i, r in enumerate(rows) if str(r.get("label")).endswith(NEAR) and r.get("how") != "stuck"]
     first = rows[staged[0]] if staged else {}
     after = next((r for r in rows[staged[0] + 1:] if r.get("label") == first.get("label")), {}) if staged else {}
@@ -49,4 +49,4 @@ def checks(rows: list[dict]) -> list[tuple[str, bool]]:
             ("its next try had the blue rings back (stand_ring), no try did after a miss near the spot",
              after.get("stand_ring") is True and rung),
             ("every throw logged where his feet were against the spot (stand_off [dx, dy])",
-             bool(thrown) and all(off(r) is not None for r in thrown)), *nadeedgestood.checks(rows)]
+             bool(thrown) and all(off(r) is not None for r in thrown)), *nadeedgestood.checks(rows), *nadefragile.checks(rows)]

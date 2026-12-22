@@ -62,4 +62,6 @@ def test_checks() -> None:
     edged = [{**r, "grade": "edge"} for r in lands]
     assert ok([book, *edged, {**book}]) and not ok([book, *edged, box])   # edge landings: still the book angle's
     assert ok([book, *lands, row("missed", None, "", box_from=None)])   # a row without an aim
+    inside = {**box, "why": "", "aim_in_range": True}   # coach.nadefragile: in his landed range, no aim fix
+    assert ok([book, *lands, inside]) and not ok([book, *lands, {**inside, "why": "height OK · 0.2° more LEFT"}])
     assert {c[0] for c in B.checks([])} <= {c[0] for c in nadeaim.checks([])}

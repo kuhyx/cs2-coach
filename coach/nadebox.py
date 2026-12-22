@@ -66,6 +66,6 @@ def checks(rows: list[dict]) -> list[tuple[str, bool]]:
     miss = [(r, w) for r, w in zip(rows, expected(rows)) if r.get("landed") is False and r.get("how") != "stuck"
             and isinstance(r.get("why"), str)]
     return [(f"a miss after {CENTRED_MIN} centred landings of its lineup named its aim by their range (height OK, side OK or the distance past it), "
-             "an earlier one by the book angle", all(w in r["why"] if w else " OK" not in r["why"] for r, w in miss)),
+             "an earlier one by the book angle", all(w in r["why"] if w and r.get("aim_in_range") is not True else " OK" not in r["why"] for r, w in miss)),
             ('every thrown row logged where its fix came from ("box_from": centred or book)',
              all(r.get("box_from") == b for r, b in zip(rows, box_from(rows)) if r.get("how") != "stuck"))]

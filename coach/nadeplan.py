@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 from collections import Counter
 
-from coach import nadedeaths, nadehabit, naderecall, nadeselfflash, nadesets, nadetech, nadetypos, nadeways
+from coach import nadedeaths, nadehabit, naderecall, nadefragile, nadeselfflash, nadesets, nadetech, nadetypos, nadeways
 from coach.nadedrill import HABIT, NAMES, ORDER
 
 SESSION_SPOTS = 12  # book lineups in one session (a map has up to ~100: plan() picks them)
@@ -81,7 +81,8 @@ def plan(ss: list[dict], rows: list[dict], size: int = SESSION_SPOTS, new: int =
     way brings its set (coach.nadesets: the others thrown from its spot) right after it, whole
     or not at all; the new ones it brings count as new. Of the lineups that land on one spot
     (coach.nadeways) only the mastered and the easiest not yet mastered are served, its callout
-    "Smoke: Window, 1 of 6 ways"; the others wait (a lineup that blinded him, coach.nadeselfflash, too), a set's sibling among them too, as does a
+    "Smoke: Window, 1 of 6 ways"; the others wait (a lineup that blinded him, coach.nadeselfflash, or a bounce-fragile one his feet
+    don't explain, coach.nadefragile, too; one they explain gets its "stand_tol"), a set's sibling among them too, as does a
     never-thrown one of a locked technique. Each carries the current "technique" while one is
     locked ("standing throws, 1/3 at call"). `recall` (a real session): the recall lap first. `up`:
     techniques past the unlocked one whose never-thrown lineups may come too (coach.nadenospare)."""
@@ -96,6 +97,7 @@ def plan(ss: list[dict], rows: list[dict], size: int = SESSION_SPOTS, new: int =
     going, fresh, done = [], [], []
     sets, each, at = nadesets.tags(book), {}, {s["label"]: stage(by.get(s["label"], [])) for s in book}
     bad = nadeselfflash.tags(rows)   # a lineup that blinds him: another way of its landing, or none
+    bad |= nadefragile.swaps(rows, book)   # a bounce-fragile one his feet don't explain: another way
     wait, ways = nadeways.ways(book, {k for k, (st, n) in at.items() if st == "call" and n >= MASTERED}, bad)
     wait |= bad
     tk, tech = nadetech.current(book, {k: st for k, (st, _) in at.items()}, wait)
@@ -131,7 +133,8 @@ def plan(ss: list[dict], rows: list[dict], size: int = SESSION_SPOTS, new: int =
              if x["label"] not in have][:max(REVIEW, size - len(pick))]
     if recall:   # due lineups first, blind (coach.naderecall)
         pick = naderecall.lap(pick, {k: x for k, x in each.items() if x["plan"] != "new"}, rows)
-    return [nadeways.call(x) | ({"technique": tech} if tech else {}) for x in pick]
+    tol = nadefragile.tols(rows)   # a bounce-fragile one his feet explain: a tighter STOOD limit
+    return [nadeways.call(x) | tol.get(x["label"], {}) | ({"technique": tech} if tech else {}) for x in pick]
 
 
 def counts(pick: list[dict]) -> dict:
