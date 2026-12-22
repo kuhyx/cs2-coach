@@ -122,7 +122,7 @@ public sealed partial class NadeDrill
         if (_d.Me()?.PlayerPawn.Value is { AbsOrigin: { } o } pawn && Current is { } s)
         {
             DriftAt(pawn);
-            ReleaseAt(s, pawn.AbsVelocity.Z);   // Release.cs
+            ReleaseAt(s, Up(pawn.AbsVelocity.Z));   // Release.cs; TechSwitch.cs
             if (HeldThrow(s, proj, o.Z)) return;   // Held.cs: the server held his jump
             _aim = Bias.Of(s, pawn.EyeAngles.X, pawn.EyeAngles.Y);   // Bias.cs
             _why = s.Why(new[] { o.X, o.Y, o.Z }, pawn.EyeAngles.X, pawn.EyeAngles.Y, _vz, _jumpMs, _clickName, BoxFix(s, _aim));   // LandBox.cs
@@ -154,7 +154,8 @@ public sealed partial class NadeDrill
             return;
         }
         var off = TestHasty(s) || odd && (_tally.Try == wait || test && k == 3) ? TestOffDeg : 0f;   // Rush.cs
-        var (src, vel) = Throw.From(pos, ang[0], ang[1] + off, s.Vel);
+        var own = TestJump(s, ref off);   // TechSwitch.cs
+        var (src, vel) = Throw.From(pos, ang[0], ang[1] + off, own);
         var proj = Utilities.CreateEntityByName<CBaseCSGrenadeProjectile>(Throw.Projectile(s.Nade));
         if (proj == null)
         {

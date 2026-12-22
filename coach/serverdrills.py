@@ -86,7 +86,7 @@ DRILLS: dict[str, ServerDrill] = {
         "nades", "NadeDrill", nadedrill.maps, nadefresh.session, nadefresh.score,
         client_cfg=nadedrill.CLIENT_CFG,
         selftest=SelfTest(nadetest.TEST_MAP, nadetest.test_stage, nadetest.test_checks,
-                          ("spot", "label", "nade", "first", "result", "dist", "how", "event"), 4.0, 16, rows=True)),
+                          ("spot", "label", "nade", "first", "result", "dist", "how", "event"), 4.0, 18, rows=True)),
     **{k: ServerDrill(k, "NadeDrill", nadedrill.maps, nadefresh.of(k), nadefresh.score, nadedrill.CLIENT_CFG, refill=True)
        for k in nadefresh.KINDS if k != "nades"},
     "util": ServerDrill(

@@ -24,6 +24,8 @@ def test_checks_a_spaced_retest() -> None:
     assert all(ok for _, ok in naderetest.checks(good))
     assert not any(ok for _, ok in naderetest.checks(A + B + C))   # none
     assert not naderetest.checks(A + B + [retest(1, "A", True)] + C)[0][1]   # one spot later only
+    assert naderetest.checks(A + B + [retest(1, "A", True, wait_s=12.0)])[0][1]   # no other spot left: waited
+    assert naderetest.checks(A + B + [retest(1, "A", True, t=131.0)])[0][1]   # or overdue by then
     assert not naderetest.checks(B + C + [retest(1, "A", True)])[0][1]   # no row of its own before
     assert not naderetest.checks(A + B + C + [retest(1, "A", True, first=True)])[0][1]
     assert not naderetest.checks(A + B + C + [retest(1, "A", True, passed=True)])[0][1]

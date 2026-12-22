@@ -77,7 +77,7 @@ public sealed partial class Spot
         var dy = ((yaw - a[1]) % 360f + 540f) % 360f - 180f;
         if ((box ?? LandBox.Book(dp, dy)) is { } aim && !(aim == StandOff.Ok && out_.Count > 0)) out_.Add(aim);   // the fix, not his aim (LandBox.cs)
         out_.AddRange(Release.Parts(this, vz, jumpMs, click));
-        return string.Join(", ", out_);
+        return string.Join(", ", TechHint.First(out_));   // TechSwitch.cs: the throw type first
     }
 
     public Side Start(bool exact) => new() { Weapon = Weapon, Pos = Pos, Ang = exact && Ang is { Length: 2 } ? Ang : Facing };

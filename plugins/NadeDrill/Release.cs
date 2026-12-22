@@ -52,7 +52,7 @@ public static class Release
         (0, 0) => null, (_, 0) => "left", (0, _) => "right", _ => "both",
     };
 
-    /// <summary>The why's parts on the jump and the button: "jump" (he didn't), "no jump",
+    /// <summary>The why's parts on the jump and the button: "JUMPTHROW: you didn't jump (up 0 u/s)", "STAND-STILL lineup: you jumped (up 139 u/s)",
     /// "released 60 ms after the jump (up 232 u/s, the lineup's 280)", "up 260 u/s, your landed 126-211",
     /// "right click, the lineup: left click".</summary>
     public static List<string> Parts(Spot s, float vz, float? jumpMs, string? click)
@@ -67,10 +67,10 @@ public static class Release
         {
             if (jumpMs is { } ms && MathF.Abs(ms) > LateMs)
                 out_.Add($"released {MathF.Abs(ms):0} ms {(ms > 0 ? "after" : "before")} the jump" + (up != null ? $" ({up})" : ""));
-            else if (vz < 50f) out_.Add("jump");
+            else if (vz < 50f) out_.Add(TechHint.Jump(vz));   // TechSwitch.cs
             else if (ok != null && up != null) out_.Add(up);   // his range known: the speed alone is a reason
         }
-        else if (vz > 100f) out_.Add("no jump");
+        else if (vz > 100f) out_.Add(TechHint.Stand(vz));
         if (click != null && s.Click != null && click != s.Click) out_.Add($"{Name(click)}, the lineup: {Name(s.Click)}");
         return out_;
     }
@@ -87,7 +87,7 @@ public sealed partial class NadeDrill
     float _vz;
 
     /// <summary>A throw begins: no jump, no press yet.</summary>
-    void KeysStart() => (_jumpAt, _letGo, _click, _jumpMs, _clickName, _vz) = (null, null, 0, null, null, 0f);
+    void KeysStart() { (_jumpAt, _letGo, _click, _jumpMs, _clickName, _vz) = (null, null, 0, null, null, 0f); TechStart(); }   // TechSwitch.cs
 
     /// <summary>Each tick while he may throw (never the self-test's bot): his jump and attack buttons.</summary>
     void Keys(float now)

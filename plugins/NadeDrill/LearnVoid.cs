@@ -67,6 +67,6 @@ public sealed partial class NadeDrill
         var line = how == "stuck" ? "STUCK"
             : Word(landed, dist)   // SelfFlash.cs
               + (Note(landed) is { Length: > 0 } n ? $"\n{n}" : "");
-        return line + (_shown ? " (shown)" : "") + help;
+        return TechLead(line, landed || how == "stuck") + (_shown ? " (shown)" : "") + help;   // TechSwitch.cs
     }
 }

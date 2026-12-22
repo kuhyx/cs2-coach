@@ -12,10 +12,14 @@ RETEST_AFTER = 2   # the plugin's Tally.RetestAfter: other spots between
 
 
 def spaced(rows: list[dict], i: int) -> bool:
-    """Rows[i], a retest: RETEST_AFTER other spots were thrown since its lineup's last other row."""
+    """Rows[i], a retest: RETEST_AFTER other spots were thrown since its lineup's last other row, or it
+    came once no other spot was left (Retest.cs Due: waited, "wait_s", or overdue by RETEST_WAIT_S)."""
+    from coach.nadecomeback import RETEST_WAIT_S
     label = rows[i].get("label")
     last = max((j for j in range(i) if rows[j].get("label") == label and not rows[j].get("retest")), default=None)
-    return last is not None and len({r.get("spot") for r in rows[last + 1:i] if r.get("label") != label}) >= RETEST_AFTER
+    t0, t1 = (rows[k].get("t") for k in (last or 0, i))
+    return last is not None and (len({r.get("spot") for r in rows[last + 1:i] if r.get("label") != label}) >= RETEST_AFTER
+                                 or rows[i].get("wait_s") is not None or t0 is not None and t1 is not None and t1 - t0 >= RETEST_WAIT_S)
 
 
 def checks(rows: list[dict]) -> list[tuple[str, bool]]:

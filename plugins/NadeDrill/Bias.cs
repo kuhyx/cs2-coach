@@ -147,6 +147,7 @@ public sealed partial class NadeDrill
         SelfBlind(row);   // SelfFlash.cs
         Settled(row);   // Held.cs
         Owned(row, s);   // OwnPic.cs
+        Switched(row, landed, s);   // TechSwitch.cs
         return row;
     }
 }
