@@ -112,7 +112,7 @@ def brief(rec: dict, firsts: list[tuple[float, str]] | None = None, stops: dict 
             else "his reps only, not shots while loading or between reps" if reps else None,
             "demo": {"file": str(demo), "numbers": demo_numbers(demo),
                      "reps": drilldemo.reps(demo, rec.get("rows"))} if demo else None} \
-        | reviewhistory.around(rec, history.load()) | throwreview.brief(rec.get("drill"), rec.get("rows") or [])
+        | reviewhistory.around(rec, history.load()) | drillframes.brief(rec)  # throws, rifle sprays
 
 
 def prompt(b: dict) -> str:
