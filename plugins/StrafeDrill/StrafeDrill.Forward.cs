@@ -31,6 +31,7 @@ public sealed partial class StrafeDrill
     /// with a far spot. A title card at the switch; from then on only the far spots are drawn.</summary>
     void Block()
     {
+        if (TestHold) return;  // self-test: not before the A-D checks are done (StrafeDrill.TestBlock.cs)
         if (_wBlock || _d.Session is not { WBlock: true } se || _tally == null || !se.Spots.Any(Far)) return;
         var half = se.Laps > 0 ? _tally.Reps >= se.Laps * se.Spots.Count / 2 : _d.SecondsLeft() <= se.Minutes * 30;
         if (!half) return;

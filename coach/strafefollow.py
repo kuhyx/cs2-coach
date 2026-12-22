@@ -9,7 +9,7 @@ left the bot on, an unfinished rep only). A rep with no kill after it (lost, a t
 "unfinished": bad, +2 weight like a loss; its HUD sentence is "FINISH <hp>" (one word + one number: the one
 sentence rule). A kill within FINISH_MS of the first hit is a clean kill as usual; a slower one is not clean.
 A shot on the move still ends the rep "moving" first. The self-test makes one rep unfinished: the bot playing
-him dies right after its follow-up shot ("test_follow" on its row).
+his rep ends lost right after its follow-up shot ("test_follow" on its row).
 """
 from __future__ import annotations
 

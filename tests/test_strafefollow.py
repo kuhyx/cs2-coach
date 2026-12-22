@@ -85,7 +85,7 @@ class PluginTest(unittest.TestCase):
         code = (PLUGIN / "StrafeDrill.Follow.cs").read_text()
         for s in (f"const double FinishMs = {F.FINISH_MS};", '$"FINISH {_botHp}"', 'result is "won" or "prefire" or "trade"',
                   '(result == "lost" || result.StartsWith("timeout")) ? "unfinished"', 'row["test_follow"] = _testFollow;',
-                  "CommitSuicide(false, true)"):
+                  'EndRep("lost");  // no suicide'):
             self.assertIn(s, code)
         for k in ("follow_need", "first_hit_hp", "finish_hp", "follow_ms", "follow_hit", "follow_speed", "finish_ms"):
             self.assertIn(f'["{k}"]', code)

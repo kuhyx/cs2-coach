@@ -13,7 +13,7 @@ namespace StrafeDrill;
 
 public sealed partial class StrafeDrill
 {
-    /// <summary>Self-test, at the follow-up shot: this rep ends unfinished (the bot playing me dies right after).</summary>
+    /// <summary>Self-test, at the follow-up shot: this rep ends unfinished (it ends lost right after).</summary>
     bool TestFollowHere() => _d.Test && !_testFollowed && Current is { ClosePistol: false } && !_testBurst && _testLate != true && !TestUnseen;
 
     /// <summary>Engage: the bot playing me fights on its own, its keys let go now, for the judge too (KeyUp).</summary>

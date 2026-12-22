@@ -185,7 +185,7 @@ public sealed partial class StrafeDrill : BasePlugin
             else Parked(now);
             return;
         }
-        if (TestSpam(s)) TestPush(me, s, now - _repStart);  // self-test, a close pistol spot: it shoots on the move
+        if (TestSpam(s)) { TestPush(me, s, now - _repStart); TestFire(me, s, now); }  // self-test, a close pistol spot: it shoots on the move (TestBlock.cs)
         if (_d.Test && _phase == Phase.Fight) { TestBurstPush(me, s, now - _repStart); TestLateFight(me, s, now); }  // self-test: a burst that moves on; a late tap (LateTest.cs)
         if (_phase != Phase.Live) return;
         if (_d.Test) TestStrafe(me, s, now - _repStart);  // keeps strafing until it stops to shoot
