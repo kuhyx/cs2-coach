@@ -1,7 +1,9 @@
 """The trigger clock (review 1797710777): coach.peektrigger, its report line and the plugin's rows."""
 from __future__ import annotations
 
-from coach import peekburst, peekpool, peektest, peektrigger as T, review
+from pathlib import Path
+
+from coach import peekbig, peekburst, peekpool, peekrecent, peektest, peektrigger as T, review
 
 
 def row(result: str = "won", s: float | None = 0.3, **kw: object) -> dict:
@@ -32,6 +34,29 @@ def test_the_bot_shooting_raises_the_limit() -> None:
     assert ok([row(s=0.62, bot_first_shot_t=1.9)])[1] is False  # the limit was not raised: it logged 0.45
     assert ok([row(s=0.62, bot_first_shot_t=1.9, trigger_max_s=0.9, result=T.WON_TRIG, counted=False)])[1] is False
     assert ok([row(s=0.3, bot_first_shot_t=0.2, trigger_max_s=0.45)])[1] is True  # a quick bot: the floor
+
+
+def test_a_slow_win_names_the_pre_aim_miss() -> None:
+    def said(text: object, yaw: float | None, s: float = 0.59) -> bool:
+        return T.words([row(T.WON_TRIG, s, hud_result=text, sight_dyaw=yaw)])[0][1]
+
+    assert said("LEFT 9°", 9.2) and said("RIGHT 6°", -5.6)  # review 1797866339: Topof Mid, Lower Tunnel
+    assert said("LEFT 4°", 4.0) and said("SLOW 0.59", 3.9) and said("SLOW 0.59", -1.6) and said("SLOW 0.59", None)
+    assert said("LEFT 5°", 4.5) and said("LEFT 6°", 5.5)  # C# rounds a half up
+    assert not said("SLOW 0.59", 9.2) and not said("RIGHT 9°", 9.2) and not said("LEFT 7°", 9.2)
+    assert not said("LEFT 9", 9.2) and not said("LEFT 0.59", 9.2) and not said("LEFT", 9.2) and not said(None, 9.2)
+    assert not said("LEFT 4°", 3.9) and not said("SLOW 0.51", 0.0) and not said(None, 0.0)
+    assert T.words([row(hud_result="HEAD 1/2", sight_dyaw=9.2)])[0][1]  # a fast win is judged elsewhere
+    assert T.WORD in [n for n, _ in peekrecent.checks([SLOW])]
+    assert not T.words([])[0][1]
+    for text in ("LEFT 9°", "RIGHT 6°", "SLOW 0.59"):
+        assert peekbig.one_sentence(row(T.WON_TRIG, hud_result=text, hud_lines=1))
+
+
+def test_the_plugin_says_it() -> None:
+    cs = (Path(__file__).parents[1] / "plugins/PeekReplay/PeekReplay.Trigger.cs").read_text()
+    assert f"const double SlowYawDeg = {T.YAW_DEG:g};" in cs
+    assert '(y > 0 ? "LEFT" : "RIGHT")} of your crosshair: slow trigger {TriggerS:0.00} s, not counted"' in cs
 
 
 def test_bad_rows() -> None:

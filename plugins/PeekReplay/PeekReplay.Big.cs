@@ -70,7 +70,7 @@ public sealed partial class PeekReplay
         _ when told.Contains("BEFORE HE SHOWED") => "EARLY",  // Early.cs
         _ when told.Contains("letting go") || told.Contains("let go") => "SLID",  // Near.cs, a release (Stop.cs)
         _ when told.Contains("first bullet") => told.Contains(" HIGH,") ? "HIGH" : "LOW",  // FirstOff.cs
-        _ when told.Contains("of your crosshair") => told.Contains("LEFT") ? "LEFT" : "RIGHT",  // Offset.cs
+        _ when told.Contains("of your crosshair") => told.Contains("LEFT") ? "LEFT" : "RIGHT",  // Offset.cs, a slow win's pre-aim miss (Trigger.cs)
         _ => result switch
         {
             WonMoving or MovingAgain => "MOVING",

@@ -10,6 +10,11 @@
 // won_slow_trigger. HUD budget (CLAUDE.md): the won_slow_trigger headline replaces "WON, head first" ("WON, slow trigger
 // 0.62 s: not counted"), and every other rep's existing first-shot line gains a tail, "standing still, fired
 // 0.62 s after sight": no new line, no flash. The median trigger_s per spot is coach.peektrigger's (score, review).
+// The one big result says why it was slow (idea 1797866339-4; review 1797866339: "SLOW 0.59" didn't, and on 5 of the 9
+// slow Topof Mid reps the crosshair started 5.5 to 9.2° to one side): the bot's head SlowYawDeg or more to one side of
+// his crosshair at first sight (sight_dyaw, PeekReplay.Offset.cs: + the head LEFT) makes the headline "WON, he came 9°
+// LEFT of your crosshair: slow trigger 0.51 s, not counted", so BigWord reads "LEFT 9°", not "SLOW 0.51"; the seconds
+// stay on his console and in trigger_s.
 // Self-test: no rep is slow (TestTriggerMaxS) except one staged once every other staging was played (TestAll, before
 // the later laps: the self-test's clock is a cap, a rep staged last may never come): the next rep, until one is won, has the limit TestSlowMaxS, so its win is won_slow_trigger ("test_trigger").
 namespace PeekReplay;
@@ -18,6 +23,7 @@ public sealed partial class PeekReplay
 {
     const string WonTrig = "won_slow_trigger";
     const float TriggerMinS = 0.45f;     // a win with a first shot this soon after sight always counts
+    const double SlowYawDeg = 4;         // a slow win whose head came this far to one side: the pre-aim was the cause
     const float TestTriggerMaxS = 99f;   // self-test: no rep is slow...
     const float TestSlowMaxS = -1f;      // ...but the staged one: every win is
     float? _trigRep;                     // the rep (its _repStart) _testTrig is for
@@ -46,7 +52,9 @@ public sealed partial class PeekReplay
     bool SlowTrigger => TriggerS is { } t && t > TriggerMax();
 
     /// <summary>The flash's headline of a won_slow_trigger.</summary>
-    string TriggerText() => $"WON, slow trigger {TriggerS:0.00} s: not counted";
+    string TriggerText() => _sightDyaw is { } y && Math.Abs(y) >= SlowYawDeg
+        ? $"WON, he came {Math.Abs(y):0}° {(y > 0 ? "LEFT" : "RIGHT")} of your crosshair: slow trigger {TriggerS:0.00} s, not counted"
+        : $"WON, slow trigger {TriggerS:0.00} s: not counted";
 
     /// <summary>The tail of the first-shot line (StopText): when he fired after sight.</summary>
     string TriggerTail() => TriggerS is { } t ? $", fired {t:0.00} s after sight" : "";

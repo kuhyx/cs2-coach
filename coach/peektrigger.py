@@ -12,6 +12,11 @@ won_moving, won_exposed, then won_slow_trigger. The flash says "WON, slow trigge
 first-shot line ends ", fired 0.62 s after sight". score() gives the median trigger_s per spot (the review's
 "trigger_median_s", and a line in the drill's facts).
 
+A slow win's one big result names the pre-aim miss when that was the cause (idea 1797866339-4; review 1797866339: "SLOW
+0.59" didn't say why, and on 5 of the 9 slow Topof Mid reps the crosshair started 5.5 to 9.2° to one side): with the
+bot's head YAW_DEG or more to one side of his crosshair at first sight (sight_dyaw, + the head LEFT, coach.peeksight)
+"hud_result" is "LEFT 9°" or "RIGHT 6°", else "SLOW 0.51"; trigger_s and his console keep the seconds.
+
 The self-test: no rep is slow (TEST_MAX_S) except one staged once every other staging was played (before the later laps, the clock is a cap), with TEST_SLOW_MAX_S
 (every win of it is slow); its row says "test_trigger".
 """
@@ -25,12 +30,16 @@ WON_TRIG = "won_slow_trigger"
 MIN_S = 0.45            # PeekReplay.Trigger.cs TriggerMinS
 TEST_MAX_S = 99.0       # TestTriggerMaxS: no rep of the self-test is slow...
 TEST_SLOW_MAX_S = -1.0  # TestSlowMaxS: ...but the staged one
+YAW_DEG = 4.0           # SlowYawDeg: a slow win whose head came this far to one side missed on the pre-aim
 TOL = 0.03              # the plugin rounds game times to 3 places and the rep's times to 2
 LOGGED = ("every rep logs trigger_s (null exactly when it had no sight or no shot, else his first shot less his "
           "first sight, not under 0) and trigger_max_s")
 RULE = (f"a win was {WON_TRIG} exactly when trigger_s passed trigger_max_s (max({MIN_S} s, the bot's first shot "
         "less his sight), the self-test's own), and a slow win never counted")
 STAGED = f"the staged rep was won with a slow trigger: {WON_TRIG}, not counted"
+
+WORD = (f"a {WON_TRIG}'s one result is LEFT or RIGHT and the degrees with the head {YAW_DEG:g}° or more to that side of his "
+        "crosshair at first sight, else SLOW and trigger_s")
 
 
 def _num(v: object) -> bool:
@@ -85,6 +94,15 @@ def slow(r: dict) -> bool:
     return _num(t) and t > r["trigger_max_s"]
 
 
+def _word(r: dict) -> bool:
+    """A slow win's hud_result: the side and whole degrees of a pre-aim miss, else SLOW and the seconds."""
+    word, _, num = str(r.get("hud_result")).partition(" ")
+    y = r.get("sight_dyaw")
+    if not _num(y) or abs(y) < YAW_DEG:
+        return word == "SLOW" and num == f"{r.get('trigger_s') or 0:.2f}"
+    return word == ("LEFT" if y > 0 else "RIGHT") and num[:-1].isdigit() and num[-1] == "°" and abs(int(num[:-1]) - abs(y)) <= 0.5
+
+
 def checks(reps: list[dict]) -> list[tuple[str, bool]]:
     won = [r for r in reps if r.get("result") in ("won", WON_TRIG) and _logged(r)]
     return [(LOGGED, bool(reps) and all(map(_logged, reps))),
@@ -92,3 +110,8 @@ def checks(reps: list[dict]) -> list[tuple[str, bool]]:
              and all(r.get("counted") is False for r in reps if r.get("result") == WON_TRIG)),
             (STAGED, any(r.get("test_trigger") is True and r.get("result") == WON_TRIG and r.get("counted") is False
                          for r in reps))]
+
+
+def words(reps: list[dict]) -> list[tuple[str, bool]]:
+    """Every slow win's one result (run by coach.peekrecent, beside the HUD's one sentence)."""
+    return [(WORD, bool(reps) and all(_word(r) for r in reps if r.get("result") == WON_TRIG))]
