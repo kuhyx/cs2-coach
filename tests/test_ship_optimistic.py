@@ -39,6 +39,9 @@ class OptimisticTest(unittest.TestCase):
             return self.results.pop(0)
 
         self.results = [True, True]
+        p = mock.patch.object(S, "UNLOCKED_RERUNS", 0)  # the rerun under the locks; the unlocked one has its own tests
+        p.start()
+        self.addCleanup(p.stop)
         for name, new in (("deploy_lock", lock), ("run_all", run_all)):
             p = mock.patch.object(S, name, new)
             p.start()
@@ -138,6 +141,52 @@ class OptimisticTest(unittest.TestCase):
         ok, _ = self.ship(moved=["TradeDrill"])
         self.assertFalse(ok)
         self.assertEqual([e[0] for e in self.events][-3:], ["run", "unlock", "unlock"])
+
+    def rounds(self, answers) -> tuple[bool, list[str]]:
+        """A ship with one unlocked rerun; `answers`: moved()'s, in turn; HEAD: r0, r1, ..."""
+        said: list[str] = []
+        heads = iter(range(9))
+        answers = list(answers)
+        with mock.patch.object(S, "UNLOCKED_RERUNS", 1), mock.patch.object(S, "git", side_effect=lambda *a: f"r{next(heads)}"), \
+                mock.patch.object(S, "moved", side_effect=lambda d, t: self.events.append(("moved", d, t)) or answers.pop(0)), \
+                mock.patch.object(S, "coverage", return_value={}), mock.patch.object(S, "rebase", return_value=True), \
+                mock.patch.object(S, "deploy_tested", side_effect=lambda d, say: self.events.append(("deploy", d)) or True), \
+                mock.patch.object(S, "push", side_effect=lambda say: self.events.append(("push",)) or True):
+            return S.ship(CMDS, deploy=True, say=said.append), said
+
+    def test_a_moved_plugin_is_tested_again_with_the_locks_free(self) -> None:
+        self.results = [True, True, True]
+        ok, said = self.rounds([["TradeDrill"], [], []])
+        self.assertTrue(ok)
+        names = [e[0] for e in self.events]
+        self.assertEqual(names, ["run", "run", "lock", "lock", "moved", "unlock", "unlock", "run",
+                                 "lock", "lock", "moved", "moved", "deploy", "push", "unlock", "unlock"])
+        self.assertEqual(self.events[7][1], {"e2e-trade": ["e2e", "--drill", "trade"]})  # no --deploy: no lock held
+        self.assertEqual([e[1:] for e in self.events if e[0] == "moved"],  # each drill since its own e2e's base
+                         [(["trade", "nades"], "r0"), (["trade"], "r1"), (["nades"], "r0")])
+        self.assertEqual(self.events[12], ("deploy", ["trade", "nades"]))  # both from the builds their e2e passed
+        self.assertIn("unlocked the e2e again of trade only", said[0])
+
+    def test_a_plugin_that_moves_again_is_tested_under_the_locks(self) -> None:
+        self.results = [True, True, True, True]
+        ok, said = self.rounds([["TradeDrill"], ["TradeDrill"], []])
+        self.assertTrue(ok)
+        self.assertEqual([e[0] for e in self.events][-7:], ["moved", "moved", "run", "deploy", "push", "unlock", "unlock"])
+        self.assertEqual(self.events[-5][1], {"e2e-trade": CMDS["e2e-trade"]})  # with --deploy, locks held
+        self.assertTrue(any("under the lock the e2e again of trade only" in s for s in said))
+
+    def test_a_failed_unlocked_rerun_deploys_and_pushes_nothing(self) -> None:
+        self.results = [True, True, False]
+        ok, _ = self.rounds([["TradeDrill"]])
+        self.assertFalse(ok)
+        self.assertEqual([e[0] for e in self.events][-2:], ["unlock", "run"])
+        self.events.clear()
+        self.results = [True, True]
+        with mock.patch.object(S, "UNLOCKED_RERUNS", 1), mock.patch.object(S, "git", return_value="abc"), \
+                mock.patch.object(S, "moved", return_value=["TradeDrill"]), mock.patch.object(S, "coverage", return_value={}), \
+                mock.patch.object(S, "rebase", side_effect=[True, False]):
+            self.assertFalse(S.ship(CMDS, deploy=True, say=lambda s: None))
+        self.assertEqual([e[0] for e in self.events][-1], "unlock")
 
     def test_coverage_only_for_a_tree_that_has_not_passed(self) -> None:
         with tempfile.TemporaryDirectory() as d:
