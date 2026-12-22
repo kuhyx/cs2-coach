@@ -21,3 +21,9 @@ dev = [
     "coverage>=7.18.0",
     "pytest>=9.2.0",
 ]
+
+# `uv run pytest` (the board's gate command) does not put the repo root on sys.path the way
+# `python -m pytest` does, so tests/conftest.py could not import coach.
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]  # guard/ has its own runner (tools/coverage.sh)
