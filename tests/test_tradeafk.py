@@ -14,7 +14,7 @@ def row(result: str, spot: int = 1, run: int = 1, **kw: object) -> dict:
 
 
 def afk(spot: int = 2, run: int = 2, **kw: object) -> dict:
-    return row(A.AFK, spot, run, why="idle", phase="wait", idle_s=2.0) | kw
+    return row(A.AFK, spot, run, why="idle", phase="wait", idle_s=8.0) | kw
 
 
 class ScoreTest(unittest.TestCase):
@@ -33,11 +33,11 @@ class AfkOkTest(unittest.TestCase):
                 row("traded", 2, 3), *mid]
 
     def back(self, **kw: object) -> dict:
-        return row("traded", 2, 2, afk_s=3.4) | kw
+        return row("traded", 2, 2, afk_s=9.4) | kw
 
     def test_the_staged_pause_and_its_rep_again(self) -> None:
         self.assertTrue(A.afk_ok(self.rows(afk(), self.back())))
-        self.assertEqual(A.checks(self.rows(afk(), self.back())), [(A.CHECK, True)])
+        self.assertEqual(A.checks(self.rows(afk(), self.back()))[0], (A.CHECK, True))
 
     def test_a_wrong_pause(self) -> None:
         self.assertFalse(A.afk_ok(self.rows()))                                    # none
@@ -47,10 +47,10 @@ class AfkOkTest(unittest.TestCase):
         self.assertFalse(A.afk_ok(self.rows(afk(why="scoreboard"), self.back())))  # not the idle one
         self.assertFalse(A.afk_ok(self.rows(afk(phase="live"), self.back())))
         self.assertFalse(A.afk_ok(self.rows(afk(traded=True), self.back())))
-        self.assertFalse(A.afk_ok(self.rows(afk(idle_s=1.0), self.back())))       # too soon
+        self.assertFalse(A.afk_ok(self.rows(afk(idle_s=7.0), self.back())))       # too soon
         self.assertFalse(A.afk_ok(self.rows(afk(), self.back(spot=3))))            # the next spot, not again
         self.assertFalse(A.afk_ok(self.rows(afk(), self.back(afk_s=None))))        # afk_s not logged
-        self.assertFalse(A.afk_ok(self.rows(afk(), self.back(afk_s=1.0))))
+        self.assertFalse(A.afk_ok(self.rows(afk(), self.back(afk_s=7.0))))
         self.assertFalse(A.afk_ok(self.rows(afk(), self.back(cue_s=4.0))))         # its cue not 1.5 s after him
         self.assertFalse(A.afk_ok(self.rows(afk(), self.back(), row("lost", 3, afk_s=2.5))))  # afk_s on another row
 

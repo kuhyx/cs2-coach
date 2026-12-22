@@ -110,10 +110,10 @@ class SelfTestTest(unittest.TestCase):
                 rep("missed_noshot") | {"spot": 2, "run": 2, "hint": False, "saw_s": 1.5},
                 rep("void") | {"spot": 2, "run": 3, "hint": True, "killer_hp_end": None, "killer_died_by": {"by": "self"}},
                 rep("traded") | {"spot": 2, "run": 3, "hint": True}, late,
-                {"result": "afk", "spot": 1, "run": 1, "traded": False, "why": "idle", "phase": "wait", "idle_s": 2.0},  # tradeafk
+                {"result": "afk", "spot": 1, "run": 1, "traded": False, "why": "idle", "phase": "wait", "idle_s": 8.0},  # tradeafk
                 rep("lost_hit") | {"spot": 1, "run": 1, "hint": False, "stage": 1, "killer_hp_after": 6, "my_hits": 1,
-                                     "test_follow": True, "afk_s": 3.5, "flinch": True, "flinch_shot_s": 0.25},
-                rep("traded") | {"spot": 1, "run": 2, "hint": False, "stage": 1}]
+                                     "test_follow": True, "afk_s": 9.0, "flinch": True, "flinch_shot_s": 0.25},
+                rep("traded") | {"spot": 1, "run": 2, "hint": False, "stage": 1, "test_still": True, "cue_s": 2.55}]
         for r in reps[:5]:
             r["stage"] = 0
         for r in reps:
