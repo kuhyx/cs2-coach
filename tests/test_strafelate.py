@@ -66,6 +66,14 @@ class LateTest(unittest.TestCase):
         self.assertIn('["test_late"]', test)
         self.assertLess(strafelate.COUNTER_MS / 1000, float(test.split("TestLateLeadS = ")[1].split("f")[0]))
 
+    def test_the_staged_rep_shoots_late_when_its_ai_does_not(self) -> None:  # e2e first runs: no shot, or STILL 2-3 s on
+        test = (ROOT / "plugins/StrafeDrill/StrafeDrill.LateTest.cs").read_text()
+        fire = float(test.split("TestLateFireS = ")[1].split("f")[0])
+        self.assertLess(float(test.split("TestLateLeadS = ")[1].split("f")[0]), fire)  # its own AI's shot first
+        self.assertLess(fire, strafelate.LATE_MS / 1000)  # still late, not released
+        self.assertIn("if (now - tap >= TestLateFireS) TestLateFire(me, s);", test)
+        self.assertIn("if (_speed != null || _testFiredRep == _repStart) return;", test)
+
     def test_the_hud_word_is_one_sentence(self) -> None:
         self.assertTrue(strafebig.one_sentence({"hud_lines": 1, "hud_result": "LATE 190 ms"}))
 

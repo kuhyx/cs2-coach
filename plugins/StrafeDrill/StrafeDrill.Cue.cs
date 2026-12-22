@@ -57,6 +57,7 @@ public sealed partial class StrafeDrill
         if (_cueOn != true || _phase is not (Phase.Live or Phase.Fight) || _speed != null || _tapAt is not { } t
             || _cuedTap == t || v > limit || now - t > CounterS) return;
         _cuedTap = t;
+        _cueAt = null;  // not played: no tick of this tap to time (an earlier tap's would be, longer ago than this tap)
         if (me.PlayerPawn.Value is { IsValid: true } pawn && pawn.EmitSound(CueSound, new RecipientFilter { me }) != 0) _cueAt = now;
         else _d.Trace($"cue {CueSound}: not played");
     }

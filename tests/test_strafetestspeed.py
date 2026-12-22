@@ -37,6 +37,7 @@ def test_wired():
 def test_cue_times_only_its_tap():
     """A tick of an earlier tap is not timed to the shot (e2e: tap 203 ms, tick 2000 ms before a moving shot)."""
     assert "_cueAt is { } c && _cuedTap == _tapAt ?" in _src("StrafeDrill.Cue.cs")
+    assert "_cueAt = null;  // not played" in _src("StrafeDrill.Cue.cs")  # a tick that did not play leaves none to time
 
 
 def test_walk_in_cut_in_the_self_test_only():

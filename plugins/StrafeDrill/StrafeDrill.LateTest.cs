@@ -8,6 +8,9 @@
 // TestLateSlowS and stops dead; TestLateLeadS after the tap the hold is lifted and its aimed shot comes then:
 // over CounterS, its last fast tick within HistS, so "late". At most TestLateTries reps, until one is late, not
 // moving and not unfinished (its HUD then says "LATE <ms> ms"); the row's "test_late" marks them (coach.strafelate).
+// Its AI fired within 0.1 s of the lift on most tries, but on some 1.8-3.5 s later or never (a STILL or blind try;
+// test servers 1 and 6, 2026-12-22, 6 of 8 tries on server 6 at 17:5x, the same config and plugins as the others):
+// with no shot of its own TestLateFireS after its tap, it fires one in its name (a weapon_fire event, as TestFire).
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using DrillCore;
@@ -18,6 +21,7 @@ public sealed partial class StrafeDrill
 {
     const float TestLateLeadS = 0.17f;  // the hold lifted this long after the tap: late (CounterS 0.15) yet not still
     const float TestLateAimS = 0.6f, TestLateSlowS = 0.1f;  // its AI aims this long; it slows this long after the tap
+    const float TestLateFireS = 0.3f;   // no shot of its own this long after its tap: one in its name (still late)
     const int TestLateTries = 4;
 
     bool? _testLate;  // self-test: this rep is staged late (null: not decided, its first Live tick decides)
@@ -58,10 +62,22 @@ public sealed partial class StrafeDrill
         if (now - tap >= TestTapS) _testKeys = 0;
         else if (tap == null) _testKeys = WayKey(_testLateDir > 0 ? 1 : -1);
         if (now - tap >= TestLateLeadS) TestLateLift();
+        if (now - tap >= TestLateFireS) TestLateFire(me, s);
         var v = now - tap >= TestLateSlowS ? 0f : StrafeSpeed * _testLateDir;
         var yaw = a[1] * MathF.PI / 180f;
         var (ux, uy) = _fwd ? (MathF.Cos(yaw), MathF.Sin(yaw)) : (-MathF.Sin(yaw), MathF.Cos(yaw));
         Game.Push(me, ux * v, uy * v);
+    }
+
+    /// <summary>The staged rep's shot, once, in its name when its AI has not fired by TestLateFireS after its tap.</summary>
+    void TestLateFire(CCSPlayerController me, Spot s)
+    {
+        if (_speed != null || _testFiredRep == _repStart) return;
+        _testFiredRep = _repStart;  // StrafeDrill.TestBlock.cs: a shot in its name this rep
+        _d.Trace($"late test: no shot of its own {TestLateFireS:0.0} s after its tap, the bot playing me fires one");
+        var e = new EventWeaponFire(true) { Weapon = s.Me.Weapon };
+        e.Userid = me;
+        e.FireEvent(false);
     }
 
     void TestLateLift()
