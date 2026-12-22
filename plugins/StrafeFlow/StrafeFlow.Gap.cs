@@ -10,6 +10,7 @@
 // ms from the tap. The big streak under his crosshair takes the gap's color: green up to GapGreenMs,
 // yellow up to GapYellowMs, red above (a let-go: red). The end screen adds the median gap per
 // TrendEvery stops under the ms trend, and the end row "gap_trend_ms" (coach.strafeflowgap).
+// The result line ends with the gap target, "✓79" or "✗79" (StrafeFlow.Target.cs).
 using System.Drawing;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
@@ -46,7 +47,7 @@ public sealed partial class StrafeFlow
         _n.Gaps.Add(_tapGapMs);
         _gapColor = GapShade(_tapGapMs);
         var word = result.Replace('_', ' ').ToUpperInvariant();
-        return _tapGapMs is { } g ? $"{word} · gap {g} ms" : _releaseMs is { } m ? $"{word} · {m} ms" : word;
+        return (_tapGapMs is { } g ? $"{word} · gap {g} ms" : _releaseMs is { } m ? $"{word} · {m} ms" : word) + Aimed(_tapGapMs);  // Target.cs
     }
 
     /// <summary>The median of each TrendEvery in turn (null: none of them had one).</summary>

@@ -142,6 +142,7 @@ public sealed partial class StrafeFlow
         row["gap_ms"] = _tapGapMs;  // the key gap, not a cue gap (StrafeFlow.Gap.cs)
         row["release_ms"] = _releaseMs;
         row["short"] = _n.Short;
+        AimRow(row);  // the gap target (Target.cs)
     }
 
     /// <summary>Self-test at its own pace: runs TestRunS each way in turn, then a dead stop on a

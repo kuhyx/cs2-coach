@@ -32,7 +32,7 @@ from coach import (
     peekwon,
     peektrigger,
     strafeflow,
-    strafeflowside,
+    strafeflowtarget,
     tradedrill,
     tradefloor,
     tradereach,
@@ -180,8 +180,8 @@ def drill(d: dict, h: list[dict], values: list[float]) -> tuple[list[str], list[
         facts += [f"{_day(x)}: {ln}" for x in h[-5:] if (ln := peekfloor.line(peekburst.score(x.get("rows") or [])))]  # idea 1797710335-1
         facts += [f"{_day(x)}: {ln}" for x in h[-5:] if (ln := peektrigger.line(peektrigger.medians(x.get("rows") or [])))]
         facts += [f"{_day(x)}: {ln}" for x in h[-5:] if (ln := peekearly.line(x.get("rows") or []))]  # idea 1797710777-3
-    if d.get("id") == "flow":  # each run side apart (review 1797611987)
-        facts += [f"{_day(x)}: {ln}" for x in h[-5:] if (ln := strafeflowside.line(strafeflow.score(x.get("rows") or [])))]
+    if d.get("id") == "flow":  # each run side apart (review 1797611987), the gap target (review 1797772732)
+        facts += [f"{_day(x)}: {ln}" for x in h[-5:] if (ln := strafeflowtarget.line(strafeflow.score(x.get("rows") or [])))]
     facts += idlephase.facts(h)  # peeks: the idle shots by phase (idea 1797684198-4)
     facts += peekcounterreview.facts(h)  # peeks: head first, moving and counter-strafes, the last info (idea 1797684756-4)
     r = reps([row for x in h[-5:] for row in x.get("rows") or []])

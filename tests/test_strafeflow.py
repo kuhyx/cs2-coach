@@ -128,6 +128,18 @@ def own(streak: int = 0) -> list[dict]:
                     "lead": i == 0, "lead_skipped": 1, "in_sync": True, "synced": 13 + i, "prompted": on,
                     "prompt_kind": {3: "let_go", 8: "late"}.get(i), "tap_key": {3: "A", 8: "D"}.get(i),
                     "prompt_big": {3: "TAP A #ffa500", 8: "D DOWN, THEN LIFT A #ffa500"}.get(i)})
+    return aimed(out)
+
+
+def aimed(own: list[dict]) -> list[dict]:
+    """Its gap target from 79: hits, let-go misses, 5 hits in a row (stops 3 to 7) and 64 after."""
+    from coach import strafeflowtarget as T
+    steps = T.ladder(T.TEST_TARGET, own)
+    out = []
+    for r, t in zip(own, steps):
+        h = T.hit({**r, "gap_target": t})
+        mark = "" if r["gap_ms"] is None else f" {'✓' if h else '✗'}{t}"
+        out.append({**r, "gap_target": t, "gap_hit": h, "said": f"{r['result'].upper()} · gap {r['gap_ms']} ms{mark}"})
     return out
 
 
@@ -135,7 +147,7 @@ class SelfTestTest(unittest.TestCase):
     def test_stage_and_checks(self) -> None:
         self.assertEqual(F.test_stage(Path("/nonexistent"), 2),
                          {"stops": F.TEST_STOPS + 10, "level": 0, "bests": [0, 0, 0], "up": 2, "pace": "cue",
-                          "self_after": F.TEST_STOPS, "lead": "D", "lead_stops": F.TEST_STOPS + 1})
+                          "self_after": F.TEST_STOPS, "lead": "D", "lead_stops": F.TEST_STOPS + 1, "gap_target": 79})
         good = played()
         self.assertTrue(all(ok for _, ok in F.test_checks(good)), F.test_checks(good))
         armed = [*good[:-1], {**good[-1], "dry": False, "shots": 0}]
