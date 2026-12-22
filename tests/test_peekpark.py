@@ -41,11 +41,23 @@ class Replay(unittest.TestCase):
         self.assertEqual(peekpark.replay(both, cap=1), ([None, None, "reps", "reps", "reps"], True))
 
 
+class Said(unittest.TestCase):
+    def test_a_park_is_one_word_and_one_number(self) -> None:
+        self.assertTrue(peekpark.said(rep(1, 1, slump_parked=True, hud_park="PARKED 6")))
+        self.assertFalse(peekpark.said(rep(1, 1, slump_parked=True)))
+        self.assertTrue(peekpark.said(rep(1, 1)))
+        self.assertFalse(peekpark.said(rep(1, 1, hud_park="PARKED 6")))
+
+
 class Checks(unittest.TestCase):
     def test_logged_as_the_rule(self) -> None:
-        reps = [rep(1, 1), rep(1, 2), rep(1, 2), rep(1, 2, parked_reason="reps"), rep(2, 2)]
+        reps = [rep(1, 1), rep(1, 2), rep(1, 2), rep(1, 2, parked_reason="reps", hud_park="PARKED 3"), rep(2, 2)]
         self.assertEqual(peekpark.checks(reps), [(peekpark.CHECK, True)])
         self.assertEqual(peekpark.checks(reps[:3]), [(peekpark.CHECK, False)])
+        for said in (None, "B vs Catwalk parked: 3 reps"):
+            reps[3]["hud_park"] = said
+            self.assertEqual(peekpark.checks(reps), [(peekpark.CHECK, False)])
+        reps[3]["hud_park"] = "PARKED 3"
         reps[3]["parked_reason"] = None
         self.assertEqual(peekpark.checks(reps), [(peekpark.CHECK, False)])
 

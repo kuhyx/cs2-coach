@@ -1,28 +1,32 @@
-// PeekReplay: the later laps' cap in game (the rule: Park.cs). Each rep row logs "parked_reason" ("reps" or
-// "moving": the rep parked its spot for the block; else null). HUD budget: no new line; the rep that parks a spot
-// flashes "B vs Catwalk parked: 15 reps, 4 moving. Off for this block" in place of its result flash (as "Spot
-// cleared" does), and when that park ended the lap, the lap's title card after it on the same line.
+// PeekReplay: the parking of a spot in game (the rules: Park.cs, the later laps' cap; Slump.cs, a spot lost in a
+// row). Each rep row logs "parked_reason" ("reps" or "moving": the rep parked its spot for the block; else null) and
+// "hud_park" (the sentence a parking rep put on the HUD, else null). HUD budget: no new line; the rep that parks a
+// spot flashes one word and one number in place of its result flash: "PARKED 15" (its later-lap reps) or "PARKED 6"
+// (its reps in a row without a win). The spot's name, the reason and the lap's title, when that park ended the lap,
+// go to his console [1797866339-1].
 namespace PeekReplay;
 
 public sealed partial class PeekReplay
 {
-    (string Label, int Reps, int Moving, int Lap)? _parkedNow;  // this rep parked its spot
+    (string Say, string Why, int Lap)? _parkNow;  // this rep parked its spot: the sentence, the console's detail
 
     /// <summary>The rep row's (after Record, before Next): an away rep, not recorded, parks nothing.</summary>
     Dictionary<string, object?> ParkRow(string result, Spot s)
     {
         var why = NoTry(result) || _progress is not { } p ? null : p.Capped(Moving);
-        _parkedNow = why == null ? null : (s.Label, _progress!.LaterReps, _progress.LaterMoving, _progress.Lap);
-        return new() { ["parked_reason"] = why, ["slump_parked"] = SlumpRow(result, s) };  // Slump.cs
+        _parkNow = why == null ? null : ($"PARKED {_progress!.LaterReps}",
+            $"{s.Label} parked: {_progress.LaterReps} reps, {_progress.LaterMoving} moving. Off for this block", _progress.Lap);
+        var slumped = SlumpRow(result, s);  // Slump.cs
+        return new() { ["parked_reason"] = why, ["slump_parked"] = slumped, ["hud_park"] = _parkNow?.Say };
     }
 
-    /// <summary>After Next: the parking rep's flash replaces its result (and the lap's title, if it ended the lap).</summary>
+    /// <summary>After Next: the parking rep's sentence replaces its result; the detail to his console.</summary>
     void ParkFlash()
     {
-        SlumpFlash();  // Slump.cs
-        if (_parkedNow is not { } k || _progress is not { } p) return;
-        var lap = p.Lap > k.Lap ? $". Lap {p.Lap}: {p.LapCount} spots, {p.Need} head-first wins in a row each" : "";
-        _d.Flash($"{k.Label} parked: {k.Reps} reps, {k.Moving} moving. Off for this block{lap}", lap == "" ? 2.5f : 4f);
-        _parkedNow = null;
+        if (_parkNow is not { } k || _progress is not { } p) return;
+        _d.Console(k.Why);
+        if (p.Lap > k.Lap) _d.Console($"Lap {p.Lap}: {p.LapCount} spots, {p.Need} head-first wins in a row each");
+        _d.Flash(k.Say, 2.5f);
+        _parkNow = null;
     }
 }

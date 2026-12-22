@@ -6,12 +6,14 @@ to 230). After lap 1 a spot not cleared at its LATER_CAP-th rep of the later lap
 the move (a late release too, FirstStop.Moving) in its last MOVING_REPS reps there, is parked for the rest of the
 block (the session, coach.blocks): the lap goes on with the other spots, and with none left the next lap brings
 the cleared ones back as rechecks. Every spot parked: all come back, their counts anew. Its row logs
-"parked_reason" ("reps" or "moving"); the flash "B vs Catwalk parked: 15 reps, 4 moving. Off for this block"
-replaces that rep's result, no new HUD line. checks() is the e2e's: the self-test parks at TEST_CAP reps, and a
+"parked_reason" ("reps" or "moving") and "hud_park"; the flash "PARKED 15" (the reps; a park by Slump.cs: "PARKED 6",
+the losses in a row) replaces that rep's result, no new HUD line, and the spot and reason go to his console
+[1797866339-1]. checks() is the e2e's: the self-test parks at TEST_CAP reps, and a
 later lap's spot can't clear in fewer (PeekReplay.Test.cs tells a miss after its first win there).
 """
 from __future__ import annotations
 
+import re
 from collections import Counter
 
 from coach.peekpool import AWAY
@@ -22,7 +24,8 @@ LATER_CAP = 15      # Park.cs Progress.LaterCap: a spot's reps in the later laps
 MOVING_CAP, MOVING_REPS = 4, 10  # moving first shots in its last later-lap reps that park it
 TEST_CAP = 3        # the self-test's cap (PeekReplay.Stage.cs NewProgress)
 CHECK = (f"later laps capped: a spot not cleared at its {TEST_CAP}th later-lap rep was parked (parked_reason reps), "
-         "never played again while parked, every row's parked_reason by the rule")
+         "never played again while parked, every row's parked_reason by the rule, each park said as PARKED and a number")
+SAID = re.compile(r"PARKED \d+")  # a parking rep's HUD sentence (PeekReplay.Park.cs)
 
 
 def replay(reps: list[dict], need: int = TEST_LAP_WINS, cap: int = LATER_CAP) -> tuple[list[str | None], bool]:
@@ -53,7 +56,16 @@ def replay(reps: list[dict], need: int = TEST_LAP_WINS, cap: int = LATER_CAP) ->
     return out, ok
 
 
+def said(r: dict) -> bool:
+    """A rep row's "hud_park": one word and one number if the rep parked its spot, else nothing."""
+    say = r.get("hud_park")
+    if r.get("parked_reason") or r.get("slump_parked"):
+        return isinstance(say, str) and SAID.fullmatch(say) is not None
+    return say is None
+
+
 def checks(reps: list[dict], need: int = TEST_LAP_WINS, cap: int = TEST_CAP) -> list[tuple[str, bool]]:
-    """The self-test's: a spot was parked on its reps, and every row's parked_reason is the rule's."""
+    """The self-test's: a spot was parked on its reps, and every row's parked_reason is the rule's, its sentence short."""
     want, ok = replay(reps, need, cap)
-    return [(CHECK, "reps" in want and ok and want == [r.get("parked_reason") for r in reps])]
+    return [(CHECK, "reps" in want and ok and want == [r.get("parked_reason") for r in reps]
+             and all(said(r) for r in reps))]

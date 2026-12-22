@@ -4,7 +4,7 @@ Review 1797685314: Upper Tunnel vs Upper Tunnel took 15 reps (about 2 of the 8.1
 he got faster and sloppier with each try. A spot with SLUMP_REPS reps in a row in a lap without a win (a 'W' of the
 stage ladder, "stage_win": coach.peekstage) is parked till the next lap: its block repeat stops, the rest of the lap
 skips it and the next lap opens with it among the misses (the trade drill's lap cap, idea 1797609737-2). The rep that
-parks it logs "slump_parked" and flashes "parked: come back fresh" in place of its result, no new HUD line. A rep the
+parks it logs "slump_parked" and flashes "PARKED 6" (the losses in a row) in place of its result, no new HUD line. A rep the
 block cap (coach.peekpark) parked on the same rep is that park's, not this one's. checks() is the e2e's: the
 self-test has the park off (NO_SLUMP) and checks that no row parks and none is due.
 """

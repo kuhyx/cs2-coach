@@ -18,6 +18,9 @@ public sealed partial class Progress
     public int Slump { get; set; } = SlumpReps;
     int[] _lostRun = Array.Empty<int>(), _lostLap = Array.Empty<int>();  // per spot: reps without a win in a row, and its lap
 
+    /// <summary>The current spot's reps in a row without a win (after Slumped).</summary>
+    public int LostRun => _lostRun[Current];
+
     /// <summary>A rep recorded at the current spot (after Record and Capped): true if it parked the spot till the next lap.</summary>
     public bool Slumped()
     {
