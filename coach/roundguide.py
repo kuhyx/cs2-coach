@@ -18,7 +18,7 @@ The app's review page (app/lib/screens/review_round.dart) asks each before it sh
 """
 from __future__ import annotations
 
-from coach import duelmath, fightcall, roundkinds, roundout, tradeanswer
+from coach import duelhits, duelmath, fightcall, roundkinds, roundout, tradeanswer
 from coach.duelmath import FIRST_SHOT_GAP, SAME, TICKRATE, miss, speed  # noqa: F401 (tests use speed)
 from coach.weapons import WEAPONS
 
@@ -73,6 +73,7 @@ def aim_q(m: dict, facts: dict, q: str, him: str, lead: str, jump: int) -> dict:
 def _duel(f: dict, jumps: list[dict], questions: list[dict], facts: dict, death: int) -> None:
     """The questions a lost duel's numbers answer."""
     mine, his = f["mine"], f["his"]
+    hits = duelhits.line(f)  # his own hits and his next shot: on the shot-first hint, else on the still one
     if mine is not None and his is not None:
         gap = f["gap"]
         facts["gap_s"] = gap
@@ -80,8 +81,9 @@ def _duel(f: dict, jumps: list[dict], questions: list[dict], facts: dict, death:
         ms = f"{abs(gap) * 1000:.0f} ms apart"  # kuhy read "The same moment" at "0.02 s" as a bug
         questions.append({"q": "Who shot first?", "options": ["You", "Him", f"A draw: within {SAME:g} s"],
                           "answer": 2 if abs(gap) < SAME else 0 if gap < 0 else 1, "why": ms,
-                          "hint": f"Your burst began {-mine:.2f} s before you died, his {-his:.2f} s: {who} fired first"
-                                  if abs(gap) >= SAME else f"You both opened fire {ms}, under {SAME * 1000:.0f} ms: a draw"})
+                          "hint": (f"Your burst began {-mine:.2f} s before you died, his {-his:.2f} s: {who} fired first"
+                                   if abs(gap) >= SAME else f"You both opened fire {ms}, under {SAME * 1000:.0f} ms: a draw") + hits})
+        hits = ""
     if his is not None:  # he fired first: where his own first bullet went (coach.duelmath.facts' "aim_at")
         t, stop, q, lead = (mine, "Paused just before your first shot", "At your first shot, where was your crosshair?",
                             "At your first shot") if f["aim_at"] == "mine" else (
@@ -94,7 +96,7 @@ def _duel(f: dict, jumps: list[dict], questions: list[dict], facts: dict, death:
         facts["speed"] = v
         questions.append({"q": "Your first shot: were you standing still?", "options": ["Still", "Moving"],
                           "answer": 0 if v <= top else 1, "why": f"{v} u/s, accurate below {top}", "jump": len(jumps) - 1,
-                          "hint": f"You moved at {v} u/s as you fired; your {f['gun'] or 'gun'} is accurate only below {top} u/s"})
+                          "hint": f"You moved at {v} u/s as you fired; your {f['gun'] or 'gun'} is accurate only below {top} u/s" + hits})
     elif his is not None:
         questions.append({"q": "You never fired. Why?", "options": [
             "I didn't see him", "I saw him too late", "Reloading or switching", "Flashed"], "answer": None, "why": "",
@@ -131,7 +133,7 @@ def _trade(report: dict, flag: dict, death: int) -> dict | None:
     questions.append({"q": "What held you back?", "options": [
         "I didn't see it happen", "Waiting for him to come to me", "Busy with another enemy", "Reloading or switching"],
         "answer": None, "why": "", "hint": f"His killer had a {gun(killer.get('weapon'))}, you a {gun(me.get('weapon'))};"
-                                f" watch from your mate's death to the moment he was in sight"})
+                                f" watch from your mate's death to the moment he was in sight" + (duelhits.EMPTY * duelhits.empty(me))})
     return {"jumps": jumps, "facts": facts, "questions": questions}
 
 

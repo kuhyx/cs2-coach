@@ -13,9 +13,15 @@ ME, KILLER, GHOST = "100", "200", "300"
 NAN = float("nan")
 
 
-def row(sid: int, tick: int, x: float = 1.0, weapon: object = "AK-47", health: object = 100) -> dict:
+def row(sid: int, tick: int, x: float = 1.0, weapon: object = "AK-47", health: object = 100, ammo: object = 7) -> dict:
     return {"steamid": sid, "tick": tick, "X": x, "Y": 2.04, "Z": 3.0, "yaw": 90.0, "pitch": -1.0,
-            "health": health, "armor_value": 50, "has_helmet": True, "active_weapon_name": weapon}
+            "health": health, "armor_value": 50, "has_helmet": True, "active_weapon_name": weapon, "active_weapon_ammo": ammo}
+
+
+def hurt(tick: int, who: str = ME, whom: str = KILLER, weapon: str = "glock", group: str = "head", dmg: int = 74,
+         hp: int = 26) -> dict:
+    return {"tick": tick, "attacker_steamid": who, "user_steamid": whom, "weapon": weapon, "hitgroup": group,
+            "dmg_health": dmg, "health": hp}
 
 
 def fires(*shots: tuple[int, str]) -> pd.DataFrame:
@@ -44,6 +50,21 @@ class HelpersTest(unittest.TestCase):
         self.assertEqual(D._gun(rows, ME, 0, 8), {"weapon": "Glock-18"})  # tick 4 has no row
         rows[(ME, 0)] = pd.Series({"active_weapon_name": "C4 Explosive"})
         self.assertEqual(D._gun(rows, ME, 0, 8), {})
+
+    def test_ammo_of_his_last_gun(self) -> None:
+        rows = {(ME, 8): pd.Series(row(1, 8, weapon=NAN, ammo=NAN)), (ME, 4): pd.Series(row(1, 4, weapon="Knife", ammo=0)),
+                (ME, 0): pd.Series(row(1, 0, weapon="Glock-18", ammo=3))}
+        self.assertEqual(D._ammo(rows, ME, 0, 8), 3)  # dead at 8, the knife out at 4
+        rows[(ME, 0)] = pd.Series(row(1, 0, ammo=NAN))
+        self.assertIsNone(D._ammo(rows, ME, 0, 8))
+
+    def test_hits_on_the_killer_from_his_gun(self) -> None:
+        self.assertEqual(D._hits(None, ME, KILLER, 0, 64), [])
+        self.assertEqual(D._hits(pd.DataFrame(), ME, KILLER, 0, 64), [])
+        h = pd.DataFrame([hurt(48, group="chest", dmg=20, hp=6), hurt(32), hurt(40, weapon="hegrenade"), hurt(44, weapon="inferno"),
+                          hurt(36, who=KILLER, whom=ME), hurt(38, whom=GHOST), hurt(-4), hurt(70)])
+        self.assertEqual(D._hits(h, ME, KILLER, 0, 64), [{"t": -0.5, "hitgroup": "head", "dmg": 74, "hp": 26},
+                                                          {"t": -0.25, "hitgroup": "chest", "dmg": 20, "hp": 6}])
 
     def test_pose(self) -> None:
         self.assertIsNone(D._pose(None))
@@ -80,7 +101,7 @@ class AddTracesTest(unittest.TestCase):
         p.parse_ticks.return_value = df
         duels = [{"tick": 1000, "killer": KILLER}, {"tick": 2000, "killer": GHOST}, {"tick": 3000, "killer": None}]
         shots = fires((500, KILLER), (990, KILLER), (995, ME), (1000, KILLER), (1001, ME))
-        D.add_traces(p, duels, ME, shots)
+        D.add_traces(p, duels, ME, shots, pd.DataFrame([hurt(995)]))
 
         args, kw = p.parse_ticks.call_args
         self.assertEqual(args[0], D._POS + D._STATE)
@@ -96,6 +117,8 @@ class AddTracesTest(unittest.TestCase):
         self.assertEqual(tr["killer"], {"weapon": "Knife", "health": 100, "armor": 50, "helmet": True})
         self.assertEqual(tr["killer_shots"], [round(-10 / 64, 3), 0.0])
         self.assertEqual(tr["my_shots"], [round(-5 / 64, 3)])
+        self.assertEqual(tr["my_hits"], [{"t": round(-5 / 64, 3), "hitgroup": "head", "dmg": 74, "hp": 26}])
+        self.assertEqual(tr["my_ammo"], 7)  # at 996, his Glock: the knife is out as he dies
         self.assertNotIn("trace", duels[1])
         self.assertNotIn("trace", duels[2])
 
@@ -105,7 +128,7 @@ class AddTracesTest(unittest.TestCase):
         duels = [{"tick": 1000, "killer": KILLER}]
         D.add_traces(p, duels, ME, pd.DataFrame())
         tr = duels[0]["trace"]
-        self.assertEqual((tr["killer_shots"], tr["my_shots"]), ([], []))
+        self.assertEqual((tr["killer_shots"], tr["my_shots"], tr["my_hits"]), ([], [], []))
         self.assertEqual(len(tr["frames"]), 1)
         self.assertFalse(math.isnan(tr["frames"][0]["killer"][0]))
 

@@ -189,7 +189,7 @@ def analyze(demo: Path, player: str) -> dict:
 
     k, dth = len(my_kills), len(my_deaths)
     duels = lost_duels(my_deaths, player)
-    add_traces(p, duels, player, fires)  # the seconds before each one, to replay it
+    add_traces(p, duels, player, fires, hurts)  # the seconds before each one, to replay it
     peekother.add(p, duels, player)  # a second enemy near his crosshair
     # every death sorted into its kind, the moments to watch picked by the one that repeats
     ms = deathkinds.moments(my_deaths, ctx, duels, {int(d.tick) for d in opening_losses}, chances, found)

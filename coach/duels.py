@@ -6,7 +6,9 @@ each one a "trace":
     {"me":     {"weapon", "health", "armor", "helmet"},   at the start of the trace
      "killer": {"weapon", "health", "armor", "helmet"},
      "frames": [{"t", "me": [x, y, z, yaw, pitch], "killer": [...]}, ...],   t: s before the death (<= 0)
-     "killer_shots": [t, ...], "my_shots": [t, ...]}
+     "killer_shots": [t, ...], "my_shots": [t, ...],
+     "my_hits": [{"t", "hitgroup", "dmg", "hp": the killer's HP left}, ...],   his gun's hits on the killer (player_hurt)
+     "my_ammo": rounds in his gun's magazine as he died (None: no gun in the trace)}
 
 A peek drill can then put both players where they were TRACE_S before the
 death, with the same guns and health, and move the killer the way he moved.
@@ -22,7 +24,7 @@ TRACE_S = 4.0
 STEP = 4                      # ticks between frames: 16 frames a second
 _POS = ["X", "Y", "Z", "yaw", "pitch"]
 NOT_GUNS = ("knife", "bayonet", "grenade", "flashbang", "molotov", "decoy", "c4", "taser", "incgrenade", "bomb")
-_STATE = ["health", "armor_value", "has_helmet", "active_weapon_name"]
+_STATE = ["health", "armor_value", "has_helmet", "active_weapon_name", "active_weapon_ammo"]
 
 
 def _num(v: object) -> float | None:
@@ -46,14 +48,35 @@ def _loadout(row: pd.Series | None) -> dict:
             "armor": int(_num(row.get("armor_value")) or 0), "helmet": bool(row.get("has_helmet"))}
 
 
+def _is_gun(r: pd.Series | None) -> bool:
+    w = _name(r.get("active_weapon_name")) if r is not None else ""
+    return bool(w) and not any(x in w.lower() for x in NOT_GUNS)
+
+
 def _gun(rows: dict, who: str, start: int, end: int) -> dict:
     """The last gun (not knife/grenade/bomb) the player held in the trace, newest first."""
     for t in range(end, start - 1, -STEP):
-        r = rows.get((who, t))
-        w = _name(r.get("active_weapon_name")) if r is not None else ""
-        if w and not any(x in w.lower() for x in NOT_GUNS):
-            return {"weapon": w}
+        if _is_gun(r := rows.get((who, t))):
+            return {"weapon": _name(r.get("active_weapon_name"))}  # type: ignore[union-attr]
     return {}
+
+
+def _ammo(rows: dict, who: str, start: int, end: int) -> int | None:
+    """The rounds in the magazine of the last gun he held in the trace (a dead player's row has none)."""
+    for t in range(end, start - 1, -STEP):
+        if _is_gun(r := rows.get((who, t))) and (n := _num(r.get("active_weapon_ammo"))) is not None:  # type: ignore[union-attr]
+            return int(n)
+    return None
+
+
+def _hits(hurts: pd.DataFrame | None, player: str, killer: str, start: int, end: int) -> list[dict]:
+    """His gun's hits on `killer` from tick `start` to the death at `end`: t (s before it), hitgroup, damage, HP left."""
+    if hurts is None or not len(hurts):
+        return []
+    h = hurts[(hurts.attacker_steamid == player) & (hurts.user_steamid == killer) & (hurts.tick >= start) & (hurts.tick <= end)]
+    return [{"t": round((int(r.tick) - end) / TICKRATE, 3), "hitgroup": str(r.hitgroup), "dmg": int(r.dmg_health),
+             "hp": int(r.health)} for r in h.sort_values("tick").itertuples()
+            if not any(x in str(r.weapon).lower() for x in (*NOT_GUNS, "inferno", "world"))]
 
 
 def _pose(row: pd.Series | None) -> list[float] | None:
@@ -63,8 +86,8 @@ def _pose(row: pd.Series | None) -> list[float] | None:
     return None if any(v is None for v in vals) else [round(v, 1) for v in vals]  # type: ignore[arg-type]
 
 
-def add_traces(parser, duels: list[dict], player: str, fires: pd.DataFrame) -> None:
-    """Fill duel["trace"] in place; one parse_ticks call for every duel."""
+def add_traces(parser, duels: list[dict], player: str, fires: pd.DataFrame, hurts: pd.DataFrame | None = None) -> None:
+    """Fill duel["trace"] in place; one parse_ticks call for every duel. `hurts`: coach.analyze's player_hurt rows."""
     span = int(TRACE_S * TICKRATE)
     want = [d for d in duels if d.get("killer")]
     if not want:
@@ -94,4 +117,5 @@ def add_traces(parser, duels: list[dict], player: str, fires: pd.DataFrame) -> N
             "frames": frames,
             "killer_shots": [round((int(t) - end) / TICKRATE, 3) for t in win[win.user_steamid == d["killer"]].tick],
             "my_shots": [round((int(t) - end) / TICKRATE, 3) for t in win[win.user_steamid == player].tick],
+            "my_hits": _hits(hurts, player, d["killer"], start, end), "my_ammo": _ammo(rows, player, start, end),
         }

@@ -33,7 +33,7 @@ def spot(tick: int, who: str, by: object) -> dict:
 
 def me(tick: int, alive: bool = True, team: int = 3, x: float = 0.0) -> dict:
     return {"tick": tick, "X": x, "Y": 0.0, "Z": 1.0, "yaw": 10.0, "pitch": 0.5, "team_num": team,
-            "is_alive": alive, "active_weapon_name": "AK-47"}
+            "is_alive": alive, "active_weapon_name": "AK-47", "active_weapon_ammo": 0}
 
 
 class ChancesTest(unittest.TestCase):
@@ -60,11 +60,14 @@ class ChancesTest(unittest.TestCase):
         self.assertEqual([c["seen_s"] for c in got], [1.25, 0.0, None, None])
         c = got[0]
         self.assertEqual((c["round"], c["tick"], c["place"], c["dist"], c["killer_dist"]), (4, 100, "LongDoors", 100, 100))
-        self.assertEqual(c["me"], {"weapon": "AK-47", "pos": [0.0, 0.0, 1.0], "ang": [0.5, 10.0]})
+        self.assertEqual(c["me"], {"weapon": "AK-47", "ammo": 0, "pos": [0.0, 0.0, 1.0], "ang": [0.5, 10.0]})
         self.assertEqual(c["killer"], {"weapon": "ak47", "pos": [100.0, 0.0, 1.0], "ang": [2.0, 90.0]})
         self.assertEqual(c["mate"], {"pos": [100.0, 0.0, 1.0], "ang": [2.0, 90.0]})
         self.assertFalse(c["headshot"])
         self.assertEqual((c["busy"], c["killer_dz"]), (0, 0))  # no enemy rows: none nearer (coach.tradebusy)
+
+    def test_ammo(self) -> None:  # his magazine as the mate died (coach.duelhits); None: not read
+        self.assertEqual([T._ammo(v) for v in (12.0, float("nan"), None, "x")], [12, None, None, None])
 
     def test_the_kills_headshot(self) -> None:
         deaths = pd.DataFrame([death(100, MATE, KILLER) | {"headshot": True}])

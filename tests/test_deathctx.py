@@ -106,7 +106,7 @@ class DuelMathTest(unittest.TestCase):
         self.assertIsNone(D.facts({"frames": []}))
         f = D.facts(trace([-0.5], [-0.75], step=10))
         self.assertEqual(f, {"mine": -0.5, "his": -0.75, "gap": 0.25, "aim_at": "his", "speed": 160, "limit": 73, "off": 0.0,
-                             "miss": f["miss"], "gun": "AK-47", "his_gun": "M4A4", "hp": 80})
+                             "miss": f["miss"], "gun": "AK-47", "his_gun": "M4A4", "hp": 80, "shots": [-0.5], "hits": None, "ammo": None})
         self.assertEqual(f["miss"]["u"], 0.0)
         f = D.facts(trace([], [], gun=""))
         self.assertEqual((f["gap"], f["speed"], f["off"], f["miss"], f["limit"]), (None, None, None, None, 78))

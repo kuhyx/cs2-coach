@@ -6,7 +6,7 @@ mate fell. For each: where all three stood (kuhy a tick before, the mate and the
 death), the killer's gun and kuhy's, and what came of it in TRADE_S:
 
     {"round", "tick", "place", "outcome": "traded|mate_traded|died|missed",
-     "me": {"weapon", "pos": [x, y, z], "ang": [pitch, yaw]}, "mate": {"pos", "ang"},
+     "me": {"weapon", "ammo": its magazine (None: unknown), "pos": [x, y, z], "ang": [pitch, yaw]}, "mate": {"pos", "ang"},
      "killer": {"weapon", "pos", "ang"}, "headshot" (his kill of the mate), "seen_s", "dist", "killer_dist",
      "busy" (closer enemies in sight), "killer_dz" (the killer's Z minus his: coach.tradebusy)}
 
@@ -33,12 +33,20 @@ NEAR = 1000.0                 # units from kuhy to the mate's body
 NOT_GUNS = ("knife", "bayonet", "grenade", "flashbang", "molotov", "decoy", "c4", "taser", "inferno", "world")
 SIGHT_STEP = 4                # ticks between the spotted samples
 SIGHT_LAG_S = 0.5             # the spotted flag comes this late (in a 0.4 s trade, only after the kill)
-_ME = ["X", "Y", "Z", "yaw", "pitch", "team_num", "is_alive", "active_weapon_name"]
+_ME = ["X", "Y", "Z", "yaw", "pitch", "team_num", "is_alive", "active_weapon_name", "active_weapon_ammo"]
 
 
 def _pose(r: object, who: str) -> tuple[list[float], list[float]]:
     g = lambda k: round(float(getattr(r, f"{who}_{k}")), 1)  # noqa: E731
     return [g("X"), g("Y"), g("Z")], [g("pitch"), g("yaw")]
+
+
+def _ammo(v: object) -> int | None:
+    try:
+        f = float(v)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+    return None if math.isnan(f) else int(f)
 
 
 def outcome(deaths: pd.DataFrame, tick: int, killer: str, player: str) -> str:
@@ -110,7 +118,7 @@ def chances(parser, deaths: pd.DataFrame, player: str) -> list[dict]:
         out.append({
             "round": int(r.total_rounds_played), "tick": int(r.tick), "place": r.user_last_place_name,
             "outcome": outcome(deaths, int(r.tick), r.attacker_steamid, player),
-            "me": {"weapon": str(m.active_weapon_name), "pos": me[0], "ang": me[1]},
+            "me": {"weapon": str(m.active_weapon_name), "ammo": _ammo(getattr(m, "active_weapon_ammo", None)), "pos": me[0], "ang": me[1]},
             "mate": {"pos": mate[0], "ang": mate[1]},
             "killer": {"weapon": str(r.weapon), "pos": killer[0], "ang": killer[1]},
             "headshot": bool(getattr(r, "headshot", False)), "seen_s": seen.get(int(r.tick)),

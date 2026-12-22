@@ -83,7 +83,8 @@ def facts(trace: dict | None) -> dict | None:
     before the death), "gap" (mine - his: below 0, he shot first), his "speed" there against his gun's
     "limit", "off" (degrees off the killer as the killer fired), "miss" (coach.duelmath.miss as the killer
     fired; "aim_at" "mine": at his own first shot, when he fired first by SAME, within ENGAGED: plan
-    reports/review-plan-2026-12-22.md, F2) and his "hp"; None without frames."""
+    reports/review-plan-2026-12-22.md, F2), his "hp", and his "shots", "hits" on the killer (None: a report from
+    before coach.duels read them) and "ammo" left (coach.duelhits); None without frames."""
     tr = trace or {}
     frames = tr.get("frames") or []
     if not frames:
@@ -96,4 +97,5 @@ def facts(trace: dict | None) -> dict | None:
             "speed": round(speed(frames, mine)) if mine is not None else None, "limit": round(limit(me.get("weapon"))),
             "off": aim_off(frames[frame(frames, his)]) if his is not None else None,
             "miss": miss(frames[frame(frames, mine if first else his)]) if his is not None else None,
-            "gun": me.get("weapon"), "his_gun": (tr.get("killer") or {}).get("weapon"), "hp": me.get("health")}
+            "gun": me.get("weapon"), "his_gun": (tr.get("killer") or {}).get("weapon"), "hp": me.get("health"),
+            "shots": tr.get("my_shots") or [], "hits": tr.get("my_hits"), "ammo": tr.get("my_ammo")}

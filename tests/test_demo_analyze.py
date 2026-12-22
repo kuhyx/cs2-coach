@@ -175,7 +175,7 @@ class AnalyzeTest(unittest.TestCase):
         self.assertEqual(duels[0]["me"], {"x": 0.0, "y": 0.0, "z": 1.0, "yaw": 10.0, "pitch": 0.0, "place": "Mid"})
         self.assertEqual(duels[0]["enemy"]["x"], 500.0)
         self.assertEqual((duels[0]["round"], duels[0]["headshot"]), (1, False))
-        _parser, passed, player, fires = traces.call_args.args
+        _parser, passed, player, fires, _hurts = traces.call_args.args
         self.assertIs(passed, duels)
         self.assertEqual(player, ME)
         self.assertEqual(len(fires), len(FIRES))
