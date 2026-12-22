@@ -26,7 +26,8 @@ TEST_SELF = 10       # the self-test: this many self-paced stops after its cue o
 SELF_STOP_MS = 150   # clean: under the limit this soon after his tap (plugin SelfStopS)
 AT_SPEED = 0.8       # under this share of the gun's run speed at the tap: he had slowed (plugin AtSpeed)
 SYNC_PEAK = 0.85     # a stop needs a run that peaked at this share of it (plugin SyncPeak)
-ROLL_MS = 30         # a tap this soon after the run key went up, or before: a roll, not late_tap (plugin GapGreenMs)
+ROLL_MS = 32         # a tap this soon after the run key went up, or before: a roll, not late_tap (plugin GapGreenMs):
+#                      2 ticks of 15.625 ms (31 ms) pass; at 30 only 1 tick did (review 1797861550)
 
 
 def self_paced(r: dict) -> bool:

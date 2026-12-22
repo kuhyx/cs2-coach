@@ -24,7 +24,7 @@ public sealed partial class Saved
 
 public sealed partial class StrafeFlow
 {
-    const int GapGreenMs = 30;   // a gap up to this: green
+    const int GapGreenMs = 32;   // a gap up to this: green, and a roll (Peak.cs): 2 ticks of 15.625 ms (review 1797861550)
     const int GapYellowMs = 80;  // up to this: yellow, above it red
 
     int? _tapGapMs, _releaseMs;  // the judged self stop's gap and release

@@ -3,7 +3,7 @@
 // 109 ms). Self pace only. The session's "gap_target" (coach.strafeflowtarget: his last self-paced
 // session's median gap minus 15 ms, at least GapGreenMs; 0: none) is the gap to beat: a self stop whose
 // gap_ms (Gap.cs) is at most the target is a hit (Saved.Hits); after TargetRun hits in a row the target
-// drops TargetStep ms, never under GapGreenMs (79 > 64 > 49 > 34 > 30). A miss or a let-go (no tap)
+// drops TargetStep ms, never under GapGreenMs (79 > 64 > 49 > 34 > 32). A miss or a let-go (no tap)
 // starts the run over. Clean, the streak and the gate are as they were.
 // HUD budget / one sentence: no new line, the result line's sentence ends with the target, "LATE TAP ·
 // gap 62 ms ✓79" on a hit, "✗79" on a miss (a let-go: no mark). Each self stop row says "gap_target"

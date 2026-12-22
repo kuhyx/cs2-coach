@@ -15,12 +15,12 @@ def gap(ms: int | None, session: str = "s1", target: int | None = None) -> dict:
 
 
 class StartTest(unittest.TestCase):
-    def test_his_last_self_session_s_median_minus_15_at_least_30(self) -> None:
+    def test_his_last_self_session_s_median_minus_15_at_least_32(self) -> None:
         self.assertIsNone(T.start([]))
         self.assertIsNone(T.start([{**gap(90), "pace": "cue"}, gap(None)]))
         rows = [gap(200, "s0"), gap(200, "s0"), gap(94), gap(90), gap(None), gap(100), {"event": "complete", "session": "s1"}]
         self.assertEqual(T.start(rows), 79)
-        self.assertEqual(T.start([gap(30), gap(41)]), 30)   # the median 35.5, under 45: the floor
+        self.assertEqual(T.start([gap(30), gap(41)]), 32)   # the median 35.5, under 47: the floor, 2 ticks
 
     def test_session_json_gets_it_at_his_own_pace(self) -> None:
         with unittest.mock.patch.object(F, "past_rows", return_value=[gap(94)]):
@@ -33,7 +33,7 @@ class StartTest(unittest.TestCase):
 
 class LadderTest(unittest.TestCase):
     def test_down_15_after_5_hits_in_a_row_never_under_30(self) -> None:
-        self.assertEqual(T.ladder(79, [gap(0)] * 25), [79] * 5 + [64] * 5 + [49] * 5 + [34] * 5 + [30] * 6)
+        self.assertEqual(T.ladder(79, [gap(0)] * 25), [79] * 5 + [64] * 5 + [49] * 5 + [34] * 5 + [32] * 6)
         self.assertEqual(T.ladder(79, [gap(0)] * 4 + [gap(None)] + [gap(80)] + [gap(0)] * 4), [79] * 11)
         self.assertFalse(T.hit(gap(80, target=79)))
         self.assertTrue(T.hit(gap(-20, target=79)))

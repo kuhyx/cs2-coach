@@ -5,7 +5,7 @@ His streak was 0 for all 40 stops and the score 0.0, so nothing told him whether
 better than 109 ms. At his own pace session() writes "gap_target": his last self-paced session's
 median gap_ms minus STEP_MS, at least FLOOR_MS (94 > 79). A self stop whose gap_ms is at most the
 target is a hit; after RUN hits in a row the target drops STEP_MS, never under FLOOR_MS
-(79 > 64 > 49 > 34 > 30); a miss or a let-go (no gap) starts the run over. Clean and the 80 % gate
+(79 > 64 > 49 > 34 > 32); a miss or a let-go (no gap) starts the run over. Clean and the 80 % gate
 are as they were. Each self stop row says "gap_target" (the target it was judged against), "gap_hit"
 and "said" (the result line: "LATE TAP · gap 62 ms ✓79" on a hit, "✗79" on a miss, a let-go no mark);
 the end row "gap_target_start", "gap_target_end" and "gap_hits". score() adds the three (stats()),

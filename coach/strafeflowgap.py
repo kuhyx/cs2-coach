@@ -11,10 +11,10 @@ gap of each TREND_EVERY self stops in turn, as the end screen and the end row sh
 """
 from __future__ import annotations
 
-from coach.strafeflowself import self_paced
+from coach.strafeflowself import ROLL_MS, self_paced
 from coach.xhairscore import median
 
-GREEN_MS = 30     # a gap up to this: green (plugin GapGreenMs)
+GREEN_MS = ROLL_MS  # a gap up to this: green, a roll (plugin GapGreenMs)
 YELLOW_MS = 80    # up to this: yellow, above it red (plugin GapYellowMs)
 TREND_EVERY = 10  # as the plugin's end screen
 TEST_GAP_MS = 40  # the self-test bot lets go and taps in one tick: its gap is about 0
