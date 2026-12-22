@@ -8,7 +8,7 @@ import subprocess
 
 import pytest
 
-from coach import cs2ctl, dmblock, dmhint, dmqueue, practice
+from coach import cs2ctl, dmblock, dmconsole, dmhint, dmqueue, practice
 
 FRONT, SEND = dmblock.front, dmblock._send  # the real ones: conftest stubs them for every test
 A = {"drill": "dm", "started": 1000.0, "stage": "run"}
@@ -81,14 +81,15 @@ def test_no_queue_on_a_map_or_with_cs2_gone(queues: list) -> None:
 
 def test_the_strip_says_the_queue_and_the_line(queues: list) -> None:
     dmqueue._save("trying", 3600.0)
-    assert dmhint.hint(A, MENU, 3600.0) == f"{dmhint.QUEUEING} · Map 5/9 · 44/72 min"
+    assert dmhint.hint(A, MENU, 3600.0) == dmhint.QUEUEING  # one sentence: the line goes to his console
     dmqueue._save("queued", 3600.0)
-    assert dmhint.hint(A, MENU, 3605.0) == f"{dmhint.SEARCHING} · Map 5/9 · 44/72 min"
-    assert dmhint.hint(A, MENU, 3650.0) == f"{dmhint.SEARCHING} · Map 5/9 · 44/72 min"
+    assert dmhint.hint(A, MENU, 3605.0) == dmhint.SEARCHING
+    assert dmhint.hint(A, MENU, 3650.0) == dmhint.SEARCHING
     dmqueue._save("timeout", 3600.0)
-    assert dmhint.hint(A, MENU, 3620.0) == f"{dmhint.QUEUE} · Map 5/9 · 44/72 min"
+    assert dmhint.hint(A, MENU, 3620.0) == dmhint.QUEUE
     dmqueue._save("trying", 3600.0)
-    assert dmhint.hint(A, MENU, 3631.0) == f"{dmhint.QUEUE} · Map 5/9 · 44/72 min"  # 30 s, not searching
+    assert dmhint.hint(A, MENU, 3631.0) == dmhint.QUEUE  # 30 s, not searching
+    assert dmconsole.LOG.read_text().count("Between maps: Map 5/9 · 44/72 min\n") == 1  # once, however often polled
     assert dmhint.hint(A, MENU | {"on_map": True, "menu": False}, 3700.0) is None
 
 

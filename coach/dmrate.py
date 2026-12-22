@@ -7,7 +7,7 @@ opened their fight (coach.dmopen.opening: counter, release, still, moving), and
 rules["shots_by_opening"], his first shots by the same class. An opening's kill rate is its kills
 per 100 of its first shots (a burst that kills two in one fight counts both).
 line(): the review line's "; kill rate per opening: counter 31 % (5/16), release 18 % (4/22), moving 12 % (3/25)".
-live(): the strip's between maps (coach.dmhint), "Kill rate: counter 31 %, release 18 %, moving 12 %".
+live(): between maps, his console's (coach.dmhint, coach.dmconsole), "Kill rate: counter 31 %, release 18 %, moving 12 %".
 check(): from MIN_COUNTER counter-strafed openings in the session on, info only (never breaks
 the rule): the counter-opening kill rate at least the release-opening one.
 """

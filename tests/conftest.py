@@ -4,7 +4,7 @@ ran, so each commit and push (the hooks run the suite) killed it ("app id invali
 Nor can one write to his session history (coach.history.HISTORY) or his reports (coach.review),
 read his Steam token or reach Steam (coach.matchfetch: no token, so nothing to fetch), or click
 his CS2's menu (coach.dmqueue: a DM start would queue him), nor play a sound or keep his DM
-warning's or block's state (coach.dmwarn, coach.dmrun, coach.dmblock), nor watch or restart his video (coach.dmvideo), nor press a key in his CS2 or move its demos (coach.dmdemo, coach.dmdemoread), nor post a task to his
+warning's, block's or console's state (coach.dmwarn, coach.dmrun, coach.dmblock, coach.dmconsole), nor watch or restart his video (coach.dmvideo), nor press a key in his CS2 or move its demos (coach.dmdemo, coach.dmdemoread), nor post a task to his
 todoImplementer board (coach.ideas), nor ask his real lock what it is owed (coach.lockdays) or write its ledger (coach.ledger), nor
 pop a notification on his desktop (coach.pluginready), nor rate or revert his changes (coach.changes, coach.changerevert), nor follow his Claude pause or live usage (coach.claudegate)."""
 from __future__ import annotations
@@ -21,6 +21,7 @@ from coach import (
     cliplock,
     clipyield,
     dmblock,
+    dmconsole,
     dmdemo,
     dmdemoread,
     dmdrill,
@@ -87,6 +88,8 @@ def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(dmwarn, "_play", lambda *a: None)  # no sound on his desktop
     monkeypatch.setattr(dmrun, "STATE", tmp_path / "dmrun.json")
     monkeypatch.setattr(dmblock, "STATE", tmp_path / "dmblock.json")  # the block's queue and nudges
+    monkeypatch.setattr(dmconsole, "STATE", tmp_path / "dmconsole.json")  # nor write his DM console
+    monkeypatch.setattr(dmconsole, "LOG", tmp_path / "dmstrip.log")
     monkeypatch.setattr(dmblock, "_send", lambda head, body: None)
     monkeypatch.setattr(dmblock, "front", lambda: True)  # not his X desktop
     monkeypatch.setattr(matchqueue, "read", lambda: None)  # nor his CS2's GO button

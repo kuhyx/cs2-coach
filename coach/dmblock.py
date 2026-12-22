@@ -8,7 +8,8 @@ the one count of minutes everywhere, not the on-map ones):
 
   between maps    GSI left the mode for CS2's menu (dmdrill.judge's "menu"): the coach queues
                   again at once (coach.dmqueue, no disconnect: he is in the menu) and the strip
-                  says how the queue stands with the block's line(), "Map 5/9 · 44/72 min"; still
+                  says how the queue stands, alone (the block's line(), "Map 5/9 · 44/72 min",
+                  goes to his console, coach.dmconsole); still
                   not searching NUDGE_S after the map's end: "Queue now" (coach.dmhint), and a
                   desktop notification at 30 s and at 90 s.
   CS2 not in front   for AWAY_S (60 s): a desktop notification with the same line, once each

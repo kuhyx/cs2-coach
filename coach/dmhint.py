@@ -13,14 +13,33 @@ own "now" instead (fewer lines on the strip). First of all "Not your gun: buy AK
 while an off-list primary is in his hands, from spawn, before any kill is lost (coach.dmoffgun). After them "Video not recording" when the session's video stopped growing (coach.dmvideo), and
 "Demo not recording: press Scroll Lock" when his CS2 has no demo of the map (coach.dmdemo).
 On the map under "tap", from his first spawn, the map's own moving target, "Map 2 target: ≤ 25 % moving · now 31 %" (coach.dmstep).
-Between maps of a block short of its minutes: queued again, "Queue now · Map 5/9 · 44/72 min" (coach.dmblock),
-then his kill rate per opening, "Kill rate: counter 31 %, release 18 %, moving 12 %" (coach.dmrate).
+Between maps of a block short of its minutes: queued again, "Queue now" (coach.dmblock).
+ONE message at a time (review 1797840367: up to five joined with " · ", against kuhy's one-sentence
+rule): the wrong gun in his hands, then video not recording, then demo not recording, then the
+dominant fault, then the map target, then the session's tallies (kills with other guns, sprays
+past 5 bullets, the running moving share). Between maps the block's line and his kill rate per
+opening (coach.dmrate), and on the map each tally the strip does not show, go to his console
+(coach.dmconsole) and the review (the session's evidence).
 """
 from __future__ import annotations
 
 import time
 
-from coach import dmblock, dmdemo, dmfault, dmoffgun, dmqueue, dmrate, dmrun, dmstep, dmvideo, dmwarn, matchqueue, rmspawn
+from coach import (
+    dmblock,
+    dmconsole,
+    dmdemo,
+    dmfault,
+    dmoffgun,
+    dmqueue,
+    dmrate,
+    dmrun,
+    dmstep,
+    dmvideo,
+    dmwarn,
+    matchqueue,
+    rmspawn,
+)
 from coach.dmopen import RULE_LOST  # rules["lost"] keys that are no gun
 from coach.dmwarn import RECENT_N  # his last first shots the warning looks at
 
@@ -64,19 +83,34 @@ def hint(a: dict, ev: dict, now: float | None = None) -> str | None:
         waited, st, say = gap
         q = {"trying": QUEUEING, "queued": SEARCHING}.get(st or "", QUEUE)
         rate = f" · {r}" if (r := dmrate.live(rules)) else ""  # his kills per opening so far (coach.dmrate)
-        return f"{QUEUE if waited >= dmblock.NUDGE_S[0] and st != 'queued' else q} · {say}{rate}"
+        dmconsole.once(a, f"Between maps: {say}{rate}")  # the strip: the queue alone
+        return QUEUE if waited >= dmblock.NUDGE_S[0] and st != "queued" else q
     dmrun.bell(a["started"], rules.get("moving_n"))  # a bell on each moving first shot (coach.dmrun)
     step = dmstep.live(rules) if ev.get("on_map") else None  # the map's moving target (coach.dmstep)
-    say = (dmoffgun.warn(rules, now), step, warning(rules | {"recent": dmwarn.held(a["started"], rules.get("recent"), now)}, not step),
-           dmvideo.look(a["started"], now), demo)  # his video growing, checked from the start (coach.dmvideo)
-    return " · ".join(w for w in say if w) or None
+    held = dmwarn.held(a["started"], rules.get("recent"), now)  # every look and sound runs, one message shows
+    video = dmvideo.look(a["started"], now)  # his video growing, checked from the start (coach.dmvideo)
+    tally = _tallies(rules, not step)
+    shown = _first(dmoffgun.warn(rules, now), video, demo, dmfault.cue(held), step, *tally)
+    for t in tally:  # a tally the strip does not show: his console
+        if t != shown:
+            dmconsole.once(a, t)
+    return shown
+
+
+def _first(*say: str | None) -> str | None:
+    return next((w for w in say if w), None)
 
 
 def warning(rules: dict, run: bool = True) -> str | None:
     """In DM: the rule he is breaking right now (pick 1797510961-4: 80 % of kills must be with
-    his guns and he only found out afterwards). Off-list gun kills, sprays past the burst, then
-    (under "tap") the session's moving share (`run`: no map target line says it) and the
-    dominant fault of his last first shots (coach.dmfault)."""
+    his guns and he only found out afterwards), one message: (under "tap") the dominant fault of
+    his last first shots (coach.dmfault), else the first of _tallies()."""
+    return _first(dmfault.cue(rules.get("recent")), *_tallies(rules, run))
+
+
+def _tallies(rules: dict, run: bool) -> list[str]:
+    """The session's tallies, in order: off-list gun kills, sprays past the burst, (under "tap")
+    the session's moving share (`run`: no map target line says it)."""
     say = []
     if lost := {g: k for g, k in (rules.get("lost") or {}).items() if g not in RULE_LOST}:
         guns = ", ".join(g.removeprefix("weapon_") for g in lost)
@@ -84,6 +118,4 @@ def warning(rules: dict, run: bool = True) -> str | None:
         say.append(f"Not your gun ({guns}{this}): {sum(lost.values())} kills not counted")
     if any(c.get("ok") is False and c.get("what", "").startswith("bursts") for c in rules.get("checks") or []):
         say.append("Spray past 5 bullets: tap or burst")
-    say += [w for w in (dmrun.running(rules) if run else None,  # the session's moving share from his 10th first shot
-                        dmfault.cue(rules.get("recent"))) if w]
-    return " · ".join(say) or None
+    return say + [w for w in (dmrun.running(rules) if run else None,) if w]  # from his 10th first shot

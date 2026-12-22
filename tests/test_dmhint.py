@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from coach import dmhint, dmopen, dmvideo, dmwarn, history
+from coach import dmconsole, dmhint, dmopen, dmvideo, dmwarn, history
 
 
 class HintTest(unittest.TestCase):
@@ -33,8 +33,12 @@ class WarningTest(unittest.TestCase):
         self.assertIsNone(dmhint.hint(a, ev))
         rules = {"lost": {"weapon_knife": 2, "weapon_deagle": 1, "not headshots": 4},
                  "checks": [{"what": "bursts past 5 bullets (%)", "ok": False}, {"what": "your guns (% of kills)", "ok": False}]}
-        self.assertEqual(dmhint.hint(a, ev | {"rules": rules}),
-                         "Not your gun (knife, deagle): 3 kills not counted · Spray past 5 bullets: tap or burst")
+        self.assertEqual(dmhint.hint(a, ev | {"rules": rules}), "Not your gun (knife, deagle): 3 kills not counted")  # one sentence
+        self.assertEqual(dmconsole.LOG.read_text().split(" ", 1)[1], "Spray past 5 bullets: tap or burst\n")  # the rest: his console
+        dmhint.hint(a, ev | {"rules": rules})
+        self.assertEqual(len(dmconsole.LOG.read_text().splitlines()), 1)  # once per session
+        dmhint.hint({"drill": "dm", "started": 1.0}, ev | {"rules": rules})
+        self.assertEqual(len(dmconsole.LOG.read_text().splitlines()), 2)  # and again in the next
         self.assertIsNone(dmhint.warning({"lost": {"not headshots": 4} | {k: 3 for k in dmopen.LOST.values()}, "checks": [{"what": "bursts past 5 bullets (%)", "ok": None}]}))
 
 
@@ -58,10 +62,11 @@ class MovingTest(unittest.TestCase):
         self.assertIsNone(dmhint.warning({"recent": {"n": 15, "moving_pct": 40.0, "counter_pct": 0.0}}))  # an old look
         self.assertIsNone(dmhint.warning({"recent": None}))
 
-    def test_after_the_other_warnings_on_the_map(self) -> None:
+    def test_before_the_tallies_on_the_map(self) -> None:
         rules = {"lost": {"weapon_knife": 1}, "recent": fault("ws", 4)}
         self.assertEqual(dmhint.hint({"drill": "dm", "started": 0.0}, {"seen_map": True, "rules": rules}, now=10.0),
-                         "Not your gun (knife): 1 kills not counted · Shooting while walking forward 4/20: S to stop")
+                         "Shooting while walking forward 4/20: S to stop")
+        self.assertIn("Not your gun (knife): 1 kills not counted", dmconsole.LOG.read_text())
 
     def test_held_for_thirty_seconds_then_cleared(self) -> None:
         a = {"drill": "dm", "started": 100.0}

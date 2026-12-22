@@ -87,11 +87,11 @@ def test_a_new_session_starts_over_and_a_broken_state_too() -> None:
     assert dmvideo.look(T0, T0 + 1003) is None
 
 
-def test_on_the_strip_after_the_rules() -> None:
+def test_on_the_strip_before_the_fault() -> None:
     a = {"drill": "dm", "started": T0}
     ev = {"seen_map": True, "rules": {"recent": {"n": 20, "moving_pct": 20.0, "counter_pct": 30.0, "fault": "ad", "fault_n": 4}}}
     assert dmhint.hint(a, ev, now=T0 + 10) == "Shooting mid-strafe 4/20"
-    assert dmhint.hint(a, ev, now=T0 + 70) == "Shooting mid-strafe 4/20 · Video not recording: restarted it"
+    assert dmhint.hint(a, ev, now=T0 + 70) == "Video not recording: restarted it"  # one sentence, before the fault
     assert dmhint.hint(a, {"seen_map": True}, now=T0 + 110) == "Video not recording: restarted it"
 
 

@@ -34,7 +34,7 @@ def test_only_the_session_rifle_and_the_pistol_count(tmp_path: Path) -> None:
     assert (r["gun"], r["kills"], r["counted"], r["lost"]) == (M4, 8, 4, {AK: 4})
     assert r["checks"][0]["value"] == 50.0 and r["checks"][0]["ok"] is False  # "your guns": M4 + USP
     assert "rule tap, gun m4a1_silencer, 4/8 kills counted" in dmdrill.report(r)
-    assert dmhint.warning(r) == "Not your gun (ak47; this session: m4a1_silencer): 4 kills not counted · Moving first shots 10 % (≤ 15)"
+    assert dmhint.warning(r) == "Not your gun (ak47; this session: m4a1_silencer): 4 kills not counted"  # one sentence
 
 
 def test_no_rifle_kill_leaves_every_gun_of_his(tmp_path: Path) -> None:

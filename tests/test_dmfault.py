@@ -57,13 +57,15 @@ def test_cue() -> None:
 
 
 def test_on_the_strip_it_replaces_lines() -> None:
-    """On the map: the map's target line and the fault, no session moving line nor "STOP" line."""
+    """On the map: the fault, else the map's target line; no session moving line nor "STOP" line."""
     recent = {"n": 20, "moving_pct": 25.0, "counter_pct": 5.0, "fault": "release", "fault_n": 7}
     rules = {"rule": "tap", "first_shots": 40, "moving_pct": 34.0, "moving_n": 14, "recent": recent,
              "maps": [{"moving_pct": 31.0, "first_shots": 12, "min": 3, "target": 25}]}
     a = {"drill": "dm", "started": 0.0}
     with mock.patch.object(dmvideo, "look", return_value=None):
         assert dmhint.hint(a, {"seen_map": True, "on_map": True, "rules": rules}, now=10.0) \
-            == "Map 1 target: ≤ 25 % moving · now 31 % · Let-go stops 7/20: TAP the other key, then click"
+            == "Let-go stops 7/20: TAP the other key, then click"  # one sentence: the fault first
+        assert dmhint.hint({"drill": "dm", "started": 1.0}, {"seen_map": True, "on_map": True, "rules": rules | {"recent": None}}, now=15.0) \
+            == "Map 1 target: ≤ 25 % moving · now 31 %"  # no fault: the map's target
         assert dmhint.hint(a, {"seen_map": True, "rules": rules}, now=20.0) \
-            == "Moving first shots 34 % (≤ 15) · Let-go stops 7/20: TAP the other key, then click"  # no map line
+            == "Let-go stops 7/20: TAP the other key, then click"  # no map line

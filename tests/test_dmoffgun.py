@@ -67,7 +67,7 @@ class LiveTest(unittest.TestCase):
         rules = {"guns": GUNS, "in_hand": {"gun": "weapon_galilar", "since": 0.0}, "lost": {"weapon_galilar": 1}}
         with mock.patch.object(dmvideo, "look", return_value=None), mock.patch.object(dmwarn, "held", return_value=None):
             self.assertEqual(dmhint.hint(a, {"seen_map": True, "rules": rules}, now=10.0),
-                             "Not your gun: buy AK/M4A1-S · Not your gun (galilar): 1 kills not counted")
+                             "Not your gun: buy AK/M4A1-S")  # one sentence, the gun in his hands first
             self.assertIsNone(dmhint.hint(a, {"seen_map": True, "rules": rules | {"in_hand": None, "lost": {}}}, now=10.0))
         self.assertEqual(dmhint.hint(a | {"stage": "score"}, {"seen_map": True, "rules": rules}, now=10.0),
                          "Not your gun (galilar): 1 kills not counted")
