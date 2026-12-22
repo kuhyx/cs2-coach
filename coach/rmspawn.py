@@ -25,7 +25,7 @@ import math
 import time
 from pathlib import Path
 
-from coach import cs2ctl, dmdemo, rmgun
+from coach import cs2ctl, dmdemo, rmgun, rmkeys
 from coach import rmladder as R
 from coach.paths import ROOT
 
@@ -57,7 +57,7 @@ def arm(d: dict, name: str | None) -> Path | None:
     g = gun(d)
     f = c / MAP / "userconfig.cfg"
     f.parent.mkdir(exist_ok=True)
-    f.write_text(HOOK + f"mp_ct_default_primary {g}\nmp_t_default_primary {g}\n")
+    f.write_text(HOOK + f"mp_ct_default_primary {g}\nmp_t_default_primary {g}\n" + rmkeys.cfg())
     return f
 
 
