@@ -26,8 +26,10 @@ WHY: dict = {"error": None}  # why the last ask() got nothing
 # run it takes for his, and the reply after that has no JSON (review 1797865499, rerun 2026-12-22: the JSON was in the
 # blocked reply, the last one said "Manual steps already minimal."). Those hooks skip a headless run (hooks/lib/headless.py:
 # CLAUDE_CODE_ENTRYPOINT "sdk-cli", the value of claude -p), but a run inherits "cli" from the shell that started it.
+# headless() is also false while TODOIMPL_RUN_DIR is set (a todoImplementer card's run dir, which a shell of the agent has):
+# the review run is not a card, so that variable goes too.
 ENV = {"CC_CONTINUE": "0", "CLAUDE_CODE_ENTRYPOINT": "sdk-cli"}
-DROP = ("CC_CONTINUE_HANDOFF_DIR",)
+DROP = ("CC_CONTINUE_HANDOFF_DIR", "TODOIMPL_RUN_DIR")
 # The cap still stops a review: the hook denies and ends the run at CC_CONTINUE_CAP, whatever CC_CONTINUE is, and the
 # answer is empty (reviews 1797865499 and 1797866339, 2026-12-22: stopped at 133k and 126k, "no JSON object ... empty").
 # The hook reads the cap from the settings env, which beats the process env, but a --settings env beats that. So this

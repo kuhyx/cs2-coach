@@ -33,9 +33,11 @@ def test_the_review_run_is_headless_so_the_stop_hooks_keep_its_json(monkeypatch)
     """A shell of kuhy's says CLAUDE_CODE_ENTRYPOINT=cli; the run must not inherit it (review 1797865499: the manual-steps
     Stop hook blocked the JSON reply and the run's last reply had none)."""
     monkeypatch.setenv("CLAUDE_CODE_ENTRYPOINT", "cli")
+    monkeypatch.setenv("TODOIMPL_RUN_DIR", "/home/kuhy/.cache/todoImplementer/1a0b134a-0")  # a card's shell: not headless
     seen = _run(monkeypatch)
     assert A.ask("Review the session.") == {"summary": "ok"}
     assert seen["env"]["CLAUDE_CODE_ENTRYPOINT"] == "sdk-cli"
+    assert "TODOIMPL_RUN_DIR" not in seen["env"]
 
 
 def test_a_run_with_no_object_says_why(monkeypatch) -> None:
