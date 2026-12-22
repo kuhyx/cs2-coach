@@ -30,7 +30,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from coach import chatlive, chatlock, claudegate, drillplan, serverdrills
+from coach import chatbug, chatlive, chatlock, claudegate, drillplan, serverdrills
 from coach.paths import ROOT, main_root
 
 # kuhy's checkout's log, from a worktree too: the watcher runs from whichever checkout started the server (the
@@ -49,7 +49,8 @@ ROWS = 30         # his last reps in the prompt
 STALE_S = 300     # seconds: a line older than this when first seen is noted, not answered in his chat now
 FALLBACK = "noted, I could not answer right now; it goes into your session review"
 REVIEW_ASK = ("Rows with event 'chat' are what he wrote to you in game chat during the drill: take each "
-              "seriously, say in 'improve' what it tells you, and turn a drill problem he names into a drill_change. ")
+              "seriously, say in 'improve' what it tells you, and turn a drill problem he names into a drill_change. "
+              + chatbug.REVIEW)
 
 
 def _jsonl(f: Path) -> list[dict]:
@@ -113,7 +114,7 @@ def prompt(drill: str, m: dict) -> str:
             "printed as is in his game chat, so it is only the reply itself, no preamble: plain text, no markdown, "
             f"at most {MAX_REPLY - 100} characters, direct and practical: answer "
             "his question or tell him what to do right now. If he names a problem with the drill, say it is "
-            "noted for his session review.")
+            "noted for his session review. " + chatbug.RULE)
 
 
 def ask(text: str) -> str | None:
@@ -135,9 +136,10 @@ def ask(text: str) -> str | None:
 def answer(drill: str, folder: Path, m: dict) -> str:
     """Claude's reply to `m` into his chat (the plugin prints chat_out.jsonl) and the log."""
     drill, folder, m = chatlive.resolve(drill, folder, m)  # the live session's map, not a copy's None
-    reply = ask(prompt(drill, m)) or FALLBACK
+    bug = chatbug.take(serverdrills.rows(drill, str(m.get("session"))), m)  # a problem he names: logged, not argued
+    reply = bug[0] if bug else ask(prompt(drill, m)) or FALLBACK
     _append(folder / "chat_out.jsonl", {"text": reply, "session": m.get("session"), "drill": drill})
-    _append(LOG, {**m, "drill": drill, "reply": reply, "replied": time.time()})
+    _append(LOG, {**m, **(bug[1] if bug else {}), "drill": drill, "reply": reply, "replied": time.time()})
     return reply
 
 

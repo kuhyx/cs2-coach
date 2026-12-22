@@ -76,6 +76,7 @@ public sealed partial class Drill<TSession>
             ["t"] = DrillKit.Now(), ["drill"] = _p.ModuleName, ["session"] = Session?.Id, ["map"] = Session?.Map,
             ["text"] = text, ["hud"] = hud,
         };
+        Bugged(p, text, hud, line);   // Bug.cs: a problem he names gets his pawn and a bug row
         try
         {
             File.AppendAllText(Path.Combine(Dir, "chat_in.jsonl"), JsonSerializer.Serialize(line) + "\n");
