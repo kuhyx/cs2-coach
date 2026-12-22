@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Video of a practice session: the CS2 monitor at 1080p30 into <XDG videos>/cs2/<time>_<drill>.mkv
+# Video of a practice session: the game monitor (DP-1) at 1080p30 into <XDG videos>/cs2/<time>_<drill>.mkv
 # (~/media/videos here: home-tidy sweeps a ~/Videos to ~/inbox; coach.paths.videos_dir)
 # (the drill from the coach's data/active.json; "match" for a Premier match).
 # CPU x264 (the open NVK driver has no NVENC); the unit runs it at nice 19 and the
@@ -16,13 +16,9 @@ mkdir -p "$out_dir"
 for _ in $(seq 1 60); do pgrep -x cs2 >/dev/null && break; sleep 5; done
 pgrep -x cs2 >/dev/null || { echo "no CS2 after 5 min: no video"; exit 0; }
 echo "CS2 is up: recording"
-# The monitor CS2's window is on, else the primary one.
-mon=$(xrandr --listactivemonitors | awk 'NR>1 && /\*/ {print $NF; exit}')
-win=$(xdotool search --class cs2 2>/dev/null | head -1 || true)
-if [[ -n $win ]]; then
-    eval "$(xdotool getwindowgeometry --shell "$win")"
-    mon=$(xrandr --listactivemonitors | awk -v x="$X" 'NR>1 {split($3, g, /[\/x+]/); if (x >= g[5] && x < g[5] + g[1]) {print $NF; exit}}')
-fi
+# The game monitor only, DP-1 (coach/recmonitor.py: the whole screen left the game 576x324 of a still).
+mon=$(python3 "$(dirname "$(readlink -f "$0")")/../coach/recmonitor.py" 2>/dev/null || true)
+echo "recording ${mon:-screen}"
 active="$(dirname "$(readlink -f "$0")")/../data/active.json"
 tag=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["drill"])' "$active" 2>/dev/null || echo session)
 out="$out_dir/$(date +%F_%H%M%S)_${tag}.mkv"
