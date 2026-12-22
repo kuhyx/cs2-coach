@@ -29,6 +29,15 @@ def test_the_review_run_is_capped_at_170k_by_a_settings_flag(monkeypatch) -> Non
     assert seen["env"]["CC_CONTINUE"] == "0"
 
 
+def test_the_review_run_is_headless_so_the_stop_hooks_keep_its_json(monkeypatch) -> None:
+    """A shell of kuhy's says CLAUDE_CODE_ENTRYPOINT=cli; the run must not inherit it (review 1797865499: the manual-steps
+    Stop hook blocked the JSON reply and the run's last reply had none)."""
+    monkeypatch.setenv("CLAUDE_CODE_ENTRYPOINT", "cli")
+    seen = _run(monkeypatch)
+    assert A.ask("Review the session.") == {"summary": "ok"}
+    assert seen["env"]["CLAUDE_CODE_ENTRYPOINT"] == "sdk-cli"
+
+
 def test_a_run_with_no_object_says_why(monkeypatch) -> None:
     def run(argv, **kw):
         return SimpleNamespace(stdout=json.dumps({"result": "", "subtype": "success", "num_turns": 36}), stderr="")

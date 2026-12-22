@@ -22,7 +22,11 @@ WHY: dict = {"error": None}  # why the last ask() got nothing
 # from its handoff: review 1797606364 read its 254 KB input up to 123k, was stopped with no answer ("ValueError:
 # substring not found") and a stray "Implement <handoff>" session went on in his checkout. CC_CONTINUE=0: never a new one;
 # CC_CONTINUE_HANDOFF_DIR (set by a runner that started the review, e.g. todoImplementer) dropped: no handoff for it either.
-ENV = {"CC_CONTINUE": "0"}
+# A Stop hook that answers for kuhy (manual_steps_stop: "Your reply gives kuhy manual steps") blocks the final reply of a
+# run it takes for his, and the reply after that has no JSON (review 1797865499, rerun 2026-12-22: the JSON was in the
+# blocked reply, the last one said "Manual steps already minimal."). Those hooks skip a headless run (hooks/lib/headless.py:
+# CLAUDE_CODE_ENTRYPOINT "sdk-cli", the value of claude -p), but a run inherits "cli" from the shell that started it.
+ENV = {"CC_CONTINUE": "0", "CLAUDE_CODE_ENTRYPOINT": "sdk-cli"}
 DROP = ("CC_CONTINUE_HANDOFF_DIR",)
 # The cap still stops a review: the hook denies and ends the run at CC_CONTINUE_CAP, whatever CC_CONTINUE is, and the
 # answer is empty (reviews 1797865499 and 1797866339, 2026-12-22: stopped at 133k and 126k, "no JSON object ... empty").
