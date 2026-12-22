@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 from unittest import mock
 
-from coach import history, xhairchecks, xhairreplay as xr, xhairscore as xs, xhairvoid as V
+from coach import history, xhairchecks, xhairhint, xhairplace, xhairreplay as xr, xhairscore as xs, xhairvoid as V
 
 
 def rep(result: str = "won", **kw: object) -> dict:
@@ -24,6 +24,9 @@ class VoidTest(unittest.TestCase):
         self.assertIn("const float FlickHoldS = 0.2f;", src)
         self.assertEqual(V.HOLD_S, 0.2)
         self.assertIn('EndRep(VoidRep() ? "void" : "lost")', (xr.ROOT / "plugins" / "XhairReplay" / "XhairReplay.cs").read_text())
+        self.assertIn(f"const float TestDieS = {V.TEST_DIE_S}f;", src)
+        self.assertIn(f"const int TestVoidAfter = {V.TEST_VOID_AFTER};", src)
+        self.assertIn("if (TestDie(me, t)) return;", (xr.ROOT / "plugins" / "XhairReplay" / "XhairReplay.Judge.cs").read_text())
 
     def test_counted(self) -> None:
         self.assertTrue(V.counted(rep()))
@@ -65,12 +68,42 @@ class VoidTest(unittest.TestCase):
         self.assertTrue(V.void_ok([flick("lost", secs=None)]))
         self.assertFalse(V.void_ok([rep("lost", secs=0.2), {"event": "away", "start_visible": True}]))  # none in view
 
+    def test_staged(self) -> None:
+        def session(*reps: dict, ended: int | None = None) -> list[dict]:
+            n = sum(map(V.counted, reps))
+            return [*reps, {"event": "complete", "reps": n if ended is None else ended, "spots": 2}]
+        died = flick("void", secs=0.3, spot=2, label="s2", test=1, test_rep=2)
+        again = flick("lost", secs=1.2, spot=2, label="s2", test=1, test_rep=2)
+        ok = [rep(), {"event": "away"}, rep(spot=2, label="s2"), died, again, rep()]
+        self.assertTrue(V.staged_ok(session(*ok)))
+        self.assertTrue(V.staged_ok([rep(), died, again, {"event": "timeup", "reps": 2}]))
+        self.assertFalse(V.staged_ok(session(*ok, ended=5)))  # the plugin counted the void rep
+        self.assertFalse(V.staged_ok(session(rep(), again)))  # none staged
+        self.assertFalse(V.staged_ok(session(rep(), died, again, died, again)))  # staged twice
+        self.assertFalse(V.staged_ok(session(rep(), died)))  # no rep after it
+        self.assertFalse(V.staged_ok([rep(), died, again]))  # no end row
+        self.assertFalse(V.staged_ok(session(rep(), died, rep())))  # another spot next
+        self.assertFalse(V.staged_ok(session(rep(), died, again | {"test_rep": 3})))  # the test lap stepped
+        self.assertFalse(V.staged_ok(session(rep(), died | {"start_visible": False}, again)))
+        self.assertFalse(V.staged_ok(session(rep(), died | {"engaged_s": 0.25}, again)))  # the bot was released
+        self.assertFalse(V.staged_ok(session(rep(), died | {"secs": 0.1}, again)))  # not the staged death
+        self.assertFalse(V.staged_ok(session(rep(), died | {"secs": 0.7}, again)))  # past the grace
+        self.assertFalse(V.staged_ok(session(rep(), died | {"secs": None}, again)))
+
+    def test_hint_and_place_skip_void(self) -> None:
+        rows = [{**r, "hint": False, "place": False, "place_s": None} for r in (rep(), rep("lost"))]
+        void = {**flick("void", secs=0.3), "hint": True, "place": True, "place_s": 0.1}
+        self.assertEqual(xhairhint.hint_ok([rows[0], void, rows[1]]), xhairhint.hint_ok(rows))
+        self.assertEqual(xhairplace.place_ok([rows[0], void, rows[1]], {}), xhairplace.place_ok(rows, {}))
+
     def test_e2e_checks(self) -> None:
-        reps = [flick(engaged_s=0.81, engaged_by="saw you", secs=1.0), flick("void", secs=0.3)]
-        self.assertEqual(V.checks(reps), [(V.CHECK_HOLD, True), (V.CHECK_VOID, True)])
+        reps = [flick(engaged_s=0.81, engaged_by="saw you", secs=1.0), flick("void", secs=0.3), flick(secs=1.0),
+                {"event": "complete", "reps": 2}]
+        self.assertEqual(V.checks(reps), [(V.CHECK_HOLD, True), (V.CHECK_VOID, True), (V.CHECK_STAGED, True)])
         names = [n for n, _ in xhairchecks.test_checks(reps)]
         self.assertIn(V.CHECK_HOLD, names)
         self.assertIn(V.CHECK_VOID, names)
+        self.assertIn(V.CHECK_STAGED, names)
 
 
 if __name__ == "__main__":

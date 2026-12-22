@@ -12,6 +12,7 @@ The self-test stages a weak spot (STAGED: the turned flick spot, played first, l
 from __future__ import annotations
 
 from coach.xhairscore import _num, won
+from coach.xhairvoid import counted
 
 HINT_LAST = 6       # a spot weak over its last 6 reps ...
 HINT_PCT = 30.0     # ... under 30 % won
@@ -56,7 +57,7 @@ def stage_rows(first: dict | None) -> list[dict]:
 def hint_ok(reps: list[dict]) -> bool:
     """The self-test's check: every rep logs "hint", one was hinted, and the rule replayed on the
     rows from STAGED gives exactly the hinted ones (none in a test lap)."""
-    rs = [r for r in reps if "result" in r]
+    rs = [r for r in reps if counted(r)]  # a void rep used no hint
     return any(r.get("hint") is True for r in rs) and [r.get("hint") for r in rs] == replay(rs, STAGED)
 
 

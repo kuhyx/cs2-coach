@@ -9,13 +9,19 @@
 // spot is played again. One sentence: the void line replaces the rep's result line, the detail goes to his console.
 // Rows: "fire_from" (s into the rep the bot may first fire; null: not in view from the start), "engaged_s" and
 // "engaged_by" (when and why the bot was released; null: never).
+// Self-test: once TestVoidAfter reps counted, the first rep in view from its start has the bot playing him die
+// TestDieS in (by his own hand: the bot is held), before the grace: a void rep, then the same spot again.
 using CounterStrikeSharp.API;
+using CounterStrikeSharp.API.Core;
 
 namespace XhairReplay;
 
 public sealed partial class XhairReplay
 {
     const float FlickHoldS = 0.2f;
+    const float TestDieS = 0.3f;  // self-test: the staged early death, this far into the rep (every grace is longer)
+    const int TestVoidAfter = 2;  // ... once this many reps counted (the away rep and the hot reload are done)
+    bool _testVoided;             // self-test: the early death staged
     float? _engagedT;           // the bot released (bot_stop 0), s into the rep; null: not yet
     string _engagedBy = "";
 
@@ -24,6 +30,16 @@ public sealed partial class XhairReplay
 
     /// <summary>He died in a rep he started in view of, before its grace ran out: no fair rep.</summary>
     bool VoidRep() => _startVisible && Server.CurrentTime - _repStart < _grace;
+
+    /// <summary>Self-test, each Hold tick: the staged early death, once (true: he died this tick).</summary>
+    bool TestDie(CCSPlayerController me, float t)
+    {
+        if (!_d.Test || _testVoided || !_startVisible || _tally is not { Reps: >= TestVoidAfter } || t < TestDieS || t >= _grace) return false;
+        _testVoided = true;
+        _d.Trace($"self-test: he dies {t:0.00}s into a rep in view from its start, before its {_grace:0.00}s grace");
+        me.PlayerPawn.Value?.CommitSuicide(false, true);
+        return true;
+    }
 
     /// <summary>Engage released the bot (Engage's why).</summary>
     void Released(string why)

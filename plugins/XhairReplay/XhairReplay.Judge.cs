@@ -143,6 +143,7 @@ public sealed partial class XhairReplay
         }
         if (_phase != Phase.Hold) return;
         if (_d.Test && s.MeFrames.Count > 1) Game.Move(me, Path16.At(s.MeFrames, t));
+        if (TestDie(me, t)) return;  // XhairReplay.Void.cs
         if (_engageAt is { } at && now >= Math.Max(at, FlickHold())) { Engage(_why); return; }  // XhairReplay.Void.cs
         if (Game.Spotted(me, bot)) Arm(now + s.ReactS, "saw you");
         else if (_seenAt != null) Arm(now + s.ReactS, "you saw him");

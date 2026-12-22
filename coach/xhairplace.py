@@ -15,6 +15,7 @@ stuck first spot (stage_rows).
 from __future__ import annotations
 
 from coach import xhairhint
+from coach.xhairvoid import counted
 from coach.xhairscore import HEIGHT_TOL, _num, height_kept
 
 PLACE_LAST = 5      # judged heights looked at
@@ -87,7 +88,7 @@ def stage_rows(first: dict | None) -> list[dict]:
 def place_ok(reps: list[dict], start: dict[int, dict]) -> bool:
     """The self-test's check: every rep logs "place" and "place_s" (a number exactly on a place
     rep), one rep was a place rep, and the flags are the rule's replayed from the staged history."""
-    rs = [r for r in reps if "result" in r]
+    rs = [r for r in reps if counted(r)]  # a void rep used no place rep
     return (any(r.get("place") is True for r in rs) and all("place_s" in r and _num(r["place_s"]) == (r.get("place") is True) for r in rs)
             and [r.get("place") for r in rs] == replay(rs, start))
 
