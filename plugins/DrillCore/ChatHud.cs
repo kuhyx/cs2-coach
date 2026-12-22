@@ -19,6 +19,7 @@ public sealed partial class Drill<TSession>
     const int HudLine = 60, BigLine = 40;   // the center text's; the big text's (ScreenText: 1.5-2 degrees a letter)
     const PlayerButtons Moves = PlayerButtons.Forward | PlayerButtons.Back | PlayerButtons.Moveleft | PlayerButtons.Moveright;
     public const string ChatWait = "Chat sent: move (W/A/S/D) to go on";
+    const string Thinking = "Claude: thinking…";
 
     string _chatLine = "";
     float _chatAt = -1, _chatUntil, _flashAt = -1;
@@ -38,13 +39,16 @@ public sealed partial class Drill<TSession>
     /// <summary>The ack went out: thinking, and the next rep waits.</summary>
     void Asked()
     {
-        ChatShow("Claude: thinking…", ThinkS);
+        ChatShow(Thinking, ThinkS);
         _chatHold = true;
     }
 
     /// <summary>An answer printed in his chat: its start on the HUD for a while.</summary>
-    void Answered(string text) =>
+    void Answered(string text)
+    {
+        if (OneSentence) text = Sentence.First(text);  // the whole answer is in his chat
         ChatShow(string.Join("\n", Wrap("Claude: " + Clip(text, AnswerChars), BigHud ? BigLine : HudLine)), AnswerS);
+    }
 
     void ChatShow(string line, float s)
     {
@@ -69,6 +73,8 @@ public sealed partial class Drill<TSession>
         var now = Server.CurrentTime;
         if (_chatHold && _chatStart != null) body = ChatWait;
         var chat = now < _chatUntil && !(flash != "" && _flashAt >= _chatAt) ? _chatLine : flash;
+        // one sentence: the chat line replaces the body, but a held rep's "move to go on" beats "thinking…"
+        if (OneSentence && chat != "") return chat == Thinking && _chatHold && _chatStart != null ? body : chat;
         return chat == "" ? body : body == "" ? chat : chat + "\n" + body;
     }
 

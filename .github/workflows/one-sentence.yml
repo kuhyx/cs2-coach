@@ -1,0 +1,19 @@
+name: one-sentence
+
+# kuhy's one-sentence HUD rule (CLAUDE.md). The git hooks run the same check (tools/coverage.sh); a clone
+# without them is caught here.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  one-sentence:
+    name: one sentence on the HUD
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the drill plugins
+        run: python3 tools/onesentence.py

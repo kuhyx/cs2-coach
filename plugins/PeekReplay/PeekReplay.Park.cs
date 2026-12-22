@@ -15,7 +15,7 @@ public sealed partial class PeekReplay
     {
         var why = NoTry(result) || _progress is not { } p ? null : p.Capped(Moving);
         _parkNow = why == null ? null : ($"PARKED {_progress!.LaterReps}",
-            $"{s.Label} parked: {_progress.LaterReps} reps, {_progress.LaterMoving} moving. Off for this block", _progress.Lap);
+            $"{s.Label} parked: {_progress.LaterReps} reps, {_progress.LaterMoving} moving, off for this block", _progress.Lap);
         var slumped = SlumpRow(result, s);  // Slump.cs
         return new() { ["parked_reason"] = why, ["slump_parked"] = slumped, ["hud_park"] = _parkNow?.Say };
     }

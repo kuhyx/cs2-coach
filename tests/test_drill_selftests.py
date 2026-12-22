@@ -132,7 +132,7 @@ class ChecksTest(unittest.TestCase):
                            {"result": "won", "kind": "w", "taps": 1, "stop": "counter", "moving": False, "dist": 871}],
                 "spray": [{"result": "spray", "bullets": 10, "hits": 7, "hits_first10": 7, "hits_of_10": 3, "sight": "nudged", "held_off": 1,
                            "within": 6, "perfect": False, "cone": 1.36, "tally": 2, **HUD}, {"result": "released", "bullets": 4, **HUD}]}
-        good["xhair"] = [{"burst_max": 1, "burst_u": 800, "weapon": "weapon_ak47"} | r for r in good["xhair"]]  # idea 1797606364-4
+        good["xhair"] = [HUD | {"burst_max": 1, "burst_u": 800, "weapon": "weapon_ak47"} | r for r in good["xhair"]]  # idea 1797606364-4
         good["xhair"] = [r | {"place": i == 0, "place_s": 0.5 if i == 0 else None} for i, r in enumerate(good["xhair"])]  # idea 1797606364-2
         good["xhair"].insert(1, {"event": "away", "why": "idle", "spot": 1, "idle_s": 0.05})  # idea 1797606364-0: the staged pause,
         good["xhair"][2]["afk_s"] = 1.1  # then its spot again

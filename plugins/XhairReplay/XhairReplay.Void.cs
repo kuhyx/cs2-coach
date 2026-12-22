@@ -60,8 +60,6 @@ public sealed partial class XhairReplay
     {
         var t = Server.CurrentTime - _repStart;
         _d.Console($"void: died {t:0.00}s in, before the {_grace:0.00}s grace (bot released {_engagedT:0.00}s, {_engagedBy}): spot {_tally!.Current + 1} again");
-        _played = _tally.Line(s);
-        _note = $"VOID {t:0.0} s: same spot again";
         HideHint();
         RepOver();  // XhairReplay.Safety.cs
         if (_d.TimeUp())

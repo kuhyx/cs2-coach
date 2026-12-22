@@ -39,7 +39,7 @@ public sealed partial class Drill<TSession>
             return;
         }
         var flash = Server.CurrentTime < _flashUntil ? _flash : "";
-        var body = WithChat(OneSentence && flash != "" ? "" : HudBody(), flash);  // ChatHud.cs; Sentence.cs
+        var body = WithChat(OneSentence && flash != "" ? "" : Own(HudBody()), flash);  // ChatHud.cs; Sentence.cs
         Shown(body);
         if (BigHud) ScreenText.Show(me, body);
         else if (body != "") me.PrintToCenter(body);

@@ -24,6 +24,8 @@ changed="$( { git diff --cached --name-only HEAD 2>/dev/null; git diff --name-on
               git diff --name-only '@{upstream}...HEAD' 2>/dev/null || echo ALL; } | sort -u)"
 # No changed file over 15000 bytes (CLAUDE.md "Limits"; the suites below may be narrowed, this never is).
 python3 tools/sizecheck.py <<<"$changed" || exit 1
+# One sentence on the HUD in every drill plugin (CLAUDE.md; CI: .github/workflows/one-sentence.yml).
+python3 tools/onesentence.py || exit 1
 all=0
 [[ -z "$changed" ]] && all=1  # nothing changed (a run by hand): every suite
 [[ "${COVERAGE_ALL:-0}" == 1 ]] && all=1

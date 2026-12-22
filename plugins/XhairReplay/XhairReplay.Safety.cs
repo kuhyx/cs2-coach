@@ -42,7 +42,6 @@ public sealed partial class XhairReplay
         }
     }
 
-    /// <summary>The HUD's idle line, outside reps once he clicked there.</summary>
-    string IdleHud() => _phase is (Phase.Pause or Phase.Idle) && _safety.Total > 0
-        ? $"idle {_safety.Total}: no shooting between reps, read the board\n" : "";
+    /// <summary>His idle clicks so far, for the console (XhairReplay.Big.cs).</summary>
+    string IdleLine() => _safety.Total > 0 ? $" | idle {_safety.Total}: no shooting between reps" : "";
 }

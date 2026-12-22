@@ -3,7 +3,8 @@
 // shows on the HUD only the first line of every flash, and the drill's own text only while no flash is up, so the
 // screen never holds more than one sentence. What would have been the rest (the lap, band, time left, "in a row",
 // the second and third flash lines) goes to his console (PrintToConsole, `~` in game) and the server log.
-// The trade drill is the first to set it; the other drills are ported one by one (BigHud, then OneSentence).
+// Every drill sets both (tools/onesentence.py fails a commit and CI without them). A line holding two sentences
+// (interpolated text the check can't read) is cut at its first sentence end here, the rest to the console too.
 using System.Text.RegularExpressions;
 
 namespace DrillCore;
@@ -17,11 +18,18 @@ public static class Sentence
     public static string[] Lines(string text) =>
         text.Split('\n').Select(l => Spaces.Replace(l.Trim(), " ")).Where(l => l != "").ToArray();
 
-    /// <summary>The first line: the one sentence ("" for no text).</summary>
-    public static string First(string text) => Lines(text).FirstOrDefault() ?? "";
+    // A sentence end: . ! or ? (a closing quote or bracket may follow) before a space and more text. A decimal
+    // ("0.4 s") has no space after its dot. tools/onesentence.py uses the same rule.
+    static readonly Regex End = new(@"(?<=\S[.!?][""')\]]?)(?<!\b(?:vs|e\.g|i\.e|approx)\.)\s+(?=\S)", RegexOptions.Compiled);
 
-    /// <summary>The lines after the first, for the console.</summary>
-    public static string[] Rest(string text) => Lines(text).Skip(1).ToArray();
+    /// <summary>The sentences of `text`: its lines, each cut at its sentence ends.</summary>
+    public static string[] Parts(string text) => Lines(text).SelectMany(l => End.Split(l)).ToArray();
+
+    /// <summary>The first sentence: the one on the HUD ("" for no text).</summary>
+    public static string First(string text) => Parts(text).FirstOrDefault() ?? "";
+
+    /// <summary>The sentences after the first, for the console.</summary>
+    public static string[] Rest(string text) => Parts(text).Skip(1).ToArray();
 
     /// <summary>How many lines a HUD text shows.</summary>
     public static int Count(string text) => text == "" ? 0 : text.Split('\n').Length;
@@ -45,7 +53,23 @@ public sealed partial class Drill<TSession>
         if (Me() is { IsBot: false } me) me.PrintToConsole(line);  // the self-test's "him" is a bot: printing to one crashed the test server
     }
 
-    /// <summary>Flash's text under OneSentence: its first line is the sentence, the others go to the console.</summary>
+    string _cutFor = "";  // the HudBody sentence whose rest the console already has (Hud runs twice a second)
+
+    /// <summary>The drill's own HUD text, cut to one sentence under OneSentence; the rest to the console once.</summary>
+    string Own(string body)
+    {
+        if (!OneSentence) return body;
+        var first = Sentence.First(body);
+        var rest = Sentence.Rest(body);
+        if (rest.Length > 0 && first != _cutFor)
+        {
+            _cutFor = first;
+            foreach (var l in rest) Console(l);
+        }
+        return first;
+    }
+
+    /// <summary>Flash's text under OneSentence: its first sentence is shown, the others go to the console.</summary>
     string Said(string text)
     {
         foreach (var l in Sentence.Rest(text)) Console(l);

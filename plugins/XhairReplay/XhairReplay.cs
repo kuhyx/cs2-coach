@@ -84,6 +84,7 @@ public sealed partial class XhairReplay : BasePlugin
         _d?.Unloaded();  // its state for the new build: Keep.cs
         Thaw();
         Marks.Clear();  // a reload: Marks.cs
+        ScreenText.Clear();
     }
 
     public override void Load(bool hotReload)
@@ -102,7 +103,7 @@ public sealed partial class XhairReplay : BasePlugin
             },
             State = () => _tally?.Save(),
             Begin = StartRep,
-            HudBody = HudBody,
+            HudBody = HudBody, BigHud = true, OneSentence = true,  // XhairReplay.Big.cs
         };
         RegisterListener<Listeners.OnTick>(OnTick);
         RegisterEventHandler<EventPlayerHurt>(OnHurt);
@@ -164,6 +165,7 @@ public sealed partial class XhairReplay : BasePlugin
         _hits = _headHits = _shots = 0;
         _burst = new();
         _why = _note = "";
+        ConsoleSpot(s);  // XhairReplay.Big.cs
         _d.Started ??= DrillKit.Now();
         BeginDraw(me);  // the clock starts once his gun is out (XhairReplay.Draw.cs)
         AddTimer(0.1f, () =>
@@ -267,16 +269,7 @@ public sealed partial class XhairReplay : BasePlugin
     {
         _phase = Phase.Done;
         if (_d.Session is not { } s || _tally == null) return;
+        _d.Console(_tally.Footer(0));
         _d.Row(new Dictionary<string, object?> { ["event"] = why, ["reps"] = _tally.Reps, ["spots"] = s.Spots.Count, ["idle"] = _safety.Total });
-    }
-
-    string HudBody()
-    {
-        if (_tally == null || Current is not { } s) return "XhairReplay: no lost duels with a trace on this map yet";
-        if (_phase == Phase.Done) return $"Session over · {_tally.Footer(0)}";
-        if (_phase == Phase.Afk) return AwayHud();  // XhairReplay.Away.cs
-        var note = (_phase == Phase.Pause && _note != "" ? _note + "\n" : "") + IdleHud();
-        var line = _phase == Phase.Pause && _played != "" ? _played : _tally.Line(s, PlaceHud());
-        return note + line + "\n" + _tally.Footer(_d.SecondsLeft());
     }
 }

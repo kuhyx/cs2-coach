@@ -101,9 +101,8 @@ public sealed partial class XhairReplay
         if (resume) Restart(skip: false);
     }
 
-    /// <summary>The HUD while paused: it replaces the spot line (and the idle and result lines).</summary>
-    string AwayHud() => (_awayWhy == "idle" ? "PAUSED (no input): move or click to go on" : "PAUSED (scoreboard): close it to go on")
-        + "\n" + _tally!.Footer(_awayLeft);
+    /// <summary>The HUD while paused: it replaces the spot and result sentences.</summary>
+    string AwayHud() => _awayWhy == "idle" ? "PAUSED (no input): move or click to go on" : "PAUSED (scoreboard): close it to go on";
 
     /// <summary>The next row's afk_s (null: no pause before it) and the paused rep's idle clicks, then cleared.</summary>
     Dictionary<string, object?> AwayRow()

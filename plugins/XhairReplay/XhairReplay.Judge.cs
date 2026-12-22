@@ -230,15 +230,14 @@ public sealed partial class XhairReplay
         foreach (var (key, val) in PlaceRow()) row[key] = val;  // XhairReplay.Place.cs
         foreach (var (key, val) in AwayRow()) row[key] = val;
         foreach (var (key, val) in VoidRow()) row[key] = val;  // XhairReplay.Void.cs
+        Told(row, result, clean);  // the HUD's one sentence (XhairReplay.Big.cs)
         _d.Row(row);
         if (result == "void") { VoidEnd(s); return; }  // no fair rep: counts nowhere, the spot again
         var played = _tally.Current;
-        _played = _tally.Line(s);  // the pause's HUD tells this spot, not the next one
         PlaceDone(session, kept);  // XhairReplay.Place.cs
         _tally.Record(won, clean, kept, _startVisible ? null : _offDeg, _heightOff, _hint);
         HideHint();
-        if (_note == "") _note = _tally.Bias(played);
-        _note = (_note + HintNote()).Trim('\n');
+        ConsoleResult(s, played);  // XhairReplay.Big.cs
         Show(session, s, result, clean);
         RepOver();  // XhairReplay.Safety.cs: his weapons held from this tick
         if (_d.TimeUp() || _tally.Done(session.Laps))

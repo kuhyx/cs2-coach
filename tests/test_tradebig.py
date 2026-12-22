@@ -59,7 +59,7 @@ class PluginTest(unittest.TestCase):
             self.assertIn(s, sentence)
         hud = (CORE / "Hud.cs").read_text()
         self.assertIn("if (OneSentence) text = Said(text);", hud)
-        self.assertIn('WithChat(OneSentence && flash != "" ? "" : HudBody(), flash)', hud)
+        self.assertIn('WithChat(OneSentence && flash != "" ? "" : Own(HudBody()), flash)', hud)
         self.assertIn("Shown(body);", hud)
 
 

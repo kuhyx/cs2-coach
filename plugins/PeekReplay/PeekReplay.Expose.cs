@@ -63,7 +63,7 @@ public sealed partial class PeekReplay
 
     /// <summary>The flash for a won_exposed win.</summary>
     public static string ExposedText(double secs, string gun) =>
-        $"WON, in his scope {secs:0.0} s: not counted. Jiggle, then {(Snipers.Contains(gun) ? "shoot" : "burst")}";
+        $"WON, in his scope {secs:0.0} s: not counted\nJiggle, then {(Snipers.Contains(gun) ? "shoot" : "burst")}";
 
     string ExposedText() => ExposedText(_exposedS, Current?.Me.Weapon ?? "");
 
