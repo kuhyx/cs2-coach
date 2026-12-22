@@ -96,6 +96,7 @@ public sealed partial class Progress
         In = Enumerable.Repeat(true, spots).ToArray();
         (LapReps, Parked, Back, _park) = (new int[spots], new bool[spots], new bool[spots], Math.Max(1, park));
         Wins = new int[spots];
+        Kills = Enumerable.Range(0, spots).Select(_ => new List<float>()).ToArray();
         Tries = new int[spots];
         Hints = new int[spots];
         Row = new int[spots];
@@ -117,10 +118,12 @@ public sealed partial class Progress
     public sealed record Saved(int[] Wins, int[] Tries, int Current, int Run = 1, int[]? Hints = null, int[]? Row = null,
         string[]? Places = null, int[]? Stage = null, int[]? Fails = null, int Open = 0, int Lap = 1, int[]? Traded = null,
         int[]? Streak = null, bool[]? In = null, int[]? LapReps = null, bool[]? Parked = null, bool[]? Back = null,
-        int[]? CleanRun = null, bool[]? Standing = null, float[]? CueOffs = null);
+        int[]? CleanRun = null, bool[]? Standing = null, float[]? CueOffs = null,
+        float[][]? Kills = null);
     public Saved Save() => new(Wins.ToArray(), Tries.ToArray(), Current, Run, Hints.ToArray(), Row.ToArray(), Places.ToArray(),
         Stage.ToArray(), Fails.ToArray(), Open, Lap, Traded.ToArray(), Streak.ToArray(), In.ToArray(),
-        LapReps.ToArray(), Parked.ToArray(), Back.ToArray(), CleanRun.ToArray(), Standing.ToArray(), CueOffs.ToArray());
+        LapReps.ToArray(), Parked.ToArray(), Back.ToArray(), CleanRun.ToArray(), Standing.ToArray(), CueOffs.ToArray(),
+        Kills.Select(x => x.ToArray()).ToArray());
     public void Load(Saved k)
     {
         if (k.Wins.Length != Count || k.Tries.Length != Count) return;
@@ -137,6 +140,7 @@ public sealed partial class Progress
         LoadLap(k);
         LoadPark(k);
         if (k.CueOffs?.Length == CueOffs.Length) k.CueOffs.CopyTo(CueOffs, 0);
+        LoadMaster(k);
         Widen();
     }
 
@@ -149,18 +153,21 @@ public sealed partial class Progress
 
     /// <summary>A rep's end: its result and when he first saw the killer (s after the cue, null never). A hinted
     /// rep uses one up. Seen in under HintSawS: no hints after it (he knows where); else a missed_unseen or
-    /// missed_noshot, or HintRow non-trades in a row, bring HintReps hinted reps of the spot.</summary>
-    public void Record(bool won, string result = "", float? sawS = null, float? cueOff = null)
+    /// missed_noshot, or HintRow non-trades in a row, bring HintReps hinted reps of the spot. A trade at killS past the
+    /// spot's tighter window is slow: the spot again (Model.Master.cs).</summary>
+    public void Record(bool won, string result = "", float? sawS = null, float? cueOff = null,
+        float? killS = null, float? window = null)
     {
         var i = Current;
         Tries[i]++;
         if (won && Stage[i] == Top) Wins[i]++;
+        Master(i, won, killS, window);
         Tally(i, won);
         Park(i);
         NoteCue(i, cueOff);
         Moved = won ? (Stage[i] < Top ? 1 : 0) : ++Fails[i] >= Down && Stage[i] > 0 ? -1 : 0;
         if (won || Moved != 0) (Stage[i], Fails[i]) = (Stage[i] + Moved, 0);
-        _again = !won;
+        _again = !won || Slow;
         if (Hints[i] > 0) Hints[i]--;
         Row[i] = won ? 0 : Row[i] + 1;
         if (sawS < HintSawS) Hints[i] = 0;
@@ -168,7 +175,7 @@ public sealed partial class Progress
         Widened();
     }
 
-    /// <summary>After a miss, the same spot again until its Block-th try in a row (not on a skip, F7). Else round
+    /// <summary>After a miss or a slow kill, the same spot again until its Block-th try in a row (not on a skip, F7). Else round
     /// robin over the spots not cleared yet (in this lap) nor parked in the open bands, after the current one. False when all are done.</summary>
     public bool Next(bool skip = false)
     {

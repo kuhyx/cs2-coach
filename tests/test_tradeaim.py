@@ -68,8 +68,8 @@ class PluginTest(unittest.TestCase):
         for s in ('_aim is { } aim ? $"Aim toward {aim}" : "Your mate is about to go down"', '["aim"] = _aim'):
             self.assertIn(s, big)
         main = (PLUGIN / "TradeDrill.cs").read_text()
-        for s in ("Aim();", "_progress.Record(traded, result, _sawS, _cueOff)"):
-            self.assertIn(s, main)
+        self.assertIn("Aim();", main)
+        self.assertIn('Record(result == "traded", result, _sawS, _cueOff,', (PLUGIN / "TradeDrill.Master.cs").read_text())
 
 
 if __name__ == "__main__":

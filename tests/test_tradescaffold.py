@@ -67,8 +67,9 @@ def test_the_plugins_rule():
               "bool Counts(string result) => result != Void && !_scaffold;"):
         assert s in cs
     main = (PLUGIN / "TradeDrill.cs").read_text()
-    for s in ("Game.Fragile(Armed(s))", "if (Counts(result)) _progress.Record(", "if (Moves(result))", '["weapon"] = Gun(s)'):
+    for s in ("Game.Fragile(Armed(s))", "Judge(result);", "if (Moves(result))", '["weapon"] = Gun(s)'):
         assert s in main
+    assert "if (!Counts(result)) return;" in (PLUGIN / "TradeDrill.Master.cs").read_text()  # before Progress.Record
     tap = (PLUGIN / "TradeDrill.Tap.cs").read_text()
     assert '$"HELD: {TapGapMs(_tapAt)} ms between shots, tap every 0.25 s" + ScaffoldNote()' in tap
     assert '["scaffold"] = _scaffold' in tap and "NoteScaffold(result);" in tap

@@ -10,7 +10,8 @@
 // Laps (Model.Lap.cs, coach.tradelap): the test parks a spot after 3 reps of a lap (park_reps, coach.tradepark,
 // Model.Park.cs), so the two misses and one more rep park the second spot, and lap 2 opens with it, alone (1 of 3
 // traded, under 60 %); there the rep after its first trade is a sure miss too (a run starts again), so its third rep
-// parks it again; the session ends "timeup" once a rep of lap 3 (it alone, parked) was played (TestCovered).
+// parks it again; the session ends "timeup" once a slow kill of lap 3 or later and its spot's repeat
+// were played (Master.cs, TestCovered).
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Timers;
 
@@ -34,8 +35,8 @@ public sealed partial class TradeDrill
         return _testMiss = p.Lap == 1 ? p.Tries.Sum() is 1 or 2 : broke;
     }
 
-    /// <summary>A rep ended: in the self-test, a rep of lap 3 ends it (its time is up).</summary>
-    bool TestCovered() => _d.Test && _progress!.Lap >= 3;
+    /// <summary>A rep ended: in the self-test, the repeat of a slow kill from lap 3 on ends it (its time is up).</summary>
+    bool TestCovered() => _d.Test && _progress!.Lap >= 3 && _testRepeated;
 
     /// <summary>A rep ended: after the staged miss, the killer drops as his kill TestLateS later.</summary>
     void TestLate()

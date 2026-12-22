@@ -4,7 +4,7 @@ Review 1797609176: all 10 spots cleared 5.8 min into a 20 min block (credited 6,
 trades after 8 losses. The peeks drill's laps (idea 1797519465-4) ported: the session ends only on "timeup", never
 "complete". Once every spot of a lap is cleared, the next lap holds the spots traded under WEAK_PCT % of their
 reps this session (any stage; none: every spot), the nearest first (coach.tradeband's order), and each needs
-LAP_WINS full-speed trades in a row (a non-trade starts its run again). Every row logs its "lap" (a row without
+LAP_WINS full-speed trades in a row (a non-trade starts its run again, a slow kill leaves it: coach.trademaster). Every row logs its "lap" (a row without
 one: lap 1), and coach.tradedrill.score reports traded_pct for each lap ("laps"). A spot parked in a lap
 (coach.tradepark: not cleared in its cap of reps) is done for that lap and opens the next; its first row there
 logs "parked". The self-test may end in lap k + 1 before such a spot came back (two parked in lap k, the lap opens
@@ -101,7 +101,7 @@ def checks(rows: list[dict], park: int | None = None) -> list[tuple[str, bool]]:
             n = run.get(r.get("spot"), 0)
             runs &= n < LAP_WINS
             one |= n == 1
-            if r.get("traded") and tradestage.stage(r) >= tradestage.TOP:
+            if r.get("traded") and tradestage.stage(r) >= tradestage.TOP and not r.get("slow"):  # coach.trademaster
                 run[r.get("spot")] = n + 1
             elif not r.get("traded"):
                 broke |= n > 0

@@ -1,7 +1,6 @@
 """Trade drill: a mate goes down next to him, trade his killer (plugins/TradeDrill).
 
-kuhy's matches show few trades (coach.trades).
-Each chance of his matches (a mate died near him while he was alive, he or the killer saw the other: "seen_s") becomes a
+Each chance of his matches (coach.trades: a mate died near him, he or the killer saw the other: "seen_s") becomes a
 spot, per map, as data/trades/trades_<map>.json, the ones he let go (missed) or died in first. The plugin puts the
 killer where he stood on a random cue and drops the mate as his kill; he trades him at 1 HP. Each spot starts slow
 (coach.tradestage), near to far in bands (coach.tradeband). Rows in
@@ -17,18 +16,17 @@ csgo/tradedrill/results.jsonl:
      "secs" (cue to the end), "cue_s", "my_hits", "killer_placed", "dmg_dealt", "killer_hp_end" (null: dead),
      "saw_s" (cue to his first sight, coach.tradeseen), "first_shot_s" (cue to his first shot),
      "mate_feed" (the killfeed's: the killer's gun, "ak47", or "suicide"), "match",
-     "weapon", "killer_weapon", "run" (its spot's try in a row, Model.cs Progress.Next), "hint" (the killer's mark, coach.tradehint),
+     "weapon", "killer_weapon", "run" (its spot's try in a row, Model.cs Progress.Next), "hint" (coach.tradehint),
      "killer_place" (his place name, "" until the spot's first cue), "stage" (0 slow, 1 full speed),
      "knifed" (the knife out over 0.3 s in the rep, coach.tradeknife), "speed", "limit", "moving", "stop",
-     "stop_ms" (his first shot after the cue, coach.tradestop), "killer_armor", "killer_helmet" (the
-     killer's as he fought), "band",
+     "stop_ms" (his first shot after the cue, coach.tradestop), "killer_armor", "killer_helmet", "band",
      "open" (coach.tradeband), "lap" (coach.tradelap), "killer_died_by" (a void rep's {"by", "weapon", "s"}, else null),
      "killer_hp_after", "followup_s" (his first hit that left the killer alive: the HP after it, the time to his
      next shot, coach.tradefollow; "test_follow" on the self-test), "los_from_start", "swing_u" (does he
      see the killer's head; if not, how far to swing, coach.tradeswing),
      "cue_speed", "cue_off_deg" (at the cue), "shot_off_deg" (at his first shot; coach.tradecue),
      "drift_u", "leash_resets" (his hold, coach.tradeleash), "moved_u"... (coach.tradesight),
-     "scaffold" (a P250 rep, coach.tradescaffold)}
+     "scaffold" (a P250 rep, coach.tradescaffold), "window_s", "slow" (coach.trademaster)}
     {"t", "session", "map", "event": "ready", "build"}  (each load, coach.pluginbuild); "no_trade_spot": coach.tradereach
     {"t", "session", "map", "event": "late_kill", "lap", "spot", "late_s"}  (he killed him within 2 s of a miss)
     {"t", "session", "map", "event": "timeup" ("complete" before laps, coach.tradelap), "lap", "cleared", "spots"}
@@ -48,7 +46,7 @@ from collections import Counter
 from pathlib import Path
 
 from coach import (pluginbuild, setups, tradeafk, tradeband, tradebig, tradebusy, tradecue, tradefloor, tradefollow, tradehint, tradehold, tradeknife, tradelap,
-                   tradeleash, tradepark, tradepool, tradereach, tradeready, tradescaffold, tradesight, tradestage, tradestop, tradeswing, tradetap, tradevoid)
+                   tradeleash, trademaster, tradepark, tradepool, tradereach, tradeready, tradescaffold, tradesight, tradestage, tradestop, tradeswing, tradetap, tradevoid)
 from coach.keyscfg import keys_cfg
 from coach.paths import ROOT
 from coach.peekreplay import FALLBACK_GUN, classname, limit, pretty
@@ -132,8 +130,8 @@ def session(mp: str, wins_needed: int = WINS_NEEDED, folder: Path = OUT, start_s
 
 def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0) -> dict:
     """Traded % of the full-speed reps (inside the drill windows, if given), held under the gate while a spot
-    is under its floor (coach.tradefloor), the median seconds to such a trade; the slow stage's trades and
-    reps apart (coach.tradestage), "no_ladder" if no rep had a stage."""
+    is under its floor (coach.tradefloor), the median seconds to such a trade; the slow stage
+    apart (coach.tradestage), "no_ladder" if no rep had a stage."""
     def inside(r: dict) -> bool:
         return wins is None or any(a - slack <= r.get("t", 0) <= b + slack for a, b in wins)
     reps = [r for r in rs if "result" in r and inside(r)]
@@ -158,7 +156,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "cleared": end.get("cleared"), "spots": end.get("spots"),
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
         "spot_sight": tradeswing.sight(reps),
-    } | tradestop.stop_score(reps) | tradefollow.follow_score(reps) | tradecue.cue_score(reps) | tradeleash.leash_score(reps) | tradesight.score(reps) | tradehold.hold_score(reps) | tradetap.tap_score(reps) | tradefloor.gate(pct, top) | sc
+    } | tradestop.stop_score(reps) | tradefollow.follow_score(reps) | tradecue.cue_score(reps) | tradeleash.leash_score(reps) | tradesight.score(reps) | tradehold.hold_score(reps) | tradetap.tap_score(reps) | trademaster.score(reps) | tradefloor.gate(pct, top) | sc
 
 
 # ---- the headless self-test (coach.serverdrills.SelfTest, tools/peekserver/e2e.py)
@@ -184,7 +182,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     return {"folder": tmp / "trades", "wins_needed": 1, "park_reps": tradepark.TEST_PARK, "past": []}
 
 
-TEST_FIELDS = ("spot", "lap", "parked", "label", "result", "run", "stage", "hint", "saw_s", "saw_by", "secs", "cue_s", "my_hits", "killer_placed", "knifed", "ready_s", "drift_u", "leash_resets", "stop", "speed", "cue_speed", "cue_off_deg", "killer_armor", "band", "killer_died_by", "followup_s", "los_from_start", "swing_u", "killer_drift_u", "event", "late_s")
+TEST_FIELDS = ("spot", "lap", "parked", "label", "result", "run", "stage", "hint", "saw_s", "saw_by", "secs", "cue_s", "my_hits", "killer_placed", "knifed", "ready_s", "drift_u", "leash_resets", "stop", "speed", "cue_speed", "cue_off_deg", "killer_armor", "band", "killer_died_by", "followup_s", "los_from_start", "swing_u", "killer_drift_u", "window_s", "slow", "event", "late_s")
 LATE = "a kill just after a miss was logged late_kill, 0 < late_s <= 2"
 BUILD = "its ready row named the build of these sources (coach.pluginbuild)"
 ARMOR = "every rep logged the killer's armor and helmet as the spot gave them (the self-test's: none, in_view)"
@@ -213,7 +211,7 @@ def test_checks(rows: list[dict]) -> list[tuple[str, bool]]:
             *tradelap.checks(tradevoid.counted(rows), tradepark.TEST_PARK), *tradepark.checks(tradevoid.counted(rows)),
             (BUILD, pluginbuild.current("TradeDrill", rows)), (tradevoid.CHECK, tradevoid.void_ok(rows)), *tradeafk.checks(rows), *tradefollow.checks(rs),
             *tradeswing.checks(rows), *tradebig.checks(rs), *tradecue.checks(rs), *tradeleash.checks(rs), *tradereach.checks(rows),
-            *tradesight.checks(rs, TRADE_S), *tradehold.checks(rs), *tradetap.checks(rs), *tradescaffold.checks(rows)]
+            *tradesight.checks(rs, TRADE_S), *tradehold.checks(rs), *tradetap.checks(rs), *tradescaffold.checks(rows), *trademaster.checks(rs)]
 
 
 def main() -> None:

@@ -74,6 +74,12 @@ class ParkTest(unittest.TestCase):
         self.assertTrue(P.blocks(cut, park=2))
         self.assertFalse(P.blocks(cut))  # under the cap the block goes on
 
+    def test_blocks_repeat_a_slow_kill(self) -> None:
+        slow = rep(1, True, 3) | {"slow": True}  # coach.trademaster
+        self.assertTrue(P.blocks([slow, rep(1, True, 3, 2), rep(2, True, 3)]))
+        self.assertFalse(P.blocks([slow, rep(2, True, 3)]))
+        self.assertFalse(P.blocks([rep(1, True, 3), rep(1, True, 3, 2)]))  # a trade in time moves on
+
 
 if __name__ == "__main__":
     unittest.main()

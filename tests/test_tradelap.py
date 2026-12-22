@@ -39,6 +39,12 @@ class LapTest(unittest.TestCase):
         self.assertIsNone(L.score([rep(1, True, 1, 0)])[0]["traded_pct"])  # no full-speed rep
         self.assertEqual(T.score(GOOD)["laps"][2]["traded_pct"], 100.0)
 
+    def test_a_slow_kill_leaves_the_run(self) -> None:
+        slow = rep(2, True, 2) | {"slow": True}  # coach.trademaster: neither a trade in a row nor a miss
+        lap2 = [rep(2, True, 2), slow, rep(2, True, 2)]
+        self.assertTrue(dict(L.checks([*LAP1, *lap2, rep(1, True, 3)]))[L.RUNS])
+        self.assertFalse(dict(L.checks([*LAP1, *lap2[:2], rep(1, True, 3)]))[L.RUNS])  # 1 in a row only
+
     def test_session_gives_the_lap_rule(self) -> None:
         self.assertIn("lap", T.TEST_FIELDS)
 

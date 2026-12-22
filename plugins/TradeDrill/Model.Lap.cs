@@ -32,8 +32,8 @@ public sealed partial class Progress
     void Tally(int i, bool won)
     {
         if (won) Traded[i]++;
-        var full = won && Stage[i] == Top;  // a slowed killer's trade leaves both runs as they are
-        Streak[i] = full ? Streak[i] + 1 : won ? Streak[i] : 0;
+        var full = won && Stage[i] == Top;  // a slowed killer's trade leaves both runs as they are, a slow kill (Model.Master.cs) the lap's
+        Streak[i] = full && !Slow ? Streak[i] + 1 : won ? Streak[i] : 0;
         CleanRun[i] = full ? CleanRun[i] + 1 : won ? CleanRun[i] : 0;
     }
 

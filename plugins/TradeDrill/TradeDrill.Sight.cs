@@ -54,7 +54,7 @@ public sealed partial class TradeDrill
     {
         _clockOn = true;
         var cue = _cueT;
-        AddTimer(_progress!.ReactS(Current!.ReactS), () =>
+        AddTimer(HoldS(), () =>  // ReactS (Master.cs)
         {
             if (_phase != Phase.Live || _staged || _cueT != cue) return;
             (_fight, _fightS) = (true, SinceCue());

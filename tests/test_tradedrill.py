@@ -127,11 +127,15 @@ class SelfTestTest(unittest.TestCase):
         reps += [{"event": "swing_probe", "label": "y", "los_from_start": False, "swing_u": None},  # coach.tradereach
                  {"event": "no_trade_spot", "spot": None, "label": "y", "me": [1, 2, 3], "killer": [4, 5, 6], "probe": True}]
         # spot 2 parked after its 3 reps (coach.tradepark.TEST_PARK); lap 2 opens with it, alone (1 of 3 traded), a miss
-        # after a trade, parked again at its 3rd rep; lap 3: it alone (3 of 6), parked
+        # after a trade, parked again at its 3rd rep; lap 3: it alone (3 of 6), parked;
         reps += [rep(res) | {"spot": 2, "lap": 2, "run": run, "hint": False, "stage": 1, "band": 1, "open": 1, "knifed": False,
                              "los_from_start": True, "swing_u": 0, "parked": back} for res, run, back in (("traded", 1, True), ("lost", 1, False), ("traded", 2, False))]
-        reps += [rep("traded") | {"spot": 2, "lap": 3, "run": 1, "hint": False, "stage": 1, "band": 1, "open": 1,
-                                  "knifed": False, "parked": True, "los_from_start": True, "swing_u": 0}, {"event": "timeup", "lap": 3}]
+        # its first kill is slow (coach.trademaster), so the spot comes again
+        reps += [rep("traded", secs) | {"spot": 2, "lap": 3, "run": run, "hint": False, "stage": 1, "band": 1, "open": 1, "window_s": 1.6,
+                                        "slow": run == 1, "knifed": False, "parked": run == 1, "los_from_start": True, "swing_u": 0} for secs, run in ((1.9, 1), (1.2, 2))]
+        reps.append({"event": "timeup", "lap": 3})
+        for r in reps:
+            r |= {"window_s": r.get("window_s"), "slow": r.get("slow", False)}
         for r in reps:  # held on the spot; the first rep's staged drift put back once (coach.tradeleash)
             r |= {"drift_u": 100.0, "leash_resets": 1, "cue_s": 2.0} if r is reps[0] else {"drift_u": 2.5, "leash_resets": 0}
         for r in (x for x in reps if "result" in x):  # the killer fought after the cue, the session's window (coach.tradesight)
