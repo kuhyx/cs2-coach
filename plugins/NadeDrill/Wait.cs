@@ -50,7 +50,6 @@ public sealed partial class NadeDrill
             || _tally?.Soonest() is not { } due || due.Spot >= session.Spots.Count) return null;
         var how = due.Comeback ? "from the exact angles" : "blind, from memory";
         var left = MathF.Max(0f, until - Server.CurrentTime);
-        return $"NEXT: {due.Spot + 1}/{session.Spots.Count} {session.Spots[due.Spot].Label} {how} in {MathF.Ceiling(left):0} s\n"
-               + _tally.Footer(_d.SecondsLeft());
+        return $"NEXT: {due.Spot + 1}/{session.Spots.Count} {session.Spots[due.Spot].Label} {how} in {MathF.Ceiling(left):0} s";   // one sentence (NadeDrill.Big.cs)
     }
 }

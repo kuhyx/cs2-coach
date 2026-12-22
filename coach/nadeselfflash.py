@@ -20,6 +20,8 @@ feet with the view 87° down 1.0 s), tags() takes it, and a plan over the two as
 """
 from __future__ import annotations
 
+from coach import nadebig
+
 LIMIT = 1.0                  # s: the plugin's SelfFlashS
 SELF = " (self flash) (learn)"   # the staged copy's label ends so (as a learn copy, coach.nadetest.LEARN)
 SPOT = "Car Bottom Flash"    # de_dust2's CT A flash, which lands about 186 u ahead of him
@@ -50,7 +52,7 @@ def checks(rows: list[dict]) -> list[tuple[str, bool]]:
     return [("a flashbang's row says how long it blinded him at his throw spot (self_blind_s, seconds); no other nade's row has one",
              bool(flash) and all(isinstance(r.get("self_blind_s"), (int, float)) and r["self_blind_s"] >= 0 for r in flash)
              and all((r.get("nade") == "flashbang") == isinstance(r.get("self_blind_s"), (int, float)) for r in rows)),
-            *face_checks(rows)]
+            *face_checks(rows), *nadebig.checks(rows)]   # the one sentence: coach.nadebig
 
 
 def face_checks(rows: list[dict]) -> list[tuple[str, bool]]:

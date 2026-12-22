@@ -52,7 +52,8 @@ public sealed partial class NadeDrill
         _view = "learn";     // every mark (StartRep sets the next throw's)
         DrawMarks(s);
         AimCross(s, Color.White, 24f / Spot.AimSize);   // Ground.cs
-        _d.Flash("THIS is the picture:\ncrosshair on the yellow circle", PictureS);
+        _d.Flash("THIS is the picture: crosshair on the yellow circle", PictureS);
+        _d.Console(s.Callout ?? s.Label);   // NadeDrill.Big.cs: one sentence
         _d.Trace($"picture: {s.Label} on its exact angles for {PictureS:0} s");
         Later(PictureS);
     }
@@ -77,7 +78,7 @@ public sealed partial class NadeDrill
         if (_d.Me() is { } me) Game.Freeze(me, false);
     }
 
-    string? PictureHud() => _picture is { } s ? $"{s.Callout ?? s.Label}\nTHIS is the picture: remember it" : null;
+    string? PictureHud() => _picture != null ? "THIS is the picture: remember it" : null;
 
     /// <summary>The row's "pictured" (null: no picture before this throw), then cleared.</summary>
     double? Pictured()

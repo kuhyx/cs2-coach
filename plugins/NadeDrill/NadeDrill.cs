@@ -94,7 +94,7 @@ public sealed partial class NadeDrill : BasePlugin
             State = () => _tally?.Save(),
             Begin = StartRep,
             HudBody = HudBody,
-            BigHud = true,
+            BigHud = true, OneSentence = true,   // NadeDrill.Big.cs
         };
         RegisterListener<Listeners.OnTick>(OnTick);
         RegisterListener<Listeners.OnEntitySpawned>(OnSpawned);
@@ -159,7 +159,7 @@ public sealed partial class NadeDrill : BasePlugin
         _restFor = 0;
         _d.Started ??= DrillKit.Now();
         _phase = Phase.Ready;
-        _d.Flash(StartWord(s) + (SetCall(s) is { Length: > 0 } c ? "\n" + c : ""), 2f);
+        StartFlash(s);   // NadeDrill.Big.cs
         AddTimer(0.1f, () => { if (me.IsValid) me.ExecuteClientCommandFromServer($"use {s.Weapon}"); });
         if (_d.Test) TestStart(Capped(s));   // Rush.cs, TestSpeed.cs
     }
@@ -235,6 +235,7 @@ public sealed partial class NadeDrill : BasePlugin
             ["foreign_bursts"] = _foreign, ["leftover_smoke"] = _left, ["suspect"] = s.TargetSuspect,
             ["jump_ms"] = _jumpMs is { } jm ? Math.Round(jm) : null, ["click"] = _clickName, ["vz"] = Math.Round(_vz),
             ["wrong_lineup"] = wrong?.Label, ["pictured"] = Pictured(), ["learn_void"] = bad != null,
+            ["hud_lines"] = HudLines(), ["technique"] = s.Technique,   // NadeDrill.Big.cs
         }, landed, s));   // Bias.cs
         Promote(s, spot - 1, passed, up, landed);   // Promote.cs
         _d.Trace($"throw end ({how}): {(landed ? "landed" : "missed")}, {dist:0} units off");
@@ -247,7 +248,7 @@ public sealed partial class NadeDrill : BasePlugin
         }
         // what comes next on the ladder (Tally.Level)
         var help = again ? "\nAgain: on the exact angles" : passed ? "\nPASSED: next lineup" : _tally is { Try: 0, Retesting: false } ? "\nNext lineup" : "\n" + _tally.Next();
-        _d.Flash(ResultText(how, landed, dist, help, bad), PauseS + (landed ? 0f : 1.5f));   // LearnVoid.cs
+        BigResult(ResultText(how, landed, dist, "", bad), help, PauseS + (landed ? 0f : 1.5f));   // LearnVoid.cs, NadeDrill.Big.cs
         _proj = null;
         if (_d.TimeUp() || Over(session))
         {
@@ -279,15 +280,5 @@ public sealed partial class NadeDrill : BasePlugin
         if (_d.Session is not { } s || _tally == null) return;
         Marks.Clear();
         _d.Row(new Dictionary<string, object?> { ["event"] = why, ["throws"] = _tally.Throws, ["spots"] = s.Spots.Count, ["idle_s"] = IdleTotal() });
-    }
-
-    string HudBody()
-    {
-        if (_tally == null || Current is not { } s) return "NadeDrill: no lineups on this map yet";
-        if (_phase == Phase.Done) return DoneHud();   // Rush.cs
-        if (_camFrom != null) return "";   // the smoke camera: nothing in its way
-        if ((PictureHud() ?? WaitHud()) is { } pic) return pic;   // Wait.cs
-        if (_awayFrom != null) return AwayHud(Server.CurrentTime);   // Idle.cs
-        return Head(s) + "\n" + HintOf(s) + " · " + _tally.Footer(_d.SecondsLeft()) + s.Suspect + LastLine(s);
     }
 }

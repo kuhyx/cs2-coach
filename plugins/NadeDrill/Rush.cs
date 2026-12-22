@@ -60,7 +60,7 @@ public sealed partial class NadeDrill
         return true;
     }
 
-    string DoneHud() => $"{(_timeUp ? "time up" : "Done")} · {_tally!.Footer(0)}";
+    string DoneHud() => $"{(_timeUp ? "Time up" : "Done")}: {_tally!.Score}";   // one sentence (NadeDrill.Big.cs)
 
     // self-test: the staged spot's throws
     bool TestHasty(Spot s) => s.Label.EndsWith(Rush.Test) && !_shown && _tally is { Retesting: false };

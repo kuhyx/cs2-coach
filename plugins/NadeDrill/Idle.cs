@@ -23,5 +23,5 @@ public sealed partial class NadeDrill
 
     /// <summary>Paused: one line in place of the throw's and the countdown, the score kept.</summary>
     string AwayHud(float now) => (_awayWhy == "idle" ? "PAUSED (no input): move to resume" : "PAUSED (scoreboard open): let go of it to resume")
-        + (now - _awayFrom >= RestartS ? ", this throw again" : "") + " · " + _tally!.Score;
+        + (now - _awayFrom >= RestartS ? ", this throw again" : "");   // one sentence: the score on his console (NadeDrill.Big.cs)
 }

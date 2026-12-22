@@ -62,8 +62,4 @@ public sealed partial class NadeDrill
     /// <summary>"From Xbox: CT SPAWN" (", 1 of 6 ways" after it for a way, Ways.cs), else a way's
     /// "Smoke: Window, 1 of 6 ways" (none in the call view: he walks there from spawn).</summary>
     string SetCall(Spot s) => _view == "call" ? "" : s.Set is { } t ? $"From {t.From}: {t.Call}{WayOf(s)}" : WaysCall(s);
-
-    /// <summary>The HUD's first line: the call alone, else the set's call over the spot.</summary>
-    string Head(Spot s) => _view == "call" ? s.Callout ?? s.Label
-        : (SetCall(s) is { Length: > 0 } c ? c + "\n" : "") + SpotLine(s);
 }
