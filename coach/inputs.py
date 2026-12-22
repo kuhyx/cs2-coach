@@ -15,6 +15,8 @@ key let go last; a diagonal W+A is A/D: it needs the strafe's counter-tap too), 
 `moved_at` dict gets each moving one's key by its unix time (coach.dmfault, the strip's fault).
 A click during a session of a drill without shooting (min_shots 0: flow, timings; the knife out)
 is no first shot, in every count (review 1797515461: 14 knife swings read as 92.9 % moving).
+late_pct (idea 1797772856-1, the strafe drill's LATE): first shots counted counter here whose tap came 150 to
+500 ms before the shot (coach.strafelate.late), a % of all first shots; a part of counter_pct, the counts unchanged.
 Usage: python -m coach.inputs [LOG.csv.gz ...]   (default: newest log)
 """
 from __future__ import annotations
@@ -26,7 +28,7 @@ import statistics
 import sys
 from pathlib import Path
 
-from coach import drillplan
+from coach import drillplan, strafelate
 from coach.inputrec import INPUTS
 from coach.paths import ROOT
 
@@ -71,6 +73,7 @@ def analyze_log(path: Path, windows: list[tuple[float, float]] | None = None,
     counts = {"still": 0, "moving": 0, "counter": 0, "release": 0}
     stop_to_shot: dict[str, list[int]] = {"counter": [], "release": []}
     keys = {"ws": 0, "ad": 0}  # moving first shots by the key that moved him
+    late = 0  # counter taps 150 to 500 ms before the shot
     u = None
 
     def hit(c: str, ms: int | None = None, how: str = "counter", moved: str = "") -> None:
@@ -127,6 +130,7 @@ def analyze_log(path: Path, windows: list[tuple[float, float]] | None = None,
             if pairs:
                 k = MOVE[pairs[0]]  # the counter key; its release = moment of stop
                 hit("counter", t - last_release.get(k, last_release[pairs[0]]))
+                late += strafelate.late(t - last_press[k])
             else:
                 k = max(recent, key=lambda r: last_release[r])  # the key let go last
                 dt = t - last_release[k]
@@ -138,7 +142,7 @@ def analyze_log(path: Path, windows: list[tuple[float, float]] | None = None,
     pct = {k: round(100 * v / n, 1) if n else None for k, v in counts.items()}
     return {
         "log": path.name, "first_shots": n, "counts": counts, **{f"{k}_pct": v for k, v in pct.items()},
-        "moving_keys": keys, **by_key(keys, n),
+        "moving_keys": keys, **by_key(keys, n), "late": late, "late_pct": round(100 * late / n, 1) if n else None,
         "counter_of_moving_stops_pct": round(100 * counts["counter"] / max(counts["counter"] + counts["release"] + counts["moving"], 1), 1),
         **medians(stop_to_shot), "no_shot_clicks": quiet,
     }
@@ -198,8 +202,10 @@ def analyze_log_window(logs: list[Path], wins: list[tuple[float, float]],
     skip = no_shot_windows()
     stops: dict[str, list[int]] = {}
     keys = {"ws": 0, "ad": 0}
+    late = 0
     for p in logs:
         one = analyze_log(p, wins, shots, slide_ms, skip, stops, stop_at, moved_at)
+        late += one["late"]
         for k, v in one["counts"].items():
             counts[k] += v
         for k, v in one["moving_keys"].items():
@@ -212,7 +218,7 @@ def analyze_log_window(logs: list[Path], wins: list[tuple[float, float]],
     moved = counts["counter"] + counts["release"] + counts["moving"]  # his stops from movement
     return {"first_shots": n, **{f"{k}_pct": round(100 * v / n, 1) for k, v in counts.items()},
             "counter_of_moving_stops_pct": round(100 * counts["counter"] / moved, 1) if moved else None,
-            **by_key(keys, n), **medians(stops)}
+            "late_pct": round(100 * late / n, 1), **by_key(keys, n), **medians(stops)}
 
 
 def main() -> None:

@@ -16,7 +16,7 @@ release that slowed fast passed, 39 % counter against 14.8 % in his key log).
 Plugin rows in csgo/strafedrill/results.jsonl:
 
     {"t", "session", "map", "spot", "label", "kind": "ad"|"w" (a W rep, coach.strafekinds), "result", "won", "speed", "limit",
-     "moving": bool|null, "stop": "counter|release|still|moving"|null, "speed_stop" (the same
+     "moving": bool|null, "stop": "counter|release|late|still|moving"|null, "speed_stop" (the same
      by speed alone, the rule before), "tap_ms": ms from the last counter tap to the shot|null,
      "taps": counter taps in the rep, "over": u/s over the limit at the moving shot|null,
      "early_ms": about how many ms too early it was, by how fast he was slowing in the last ticks
@@ -62,7 +62,7 @@ import math
 from collections import Counter
 from pathlib import Path
 
-from coach import setups, strafeburst, strafekinds
+from coach import setups, strafeburst, strafekinds, strafelate
 from coach.keyscfg import keys_cfg
 from coach.paths import ROOT
 from coach.session_math import COUNTER_CAP, MOVING_MAX, RELEASE_MAX, counter_gate
@@ -159,7 +159,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     pct = round(100 * moving / len(shot), 1) if shot else None
     judged = [r for r in reps if "stop" in r and (r.get("moving") is not None or r["result"] == "parked")]
     counter = sum(r["stop"] == "counter" and r.get("moving") is False for r in judged)
-    release = sum(r["stop"] == "release" and r.get("moving") is False for r in judged)
+    release = sum(map(strafelate.released, judged))
     rpct = round(100 * release / len(judged), 1) if judged else None
     cpct = counter_gate(round(100 * counter / len(judged), 1) if judged else None, pct, rpct)
     enough = len(shot) >= MIN_REPS or bool(end)
@@ -202,13 +202,13 @@ def test_stage(tmp: Path, n: int) -> dict:
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
     return [("a speed was read at a first shot", any(isinstance(r.get("speed"), (int, float)) for r in reps)),
             ("the first shot was told moving or stopped", any(r.get("moving") is not None for r in reps)),
-            ("how he stopped was named", any(r.get("stop") in ("counter", "release", "still", "moving") for r in reps)),
+            ("how he stopped was named", any(r.get("stop") in ("counter", "release", "late", "still", "moving") for r in reps)),
             ("his A/D keys were read: a tap of the other key while moving", any((r.get("taps") or 0) > 0 for r in reps)),
             ("the bot came only while he strafed (above the limit in the last 0.3 s)",
              any(r.get("shown_fast_ms") is not None for r in reps)
              and all(r["shown_fast_ms"] <= 300 for r in reps if r.get("shown_fast_ms") is not None)),
             ("clean wins were told, never from standing still", any("clean" in r for r in reps) and not any(
-                r.get("clean") and (r.get("stop") == "still" or (r.get("stop") == "release" and r.get("speed") == 0))
+                r.get("clean") and (r.get("stop") == "still" or (r.get("stop") in ("release", "late") and r.get("speed") == 0))
                 for r in reps)),
             ("near misses were told: over by at a moving shot, the time from letting go at a release",
              any("over" in r and "up_ms" in r for r in reps) and all(

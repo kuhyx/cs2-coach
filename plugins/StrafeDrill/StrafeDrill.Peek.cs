@@ -2,7 +2,7 @@
 // A stop there counts as a counter-strafe only when the other key was pressed within PeekCounterS of his
 // letting go of his key (the rest of the strafe drill: within CounterS of the shot). A release at the
 // first shot, however fast he slowed, fails the rep: a win becomes "released" (bad, not won, not clean).
-// HUD: no new line; a release shows the existing "RELEASED" word. The row has "peek" and "counter_only".
+// HUD: no new line; a release shows the existing "RELEASED" word (a late tap "LATE <ms> ms", StrafeDrill.Late.cs). The row has "peek" and "counter_only".
 
 namespace StrafeDrill;
 
@@ -15,7 +15,7 @@ public sealed partial class StrafeDrill
 
     /// <summary>A win after a release at a counter-only spot is a "released" rep.</summary>
     string PeekReleased(Spot s, string result) =>
-        s.CounterOnly && _stop == "release" && result is "won" or "prefire" or "trade" ? "released" : result;
+        s.CounterOnly && _stop is "release" or "late" && result is "won" or "prefire" or "trade" ? "released" : result;
 
     IEnumerable<KeyValuePair<string, object?>> PeekRow(Spot s) => new Dictionary<string, object?>
     {

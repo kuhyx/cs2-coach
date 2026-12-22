@@ -20,7 +20,7 @@ import math
 import statistics
 from pathlib import Path
 
-from coach import peekpool, peekreplay
+from coach import peekpool, peekreplay, strafelate
 from coach.peekreplay import limit
 from coach.xhairreplay import aim
 
@@ -102,5 +102,5 @@ def checks(reps: list[dict]) -> list[tuple[str, bool]]:
     mine = [r for r in reps if r.get("peek")]
     return [("a peeks spot was played: counter only, no win after a release there (it fails as released), its counter_pct reported",
              bool(mine) and all(r.get("counter_only") for r in mine)
-             and not any(r.get("won") for r in mine if r.get("stop") == "release" and r.get("moving") is False)
+             and not any(r.get("won") for r in mine if strafelate.released(r))
              and set(score(reps)["peek_counter"]) <= {r["peek"] for r in mine})]

@@ -26,7 +26,7 @@ public sealed partial class StrafeDrill
     const float RestV = 0.5f;      // a release under this (0 u/s on the HUD) stood still: no clean win
 
     readonly Queue<(float T, float V)> _hist = new();
-    string? _stop;  // the first shot: counter, release, still, or moving
+    string? _stop;  // the first shot: counter, release, late (StrafeDrill.Late.cs), still, or moving
     string? _speedStop;  // the same by speed alone (the rule before 1797518682-0), for the row
     PlayerButtons _keys;  // A/D held at the last tick
     int _side;  // his way at the last tick above the limit: +1 left (A), -1 right (D)
@@ -50,6 +50,7 @@ public sealed partial class StrafeDrill
         _dmgDealt = _dmgTaken = 0;
         _firstDmg = _firstGroup = null;
         ResetMiss();
+        ResetLate();
         _startHp = s.Me.Health > 0 ? s.Me.Health : 100;
     }
 
@@ -110,7 +111,7 @@ public sealed partial class StrafeDrill
         _tapMs = _tapAt is { } t ? Math.Round((now - t) * 1000) : null;
         LetGo(now);
         _speedStop = speed > limit ? "moving" : LastFast(limit) is not { } f ? "still" : now - f <= CounterS ? "counter" : "release";
-        return _speedStop is "moving" or "still" ? _speedStop : (only ? PeekCounter() : now - _tapAt <= CounterS) ? "counter" : "release";
+        return _speedStop is "moving" or "still" ? _speedStop : Late((only ? PeekCounter() : now - _tapAt <= CounterS) ? "counter" : "release", now);
     }
 
     float? LastFast(float limit)
@@ -142,7 +143,7 @@ public sealed partial class StrafeDrill
         _head ??= won ? headshot : null;
         bool? moving = _stop == "moving" ? true : _speed is { } v ? v > s.Limit : null;
         var (away, awayS) = Aways();  // its pauses (StrafeDrill.Away.cs)
-        var stood = _stop == "still" || (_stop == "release" && _speed < RestV);  // holding an angle, no strafe
+        var stood = _stop == "still" || (_stop is "release" or "late" && _speed < RestV);  // holding an angle, no strafe
         var clean = won && _head == true && react < CleanS && !stood;  // _head: the first hit's, a body-first win keeps its weight
         _d.Row(new Dictionary<string, object?>
         {
@@ -157,10 +158,10 @@ public sealed partial class StrafeDrill
             ["dist"] = s.Dist, ["seed"] = s.Seed, ["weapon"] = s.Me.Weapon, ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2),
             ["away"] = away, ["away_s"] = awayS,
             ["streak"] = _tally.Streak, ["held_s"] = _heldS, ["trail"] = result == "moving" && s.ClosePistol ? _trail : null,
-        }.Concat(BurstRow(s.Limit, result == "moving")).Concat(PeekRow(s)).Concat(BigRow(result, moving)).ToDictionary(x => x.Key, x => x.Value));  // shot_speeds, moving_shot_n, burst_moving
+        }.Concat(BurstRow(s.Limit, result == "moving")).Concat(PeekRow(s)).Concat(LateRow()).Concat(BigRow(result, moving)).ToDictionary(x => x.Key, x => x.Value));  // shot_speeds, moving_shot_n, burst_moving
         var bad = result is "lost" or "moving" or "parked" or "released" || result.StartsWith("timeout");
         _tally.Record(new Outcome(moving, _stop == "counter" && moving == false, result == "parked", won, bad,
-            clean, bad && s.ClosePistol, _stop == "release" && moving == false, _fwd));
+            clean, bad && s.ClosePistol, _stop is "release" or "late" && moving == false, _fwd));
         ConsoleLine(s, result);  // StrafeDrill.Big.cs
         TestLeave(s);  // self-test: a close spot is left once held, or with no streak
         _d.Trace($"rep end: {result}, speed {_speed}, stop {_stop}, over {_over}, early {_earlyMs} ms, up {_upMs} ms, first hit {FirstHit}, dmg {_dmgDealt}/{_dmgTaken}, streak {_tally.Streak}, held {_heldS}");
@@ -178,5 +179,5 @@ public sealed partial class StrafeDrill
     /// confused"). Over/early, the first bullet, prefire or trade stay in the row and the review.</summary>
     string Result(string result, bool? moving) => _speed is not { } x ? (result == "parked" ? "PARKED" : "NO SHOT")
         : moving == true ? (_over is { } o ? $"MOVING +{o:0} u/s" : "MOVING")
-        : _stop switch { "counter" => _tapMs is { } t ? $"COUNTER {t:0} ms" : "COUNTER", "release" => "RELEASED", _ => "STILL" };
+        : _stop switch { "counter" => _tapMs is { } t ? $"COUNTER {t:0} ms" : "COUNTER", "release" => "RELEASED", "late" => $"LATE {_lateMs:0} ms", _ => "STILL" };
 }
