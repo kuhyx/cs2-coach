@@ -143,7 +143,7 @@ public sealed partial class NadeDrill
             _d.Trace("test: idle, no throw (paused)");
             return;
         }
-        var k = _tally!.Retesting || _tally.Try == 0 && s.Label.EndsWith(WrongCallTest) ? 0 : _tally.Visits % 4;   // a retest (Retest.cs): exact, it lands
+        var k = _tally!.Retesting || _tally.Try == 0 && s.Label.EndsWith(WrongCallTest) || s.Label.EndsWith(EdgeHelp.Test) ? 0 : _tally.Visits % 4;   // a retest (Retest.cs): exact, it lands
         var odd = k % 2 == 1;
         var test = _d.Session?.StuckS != null;
         // a learn-stage spot's first try is on the exact angles: stuck there only puts it back
@@ -182,7 +182,7 @@ public sealed partial class NadeDrill
         var now = Server.CurrentTime;
         if (fuse > 0 && (proj.DetonateTime <= now || proj.DetonateTime > now + 5f)) proj.DetonateTime = now + fuse;
         _d.Trace($"test throw {s.Nade}{(off != 0 ? $" {off} deg off" : "")}: vel {vel[0]:0},{vel[1]:0},{vel[2]:0}");
-        (pawn.EyeAngles.X, pawn.EyeAngles.Y) = (s.Ang![0], s.Ang[1] + off);   // the bot aims as it throws (Bias.cs), at his own picture (OwnPic.cs)
+        (pawn.EyeAngles.X, pawn.EyeAngles.Y) = (s.Ang![0], s.Ang[1] + off + TestEdgeAim(s));   // the bot aims as it throws (Bias.cs), at his own picture (OwnPic.cs)
         Thrown(proj);
         if (_phase != Phase.Flying) return;   // held (Held.cs)
         if (test && k == 2) TestStray(me, pawn, s);

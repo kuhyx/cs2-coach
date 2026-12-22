@@ -39,7 +39,7 @@ class Checks(unittest.TestCase):
         exact = {**marks, "view": "learn", "shown": True}
 
         def ok(rows: list[dict]) -> list[bool]:
-            return [x for _, x in nadehelp.checks(rows)][::2]
+            return [x for _, x in nadehelp.checks(rows)][:3:2]
         self.assertEqual(ok([stuck, marks, near, nudge]), [True, True])
         self.assertEqual(ok([far, exact, near, nudge]), [True, True])
         self.assertEqual(ok([]), [False, False])

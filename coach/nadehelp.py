@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import math
 
+from coach import nadeedgehelp
+
 NEAR_DEG, FAR_DEG, NEAR_RINGS = 6.0, 12.0, 3.0   # the plugin's Help.NearDeg, FarDeg, NearRings
 NEAR = " (near miss)"   # the staged copy's label ends so
 
@@ -69,7 +71,7 @@ def checks(rows: list[dict]) -> list[tuple[str, bool]]:
     return [("a counted miss logged its help by its error, the next try had it: hints the marks, a near miss the aim only",
              bool(counted) and all(b.get("spot") == a.get("spot") and b.get("view") == view[a["help_level"]]
                                    and fits(a) for a, b in counted)
-             and all(r.get("help_level") is None for r in rows if not counted_miss(r) and not later_miss(r))),
+             and all(r.get("help_level") is None for r in rows if not counted_miss(r) and not later_miss(r) and not nadeedgehelp.edge(r))),
             (f"a later miss over {FAR_DEG:.0f}° put the next try on the exact angles (help_level learn), a smaller one did not",
              any(big(a) for a, _ in later)
              and all((a.get("help_level") == "learn") == big(a) and (not big(a) or b.get("view") == "learn" and b.get("shown"))
@@ -77,4 +79,4 @@ def checks(rows: list[dict]) -> list[tuple[str, bool]]:
              and all(r.get("help_level") in (None, "learn") for r in rows if later_miss(r))),
             (f"a near miss ({NEAR_DEG:.0f}°, {NEAR_RINGS:.0f} rings) got the aim for 1 s next, no picture",
              bool(near) and all(a["help_level"] == "fade" and b.get("view") == "nudge" and b.get("level") == "fade"
-                                and b.get("pictured") is None for a, b in near))]
+                                and b.get("pictured") is None for a, b in near)), *nadeedgehelp.checks(rows)]

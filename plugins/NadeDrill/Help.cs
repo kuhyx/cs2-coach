@@ -75,6 +75,7 @@ public sealed partial class NadeDrill
                  && row["suspect"] is false && row["landed"] is false && row["retest"] is false
                  && (_help = Help.Later(row["dpitch"] as double?, row["dyaw"] as double?)) != null)
             u.Relearn();
+        else EdgeHelped(row);   // EdgeHelp.cs: an edge landing far off
         row["help_level"] = _help;
         Comeback(row);   // Comeback.cs: retest_why; a bounced run's next try on the exact angles
     }

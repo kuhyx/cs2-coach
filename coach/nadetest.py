@@ -7,7 +7,7 @@ import math
 import re
 from pathlib import Path
 
-from coach import nadeaim, nadebias, nadebounce, nadecomeback, nadedrill, nadeheld, nadehelp, nadeidle, nadelearnvoid, nadeownpic, naderecall, naderetest, naderush, nadeselfflash, nadesets, nadespare, nadestand, nadevz, nadewrongcall
+from coach import nadeaim, nadebias, nadebounce, nadecomeback, nadedrill, nadeedgehelp, nadeheld, nadehelp, nadeidle, nadelearnvoid, nadeownpic, naderecall, naderetest, naderush, nadeselfflash, nadesets, nadespare, nadestand, nadevz, nadewrongcall
 from coach.xhairreplay import TEST_MAP, test_spots
 
 
@@ -71,7 +71,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     learn = [{**ss[0], "label": ss[0]["label"] + LEARN, "stage": "learn", **nadeownpic.STAGE}] if ss and n % 2 == 0 else []
     never = [{**ss[0], "label": ss[0]["label"] + NEVER, "stage": "aim"}] if ss else []
     moved = [{**ss[0], "label": ss[0]["label"] + MOVED, "move": "running_one_step"}] if ss else []
-    flash = nadeselfflash.stage(book) if ss else []
+    flash = nadeselfflash.stage(book) + nadeedgehelp.stage(book) if ss else []
     bounce = [nadehelp.stage(ss[0]), nadebounce.stage(ss[0]), naderush.stage(ss[0]), nadeheld.stage(ss[0]), nadewrongcall.stage(ss[0])] if ss else []   # NEAR's exact throws miss near
     (tmp / "nades").mkdir(exist_ok=True)
     nadedrill.spot_file(TEST_MAP, tmp / "nades").write_text(json.dumps(naderecall.stage(ss) + learn + never + moved + bounce + flash))
