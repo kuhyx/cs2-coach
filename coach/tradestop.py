@@ -12,6 +12,7 @@ others.
 """
 from __future__ import annotations
 
+from coach import firststop
 from coach.peekreplay import STOPS
 from coach.peektest import RELEASE_MIN_MS
 
@@ -53,4 +54,5 @@ def checks(reps: list[dict]) -> list[tuple[str, bool]]:
          and all(r.get("stop") is not None for r in reps if r.get("first_shot_s") is not None)),
         (MOVED, any(r["result"] == TRADED_MOVING and r.get("moving") is True and r.get("traded") is False for r in kills)),
         (EXACT, bool(kills) and all((r["result"] == TRADED_MOVING) is on_the_move(r) for r in kills)),
+        *firststop.checks(reps),  # the counter rule (FirstStop.cs)
     ]

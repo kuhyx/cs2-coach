@@ -2,10 +2,15 @@
 // calls, so any duel drill can use it: PeekReplay (PeekReplay.Stop.cs), and TradeDrill can link this
 // file as PeekReplay links XhairReplay/Sight.cs. Sample() every tick of a rep (his velocity, view yaw and
 // keys), Fire() at his first shot.
-// The class, as StrafeDrill's: moving (over the gun's accurate speed, its "limit", at the shot), still
-// (not over it in the HistS before), counter (a press of a key against his way while over the limit,
-// or TapGraceS after, within CounterS before the shot), release (else: he let go and slid). Any of
-// W/A/S/D. StopS: from the last tick over the limit to the shot (counter and release only).
+// The class: moving (over the gun's accurate speed, its "limit", at the shot), counter (a press of a key
+// against his way while over the limit, or TapGraceS after, at most CounterS before his last tick over it:
+// the tap belongs to the last stop, however long he aimed after it, idea 1797867216-0), still (else, not
+// over it in the HistS before), release (else: he let go and slid). Any of W/A/S/D. StopS: from the last
+// tick over the limit to the shot (counter and release only). Review 1797867216: his key log had 9
+// counter-strafed first shots in 17, the rows 1: the tap had to be within CounterS of the SHOT, so tap,
+// stop, aim 0.15 s or more, shoot was a release (a still after 0.3 s). Moving again without a tap is
+// still a release: the last tick over the limit moves on, away from the tap. RuleOk replays both on
+// every row ("stop_rule_ok", coach.firststop), so each drill that links this file tests it in its e2e.
 // Moving, idea 1797597201-0 (review 1797597201: 30.4 % of his first shots moving, 1.3 % counter-strafed,
 // and every head-first win cleared a spot, so the drill paid lucky moving one-taps at 1 HP): a moving
 // shot, or a release fired under ReleaseMinS after his speed fell under the limit. A win opened by
@@ -17,7 +22,7 @@ namespace PeekReplay;
 public sealed class FirstStop
 {
     public const float HistS = 0.3f;        // over the limit within this before the shot: he was moving in
-    public const float CounterS = 0.15f;    // a counter tap this recently before the shot: counter-strafed
+    public const float CounterS = 0.15f;    // a counter tap this soon before his last tick over the limit: counter-strafed
     public const float TapGraceS = 0.05f;   // ...pressed while over the limit, or this soon after (a tick or two)
     public const float ReleaseMinS = 0.08f; // a release shot sooner than this after the stop: still moving
     const PlayerButtons Moves = PlayerButtons.Forward | PlayerButtons.Back | PlayerButtons.Moveleft | PlayerButtons.Moveright;
@@ -59,8 +64,8 @@ public sealed class FirstStop
     {
         if (Speed != null) return false;
         (Speed, Limit) = (speed, limit);
-        Class = speed > limit ? "moving" : _fastAt is not { } f || now - f > HistS ? "still"
-            : now - _tapAt <= CounterS ? "counter" : "release";
+        Class = speed > limit ? "moving" : _fastAt - _tapAt <= CounterS ? "counter"
+            : _fastAt is not { } f || now - f > HistS ? "still" : "release";
         StopS = Class is "counter" or "release" ? now - _fastAt : null;
         return true;
     }
@@ -85,8 +90,35 @@ public sealed class FirstStop
     {
         ["speed"] = Speed is { } v ? Math.Round(v, 1) : null, ["limit"] = Limit,
         ["moving"] = Speed is { } x ? x > Limit : null, ["stop"] = Class,
-        ["stop_ms"] = StopS is { } s ? (int)MathF.Round(s * 1000) : null,
+        ["stop_ms"] = StopS is { } s ? (int)MathF.Round(s * 1000) : null, ["stop_rule_ok"] = RuleOk,
     };
+
+    /// <summary>The rule on made-up ticks (limit 100, going forward at 250 u/s): S tapped at the last fast
+    /// tick, the shot 0.4 s after the stop is counter; moving again with no tap, then a shot, is release;
+    /// no tap and a shot 0.4 s after the stop is still.</summary>
+    static readonly bool RuleOk = Replay(true) == "counter" && Replay(false) == "still" && Again() == "release";
+
+    static string? Replay(bool tap)
+    {
+        var f = new FirstStop();
+        f.Sample(250, 0, 0, PlayerButtons.Forward, 100, 0f);
+        f.Sample(250, 0, 0, tap ? PlayerButtons.Back : 0, 100, 0.1f);
+        f.Sample(0, 0, 0, 0, 100, 0.15f);
+        f.Fire(0, 100, 0.5f);
+        return f.Class;
+    }
+
+    static string? Again()
+    {
+        var f = new FirstStop();
+        f.Sample(250, 0, 0, PlayerButtons.Forward, 100, 0f);
+        f.Sample(250, 0, 0, PlayerButtons.Back, 100, 0.1f);
+        f.Sample(0, 0, 0, 0, 100, 0.15f);
+        f.Sample(250, 0, 0, PlayerButtons.Forward, 100, 0.4f);
+        f.Sample(0, 0, 0, 0, 100, 0.45f);
+        f.Fire(0, 100, 0.6f);
+        return f.Class;
+    }
 
     /// <summary>Why the shot was on the move, for a HUD line: "142 u/s" (a late release says its own ms, PeekReplay.Stop.cs).</summary>
     public string Why() => $"{Speed:0} u/s";

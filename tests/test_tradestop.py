@@ -13,7 +13,7 @@ PLUGIN = ROOT / "plugins" / "TradeDrill"
 def rep(result: str, stop: str | None = "still", speed: float | None = 3.0, stop_ms: int | None = None) -> dict:
     return {"result": result, "traded": result == "traded", "stop": stop, "speed": speed, "limit": 73.1,
             "moving": None if speed is None else speed > 73.1, "stop_ms": stop_ms,
-            "first_shot_s": None if stop is None else 0.5}
+            "first_shot_s": None if stop is None else 0.5, "stop_rule_ok": stop is not None}
 
 
 class ScoreTest(unittest.TestCase):

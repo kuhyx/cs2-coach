@@ -1,7 +1,7 @@
 import unittest
 from unittest import mock
 
-from coach import peekburst, peekcounter, peeknear, peekrecent
+from coach import firststop, peekburst, peekcounter, peeknear, peekrecent
 from coach.peekburst import MOVED_BURST
 
 
@@ -71,8 +71,8 @@ class PeekBurst(unittest.TestCase):
     def test_selftest_adds_to_peekrecent(self):
         rows = [MOVED, BODY, {"event": "timeup"}]
         with mock.patch.object(peekrecent, "checks", return_value=[("own", True)]) as c:
-            self.assertEqual([n for n, _ in peekburst.selftest(rows)], ["own", peekburst.LOGGED, peekburst.RULE, peekburst.STAGED, peeknear.LOGGED])
-            self.assertEqual([n for n, _ in peekburst.selftest(rows, more_maps=True)], ["own", peekburst.LOGGED, peekburst.RULE, peeknear.LOGGED])
+            self.assertEqual([n for n, _ in peekburst.selftest(rows)], ["own", peekburst.LOGGED, peekburst.RULE, peekburst.STAGED, peeknear.LOGGED, firststop.RULE])
+            self.assertEqual([n for n, _ in peekburst.selftest(rows, more_maps=True)], ["own", peekburst.LOGGED, peekburst.RULE, peeknear.LOGGED, firststop.RULE])
         c.assert_called_with(rows, more_maps=True)
 
 
