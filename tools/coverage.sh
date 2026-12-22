@@ -36,7 +36,20 @@ suites=()
 touches '^(coach|tests|tools|shield|plugins|drills|cfg|scripts|data)/|^[^/]+\.py$' && suites+=(coach)
 touches '^guard/' && suites+=(guard)
 touches '^tools/matchfetch/' && suites+=(matchfetch)
-touches '^app/' && suites+=(app)  # app/ reads nothing in drills/ (no asset, path or fixture of it)
+# app/ reads nothing outside app/ (no asset, path or fixture), so an app/ that passed once is not run again: not for a
+# change of this file, nor in the next worktree (the record is the repo's, not the worktree's).
+app_passed="$(git rev-parse --path-format=absolute --git-common-dir)/app-coverage-passed"
+app_key=""
+if git diff --quiet -- app tools/app_coverage.sh && [[ -z "$(git ls-files -o --exclude-standard app)" ]]; then
+    app_key="$(git write-tree --prefix=app/) $(git hash-object tools/app_coverage.sh)"
+fi
+if touches '^app/|^tools/app_coverage\.sh$'; then
+    if [[ "${COVERAGE_ALL:-0}" != 1 && -n "$app_key" ]] && grep -qxF "$app_key" "$app_passed" 2>/dev/null; then
+        echo "== app: this app/ already passed"
+    else
+        suites+=(app)
+    fi
+fi
 
 # The coach suite in SHARDS (2026-12-21, a hook: "optimize what you wait for"): the test files split over
 # SHARDS pytest processes, each with its own coverage data file, combined and reported once. With
@@ -44,11 +57,16 @@ touches '^app/' && suites+=(app)  # app/ reads nothing in drills/ (no asset, pat
 # at 10 s) the suite takes ~7 s instead of ~31 s on one core; the same 100 % line report.
 SHARDS=12
 coach_suite() {
-    local d="$LOGS/coach" files i j p py rc=0 sh=() pids=()
+    local d="$LOGS/coach" files i j py want rc=0 sh=() pids=()
     mkdir -p "$d"
-    # uv once: it syncs the venv, then every shard runs on that venv's Python. Each uv call waits for the PC's
-    # package count (foss-audit's shim, one lock for all repos), so 14 of them queued for minutes (2026-12-22).
-    py="$(uv run --frozen --group dev python -c 'import sys; print(sys.executable)')" || return 1
+    # uv only when the venv is not the lock's: each uv call waits for the PC's package count (foss-audit's shim,
+    # one lock for all repos), 50 s on a busy PC with nothing to install (2026-12-22). Every shard runs on that venv.
+    py="$REPO/.venv/bin/python"
+    want="$(cat uv.lock pyproject.toml | sha256sum)"
+    if [[ ! -x "$py" || "$(cat .venv/lock-synced 2>/dev/null)" != "$want" ]]; then
+        uv sync --frozen --group dev -q || return 1
+        echo "$want" > .venv/lock-synced
+    fi
     mapfile -t files < <(find tests \( -name 'test_*.py' -o -name '*_test.py' \) | sort)
     for ((i = 0; i < SHARDS; i++)); do
         sh=()
@@ -68,13 +86,17 @@ coach_suite() {
     "$py" -m coverage combine -q "$d"/.cov.* && "$py" -m coverage report
 }
 
-run_suite() {
+run_suite() {  # a background job, so its own environment
+    # Not git commit's GIT_INDEX_FILE: in a new worktree guard's pip clones kuhyx/utils, and git wrote that repo's 1607
+    # files into the index of the commit being made (2026-12-22, twice).
+    # shellcheck disable=SC2046  # one variable name a word
+    unset $(git rev-parse --local-env-vars)
     export COVERAGE_FILE="$LOGS/$1.cov"  # one data file a suite: guard's pytest-cov and coach's coverage run at once and clobbered one file
     case "$1" in
         coach) coach_suite ;;
         guard) (cd guard && python3 scripts/test.py) ;;
         matchfetch) pnpm -C tools/matchfetch test ;;
-        app) tools/app_coverage.sh ;;
+        app) tools/app_coverage.sh && { [[ -z "$app_key" ]] || echo "$app_key" >> "$app_passed"; } ;;
     esac
 }
 

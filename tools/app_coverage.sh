@@ -5,11 +5,26 @@
 set -euo pipefail
 APP="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../app" && pwd)"
 cd "$APP"
-# Not git commit's own GIT_INDEX_FILE: pub's checkout of a git dependency wrote that package's files into it (2026-12-22).
-# shellcheck disable=SC2046  # one variable name a word
-unset $(git rev-parse --local-env-vars)
+# BUNDLES entry files that import the test files, not one compile and one process a file (46 of them: 335 s on a
+# busy PC, 2026-12-22): the same tests, each in a group named after its file, and the same line report.
+# OWN_PROCESS: app_player_test opens the real libmpv; its late errors would fail another file's test.
+BUNDLES=4
+OWN_PROCESS=test/services/app_player_test.dart
+rm -rf .dart_tool/bundles && mkdir -p .dart_tool/bundles
+mapfile -t tests < <(find test -name '*_test.dart' ! -path "$OWN_PROCESS" | sort)
+for ((b = 0; b < BUNDLES && b < ${#tests[@]}; b++)); do
+    {
+        echo "import 'package:flutter_test/flutter_test.dart';"
+        for ((i = b; i < ${#tests[@]}; i += BUNDLES)); do echo "import '../../${tests[i]}' as t$i;"; done
+        echo "void main() {"
+        for ((i = b; i < ${#tests[@]}; i += BUNDLES)); do echo "  group('${tests[i]}', t$i.main);"; done
+        echo "}"
+    } > ".dart_tool/bundles/bundle${b}_test.dart"
+done
+run=(.dart_tool/bundles/*_test.dart)
+[[ -f "$OWN_PROCESS" ]] && run+=("$OWN_PROCESS")
 # No screen: libmpv (app_player_test) opened his X server, which dropped it on a busy PC, and the run hung (2026-12-22).
-env -u DISPLAY -u WAYLAND_DISPLAY flutter test --coverage -r failures-only
+env -u DISPLAY -u WAYLAND_DISPLAY flutter test --coverage -r failures-only "${run[@]}"
 lcov=coverage/lcov.info
 fail=0
 while IFS= read -r f; do
