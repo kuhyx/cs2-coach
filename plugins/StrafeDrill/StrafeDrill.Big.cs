@@ -17,7 +17,7 @@ public sealed partial class StrafeDrill
     string HudBody()
     {
         if (_tally == null || Current == null) return "StrafeDrill: no lost duels with a trace on this map yet";
-        if (_phase == Phase.Done) return _tally.CounterPct == "-" ? "Session over" : $"Session over: {_tally.CounterPct} counter-strafed";
+        if (_phase == Phase.Done) return GoalDone() ?? (_tally.CounterPct == "-" ? "Session over" : $"Session over: {_tally.CounterPct} counter-strafed");
         if (_phase == Phase.Away) return AwayHud();
         return _phase is Phase.Live or Phase.Fight ? "" : Task;
     }

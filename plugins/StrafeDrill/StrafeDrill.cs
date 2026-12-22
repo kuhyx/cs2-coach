@@ -135,7 +135,7 @@ public sealed partial class StrafeDrill : BasePlugin
         ResetFollow(s);  // the follow-up after a first hit that left the bot alive (StrafeDrill.Follow.cs)
         ResetAway(_repStart);
         ResetLook();  // his eye to the bot's chest (StrafeDrill.Blocked.cs)
-        if (_d.Started == null) _d.Flash("PART 2: strafe A-D, tap the other key, then shoot", 4f);  // the title card
+        if (_d.Started == null) _d.Flash(TitleCard(), 4f);  // the title card
         _d.Started ??= DrillKit.Now();
         _phase = Phase.Wait;
         HoldRep();  // 2 close pistol moving fails in a row: he comes later (StrafeDrill.Streak.cs)
@@ -276,6 +276,6 @@ public sealed partial class StrafeDrill : BasePlugin
         _phase = Phase.Done;
         if (_d.Session is not { } s || _tally == null) return;
         _d.Console(_tally.Footer(0));  // the HUD says only "Session over" (StrafeDrill.Big.cs)
-        _d.Row(new Dictionary<string, object?> { ["event"] = why, ["reps"] = _tally.Reps, ["spots"] = s.Spots.Count });
+        _d.Row(GoalEnd(new Dictionary<string, object?> { ["event"] = why, ["reps"] = _tally.Reps, ["spots"] = s.Spots.Count }));  // StrafeDrill.Goal.cs
     }
 }

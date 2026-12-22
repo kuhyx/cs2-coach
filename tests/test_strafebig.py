@@ -36,12 +36,12 @@ class RuleTest(unittest.TestCase):
 class PluginTest(unittest.TestCase):
     def test_the_drill_runs_one_big_sentence(self) -> None:
         main = (PLUGIN / "StrafeDrill.cs").read_text()
-        for s in ("BigHud = true,", "OneSentence = true,", "ScreenText.Clear()", '_d.Flash("PART 2: strafe A-D, tap the other key, then shoot", 4f);',
+        for s in ("BigHud = true,", "OneSentence = true,", "ScreenText.Clear()", '_d.Flash(TitleCard(), 4f);',
                   "_d.Console(_tally.Footer(0));"):
             self.assertIn(s, main)
         self.assertNotIn("string HudBody()", main)
         big = (PLUGIN / "StrafeDrill.Big.cs").read_text()
-        for s in ('"Session over" : $"Session over: {_tally.CounterPct} counter-strafed"', '_phase is Phase.Live or Phase.Fight ? "" : Task',
+        for s in ('GoalDone() ?? (', '"Session over" : $"Session over: {_tally.CounterPct} counter-strafed")', '_phase is Phase.Live or Phase.Fight ? "" : Task',
                   "var shown = _d.Flash(FinishHud(result) ?? Result(result, moving), PauseS);", '["hud_result"] = shown, ["hud_lines"] = _d.ShownLines',
                   "_d.ResetShown();", "| {_tally.Footer(_d.SecondsLeft())}"):
             self.assertIn(s, big)

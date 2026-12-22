@@ -163,7 +163,7 @@ public sealed partial class StrafeDrill
             ["dist"] = s.Dist, ["seed"] = s.Seed, ["weapon"] = s.Me.Weapon, ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2),
             ["away"] = away, ["away_s"] = awayS,
             ["streak"] = _tally.Streak, ["held_s"] = _heldS, ["trail"] = result == "moving" && s.ClosePistol ? _trail : null,
-        }.Concat(BurstRow(s.Limit, result == "moving")).Concat(PeekRow(s)).Concat(LateRow(result)).Concat(CueRow()).Concat(BigRow(result, moving)).Concat(FollowRow(result)).Concat(UnseenRow(result)).ToDictionary(x => x.Key, x => x.Value));  // shot_speeds, moving_shot_n, burst_moving
+        }.Concat(BurstRow(s.Limit, result == "moving")).Concat(PeekRow(s)).Concat(LateRow(result)).Concat(CueRow()).Concat(BigRow(result, moving)).Concat(FollowRow(result)).Concat(UnseenRow(result)).Concat(GoalRow(_stop == "counter" && moving == false)).ToDictionary(x => x.Key, x => x.Value));  // shot_speeds, moving_shot_n, burst_moving
         var bad = result is "lost" or "moving" or "parked" or "released" or "unfinished" or "timeout_alive" && !BlindPark(result, s);  // timeout_unseen, blocked: no weight (StrafeDrill.Unseen.cs, .Blocked.cs)
         _tally.Record(new Outcome(moving, _stop == "counter" && moving == false, result == "parked", won, bad,
             clean, bad && s.ClosePistol, _stop is "release" or "late" && moving == false, _fwd, result is "timeout_unseen" or BlockedResult, result == BlockedResult));
@@ -173,9 +173,9 @@ public sealed partial class StrafeDrill
         TestUnseenGo();  // self-test: then a plain spot unseen twice (StrafeDrill.Unseen.cs)
         _d.Trace($"rep end: {result}, speed {_speed}, stop {_stop}, over {_over}, early {_earlyMs} ms, up {_upMs} ms, first hit {FirstHit}, dmg {_dmgDealt}/{_dmgTaken}, streak {_tally.Streak}, held {_heldS}");
         Server.ExecuteCommand("bot_stop 1");
-        if (_d.TimeUp() || _tally.Done(session.Laps))
+        if (_d.TimeUp() || _tally.Done(session.Laps) || GoalMet)  // GoalMet: the COUNTER target (StrafeDrill.Goal.cs)
         {
-            Finish(_d.TimeUp() ? "timeup" : "complete");
+            Finish(_d.TimeUp() && !GoalMet ? "timeup" : "complete");
             return;
         }
         _phase = Phase.Pause;
@@ -186,5 +186,5 @@ public sealed partial class StrafeDrill
     /// confused"). Over/early, the first bullet, prefire or trade stay in the row and the review.</summary>
     string Result(string result, bool? moving) => _speed is not { } x ? (result == "parked" ? "PARKED" : result == BlockedResult ? "BLOCKED" : "NO SHOT")
         : moving == true ? (_over is { } o ? $"MOVING +{o:0} u/s" : "MOVING")
-        : _stop switch { "counter" => _tapMs is { } t ? $"COUNTER {t:0} ms" : "COUNTER", "release" => "RELEASED", "late" => $"LATE {_lateMs:0} ms", _ => StillText() };
+        : _stop switch { "counter" => CounterHud(), "release" => "RELEASED", "late" => $"LATE {_lateMs:0} ms", _ => StillText() };
 }

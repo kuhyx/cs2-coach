@@ -26,7 +26,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from coach import history, strafebig, strafeblocked, strafecue, strafedrill, strafefollow, strafekinds, strafelate, strafepeek, strafestill, strafeunseen
+from coach import history, strafebig, strafeblocked, strafecue, strafedrill, strafefollow, strafekinds, strafegoal, strafelate, strafepeek, strafestill, strafeunseen
 from coach.peekreplay import RIFLES, classname, limit
 
 DAYS = 30           # DM sessions this recent
@@ -108,23 +108,25 @@ def maps(candidates: list[str], folder: Path = strafedrill.OUT) -> list[str]:
 
 
 def session(mp: str, folder: Path = strafedrill.OUT, laps: int = 0, w_block: bool | None = None,
-            start_spot: int = 0) -> dict:
+            start_spot: int = 0, counter_target: int | None = None) -> dict:
     """strafedrill.session plus the map's seeds (only the real drill, folder OUT), and "w_block": the
     W reps as the session's second half, once his A-D gate passed (None: ask the tracker). `start_spot`
     (coach.history.resume after a crash) is ignored: the plugin draws each spot at random by its weight
-    (StrafeDrill Model.cs Tally), so there is no order to go on from."""
+    (StrafeDrill Model.cs Tally), so there is no order to go on from. "counter_target": the COUNTERs that
+    end it (None: coach.strafegoal's next for the real drill, 0 for another folder)."""
     f = strafedrill.spot_file(mp, folder)
     ss = json.loads(f.read_text()) if f.exists() else []
     real = folder == strafedrill.OUT
     return {"laps": laps, "spots": ss + (seeds(mp) + strafepeek.spots(mp) if real else []),
-            "w_block": strafekinds.unlocked() if w_block is None else w_block}
+            "w_block": strafekinds.unlocked() if w_block is None else w_block,
+            "counter_target": counter_target if counter_target is not None else strafegoal.target() if real else 0}
 
 
 def test_stage(tmp: Path, n: int) -> dict:
     """strafedrill.test_stage plus one seed: at the staged spot with the longest view (a match
     start's view can meet a wall 30 u away: bot e2e 2026-12-18), looking at its killer's eyes,
     with no killer place."""
-    opts = strafedrill.test_stage(tmp, n) | {"w_block": True, "laps": TEST_LAPS}
+    opts = strafedrill.test_stage(tmp, n) | {"w_block": True, "laps": TEST_LAPS, "counter_target": strafegoal.TEST_TARGET}
     f = strafedrill.spot_file(strafedrill.TEST_MAP, opts["folder"])
     ss = json.loads(f.read_text())
     src = max(ss, key=lambda s: s.get("dist") or 0)
@@ -144,12 +146,12 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     reps = [r for r in rs if "result" in r and (wins is None or any(a - slack <= r.get("t", 0) <= b + slack for a, b in wins))]
     base = strafedrill.score(strafeblocked.judged(rs), wins, slack)  # a blocked rep is no rep (coach.strafeblocked)
     return (base | strafepeek.score(reps) | strafelate.score(reps, base) | strafefollow.score(reps) | strafeunseen.score(rs, reps)
-            | strafeblocked.score(reps) | strafecue.score(reps))
+            | strafeblocked.score(reps) | strafecue.score(reps) | strafegoal.score(rs, reps))
 
 
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
     seeded = [r for r in reps if r.get("seed")]
     return [*strafedrill.test_checks(reps), *strafepeek.checks(reps), *strafebig.checks(reps), *strafelate.checks(reps),
-            *strafefollow.checks(reps), *strafeunseen.checks(reps), *strafeblocked.checks(reps), *strafecue.checks(reps), *strafestill.checks(reps),
+            *strafefollow.checks(reps), *strafeunseen.checks(reps), *strafeblocked.checks(reps), *strafecue.checks(reps), *strafestill.checks(reps), *strafegoal.checks(reps),
             ("a DM seed was played: the bot placed by a trace along his view (its distance traced), first at weight 3",
              bool(seeded) and seeded[0].get("weight") == WEIGHT and all((r.get("dist") or 0) > 0 for r in seeded))]

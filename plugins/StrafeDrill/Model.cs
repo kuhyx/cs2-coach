@@ -39,7 +39,7 @@ public sealed class Spot
     public bool ClosePistol => Dist < 300 && Pistols.Contains(Me.Weapon.Replace("weapon_", ""));
 }
 
-public sealed class Session : DrillSession
+public sealed partial class Session : DrillSession
 {
     [JsonPropertyName("spots")] public List<Spot> Spots { get; set; } = new();
     /// <summary>Rounds over all spots before the session is complete; 0: until the time is up.</summary>

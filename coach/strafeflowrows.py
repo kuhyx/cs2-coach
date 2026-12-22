@@ -6,11 +6,11 @@ from __future__ import annotations
 import json
 
 
-def past_rows() -> list[dict]:
-    """The plugin's rows so far (its results.jsonl keeps every session's)."""
+def past_rows(drill: str = "flow") -> list[dict]:
+    """The plugin's rows so far (its results.jsonl keeps every session's); `drill`: whose (coach.strafegoal: strafe)."""
     from coach import serverdrills   # serverdrills imports coach.strafeflow
     try:
-        lines = (serverdrills.folder("flow") / "results.jsonl").read_text().splitlines()
+        lines = (serverdrills.folder(drill) / "results.jsonl").read_text().splitlines()
     except OSError:
         return []
     out = []

@@ -1,0 +1,54 @@
+// A finish line in COUNTERs (idea 1797861631-1, review 1797861631: he called this the worst drill; the taps ran
+// on a clock and 85 of 88 judged shots were no COUNTER, so nothing showed he was getting closer to done). The
+// session's "counter_target" (coach.strafegoal: 10 at first, 5 more each time a session reached it; 0: the clock
+// only) is how many COUNTERs end the taps: a COUNTER's one sentence says "COUNTER 3/10" in place of its ms (the ms
+// stays on his console and in the row's tap_ms), the other results keep theirs. The COUNTER that reaches it ends
+// the session "complete" (the coach logs it, the day is done); the minutes stay the upper limit ("timeup").
+// A COUNTER is the gate's: the other key tapped within CounterS, not moving at the shot (Outcome.Counter).
+// Every rep row says "counter_target" and "counters" (this one's too), the end row "goal_met" as well.
+// HUD budget / one sentence: no new line; the title card names the target, the end screen says it was met.
+using System.Text.Json.Serialization;
+
+namespace StrafeDrill;
+
+public sealed partial class Session
+{
+    [JsonPropertyName("counter_target")] public int CounterTarget { get; set; }  // COUNTERs that end it (0: none)
+}
+
+public sealed partial class Tally
+{
+    public int Counters => _counter;  // the session's COUNTERs so far (A/D and W/S)
+}
+
+public sealed partial class StrafeDrill
+{
+    int Goal => _d.Session?.CounterTarget ?? 0;
+
+    /// <summary>The session's COUNTERs, this rep's too (`counted`: it was one, Record not run yet).</summary>
+    int CountersNow(bool counted) => (_tally?.Counters ?? 0) + (counted ? 1 : 0);
+
+    /// <summary>The target was reached (after Record).</summary>
+    bool GoalMet => Goal > 0 && CountersNow(false) >= Goal;
+
+    /// <summary>A COUNTER's sentence: "COUNTER 3/10" with a target, else its ms as before.</summary>
+    string CounterHud() => Goal > 0 ? $"COUNTER {CountersNow(true)}/{Goal}" : _tapMs is { } t ? $"COUNTER {t:0} ms" : "COUNTER";
+
+    /// <summary>The title card of the taps.</summary>
+    string TitleCard() => Goal > 0 ? $"PART 2: {Goal} COUNTERs to finish: strafe A-D, tap the other key, shoot"
+        : "PART 2: strafe A-D, tap the other key, then shoot";
+
+    /// <summary>The end screen's sentence once the target was met (null: the usual one).</summary>
+    string? GoalDone() => GoalMet ? $"Done: {Goal}/{Goal} COUNTERs" : null;
+
+    /// <summary>The rep row's fields: the target and the COUNTERs so far, this rep's too.</summary>
+    Dictionary<string, object?> GoalRow(bool counted) => Goal > 0
+        ? new() { ["counter_target"] = Goal, ["counters"] = CountersNow(counted) } : new();
+
+    /// <summary>The end row, with the target's fields added.</summary>
+    Dictionary<string, object?> GoalEnd(Dictionary<string, object?> row)
+    {
+        if (Goal > 0) (row["counter_target"], row["counters"], row["goal_met"]) = (Goal, CountersNow(false), GoalMet);
+        return row;
+    }
+}
