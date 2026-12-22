@@ -20,7 +20,7 @@ import sys
 import time
 from pathlib import Path
 
-from coach import claudegate, dmdead, dmdemoread, drilldemo, drillchat, drillframes, drillplan, history, hudrule, ideas, inputs, matchvideo, moments, peekserver, recording, reviewframes, reviewgate, reviewhistory, reviewinput, roundreview, serverdrills, throwreview, throwrule, video
+from coach import claudegate, dmdead, dmdemoread, drilldemo, drillchat, drillframes, drillplan, history, hudrule, ideas, inputs, matchvideo, moments, peekserver, recording, reviewframes, reviewgate, reviewhistory, reviewinput, roundreview, serverdrills, throwreview, throwrule, video, videofloor
 from coach.reviewask import CLAUDE, LIMIT, LINE, WHY, ask, failed, fit  # noqa: F401  (roundreview, reviewplan: S.ask)
 from coach.inputrec import INPUTS
 from coach.paths import ROOT, videos_dir
@@ -138,10 +138,10 @@ def _write(i: str, body: dict) -> Path:
 
 
 def video_problem(rec: dict, dur: float | None) -> str | None:
-    """Why the video cannot show the session (under MIN_S, or under half his minutes on the map:
-    pick 1797509079-6, a 4.6 s video of CS2's menu), else None."""
+    """Why the video cannot show the session (under coach.videofloor's floor: pick 1797509079-6,
+    a 4.6 s video of CS2's menu), else None."""
     on_map = ((rec.get("evidence") or {}).get("on_map_min") or 0) * 60
-    if (dur or 0) < max(MIN_S, on_map / 2):
+    if (dur or 0) < videofloor.floor(rec):
         return f"video rejected: {dur or 0:.0f} s of video for {on_map / 60:.1f} min on the map"
     return None
 
