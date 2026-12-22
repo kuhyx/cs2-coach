@@ -12,7 +12,8 @@ LANDS = [(-7.5, -1.7), (2.0, 4.9), (0.0, 0.0)]   # B Window's landings: pitch -7
 def row(result: str, aim: tuple | None = None, label: str = WIN, session: str = "s1", **k: object) -> dict:
     return {"session": session, "label": label, "result": result, "landed": result == "landed", "why": None if result == "landed" else "",
             "grade": "centred" if result == "landed" else None, "dpitch": aim[0] if aim else None, "dyaw": aim[1] if aim else None,
-            "aim_in_range": None, "fragile": False, "fragile_rule_ok": True, "stand_off": [0.0, 2.0]} | k
+            "aim_in_range": None, "fragile": False, "fragile_rule_ok": True, "stand_off": [0.0, 2.0],
+            "aim_01": list(aim) if aim else None, "knife_edge": False, "knife_rule_ok": True} | k
 
 
 def session(miss_off: list[float], land_off: float = 2.0, sid: str = "s1", label: str = WIN) -> list[dict]:
@@ -50,7 +51,7 @@ def test_in_range_uses_the_whole_sessions_landings() -> None:
 def test_lineups_tighten_when_the_missed_feet_sat_further_off() -> None:
     v = F.lineups(session([9.0, 10.0, 11.0], land_off=3.0))[WIN]
     assert v == {"session": "s1", "misses_in_range": 3, "landed_feet_u": [3.0, 3.0], "missed_feet_u": [9.0, 11.0],
-                 "verdict": "tighten_stand", "stand_tol": F.TOL_MIN}
+                 "verdict": "tighten_stand", "knife_edge": 0, "stand_tol": F.TOL_MIN}
     assert F.lineups(session([9.0, 10.0, 11.0], land_off=6.5))[WIN]["stand_tol"] == 7.0
     assert F.tols(session([9.0, 10.0, 11.0])) == {WIN: {"stand_tol": F.TOL_MIN}} and F.swaps(session([9.0, 10.0, 11.0]), []) == set()
 
@@ -90,8 +91,8 @@ def test_review_evidence() -> None:
 
 def test_checks() -> None:
     good = session([2.0, 1.0, 3.0]) + [row("missed", (4.2, 0.4), aim_in_range=False, fragile=True, why="aim 2° HIGHER")]
-    ok = lambda rows: [c[1] for c in F.checks(rows)]   # noqa: E731
-    assert all(ok(good))
+    ok = lambda rows: [c[1] for c in F.checks(rows)][:3]   # noqa: E731: coach.nadeknife's after them
+    assert all(c[1] for c in F.checks(good))
     assert ok([])[:2] == [False, False]
     assert ok([*good[:-1], {**good[-1], "fragile_rule_ok": False}]) == [False, True, True]
     assert ok([*good[:-1], {**good[-1], "aim_in_range": None}]) == [True, False, True]

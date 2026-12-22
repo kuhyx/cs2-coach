@@ -220,7 +220,8 @@ public sealed partial class NadeDrill : BasePlugin
         var first = _tally.Try == 0 && !retest;
         var (spot, level) = (_tally.Current + 1, _tally.Level);   // before Record moves on: this throw's spot and rung
         var wrong = Wrong(s, land, landed, first || retest);   // Sets.cs
-        var counts = first && !_shown && !s.TargetSuspect;
+        var knife = KnifeEdge(s, landed, land);   // Knife.cs: a knife-edge miss moves no rung and is not counted
+        var counts = first && !_shown && !s.TargetSuspect && !knife;
         var (bad, again) = LearnVoid(s, dist);   // LearnVoid.cs: the wrong click or a moved mouse on a learn throw: repeated
         var passed = _tally.Record(counts, landed, _shown, s.Stage != "learn", Server.CurrentTime);
         _d.Row(Weak(Aimed(new Dictionary<string, object?>
@@ -247,7 +248,7 @@ public sealed partial class NadeDrill : BasePlugin
             CamLand(land);
         }
         // what comes next on the ladder (Tally.Level)
-        var help = again ? "\nAgain: on the exact angles" : passed ? "\nPASSED: next lineup" : _tally is { Try: 0, Retesting: false } ? "\nNext lineup" : "\n" + _tally.Next();
+        var help = again ? "\nAgain: on the exact angles" : passed ? "\nPASSED: next lineup" : _tally is { Try: 0, Retesting: false } && !knife ? "\nNext lineup" : "\n" + _tally.Next();
         BigResult(ResultText(how, landed, dist, "", bad), help, PauseS + (landed ? 0f : 1.5f));   // LearnVoid.cs, NadeDrill.Big.cs
         _proj = null;
         if (_d.TimeUp() || Over(session))

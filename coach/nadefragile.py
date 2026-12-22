@@ -14,14 +14,15 @@ misses' median sat further off than every landing, so the STOOD part names feet 
 StandOff.Say is SAY u; never under TOL_MIN, where StandOff.Text could name no axis); else "swap":
 his feet don't tell the misses apart, and coach.nadeplan serves another way to the same landing
 (coach.nadeways) in its place (swaps()); "no_feet": not logged on both sides. A later session of
-the lineup that is not fragile clears it.
+the lineup that is not fragile clears it. A lineup tagged by nadeknife.N knife-edge misses (aim and feet
+on the book, coach.nadeknife) is "swap" whatever the rest says.
 """
 from __future__ import annotations
 
 import math
 from statistics import median
 
-from coach import nadesets, nadeways
+from coach import nadeknife, nadesets, nadeways
 from coach.nadestand import off
 
 SLACK, N, CENTRED_MIN = 2.0, 3, 3   # the plugin's Fragile.Slack, Fragile.N, LandBox.CentredMin
@@ -93,10 +94,12 @@ def lineups(rows: list[dict]) -> dict[str, dict]:
         land = [x for r in g if r.get("landed") is True and (x := off(r)) is not None]
         miss = [x for r in g if r.get("aim_in_range") is True and (x := off(r)) is not None]
         tol = max(TOL_MIN, float(math.ceil(max(land)))) if land else None
-        verdict = "no_feet" if not land or not miss else "tighten_stand" if tol < SAY and median(miss) > tol else "swap"
+        knife = nadeknife.count(g)   # knife-edge misses (coach.nadeknife): his feet were on the spot
+        verdict = "swap" if knife >= nadeknife.N else "no_feet" if not land or not miss \
+            else "tighten_stand" if tol < SAY and median(miss) > tol else "swap"
         out[label] = {"session": sid, "misses_in_range": sum(r.get("aim_in_range") is True for r in g),
                       "landed_feet_u": _span(land), "missed_feet_u": _span(miss), "verdict": verdict,
-                      "stand_tol": tol if verdict == "tighten_stand" else None}
+                      "knife_edge": knife, "stand_tol": tol if verdict == "tighten_stand" else None}
     return out
 
 
@@ -116,14 +119,17 @@ def checks(rows: list[dict]) -> list[tuple[str, bool]]:
     want = expected(rows)
     inr = [r for r, w in zip(rows, want) if w]
     n: dict[tuple, int] = {}
+    k: dict[tuple, int] = {}
     tagged = True
     for r in rows:
         key = (r.get("session"), r.get("label"))
         n[key] = n.get(key, 0) + (r.get("aim_in_range") is True)
-        tagged = tagged and r.get("fragile") is (n[key] >= N)
+        k[key] = k.get(key, 0) + (r.get("knife_edge") is True)
+        tagged = tagged and r.get("fragile") is (n[key] >= N or k[key] >= nadeknife.N)
     return [("every row replayed the bounce rule on B Window's numbers right (fragile_rule_ok)",
              bool(rows) and all(r.get("fragile_rule_ok") is True for r in rows)),
             (f"every plain aimed miss said whether its aim sat in its lineup's landed range (aim_in_range; {len(inr)} in range), "
              "those in range named no aim fix", bool(rows) and all(r.get("aim_in_range") is w for r, w in zip(rows, want))
              and not any(a in str(r.get("why")) for r in inr for a in AIM)),
-            (f"a lineup was tagged fragile from its {N}th in-range miss of the session on", tagged)]
+            (f"a lineup was tagged fragile from its {N}th in-range miss of the session on (or its {nadeknife.N}nd knife-edge miss)", tagged),
+            *nadeknife.checks(rows)]

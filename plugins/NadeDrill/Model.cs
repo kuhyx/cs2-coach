@@ -196,7 +196,7 @@ public sealed partial class Tally
     public bool Record(bool counts, bool landed, bool shown = false, bool test = false, float now = 0f)
     {
         (Throws, RowWhy, EdgeHeld) = (Throws + 1, null, false);
-        if (VoidThrow()) return false;   // LearnVoid.cs
+        if (VoidThrow() | KnifeThrow()) return false;   // LearnVoid.cs, Knife.cs
         if (Retesting)
         {
             CountUp(counts, landed, test);   // Promote.cs

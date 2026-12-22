@@ -77,6 +77,7 @@ public sealed partial class NadeDrill
         _onBook.Clear();   // Centre.cs
         _exactAt.Clear();   // Exact.cs
         _fragileN.Clear();   // Fragile.cs
+        KnifeClear();   // Knife.cs
         _same = null;
         var f = Path.Combine(_d.Dir, "results.jsonl");
         if (_d.Session is not { } s || !File.Exists(f)) return;

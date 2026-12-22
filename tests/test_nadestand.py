@@ -8,12 +8,12 @@ from coach.nadeselfflash import FACE
 LABEL = "A" + NEAR
 FACE_RT = {"label": "B" + FACE, "landed": True, "land": [1, 2, 3], "retest": True, "grade": "edge", "stand_ring": False,
            "edge": "aim was right, STOOD 40 u LEFT of the spot ring", "stand_off": [0.2, 40.0],
-           "aim_in_range": None, "fragile": False, "fragile_rule_ok": True}   # coach.nadeedgestood, nadefragile
+           "aim_in_range": None, "fragile": False, "fragile_rule_ok": True, "knife_rule_ok": True}   # coach.nadeedgestood, nadefragile
 
 
 def row(label: str = "A", **k: object) -> dict:
     return {"label": label, "landed": True, "land": [1, 2, 3], "stand_off": [0.0, 1.0], "stand_ring": False,
-            "aim_in_range": None, "fragile": False, "fragile_rule_ok": True} | k   # coach.nadefragile
+            "aim_in_range": None, "fragile": False, "fragile_rule_ok": True, "knife_rule_ok": True} | k   # coach.nadefragile
 
 
 def good() -> list[dict]:

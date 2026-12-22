@@ -67,7 +67,7 @@ public sealed partial class NadeDrill
         var fix = BoxFix(s, aim);
         _inRange = aim != null && Fragile.Range(_centAim.GetValueOrDefault(s.Label), _landAim.GetValueOrDefault(s.Label)) is { } r
             ? Fragile.In(r, new[] { Math.Round(aim[0], 1), Math.Round(aim[1], 1) }) : null;   // the row's, rounded to 0.1
-        return _inRange == true ? "" : fix;
+        return _inRange == true || KnifeNear(s, aim) ? "" : fix;   // Knife.cs
     }
 
     /// <summary>The row's "aim_in_range", "fragile" and "fragile_rule_ok"; sets this result's word.</summary>
@@ -78,14 +78,15 @@ public sealed partial class NadeDrill
         row["aim_in_range"] = inRange;
         if (inRange == true && (_fragileN[s.Label] = _fragileN.GetValueOrDefault(s.Label) + 1) == Fragile.N)
             _d.Console($"{s.Label}: {Fragile.N} misses with the aim in your landed range: bounce-fragile, the review checks your feet");
-        row["fragile"] = _fragileN.GetValueOrDefault(s.Label) >= Fragile.N;
+        row["fragile"] = _fragileN.GetValueOrDefault(s.Label) >= Fragile.N | Knifed(row, s);   // Knife.cs
         row["fragile_rule_ok"] = Fragile.RuleOk();
-        _bounced = Fragile.Says(inRange, _why, _drift is { } d && Drift.Text(d) != null);
+        _bounced = row["knife_edge"] is true || Fragile.Says(inRange, _why, _drift is { } d && Drift.Text(d) != null);
     }
 
     /// <summary>SameLoad: a hot reload's in-range misses count again.</summary>
     void FragileAdd(string label, JsonElement r)
     {
         if (r.TryGetProperty("aim_in_range", out var v) && v.ValueKind == JsonValueKind.True) _fragileN[label] = _fragileN.GetValueOrDefault(label) + 1;
+        KnifeAdd(label, r);   // Knife.cs
     }
 }
