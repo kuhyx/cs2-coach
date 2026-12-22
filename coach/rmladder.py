@@ -205,10 +205,12 @@ def score(d: dict, logs: list[Path], wins: list[tuple[float, float]], ev: dict) 
     lo, hi = min(a for a, _ in wins), max(b for _, b in wins)
     lines = says(log_files(lo - 60), wins)
     evs = list(input_events(logs, lo - 60, hi + 5))
+    from coach import rmactive  # a rifle spray while playing, or the minute is paused (idea 1797775445-3)
+    act = rmactive.mark(ev, evs, wins)
     rs = rows(lines, holds([(t, k, c) for t, k, c in evs if k in ("b+", "b-")]), ev.get("guns_t") or [])
     if not any(x["of"] >= TAP for x in rs):
         return None
     from coach import rmgun  # the pointer per gun and the minutes on it (idea 1797775445-1)
     ev["log"] = walk(rs, rmgun.load(d), not rmgun.known(d))
-    rmgun.credit(ev, [t for t, _, _ in evs if any(a <= t <= b for a, b in wins)], rs)
+    rmgun.credit(ev, [t for t, _, _ in evs if int(t // 60) in act and any(a <= t <= b for a, b in wins)], rs)
     return ev["log"]["rung"]
