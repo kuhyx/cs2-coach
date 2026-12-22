@@ -7,9 +7,10 @@ last ticks before it put him back for the game to measure, then the blind is can
 camera sees the landing); null for every other nade and a throw with no burst. Over LIMIT s the result line says
 "SELF-FLASHED 2.1 s" and the chat "turn away after the throw" in red.
 
-tags(): a lineup whose latest learn row (the exact angles: "view" learn) blinded him for more than
-LIMIT s. coach.nadeplan serves another way of its landing group (coach.nadeways) in its place, or
-drops a lone one from the session; one learn throw that does not blind him clears the tag.
+tags(): a lineup whose latest learn row (the exact angles: "view" learn), or blind or call row with
+its aim in the lineup's landed range (coach.nadefragile), blinded him for more than LIMIT s.
+coach.nadeplan serves another way of its landing group (coach.nadeways) in its place, or drops a
+lone one from the session; one such throw that does not blind him clears the tag.
 
 The self-test stages SPOT, the Dust2 flash he complained about, at learn: its rows' self_blind_s
 is a number, no other nade's has one. Then FACE, SPOT again thrown straight up (PITCH): it bursts
@@ -30,10 +31,14 @@ PITCH = -89.0                # degrees: straight up, it bursts over him in the v
 
 
 def tags(rows: list[dict]) -> set[str]:
-    """The labels whose latest learn throw of a flashbang blinded him for more than LIMIT s."""
+    """The labels whose latest good throw of a flashbang blinded him for more than LIMIT s: a learn
+    throw (the exact angles), or a blind or call one whose aim sat in the lineup's landed range of
+    its session (coach.nadefragile.in_range; review 1797862708: CT A Car Bottom blinded him 5.1 s
+    on 3 of 3 blind and call throws, none at learn)."""
+    from coach import nadefragile   # nadestand imports this module (nadehelp, nadeedgehelp)
     last: dict[str, float] = {}
-    for r in rows:
-        if r.get("view") == "learn" and isinstance(r.get("self_blind_s"), (int, float)):
+    for r, ok in zip(rows, nadefragile.in_range(rows)):
+        if (r.get("view") == "learn" or r.get("view") in ("blind", "call") and ok) and isinstance(r.get("self_blind_s"), (int, float)):
             last[str(r.get("label"))] = r["self_blind_s"]
     return {k for k, v in last.items() if v > LIMIT}
 

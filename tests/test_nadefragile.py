@@ -39,6 +39,14 @@ def test_expected_takes_the_centred_box_else_every_landing() -> None:
     assert F.expected([*lands, *cent, row("missed", (-2.1, -0.3))])[-1] is False   # the centred box, not every landing
 
 
+def test_in_range_uses_the_whole_sessions_landings() -> None:
+    lands = [row("landed", a, grade="edge") for a in LANDS]
+    rows = [row("missed", (1.2, 0.7)), *lands, row("missed", (4.2, 0.4)), row("missed", None), row("missed", (1.2, 0.7), session="s2"),
+            row("landed", (1.0, 1.0), label="other")]
+    assert F.in_range(rows) == [True, True, True, True, False, False, False, False]
+    assert F.in_range(lands[:2]) == [False, False] and F.in_range([]) == []
+
+
 def test_lineups_tighten_when_the_missed_feet_sat_further_off() -> None:
     v = F.lineups(session([9.0, 10.0, 11.0], land_off=3.0))[WIN]
     assert v == {"session": "s1", "misses_in_range": 3, "landed_feet_u": [3.0, 3.0], "missed_feet_u": [9.0, 11.0],

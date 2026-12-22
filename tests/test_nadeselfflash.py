@@ -20,6 +20,17 @@ class SelfFlash(unittest.TestCase):
         self.assertEqual(S.tags([row("A", 3.0, view="blind"), row("B", 3.0)]), {"B"})   # only the exact angles
         self.assertEqual(S.tags([]), set())
 
+    def test_tags_blind_and_call_in_the_landed_range(self) -> None:
+        car = "CT A Car Bottom Flash(Pistol Round Setup) (stand still, left click)"   # review 1797862708: 5.1 s on 3 of 3, none at learn
+        aim = lambda view, p, y, b=5.1, **k: row(car, b, view=view, session="s", result="landed", grade="centred", dpitch=p, dyaw=y) | k  # noqa: E731
+        real = [aim("blind", -0.9, 2.7), aim("blind", -0.7, 2.7), aim("call", -0.4, 2.8)]
+        self.assertEqual(S.tags(real), {car})
+        self.assertEqual(S.tags(real + [aim("call", -0.5, 2.7, 0.3)]), set())   # a later good throw that is safe clears it
+        self.assertEqual(S.tags(real + [aim("blind", 9.0, 9.0, 0.3, result="missed", grade=None)]), {car})   # off the range: not his lineup's blind
+        self.assertEqual(S.tags(real + [aim("hints", -0.5, 2.7, 0.3)]), {car})   # a hints throw counts no more than before
+        self.assertEqual(S.tags(real[:2]), set())   # two landings: no landed range yet (nadefragile.CENTRED_MIN)
+        self.assertEqual(S.tags([{**r, "session": f"s{i}"} for i, r in enumerate(real)]), set())   # the range is a session's
+
     def test_stage(self) -> None:
         car = {"label": "CT A Car Bottom Flash(x)", "nade": "flashbang", "pos": [1, 2, 3], "ang": [28.6, 127.3]}
         smoke = {**car, "nade": "smokegrenade"}

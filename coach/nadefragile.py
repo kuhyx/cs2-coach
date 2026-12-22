@@ -47,13 +47,32 @@ def expected(rows: list[dict]) -> list[bool | None]:
     for r in rows:
         key, aim, rush = (r.get("session"), r.get("label")), _aim(r), r.get("rush") is True
         c, ls = cents.get(key, []), lands.get(key, [])
-        rng = c if len(c) >= CENTRED_MIN else ls if len(ls) >= CENTRED_MIN else None
+        rng = _range(c, ls)
         out.append(inside(rng, aim) if rng and aim and r.get("result") == "missed" and not rush else None)
-        if r.get("result") == "landed" and aim and not rush:
-            lands.setdefault(key, []).append(aim)
-            if r.get("grade") == "centred":
-                cents.setdefault(key, []).append(aim)
+        _add(r, key, aim, lands, cents)
     return out
+
+
+def _range(c: list, ls: list) -> list | None:
+    """The landed range: the centred landings' aims (CENTRED_MIN or more), else every landing's as many; None: none yet."""
+    return c if len(c) >= CENTRED_MIN else ls if len(ls) >= CENTRED_MIN else None
+
+
+def _add(r: dict, key: tuple, aim: tuple | None, lands: dict, cents: dict) -> None:
+    if r.get("result") == "landed" and aim and r.get("rush") is not True:
+        lands.setdefault(key, []).append(aim)
+        if r.get("grade") == "centred":
+            cents.setdefault(key, []).append(aim)
+
+
+def in_range(rows: list[dict]) -> list[bool]:
+    """Per row: its aim inside its lineup's landed range over all of its session's rows (coach.nadeselfflash)."""
+    lands: dict[tuple, list] = {}
+    cents: dict[tuple, list] = {}
+    for r in rows:
+        _add(r, (r.get("session"), r.get("label")), _aim(r), lands, cents)
+    rngs = {k: _range(cents.get(k, []), ls) for k, ls in lands.items()}
+    return [bool((rng := rngs.get((r.get("session"), r.get("label")))) and (a := _aim(r)) and inside(rng, a)) for r in rows]
 
 
 def _span(xs: list[float]) -> list[float] | None:
