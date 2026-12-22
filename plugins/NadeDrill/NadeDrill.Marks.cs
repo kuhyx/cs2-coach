@@ -31,6 +31,7 @@ public sealed partial class NadeDrill
         Marks.Clear();
         _pillar = null;
         _pillarAt = null;
+        StandRing(s);   // StandOff.cs
         if (_view == "call") return;
         var full = _view is "learn" or "hints";   // the place to stand: these only
         var how = full || (_view == "fade" && !_faded);   // the run and the aim: fade's for FadeS

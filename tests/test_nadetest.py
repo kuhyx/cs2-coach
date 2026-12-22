@@ -87,9 +87,10 @@ class SelfTest(unittest.TestCase):
         self.assertEqual([s["label"] for s in ss[-2:]], [flash["label"], face["label"]])   # last, after the bounce copy
         self.assertLessEqual({flash["label"], face["label"]}, {r["label"] for r in rows if r["landed"]})
 
-    # each mocked <module>.checks: its own tests/test_<module>.py
+    # mocked: each tested in tests/test_<module>.py
     @mock.patch.object(nadetest.nadeheld, "checks", return_value=[])
     @mock.patch.object(nadetest.nadewrongcall, "checks", return_value=[])
+    @mock.patch.object(nadetest.nadestand, "checks", return_value=[])
     @mock.patch.object(naderush, "checks", return_value=[])
     @mock.patch.object(nadetest.nadelearnvoid, "checks", return_value=[])
     @mock.patch.object(nadetest.nadeownpic, "checks", return_value=[])
@@ -118,7 +119,7 @@ class SelfTest(unittest.TestCase):
                  "view": "hints", "level": "hints", "passed": False, **rel},
                 {"spot": 3, "label": "A" + nadetest.NEVER, "landed": True, "first": True, "shown": True, "view": "learn",
                  "stage": "learn", "land": [1, 2, 3], "level": "blind", "passed": False, "drift": [nadetest.DRIFT, 0.0], **rel}]
-        # up the ladder: a missed blind throw, 2 with the marks, 2 with them for 3 s, a blind test of 2
+        # up the ladder: a blind miss, 2 marks, 2 marks for 3 s, a blind test of 2
         climb = [row("C", "blind", False), *[row("C", lv, True) for lv in ("hints", "hints", "fade", "fade", "test")],
                  row("C", "test", True, True)]
         skip = [row("D", "blind", False), *[row("D", "hints", False)] * 3]   # 3 misses in a row at hints

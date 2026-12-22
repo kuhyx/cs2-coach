@@ -7,7 +7,7 @@ import math
 import re
 from pathlib import Path
 
-from coach import nadeaim, nadebias, nadebounce, nadecomeback, nadedrill, nadeheld, nadehelp, nadeidle, nadelearnvoid, nadeownpic, naderecall, naderetest, naderush, nadeselfflash, nadesets, nadespare, nadevz, nadewrongcall
+from coach import nadeaim, nadebias, nadebounce, nadecomeback, nadedrill, nadeheld, nadehelp, nadeidle, nadelearnvoid, nadeownpic, naderecall, naderetest, naderush, nadeselfflash, nadesets, nadespare, nadestand, nadevz, nadewrongcall
 from coach.xhairreplay import TEST_MAP, test_spots
 
 
@@ -137,7 +137,7 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             *nadebounce.checks(rows), *nadeselfflash.checks(rows), *nadeidle.checks(reps, BOARD_S, RESTART_S), *nadebias.checks(rows), *nadehelp.checks(rows),
             *naderetest.checks(rows), *nadevz.checks(throws, CLIMB),
             *nadeaim.checks(rows), *naderecall.checks(rows), *nadecomeback.checks(rows), *nadespare.checks(reps),
-            *nadelearnvoid.checks(rows), *nadeownpic.checks(rows), *naderush.checks(rows), *nadeheld.checks(reps), *nadewrongcall.checks(every)]
+            *nadelearnvoid.checks(rows), *nadeownpic.checks(rows), *naderush.checks(rows), *nadeheld.checks(reps), *nadewrongcall.checks(every), *nadestand.checks(every)]
 
 
 def release_checks(throws: list[dict], rows: list[dict]) -> list[tuple[str, bool]]:

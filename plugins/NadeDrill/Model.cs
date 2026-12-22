@@ -72,10 +72,10 @@ public sealed partial class Spot
         var out_ = new List<string>();
         var off = MathF.Sqrt((at[0] - p[0]) * (at[0] - p[0]) + (at[1] - p[1]) * (at[1] - p[1]));
         // a moving throw leaves the ring before the release: only a standing one is judged on it
-        if (off > 8f && Move is ("standing" or "crouching")) out_.Add($"spot {off:0} off");
+        if (off > StandOff.Say && StandOff.Still(this)) out_.Add(StandOff.Text(StandOff.Of(at, p), yaw));   // StandOff.cs
         var dp = pitch - a[0];
         var dy = ((yaw - a[1]) % 360f + 540f) % 360f - 180f;
-        if ((box ?? LandBox.Book(dp, dy)) is { } aim) out_.Add(aim);   // the fix, not his aim (LandBox.cs)
+        if ((box ?? LandBox.Book(dp, dy)) is { } aim && !(aim == StandOff.Ok && out_.Count > 0)) out_.Add(aim);   // the fix, not his aim (LandBox.cs)
         out_.AddRange(Release.Parts(this, vz, jumpMs, click));
         return string.Join(", ", out_);
     }
