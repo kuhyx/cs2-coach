@@ -28,14 +28,16 @@ class SidesTest(unittest.TestCase):
 
     def test_a_side_with_no_synced_stop_is_none_and_a_short_session_has_no_pct(self) -> None:
         g = F.score(run("D", "clean", 2) + [{**stop("clean", 1), "dir": "A", "in_sync": False}])
-        self.assertEqual(g["sides"], {"A": None, "D": {"synced": 2, "tap_pct": None, "let_go_pct": None, "late_tap_pct": None}})
+        self.assertEqual(g["sides"], {"A": None, "D": {"synced": 2, "tap_pct": None, "let_go_pct": None, "late_tap_pct": None,
+                                                     "taps": 2, "let_gos": 0, "gap_ms": None}})
         self.assertIsNone(S.line(g))
         self.assertEqual(F.score([])["sides"], {"A": None, "D": None})
 
     def test_the_report_line(self) -> None:
         g = F.score(run("A", "let_go", 4) + run("A", "clean", 6) + run("D", "clean", 10) + [END])
         self.assertEqual(S.line(g), "A runs 60.0 % taps, 40.0 % let go, 0.0 % late (10 stops); "
-                                    "D runs 100.0 % taps, 0.0 % let go, 0.0 % late (10 stops)")
+                                    "D runs 100.0 % taps, 0.0 % let go, 0.0 % late (10 stops); "
+                                    "A runs: 6 of 10 tapped, D runs: 10 of 10, start on A")
 
 
 class LeadSideTest(unittest.TestCase):
@@ -49,7 +51,7 @@ class LeadSideTest(unittest.TestCase):
         self.assertEqual(S.lead_side(self.score(7, 5)), "D")
         self.assertIsNone(S.lead_side(self.score(5, 5)))
         self.assertEqual(S.lead_side(self.score(9, 10)), "A")   # exactly 10 points
-        self.assertIsNone(S.lead_side(self.score(10, 9, n=20)))  # 5 points
+        self.assertEqual(S.lead_side(self.score(10, 9, n=20)), "D")  # 5 points: D's 11 let-gos to A's 10
 
     def test_no_lead_without_both_sides_or_enough_stops(self) -> None:
         self.assertIsNone(S.lead_side({}))
@@ -63,9 +65,9 @@ class LeadSideTest(unittest.TestCase):
         self.assertEqual(S.last_rows(old + new), new)
         self.assertEqual(S.last_rows([{"session": "s1", "event": "ready"}]), [])
         self.assertEqual(S.last_rows([]), [])
-        self.assertEqual(S.lead_for(old + new, F.score), "A")
-        self.assertEqual(S.lead_for(old, F.score), "D")
-        self.assertIsNone(S.lead_for([], F.score))
+        self.assertEqual(S.lead_for(old + new, F.score), ("A", S.LEAD_STOPS))
+        self.assertEqual(S.lead_for(old, F.score), ("D", S.LEAD_STOPS))
+        self.assertEqual(S.lead_for([], F.score), (None, S.LEAD_STOPS))
 
     def test_session_json_gets_the_side_at_his_own_pace(self) -> None:
         rows = run("A", "let_go", 10) + run("D", "clean", 10) + [END]
@@ -91,7 +93,7 @@ class SelfTestChecksTest(unittest.TestCase):
 
     def test_the_bot_s_lead(self) -> None:
         self.assertEqual(self.failed(own()), [])
-        self.assertEqual(len(self.failed([])), 2)
+        self.assertEqual(len(self.failed([])), 3)
         wrong = [{**r, "lead_skipped": 0} for r in own()]
         self.assertEqual(len(self.failed(wrong)), 1)
         both = [{**r, "lead": True} for r in own()]

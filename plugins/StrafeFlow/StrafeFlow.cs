@@ -270,7 +270,7 @@ public sealed partial class StrafeFlow : BasePlugin
         if (_phase == Phase.Done) return;
         _phase = Phase.Done;
         ScreenText.Clear();  // the end screen in the center text
-        _d.Row(AimEnd(new Dictionary<string, object?> { ["event"] = why, ["stops"] = _n.Stops, ["synced"] = _n.Synced, ["clean"] = _n.Clean, ["best"] = _n.Best, ["missed"] = _n.Missed, ["off_weapon"] = _n.Off, ["trend_ms"] = Trend(), ["gap_trend_ms"] = Medians(_n.Gaps) }));
+        _d.Row(LeadNext(AimEnd(new Dictionary<string, object?> { ["event"] = why, ["stops"] = _n.Stops, ["synced"] = _n.Synced, ["clean"] = _n.Clean, ["best"] = _n.Best, ["missed"] = _n.Missed, ["off_weapon"] = _n.Off, ["trend_ms"] = Trend(), ["gap_trend_ms"] = Medians(_n.Gaps) })));
     }
 
     string HudBody()
@@ -280,7 +280,7 @@ public sealed partial class StrafeFlow : BasePlugin
         var cue = _phase switch  // the cue itself is big, alone (BigCue)
         {
             Phase.Move or Phase.Stop => "",
-            Phase.Done => "Session over" + TrendLine(),
+            Phase.Done => "Session over" + NextSaid() + TrendLine(),
             _ => _last,
         };
         var pct = _n.Stops > 0 ? $" ({100 * _n.Clean / _n.Stops} %)" : "";

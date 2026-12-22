@@ -108,7 +108,17 @@ def played() -> list[dict]:
             out.append(OFF)
         if i == 6:  # it turns off the axis (coach.strafeflowaxis)
             out.append(TURNED)
-    return out[:-1] + own() + out[-1:]  # its self-paced stops come after them; the cue ones last here, for good[-1]
+    return named(out[:-1] + own() + out[-1:])  # its self-paced stops come after them; the cue ones last here, for good[-1]
+
+
+def named(rs: list[dict]) -> list[dict]:
+    """Each self row's side to start the next session on, as the plugin says it (coach.strafeflowside)."""
+    from coach import strafeflowside as S
+    out = []
+    for i, r in enumerate(rs):
+        g = F.score(rs[:i + 1] + [{"event": "complete"}]) if r.get("pace") == "self" else None
+        out.append(r | ({"lead_next": S.lead_side(g), "lead_said": S.said(g)} if g else {}))
+    return out
 
 
 GAPS = {"clean": 0, "let_go": None, "late_tap": 60}  # the bot's key gaps: one tick, no tap, its 50 ms of slowing

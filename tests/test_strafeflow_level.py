@@ -13,7 +13,7 @@ from coach import serverdrills
 from coach import strafeflow as F
 from coach import strafeflowaxis as A
 from coach import strafeflowsync as S
-from tests.test_strafeflow import played, stop
+from tests.test_strafeflow import named, played, stop
 
 
 def at(level: int, result: str, streak: int, ms: int | None = 90, t: float = 100.0) -> dict:
@@ -88,7 +88,7 @@ class LevelChecksTest(unittest.TestCase):
     def test_the_self_test_must_climb_each_level_in_turn(self) -> None:
         good = played()
         self.assertEqual(self.failed(good), [])
-        no_chain = self.failed([r for r in good if r["level"] < 2])
+        no_chain = self.failed(named([r for r in good if r["level"] < 2]))
         self.assertEqual(no_chain, ["80 % clean took him up to fast, then chain",
                                     "chain cues came straight after the stop, no rest",
                                     *[n for n, _ in A.test_checks([])][:2],  # its turn was in chain

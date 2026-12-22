@@ -15,6 +15,7 @@ public sealed partial class StrafeFlow
         if (sync) _n.Synced++;
         row["in_sync"] = sync;
         row["synced"] = _n.Synced;
+        SideRow(row, sync);  // its run side's counts (StrafeFlow.Side.cs)
     }
 
     /// <summary>The session's synced stops are all in: complete.</summary>

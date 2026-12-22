@@ -71,7 +71,7 @@ from coach.strafeflowmiss import missed, test_checks as miss_checks
 from coach.strafeflowprompt import FIELDS as PROMPT_FIELDS, prompts, test_checks as prompt_checks
 from coach.strafeflowrows import past_rows
 from coach.strafeflowself import PACE, TEST_SELF, self_paced, test_checks as self_checks
-from coach.strafeflowside import LEAD_STOPS, TEST_LEAD, lead_for, test_checks as side_checks
+from coach.strafeflowside import FIELDS as SIDE_FIELDS, LEAD_STOPS, TEST_LEAD, lead_for, test_checks as side_checks
 from coach.strafeflowsync import faults, gate as sync_gate, test_checks as sync_checks
 from coach.strafeflowweapon import off, test_checks as weapon_checks
 from coach.strafedrill import limit
@@ -112,12 +112,12 @@ def session(mp: str, stops: int = SESSION_STOPS, weapon: str = WEAPON, level: in
     """The drill part of session.json. `stops`: complete after this many (0: when time is up).
     `level`, `bests`: his own from the past rows unless given (the self-test's). `start_spot`
     (coach.history.resume) is ignored: the flow has no spots, its stops are counted where he stands.
-    `lead`: the side to run first, from his last session's weaker side unless given (coach.strafeflowside).
+    `lead`, `lead_stops`: his last session's weak side unless given (coach.strafeflowside).
     `gap_target`: from his last self-paced median gap unless given (coach.strafeflowtarget)."""
     if level is None or bests is None:
         rows = past_rows()
         was, best = standing(rows)
-        lead = lead_for(rows, score) if lead is None and pace == "self" else lead
+        lead, lead_stops = lead_for(rows, score) if lead is None and pace == "self" else (lead, lead_stops)
         gap_target = aim.start(rows) if gap_target is None and pace == "self" else gap_target
         level, bests = was if level is None else level, best if bests is None else bests
     return {"weapon": weapon, "limit": limit(weapon),
@@ -198,7 +198,7 @@ TEST_UP = 2  # the self-test's level up: 2 clean stops of 2
 TEST_REACT_MS = 250  # the self-test bot's reaction to STOP (StrafeFlow.Keys.cs TestReactS)
 RESULTS = ("clean", "slow", "let_go", "overshoot", "late", "early", "late_tap")
 TEST_FIELDS = ("stop", "missed", "off", "weapon", "level", "dir", "result", "stop_ms", "react_ms", "decel_ms", "cue_speed", "gap_ms", "sounds",
-               "streak", "pace", "short", "event", "yaw_off", "cue_big", "release_ms", "gap_trend_ms", *PROMPT_FIELDS, "lead", "lead_skipped", *aim.FIELDS)
+               "streak", "pace", "short", "event", "yaw_off", "cue_big", "release_ms", "gap_trend_ms", *PROMPT_FIELDS, *SIDE_FIELDS, *aim.FIELDS)
 
 
 def test_stage(tmp: Path, n: int) -> dict:
