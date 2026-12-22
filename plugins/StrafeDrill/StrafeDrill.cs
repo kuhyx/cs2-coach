@@ -53,7 +53,7 @@ public sealed partial class StrafeDrill : BasePlugin
     bool _pendingStart, _missing, _arrived;
     float _walkOff;  // he enters this far along the killer's path (up to 30 %)
 
-    public override void Unload(bool hotReload) { Marks.Clear(); ScreenText.Clear(); }  // a reload: Marks.cs, the big HUD
+    public override void Unload(bool hotReload) { _d?.Unloaded(); Marks.Clear(); ScreenText.Clear(); }  // a reload: Marks.cs, the big HUD
 
     public override void Load(bool hotReload)
     {

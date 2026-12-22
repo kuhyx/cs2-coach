@@ -66,6 +66,7 @@ public sealed partial class NadeDrill : BasePlugin
 
     public override void Unload(bool hotReload)
     {
+        _d?.Unloaded();  // its state for the new build: Keep.cs
         CamOff();
         Marks.Clear();   // a reload: Marks.cs
         ScreenText.Clear();

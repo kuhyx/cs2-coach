@@ -117,6 +117,7 @@ public sealed partial class StrafeFlow : BasePlugin
 
     public override void Unload(bool hotReload)
     {
+        _d?.Unloaded();  // its state for the new build: Keep.cs
         ScreenText.Clear();  // the one sentence (StrafeFlow.Big.cs)
     }
 

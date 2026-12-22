@@ -57,6 +57,7 @@ public sealed partial class UtilityDrill : BasePlugin
 
     public override void Unload(bool hotReload)
     {
+        _d?.Unloaded();  // its state for the new build: Keep.cs
         Marks.Clear();
         ScreenText.Clear();
     }

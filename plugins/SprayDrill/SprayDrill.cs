@@ -54,7 +54,7 @@ public sealed partial class SprayDrill : BasePlugin
     float _lastShot;
     bool _pendingStart;
 
-    public override void Unload(bool hotReload) { Marks.Clear(); ScreenText.Clear(); }  // a reload: Marks.cs
+    public override void Unload(bool hotReload) { _d?.Unloaded(); Marks.Clear(); ScreenText.Clear(); }  // a reload: Marks.cs
 
     public override void Load(bool hotReload)
     {

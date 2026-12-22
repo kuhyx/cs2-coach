@@ -58,7 +58,7 @@ public sealed partial class PeekReplay : BasePlugin
     int _myHits;
     bool _pendingStart;
 
-    public override void Unload(bool hotReload) => Marks.Clear();
+    public override void Unload(bool hotReload) { _d?.Unloaded(); Marks.Clear(); }  // a reload: Keep.cs
 
     public override void Load(bool hotReload)
     {

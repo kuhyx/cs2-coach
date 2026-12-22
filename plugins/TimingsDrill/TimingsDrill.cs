@@ -47,7 +47,7 @@ public sealed partial class TimingsDrill : BasePlugin
     bool _pendingStart;
     string _ended = "";
 
-    public override void Unload(bool hotReload) { Marks.Clear(); ScreenText.Clear(); }  // a reload: Marks.cs
+    public override void Unload(bool hotReload) { _d?.Unloaded(); Marks.Clear(); ScreenText.Clear(); }  // a reload: Marks.cs
 
     public override void Load(bool hotReload)
     {

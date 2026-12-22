@@ -234,6 +234,7 @@ public sealed partial class Drill<TSession> where TSession : DrillSession
         var row = new Dictionary<string, object?> { ["t"] = DrillKit.Now(), ["session"] = Session.Id, ["map"] = Session.Map };
         foreach (var (k, v) in fields) row[k] = v;
         if (fields.TryGetValue("event", out var ev) && ev is "complete" or "timeup") StopRecord();
+        Keep();  // its tally on disk before the row (Keep.cs)
         try
         {
             File.AppendAllText(Path.Combine(Dir, "results.jsonl"), JsonSerializer.Serialize(row) + "\n");

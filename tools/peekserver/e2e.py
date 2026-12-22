@@ -69,6 +69,10 @@ _C = importlib.util.module_from_spec(_CSPEC)
 _CSPEC.loader.exec_module(_C)  # type: ignore[union-attr]
 checks, own_demos, metric, guard_said, lock_refusal = _C.checks, _C.own_demos, _C.metric, _C.guard_said, _C.lock_refusal
 GUARD_UNIT, DEMO_MIN_B = _C.GUARD_UNIT, _C.DEMO_MIN_B
+_RSPEC = importlib.util.spec_from_file_location("peekserver_reload", Path(__file__).with_name("reload.py"))
+_R = importlib.util.module_from_spec(_RSPEC)
+_RSPEC.loader.exec_module(_R)  # type: ignore[union-attr]
+hot_reload, settle = _R.hot_reload, _R.settle  # the mid-session hot reload and its "kept" (reload.py)
 
 DRILL = "peeks"
 TICK_S = 0.5
@@ -115,6 +119,8 @@ def sandbox(stack: ExitStack, tmp: Path, opts: dict, minutes: float, drill: str 
     if drill and (sd := serverdrills.DRILLS[drill]).selftest:
         pin = dataclasses.replace(sd, maps=lambda ms, m=sd.selftest.map: [m] if m in ms else [])
         stack.enter_context(mock.patch.dict(serverdrills.DRILLS, {drill: pin}))
+        if plan := _C.off_plan(tmp, drill):  # spray: on its server again (e2e_checks.OFF_PLAN)
+            stack.enter_context(mock.patch.object(gui_data, "DRILLS", plan))
     if gui_data.DATA.exists():  # the real plan settings (start date, rotation), copied
         shutil.copy(gui_data.DATA, tmp / "tracker.json")
     (tmp / "hmac.key").write_bytes(b"e2e-test-key")
@@ -166,42 +172,10 @@ def play(drill: str, timeout: float, say=print) -> dict | None:
         seen = len(rs)
         pending = hot_reload(drill, a, rs, pending, say)
         time.sleep(TICK_S if pending else RELOAD_TICK_S)
+    if pending is not None:
+        settle(drill, a, rs, pending, say)
     ph.mark("play")
     return a
-
-
-def _kept(drill: str) -> dict | None:
-    """The drill's state.json (Keep.cs), or None while missing or half written."""
-    try:
-        return json.loads((serverdrills.folder(drill) / "state.json").read_text())
-    except (OSError, ValueError):
-        return None
-
-
-def hot_reload(drill: str, a: dict, rows: list[dict], pending: tuple[dict, float] | None,
-               say=print) -> tuple[dict, float] | None:
-    """Once, right after the first rep (its marks still up) and once the plugin kept its tally:
-    rewrite the plugin's DLL (CounterStrikeSharp reloads it, as --deploy does mid-session);
-    then a["kept"]: the new plugin took back his spot and counts."""
-    if "kept" in a:
-        return pending
-    if pending is None:
-        f = serverdrills.folder(drill) / "state.json"
-        reps = [r["t"] for r in rows if "result" in r]
-        if not reps or not f.exists() or f.stat().st_mtime < reps[-1] or (before := _kept(drill)) is None:
-            return None
-        p = serverdrills.DRILLS[drill].plugin
-        dll = serverdrills.server_root() / "game/csgo/addons/counterstrikesharp/plugins" / p / f"{p}.dll"
-        t = time.time()
-        dll.write_bytes(dll.read_bytes())
-        say("hot reload: the plugin's DLL rewritten mid-session")
-        return before, t
-    before, t = pending
-    f = serverdrills.folder(drill) / "state.json"
-    if f.exists() and f.stat().st_mtime > t and (now := _kept(drill)) is not None:
-        a["kept"] = now == before
-        say(f"hot reload: {'kept' if a['kept'] else 'LOST'} his spot and counts")
-    return pending
 
 
 def cleanup(drill: str, sid: str | None) -> None:

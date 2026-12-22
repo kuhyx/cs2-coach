@@ -47,7 +47,7 @@ public sealed partial class TradeDrill : BasePlugin
     bool _pendingStart, _placed;
     readonly Random _rng = new();
 
-    public override void Unload(bool hotReload) { Marks.Clear(); ScreenText.Clear(); }
+    public override void Unload(bool hotReload) { _d?.Unloaded(); Marks.Clear(); ScreenText.Clear(); }
 
     public override void Load(bool hotReload)
     {

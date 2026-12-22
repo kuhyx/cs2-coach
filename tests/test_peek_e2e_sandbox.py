@@ -13,6 +13,7 @@ from unittest import mock
 
 from coach import (
     cs2ctl,
+    drillplan,
     gui_data,
     history,
     ledger,
@@ -69,7 +70,7 @@ class SandboxTest(TempTest):
             self.assertTrue(cs2ctl.cs2_running())
             # his history, Claude's reviews, the video and his drill demos stay out of it
             self.assertEqual((history.HISTORY, recording.DRILL_DEMOS), (box / "history.jsonl", box / "drill_demos"))
-            self.assertEqual((sessionreview.queue({"ended": 999}), recording.start(), recording.stop()), (False, None, None))
+            self.assertEqual((sessionreview.queue({"ended": 999}), recording.start({"drill": "peeks"}), recording.stop()), (False, None, None))
             self.assertEqual(peekserver.unit_command("de_dust2")[-len(peekserver.args("de_dust2")) - 3:][:3],
                              peekserver.IDLE)  # idle priority next to his CS2
             f = serverdrills.write_session("peeks", "de_dust2", "sid", 7, dest=box / "srv")
@@ -83,6 +84,18 @@ class SandboxTest(TempTest):
         with mock.patch.object(gui_data, "DATA", self.tmp / "missing.json"), ExitStack() as stack:
             E2E.sandbox(stack, box, {}, 8)
             self.assertFalse((box / "tracker.json").exists())
+
+    def test_spray_off_the_plan_plays_on_its_server_in_its_e2e(self) -> None:
+        real = gui_data.DRILLS
+        for drill in ("flow", "spray"):
+            with ExitStack() as stack:
+                E2E.sandbox(stack, self.tmp, {}, 1, drill=drill)
+                d = next(d for d in drillplan.read(gui_data.DRILLS)["drills"] if d["id"] == drill)
+                self.assertEqual((d["launch"]["server"], d["score"]), (True, "log"))
+                self.assertEqual(E2E.metric(drill), {"flow": "tap_pct", "spray": "hits_first10"}.get(drill))
+            self.assertEqual(gui_data.DRILLS, real)
+        self.assertEqual(d["launch"]["maps"], d["launch"]["plugin_maps"])
+        self.assertIsNone(E2E._C.off_plan(self.tmp, "flow"))  # on the plan: its drills.json as it is
 
     def test_the_coach_logs_only_once_the_plugin_ended_it(self) -> None:
         done = mock.Mock(return_value=True)

@@ -16,6 +16,24 @@ def metric(drill: str) -> str:
     return next(d["metric"] for d in drillplan.read(gui_data.DRILLS)["drills"] if d["id"] == drill)
 
 
+# a server drill off the plan keeps its plugin and its e2e: the metric its plugin scores (spray, kuhy 2026-12-20:
+# Recoil Master in his own CS2 until he masters it; its SprayDrill server drill stays, its maps in "plugin_maps")
+OFF_PLAN = {"spray": "hits_first10"}
+
+
+def off_plan(tmp: Path, drill: str) -> Path | None:
+    """A drills.json in `tmp` whose `drill` (OFF_PLAN) plays on its server again, scored from its plugin's
+    lines, as before it left the plan; None for a drill on the plan. Since 2026-12-20 its e2e started
+    the console drill and never got a session (the commit of its move left the e2e out)."""
+    p = drillplan.read(gui_data.DRILLS)
+    d = next(d for d in p["drills"] if d["id"] == drill)
+    if drill not in OFF_PLAN or d["launch"].get("server"):
+        return None
+    d |= {"score": "log", "metric": OFF_PLAN[drill], "launch": d["launch"] | {"server": True, "maps": d["launch"]["plugin_maps"]}}
+    (f := tmp / "drills.json").write_text(json.dumps(p))
+    return f
+
+
 def own_demos(since: float) -> list[Path]:
     """The GOTV demos a test session wrote (cs2test_*.dem) since `since`."""
     csgo = recording._csgo()

@@ -53,9 +53,10 @@ class PlayTest(TempTest):
                 mock.patch.object(P, "ACTIVE", active), mock.patch.object(P, "on_gsi") as gsi, \
                 mock.patch.object(P, "tick") as tick, \
                 mock.patch.object(serverdrills, "rows", side_effect=[[r1], [r1, r2]]) as rows, \
-                mock.patch.object(E2E, "hot_reload", side_effect=[None, ("p", 1.0)]) as reload, \
-                mock.patch.object(E2E.time, "sleep") as sleep:
+                mock.patch.object(E2E, "hot_reload", side_effect=[None, 1.0]) as reload, \
+                mock.patch.object(E2E, "settle") as settle, mock.patch.object(E2E.time, "sleep") as sleep:
             a = E2E.play("peeks", 600, say=said.append)
+        settle.assert_called_once_with("peeks", a, [r1, r2], 1.0, said.append)  # rewritten, its took.json read once more
         self.assertEqual(reload.call_args_list, [mock.call("peeks", a, [r1], None, said.append),
                                                  mock.call("peeks", a, [r1, r2], None, said.append)])
         rows.assert_called_with("peeks", "sid")
@@ -86,41 +87,70 @@ class HotReloadTest(TempTest):
         f.write_text(s)
         os.utime(f, (mtime, mtime))
 
+    def took(self, s: str, mtime: float) -> None:
+        f = self.dir / "took.json"
+        f.write_text(s)
+        os.utime(f, (mtime, mtime))
+
     def test_waits_for_kept_state_then_rewrites_the_dll(self) -> None:
         said: list[str] = []
-        a: dict = {}
+        a: dict = {"server": "s"}
         self.assertIsNone(E2E.hot_reload("peeks", a, self.rows, None, said.append))  # no state.json yet
-        self.state('{"state": 0}', 9)
+        self.state('{"session": "old", "state": 0}', 50)
         self.assertIsNone(E2E.hot_reload("peeks", a, [], None, said.append))  # no rep yet
-        self.assertIsNone(E2E.hot_reload("peeks", a, self.rows, None, said.append))  # kept before the rep
+        self.assertIsNone(E2E.hot_reload("peeks", a, self.rows, None, said.append))  # another session's
         self.state("{half", 12)
         self.assertIsNone(E2E.hot_reload("peeks", a, self.rows, None, said.append))  # half written
-        self.state('{"state": 1}', 12)
+        self.state('{"session": "s", "state": 1}', 5)  # older than the rep's row: a rep that changed nothing
+        with mock.patch.object(E2E.time, "time", return_value=10.5):
+            self.assertIsNone(E2E.hot_reload("peeks", a, self.rows, None, said.append))  # no HUD keep after it yet
         os.utime(self.dll, (1, 1))
         with mock.patch.object(E2E.time, "time", return_value=50.0):
-            self.assertEqual(E2E.hot_reload("peeks", a, self.rows, None, said.append), ({"state": 1}, 50.0))
+            self.assertEqual(E2E.hot_reload("peeks", a, self.rows, None, said.append), 50.0)
         self.assertGreater(self.dll.stat().st_mtime, 1)  # rewritten: CounterStrikeSharp reloads it
         self.assertEqual(self.dll.read_bytes(), b"MZ")
-        self.assertEqual((a, said), ({}, ["hot reload: the plugin's DLL rewritten mid-session"]))
+        self.assertEqual((a, said), ({"server": "s"}, ["hot reload: the plugin's DLL rewritten mid-session"]))
 
-    def test_kept_when_the_reloaded_plugin_writes_the_same_state(self) -> None:
+    def test_kept_when_the_new_plugin_runs_with_what_it_took_back(self) -> None:
         said: list[str] = []
         a: dict = {}
-        pending = ({"state": 1}, 50.0)
-        self.state('{"state": 1}', 40)  # the old plugin's, before the reload
-        self.assertEqual(E2E.hot_reload("peeks", a, self.rows, pending, said.append), pending)
+        self.took('{"session": "s", "took": null, "state": {"stop": 0}}', 40)  # its load before the reload
+        self.assertEqual(E2E.hot_reload("peeks", a, self.rows, 50.0, said.append), 50.0)
+        self.state('{"state": {"stop": 2}}', 51)  # the old plugin judged a rep after the rewrite: no matter
+        self.took("{half", 52)
+        self.assertEqual(E2E.hot_reload("peeks", a, self.rows, 50.0, said.append), 50.0)
         self.assertEqual(a, {})
-        self.state('{"state": 1}', 60)
-        E2E.hot_reload("peeks", a, self.rows, pending, said.append)
+        self.took('{"session": "s", "took": {"stop": 2}, "state": {"stop": 2}}', 53)
+        E2E.hot_reload("peeks", a, self.rows, 50.0, said.append)
         self.assertEqual((a, said), ({"kept": True}, ["hot reload: kept his spot and counts"]))
-        self.state('{"state": 0}', 70)
-        E2E.hot_reload("peeks", a, self.rows, pending, said.append)  # judged once
+        self.took('{"session": "s", "took": null, "state": {"stop": 0}}', 70)
+        E2E.hot_reload("peeks", a, self.rows, 50.0, said.append)  # judged once
         self.assertEqual(a, {"kept": True})
 
-    def test_lost_when_it_starts_over(self) -> None:
+    def test_lost_when_it_starts_over_or_took_nothing_back(self) -> None:
+        for took in ('{"took": {"stop": 2}, "state": {"stop": 0}}', '{"took": null, "state": {"stop": 0}}',
+                     '{"took": null, "state": null}'):
+            said: list[str] = []
+            a: dict = {}
+            self.took(took, 60)
+            self.assertEqual(E2E.hot_reload("peeks", a, self.rows, 50.0, said.append), 50.0)
+            self.assertEqual((a, said), ({"kept": False}, ["hot reload: LOST his spot and counts"]))
+
+    def test_settle_reads_took_json_after_the_session_ended(self) -> None:
         said: list[str] = []
         a: dict = {}
-        self.assertEqual(E2E.hot_reload("peeks", a, self.rows, ({"state": 1}, 50.0), said.append), ({"state": 1}, 50.0))
-        self.state('{"state": 0}', 60)
-        E2E.hot_reload("peeks", a, self.rows, ({"state": 1}, 50.0), said.append)
-        self.assertEqual((a, said), ({"kept": False}, ["hot reload: LOST his spot and counts"]))
+        self.took('{"session": "s", "took": {"stop": 1}, "state": {"stop": 1}}', 53)  # with the last rep's row
+        with mock.patch.object(E2E._R.time, "sleep") as sleep:
+            E2E.settle("peeks", a, self.rows, 50.0, said.append)
+        sleep.assert_not_called()
+        self.assertEqual((a, said), ({"kept": True}, ["hot reload: kept his spot and counts"]))
+
+    def test_settle_gives_up_with_no_verdict(self) -> None:
+        said: list[str] = []
+        a: dict = {}
+        self.took('{"session": "s", "took": null, "state": {"stop": 0}}', 40)  # from before the rewrite
+        with mock.patch.object(E2E._R.time, "time", side_effect=[100.0, 100.5, 102.5]), \
+                mock.patch.object(E2E._R.time, "sleep") as sleep:
+            E2E.settle("peeks", a, self.rows, 50.0, said.append)
+        self.assertEqual(sleep.call_count, 1)
+        self.assertEqual((a, said), ({}, []))  # no "kept": the check fails

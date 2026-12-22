@@ -9,6 +9,9 @@
 // spray row: "line" (u) and "held_off" (holds blocked from too close since the last row).
 // Self-test: the first rep's line sits past his spot, so the bot playing me is held off, then F6
 // (with no press in TestGiveUpS, F6 and the same again, TestTries times: one e2e's bot never fired).
+// Any later rep with no shot for TestStuckS (since the spot started or his last shot): F6 too, the
+// bot's AI on the spot afresh (the e2e's bot stopped shooting after a spray, a partial, or walked
+// in and held off 19 times, and the session ran out its 11 min, 3 of 4 runs on 2026-12-22).
 using System.Drawing;
 using System.Numerics;
 using CounterStrikeSharp.API;
@@ -25,6 +28,7 @@ public sealed partial class SprayDrill
     const float TestPastU = 120f;  // self-test: the first rep's line this far behind him
     const float TestHeldS = 1.5f, TestGiveUpS = 6f;  // self-test: F6 this long after the held-off press (or with none)
     const int TestTries = 3;       // self-test: reps from past the line before it gives up
+    const float TestStuckS = 12f;  // self-test: F6 with no shot this long (his slowest hold seen: 9 s)
     float _line;                   // this spot's line: eye to chest (0: not known, nothing blocked)
     Vector3? _feet, _killer;       // this spot's, for the arc
     bool _close, _closeHold, _attack, _testPast;
@@ -73,6 +77,11 @@ public sealed partial class SprayDrill
         if (_testPast && (_heldOff > 0 && now - _closeAt > TestHeldS || now - _pastAt > TestGiveUpS))
         {
             _testPast = _heldOff == 0 && ++_testTries < TestTries;  // the bot playing me presses F6
+            Again(skip: false);
+        }
+        else if (_d.Test && !_testPast && _shots.Count == 0 && now - Math.Max(_pastAt, _lastShot) > TestStuckS)
+        {
+            _d.Trace($"self-test: no shot in {TestStuckS:0} s, F6");
             Again(skip: false);
         }
     }
