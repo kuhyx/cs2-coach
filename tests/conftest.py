@@ -49,6 +49,7 @@ from coach import (
     rmactive,
     rmgun,
     rmladder,
+    rmspawn,
     roundclips,
     roundreview,
     gui_data,
@@ -75,6 +76,9 @@ def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(rmladder, "log_files", lambda since: [])  # nor its spray lines (tests/test_rmladder.py)
     monkeypatch.setattr(rmgun, "PTR", tmp_path / "spray_ladder.json")  # nor his ladder pointers
     monkeypatch.setattr(rmactive, "samples", lambda: [])  # nor his live session's GSI samples (coach.rmactive)
+    monkeypatch.setattr(rmspawn, "cfg_dir", lambda: None)  # nor his Recoil Master hook (tests/test_rmspawn.py)
+    monkeypatch.setattr(rmspawn, "SPOT", tmp_path / "spray_spot.json")
+    monkeypatch.setattr(rmspawn, "STATE", tmp_path / "rmspawn.json")
     monkeypatch.setattr(dmqueue, "run", lambda started, disconnect: "off")  # no clicks in his CS2
     monkeypatch.setattr(dmqueue, "_spawn", lambda cmd: None)  # nor from a detached queue
     monkeypatch.setattr(dmqueue, "STATE", tmp_path / "dmqueue.json")

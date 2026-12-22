@@ -155,6 +155,8 @@ def target(drill: dict, server: bool = True, avoid: list[str] | tuple[str, ...] 
         if not name:
             raise PracticeError("downloading", w["id"])
         t |= {"map": name, "id": w["id"], "cmd": f"map_workshop {w['id']} {name}"}
+        from coach import rmspawn  # Recoil Master: he spawns with the ladder's rifle (idea 1797775445-2)
+        rmspawn.arm(drill, name)
     elif L.get("maps"):
         maps = L["maps"]
         if "{map}" in (t["exec"] or ""):  # per-map cfg, e.g. "cs2coach_peeks_{map}": maps that have one

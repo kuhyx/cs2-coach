@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import time
 
-from coach import dmblock, dmdemo, dmfault, dmoffgun, dmqueue, dmrate, dmrun, dmstep, dmvideo, dmwarn, matchqueue
+from coach import dmblock, dmdemo, dmfault, dmoffgun, dmqueue, dmrate, dmrun, dmstep, dmvideo, dmwarn, matchqueue, rmspawn
 from coach.dmopen import RULE_LOST  # rules["lost"] keys that are no gun
 from coach.dmwarn import RECENT_N  # his last first shots the warning looks at
 
@@ -47,6 +47,8 @@ def hint(a: dict, ev: dict, now: float | None = None) -> str | None:
     that failed to load (kuhy, 2026-12-17: "clicked start but it failed to load the map")."""
     if a.get("drill") == "match":  # ▶ match: queue Premier (coach.matchqueue)
         return matchqueue.hint(a, ev, now)
+    if a.get("map") == rmspawn.MAP:  # Recoil Master: onto the range (coach.rmspawn)
+        return rmspawn.follow(a, ev, now)
     if a.get("drill") != "dm":
         return None
     now = now or time.time()
