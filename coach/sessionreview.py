@@ -20,7 +20,7 @@ import sys
 import time
 from pathlib import Path
 
-from coach import claudegate, dmdemoread, drilldemo, drillchat, drillframes, drillplan, history, hudrule, ideas, inputs, matchvideo, moments, peekserver, recording, reviewframes, reviewgate, reviewinput, roundreview, serverdrills, throwreview, throwrule, video
+from coach import claudegate, dmdemoread, drilldemo, drillchat, drillframes, drillplan, history, hudrule, ideas, inputs, matchvideo, moments, peekserver, recording, reviewframes, reviewgate, reviewhistory, reviewinput, roundreview, serverdrills, throwreview, throwrule, video
 from coach.reviewask import CLAUDE, LIMIT, LINE, WHY, ask, failed, fit  # noqa: F401  (roundreview, reviewplan: S.ask)
 from coach.inputrec import INPUTS
 from coach.paths import ROOT, videos_dir
@@ -95,7 +95,6 @@ def brief(rec: dict, firsts: list[tuple[float, str]] | None = None, stops: dict 
     """Everything Claude gets about the session but its frames; `firsts` gets each first shot's
     (unix time, class), `stops` each stopped one's stop to shot ms, for the frames (reviewframes)."""
     logs = _logs(rec)
-    same = [r for r in history.load() if r.get("drill") == rec.get("drill") and r.get("started") != rec.get("started")]
     demo = find_demo(rec)
     wins = (rec.get("evidence") or {}).get("wins")  # on the map (older records: the whole session)
     wins = [tuple(w) for w in wins] if isinstance(wins, list) else [(rec["started"], rec["ended"])]
@@ -112,9 +111,8 @@ def brief(rec: dict, firsts: list[tuple[float, str]] | None = None, stops: dict 
             else "knife, not counted: a drill without shooting" if knife
             else "his reps only, not shots while loading or between reps" if reps else None,
             "demo": {"file": str(demo), "numbers": demo_numbers(demo),
-                     "reps": drilldemo.reps(demo, rec.get("rows"))} if demo else None,
-            "before": [{k: r.get(k) for k in ("date", "why", "minutes", "evidence")} for r in same[-5:]]} \
-        | throwreview.brief(rec.get("drill"), rec.get("rows") or [])
+                     "reps": drilldemo.reps(demo, rec.get("rows"))} if demo else None} \
+        | reviewhistory.around(rec, history.load()) | throwreview.brief(rec.get("drill"), rec.get("rows") or [])
 
 
 def prompt(b: dict) -> str:
