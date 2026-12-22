@@ -1,0 +1,12 @@
+# Repo-contract settings, read by ~/src/utils/repo_contract.
+# [site_app]: the browser version served at kuhy.duckdns.org/apps
+# (rules: ~/src/utils/site_app/CLAUDE.md).
+
+[site_app]
+name = "cs2-coach"
+title = "CS2 Coach"
+summary = "A Counter-Strike 2 training plan with timed drills, match stats and map callouts, kept in your browser."
+kind = "tool"
+build = "scripts/build_site_app.sh"
+dist = "app/build/site"
+limits = "No link to the game: you time and score drills yourself. No demo parsing (import the parser's JSON), videos or AI reviews. Maps are one invented sample map."

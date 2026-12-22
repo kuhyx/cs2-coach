@@ -12,6 +12,8 @@ import 'package:cs2_coach/services/app_player.dart';
 import 'package:cs2_coach/services/connection.dart';
 import 'package:cs2_coach/services/self_update.dart';
 import 'package:cs2_coach/services/store.dart';
+import 'package:cs2_coach/site/run_site.dart';
+import 'package:cs2_coach/site_app.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 
@@ -21,6 +23,8 @@ late final CoachStore store;
 /// Starts the app against the coach kuhy connected it to, else the build's.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // the public browser version has no coach to reach and plays no video
+  if (siteApp) return await runSite();
   MediaKit.ensureInitialized();
   final config = await loadConfig(CoachConfig.fromEnvironment());
   // what the phone kept shows at once, the coach reachable or not

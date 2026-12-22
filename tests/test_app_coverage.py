@@ -24,17 +24,27 @@ class AppCoverageTest(unittest.TestCase):
             for f in (*files, OWN):
                 (root / "app" / f).parent.mkdir(parents=True, exist_ok=True)
                 (root / "app" / f).write_text("")
-            (root / "app/coverage/lcov.info").write_text("SF:lib/a.dart\nDA:1,1\n")
-            (root / "bin/flutter").write_text(f"#!/bin/sh\nenv > {root}/env\necho \"$@\" > {root}/args\n")
+            # the stub writes each run's coverage: the line is hit by the SITE_APP run only
+            (root / "bin/flutter").write_text(f"""#!/bin/sh
+[ "$1" = test ] || exit 0
+env > {root}/env
+echo "$@" >> {root}/args
+out=coverage/lcov.info hits=0
+for a in "$@"; do case "$a" in --coverage-path=*) out=${{a#*=}} hits=1 ;; esac; done
+printf 'SF:lib/a.dart\\nDA:1,%s\\n' "$hits" > "$out"
+""")
             (root / "bin/flutter").chmod(0o755)
             env = os.environ | {"PATH": f"{root}/bin:{os.environ['PATH']}", "DISPLAY": ":0", "WAYLAND_DISPLAY": "wayland-0"}
             r = subprocess.run(["bash", str(root / "tools/app_coverage.sh")], env=env, capture_output=True, text=True,
                                check=False)
             self.assertEqual((r.returncode, r.stdout), (0, "app coverage: 100 % of 1 lines\n"), r.stderr)
-            ran = (root / "args").read_text().split()
+            runs = sorted((root / "args").read_text().splitlines(), key=lambda line: "SITE_APP" in line)
+            ran, site = (line.split() for line in runs)  # the two runs, at once
             bundles = [(root / "app" / a).read_text() for a in ran if "/bundles/" in a]
             got = {line.split("=", 1)[0] for line in (root / "env").read_text().splitlines()}
         self.assertEqual((len(bundles), ran[-1]), (4, OWN))
+        self.assertEqual(site[-1], "test/site")
+        self.assertIn("--dart-define=SITE_APP=true", site)
         for f in files:  # each file imported once and its main in a group of its name, in one bundle
             n = files.index(f)
             self.assertEqual([(b.count(f"import '../../{f}' as t{n};"), b.count(f"group('{f}', t{n}.main);"))

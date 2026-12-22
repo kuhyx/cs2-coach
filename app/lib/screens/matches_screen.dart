@@ -10,6 +10,8 @@ import 'package:cs2_coach/map/match_map.dart';
 import 'package:cs2_coach/screens/review_feedback.dart';
 import 'package:cs2_coach/screens/review_round.dart';
 import 'package:cs2_coach/services/store.dart';
+import 'package:cs2_coach/site/data_dialog.dart';
+import 'package:cs2_coach/site_app.dart';
 import 'package:cs2_coach/ui/common.dart';
 import 'package:cs2_coach/ui/fit.dart';
 import 'package:design_system/design_system.dart';
@@ -29,13 +31,17 @@ class MatchesScreen extends StatelessWidget {
     final fetch = Padding(
       padding: const EdgeInsets.all(AppSpacing.sm),
       child: OutlinedButton.icon(
-        onPressed: () => runAction(
-          context,
-          () => store.act('ingest', {}),
-          done: 'Looking for new matches on the PC',
-        ),
+        onPressed: () => siteApp
+            ? importMatch(context, store)
+            : runAction(
+                context,
+                () => store.act('ingest', {}),
+                done: 'Looking for new matches on the PC',
+              ),
         icon: const Icon(Icons.download),
-        label: const Text('Fetch new matches'),
+        label: const Text(
+          siteApp ? 'Import a match (JSON)' : 'Fetch new matches',
+        ),
       ),
     );
     if (matches.isEmpty) {
@@ -46,7 +52,9 @@ class MatchesScreen extends StatelessWidget {
             child: EmptyState(
               icon: Icons.sports_esports,
               title: 'No matches yet',
-              message: 'Play a Premier match; the coach picks up its demo.',
+              message: siteApp
+                  ? 'Import a report that coach.analyze made of a demo.'
+                  : 'Play a Premier match; the coach picks up its demo.',
             ),
           ),
         ],

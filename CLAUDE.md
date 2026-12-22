@@ -150,6 +150,9 @@
 
 ## Limits
 
+- Public browser version (`scripts/build_site_app.sh`, `--dart-define=SITE_APP=true`): `app/lib/site/` answers
+  `/api` in the page. `app/test/site/` also runs with that define (tools/app_coverage.sh). `drills/` changed?
+  Regenerate `app/lib/site/plan_data_*.dart` (test/site/plan_data_test.dart fails until then).
 - Files stay at 15000 bytes or less (`tools/sizecheck.py`, run by `tools/coverage.sh`, checks the changed files).
 - The plan is drills/drills.json with each drill in its own drills/drill/<id>.json (its "drills"
   list holds the ids, in order); read it only through `coach.drillplan.read()`.

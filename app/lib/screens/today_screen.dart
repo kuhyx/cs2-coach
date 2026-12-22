@@ -15,6 +15,7 @@ import 'package:cs2_coach/screens/rung_ask_card.dart';
 import 'package:cs2_coach/screens/rung_line.dart';
 import 'package:cs2_coach/screens/week_card.dart';
 import 'package:cs2_coach/services/store.dart';
+import 'package:cs2_coach/site_app.dart';
 import 'package:cs2_coach/ui/common.dart';
 import 'package:cs2_coach/ui/fit.dart';
 import 'package:design_system/design_system.dart';
@@ -100,7 +101,9 @@ class TodayScreen extends StatelessWidget {
             ),
             IconButton(
               key: ValueKey('start-${d.id}'),
-              tooltip: !resume
+              tooltip: siteApp
+                  ? 'Start the timer'
+                  : !resume
                   ? 'Start in CS2 on the PC'
                   : 'Resume in CS2 on the PC: ${it.minutes}′ left',
               icon: Icon(!resume ? Icons.play_circle : Icons.replay),
@@ -109,7 +112,9 @@ class TodayScreen extends StatelessWidget {
                   : () => runAction(
                       context,
                       () => store.act('start', {'drill': d.id}),
-                      done: !resume
+                      done: siteApp
+                          ? 'Timer started: ${d.name}'
+                          : !resume
                           ? 'Starting ${d.name} on the PC'
                           : 'Resuming ${d.name} on the PC: '
                                 '${it.minutes}′ left',
@@ -218,15 +223,16 @@ class LiveCard extends StatelessWidget {
       '${drill?.name ?? live.drill} · ${live.target}',
       trailing: Text(clock(ev.elapsed.toDouble())),
       children: [
-        Wrap(
-          spacing: AppSpacing.sm,
-          children: [
-            check('CS2', ok: ev.cs2),
-            check('Game link', ok: ev.gsi),
-            check('On the map', ok: ev.onMap),
-            check(ev.verified ? 'Verified' : 'Not verified', ok: ev.verified),
-          ],
-        ),
+        if (!siteApp)
+          Wrap(
+            spacing: AppSpacing.sm,
+            children: [
+              check('CS2', ok: ev.cs2),
+              check('Game link', ok: ev.gsi),
+              check('On the map', ok: ev.onMap),
+              check(ev.verified ? 'Verified' : 'Not verified', ok: ev.verified),
+            ],
+          ),
         Text(
           'Played ${fmt(ev.activeMin)} / ${fmt(ev.needMin)} min'
           '${live.block.isEmpty ? '' : ' · block ${live.block}'}',
@@ -235,10 +241,11 @@ class LiveCard extends StatelessWidget {
           value: ev.needMin == 0 ? 1 : math.min(1, ev.activeMin / ev.needMin),
           color: ev.okTime ? AppPalette.success : null,
         ),
-        Text(
-          '${ev.shotsLabel} ${ev.shots}/${ev.needShots} · kills ${ev.kills}'
-          '${ev.score == null ? '' : ' · score ${fmt(ev.score)}'}',
-        ),
+        if (!siteApp)
+          Text(
+            '${ev.shotsLabel} ${ev.shots}/${ev.needShots} · kills ${ev.kills}'
+            '${ev.score == null ? '' : ' · score ${fmt(ev.score)}'}',
+          ),
         if (live.stage == 'score')
           const Text('Verified: type your result to log it.'),
         const SizedBox(height: AppSpacing.sm),

@@ -43,13 +43,16 @@ double autoZoom(Size size) {
   return s.clamp(1.0, 3.0);
 }
 
-/// Whether the app runs on a desktop, where it is scaled.
-bool get desktop => switch (defaultTargetPlatform) {
-  TargetPlatform.linux ||
-  TargetPlatform.windows ||
-  TargetPlatform.macOS => true,
-  _ => false,
-};
+/// Whether the app runs on a desktop, where it is scaled (a browser zooms
+/// itself, so never there).
+bool get desktop =>
+    !kIsWeb &&
+    switch (defaultTargetPlatform) {
+      TargetPlatform.linux ||
+      TargetPlatform.windows ||
+      TargetPlatform.macOS => true,
+      _ => false,
+    };
 
 /// [child] (the app's navigator) scaled for the window on a desktop.
 class AppZoom extends StatefulWidget {

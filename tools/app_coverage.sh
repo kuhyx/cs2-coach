@@ -24,15 +24,37 @@ done
 run=(.dart_tool/bundles/*_test.dart)
 [[ -f "$OWN_PROCESS" ]] && run+=("$OWN_PROCESS")
 # No screen: libmpv (app_player_test) opened his X server, which dropped it on a busy PC, and the run hung (2026-12-22).
-env -u DISPLAY -u WAYLAND_DISPLAY flutter test --coverage -r failures-only "${run[@]}"
-lcov=coverage/lcov.info
+# the public browser version's branches exist only with SITE_APP: its tests run
+# once more that way, at the same time as the main run, into their own file.
+# A line counts as covered when either run hit it (--merge-coverage does not
+# carry the first run's hits over). One pub get first: the two must not race.
+flutter pub get >/dev/null
+mkdir -p coverage
+rm -f coverage/lcov.info coverage/lcov.site.info
+env -u DISPLAY -u WAYLAND_DISPLAY flutter test --no-pub --coverage --coverage-path=coverage/lcov.site.info \
+    --dart-define=SITE_APP=true -r failures-only test/site >coverage/site.log 2>&1 &
+site=$!
+main=0
+env -u DISPLAY -u WAYLAND_DISPLAY flutter test --no-pub --coverage -r failures-only "${run[@]}" || main=$?
+wait "$site" || { cat coverage/site.log; exit 1; }
+[[ $main == 0 ]] || exit "$main"
+lcov=coverage/lcov.merged.info
+awk -F'[:,]' '/^SF:/ { f = $2 } /^DA:/ { hits[f ":" $2] += $3; seen[f] = 1 }
+    END { for (k in hits) { split(k, p, ":"); by[p[1]] = by[p[1]] "DA:" p[2] "," hits[k] "\n" }
+          for (f in seen) printf "SF:%s\n%send_of_record\n", f, by[f] }' \
+    coverage/lcov.info coverage/lcov.site.info >"$lcov"
 fail=0
 while IFS= read -r f; do
     if ! grep -qx "SF:$f" "$lcov"; then
         echo "app coverage: $f is loaded by no test"
         fail=1
     fi
-done < <(find lib -name '*.dart' | sort)
+# files_web.dart imports dart:js_interop, which no VM test can load: it is
+# checked in the browser by the site publisher and by hand. site_app.dart,
+# files.dart and plan_data*.dart are consts and exports: no line to cover
+done < <(find lib -name '*.dart' ! -path lib/site/files_web.dart \
+    ! -path lib/site_app.dart ! -path lib/site/files.dart \
+    ! -path 'lib/site/plan_data*.dart' | sort)
 missed="$(awk -F'[:,]' '/^SF:/ { f = $2 } /^DA:/ && $3 == 0 { print f ":" $2 }' "$lcov")"
 if [[ -n "$missed" ]]; then
     echo "app coverage: uncovered lines:"

@@ -15,6 +15,8 @@ import 'package:cs2_coach/screens/today_screen.dart';
 import 'package:cs2_coach/services/app_player.dart';
 import 'package:cs2_coach/services/player_scope.dart';
 import 'package:cs2_coach/services/store.dart';
+import 'package:cs2_coach/site/data_dialog.dart';
+import 'package:cs2_coach/site_app.dart';
 import 'package:cs2_coach/ui/fit.dart';
 import 'package:cs2_coach/ui/zoom.dart';
 import 'package:design_system/design_system.dart';
@@ -78,7 +80,13 @@ class _HomeShellState extends State<HomeShell> {
     ('Plan', Icons.calendar_month, () => PlanScreen(_store)),
     ('Progress', Icons.show_chart, () => ProgressScreen(_store)),
     ('Matches', Icons.map, () => MatchesScreen(_store)),
-    ('Reviews', Icons.rate_review, () => ReviewsScreen(_store, widget.player)),
+    // reviews are of screen recordings, which need the PC
+    if (!siteApp)
+      (
+        'Reviews',
+        Icons.rate_review,
+        () => ReviewsScreen(_store, widget.player),
+      ),
     ('Callouts', Icons.place, () => CalloutsScreen(_store)),
   ];
 
@@ -117,11 +125,19 @@ class _HomeShellState extends State<HomeShell> {
                 icon: const Icon(Icons.download_for_offline),
                 onPressed: () => showOfflineCopy(context, _store, sync),
               ),
-            IconButton(
-              tooltip: 'Coach connection',
-              icon: const Icon(Icons.settings_ethernet),
-              onPressed: () => connectCoach(context, _store),
-            ),
+            if (siteApp)
+              IconButton(
+                key: const ValueKey('site-data'),
+                tooltip: 'Your data',
+                icon: const Icon(Icons.folder_open),
+                onPressed: () => showSiteData(context, _store),
+              )
+            else
+              IconButton(
+                tooltip: 'Coach connection',
+                icon: const Icon(Icons.settings_ethernet),
+                onPressed: () => connectCoach(context, _store),
+              ),
             IconButton(
               tooltip: 'Refresh',
               icon: const Icon(Icons.refresh),
@@ -182,7 +198,10 @@ class _HomeShellState extends State<HomeShell> {
 
   void _select(int i) => setState(() => _tab = i);
 
-  Widget _loading() => _store.needsToken
+  Widget _loading() => siteApp
+      // the coach is in the page: only ever a moment
+      ? const Center(child: CircularProgressIndicator())
+      : _store.needsToken
       ? Column(
           children: [
             const Expanded(

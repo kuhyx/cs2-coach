@@ -1,0 +1,165 @@
+import 'dart:convert';
+
+import 'package:cs2_coach/data/coach_api.dart';
+import 'package:cs2_coach/data/replay.dart';
+import 'package:cs2_coach/data/state.dart';
+import 'package:cs2_coach/site/sandbox_map.dart';
+import 'package:cs2_coach/site/site_coach.dart';
+import 'package:cs2_coach/site/verdict.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late String? saved;
+  late DateTime clock;
+
+  SiteCoach coach() => SiteCoach(
+    read: () => saved,
+    write: (text) => saved = text,
+    now: () => clock,
+  );
+  CoachApi api(SiteCoach c) => CoachApi(
+    const CoachConfig(baseUrl: 'https://page.invalid', token: 'page'),
+    client: c.client,
+  );
+  Future<CoachState> state(SiteCoach c) async =>
+      CoachState.fromJson(await api(c).getJson('/api/app/state'));
+  Future<void> fails(SiteCoach c, String action, Map<String, Object?> body) =>
+      expectLater(api(c).post(action, body), throwsA(isA<CoachApiException>()));
+
+  setUp(() {
+    saved = null;
+    clock = DateTime(2026, 3, 10, 12);
+  });
+
+  test('a first visit shows the invented sample', () async {
+    final s = await state(coach());
+    expect(s.sessions, isNotEmpty);
+    expect(s.matches, hasLength(4));
+  });
+
+  test('a drill is timed, scored and kept', () async {
+    final c = coach()..clear();
+    await fails(c, 'finish', {'value': 1});
+    await fails(c, 'start', {'drill': 'nothing'});
+    await api(c).post('start', {'drill': 'flow', 'day': 1});
+    await fails(c, 'start', {'drill': 'flow'});
+    await fails(c, 'finish', {'value': 'x'});
+    clock = clock.add(const Duration(minutes: 20));
+    expect((await state(c)).active, isNotNull);
+    await api(c).post('finish', {'value': 55});
+    expect((await state(c)).sessions.single.value, 55);
+    await api(c).post('start', {'drill': 'flow'});
+    await api(c).post('abort', {});
+    expect((await state(c)).active, isNull);
+    // the visit after keeps it
+    expect((await state(coach())).sessions, hasLength(1));
+  });
+
+  test('ratings, reviews, settings, callouts and deletion', () async {
+    final c = coach()..clear();
+    await api(c).post('rating', {'date': '2026-03-10', 'rating': 9000});
+    await api(c).post('review', {'match': 'm', 'tick': 1, 'round': 2});
+    await api(c).post('settings', {'start_date': '2026-03-01'});
+    await api(c).post('settings', {'week': '1', 'week_drills_h': 4});
+    expect(saved, contains('"h":4'));
+    await api(c).post('settings', {'week': '1'});
+    expect(saved, isNot(contains('"h":4')));
+    await api(c).post('callout', {
+      'place': 'Middle',
+      'right': true,
+      'at': clock.millisecondsSinceEpoch / 1000,
+    });
+    final maps = await api(c).getJson('/api/callouts');
+    expect((maps['maps'] as List).single, containsPair('map', sandboxMap));
+    final quiz = await api(c).getJson('/api/callouts/$sandboxMap');
+    expect(quiz['places'], hasLength(sandboxPlaces.length));
+    await fails(c, 'delete', {'kind': 'rating', 'index': 4});
+    await api(c).post('delete', {'kind': 'rating', 'index': 0});
+    expect((await state(c)).ratings, isEmpty);
+    await fails(c, 'ingest', {});
+  });
+
+  test('the sample map and its replays', () async {
+    final c = coach();
+    final radar = await api(c).getJson('/api/radar');
+    expect(radar.keys, [sandboxMap]);
+    final png = await api(c).getBytes('/api/radar/$sandboxMap.png');
+    expect(png.take(4), [137, 80, 78, 71]);
+    final replay = Replay.fromJson(
+      await api(c).getJson('/api/replay/sample-0'),
+    );
+    expect(replay.rounds, hasLength(3));
+    for (final path in ['/api/replay/sample-9', '/api/replay/x', '/api/no']) {
+      await expectLater(
+        api(c).getJson(path),
+        throwsA(isA<CoachApiException>()),
+      );
+    }
+  });
+
+  test('a match report is imported once, without the map data', () async {
+    final c = coach()..clear();
+    for (final bad in ['nope', '[]', '{"map": "de_x"}']) {
+      expect(() => c.addMatch('a.json', bad, clock), throwsFormatException);
+    }
+    final report = jsonEncode({
+      'map': 'de_sandbox',
+      'rounds': 20,
+      'kills': 10,
+      'deaths': 12,
+      'paths': [1],
+    });
+    c
+      ..addMatch('my game.json', report, clock)
+      ..addMatch('my game.json', report, clock);
+    final matches = (await state(c)).matches;
+    expect(matches.single.id, 'my_game');
+    expect(saved, isNot(contains('paths')));
+  });
+
+  test('backup, restore, start empty and the sample', () async {
+    final c = coach();
+    final backup = c.export();
+    c.clear();
+    expect((await state(c)).matches, isEmpty);
+    c.restore(backup);
+    expect((await state(c)).matches, hasLength(4));
+    expect(() => c.restore('{}'), throwsFormatException);
+    c
+      ..clear()
+      ..reset();
+    expect((await state(c)).matches, hasLength(4));
+    for (final broken in ['{', '[]']) {
+      saved = broken;
+      expect((await state(coach())).matches, hasLength(4));
+    }
+  });
+
+  test('a verdict names the leaks', () {
+    final clean = verdict({
+      'map': 'de_sandbox',
+      'hs_pct': 50,
+      'adr': 90,
+      'kills': 20,
+      'deaths': 10,
+    });
+    expect(clean['summary'], contains('no big leak'));
+    expect(clean['good'], hasLength(2));
+    final one = verdict({'hs_pct': 50, 'moving_first_shots_pct': 40});
+    expect(one['summary'], contains("Your aim isn't the problem"));
+    final all = verdict({
+      'moving_first_shots_pct': 40,
+      'opening_win': 1,
+      'opening_loss': 4,
+      'opening_win_pct': 20,
+      'untraded_deaths_with_team': 5,
+      'util_dmg_per_round': 1,
+      'enemies_flashed_per_round': 0.1,
+      'death_places': {'Middle': 3, 'A Site': 5, 'Yard': 1},
+    });
+    expect(all['bad'], hasLength(5));
+    expect(all['summary'], contains(' and '));
+  });
+}

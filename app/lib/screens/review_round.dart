@@ -18,6 +18,7 @@ import 'package:cs2_coach/screens/round_confirm.dart';
 import 'package:cs2_coach/screens/round_guide_view.dart';
 import 'package:cs2_coach/services/player_scope.dart';
 import 'package:cs2_coach/services/store.dart';
+import 'package:cs2_coach/site_app.dart';
 import 'package:cs2_coach/ui/common.dart';
 import 'package:cs2_coach/video/round_clip.dart';
 import 'package:design_system/design_system.dart';
@@ -156,7 +157,9 @@ class _ReviewRoundState extends State<ReviewRoundScreen> {
           if (g != null && !yes) ..._answers.toJson(g),
         ],
       }),
-      done: 'Reviewed: ${(s / 60).ceil()} min counted. Claude is reading it.',
+      done: siteApp
+          ? 'Reviewed: ${(s / 60).ceil()} min counted.'
+          : 'Reviewed: ${(s / 60).ceil()} min counted. Claude is reading it.',
     );
     if (ok && mounted) Navigator.pop(context);
   }
@@ -216,7 +219,8 @@ class _ReviewRoundState extends State<ReviewRoundScreen> {
         Expanded(child: replay)
       else
         SizedBox(height: height, child: replay),
-      if (player != null) ...[
+      // the clips are recorded on the PC
+      if (player != null && !siteApp) ...[
         const SizedBox(height: AppSpacing.sm),
         // the coach's newest word on this round's clip, not the state the
         // screen was opened with: the recording runs while he watches

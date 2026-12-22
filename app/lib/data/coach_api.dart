@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:cs2_coach/site_app.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 
@@ -25,7 +26,8 @@ class CoachConfig {
   }) {
     const host = String.fromEnvironment(
       'CS2C_HOST',
-      defaultValue: 'https://cs2.kuhy.duckdns.org',
+      // the public browser version names no host
+      defaultValue: siteApp ? '' : 'https://cs2.kuhy.duckdns.org',
     );
     const token = String.fromEnvironment('CS2C_TOKEN');
     final onDesktop = desktop ?? Platform.isLinux;
