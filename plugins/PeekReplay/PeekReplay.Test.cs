@@ -55,9 +55,10 @@ public sealed partial class PeekReplay
     bool TestCovered(int lap, int spot)
     {
         _testHintRan |= _hint;  // the rep that just ended was hinted (PeekReplay.Hint.cs)
+        if (_testVoidRest) return _testVoided;  // PeekReplay.Chat.cs
         if (!_d.Test || !_testBroke.Contains((lap, spot))) return false;
         var n = _testAfterBroke[(lap, spot)] = _testAfterBroke.GetValueOrDefault((lap, spot)) + 1;
         _testRest |= n >= 2 && TestAll && _testAgain;  // everything else covered, and a later-lap rep after the break
-        return _testRest && _testTrigged;
+        return _testRest && _testTrigged && TestVoidDone();
     }
 }

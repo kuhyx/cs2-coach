@@ -45,9 +45,7 @@ public sealed partial class PeekReplay
     /// <summary>A win on a swing spot without a counter-strafe: not counted.</summary>
     bool SwingJudge()
     {
-        var no = SwingRep && _first.Class != "counter" && !(_d.Test && (_testSwung || TestHeldCounter));
-        _testSwung |= _d.Test && no;
-        return no;
+        return SwingRep && _first.Class != "counter" && !(_d.Test && (_testSwung || TestHeldCounter));
     }
 
     /// <summary>These results are never a counted head-first win.</summary>
@@ -57,8 +55,12 @@ public sealed partial class PeekReplay
 
     string? SwingHud() => SwingRep ? "SWING: tap, then click" : null;  // the HUD's sentence before a swing rep (PeekReplay.Big.cs)
 
-    Dictionary<string, object?> SwingRow()
+    /// <summary>The row's swing fields. Self-test: only a refused win whose result stayed WonNoCounter (after OffJudge)
+    /// tells the next ones counter-strafed (e2e 2026-12-22: the staged off-script rep turned the refused one into
+    /// off_script, so no row ended won_nocounter and every later swing win was told counter-strafed).</summary>
+    Dictionary<string, object?> SwingRow(string result)
     {
+        _testSwung |= _d.Test && result == WonNoCounter;
         var swing = SwingRep;
         return new()
         {

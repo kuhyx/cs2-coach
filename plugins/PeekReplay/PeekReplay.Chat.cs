@@ -8,8 +8,9 @@
 // "void_result"} names it, so coach.peekvoid.fold leaves its result row out of every reading of the session. The
 // next rep waits for his movement key (DrillCore ChatHeld, its "Chat sent" sentence; nothing new on screen) and
 // is the same spot again. Self-test: a plain loss or timeout whose result came before in the session (no staged
-// case) is voidable, and 0.3 s into the next rep ChatVoid runs as if he chatted (coach.peekvoid.checks); after a
-// hot reload TestRead takes the results and any void so far from the session's rows.
+// case) is voidable, and 0.3 s into the next rep ChatVoid runs as if he chatted (coach.peekvoid.checks); if none was once
+// every other case is covered, the session goes on and its next rep, an extra one, is voidable whatever it is
+// (TestVoidDone); after a hot reload TestRead takes the results and any void so far from the session's rows.
 using System.Text.Json;
 using CounterStrikeSharp.API;
 
@@ -27,6 +28,8 @@ public sealed partial class PeekReplay
     int _testChat;                 // self-test: 0 none yet, 1 the last rep is voidable, 2 the void is staged
     readonly HashSet<string> _testResults = new();  // self-test: results seen this session
     bool _testRead;                // self-test: the session's rows so far read (TestRead)
+    bool _testVoidRest;            // self-test: every other case covered, no void yet: the next rep is voidable
+    bool _testVoided;              // self-test: the staged void's row was written
 
     /// <summary>Place (RepAway): Progress before this rep's result; the self-test's staged chat 0.3 s in.</summary>
     void ChatPlace()
@@ -51,9 +54,19 @@ public sealed partial class PeekReplay
     }
 
     /// <summary>Self-test: a plain loss or timeout, no staged case in it (nor a spot TestHead broke), seen before.</summary>
-    bool TestVoidable(Dictionary<string, object?> row, string result) =>
+    bool TestVoidable(Dictionary<string, object?> row, string result) => _testVoidRest ||
         _progress is { } p && p.Tries.Sum() >= 3 && !_testBroke.Contains((p.Lap, p.Current)) && TestVoid.Contains(result) && _testResults.Contains(result)
-        && row["counted"] is not true && row["hint"] is not true && !row.Any(x => x.Key.StartsWith("test_") && x.Value is true);
+        && row["counted"] is not true && row["hint"] is not true && !row.Any(x => x.Key.StartsWith("test_") && x.Key != "test_counter" && x.Value is true);  // (test_counter only tells a
+    // swing win counter-strafed; on the swing spot it is on every row after its refused win: e2e 2026-12-22, no void)
+
+    /// <summary>Self-test, TestCovered once every other case is: true if the void was staged, else the session
+    /// goes on (e2e 2026-12-22, session 1797963894: hints and staged cases took every loss, then the bot won all).</summary>
+    bool TestVoidDone()
+    {
+        if (_testVoided) return true;
+        if (_testChat == 0) _d.Trace("self-test: no rep was voidable yet: the next one is, an extra rep");
+        return !(_testVoidRest = true);
+    }
 
     /// <summary>Self-test, once per load: the session's results so far and whether a void was staged (a hot
     /// reload keeps neither), so a reload does not hide what came before it.</summary>
@@ -66,7 +79,7 @@ public sealed partial class PeekReplay
             {
                 var r = JsonDocument.Parse(line).RootElement;
                 if (r.ValueKind != JsonValueKind.Object || Str(r, "session") != s.Id) continue;
-                if (Str(r, "event") == "void") _testChat = 2;
+                if (Str(r, "event") == "void") { _testChat = 2; _testVoided = true; }
                 else if (Str(r, "result") is { } res) _testResults.Add(res);
             }
             catch (JsonException) { }  // a torn line
@@ -90,6 +103,7 @@ public sealed partial class PeekReplay
             ["void_rep_gt"] = drop?.Gt, ["void_label"] = drop?.Label, ["void_result"] = drop?.Result,
         });
         if (drop != null) _biasKey = _firstKey = _offMap = null;  // the running means read the rows again, without it
+        _testVoided = _d.Test;
         _d.Trace($"chat: rep void (running {running ?? "none"}, dropped {drop?.Result ?? "none"})");
         if (running != null) Restart(skip: false);
     }

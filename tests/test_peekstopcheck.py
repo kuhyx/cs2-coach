@@ -5,7 +5,8 @@ import unittest
 from pathlib import Path
 
 from coach import peekhint, peekjitter, peekstopcheck
-from coach.peekstopcheck import LOGGED, MAX_S, MOVING_AGAIN, NEED, RULE, STAGED, STILL_S, STILL_SPEED, TEST_NEED, WINDOW
+from coach.peekstopcheck import (LOGGED, MAX_S, MOVING_AGAIN, NEED, RELEASE_MIN_MS, RULE, STAGED, STILL_S, STILL_SPEED,
+                                 TEST_NEED, WINDOW)
 
 PLAIN = {"stop_check": False, "stop_check_s": None, "result": "lost", "moving": False, "won": False, "counted": False}
 CHECK = {"stop_check": True, "stop_check_s": 0.41, "result": "won", "moving": False, "won": True, "counted": True}
@@ -35,6 +36,17 @@ class ChecksTest(unittest.TestCase):
         for bad in ({"stop_check": False}, {"moving": False}, {"won": True}, {"counted": True}):
             self.assertFalse(ok([{**AGAIN, **bad}])[RULE], bad)
 
+    def test_a_release_too_soon_after_the_stop_is_on_the_move(self) -> None:
+        early = {"moving": False, "stop": "release", "stop_ms": RELEASE_MIN_MS - 64}  # the e2e's: 16 ms at 22.7 u/s
+        late = {"moving": False, "stop": "release", "stop_ms": RELEASE_MIN_MS}
+        self.assertTrue(ok([{**AGAIN, **early}])[RULE])
+        self.assertTrue(ok([{**AGAIN, **early, "stop_ms": None}])[RULE])
+        self.assertFalse(ok([{**AGAIN, **late}])[RULE])
+        self.assertFalse(ok([{**CHECK, **early}])[RULE])
+        self.assertTrue(ok([{**CHECK, **late}])[RULE])
+        self.assertFalse(ok([AGAIN, {**CHECK, **early}])[STAGED])
+        self.assertTrue(ok([AGAIN, {**CHECK, **late}])[STAGED])
+
     def test_a_check_rep_never_wins_on_the_move(self) -> None:
         self.assertFalse(ok([{**CHECK, "moving": True}])[RULE])
         self.assertTrue(ok([{**PLAIN, "moving": True, "won": True, "result": "won_moving"}])[RULE])
@@ -52,6 +64,9 @@ class PluginTest(unittest.TestCase):
         self.assertIn(f'MovingAgain = "{MOVING_AGAIN}"', SRC)
         self.assertIn(f"CheckStillS = {STILL_S:g}f, CheckSpeed = {STILL_SPEED:g}f, CheckMaxS = {MAX_S:g}f;", SRC)
         self.assertIn(f"(_d.Test ? {TEST_NEED} : {NEED})", SRC)
+        first = (Path(__file__).parents[1] / "plugins/PeekReplay/FirstStop.cs").read_text()
+        self.assertIn(f"ReleaseMinS = {RELEASE_MIN_MS / 1000:g}f;", first)
+        self.assertIn('Class == "moving" || Class == "release" && StopS < ReleaseMinS', first)
         self.assertIn(f"past.Length > {WINDOW} ? past[^{WINDOW}..]", SRC)
 
     def test_a_check_loss_is_a_loss_for_the_hints_and_the_jitter(self) -> None:

@@ -15,6 +15,7 @@ from __future__ import annotations
 MOVING_AGAIN = "moving_again"
 NEED, TEST_NEED, WINDOW = 2, 1, 4  # StopCheck.cs: moving first shots in a spot's last WINDOW reps (the plugin's trigger)
 STILL_S, STILL_SPEED, MAX_S = 0.4, 5.0, 10.0  # CheckStillS, CheckSpeed, CheckMaxS
+RELEASE_MIN_MS = 80  # FirstStop.ReleaseMinS: a release shot sooner after the stop is on the move (FirstStop.Moving)
 LOGGED = "every rep logs stop_check, and stop_check_s (the hold, 0 to 10 s) on a check rep, else null"
 RULE = (f"a {MOVING_AGAIN} rep was a check rep with a moving first shot, a loss never counted; no check rep's "
         "first shot was a win on the move")
@@ -32,15 +33,22 @@ def _row(r: dict) -> bool:
     return (_num(s) and 0 <= s <= MAX_S + 0.1) if r["stop_check"] else s is None
 
 
+def _moved(r: dict) -> bool:
+    """His first shot was on the move as the plugin judges it (FirstStop.Moving): over the limit, or released under
+    RELEASE_MIN_MS after the stop (e2e 2026-12-22: a staged check rep's release 16 ms after the stop at 22.7 u/s
+    was moving_again while its "moving", over the limit, was false)."""
+    return r.get("moving") is True or r.get("stop") == "release" and (r.get("stop_ms") or 0) < RELEASE_MIN_MS
+
+
 def _ruled(r: dict) -> bool:
     if r.get("result") == MOVING_AGAIN:
-        return r.get("stop_check") is True and r.get("moving") is True and r.get("won") is False and r.get("counted") is False
-    return not (r.get("stop_check") is True and r.get("moving") is True and r.get("won") is True)
+        return r.get("stop_check") is True and _moved(r) and r.get("won") is False and r.get("counted") is False
+    return not (r.get("stop_check") is True and _moved(r) and r.get("won") is True)
 
 
 def checks(reps: list[dict]) -> list[tuple[str, bool]]:
     again = next((i for i, r in enumerate(reps) if r.get("result") == MOVING_AGAIN), None)
     return [(LOGGED, bool(reps) and all(_row(r) for r in reps)),
             (RULE, bool(reps) and all(_ruled(r) for r in reps)),
-            (STAGED, again is not None and any(r.get("stop_check") is True and r.get("moving") is False
+            (STAGED, again is not None and any(r.get("stop_check") is True and r.get("moving") is False and not _moved(r)
                                               and r.get("result") != MOVING_AGAIN for r in reps[again + 1:]))]
