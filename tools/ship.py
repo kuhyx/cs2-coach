@@ -74,10 +74,10 @@ def staged() -> list[str]:
 
 
 def jobs(message: str, drills: list[str], deploy: bool, empty: bool = False, commit: bool = True) -> dict[str, list[str]]:
-    """name -> command: the commit (not with `commit` False: the commits are made) and each drill's e2e."""
+    """name -> command: the commit (not with `commit` False: made) and each drill's e2e (this run's own venv)."""
     out = {"commit": ["git", "commit", "-q", "-m", message] + (["--allow-empty"] if empty else [])} if commit else {}
     for d in drills:
-        out[f"e2e-{d}"] = ["uv", "run", "python", "tools/peekserver/e2e.py", "--drill", d] + (["--deploy"] if deploy else [])
+        out[f"e2e-{d}"] = [sys.executable, "tools/peekserver/e2e.py", "--drill", d] + (["--deploy"] if deploy else [])
     return out
 
 

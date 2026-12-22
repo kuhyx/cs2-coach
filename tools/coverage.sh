@@ -44,8 +44,11 @@ touches '^app/' && suites+=(app)  # app/ reads nothing in drills/ (no asset, pat
 # at 10 s) the suite takes ~7 s instead of ~31 s on one core; the same 100 % line report.
 SHARDS=12
 coach_suite() {
-    local d="$LOGS/coach" files i j p rc=0 sh=() pids=()
+    local d="$LOGS/coach" files i j p py rc=0 sh=() pids=()
     mkdir -p "$d"
+    # uv once: it syncs the venv, then every shard runs on that venv's Python. Each uv call waits for the PC's
+    # package count (foss-audit's shim, one lock for all repos), so 14 of them queued for minutes (2026-12-22).
+    py="$(uv run --frozen --group dev python -c 'import sys; print(sys.executable)')" || return 1
     mapfile -t files < <(find tests \( -name 'test_*.py' -o -name '*_test.py' \) | sort)
     for ((i = 0; i < SHARDS; i++)); do
         sh=()
@@ -53,7 +56,7 @@ coach_suite() {
             if ((j % SHARDS == i)); then sh+=("${files[j]}"); fi
         done
         COVERAGE_CORE=sysmon COVERAGE_FILE="$d/.cov.$i" \
-            uv run --frozen --group dev coverage run -m pytest -q -p no:cacheprovider "${sh[@]}" > "$d/$i.log" 2>&1 &
+            "$py" -m coverage run -m pytest -q -p no:cacheprovider "${sh[@]}" > "$d/$i.log" 2>&1 &
         pids+=($!)
     done
     for i in "${!pids[@]}"; do
@@ -62,7 +65,7 @@ coach_suite() {
     ((rc == 0)) || return 1
     cat "$d"/*.log | grep -E "passed|failed" || true
     export COVERAGE_FILE="$d/.cov"
-    uv run --frozen --group dev coverage combine -q "$d"/.cov.* && uv run --frozen --group dev coverage report
+    "$py" -m coverage combine -q "$d"/.cov.* && "$py" -m coverage report
 }
 
 run_suite() {

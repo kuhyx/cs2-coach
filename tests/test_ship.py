@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib.util
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -38,7 +39,7 @@ class ShipTest(unittest.TestCase):
     def test_jobs(self) -> None:
         j = S.jobs("msg", ["trade"], deploy=True)
         self.assertEqual(j["commit"], ["git", "commit", "-q", "-m", "msg"])
-        self.assertEqual(j["e2e-trade"][-3:], ["--drill", "trade", "--deploy"])
+        self.assertEqual(j["e2e-trade"], [sys.executable, "tools/peekserver/e2e.py", "--drill", "trade", "--deploy"])
         self.assertNotIn("--deploy", S.jobs("m", ["trade"], deploy=False)["e2e-trade"])
 
     def test_run_all_starts_all_then_waits(self) -> None:

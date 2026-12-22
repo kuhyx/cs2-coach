@@ -5,7 +5,11 @@
 set -euo pipefail
 APP="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../app" && pwd)"
 cd "$APP"
-flutter test --coverage -r failures-only
+# Not git commit's own GIT_INDEX_FILE: pub's checkout of a git dependency wrote that package's files into it (2026-12-22).
+# shellcheck disable=SC2046  # one variable name a word
+unset $(git rev-parse --local-env-vars)
+# No screen: libmpv (app_player_test) opened his X server, which dropped it on a busy PC, and the run hung (2026-12-22).
+env -u DISPLAY -u WAYLAND_DISPLAY flutter test --coverage -r failures-only
 lcov=coverage/lcov.info
 fail=0
 while IFS= read -r f; do
