@@ -17,6 +17,7 @@ TRIES = {
     " (wrong call)": 2,     # nadewrongcall.CALL: its wrong_lineup (the next laps' pair) and the picture
     " (self flash) (learn)": 3,   # nadeselfflash.SELF: its bursts' self_blind_s
     " (own centre)": 5,     # nadecentre.TEST: 3 edge landings, then graded by their own centre
+    " (exact land)": 3,     # nadeexact.TEST: its first exact landing edge, the next ones graded by it
 }
 
 

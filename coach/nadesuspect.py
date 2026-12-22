@@ -23,7 +23,7 @@ from __future__ import annotations
 import math
 import statistics
 
-from coach import nadevz
+from coach import nadeexact, nadevz
 
 NEAR = 20.0   # units: bursts this close are the same throw, his hands repeating it
 SAME = 1.0    # units: a row's dist this close to its burst's distance from today's target: thrown at it
@@ -58,8 +58,9 @@ def suspect(s: dict, rows: list[dict]) -> bool:
 
 def mark(pick: list[dict], rows: list[dict]) -> list[dict]:
     """A session's spots, each book lineup with its "target_suspect", each jumpthrow with his landed
-    speed range up once known (coach.nadevz "vz_ok")."""
-    return nadevz.mark([{**s, "target_suspect": suspect(s, rows)} if s.get("source") == "book" else s for s in pick], rows)
+    speed range up once known (coach.nadevz "vz_ok"), each with his first exact landing once known
+    (coach.nadeexact "exact_land")."""
+    return nadeexact.mark(nadevz.mark([{**s, "target_suspect": suspect(s, rows)} if s.get("source") == "book" else s for s in pick], rows), rows)
 
 
 def burst(s: dict, rows: list[dict]) -> list[float] | None:

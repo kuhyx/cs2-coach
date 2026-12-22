@@ -75,5 +75,5 @@ public sealed partial class NadeDrill
     }
 
     /// <summary>The result's number: the graded distance (SelfFlash.cs Word).</summary>
-    float? GradeDist(bool landed, float? dist) => landed && _ownGraded ? _centreDist : dist;
+    float? GradeDist(bool landed, float? dist) => ExactShown(landed, landed && _ownGraded ? _centreDist : dist);   // Exact.cs
 }

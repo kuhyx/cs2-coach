@@ -31,7 +31,8 @@ def test_expected_his_rows() -> None:
     assert got[5] == ([1030.2, 2385.2, 126.0], 1.1)
     assert got[6] == ([1030.4, 2385.4, 126.0], None)   # a centre, no burst
     grades = [g for g, _ in nadeedge.expected(rows, test=False)]
-    assert grades == ["edge", None, "edge", "edge", "centred", "centred", None]
+    assert grades == ["edge", None, "centred", "centred", "centred", "centred", None]   # the 3rd on: by the 1st's exact land too (coach.nadeexact)
+    assert [g for g, _ in nadeedge.expected([{**r, "dpitch": 0.2} for r in rows], test=False)] == ["edge", None, "edge", "edge", "centred", "centred", None]
     assert nadescore.clean({**rows[5], "grade": grades[5]})   # the retest counts as landed
     assert C.expected(rows) == [(None, None)] * 7   # a self-test's: only the staged copy
 

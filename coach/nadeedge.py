@@ -67,11 +67,11 @@ def near_miss(missed: list[tuple[float, float]], aim: tuple[float, float]) -> st
 
 
 def expected(rows: list[dict], test: bool = True) -> list[tuple[str | None, str | None]]:
-    """Per row (in order): its (grade, edge) as the plugin writes them (`test`: coach.nadecentre's)."""
-    from coach import nadecentre
+    """Per row (in order): its (grade, edge) as the plugin writes them (`test`: coach.nadecentre's, nadeexact's)."""
+    from coach import nadecentre, nadeexact
     missed: dict[tuple, list] = {}
     out = []
-    for r, box, (_, own) in zip(rows, nadebox.expected(rows), nadecentre.expected(rows, test)):
+    for r, box, (_, own), (_, ex) in zip(rows, nadebox.expected(rows), nadecentre.expected(rows, test), nadeexact.expected(rows, test)):
         key, aim, land = (r.get("session"), r.get("label")), _aim(r), bool(r.get("landed"))
         if r.get("rush") is True:   # coach.naderush: no part of his aim
             out.append((None, None))
@@ -79,7 +79,7 @@ def expected(rows: list[dict], test: bool = True) -> list[tuple[str | None, str 
         grade = edge = None
         if land and isinstance(r.get("dist"), (int, float)):
             nade = r.get("nade", "smokegrenade")
-            grade = "centred" if centred(r["dist"], nade) or own is not None and centred(own, nade) else "edge"
+            grade = "centred" if centred(r["dist"], nade) or any(d is not None and centred(d, nade) for d in (own, ex)) else "edge"
             if aim:
                 edge = (nadeedgestood.line(r, box, aim) if grade == "edge" else None) or near_miss(missed.get(key, []), aim) or (None if grade == "centred" else fix(aim))
         if r.get("result") in MISS and aim:

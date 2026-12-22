@@ -54,7 +54,7 @@ def test_checks_pass_on_the_plugin_rows_and_fail_on_a_lie():
     for r, (g, e) in zip(rows, E.expected(rows)):
         r["grade"], r["edge"] = g, e
     assert all(ok for _, ok in E.checks(rows))
-    assert all(ok for _, ok in nadeaim.checks(rows)[-4:-2])
+    assert all(ok for _, ok in nadeaim.checks(rows)[-6:-4])
     rows[0]["edge"] = None
     assert not E.checks(rows)[0][1]
     assert not E.checks([r for r in rows if not r.get("retest")])[1][1]

@@ -16,6 +16,7 @@ from coach import (
     nadecomeback,
     nadedrill,
     nadeedgehelp,
+    nadeexact,
     nadeheld,
     nadehelp,
     nadeidle,
@@ -98,7 +99,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     learn = [{**ss[0], "label": ss[0]["label"] + LEARN, "stage": "learn", **nadeownpic.STAGE}] if ss and n % 2 == 0 else []
     never = [{**ss[0], "label": ss[0]["label"] + NEVER, "stage": "aim"}] if ss else []
     moved = [{**ss[0], "label": ss[0]["label"] + MOVED, "move": "running_one_step"}] if ss else []
-    flash = nadeselfflash.stage(book) + nadeedgehelp.stage(book) + nadecentre.stage(book) if ss else []
+    flash = nadeselfflash.stage(book) + nadeedgehelp.stage(book) + nadeexact.stage(nadecentre.stage(book)) if ss else []
     bounce = [nadehelp.stage(ss[0]), nadebounce.stage(ss[0]), naderush.stage(ss[0]), nadeheld.stage(ss[0]), nadewrongcall.stage(ss[0]), nadeswitch.stage(ss[0], book)] if ss else []   # NEAR's exact throws miss near
     (tmp / "nades").mkdir(exist_ok=True)
     nadedrill.spot_file(TEST_MAP, tmp / "nades").write_text(json.dumps(nadetries.cap(naderecall.stage(ss) + learn + never + moved + bounce + flash)))
