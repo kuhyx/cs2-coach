@@ -1,10 +1,10 @@
-"""coach.nadetest.picture_checks: the self-test's checks on NadeDrill's Picture.cs (a counted
+"""coach.nadepicture.checks: the self-test's checks on NadeDrill's Picture.cs (a counted
 miss's picture)."""
 from __future__ import annotations
 
 import unittest
 
-from coach import nadetest
+from coach import nadepicture
 
 
 class PictureChecks(unittest.TestCase):
@@ -15,7 +15,7 @@ class PictureChecks(unittest.TestCase):
         shown = {**miss, "shown": True}   # not counted: no picture after it
         good = [fast, miss, nxt, shown, {**nxt, "pictured": None}]
         def ok(rows: list[dict]) -> list[bool]:
-            return [x for _, x in nadetest.picture_checks(rows)]
+            return [x for _, x in nadepicture.checks(rows)]
         self.assertEqual(ok(good), [True])
         self.assertEqual(ok([]), [False])
         self.assertEqual(ok([fast, miss, {**nxt, "pictured": None}]), [False])   # no picture

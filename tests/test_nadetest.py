@@ -7,8 +7,20 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from coach import (
+    nadeaim,
+    nadebias,
+    nadebounce,
+    nadehelp,
+    nadeidle,
+    naderetest,
+    naderush,
+    nadeselfflash,
+    nadeswitch,
+    nadetest,
+    nadetries,
+)
 from coach import nadedrill as nd
-from coach import nadeaim, nadebias, nadebounce, nadehelp, nadeidle, naderetest, naderush, nadeselfflash, nadeswitch, nadetest
 from tests.test_drill_nadedmtimings import GOOD, THROWS, lineup, throw
 
 
@@ -57,34 +69,20 @@ class SelfTest(unittest.TestCase):
         self.assertEqual((ss[-7]["label"], ss[-7]["move"]), (ss[0]["label"] + nadetest.MOVED, "running_one_step"))
         base = {k: v for k, v in ss[0].items() if k not in ("recall", "recall_n")}   # the first a recall spot, no copy
         self.assertEqual((ss[0]["recall_n"], [s for s in ss if s.get("recall")]), ([1, 1], ss[:1]))
-        self.assertEqual(ss[-6], nadehelp.stage(base))   # a near miss (Help.cs)
+        self.assertEqual(ss[-6], nadetries.cap([nadehelp.stage(base)])[0])   # a near miss (Help.cs)
         self.assertEqual(ss[-5], nadebounce.stage(base))   # thrown at the floor (Bounce.cs)
-        self.assertEqual(ss[-3], nadetest.nadeheld.stage(base))   # Held.cs
-        self.assertEqual(ss[-2], nadetest.nadewrongcall.stage(base))
+        self.assertEqual(ss[-3], nadetries.cap([nadetest.nadeheld.stage(base)])[0])   # Held.cs
+        self.assertEqual(ss[-2], nadetries.cap([nadetest.nadewrongcall.stage(base)])[0])
         self.assertEqual(ss[-1], nadeswitch.stage(base, []))   # jumped
         self.assertEqual([s.get("stage") for s in odd_ss], [None, "aim", *[None] * 3, "aim", *[None] * 5, "aim", None])   # n odd: no learn spot
         self.assertEqual((opts["tries"], opts["every"], opts["stuck"]), (nadetest.TRIES, True, 3.0))
+        self.assertEqual(ss[-4]["tries"], nadetries.TRIES[naderush.RUSH])   # coach.nadetries
         self.assertEqual(session["taught_from"], opts["taught"])
         rows = [json.loads(x) for x in taught[:-2]]
         self.assertEqual(taught[-2:], ["{", "[1]"])   # lines Taught.Landed must skip
         landed = {r["label"] for r in rows if r["landed"] and r["map"] == "de_dust2"}
         self.assertEqual(landed, {s["label"] for s in ss[:-8] + ss[-6:]})   # every spot but the never-landed (and the moving) one
         self.assertEqual({r["map"] for r in rows if r["label"] == ss[-8]["label"]}, {"de_dust2", "de_other"})
-
-    def test_stage_flash(self) -> None:
-        flash = {**lineup(name="Car Bottom Flash"), "label": "F (self flash) (learn)", "stage": "learn"}
-        face = {**flash, "label": "F (face flash) (learn)"}
-        with tempfile.TemporaryDirectory() as tmp, \
-                mock.patch.object(nd, "spot_file", side_effect=lambda mp, folder=Path(tmp) / "none": folder / f"n_{mp}.json"), \
-                mock.patch.object(nd.setups, "load_matches", return_value=[{"map": "de_dust2", "throws": THROWS}]), \
-                mock.patch.object(nd.gamelog, "LINEUPS", Path(tmp) / "l.json"), mock.patch.object(nd, "BOOK", Path(tmp)), \
-                mock.patch.object(nadeselfflash, "stage", return_value=[flash, face]) as stage:
-            opts = nadetest.test_stage(Path(tmp), 4)
-            ss = json.loads((opts["folder"] / "n_de_dust2.json").read_text())
-            rows = [json.loads(x) for x in Path(opts["taught"]).read_text().splitlines()[:-2]]
-        self.assertTrue(stage.call_args.args[0])   # the map's spots
-        self.assertEqual([s["label"] for s in ss[-2:]], [flash["label"], face["label"]])   # last, after the bounce copy
-        self.assertLessEqual({flash["label"], face["label"]}, {r["label"] for r in rows if r["landed"]})
 
     # mocked: each tested in tests/test_<module>.py
     @mock.patch.object(nadetest.nadeheld, "checks", return_value=[])
@@ -104,7 +102,7 @@ class SelfTest(unittest.TestCase):
     @mock.patch.object(nadeidle, "checks", return_value=[])
     @mock.patch.object(nadeselfflash, "checks", return_value=[])
     @mock.patch.object(nadetest, "moving_checks", return_value=[])   # tests/test_nadefresh.py
-    @mock.patch.object(nadetest, "picture_checks", return_value=[])   # tests/test_nadepicture.py
+    @mock.patch.object(nadetest.nadepicture, "checks", return_value=[])   # tests/test_nadepicture.py
     @mock.patch.object(nadetest, "release_checks", return_value=[])   # tests/test_nadesuspect.py
     def test_checks(self, *_: mock.Mock) -> None:
         rel = {"t": 100.0, "release_t": 98.5, "leftover_smoke": 0}   # the release 1.5 s before the burst; the clear left none

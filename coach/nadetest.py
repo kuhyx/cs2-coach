@@ -2,12 +2,37 @@
 the spots it stages and its checks on the plugin's rows."""
 from __future__ import annotations
 
+import itertools
 import json
 import math
 import re
 from pathlib import Path
 
-from coach import nadeaim, nadebias, nadebounce, nadecomeback, nadedrill, nadeedgehelp, nadeheld, nadehelp, nadeidle, nadelearnvoid, nadeownpic, naderecall, naderetest, naderush, nadeselfflash, nadesets, nadespare, nadestand, nadeswitch, nadevz, nadewrongcall
+from coach import (
+    nadeaim,
+    nadebias,
+    nadebounce,
+    nadecomeback,
+    nadedrill,
+    nadeedgehelp,
+    nadeheld,
+    nadehelp,
+    nadeidle,
+    nadelearnvoid,
+    nadeownpic,
+    nadepicture,
+    naderecall,
+    naderetest,
+    naderush,
+    nadeselfflash,
+    nadesets,
+    nadespare,
+    nadestand,
+    nadeswitch,
+    nadetries,
+    nadevz,
+    nadewrongcall,
+)
 from coach.xhairreplay import TEST_MAP, test_spots
 
 
@@ -74,7 +99,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     flash = nadeselfflash.stage(book) + nadeedgehelp.stage(book) if ss else []
     bounce = [nadehelp.stage(ss[0]), nadebounce.stage(ss[0]), naderush.stage(ss[0]), nadeheld.stage(ss[0]), nadewrongcall.stage(ss[0]), nadeswitch.stage(ss[0], book)] if ss else []   # NEAR's exact throws miss near
     (tmp / "nades").mkdir(exist_ok=True)
-    nadedrill.spot_file(TEST_MAP, tmp / "nades").write_text(json.dumps(naderecall.stage(ss) + learn + never + moved + bounce + flash))
+    nadedrill.spot_file(TEST_MAP, tmp / "nades").write_text(json.dumps(nadetries.cap(naderecall.stage(ss) + learn + never + moved + bounce + flash)))
     old = {"map": TEST_MAP, "session": "e2e-earlier"}
     rows = [old | {"label": s["label"], "landed": True} for s in ss + flash + learn + bounce] \
         + [old | {"label": s["label"], "landed": False} for s in never] \
@@ -87,7 +112,7 @@ def test_stage(tmp: Path, n: int) -> dict:
 
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
     """`reps`: every row (SelfTest rows=True), its reps those with "landed"."""
-    every = [r for r in reps if "landed" in r]   # a promoted miss is pictured too (picture_checks)
+    every = [r for r in reps if "landed" in r]   # a promoted miss is pictured too (coach.nadepicture)
     rows = [r for r in every if not r.get("promoted")]   # promoted: nadepromote
     throws = [r for r in rows if r.get("how") != "stuck"]
     by: dict[str, list[dict]] = {}
@@ -99,7 +124,7 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
     aimed = {k: [r for r in rs if not r.get("shown")] for k, rs in by.items()}
     skipped = [rs for rs in aimed.values() if 3 <= len(rs) < TRIES and not any(r.get("passed") or r["landed"] for r in rs[-3:])
                and len({r.get("level") for r in rs[-3:]}) == 1 and not any(r.get("passed") for r in rs)]
-    helped = [b for a, b in zip(rows, rows[1:]) if a.get("how") == "stuck" and b.get("spot") == a.get("spot")]
+    helped = [b for a, b in itertools.pairwise(rows) if a.get("how") == "stuck" and b.get("spot") == a.get("spot")]
     return [("a first throw landed on the target", any(r.get("first") and r["landed"] for r in throws)),
             ("a throw missed", any(not r["landed"] for r in throws)),
             ("every throw's burst was found", bool(throws) and all(r.get("land") for r in throws)),
@@ -133,7 +158,7 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
              any(r.get("shown") for r in throws)
              and all(r.get("drift") == [DRIFT, 0.0] for r in throws if r.get("shown") and not nadeownpic.staged(r))
              and all(r.get("drift") is None for r in rows if r.get("view") not in ("learn", "hints"))),
-            *release_checks(throws, rows), *picture_checks(every), *moving_checks(reps, rows),
+            *release_checks(throws, rows), *nadepicture.checks(every), *moving_checks(reps, rows),
             *nadebounce.checks(rows), *nadeselfflash.checks(rows), *nadeidle.checks(reps, BOARD_S, RESTART_S), *nadebias.checks(rows), *nadehelp.checks(rows),
             *naderetest.checks(rows), *nadevz.checks(throws, CLIMB),
             *nadeaim.checks(rows), *naderecall.checks(rows), *nadecomeback.checks(rows), *nadespare.checks(reps),
@@ -156,16 +181,6 @@ def release_checks(throws: list[dict], rows: list[dict]) -> list[tuple[str, bool
              any(r.get("result") == "wrong_lineup" and r.get("first") and f"{r.get('wrong_lineup')}{WRONG}" == r["label"]
                  and str(r.get("why")).startswith("you threw ") for r in throws)
              and all(r.get("wrong_lineup") is None for r in rows if r.get("result") != "wrong_lineup"))]
-
-
-def picture_checks(rows: list[dict]) -> list[tuple[str, bool]]:
-    """Picture.cs's: a counted (or retest's, Retest.cs) miss's picture before the next throw."""
-    after = [b for a, b in zip(rows, rows[1:])
-             if (a.get("first") and not a.get("suspect") or a.get("retest")) and not a.get("shown") and not a["landed"]
-             and a.get("help_level") != "fade"]   # a near miss: no picture (coach.nadehelp)
-    return [("after a counted miss its picture held his view on the exact angles: the next row's pictured, no other's",
-             bool(after) and all(isinstance(b.get("pictured"), (int, float)) and b["pictured"] >= 0 for b in after)
-             and sum(r.get("pictured") is not None for r in rows) == len(after))]
 
 
 def moving_checks(reps: list[dict], rows: list[dict]) -> list[tuple[str, bool]]:

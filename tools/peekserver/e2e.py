@@ -250,6 +250,7 @@ def claimed(args: argparse.Namespace, slot: testserver.Slot) -> int:
         for target, name, value in testserver.patches(slot):
             tree.enter_context(mock.patch.object(target, name, value))
         results = run(args)
+    sys.stdout.flush()  # the rows printed so far first: the phases line was glued onto the last one
     print(ph.report(), file=sys.stderr)  # not stdout: the checks' lines
     for name, ok in results:
         print(("PASS " if ok else "FAIL ") + name)

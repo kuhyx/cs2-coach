@@ -229,7 +229,7 @@ public sealed partial class Tally
         }
         else if (Level == "learn") Level = "hints";   // a big miss's exact try (Help.cs), then the marks
         if (stuck && !passed) QueueComeback(Current, now);   // left on misses: Comeback.cs
-        if (passed || stuck || EdgeOut || ++Try >= _tries) Skip();
+        if (passed || stuck || EdgeOut || ++Try >= Math.Min(_tries, Cap)) Skip();   // Cap: TestSpeed.cs
         return passed;
     }
 

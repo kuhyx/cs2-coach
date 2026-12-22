@@ -43,9 +43,7 @@ public sealed partial class NadeDrill : BasePlugin
     public override string ModuleAuthor => "cs2-coach";
     public override string ModuleDescription => "Your match lineups from memory: where each nade bursts";
 
-    const float PauseS = 2.5f;
     const float FlyMaxS = 15f;      // no burst by then: read where it is
-    const float RestS = 2f;         // a smoke at rest this long with no burst: read where it rests
     const float GoneS = 0.5f;       // the projectile went with no burst event this long after
     const float TestThrowS = 1f;    // self-test: the plugin throws this long after the bot is placed
     const float TestOffDeg = 20f;
@@ -163,7 +161,7 @@ public sealed partial class NadeDrill : BasePlugin
         _phase = Phase.Ready;
         _d.Flash(StartWord(s) + (SetCall(s) is { Length: > 0 } c ? "\n" + c : ""), 2f);
         AddTimer(0.1f, () => { if (me.IsValid) me.ExecuteClientCommandFromServer($"use {s.Weapon}"); });
-        if (_d.Test) TestStart(s);   // Rush.cs
+        if (_d.Test) TestStart(Capped(s));   // Rush.cs, TestSpeed.cs
     }
 
     void Later(float s)
