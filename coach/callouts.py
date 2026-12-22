@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
 import struct
 import subprocess
@@ -182,27 +183,35 @@ def targets() -> dict[str, dict]:
 
 
 def extract(force: bool = False) -> bool:
-    """Refresh callouts.json when a map VPK is newer. False when there is nothing to read."""
+    """Refresh callouts.json when a map VPK or the main one (the names; what run.sh compares) is newer. A map
+    that cannot be read keeps the names it had, and the file is dated 0: the next run.sh reads it again. False
+    when there is nothing to read."""
     maps = targets()
     if not maps:
         return False
     out = radar.RADAR / INDEX
-    newest = max(map_vpk(m).stat().st_mtime for m in maps)
+    newest = max(f.stat().st_mtime for f in (radar.vpk(), *map(map_vpk, maps)) if f.is_file())
     if not force and out.is_file() and out.stat().st_mtime >= newest:
         return True
-    index = {}
+    old, index = load(), {}
     with tempfile.TemporaryDirectory() as tmp:
         loc = read_loc(Path(tmp) / "loc")
+        missed = not loc
         for m, ov in maps.items():
             try:
                 places, hulls = read_map(m, Path(tmp) / m)
             except (OSError, subprocess.SubprocessError) as e:
                 print(f"callouts: {m}: {e}", file=sys.stderr)
+                missed = True
+                if m in old:
+                    index[m] = old[m]
                 continue
             got = build(places, hulls, ov, loc)
             if len(got) >= MIN_PLACES:
                 index[m] = got
     out.write_text(json.dumps(index, separators=(",", ":")))
+    if missed:
+        os.utime(out, (0, 0))
     return True
 
 

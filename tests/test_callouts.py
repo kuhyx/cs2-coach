@@ -113,7 +113,7 @@ def server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return csgo
 
 
-def fake_vrf(fail: set[str], few: set[str]):
+def fake_vrf(fail: set[str], few: set[str], broken: str = "de_nuke"):
     """A Source2Viewer-CLI that writes what each call of read_map and read_loc wants."""
     four = "\n".join(f"===={i}====\n" + ent(n, "m1", f"{i * 100}.0, 0.0, 0.0") for i, n in enumerate("ABCD"))
 
@@ -131,7 +131,7 @@ def fake_vrf(fail: set[str], few: set[str]):
             (out / "maps" / name / "entities" / "default_ents.vents_c").write_bytes(b"x")
         elif src.name == "default_ents.vents_c":
             name = src.parent.parent.name
-            if name != "de_nuke":
+            if name != broken:
                 out.mkdir(parents=True)
                 (out / "default_ents.vents").write_text(four if name not in few else VENTS)
         else:
@@ -152,12 +152,62 @@ def test_extract_and_cli(server: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert out.getvalue() == "callouts: 4 names on 1 maps\n"  # nuke's entities did not decompile
     d = callouts.load()
     assert [e["name"] for e in d["de_dust2"]] == ["Alpha", "B", "C", "D"]
-    # up to date: no VRF call; --force reads again, and a map under 4 names is left out
-    monkeypatch.setattr(subprocess, "run", fake_vrf(set(), {"de_dust2"}))
-    assert callouts.extract() is True and callouts.load() == d
-    later = (radar.RADAR / callouts.INDEX).stat().st_mtime + 10
-    os.utime(server / "maps" / "de_nuke.vpk", (later, later))
-    assert callouts.extract() is True and callouts.load() == {"ar_x": d["de_dust2"]}
+    # two maps were missed: the next run reads again, by itself; a map under 4 names is left out
+    monkeypatch.setattr(subprocess, "run", fake_vrf(set(), {"de_dust2"}, broken=""))
+    assert callouts.extract() is True and set(want := callouts.load()) == {"ar_x", "de_nuke"}
+    assert want["ar_x"] == d["de_dust2"]
+    # all read: up to date, no VRF call, until a map's VPK or the main one is newer
+    f, main = radar.RADAR / callouts.INDEX, server / "pak01_dir.vpk"
+    main.write_bytes(b"vpk")
+    vpks = [main, *(server / "maps").iterdir()]
+    for newer in (server / "maps" / "de_nuke.vpk", main):
+        for x in (f, *vpks):
+            os.utime(x, (1000, 1000))
+        monkeypatch.setattr(subprocess, "run", None)
+        assert callouts.extract() is True and f.stat().st_mtime == 1000
+        os.utime(newer, (1010, 1010))
+        monkeypatch.setattr(subprocess, "run", fake_vrf(set(), set(), broken=""))
+        assert callouts.extract() is True and f.stat().st_mtime > 1010
+        assert callouts.load() == want | {"de_dust2": d["de_dust2"]}
+
+
+def test_a_map_that_cannot_be_read_keeps_its_names(server: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A CS2 update whose extraction fails: the names stay, and the file stays older than the VPK, so run.sh tries again."""
+    monkeypatch.setattr(radar, "vrf", lambda: Path("/vrf"))
+    f = radar.RADAR / callouts.INDEX
+    monkeypatch.setattr(subprocess, "run", fake_vrf(set(), set(), broken=""))
+    assert callouts.extract() is True and f.stat().st_mtime > 0
+    full = callouts.load()
+    monkeypatch.setattr(subprocess, "run", fake_vrf({"ar_x", "de_dust2", "de_nuke"}, set()))
+    with redirect_stderr(io.StringIO()):
+        assert callouts.extract(force=True) is True
+    assert callouts.load() == full and f.stat().st_mtime == 0
+    monkeypatch.setattr(subprocess, "run", fake_vrf({"pak01_dir"}, set(), broken=""))  # the maps, not the names
+    assert callouts.extract() is True and f.stat().st_mtime == 0
+
+
+@pytest.mark.parametrize(("ages", "runs"), [
+    ({}, True), ({"overviews.json": 5}, True), ({"overviews.json": 5, "callouts.json": -5}, True),
+    ({"overviews.json": -5, "callouts.json": 5}, True), ({"overviews.json": 5, "callouts.json": 5}, False)])
+def test_run_sh_reads_again_when_either_file_is_older(tmp_path: Path, ages: dict[str, int], runs: bool) -> None:
+    """run.sh's install_radar: seconds newer than the server's main VPK, per file; systemctl and systemd-run faked."""
+    share, bin_ = tmp_path / ".local/share/cs2-coach", tmp_path / "bin"
+    vpk = share / "cs2-server/game/csgo/pak01_dir.vpk"
+    for d in (vpk.parent, share / "radar", bin_):
+        d.mkdir(parents=True)
+    vpk.write_bytes(b"vpk")
+    os.utime(vpk, (1000, 1000))
+    for name, age in ages.items():
+        (share / "radar" / name).write_text("{}")
+        os.utime(share / "radar" / name, (1000 + age, 1000 + age))
+    for name, body in (("systemctl", "exit 3"), ("systemd-run", f'echo "$@" > {tmp_path}/ran')):
+        (bin_ / name).write_text(f"#!/bin/sh\n{body}\n")
+        (bin_ / name).chmod(0o755)
+    run_sh = Path(callouts.__file__).parent.parent / "run.sh"
+    r = subprocess.run(["bash", "-c", f'source "{run_sh}"; install_radar'], capture_output=True, text=True, timeout=20,
+                       env={"HOME": str(tmp_path), "PATH": f"{bin_}:{os.environ['PATH']}"}, check=True)
+    assert (tmp_path / "ran").exists() is runs, r.stdout + r.stderr
+    assert ("up to date" in r.stdout) is not runs
 
 
 def test_no_loc_no_maps_and_failures(server: Path, monkeypatch: pytest.MonkeyPatch) -> None:

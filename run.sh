@@ -293,10 +293,11 @@ install_peekserver() {
 install_radar() {
     step "Radar images (coach.radar)"
     local share="$HOME/.local/share/cs2-coach"
-    local idx="$share/radar/overviews.json" vpk="$share/cs2-server/game/csgo/pak01_dir.vpk"
+    local idx="$share/radar/overviews.json" names="$share/radar/callouts.json"
+    local vpk="$share/cs2-server/game/csgo/pak01_dir.vpk"
     if [[ ! -f "$vpk" ]]; then
         echo "no server VPK yet: after the peek server's install"
-    elif [[ -f "$idx" && ! "$vpk" -nt "$idx" && -f "$share/radar/callouts.json" ]]; then
+    elif [[ -f "$idx" && -f "$names" && ! "$vpk" -nt "$idx" && ! "$vpk" -nt "$names" ]]; then
         echo "up to date"
     elif ! systemctl --user is-active --quiet cs2-coach-radar.service; then
         systemd-run --user --unit=cs2-coach-radar --collect --quiet --property=Nice=19 \
