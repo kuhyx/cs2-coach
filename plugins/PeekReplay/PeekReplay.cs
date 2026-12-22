@@ -66,13 +66,8 @@ public sealed partial class PeekReplay : BasePlugin
         {
             DrillCommands = BotCommands,
             NoSession = "PeekReplay: no peek session for this map (start the drill from the coach)",
-            OnSession = _ =>
-            {
-                _progress = NewProgress();
-                if (_progress != null && _d.Kept<Progress.Saved>() is { } k) _progress.Load(k);
-                _safety = new Safety();
-                _phase = Phase.Idle;
-            },
+            OnSession = _ => SessionStart(),  // PeekReplay.Start.cs
+
             State = () => _progress?.Save(),
             Begin = StartRep,
             HudBody = HudBody, BigHud = true, OneSentence = true, Chatted = ChatVoid,  // PeekReplay.Big.cs, Chat.cs
