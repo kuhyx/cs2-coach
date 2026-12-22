@@ -32,7 +32,6 @@ public sealed partial class TradeDrill : BasePlugin
     public override string ModuleAuthor => "cs2-coach";
     public override string ModuleDescription => "A mate goes down next to you: trade his killer";
 
-    const float PauseS = 2.5f;              // between reps: the result stays on screen
     const float CueMinS = 1f, CueMaxS = 2.5f;
     const float AddEveryS = 3f;             // a missing bot is added again only after this
     const float PlacedU = 50f;              // the killer this close to his spot at the cue: placed
@@ -181,7 +180,7 @@ public sealed partial class TradeDrill : BasePlugin
         }
         if (_phase == Phase.Wait) WaitInput(now);
         if (_phase == Phase.Wait && now >= _cueAt && !_waiting) Cue();
-        else if (_phase == Phase.Live && _cueT is { } t && _d.Session is { } ses && now - t > Window(ses)) EndRep(Missed());
+        else if (_phase == Phase.Live && _cueT is { } t && _d.Session is { } ses && now - t > LiveS(ses)) EndRep(Missed());
         else if (_phase == Phase.Live) Watch();  // Late.cs
     }
 

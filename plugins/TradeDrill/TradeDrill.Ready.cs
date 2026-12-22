@@ -48,7 +48,7 @@ public sealed partial class TradeDrill
     void Clock(float now)
     {
         _repStart = now;
-        _cueAt = now + CueMinS + (float)_rng.NextDouble() * (CueMaxS - CueMinS);
+        _cueAt = now + CueMinS + (float)_rng.NextDouble() * (CueMax - CueMinS);
         ResetLeash();  // TradeDrill.Leash.cs: he holds his spot from here to the cue
         ResumeCue(now);  // TradeDrill.Afk.cs: back from a pause, the cue ResumeS after his input
     }

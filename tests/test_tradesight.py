@@ -69,9 +69,11 @@ def test_the_plugin_names_them_in_place_of_the_result_line() -> None:
               '["moved_u"]', '["fight_s"]', '["trade_s"]', '["from_sight"]', "_look is { Los: false, U: > LongU }"):
         assert s in cs, s
     main = (ROOT / "plugins" / "TradeDrill" / "TradeDrill.cs").read_text()
-    for s in ("now - t > Window(ses)", "React(staged);", "result = Tapped(Sight(Moved(result)));", "_ => SightText(result)",
+    for s in ("now - t > LiveS(ses)", "React(staged);", "result = Tapped(Sight(Moved(result)));", "_ => SightText(result)",
               "result is LostHit or BlindFire ? \"\" : StopText()"):
         assert s in main, s
+    speed = (ROOT / "plugins" / "TradeDrill" / "TradeDrill.TestSpeed.cs").read_text()
+    assert "_d.Test && _testMiss ? TestMissS : Window(ses)" in speed  # a staged miss ends early, his reps at the window
     late = (ROOT / "plugins" / "TradeDrill" / "TradeDrill.Late.cs").read_text()
     assert "Watched();" in late and "Concat(SightFields())" in late and "ResetSight();" in late
     assert '"no_swing" or "blind_fire"' in (ROOT / "plugins" / "TradeDrill" / "Model.cs").read_text()
