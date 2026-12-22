@@ -63,7 +63,8 @@ class PluginTest(unittest.TestCase):
         code = (PLUGIN / "StrafeDrill.Spray.cs").read_text()
         for s in (f"const int SprayShots = {S.SHOTS};", "SprayGapS = 0.25f", '"weapon_awp", "weapon_ssg08"', "s.Dist >= LongDist",
                   "_taps == _sprayTaps", 'EndRep("sprayed")', "{ Health: > 0 }", "Server.NextFrame(", '["spray_run"]',
-                  '["spray_rule"]', '["test_spray"]', '"SPRAYED {SprayShots}"', "pawn.Health = TestSprayHp;"):
+                  '["spray_rule"]', '["test_spray"]', '"SPRAYED {SprayShots}"', "pawn.Health = TestSprayHp;",
+                  "TestSprayGapS = 0.1f", "_sprayLast is not { } l || now - l < TestSprayGapS", "e.FireEvent(false);"):
             self.assertIn(s, code)
         self.assertIn(f"const float LongDist = {S.LONG_DIST}f;", (PLUGIN / "StrafeDrill.First.cs").read_text())
         main = (PLUGIN / "StrafeDrill.cs").read_text()
@@ -74,6 +75,7 @@ class PluginTest(unittest.TestCase):
         self.assertIn(".Concat(SprayRow(s, result))", judge)
         self.assertIn("SprayHud(result) ?? Result(result, moving)", (PLUGIN / "StrafeDrill.Big.cs").read_text())
         self.assertIn("TestSprayArm(bot);", (PLUGIN / "StrafeDrill.First.cs").read_text())
+        self.assertIn("TestLateFight(me, s, now); TestSprayFire(me, s, now); }", main)  # its run goes on in its name, Fight
 
 
 if __name__ == "__main__":
