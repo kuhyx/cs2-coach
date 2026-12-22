@@ -156,5 +156,5 @@ def guide(report: dict, flag: dict) -> dict | None:
         jumps.append(_jump(death, -1, "A second before you die: the radar, who sees you, who is near?", "; demo_pause"))
     roundkinds.ask(flag, f, facts, questions, len(jumps) - 1)
     roundout.ask(flag, facts, questions, len(jumps) - 1)  # a grenade or knife out: no aim questions
-    fightcall.first(flag, facts["my_hp"], questions)  # last, so it stays first: the call before the aim
+    fightcall.first(flag, facts["my_hp"], questions, tr)  # last, so it stays first: the call before the aim
     return {"jumps": jumps, "facts": facts, "questions": questions}

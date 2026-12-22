@@ -56,11 +56,48 @@ class FightTest(unittest.TestCase):
         self.assertIs(C.won({"why": LOST}), False)  # an old report: only the save reason says so
         self.assertIsNone(C.won({"also": ["died alone"]}))
 
+    def test_moved(self) -> None:  # u toward him or across his line in the 3 s before his first shot
+        def tr(path: list[tuple[float, float]], shots: list[float] | None = None) -> dict:
+            return {"frames": [{"t": round(-4 + i / 4, 2), "me": [x, y, 0, 0, 0], "killer": [1000, 0, 0, 180, 0]}
+                               for i, (x, y) in enumerate(path)], "killer_shots": [-0.5, -1.0] if shots is None else shots}
+        self.assertEqual(C.moved(tr([(i * 10.0, 0) for i in range(17)])), 120)  # -4.0 .. -1.0: 12 steps of 10 u
+        self.assertEqual(C.moved(tr([(-i * 30.0, 0) for i in range(17)])), 0)  # backing away from him (Mirage r9)
+        self.assertEqual(C.moved(tr([(0, i * 5.0) for i in range(17)])), 60)  # sideways counts too
+        self.assertEqual(C.moved(tr([(0, 0)] * 8 + [(30, 40)] * 9, [])), 50)  # no shot of his: -3.0 .. the death
+        self.assertEqual(C.moved(tr([(0, 0), (500, 0)], [-3.9])), None)  # one frame in the window
+        self.assertEqual(C.moved(None), None)
+
+    def test_a_hold_with_more_men(self) -> None:  # plan 2026-12-22, F3: the headcount alone doesn't make it a No
+        held = {"frames": [{"t": -3.0 + i, "me": [i * 10, 0, 0, 0, 0], "killer": [900, 0, 0, 0, 0]} for i in range(4)],
+                "killer_shots": [0.0]}
+        push = held | {"frames": [f | {"me": [i * 100, 0, 0, 0, 0]} for i, f in enumerate(held["frames"])]}
+        for name, f, hp, tr, want, why in [
+                ("D2a r12", flag([4, 4]), 100, held, None, f"5 v 4, 100 HP, {C.ASK}"),
+                ("411 r1", flag([4, 3]), 93, push, 1, "5 v 3, 93 HP"),  # going in with his team: a push
+                ("D2a r17", flag([3, 3]), 33, held, 1, "4 v 3, 33 HP"),  # under 40 HP: No however he held
+                ("no HP", flag([3, 3]), None, held, 1, "4 v 3"),
+                ("save", flag([0, 5], 7850, also=[LOST]), 100, held, 2, "1 v 5, $7850 of gear in a round you lost"),
+                ("no trace", flag([3, 3]), 100, None, 1, "4 v 3, 100 HP")]:
+            with self.subTest(name):
+                q = C.question(f, hp, tr)
+                self.assertEqual((q["answer"], q["why"]), (want, why))
+        q = C.question(flag([4, 4], won=False), 100, held)
+        self.assertEqual(q["hint"], "A tick before you died it was 5 of you against 4; you had 100 HP 4 s before you died;"
+                                    " in the 3 s before his first shot you moved 30 u toward him or sideways;"
+                                    " you carried $5000 of gear (a rifle and armor cost about $3700); your team lost the round."
+                                    " With more men a hold is right; check how you held: one step from cover, or a mate on the"
+                                    " same angle")
+        self.assertIn("you moved 300 u toward him or sideways: a peek or a push;", C.question(flag([4, 3]), 93, push)["hint"])
+        self.assertIn("in the 3 s before you died", C.question(flag([4, 3]), 93, held | {"killer_shots": []})["hint"])
+
     def test_in_the_guide(self) -> None:
-        g = R.guide(report([-0.5], [-0.75]), FLAG | {"kind": "alone", "eco": {"gear": 4000, "alive": [3, 1]}, "won": True})
+        f = FLAG | {"kind": "alone", "eco": {"gear": 4000, "alive": [3, 1]}, "won": True}
+        g = R.guide(report([-0.5], [-0.75], step=30), f)  # 120 u toward him: a push
         self.assertEqual((g["questions"][0]["q"], g["questions"][0]["answer"], g["questions"][0]["why"]),
                          (C.Q, 1, "4 v 1, 76 HP"))
         self.assertEqual(sum(q["q"] == C.Q for q in g["questions"]), 1)
+        g = R.guide(report([-0.5], [-0.75]), f)  # standing: a hold, his own call
+        self.assertEqual((g["questions"][0]["answer"], g["questions"][0]["why"]), (None, f"4 v 1, 76 HP, {C.ASK}"))
         trade = R.guide({"trade_chances": [{"tick": 10_000 + R.FLAG_LEAD, "me": {}, "killer": {}}]},
                         {"tick": 10_000, "kind": "trade", "round": 3})
         self.assertNotIn(C.Q, [q["q"] for q in trade["questions"]])  # no alive count or HP of his on a trade
