@@ -150,7 +150,7 @@ public sealed partial class NadeDrill : BasePlugin
         else Game.Place(me, start);   // no pos (a practice lineup): he walks there
         Settle(me, rep: true);   // Held.cs
         (_placed, _drift) = (_shown && start.Pos != null ? start.Ang : null, null);   // Drift.cs
-        DrawMarks(s);
+        NudgeArm(s, rep); DrawMarks(s);   // CallNudge.cs
         _repStart = _lastTick = Server.CurrentTime;
         StuckStart(_repStart);
         _proj = null;

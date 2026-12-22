@@ -79,6 +79,7 @@ public sealed partial class NadeDrill
     /// <summary>Each tick he may throw: the pillar hidden while he stands in it.</summary>
     void PillarNear()
     {
+        NudgeNear();   // CallNudge.cs
         if (_view == "call" || _pillarAt is not { } at || _d.Me()?.PlayerPawn.Value?.AbsOrigin is not { } o) return;
         var d = MathF.Sqrt((o.X - at.X) * (o.X - at.X) + (o.Y - at.Y) * (o.Y - at.Y));
         if (d < PillarHideR) Pillar(false);
@@ -144,7 +145,7 @@ public sealed partial class NadeDrill
             _d.Trace("test: idle, no throw (paused)");
             return;
         }
-        var k = _tally!.Retesting || _tally.Try == 0 && s.Label.EndsWith(WrongCallTest) || s.Label.EndsWith(EdgeHelp.Test) || s.CentreTest || s.ExactTest ? 0 : _tally.Visits % 4;   // a retest (Retest.cs): exact, it lands
+        var k = _tally!.Retesting || _tally.Try == 0 && s.Label.EndsWith(WrongCallTest) || s.Label.EndsWith(EdgeHelp.Test) || s.CentreTest || s.ExactTest || s.Label.EndsWith(CallNudge.Test) ? 0 : _tally.Visits % 4;   // a retest (Retest.cs): exact, it lands
         var odd = k % 2 == 1;
         var test = _d.Session?.StuckS != null;
         // a learn-stage spot's first try is on the exact angles: stuck there only puts it back

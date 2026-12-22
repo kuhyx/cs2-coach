@@ -113,6 +113,6 @@ public sealed partial class NadeDrill
     {
         row["weak"] = _tally!.RowWeak;
         row["weak_fix"] = _tally.RowWeak && row["label"] is string l ? FixOf(l) : null;
-        return Turned(row);   // Turn.cs
+        return Nudged(Turned(row));   // Turn.cs, CallNudge.cs
     }
 }

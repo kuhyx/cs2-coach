@@ -16,7 +16,7 @@ from coach import (
 
 def test_labels_are_the_copies() -> None:
     ends = {nadetest.WRONG, nadetest.SUSPECT, nadehelp.NEAR, naderush.RUSH, nadeheld.HELD, nadewrongcall.CALL, nadeselfflash.SELF, nadecentre.TEST,
-            nadeexact.TEST}
+            nadeexact.TEST, nadetest.nadenudge.TEST}
     assert set(nadetries.TRIES) == ends
     assert all(n >= 2 for n in nadetries.TRIES.values())   # a counted first miss keeps its next throw
 
