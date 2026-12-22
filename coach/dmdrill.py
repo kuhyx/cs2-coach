@@ -33,8 +33,8 @@ under "hs", under "tap" only kills whose fight he opened still or counter-strafe
 the rest in rules["lost"] by opening), per 10 live minutes in DM), and "rules": each check with
 its value, its limit and whether he kept it. coach.history keeps it per session, coach.review reports it.
 Under "tap" also his counter-strafed share of the stops from movement, a hard check that, broken,
-holds the score under the gate (coach.dmcounter; review 1797520982). A first shot within
-FAST_RELEASE_MS of letting go of the key, no counter-tap, is a moving one: the rifle still slides
+holds the score under the gate (coach.dmcounter; review 1797520982). A first shot is moving over
+34 % of his gun's top speed, as the strip replays his keys (coach.dmshots): a release still slides
 (review 1797522104). The report line has his median stop to shot, all, counter and release,
 and his moving first shots on W/S and on A/D apart (review 1797522606).
 Each DM map is also judged on its own, rules["maps"], and the weekly block's maps (coach.dmmaps);
@@ -53,12 +53,11 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from coach import dmbursts, dmcounter, dmdead, dmhs, dmmaps, dmnokill, dmoffgun, dmopen, dmrate, dmside, dmspots, dmstep, history, paths, setups
+from coach import dmbursts, dmcounter, dmdead, dmhs, dmmaps, dmnokill, dmoffgun, dmopen, dmrate, dmshots, dmside, dmspots, dmstep, history, paths, setups
 from coach.dmhint import hint, recent  # noqa: F401  (hint: practice.live)
 from coach.dmlast import last_shots
 from coach.dmopen import gun_kills  # noqa: F401  (tests, test_dm_retries)
 from coach.dmrule import HARD_AFTER, MOVING_CHECK, counter_hard, moving, pick, rule  # noqa: F401
-from coach.inputs import FAST_RELEASE_MS, analyze_log_window
 from coach.paths import ROOT
 from coach.peekreplay import classname
 from coach.report import TARGETS
@@ -193,7 +192,7 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     shots: list[tuple[float, str]] = []
     moved: dict[float, str] = {}  # a moving one's key (coach.dmfault)
     stopped: dict[float, int] = {}  # stop to shot, ms
-    first = analyze_log_window(logs, wins, shots, FAST_RELEASE_MS, stop_at=stopped, moved_at=moved, dead=(dead := dmdead.spans(a, samples))) or {}
+    first = dmshots.first(logs, wins, samples, shots, stopped, moved, (dead := dmdead.spans(a, samples)))  # the strip's speed replay
     sp = dmside.plan(a, samples, shots, clicks, wins, d["guns"])  # one rifle per side (coach.dmside)
     by, gun, mine = sp.by, sp.gun, sp.mine
     own = [by[g] for g in by if g in mine]

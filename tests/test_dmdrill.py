@@ -60,13 +60,13 @@ class JudgeTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             if setup:
                 (Path(tmp) / "dm.json").write_text(json.dumps(setup))
-            first = None if moving is None else {"first_shots": n, "moving_pct": moving, "counter_of_moving_stops_pct": counter}
-            def window(logs: list, wins: list, out: list, slide: int, moved_at: dict, stop_at: dict, dead: list) -> dict | None:
+            first = {} if moving is None else {"first_shots": n, "moving_pct": moving, "counter_of_moving_stops_pct": counter}
+            def window(logs: list, wins: list, samples: list, out: list, stop_at: dict, moved_at: dict, dead: list) -> dict:
                 out += shots or []
                 return first
-            with mock.patch.object(dm, "analyze_log_window", side_effect=window) as an:
+            with mock.patch.object(dm.dmshots, "first", side_effect=window) as an:
                 out = dm.judge(A, ss, [Path("x.csv.gz")], clicks, [(0, 600)], on_map_s, Path(tmp), Path(tmp))
-            an.assert_called_once_with([Path("x.csv.gz")], [(0, 600)], shots or [], dm.FAST_RELEASE_MS, stop_at=mock.ANY, moved_at=mock.ANY, dead=[])
+            an.assert_called_once_with([Path("x.csv.gz")], [(0, 600)], ss, shots or [], mock.ANY, mock.ANY, [])
         return out
 
     def test_tap_rule(self) -> None:
@@ -176,7 +176,7 @@ class LocalGamesTest(unittest.TestCase):
             (d / f"{self.stamp(t0 + 200)}.log").write_text('Started:  "<empty>"')  # CS2's own menu map at launch
             (d / f"{self.stamp(t0 + 250)}_002.log").mkdir()  # unreadable
             self.assertEqual(dm.local_games([(t0, t0 + 600)], d), 2)
-            with mock.patch.object(dm, "analyze_log_window", return_value=None):
+            with mock.patch.object(dm.dmshots, "first", return_value={}):
                 out = dm.judge(A, [s(0, 0), s(1, 5)], [], [], [(t0, t0 + 600)], 600.0, d, d)
             self.assertIsNone(out["score"])  # bots: nothing to score
             self.assertEqual(out["rules"]["checks"][-1]["value"], 2)

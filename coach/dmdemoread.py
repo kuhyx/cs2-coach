@@ -18,7 +18,8 @@ first shot), and for each:
 A demo's game time is put on the unix clock by its name's time (its start), then by his kills
 (the demo's against GSI's kills_t, within KILL_S). Each map gets "demo": {"files", "first_shots",
 "moving_pct", "release_moving": [moving, of key-log releases], "strip_off" [the strip's ✓ (any shot it did not call moving) that were
-moving at the demo's speed, its ✗ moving that were not, of shots with a key class: coach.dmlast], "pitch_err_med" (|deg|), "deaths",
+moving at the demo's speed, its ✗ moving that were not, of shots with a key class: coach.dmlast, the score's since
+review 1797840757], "key_off" [the same for the key-only rule the score had before: coach.inputs, FAST_RELEASE_MS], "pitch_err_med" (|deg|), "deaths",
 "wall_deaths" (died with |pitch_err| >= WALL_DEG), "cols", "shots": a row per first shot}, and the
 session's line in data/history.jsonl is written again with it (coach.history.rewrite, under its lock).
 """
@@ -146,6 +147,8 @@ def summary(files: list[str], rows: list[dict]) -> dict:
             # the strip's marks (coach.dmlast) against the demo's speed: [✓ shots that were moving, ✗ "moving" shots that were not, key-log shots]
             "strip_off": [sum(r["moving"] for r in rows if r["key"] not in (None, "moving")),
                           sum(not r["moving"] for r in rows if r["key"] == "moving"), sum(bool(r["key"]) for r in rows)],
+            "key_off": [sum(r["moving"] for r in rows if r.get("old") not in (None, "moving")),
+                        sum(not r["moving"] for r in rows if r.get("old") == "moving"), sum(bool(r.get("old")) for r in rows)],
             "pitch_err_med": round(statistics.median(errs), 1) if errs else None,
             "deaths": sum(r["died"] for r in rows),
             "wall_deaths": sum(r["died"] and r["pitch_err"] is not None and abs(r["pitch_err"]) >= WALL_DEG for r in rows),
@@ -164,6 +167,8 @@ def attach(rec: dict, logs: list[Path], wait: float = WAIT_S) -> int:
     from coach import ingest, inputs
     me, wins = str(ingest.steamid64()), [tuple(w) for w in ev.get("wins") or []]
     firsts = dmlast.replay(inputs.input_events(logs, min((w[0] for w in wins), default=0) - LEAD_S, max((w[1] for w in wins), default=0)))
+    olds: list[tuple[float, str]] = []  # the key-only rule's classes, for "key_off"
+    inputs.analyze_log_window(logs, wins, olds, inputs.FAST_RELEASE_MS)
     got: dict[int, tuple[list[str], list[dict]]] = {}
     for t, f in demos:
         i = max((i for i, m in enumerate(maps) if m["start"] <= t + dmdemo.OPEN_S), default=None)
@@ -173,7 +178,7 @@ def attach(rec: dict, logs: list[Path], wait: float = WAIT_S) -> int:
         off = offset(t, g, ev.get("kills_t") or [])
         for r in g["shots"]:
             r["t"] = round(r.pop("gt") + off, 2)
-            r["key"] = min(((abs(u - r["t"]), c) for u, c in firsts if abs(u - r["t"]) <= MATCH_S), default=(0, None))[1]
+            r["key"], r["old"] = (min(((abs(u - r["t"]), c) for u, c in fs if abs(u - r["t"]) <= MATCH_S), default=(0, None))[1] for fs in (firsts, olds))
         files, rows = got.setdefault(i, ([], []))
         files.append(f.name)
         rows += g["shots"]

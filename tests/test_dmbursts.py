@@ -79,7 +79,7 @@ class ReportTest(unittest.TestCase):
     def test_judge_keeps_the_counts_and_the_line_shows_them(self) -> None:
         clicks = [(1.0, "b+", "1"), (1.2, "b-", "1"), (2.0, "b+", "1"), (2.6, "b-", "1")]
         ss = [s(0, ammo=30), s(1.5, ammo=27), s(3.0, ammo=20)]
-        with mock.patch.object(dm, "analyze_log_window", return_value=None), \
+        with mock.patch.object(dm.dmshots, "first", return_value={}), \
                 mock.patch.object(dm, "load", return_value={"guns": ["weapon_ak47"], "rule": "tap"}):
             r = dm.judge({"mode": "deathmatch"}, ss, [Path("x")], clicks, [(0, 10)], 600.0)["rules"]
         self.assertEqual({k: r[k] for k in ("presses", "bursts", "long_bursts", "bullets", "holds_ms", "gsi_ammo")},

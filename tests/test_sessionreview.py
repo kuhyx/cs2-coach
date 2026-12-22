@@ -78,10 +78,10 @@ def test_brief_and_prompt(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         stops: dict = {}
         b = S.brief(REC, firsts, stops)
     assert an.call_args[0][1] == [(T0, T0 + 600)] and an.call_args[0][2] is firsts  # the frames' first shots
-    assert an.call_args[1]["stop_at"] is stops and an.call_args[1]["slide_ms"] is None
-    with mock.patch.object(S.inputs, "analyze_log_window", return_value={}) as an:
-        S.brief(REC | {"drill": "dm"}, [])
-    assert an.call_args[1]["slide_ms"] == S.inputs.FAST_RELEASE_MS == 80  # as dmdrill.judge: a fast release is moving
+    assert an.call_args[1] == {"stop_at": stops} and an.call_args[1]["stop_at"] is stops
+    with mock.patch.object(S.dmshots, "first", return_value={"moving_pct": 3}) as an:
+        assert S.brief(REC | {"drill": "dm"}, [])["first_shots"] == {"moving_pct": 3}  # as dmdrill.judge: the speed replay
+    assert an.call_args[0][1] == [(T0, T0 + 600)]
     assert (b["first_shots"], b["demo"]["numbers"], len(b["before"])) == ({"moving_pct": 9}, {"kills": 1}, 1)
     assert "frames" not in b  # review() adds them
     with mock.patch.object(S.inputs, "analyze_log_window", return_value={"moving_pct": 1}) as an:

@@ -25,7 +25,7 @@ def judge(tmp: Path, ss: list[dict]) -> dict:
     """judge() with his three guns under "tap", 10 % moving first shots and no shots logged."""
     (tmp / "dm.json").write_text(json.dumps({"guns": GUNS, "rule": "tap"}))
     first = {"first_shots": 20, "moving_pct": 10.0}
-    with mock.patch.object(dmdrill, "analyze_log_window", return_value=first):
+    with mock.patch.object(dmdrill.dmshots, "first", return_value=first):
         return dmdrill.judge(A, ss, [], [], [(0, 600)], 600.0, tmp, tmp)["rules"]
 
 

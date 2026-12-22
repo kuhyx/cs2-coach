@@ -57,7 +57,8 @@ class Live:
         c = self.by_keys(t)
         if sp > self.sim.top * MOVING_FRACTION:
             touched = {**self.released, **self.pressed, **{k: t for k in self.down}}
-            self.moved[t] = "ad" if max(touched, key=touched.__getitem__, default="w") in "ad" else "ws"
+            held_ad = {"a", "d"} & set(self.down)  # a diagonal W+A is A/D: it needs the strafe's counter-tap too
+            self.moved[t] = "ad" if held_ad or max(touched, key=touched.__getitem__, default="w") in "ad" else "ws"
             return "moving"
         return "still" if c == "moving" else c
 

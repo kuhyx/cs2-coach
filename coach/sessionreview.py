@@ -20,7 +20,7 @@ import sys
 import time
 from pathlib import Path
 
-from coach import claudegate, dmdead, dmdemoread, drilldemo, drillchat, drillframes, drillplan, history, hudrule, ideas, inputs, matchvideo, moments, peekserver, recording, reviewframes, reviewgate, reviewhistory, reviewinput, roundreview, serverdrills, throwreview, throwrule, video, videofloor
+from coach import claudegate, dmdemoread, dmshots, drilldemo, drillchat, drillframes, drillplan, history, hudrule, ideas, inputs, matchvideo, moments, peekserver, recording, reviewframes, reviewgate, reviewhistory, reviewinput, roundreview, serverdrills, throwreview, throwrule, video, videofloor
 from coach.reviewask import CLAUDE, LIMIT, LINE, WHY, ask, failed, fit  # noqa: F401  (roundreview, reviewplan: S.ask)
 from coach.inputrec import INPUTS
 from coach.paths import ROOT, videos_dir
@@ -104,8 +104,8 @@ def brief(rec: dict, firsts: list[tuple[float, str]] | None = None, stops: dict 
     grenade = throwreview.note(rec.get("drill")) or drillframes.note(rec)  # grenades, Recoil Master
     return {"session": rec, "drill": d,
             # menu and Steam clicks are no first shots (a DM never queued read as 100 % stopped)
-            "first_shots": inputs.analyze_log_window(logs, reps or wins, firsts, stop_at=stops,  # DM's own cutoff (fc81917)
-                                                     slide_ms=inputs.FAST_RELEASE_MS if rec.get("drill") == "dm" else None, dead=dmdead.of(rec))
+            "first_shots": (dmshots.of(rec, logs, reps or wins, firsts, stops) if rec.get("drill") == "dm"  # the score's speed replay
+                            else inputs.analyze_log_window(logs, reps or wins, firsts, stop_at=stops))
             if wins and not knife and not grenade else None,
             "first_shots_note": grenade if grenade else "not measured: he was never on the drill map" if not wins
             else "knife, not counted: a drill without shooting" if knife

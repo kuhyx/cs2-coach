@@ -46,7 +46,7 @@ def test_move_takes_a_maps_kills_to_their_new_name() -> None:
 
 def judge(tmp: Path, ss: list[dict], wins: list[tuple[float, float]]) -> dict:
     (tmp / "dm.json").write_text(json.dumps({"guns": GUNS, "rule": "tap"}))
-    with mock.patch.object(dmdrill, "analyze_log_window", return_value={"first_shots": 20, "moving_pct": 10.0}):
+    with mock.patch.object(dmdrill.dmshots, "first", return_value={"first_shots": 20, "moving_pct": 10.0}):
         return dmdrill.judge(A, ss, [], [], wins, 300.0, tmp, tmp)["rules"]
 
 

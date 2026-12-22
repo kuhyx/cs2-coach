@@ -3,6 +3,7 @@ the session's first-shot figures, and the review line names it "not judged: 0 ki
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -33,7 +34,7 @@ def test_it_keeps_no_step_and_passes_the_target_on() -> None:
 
 
 def _window(shots: list, seen: list) -> object:
-    def window(logs: list, w: list, out: list, slide: int, moved_at: dict, stop_at: dict | None = None, dead: list | None = None) -> dict:
+    def window(logs: list, w: list, samples: list, out: list, stop_at: dict, moved_at: dict, dead: list | None = None) -> dict:
         seen.append(w)
         return dmmaps.first([x for x in shots if any(lo <= x[0] <= hi for lo, hi in w)])
     return window
@@ -43,7 +44,7 @@ def test_the_session_is_judged_on_the_maps_with_a_kill(tmp_path: Path, monkeypat
     shots = [(240.0 + t, "moving" if t < 24 else "counter") for t in range(50)]  # map 1: 24 of 50 moving
     shots += [(330.0 + t, "still") for t in range(39)]  # map 2: 39 first shots, none moving, no kill
     seen: list = []
-    monkeypatch.setattr(dmnokill, "analyze_log_window", _window(shots, seen))
+    monkeypatch.setattr(dmnokill, "dmshots", SimpleNamespace(first=_window(shots, seen)))  # the re-measure only
     r = judge(MAPS, [(0, 305), (320, 380)], shots, tmp_path, monkeypatch, a=DM)
     assert seen == [[(0, 305)]]  # measured again over map 1 only
     m2 = r["maps"][1]

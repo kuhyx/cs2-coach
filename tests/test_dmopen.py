@@ -70,7 +70,7 @@ class JudgeTest(unittest.TestCase):
     def test_judge_scores_only_stopped_openings(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             log = Path(tmp) / "in.csv.gz"
-            with gzip.open(log, "wt") as f:  # a released stop, a counter-strafe, then a still shot
+            with gzip.open(log, "wt") as f:  # a release 100 ms after a run (still sliding: moving), a counter-strafe, a still shot
                 f.write("# anchor unix=100.000 xtime=0\n0,k+,a,,\n300,k-,a,,\n400,b+,1,,\n450,b-,1,,\n"
                         "3000,k+,a,,\n3300,k-,a,,\n3310,k+,d,,\n3380,k-,d,,\n3450,b+,1,,\n3500,b-,1,,\n"
                         "6000,b+,1,,\n6050,b-,1,,\n")
@@ -80,7 +80,7 @@ class JudgeTest(unittest.TestCase):
             out = dmdrill.judge(A, ss, [log], clicks, [(100.0, 110.0)], 600.0, Path(tmp), Path(tmp))
         r = out["rules"]
         self.assertEqual((r["kills"], r["counted"], out["score"], r["raw_10min"]), (4, 2, 2.0, 4.0))
-        self.assertEqual(r["lost"], {"released stop (slid)": 1, "no shot within 1.5 s": 1})
-        self.assertTrue(dmdrill.report(r).endswith("lost 2 to: released stop (slid) 1, no shot within 1.5 s 1; HS 0 %; kill rate per opening: counter 100 % (1/1), "
-                                                    "release 100 % (1/1), moving -; moving first shots W/S 0.0 %, A/D 0.0 %; "
+        self.assertEqual(r["lost"], {"moving first shot": 1, "no shot within 1.5 s": 1})  # the strip's speed replay (coach.dmshots)
+        self.assertTrue(dmdrill.report(r).endswith("lost 2 to: moving first shot 1, no shot within 1.5 s 1; HS 0 %; kill rate per opening: counter 100 % (1/1), "
+                                                    "release -, moving 100 % (1/1); moving first shots W/S 0.0 %, A/D 33.3 %; "
                                                     "median stop to shot 85 ms (counter 70, release 100)"))

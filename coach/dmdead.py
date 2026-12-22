@@ -4,10 +4,10 @@ it lowered the moving share).
 
 spans() reads the session's GSI posts: he is dead from his own post with health 0, or from the first
 post of another player (the view on his killer) when his deaths counter rose by his next own post,
-until his next own post with health above 0 (the respawn). coach.inputs drops a first shot whose
-nearest earlier post is one of those ("dead_clicks"); coach.dmdrill.judge keeps the count and the
+until his next own post with health above 0 (the respawn). coach.dmshots' replay drops a click from
+one of those posts to the respawn ("dead_clicks"; coach.inputs too, by the nearest earlier post); coach.dmdrill.judge keeps the count and the
 spans in rules ("dead_clicks", "dead_t"), the review line says the count and the session review
-(coach.sessionreview) drops the same clicks from its own first shots. The live strip
+(coach.sessionreview, by coach.dmshots.of) drops the same clicks from its own first shots. The live strip
 (coach.dmlast.Live) drops them by its sim.dead flag (GSI health 0, or another player's post).
 """
 from __future__ import annotations

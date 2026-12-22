@@ -55,7 +55,7 @@ def test_judge_breaks_the_tap_session_on_headshots_once_hard() -> None:
     history.HISTORY.write_text("".join(json.dumps(h) + "\n" for h in past))
     first = {"first_shots": 60, "moving_pct": 10.0, "counter_of_moving_stops_pct": 50.0}
     ss = [s(0, 0), s(1, 8, 2), s(2, 10, 2, "weapon_knife")]
-    with tempfile.TemporaryDirectory() as tmp, mock.patch.object(dmdrill, "analyze_log_window", return_value=first):
+    with tempfile.TemporaryDirectory() as tmp, mock.patch.object(dmdrill.dmshots, "first", return_value=first):
         r = dmdrill.judge({"mode": "deathmatch", "started": 100.0}, ss, [Path("x.csv.gz")], [], [(0, 600)], 600.0,
                           Path(tmp), Path(tmp))["rules"]
     hs = next(c for c in r["checks"] if c["what"] == dmhs.CHECK)

@@ -72,10 +72,12 @@ def test_judge_drops_it_and_the_review_line_says_so(tmp_path: Path) -> None:
 def test_the_session_review_drops_the_same_clicks(env: Path) -> None:  # noqa: F811
     rec = {"drill": "dm", "started": 1000.0, "ended": 1010.0, "evidence": {"wins": [[1000, 1010]],
                                                                         "rules": {"dead_t": [[1003.5, 1005.0]]}}}
+    rec["evidence"]["guns_t"] = [[1000.0, "weapon_ak47"]]
     with mock.patch.object(S, "_logs", return_value=[Path("x")]), \
-            mock.patch.object(S.inputs, "analyze_log_window", return_value={}) as an:
-        S.brief(rec, [])
-    assert an.call_args[1]["dead"] == [(1003.5, 1005.0)]
+            mock.patch.object(S.dmshots, "first", return_value={}) as an:
+        assert S.brief(rec, [])["first_shots"] is None  # the score's speed replay (coach.dmshots), none here
+    ss = [{"t": 1000.0, "me": True, "gun": "weapon_ak47"}, {"t": 1003.5}, {"t": 1005.0}]
+    assert an.call_args[0][2:] == (ss, [], {}, {}, [(1003.5, 1005.0)])
 
 
 def test_the_strip_drops_a_click_while_dead() -> None:

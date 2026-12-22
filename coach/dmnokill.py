@@ -15,8 +15,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from coach import dmmaps  # a module: coach.dmmaps imports this one
-from coach.inputs import FAST_RELEASE_MS, analyze_log_window
+from coach import dmmaps, dmshots  # a module: coach.dmmaps imports this one
 
 MIN_KILLS = 1                 # kills on a map: fewer, it judges nothing
 
@@ -28,12 +27,12 @@ def none(m: dict) -> bool:
 
 def first(f: dict, maps: list[dict], samples: list[dict], wins: list[dmmaps.Win], logs: list[Path],
           dead: list[tuple[float, float]] | None = None) -> dict:
-    """The session's first-shot figures `f` (analyze_log_window's) measured again without the
+    """The session's first-shot figures `f` (coach.dmshots.first's, the strip's speed replay) measured again without the
     maps of no kill (dead clicks dropped, coach.dmdead: `f`'s count kept); `f` itself when every map had a kill."""
     if not any(none(m) for m in maps):
         return f
     left = [w for g, m in zip(dmmaps.split(samples, wins), maps) if not none(m) for w in g]
-    got = (analyze_log_window(logs, left, [], FAST_RELEASE_MS, moved_at={}, dead=dead) or {}) if left else {}
+    got = dmshots.first(logs, left, samples, [], {}, {}, dead) if left else {}
     return got | {k: f[k] for k in ("dead_clicks",) if k in f}
 
 
