@@ -242,6 +242,7 @@ public sealed partial class StrafeDrill : BasePlugin
             _firstGroup ??= e.Hitgroup;  // its place: StrafeDrill.First.cs
             _firstDmg ??= e.DmgHealth;
             _dmgDealt += e.DmgHealth;
+            HitSeen();  // seen: StrafeDrill.Hit.cs
             if (_phase == Phase.Live) Engage("got hit");
         }
         else if (_d.IsMe(e.Userid)) _dmgTaken += e.DmgHealth;
