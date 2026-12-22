@@ -37,9 +37,9 @@ class SelfTest:
     stage: Callable[[Path, int], dict]                       # (temp dir, n) -> session opts; writes test data
     checks: Callable[[list[dict]], list[tuple[str, bool]]]   # the drill's own checks on its rep lines
     show: tuple[str, ...] = ()                               # result line keys shown while it runs
-    timescale: float = 1.0                                   # the game this many times faster (host_timescale)
-    minutes: float = 8                                       # the session's minutes (the coach's clock, e2e --minutes)
-    end: str = "complete"                                    # how the plugin ends the session: its end row's event
+    timescale: float = 4.0                                   # times faster the game runs (host_timescale)
+    minutes: float = 8                                       # session minutes (the coach's clock, e2e --minutes)
+    end: str = "complete"                                    # how the session ends: its end row's event
     rows: bool = False                                       # checks get every row, not reps only
 
 
@@ -81,7 +81,7 @@ DRILLS: dict[str, ServerDrill] = {
         "spray", "SprayDrill", spraydrill.maps, spraydrill.session, spraydrill.score,
         client_cfg=spraydrill.CLIENT_CFG,
         selftest=SelfTest(spraydrill.TEST_MAP, spraydrill.test_stage, spraydrill.test_checks,
-                          spraydrill.TEST_SHOW)),
+                          spraydrill.TEST_SHOW, 1.0)),  # it sets its own
     "nades": ServerDrill(
         "nades", "NadeDrill", nadedrill.maps, nadefresh.session, nadefresh.score,
         client_cfg=nadedrill.CLIENT_CFG,

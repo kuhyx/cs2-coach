@@ -58,7 +58,10 @@ class RegistryTest(unittest.TestCase):
                 self.assertEqual({k: body[k] for k in body.keys() & {"timescale"}}, want)
         with mock.patch.dict(serverdrills.DRILLS, {"peeks": replace(sd, selftest=None)}):
             self.assertEqual(serverdrills._timescale("peeks"), 1.0)
-        self.assertEqual(serverdrills.DRILLS["nades"].selftest.timescale, 4.0)
+        # every e2e at 4 (peeks at 8), but spray's: SprayDrill sets host_timescale itself, its slow motion
+        self.assertEqual({k: d.selftest.timescale for k, d in serverdrills.DRILLS.items() if d.selftest},
+                         dict.fromkeys(("xhair", "strafe", "nades", "util", "timings", "flow", "trade"), 4.0)
+                         | {"peeks": 8.0, "spray": 1.0})
 
 
 def peeks_with(**kw: object) -> mock._patch:

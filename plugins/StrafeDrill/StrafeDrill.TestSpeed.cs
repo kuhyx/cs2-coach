@@ -7,7 +7,8 @@
 // walk in is cut to the length of the short spots' 1.3 s walk, so the bot playing me still stands as long before the
 // fight; the rep clock counts from there, so the fight after his arrival keeps its length), and the session is
 // complete after the first W rep with an S tap and a first shot (coach/strafekinds.py's check).
-// No game physics change (no host_timescale): the bot playing me strafes, stops and fights as before.
+// The game also runs 4 times faster (host_timescale, coach.serverdrills.SelfTest): the same ticks, more a second,
+// so the bot playing me strafes, stops and fights as before.
 namespace StrafeDrill;
 
 public sealed partial class StrafeDrill
