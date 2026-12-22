@@ -4,6 +4,10 @@
 // away (SprayNear when it is closer), the rep ends as "spray_miss": a loss (Progress.Record), the
 // distance at that shot in the row ("dist", logged at his every shot), and the flash says "BURST 2-3,
 // then reset". Not for a bolt-action rifle (AWP, Scout): a shot every 1.2 s or more is no spray.
+// Only bullets at the killer count, idea 1797866339-2 (review 1797866339: a spray_miss with 0 damage, the first
+// shot 1.3 s before the AWP showed, the second enemy shot dead meanwhile): none fired before his first sight of the
+// killer's head (PeekReplay.Sight.cs), and the count starts over when the other bot dies (PeekReplay.Other.cs). The
+// row: "killer_bullets", the count.
 // Self-test: once the pushed rep is done (PeekReplay.Stop.cs), the bot playing me's hits on the bot are
 // not told until a rep ended spray_miss (one of its own may come first), so the e2e sees one; on that
 // rep the bot has TestSprayHp, so a kill can't end it first (its first hit, hidden, was then told head).
@@ -24,6 +28,7 @@ public sealed partial class PeekReplay
     const int TestSprayHp = 5000;  // self-test: the bot's HP on the spray rep (8 helmet headshots are ~900)
 
     float? _dist;                  // him to the bot at his last shot of the rep (units)
+    int _killerBullets;            // his shots since the killer showed (and since the other bot died)
     bool _testSpray;               // self-test: this rep's hits are not told (the pistol rep's too)
     int _testSprayed = -1;         // self-test: the spot whose rep ended spray_miss
     bool _testHinted;              // self-test: the spray_miss spot had its hints
@@ -31,6 +36,7 @@ public sealed partial class PeekReplay
     void ResetSpray(CCSPlayerController bot)
     {
         _dist = null;
+        _killerBullets = 0;
         _testHinted |= _testSprayed >= 0 && _progress?.Hints[_testSprayed] > 0;
         _testSpray = ResetPistol() || (_d.Test && !TestAfk && !_testPush && !_testHinted && (_testSprayed < 0 || _testSprayed == _progress?.Current));
         if (!_testSpray || bot.PlayerPawn.Value is not { } pawn) return;
@@ -41,14 +47,15 @@ public sealed partial class PeekReplay
     /// <summary>The bullets with no hit that end a rep at this distance.</summary>
     public static int SprayBullets(float dist) => dist > SprayFarU ? SprayFar : SprayNear;
 
-    /// <summary>His shot (OnFire, _shots counted): true if it is the last of a no-hit spray (the rep ends).</summary>
+    /// <summary>His shot (OnFire): true if it is the last of a no-hit spray (the rep ends).</summary>
     bool Sprayed(CCSPlayerController me, string weapon)
     {
         if (me.PlayerPawn.Value?.AbsOrigin is not { } a || _d.Bot()?.PlayerPawn.Value?.AbsOrigin is not { } b) return false;
         var d = MathF.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y) + (a.Z - b.Z) * (a.Z - b.Z));
         _dist = d;
-        if (_phase != Phase.Fight || _myHits > 0 || weapon.Contains("awp") || weapon.Contains("ssg08") || TestMiss || _shots < SprayBullets(d)) return false;
-        _d.Trace($"spray: {_shots} bullets, no hit, at {d:0} u: the rep ends");
+        if (_sightGt != null) _killerBullets++;  // Sight.cs: a shot before the killer showed was not at him
+        if (_phase != Phase.Fight || _myHits > 0 || weapon.Contains("awp") || weapon.Contains("ssg08") || TestMiss || _killerBullets < SprayBullets(d)) return false;
+        _d.Trace($"spray: {_killerBullets} bullets, no hit, at {d:0} u: the rep ends");
         if (_d.Test) _testSprayed = _progress!.Current;  // self-test: its next reps too, until its hints
         return true;
     }
@@ -64,11 +71,11 @@ public sealed partial class PeekReplay
     /// <summary>The row's spray field.</summary>
     Dictionary<string, object?> SprayRow()
     {
-        var row = new Dictionary<string, object?> { ["dist"] = _dist is { } d ? Math.Round(d, 1) : null };
+        var row = new Dictionary<string, object?> { ["dist"] = _dist is { } d ? Math.Round(d, 1) : null, ["killer_bullets"] = _killerBullets };
         PistolRow(row);  // PeekReplay.Pistol.cs
         return row;
     }
 
     /// <summary>The flash's line for a spray_miss.</summary>
-    string SprayText() => $"\n{_shots} bullets, no hit at {_dist:0} u";
+    string SprayText() => $"\n{_killerBullets} bullets, no hit at {_dist:0} u";
 }

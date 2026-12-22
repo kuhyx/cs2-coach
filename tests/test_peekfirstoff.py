@@ -42,6 +42,9 @@ class PeekFirstOff(unittest.TestCase):
         self.assertEqual(self.ok(rows), [True, True])
         near = [rep((10, 2), [10, 2, 1]), rep(None, first_dist=500.0)]
         self.assertEqual(self.ok(near, 1200.0), [True, True])
+        # wrong_target ends on the shot, before its bullet_impact: no trace to ask for
+        wrong = [rep((10, 2), [10, 2, 1]), rep(None, result="wrong_target", shots=1, first_target="other")]
+        self.assertEqual(self.ok(wrong), [True, True])
 
     def test_checks_fail(self):
         self.assertEqual(self.ok([]), [False, False])
@@ -55,6 +58,7 @@ class PeekFirstOff(unittest.TestCase):
         self.assertFalse(self.ok([rep((10, 2), [10, 2, 1]), rep(None, first_dist=2000.0)], 1200.0)[0])  # far: not traced
         for bad in ([10, 2, 2], [11, 2, 1], None, "x", [10, 2], [10, 2, None], [10, 3, 1]):
             self.assertFalse(self.ok([rep((10, 2), bad)])[1], bad)
+        self.assertFalse(self.ok([rep((10, 2), [10, 2, 1]), rep(None, result="wrong_target", first_dist=None)])[0])
         self.assertFalse(self.ok([rep(None, avg=[1, 1, 1])])[1])  # a mean from nothing
 
 

@@ -135,7 +135,8 @@ SPRAYED = f"a no-hit spray ended its rep as spray_miss: {SPRAY_FAR} bullets past
 
 def sprays(reps: list[dict]) -> list[tuple[str, bool]]:
     """A no-hit spray ends the rep (PeekReplay.Spray.cs); the plugin tells no hit of the bot playing me
-    once its pushed rep is done, until a rep ended so."""
+    once its pushed rep is done, until a rep ended so. Its count is of the bullets at the killer ("killer_bullets"): shots
+    before he showed or at the other enemy are in "shots" only."""
     shot = [r for r in reps if (r.get("shots") or 0) > 0]
     miss = [r for r in reps if r.get("result") == "spray_miss"]
     return [
@@ -143,7 +144,8 @@ def sprays(reps: list[dict]) -> list[tuple[str, bool]]:
          bool(shot) and all(isinstance(r.get("dist"), (int, float)) for r in shot)),
         (SPRAYED,
          bool(miss) and all(r.get("won") is False and r.get("counted") is False and r.get("my_hits") == 0
-                            and r.get("shots") == (SPRAY_FAR if (r.get("dist") or 0) > SPRAY_FAR_U else SPRAY_NEAR) for r in miss)),
+                            and r.get("killer_bullets") == (SPRAY_FAR if (r.get("dist") or 0) > SPRAY_FAR_U else SPRAY_NEAR)
+                            and r.get("shots", 0) >= r["killer_bullets"] for r in miss)),
     ]
 
 

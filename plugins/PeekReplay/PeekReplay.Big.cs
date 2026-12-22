@@ -2,7 +2,8 @@
 // the spot with its last 3, the rules with the clock, the idle shots, barely readable at 46.62 s). The Drill runs
 // BigHud + OneSentence (DrillCore Sentence.cs, ScreenText.cs): one short sentence in big text under the crosshair.
 // Before the duel "Stop, head: 1/2" (the spot's counted wins of the ones it needs; a stop-check or swing rep: its
-// instruction; a spot with a height miss: PeekReplay.Aim.cs's correction), nothing in the fight itself, then the result as one word and one number in its place: "HEAD 2/2",
+// instruction; a spot with a height miss: PeekReplay.Aim.cs's correction; else a two-enemy spot: the killer's gun,
+// "AWP first: 0/2"), nothing in the fight itself, then the result as one word and one number in its place: "HEAD 2/2",
 // "SLOW 0.51", "SLID 154", "HIGH 5.0°" (the headline's number, else the spot's count). The headline and the
 // result's other lines, the spot line, the rules with the clock, the idle shots and "Spot cleared" go to his console
 // at the rep's end (Drill.Console); the Done screen's crosshair lines at the end. The rep row logs "hud_result" (the
@@ -18,7 +19,23 @@ public sealed partial class PeekReplay
 
     /// <summary>The HUD's sentence while no flash is up and the session runs.</summary>
     string BigLine() => _phase == Phase.Wait ? AwayHud() : _phase == Phase.Fight ? ""
-        : CheckHud() ?? SwingHud() ?? AimHud() ?? $"Stop, head: {_progress!.Heads}";  // StopCheck.cs, Swing.cs, Aim.cs
+        : CheckHud() ?? SwingHud() ?? AimHud() ?? FirstHud() ?? $"Stop, head: {_progress!.Heads}";  // StopCheck.cs, Swing.cs, Aim.cs
+
+    /// <summary>A two-enemy spot (PeekReplay.Other.cs): whom to shoot first, by the gun he holds.</summary>
+    string? FirstHud() => Current is { } s && TwoBot(s) ? $"{KillerGun(Staged(s.Killer).Weapon)} first: {_progress!.Heads}" : null;
+
+    static readonly Dictionary<string, string> LongGunNames = new()
+    {
+        ["ak47"] = "AK", ["m4a1"] = "M4", ["m4a1_silencer"] = "M4", ["ssg08"] = "Scout", ["galilar"] = "Galil", ["sg556"] = "SG",
+        ["mac10"] = "MAC-10", ["mp5sd"] = "MP5", ["ump45"] = "UMP", ["mag7"] = "MAG-7", ["xm1014"] = "XM", ["nova"] = "Nova",
+        ["sawedoff"] = "Sawed-Off", ["bizon"] = "Bizon", ["negev"] = "Negev",
+    };
+
+    static string KillerGun(string weapon)
+    {
+        var gun = weapon.Replace("weapon_", "");
+        return LongGunNames.GetValueOrDefault(gun) ?? GunNames.GetValueOrDefault(gun) ?? gun.ToUpperInvariant();
+    }
 
     /// <summary>A rep's end: the result's one word and number on the HUD, its lines and the spot's on his console,
     /// then the row with what the HUD showed.</summary>

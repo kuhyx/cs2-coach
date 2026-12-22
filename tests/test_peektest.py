@@ -25,7 +25,7 @@ def rep(spot_no: int, result: str, lap: int = 1, head: bool | None = None, **kw)
             **({"head_first": head, "counted": head is True} if won else {"counted": False}), **kw}
 
 
-SPRAY = rep(2, "spray_miss", my_hits=0, shots=8)
+SPRAY = rep(2, "spray_miss", my_hits=0, shots=8, killer_bullets=8)
 SW = {"swing": True, "swing_speed": 150.0, "swing_hold_s": 1.0, "hold_s": 1.0}  # the staged swing spot
 NOCOUNT = rep(2, peekswing.WON_NOCOUNTER, 1, True, counted=False, stop="still", **SW)  # a still win: not counted
 SWUNG = rep(2, "won", 1, True, test_counter=True, **SW)  # the staged counter-strafe: counted

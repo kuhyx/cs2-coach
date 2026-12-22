@@ -34,11 +34,14 @@ public sealed partial class PeekReplay
     CCSPlayerController? OtherBot() => Utilities.GetPlayers().FirstOrDefault(p =>
         p.IsValid && p.IsBot && !p.IsHLTV && p.Team != CsTeam.CounterTerrorist && p.Index != _d.Bot()?.Index);
 
+    /// <summary>The spot's rep has a second enemy (self-test: the staged one).</summary>
+    bool TwoBot(Spot s) => _d.Test ? TestOther : s.Other is { Count: > 1 };
+
     /// <summary>StartRep, before Place: the other bot in and alive for a two-bot spot, dead for the others.</summary>
     bool OtherReady(Spot s)
     {
         var o = OtherBot();
-        if (!(_d.Test ? TestOther : s.Other is { Count: > 1 }))
+        if (!TwoBot(s))
         {
             if (o is { PawnIsAlive: true }) o.PlayerPawn.Value?.CommitSuicide(false, true);  // outside a rep: OnDeath ignores it
             return true;
@@ -103,6 +106,7 @@ public sealed partial class PeekReplay
     {
         if (OtherBot() is not { } o || e.Userid?.Index != o.Index) return false;
         _otherFirst |= _otherPath != null;  // a suicide on a one-bot spot is no "first"
+        if (_otherPath != null) _killerBullets = 0;  // the bullets so far were at him (PeekReplay.Spray.cs)
         return true;
     }
 

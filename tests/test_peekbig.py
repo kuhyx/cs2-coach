@@ -48,6 +48,7 @@ class PluginTest(unittest.TestCase):
         self.assertNotIn('"\\n', screen)                        # one line on the screen
         self.assertNotIn("Footer(", screen)
         self.assertIn('$"Stop, head: {_progress!.Heads}"', big)
+        self.assertIn('first: {_progress!.Heads}"', big)          # a two-enemy spot: "AWP first: 0/2"
         self.assertIn('row["hud_result"] = _d.Flash(BigWord(', big)
         self.assertIn('row["hud_lines"] = _d.ShownLines;', big)
         for w in peekbig.WORDS:

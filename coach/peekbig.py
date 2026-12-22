@@ -3,7 +3,7 @@
 Review 1797867216: the HUD held three small lines at once (the spot with its last 3, the rules with the clock, the
 idle shots), barely readable in the frame at 46.62 s. The plugin now runs DrillCore's BigHud + OneSentence, as the
 trade drill: before the duel one short line ("Stop, head: 1/2", the spot's counted wins of the ones it needs; a
-stop-check or swing rep: its instruction), nothing in the fight, then the result as one word and one number in its
+stop-check or swing rep: its instruction; a two-enemy spot: the killer's gun, "AWP first: 0/2"), nothing in the fight, then the result as one word and one number in its
 place ("HEAD 2/2", "SLOW 0.51", "SLID 154", "HIGH 5.0°"). The headline and the rest of the result, the spot line, the
 rules with the clock, the idle shots and "Spot cleared" go to his console. Every rep row logs "hud_result" (the
 result's sentence) and "hud_lines" (the most lines the HUD showed since the last rep: exactly 1); a counted win reads

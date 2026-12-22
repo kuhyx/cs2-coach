@@ -21,7 +21,7 @@ class PeekAim(unittest.TestCase):
 
     def test_the_sentence_takes_the_place_of_stop_head(self):
         big = (PLUGIN / "PeekReplay.Big.cs").read_text()
-        self.assertIn('CheckHud() ?? SwingHud() ?? AimHud() ?? $"Stop, head: {_progress!.Heads}"', big)
+        self.assertIn('CheckHud() ?? SwingHud() ?? AimHud() ?? FirstHud() ?? $"Stop, head: {_progress!.Heads}"', big)
 
     def test_his_spots(self):
         """Review 1797866339's rows: Catwalk low, Upper Tunnel high."""

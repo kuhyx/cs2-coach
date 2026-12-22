@@ -11,7 +11,8 @@ and that wins over the height bias of idea 1797684198-3 (coach.peekbias) when bo
 bullet, in both directions, and at 1400 u that bias (his crosshair at first sight, before he aimed) is a degree of 25 u.
 
 checks() is the e2e's (its plugin traces from any distance: TEST_LONG_U): a rep with a shot logs its distance, a
-traced one logs where the bullet passed, and the mean is the rows' running mean.
+traced one logs where the bullet passed, and the mean is the rows' running mean. Not a wrong_target rep
+(coach.peekother): it ends on the shot itself, before its bullet_impact, and that bullet was at the other enemy.
 """
 from __future__ import annotations
 
@@ -65,7 +66,7 @@ def _logged(r: dict, limit: float) -> bool:
         return d is None and r.get("first_off") is None
     if not _num(d):
         return False
-    if d < limit:
+    if d < limit or (r.get("result") == "wrong_target" and r.get("first_off") is None):
         return r.get("first_off") is None
     return traced(r) and all(abs(v) <= d for v in r["first_off"])
 
