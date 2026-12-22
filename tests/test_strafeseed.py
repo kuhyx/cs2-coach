@@ -159,7 +159,7 @@ class SelfTestTest(unittest.TestCase):
 
     def test_checks(self) -> None:
         last = lambda reps: ss.test_checks(reps)[-1][1]
-        self.assertEqual(len(ss.test_checks([])), len(strafedrill.test_checks([])) + 6)  # the peeks spot's check, the HUD's, the late tap's, the follow-up's 2, the seed's
+        self.assertEqual(len(ss.test_checks([])), len(strafedrill.test_checks([])) + 7)  # the peeks spot's check, the HUD's, the late tap's, the follow-up's 2, the unseen park, the seed's
         self.assertFalse(last([]))
         self.assertTrue(last([{"seed": [1, 2, 3], "weight": 3.0, "dist": 400}, {"seed": [1, 2, 3], "dist": 380}]))
         self.assertFalse(last([{"seed": [1, 2, 3], "weight": 1.0, "dist": 400}]))

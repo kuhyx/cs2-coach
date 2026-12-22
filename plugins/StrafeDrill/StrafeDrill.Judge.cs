@@ -159,12 +159,14 @@ public sealed partial class StrafeDrill
             ["dist"] = s.Dist, ["seed"] = s.Seed, ["weapon"] = s.Me.Weapon, ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2),
             ["away"] = away, ["away_s"] = awayS,
             ["streak"] = _tally.Streak, ["held_s"] = _heldS, ["trail"] = result == "moving" && s.ClosePistol ? _trail : null,
-        }.Concat(BurstRow(s.Limit, result == "moving")).Concat(PeekRow(s)).Concat(LateRow()).Concat(BigRow(result, moving)).Concat(FollowRow(result)).ToDictionary(x => x.Key, x => x.Value));  // shot_speeds, moving_shot_n, burst_moving
-        var bad = result is "lost" or "moving" or "parked" or "released" or "unfinished" || result.StartsWith("timeout");
+        }.Concat(BurstRow(s.Limit, result == "moving")).Concat(PeekRow(s)).Concat(LateRow()).Concat(BigRow(result, moving)).Concat(FollowRow(result)).Concat(UnseenRow(result)).ToDictionary(x => x.Key, x => x.Value));  // shot_speeds, moving_shot_n, burst_moving
+        var bad = result is "lost" or "moving" or "parked" or "released" or "unfinished" or "timeout_alive";  // timeout_unseen: no weight (StrafeDrill.Unseen.cs)
         _tally.Record(new Outcome(moving, _stop == "counter" && moving == false, result == "parked", won, bad,
-            clean, bad && s.ClosePistol, _stop is "release" or "late" && moving == false, _fwd));
+            clean, bad && s.ClosePistol, _stop is "release" or "late" && moving == false, _fwd, result == "timeout_unseen"));
+        SpotUnseen();  // a spot unseen twice in a row was parked: its row, his console (StrafeDrill.Unseen.cs)
         ConsoleLine(s, result);  // StrafeDrill.Big.cs
         TestLeave(s);  // self-test: a close spot is left once held, or with no streak
+        TestUnseenGo();  // self-test: then a plain spot unseen twice (StrafeDrill.Unseen.cs)
         _d.Trace($"rep end: {result}, speed {_speed}, stop {_stop}, over {_over}, early {_earlyMs} ms, up {_upMs} ms, first hit {FirstHit}, dmg {_dmgDealt}/{_dmgTaken}, streak {_tally.Streak}, held {_heldS}");
         Server.ExecuteCommand("bot_stop 1");
         if (_d.TimeUp() || _tally.Done(session.Laps))

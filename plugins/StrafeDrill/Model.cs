@@ -47,23 +47,24 @@ public sealed class Session : DrillSession
     [JsonPropertyName("w_block")] public bool WBlock { get; set; }  // a W block in the second half (his A-D gate passed)
 }
 
-/// <summary>How a rep went, for the tally. Bad: a timeout, loss, moving or parked rep.
+/// <summary>How a rep went, for the tally. Bad: a timeout_alive, loss, moving or parked rep (a timeout_unseen is not: Unseen).
 /// Clean: a win under 0.5 s whose first hit was on the head, not from standing still (still, or a release at 0 u/s). Again: the same spot once more (a close pistol fail;
 /// a moving one adds to the Streak).
 /// Release: stopped by letting go of the key, not moving at the shot (the gate: at most 20 %).
 /// Forward: a W rep (W/S keys, StrafeDrill.Forward.cs); its counters are kept apart too.</summary>
 public readonly record struct Outcome(bool? Moving, bool Counter, bool Parked, bool Won, bool Bad, bool Clean, bool Again,
-    bool Release = false, bool Forward = false);
+    bool Release = false, bool Forward = false, bool Unseen = false);
 
 /// <summary>Reps, moving, counter-strafed (A/D and W/S apart too) and released first shots; which spot comes next, by weight;
 /// how hard the bot is this lap.</summary>
-public sealed class Tally
+public sealed partial class Tally
 {
     const float ReactFloor = 0.18f, Harder = 0.8f;
     readonly int _spots;
     readonly Random _rng;
     readonly float[] _start;  // each spot's weight until a clean win there (Spot.Start)
-    HashSet<int> _cleaned = new(), _dropped = new();  // ...won clean; skipped for good (a seed with no place)
+    HashSet<int> _cleaned = new(), _dropped = new();  // ...won clean; skipped for good (a seed with no place, a spot unseen twice)
+    int[] _unseen;  // each spot's timeout_unseen reps in a row (StrafeDrill.Unseen.cs)
     int _shots, _moving, _counter, _release, _lapReps, _lapWins, _shotsW, _counterW;  // ...W: of the W reps
     bool _again;
     List<int[]> _recent = new();  // the last two laps: [spot, bad, clean]
@@ -81,6 +82,7 @@ public sealed class Tally
         _spots = Math.Max(1, spots);
         _start = start ?? new float[0];
         _rng = rng ?? new Random();
+        _unseen = new int[_spots];
         Current = _rng.Next(_spots);
     }
 
@@ -119,6 +121,7 @@ public sealed class Tally
         }
         _recent.Add(new[] { Current, o.Bad ? 1 : 0, o.Clean ? 1 : 0 });
         if (o.Clean) _cleaned.Add(Current);
+        Unseen(o.Unseen);
         if (_recent.Count > 2 * _spots) _recent.RemoveAt(0);
         _lapReps++;
         if (o.Won) _lapWins++;
@@ -165,9 +168,9 @@ public sealed class Tally
     /// <summary>Kept across a hot reload (DrillCore Keep.cs).</summary>
     public sealed record Saved(int Shots, int Moving, int Current, int Reps, int Counter = 0, float ReactScale = 1f,
         int LapReps = 0, int LapWins = 0, bool Again = false, List<int[]>? Recent = null, int Release = 0, int Streak = 0,
-        int ShotsW = 0, int CounterW = 0, List<int>? Cleaned = null, List<int>? Dropped = null);
+        int ShotsW = 0, int CounterW = 0, List<int>? Cleaned = null, List<int>? Dropped = null, List<int>? Unseen = null);
     public Saved Save() => new(_shots, _moving, Current, Reps, _counter, ReactScale, _lapReps, _lapWins, _again, _recent, _release, Streak,
-        _shotsW, _counterW, _cleaned.ToList(), _dropped.ToList());
+        _shotsW, _counterW, _cleaned.ToList(), _dropped.ToList(), _unseen.ToList());
     public void Load(Saved k)
     {
         (_shots, _moving, Current, Reps) = (k.Shots, k.Moving, Math.Clamp(k.Current, 0, _spots - 1), k.Reps);
@@ -175,6 +178,7 @@ public sealed class Tally
         (_release, Streak, _shotsW, _counterW) = (k.Release, k.Again ? k.Streak : 0, k.ShotsW, k.CounterW);
         _recent = (k.Recent ?? new()).Where(r => r is { Length: 3 } && r[0] < _spots).ToList();
         (_cleaned, _dropped) = ((k.Cleaned ?? new()).ToHashSet(), (k.Dropped ?? new()).Where(i => i < _spots).ToHashSet());
+        _unseen = Enumerable.Range(0, _spots).Select(i => k.Unseen?.ElementAtOrDefault(i) ?? 0).ToArray();
     }
 
     public bool Done(int laps) => laps > 0 && Reps >= laps * _spots;

@@ -190,6 +190,7 @@ public sealed partial class StrafeDrill : BasePlugin
         if (_d.Test) TestStrafe(me, s, now - _repStart);  // keeps strafing until it stops to shoot
         if (_engageAt is { } e && now >= e) { Engage("saw you"); return; }
         WalkIn(bot, s, now);
+        TestHide(bot);  // self-test: a staged unseen rep (StrafeDrill.Unseen.cs)
         if (_seenAt == null && Game.Spotted(bot, me)) _seenAt = now;
         if (Game.Spotted(me, bot)) _engageAt = Math.Min(_engageAt ?? float.MaxValue, now + _tally!.React(s));
         _engageAt ??= _shownAt + s.Walk - _walkOff + _tally!.ShowFightS;  // he cannot see you from there: he comes anyway

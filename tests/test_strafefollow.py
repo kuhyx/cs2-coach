@@ -79,7 +79,7 @@ class PluginTest(unittest.TestCase):
         self.assertLess(main.index("ResetBurst(s);"), main.index("ResetFollow(s);"))  # it reads _testBurst
         self.assertLess(main.index("FollowHurt("), main.index("_firstHitAt ??= Server.CurrentTime;"))
         judge = (PLUGIN / "StrafeDrill.Judge.cs").read_text()
-        for s in ("result = Unfinished(result);", "!stood && FinishedFast;", ".Concat(FollowRow(result))", 'or "unfinished" ||'):
+        for s in ("result = Unfinished(result);", "!stood && FinishedFast;", ".Concat(FollowRow(result))", 'or "unfinished" or'):
             self.assertIn(s, judge)
         self.assertLess(judge.index("result = Unfinished(result);"), judge.index("result = PeekReleased(s, result);"))
         code = (PLUGIN / "StrafeDrill.Follow.cs").read_text()
