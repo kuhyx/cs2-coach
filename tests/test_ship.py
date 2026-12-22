@@ -167,7 +167,7 @@ class ShipTest(unittest.TestCase):
         said = []
         with mock.patch.object(S, "staged", return_value=[]), mock.patch("builtins.print", side_effect=lambda *a: said.append(" ".join(a))), \
                 mock.patch.object(S, "unpushed", return_value=(2, ["plugins/TradeDrill/A.cs", "coach/x.py"])), \
-                mock.patch.object(S, "ship", return_value=True) as sh:
+                mock.patch.object(S.shipmsg, "squash", return_value=False), mock.patch.object(S, "ship", return_value=True) as sh:
             self.assertEqual(S.main(["-m", "x", "--deploy"]), 0)
             cmds, deploy = sh.call_args[0]
             self.assertEqual((list(cmds), deploy), (["e2e-trade"], True))  # no new commit, its plugin's e2e
@@ -175,7 +175,8 @@ class ShipTest(unittest.TestCase):
             self.assertIn("2 commit(s) not on the upstream", said[0])
             self.assertEqual(said[1], "e2e: trade")
         with mock.patch.object(S, "staged", return_value=[]), mock.patch("builtins.print", side_effect=lambda *a: said.append(" ".join(a))), \
-                mock.patch.object(S, "unpushed", return_value=(1, [])), mock.patch.object(S, "ship", return_value=True) as sh:
+                mock.patch.object(S, "unpushed", return_value=(1, [])), mock.patch.object(S.shipmsg, "squash", return_value=False), \
+                mock.patch.object(S, "ship", return_value=True) as sh:
             self.assertEqual(S.main(["-m", "x"]), 0)  # an empty commit made by hand: pushed, no e2e
             self.assertEqual(sh.call_args[0], ({}, False))
             self.assertEqual(said[-1], "e2e: no drill touched")

@@ -19,7 +19,9 @@ e2e's slot) and the push, the lock held for those alone; one that changed a plug
 e2e runs again with --deploy (coverage beside it), then the push, all under the lock: so two agents on one plugin take turns only for the deploy and each deploy is
 built on the other's pushed change, never over it (before 2026-12-19 the lock spanned the whole e2e and a
 branch behind committed under it too). Nothing staged but commits not on the upstream yet (a commit
-made by hand): those are shipped as they are, no new commit, the e2e for the plugins they touch.
+made by hand): one whose message is the -m message ships as it is, no new commit, the e2e for the plugins
+it touches; else they are squashed into one commit with the -m message (tools/shipmsg.py; e102c9c went out
+as "wip: strafe e2e speed" when -m was ignored), then shipped as a staged change.
 Pushed: kuhy's checkout takes it within
 seconds (.githooks/reference-transaction starts scripts/sync_main.sh). Its logs: <the worktree's git dir>/ship/
 <what>.log, so ships in parallel worktrees never write the same file. Run it in the background
@@ -42,6 +44,7 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "tools"))
 
 import shipmap
+import shipmsg
 from coach import serverdrills, testserver
 
 BUILD = ["nice", "-n", "19", "ionice", "-c", "3"]  # a deploy's rebuild yields to his running CS2 (e2e.py's)
@@ -242,17 +245,21 @@ def main(argv: list[str] | None = None) -> int:
     if a.empty:
         print("empty commit: no e2e")
         return 0 if ship(jobs(a.message, [], False, empty=True), False) else 1
-    files, ahead = staged(), 0
+    files, ahead, empty = staged(), 0, False
     if not files:
         ahead, files = unpushed()
-    if ahead:
-        print(f"nothing staged: the {ahead} commit(s) not on the upstream yet go as they are, no new commit")
+    if ahead and (squashed := shipmsg.squash(a.message, REPO)) is None:
+        return 1
+    if ahead and squashed:
+        ahead, empty = 0, not files  # their change is staged now: the -m commit (empty for an empty one)
+    elif ahead:
+        print(f"nothing staged: the {ahead} commit(s) not on the upstream yet (with this -m message) go as they are, no new commit")
     elif not files:
         print("nothing staged and no commit to push (an empty commit: --empty)")
         return 1
     drills = a.drill if a.drill is not None else drills_touched(files)
     print("e2e:" if ahead else "commit + e2e at once:", ", ".join(drills) or ("no drill touched" if ahead else "no drill touched, commit only"))
-    return 0 if ship(jobs(a.message, drills, a.deploy, commit=not ahead), a.deploy) else 1
+    return 0 if ship(jobs(a.message, drills, a.deploy, empty=empty, commit=not ahead), a.deploy) else 1
 
 if __name__ == "__main__":
     sys.exit(main())
