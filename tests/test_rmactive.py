@@ -26,11 +26,11 @@ def base(**kw: object) -> dict:
     return {"need_min": 2, "seen_map": True, "ok_shots": True, "active_min": 9} | kw
 
 
-def test_a_minute_needs_a_rifle_hold_of_0_3_s() -> None:
-    evs = hold(5, 8) + key(70) + hold(130, 130.2) + hold(190, 190.5) + key(250) + hold(300, 302)
+def test_a_minute_needs_a_rifle_hold_of_1_s() -> None:
+    evs = hold(5, 8) + key(70) + hold(130, 130.5) + hold(190, 191) + key(250) + hold(300, 302)
     ev = base(guns_t=AK + [[T0 + 280, "weapon_glock"]])
     assert A.mark(ev, evs, [(T0, T0 + 400)], []) == {int(T0 // 60) + m for m in (0, 3)}
-    # 1: keys only; 2: a 0.2 s tap; 4: keys only; 5: the pistol's hold
+    # 1: keys only; 2: a 0.5 s burst; 4: keys only; 5: the pistol's hold
     assert (ev["active_min"], ev["paused_min"], ev["paused_by"]) == (2, 4, {"menu": 0, "no_spray": 4})
     assert (ev["ok_time"], ev["verified"]) == (True, True)
     ev = base(need_min=3)

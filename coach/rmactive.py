@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from coach import rmladder as R
 
-HOLD_S = 0.3
+HOLD_S = 1.0   # 829 of his 830 logged sprays (5+ bullets) were held 1 s or more (idea 1797797687-2)
 RIFLES = {g for g, _ in R.GUNS} | {"famas", "galilar", "aug", "sg556"}
 MENU = ("menu", "textinput")
 
