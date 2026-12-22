@@ -11,7 +11,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import changes, drillplan, history, lockdays, matchfetch, practice, clipstatus, rmgun, roundclips, roundguide, roundrepeat, roundreview, sessionreview, steamlogin
+from coach import changes, drillplan, history, lockdays, matchfetch, practice, clipstatus, rmgun, rmnow, roundclips, roundguide, roundrepeat, roundreview, sessionreview, steamlogin
 from coach.paths import DEMOS, MATCHES, REPORTS, ROOT, library_folders
 from coach.report import INPUT_TARGETS, TARGETS
 
@@ -92,7 +92,7 @@ def state() -> dict:
     return {
         "plan": p,
         "sessions": sorted(logged, key=lambda s: s["date"]),
-        "active": practice.live(),
+        "active": rmnow.live(practice.live(), p),  # spray: its rung as one big line (coach.rmnow)
         "ratings": [r | {"_i": i} for i, r in enumerate(t["ratings"])],
         "matches": matches,
         "inputs": [i | {"_date": _day(i["_mtime"])} for i in inputs],
@@ -228,6 +228,8 @@ def apply(action: str, body: dict) -> None:
         except ValueError as e:
             raise BadRequest(str(e)) from e
         return
+    if action == "rung":  # the spray ladder's highest rung he cleared, asked once (coach.rmnow)
+        return rmnow.set_rung(plan(), int(_num(body.get("value"), 0, 180)))
     t = load_tracker()
     if action == "rating":
         row = {"date": _iso(body.get("date")), "rating": int(_num(body.get("rating"), 0, 40000))}

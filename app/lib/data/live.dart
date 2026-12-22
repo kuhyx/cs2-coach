@@ -83,6 +83,8 @@ class Live {
     required this.stage,
     required this.evidence,
     this.block = '',
+    this.rung = '',
+    this.askRung = false,
   });
 
   /// Reads the coach's live object.
@@ -96,6 +98,8 @@ class Live {
       [final int n, final int of] => '$n/$of',
       _ => '',
     },
+    rung: str(j['rung']),
+    askRung: j['ask_rung'] == true,
   );
 
   /// The drill's id.
@@ -116,4 +120,11 @@ class Live {
   /// A long day in blocks (coach/blocks.py): which one this is, "1/4"; '' for
   /// a session that is the whole day.
   final String block;
+
+  /// The spray ladder's rung to do now as one sentence (coach/rmnow.py), ''
+  /// in every other drill.
+  final String rung;
+
+  /// The spray ladder's pointer was never set: ask once for his rung.
+  final bool askRung;
 }

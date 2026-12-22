@@ -11,6 +11,7 @@ import 'package:cs2_coach/data/state.dart';
 import 'package:cs2_coach/map/replay_view.dart';
 import 'package:cs2_coach/screens/ahead_sheet.dart';
 import 'package:cs2_coach/screens/changes_sheet.dart';
+import 'package:cs2_coach/screens/rung_line.dart';
 import 'package:cs2_coach/screens/week_card.dart';
 import 'package:cs2_coach/services/store.dart';
 import 'package:cs2_coach/ui/common.dart';
@@ -36,9 +37,14 @@ class TodayScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (live != null) LiveCard(store, live),
-          Expanded(child: _drills(context, st)),
-          WeekCard(store),
-          _rating(context, st),
+          // spray: its rung is the one big line (idea 1797797687-0)
+          if (live != null && live.rung.isNotEmpty)
+            Expanded(child: RungLine(store, live))
+          else ...[
+            Expanded(child: _drills(context, st)),
+            WeekCard(store),
+            _rating(context, st),
+          ],
         ],
       ),
     );
