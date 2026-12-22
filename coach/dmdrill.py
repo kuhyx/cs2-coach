@@ -20,7 +20,7 @@ the rules are judged from what the coach sees on his side:
 His guns: the ones he kills with and opens fire with in his matches (coach.analyze's
 kill_weapons and first_shot_weapons, or lost duels' guns), at
 most MAX_GUNS, no snipers, shotguns or zeus. Of his
-rifles only one counts a session, the one of his first rifle kill (coach.dmgun, rules["gun"]).
+rifles one counts a side, AK with the Glock, M4A1-S with the USP (coach.dmside, rules["sides"]).
 
 The rule (coach.dmrule): whichever of his two shooting habits is further off its target in
 coach.report.TARGETS, from his matches, and past the tap stage from his DM sessions too.
@@ -53,7 +53,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from coach import dmbursts, dmcounter, dmdead, dmgun, dmhs, dmmaps, dmnokill, dmoffgun, dmopen, dmrate, dmspots, dmstep, history, paths, setups
+from coach import dmbursts, dmcounter, dmdead, dmhs, dmmaps, dmnokill, dmoffgun, dmopen, dmrate, dmside, dmspots, dmstep, history, paths, setups
 from coach.dmhint import hint, recent  # noqa: F401  (hint: practice.live)
 from coach.dmlast import last_shots
 from coach.dmopen import gun_kills  # noqa: F401  (tests, test_dm_retries)
@@ -194,12 +194,13 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     moved: dict[float, str] = {}  # a moving one's key (coach.dmfault)
     stopped: dict[float, int] = {}  # stop to shot, ms
     first = analyze_log_window(logs, wins, shots, FAST_RELEASE_MS, stop_at=stopped, moved_at=moved, dead=(dead := dmdead.spans(a, samples))) or {}
-    by = gun_kills(a, samples, shots, clicks)
-    gun, mine = dmgun.pick(by, d["guns"])  # one rifle a session, his first rifle kill's (coach.dmgun)
+    sp = dmside.plan(a, samples, shots, clicks, wins, d["guns"])  # one rifle per side (coach.dmside)
+    by, gun, mine = sp.by, sp.gun, sp.mine
     own = [by[g] for g in by if g in mine]
     bc = dmbursts.count(clicks, samples, wins)  # presses, bursts, bullets... (coach.dmbursts)
     local = local_games(wins, logs_dir)
-    maps = dmmaps.score(a, samples, shots, clicks, wins, lambda b, f, c: _checks(d["rule"], mine, b, f, c), bool(local))
+    maps = dmmaps.score(a, samples, shots, clicks, wins, lambda b, f, c, w: _checks(d["rule"], mine, sp.relabel(b, w), f, c), bool(local))
+    sp.mark(maps)
     past, tap = history.load(), d["rule"] == "tap"
     if tap:
         first = dmnokill.first(first, maps, samples, wins, logs, dead)
@@ -211,7 +212,7 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     checks.append(_check("offline games (bots, not Valve's DM)", local, 0, False))
     opened = dmrate.count(by, shots)  # kills and first shots by opening (coach.dmrate)
     checks += [c for c in [dmrate.check(opened)] if c]
-    rules = {"rule": d["rule"], "guns": d["guns"], "gun": gun, "kills": kills, "counted": n_counted,
+    rules = {"rule": d["rule"], "guns": d["guns"], "gun": gun, "sides": sp.sides, "side": sp.side, "kills": kills, "counted": n_counted,
              "by_gun": {g: c[0] for g, c in by.items()}, "first_shots": first.get("first_shots", 0),
              **bc, "moving_pct": first.get("moving_pct"), **{k: first.get(k) for k in ("moving_ws_pct", "moving_ad_pct")},
              "stop_to_shot_ms": first.get("median_stop_to_shot_ms"), "counter_stop_ms": first.get("median_counter_stop_ms"),
@@ -253,8 +254,7 @@ def report(rules: dict) -> str:
             how = "info, target" if c.get("info") else "kept," if c["ok"] else "BROKE,"
             of = f"{c['n']} of {c['of']} bursts; " if "of" in c else ""  # a one-burst swing shows (dmbursts)
             parts.append(f"{c['what']} {c['value']} ({of}{how} {sign} {c['limit']})")
-    gun = f", gun {g.removeprefix('weapon_')}" if (g := rules.get("gun")) else ""
-    head = f"rule {rules.get('rule')}{gun}, {rules.get('counted', 0)}/{rules.get('kills', 0)} kills counted"
+    head = f"rule {rules.get('rule')}{dmside.label(rules)}, {rules.get('counted', 0)}/{rules.get('kills', 0)} kills counted"
     out = head + (": " + "; ".join(parts) if parts else ": nothing measured") + dmbursts.line(rules)
     if (raw := rules.get("raw_10min")) is not None:
         out += f"; raw {raw}/10min"

@@ -79,12 +79,12 @@ def first(shots: list[tuple[float, str]]) -> dict:
             "counter_of_moving_stops_pct": pct(c["counter"], moved)}
 
 
-Judge = Callable[[dict, dict, dict], tuple[list[dict], int, int]]
+Judge = Callable[[dict, dict, dict, Win], tuple[list[dict], int, int]]
 
 
 def score(a: dict, samples: list[dict], shots: list[tuple[float, str]], clicks: list[tuple[float, str, str]],
           wins: list[Win], judge: Judge, local: bool) -> list[dict]:
-    """rules["maps"]; `judge(by gun, first shots, burst counts)` gives a map's (checks, kills, counted)."""
+    """rules["maps"]; `judge(by gun, first shots, burst counts, (start, end))` gives a map's (checks, kills, counted)."""
     out = []
     for mw in split(samples, wins):
         lo, hi = mw[0][0], mw[-1][1]
@@ -92,7 +92,7 @@ def score(a: dict, samples: list[dict], shots: list[tuple[float, str]], clicks: 
         mc = [x for x in clicks if lo <= x[0] <= hi]
         by = gun_kills(a, [s for s in samples if lo <= s["t"] <= hi], ms, mc)
         f = first(ms)
-        checks, kills, counted = judge(by, f, dmbursts.count(mc, samples, mw))
+        checks, kills, counted = judge(by, f, dmbursts.count(mc, samples, mw), (lo, hi))
         judged = [c["ok"] for c in checks if c["ok"] is not None]
         out.append({"start": round(lo), "end": round(hi), "min": round(sum(b - x for x, b in mw) / 60, 1),
                     "kills": kills, "counted": counted, "hs": sum(c[1] for c in by.values()), **f,

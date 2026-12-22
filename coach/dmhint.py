@@ -115,7 +115,7 @@ def _tallies(rules: dict, run: bool) -> list[str]:
     say = []
     if lost := {g: k for g, k in (rules.get("lost") or {}).items() if g not in RULE_LOST}:
         guns = ", ".join(g.removeprefix("weapon_") for g in lost)
-        this = f"; this session: {g.removeprefix('weapon_')}" if (g := rules.get("gun")) else ""  # coach.dmgun
+        this = f"; this {'side' if rules.get('side') else 'session'}: {g.removeprefix('weapon_')}" if (g := rules.get("gun")) else ""  # coach.dmside
         say.append(f"Not your gun ({guns}{this}): {sum(lost.values())} kills not counted")
     if any(c.get("ok") is False and c.get("what", "").startswith("bursts") for c in rules.get("checks") or []):
         say.append("Spray past 5 bullets: tap or burst")

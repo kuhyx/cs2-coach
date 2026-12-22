@@ -4,7 +4,7 @@ with a Galil on Dust II, and "Not your gun" came only after a kill with it was l
 coach.dmdrill.judge keeps rules["in_hand"] = {"gun", "since"}: the gun in his hands in the last
 GSI post, him alive (health above 0) on the live map, and the post that run of it began at.
 coach.dmhint.hint shows warn() first on the lock's strip: a primary that is none of his guns
-(past the session's first rifle kill: that rifle, coach.dmgun) in his hands for more than
+(the rifle of his side now, coach.dmside) in his hands for more than
 HOLD_S says "Not your gun: buy AK/M4A1-S" at once, no kill needed; it clears as the gun changes.
 """
 from __future__ import annotations

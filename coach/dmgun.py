@@ -8,7 +8,11 @@ their first kill). Only that rifle and his pistols count from then on; kills wit
 rifle go to rules["lost"] by name, like any off-list gun, and the live warning says so.
 Before a rifle kill (or with none in the session) all his guns count.
 
-coach.review compares his DM sessions per gun (per_gun): sessions from before rules["gun"]
+Since review 1797840757 one rifle counts per side (coach.dmside: AK with the Glock, M4A1-S with
+the USP), each map marked with its rifle; pick() is what a map with no side known counts.
+
+coach.review compares his DM sessions per gun (per_gun): a session with its maps marked by
+rifle counts once per rifle, by those maps (rifles()); sessions from before rules["gun"]
 take the rifle with most of their kills, "mixed" when no rifle had GUN_SHARE % of them.
 """
 from __future__ import annotations
@@ -40,13 +44,35 @@ def of(rules: dict) -> str | None:
     return gun if 100 * rifles[gun] >= GUN_SHARE * total else MIXED
 
 
+def rifles(rules: dict) -> dict[str, dict]:
+    """A session with maps marked by rifle (coach.dmside): {rifle: {"score": its maps' counted
+    kills per 10 live minutes, "moving": their moving first shots %}}; {} for older sessions."""
+    out: dict[str, list[dict]] = {}
+    for m in rules.get("maps") or []:
+        if m.get("gun") and m.get("min"):
+            out.setdefault(m["gun"], []).append(m)
+    return {g: {"score": round(sum(m.get("counted", 0) for m in ms) * 10 / sum(m["min"] for m in ms), 1),
+                "moving": _moving(ms)} for g, ms in out.items()}
+
+
+def _moving(ms: list[dict]) -> float | None:
+    """Moving first shots % over these maps, weighted by their first shots."""
+    n = [(m["first_shots"], m["moving_pct"]) for m in ms if m.get("first_shots") and m.get("moving_pct") is not None]
+    return round(sum(k * p for k, p in n) / sum(k for k, _ in n), 1) if n else None
+
+
 def per_gun(h: list[dict]) -> list[str]:
     """One line per gun over his scored DM sessions: how many, the score first to last, and
     the mean moving first shots, so sessions are compared on the same rifle."""
     by: dict[str, list[dict]] = {}
     for x in h:
         ev = x.get("evidence") or {}
-        if isinstance(rules := ev.get("rules"), dict) and ev.get("score") is not None and (gun := of(rules)):
+        if not isinstance(rules := ev.get("rules"), dict) or ev.get("score") is None:
+            continue
+        if split := rifles(rules):  # one rifle per side (coach.dmside): his maps split by rifle
+            for gun, r in split.items():
+                by.setdefault(gun, []).append(r)
+        elif gun := of(rules):
             by.setdefault(gun, []).append({"score": ev["score"], "moving": rules.get("moving_pct")})
     out = []
     for gun, rs in by.items():

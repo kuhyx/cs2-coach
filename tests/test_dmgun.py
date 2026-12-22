@@ -33,14 +33,16 @@ def test_only_the_session_rifle_and_the_pistol_count(tmp_path: Path) -> None:
     r = judge(tmp_path, [s(0, 0), s(1, 1, gun=USP), s(2, 3, gun=M4), s(3, 7, gun=AK), s(4, 8, gun=M4)])
     assert (r["gun"], r["kills"], r["counted"], r["lost"]) == (M4, 8, 4, {AK: 4})
     assert r["checks"][0]["value"] == 50.0 and r["checks"][0]["ok"] is False  # "your guns": M4 + USP
-    assert "rule tap, gun m4a1_silencer, 4/8 kills counted" in dmdrill.report(r)
-    assert dmhint.warning(r) == "Not your gun (ak47; this session: m4a1_silencer): 4 kills not counted"  # one sentence
+    assert "rule tap, guns m4a1_silencer (CT), 4/8 kills counted" in dmdrill.report(r)  # a CT map: his USP (coach.dmside)
+    assert dmhint.warning(r) == "Not your gun (ak47; this side: m4a1_silencer): 4 kills not counted"  # one sentence
 
 
 def test_no_rifle_kill_leaves_every_gun_of_his(tmp_path: Path) -> None:
-    r = judge(tmp_path, [s(0, 0), s(1, 2, gun=USP)])
-    assert (r["gun"], r["counted"], r["lost"]) == (None, 2, {})
-    assert dmdrill.report(r).startswith("rule tap, 2/2 kills counted")
+    r = judge(tmp_path, [s(0, 0, gun=None), s(1, 2, gun="?")])  # no side known (coach.dmside)
+    assert (r["gun"], r["counted"], r["lost"]) == (None, 0, {"?": 2})
+    assert dmdrill.report(r).startswith("rule tap, 0/2 kills counted")
+    r = judge(tmp_path, [s(0, 0), s(1, 2, gun=USP)])  # a CT map: its rifle before a kill with it
+    assert (r["gun"], r["counted"], r["lost"]) == (M4, 2, {})
 
 
 def test_a_session_gun_from_rules_or_its_kills() -> None:
