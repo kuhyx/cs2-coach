@@ -16,7 +16,8 @@ selftest() is the e2e's PeekReplay self-test: coach.peekrecent's checks, then th
 """
 from __future__ import annotations
 
-from coach import firststop, peekcounter, peekfollow, peeknear, peekrecent, peeksight, peektrigger, peekwon
+from coach import (firststop, peekcounter, peekfollow, peeknear, peekrecent, peeksight, peektrigger, peekvoid,
+                   peekwon)
 
 MOVED_BURST = "moved_burst"
 WON_FOLLOWUP = "won_moving_followup"
@@ -72,7 +73,8 @@ def selftest(rows: list[dict], more_maps: bool = False) -> list[tuple[str, bool]
     out = checks([r for r in rows if "result" in r])
     return [*peekrecent.checks(rows, more_maps=more_maps), *(out[:2] if more_maps else out),
             *peeknear.checks([r for r in rows if "result" in r]),  # near-miss stop fields (PeekReplay.Near.cs)
-            *firststop.checks([r for r in rows if "result" in r])]  # the counter rule (FirstStop.cs)
+            *firststop.checks([r for r in rows if "result" in r]),  # the counter rule (FirstStop.cs)
+            *([] if more_maps else peekvoid.checks(rows))]  # a chat voids the rep (PeekReplay.Chat.cs)
 
 
 def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0) -> dict:

@@ -132,7 +132,7 @@ def sandbox(stack: ExitStack, tmp: Path, opts: dict, minutes: float, drill: str 
         (leadin, "_played", lambda drill, day: True),  # the drill under test, not its lead-in (flow)
         # his history, Claude's reviews, screen video and drill demos stay his
         (history, "HISTORY", tmp / "history.jsonl"), (sessionreview, "queue", lambda rec: False),
-        (recording, "start", lambda: None), (recording, "stop", lambda: None),
+        (recording, "start", lambda a=None: None), (recording, "stop", lambda: None),
         (recording, "DRILL_DEMOS", tmp / "drill_demos"),
         # next to his running CS2 (kuhy, 2026-12-15) the server takes only idle CPU and disk; else its fair
         # share, so other work can't starve it (kuhy, 2026-12-18: "make it so it is fast even under heavy load")

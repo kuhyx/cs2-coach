@@ -70,7 +70,7 @@ public sealed partial class PeekReplay
     {
         try
         {
-            return File.ReadAllLines(Path.Combine(_d.Dir, "results.jsonl"));
+            return Folded(File.ReadAllLines(Path.Combine(_d.Dir, "results.jsonl")));  // PeekReplay.Chat.cs
         }
         catch (IOException)
         {

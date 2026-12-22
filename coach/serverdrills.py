@@ -25,8 +25,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from coach import (idlephase, nadedrill, nadefresh, nadetest, peekburst, peekreplay, peektest, pluginbuild, spraydrill,
-                   strafedrill, strafeflow, strafeseed, timingsdrill, tradedrill, utildrill, xhairreplay)
+from coach import (idlephase, nadedrill, nadefresh, nadetest, peekburst, peekreplay, peektest, peekvoid, pluginbuild,
+                   spraydrill, strafedrill, strafeflow, strafeseed, timingsdrill, tradedrill, utildrill, xhairreplay)
 from coach.serverplay import live, played, short, windows
 
 
@@ -216,7 +216,7 @@ def rows(drill: str, sid: str, dest: Path | None = None) -> list[dict]:
             continue
         if isinstance(r, dict) and r.get("session") == sid:
             out.append(r)
-    return out
+    return peekvoid.fold(out)  # a chat's void row drops the rep it names (PeekReplay.Chat.cs)
 
 
 def rep_windows(drill: str | None, rs: list[dict]) -> list[tuple[float, float]]:

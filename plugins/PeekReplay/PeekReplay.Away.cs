@@ -99,6 +99,7 @@ public sealed partial class PeekReplay
         _seen = false;
         _shots = 0;
         ResetStuck();  // PeekReplay.Stuck.cs
+        ChatPlace();   // PeekReplay.Chat.cs
         if (!_d.Test) return;
         if (_testAway == 0 && _progress!.Tries.Sum() > 0) _testAway = 2;  // a hot reload: done before it
         _testKeys = _testAway == 0 ? 0 : PlayerButtons.Forward;

@@ -31,6 +31,7 @@ public sealed partial class PeekReplay
             + (_safety.Total > 0 ? $" | idle {_safety.Total}: no shooting between reps" : ""));
         row["hud_lines"] = _d.ShownLines;
         _d.ResetShown();
+        ChatEnded(row);  // PeekReplay.Chat.cs
         _d.Row(row);
     }
 

@@ -22,6 +22,7 @@ namespace DrillCore;
 
 public sealed partial class Drill<TSession>
 {
+    public Action Chatted { get; init; } = () => { };   // the drill is told once this plugin took his line
     const int ChatLine = 110;   // CS2's chat wraps badly: a reply goes out in lines of about this
 
     void LoadChat()
@@ -86,6 +87,7 @@ public sealed partial class Drill<TSession>
             Trace($"chat not passed on: {ex.Message}");
         }
         Trace($"chat: {text}");
+        Chatted();
     }
 
     /// <summary>chat_out.jsonl: Claude's answers, each printed in his chat, then the file goes.</summary>

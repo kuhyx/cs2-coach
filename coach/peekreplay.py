@@ -32,6 +32,7 @@ reset"; not with an AWP or Scout). "dist" is his distance to the bot at his last
 "pistol_spam" (a loss) and "tap_gap_ms": a pistol at range, one tap then the reset (coach.peekpistol).
 "swapped", "rearms", "off_gun", "rearm_s": put back on the match gun, the win not counted (coach.peekgun).
     {"t", "session", "map", "event": "timeup", "cleared", "spots", "lap", "cleared_after"}
+    {"event": "void", "why": "chat", "running", "void_rep_gt", ...}: his chat voided a rep (coach.peekvoid)
 
 Laps, [1797519465-4] (review 1797519465: all 9 spots cleared after about 4 of his 10 minutes, and spot 1
 with 3 timeouts got the same 2 wins as Palace, won in one shot): once every spot is cleared, the next lap

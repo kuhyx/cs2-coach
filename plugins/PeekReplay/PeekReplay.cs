@@ -75,7 +75,7 @@ public sealed partial class PeekReplay : BasePlugin
             },
             State = () => _progress?.Save(),
             Begin = StartRep,
-            HudBody = HudBody, BigHud = true, OneSentence = true,  // PeekReplay.Big.cs
+            HudBody = HudBody, BigHud = true, OneSentence = true, Chatted = ChatVoid,  // PeekReplay.Big.cs, Chat.cs
         };
         RegisterListener<Listeners.OnTick>(OnTick);
         RegisterEventHandler<EventPlayerHurt>(OnHurt);
@@ -120,7 +120,7 @@ public sealed partial class PeekReplay : BasePlugin
             Later(0.3f);
             return;
         }
-        if (Away(Server.CurrentTime)) return;  // in a menu or away: the rep waits for him (Waiting)
+        if (Away(Server.CurrentTime) || _d.ChatHeld(StartRep)) return;  // in a menu or away: the rep waits for him (Waiting)
         if (!OtherReady(Current)) return;
         Place(me, bot, Current);
     }
