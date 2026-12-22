@@ -39,6 +39,21 @@ void main() {
     expect(s.matches, hasLength(4));
   });
 
+  test('the untouched sample takes every kind of entry', () async {
+    // nothing is read back from storage first: a first visit, then a reset
+    for (final c in [coach(), coach()..reset()]) {
+      final before = await state(c);
+      await api(c).post('start', {'drill': 'flow'});
+      await api(c).post('finish', {'value': 70});
+      await api(c).post('rating', {'date': '2026-03-10', 'rating': 9000});
+      await api(c).post('review', {'match': 'm', 'round': 1});
+      final after = await state(c);
+      expect(after.sessions, hasLength(before.sessions.length + 1));
+      expect(after.ratings, hasLength(before.ratings.length + 1));
+      saved = null;
+    }
+  });
+
   test('a drill is timed, scored and kept', () async {
     final c = coach()..clear();
     await fails(c, 'finish', {'value': 1});

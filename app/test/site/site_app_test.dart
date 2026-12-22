@@ -126,6 +126,14 @@ void main() {
       await settle(tester);
       expect(store.state!.active, isNotNull);
 
+      // finished with the visitor's own score
+      await tester.tap(find.text('Finish'));
+      await settle(tester);
+      await tester.enterText(find.byKey(const ValueKey('number')), '70');
+      await tester.tap(find.text('Save'));
+      await settle(tester);
+      expect(store.state!.active, isNull);
+
       await tester.pumpWidget(const SizedBox());
       store.dispose();
     },

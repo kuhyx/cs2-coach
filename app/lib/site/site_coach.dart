@@ -48,8 +48,13 @@ class SiteCoach {
         // unreadable: start again from the sample
       }
     }
-    return sampleData(now());
+    return _sample();
   }
+
+  // through JSON, so a first visit holds the same lists and maps a reload does:
+  // the literal's narrower types refuse what an action adds
+  Map<String, dynamic> _sample() =>
+      jsonDecode(jsonEncode(sampleData(now()))) as Map<String, dynamic>;
 
   void _save() => write(jsonEncode(_data));
 
@@ -73,7 +78,7 @@ class SiteCoach {
 
   /// Brings back the invented sample.
   void reset() {
-    _data = sampleData(now());
+    _data = _sample();
     _save();
   }
 
