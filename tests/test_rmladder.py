@@ -95,17 +95,33 @@ def test_walk_clears_once_per_setting() -> None:
     rs = [row("ak47", 10, 30, 30), row("ak47", 10, 30, 30),  # 0 cleared; the second is the same setting
           row("ak47", 10, 0, 1), row("ak47", 10, 29, 30), row("ak47", 25, 30, 30),  # re-armed; a miss, off-rung
           row("ak47", 10, 30, 30), row(None, None, 30, 30), row("ak47", 10, 30, 30)]  # 1 cleared
-    w = R.walk(rs, 0)
+    w = R.walk(rs, {})
     assert (w["from"], w["rung"], w["cleared"], w["taps"], w["next"]) == (0, 2, 2, 1, "AK-47 10% mode 3, dot 2")
+    assert (w["ladder"], w["gun"]) == ({"ak47": 2, "m4a1": 0, "m4a1_silencer": 0}, "ak47")
     assert w["best"] == "30/30"
     assert w["by"]["ak47 10%"] == {"sprays": 5, "clean": 4, "best": "30/30"}
     assert w["by"]["? ?%"]["sprays"] == 1
     assert len(w["sprays"]) == 7
-    w = R.walk([row("ak47", 10, 27, 30), row("ak47", 10, 29, 30), row("ak47", 10, 28, 30)], 0)
+    assert [x["ladder"] for x in w["sprays"]] == [True, True, True, False, True, True, True]
+    w = R.walk([row("ak47", 10, 27, 30), row("ak47", 10, 29, 30), row("ak47", 10, 28, 30)], {})
     assert (w["rung"], w["best"]) == (0, "29/30")
-    w = R.walk([row("m4a1_silencer", 100, 20, 20)], 179)
-    assert (w["rung"], w["next"], w["best"]) == (180, None, None)
-    assert R.walk([row("ak47", 10, 30, 30)], 180)["rung"] == 180
+    w = R.walk([row("m4a1_silencer", 100, 20, 20)], {"ak47": 60, "m4a1": 99, "m4a1_silencer": 59})
+    assert (w["rung"], w["next"], w["best"], w["gun"]) == (180, None, None, None)
+    assert R.walk([row("ak47", 10, 30, 30)], dict.fromkeys(["ak47", "m4a1", "m4a1_silencer"], 60))["rung"] == 180
+
+
+def test_walk_keeps_each_gun_and_the_ladder_on_the_first_unfinished() -> None:
+    rs = [row("m4a1", 10, 30, 30), row("m4a1", 10, 28, 30),  # the M4A4's own rung 0 clears; AK still the ladder's gun
+          row("ak47", 25, 30, 30), row("ak47", 10, 30, 30), row("ak47", 25, 30, 30)]  # AK at rung 5: 10% or 25% count
+    w = R.walk(rs, {"ak47": 5})
+    assert (w["ladder"], w["gun"], w["from"], w["rung"]) == ({"ak47": 6, "m4a1": 1, "m4a1_silencer": 0}, "ak47", 5, 7)
+    assert [x["ladder"] for x in rs] == [False, False, True, True, True]
+    assert (w["next"], w["best"]) == ("AK-47 25% mode 3, dot 3, impacts on", "30/30")  # no tap: not re-armed
+    w = R.walk([row("ak47", 100, 30, 30), row("m4a1", 10, 29, 30), row("m4a1", 25, 30, 30)], {"ak47": 59})
+    assert (w["ladder"]["ak47"], w["gun"], w["best"]) == (60, "m4a1", "29/30")  # through: the M4A4 is next
+    assert [x["ladder"] for x in w["sprays"]] == [True, True, False]
+    w = R.walk([row("ak47", 50, 30, 30), row("m4a1", 50, 30, 30)], {}, any_bt=True)  # no pointer set: the gun only
+    assert [x["ladder"] for x in w["sprays"]] == [True, False]
 
 
 def test_start_reads_the_last_logged_rung_on_the_map() -> None:
@@ -122,11 +138,12 @@ def test_score_from_logs_and_inputs(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     log.write_text("\n".join(result(30, 30, 30, 30) + result(40, 0, 2) + result(70, 30, 30, 28) + result(99, 1, 1)))
     monkeypatch.setattr(R, "log_files", lambda since: [log])
     ins = [inputs(tmp_path / "i.csv.gz", [(3.6, 29.8), (38.5, 39.0), (43.0, 69.7)])]
-    ev = {"guns_t": [[T0, "weapon_ak47"]], "kills": 0}
+    ev = {"guns_t": [[T0, "weapon_ak47"]], "kills": 0, "need_min": 2, "seen_map": True, "ok_shots": True, "active_min": 9}
     d = SPRAY | {"score": "self"}
     assert SM.score(d, ins, [(T0, T0 + 100)], 100, ev) == 2
     assert (ev["log"]["rung"], ev["log"]["taps"], len(ev["log"]["sprays"])) == (2, 2, 2)
     assert ev["log"]["sprays"][1]["inner"] == 28
+    assert (ev["active_min"], ev["off_ladder_min"], ev["verified"]) == (2, {}, True)  # input in minutes 0 and 1
     ev = {}
     assert SM.score(d, ins, [(T0 + 200, T0 + 300)], 100, ev) is None and "log" not in ev  # no spray printed
     assert R.score(d, ins, [], ev) is None

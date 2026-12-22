@@ -1,0 +1,89 @@
+"""The spray ladder per gun, and only its minutes credited (idea 1797775445-1).
+
+Review 1797775445: 7.3 min on the M4A1-S and 11 min on the M4A4 while the AK-47 hadn't cleared
+its first rung, and 9 rifle switches; the rule (drills/drill/spray.json) is AK-47 first, then
+M4A4, then M4A1-S. So each gun keeps its own pointer in data/spray_ladder.json, e.g.
+{"weapon_ak47": {"cleared": 2, "next": "AK-47 10% mode 3, dot 2"}, ...}; coach.rmladder.walk
+moves each one. The ladder's gun is the first in order short of its 60 rungs, and a session's
+minutes (active_min: what pays the lock and verifies the day) are only the minutes with a spray
+on that gun at its rung's or the next rung's bullet time. Every other minute goes to the review
+as off_ladder_min, by gun and bullet time. The app's one sentence for the drill is the rung to
+do, e.g. "AK 10%: mode 3, dot 3, impacts on." (coach.gui_data.state); the game shows nothing new.
+"""
+from __future__ import annotations
+
+import json
+
+from coach import rmladder as R
+from coach.paths import ROOT
+
+PTR = ROOT / "data" / "spray_ladder.json"
+SHORT = {"ak47": "AK", "m4a1": "M4A4", "m4a1_silencer": "M4A1-S"}
+
+
+def load(d: dict) -> dict[str, int]:
+    """Gun -> rungs cleared on it. Before the first save: the old single pointer (the last logged
+    spray session), read as the guns in order (60 each)."""
+    try:
+        raw = json.loads(PTR.read_text())
+    except (OSError, ValueError):
+        r = R.start(d)
+        return {g: max(0, min(R.PER, r - i * R.PER)) for i, (g, _) in enumerate(R.GUNS)}
+    return {g: int((raw.get(f"weapon_{g}") or {}).get("cleared", 0)) for g, _ in R.GUNS}
+
+
+def known(d: dict) -> bool:
+    """A pointer he set: saved, or a logged rung. Until then only the gun is checked (review
+    1797797687: 33 min at AK 50% with no rung ever logged, so the ladder's 10% is a guess)."""
+    return PTR.exists() or R.start(d) > 0
+
+
+def sentence(cl: dict[str, int]) -> str | None:
+    """The rung to do now as one sentence (None: all 180 cleared)."""
+    if (g := R.current(cl)) is None:
+        return None
+    _, hints, bt, step = R.rung(R.at(g, cl.get(g, 0)))
+    return f"{SHORT[g]} {bt}%: {R.STEPS[step]}" + ("" if hints else ", no hints") + "."
+
+
+def how(p: dict) -> dict:
+    """The plan as served to the app: the spray drill's one sentence is its rung to do."""
+    for d in p.get("drills") or []:
+        if d.get("metric") == "rungs_cleared" and (s := sentence(load(d))):
+            d["how"] = s
+    return p
+
+
+def save(d: dict, ev: dict, value: object = None) -> None:
+    """Keep each gun's pointer once the session ends (partial or logged). A typed score other
+    than the measured one moves the ladder's gun by the difference, within its 60 rungs."""
+    if d.get("metric") != "rungs_cleared":
+        return
+    lg = ev.get("log") or {}
+    if "ladder" not in lg and value is None:
+        return
+    cl = dict(lg["ladder"]) if "ladder" in lg else load(d)
+    if value is not None and (g := R.current(cl)):
+        cl[g] = max(0, min(R.PER, cl[g] + round(float(value)) - sum(cl.values())))  # type: ignore[arg-type]
+    PTR.parent.mkdir(parents=True, exist_ok=True)
+    PTR.write_text(json.dumps({f"weapon_{g}": {"cleared": c, "next": R.label(R.at(g, c)) if c < R.PER else None}
+                               for g, c in cl.items()}, indent=1) + "\n")
+
+
+def credit(ev: dict, ts: list[float], rs: list[dict]) -> None:
+    """Only the minutes on the ladder count: a minute with input (ts, on the map) takes the sprays
+    it overlaps, else the nearest one; it counts when one of them is "ladder" (rmladder.walk).
+    Sets active_min, off_ladder_min {"<gun> <bt>%": minutes} and redoes ok_time and verified."""
+    sp = [(x["t"] - (x["hold_s"] or 1), x["t"], x) for x in rs if x["of"] >= R.TAP]
+    on, off = 0, {}
+    for m in sorted({int(t // 60) for t in ts}):
+        lo, hi = m * 60, m * 60 + 60
+        own = [x for a, b, x in sp if a < hi and b >= lo] or [min(sp, key=lambda s: max(s[0] - hi, lo - s[1]))[2]]
+        if any(x["ladder"] for x in own):
+            on += 1
+        else:
+            k = f"{own[0]['gun']} {own[0]['bt']}%"
+            off[k] = off.get(k, 0) + 1
+    ev["active_min"], ev["off_ladder_min"] = on, off
+    ev["ok_time"] = on >= ev["need_min"]
+    ev["verified"] = ev["seen_map"] and ev["ok_time"] and ev["ok_shots"]

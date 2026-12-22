@@ -19,7 +19,8 @@ The ladder (drills/drill/spray.json rules): AK-47, then M4A4, then M4A1-S; each 
 with hints then 30 without; each 30 is 5 bullet times x 6 steps. A clean full spray (every
 bullet a hit, the whole magazine) on the rung's gun and bullet time clears it, once per
 setting: the first of a session and the first after a tap on the board (he changed a
-setting). The score is the rungs cleared in all, from the last logged one; he confirms it.
+setting). Each gun keeps its own pointer (coach.rmgun, idea 1797775445-1); the score is the
+rungs cleared on all three, which he confirms.
 """
 from __future__ import annotations
 
@@ -36,6 +37,7 @@ BTS = (10, 25, 50, 75, 100)
 STEPS = ("mode 3, dot 3, impacts on", "mode 3, dot 3, impacts off", "mode 3, dot 2",
          "mode 3, dot 1", "mode 2, dot 1", "mode 1, dot 1")
 RUNGS = len(GUNS) * 2 * len(BTS) * len(STEPS)   # 180
+PER = RUNGS // len(GUNS)                        # 60 a gun
 CYCLE = {"m4a1": 0.09}                          # s between bullets; AK-47 and M4A1-S 0.1
 MAG = {"ak47": 30, "m4a1": 30, "m4a1_silencer": 20}
 TAP = 5                                         # fired below this: a board button, not a spray
@@ -143,38 +145,57 @@ def rows(lines: list[tuple[float, str]], hs: list[tuple[float, float]], guns_t: 
 
 
 def start(d: dict) -> int:
-    """The rung pointer: the last logged spray session on the map's workshop ids, else 0."""
+    """The rung pointer before the per-gun one (coach.rmgun): the last logged spray session on the
+    map's workshop ids, else 0."""
     from coach.gui_data import load_tracker
     ids = {w.get("id") for w in (d.get("launch") or {}).get("workshop", [])}
     last = [s for s in load_tracker()["sessions"] if s.get("drill") == d.get("id") and s.get("workshop") in ids]
     return min(RUNGS, int(last[-1]["value"])) if last else 0
 
 
-def walk(rs: list[dict], p: int) -> dict:
-    r, armed, best, taps = p, True, None, 0
+def at(g: str, c: int) -> int:
+    """The global rung of gun g with c of its rungs cleared."""
+    return [x for x, _ in GUNS].index(g) * PER + c
+
+
+def current(cl: dict[str, int]) -> str | None:
+    """The ladder's gun: the first in order short of its 60 rungs (None: all 180 cleared)."""
+    return next((g for g, _ in GUNS if cl.get(g, 0) < PER), None)
+
+
+def walk(rs: list[dict], ptr: dict[str, int], any_bt: bool = False) -> dict:
+    """Each gun's own ladder from ptr (gun -> its rungs cleared, coach.rmgun): a clean spray at
+    that gun's rung's bullet time clears it, armed once per setting (each gun's first, then the
+    first after a tap). A row is "ladder" when it is on the current gun at its rung's or the next
+    one's bullet time (any_bt: any, the pointer never set); an unread gun or bullet time is not
+    held against him."""
+    cl = {g: min(PER, max(0, int(ptr.get(g, 0)))) for g, _ in GUNS}
+    p, armed, best, taps = sum(cl.values()), dict.fromkeys(cl, True), None, 0
     by: dict[str, dict] = {}
     for row in rs:
         if row["of"] < TAP:
-            taps, armed = taps + 1, True
+            taps, armed = taps + 1, dict.fromkeys(cl, True)
             continue
         b = by.setdefault(f"{row['gun'] or '?'} {row['bt'] or '?'}%", {"sprays": 0, "clean": 0, "best": None})
         b["sprays"] += 1
         b["clean"] += row["clean"]
         if b["best"] is None or row["in"] / row["of"] > b["best"][0] / b["best"][1]:
             b["best"] = (row["in"], row["of"])
-        if r >= RUNGS:
+        cur, g = current(cl), row["gun"]
+        row["ladder"] = cur is None or g is None or row["bt"] is None or g == cur and (any_bt or row["bt"] in {
+            rung(at(cur, c))[2] for c in (cl[cur], cl[cur] + 1) if c < PER})
+        if g not in cl or cl[g] >= PER or row["bt"] != rung(at(g, cl[g]))[2]:
             continue
-        g, _, bt, _ = rung(r)
-        if (row["gun"], row["bt"]) != (g, bt):
-            continue
-        if row["clean"] and armed:
-            r, armed, best = r + 1, False, None
-        elif best is None or row["in"] / row["of"] > best[0] / best[1]:
+        if row["clean"] and armed[g]:
+            cl[g], armed[g], best = cl[g] + 1, False, None if g == cur else best
+        elif g == cur and (best is None or row["in"] / row["of"] > best[0] / best[1]):
             best = (row["in"], row["of"])
     for b in by.values():
         b["best"] = "{}/{}".format(*b["best"])
+    r, cur = sum(cl.values()), current(cl)
     return {"sprays": [x for x in rs if x["of"] >= TAP][-MAX_ROWS:], "taps": taps, "from": p, "rung": r,
-            "cleared": r - p, "next": label(r), "best": "{}/{}".format(*best) if best else None, "by": by}
+            "cleared": r - p, "next": label(at(cur, cl[cur])) if cur else None,
+            "best": "{}/{}".format(*best) if best else None, "by": by, "ladder": cl, "gun": cur}
 
 
 def score(d: dict, logs: list[Path], wins: list[tuple[float, float]], ev: dict) -> int | None:
@@ -183,9 +204,11 @@ def score(d: dict, logs: list[Path], wins: list[tuple[float, float]], ev: dict) 
         return None
     lo, hi = min(a for a, _ in wins), max(b for _, b in wins)
     lines = says(log_files(lo - 60), wins)
-    clicks = [(t, k, c) for t, k, c in input_events(logs, lo - 60, hi + 5) if k in ("b+", "b-")]
-    rs = rows(lines, holds(clicks), ev.get("guns_t") or [])
+    evs = list(input_events(logs, lo - 60, hi + 5))
+    rs = rows(lines, holds([(t, k, c) for t, k, c in evs if k in ("b+", "b-")]), ev.get("guns_t") or [])
     if not any(x["of"] >= TAP for x in rs):
         return None
-    ev["log"] = walk(rs, start(d))
+    from coach import rmgun  # the pointer per gun and the minutes on it (idea 1797775445-1)
+    ev["log"] = walk(rs, rmgun.load(d), not rmgun.known(d))
+    rmgun.credit(ev, [t for t, _, _ in evs if any(a <= t <= b for a, b in wins)], rs)
     return ev["log"]["rung"]
