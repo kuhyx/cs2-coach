@@ -333,6 +333,10 @@ void main() {
     expect(find.textContaining('type your result'), findsOneWidget);
     await tester.tap(find.text('Finish'));
     await tester.pumpAndSettle();
+    final field = tester.widget<TextField>(
+      find.byKey(const ValueKey('number')),
+    );
+    expect(field.controller!.text, '12.5'); // measured: he confirms it
     await tester.tap(find.text('Cancel'));
     await settle(tester);
     expect(coach.posts, isEmpty);

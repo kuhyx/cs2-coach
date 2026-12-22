@@ -142,23 +142,23 @@ class KillsAndScoreTest(unittest.TestCase):
 
     def test_kills_per_10_min(self) -> None:
         d = {"score": "kills_10min"}
-        self.assertEqual(SM.score(d, [], [], on_map_s=120, kills=7), 35.0)
-        self.assertIsNone(SM.score(d, [], [], on_map_s=59, kills=7))
+        self.assertEqual(SM.score(d, [], [], on_map_s=120, ev={"kills": 7}), 35.0)
+        self.assertIsNone(SM.score(d, [], [], on_map_s=59, ev={"kills": 7}))
 
     def test_input_metric_needs_enough_first_shots(self) -> None:
         d = {"score": "input", "metric": "counter_pct", "min_first_shots": 2}
         with mock.patch.object(SM, "analyze_log_window", return_value={"first_shots": 2, "counter_pct": 50.0}):
-            self.assertEqual(SM.score(d, [Path("x")], [(0, 1)], 0, 0), 50.0)
+            self.assertEqual(SM.score(d, [Path("x")], [(0, 1)], 0, {}), 50.0)
         with mock.patch.object(SM, "analyze_log_window", return_value={"first_shots": 1, "counter_pct": 50.0}):
-            self.assertIsNone(SM.score(d, [Path("x")], [(0, 1)], 0, 0))
+            self.assertIsNone(SM.score(d, [Path("x")], [(0, 1)], 0, {}))
         with mock.patch.object(SM, "analyze_log_window", return_value=None):
-            self.assertIsNone(SM.score(d, [], [], 0, 0))
+            self.assertIsNone(SM.score(d, [], [], 0, {}))
 
     def test_input_counter_pct_needs_few_releases(self) -> None:
         d = {"score": "input", "metric": "counter_pct", "min_first_shots": 2}
         r = {"first_shots": 9, "counter_pct": 70.0, "moving_pct": 5.0, "release_pct": 25.0}
         with mock.patch.object(SM, "analyze_log_window", return_value=r) as an:
-            self.assertEqual(SM.score(d, [Path("x")], [(0, 1)], 0, 0), SM.COUNTER_CAP)
+            self.assertEqual(SM.score(d, [Path("x")], [(0, 1)], 0, {}), SM.COUNTER_CAP)
         self.assertEqual(an.call_args.kwargs, {"slide_ms": SM.SLIDE_MS})
         self.assertEqual(SM.counter_gate(70.0, 5.0, 20.0), 70.0)
         self.assertEqual(SM.counter_gate(70.0, None, 21.0), SM.COUNTER_CAP)

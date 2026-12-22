@@ -1,0 +1,140 @@
+"""coach.rmladder: the spray rung from Recoil Master's say lines in CS2's server log."""
+from __future__ import annotations
+
+import gzip
+import json
+import time
+from pathlib import Path
+
+import pytest
+
+from coach import gui_data, practice
+from coach import rmladder as R
+from coach import session_math as SM
+
+T0 = time.mktime((2026, 12, 20, 15, 13, 0, 0, 0, -1))
+ME = '"kuhy<0><[U:1:49383814]><CT>"'
+SPRAY = json.loads((Path(__file__).parents[1] / "drills" / "drill" / "spray.json").read_text())
+
+
+def line(dt: int, text: str, who: str = ME) -> str:
+    return time.strftime("L %m/%d/%Y - %H:%M:%S: ", time.localtime(T0 + dt)) + f'{who} say "{text}"'
+
+
+def result(dt: int, hit: int, fired: int, inner: int | None = None) -> list[str]:
+    out = [line(dt, "-" * 20), line(dt, "[ CIRCLE TARGET ] Spray #1"),
+           line(dt, f"| Hits/Fired: {hit}/{fired} ({100 * hit // fired}%) | SESS: 1/2 (50%)")]
+    if inner is not None:
+        out += [line(dt + 1, f"| Inner/Fired: {inner}/{fired} (1%)"), line(dt + 1, f"| Outer/Fired: {hit - inner}/{fired} (1%)")]
+    return out
+
+
+def inputs(path: Path, holds: list[tuple[float, float]]) -> Path:
+    rows = [f"# anchor unix={T0:.3f} xtime=0"]
+    for a, b in holds:
+        rows += [f"{int(a * 1000)},b+,1,,", f"{int(a * 1000) + 1},b+,2,,", f"{int(b * 1000)},b-,1,,"]
+    with gzip.open(path, "wt") as f:
+        f.write("\n".join(rows) + "\n")
+    return path
+
+
+def test_ladder_rungs_and_labels() -> None:
+    assert R.RUNGS == 180
+    assert R.rung(0) == ("ak47", True, 10, 0)
+    assert R.rung(6) == ("ak47", True, 25, 0)
+    assert R.rung(35) == ("ak47", False, 10, 5)
+    assert R.rung(60) == ("m4a1", True, 10, 0)
+    assert R.rung(179) == ("m4a1_silencer", False, 100, 5)
+    assert R.label(2) == "AK-47 10% mode 3, dot 2"
+    assert R.label(31) == "AK-47 10% mode 3, dot 3, impacts off, no hints"
+    assert R.label(180) is None
+
+
+def test_says_dedupes_files_skips_bots_and_other_lines(tmp_path: Path) -> None:
+    text = "\n".join([line(0, "Spray"), line(0, "Spray"), line(5, "bot", '"Bot<3><BOT><CT>"'), line(500, "late"),
+                      "L 12/20/2026 - 15:13:01: World triggered \"Round_Start\"", "junk"])
+    a, b = tmp_path / "x.log", tmp_path / "x_001.log"
+    a.write_text(text)
+    b.write_text(line(0, "Spray") + "\n" + line(1, "one more"))
+    got = R.says([a, b, tmp_path / "gone.log"], [(T0, T0 + 10)])
+    assert got == [(T0, "Spray"), (T0, "Spray"), (T0 + 1, "one more")]
+
+
+def test_holds_bullet_time_and_gun() -> None:
+    clicks = [(0.0, "b-", "1"), (1.0, "b+", "1"), (1.5, "b+", "2"), (4.0, "b-", "1"), (5.0, "b-", "2")]
+    assert R.holds(clicks) == [(1.0, 4.0)]
+    assert R.bullet_time(30, "ak47", 26.2) == 10
+    assert R.bullet_time(30, "m4a1", 10.7) == 25
+    assert R.bullet_time(20, "m4a1_silencer", 7.8) == 25
+    assert R.bullet_time(30, None, 6.15) == 50
+    assert R.bullet_time(30, "ak47", 2.9) == 100
+    assert R.bullet_time(30, "ak47", None) is None
+    assert R.bullet_time(2, "ak47", 0.1) is None
+    guns = [[10.0, "weapon_ak47"], [20.0, "weapon_m4a1_silencer"]]
+    assert (R.gun_at(guns, 5), R.gun_at(guns, 15), R.gun_at(guns, 25)) == (None, "ak47", "m4a1_silencer")
+
+
+def test_rows_match_holds_and_skip_taps_after_a_spray() -> None:
+    lines = [(100.0, "| Hits/Fired: 31/30 (103%) | SESS: 1/1"), (101.0, "| Inner/Fired: 29/30"),
+             (101.0, "| Outer/Fired: 2/30"), (104.0, "| Inner/Fired: 1/1"), (110.0, "| Hits/Fired: 0/1 (0%)"),
+             (120.0, "| Hits/Fired: 20/20 (100%)"), (200.0, "| Hits/Fired: 28/30 (93%)"), (210.0, "other")]
+    hs = [(73.0, 99.2), (99.9, 100.4), (109.5, 109.6), (101.0, 119.6)]
+    rs = R.rows(lines, hs, [[0.0, "weapon_ak47"], [115.0, "weapon_m4a1_silencer"]])
+    assert [(r["in"], r["of"], r["hold_s"], r["bt"], r["clean"]) for r in rs] == [
+        (31, 30, 26.2, 10, True), (0, 1, 0.1, None, False), (20, 20, 18.6, 10, True), (28, 30, None, None, False)]
+    assert (rs[0]["inner"], rs[0]["outer"], rs[1]["inner"]) == (29, 2, None)
+    assert (rs[0]["gun"], rs[0]["mode"], rs[0]["size"], rs[0]["impacts"]) == ("ak47", None, None, None)
+    assert R.rows([(5.0, "| Hits/Fired: 20/20")], [], [])[0]["clean"]  # no gun: a 20-round magazine
+
+
+def row(gun: str | None, bt: int | None, hit: int, fired: int) -> dict:
+    return {"gun": gun, "bt": bt, "in": hit, "of": fired, "clean": hit >= fired >= R.MAG.get(gun or "", 20)}
+
+
+def test_walk_clears_once_per_setting() -> None:
+    rs = [row("ak47", 10, 30, 30), row("ak47", 10, 30, 30),  # 0 cleared; the second is the same setting
+          row("ak47", 10, 0, 1), row("ak47", 10, 29, 30), row("ak47", 25, 30, 30),  # re-armed; a miss, off-rung
+          row("ak47", 10, 30, 30), row(None, None, 30, 30), row("ak47", 10, 30, 30)]  # 1 cleared
+    w = R.walk(rs, 0)
+    assert (w["from"], w["rung"], w["cleared"], w["taps"], w["next"]) == (0, 2, 2, 1, "AK-47 10% mode 3, dot 2")
+    assert w["best"] == "30/30"
+    assert w["by"]["ak47 10%"] == {"sprays": 5, "clean": 4, "best": "30/30"}
+    assert w["by"]["? ?%"]["sprays"] == 1
+    assert len(w["sprays"]) == 7
+    w = R.walk([row("ak47", 10, 27, 30), row("ak47", 10, 29, 30), row("ak47", 10, 28, 30)], 0)
+    assert (w["rung"], w["best"]) == (0, "29/30")
+    w = R.walk([row("m4a1_silencer", 100, 20, 20)], 179)
+    assert (w["rung"], w["next"], w["best"]) == (180, None, None)
+    assert R.walk([row("ak47", 10, 30, 30)], 180)["rung"] == 180
+
+
+def test_start_reads_the_last_logged_rung_on_the_map() -> None:
+    assert R.start(SPRAY) == 0
+    sessions = [{"drill": "spray", "value": 9, "workshop": 3100869952}, {"drill": "spray", "value": 5, "workshop": None},
+                {"drill": "spray", "value": 12.0, "workshop": 3100869952}, {"drill": "xhair", "value": 40, "workshop": 3100869952}]
+    gui_data.save_tracker({"sessions": sessions})
+    assert R.start(SPRAY) == 12
+    assert R.start({"id": "spray"}) == 0
+
+
+def test_score_from_logs_and_inputs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    log = tmp_path / "s.log"
+    log.write_text("\n".join(result(30, 30, 30, 30) + result(40, 0, 2) + result(70, 30, 30, 28) + result(99, 1, 1)))
+    monkeypatch.setattr(R, "log_files", lambda since: [log])
+    ins = [inputs(tmp_path / "i.csv.gz", [(3.6, 29.8), (38.5, 39.0), (43.0, 69.7)])]
+    ev = {"guns_t": [[T0, "weapon_ak47"]], "kills": 0}
+    d = SPRAY | {"score": "self"}
+    assert SM.score(d, ins, [(T0, T0 + 100)], 100, ev) == 2
+    assert (ev["log"]["rung"], ev["log"]["taps"], len(ev["log"]["sprays"])) == (2, 2, 2)
+    assert ev["log"]["sprays"][1]["inner"] == 28
+    ev = {}
+    assert SM.score(d, ins, [(T0 + 200, T0 + 300)], 100, ev) is None and "log" not in ev  # no spray printed
+    assert R.score(d, ins, [], ev) is None
+
+
+def test_evidence_fills_the_score_he_confirms(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = []
+    monkeypatch.setattr(R, "score", lambda d, logs, wins, ev: calls.append(ev) or 3)
+    a = {"drill": "spray", "started": time.time() - 30, "date": "2026-12-20", "map": "recoil_master", "id": 3100869952}
+    ev = practice.evidence(a)
+    assert (ev["score"], ev["ask_score"], calls[0] is not None) == (3, True, True)

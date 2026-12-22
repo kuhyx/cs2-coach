@@ -131,10 +131,13 @@ def gun_times(a: dict, samples: list[dict]) -> list[list]:
     return out
 
 
-def score(d: dict, logs: list[Path], wins: list[tuple[float, float]], on_map_s: float, kills: int) -> float | None:
+def score(d: dict, logs: list[Path], wins: list[tuple[float, float]], on_map_s: float, ev: dict) -> float | None:
     kind = d.get("score", "self")
+    if d.get("metric") == "rungs_cleared":  # Recoil Master's chat lines (sets ev["log"]); he confirms it
+        from coach import rmladder
+        return rmladder.score(d, logs, wins, ev)
     if kind == "kills_10min":
-        return round(kills * 600 / on_map_s, 1) if on_map_s >= 60 else None
+        return round(ev["kills"] * 600 / on_map_s, 1) if on_map_s >= 60 else None
     if kind == "input":
         r = analyze_log_window(logs, wins, slide_ms=SLIDE_MS)  # a release still sliding is moving
         if not r or r.get("first_shots", 0) < d.get("min_first_shots", 30):

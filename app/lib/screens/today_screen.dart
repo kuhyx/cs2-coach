@@ -301,6 +301,7 @@ class LiveCard extends StatelessWidget {
       title: drill?.name ?? live.drill,
       label: 'Your result',
       hint: drill?.gate,
+      initial: ev.score, // measured (the spray rung from the map's lines): he confirms it
     );
     if (v == null || !context.mounted) return;
     await runAction(

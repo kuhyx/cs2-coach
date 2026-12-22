@@ -1,0 +1,191 @@
+"""The spray drill's rung from Recoil Master's own chat lines (idea 1797775445-0).
+
+The map's script prints every finished spray with `say`, and CS2's server log is on for every
+game he hosts (coach.cs2ctl listenserver.cfg `log on`), so game/csgo/logs/*.log holds, on a
+1 s clock (as long as the map's "chat" button is on):
+
+  L 12/20/2026 - 15:13:34: "kuhy<0><[U:1:49383814]><CT>" say "[ CIRCLE TARGET ] Spray #1"
+  L ... say "| Hits/Fired: 30/30 (100%) | SESS: 30/35 (85.7%)"
+  L ... say "| Inner/Fired: 30/30 (100%)"
+  L ... say "| Outer/Fired: 0/30 (0%)"
+
+The map never prints its settings (ghosthair mode, dot size, impacts are lit buttons on its
+board), so a row's mode, size and impacts stay None. The gun comes from GSI (ev["guns_t"]),
+the bullet time from how long he held mouse1 (the input log): bullet time slows the gun's
+cycle, so (fired - 1) x cycle / hold is it. The board's buttons are pressed by shooting them,
+which the map logs as 0/1 or 0/2 "sprays" (taps).
+
+The ladder (drills/drill/spray.json rules): AK-47, then M4A4, then M4A1-S; each gun 30 rungs
+with hints then 30 without; each 30 is 5 bullet times x 6 steps. A clean full spray (every
+bullet a hit, the whole magazine) on the rung's gun and bullet time clears it, once per
+setting: the first of a session and the first after a tap on the board (he changed a
+setting). The score is the rungs cleared in all, from the last logged one; he confirms it.
+"""
+from __future__ import annotations
+
+import math
+import re
+import time
+from pathlib import Path
+
+from coach import gamelog
+from coach.inputs import input_events
+
+GUNS = (("ak47", "AK-47"), ("m4a1", "M4A4"), ("m4a1_silencer", "M4A1-S"))
+BTS = (10, 25, 50, 75, 100)
+STEPS = ("mode 3, dot 3, impacts on", "mode 3, dot 3, impacts off", "mode 3, dot 2",
+         "mode 3, dot 1", "mode 2, dot 1", "mode 1, dot 1")
+RUNGS = len(GUNS) * 2 * len(BTS) * len(STEPS)   # 180
+CYCLE = {"m4a1": 0.09}                          # s between bullets; AK-47 and M4A1-S 0.1
+MAG = {"ak47": 30, "m4a1": 30, "m4a1_silencer": 20}
+TAP = 5                                         # fired below this: a board button, not a spray
+MATCH_S = 3.0                                   # a spray's release this close to its line (+0.5 s)
+MAX_ROWS = 200
+
+_SAY = re.compile(r'"(.*?)<(-?\d+)><([^>]*)><[^>]*>" say "(.*)"$')
+_HITS = re.compile(r"\| Hits/Fired: (\d+)/(\d+)")
+_RING = re.compile(r"\| (Inner|Outer)/Fired: (\d+)/")
+log_files = gamelog.log_files   # game/csgo/logs/*.log touched since (tests: none of his)
+
+
+def rung(r: int) -> tuple[str, bool, int, int]:
+    """Rung r (0..179): its gun, hints on, bullet time and step."""
+    k = r % 60
+    return GUNS[r // 60][0], k < 30, BTS[(k % 30) // 6], k % 6
+
+
+def label(r: int) -> str | None:
+    if r >= RUNGS:
+        return None
+    g, hints, bt, step = rung(r)
+    return f"{dict(GUNS)[g]} {bt}% {STEPS[step]}" + ("" if hints else ", no hints")
+
+
+def says(paths: list[Path], wins: list[tuple[float, float]], slack: float = 1.5) -> list[tuple[float, str]]:
+    """(t, text) of every player's say line inside the windows (+-slack: the log's 1 s clock);
+    a line in two files (X.log and X_001.log) once, as gamelog.events."""
+    seen: set[tuple[str, int]] = set()
+    out: list[tuple[float, str]] = []
+    for p in paths:
+        try:
+            text = p.read_text(errors="replace")
+        except OSError:
+            continue
+        nth: dict[str, int] = {}
+        for ln in text.splitlines():
+            nth[ln] = nth.get(ln, 0) + 1
+            if (ln, nth[ln]) in seen:
+                continue
+            seen.add((ln, nth[ln]))
+            m = gamelog._LINE.match(ln.strip())
+            s = _SAY.search(m.group(7)) if m else None
+            if m and s and not gamelog._is_bot(s.group(3), s.group(2)):
+                mo, dd, yy, hh, mi, ss = (int(x) for x in m.groups()[:6])
+                t = time.mktime((yy, mo, dd, hh, mi, ss, 0, 0, -1))
+                if any(a - slack <= t <= b + slack for a, b in wins):
+                    out.append((t, s.group(4)))
+    return sorted(out, key=lambda x: x[0])
+
+
+def holds(clicks: list[tuple[float, str, str]]) -> list[tuple[float, float]]:
+    """(press, release) of each mouse1 hold."""
+    out, down = [], None
+    for t, kind, code in clicks:
+        if code != "1":
+            continue
+        if kind == "b+":
+            down = t
+        elif down is not None:
+            out.append((down, t))
+            down = None
+    return out
+
+
+def gun_at(guns_t: list, t: float) -> str | None:
+    g = None
+    for gt, name in guns_t:
+        if gt <= t:
+            g = name
+    return g.removeprefix("weapon_") if g else None
+
+
+def bullet_time(fired: int, gun: str | None, hold_s: float | None) -> int | None:
+    if not hold_s or fired < TAP:
+        return None
+    est = (fired - 1) * CYCLE.get(gun or "", 0.1) / hold_s * 100
+    return min(BTS, key=lambda b: abs(math.log(b / est)))
+
+
+def rows(lines: list[tuple[float, str]], hs: list[tuple[float, float]], guns_t: list) -> list[dict]:
+    """One row per printed result, in time order; inner/outer from the lines after it."""
+    out: list[dict] = []
+    used: set[int] = set()
+    for t, text in lines:
+        if (r := _RING.match(text)) and out and t - out[-1]["t"] <= 2:
+            out[-1][r.group(1).lower()] = int(r.group(2))
+            continue
+        if not (h := _HITS.match(text)):
+            continue
+        hit, fired = int(h.group(1)), int(h.group(2))
+        gun = gun_at(guns_t, t)
+        least = (fired - 1) * CYCLE.get(gun or "", 0.1) * 0.8  # too short for that many bullets: a tap after it
+        near = [(abs(b - t - 0.5), i) for i, (a, b) in enumerate(hs)
+                if i not in used and b - a >= least and a <= t + 1 and abs(b - t - 0.5) <= MATCH_S]
+        hold = None
+        if near:
+            i = min(near)[1]
+            used.add(i)
+            hold = round(hs[i][1] - hs[i][0], 2)
+        out.append({"t": t, "gun": gun, "bt": bullet_time(fired, gun, hold), "mode": None, "size": None,
+                    "impacts": None, "in": hit, "of": fired, "inner": None, "outer": None, "hold_s": hold,
+                    "clean": hit >= fired >= MAG.get(gun or "", 20)})
+    return out
+
+
+def start(d: dict) -> int:
+    """The rung pointer: the last logged spray session on the map's workshop ids, else 0."""
+    from coach.gui_data import load_tracker
+    ids = {w.get("id") for w in (d.get("launch") or {}).get("workshop", [])}
+    last = [s for s in load_tracker()["sessions"] if s.get("drill") == d.get("id") and s.get("workshop") in ids]
+    return min(RUNGS, int(last[-1]["value"])) if last else 0
+
+
+def walk(rs: list[dict], p: int) -> dict:
+    r, armed, best, taps = p, True, None, 0
+    by: dict[str, dict] = {}
+    for row in rs:
+        if row["of"] < TAP:
+            taps, armed = taps + 1, True
+            continue
+        b = by.setdefault(f"{row['gun'] or '?'} {row['bt'] or '?'}%", {"sprays": 0, "clean": 0, "best": None})
+        b["sprays"] += 1
+        b["clean"] += row["clean"]
+        if b["best"] is None or row["in"] / row["of"] > b["best"][0] / b["best"][1]:
+            b["best"] = (row["in"], row["of"])
+        if r >= RUNGS:
+            continue
+        g, _, bt, _ = rung(r)
+        if (row["gun"], row["bt"]) != (g, bt):
+            continue
+        if row["clean"] and armed:
+            r, armed, best = r + 1, False, None
+        elif best is None or row["in"] / row["of"] > best[0] / best[1]:
+            best = (row["in"], row["of"])
+    for b in by.values():
+        b["best"] = "{}/{}".format(*b["best"])
+    return {"sprays": [x for x in rs if x["of"] >= TAP][-MAX_ROWS:], "taps": taps, "from": p, "rung": r,
+            "cleared": r - p, "next": label(r), "best": "{}/{}".format(*best) if best else None, "by": by}
+
+
+def score(d: dict, logs: list[Path], wins: list[tuple[float, float]], ev: dict) -> int | None:
+    """The rung now (sets ev["log"]); None without a printed spray: he types it, as before."""
+    if not wins:
+        return None
+    lo, hi = min(a for a, _ in wins), max(b for _, b in wins)
+    lines = says(log_files(lo - 60), wins)
+    clicks = [(t, k, c) for t, k, c in input_events(logs, lo - 60, hi + 5) if k in ("b+", "b-")]
+    rs = rows(lines, holds(clicks), ev.get("guns_t") or [])
+    if not any(x["of"] >= TAP for x in rs):
+        return None
+    ev["log"] = walk(rs, start(d))
+    return ev["log"]["rung"]
