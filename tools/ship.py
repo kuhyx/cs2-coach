@@ -3,10 +3,12 @@ same time": one after the other, commit + e2e + push took about 65 s, side by si
 
     uv run python tools/ship.py -m MESSAGE [--drill trade ...] [--deploy]
 
-Commits what is staged. The drills: --drill, else every server drill whose plugin the staged change
-touches (plugins/<plugin>/, coach.serverdrills.DRILLS; plugins/DrillCore/ is all of them; a file another
-plugin's .csproj links, as TradeDrill links PeekReplay/FirstStop.cs, is that plugin's too) and every one
-whose coach side imports a staged coach/ module (tools/shipmap.py). git commit
+Commits what is staged. The drills: --drill, else every server drill whose plugin the staged change or a
+local commit not on the upstream yet touches (both go out with the push; before 2026-12-22 a staged change
+hid the local commits' NadeDrill change: "no drill touched", no e2e, no deploy) (plugins/<plugin>/,
+coach.serverdrills.DRILLS; plugins/DrillCore/ is all of them; a file another plugin's .csproj links, as
+TradeDrill links PeekReplay/FirstStop.cs, is that plugin's too) and every one whose coach side imports a
+changed coach/ module (tools/shipmap.py). git commit
 (its hook runs tools/coverage.sh) and one tools/peekserver/e2e.py per drill start together, each e2e on
 its own test server slot. Once all passed: git pull --rebase, then git push to the branch's upstream
 (a worktree branch todo/x that tracks origin/main pushes HEAD:main; a bare push refuses that). Anything
@@ -15,8 +17,10 @@ failed: no push (a passed commit stays local, fix and push it). --deploy runs th
 hook skips it), then takes each deployed plugin's lock (deploy_lock: <git common dir>/ship-locks/
 <Plugin>.lock, shared by every worktree) and fetches: an upstream that changed none of these plugins since
 the e2e's base (moved()) gets the very DLL the e2e passed (install.sh --plugin, CS2COACH_TESTED_IN: the
-e2e's slot) and the push, the lock held for those alone; one that changed a plugin is rebased onto and its
-e2e runs again with --deploy (coverage beside it), then the push, all under the lock: so two agents on one plugin take turns only for the deploy and each deploy is
+e2e's slot) and the push, the lock held for those alone; one that changed some of them is rebased onto and
+only the e2e of the drills whose plugin it changed runs again, with --deploy (coverage beside it), the others
+get the DLL their e2e passed, then the push, all under every lock (a DrillCore ship that one NadeDrill
+commit overtook reruns 1 e2e there, not 9): so two agents on one plugin take turns only for the deploy and each deploy is
 built on the other's pushed change, never over it (before 2026-12-19 the lock spanned the whole e2e and a
 branch behind committed under it too). Nothing staged but commits not on the upstream yet (a commit
 made by hand): one whose message is the -m message ships as it is, no new commit, the e2e for the plugins
@@ -189,7 +193,7 @@ def deploy_tested(drills: list[str], say=print) -> bool:
 
 def ship(cmds: dict[str, list[str]], deploy: bool, say=print) -> bool:
     """Commit and e2e at once, then push; with a deploy, the e2e unlocked and the deploy and push under the
-    plugins' locks, the e2e again under them if the upstream changed a plugin meanwhile (module doc)."""
+    plugins' locks, the e2e again under them of the drills whose plugin the upstream changed meanwhile (module doc)."""
     e2e = {k: v for k, v in cmds.items() if k != "commit"}
     if not deploy or not e2e:
         return run_all(cmds, say) and push(say)
@@ -206,8 +210,12 @@ def ship(cmds: dict[str, list[str]], deploy: bool, say=print) -> bool:
         try:
             if not (changed := moved(drills, tested)):
                 return deploy_tested(drills, say) and push(say)
-            say(f"the upstream changed {', '.join(changed)} since the e2e's base: rebase, then the e2e again under the lock")
-            return rebase(say) and run_all(e2e | coverage(), say) and push(say)
+            again = [d for d in drills if serverdrills.DRILLS[d].plugin in changed]
+            kept = [d for d in drills if d not in again]
+            say(f"the upstream changed {', '.join(changed)} since the e2e's base: rebase, then under the lock the e2e "
+                f"again of {', '.join(again)} only" + (f", {', '.join(kept)} from their tested build" if kept else ""))
+            return (rebase(say) and run_all({f"e2e-{d}": e2e[f"e2e-{d}"] for d in again} | coverage(), say)
+                    and deploy_tested(kept, say) and push(say))
         finally:
             say(f"deploy lock held {time.monotonic() - t:.0f} s")
 
@@ -245,9 +253,9 @@ def main(argv: list[str] | None = None) -> int:
     if a.empty:
         print("empty commit: no e2e")
         return 0 if ship(jobs(a.message, [], False, empty=True), False) else 1
-    files, ahead, empty = staged(), 0, False
-    if not files:
-        ahead, files = unpushed()
+    files, empty = staged(), False
+    ahead, local = unpushed()  # its commits go out with the push too: their drills' e2e too (a staged change or not)
+    ahead, files = (0 if files else ahead), sorted(set(files) | set(local))
     if ahead and (squashed := shipmsg.squash(a.message, REPO)) is None:
         return 1
     if ahead and squashed:

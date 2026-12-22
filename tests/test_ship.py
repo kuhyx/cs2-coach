@@ -144,12 +144,13 @@ class ShipTest(unittest.TestCase):
             self.assertEqual(S.main(["-m", "x"]), 1)  # nothing staged, nothing to push: refused
         sh.assert_not_called()
         with mock.patch.object(S, "staged", return_value=["plugins/TradeDrill/A.cs"]), \
-                mock.patch.object(S, "ship", return_value=True) as sh:
+                mock.patch.object(S, "unpushed", return_value=(0, [])), mock.patch.object(S, "ship", return_value=True) as sh:
             self.assertEqual(S.main(["-m", "x", "--deploy"]), 0)
             self.assertEqual((list(sh.call_args[0][0]), sh.call_args[0][1]), (["commit", "e2e-trade"], True))
             self.assertEqual(S.main(["-m", "x", "--drill", "peeks"]), 0)
             self.assertEqual((list(sh.call_args[0][0]), sh.call_args[0][1]), (["commit", "e2e-peeks"], False))
-        with mock.patch.object(S, "staged", return_value=["a.py"]), mock.patch.object(S, "ship", return_value=False):
+        with mock.patch.object(S, "staged", return_value=["a.py"]), mock.patch.object(S, "unpushed", return_value=(0, [])), \
+                mock.patch.object(S, "ship", return_value=False):
             self.assertEqual(S.main(["-m", "x"]), 1)
         with mock.patch.object(S, "staged", return_value=[]), mock.patch.object(S, "unpushed") as up, \
                 mock.patch.object(S, "ship", return_value=True) as sh:
@@ -180,11 +181,23 @@ class ShipTest(unittest.TestCase):
             self.assertEqual(S.main(["-m", "x"]), 0)  # an empty commit made by hand: pushed, no e2e
             self.assertEqual(sh.call_args[0], ({}, False))
             self.assertEqual(said[-1], "e2e: no drill touched")
-        with mock.patch.object(S, "staged", return_value=["a.py"]), mock.patch.object(S, "unpushed") as up, \
-                mock.patch.object(S, "ship", return_value=True) as sh:
+        with mock.patch.object(S, "staged", return_value=["a.py"]), mock.patch.object(S, "unpushed", return_value=(1, ["b.py"])), \
+                mock.patch.object(S.shipmsg, "squash") as sq, mock.patch.object(S, "ship", return_value=True) as sh:
             self.assertEqual(S.main(["-m", "x"]), 0)  # staged: the commit as before, the commits ahead go with it
             self.assertEqual(list(sh.call_args[0][0]), ["commit"])
-        up.assert_not_called()
+        sq.assert_not_called()
+
+    def test_main_tests_the_local_commits_plugins_beside_a_staged_change(self) -> None:
+        said = []  # flashes 1797770120-3: a NadeDrill commit went out "no drill touched, commit only", no e2e
+        with mock.patch.object(S, "staged", return_value=["coach/notes.txt"]), \
+                mock.patch("builtins.print", side_effect=lambda *a: said.append(" ".join(a))), \
+                mock.patch.object(S, "unpushed", return_value=(1, ["plugins/NadeDrill/A.cs"])), \
+                mock.patch.object(S.shipmsg, "squash") as sq, mock.patch.object(S, "ship", return_value=True) as sh:
+            self.assertEqual(S.main(["-m", "x", "--deploy"]), 0)
+        sq.assert_not_called()  # the staged change is the -m commit, the local one goes with it as it is
+        cmds, deploy = sh.call_args[0]
+        self.assertEqual((list(cmds), deploy), (["commit", "e2e-nades"], True))
+        self.assertEqual(said, ["commit + e2e at once: nades"])
 
     def test_unpushed(self) -> None:
         with mock.patch.object(S, "git", side_effect=["2", "a.py\nplugins/X/B.cs"]) as g:

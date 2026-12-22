@@ -1,5 +1,6 @@
 """tools/ship.py --deploy: the commit and e2e unlocked, then under the plugins' locks the deploy of the DLL the
-e2e passed and the push, or (the upstream changed a plugin meanwhile) the rebase and the e2e again."""
+e2e passed and the push, or (the upstream changed a plugin meanwhile) the rebase and the e2e again of the drills
+whose plugin moved, the others deployed from their tested build."""
 from __future__ import annotations
 
 import importlib.util
@@ -93,19 +94,50 @@ class OptimisticTest(unittest.TestCase):
         ok, said = self.ship(moved=["TradeDrill"])
         self.assertTrue(ok)
         names = [e[0] for e in self.events]
-        self.assertEqual(names, ["run", "rebase", "run", "lock", "lock", "moved", "rebase", "run", "push", "unlock", "unlock"])
+        self.assertEqual(names, ["run", "rebase", "run", "lock", "lock", "moved", "rebase", "run", "deploy", "push", "unlock", "unlock"])
         again = self.events[7][1]
-        self.assertEqual(again["e2e-trade"], CMDS["e2e-trade"])  # with --deploy now, the rebased tree
-        self.assertEqual(again["coverage"], ["cov"])
+        self.assertEqual(again, {"e2e-trade": CMDS["e2e-trade"], "coverage": ["cov"]})  # with --deploy now, the rebased tree
         self.assertNotIn("commit", again)  # made before
-        self.assertNotIn("deploy", names)
+        self.assertEqual(self.events[8], ("deploy", ["nades"]))  # its plugin did not move: the build its e2e passed
         self.assertIn("changed TradeDrill since", said[0])
+        self.assertIn("again of trade only, nades from their tested build", said[0])
         self.events.clear()
         self.results = [True, True]
         ok, said = self.ship(moved=["TradeDrill"], rebase_ok=(True, False))
         self.assertFalse(ok)
         self.assertEqual([e[0] for e in self.events], ["run", "rebase", "run", "lock", "lock", "moved", "rebase", "unlock", "unlock"])
         self.assertIn("deploy lock held", said[-1])
+
+    def test_a_drillcore_ship_one_plugin_overtook_reruns_that_drill_alone(self) -> None:
+        drills = S.plugin_drills(["plugins/DrillCore/Keep.cs"])
+        self.assertGreater(len(drills), 5)
+        cmds = {"commit": CMDS["commit"]} | {f"e2e-{d}": ["e2e", "--drill", d, "--deploy"] for d in drills}
+        self.results = [True, True, True]
+        said: list[str] = []
+        with mock.patch.object(S, "moved", return_value=["NadeDrill"]), mock.patch.object(S, "git", return_value="abc"), \
+                mock.patch.object(S, "coverage", return_value={}), mock.patch.object(S, "rebase", return_value=True), \
+                mock.patch.object(S, "deploy_tested", side_effect=lambda d, say: self.events.append(("deploy", d)) or True), \
+                mock.patch.object(S, "push", side_effect=lambda say: self.events.append(("push",)) or True):
+            self.assertTrue(S.ship(cmds, deploy=True, say=said.append))
+        runs = [e[1] for e in self.events if e[0] == "run"]
+        self.assertEqual(runs[2], {"e2e-nades": cmds["e2e-nades"]})  # 1 e2e under the locks, not all of them
+        self.assertEqual(self.events[-len(S.plugins(drills)) - 2:-len(S.plugins(drills))],
+                         [("deploy", [d for d in drills if d != "nades"]), ("push",)])
+        self.assertEqual(sum(e[0] == "lock" for e in self.events), len(S.plugins(drills)))  # every lock, sorted
+        self.assertEqual([e[1] for e in self.events if e[0] == "lock"], S.plugins(drills))
+
+    def test_every_plugin_moved_reruns_every_e2e_and_a_failed_rerun_deploys_and_pushes_nothing(self) -> None:
+        self.results = [True, True, True]
+        ok, said = self.ship(moved=["NadeDrill", "TradeDrill"])
+        self.assertTrue(ok)
+        self.assertEqual(list(self.events[7][1]), ["e2e-trade", "e2e-nades", "coverage"])
+        self.assertEqual(self.events[8], ("deploy", []))
+        self.assertTrue(said[0].endswith("again of trade, nades only"))
+        self.events.clear()
+        self.results = [True, True, False]
+        ok, _ = self.ship(moved=["TradeDrill"])
+        self.assertFalse(ok)
+        self.assertEqual([e[0] for e in self.events][-3:], ["run", "unlock", "unlock"])
 
     def test_coverage_only_for_a_tree_that_has_not_passed(self) -> None:
         with tempfile.TemporaryDirectory() as d:
