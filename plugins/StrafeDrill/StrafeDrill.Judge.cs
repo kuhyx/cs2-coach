@@ -114,7 +114,7 @@ public sealed partial class StrafeDrill
         LetGo(now);
         CueShot(now);
         _speedStop = speed > limit ? "moving" : LastFast(limit) is not { } f ? "still" : now - f <= CounterS ? "counter" : "release";
-        return _speedStop is "moving" or "still" ? _speedStop : Late((only ? PeekCounter() : now - _tapAt <= CounterS) ? "counter" : "release", now);
+        return _speedStop is "moving" or "still" ? _speedStop : Late(Countered(now, only) ? "counter" : "release", now);
     }
 
     float? LastFast(float limit)

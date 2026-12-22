@@ -1,6 +1,6 @@
 // His open peeks spots (idea 1797601701-3, coach.strafepeek): the spot's "peek" label and "counter_only".
 // A stop there counts as a counter-strafe only when the other key was pressed within PeekCounterS of his
-// letting go of his key (the rest of the strafe drill: within CounterS of the shot). A release at the
+// letting go of his key, and within CounterS of the shot as everywhere (StrafeDrill.Counter.cs). A release at the
 // first shot, however fast he slowed, fails the rep: a win becomes "released" (bad, not won, not clean).
 // HUD: no new line; a release shows the existing "RELEASED" word (a late tap "LATE <ms> ms", StrafeDrill.Late.cs). The row has "peek" and "counter_only".
 

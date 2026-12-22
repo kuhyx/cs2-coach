@@ -9,7 +9,8 @@ where the peeks rep starts him, the bot comes at the place it showed up at his f
 (the median of his peeks rows' "sight_at" of that label, all sessions on the map; no sight, no
 spot; at most MAX_SPOTS a map), facing each other. The spot carries "peek" (its peeks label) and "counter_only": the
 plugin counts a stop there as a counter-strafe only when the other key is pressed within 80 ms
-of letting go of his key (StrafeDrill.Peek.cs); a release at the first shot fails the rep
+of letting go of his key and within 150 ms of the shot, as on every spot (StrafeDrill.Counter.cs, idea 1797861631-3:
+a peeks spot said "COUNTER 254 ms"; now LATE 254 ms); a release at the first shot fails the rep
 ("released", the HUD's existing RELEASED word, no new line). The score gives "peek_counter":
 {label: {"reps", "counter_pct"}}, to compare with the next peeks block. PeekReplay is not
 touched: his peeks progress is read through coach.peekpool (his history)."""
@@ -100,7 +101,9 @@ def stage(ss: list[dict]) -> dict:
 
 def checks(reps: list[dict]) -> list[tuple[str, bool]]:
     mine = [r for r in reps if r.get("peek")]
-    return [("a peeks spot was played: counter only, no win after a release there (it fails as released), its counter_pct reported",
+    return [("a peeks spot was played: counter only, no win after a release there (it fails as released), no COUNTER over 150 ms "
+             "after the tap, its counter_pct reported",
              bool(mine) and all(r.get("counter_only") for r in mine)
+             and not any(r.get("stop") == "counter" and (r.get("tap_ms") or 0) > strafelate.COUNTER_MS for r in mine)
              and not any(r.get("won") for r in mine if strafelate.released(r))
              and set(score(reps)["peek_counter"]) <= {r["peek"] for r in mine})]

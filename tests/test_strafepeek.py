@@ -124,6 +124,8 @@ class SelfTest(unittest.TestCase):
         self.assertFalse(sp.checks([])[0][1])
         self.assertFalse(sp.checks([good[0] | {"counter_only": False}])[0][1])
         self.assertFalse(sp.checks([good[1] | {"won": True}])[0][1])
+        self.assertTrue(sp.checks([good[0] | {"tap_ms": 150}])[0][1])
+        self.assertFalse(sp.checks([good[0] | {"tap_ms": 254}])[0][1])  # review 1797861631 row 90: "COUNTER 254 ms"
         self.assertIn(sp.checks([])[0], strafeseed.test_checks([]))
 
 
