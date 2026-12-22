@@ -140,6 +140,7 @@ public sealed partial class StrafeDrill
         if (result == "timeout") result = _seenAt == null ? "timeout_unseen" : "timeout_alive";
         result = Unfinished(result);  // a first hit left the bot alive, no kill (StrafeDrill.Follow.cs)
         result = PeekReleased(s, result);  // a peeks spot: a release is no win (StrafeDrill.Peek.cs)
+        result = Blocked(result);  // unseen, every trace to him blocked (StrafeDrill.Blocked.cs)
         var won = result == "won";
         _head ??= won ? headshot : null;
         bool? moving = _stop == "moving" ? true : _speed is { } v ? v > s.Limit : null;
@@ -160,9 +161,9 @@ public sealed partial class StrafeDrill
             ["away"] = away, ["away_s"] = awayS,
             ["streak"] = _tally.Streak, ["held_s"] = _heldS, ["trail"] = result == "moving" && s.ClosePistol ? _trail : null,
         }.Concat(BurstRow(s.Limit, result == "moving")).Concat(PeekRow(s)).Concat(LateRow()).Concat(BigRow(result, moving)).Concat(FollowRow(result)).Concat(UnseenRow(result)).ToDictionary(x => x.Key, x => x.Value));  // shot_speeds, moving_shot_n, burst_moving
-        var bad = result is "lost" or "moving" or "parked" or "released" or "unfinished" or "timeout_alive";  // timeout_unseen: no weight (StrafeDrill.Unseen.cs)
+        var bad = result is "lost" or "moving" or "parked" or "released" or "unfinished" or "timeout_alive" && !BlindPark(result, s);  // timeout_unseen, blocked: no weight (StrafeDrill.Unseen.cs, .Blocked.cs)
         _tally.Record(new Outcome(moving, _stop == "counter" && moving == false, result == "parked", won, bad,
-            clean, bad && s.ClosePistol, _stop is "release" or "late" && moving == false, _fwd, result == "timeout_unseen"));
+            clean, bad && s.ClosePistol, _stop is "release" or "late" && moving == false, _fwd, result is "timeout_unseen" or BlockedResult, result == BlockedResult));
         SpotUnseen();  // a spot unseen twice in a row was parked: its row, his console (StrafeDrill.Unseen.cs)
         ConsoleLine(s, result);  // StrafeDrill.Big.cs
         TestLeave(s);  // self-test: a close spot is left once held, or with no streak
@@ -180,7 +181,7 @@ public sealed partial class StrafeDrill
 
     /// <summary>The HUD's result sentence (BigRow flashes it through the pause): one word and one number (the plan, kuhy 2026-12-18: "I get easily
     /// confused"). Over/early, the first bullet, prefire or trade stay in the row and the review.</summary>
-    string Result(string result, bool? moving) => _speed is not { } x ? (result == "parked" ? "PARKED" : "NO SHOT")
+    string Result(string result, bool? moving) => _speed is not { } x ? (result == "parked" ? "PARKED" : result == BlockedResult ? "BLOCKED" : "NO SHOT")
         : moving == true ? (_over is { } o ? $"MOVING +{o:0} u/s" : "MOVING")
         : _stop switch { "counter" => _tapMs is { } t ? $"COUNTER {t:0} ms" : "COUNTER", "release" => "RELEASED", "late" => $"LATE {_lateMs:0} ms", _ => "STILL" };
 }

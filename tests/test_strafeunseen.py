@@ -27,6 +27,7 @@ class ChecksTest(unittest.TestCase):
         good = [rep(1), staged(1), rep(3, U.UNSEEN, 1), staged(2), rep(1, "lost"), {"result": "won"}]
         self.assertTrue(self.ok(good))
         self.assertTrue(self.ok([staged(1, weight=3.0), staged(2, weight=2.5)]))  # an old bad rep left the window
+        self.assertTrue(self.ok([staged(1, result="blocked"), staged(2, result="blocked"), rep(1, "blocked", 1)]))
 
     def test_what_fails(self) -> None:
         self.assertFalse(self.ok([]))
@@ -58,16 +59,16 @@ class ScoreTest(unittest.TestCase):
 class PluginTest(unittest.TestCase):
     def test_the_plugin_parks_and_weighs(self) -> None:
         judge = (PLUGIN / "StrafeDrill.Judge.cs").read_text()
-        self.assertIn('or "unfinished" or "timeout_alive";', judge)
+        self.assertIn('or "unfinished" or "timeout_alive" && !BlindPark(result, s);', judge)
         self.assertNotIn('result.StartsWith("timeout");', judge)
-        for s in (".Concat(UnseenRow(result))", 'result == "timeout_unseen"));', "SpotUnseen();", "TestUnseenGo();"):
+        for s in (".Concat(UnseenRow(result))", 'result is "timeout_unseen" or BlockedResult, result == BlockedResult));', "SpotUnseen();", "TestUnseenGo();"):
             self.assertIn(s, judge)
         self.assertLess(judge.index("_tally.Record("), judge.index("SpotUnseen();"))
         self.assertLess(judge.index("TestLeave(s);"), judge.index("TestUnseenGo();"))
         main = (PLUGIN / "StrafeDrill.cs").read_text()
         self.assertLess(main.index("WalkIn(bot, s, now);"), main.index("TestHide(bot);"))
         model = (PLUGIN / "Model.cs").read_text()
-        for s in ("bool Unseen = false);", "Unseen(o.Unseen);", "List<int>? Unseen = null);", "_unseen.ToList()"):
+        for s in ("bool Unseen = false, bool Blocked = false);", "Unseen(o.Unseen, o.Parked);", "List<int>? Unseen = null);", "_unseen.ToList()"):
             self.assertIn(s, model)
         code = (PLUGIN / "StrafeDrill.Unseen.cs").read_text()
         for s in (f"public const int UnseenN = {U.UNSEEN_N};", '["event"] = "spot_unseen"', '["dist"] = s.Dist', "_d.Console(",

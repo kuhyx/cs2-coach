@@ -53,7 +53,7 @@ public sealed class Session : DrillSession
 /// Release: stopped by letting go of the key, not moving at the shot (the gate: at most 20 %).
 /// Forward: a W rep (W/S keys, StrafeDrill.Forward.cs); its counters are kept apart too.</summary>
 public readonly record struct Outcome(bool? Moving, bool Counter, bool Parked, bool Won, bool Bad, bool Clean, bool Again,
-    bool Release = false, bool Forward = false, bool Unseen = false);
+    bool Release = false, bool Forward = false, bool Unseen = false, bool Blocked = false);
 
 /// <summary>Reps, moving, counter-strafed (A/D and W/S apart too) and released first shots; which spot comes next, by weight;
 /// how hard the bot is this lap.</summary>
@@ -121,9 +121,9 @@ public sealed partial class Tally
         }
         _recent.Add(new[] { Current, o.Bad ? 1 : 0, o.Clean ? 1 : 0 });
         if (o.Clean) _cleaned.Add(Current);
-        Unseen(o.Unseen);
+        Unseen(o.Unseen, o.Parked);
         if (_recent.Count > 2 * _spots) _recent.RemoveAt(0);
-        _lapReps++;
+        if (!o.Blocked) _lapReps++;  // a blocked rep is no duel (StrafeDrill.Blocked.cs)
         if (o.Won) _lapWins++;
         if (_lapReps >= _spots)  // a lap: 90 % won makes him faster, under 70 % back to the killer's own
         {

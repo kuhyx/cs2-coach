@@ -6,6 +6,8 @@
 // "spot_unseen", "spot", "label", "dist", "seed", "peek"} and one line on his console, so the seeding
 // (coach.strafeseed, coach.strafeunseen) can fix its sight point. The HUD shows nothing extra (the rep's own
 // "NO SHOT" sentence stays). Each rep row has "unseen_n": the spot's timeout_unseen reps in a row with this one.
+// Since idea 1797861631-0 (StrafeDrill.Blocked.cs) a "blocked" rep counts in the run too (a seen rep still ends it:
+// he does see the bot there); the console line and the row also give his place and the bot's, so it can be fixed.
 // Self-test: after the peeks spot's check, a plain A-D spot is played UnseenN times with the bot kept out of sight
 // ("test_unseen" on their rows), so it is parked and never drawn again.
 using CounterStrikeSharp.API.Core;
@@ -14,20 +16,20 @@ namespace StrafeDrill;
 
 public sealed partial class Tally
 {
-    public const int UnseenN = 2;  // timeout_unseen reps in a row at one spot that park it
+    public const int UnseenN = 2;  // timeout_unseen or blocked reps in a row at one spot that park it
 
     /// <summary>The spot the last Record parked (UnseenN timeout_unseen reps in a row there); null: none.</summary>
     public int? Hidden { get; private set; }
 
-    /// <summary>The spot's timeout_unseen reps in a row so far.</summary>
+    /// <summary>The spot's timeout_unseen and blocked reps in a row so far.</summary>
     public int UnseenRun(int spot) => spot >= 0 && spot < _unseen.Length ? _unseen[spot] : 0;
 
     /// <summary>Record, before the next spot is drawn: count the current spot's unseen run, park it at UnseenN
-    /// (never the last spot left).</summary>
-    void Unseen(bool unseen)
+    /// (never the last spot left). A parked rep leaves the run as it was: the bot never showed (idea 1797861631-0).</summary>
+    void Unseen(bool unseen, bool parked = false)
     {
         Hidden = null;
-        _unseen[Current] = unseen ? _unseen[Current] + 1 : 0;
+        _unseen[Current] = unseen ? _unseen[Current] + 1 : parked ? _unseen[Current] : 0;
         if (_unseen[Current] < UnseenN || _dropped.Contains(Current) || _dropped.Count + 1 >= _spots) return;
         _dropped.Add(Current);
         Hidden = Current;
@@ -49,9 +51,9 @@ public sealed partial class StrafeDrill
         _testUnseenRep = TestUnseen;
         return new Dictionary<string, object?>
         {
-            ["unseen_n"] = result == "timeout_unseen" ? _tally!.UnseenRun(_tally.Current) + 1 : 0,
+            ["unseen_n"] = result is "timeout_unseen" or BlockedResult ? _tally!.UnseenRun(_tally.Current) + 1 : 0,
             ["test_unseen"] = _testUnseenRep ? true : null,
-        };
+        }.Concat(SightRow());  // StrafeDrill.Blocked.cs
     }
 
     /// <summary>After Tally.Record: a spot it parked gets its row and a console line.</summary>
@@ -63,9 +65,10 @@ public sealed partial class StrafeDrill
         _d.Row(new Dictionary<string, object?>
         {
             ["event"] = "spot_unseen", ["spot"] = i + 1, ["label"] = s.Label, ["dist"] = s.Dist, ["seed"] = s.Seed, ["peek"] = s.Peek,
+            ["me"] = s.Me.Pos, ["killer"] = s.Killer.Pos,
         });
-        _d.Console($"spot {i + 1} {s.Label} parked for this session: you never saw him there in {Tally.UnseenN} reps in a row ({s.Dist:0} u)");
-        _d.Trace($"spot {i + 1} parked: unseen {Tally.UnseenN} in a row");
+        _d.Console($"spot {i + 1} {s.Label} dropped for this session: you never saw him there in {Tally.UnseenN} reps in a row ({s.Dist:0} u, {Where(s)})");
+        _d.Trace($"spot {i + 1} dropped: unseen or blocked {Tally.UnseenN} in a row, {Where(s)}");
     }
 
     /// <summary>Self-test, after TestLeave: once the peeks spot was played in the A-D half, a plain spot

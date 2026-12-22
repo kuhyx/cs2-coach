@@ -134,6 +134,7 @@ public sealed partial class StrafeDrill : BasePlugin
         ResetBurst(s);  // every shot's speed (StrafeDrill.Burst.cs)
         ResetFollow(s);  // the follow-up after a first hit that left the bot alive (StrafeDrill.Follow.cs)
         ResetAway(_repStart);
+        ResetLook();  // his eye to the bot's chest (StrafeDrill.Blocked.cs)
         if (_d.Started == null) _d.Flash("PART 2: strafe A-D, tap the other key, then shoot", 4f);  // the title card
         _d.Started ??= DrillKit.Now();
         _phase = Phase.Wait;
@@ -191,6 +192,7 @@ public sealed partial class StrafeDrill : BasePlugin
         if (_engageAt is { } e && now >= e) { Engage("saw you"); return; }
         WalkIn(bot, s, now);
         TestHide(bot);  // self-test: a staged unseen rep (StrafeDrill.Unseen.cs)
+        Look(me, bot, now);  // can he see him? (StrafeDrill.Blocked.cs)
         if (_seenAt == null && Game.Spotted(bot, me)) _seenAt = now;
         if (Game.Spotted(me, bot)) _engageAt = Math.Min(_engageAt ?? float.MaxValue, now + _tally!.React(s));
         _engageAt ??= _shownAt + s.Walk - _walkOff + _tally!.ShowFightS;  // he cannot see you from there: he comes anyway
