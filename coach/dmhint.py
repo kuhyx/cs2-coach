@@ -18,7 +18,7 @@ ONE message at a time (review 1797840367: up to five joined with " · ", against
 rule): the wrong gun in his hands, then video not recording, then demo not recording, then the
 dominant fault, then the map target, then the session's tallies (kills with other guns, sprays
 past 5 bullets, the running moving share). Between maps the block's line and his kill rate per
-opening (coach.dmrate), and on the map each tally the strip does not show, go to his console
+opening (coach.dmrate), and on the map each message ranked under the one shown, go to his console
 (coach.dmconsole) and the review (the session's evidence).
 """
 from __future__ import annotations
@@ -90,8 +90,9 @@ def hint(a: dict, ev: dict, now: float | None = None) -> str | None:
     held = dmwarn.held(a["started"], rules.get("recent"), now)  # every look and sound runs, one message shows
     video = dmvideo.look(a["started"], now)  # his video growing, checked from the start (coach.dmvideo)
     tally = _tallies(rules, not step)
-    shown = _first(dmoffgun.warn(rules, now), video, demo, dmfault.cue(held), step, *tally)
-    for t in tally:  # a tally the strip does not show: his console
+    ranked = (dmoffgun.warn(rules, now), video, demo, dmfault.cue(held), step, *tally)
+    shown = _first(*ranked)
+    for t in ranked:  # each message ranked under the one shown: his console
         if t != shown:
             dmconsole.once(a, t)
     return shown
