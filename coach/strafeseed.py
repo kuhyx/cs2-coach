@@ -26,7 +26,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from coach import history, strafebig, strafeblocked, strafedrill, strafefollow, strafekinds, strafelate, strafepeek, strafeunseen
+from coach import history, strafebig, strafeblocked, strafecue, strafedrill, strafefollow, strafekinds, strafelate, strafepeek, strafeunseen
 from coach.peekreplay import RIFLES, classname, limit
 
 DAYS = 30           # DM sessions this recent
@@ -140,12 +140,12 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     reps = [r for r in rs if "result" in r and (wins is None or any(a - slack <= r.get("t", 0) <= b + slack for a, b in wins))]
     base = strafedrill.score(strafeblocked.judged(rs), wins, slack)  # a blocked rep is no rep (coach.strafeblocked)
     return (base | strafepeek.score(reps) | strafelate.score(reps, base) | strafefollow.score(reps) | strafeunseen.score(rs, reps)
-            | strafeblocked.score(reps))
+            | strafeblocked.score(reps) | strafecue.score(reps))
 
 
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
     seeded = [r for r in reps if r.get("seed")]
     return [*strafedrill.test_checks(reps), *strafepeek.checks(reps), *strafebig.checks(reps), *strafelate.checks(reps),
-            *strafefollow.checks(reps), *strafeunseen.checks(reps), *strafeblocked.checks(reps),
+            *strafefollow.checks(reps), *strafeunseen.checks(reps), *strafeblocked.checks(reps), *strafecue.checks(reps),
             ("a DM seed was played: the bot placed by a trace along his view (its distance traced), first at weight 3",
              bool(seeded) and seeded[0].get("weight") == WEIGHT and all((r.get("dist") or 0) > 0 for r in seeded))]

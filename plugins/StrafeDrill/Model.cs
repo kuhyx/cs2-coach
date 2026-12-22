@@ -116,6 +116,7 @@ public sealed partial class Tally
             _shots++;
             if (o.Moving == true) _moving++;
             if (o.Counter) _counter++;
+            Cues(o.Counter);  // the tick (StrafeDrill.Cue.cs)
             if (o.Release) _release++;
             if (o.Forward) (_shotsW, _counterW) = (_shotsW + 1, _counterW + (o.Counter ? 1 : 0));
         }
@@ -168,9 +169,9 @@ public sealed partial class Tally
     /// <summary>Kept across a hot reload (DrillCore Keep.cs).</summary>
     public sealed record Saved(int Shots, int Moving, int Current, int Reps, int Counter = 0, float ReactScale = 1f,
         int LapReps = 0, int LapWins = 0, bool Again = false, List<int[]>? Recent = null, int Release = 0, int Streak = 0,
-        int ShotsW = 0, int CounterW = 0, List<int>? Cleaned = null, List<int>? Dropped = null, List<int>? Unseen = null);
+        int ShotsW = 0, int CounterW = 0, List<int>? Cleaned = null, List<int>? Dropped = null, List<bool>? Last = null, List<int>? Unseen = null);
     public Saved Save() => new(_shots, _moving, Current, Reps, _counter, ReactScale, _lapReps, _lapWins, _again, _recent, _release, Streak,
-        _shotsW, _counterW, _cleaned.ToList(), _dropped.ToList(), _unseen.ToList());
+        _shotsW, _counterW, _cleaned.ToList(), _dropped.ToList(), _last.ToList(), _unseen.ToList());
     public void Load(Saved k)
     {
         (_shots, _moving, Current, Reps) = (k.Shots, k.Moving, Math.Clamp(k.Current, 0, _spots - 1), k.Reps);
@@ -178,6 +179,7 @@ public sealed partial class Tally
         (_release, Streak, _shotsW, _counterW) = (k.Release, k.Again ? k.Streak : 0, k.ShotsW, k.CounterW);
         _recent = (k.Recent ?? new()).Where(r => r is { Length: 3 } && r[0] < _spots).ToList();
         (_cleaned, _dropped) = ((k.Cleaned ?? new()).ToHashSet(), (k.Dropped ?? new()).Where(i => i < _spots).ToHashSet());
+        _last = k.Last ?? new();
         _unseen = Enumerable.Range(0, _spots).Select(i => k.Unseen?.ElementAtOrDefault(i) ?? 0).ToArray();
     }
 
