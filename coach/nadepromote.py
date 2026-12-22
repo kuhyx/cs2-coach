@@ -20,7 +20,7 @@ def counted(r: dict) -> bool:
     stage = r.get("stage")
     return bool(r.get("promoted") and r.get("first") and not r.get("retest") and not r.get("shown") and not r.get("passed")
                 and r.get("level") == "retest" and r.get("retest_why") in ("lap", "edge")
-                and r.get("view") == ("call" if stage == "call" else "blind") and stage in ("aim", "call"))
+                and r.get("view") == ("call" if stage == "call" or r.get("pair_call") else "blind") and stage in ("aim", "call"))
 
 
 def checks(reps: list[dict]) -> list[tuple[str, bool]]:
@@ -33,6 +33,6 @@ def checks(reps: list[dict]) -> list[tuple[str, bool]]:
     later = {reps[i].get("label") for i in up if reps[i].get("stage") == "call" and any(
         reps[j].get("label") == reps[i].get("label") and reps[j].get("stage") == "aim" for j in up if j < i)}
     return [("passed lineups moved up a stage: their lap reps are counted first throws, a landed aim rep comes back as a call",
-             bool(up) and all(counted(reps[i]) for i in up) and all(r.get("promoted") or r.get("stage") == "call"
+             bool(up) and all(counted(reps[i]) for i in up) and all(r.get("promoted") or r.get("stage") == "call" or r.get("pair_call")
                                                                       for r in (reps[i] for i in lap))
              and later <= aimed and bool(later))]

@@ -7,7 +7,7 @@ import math
 import re
 from pathlib import Path
 
-from coach import nadeaim, nadebias, nadebounce, nadecomeback, nadedrill, nadeheld, nadehelp, nadeidle, nadelearnvoid, naderecall, naderetest, naderush, nadeselfflash, nadesets, nadespare, nadevz
+from coach import nadeaim, nadebias, nadebounce, nadecomeback, nadedrill, nadeheld, nadehelp, nadeidle, nadelearnvoid, naderecall, naderetest, naderush, nadeselfflash, nadesets, nadespare, nadevz, nadewrongcall
 from coach.xhairreplay import TEST_MAP, test_spots
 
 
@@ -72,7 +72,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     never = [{**ss[0], "label": ss[0]["label"] + NEVER, "stage": "aim"}] if ss else []
     moved = [{**ss[0], "label": ss[0]["label"] + MOVED, "move": "running_one_step"}] if ss else []
     flash = nadeselfflash.stage(book) if ss else []
-    bounce = [nadehelp.stage(ss[0]), nadebounce.stage(ss[0]), naderush.stage(ss[0]), nadeheld.stage(ss[0])] if ss else []   # NEAR's exact throws miss near
+    bounce = [nadehelp.stage(ss[0]), nadebounce.stage(ss[0]), naderush.stage(ss[0]), nadeheld.stage(ss[0]), nadewrongcall.stage(ss[0])] if ss else []   # NEAR's exact throws miss near
     (tmp / "nades").mkdir(exist_ok=True)
     nadedrill.spot_file(TEST_MAP, tmp / "nades").write_text(json.dumps(naderecall.stage(ss) + learn + never + moved + bounce + flash))
     old = {"map": TEST_MAP, "session": "e2e-earlier"}
@@ -87,7 +87,8 @@ def test_stage(tmp: Path, n: int) -> dict:
 
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
     """`reps`: every row (SelfTest rows=True), its reps those with "landed"."""
-    rows = [r for r in reps if "landed" in r and not r.get("promoted")]   # promoted: nadepromote
+    every = [r for r in reps if "landed" in r]   # a promoted miss is pictured too (picture_checks)
+    rows = [r for r in every if not r.get("promoted")]   # promoted: nadepromote
     throws = [r for r in rows if r.get("how") != "stuck"]
     by: dict[str, list[dict]] = {}
     for r in rows:
@@ -132,11 +133,11 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
              any(r.get("shown") for r in throws)
              and all(r.get("drift") == [DRIFT, 0.0] for r in throws if r.get("shown"))
              and all(r.get("drift") is None for r in rows if r.get("view") not in ("learn", "hints"))),
-            *release_checks(throws, rows), *picture_checks(rows), *moving_checks(reps, rows),
+            *release_checks(throws, rows), *picture_checks(every), *moving_checks(reps, rows),
             *nadebounce.checks(rows), *nadeselfflash.checks(rows), *nadeidle.checks(reps, BOARD_S, RESTART_S), *nadebias.checks(rows), *nadehelp.checks(rows),
             *naderetest.checks(rows), *nadevz.checks(throws, CLIMB),
             *nadeaim.checks(rows), *naderecall.checks(rows), *nadecomeback.checks(rows), *nadespare.checks(reps),
-            *nadelearnvoid.checks(rows), *naderush.checks(rows), *nadeheld.checks(reps)]
+            *nadelearnvoid.checks(rows), *naderush.checks(rows), *nadeheld.checks(reps), *nadewrongcall.checks(every)]
 
 
 def release_checks(throws: list[dict], rows: list[dict]) -> list[tuple[str, bool]]:

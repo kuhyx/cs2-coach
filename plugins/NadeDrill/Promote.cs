@@ -38,7 +38,7 @@ public sealed partial class Tally
     /// <summary>This throw's view: blind and test are blind (a call-stage lineup's blind is the
     /// call, from spawn; a learn-stage one's first try is on the exact angles, not counted), hints
     /// and fade as they say; a promoted rep's by its stage.</summary>
-    public string View(Spot s) => Level switch
+    public string View(Spot s) => PairCall() ? "call" : Level switch
     {
         "blind" => s.Stage switch { "call" => "call", "learn" when Try == 0 => "learn", _ => "blind" },
         "retest" when PromotedRep && s.Stage == "call" => "call",

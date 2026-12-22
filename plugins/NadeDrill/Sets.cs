@@ -41,15 +41,17 @@ public sealed partial class NadeDrill
     /// why then starts "you threw MID DOORS"), else null.</summary>
     Sibling? Wrong(Spot s, float[]? land, bool landed, bool first)
     {
-        _wrong = null;
+        (_wrong, _wrongLine) = (null, null);
         if (land == null) return null;
         if (!landed && first && !_shown && s.Set is { } t)
             _wrong = t.Siblings
                 .Select(o => (o, at: o.Land ?? _bursts.GetValueOrDefault(o.Label)))
                 .Where(x => x.o.Call != t.Call && x.at is { Length: 3 } && Throw.Dist(land, x.at!) <= WrongR)
                 .OrderBy(x => Throw.Dist(land, x.at!)).Select(x => x.o).FirstOrDefault();
+        if (!landed && first && !_shown) _wrong ??= Elsewhere(s, land);   // WrongCall.cs: any lineup of the session
         if (_wrong != null)
         {
+            WrongCall(s, _wrong);
             _why = "you threw " + _wrong.Call + (_why != "" ? ", " + _why : "");
             _d.Trace($"wrong lineup: burst on {_wrong.Label}'s target");
         }

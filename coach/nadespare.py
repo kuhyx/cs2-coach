@@ -66,9 +66,10 @@ def checks(reps: list[dict]) -> list[tuple[str, bool]]:
     laps = [i for i, r in enumerate(reps) if r.get("event") == "lap"]
     after = [r for r in reps[laps[0] + 1:laps[1] if len(laps) > 1 else None] if "landed" in r] if laps else []
     passed = {r.get("label") for r in reps[:laps[0]] if r.get("passed")} if laps else set()
+    passed |= {r.get("label") for r in after if r.get("pair_call")}   # a wrong call's pair, passed or not (coach.nadewrongcall)
     return [("every spot done, a blind lap of the passed ones came instead of the end: one rep each, retest_why lap",
              bool(laps) and reps[laps[0]].get("n") == len(passed) > 0 and len(after) == len(passed)
              and {r.get("label") for r in after} == passed
-             and all(r.get("retest_why") == LAP and not r.get("first") and r.get("view") == "blind" if r.get("retest")
-                     else nadepromote.counted(r) for r in after)
+             and all(r.get("retest_why") == LAP and not r.get("first") and r.get("view") == ("call" if r.get("pair_call") else "blind")
+                     if r.get("retest") else nadepromote.counted(r) for r in after)
              and lap_only(reps)), *nadenospare.checks(reps), *nadepromote.checks(reps)]

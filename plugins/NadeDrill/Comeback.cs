@@ -57,6 +57,7 @@ public sealed partial class NadeDrill
     {
         row["retest_why"] = _tally?.Why;   // a blind lap's: "lap" (Spare.cs)
         row["promoted"] = _tally?.RowUp;   // Promote.cs
+        row["pair_call"] = _tally?.RowPair == true && _view == "call";   // WrongCall.cs
         row["wait_s"] = WaitS();   // Wait.cs
         _tally?.Bounced(row.GetValueOrDefault("spot") is int n ? n - 1 : -1, row.GetValueOrDefault("result") is "bounced", _shown);
     }
