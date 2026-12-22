@@ -9,9 +9,10 @@
 // and the tally ignore it, as the session's end row). The HUD's spot line says "PAUSED (no input)..." (it replaces
 // that line, no line is added). His next input (the scoreboard closed), or F6/F7, ends it: the session's clock gets
 // the time since his last input back (DrillCore Started; the coach's count of his active minutes needs none), the
-// same spot starts again, and its row logs "afk_s". Self-test: the rep after its first counted one has the bot
-// playing him idle (it gives no input anyway; it is seen at once, so here the pause comes TestIdleS into Hold),
-// and it is back TestAwayS later.
+// same spot starts again, and its row logs "afk_s". Self-test: the rep after its first counted one, once the
+// e2e's hot reload is done, has the bot playing him idle (it gives no input anyway; it is seen at once, so here the
+// pause comes TestIdleS into Hold), and it is back TestAwayS later. The reload comes 0.6 s of real time after the
+// first rep, at 4 times the speed right in this pause: the new build staged it again (two away rows, 2026-12-23).
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using DrillCore;
@@ -31,6 +32,7 @@ public sealed partial class XhairReplay
     string _awayWhy = "";
     bool _away;
     int _testAfk;                  // self-test: 0 not yet, 1 the rep is away, 2 done
+    bool _reloaded;                // this build took the session over from the one before it (a hot reload)
 
     /// <summary>Every tick: true while he is away (the rep paused), and the tick does nothing else.</summary>
     bool Away()
@@ -49,7 +51,7 @@ public sealed partial class XhairReplay
         }
         if (_away) Back(now, resume: false);  // F6/F7 left the pause
         if (_phase != Phase.Hold) return false;
-        if (_d.Test && _testAfk == 0 && _tally.Reps >= 1) _testAfk = 1;
+        if (_d.Test && _testAfk == 0 && _reloaded && _tally.Reps >= 1) _testAfk = 1;
         var from = MathF.Max(_lastInput, _repStart);  // the rep's clock: the draw before it is no idle
         var idle = _d.Test ? _testAfk == 1 && now - _repStart >= TestIdleS : _seenAt == null && now - from >= AfkS;
         if (!board && !idle) return false;

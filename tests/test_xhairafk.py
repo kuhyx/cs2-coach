@@ -51,6 +51,13 @@ class ScoreTest(unittest.TestCase):
         src = (Path(__file__).resolve().parent.parent / "plugins" / "XhairReplay" / "XhairReplay.Away.cs").read_text()
         self.assertIn(f"const float TestAwayS = {A.TEST_AWAY_S:g}f;", src)
 
+    def test_the_staged_events_wait_for_the_hot_reload(self) -> None:
+        # 2026-12-23: at 4 times the speed the e2e's reload cut the staged pause, so the new build staged it again
+        d = Path(__file__).resolve().parent.parent / "plugins" / "XhairReplay"
+        self.assertIn("_reloaded = k != null;", (d / "XhairReplay.cs").read_text())
+        self.assertIn("_testAfk == 0 && _reloaded && _tally.Reps >= 1", (d / "XhairReplay.Away.cs").read_text())
+        self.assertIn("_testVoided || _testAfk != 2 ||", (d / "XhairReplay.Void.cs").read_text())
+
     def test_the_drill_checks_have_it(self) -> None:
         self.assertIn((A.CHECK, False), xhairchecks.test_checks([rep()]))
 
