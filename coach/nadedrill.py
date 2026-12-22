@@ -36,7 +36,9 @@ csgo/nadedrill/results.jsonl:
      "wrong_lineup": the set's sibling a missed first throw burst on (coach.nadesets)|null,
      "bounce_at": [x, y, z] where a "bounced" miss hit the wall in front (Bounce.cs)|null,
      "rush": true if a MISS released within 1 s on the spot and over 12° off (coach.naderush: no aim error; a throw that landed is never judged by its time),
-     "pictured": degrees his view was put back on the exact angles in a counted miss's picture before it|null}
+     "pictured": degrees his view was put back on the exact angles in a counted miss's picture before it|null,
+     "placed": his state at the place and 0.2 s on (coach.nadeheld)}
+    {"t", "session", "map", "event": "jump_blocked", "spot", "label", "jump_ms", "vz", ...: the server held his jump, no throw (coach.nadeheld)}
     {"t", "session", "map", "event": "complete|timeup", "throws", "spots", "idle_s"}
 
 score() gives landed_of_5: of the last 5 first throws (not shown) that test his memory

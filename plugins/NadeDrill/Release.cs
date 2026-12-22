@@ -94,7 +94,7 @@ public sealed partial class NadeDrill
     {
         if (_d.Test || _d.Me()?.PlayerPawn.Value is not { MovementServices: { } m }) return;
         var k = (PlayerButtons)m.Buttons.ButtonStates[0];
-        if ((k & PlayerButtons.Jump) != 0 && (_keys & PlayerButtons.Jump) == 0) _jumpAt = now;
+        if ((k & PlayerButtons.Jump) != 0 && (_keys & PlayerButtons.Jump) == 0) { _jumpAt = now; JumpZ(); }   // Held.cs
         const PlayerButtons attack = PlayerButtons.Attack | PlayerButtons.Attack2;
         var (held, was) = (k & attack, _keys & attack);
         if (held != 0) (_click, _letGo) = (was == 0 ? held : _click | held, null);

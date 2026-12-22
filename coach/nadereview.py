@@ -24,7 +24,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 
-from coach import nadeaim, nadeedge, nadeidle, naderush
+from coach import nadeaim, nadeedge, nadeheld, nadeidle, naderush
 from coach.nadescore import retests
 
 NOTE = "grenade drill: throws are judged in rows (release, jump, aim)"
@@ -58,6 +58,7 @@ def throws(rows: list[dict]) -> dict:
     return {"throws": len(rs), "blind_first_throws": len(firsts),
             "blind_first_landed": sum(bool(r.get("landed")) for r in firsts),
             "wrong_lineups": sum(r["result"] == "wrong_lineup" for r in rs),
+            "jump_blocked": nadeheld.count(rows),   # held by the server (coach.nadeheld): no throws
             "learn_voids": sum(bool(r.get("learn_void")) for r in rs),   # learn throws with the wrong click or a moved mouse
             "bounced": dict(Counter(str(r.get("label", r["spot"])) for r in rs if r["result"] == "bounced")),
             "retests": retests(rs), "blind_throws": len(blind), "blind_lands": sum(bool(r.get("landed")) for r in blind),

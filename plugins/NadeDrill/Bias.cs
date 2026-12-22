@@ -144,6 +144,7 @@ public sealed partial class NadeDrill
         Helped(row);   // Help.cs: the next try's help, by the size of this miss
         Recalled(row);   // Recall.cs
         SelfBlind(row);   // SelfFlash.cs
+        Settled(row);   // Held.cs
         return row;
     }
 }

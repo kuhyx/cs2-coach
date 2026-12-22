@@ -88,6 +88,7 @@ public sealed partial class NadeDrill
     {
         if (_phase != Phase.Ready || Current is not { Pos: not null, Ang: not null } s || _d.Me() is not { } me) return;
         Game.Place(me, s.Start(exact: true));
+        Settle(me);   // Held.cs
         (_shown, _placed) = (true, s.Ang);
         _view = "learn";
         DrawMarks(s);
@@ -121,6 +122,7 @@ public sealed partial class NadeDrill
         {
             DriftAt(pawn);
             ReleaseAt(s, pawn.AbsVelocity.Z);   // Release.cs
+            if (HeldThrow(s, proj, o.Z)) return;   // Held.cs: the server held his jump
             _aim = Bias.Of(s, pawn.EyeAngles.X, pawn.EyeAngles.Y);   // Bias.cs
             _why = s.Why(new[] { o.X, o.Y, o.Z }, pawn.EyeAngles.X, pawn.EyeAngles.Y, _vz, _jumpMs, _clickName, BoxFix(s, _aim));   // LandBox.cs
         }
@@ -181,6 +183,7 @@ public sealed partial class NadeDrill
         _d.Trace($"test throw {s.Nade}{(off != 0 ? $" {off} deg off" : "")}: vel {vel[0]:0},{vel[1]:0},{vel[2]:0}");
         (pawn.EyeAngles.X, pawn.EyeAngles.Y) = (ang[0], ang[1] + off);   // the bot aims as it throws (Bias.cs)
         Thrown(proj);
+        if (_phase != Phase.Flying) return;   // held (Held.cs)
         if (test && k == 2) TestStray(me, pawn, s);
         AddTimer(0.1f, () =>
         {

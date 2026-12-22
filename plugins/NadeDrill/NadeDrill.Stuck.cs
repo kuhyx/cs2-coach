@@ -141,6 +141,7 @@ public sealed partial class NadeDrill
             if (_d.Me() is { } me && s.Pos != null)
             {
                 Game.Place(me, s.Start(exact: true));
+                Settle(me);   // Held.cs
                 _placed = s.Ang;   // his mouse's drift from here (Drift.cs)
             }
             _d.Flash("Back on the spot, on the exact angles: crosshair on the yellow cross", 3f);

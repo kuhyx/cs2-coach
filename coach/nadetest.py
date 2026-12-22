@@ -7,7 +7,7 @@ import math
 import re
 from pathlib import Path
 
-from coach import nadeaim, nadebias, nadebounce, nadecomeback, nadedrill, nadehelp, nadeidle, nadelearnvoid, naderecall, naderetest, naderush, nadeselfflash, nadesets, nadespare, nadevz
+from coach import nadeaim, nadebias, nadebounce, nadecomeback, nadedrill, nadeheld, nadehelp, nadeidle, nadelearnvoid, naderecall, naderetest, naderush, nadeselfflash, nadesets, nadespare, nadevz
 from coach.xhairreplay import TEST_MAP, test_spots
 
 
@@ -55,7 +55,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     Taught.Check must put it back to "learn" when the session loads. Then a copy thrown on the
     move, MOVED (a stale spot file's, review 1797595598): the plugin drops it on load. Then
     the stages of coach.nadehelp (NEAR: a near miss), nadebounce (BOUNCE: a throw at the floor),
-    naderush (RUSH: a miss thrown within 1 s and off) and nadeselfflash (last: bot throws go by visit).
+    naderush (RUSH: a miss thrown within 1 s and off), nadeheld (HELD: its first jump held) and nadeselfflash (last: bot throws go by visit).
     taught.jsonl also has 3 earlier small blind misses, all low, and a big one of the first spot
     (coach.nadebias.staged: Bias.cs's HUD)."""
     book = test_spots(nadedrill.spot_file(TEST_MAP), nadedrill.spots)
@@ -72,7 +72,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     never = [{**ss[0], "label": ss[0]["label"] + NEVER, "stage": "aim"}] if ss else []
     moved = [{**ss[0], "label": ss[0]["label"] + MOVED, "move": "running_one_step"}] if ss else []
     flash = nadeselfflash.stage(book) if ss else []
-    bounce = [nadehelp.stage(ss[0]), nadebounce.stage(ss[0]), naderush.stage(ss[0])] if ss else []   # NEAR's exact throws miss near
+    bounce = [nadehelp.stage(ss[0]), nadebounce.stage(ss[0]), naderush.stage(ss[0]), nadeheld.stage(ss[0])] if ss else []   # NEAR's exact throws miss near
     (tmp / "nades").mkdir(exist_ok=True)
     nadedrill.spot_file(TEST_MAP, tmp / "nades").write_text(json.dumps(naderecall.stage(ss) + learn + never + moved + bounce + flash))
     old = {"map": TEST_MAP, "session": "e2e-earlier"}
@@ -136,7 +136,7 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             *nadebounce.checks(rows), *nadeselfflash.checks(rows), *nadeidle.checks(reps, BOARD_S, RESTART_S), *nadebias.checks(rows), *nadehelp.checks(rows),
             *naderetest.checks(rows), *nadevz.checks(throws, CLIMB),
             *nadeaim.checks(rows), *naderecall.checks(rows), *nadecomeback.checks(rows), *nadespare.checks(reps),
-            *nadelearnvoid.checks(rows), *naderush.checks(rows)]
+            *nadelearnvoid.checks(rows), *naderush.checks(rows), *nadeheld.checks(reps)]
 
 
 def release_checks(throws: list[dict], rows: list[dict]) -> list[tuple[str, bool]]:
