@@ -57,6 +57,18 @@ class Range(unittest.TestCase):
 
     def test_the_self_test_stages_his_range(self) -> None:
         self.assertGreater(V.TEST_VZ, V.TEST_OK[1] + 30.0)   # over the plugin's VzTol: it is named
+        self.assertTrue(V.TEST_IN[0] <= V.TEST_VZ <= V.TEST_IN[1])   # inside: the timing is not named
+
+    def test_inside_never_blames_the_timing(self) -> None:
+        """Review 1797862708: a late release at his normal speed is no reason; the miss names its aim."""
+        miss = row(V.TEST_VZ, landed=False, label="A (held)", jump_ms=60.0, why="aim 20° more RIGHT")
+        ok = lambda rows: V.inside(rows, " (held)")[0][1]   # noqa: E731
+        self.assertTrue(ok([miss, row(V.TEST_VZ, label="A (held)", jump_ms=60.0), {**miss, "jump_ms": 10.0, "why": ""}]))
+        self.assertFalse(ok([]))
+        self.assertFalse(ok([{**miss, "jump_ms": None}]))   # no late throw: nothing shown
+        self.assertFalse(ok([{**miss, "why": "aim 20° more RIGHT, released 60 ms after the jump"}]))
+        self.assertFalse(ok([{**miss, "jump_ms": -60.0, "why": "released 60 ms before the jump"}]))
+        self.assertFalse(ok([{**miss, "why": ""}]))   # the miss must still say why
 
     def test_checks(self) -> None:
         why = f"released 60 ms after the jump (up {V.TEST_VZ:.0f} u/s, your landed 120-150), right click, the lineup: left click"

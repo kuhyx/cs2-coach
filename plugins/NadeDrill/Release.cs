@@ -11,7 +11,10 @@
 // 280 u/s as the lineup's, his landed ones were at 126 to 213, so the speed was on every miss and
 // explained none): once 3 of a lineup's throws landed, the session's "vz_ok" [min, max] of them
 // (coach.nadevz); only a vz VzTol outside it is named, "up 260 u/s, your landed 126-211". Until
-// then the speed is named only beside a release off the jump.
+// then the speed is named only beside a release off the jump. Once his range is known the timing
+// is named only with his speed outside it (review 1797862708: a 543 u miss blamed on 47 ms, 159 u/s,
+// where the same lineup landed 2 u off at 47 ms, 161 u/s): a normal speed means the jump timing
+// did not change the flight, so the miss is the aim's or the feet's; "jump_ms" is logged anyway.
 // A spot coach.nadesuspect flags "target_suspect" (2+ throws with an empty why burst within 20 u
 // of each other, off the ring: the book's target may be off) says so on the HUD and its throws do
 // not count (the row's "suspect"), until tools/peekserver/nadecal.py stages its target again.
@@ -65,7 +68,7 @@ public static class Release
             : ok != null ? $"up {vz:0} u/s, your landed {ok[0]:0}-{ok[1]:0}" : $"up {vz:0} u/s, the lineup's {lz:0}";
         if (s.Jumps)
         {
-            if (jumpMs is { } ms && MathF.Abs(ms) > LateMs)
+            if (jumpMs is { } ms && MathF.Abs(ms) > LateMs && (!inside || vz < 50f))   // his speed normal: the timing changed nothing
                 out_.Add($"released {MathF.Abs(ms):0} ms {(ms > 0 ? "after" : "before")} the jump" + (up != null ? $" ({up})" : ""));
             else if (vz < 50f) out_.Add(TechHint.Jump(vz));   // TechSwitch.cs
             else if (ok != null && up != null) out_.Add(up);   // his range known: the speed alone is a reason

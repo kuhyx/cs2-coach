@@ -1,6 +1,6 @@
 import unittest
 
-from coach import nadeaim, nadebias, nadeheld, nadereview
+from coach import nadeaim, nadebias, nadeheld, nadereview, nadevz
 
 FREE = {"at": {}, "later": {"move": "WALK/WALK", "ground": True, "ground_ent": True, "duck": 0.0, "ducked": False},
         "floor": 2.0, "jump": [6.0, 180.0]}
@@ -18,7 +18,7 @@ def thrown(**kw) -> dict:
 
 class TestHeld(unittest.TestCase):
     def test_stage_and_count(self) -> None:
-        self.assertEqual(nadeheld.stage({"label": "A", "how": "throw", "x": 1}), {"label": "A (held)", "how": "jumpthrow", "x": 1})
+        self.assertEqual(nadeheld.stage({"label": "A", "how": "throw", "x": 1}), {"label": "A (held)", "how": "jumpthrow", "x": 1, "vz_ok": nadevz.TEST_IN})
         rows = [held(), thrown(), "junk", {"event": "complete"}]
         self.assertEqual(nadeheld.blocked(rows), [rows[0]])
         self.assertEqual(nadeheld.count(rows), 1)
@@ -40,14 +40,16 @@ class TestHeld(unittest.TestCase):
 
     def test_checks(self) -> None:
         good = [thrown(label="B"), held(), thrown()]
-        self.assertEqual([ok for _, ok in nadeheld.checks(good)], [True, True])
+        self.assertEqual([ok for _, ok in nadeheld.checks(good)][:2], [True, True])
         self.assertEqual([ok for _, ok in nadeheld.checks([held(), thrown(label="B")])][0], False)   # never thrown again
         self.assertEqual([ok for _, ok in nadeheld.checks([held(), thrown(level=3)])][0], False)
         self.assertEqual([ok for _, ok in nadeheld.checks([held() | {"try": 1}, thrown(first=False)])][0], True)   # "try" kept
         self.assertEqual([ok for _, ok in nadeheld.checks([held(), thrown(first=False)])][0], False)
         self.assertEqual([ok for _, ok in nadeheld.checks([held(vz=80), thrown()])][0], False)
         self.assertEqual([ok for _, ok in nadeheld.checks([held(result="missed"), thrown()])][0], False)
-        self.assertEqual(nadeheld.checks([]), [(nadeheld.checks([])[0][0], False), (nadeheld.checks([])[1][0], False)])
+        self.assertEqual([ok for _, ok in nadeheld.checks([])], [False, False, False])
+        late = thrown(landed=False, vz=nadevz.TEST_VZ, jump_ms=60.0, why="aim 20° more RIGHT")
+        self.assertEqual(nadeheld.checks([held(), late])[2][1], True)   # coach.nadevz.inside on the copy
         stuck = thrown(how="stuck", placed=None)
         self.assertEqual(nadeheld.checks([held(), thrown(), stuck])[1][1], True)   # a stuck row was never thrown
         self.assertEqual(nadeheld.checks([held(), thrown(placed={**FREE, "jump": None})])[1][1], False)
