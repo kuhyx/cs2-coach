@@ -186,5 +186,5 @@ public sealed partial class StrafeDrill
     /// confused"). Over/early, the first bullet, prefire or trade stay in the row and the review.</summary>
     string Result(string result, bool? moving) => _speed is not { } x ? (result == "parked" ? "PARKED" : result == BlockedResult ? "BLOCKED" : "NO SHOT")
         : moving == true ? (_over is { } o ? $"MOVING +{o:0} u/s" : "MOVING")
-        : _stop switch { "counter" => _tapMs is { } t ? $"COUNTER {t:0} ms" : "COUNTER", "release" => "RELEASED", "late" => $"LATE {_lateMs:0} ms", _ => "STILL" };
+        : _stop switch { "counter" => _tapMs is { } t ? $"COUNTER {t:0} ms" : "COUNTER", "release" => "RELEASED", "late" => $"LATE {_lateMs:0} ms", _ => StillText() };
 }
