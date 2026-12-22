@@ -1,7 +1,8 @@
-/// The app: a dark theme and five tabs (Today, Plan, Progress, Matches,
-/// Reviews), a bottom bar on the phone and a rail on the desktop.
+/// The app: a dark theme and six tabs (Today, Plan, Progress, Matches,
+/// Reviews, Callouts), a bottom bar on the phone and a rail on the desktop.
 library;
 
+import 'package:cs2_coach/screens/callouts_screen.dart';
 import 'package:cs2_coach/screens/connect_dialog.dart';
 import 'package:cs2_coach/screens/health_dialog.dart';
 import 'package:cs2_coach/screens/matches_screen.dart';
@@ -78,6 +79,7 @@ class _HomeShellState extends State<HomeShell> {
     ('Progress', Icons.show_chart, () => ProgressScreen(_store)),
     ('Matches', Icons.map, () => MatchesScreen(_store)),
     ('Reviews', Icons.rate_review, () => ReviewsScreen(_store, widget.player)),
+    ('Callouts', Icons.place, () => CalloutsScreen(_store)),
   ];
 
   @override

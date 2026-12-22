@@ -1,7 +1,7 @@
 /// Fetches, after every good load, what the phone needs to work without the
-/// coach: the map data, the replays, the change texts, the round clips and the
-/// session videos (kuhy, 2026-12-21: "it should hold ALL the data, video,
-/// reviews, map data, planned drills etc").
+/// coach: the map data, the replays, the change texts, the callout quizzes,
+/// the round clips and the session videos (kuhy, 2026-12-21: "it should hold
+/// ALL the data, video, reviews, map data, planned drills etc").
 ///
 /// The state itself, the radar, the replays and the change texts are kept by
 /// [CoachStore] as it fetches them; this asks for each of them once, and
@@ -16,6 +16,7 @@ import 'dart:io';
 import 'package:cs2_coach/data/coach_api.dart';
 import 'package:cs2_coach/data/round_clips.dart';
 import 'package:cs2_coach/offline/disk.dart';
+import 'package:cs2_coach/services/callout_store.dart';
 import 'package:cs2_coach/services/store.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -106,6 +107,7 @@ class OfflineSync extends ChangeNotifier {
         }
       }
     }
+    await store.keepCallouts(_try);
     if (!await _mediaAllowed()) return;
     for (final m in st.matches) {
       for (final clip in m.clips.nonNulls) {

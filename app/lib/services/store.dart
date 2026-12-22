@@ -181,6 +181,12 @@ class CoachStore extends ChangeNotifier {
     await refresh();
   }
 
+  /// Keeps [action] on the phone, to go when the coach is back.
+  void queue(String action, Map<String, Object?> body) {
+    outbox!.add(action, body);
+    notifyListeners();
+  }
+
   /// [name]'s text from the coach, kept on the phone; while the coach is out of
   /// reach, or when it fails, the kept copy.
   Future<String> _text(String name, String path) async {

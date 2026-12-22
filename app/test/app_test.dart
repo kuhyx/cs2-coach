@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:cs2_coach/app.dart';
+import 'package:cs2_coach/screens/callouts_screen.dart';
 import 'package:cs2_coach/main.dart' as app;
 import 'package:cs2_coach/screens/matches_screen.dart';
 import 'package:cs2_coach/screens/plan_screen.dart';
@@ -44,6 +45,7 @@ void main() {
       ('Progress', ProgressScreen),
       ('Matches', MatchesScreen),
       ('Reviews', ReviewsScreen),
+      ('Callouts', CalloutsScreen),
     ]) {
       await tester.tap(find.text(label).last);
       await tester.pumpAndSettle();

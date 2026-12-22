@@ -61,10 +61,23 @@ void main() {
       await tester.pumpWidget(CoachApp(store: store, player: FakePlayer.new));
       await store.refresh();
       await tester.pumpAndSettle();
-      for (final t in ['Today', 'Plan', 'Matches', 'Reviews', 'Progress']) {
+      for (final t in [
+        'Today',
+        'Plan',
+        'Matches',
+        'Reviews',
+        'Callouts',
+        'Progress',
+      ]) {
         await _tap(tester, find.text(t).last);
         _fits(tester, t);
       }
+      await _tap(tester, find.text('Callouts').last);
+      await _tap(tester, find.text('Mirage'));
+      _fits(tester, 'callouts quiz');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('Progress').last);
       for (final t in ['Practice', 'Matches', 'Drills']) {
         await _tap(tester, find.widgetWithText(Tab, t));
         _fits(tester, 'Progress $t');

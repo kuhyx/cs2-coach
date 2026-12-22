@@ -296,12 +296,12 @@ install_radar() {
     local idx="$share/radar/overviews.json" vpk="$share/cs2-server/game/csgo/pak01_dir.vpk"
     if [[ ! -f "$vpk" ]]; then
         echo "no server VPK yet: after the peek server's install"
-    elif [[ -f "$idx" && ! "$vpk" -nt "$idx" ]]; then
+    elif [[ -f "$idx" && ! "$vpk" -nt "$idx" && -f "$share/radar/callouts.json" ]]; then
         echo "up to date"
     elif ! systemctl --user is-active --quiet cs2-coach-radar.service; then
         systemd-run --user --unit=cs2-coach-radar --collect --quiet --property=Nice=19 \
             --property=CPUWeight=1 --property=IOWeight=1 --working-directory="$REPO" \
-            "$REPO/.venv/bin/python" -m coach.radar
+            "$REPO/.venv/bin/python" -m coach.callouts # the radar, then its place names
         echo "extracting in the background: journalctl --user -u cs2-coach-radar -f"
     fi
 }

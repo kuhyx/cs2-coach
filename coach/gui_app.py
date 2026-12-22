@@ -14,6 +14,7 @@ Routes (GET) on top of the web GUI's:
     /api/phonevideo/<review id>  its phone-sized copy (coach.phonevideo, 409 "preparing" until made)
     /api/phoneclip/<match>/<tick>  a round clip's phone-sized copy, the same way
     /api/change/<sha>        the whole message of a change he can rate (coach.changes)
+    /api/callouts[/<map>]    the callouts trainer's maps, or one map's names (coach.calloutquiz)
 """
 from __future__ import annotations
 
@@ -24,7 +25,7 @@ import secrets
 import subprocess
 from pathlib import Path
 
-from coach import changes, gui_data, phonevideo, radar, replay, roundclips, sessionreview
+from coach import calloutquiz, changes, gui_data, phonevideo, radar, replay, roundclips, sessionreview
 from coach.paths import MATCHES, ROOT
 
 APP_TOKEN = ROOT / "data" / "app_token"
@@ -115,6 +116,8 @@ def route(path: str) -> tuple[int, bytes, str, dict] | Path | None:
         return 200, json.dumps(slim(gui_data.state()), default=str).encode(), js, {}
     if path == "/api/radar":
         return 200, json.dumps(radar.overviews()).encode(), js, {}
+    if path.startswith("/api/callouts"):
+        return calloutquiz.route(path)
     parts = path.split("/")
     if len(parts) == 5 and parts[1:3] == ["api", "clip"]:  # /api/clip/<match>/<tick>: the POV mkv
         f = roundclips.clip_file(parts[3], parts[4])

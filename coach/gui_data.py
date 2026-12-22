@@ -11,7 +11,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import changes, drillplan, history, lockdays, matchfetch, practice, clipstatus, rmask, rmgun, rmnow, roundclips, roundguide, roundrepeat, roundreview, sessionreview, steamlogin
+from coach import calloutquiz, changes, drillplan, history, lockdays, matchfetch, practice, clipstatus, rmask, rmgun, rmnow, roundclips, roundguide, roundrepeat, roundreview, sessionreview, steamlogin
 from coach.paths import DEMOS, MATCHES, REPORTS, ROOT, library_folders
 from coach.report import INPUT_TARGETS, TARGETS
 
@@ -228,6 +228,12 @@ def apply(action: str, body: dict) -> None:
     if action == "suggestion":  # his pick for one of Claude's drill changes (coach.sessionreview)
         try:
             sessionreview.decide(str(body.get("id", "")), str(body.get("choice", "")), str(body.get("note") or ""))
+        except ValueError as e:
+            raise BadRequest(str(e)) from e
+        return
+    if action == "callout":  # one answer in the callouts trainer (coach.calloutquiz)
+        try:
+            calloutquiz.answer(body)
         except ValueError as e:
             raise BadRequest(str(e)) from e
         return

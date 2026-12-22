@@ -15,11 +15,11 @@ import 'package:cs2_coach/offline/disk.dart';
 
 /// The actions that wait for the coach when it cannot be reached. The drills
 /// (start, finish, ...) need the PC at that moment, so they never wait.
-const queued = {'review', 'suggestion', 'change_rating', 'rating'};
+const queued = {'review', 'suggestion', 'change_rating', 'rating', 'callout'};
 
 /// The actions the coach counts once per `uid` (a review's minutes are paid
 /// once, however many times the phone sends it).
-const _counted = {'review', 'rating'};
+const _counted = {'review', 'rating', 'callout'};
 
 /// Whether [e] means the coach never got the request (offline, restarting).
 bool undelivered(CoachApiException e) => const {0, 502, 503}.contains(e.status);
@@ -61,6 +61,9 @@ class Outbox {
 
   /// How many actions wait.
   int get length => _items.length;
+
+  /// Whether an [action] waits.
+  bool waits(String action) => _items.any((i) => i.$1 == action);
 
   /// [body] with the `uid` the coach counts it by, for the actions it counts.
   Map<String, Object?> stamped(String action, Map<String, Object?> body) =>

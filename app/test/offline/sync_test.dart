@@ -22,11 +22,12 @@ void main() {
     expect(disk.readBytes('videos/1764.mp4'), hasLength(60));
     expect(disk.readBytes('videos/1765.mp4'), hasLength(80));
     expect(disk.has('state.json'), isTrue);
-    // the second pass asks for nothing it holds
+    expect(disk.has('callouts/de_mirage.json'), isTrue);
+    // the second pass asks for nothing it holds, only for the callouts' revs
     coach.gets.clear();
     final before = coach.posts.length;
     await sync.run();
-    expect(coach.gets, isEmpty);
+    expect(coach.gets, ['/api/callouts']);
     expect(coach.posts.length, before);
     expect(sync.running, isFalse);
   });
