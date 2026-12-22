@@ -47,6 +47,7 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
 from coach import (
+    chatprobe,
     cs2ctl,
     e2ephases as ph,
     gui_data,
@@ -153,8 +154,9 @@ def show(drill: str, r: dict) -> str:
     return "  " + json.dumps({k: r.get(k) for k in keys if r.get(k) is not None})
 
 
-def play(drill: str, timeout: float, say=print) -> dict | None:
-    """Start the drill, feed GSI, tick the coach till it logs the session (or `timeout`)."""
+def play(drill: str, timeout: float, say=print, tmp: Path | None = None) -> dict | None:
+    """Start the drill, feed GSI, tick the coach till it logs the session (or `timeout`). With `tmp`, the
+    bot also writes in chat while it plays (coach.chatprobe)."""
     a = P.start(drill)
     say(f"session {a['server']} started on {a['map']} ({a['how']})")
     ph.mark("boot")
@@ -170,6 +172,8 @@ def play(drill: str, timeout: float, say=print) -> dict | None:
         for r in rs[seen:]:
             say(show(drill, r))
         seen = len(rs)
+        if tmp:
+            chatprobe.step(drill, a, tmp, say)
         pending = hot_reload(drill, a, rs, pending, say)
         time.sleep(TICK_S if pending else RELOAD_TICK_S)
     if pending is not None:
@@ -216,6 +220,7 @@ def claimed(args: argparse.Namespace, slot: testserver.Slot) -> int:
         return 1
     ph.mark("sync")
     plugin = serverdrills.DRILLS[args.drill].plugin
+    chatprobe.freshen(slot, plugin)
     if not testserver.build(BUILD, plugin, slot=slot):
         print("plugin build failed")
         return 1
@@ -254,7 +259,7 @@ def run(args: argparse.Namespace) -> list[tuple[str, bool]]:
             ended = stopped = False
             since = time.time() - 1
             try:
-                a = play(args.drill, minutes * 60 + SLACK_S)
+                a = play(args.drill, minutes * 60 + SLACK_S, tmp=tmp)
                 ended, stopped = not P.ACTIVE.exists(), not peekserver.running()
             finally:
                 if P.ACTIVE.exists():
@@ -263,6 +268,7 @@ def run(args: argparse.Namespace) -> list[tuple[str, bool]]:
                 ph.mark("stop")
             demos = own_demos(since)
             results = checks(args.drill, a or {}, tmp, ended, stopped, demos, args.more_maps)
+            results += chatprobe.checks(args.drill, a or {})
             for f in demos if not args.keep else []:
                 f.unlink(missing_ok=True)
             ph.mark("checks")

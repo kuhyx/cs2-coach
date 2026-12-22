@@ -279,8 +279,8 @@ def patches(slot: Slot = FIRST) -> list[tuple[object, str, object]]:
     """What the e2e swaps so the coach's server code drives the slot's test server; and the 6 s a
     player gets to read "all cleared" before the log, as no one reads it here (faster e2e); the test
     units' MemoryHigh, and the footprint said before each stop."""
-    from coach import practice
-    return [(serverdrills, "TREE", slot.tree), (peekserver, "PORT", slot.port), (peekserver, "TV_PORT", slot.tv_port),
+    from coach import drillchat, practice
+    return [(drillchat, "start_unit", lambda: True), (serverdrills, "TREE", slot.tree), (peekserver, "PORT", slot.port), (peekserver, "TV_PORT", slot.tv_port),
             (peekserver, "UNIT", slot.unit), (peekserver, "running", functools.partial(running, slot)),
             (practice, "CLEARED_GRACE", 0.5),
             (peekserver, "unit_command", functools.partial(unit_command, live=peekserver.unit_command, cap=False)),

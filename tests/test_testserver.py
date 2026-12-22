@@ -113,6 +113,7 @@ class BuildTest(unittest.TestCase):
             self.assertTrue(got["running"]())
         active.assert_called_once_with(T.UNIT)
         self.assertLess(got["CLEARED_GRACE"], 1)
+        self.assertTrue(got["start_unit"]())  # his live chat watcher is left alone
         self.assertNotEqual((T.PORT, T.TV_PORT), (peekserver.PORT, peekserver.TV_PORT))
         with mock.patch.object(serverdrills, "TREE", T.TREE), mock.patch.object(peekserver, "PORT", T.PORT), \
                 mock.patch.object(peekserver, "TV_PORT", T.TV_PORT):

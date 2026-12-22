@@ -93,7 +93,9 @@ class MainTest(TempTest):
                   mock.patch.object(testserver, "footprint", return_value=""),
                   mock.patch.object(gui_data, "DATA", self.tmp / "no-tracker.json"),
                   mock.patch.object(serverdrills, "folder", return_value=self.tmp / "srv"),
-                  mock.patch.object(peekserver, "running", return_value=False)]:
+                  mock.patch.object(peekserver, "running", return_value=False),
+                  # the chat probe: tests/test_chatprobe.py (freshen would copy the real live plugins)
+                  mock.patch.object(E2E.chatprobe, "freshen"), mock.patch.object(E2E.chatprobe, "checks", return_value=[])]:
             p.start()
             self.addCleanup(p.stop)
         src = self.tmp / "src"
@@ -126,7 +128,7 @@ class MainTest(TempTest):
         self.assertEqual(self.run.call_args[1]["env"]["CS2COACH_SERVER_TREE"], "test")  # the test tree only
 
     def test_failed_run_aborts_stops_and_reports(self) -> None:
-        def play(drill: str, timeout: float) -> dict:
+        def play(drill: str, timeout: float, tmp: Path) -> dict:
             self.assertEqual((drill, timeout), ("peeks", 2 * 60 + E2E.SLACK_S))
             P.ACTIVE.write_text("{}")  # the session never ended (P.ACTIVE is the sandbox's here)
             demo.write_bytes(b"demo")
@@ -150,7 +152,7 @@ class MainTest(TempTest):
         self.assertFalse(demo.exists())  # and the test demo
 
     def test_more_maps_says_another_map_is_left(self) -> None:
-        def play(drill: str, timeout: float) -> dict:
+        def play(drill: str, timeout: float, tmp: Path) -> dict:
             self.assertTrue(refill.more({"id": "peeks"}, "de_dust2", "2026-12-15"))
             return {"server": None}
         with mock.patch.object(E2E, "play", play), \
@@ -166,7 +168,7 @@ class MainTest(TempTest):
         csgo.mkdir()
         demo = csgo / "cs2test_peekreplay_1.dem"
 
-        def play(drill: str, timeout: float) -> dict:
+        def play(drill: str, timeout: float, tmp: Path) -> dict:
             demo.write_bytes(b"demo")  # GOTV during the run
             self.assertEqual(timeout, peektest.MINUTES * 60 + E2E.SLACK_S)  # no --minutes: the drill's own
             # on the test server: its own tree, port and unit

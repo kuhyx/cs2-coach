@@ -22,9 +22,12 @@ class ChatOnceTest(unittest.TestCase):
         heard = src[src.index("HookResult Said("):src.index("string ClaimFile")]
         # the drill with a session claims at once, the others a frame later: a line with no session loaded still
         # gets one answer (bc91981 dropped those), never 9
-        self.assertIn("if (Session != null) Take(p, key, text);", heard)
+        self.assertIn("if (Session != null && !wait) Take(p, key, text);", heard)
         self.assertIn("else Server.NextFrame(() => Take(p, key, text));", heard)
         self.assertNotIn("PrintToChat", heard)
+        # a bot's chat is no one's, but the e2e's probe (coach.chatprobe), which alone may skip the session's turn
+        self.assertIn("if (p.IsBot && !text.StartsWith(Probe, StringComparison.Ordinal)) return", heard)
+        self.assertIn("var wait = p.IsBot && text.EndsWith(ProbeNoSession", heard)
         self.assertIn('Path.GetDirectoryName(Dir)!, "chat_claim"', src)  # one file beside every drill's folder
         body = said()
         guard = body.index("!Claim(ClaimFile, key)) return;")
@@ -37,6 +40,8 @@ class ChatOnceTest(unittest.TestCase):
     def test_thinking_after_the_ack_and_the_answer_on_the_hud(self) -> None:
         body = said()
         self.assertLess(body.index("PrintToChat"), body.index("Asked();"))
+        self.assertIn("if (!p.IsBot) Asked();", body)  # a probe holds no rep
+        self.assertIn("if (!p.IsBot) Chatted();", body)  # nor voids one
         chat = (CORE / "Chat.cs").read_text()
         poll = chat[chat.index("void PollChat("):]
         self.assertIn("Answered(text);", poll)

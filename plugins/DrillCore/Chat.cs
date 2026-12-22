@@ -3,7 +3,7 @@
 // always react and make a note of what I wrote in chat messages during drills", "it would be cool
 // if it also REPLIED to me when I write something").
 //
-// His say / say_team (not a "!" or "/" command, not a bot's): a row {"event": "chat", "text", "hud"}
+// His say / say_team (not a "!" or "/" command, not a bot's but the e2e's probe): a row {"event": "chat", "text", "hud"}
 // in results.jsonl (the session review reads it), the same line in chat_in.jsonl for
 // coach.drillchat, and "[Claude] got it" in his chat. coach.drillchat asks Claude and writes the
 // answer to chat_out.jsonl as {"text", "session", "drill"} (ChatScope.cs: only this session's are printed); polled every second, each is printed in his chat.
@@ -23,6 +23,9 @@ namespace DrillCore;
 public sealed partial class Drill<TSession>
 {
     public Action Chatted { get; init; } = () => { };   // the drill is told once this plugin took his line
+    // The bot e2e's chat line (coach.chatprobe), said by the bot that plays him: "...nosession" takes the
+    // no-session way even in the drill with a session. A probe neither voids nor holds a rep.
+    public const string Probe = "e2e chat probe", ProbeNoSession = "nosession", ProbeReply = "e2e reply ";
     const int ChatLine = 110;   // CS2's chat wraps badly: a reply goes out in lines of about this
 
     void LoadChat()
@@ -34,14 +37,16 @@ public sealed partial class Drill<TSession>
 
     HookResult Said(CCSPlayerController? p, CommandInfo info)
     {
-        if (p is not { IsValid: true, IsBot: false, IsHLTV: false }) return HookResult.Continue;
+        if (p is not { IsValid: true, IsHLTV: false }) return HookResult.Continue;
         var text = info.ArgString.Trim().Trim('"').Trim();
         if (text == "" || text[0] is '!' or '/') return HookResult.Continue;
+        if (p.IsBot && !text.StartsWith(Probe, StringComparison.Ordinal)) return HookResult.Continue;
+        var wait = p.IsBot && text.EndsWith(ProbeNoSession, StringComparison.Ordinal);
         // Exactly one plugin takes the line, a session or not (kuhy, 2026-12-20, the third time: "I WANT EXACTLY
         // ONE ALWAYS"): the one with this map's session claims it now; the rest wait a frame and the first of them
         // claims it only if nobody did (no drill loaded: still one answer, not none).
         var key = $"{Server.TickCount}|{p.Slot}|{text}";
-        if (Session != null) Take(p, key, text);
+        if (Session != null && !wait) Take(p, key, text);
         else Server.NextFrame(() => Take(p, key, text));
         return HookResult.Continue;
     }
@@ -81,19 +86,34 @@ public sealed partial class Drill<TSession>
         {
             File.AppendAllText(Path.Combine(Dir, "chat_in.jsonl"), JsonSerializer.Serialize(line) + "\n");
             p.PrintToChat($" {ChatColors.Green}[Claude]{ChatColors.Default} got it, answering in a moment");
-            Asked();
+            if (!p.IsBot) Asked();
         }
         catch (IOException ex)
         {
             Trace($"chat not passed on: {ex.Message}");
         }
         Trace($"chat: {text}");
-        Chatted();
+        if (!p.IsBot) Chatted();
+    }
+
+    /// <summary>In a self-test, the line waiting in chat_probe is said by the bot that plays him.</summary>
+    void Probed()
+    {
+        var f = Path.Combine(Dir, "chat_probe");
+        if (!Test || !File.Exists(f) || Me() is not { } me) return;
+        try
+        {
+            var text = File.ReadAllText(f).Trim();
+            File.Delete(f);
+            me.ExecuteClientCommandFromServer($"say \"{text}\"");
+        }
+        catch (IOException) { }
     }
 
     /// <summary>chat_out.jsonl: Claude's answers, each printed in his chat, then the file goes.</summary>
     void PollChat()
     {
+        Probed();
         var f = Path.Combine(Dir, "chat_out.jsonl");
         if (!File.Exists(f) || Me() is not { } me) return;
         string[] lines;
@@ -109,7 +129,7 @@ public sealed partial class Drill<TSession>
         {
             if (ReplyFor(l, Session?.Id) is not { } text) continue;   // ChatScope.cs: only this session's replies
             Trace($"chat reply: {text}");
-            Answered(text);
+            if (!text.StartsWith(ProbeReply)) Answered(text);   // a probe's reply stays off the HUD: it covered a drill's cue
             foreach (var part in Wrap(text, ChatLine))
                 me.PrintToChat($" {ChatColors.Green}[Claude]{ChatColors.Default} {part}");
         }
