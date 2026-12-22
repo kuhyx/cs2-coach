@@ -23,6 +23,7 @@ from coach import (
     nadelearnvoid,
     nadeownpic,
     nadepicture,
+    nadeproven,
     naderecall,
     naderetest,
     naderush,
@@ -165,7 +166,7 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             *nadebounce.checks(rows), *nadeselfflash.checks(rows), *nadeidle.checks(reps, BOARD_S, RESTART_S), *nadebias.checks(rows), *nadehelp.checks(rows),
             *naderetest.checks(rows), *nadevz.checks(throws, CLIMB),
             *nadeaim.checks(rows), *naderecall.checks(rows), *nadecomeback.checks(rows), *nadespare.checks(reps),
-            *nadelearnvoid.checks(rows), *nadeownpic.checks(rows), *naderush.checks(rows), *nadeheld.checks(reps), *nadewrongcall.checks(every), *nadestand.checks(every), *nadeswitch.checks(every)]
+            *nadelearnvoid.checks(rows), *nadeownpic.checks(rows), *nadeproven.checks(every), *naderush.checks(rows), *nadeheld.checks(reps), *nadewrongcall.checks(every), *nadestand.checks(every), *nadeswitch.checks(every)]
 
 
 def release_checks(throws: list[dict], rows: list[dict]) -> list[tuple[str, bool]]:

@@ -114,7 +114,7 @@ public sealed partial class NadeDrill
             {
                 using var doc = JsonDocument.Parse(line);
                 var r = doc.RootElement;
-                if (r.ValueKind == JsonValueKind.Object && r.TryGetProperty("own_pic", out var o) && o.ValueKind == JsonValueKind.True
+                if (r.ValueKind == JsonValueKind.Object && Proven.Moved(r)   // Proven.cs: or proven
                     && r.TryGetProperty("session", out var id) && id.ValueKind == JsonValueKind.String && id.GetString() == ses.Id
                     && r.TryGetProperty("label", out var lb) && ses.Spots.FirstOrDefault(x => x.Label == lb.GetString()) is { Book: null } s
                     && r.TryGetProperty("own_ang", out var a) && a.ValueKind == JsonValueKind.Array && a.GetArrayLength() == 2)
