@@ -58,7 +58,7 @@ public sealed partial class NadeDrill
     void FeetAt(CCSPlayerPawn pawn)
     {
         if (pawn.AbsOrigin is not { } o) return;
-        if (_d.Test && Current is { } s && s.Label.EndsWith(StandOff.Test) && _stoodTest.Add(s.Label))
+        if (_d.Test && Current is { } s && (s.Label.EndsWith(StandOff.Test) || EdgeStoodTest(s)) && _stoodTest.Add(s.Label))
         {
             var y = pawn.EyeAngles.Y * MathF.PI / 180f;
             pawn.Teleport(new Vector3(o.X - StandOff.TestLeft * MathF.Sin(y), o.Y + StandOff.TestLeft * MathF.Cos(y), o.Z), null, null);
@@ -87,6 +87,6 @@ public sealed partial class NadeDrill
         _feet = null;
     }
 
-    /// <summary>A call's second line on a miss: only where he stood (Drift.cs Note), "" when his feet were fine.</summary>
-    string CallNote(bool landed) => landed ? "" : _why.Split(", ").FirstOrDefault(p => p.StartsWith(StandOff.Word)) ?? "";
+    /// <summary>A call's second line on a miss: only where he stood (Drift.cs Note), "" when his feet were fine (an edge landing: EdgeStood.cs's line).</summary>
+    string CallNote(bool landed) => landed ? (_edge is { } e && e.StartsWith(EdgeStood.Right) ? e : "") : _why.Split(", ").FirstOrDefault(p => p.StartsWith(StandOff.Word)) ?? "";
 }

@@ -72,8 +72,8 @@ public sealed partial class NadeDrill
     void Graded(Dictionary<string, object?> row, bool landed, Spot s)
     {
         var aim = row["dpitch"] is double p && row["dyaw"] is double y ? new[] { p, y } : null;
-        _edge = !landed || aim == null ? null
-            : Edge.NearMiss(_missAim.GetValueOrDefault(s.Label) ?? new(), aim) ?? (_centred ? null : Edge.Fix(aim));
+        _edge = !landed || aim == null ? null : EdgeStoodLine(landed, aim, s)   // EdgeStood.cs
+            ?? Edge.NearMiss(_missAim.GetValueOrDefault(s.Label) ?? new(), aim) ?? (_centred ? null : Edge.Fix(aim));
         row["grade"] = landed ? (_centred ? "centred" : "edge") : null;
         (row["edge"], row["edge_held"], row["edge_out"]) = (_edge, _tally!.EdgeHeld, _tally.EdgeOut);   // Clean.cs
     }

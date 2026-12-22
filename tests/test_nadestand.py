@@ -3,8 +3,11 @@ from __future__ import annotations
 
 from coach import nadestand as S
 from coach.nadehelp import NEAR
+from coach.nadeselfflash import FACE
 
 LABEL = "A" + NEAR
+FACE_RT = {"label": "B" + FACE, "landed": True, "land": [1, 2, 3], "retest": True, "grade": "edge", "stand_ring": False,
+           "edge": "aim was right, STOOD 40 u LEFT of the spot ring", "stand_off": [0.2, 40.0]}   # coach.nadeedgestood
 
 
 def row(label: str = "A", **k: object) -> dict:
@@ -14,7 +17,7 @@ def row(label: str = "A", **k: object) -> dict:
 def good() -> list[dict]:
     return [row(), row(LABEL, how="stuck", land=None, stand_off=None),
             row(LABEL, landed=False, why="STOOD 40 u LEFT of the spot ring", stand_off=[-0.3, 40.1]),
-            row(), row(LABEL, stand_ring=True), row(LABEL)]
+            row(), row(LABEL, stand_ring=True), row(LABEL), FACE_RT]
 
 
 def test_off_and_far() -> None:

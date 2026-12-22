@@ -8,7 +8,8 @@ flash's ring is 250 u: half of it would call T B Rush's 68 u centred), else "edg
 line a miss's why takes names its bigger aim error, fix(): "aim 3.1° more RIGHT". A landing whose aim
 sits within NEAR degrees of a missed or bounced aim of its lineup in the session says instead
 near_miss(): "EDGE: 0.2° from a miss, aim 0.5° LOWER" (away from that miss). The row's "edge" is
-that line (null: none). A retest counts as landed only if centred (coach.nadescore.clean).
+that line (null: none); an edge one with the aim right and his feet off says where he stood
+(coach.nadeedgestood). A retest counts as landed only if centred (coach.nadescore.clean).
 lineups() gives the review each lineup's centred and edge landings and its closest landed aim to a
 missed one ("landings").
 """
@@ -16,7 +17,7 @@ from __future__ import annotations
 
 import math
 
-from coach import gamelog
+from coach import gamelog, nadebox, nadeedgestood
 
 SHARE, CAP_U = 0.5, 60.0   # the plugin's Edge.Share, Edge.CapU
 NEAR = 0.5                 # Edge.Near: degrees from a missed aim
@@ -69,7 +70,7 @@ def expected(rows: list[dict]) -> list[tuple[str | None, str | None]]:
     """Per row (in order): its (grade, edge) as the plugin writes them."""
     missed: dict[tuple, list] = {}
     out = []
-    for r in rows:
+    for r, box in zip(rows, nadebox.expected(rows)):
         key, aim, land = (r.get("session"), r.get("label")), _aim(r), bool(r.get("landed"))
         if r.get("rush") is True:   # coach.naderush: no part of his aim
             out.append((None, None))
@@ -78,7 +79,7 @@ def expected(rows: list[dict]) -> list[tuple[str | None, str | None]]:
         if land and isinstance(r.get("dist"), (int, float)):
             grade = "centred" if centred(r["dist"], r.get("nade", "smokegrenade")) else "edge"
             if aim:
-                edge = near_miss(missed.get(key, []), aim) or (None if grade == "centred" else fix(aim))
+                edge = (nadeedgestood.line(r, box, aim) if grade == "edge" else None) or near_miss(missed.get(key, []), aim) or (None if grade == "centred" else fix(aim))
         if r.get("result") in MISS and aim:
             missed.setdefault(key, []).append(aim)
         out.append((grade, edge))
