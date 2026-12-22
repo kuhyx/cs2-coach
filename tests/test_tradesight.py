@@ -9,7 +9,7 @@ from coach.paths import ROOT
 def row(result: str = "lost", **kw: object) -> dict:
     return {"result": result, "traded": result == "traded", "stage": 1, "los_from_start": True, "swing_u": 0,
             "moved_u": 0.0, "fight_s": 0.8, "from_sight": False, "trade_s": 5.0, "saw_s": 0.3, "saw_by": "trace",
-            "killer_first_shot_s": None} | kw
+            "killer_first_shot_s": None, "saw_pos": [1.0, 2.0, 3.0], "saw_view_off_deg": 9.5, "saw_traces_of_3": 3} | kw
 
 
 def test_score_and_the_report_line() -> None:

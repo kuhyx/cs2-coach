@@ -16,7 +16,14 @@ public static class Seen
     static bool _broken;  // the trace threw once: this server has none, Spotted from then on
 
     /// <summary>His eye sees the killer's head now (2 of 3 traces clear), or null when there is no trace to ask.</summary>
-    public static bool? HeadVisible(CCSPlayerController me, CCSPlayerController killer)
+    public static bool? HeadVisible(CCSPlayerController me, CCSPlayerController killer) =>
+        Traced(me, killer, (eye, head, mp) => Swing.SeesFrom(eye, head, mp));
+
+    /// <summary>How many of the 3 traces are clear now (the row's saw_traces_of_3), or null when there is no trace.</summary>
+    public static int? ClearTraces(CCSPlayerController me, CCSPlayerController killer) =>
+        Traced(me, killer, (eye, head, mp) => Swing.Clear(eye, head, mp));
+
+    static T? Traced<T>(CCSPlayerController me, CCSPlayerController killer, Func<Vector3, Vector3, CCSPlayerPawn, T> ask) where T : struct
     {
         if (_broken) return null;
         var mp = me.PlayerPawn.Value;
@@ -24,7 +31,7 @@ public static class Seen
         if (mp?.AbsOrigin is not { } o || kp?.AbsOrigin is not { } b) return null;
         try
         {
-            return Swing.SeesFrom(new Vector3(o.X, o.Y, o.Z + Up(mp)), new Vector3(b.X, b.Y, b.Z + Up(kp)), mp);
+            return ask(new Vector3(o.X, o.Y, o.Z + Up(mp)), new Vector3(b.X, b.Y, b.Z + Up(kp)), mp);
         }
         catch (Exception)
         {

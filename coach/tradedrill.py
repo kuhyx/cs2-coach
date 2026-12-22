@@ -15,7 +15,7 @@ csgo/tradedrill/results.jsonl:
      traded_held (a kill after two pistol shots under 200 ms apart at range, coach.tradetap)"
      ("missed" before),
      "secs" (cue to the end), "cue_s", "my_hits", "killer_placed", "dmg_dealt", "killer_hp_end" (null: dead),
-     "saw_s" (cue to the killer first seen by him, coach.tradeseen), "first_shot_s" (cue to his first shot),
+     "saw_s" (cue to his first sight, coach.tradeseen), "first_shot_s" (cue to his first shot),
      "mate_feed" (the killfeed's: the killer's gun, "ak47", or "suicide"), "match",
      "weapon", "killer_weapon", "run" (its spot's try in a row, Model.cs Progress.Next), "hint" (the killer's mark, coach.tradehint),
      "killer_place" (his place name, "" until the spot's first cue), "stage" (0 slow, 1 full speed),

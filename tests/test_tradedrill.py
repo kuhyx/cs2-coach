@@ -137,6 +137,8 @@ class SelfTestTest(unittest.TestCase):
         for r in (x for x in reps if "result" in x):  # the killer fought after the cue, the session's window (coach.tradesight)
             r |= {"moved_u": 0.0, "fight_s": 1.6 if r is reps[0] else None, "from_sight": False, "trade_s": T.TRADE_S,
                   "killer_first_shot_s": 1.7 if r is reps[0] else None}  # the killer waited after saw_s (coach.tradekiller)
+            r |= {"saw_pos": [1.0, 2.0, 3.0], "saw_view_off_deg": 9.5, "saw_traces_of_3": 3} if r.get("saw_s") is not None else {}
+            r |= {"shot_pos": [1.0, 2.0, 3.0]} if r.get("first_shot_s") is not None else {}  # coach.tradeseen
             r |= {"hold_u": 24.0, "killer_drift_u": 20.0, "killer_pulls": 2} if "secs" in r else {}  # coach.tradehold
             r |= {"tap_far": False, "held": False, "tap_gap_ms": None, "scaffold": False}  # coach.tradetap, tradescaffold
             r |= {"hud_lines": 1, "hud_cue": "TRADE!", "stop_rule_ok": True}  # coach.tradebig, coach.firststop

@@ -78,15 +78,18 @@ public static class Swing
     static bool Sees(Vector3 feet, Vector3 head, CBaseEntity? me) => SeesFrom(feet with { Z = feet.Z + EyeZ }, head, me);
 
     /// <summary>`eye` sees 2 of the head, neck and right shoulder (TradeDrill.Seen.cs: his eye as it is now).</summary>
-    public static bool SeesFrom(Vector3 eye, Vector3 head, CBaseEntity? me)
+    public static bool SeesFrom(Vector3 eye, Vector3 head, CBaseEntity? me) => Clear(eye, head, me, Need) >= Need;
+
+    /// <summary>How many of the 3 traces from `eye` to the head, neck and right shoulder are clear, counted up to `stop`.</summary>
+    public static int Clear(Vector3 eye, Vector3 head, CBaseEntity? me, int stop = 3)
     {
         float dx = head.X - eye.X, dy = head.Y - eye.Y, len = MathF.Sqrt(dx * dx + dy * dy);
         var right = len > 0 ? new Vector3(dy / len, -dx / len, 0) : Vector3.Zero;
         var clear = 0;
         foreach (var p in new[] { head, head with { Z = head.Z - NeckDrop }, (head with { Z = head.Z - ShoulderDrop }) + right * ShoulderOut })
-            if (Trace.TraceEndShape(new V(eye.X, eye.Y, eye.Z), new V(p.X, p.Y, p.Z), me!, Solid).Fraction >= Through && ++clear >= Need)
-                return true;
-        return false;
+            if (Trace.TraceEndShape(new V(eye.X, eye.Y, eye.Z), new V(p.X, p.Y, p.Z), me!, Solid).Fraction >= Through && ++clear >= stop)
+                break;
+        return clear;
     }
 
     /// <summary>The HUD's "swing 120 u right": the point's way from his start yaw, to 10 u.</summary>
