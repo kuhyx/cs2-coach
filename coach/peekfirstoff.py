@@ -15,6 +15,7 @@ traced one logs where the bullet passed, and the mean is the rows' running mean.
 """
 from __future__ import annotations
 
+from coach import peekatother
 from coach.peekpool import AWAY
 
 LONG_U = 1200.0   # PeekReplay.FirstOff.cs FirstOffLong
@@ -44,12 +45,13 @@ def traced(r: dict) -> bool:
 
 
 def running(reps: list[dict]) -> list[list[float] | None]:
-    """The first_avg each rep should log, in order: [up, left, n] of its (session, map, label) so far, None without a trace."""
+    """The first_avg each rep should log, in order: [up, left, n] of its (session, map, label) so far, None without a
+    trace or for a bullet at the other enemy (idea 1797867216-4)."""
     by: dict[tuple, list[list[float]]] = {}
     out: list[list[float] | None] = []
     for r in reps:
         v = by.setdefault((r.get("session"), r.get("map"), r.get("label")), [])
-        if traced(r):
+        if traced(r) and r.get("first_target") != "other":  # a bullet at the other enemy (coach.peekatother)
             v.append(r["first_off"])
             out.append([round(sum(o[0] for o in v) / len(v), 1), round(sum(o[1] for o in v) / len(v), 1), len(v)])
         else:
@@ -78,4 +80,5 @@ def _same(got: object, want: list[float] | None) -> bool:
 def checks(rows: list[dict], limit: float = TEST_LONG_U) -> list[tuple[str, bool]]:
     reps = [r for r in rows if "result" in r and r.get("result") not in AWAY]
     return [(LOGGED, bool(reps) and any(traced(r) for r in reps) and all(_logged(r, limit) for r in reps)),
-            (RUNNING, bool(reps) and all(_same(r.get("first_avg"), w) for r, w in zip(reps, running(reps))))]
+            (RUNNING, bool(reps) and all(_same(r.get("first_avg"), w) for r, w in zip(reps, running(reps)))),
+            *peekatother.checks(reps)]

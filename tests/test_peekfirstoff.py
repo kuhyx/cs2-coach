@@ -2,7 +2,7 @@ import re
 import unittest
 from pathlib import Path
 
-from coach import peekfirstoff as f
+from coach import peekatother, peekfirstoff as f
 
 CS = (Path(__file__).resolve().parent.parent / "plugins/PeekReplay/PeekReplay.FirstOff.cs").read_text()
 
@@ -32,7 +32,9 @@ class PeekFirstOff(unittest.TestCase):
         self.assertEqual(f.running(rows), [[10, 2, 1], [15, 3, 2], None, [6, 6, 1], [0, 0, 1]])
 
     def ok(self, rows, limit=0.0):
-        return [ok for _, ok in f.checks(rows, limit)]
+        out = f.checks(rows, limit)
+        self.assertEqual(out[2][0], peekatother.CHECK)  # a shot at the other enemy (coach.peekatother)
+        return [ok for _, ok in out[:2]]
 
     def test_checks_pass(self):
         rows = [rep((10, 2), [10, 2, 1]), rep((20, 4), [15.04, 3, 2]), rep(None, shots=0, first_dist=None),

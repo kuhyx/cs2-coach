@@ -38,6 +38,7 @@ public sealed partial class PeekReplay
     /// spot's count.</summary>
     string BigWord(string result, string told, string rest, bool counted)
     {
+        if (!counted && AtOther(result)) return AtOtherWord();  // PeekReplay.AtOther.cs
         var word = counted ? (_firstHead == true ? "HEAD" : "KILL") : BigWord(result, told);
         var m = Number.Match(result == PistolSpam ? rest : told);
         var num = counted || result == SprayMiss || !m.Success ? _progress!.Heads : m.Groups[1].Value + (m.Groups[2].Success ? "°" : "");

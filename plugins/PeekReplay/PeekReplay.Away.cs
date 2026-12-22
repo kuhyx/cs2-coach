@@ -118,7 +118,7 @@ public sealed partial class PeekReplay
 
     string AwayHud() => _awayWhy == "idle" ? "PAUSED: move or click" : "PAUSED: close the scoreboard";
 
-    string Told(string result, bool? head, bool oneShot) => SwingTold(result) ?? OtherTold(result) ?? CheckTold(result)
+    string Told(string result, bool? head, bool oneShot) => SwingTold(result) ?? OtherTold(result) ?? AtOtherTold(result) ?? CheckTold(result)  // AtOther.cs
         ?? CameTold(result)  // PeekReplay.Offset.cs
         ?? NearTold(result)  // PeekReplay.Near.cs, before the first bullet and the bias: still sliding at the shot beats them
         ?? EarlyTold(result)  // PeekReplay.Early.cs: a shot before the head showed beats the first bullet
