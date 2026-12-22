@@ -38,6 +38,23 @@ def test_past_reads_his_trade_sessions_not_probes(tmp_path: Path) -> None:
     assert [r["label"] for r in R.past()] == ["Mate down at Bombsite A"]
 
 
+def rep(n: int, label: str, traded: bool = True) -> dict:
+    return {"spot": n, "label": f"Mate down at {label}", "result": "traded" if traded else "missed", "traded": traded}
+
+
+def test_a_spot_traded_in_its_session_is_in_reach(tmp_path: Path) -> None:
+    """Review 1797865499: spots 2 and 3 logged no_trade_spot in that session and were traded 13 times each (350-480 u
+    walked, past the 250 u search). Only the same session's traded rep with the spot number cancels a row."""
+    stairs = {"me": [457.7, 2174.0, -128.8], "killer": [468.7, 2328.1, 96.4]}
+    today = [row("Bombsite A", spot=2, me=[1005.0, 2380.0, 27.5]), row("Short Stairs", spot=3, **stairs),
+             rep(2, "Bombsite A"), rep(3, "Short Stairs"), rep(1, "Long Doors")]
+    other = [row("Long A", spot=2, me=[1.0, 2.0, 3.0]), rep(3, "Short Stairs"), rep(2, "Long A", traded=False)]
+    history.HISTORY.write_text("".join(json.dumps({"drill": "trade", "rows": rs}) + "\n" for rs in (today, other)))
+    assert [r["label"] for r in R.past()] == ["Mate down at Long A"]  # spot 2 traded in today's session only
+    ss = [spot("Bombsite A"), spot("Short Stairs", **stairs), spot("Long A", me=[1.0, 2.0, 3.0])]
+    assert R.keep("de_dust2", ss) == (ss[:2], {"out_of_reach": ["Long A"]})
+
+
 def test_session_leaves_them_out_and_says_so(tmp_path: Path) -> None:
     T.spot_file("de_dust2", tmp_path).write_text(json.dumps([spot("Bombsite A"), spot("Long A", me=[1.0, 2.0, 3.0])]))
     s = T.session("de_dust2", folder=tmp_path, past=[row("Bombsite A")])

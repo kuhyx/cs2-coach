@@ -11,6 +11,10 @@ feet with no swing point within 250 u (coach.tradeswing: only a jump gets him th
 keep() leaves such a spot (same map, label and both feet to 0.1 u) out of every later session; never all of a
 map's spots. session.json's "plan" says which: {"out_of_reach": ["Bombsite A"]}, and the coach's report line
 (coach.review) "Bombsite A: killer out of reach, not drilled".
+
+A row is no verdict on a spot he traded from in that same session: the 250 u search misses the ways he walks
+(review 1797865499: spots 2 and 3 traded 13 times each, 350-480 u walked). past() ignores a no_trade_spot row
+when a traded rep of its session has its spot number, so such a spot stays in the drill.
 """
 from __future__ import annotations
 
@@ -35,10 +39,17 @@ def key(mp: object, label: object, me: object, killer: object) -> tuple:
 
 
 def past() -> list[dict]:
-    """The no_trade_spot rows of his trade sessions (not the self-test's probes), oldest first."""
+    """The no_trade_spot rows of his trade sessions (not the self-test's probes), oldest first, less those whose
+    spot number a traded rep of the same session has (he traded from it: it is in reach)."""
     from coach import history  # here: coach.history imports the drills
-    return [r for h in history.load() if h.get("drill") == "trade" for r in h.get("rows") or []
-            if isinstance(r, dict) and r.get("event") == EVENT and not r.get("probe")]
+    out: list[dict] = []
+    for h in history.load():
+        if h.get("drill") != "trade":
+            continue
+        rows = [r for r in h.get("rows") or [] if isinstance(r, dict)]
+        traded = {r.get("spot") for r in rows if r.get("traded") is True and r.get("spot") is not None}
+        out += [r for r in rows if r.get("event") == EVENT and not r.get("probe") and r.get("spot") not in traded]
+    return out
 
 
 def keep(mp: str, spots: list[dict], rows: list[dict] | None = None) -> tuple[list[dict], dict]:
