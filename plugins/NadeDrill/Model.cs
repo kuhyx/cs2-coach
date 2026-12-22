@@ -215,7 +215,7 @@ public sealed partial class Tally
         if (!shown)
         {
             var was = Level;
-            Streak = Clean(landed, now);   // Clean.cs: edge lands
+            Streak = Turned(Clean(landed, now));   // Clean.cs: edge lands; Turn.cs
             MissRun = landed ? 0 : MissRun + 1;
             stuck = MissRun >= MissesToSkip;
             if (!landed) Level = "hints";

@@ -16,12 +16,12 @@ public sealed partial class Tally
     Dictionary<int, string> _up = new();   // spots moved up this session -> their stage
 
     /// <summary>This visit is a blind-lap rep of a spot moved up: a counted first throw.</summary>
-    public bool PromotedRep => Retesting && _lapRetest && _up.ContainsKey(Current);
+    public bool PromotedRep => Retesting && _lapRetest && (_up.ContainsKey(Current) || WeakLap);   // Weak.cs
     /// <summary>The last Rep()'s: the row's "promoted".</summary>
     public bool RowUp { get; private set; }
 
     /// <summary>This throw's (retest, promoted): a promoted rep is no retest.</summary>
-    public (bool Retest, bool Up) Rep() => (Retesting && !PromotedRep, RowUp = PromotedRep);
+    public (bool Retest, bool Up) Rep() => (Retesting && !PromotedRep, RowUp = !(RowWeak = WeakLap) && PromotedRep);
 
     /// <summary>A promoted rep's throw counts as a first throw (and a test: `test`).</summary>
     void CountUp(bool counts, bool landed, bool test)

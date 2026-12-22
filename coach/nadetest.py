@@ -30,6 +30,7 @@ from coach import (
     nadestand,
     nadeswitch,
     nadetries,
+    nadeturn,
     nadevz,
     nadewrongcall,
 )
@@ -104,7 +105,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     rows = [old | {"label": s["label"], "landed": True} for s in ss + flash + learn + bounce] \
         + [old | {"label": s["label"], "landed": False} for s in never] \
         + [old | {"map": "de_other", "label": s["label"], "landed": True} for s in never] \
-        + (nadebias.staged(TEST_MAP, ss[0]["label"]) if ss else [])
+        + (nadebias.staged(TEST_MAP, ss[0]["label"]) if ss else []) + [r for s in flash if s["label"].endswith(nadeselfflash.SELF) for r in nadeturn.staged(TEST_MAP, s["label"])]
     taught = tmp / "nades" / "taught.jsonl"
     taught.write_text("".join(json.dumps(r) + "\n" for r in rows) + "{\n[1]\n")
     return {"folder": tmp / "nades", "laps": 1, "tries": TRIES, "every": True, "stuck": 3.0, "taught": str(taught), "fill_laps": 2}
@@ -113,7 +114,7 @@ def test_stage(tmp: Path, n: int) -> dict:
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
     """`reps`: every row (SelfTest rows=True), its reps those with "landed"."""
     every = [r for r in reps if "landed" in r]   # a promoted miss is pictured too (coach.nadepicture)
-    rows = [r for r in every if not r.get("promoted")]   # promoted: nadepromote
+    rows = [r for r in every if not r.get("promoted") and not r.get("weak")]   # promoted: nadepromote; weak: nadeweak
     throws = [r for r in rows if r.get("how") != "stuck"]
     by: dict[str, list[dict]] = {}
     for r in rows:

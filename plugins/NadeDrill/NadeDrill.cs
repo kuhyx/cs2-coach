@@ -223,7 +223,7 @@ public sealed partial class NadeDrill : BasePlugin
         var counts = first && !_shown && !s.TargetSuspect;
         var (bad, again) = LearnVoid(s, dist);   // LearnVoid.cs: the wrong click or a moved mouse on a learn throw: repeated
         var passed = _tally.Record(counts, landed, _shown, s.Stage != "learn", Server.CurrentTime);
-        _d.Row(Aimed(new Dictionary<string, object?>
+        _d.Row(Weak(Aimed(new Dictionary<string, object?>
         {
             ["spot"] = spot, ["label"] = s.Label, ["nade"] = s.Nade, ["first"] = first, ["retest"] = retest, ["shown"] = _shown,
             ["land"] = land?.Select(c => Math.Round(c, 1)).ToArray(), ["dist"] = dist is { } x ? Math.Round(x, 1) : null,
@@ -236,7 +236,7 @@ public sealed partial class NadeDrill : BasePlugin
             ["jump_ms"] = _jumpMs is { } jm ? Math.Round(jm) : null, ["click"] = _clickName, ["vz"] = Math.Round(_vz),
             ["wrong_lineup"] = wrong?.Label, ["pictured"] = Pictured(), ["learn_void"] = bad != null,
             ["hud_lines"] = HudLines(), ["technique"] = s.Technique,   // NadeDrill.Big.cs
-        }, landed, s));   // Bias.cs
+        }, landed, s)));   // Bias.cs
         Promote(s, spot - 1, passed, up, landed);   // Promote.cs
         _d.Trace($"throw end ({how}): {(landed ? "landed" : "missed")}, {dist:0} units off");
         if (land != null)

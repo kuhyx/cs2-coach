@@ -27,10 +27,10 @@ public sealed partial class NadeDrill
     {
         if (_tally == null || Current is not { } s) return "NadeDrill: no lineups on this map yet";
         if (_phase == Phase.Done) return DoneHud();   // Rush.cs
-        if (_camFrom != null) return "";   // the smoke camera: nothing in its way
+        if (_camFrom != null || TurnHud()) return "";   // the smoke camera, a turn away (Turn.cs): nothing in its way
         if ((PictureHud() ?? WaitHud()) is { } pic) return pic;   // Picture.cs, Wait.cs
         if (_awayFrom != null) return AwayHud(Server.CurrentTime);   // Idle.cs
-        return _phase == Phase.Flying ? "In the air" : ThrowLine(s);
+        return _phase == Phase.Flying ? "In the air" : WeakHint() ?? ThrowLine(s);   // Weak.cs
     }
 
     /// <summary>Before a throw: the call alone, else the lineup and its one action.</summary>

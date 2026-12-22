@@ -24,7 +24,7 @@ public sealed partial class NadeDrill
     /// <summary>Each flying tick: the view behind the grenade at `o`, going `v`.</summary>
     void CamFollow(Vector3 o, Vector3 v)
     {
-        if (Server.CurrentTime - _thrownAt < CamDelayS || _d.Me() is not { } me || me.PlayerPawn.Value is not { } pawn) return;
+        if (TurnTick() || Server.CurrentTime - _thrownAt < CamDelayS || _d.Me() is not { } me || me.PlayerPawn.Value is not { } pawn) return;
         if (_camFrom == null)
         {
             if (pawn.AbsOrigin is not { } p) return;

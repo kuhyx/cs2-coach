@@ -125,6 +125,7 @@ public sealed partial class NadeDrill
             ReleaseAt(s, Up(pawn.AbsVelocity.Z));   // Release.cs; TechSwitch.cs
             if (HeldThrow(s, proj, o.Z)) return;   // Held.cs: the server held his jump
             _aim = Bias.Of(s, pawn.EyeAngles.X, pawn.EyeAngles.Y);   // Bias.cs
+            TurnStart(s, pawn);   // Turn.cs
             _why = s.Why(new[] { o.X, o.Y, o.Z }, pawn.EyeAngles.X, pawn.EyeAngles.Y, _vz, _jumpMs, _clickName, RangeFix(s, _aim));   // Fragile.cs, LandBox.cs
         }
         _d.Trace($"thrown: {proj.DesignerName} after {_thrownAt - _repStart:0.0}s");

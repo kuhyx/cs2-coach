@@ -8,9 +8,9 @@ public sealed partial class Tally
                                string Level = "blind", int Streak = 0, int MissRun = 0, double IdleS = 0, int Tests = -1,
                                Kept? Retest = null, bool Brief = false, int SparesIn = 0, int Lap = 0,
                                bool LastCentred = true, int Edges = 0, int[]? EdgeOut = null, Dictionary<int, string>? Up = null, int[]? Pair = null,
-                               Dictionary<int, int>? Switch = null);
+                               Dictionary<int, int>? Switch = null, int[]? Weak = null);
     public Saved Save() => new(_first, _firstLanded, Current, Try, Throws, Visits, Misses, Level, Streak, MissRun, IdleS, _tests,
-        KeepRetests(), Brief, SparesIn, Lap, _lastCentred, _edges, _edgeOut.ToArray(), Raised(), KeepPair(), Switches());
+        KeepRetests(), Brief, SparesIn, Lap, _lastCentred, _edges, _edgeOut.ToArray(), Raised(), KeepPair(), Switches(), WeakSpots.ToArray());
     public void Load(Saved k)
     {
         (_spots, SparesIn, Lap) = (_spots - SparesIn + Math.Max(0, k.SparesIn), Math.Max(0, k.SparesIn), k.Lap);   // Spare.cs
@@ -25,6 +25,7 @@ public sealed partial class Tally
         LoadUp(k.Up);   // Promote.cs
         LoadPair(k.Pair);   // WrongCall.cs
         LoadSwitch(k.Switch);   // TechSwitch.cs
+        WeakSpots = new((k.Weak ?? Array.Empty<int>()).Where(i => i >= 0 && i < _spots));   // Weak.cs
     }
 
     /// <summary>The session's seconds with no input (Idle.cs), kept with the rest.</summary>

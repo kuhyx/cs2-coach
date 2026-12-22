@@ -27,12 +27,14 @@ def checks(reps: list[dict]) -> list[tuple[str, bool]]:
     """The self-test's rows: the lap reps of lineups passed at learn or aim are counted first
     throws (the others, already at "call", retests); a promoted aim rep that landed is served as a
     call in the next lap that has it."""
+    from coach import nadeweak   # its lap reps and healed retests: not promoted
+    weak = nadeweak.flagged(reps)
     lap = [i for i, r in enumerate(reps) if r.get("retest_why") == "lap" and "landed" in r]
     up = [i for i in lap if reps[i].get("promoted")]
     aimed = {reps[i].get("label") for i in up if reps[i].get("stage") == "aim" and reps[i].get("landed")}
     later = {reps[i].get("label") for i in up if reps[i].get("stage") == "call" and any(
         reps[j].get("label") == reps[i].get("label") and reps[j].get("stage") == "aim" for j in up if j < i)}
     return [("passed lineups moved up a stage: their lap reps are counted first throws, a landed aim rep comes back as a call",
-             bool(up) and all(counted(reps[i]) for i in up) and all(r.get("promoted") or r.get("stage") == "call" or r.get("pair_call")
+             bool(up) and all(counted(reps[i]) for i in up) and all(r.get("promoted") or r.get("stage") == "call" or r.get("pair_call") or r.get("label") in weak
                                                                       for r in (reps[i] for i in lap))
              and later <= aimed and bool(later))]

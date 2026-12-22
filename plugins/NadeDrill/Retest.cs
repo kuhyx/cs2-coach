@@ -93,12 +93,12 @@ public sealed partial class Tally
 public sealed partial class NadeDrill
 {
     /// <summary>The start flash's first line.</summary>
-    string StartWord(Spot s) => Resumed() + (_tally!.Retesting && !_tally.PromotedRep ? (_view == "blind" ? "RETEST: blind" : "BACK: " + s.Hint(_view, false)) : _tally.Try > 0 ? "Again: " + s.Hint(_view, false)
-        : RecallWord(s) is { } rw ? rw : _shown ? "New lineup: learn it on the exact angles" : s.TargetSuspect ? "Target suspect: this one does not count" : "This one counts");
+    string StartWord(Spot s) => Resumed() + (WeakHint() ?? (_tally!.Retesting && !_tally.PromotedRep ? (_view == "blind" ? "RETEST: blind" : "BACK: " + s.Hint(_view, false)) : _tally.Try > 0 ? "Again: " + s.Hint(_view, false)
+        : RecallWord(s) is { } rw ? rw : _shown ? "New lineup: learn it on the exact angles" : s.TargetSuspect ? "Target suspect: this one does not count" : "This one counts"));   // Weak.cs
 
     /// <summary>The HUD's word for the view: a retest's blind throw says so ("RETEST: blind" for "BLIND").</summary>
-    string HintOf(Spot s) => _tally is { Retesting: true, PromotedRep: false } && _view == "blind" && _phase != Phase.Flying
-        ? "RETEST: blind" : s.Previewed(s.OnGround(s.Hint(_view, _phase == Phase.Flying)));   // Ground.cs, Preview.cs
+    string HintOf(Spot s) => WeakHint() ?? (_tally is { Retesting: true, PromotedRep: false } && _view == "blind" && _phase != Phase.Flying
+        ? "RETEST: blind" : s.Previewed(s.OnGround(s.Hint(_view, _phase == Phase.Flying))));   // Weak.cs, Ground.cs, Preview.cs
 
     /// <summary>At a new visit: the retest due, or a wait for one (true: StartRep waits).</summary>
     bool RetestWait()

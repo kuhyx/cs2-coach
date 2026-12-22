@@ -30,7 +30,7 @@ def test_checks_aim_then_call():
 def test_spare_checks_take_promoted_laps():
     first = [{"label": "A", "landed": True, "passed": True, "stage": "learn"}, {"event": "lap", "n": 1}, up(), {"event": "lap", "n": 1}, up(stage="call")]
     got = nadespare.checks(first)
-    assert got[0][1] and got[-1][1]
+    assert got[0][1] and got[-3][1]   # [-2:]: nadeweak, nadeturn
     assert not nadespare.checks([first[0], first[1], up(retest_why="x")])[0][1]
 
 
