@@ -18,8 +18,8 @@
 #   7. cs2-shield (shield/): while CS2 runs it gets the V-cache cores and
 #      everything else (tests, builds) the other ones; root service, sudo only when it changed.
 #      Also the 1000 Hz fix for a Logitech M105 mouse (tools/mousepoll/), if one is plugged in
-#   8. the peek server (tools/peekserver/): a CS2 dedicated server of its own (~70 GB the
-#      first time), Metamod + CounterStrikeSharp, the drill plugins. Updated in the background
+#   8. the peek server (tools/peekserver/): a CS2 dedicated server of its own (links to Steam's
+#      game files; ~70 GB with no game on this disk), Metamod + CounterStrikeSharp, the drill plugins. Updated in the background
 #      (cs2-coach-peekserver-update, idle priority) every 6 h or when plugins/ changed
 #   9. open the app window (not with --no-open: scripts/sync_main.sh, which .githooks/reference-transaction
 #      starts on each push to origin/main, runs it, so what the idea lanes push is live at once)

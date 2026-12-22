@@ -4,9 +4,12 @@
 # Everything goes into its own folder (default ~/.local/share/cs2-coach), never
 # into the Steam client's CS2: the client stays VAC-clean. Safe to re-run; each
 # step only works when something is missing or out of date:
-#   1. steamcmd (Valve's tarball)
-#   2. the CS2 dedicated server (app 730, anonymous login); app_update also
-#      brings it up to date after a CS2 update (old servers stop working)
+#   1. the CS2 game files. With Steam's CS2 on the same disk: its own files, the big
+#      ones as hard links, the small ones copied (coach/steamlink.py; 0.3 GB, no
+#      download, nothing of the game is written), again after each CS2 update
+#   2. else steamcmd (Valve's tarball) and the CS2 dedicated server (app 730,
+#      anonymous login, ~70 GB); app_update also brings it up to date after a CS2
+#      update (old servers stop working). CS2COACH_SERVER_SOURCE=steamcmd: always this
 #   3. Metamod:Source 2.0 (latest dev build) and CounterStrikeSharp (latest
 #      release, with the .NET runtime): new releases follow CS2 updates
 #   4. gameinfo.gi of the SERVER loads Metamod (an update rewrites the file)
@@ -53,11 +56,20 @@ install_steamcmd() {
     curl -fsSL "$STEAMCMD_URL" | tar -xz -C "$STEAMCMD"
 }
 
-# The first run downloads ~60 GB; later runs only check (a minute) or patch.
+# Steam's own game files when this PC has them (exit 3: it has not); else steamcmd, whose
+# first run downloads ~70 GB and later runs only check (a minute) or patch. steamcmd may
+# patch a file in place, so no file of the game stays in the folder it works on (--unlink).
 update_server() {
+    local try rc=0
+    if [[ "${CS2COACH_SERVER_SOURCE:-}" != steamcmd ]]; then
+        (cd "$REPO" && python3 -m coach.steamlink "$SERVER") || rc=$?
+        [[ $rc == 0 ]] && return
+        [[ $rc == 3 ]] || exit 1
+    fi
+    (cd "$REPO" && python3 -m coach.steamlink --unlink "$SERVER")
+    install_steamcmd
     say "CS2 dedicated server: app_update 730 into $SERVER"
     mkdir -p "$SERVER"
-    local try
     for try in 1 2 3; do  # steamcmd often fails once while it updates itself
         if "$STEAMCMD/steamcmd.sh" +force_install_dir "$SERVER" +login anonymous \
             +app_update 730 +quit; then
@@ -187,7 +199,6 @@ main() {
         say "the peek server is running (a drill is on): update it later (--plugin works now)"
         return
     fi
-    install_steamcmd
     update_server
     install_metamod
     install_css

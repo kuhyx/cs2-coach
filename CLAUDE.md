@@ -154,7 +154,9 @@
 - The plan is drills/drills.json with each drill in its own drills/drill/<id>.json (its "drills"
   list holds the ids, in order); read it only through `coach.drillplan.read()`.
 - `tools/coverage.sh` must pass: every suite at 100 % line coverage.
-- Never touch the Steam client's CS2 files outside `cfg/` (VAC).
+- Never touch the Steam client's CS2 files outside `cfg/` (VAC). One exception (kuhy, 2026-12-22: "A"): the drill
+  server hard-links its big files and copies the small ones (`coach/steamlink.py`), so there is no second 71 GB;
+  nothing of the game is written, moved or deleted.
 
 ## Commands
 

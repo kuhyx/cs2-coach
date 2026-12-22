@@ -40,7 +40,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from coach import lanes, peekserver, serverdrills
+from coach import lanes, peekserver, serverdrills, steamlink
 
 TREE = "cs2-server-test"
 INSTALL_TREE = "test"     # install.sh CS2COACH_SERVER_TREE: the plugins go to cs2-server-test/
@@ -103,11 +103,11 @@ def root(slot: Slot = FIRST) -> Path:
 
 
 def stamp(src: Path | None = None) -> str:
-    """The live server's build, Metamod and CounterStrikeSharp: the copy is current while
-    this matches. The plugins are not in it: the test builds its own."""
+    """The live server's build (twice once its files are Steam's), Metamod and CounterStrikeSharp: the copy
+    is current while this matches. The plugins are not in it: the test builds its own."""
     src = src or live()
     versions = serverdrills.server_home() / "versions"
-    parts = [peekserver.buildid(src / "steamapps" / "appmanifest_730.acf") or "-"]
+    parts = [peekserver.buildid(src / "steamapps" / "appmanifest_730.acf") or "-", *steamlink.mark(src)[:1]]
     for name in ("metamod", "css"):
         try:
             parts.append((versions / name).read_text().strip())
