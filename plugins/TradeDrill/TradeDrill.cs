@@ -55,6 +55,7 @@ public sealed partial class TradeDrill : BasePlugin
         {
             DrillCommands = BotCommands,
             TestBots = new[] { "bot_add_ct", "bot_add_ct", "bot_add_t" },  // me, the mate, the killer
+            TestDelay = TestDelayS,  // TradeDrill.TestSpeed.cs
             NoSession = "TradeDrill: no trade session for this map (start the drill from the coach)",
             OnSession = _ =>
             {
@@ -108,7 +109,7 @@ public sealed partial class TradeDrill : BasePlugin
         _pendingStart = false;
         if (_phase == Phase.Done || Current is not { } s) return;
         var me = _d.Me();
-        if (me == null) return;  // starts when the player is in (OnConnect)
+        if (me == null) { if (_d.Test) Later(0.5f); return; }  // starts when the player is in (OnConnect); the test's bot: soon
         var (mate, killer) = (Mate(), Killer());
         _d.Trace($"start rep: phase {_phase}, me {me.PlayerName}/{me.Team}, mate {mate?.PlayerName}, killer {killer?.PlayerName}");
         if (mate == null || killer == null)

@@ -11,7 +11,10 @@
 // moment the bots fight to its first shot; on the other reps it is held still then (bots strafe as they
 // shoot, so every trade of the bot would be on the move and no spot would ever clear). Not on the knife rep.
 // A bot held still loses the killer's first burst (two e2e runs: 40 reps lost in a row, no shot), so a held
-// rep gives it TestHeldHp once, as peeks' TestSprayHp: it lives to shoot back.
+// rep gives it TestHeldHp once, as peeks' TestSprayHp: it lives to shoot back. A pushed rep too: at 1 HP its
+// moving first shot missed in 2 of 10 runs, the killer (on him since mutual sight) one-tapped it, and every
+// rep stayed pushed (no traded_moving), so the scripted follow and held reps slid into lap 2 and a spot never
+// traded at full speed before lap 3 (the stage check failed).
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using DrillCore;
@@ -86,15 +89,15 @@ public sealed partial class TradeDrill
     /// <summary>Self-test: the bot playing him pushed sideways until a rep ends traded_moving, else held still.</summary>
     void TestMove(CCSPlayerController me)
     {
+        if (!_testHp && !_knifed && me.PlayerPawn.Value is { } held)
+        {
+            _testHp = true;
+            held.Health = TestHeldHp;
+            Utilities.SetStateChanged(held, "CBaseEntity", "m_iHealth");
+        }
         if (_testMoved || _knifed || me.PlayerPawn.Value is not { } pawn)
         {
             Game.Push(me, 0, 0);
-            if (!_testHp && !_knifed && me.PlayerPawn.Value is { } held)
-            {
-                _testHp = true;
-                held.Health = TestHeldHp;
-                Utilities.SetStateChanged(held, "CBaseEntity", "m_iHealth");
-            }
             return;
         }
         NoTestKnife(pawn);

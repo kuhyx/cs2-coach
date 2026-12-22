@@ -18,7 +18,7 @@ namespace TradeDrill;
 
 public sealed partial class TradeDrill
 {
-    const float TestLateS = 0.5f;  // the staged late kill: this long after the miss
+    const float TestLateS = 0.3f;  // the staged late kill: this long after the miss
 
     bool _testMiss, _testKill, _testBroke;
 
