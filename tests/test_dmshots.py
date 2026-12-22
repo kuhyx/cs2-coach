@@ -35,7 +35,7 @@ def test_first_names_shots_by_the_replayed_speed(tmp_path: Path) -> None:
     assert stops == {100.4: 100, 103.45: 70}  # a release still sliding keeps its stop ms
     assert r == {"first_shots": 4, "still_pct": 25.0, "moving_pct": 50.0, "counter_pct": 25.0, "release_pct": 0.0,
                  "counter_of_moving_stops_pct": 33.3, "moving_ws_pct": 0.0, "moving_ad_pct": 50.0,
-                 "dead_clicks": 0, "median_stop_to_shot_ms": 85.0, "median_counter_stop_ms": 70, "median_release_stop_ms": 100}
+                 "dead_clicks": 0, "follow_ups": 0, "follow_moving_pct": None, "median_stop_to_shot_ms": 85.0, "median_counter_stop_ms": 70, "median_release_stop_ms": 100}
 
 
 def test_gun_and_health_from_gsi(tmp_path: Path) -> None:

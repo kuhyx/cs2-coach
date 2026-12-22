@@ -5,7 +5,8 @@ the key-only rule, a release within 80 ms moving, so a ✓ on screen could lose 
 coach.dmlast.Live replays his keys (coach.movesim) from LEAD_S before the session, with his gun and
 health from the GSI samples as they come (Live.context: the gun's top speed, 34 % of it moving; a
 post about someone else keeps his own gun). Dead (coach.dmdead spans) he has no speed and a click is
-no first shot, counted as "dead_clicks". A first shot over 34 % is moving,
+no first shot, counted as "dead_clicks". Every later press of an engagement is named too, on the move
+or not ("follow_ups", "follow_moving_pct", coach.dmfollow: info only). A first shot over 34 % is moving,
 a release still sliding included; a stopped one keeps the key log's name, counter, release or still,
 and its stop to shot ms. Only first shots inside the windows count, none in a no-shot drill's
 (coach.inputs.no_shot_windows). first() gives analyze_log_window's keys over them (coach.dmdrill.judge);
@@ -15,8 +16,9 @@ from __future__ import annotations
 from collections import Counter
 from pathlib import Path
 
-from coach import dmdead, dmlast, inputs
+from coach import dmdead, dmfollow, dmlast, inputs
 from coach.dmdead import Span
+from coach.duelmath import MOVING_FRACTION
 
 LEAD_S = 5.0  # of keys before the first window, for his speed at its first shot
 
@@ -28,11 +30,17 @@ class Judged(dmlast.Live):
         super().__init__()
         self.keyed: dict[float, str] = {}
         self.gone: list[int] = []  # his clicks while dead that would have been first shots
+        self.follow: list[tuple[int, bool]] = []  # each later press of an engagement, alive: on the move
 
     def feed(self, t: int, kind: str, code: str) -> str | None:
-        if kind == "b+" and code == "1" and t - self.shot > self.GAP and self.sim.dead:
+        press = kind == "b+" and code == "1"
+        later = press and t - self.shot <= self.GAP and not self.sim.dead  # a follow-up tap (coach.dmfollow)
+        if press and t - self.shot > self.GAP and self.sim.dead:
             self.gone.append(t)
-        return super().feed(t, kind, code)
+        said = super().feed(t, kind, code)
+        if later:
+            self.follow.append((t, self.sim.speed(t) > self.sim.top * MOVING_FRACTION))
+        return said
 
     def by_keys(self, t: int) -> str:
         self.keyed[t] = c = super().by_keys(t)
@@ -85,6 +93,7 @@ def first(logs: list[Path], wins: list[tuple[float, float]], samples: list[dict]
     return {"first_shots": n, **{f"{k}_pct": round(100 * counts[k] / n, 1) for k in ("still", "moving", "counter", "release")},
             "counter_of_moving_stops_pct": round(100 * counts["counter"] / moved, 1) if moved else None,
             "dead_clicks": sum(any(a <= t / 1000 <= b for a, b in wins) for t in live.gone),
+            **dmfollow.taps(live.follow, wins, skip),
             **inputs.by_key(keys, n), **inputs.medians(stops)}
 
 

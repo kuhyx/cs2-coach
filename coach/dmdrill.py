@@ -53,7 +53,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from coach import dmbursts, dmcounter, dmdead, dmhs, dmmaps, dmnokill, dmoffgun, dmopen, dmrate, dmshots, dmside, dmspots, dmstep, history, paths, setups
+from coach import dmbursts, dmcounter, dmdead, dmfollow, dmhs, dmmaps, dmnokill, dmoffgun, dmopen, dmrate, dmshots, dmside, dmspots, dmstep, history, paths, setups
 from coach.dmhint import hint, recent  # noqa: F401  (hint: practice.live)
 from coach.dmlast import last_shots
 from coach.dmopen import gun_kills  # noqa: F401  (tests, test_dm_retries)
@@ -215,7 +215,7 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
              "by_gun": {g: c[0] for g, c in by.items()}, "first_shots": first.get("first_shots", 0),
              **bc, "moving_pct": first.get("moving_pct"), **{k: first.get(k) for k in ("moving_ws_pct", "moving_ad_pct")},
              "stop_to_shot_ms": first.get("median_stop_to_shot_ms"), "counter_stop_ms": first.get("median_counter_stop_ms"),
-             "release_stop_ms": first.get("median_release_stop_ms"), "checks": checks, "kept": False if local else all(judged) if judged else None, **opened, **hs, **dmdead.keep(dead, first)}
+             "release_stop_ms": first.get("median_release_stop_ms"), "checks": checks, "kept": False if local else all(judged) if judged else None, **opened, **hs, **dmdead.keep(dead, first), **dmfollow.keep(first)}
     per10 = SECS / on_map_s if on_map_s >= MIN_SECS and not local else None
     raw = round(n_counted * per10, 1) if per10 else None
     if (score := dmcounter.gate(raw, checks)) != raw:  # counter-strafes broken: under the gate
@@ -259,7 +259,7 @@ def report(rules: dict) -> str:
         out += f"; raw {raw}/10min"
     if lost := rules.get("lost"):  # which rule took the kills away
         out += f"; lost {sum(lost.values())} to: " + ", ".join(f"{g.removeprefix('weapon_')} {k}" for g, k in lost.items())
-    return out + dmhs.line(rules) + dmrate.line(rules) + dmcounter.line(rules) + dmmaps.line(rules) + dmstep.line(rules) + dmdead.line(rules)
+    return out + dmhs.line(rules) + dmrate.line(rules) + dmcounter.line(rules) + dmmaps.line(rules) + dmstep.line(rules) + dmdead.line(rules) + dmfollow.line(rules)
 
 
 def main() -> None:
