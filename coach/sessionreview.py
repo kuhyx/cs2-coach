@@ -102,7 +102,7 @@ def brief(rec: dict, firsts: list[tuple[float, str]] | None = None, stops: dict 
     reps = serverdrills.rep_windows(rec.get("drill"), rec.get("rows") or [])  # live reps only (pick 1797509004-2)
     d = _drill(str(rec.get("drill")))
     knife = (d or {}).get("min_shots") == 0  # no shooting: a click is a knife swing (1797515461-6)
-    grenade = throwreview.note(rec.get("drill"))  # grenade drills: clicks are throws and knife swings
+    grenade = throwreview.note(rec.get("drill")) or drillframes.note(rec)  # grenades, Recoil Master
     return {"session": rec, "drill": d,
             # menu and Steam clicks are no first shots (a DM never queued read as 100 % stopped)
             "first_shots": inputs.analyze_log_window(logs, reps or wins, firsts, stop_at=stops,  # DM's own cutoff (fc81917)
