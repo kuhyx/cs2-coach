@@ -17,6 +17,7 @@ A click during a session of a drill without shooting (min_shots 0: flow, timings
 is no first shot, in every count (review 1797515461: 14 knife swings read as 92.9 % moving).
 late_pct (idea 1797772856-1, the strafe drill's LATE): first shots counted counter here whose tap came 150 to
 500 ms before the shot (coach.strafelate.late), a % of all first shots; a part of counter_pct, the counts unchanged.
+`dead` (DM, coach.dmdead): spans he was dead in; a first shot in one is no shot, only counted as "dead_clicks".
 Usage: python -m coach.inputs [LOG.csv.gz ...]   (default: newest log)
 """
 from __future__ import annotations
@@ -56,7 +57,8 @@ def no_shot_windows() -> list[tuple[float, float]]:
 def analyze_log(path: Path, windows: list[tuple[float, float]] | None = None,
                 shots: list[tuple[float, str]] | None = None, slide_ms: int | None = None,
                 skip: list[tuple[float, float]] | None = None, stops: dict[str, list[int]] | None = None,
-                stop_at: dict[float, int] | None = None, moved_at: dict[float, str] | None = None) -> dict:
+                stop_at: dict[float, int] | None = None, moved_at: dict[float, str] | None = None,
+                dead: list[tuple[float, float]] | None = None) -> dict:
     """Classify first shots. With `windows` (unix time spans), only shots inside them count,
     and a `shots` list gets each one's (unix time, class), a `stop_at` dict each stopped one's
     stop to shot ms by its unix time (the review's frames); a log still being written is
@@ -64,7 +66,7 @@ def analyze_log(path: Path, windows: list[tuple[float, float]] | None = None,
     no shots, only counted as "no_shot_clicks". A `stops` dict gets each stop's ms to the shot
     in its list by how he stopped, "counter" or "release"."""
     skip = no_shot_windows() if skip is None else skip
-    quiet = 0
+    quiet = gone = 0
     anchor: tuple[float, int] | None = None
     down: dict[str, int] = {}
     last_release: dict[str, int] = {}
@@ -116,6 +118,9 @@ def analyze_log(path: Path, windows: list[tuple[float, float]] | None = None,
             if at is not None and any(a <= at <= b for a, b in skip):
                 quiet += 1
                 continue
+            if dead and at is not None and any(a <= at < b for a, b in dead):
+                gone += 1  # dead: the click fires nothing
+                continue
             held = [k for k in down if MOVE[k] not in down]
             if held:
                 hit("moving", moved="".join(held))
@@ -144,7 +149,7 @@ def analyze_log(path: Path, windows: list[tuple[float, float]] | None = None,
         "log": path.name, "first_shots": n, "counts": counts, **{f"{k}_pct": v for k, v in pct.items()},
         "moving_keys": keys, **by_key(keys, n), "late": late, "late_pct": round(100 * late / n, 1) if n else None,
         "counter_of_moving_stops_pct": round(100 * counts["counter"] / max(counts["counter"] + counts["release"] + counts["moving"], 1), 1),
-        **medians(stop_to_shot), "no_shot_clicks": quiet,
+        **medians(stop_to_shot), "no_shot_clicks": quiet, "dead_clicks": gone,
     }
 
 
@@ -193,19 +198,21 @@ def input_events(paths: list[Path], lo: float, hi: float):
 
 def analyze_log_window(logs: list[Path], wins: list[tuple[float, float]],
                        shots: list[tuple[float, str]] | None = None, slide_ms: int | None = None,
-                       stop_at: dict[float, int] | None = None, moved_at: dict[float, str] | None = None) -> dict | None:
+                       stop_at: dict[float, int] | None = None, moved_at: dict[float, str] | None = None,
+                       dead: list[tuple[float, float]] | None = None) -> dict | None:
     """Counter-strafe stats for first shots inside the drill windows only; a `shots` list gets
-    each one's (unix time, class), in time order. `slide_ms`, `stop_at`, `moved_at`: as in analyze_log."""
+    each one's (unix time, class), in time order. `slide_ms`, `stop_at`, `moved_at`, `dead`: as in analyze_log
+    (with `dead`, "dead_clicks" holds the first shots dropped)."""
     if not logs or not wins:
         return None
     counts = {"still": 0, "moving": 0, "counter": 0, "release": 0}
     skip = no_shot_windows()
     stops: dict[str, list[int]] = {}
     keys = {"ws": 0, "ad": 0}
-    late = 0
+    late = gone = 0
     for p in logs:
-        one = analyze_log(p, wins, shots, slide_ms, skip, stops, stop_at, moved_at)
-        late += one["late"]
+        one = analyze_log(p, wins, shots, slide_ms, skip, stops, stop_at, moved_at, dead)
+        late, gone = late + one["late"], gone + one["dead_clicks"]
         for k, v in one["counts"].items():
             counts[k] += v
         for k, v in one["moving_keys"].items():
@@ -218,7 +225,7 @@ def analyze_log_window(logs: list[Path], wins: list[tuple[float, float]],
     moved = counts["counter"] + counts["release"] + counts["moving"]  # his stops from movement
     return {"first_shots": n, **{f"{k}_pct": round(100 * v / n, 1) for k, v in counts.items()},
             "counter_of_moving_stops_pct": round(100 * counts["counter"] / moved, 1) if moved else None,
-            "late_pct": round(100 * late / n, 1), **by_key(keys, n), **medians(stops)}
+            "late_pct": round(100 * late / n, 1), **by_key(keys, n), **medians(stops)} | ({} if dead is None else {"dead_clicks": gone})
 
 
 def main() -> None:

@@ -18,7 +18,7 @@ N = 5  # his last first shots the share is over
 class Live:
     """His first shots as his keys and buttons arrive (coach.inputlive), no log between: feed() each
     (X time ms, kind, code) and a first shot returns the strip's sentence at once. A first shot is a
-    click 500 ms after the last; "moving" when his replayed speed (coach.movesim) is over 34 % of his gun's top speed,
+    click 500 ms after the last, him alive; "moving" when his replayed speed (coach.movesim) is over 34 % of his gun's top speed,
     else as coach.inputs.analyze_log names how he stood: a counter-strafe when the opposite key was
     tapped within 120 ms of the release, "release" for a let-go stop, "still" for neither."""
     MOVE = {"w": "s", "s": "w", "a": "d", "d": "a"}
@@ -45,7 +45,7 @@ class Live:
             self.released[code] = t
         elif kind == "b+" and code == "1":
             first, self.shot = t - self.shot > self.GAP, t
-            if first:
+            if first and not self.sim.dead:  # dead, a click fires nothing (coach.dmdead)
                 self.shots.append((t, self.classify(t)))
                 self.last = last_shots(self.shots, self.moved, self.stop, self.speed)
                 return say(self.last)

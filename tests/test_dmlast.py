@@ -106,6 +106,7 @@ def test_context_the_guns_top_speed_and_death() -> None:
     live.context(None, 100)
     assert live.sim.top == dmlast.TOP
     live.feed(2900, "b-", "1")
-    live.context("weapon_ak47", 0)  # dead: no speed though the key is held
-    assert live.feed(3600, "b+", "1") == "✓ 0 u/s · 50 %"
-    assert dmlast.detail(live.last) == "Last 2: 50 % moving · last shot: ✓ standing still · 0 u/s"
+    live.context("weapon_ak47", 0)  # dead: no speed though the key is held, and his click is no first shot
+    assert live.sim.speed(3600) == 0
+    assert live.feed(3600, "b+", "1") is None and len(live.shots) == 1
+    assert dmlast.detail(live.last) == "Last 1: 100 % moving · last shot: ✗ moving W/S · 215 u/s"

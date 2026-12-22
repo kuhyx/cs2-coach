@@ -26,13 +26,15 @@ def none(m: dict) -> bool:
     return isinstance(m.get("kills"), int) and m["kills"] < MIN_KILLS
 
 
-def first(f: dict, maps: list[dict], samples: list[dict], wins: list[dmmaps.Win], logs: list[Path]) -> dict:
+def first(f: dict, maps: list[dict], samples: list[dict], wins: list[dmmaps.Win], logs: list[Path],
+          dead: list[tuple[float, float]] | None = None) -> dict:
     """The session's first-shot figures `f` (analyze_log_window's) measured again without the
-    maps of no kill; `f` itself when every map had a kill."""
+    maps of no kill (dead clicks dropped, coach.dmdead: `f`'s count kept); `f` itself when every map had a kill."""
     if not any(none(m) for m in maps):
         return f
     left = [w for g, m in zip(dmmaps.split(samples, wins), maps) if not none(m) for w in g]
-    return (analyze_log_window(logs, left, [], FAST_RELEASE_MS, moved_at={}) or {}) if left else {}
+    got = (analyze_log_window(logs, left, [], FAST_RELEASE_MS, moved_at={}, dead=dead) or {}) if left else {}
+    return got | {k: f[k] for k in ("dead_clicks",) if k in f}
 
 
 def line(maps: list[dict]) -> str:

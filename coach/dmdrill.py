@@ -18,8 +18,8 @@ the rules are judged from what the coach sees on his side:
                not Valve's DM (GSI reports both as mode deathmatch): no score then
 
 His guns: the ones he kills with and opens fire with in his matches (coach.analyze's
-kill_weapons and first_shot_weapons; lost duels' guns if a report predates them), at
-most MAX_GUNS, no snipers, shotguns or zeus (a DM rule is about rifles and pistols). Of his
+kill_weapons and first_shot_weapons, or lost duels' guns), at
+most MAX_GUNS, no snipers, shotguns or zeus. Of his
 rifles only one counts a session, the one of his first rifle kill (coach.dmgun, rules["gun"]).
 
 The rule (coach.dmrule): whichever of his two shooting habits is further off its target in
@@ -39,9 +39,9 @@ FAST_RELEASE_MS of letting go of the key, no counter-tap, is a moving one: the r
 and his moving first shots on W/S and on A/D apart (review 1797522606).
 Each DM map is also judged on its own, rules["maps"], and the weekly block's maps (coach.dmmaps);
 under "tap" each map has a moving target that steps down (coach.dmstep). Kills per opening: coach.dmrate.
-Under "tap" his headshots against his baseline: coach.dmhs.
+Under "tap" his HS vs his baseline: coach.dmhs.
 
-    python -m coach.dmdrill          # write data/dm/dm.json
+    python -m coach.dmdrill  # write data/dm/dm.json
 
 The live hint and warning (the lock's strip) are in coach.dmhint.
 """
@@ -53,7 +53,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from coach import dmbursts, dmcounter, dmgun, dmhs, dmmaps, dmnokill, dmoffgun, dmopen, dmrate, dmspots, dmstep, history, paths, setups
+from coach import dmbursts, dmcounter, dmdead, dmgun, dmhs, dmmaps, dmnokill, dmoffgun, dmopen, dmrate, dmspots, dmstep, history, paths, setups
 from coach.dmhint import hint, recent  # noqa: F401  (hint: practice.live)
 from coach.dmlast import last_shots
 from coach.dmopen import gun_kills  # noqa: F401  (tests, test_dm_retries)
@@ -69,7 +69,7 @@ FILE = "dm.json"
 MAX_GUNS = 3
 BURST_MAX = 5
 SECS = 600
-MIN_SECS = 60                 # fewer seconds in DM: no kills_10min
+MIN_SECS = 60  # fewer seconds in DM: no kills_10min
 FALLBACK = "weapon_ak47"
 NOT_DM = {"awp", "ssg08", "g3sg1", "scar20", "nova", "xm1014", "mag7", "sawedoff", "taser"}
 MOVING_MAX = TARGETS["moving_first_shots_pct"][0]   # % first shots on the move
@@ -193,7 +193,7 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     shots: list[tuple[float, str]] = []
     moved: dict[float, str] = {}  # a moving one's key (coach.dmfault)
     stopped: dict[float, int] = {}  # stop to shot, ms
-    first = analyze_log_window(logs, wins, shots, FAST_RELEASE_MS, stop_at=stopped, moved_at=moved) or {}
+    first = analyze_log_window(logs, wins, shots, FAST_RELEASE_MS, stop_at=stopped, moved_at=moved, dead=(dead := dmdead.spans(a, samples))) or {}
     by = gun_kills(a, samples, shots, clicks)
     gun, mine = dmgun.pick(by, d["guns"])  # one rifle a session, his first rifle kill's (coach.dmgun)
     own = [by[g] for g in by if g in mine]
@@ -202,7 +202,7 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     maps = dmmaps.score(a, samples, shots, clicks, wins, lambda b, f, c: _checks(d["rule"], mine, b, f, c), bool(local))
     past, tap = history.load(), d["rule"] == "tap"
     if tap:
-        first = dmnokill.first(first, maps, samples, wins, logs)
+        first = dmnokill.first(first, maps, samples, wins, logs, dead)
     checks, kills, n_counted = _checks(d["rule"], mine, by, first, bc)
     hs = {"hs_pct": dmhs.pct(own)} | ({"hs_baseline": dmhs.baseline(a, past)} if tap else {})
     if tap:  # his headshots, next to the counter-strafe check (coach.dmhs)
@@ -215,7 +215,7 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
              "by_gun": {g: c[0] for g, c in by.items()}, "first_shots": first.get("first_shots", 0),
              **bc, "moving_pct": first.get("moving_pct"), **{k: first.get(k) for k in ("moving_ws_pct", "moving_ad_pct")},
              "stop_to_shot_ms": first.get("median_stop_to_shot_ms"), "counter_stop_ms": first.get("median_counter_stop_ms"),
-             "release_stop_ms": first.get("median_release_stop_ms"), "checks": checks, "kept": False if local else all(judged) if judged else None, **opened, **hs}
+             "release_stop_ms": first.get("median_release_stop_ms"), "checks": checks, "kept": False if local else all(judged) if judged else None, **opened, **hs, **dmdead.keep(dead, first)}
     per10 = SECS / on_map_s if on_map_s >= MIN_SECS and not local else None
     raw = round(n_counted * per10, 1) if per10 else None
     if (score := dmcounter.gate(raw, checks)) != raw:  # counter-strafes broken: under the gate
@@ -260,7 +260,7 @@ def report(rules: dict) -> str:
         out += f"; raw {raw}/10min"
     if lost := rules.get("lost"):  # which rule took the kills away
         out += f"; lost {sum(lost.values())} to: " + ", ".join(f"{g.removeprefix('weapon_')} {k}" for g, k in lost.items())
-    return out + dmhs.line(rules) + dmrate.line(rules) + dmcounter.line(rules) + dmmaps.line(rules) + dmstep.line(rules)
+    return out + dmhs.line(rules) + dmrate.line(rules) + dmcounter.line(rules) + dmmaps.line(rules) + dmstep.line(rules) + dmdead.line(rules)
 
 
 def main() -> None:

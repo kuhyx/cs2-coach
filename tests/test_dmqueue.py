@@ -246,3 +246,5 @@ def test_gun_and_health_of_the_last_post(monkeypatch, tmp_path) -> None:
     dmqueue.note({"t": 1.0, "map": "x", "mode": "deathmatch", "gun": "weapon_ak47", "hp": 55})
     assert dmqueue.gun_hp() == ("weapon_ak47", 55)
     assert dmqueue.gun_hp(tmp_path / "none.json") == (None, None)
+    dmqueue.note({"t": 2.0, "map": "x", "mode": "deathmatch", "gun": "weapon_deagle", "hp": 80, "me": False})
+    assert dmqueue.gun_hp() == ("weapon_deagle", 0)  # watching his killer: he is dead

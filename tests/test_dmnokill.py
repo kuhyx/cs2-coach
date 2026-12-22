@@ -33,7 +33,7 @@ def test_it_keeps_no_step_and_passes_the_target_on() -> None:
 
 
 def _window(shots: list, seen: list) -> object:
-    def window(logs: list, w: list, out: list, slide: int, moved_at: dict, stop_at: dict | None = None) -> dict:
+    def window(logs: list, w: list, out: list, slide: int, moved_at: dict, stop_at: dict | None = None, dead: list | None = None) -> dict:
         seen.append(w)
         return dmmaps.first([x for x in shots if any(lo <= x[0] <= hi for lo, hi in w)])
     return window
