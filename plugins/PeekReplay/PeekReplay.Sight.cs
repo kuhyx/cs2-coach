@@ -46,5 +46,5 @@ public sealed partial class PeekReplay
         ["rep_gt"] = Gt(_repStart), ["sight_gt"] = Gt(_sightGt), ["shot_gt"] = Gt(_shotGt),
         ["sight_at"] = _sightAt?.Select(v => Math.Round(v, 1)).ToArray(), ["sight"] = _sightBy,
         ["sight_dpitch"] = _sightDpitch, ["sight_dyaw"] = _sightDyaw,
-    }.Concat(BiasRow(label, result)).Concat(FirstOffRow(label, result)).Concat(TriggerRow(result)).Concat(EarlyRow()).ToDictionary(kv => kv.Key, kv => kv.Value);  // Bias.cs, FirstOff.cs, Trigger.cs, Early.cs
+    }.Concat(BiasRow(label, result)).Concat(AimRow(label, result)).Concat(FirstOffRow(label, result)).Concat(TriggerRow(result)).Concat(EarlyRow()).ToDictionary(kv => kv.Key, kv => kv.Value);  // Bias.cs, Aim.cs, FirstOff.cs, Trigger.cs, Early.cs
 }

@@ -32,12 +32,15 @@ public sealed partial class PeekReplay
         if (_d.Session is not { } s || _biasKey == s.Id + "|" + s.Map) return;
         _biasKey = s.Id + "|" + s.Map;
         _bias = new();
+        _aim = new();  // PeekReplay.Aim.cs
         foreach (var line in ReadRows())
             try
             {
                 var r = JsonDocument.Parse(line).RootElement;
-                if (Str(r, "session") == s.Id && Str(r, "map") == s.Map && Str(r, "result") is { } res && !NoTry(res)
-                    && Num(r, "sight_dpitch") is { } p && Num(r, "sight_on_deg") is { } od)
+                if (Str(r, "map") != s.Map || Str(r, "result") is not { } res || NoTry(res) || Num(r, "sight_dpitch") is not { } p)
+                    continue;
+                AimAdd(Str(r, "label") ?? "", p);  // every session's: a spot's last reps
+                if (Str(r, "session") == s.Id && Num(r, "sight_on_deg") is { } od)
                     BiasAdd(Str(r, "label") ?? "", p, od, r.TryGetProperty("head_first", out var h) && h.ValueKind == JsonValueKind.True);
             }
             catch (JsonException) { }  // a torn line

@@ -2,7 +2,7 @@
 // the spot with its last 3, the rules with the clock, the idle shots, barely readable at 46.62 s). The Drill runs
 // BigHud + OneSentence (DrillCore Sentence.cs, ScreenText.cs): one short sentence in big text under the crosshair.
 // Before the duel "Stop, head: 1/2" (the spot's counted wins of the ones it needs; a stop-check or swing rep: its
-// instruction), nothing in the fight itself, then the result as one word and one number in its place: "HEAD 2/2",
+// instruction; a spot with a height miss: PeekReplay.Aim.cs's correction), nothing in the fight itself, then the result as one word and one number in its place: "HEAD 2/2",
 // "SLOW 0.51", "SLID 154", "HIGH 5.0°" (the headline's number, else the spot's count). The headline and the
 // result's other lines, the spot line, the rules with the clock, the idle shots and "Spot cleared" go to his console
 // at the rep's end (Drill.Console); the Done screen's crosshair lines at the end. The rep row logs "hud_result" (the
@@ -18,7 +18,7 @@ public sealed partial class PeekReplay
 
     /// <summary>The HUD's sentence while no flash is up and the session runs.</summary>
     string BigLine() => _phase == Phase.Wait ? AwayHud() : _phase == Phase.Fight ? ""
-        : CheckHud() ?? SwingHud() ?? $"Stop, head: {_progress!.Heads}";  // StopCheck.cs, Swing.cs
+        : CheckHud() ?? SwingHud() ?? AimHud() ?? $"Stop, head: {_progress!.Heads}";  // StopCheck.cs, Swing.cs, Aim.cs
 
     /// <summary>A rep's end: the result's one word and number on the HUD, its lines and the spot's on his console,
     /// then the row with what the HUD showed.</summary>
