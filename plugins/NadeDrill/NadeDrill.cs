@@ -88,11 +88,12 @@ public sealed partial class NadeDrill : BasePlugin
                     _d.Trace($"{n} lineups he never landed: learn first");
                 _tally = _d.Session is { } s ? new Tally(s.Spots.Count, s.Tries) : null;
                 if (_tally != null && _d.Kept<Tally.Saved>() is { } k) _tally.Load(k); else Resume();   // a crash: Resume.cs
+                Regone();  // Gone.cs
                 SyncSpares(); SyncUp();
                 _phase = Phase.Idle;
                 _proj = null;
             },
-            State = () => _tally?.Save(),
+            State = () => _tally?.Save(), SkipSpot = SkipAt, OnSkip = DropSpot,
             Begin = StartRep,
             HudBody = HudBody,
             BigHud = true, OneSentence = true,   // NadeDrill.Big.cs

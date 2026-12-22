@@ -37,12 +37,11 @@ stop under 0.15 s counts) so a level up never sinks the gate; score() adds his t
 best streak per level name.
 
 Scored by stops, not minutes (review 1797520644: one slow launch failed need_min): a session is
-SESSION_STOPS judged stops; the plugin says complete after the last and the coach logs it. gate(): fewer judged stops never count, whatever the minutes.
-The plugin's clock (a cap) runs from his first cue, not the launch.
+SESSION_STOPS judged stops, then complete, and the coach logs it. gate(): fewer never count, whatever the
+minutes. The plugin's clock (a cap) runs from his first cue, not the launch.
 
-Sound cues as well as text (review 1797520644: reading the center text adds reaction time to
-stop_ms; plugins/StrafeFlow/StrafeFlow.Cues.cs): a beep on each cue,
-at the end his ms to stop per TREND_EVERY stops (trend_ms(), as the end row and score()).
+Sound cues too (review 1797520644: reading the center text adds reaction time to stop_ms;
+StrafeFlow.Cues.cs): a beep on each cue, at the end his ms to stop per TREND_EVERY stops (trend_ms()).
 
 Timed from his keys, not the cue (review 1797522918; plugins/StrafeFlow/StrafeFlow.Keys.cs): the
 0.15 s from STOP held his reaction (~0.2-0.25 s), so no human stop was clean (his 110: 0). Now
@@ -79,8 +78,9 @@ from coach.xhairscore import median
 TEST_MAP = "de_dust2"
 WEAPON = "weapon_ak47"
 TEST_STOPS = 18       # room for both level ups
+TEST_SKIP = 12  # the self-test !skips the cue after so many stops
 SESSION_STOPS = 40   # a session: this many judged stops, then complete
-MIN_STOPS = SESSION_STOPS  # stops before clean_pct counts (unless it ended)
+MIN_STOPS = SESSION_STOPS  # before clean_pct counts (unless it ended)
 UP_STOPS = 20        # up a level: his last this many stops at a level >= 80 % clean
 STANDARD_MS = 150    # clean_pct's stop time, whatever the level
 REACT_MS = 300       # his buttons unread: timed from the cue, with this more for his reaction
@@ -107,10 +107,10 @@ def standing(rs: list[dict]) -> tuple[int, list[int]]:
 def session(mp: str, stops: int = SESSION_STOPS, weapon: str = WEAPON, level: int | None = None,
             bests: list[int] | None = None, up: int = UP_STOPS, pace: str = PACE, self_after: int = 0,
             start_spot: int = 0, lead: str | None = None, lead_stops: int = LEAD_STOPS,
-            gap_target: int | None = None) -> dict:
+            gap_target: int | None = None, test_skip: int = 0) -> dict:
     """The drill part of session.json. `stops`: complete after this many (0: when time is up).
     `level`, `bests`: his own from the past rows unless given (the self-test's). `start_spot`
-    (coach.history.resume) is ignored: the flow has no spots, its stops are counted where he stands.
+    is ignored: the flow has no spots.
     `lead`, `lead_stops`: his last session's weak side unless given (coach.strafeflowside).
     `gap_target`: from his last self-paced median gap unless given (coach.strafeflowtarget)."""
     if level is None or bests is None:
@@ -122,7 +122,8 @@ def session(mp: str, stops: int = SESSION_STOPS, weapon: str = WEAPON, level: in
     return {"weapon": weapon, "limit": limit(weapon),
             "top": MAX_SPEED.get(weapon.removeprefix("weapon_"), 230), "stops": stops,
             "level": level, "bests": list(bests), "up": up, "pace": pace} | ({"self_after": self_after} if self_after else {}) \
-        | ({"lead_side": lead, "lead_stops": lead_stops} if lead else {}) | ({"gap_target": gap_target} if gap_target else {})
+        | ({"lead_side": lead, "lead_stops": lead_stops} if lead else {}) | ({"gap_target": gap_target} if gap_target else {}) \
+        | ({"test_skip": test_skip} if test_skip else {})
 
 
 def standard(r: dict) -> bool:
@@ -207,7 +208,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     (one shot). It ignores the first cue (a no_move). So clean, clean: fast after stop 2; slow,
     clean, clean: chain after stop 5. Then TEST_SELF stops at its own pace (coach.strafeflowself)."""
     return {"stops": TEST_STOPS + TEST_SELF, "level": 0, "bests": [0] * len(LEVELS), "up": TEST_UP, "pace": "cue",
-            "self_after": TEST_STOPS, "lead": TEST_LEAD, "lead_stops": TEST_STOPS + 1, "gap_target": aim.TEST_TARGET}
+            "self_after": TEST_STOPS, "test_skip": TEST_SKIP, "lead": TEST_LEAD, "lead_stops": TEST_STOPS + 1, "gap_target": aim.TEST_TARGET}
 
 
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:

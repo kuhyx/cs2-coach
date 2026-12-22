@@ -16,9 +16,12 @@ public sealed partial class Progress
     public bool Opened { get; private set; }
 
     /// <summary>Spots of band b cleared, parked (Model.Park.cs: else a parked near spot would hold the far ones shut) or at full speed.</summary>
-    int Up(int b) => Enumerable.Range(0, Count).Count(i => Band[i] == b && (Done(i) || Stage[i] >= Top));
+    int Up(int b) => Enumerable.Range(0, Count).Count(i => Held(i, b) && (Done(i) || Stage[i] >= Top));
 
-    int Need(int b) => Math.Min(Unlock, Band.Count(x => x == b));
+    /// <summary>A spot of band b, not skipped (TradeDrill.Skip.cs): a band skipped whole needs none, so the next opens.</summary>
+    bool Held(int i, int b) => Band[i] == b && !_gone.Contains(i);
+
+    int Need(int b) => Math.Min(Unlock, Enumerable.Range(0, Count).Count(i => Held(i, b)));
 
     bool Farther => Band.Any(x => x > Open);
 

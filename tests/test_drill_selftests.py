@@ -30,6 +30,7 @@ class RegisteredTest(unittest.TestCase):
             cfg = mod.client_cfg()
             self.assertIn(f'bind "F6" "css_{prefix}_again"', cfg)
             self.assertIn(f'bind "F7" "css_{prefix}_next"', cfg)
+            self.assertIn('bind "F9" "css_skip"', cfg)  # the anti-rage skip (DrillCore Skip.cs)
 
     def test_write_puts_the_key_cfg_next_to_the_spots(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

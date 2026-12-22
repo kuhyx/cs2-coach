@@ -98,10 +98,11 @@ public sealed partial class XhairReplay : BasePlugin
                 _tally = _d.Session is { } s ? new Tally(s.Spots, s.RunLen, s.StartSpot,
                     elapsed: () => s.Minutes * 60 - _d.SecondsLeft(), testAfterS: s.TestAfterS, testLaps: s.TestLaps) : null;
                 if (_tally != null && _d.Kept<Tally.Saved>() is { } k) _tally.Load(k);
+                Regone();
                 _phase = Phase.Idle;
                 _safety = new Safety();
             },
-            State = () => _tally?.Save(),
+            State = () => _tally?.Save(), SkipSpot = SkipAt, OnSkip = DropSpot,
             Begin = StartRep,
             HudBody = HudBody, BigHud = true, OneSentence = true,  // XhairReplay.Big.cs
         };

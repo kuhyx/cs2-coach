@@ -42,8 +42,9 @@ public sealed partial class Progress
     /// nearest. Returns the title flash that tells it.</summary>
     public string NewLap()
     {
-        var weak = Enumerable.Range(0, Count).Where(i => Parked[i] || Traded[i] * 100 < _lapPct * Tries[i]).ToArray();
-        var next = weak.Length > 0 ? weak : Enumerable.Range(0, Count).ToArray();
+        var left = Enumerable.Range(0, Count).Where(i => !_gone.Contains(i)).ToArray();  // not skipped (TradeDrill.Skip.cs)
+        var weak = left.Where(i => Parked[i] || Traded[i] * 100 < _lapPct * Tries[i]).ToArray();
+        var next = weak.Length > 0 ? weak : left;
         Lap++;
         var kept = next.Where(i => Parked[i] || Lap % CleanEvery == 0 || !Standing[i] || CleanRun[i] < CleanRuns).ToArray();
         var held = kept.Length > 0 && kept.Length < next.Length;

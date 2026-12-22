@@ -17,8 +17,8 @@ public sealed partial class Progress
     public bool Parking { get; private set; }
     public bool Returned { get; private set; }
 
-    /// <summary>Nothing more of this spot in this lap: cleared or parked.</summary>
-    bool Done(int i) => Cleared(i) || Parked[i];
+    /// <summary>Nothing more of this spot in this lap: cleared, parked or skipped (TradeDrill.Skip.cs).</summary>
+    bool Done(int i) => Cleared(i) || Parked[i] || _gone.Contains(i);
 
     /// <summary>A rep's end (Record, after Tally): one more rep of the lap; not cleared at the cap, it is parked.</summary>
     void Park(int i)

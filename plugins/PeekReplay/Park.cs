@@ -28,8 +28,8 @@ public sealed partial class Progress
     public bool Parked(int i) => _parked[i] > Lap;
     /// <summary>Still to play in this lap: not cleared, not parked.</summary>
     bool Open(int i) => !Cleared(i) && !Parked(i);
-    /// <summary>Back in the next lap (NewLap): not parked past it.</summary>
-    bool Back(int i) => _parked[i] <= Lap + 1;
+    /// <summary>Back in the next lap (NewLap): not parked past it, not skipped (PeekReplay.Skip.cs).</summary>
+    bool Back(int i) => !_gone.Contains(i) && _parked[i] <= Lap + 1;
     public int LaterReps => _later[Current];
     public int LaterMoving => _moves[Current].Count(c => c == 'M');
 

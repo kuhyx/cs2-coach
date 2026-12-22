@@ -51,7 +51,7 @@ public sealed class Tally
     public bool Retired(int i) => _s[i].Retired || _streak[i] >= RetireWins;
 
     /// <summary>1 minus his win rate over the spot's last 10 reps (at least 0.1); 0 once retired.</summary>
-    public float Weight(int i) => Retired(i) ? 0f
+    public float Weight(int i) => Retired(i) || _gone.Contains(i) ? 0f
         : _recent[i].Count == 0 ? 1f : Math.Max(Floor, 1f - (float)_recent[i].Count(w => w) / _recent[i].Count);
 
     /// <param name="deg">degrees off at first sight; null: not measured (or seen at the start)</param>
@@ -71,6 +71,20 @@ public sealed class Tally
         Next();
     }
 
+    readonly HashSet<int> _gone = new();
+
+    /// <summary>!skip (XhairReplay.Skip.cs): spot i never comes again this session, a test lap draws another in its
+    /// place; on to the next if it is the one he is on. False when no other spot is left.</summary>
+    public bool Remove(int i)
+    {
+        if (i < 0 || i >= Spots || (!_gone.Contains(i) && _gone.Count + 1 >= Spots)) return false;
+        _gone.Add(i);
+        if (i != Current) return true;
+        Test.Swap(Spots, Retired, _gone.Contains);
+        Next();
+        return true;
+    }
+
     public void Skip()
     {
         Test.Played(false);
@@ -81,18 +95,18 @@ public sealed class Tally
     /// every other spot is retired, any of them.</summary>
     void Next()
     {
-        if (Test.Pick(Spots, Retired, Current) is { } t)
+        if (Test.Pick(Spots, Retired, Current, _gone.Contains) is { } t)
         {
             Current = t;
             return;
         }
-        if (Spots == 1)
+        if (Spots - _gone.Count == 1)
         {
-            Current = 0;
+            Current = Enumerable.Range(0, Spots).First(i => !_gone.Contains(i));
             return;
         }
         var w = Enumerable.Range(0, Spots).Select(i => i == Current ? 0f : Weight(i)).ToArray();
-        if (w.Sum() <= 0) w = Enumerable.Range(0, Spots).Select(i => i == Current ? 0f : 1f).ToArray();
+        if (w.Sum() <= 0) w = Enumerable.Range(0, Spots).Select(i => i == Current || _gone.Contains(i) ? 0f : 1f).ToArray();
         var x = (float)_rng.NextDouble() * w.Sum();
         for (var i = 0; i < Spots; i++)
         {
@@ -133,7 +147,7 @@ public sealed class Tally
     }
 
     /// <summary>Done after `laps` rounds over the spots (0: never, the time ends it), never inside a test lap.</summary>
-    public bool Done(int laps) => laps > 0 && Reps >= laps * Spots && Test.Between;
+    public bool Done(int laps) => laps > 0 && Reps >= laps * (Spots - _gone.Count) && Test.Between;
 
     public string Line(Spot s, string? bias = null) => Test.Head() + $"Spot {Current + 1}/{Spots}: {s.Label}  (in the match: {s.MatchDeg:0}° off" +
         (s.Angle ? ", turn to him first)" : ")") + ((bias ?? Bias(Current)) is { Length: > 0 } b ? $"\n{b}" : "");

@@ -65,10 +65,11 @@ public sealed partial class StrafeDrill : BasePlugin
             {
                 _tally = _d.Session is { } s ? new Tally(s.Spots.Count, null, s.Spots.Select(x => x.Start).ToArray()) : null;
                 if (_tally != null && _d.Kept<Tally.Saved>() is { } k) _tally.Load(k);
+                Regone();
                 _phase = Phase.Idle;
                 _wBlock = false;  // Block() takes it up again at the next rep
             },
-            State = () => _tally?.Save(),
+            State = () => _tally?.Save(), SkipSpot = SkipAt, OnSkip = DropSpot,
             Begin = StartRep,
             HudBody = HudBody,
             BigHud = true,

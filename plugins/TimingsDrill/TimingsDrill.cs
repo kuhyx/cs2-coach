@@ -60,9 +60,13 @@ public sealed partial class TimingsDrill : BasePlugin
             {
                 _tally = _d.Session is { } s ? new Tally(s.Routes.Count, s.PerRoute) : null;
                 if (_tally != null && _d.Kept<Tally.Saved>() is { } k) _tally.Load(k);
+                foreach (var i in _d.Gone) _tally?.Remove(i);  // skipped before a reload
+                if (_tally is { } t && t.Gone(t.Current)) t.Skip();
                 _phase = Phase.Idle;
             },
             State = () => _tally?.Save(),
+            SkipSpot = () => _tally == null || _phase is Phase.Done or Phase.Idle ? null : (_tally.Current, Current?.Label ?? ""),
+            OnSkip = i => _tally?.Remove(i) == true && Skipped(),
             Begin = StartRep,
             HudBody = HudBody,  // Big.cs
             BigHud = true,
@@ -200,6 +204,12 @@ public sealed partial class TimingsDrill : BasePlugin
         }
         _phase = Phase.Pause;
         Later(PauseS);
+    }
+
+    bool Skipped()  // !skip (DrillCore Skip.cs): the route dropped, on to the next
+    {
+        Restart(skip: true);
+        return true;
     }
 
     void Restart(bool skip)

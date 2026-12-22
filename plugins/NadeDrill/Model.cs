@@ -238,13 +238,12 @@ public sealed partial class Tally
         if (Retesting)
         {
             RetestDone(false, true);   // skipped: back where the session was, not counted
-            return;
+            if (!_gone.Contains(Current)) return;   // Gone.cs
         }
         Try = 0;
         Misses = MissRun = 0;
         (Level, Streak) = ("blind", 0);
-        Visits++;
-        Current = (Current + 1) % _spots;
+        do (Visits, Current) = (Visits + 1, (Current + 1) % _spots); while (_gone.Contains(Current));   // Gone.cs: past the skipped
     }
 
     public bool Done(int laps) => Ended(laps) && _due.Count == 0 && !Retesting;

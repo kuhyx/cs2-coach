@@ -103,6 +103,10 @@ class LevelChecksTest(unittest.TestCase):
                          ["his best streak was kept per level"])
         rested = [{**r, "gap_ms": 700} if r["level"] == 2 else r for r in good]
         self.assertEqual(self.failed(rested), ["chain cues came straight after the stop, no rest"])
+        chains = [i for i, r in enumerate(good) if r["level"] == 2]
+        self.assertEqual(self.failed([{**r, "gap_ms": None} if i == chains[0] else r for i, r in enumerate(good)]), [])  # after a !skip
+        self.assertIn("chain cues came straight after the stop, no rest",
+                      self.failed([{**r, "gap_ms": None} if i in chains[:2] else r for i, r in enumerate(good)]))
         rushed = [{**r, "gap_ms": 16} if r["level"] == 1 else r for r in good]
         self.assertEqual(self.failed(rushed), ["normal and fast cues kept their rest"])
         self.assertIn("his streak started over at each level up", self.failed([{**r, "level": 0} for r in good]))

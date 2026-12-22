@@ -73,7 +73,7 @@ public sealed partial class NadeDrill
         if (DeadLaps(s)) return DeadFill(s);   // Preview.cs: laps that cannot count end, the previews first
         if (s.FillLaps > 0 && _tally.Lap >= s.FillLaps) return false;
         var passed = Passed(s);
-        var lap = _tally.Paired(SwitchLap(s, WeakFirst(s, passed)));   // Weak.cs first; WrongCall.cs, TechSwitch.cs: the pair stays together
+        var lap = _tally.Left(_tally.Paired(SwitchLap(s, WeakFirst(s, passed))));   // Weak.cs first; WrongCall.cs, TechSwitch.cs: the pair stays together
         _tally.QueueLap(lap, Server.CurrentTime);
         _d.Row(new Dictionary<string, object?> { ["event"] = "lap", ["n"] = lap.Count, ["lap"] = _tally.Lap });
         _d.Trace($"spots done: blind lap {_tally.Lap} of {lap.Count}");

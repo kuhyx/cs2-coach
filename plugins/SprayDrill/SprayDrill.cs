@@ -68,9 +68,10 @@ public sealed partial class SprayDrill : BasePlugin
                 var k = _tally != null ? _d.Kept<Tally.Saved>() : null;
                 if (k != null) _tally!.Load(k); else Carry();  // today's dropped sessions: SprayDrill.Carry.cs
                 _testPast = _d.Test && k == null; _testTries = 0;  // self-test: the first rep from past the line
+                Regone();  // SprayDrill.Skip.cs
                 _phase = Phase.Idle;
             },
-            State = () => _tally?.Save(),
+            State = () => _tally?.Save(), SkipSpot = SkipAt, OnSkip = DropSpot,
             Begin = StartSpot,
             HudBody = HudBody,
             BigHud = true,

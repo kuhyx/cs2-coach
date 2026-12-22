@@ -45,7 +45,7 @@ import math
 from collections import Counter
 from pathlib import Path
 
-from coach import (pluginbuild, setups, tradeafk, tradeband, tradebig, tradebusy, tradecue, tradefloor, tradefollow, tradehint, tradehold, tradeknife, tradelap,
+from coach import (pluginbuild, setups, skipped, tradeafk, tradeband, tradebig, tradebusy, tradecue, tradefloor, tradefollow, tradehint, tradehold, tradeknife, tradelap,
                    tradeleash, trademaster, tradepark, tradepool, tradereach, tradeready, tradescaffold, tradesight, tradestage, tradestop, tradeswing, tradetap, tradevoid)
 from coach.keyscfg import keys_cfg
 from coach.paths import ROOT
@@ -121,7 +121,7 @@ def session(mp: str, wins_needed: int = WINS_NEEDED, folder: Path = OUT, start_s
     limit, near to far in bands (coach.tradeband). `start_spot`: 1-based, a crash resumed (coach.history.resume):
     the plugin starts there with its band open, as peeks do (ae29201); the banded order is the same each time.
     Out of reach: left out (coach.tradereach)."""
-    ss, plan = tradereach.keep(mp, json.loads(spot_file(mp, folder).read_text()), past)
+    ss, plan = tradereach.keep(mp, skipped.read("TradeDrill", mp, spot_file(mp, folder)), past)
     ss = [s | {"limit": limit(s["me"]["weapon"])} for s in tradeband.banded(ss)]
     out = {"wins_needed": wins_needed, "trade_s": TRADE_S, "spots": ss, "bands": list(tradeband.LABELS),
            "lap_wins": tradelap.LAP_WINS, "lap_pct": tradelap.WEAK_PCT, "park_reps": park_reps}

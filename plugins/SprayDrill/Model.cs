@@ -79,14 +79,25 @@ public sealed class Tally
         return true;
     }
 
+    readonly HashSet<int> _gone = new();  // !skip (DrillCore Skip.cs)
+    public bool Gone(int i) => _gone.Contains(i);
+
+    /// <summary>!skip: spot i never again this session; false when no other is left.</summary>
+    public bool Remove(int i)
+    {
+        if (i < 0 || i >= _spots || (!_gone.Contains(i) && _gone.Count + 1 >= _spots)) return false;
+        _gone.Add(i);
+        return true;
+    }
+
     public void Skip()
     {
         _here = 0;
-        Current = (Current + 1) % _spots;
+        do Current = (Current + 1) % _spots; while (_gone.Contains(Current));
     }
 
     /// <summary>Every spot sprayed `laps` times over (this session's sprays), but the `blind` ones skipped (no sight to him).</summary>
-    public bool Done(int laps, int blind = 0) => laps > 0 && Sprays - Carried >= laps * Math.Max(1, _spots - blind) * _perSpot;
+    public bool Done(int laps, int blind = 0) => laps > 0 && Sprays - Carried >= laps * Math.Max(1, _spots - blind - _gone.Count) * _perSpot;
 
     /// <summary>Kept across a hot reload (DrillCore Keep.cs).</summary>
     public sealed record Saved(List<int> Scores, int Here, int Current, int Carried = 0);

@@ -140,7 +140,7 @@ public sealed partial class Progress
     }
     /// <summary>Cleared in this lap (a spot not in the lap is done).</summary>
     public bool Cleared(int i) => !In[i] || (Lap == 1 ? After[i] > 0 : Streak[i] >= Need);
-    public int ClearedCount => Enumerable.Range(0, Count).Count(Cleared);
+    public int ClearedCount => Enumerable.Range(0, Count).Count(i => Cleared(i) && !_gone.Contains(i));
     public int LapCount => In.Count(x => x);
     public int LapCleared => Enumerable.Range(0, Count).Count(i => In[i] && Cleared(i));
 

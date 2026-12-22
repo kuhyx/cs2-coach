@@ -38,7 +38,7 @@ public sealed partial class Tally
     bool Next()
     {
         while (++_at < _order.Length)
-            if (_order[_at] < _spots || Behind(_order[_at] - _spots)) return true;
+            if (!_gone.Contains(_order[_at] % _spots) && (_order[_at] < _spots || Behind(_order[_at] - _spots))) return true;
         return false;
     }
 }

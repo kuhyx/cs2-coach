@@ -104,7 +104,7 @@ public sealed partial class StrafeFlow : BasePlugin
                 // Loaded with a session: the coach knows the drill runs (coach.pluginready; none: it warns him)
                 _d.Row(new Dictionary<string, object?> { ["event"] = "ready" });
             },
-            State = () => _n,
+            State = () => _n, SkipSpot = SkipAt, OnSkip = SkipCue,  // StrafeFlow.Skip.cs
             Begin = Begin,
             HudBody = HudBody,
             BigHud = true, OneSentence = true,  // StrafeFlow.Big.cs

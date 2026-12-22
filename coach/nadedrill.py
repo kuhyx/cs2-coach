@@ -55,7 +55,7 @@ import json
 import math
 from pathlib import Path
 
-from coach import gamelog, nadehabit, nadescore, setups
+from coach import gamelog, nadehabit, nadescore, setups, skipped
 from coach.keyscfg import keys_cfg
 from coach.paths import ROOT
 from coach.xhairreplay import median
@@ -223,7 +223,7 @@ def session(mp: str, folder: Path = OUT, laps: int = 1, tries: int = 20, show: b
     from coach import nadeplan, nadesuspect   # nadeplan imports this module
     if every and folder == OUT:
         raise ValueError("every: a staged spot file only, a real session takes nadeplan.plan()'s")
-    ss = [s for s in json.loads(spot_file(mp, folder).read_text()) if not only or s.get("nade") in only]
+    ss = [s for s in skipped.read("NadeDrill", mp, spot_file(mp, folder)) if not only or s.get("nade") in only]
     rows = [] if every else nadeplan.past_rows(mp)
     pick = [{**s, "stage": s.get("stage") or "aim"} for s in ss] if every else nadesuspect.mark(nadeplan.plan(ss, rows, recall=True), rows)
     return {"laps": laps, "tries": tries if every else max(tries, LADDER), "show_angles": show, "stuck_s": stuck, "spots": pick,

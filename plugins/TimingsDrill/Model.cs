@@ -75,11 +75,21 @@ public sealed class Tally
         if (++Run >= _per) Skip();
     }
 
+    readonly HashSet<int> _gone = new();  // !skip (DrillCore Skip.cs)
+    public bool Gone(int i) => _gone.Contains(i);
+
+    /// <summary>!skip: spot i never again this session; false when no other is left.</summary>
+    public bool Remove(int i)
+    {
+        if (i < 0 || i >= _routes || (!_gone.Contains(i) && _gone.Count + 1 >= _routes)) return false;
+        _gone.Add(i);
+        return true;
+    }
+
     public void Skip()
     {
         Run = 0;
-        Visits++;
-        Current = (Current + 1) % _routes;
+        do (Visits, Current) = (Visits + 1, (Current + 1) % _routes); while (_gone.Contains(Current));  // past the skipped ones
     }
 
     public bool Done(int laps) => laps > 0 && Visits >= laps * _routes;

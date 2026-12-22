@@ -19,6 +19,13 @@ public class DrillSession
     /// only the test server's session has it; coach.serverdrills.SelfTest.timescale).</summary>
     [JsonPropertyName("timescale")] public float Timescale { get; set; } = 1;
 
+    /// <summary>One key per spot/route, in the drill's list (coach.skipped.keys): a skip row names the spot by it.</summary>
+    [JsonPropertyName("keys")] public List<string> Keys { get; set; } = new();
+    /// <summary>Spots (0-based) skipped before a crash, in a plan kept as it was (coach.skipped.drop).</summary>
+    [JsonPropertyName("gone")] public List<int> Gone { get; set; } = new();
+    /// <summary>Self-test only: the bot "types" !skip once, after this many rep rows (0: never; coach.strafeflow.test_stage).</summary>
+    [JsonPropertyName("test_skip")] public int TestSkip { get; set; }
+
     public static T? Load<T>(string path) where T : DrillSession
     {
         try

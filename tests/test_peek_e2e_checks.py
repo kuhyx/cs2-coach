@@ -75,6 +75,15 @@ class ChecksTest(TempTest):
         self.assertFalse(any(ok for _, ok in out))
 
 
+class SkipCheckTest(unittest.TestCase):
+    def test_the_self_skip_wrote_one_row_and_no_rep(self) -> None:
+        skip = {"event": "skip", "skipped": 13, "label": "stop 13, D", "reason": "e2e self-skip"}
+        good = [{"result": "clean", "stop": 12}, skip, {"result": "clean", "stop": 13}]
+        self.assertTrue(all(ok for _, ok in E2E._C.skip_checks(good)))
+        self.assertEqual([ok for _, ok in E2E._C.skip_checks(good[:1])], [False, True])
+        self.assertEqual([ok for _, ok in E2E._C.skip_checks([*good, {"result": "x", "skipped": 1}])], [True, False])
+
+
 class DemoTest(TempTest):
     def test_own_demos_are_this_runs_test_demos(self) -> None:
         for n in ("cs2test_a_1.dem", "cs2test_a_0.dem", "cs2coach_a_1.dem", "cs2test_a_1.txt"):

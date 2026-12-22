@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from coach import (idlephase, nadedrill, nadefresh, nadetest, peekburst, peekreplay, peektest, peekvoid, pluginbuild,
-                   spraydrill, strafedrill, strafeflow, strafeseed, timingsdrill, tradedrill, utildrill, xhairreplay)
+                   spraydrill, strafedrill, strafeflow, strafeseed, skipped, timingsdrill, tradedrill, utildrill, xhairreplay)
 from coach.serverplay import live, played, short, windows
 
 
@@ -136,15 +136,17 @@ def folder(drill: str) -> Path:
 
 def write_session(drill: str, mp: str, sid: str, minutes: float, dest: Path | None = None, test: bool = False,
                   **opts: object) -> Path:
-    """The plugin's session.json for map `mp`; `opts` go to the drill's session(). `test`:
-    the headless self-test (tools/peekserver/e2e.py), a bot plays me. Every drill plugin
-    is loaded, so the other drills' sessions go: one drill plays at a time."""
+    """The plugin's session.json for map `mp`; `opts` go to the drill's session(). `test`: the self-test,
+    a bot plays me. The other drills' sessions go."""
     if dest is None:
         for other in DRILLS.keys() - {drill}:
             (folder(other) / "session.json").unlink(missing_ok=True)
+        if not test:
+            opts = skipped.take(folder(drill), DRILLS[drill].plugin, mp, opts)
     dest = dest or folder(drill)
     dest.mkdir(parents=True, exist_ok=True)
-    body = {"id": sid, "map": mp, "minutes": minutes} | DRILLS[drill].session(mp, **opts) \
+    d = DRILLS[drill]
+    body = {"id": sid, "map": mp, "minutes": minutes} | skipped.drop(d.plugin, mp, d.session(mp, **opts), test) \
         | ({"test": True} if test else {}) | ({"timescale": ts} if test and (ts := _timescale(drill)) != 1 else {})
     f = dest / "session.json"
     tmp = f.with_suffix(".tmp")
@@ -169,7 +171,7 @@ def _ready(drill: str, dest: Path | None = None, name: str = "ready.json") -> di
 
 
 def ready(drill: str, sid: str, dest: Path | None = None) -> bool:
-    """The plugin has the map up with session `sid` (it writes ready.json)."""
+    """The plugin has the map up with `sid` (ready.json)."""
     return _ready(drill, dest).get("session") == sid
 
 

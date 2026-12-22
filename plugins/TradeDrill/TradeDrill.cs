@@ -64,10 +64,11 @@ public sealed partial class TradeDrill : BasePlugin
                     _d.Session.Spots.Select(x => x.Band).ToArray(), _d.Session.Bands.ToArray(), _d.Session.StartSpot - 1,
                     _d.Session.LapWins, _d.Session.LapPct, _d.Session.ParkReps);
                 if (_progress != null && _d.Kept<Progress.Saved>() is { } k) _progress.Load(k);
+                _progress?.Regone(_d.Gone);
                 _phase = Phase.Idle;
                 ReadyRow();  // the build that runs (Build.cs)
             },
-            State = () => _progress?.Save(),
+            State = () => _progress?.Save(), SkipSpot = SkipAt, OnSkip = DropSpot,
             Begin = StartRep,
             HudBody = HudBody,
             BigHud = true,

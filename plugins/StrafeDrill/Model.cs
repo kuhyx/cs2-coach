@@ -108,6 +108,16 @@ public sealed partial class Tally
         return true;
     }
 
+    /// <summary>!skip (StrafeDrill.Skip.cs): spot i never again this session; false when no other is left.</summary>
+    public bool Remove(int i)
+    {
+        if (i < 0 || i >= _spots || (!Gone(i) && _dropped.Count + 1 >= _spots)) return false;
+        _dropped.Add(i);
+        return true;
+    }
+
+    public bool Gone(int i) => _dropped.Contains(i);
+
     public void Record(Outcome o)
     {
         Reps++;
@@ -184,7 +194,7 @@ public sealed partial class Tally
         _unseen = Enumerable.Range(0, _spots).Select(i => k.Unseen?.ElementAtOrDefault(i) ?? 0).ToArray();
     }
 
-    public bool Done(int laps) => laps > 0 && Reps >= laps * _spots;
+    public bool Done(int laps) => laps > 0 && Reps >= laps * (_spots - _dropped.Count);
 
     public string Footer(double secondsLeft) =>
         $"counter-strafed {Pct(_counter)} (A/D {Pct(_counter - _counterW, _shots - _shotsW)}, W/S {Pct(_counterW, _shotsW)})" +

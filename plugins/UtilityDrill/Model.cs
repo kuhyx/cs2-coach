@@ -208,8 +208,8 @@ public sealed partial class Tally
         Visits++;
         if (Next()) return;
         Lap++;
-        if (_cleared.All(c => c)) Array.Clear(_cleared);   // all cleared: all again
-        _order = Twice(Enumerable.Range(0, _spots).Where(i => !_cleared[i]).OrderBy(i => _wasted[i] ? 0 : 1).ThenByDescending(Gap));
+        if (Enumerable.Range(0, _spots).All(i => _cleared[i] || _gone.Contains(i))) Array.Clear(_cleared);   // all cleared: all again
+        _order = Twice(Enumerable.Range(0, _spots).Where(i => !_cleared[i] && !_gone.Contains(i)).OrderBy(i => _wasted[i] ? 0 : 1).ThenByDescending(Gap));
         _at = 0;
     }
 

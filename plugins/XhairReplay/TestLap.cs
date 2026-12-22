@@ -14,6 +14,7 @@ public sealed class TestLaps
     readonly Func<double> _elapsed;
     readonly Random _rng;
     List<int> _queue = new();       // this lap's spots still to play, the current one first
+    List<int> _drawn = new();       // all the lap's spots, played or not (a skipped one's stand-in is none of them)
     List<bool> _done = new();       // per finished lap: clean
     bool _clean = true;             // the lap under way, so far
     /// <summary>The lap under way, 1-based; 0: training by weight.</summary>
@@ -36,14 +37,15 @@ public sealed class TestLaps
     }
 
     /// <summary>The spot to play in a lap (starting one once training is over), or null: train.</summary>
-    public int? Pick(int spots, Func<int, bool> retired, int current)
+    public int? Pick(int spots, Func<int, bool> retired, int current, Func<int, bool> gone)
     {
         if (Lap == 0)
         {
             if (Finished >= _max || _elapsed() < _after) return null;
-            List<int> Shuffled(bool r) => Enumerable.Range(0, spots).Where(i => retired(i) == r).OrderBy(_ => _rng.Next()).ToList();
+            List<int> Shuffled(bool r) => Enumerable.Range(0, spots).Where(i => retired(i) == r && !gone(i)).OrderBy(_ => _rng.Next()).ToList();
             _queue = Shuffled(false).Concat(Shuffled(true)).Take(_len).ToList();
             if (_queue.Count > 1 && _queue[0] == current) (_queue[0], _queue[1]) = (_queue[1], _queue[0]);
+            _drawn = _queue.ToList();
             Lap = Finished + 1;
             Len = _queue.Count;
             _clean = true;
@@ -62,6 +64,21 @@ public sealed class TestLaps
         Lap = 0;
     }
 
+    /// <summary>The lap's spot is gone for good (!skip): one not in this lap yet takes its place, so the lap keeps its
+    /// length and can still be clean; with none left it goes as F7.</summary>
+    public void Swap(int spots, Func<int, bool> retired, Func<int, bool> gone)
+    {
+        if (Lap == 0) return;
+        var other = Enumerable.Range(0, spots).Where(i => !gone(i) && !_drawn.Contains(i)).OrderBy(retired).ThenBy(_ => _rng.Next()).ToList();
+        if (other.Count == 0)
+        {
+            Played(false);
+            return;
+        }
+        _queue[0] = other[0];
+        _drawn.Add(other[0]);
+    }
+
     /// <summary>The rep row's fields in a lap.</summary>
     public Dictionary<string, object?> Row() => Lap == 0 ? new()
         : new() { ["test"] = Lap, ["test_rep"] = Rep, ["test_len"] = Len };
@@ -75,11 +92,12 @@ public sealed class TestLaps
         : $"clean test laps {CleanLaps}/{Finished}";
 
     /// <summary>Kept across a hot reload, with the tally.</summary>
-    public sealed record Saved(int Lap, int Len, List<int> Queue, List<bool> Done, bool Clean);
-    public Saved Save() => new(Lap, Len, _queue.ToList(), _done.ToList(), _clean);
+    public sealed record Saved(int Lap, int Len, List<int> Queue, List<bool> Done, bool Clean, List<int>? Drawn = null);
+    public Saved Save() => new(Lap, Len, _queue.ToList(), _done.ToList(), _clean, _drawn.ToList());
     public void Load(Saved? k, int spots)
     {
         if (k == null || k.Queue.Any(i => i < 0 || i >= spots)) return;
         (Lap, Len, _queue, _done, _clean) = (k.Queue.Count > 0 ? k.Lap : 0, k.Len, k.Queue, k.Done, k.Clean);
+        _drawn = k.Drawn ?? k.Queue.ToList();  // a build before !skip: what is left to play
     }
 }

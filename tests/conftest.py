@@ -60,6 +60,7 @@ from coach import (
     roundreview,
     gui_data,
     sessionreview,
+    skipped,
     steamlogin,
 )
 
@@ -148,3 +149,4 @@ def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(changerevert, "queue", lambda sha: False)  # nor a real revert and ship
     monkeypatch.setattr(changerevert, "WORK", tmp_path / "revert")
     monkeypatch.setattr(nadedeaths, "MATCHES", tmp_path / "matches")  # not his match reports (tests/test_nadedeaths.py)
+    monkeypatch.setattr(skipped, "FILE", tmp_path / "skipped_spots.jsonl")  # nor his skipped spots (coach.skipped)

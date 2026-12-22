@@ -12,10 +12,9 @@ and no stage. The lap goes round again until the clock ends the session, "timeup
 """
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
-from coach import nadedrill
+from coach import nadedrill, skipped
 
 SPARES = 4   # lineups held back for a session that runs out of spots
 LAP = "lap"  # a blind lap's rows' "retest_why" (NadeDrill Tally.LapWhy)
@@ -35,7 +34,7 @@ def extra(mp: str, body: dict, folder: Path = nadedrill.OUT, only: tuple[str, ..
     """The session body's "spares" and "fill" (its "plan" counts them too); none: the next
     technique's, else why none (coach.nadenospare: `more_maps`, another map is left today)."""
     from coach import nadenospare, nadeplan
-    ss = [s for s in json.loads(nadedrill.spot_file(mp, folder).read_text()) if not only or s.get("nade") in only]
+    ss = [s for s in skipped.read("NadeDrill", mp, nadedrill.spot_file(mp, folder)) if not only or s.get("nade") in only]
     rows, pick = nadeplan.past_rows(mp), body.get("spots") or []
     sp = spares(ss, rows, pick)
     rest = spares(ss, rows, pick + sp, len(ss))   # more of the unlocked technique: not a preview

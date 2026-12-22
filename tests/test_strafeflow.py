@@ -160,7 +160,7 @@ class SelfTestTest(unittest.TestCase):
     def test_stage_and_checks(self) -> None:
         self.assertEqual(F.test_stage(Path("/nonexistent"), 2),
                          {"stops": F.TEST_STOPS + 10, "level": 0, "bests": [0, 0, 0], "up": 2, "pace": "cue",
-                          "self_after": F.TEST_STOPS, "lead": "D", "lead_stops": F.TEST_STOPS + 1, "gap_target": 79})
+                          "self_after": F.TEST_STOPS, "test_skip": F.TEST_SKIP, "lead": "D", "lead_stops": F.TEST_STOPS + 1, "gap_target": 79})
         good = played()
         self.assertTrue(all(ok for _, ok in F.test_checks(good)), F.test_checks(good))
         armed = [*good[:-1], {**good[-1], "dry": False, "shots": 0}]

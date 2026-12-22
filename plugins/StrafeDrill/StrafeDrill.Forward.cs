@@ -32,7 +32,7 @@ public sealed partial class StrafeDrill
     void Block()
     {
         if (TestHold) return;  // self-test: not before the A-D checks are done (StrafeDrill.TestBlock.cs)
-        if (_wBlock || _d.Session is not { WBlock: true } se || _tally == null || !se.Spots.Any(Far)) return;
+        if (_wBlock || _d.Session is not { WBlock: true } se || _tally == null || !FarLeft(se)) return;
         var half = se.Laps > 0 ? _tally.Reps >= se.Laps * se.Spots.Count / 2 : _d.SecondsLeft() <= se.Minutes * 30;
         if (!half) return;
         _wBlock = true;
@@ -41,6 +41,9 @@ public sealed partial class StrafeDrill
         _d.Flash("PART 3: walk W at him, tap S to stop, then shoot", 4f);
         _d.Row(new Dictionary<string, object?> { ["event"] = "w_block", ["reps"] = _tally.Reps });
     }
+
+    /// <summary>A far spot not skipped is left: without one there is no W block.</summary>
+    bool FarLeft(Session s) => s.Spots.Where((x, i) => Far(x) && !_tally!.Gone(i)).Any();
 
     /// <summary>The HUD's one instruction line for the block.</summary>
     string Task => _tapRep ? TapTask : _wBlock ? "W: walk forward, tap S, shoot" : "Strafe A-D, tap the other key, shoot";

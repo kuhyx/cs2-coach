@@ -74,10 +74,11 @@ public sealed partial class UtilityDrill : BasePlugin
             {
                 _tally = _d.Session is { } s ? new Tally(s.Spots.Count, s.Tries, s.Spots) : null;
                 if (_tally != null && _d.Kept<Tally.Saved>() is { } k) _tally.Load(k);
+                Regone();
                 _phase = Phase.Idle;
                 _proj = null;
             },
-            State = () => _tally?.Save(),
+            State = () => _tally?.Save(), SkipSpot = SkipAt, OnSkip = DropSpot,
             Begin = StartRep,
             HudBody = HudBody,
             BigHud = true,

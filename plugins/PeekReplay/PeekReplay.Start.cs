@@ -13,6 +13,7 @@ public sealed partial class PeekReplay
     {
         _progress = NewProgress();
         if (_progress != null && _d.Kept<Progress.Saved>() is { } k) _progress.Load(k);
+        _progress?.Regone(_d.Gone);  // skipped before a reload (PeekReplay.Skip.cs)
         _safety = new Safety();
         _phase = Phase.Idle;
         RepOver();

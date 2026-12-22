@@ -50,7 +50,7 @@ import json
 import math
 from pathlib import Path
 
-from coach import nadedrill, setups, utilbig, utilgap, utilreact, utilrepeat, utiltarget
+from coach import nadedrill, setups, skipped, utilbig, utilgap, utilreact, utilrepeat, utiltarget
 from coach.keyscfg import keys_cfg
 from coach.paths import ROOT
 from coach.peekreplay import pretty
@@ -132,7 +132,7 @@ def session(mp: str, folder: Path = OUT, laps: int = 0, per_side: int = 4, tries
     rows so far, None: read them); `tries` throws a spot (the first counts); `laps` 0: until the clock.
     `start_spot` (coach.history.resume after a crash) is ignored: the order is rebuilt from his rows, the
     crashed session's too, so its index would point at another spot; and the drill ended 2026-12-18."""
-    ss = json.loads(spot_file(mp, folder).read_text())
+    ss = skipped.read("UtilityDrill", mp, spot_file(mp, folder))
     pick = [s for side in ("T", "CT") for s in [x for x in ss if x["side"] == side][:per_side]]
     rows = utilgap.past_rows(mp) if past is None else past
     pick = utilrepeat.best(utilreact.run(utilgap.order(utilgap.last(pick, rows)), rows), rows)

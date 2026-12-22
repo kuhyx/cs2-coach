@@ -75,7 +75,7 @@ import math
 import re
 from pathlib import Path
 
-from coach import peeklate, peekother, peekpool, peekstage, peekswing, setups
+from coach import peeklate, peekother, peekpool, peekstage, peekswing, setups, skipped
 from coach.analyze import MAX_SPEED, MOVING_FRACTION
 from coach.keyscfg import keys_cfg
 from coach.paths import ROOT
@@ -189,9 +189,9 @@ def write(matches: list[dict] | None = None, out: Path = OUT) -> list[Path]:
 
 
 def replay_maps(maps: list[str], folder: Path = OUT, past: list[dict] | None = None) -> list[str]:
-    """Those of `maps` that have replay spots, not all retired."""
+    """Those of `maps` that have replay spots, not all retired or skipped."""
     return [m for m in maps if replay_file(m, folder).exists()
-            and peekpool.live(json.loads(replay_file(m, folder).read_text()), m, WINS_NEEDED, past)]
+            and peekpool.live(skipped.read("PeekReplay", m, replay_file(m, folder)), m, WINS_NEEDED, past)]
 
 
 def client_cfg() -> str:
@@ -205,7 +205,7 @@ def session(mp: str, wins_needed: int = WINS_NEEDED, folder: Path = OUT, lap_win
     the plugin's clock, when not the coach's (the self-test's times up before the coach logs it). `past`:
     his earlier sessions (coach.peekpool.past, the default; the self-test: none). `start_spot`: 1-based,
     a crash resumed (coach.history.resume)."""
-    took, plan = peekpool.pick(json.loads(replay_file(mp, folder).read_text()), mp, wins_needed, past)
+    took, plan = peekpool.pick(skipped.read("PeekReplay", mp, replay_file(mp, folder)), mp, wins_needed, past)
     spots = [s | {"limit": limit((s.get("me") or {}).get("weapon") or FALLBACK_GUN)} for s in took]
     return {"wins_needed": wins_needed, "lap_wins": lap_wins, "spots": spots, "plan": plan} \
         | ({"minutes": plugin_minutes} if plugin_minutes else {}) | ({"more_maps": True} if more_maps else {}) \

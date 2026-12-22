@@ -19,6 +19,7 @@ def test_checks(rs: list[dict]) -> list[tuple[str, bool]]:
     lv = [level_of(r) for r in rs]
     firsts = [r for i, r in enumerate(rs) if i and lv[i] != lv[i - 1]]
     chain = [r.get("gap_ms") for r in rs if level_of(r) == 2]
+    chain = [g for g in chain if g is not None] if chain.count(None) <= 1 else chain  # the cue after a !skip: no gap
     rested = [r["gap_ms"] for r in rs if level_of(r) < 2 and isinstance(r.get("gap_ms"), int)]
     kept = all(r.get("level_best") == max(q.get("streak", 0) for q in rs[:i + 1] if level_of(q) == level_of(r))
                for i, r in enumerate(rs))

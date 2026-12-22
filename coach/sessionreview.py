@@ -20,7 +20,7 @@ import sys
 import time
 from pathlib import Path
 
-from coach import claudegate, dmdemoread, dmshots, drilldemo, drillchat, drillframes, drillplan, history, hudrule, ideamarks, ideas, inputs, matchvideo, moments, peekserver, recording, reviewframes, reviewgate, reviewhistory, reviewinput, roundreview, serverdrills, throwreview, throwrule, video, videofloor
+from coach import claudegate, dmdemoread, dmshots, drilldemo, drillchat, drillframes, drillplan, history, hudrule, ideamarks, ideas, inputs, matchvideo, moments, peekserver, recording, reviewframes, reviewgate, reviewhistory, reviewinput, roundreview, serverdrills, skipped, throwreview, throwrule, video, videofloor
 from coach.reviewask import CLAUDE, LIMIT, LINE, WHY, ask, failed, fit  # noqa: F401  (roundreview, reviewplan: S.ask)
 from coach.inputrec import INPUTS
 from coach.paths import ROOT, videos_dir
@@ -123,7 +123,7 @@ def prompt(b: dict) -> str:
             "to see how the drill works. Say what he did right, what he did wrong, what to improve, "
             "which drills to do next, and concrete changes to the DRILLS themselves (rules, maps, "
             "scoring, systems) that would train him better. Be specific, cite numbers. "
-            + throwrule.THROWS + " " + hudrule.SENTENCE + " " + drillchat.REVIEW_ASK + moments.ASK + " Answer with "
+            + throwrule.THROWS + " " + hudrule.SENTENCE + " " + drillchat.REVIEW_ASK + skipped.ASK + moments.ASK + " Answer with "
             f"ONE JSON object only, no prose around it, shaped: {SHAPE}\n\nSESSION:\n"
             + json.dumps(b, default=str))
 

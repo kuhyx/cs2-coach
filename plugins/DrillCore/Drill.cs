@@ -80,6 +80,7 @@ public sealed partial class Drill<TSession> where TSession : DrillSession
         _p.RegisterListener<Listeners.CheckTransmit>(Marks.OffTv);  // marks for him, not for the demo
         if (BigHud) _p.RegisterListener<Listeners.OnTick>(ScreenText.Follow);
         LoadChat();   // Chat.cs: his chat to Claude, its answers back
+        LoadSkip();   // Skip.cs: !skip, the spot never comes back
         if (hotReload) Reloaded();
     }
 
@@ -123,6 +124,7 @@ public sealed partial class Drill<TSession> where TSession : DrillSession
             .Any(d => d != Dir && DrillSession.Load<DrillSession>(Path.Combine(d, "session.json"))?.Map == map);
         Started = null;
         DropStaleReplies();   // ChatScope.cs
+        LoadGone();   // Skip.cs
         OnSession(map);
         AddTimer(1f, () =>
         {
@@ -235,6 +237,7 @@ public sealed partial class Drill<TSession> where TSession : DrillSession
         foreach (var (k, v) in fields) row[k] = v;
         if (fields.TryGetValue("event", out var ev) && ev is "complete" or "timeup") StopRecord();
         Keep();  // its tally on disk before the row (Keep.cs)
+        TestSkip(fields);  // Skip.cs: the self-test's one !skip
         try
         {
             File.AppendAllText(Path.Combine(Dir, "results.jsonl"), JsonSerializer.Serialize(row) + "\n");
