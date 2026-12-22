@@ -25,7 +25,7 @@ public sealed partial class TradeDrill
         if (_phase == Phase.Live) return _ringBeams.Count > 0 ? "Walk to the green ring" : "";
         if (_phase != Phase.Wait) return "";
         if (_waiting && _inputAt == null) return "Ready: move to start";
-        return _hint ? KillerShort(Current!.KillerLine(_progress.Places[_progress.Current])) : _scaffold ? ScaffoldLine : "Your mate is about to go down";
+        return _hint ? KillerShort(Current!.KillerLine(_progress.Places[_progress.Current])) : _scaffold ? ScaffoldLine : _aim is { } aim ? $"Aim toward {aim}" : "Your mate is about to go down";
     }
 
     /// <summary>"killer: Long Doors, 1580 u, front-left" as "Killer: Long Doors, front-left".</summary>
@@ -38,7 +38,7 @@ public sealed partial class TradeDrill
     /// <summary>The rep row's HUD fields; the lines counted start again.</summary>
     Dictionary<string, object?> BigRow()
     {
-        var row = new Dictionary<string, object?> { ["hud_cue"] = _hudCue, ["hud_lines"] = _d.ShownLines };
+        var row = new Dictionary<string, object?> { ["hud_cue"] = _hudCue, ["hud_lines"] = _d.ShownLines, ["aim"] = _aim };
         _hudCue = null;
         _d.ResetShown();
         return row;

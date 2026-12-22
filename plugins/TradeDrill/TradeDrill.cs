@@ -151,6 +151,7 @@ public sealed partial class TradeDrill : BasePlugin
         _d.Started ??= DrillKit.Now();
         _phase = Phase.Wait;
         Hint(s);  // Hint.cs: where the killer will be, on a hinted rep
+        Aim();  // TradeDrill.Aim.cs: "Aim toward" on an off-target spot, after the hint
         AddTimer(0.1f, () => { if (me.IsValid) me.ExecuteClientCommandFromServer($"use {Gun(s)}"); });
     }
 
@@ -245,7 +246,7 @@ public sealed partial class TradeDrill : BasePlugin
         _d.Trace($"rep end: {result}");
         HideHint();
         var (stage, open) = (_progress.StageNow, _progress.Open);
-        if (Counts(result)) _progress.Record(traded, result, _sawS);
+        if (Counts(result)) _progress.Record(traded, result, _sawS, _cueOff);
         _d.Row(LateFields(result).Concat(new Dictionary<string, object?>
         {
             ["spot"] = _progress.Current + 1, ["lap"] = _progress.Lap, ["label"] = s.Label, ["result"] = result, ["traded"] = traded, ["run"] = _progress.Run, ["stage"] = stage, ["band"] = s.Band, ["open"] = open, ["knifed"] = _knifed,

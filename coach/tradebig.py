@@ -8,6 +8,8 @@ alone, one line) and "hud_lines" (the most lines the HUD showed since the last r
 """
 from __future__ import annotations
 
+from coach import tradeaim
+
 CUE = "TRADE!"
 CHECK = "the HUD held one sentence at a time (hud_lines 1) and the cue put TRADE! alone on it"
 
@@ -18,4 +20,4 @@ def one_sentence(r: dict) -> bool:
 
 
 def checks(reps: list[dict]) -> list[tuple[str, bool]]:
-    return [(CHECK, bool(reps) and all(one_sentence(r) for r in reps))]
+    return [(CHECK, bool(reps) and all(one_sentence(r) for r in reps)), *tradeaim.checks(reps)]

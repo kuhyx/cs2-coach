@@ -100,6 +100,7 @@ public sealed partial class Progress
         Hints = new int[spots];
         Row = new int[spots];
         Places = Enumerable.Repeat("", spots).ToArray();
+        CueOffs = Enumerable.Repeat(-1f, 2 * spots).ToArray();
         Stage = new int[spots];
         Fails = new int[spots];
         Band = bands?.Length == spots ? bands : new int[spots];
@@ -116,10 +117,10 @@ public sealed partial class Progress
     public sealed record Saved(int[] Wins, int[] Tries, int Current, int Run = 1, int[]? Hints = null, int[]? Row = null,
         string[]? Places = null, int[]? Stage = null, int[]? Fails = null, int Open = 0, int Lap = 1, int[]? Traded = null,
         int[]? Streak = null, bool[]? In = null, int[]? LapReps = null, bool[]? Parked = null, bool[]? Back = null,
-        int[]? CleanRun = null, bool[]? Standing = null);
+        int[]? CleanRun = null, bool[]? Standing = null, float[]? CueOffs = null);
     public Saved Save() => new(Wins.ToArray(), Tries.ToArray(), Current, Run, Hints.ToArray(), Row.ToArray(), Places.ToArray(),
         Stage.ToArray(), Fails.ToArray(), Open, Lap, Traded.ToArray(), Streak.ToArray(), In.ToArray(),
-        LapReps.ToArray(), Parked.ToArray(), Back.ToArray(), CleanRun.ToArray(), Standing.ToArray());
+        LapReps.ToArray(), Parked.ToArray(), Back.ToArray(), CleanRun.ToArray(), Standing.ToArray(), CueOffs.ToArray());
     public void Load(Saved k)
     {
         if (k.Wins.Length != Count || k.Tries.Length != Count) return;
@@ -135,6 +136,7 @@ public sealed partial class Progress
         Open = Math.Max(Open, k.Open);
         LoadLap(k);
         LoadPark(k);
+        if (k.CueOffs?.Length == CueOffs.Length) k.CueOffs.CopyTo(CueOffs, 0);
         Widen();
     }
 
@@ -148,13 +150,14 @@ public sealed partial class Progress
     /// <summary>A rep's end: its result and when he first saw the killer (s after the cue, null never). A hinted
     /// rep uses one up. Seen in under HintSawS: no hints after it (he knows where); else a missed_unseen or
     /// missed_noshot, or HintRow non-trades in a row, bring HintReps hinted reps of the spot.</summary>
-    public void Record(bool won, string result = "", float? sawS = null)
+    public void Record(bool won, string result = "", float? sawS = null, float? cueOff = null)
     {
         var i = Current;
         Tries[i]++;
         if (won && Stage[i] == Top) Wins[i]++;
         Tally(i, won);
         Park(i);
+        NoteCue(i, cueOff);
         Moved = won ? (Stage[i] < Top ? 1 : 0) : ++Fails[i] >= Down && Stage[i] > 0 ? -1 : 0;
         if (won || Moved != 0) (Stage[i], Fails[i]) = (Stage[i] + Moved, 0);
         _again = !won;
