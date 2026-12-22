@@ -26,7 +26,7 @@ REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from coach import nadedrill  # noqa: E402
+from coach import nadedrill, nadetypos  # noqa: E402
 
 SITE = "https://www.cs2util.com"
 MAPS = ["de_mirage", "de_dust2", "de_inferno", "de_ancient", "de_anubis", "de_nuke", "de_overpass", "de_train"]
@@ -77,9 +77,9 @@ def entry(mp: str, p: dict) -> dict | None:
     if not side:
         return None
     en = (p.get("translations") or {}).get("en") or {}
-    name = (en.get("name") or p["positionId"]).strip()
+    name = nadetypos.fix((en.get("name") or p["positionId"]).strip())   # cs2util's typos (coach.nadetypos)
     return {"id": f"{mp[3:]}-{p['type']}-{p['positionId']}", "side": side, "nade": nade, "name": name,
-            "target": p.get("hotspotId") or p["positionId"], "callout": callout(name, p.get("areas")),
+            "target": p.get("hotspotId") or p["positionId"], "callout": nadetypos.fix(callout(name, p.get("areas"))),
             "instruction": (en.get("instruction") or "").strip(),
             "how": "jumpthrow" if p.get("needJump") else "throw", "move": p.get("movement") or "standing",
             "click": p.get("mouseButton") or "left", "difficulty": p.get("difficulty"),

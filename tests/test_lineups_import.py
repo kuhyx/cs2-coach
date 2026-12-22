@@ -51,6 +51,10 @@ class ImportTest(unittest.TestCase):
         self.assertEqual((c["side"], c["how"], c["click"]), ("CT", "throw", "right"))
         self.assertEqual(LI.positions("<html></html>"), [])
         self.assertIsNone(LI.entry("de_mirage", {**ps[0], "team": "spectator"}))  # no side
+        fash = LI.entry("de_mirage", {**ps[0], "translations": {"en": {"name": "Ramp Fash From T Ramp"}}, "areas": ["Smipers Nest"]})
+        self.assertEqual((fash["name"], fash["callout"]), ("Ramp Flash From T Ramp", "Ramp"))   # cs2util's typo fixed (coach.nadetypos)
+        self.assertEqual(LI.entry("de_mirage", {**ps[0], "translations": {"en": {"name": "Moloto From Ramp"}}, "areas": ["Smipers Nest"]})["callout"],
+                         "Snipers Nest")   # an area's too
 
     def test_callout(self) -> None:
         """What a teammate calls: the target of "X Smoke From Y", the kind and "fast" or "one-way" dropped."""

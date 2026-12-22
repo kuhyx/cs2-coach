@@ -57,7 +57,7 @@ def test_score_line_at_the_sessions_end() -> None:
 
 def test_the_self_test_check_follows_the_rule() -> None:
     first = B.line(B.staged("de_x", "x")[:-1])
-    landed = [{"view": "blind", "landed": True, "dpitch": None, "dyaw": None, "t": i, "bias": first} for i in range(S.CLEAN)]
-    after = {"view": "blind", "landed": True, "dpitch": None, "dyaw": None, "t": 9, "bias": None}
+    landed = [{"view": "blind", "landed": True, "dpitch": None, "dyaw": None, "t": i, "bias": first, "nade": B.STAGED_NADE} for i in range(S.CLEAN)]
+    after = {"view": "blind", "landed": True, "dpitch": None, "dyaw": None, "t": 9, "bias": None, "nade": B.STAGED_NADE}
     assert B.checks(landed + [after])[4][1] is True
     assert B.checks(landed + [{**after, "bias": first}])[4][1] is False         # still shown after 8 clean

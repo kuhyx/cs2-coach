@@ -23,7 +23,7 @@ using DrillCore;
 namespace NadeDrill;
 
 /// <summary>A blind throw of `Lineup` ("map|label"): its [dpitch, dyaw], null if it landed; T: its unix time (BiasStale.cs).</summary>
-public readonly record struct Blind(string Lineup, float[]? Err, double? T = null)
+public readonly record struct Blind(string Lineup, float[]? Err, double? T = null, string? Cls = null)   // Cls: BiasClass.Of its nade
 {
     public bool Small => Err is { } e && MathF.Sqrt(e[0] * e[0] + e[1] * e[1]) < Bias.Small;
     public bool Big => Err != null && !Small;
@@ -50,11 +50,11 @@ public static class Bias
         string? Str(string k) => r.TryGetProperty(k, out var x) && x.ValueKind == JsonValueKind.String ? x.GetString() : null;
         if (r.ValueKind != JsonValueKind.Object || Rush.Row(r) || Str("view") != "blind" || Is("shown", JsonValueKind.True)
             || Is("suspect", JsonValueKind.True) || Is("wrong_lineup", JsonValueKind.String)) return null;
-        var key = Key(Str("map"), Str("label"));
+        var (key, cls) = (Key(Str("map"), Typos.Fix(Str("label"))), BiasClass.Of(Str("nade")));   // Typos.cs, BiasClass.cs
         double? t = Is("t", JsonValueKind.Number) ? r.GetProperty("t").GetDouble() : null;
-        if (Is("landed", JsonValueKind.True)) return new Blind(key, null, t);
+        if (Is("landed", JsonValueKind.True)) return new Blind(key, null, t, cls);
         if (!Is("landed", JsonValueKind.False) || !Is("dpitch", JsonValueKind.Number) || !Is("dyaw", JsonValueKind.Number)) return null;
-        return new Blind(key, new[] { (float)r.GetProperty("dpitch").GetDouble(), (float)r.GetProperty("dyaw").GetDouble() }, t);
+        return new Blind(key, new[] { (float)r.GetProperty("dpitch").GetDouble(), (float)r.GetProperty("dyaw").GetDouble() }, t, cls);
     }
 
     /// <summary>His blind throws in `results` (oldest first); none without the file.</summary>
@@ -119,11 +119,11 @@ public sealed partial class NadeDrill
 
     /// <summary>On a blind throw of `label`: Bias.Fresh on a first throw of a picture he missed big,
     /// else the bias line (Bias.Line); else null.</summary>
-    string? BiasLine(string label, bool first) => _view != "blind" || _shown ? null
-        : first && Bias.New(_blind, Bias.Key(_d.Session?.Map, label)) ? Bias.Fresh : Bias.Line(_blind, DrillKit.Now());
+    string? BiasLine(string label, bool first, string nade) => _view != "blind" || _shown ? null
+        : first && Bias.New(_blind, Bias.Key(_d.Session?.Map, label)) ? Bias.Fresh : BiasClass.Line(_blind, DrillKit.Now(), BiasClass.Of(nade));
 
     /// <summary>The HUD's last line: the bias on a blind throw in place of the technique (Technique.cs).</summary>
-    string LastLine(Spot s) => BiasLine(s.Label, _tally is { Try: 0, Retesting: false }) is { } b ? "\n" + b : TechLine(s);
+    string LastLine(Spot s) => BiasLine(s.Label, _tally is { Try: 0, Retesting: false }, s.Nade) is { } b ? "\n" + b : TechLine(s);
 
     /// <summary>The throw's row with its signed error ("dpitch", "dyaw", landed or not) and the bias line
     /// it showed ("bias"); a blind throw joins his throws after (not before: the row's is the line he saw).
@@ -135,12 +135,12 @@ public sealed partial class NadeDrill
         row["dpitch"] = aim is { } a ? Math.Round(a[0], 1) : null;
         row["dyaw"] = aim is { } b ? Math.Round(b[1], 1) : null;
         var label = row.GetValueOrDefault("label") as string;
-        row["bias"] = BiasLine(label ?? "", row.GetValueOrDefault("first") is true);
+        row["bias"] = BiasLine(label ?? "", row.GetValueOrDefault("first") is true, s.Nade);
         Graded(row, landed, s);   // Edge.cs
         Repeated(row, s);   // SameMiss.cs
         if (!rush && (landed || aim != null) && _view == "blind" && !_shown && row.GetValueOrDefault("suspect") is not true && _wrong == null)
             _blind.Add(new Blind(Bias.Key(_d.Session?.Map, label),
-                                 !landed && aim is { } e ? new[] { (float)Math.Round(e[0], 1), (float)Math.Round(e[1], 1) } : null, DrillKit.Now()));
+                                 !landed && aim is { } e ? new[] { (float)Math.Round(e[0], 1), (float)Math.Round(e[1], 1) } : null, DrillKit.Now(), BiasClass.Of(s.Nade)));
         Helped(row);   // Help.cs: the next try's help, by the size of this miss
         Recalled(row);   // Recall.cs
         SelfBlind(row);   // SelfFlash.cs

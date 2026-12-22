@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 from collections import Counter
 
-from coach import nadedeaths, nadehabit, naderecall, nadeselfflash, nadesets, nadetech, nadeways
+from coach import nadedeaths, nadehabit, naderecall, nadeselfflash, nadesets, nadetech, nadetypos, nadeways
 from coach.nadedrill import HABIT, NAMES, ORDER
 
 SESSION_SPOTS = 12  # book lineups in one session (a map has up to ~100: plan() picks them)
@@ -25,7 +25,7 @@ DIFFICULTY = nadeways.DIFFICULTY
 
 
 def past_rows(mp: str) -> list[dict]:
-    """The plugin's rows on `mp` so far (its results.jsonl keeps every session's)."""
+    """The plugin's rows on `mp` so far (its results.jsonl keeps every session's), labels through coach.nadetypos."""
     from coach import serverdrills   # serverdrills imports this module
     try:
         lines = (serverdrills.folder("nades") / "results.jsonl").read_text().splitlines()
@@ -38,7 +38,7 @@ def past_rows(mp: str) -> list[dict]:
         except ValueError:
             continue
         if isinstance(r, dict) and r.get("map") == mp and r.get("label"):
-            out.append(r)
+            out.append(r | {"label": nadetypos.fix(r["label"])})   # an older label, its typo fixed since
     return out
 
 

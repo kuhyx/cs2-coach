@@ -32,6 +32,7 @@ FRESH = "NEW PICTURE: name your height and side anchors first"   # the plugin's 
 AXES = (("dpitch", "LOW", "HIGH", "height"), ("dyaw", "LEFT", "RIGHT", "side"))
 STAGED_DPITCH = (3.7, 4.4, 2.7)   # small and low, on 3 lineups
 STAGED_BIG = (12.0, -13.0)        # review 1797683317's spot 4: 12° low... the lineup's first throw is FRESH
+STAGED_NADE = "smokegrenade"   # the staged misses' grenade (coach.nadebiasclass)
 TEST_OFF = 20.0   # the plugin's TestOffDeg: the bot's off throws go this far left (dyaw +)
 
 
@@ -94,27 +95,30 @@ def score(rows: list[dict]) -> dict:
         return {"aim_bias": None if not big else {"n": 0, "big": big, "line": None}}
     mean = {k: round(sum(r[k] for r in ms) / len(ms), 1) for k, *_ in AXES}
     ways = {w: sum(s * r[k] > DEG for r in ms) for k, plus, minus, _ in AXES for w, s in ((plus.lower(), 1), (minus.lower(), -1))}
-    return {"aim_bias": {"n": len(ms), "big": big, **mean, **ways, "line": line(rows, nadestale.now(rows)),
+    from coach import nadebiasclass   # it imports this module
+    last = blind(rows)[-1].get("nade")   # the line his next throw of that grenade shows (coach.nadebiasclass)
+    return {"aim_bias": {"n": len(ms), "big": big, **mean, **ways, "line": nadebiasclass.line(rows, nadestale.now(rows), last),
                          "sign": "dpitch > 0 aimed low (aim higher), dyaw > 0 aimed left (aim more right)"}}
 
 
 def staged(mp: str, label: str) -> list[dict]:
     """The self-test's earlier blind misses (see the module): the small ones on another map, the big
-    one on `label` of `mp`."""
-    old = {"session": "e2e-earlier", "view": "blind", "landed": False}
+    one on `label` of `mp`; all smokes (STAGED_NADE: another grenade's throws show them "From your SMOKES:")."""
+    old = {"session": "e2e-earlier", "view": "blind", "landed": False, "nade": STAGED_NADE}
     return [old | {"map": "de_other", "label": f"bias {i}", "dpitch": d, "dyaw": 0.0} for i, d in enumerate(STAGED_DPITCH)] \
         + [old | {"map": mp, "label": label, "dpitch": STAGED_BIG[0], "dyaw": STAGED_BIG[1]}]
 
 
 def checks(rows: list[dict]) -> list[tuple[str, bool]]:
     """`rows`: the self-test's throw rows (with "landed")."""
+    from coach import nadebiasclass   # it imports this module
     thrown = [r for r in rows if r.get("how") != "stuck"]
     missed = [r for r in thrown if not r["landed"]]
     err = [r for r in missed if _err(r)]
     first = line(staged("de_x", "x")[:-1])
-    prior, off = staged("de_x", "x")[:-1], []   # the line each blind throw should show (coach.nadestale)
+    prior, off = staged("de_x", "x")[:-1], []   # the line each blind throw should show (coach.nadestale, nadebiasclass)
     for r in rows:
-        if r.get("view") == "blind" and not r.get("shown") and r.get("bias") not in (FRESH, line(prior, r.get("t"))):
+        if r.get("view") == "blind" and not r.get("shown") and r.get("bias") not in (FRESH, nadebiasclass.line(prior, r.get("t"), r.get("nade"))):
             off.append(r)
         prior.append(r)
     return [("every missed throw logged its signed error (dpitch, dyaw), a stuck one none",
@@ -124,7 +128,7 @@ def checks(rows: list[dict]) -> list[tuple[str, bool]]:
              any(abs(r["dyaw"] - TEST_OFF) <= 0.1 and abs(r["dpitch"]) <= 0.1 and f"aim {TEST_OFF:.0f}° more RIGHT" in str(r.get("why"))
                  for r in err)),
             (f"the earlier small blind misses' bias on a blind throw's HUD: \"{first}\", none off a blind throw",
-             any(r.get("bias") == first for r in rows if r.get("view") == "blind")
+             any(r.get("bias") in (first, f"{nadebiasclass.PREFIX}SMOKES: {first}") for r in rows if r.get("view") == "blind")
              and all(r.get("bias") is None for r in rows if r.get("view") != "blind" or r.get("shown"))),
             (f"a lineup missed {math.hypot(*STAGED_BIG):.0f}° off before: its blind first throw's HUD \"{FRESH}\", no other throw's",
              any(r.get("bias") == FRESH for r in rows if r.get("first") and r.get("view") == "blind")

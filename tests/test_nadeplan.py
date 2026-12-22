@@ -20,8 +20,9 @@ class PlanTest(unittest.TestCase):
                 (Path(tmp) / "results.jsonl").write_text("\n".join([
                     json.dumps({"map": "de_mirage", "label": "a", "first": True}), "{broken",
                     json.dumps({"map": "de_dust2", "label": "b"}), json.dumps({"map": "de_mirage", "event": "complete"}),
-                    json.dumps([1])]))
-                self.assertEqual(P.past_rows("de_mirage"), [{"map": "de_mirage", "label": "a", "first": True}])
+                    json.dumps([1]), json.dumps({"map": "de_mirage", "label": "T Ramp Fash From T Ramp (stand still, left click)"})]))
+                self.assertEqual(P.past_rows("de_mirage"), [{"map": "de_mirage", "label": "a", "first": True},   # an old label: its typo fixed
+                                                            {"map": "de_mirage", "label": "T Ramp Flash From T Ramp (stand still, left click)"}])
 
     def test_stage_learn_aim_call(self) -> None:
         def r(stage, landed, first=True, shown=False):

@@ -71,10 +71,14 @@ def test_staged_and_checks() -> None:
     assert B.new(st, ("de_dust2", "x")) and B.line(st) == B.line(st[:-1]) is not None
     shown = B.line(st)
     off = miss(0.0, B.TEST_OFF, why="aim 20° more RIGHT", bias=B.FRESH, level="blind")
-    good = [off, {"view": "blind", "landed": True, "dpitch": None, "dyaw": None, "bias": shown},
+    off = {**off, "nade": B.STAGED_NADE}   # a smoke, as the staged misses (coach.nadebiasclass)
+    good = [off, {"view": "blind", "landed": True, "dpitch": None, "dyaw": None, "bias": shown, "nade": B.STAGED_NADE},
             {"view": "hints", "landed": False, "how": "stuck", "bias": None}]
     ok = lambda rows: [c[1] for c in B.checks(rows)]
     assert ok(good) == [True, True, True, True, True]
+    flash = {**good[1], "nade": "flashbang", "bias": f"From your SMOKES: {shown}"}   # another grenade borrows the smokes' line
+    assert ok([off, flash, good[2]]) == [True, True, True, True, True]
+    assert ok([off, {**flash, "bias": shown}, good[2]])[4] is False   # without the prefix
     assert ok([{**off, "dyaw": None}, *good[1:]])[0] is False                 # a miss without its error
     assert ok([off, {**good[1], "dpitch": 1.0}, good[2]])[0] is True           # a landed one logs it too (coach.nadeaim)
     assert ok([off, good[1], {**good[2], "dpitch": 1.0}])[0] is False          # a stuck one with one

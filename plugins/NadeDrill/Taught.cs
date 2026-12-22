@@ -24,7 +24,7 @@ public static class Taught
                 var r = doc.RootElement;
                 if (r.ValueKind == JsonValueKind.Object && Str(r, "map") == map && Str(r, "session") != sid
                     && r.TryGetProperty("landed", out var l) && l.ValueKind == JsonValueKind.True && Str(r, "label") is { } k)
-                    got.Add(k);
+                    got.Add(Typos.Fix(k)!);   // an older label, its typo fixed since (Typos.cs)
             }
             catch (JsonException) { }
         }
