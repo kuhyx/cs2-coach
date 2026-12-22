@@ -11,8 +11,8 @@
 //   let_go     under the limit with no counter tap: he only let go of the run key
 //   late_tap   a counter tap after he had already slowed under AtSpeed x Top (he let go, then tapped:
 //              the review's 65 of 66 "clean" stops) more than GapGreenMs after the run key went up (a
-//              roll within it is a tap, Peak.cs): judged at the tap, not clean, streak 0; it counts
-//              as a stop from speed (_cueSpeed = the run's peak). The HUD says LATE TAP in the result line.
+//              roll within it is a tap, Peak.cs): not clean, streak 0, judged once he is under the limit
+//              (Late.cs); it counts as a stop from speed (_cueSpeed = the run's peak). The HUD says LATE TAP.
 // A stop needs a run that peaked at SyncPeak x Top (0.85, Peak.cs) since the last one; a counter tap
 // from a slower run (still over the limit), or any stop from a run that peaked under SyncPeak but at
 // AtSpeed, is a short run, not judged (Saved.Short, the row's "short"). Streak and
@@ -91,17 +91,6 @@ public sealed partial class StrafeFlow
         _underAt = null;
     }
 
-    /// <summary>His counter tap after he had slowed under AtSpeed x Top: late_tap, timed from his release.</summary>
-    void LateTap(Session s, float now)
-    {
-        _dir = _run;
-        _stopAt = _releaseAt ?? now;
-        _counterAt = now;
-        _underAt = null;
-        _cueSpeed = _peak;  // the stop began at speed, when he let go: in sync
-        Judge(s, now, "late_tap", _releaseAt is { } r ? now - r : null);
-    }
-
     /// <summary>A counter tap from a run under SyncPeak, or a stop from a run under it but at AtSpeed: not judged.</summary>
     void Short()
     {
@@ -124,6 +113,7 @@ public sealed partial class StrafeFlow
     /// <summary>After his tap: clean, slow, overshoot or late.</summary>
     void Judging(Session s, float now, float v)
     {
+        if (LateWait(s, now, v)) return;  // a late tap waits for him under the limit (Late.cs)
         if (_underAt == null && v <= s.Limit) _underAt = now;
         if (_underAt is { } u)
         {
@@ -143,6 +133,7 @@ public sealed partial class StrafeFlow
         row["release_ms"] = _releaseMs;
         row["short"] = _n.Short;
         AimRow(row);  // the gap target (Target.cs)
+        LateRow(row);  // a late tap's tap_v and under_ms (Late.cs)
     }
 
     /// <summary>Self-test at its own pace: runs TestRunS each way in turn, then a dead stop on a

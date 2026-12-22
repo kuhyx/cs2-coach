@@ -5,7 +5,10 @@ import unittest
 
 from coach import strafeflow as F
 from coach import strafeflowgap as G
+from coach import strafeflowlate
 from tests.test_strafeflow import MISS, own, stop
+
+LATE = strafeflowlate.test_checks([])[0][0]
 
 
 def tap(gap: int | None, release: int | None = 60) -> dict:
@@ -24,7 +27,8 @@ class StatsTest(unittest.TestCase):
 
     def test_a_cue_row_s_gap_is_not_a_key_gap(self) -> None:
         cue = {**stop("clean", 1), "gap_ms": 716, "pace": "cue"}
-        self.assertEqual(G.stats([cue]), {"gap_ms": None, "release_ms": None, "gap_trend_ms": [], "gap_red_pct": None})
+        self.assertEqual(G.stats([cue]), {"gap_ms": None, "release_ms": None, "gap_trend_ms": [], "gap_red_pct": None,
+                                         "late_under_ms": None, "late_tap_v": None, "under_by_gap": []})
 
     def test_score_has_them(self) -> None:
         g = F.score([*own(), {"t": 200.0, "event": "complete", "stops": 6}])
@@ -44,8 +48,8 @@ class ChecksTest(unittest.TestCase):
         self.assertEqual(self.failed([{**r, "gap_ms": 5} if r["result"] == "let_go" else r for r in good]), [taps])
         self.assertEqual(self.failed([{**r, "release_ms": None} if r["result"] == "let_go" else r for r in good]), [taps])
         self.assertEqual(self.failed([{**r, "gap_ms": 0} if r["result"] == "late_tap" else r for r in good]), [taps])
-        self.assertEqual(self.failed([{**r, "gap_ms": None} if r["result"] == "late_tap" else r for r in good]), [taps])
-        self.assertEqual(self.failed([MISS]), [taps])
+        self.assertEqual(self.failed([{**r, "gap_ms": None} if r["result"] == "late_tap" else r for r in good]), [taps, LATE])
+        self.assertEqual(self.failed([MISS]), [taps, LATE])  # and no late tap timed (coach.strafeflowlate)
 
 
 if __name__ == "__main__":

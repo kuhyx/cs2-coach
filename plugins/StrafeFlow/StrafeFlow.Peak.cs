@@ -24,6 +24,6 @@ public sealed partial class StrafeFlow
     {
         if (v >= AtSpeed * s.Top) Tap(now, v);
         else if (Rolled(now)) Tap(now, _peak);  // the stop began at speed: in sync (Sync.cs)
-        else LateTap(s, now);
+        else LateTap(s, now, v);  // Late.cs
     }
 }

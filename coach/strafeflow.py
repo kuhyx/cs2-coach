@@ -65,7 +65,7 @@ from pathlib import Path
 from coach import strafeflowtarget as aim
 from coach.analyze import MAX_SPEED
 from coach.strafeflowaxis import test_checks as axis_checks
-from coach.strafeflowgap import stats as gap_stats, test_checks as gap_checks
+from coach.strafeflowgap import FIELDS as GAP_FIELDS, stats as gap_stats, test_checks as gap_checks
 from coach.strafeflowlevel import LEVELS, level_of, test_checks as level_checks
 from coach.strafeflowmiss import missed, test_checks as miss_checks
 from coach.strafeflowprompt import FIELDS as PROMPT_FIELDS, prompts, test_checks as prompt_checks
@@ -198,7 +198,7 @@ TEST_UP = 2  # the self-test's level up: 2 clean stops of 2
 TEST_REACT_MS = 250  # the self-test bot's reaction to STOP (StrafeFlow.Keys.cs TestReactS)
 RESULTS = ("clean", "slow", "let_go", "overshoot", "late", "early", "late_tap")
 TEST_FIELDS = ("stop", "missed", "off", "weapon", "level", "dir", "result", "stop_ms", "react_ms", "decel_ms", "cue_speed", "gap_ms", "sounds",
-               "streak", "pace", "short", "event", "yaw_off", "cue_big", "release_ms", "gap_trend_ms", *PROMPT_FIELDS, *SIDE_FIELDS, *aim.FIELDS)
+               "streak", "pace", "short", "event", "yaw_off", "cue_big", *GAP_FIELDS, *PROMPT_FIELDS, *SIDE_FIELDS, *aim.FIELDS)
 
 
 def test_stage(tmp: Path, n: int) -> dict:

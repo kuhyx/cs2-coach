@@ -133,6 +133,7 @@ def own(streak: int = 0) -> list[dict]:
         streak = streak + 1 if res == "clean" else 0
         out.append({**stop(res, streak, 16 if res == "clean" else 230), "pace": "self", "short": int(i > 0), "peak": 215,
                     "cue_speed": 215, "sounds": None, "gap_ms": GAPS[res], "release_ms": None if res == "late_tap" else 230 if res == "let_go" else 16,
+                    "tap_v": 129 if res == "late_tap" else None, "under_ms": 76 if res == "late_tap" else None,
                     "react_ms": None, "keys": True, "weapon": "weapon_ak47",
                     "level": 0, "stop": 13 + i, "yaw_off": 0, "turns": 1, "cue_big": None, "dir": "DDADADADAD"[i],
                     "lead": i == 0, "lead_skipped": 1, "in_sync": True, "synced": 13 + i, "prompted": on,
