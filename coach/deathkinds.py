@@ -24,12 +24,11 @@ import re
 from collections import Counter
 
 from coach import duelmath, tradebusy
+from coach.duelmath import ENGAGED, SAME  # first shots: the same moment, another fight
 
 ISOLATED_DIST = 1200.0     # as coach.analyze: no teammate within this, nobody can trade him
 CLOSE = 20.0               # degrees off his head as the killer fired: past a small flick
 BEHIND = 90.0              # degrees off: the killer came from his side or back, an angle he didn't watch
-SAME = 0.1                 # s: two first shots this close are the same moment
-ENGAGED = 1.0              # s: his first shot more than this before the killer's was another fight
 SPOT_REPEAT = 3            # deaths at one place in a match that make it a pattern
 
 

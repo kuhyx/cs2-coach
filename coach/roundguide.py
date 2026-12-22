@@ -19,12 +19,11 @@ The app's review page (app/lib/screens/review_round.dart) asks each before it sh
 from __future__ import annotations
 
 from coach import duelmath, fightcall, roundkinds, roundout, tradeanswer
-from coach.duelmath import FIRST_SHOT_GAP, TICKRATE, miss, speed  # noqa: F401 (tests use speed)
+from coach.duelmath import FIRST_SHOT_GAP, SAME, TICKRATE, miss, speed  # noqa: F401 (tests use speed)
 from coach.weapons import WEAPONS
 
 FLAG_LEAD = 5 * TICKRATE        # coach.matchflags flags a moment this many ticks before it
 HEAD, BODY = 4.0, 30.0          # u off his head at his range: inside his 8 u head, within a body's width
-SAME = 0.1                      # s: two first shots this close are a draw
 PRE = FIRST_SHOT_GAP / TICKRATE  # s: stop this much before a shot
 NAMES = {v: k for k, v in WEAPONS.items()}
 
@@ -83,10 +82,12 @@ def _duel(f: dict, jumps: list[dict], questions: list[dict], facts: dict, death:
                           "answer": 2 if abs(gap) < SAME else 0 if gap < 0 else 1, "why": ms,
                           "hint": f"Your burst began {-mine:.2f} s before you died, his {-his:.2f} s: {who} fired first"
                                   if abs(gap) >= SAME else f"You both opened fire {ms}, under {SAME * 1000:.0f} ms: a draw"})
-    if his is not None:
-        jumps.append(_jump(death, his - PRE, "Paused just before he shoots: where is your crosshair?", "; demo_pause"))
-        questions.append(aim_q(f["miss"], facts, "When he started shooting, where was your crosshair?", "him",
-                               "At his first bullet", len(jumps) - 1))
+    if his is not None:  # he fired first: where his own first bullet went (coach.duelmath.facts' "aim_at")
+        t, stop, q, lead = (mine, "Paused just before your first shot", "At your first shot, where was your crosshair?",
+                            "At your first shot") if f["aim_at"] == "mine" else (
+            his, "Paused just before he shoots", "When he started shooting, where was your crosshair?", "At his first bullet")
+        jumps.append(_jump(death, t - PRE, f"{stop}: where is your crosshair?", "; demo_pause"))
+        questions.append(aim_q(f["miss"], facts, q, "him", lead, len(jumps) - 1))
     if mine is not None:
         jumps.append(_jump(death, mine - PRE, "Your first shot, at quarter speed: were you still?", "; demo_timescale 0.25"))
         v, top = f["speed"], f["limit"]
@@ -97,7 +98,8 @@ def _duel(f: dict, jumps: list[dict], questions: list[dict], facts: dict, death:
     elif his is not None:
         questions.append({"q": "You never fired. Why?", "options": [
             "I didn't see him", "I saw him too late", "Reloading or switching", "Flashed"], "answer": None, "why": "",
-            "hint": f"He opened fire {-his:.2f} s before you died and you never shot back: watch the stop before his shot"})
+            "hint": (f"He opened fire {-his:.2f} s before you died" if round(his, 2) else  # 411 r1 read "-0.00 s"
+                     "His last burst was one shot, the one that killed you,") + " and you never shot back: watch the stop before his shot"})
 
 
 def _trade(report: dict, flag: dict, death: int) -> dict | None:

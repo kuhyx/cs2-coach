@@ -9,8 +9,8 @@ there instead (his own call: the demo can't tell a throw from walking an open an
 from __future__ import annotations
 
 OUT = ("grenade", "flashbang", "molotov", "decoy", "knife", "bayonet")  # demoparser2's active_weapon_name, lower case
-AIM_QS = ("When he started shooting, where was your crosshair?", "Your first shot: were you standing still?",
-          "You never fired. Why?")  # coach.roundguide._duel: about a gun he didn't hold
+AIM_QS = ("When he started shooting, where was your crosshair?", "At your first shot, where was your crosshair?",
+          "Your first shot: were you standing still?", "You never fired. Why?")  # coach.roundguide._duel: about a gun he didn't hold
 AIM_FACTS = ("aim_off", "aim_u", "aim_dist", "speed")
 OPTIONS = ["Throwing it now", "Should have been behind cover", "Should have had the rifle"]
 

@@ -9,6 +9,8 @@ from coach.weapons import classname
 
 TICKRATE = 64
 FIRST_SHOT_GAP = TICKRATE // 2       # a shot with no own shot in the previous 0.5 s = "first shot"
+SAME = 0.1                           # s: two first shots this close are a draw (coach.roundguide, coach.deathkinds)
+ENGAGED = 1.0                        # s: his first shot more than this before the killer's was another fight
 MOVING_FRACTION = 0.34               # CS2: weapons are accurate below ~34 % of their max speed
 MAX_SPEED = {  # units/s; default 230 for anything not listed
     "ak47": 215, "m4a1": 225, "m4a1_silencer": 225, "galilar": 215, "famas": 220, "sg556": 210,
@@ -79,16 +81,19 @@ def burst(shots: list[float]) -> float | None:
 def facts(trace: dict | None) -> dict | None:
     """A lost duel's numbers: the first shot of his last burst and of the killer's ("mine", "his", s
     before the death), "gap" (mine - his: below 0, he shot first), his "speed" there against his gun's
-    "limit", "off" (degrees off the killer as the killer fired), "miss" (coach.duelmath.miss there) and his "hp"; None
-    without frames."""
+    "limit", "off" (degrees off the killer as the killer fired), "miss" (coach.duelmath.miss as the killer
+    fired; "aim_at" "mine": at his own first shot, when he fired first by SAME, within ENGAGED: plan
+    reports/review-plan-2026-12-22.md, F2) and his "hp"; None without frames."""
     tr = trace or {}
     frames = tr.get("frames") or []
     if not frames:
         return None
     me = tr.get("me") or {}
     mine, his = burst(tr.get("my_shots") or []), burst(tr.get("killer_shots") or [])
-    return {"mine": mine, "his": his, "gap": round(mine - his, 2) if mine is not None and his is not None else None,
+    gap = round(mine - his, 2) if mine is not None and his is not None else None
+    first = gap is not None and -ENGAGED < gap <= -SAME
+    return {"mine": mine, "his": his, "gap": gap, "aim_at": "mine" if first else "his",
             "speed": round(speed(frames, mine)) if mine is not None else None, "limit": round(limit(me.get("weapon"))),
             "off": aim_off(frames[frame(frames, his)]) if his is not None else None,
-            "miss": miss(frames[frame(frames, his)]) if his is not None else None,
+            "miss": miss(frames[frame(frames, mine if first else his)]) if his is not None else None,
             "gun": me.get("weapon"), "his_gun": (tr.get("killer") or {}).get("weapon"), "hp": me.get("health")}
