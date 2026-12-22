@@ -265,7 +265,7 @@ public sealed partial class PeekReplay : BasePlugin
         HideHint();
         var counted = !afk && _progress.Record(won, (_firstHead == true || _oneShot) && !Moving && !Swapped && !Exposed && !_otherFirst && !NoCount(result) && result != WonSlow && result != WonTrig, _hint, Unseen(result), Loss(result));
         TestAwayEnd(result);
-        TestMoved(won);  // Stop.cs
+        TestMoved(won); TestHeldEnd(result);  // Stop.cs, Held.cs
         if (_d.Test && won && !counted && _firstHead == false) _testBodyWin = true;
         var (aways, awayS) = Aways();
         BigEnd(new Dictionary<string, object?>

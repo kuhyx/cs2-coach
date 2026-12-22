@@ -69,6 +69,8 @@ class WiringTest(unittest.TestCase):
         self.assertIn(f"const float TestHeldS = {peekheld.TEST_HELD_S:.2f}f", held)
         self.assertIn(f'const string HeldLoss = "{peekheld.HELD}"', held)
         self.assertIn('"cz75a"', held)
+        self.assertIn('_testHeldWin && result == "won"', held)  # a staged rep that ended otherwise is staged again (e2e, 2026-12-22)
+        self.assertIn("!_testHeldWin && result == HeldLoss", held)
         self.assertIn("CommitSuicide", held)  # the staged loss dies even if no killer hit lands (e2e 3adef09)
         for file, line in (("Follow.cs", "if (HeldLost() is { } held) return held;"), ("Miss.cs", "or HeldLoss or"),
                            ("Away.cs", "HeldLoss => \"CZ: tap, don't hold\","), ("Pistol.cs", "HeldShot(me, now);"),

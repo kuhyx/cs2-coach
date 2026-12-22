@@ -23,7 +23,7 @@ public sealed partial class PeekReplay
     const string HeldLoss = "held_auto";
 
     bool _testHeldRep, _testHeldWin;       // self-test: this rep is a staged held one; the win variant
-    bool _testHeldWon, _testHeldLost;      // self-test: the win / the loss variant ended held
+    bool _testHeldWon, _testHeldLost;      // self-test: the win / the loss variant ended held, as won / held_auto
     bool _heldDropped;                     // self-test: the loss variant's second shot has dropped me to 1 HP
 
     /// <summary>A new rep (ResetFollow): whether the self-test stages it as a held one, and which.</summary>
@@ -80,12 +80,19 @@ public sealed partial class PeekReplay
     /// <summary>The flash's headline for a win after a held trigger (Told), null otherwise.</summary>
     string? HeldWon(string result) => result == "won" && HeldAuto ? "WON, CZ: tap, don't hold" : null;
 
+    /// <summary>Self-test, a rep's end: a staged held rep was played only if it ended as staged, else the next one is it again
+    /// (e2e, 2026-12-22: the held win ended timeout_hit, was ticked off, and no held win was ever played).</summary>
+    void TestHeldEnd(string result)
+    {
+        if (!_testHeldRep || !HeldAuto) return;
+        _testHeldWon |= _testHeldWin && result == "won";
+        _testHeldLost |= !_testHeldWin && result == HeldLoss;
+    }
+
     /// <summary>The row's held fields (FollowRow).</summary>
     void HeldRow(Dictionary<string, object?> row)
     {
         var held = HeldAuto;
-        _testHeldWon |= held && _testHeldWin;
-        _testHeldLost |= held && _testHeldRep && !_testHeldWin;
         row["held_auto"] = held;
         if (_d.Test) row["test_held"] = _testHeldRep;
     }
