@@ -221,10 +221,11 @@ def others() -> bool:
 
 
 def _python(pid: str) -> bool:
-    """The e2e itself, not a wrapper whose command line names it (uv run, timeout, a shell)."""
+    """The e2e itself (python's argv[1]), not a wrapper whose command line names it (uv run, timeout,
+    a shell) nor a tools/ship.py whose -m does (2026-12-22: its nades e2e on slot 0 waited 30 min)."""
     try:
-        return Path(f"/proc/{pid}/comm").read_text().startswith("python")
-    except OSError:
+        return Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")[1].endswith(E2E.encode())
+    except (OSError, IndexError):
         return False
 
 

@@ -222,11 +222,12 @@ class ClaimTest(unittest.TestCase):
         self.assertEqual(holds.call_args[0], ("4242", self.home / T.LOCK))
 
     def test_python_is_the_interpreter_not_a_wrapper(self) -> None:
-        with mock.patch.object(T.Path, "read_text", return_value="python\n"):
-            self.assertTrue(T._python("1"))
+        for argv, e2e in ((b"/x/.venv/bin/python\0tools/peekserver/e2e.py\0--drill\0nades\0", True),
+                          (b"/x/uv\0run\0python\0tools/peekserver/e2e.py\0", False),
+                          (b"python\0tools/ship.py\0-m\0Peeks: tools/peekserver/e2e.py\0", False), (b"", False)):
+            with mock.patch.object(T.Path, "read_bytes", return_value=argv):
+                self.assertEqual(T._python("1"), e2e)
         self.assertFalse(T._python("999999999"))  # gone
-        with mock.patch.object(T.Path, "read_text", return_value="uv\n"):
-            self.assertFalse(T._python("1"))
 
     def test_holds_reads_the_process_open_files(self) -> None:
         lock = self.home / T.LOCK
