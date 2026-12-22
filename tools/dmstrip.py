@@ -6,7 +6,10 @@ will not count) or "0 stopped, 1/5" in green, at 72 pt (idea 1797840757-2); the 
 go to his console (this strip's stdout, data/dmstrip.log) and the rows. Shots come
 from his keys and clicks as they happen (coach.inputlive, coach.dmlast.Live); `coach.practice --live`,
 every 2 s on a thread, says only whether a DM session is on its map and gives the first line. Ends when
-no DM session runs.
+no DM session runs. The wrong gun outranks the shot line (idea 1797867452-0: 36 AK kills scored 0 while the
+warning reached only the lock's strip): an off-list primary in his hands over 3 s (coach.dmoffgun, the
+session's gun lock, also on its next maps) reads "BUY M4A1-S" in red until the gun in his hands changes;
+the whole warning goes to his console.
 Run: python3 tools/dmstrip.py
 """
 from __future__ import annotations
@@ -23,7 +26,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from coach import dmlast  # noqa: E402
+from coach import dmlast, dmoffgun  # noqa: E402
 POLL_MS = 2000
 FONT_PT = 72  # past BigHud's 64 (kuhy, 2026-12-20: "the font size should be MUCH BIGGER"); 22 pt was hard to read between fights
 COLOURS = {"moving": "#ff4040", "slid": "#ff4040", "stopped": "#40e060"}  # by say()'s word; anything else (waiting) amber
@@ -39,8 +42,26 @@ def sentence(live: dict | None) -> str | None:
     return dmlast.say(r.get("last_shots"), r.get("rule")) or "Waiting for your first shots"
 
 
+def alarm(live: dict | None, now: float) -> tuple[str | None, str | None]:
+    """("BUY M4A1-S", the wrong gun in his hands) while coach.dmoffgun.warn() has one on the map, else (None, None)."""
+    if not gate(live) or live.get("stage") == "score":
+        return None, None
+    r = live["evidence"].get("rules") or {}
+    return (f"BUY {b.upper()}", r["in_hand"]["gun"]) if (b := dmoffgun.buy(r, now)) else (None, None)
+
+
+def line(st: dict) -> str | None:
+    """The one sentence now: the wrong gun while it is still in his hands (his last GSI post, read
+    every 0.25 s, may change it before the next poll), else the last shot, else the coach's line."""
+    if st.get("warn") and st.get("gun") in (None, st.get("warn_gun")):
+        return st["warn"]
+    return st.get("text") or st.get("seed")
+
+
 def colour(text: str) -> str:
-    """The text's colour: red when the last shot was moving or slid, green when he stopped."""
+    """The text's colour: red when the last shot was moving or slid or the gun is wrong, green when he stopped."""
+    if text.startswith("BUY "):
+        return COLOURS["moving"]
     return COLOURS.get(text.split(",")[0].split(" ")[-1], "#e0a030")
 
 
@@ -65,6 +86,10 @@ def follow(st: dict, stop: threading.Event) -> None:
     while not stop.is_set():
         live = poll()
         st["seed"], st["on"] = sentence(live), gate(live)
+        warn, st["warn_gun"] = alarm(live, time.time())
+        if warn and warn != st.get("warn"):  # his console: the whole warning, once as it comes on
+            print(time.strftime("%H:%M:%S"), dmoffgun.warn(live["evidence"]["rules"], time.time()), flush=True)
+        st["warn"] = warn
         st["rule"] = (((live or {}).get("evidence") or {}).get("rules") or {}).get("rule") or st.get("rule")
         st["misses"] = 0 if st["seed"] else st["misses"] + 1
         stop.wait(POLL_MS / 1000)
@@ -77,7 +102,9 @@ def listen(st: dict) -> None:  # pragma: no cover - his X server
     for ev in inputlive.stream():
         if time.time() - read > 0.25:  # his gun and health, as the game last posted them
             read = time.time()
-            live.context(*dmqueue.gun_hp())
+            gun, hp = dmqueue.gun_hp()
+            st["gun"] = gun  # a changed gun ends the wrong-gun line at once
+            live.context(gun, hp)
             live.rule = st.get("rule") or "tap"
         text = live.feed(*ev)
         if not st["on"]:
@@ -127,7 +154,7 @@ def main() -> None:  # pragma: no cover - his desktop
             stop.set()
             root.destroy()
             return
-        if (text := st["text"] or st["seed"]) and text != shown[0]:
+        if (text := line(st)) and text != shown[0]:
             shown[0] = text
             show(win, label, text)
         root.after(10, tick)

@@ -86,4 +86,57 @@ def test_gate_and_follow(monkeypatch) -> None:
     monkeypatch.setattr(dmstrip, "poll", poll)
     monkeypatch.setattr(dmstrip, "POLL_MS", 0)
     dmstrip.follow(st, stop)
-    assert st == {"seed": None, "on": False, "misses": 2, "rule": "hs"}  # the rule outlives a missed poll
+    assert st == {"seed": None, "on": False, "misses": 2, "rule": "hs", "warn": None, "warn_gun": None}  # the rule outlives a missed poll
+
+
+AK, M4, USP = "weapon_ak47", "weapon_m4a1_silencer", "weapon_usp_silencer"
+
+
+def on_map(rules: dict, **kw) -> dict:
+    return {"drill": "dm", "evidence": {"on_map": True, "rules": rules}} | kw
+
+
+def test_the_wrong_gun_outranks_the_shot_line_until_it_changes() -> None:
+    r = {"guns": [AK, M4, USP], "gun": M4, "in_hand": {"gun": AK, "since": 100.0}}
+    assert dmstrip.alarm(on_map(r), 103.5) == ("BUY M4A1-S", AK)
+    assert dmstrip.alarm(on_map(r), 102.0) == (None, None)  # not 3 s yet
+    assert dmstrip.alarm(on_map(r | {"in_hand": {"gun": M4, "since": 100.0}}), 110.0) == (None, None)  # his gun
+    assert dmstrip.alarm(on_map(r, stage="score"), 110.0) == (None, None)  # over: the score's own lines
+    assert dmstrip.alarm(live(**r), 110.0) == (None, None) and dmstrip.alarm(None, 110.0) == (None, None)  # off the map
+    st = {"warn": "BUY M4A1-S", "warn_gun": AK, "gun": AK, "text": "107 moving, 3/5", "seed": "moving, 3/5"}
+    assert dmstrip.line(st) == "BUY M4A1-S" and dmstrip.line(st | {"gun": None}) == "BUY M4A1-S"
+    assert dmstrip.line(st | {"gun": M4}) == "107 moving, 3/5"  # bought his gun: before the next poll
+    assert dmstrip.line(st | {"warn": None}) == "107 moving, 3/5" and dmstrip.line({"seed": "moving, 3/5"}) == "moving, 3/5"
+    assert dmstrip.colour("BUY M4A1-S") == dmstrip.colour("BUY AK/M4A1-S") == "#ff4040"
+
+
+def test_on_a_new_map_of_the_session_the_lock_carries_over(tmp_path, monkeypatch, capsys) -> None:
+    """Map 1 on T with his AK, map 2 on CT: the AK he holds there is not that side's gun (36 AK kills scored 0)."""
+    import threading
+    from unittest import mock
+    from coach import dmdrill
+    (tmp_path / "dm.json").write_text(json.dumps({"guns": [AK, M4, USP], "rule": "tap"}))
+
+    def s(t, kills, gun, team, phase="live"):
+        return {"t": t, "map": "de_dust2", "mode": "deathmatch", "phase": phase, "me": True, "kills": kills, "rhs": 0,
+                "gun": gun, "team": team, "hp": 100}
+    t_map = [s(0, 0, "weapon_glock", "T"), s(10, 3, AK, "T"), s(100, 6, AK, "T"), s(105, None, None, None, "gameover")]
+    ct_map = [s(110, 0, USP, "CT"), s(112, 0, AK, "CT"), s(120, 0, AK, "CT")]
+    with mock.patch.object(dmdrill.dmshots, "first", return_value={"first_shots": 20, "moving_pct": 10.0}):
+        rules = dmdrill.judge({"mode": "deathmatch"}, t_map + ct_map, [], [], [(0, 100), (110, 200)], 120.0, tmp_path, tmp_path)["rules"]
+    assert rules["in_hand"] == {"gun": AK, "since": 112} and rules["gun"] == M4
+    stop, st = threading.Event(), {"misses": 0, "warn": None}
+    polls = iter([on_map(rules), on_map(rules)])
+
+    def poll():
+        if (p := next(polls, None)) is None:
+            stop.set()
+        return p
+    monkeypatch.setattr(dmstrip, "poll", poll)
+    monkeypatch.setattr(dmstrip, "POLL_MS", 0)
+    monkeypatch.setattr(dmstrip.time, "time", lambda: 120.0)
+    dmstrip.follow(st, stop)
+    assert capsys.readouterr().out.count("Not your gun: buy M4A1-S") == 1  # his console, once as it came on
+    assert (st["warn"], st["warn_gun"]) == (None, None)  # the last poll found no session
+    st["warn"], st["warn_gun"] = dmstrip.alarm(on_map(rules), 120.0)
+    assert dmstrip.line(st | {"gun": AK, "text": "0 stopped, 1/5"}) == "BUY M4A1-S"

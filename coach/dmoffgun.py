@@ -38,11 +38,16 @@ def in_hand(a: dict, samples: list[dict]) -> dict | None:
 
 def warn(rules: dict, now: float) -> str | None:
     """"Not your gun: buy AK/M4A1-S" with an off-list primary in his hands over HOLD_S, else None."""
+    return "Not your gun: buy " + b if (b := buy(rules, now)) else None
+
+
+def buy(rules: dict, now: float) -> str | None:
+    """The guns warn() names, "AK/M4A1-S" (the strip over CS2 says "BUY AK/M4A1-S", tools/dmstrip.py), else None."""
     if not (h := rules.get("in_hand")) or now - h["since"] <= HOLD_S or not primary(h["gun"]):
         return None
     guns = rules.get("guns") or []
     mine = [rules["gun"]] + [g for g in guns if g in PISTOLS] if rules.get("gun") else guns
     if not mine or h["gun"] in mine:
         return None
-    buy = [g for g in mine if primary(g)] or mine
-    return "Not your gun: buy " + "/".join(NAMES.get(g, g.removeprefix("weapon_")) for g in buy)
+    want = [g for g in mine if primary(g)] or mine
+    return "/".join(NAMES.get(g, g.removeprefix("weapon_")) for g in want)
