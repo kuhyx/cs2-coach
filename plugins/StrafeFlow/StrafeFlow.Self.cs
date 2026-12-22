@@ -18,7 +18,7 @@
 // AtSpeed, is a short run, not judged (Saved.Short, the row's "short"). Streak and
 // best as in cue mode; no levels, no level window, no colored sign. The HUD is the streak alone, as
 // big text under the crosshair (DrillCore.ScreenText); the end screen stays. Each stop row says
-// "pace" ("cue" or "self"); in a self row react_ms, sounds and level_best are null and gap_ms is the gap to the tap (Gap.cs).
+// "pace" ("cue" or "self"); in a self row react_ms and level_best are null, sounds is its result's (Ding.cs) and gap_ms is the gap to the tap (Gap.cs).
 // Self-test: the session's "self_after" switches it to self pace after that many (cue) stops. Its bot
 // runs TestRunS at Top, taps the counter key and stops dead; its runs 3 and 4 it only lets go, its
 // third run is a short one at TestShortTop x Top; its runs 7 to 9 are late taps (the roll prompt, Prompt.cs).
@@ -123,12 +123,13 @@ public sealed partial class StrafeFlow
         else if (now - _stopAt > LateS) Judge(s, now, "late", null);
     }
 
-    /// <summary>The stop row's pace; a self row has no cue, so no reaction, gap, sounds or level best.</summary>
+    /// <summary>The stop row's pace; a self row has no cue, so no reaction, gap or level best; its result's sound.</summary>
     void SelfRow(Dictionary<string, object?> row, bool self)
     {
         row["pace"] = self ? "self" : "cue";
         if (!self) return;
-        row["react_ms"] = row["sounds"] = row["level_best"] = null;
+        row["react_ms"] = row["level_best"] = null;
+        Ding(row);  // his result's sound, this tick (Ding.cs)
         row["gap_ms"] = _tapGapMs;  // the key gap, not a cue gap (StrafeFlow.Gap.cs)
         row["release_ms"] = _releaseMs;
         row["short"] = _n.Short;

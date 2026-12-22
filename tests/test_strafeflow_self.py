@@ -54,14 +54,15 @@ class SelfChecksTest(unittest.TestCase):
         late = "self pace: a tap after he had slowed was late_tap, not clean, still a stop from speed"
         short = "self pace: a short run was not judged"
         streak = "self pace: clean stops in a row made the streak"
+        ding = "self pace: each stop played its result's sound, one for clean, another for the rest"
         self.assertEqual(self.failed(good[:-5]), [judged, late])
-        self.assertEqual(self.failed([{**r, "sounds": 2} if i == 0 else r for i, r in enumerate(good)]), [judged])
+        self.assertEqual(self.failed([{**r, "level_best": 2} if i == 0 else r for i, r in enumerate(good)]), [judged])
         self.assertEqual(self.failed([{**r, "stop_ms": 160} if r["clean"] else r for r in good]), [clean])
         self.assertEqual(self.failed([{**r, "cue_speed": 150} if r["clean"] else r for r in good]), [clean])
         self.assertEqual(self.failed([{**r, "result": "slow"} if r["result"] == "let_go" else r for r in good]), [let_go])
         for fault in ({"in_sync": False}, {"cue_speed": 150}):
             self.assertEqual(self.failed([{**r, **fault} if r["result"] == "late_tap" else r for r in good]), [late], fault)
-        self.assertEqual(self.failed([{**r, "clean": True, "streak": 5} if r["result"] == "late_tap" else r for r in good]), [late, streak])
+        self.assertEqual(self.failed([{**r, "clean": True, "streak": 5, "sound": "UI.ArmsRace.Kill1"} if r["result"] == "late_tap" else r for r in good]), [late, streak])
         self.assertEqual(self.failed([{**r, "streak": 1} if r["result"] == "late_tap" else r for r in good]), [late, streak])
         self.assertEqual(self.failed([{**r, "result": "let_go"} if r["result"] == "late_tap" else r for r in good]), [late])
         self.assertEqual(self.failed([{**r, "gap_ms": 31} if r["result"] == "late_tap" else r for r in good]), [late])
@@ -70,7 +71,7 @@ class SelfChecksTest(unittest.TestCase):
         self.assertEqual(self.failed([{**r, "peak": 150} if i == 2 else r for i, r in enumerate(good)]), [short])
         self.assertEqual(self.failed([{**r, "streak": 5} if i == 2 else r for i, r in enumerate(good)]), [streak])
         self.assertEqual(self.failed([{**r, "streak": 1} if r["clean"] else r for r in good]), [streak])
-        self.assertEqual(self.failed([stop("clean", 1)]), [judged, clean, let_go, late, short, streak])
+        self.assertEqual(self.failed([stop("clean", 1)]), [judged, ding, clean, let_go, late, short, streak])
 
 
 if __name__ == "__main__":
