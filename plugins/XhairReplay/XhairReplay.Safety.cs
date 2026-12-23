@@ -30,6 +30,7 @@ public sealed partial class XhairReplay
     {
         Server.ExecuteCommand("bot_stop 1");
         Unarmed();
+        TestWalk();  // XhairReplay.Fight.cs
     }
 
     /// <summary>His shot while no rep runs: it should not go off (counted as "idle_fired").</summary>

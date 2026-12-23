@@ -103,6 +103,7 @@ public sealed partial class XhairReplay
                      (_startOff is { } f ? $", a flick from {f}°, grace {_grace:0.00}s" : ""));
         }
         if (sees) _lastSeenAt = now;
+        TestStand(me, bot, sees);  // XhairReplay.Fight.cs
         if (Hidden(now) is { } hid && Aim.Dead(_shots, hid) is { } dead)
         {
             _d.Trace($"head out of sight {hid:0.00}s at {t:0.00}s, {_shots} shots: {dead}");
@@ -196,6 +197,7 @@ public sealed partial class XhairReplay
             _firstHead = headshot;
         }
         result = Aim.Kill(result, _shots, _firstHead, s.Me.Weapon);
+        TestFought(result);
         var won = result == "won";
         if (result == "won_spray") _note = $"{_shots} shots, first hit {(_firstHead == true ? "head" : "body")}: a spray kill is no win";
         var kept = HeightKept(session);

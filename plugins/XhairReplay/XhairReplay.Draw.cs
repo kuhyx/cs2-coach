@@ -66,5 +66,6 @@ public sealed partial class XhairReplay
     void Thaw()
     {
         if (_phase == Phase.Draw && _d.Me() is { } me) Game.Freeze(me, false);
+        TestWalk();  // XhairReplay.Fight.cs
     }
 }
