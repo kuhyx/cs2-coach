@@ -198,11 +198,14 @@ class WeekCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              '$label ${fmt(hours)}/${fmt(target)} h'
-              '${how == null ? (onTap == null ? '' : ' ✎') : ' ⓘ'}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            // Three cells share a phone's width: shrink, so the target shows.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                '$label ${fmt(hours)}/${fmt(target)} h'
+                '${how == null ? (onTap == null ? '' : ' ✎') : ' ⓘ'}',
+                maxLines: 1,
+              ),
             ),
             LinearProgressIndicator(
               value: target == 0 ? 0 : math.min(1, hours / target),

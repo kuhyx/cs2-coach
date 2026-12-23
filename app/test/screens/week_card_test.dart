@@ -2,6 +2,7 @@ import 'package:cs2_coach/data/state.dart';
 import 'package:cs2_coach/data/weekhours.dart';
 import 'package:cs2_coach/screens/week_card.dart';
 import 'package:cs2_coach/ui/common.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,6 +11,29 @@ import '../support/fixtures.dart';
 import '../support/harness.dart';
 
 void main() {
+  testWidgets('a phone shows the whole of every cell', (tester) async {
+    tester.view
+      ..physicalSize = const Size(360, 800)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpScreen(tester, FakeCoach(state: stateJson()), WeekCard.new);
+    for (final label in ['Drills', 'Games', 'Review']) {
+      final cell = find.byKey(ValueKey('week-$label'));
+      final text = find.descendant(
+        of: cell,
+        matching: find.textContaining('$label '),
+      );
+      expect(
+        tester.getRect(cell).contains(tester.getBottomRight(text)),
+        isTrue,
+      );
+      expect(
+        tester.renderObject<RenderParagraph>(text).didExceedMaxLines,
+        isFalse,
+      );
+    }
+  });
+
   testWidgets('the week: drills, games and review hours, each explained', (
     tester,
   ) async {
