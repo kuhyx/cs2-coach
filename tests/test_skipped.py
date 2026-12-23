@@ -70,7 +70,7 @@ def test_drop_takes_skipped_spots_out(tmp_path):
     skip(tmp_path, "PeekReplay", spots[1])
     body = skipped.drop("PeekReplay", "de_mirage", {"spots": spots, "wins": 2})
     assert body == {"spots": [spots[0], spots[2]], "wins": 2, "keys": [ks[0], ks[2]]}
-    assert skipped.drop("PeekReplay", "de_mirage", {"spots": spots}, test=True) == {"spots": spots, "keys": ks}
+    assert skipped.drop("PeekReplay", "de_mirage", {"spots": spots}, test=True)["spots"][::3] == [spots[0], spots[2]]  # all of them
     assert skipped.drop("PeekReplay", "de_nuke", {"spots": spots})["keys"] == ks
     assert skipped.drop("TradeDrill", "de_mirage", {"spots": spots})["keys"] == ks
     assert skipped.drop("PeekReplay", "de_mirage", {"level": 0}) == {"level": 0}
@@ -97,3 +97,28 @@ def test_flows_next_cue_waits_for_the_skipped_text():
     plugins = Path(__file__).parents[1] / "plugins"
     assert 'SKIPPED FOR GOOD", SkippedS);' in (plugins / "DrillCore/Skip.cs").read_text()
     assert "Rest(Server.CurrentTime + Drill<Session>.SkippedS)" in (plugins / "StrafeFlow/StrafeFlow.Skip.cs").read_text()
+
+
+def test_a_self_test_gets_one_more_spot_its_bot_skips():
+    spots = [spot("A") | {"probes": [1], "decoy": {}}, spot("B", 1.0)]
+    body = skipped.drop("PeekReplay", "de_mirage", {"spots": spots, "spares": [spot("S", 3.0)]}, test=True)
+    a, me, b = body["spots"]
+    assert (a, b) == tuple(spots)  # before the last one: the session goes on after the skip
+    assert me["label"] == "A" + skipped.SKIP_ME and not {"probes", "decoy"} & set(me) and me["me"] == a["me"]
+    assert len(set(body["keys"])) == 4  # its key is its own: a skip drops no other spot
+    assert skipped.drop("NadeDrill", "de_mirage", {"spots": spots}, test=True)["spots"][:2] == spots  # nades: last
+    assert skipped.drop("TimingsDrill", "de_mirage", {"routes": spots}, test=True)["routes"][1]["id"] == "e2e-skip"
+    assert skipped.drop("StrafeFlow", "de_mirage", {"stops": 3}, test=True) == {"stops": 3}
+
+
+def test_the_plugins_look_for_the_same_label():
+    cs = (Path(__file__).parents[1] / "plugins" / "DrillCore" / "Skip.cs").read_text()
+    assert f'SkipMe = "{skipped.SKIP_ME}"' in cs
+
+
+def test_the_crosshair_lap_always_draws_the_spot_to_skip():
+    """The xhair e2e, 2026-12-23: the lap draws 5 of its now 6 spots, so 1 run in 6 had no !skip and failed its 3 checks."""
+    xhair = Path(__file__).parents[1] / "plugins" / "XhairReplay"
+    lap, tally = (xhair / "TestLap.cs").read_text(), (xhair / "Tally.cs").read_text()
+    assert "_queue.Add(skipMe);" in lap and lap.index("_queue.Add(skipMe);") < lap.index("_drawn = _queue.ToList();")
+    assert "IsSkipMe(x.Label)" in tally and "_gone.Contains, _skipMe)" in tally

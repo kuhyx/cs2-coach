@@ -37,13 +37,20 @@ public sealed class TestLaps
     }
 
     /// <summary>The spot to play in a lap (starting one once training is over), or null: train.</summary>
-    public int? Pick(int spots, Func<int, bool> retired, int current, Func<int, bool> gone)
+    /// <param name="skipMe">the self-test's spot to !skip, the lap's last: a random draw left it out 1 time in 6; the spot
+    /// it takes the place of comes after the skip (Swap)</param>
+    public int? Pick(int spots, Func<int, bool> retired, int current, Func<int, bool> gone, int skipMe = -1)
     {
         if (Lap == 0)
         {
             if (Finished >= _max || _elapsed() < _after) return null;
             List<int> Shuffled(bool r) => Enumerable.Range(0, spots).Where(i => retired(i) == r && !gone(i)).OrderBy(_ => _rng.Next()).ToList();
             _queue = Shuffled(false).Concat(Shuffled(true)).Take(_len).ToList();
+            if (skipMe >= 0 && !gone(skipMe) && _queue.Count > 1)
+            {
+                if (!_queue.Remove(skipMe)) _queue.RemoveAt(_queue.Count - 1);
+                _queue.Add(skipMe);
+            }
             if (_queue.Count > 1 && _queue[0] == current) (_queue[0], _queue[1]) = (_queue[1], _queue[0]);
             _drawn = _queue.ToList();
             Lap = Finished + 1;

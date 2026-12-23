@@ -35,7 +35,8 @@ class TempTest(unittest.TestCase):
 class ChecksTest(TempTest):
     def test_a_logged_timed_out_session_passes_everything(self) -> None:
         a = {"server": "sid", "date": "2026-12-15", "kept": True}
-        rows = [{"session": "sid", "spot": 1, "result": "won", "won": True, "head_first": True},
+        rows = [{"session": "sid", "event": "skip", "skipped": 2, "label": "x (skip me)", "reason": "e2e self-skip"},
+                {"session": "sid", "spot": 1, "result": "won", "won": True, "head_first": True},
                 {"session": "sid", "event": "timeup", "lap": 2}]
         (self.tmp / "tracker.json").write_text(json.dumps({"sessions": [
             {"drill": "peeks", "date": "2026-12-15", "value": 100.0, "evidence": {"log": {"ended": "timeup"}}}]}))
@@ -51,7 +52,7 @@ class ChecksTest(TempTest):
                 out = E2E.checks("peeks", a, self.tmp, True, True, [demo])
         reads.assert_called_once_with(demo)
         one.assert_called_once_with(demo)
-        self.assertEqual(len(out), 12)
+        self.assertEqual(len(out), 15)
         self.assertTrue(all(ok for _, ok in out), out)
 
     def test_more_maps_ends_complete_after_lap_1(self) -> None:
@@ -80,8 +81,13 @@ class SkipCheckTest(unittest.TestCase):
         skip = {"event": "skip", "skipped": 13, "label": "stop 13, D", "reason": "e2e self-skip"}
         good = [{"result": "clean", "stop": 12}, skip, {"result": "clean", "stop": 13}]
         self.assertTrue(all(ok for _, ok in E2E._C.skip_checks(good)))
-        self.assertEqual([ok for _, ok in E2E._C.skip_checks(good[:1])], [False, True])
-        self.assertEqual([ok for _, ok in E2E._C.skip_checks([*good, {"result": "x", "skipped": 1}])], [True, False])
+        self.assertEqual([ok for _, ok in E2E._C.skip_checks(good[:1])], [False, False, False])   # never skipped
+        self.assertEqual([ok for _, ok in E2E._C.skip_checks([*good, {"result": "x", "skipped": 1}])], [True, False, True])
+        self.assertEqual([ok for _, ok in E2E._C.skip_checks(good[:2])], [True, True, False])   # the session stood still
+        again = [{"result": "win", "label": "stop 13, D"}]   # the skipped spot's: fine before the skip, not after it
+        self.assertTrue(all(ok for _, ok in E2E._C.skip_checks(again + good)))
+        self.assertEqual([ok for _, ok in E2E._C.skip_checks(good + again)], [True, False, True])
+        self.assertEqual([ok for _, ok in E2E._C.skip_checks([*good, skip])], [False, True, True])   # skipped twice
 
 
 class DemoTest(TempTest):

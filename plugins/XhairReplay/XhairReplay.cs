@@ -99,7 +99,6 @@ public sealed partial class XhairReplay : BasePlugin
                     elapsed: () => s.Minutes * 60 - _d.SecondsLeft(), testAfterS: s.TestAfterS, testLaps: s.TestLaps) : null;
                 var k = _tally != null ? _d.Kept<Tally.Saved>() : null;
                 if (k != null) _tally!.Load(k);
-                _reloaded = k != null;  // Away.cs
                 Regone();
                 _phase = Phase.Idle;
                 _safety = new Safety();

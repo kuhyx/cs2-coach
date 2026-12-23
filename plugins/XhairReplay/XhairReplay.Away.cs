@@ -32,7 +32,6 @@ public sealed partial class XhairReplay
     string _awayWhy = "";
     bool _away;
     int _testAfk;                  // self-test: 0 not yet, 1 the rep is away, 2 done
-    bool _reloaded;                // this build took the session over from the one before it (a hot reload)
 
     /// <summary>Every tick: true while he is away (the rep paused), and the tick does nothing else.</summary>
     bool Away()
@@ -51,7 +50,7 @@ public sealed partial class XhairReplay
         }
         if (_away) Back(now, resume: false);  // F6/F7 left the pause
         if (_phase != Phase.Hold) return false;
-        if (_d.Test && _testAfk == 0 && _reloaded && _tally.Reps >= 1) _testAfk = 1;
+        if (_d.Test && _testAfk == 0 && _d.TookOver && _tally.Reps >= 1) _testAfk = 1;
         var from = MathF.Max(_lastInput, _repStart);  // the rep's clock: the draw before it is no idle
         var idle = _d.Test ? _testAfk == 1 && now - _repStart >= TestIdleS : _seenAt == null && now - from >= AfkS;
         if (!board && !idle) return false;

@@ -278,7 +278,7 @@ class _CalloutQuizScreenState extends State<CalloutQuizScreen> {
                     painter: CalloutPainter(
                       shown ? ask.shown : const [],
                       _tap,
-                      Theme.of(context).colorScheme.primary,
+                      calloutColor,
                     ),
                   ),
                 ],
@@ -330,6 +330,10 @@ class _CalloutQuizScreenState extends State<CalloutQuizScreen> {
     );
   }
 }
+
+/// The asked place's color: cyan, which no radar has. The app's amber is the
+/// ground of Anubis (43% of its radar) and the doors and ramps of others.
+const calloutColor = Color(0xFF00E5FF);
 
 /// Fills a place's outlines and marks a tap, on the 1024 px radar.
 class CalloutPainter extends CustomPainter {

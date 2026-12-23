@@ -60,7 +60,7 @@ def checks(drill: str, a: dict, tmp: Path, ended: bool, stopped: bool, demos: li
         ("a hot reload mid-session kept his spot and counts", a.get("kept") is True),
         *(st.checks(rs if st.rows else reps, more_maps=True) if more_maps else st.checks(rs if st.rows else reps)),  # type: ignore[union-attr]
         (f"the plugin ended the session: {end}", g["ended"] == end),
-        *(skip_checks(rs) if drill in SELF_SKIP else []),
+        *skip_checks(rs),
         ("the coach logged the session (verified, scored)", bool(logged) and logged[-1]["value"] == g[metric(drill)]),
         ("the lock got signed minutes", bool(credit)),
         ("the session ended (no active session left)", ended),
@@ -72,15 +72,17 @@ def checks(drill: str, a: dict, tmp: Path, ended: bool, stopped: bool, demos: li
     ]
 
 
-SELF_SKIP = ("flow",)  # its self-test's bot !skips one cue (session "test_skip", DrillCore Skip.cs)
-
-
 def skip_checks(rows: list[dict]) -> list[tuple[str, bool]]:
-    """The anti-rage skip: one skip row, the cue named, and no rep written for it."""
-    skips = [r for r in rows if r.get("event") == "skip"]
-    return [("!skip ended the cue he was on: one skip row with its label and reason",
-             len(skips) == 1 and bool(skips[0].get("label")) and skips[0].get("reason") == "e2e self-skip"),
-            ("the skipped cue wrote no rep", not any("skipped" in r for r in rows if "result" in r))]
+    """The anti-rage skip, once in every self-test (coach.skipped.stage; flow: a cue, session "test_skip"): one skip
+    row, the spot named; no rep of it after the skip; the session went on to other spots."""
+    at = [i for i, r in enumerate(rows) if r.get("event") == "skip"]
+    row = rows[at[0]] if at else {}
+    after = [r for r in rows[at[0] + 1:] if "result" in r] if at else []
+    return [("!skip ended the spot he was on: one skip row with its label and reason",
+             len(at) == 1 and bool(row.get("label")) and row.get("reason") == "e2e self-skip"),
+            ("the skipped spot wrote no rep after it", bool(at) and all(row.get("label") != r.get("label") for r in after)
+             and not any("skipped" in r for r in rows if "result" in r)),
+            ("the session went on after the skip: another spot's rep", bool(after))]
 
 
 GUARD_UNIT = "cs2-guard.service"

@@ -95,6 +95,7 @@ public sealed partial class Drill<TSession> where TSession : DrillSession
             if (doc.RootElement.GetProperty("session").GetString() == s.Id)
             {
                 _started = doc.RootElement.GetProperty("started").GetDouble();
+                TookOver = true;
                 if (doc.RootElement.TryGetProperty("started_gt", out var gt) && gt.ValueKind == JsonValueKind.Number)
                     _startedGt = gt.GetDouble();
             }
@@ -113,6 +114,10 @@ public sealed partial class Drill<TSession> where TSession : DrillSession
         }, TimerFlags.STOP_ON_MAPCHANGE);
     }
 
+    /// <summary>This build took the session over from the one before it, a rep begun (a hot reload mid-session). Not a
+    /// plugin loaded before the session's first rep, nor a map started twice: both find the same session, even its state.</summary>
+    public bool TookOver { get; private set; }
+
     void MapStart(string map) => Setup(map, true);
 
     void Setup(string map, bool record)
@@ -123,6 +128,7 @@ public sealed partial class Drill<TSession> where TSession : DrillSession
         Elsewhere = Session == null && Directory.EnumerateDirectories(Path.GetDirectoryName(Dir)!)
             .Any(d => d != Dir && DrillSession.Load<DrillSession>(Path.Combine(d, "session.json"))?.Map == map);
         Started = null;
+        TookOver = false;
         DropStaleReplies();   // ChatScope.cs
         LoadGone();   // Skip.cs
         OnSession(map);
@@ -131,9 +137,7 @@ public sealed partial class Drill<TSession> where TSession : DrillSession
             // Only the drill with a session sets the server up: every drill plugin is loaded.
             if (Session is not { } s) return;
             foreach (var c in DrillKit.ServerCommands.Concat(DrillCommands)) Server.ExecuteCommand(c);
-            if (Test && s.Timescale > 1)
-                foreach (var c in new[] { "sv_cheats 1", $"host_timescale {s.Timescale.ToString(System.Globalization.CultureInfo.InvariantCulture)}" })
-                    Server.ExecuteCommand(c);
+            if (Test && s.Timescale > 1) StartPace(s.Timescale);  // Pace.cs
             if (record) Record();
             if (Test) StartTest();
             _p.AddTimer(1f, () => Ready(false));
@@ -141,6 +145,7 @@ public sealed partial class Drill<TSession> where TSession : DrillSession
         _p.AddTimer(0.5f, Hud, TimerFlags.REPEAT | TimerFlags.STOP_ON_MAPCHANGE);
         _p.AddTimer(0.5f, PollStop, TimerFlags.REPEAT | TimerFlags.STOP_ON_MAPCHANGE);
         _p.AddTimer(1f, PollChat, TimerFlags.REPEAT | TimerFlags.STOP_ON_MAPCHANGE);
+        if (Test) _p.AddTimer(0.1f, () => { PollTestSkip(); PollPace(); }, TimerFlags.REPEAT | TimerFlags.STOP_ON_MAPCHANGE);  // Skip.cs, Pace.cs
     }
 
     /// <summary>The session's GOTV demo (the server runs tv_enable 1): his view and the bots',

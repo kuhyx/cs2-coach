@@ -7,6 +7,7 @@
 // "label", "key", "reason"} goes to results.jsonl (the session review reads it) and to skipped.jsonl,
 // which coach.skipped copies into data/skipped_spots.jsonl, so every later session builds without it.
 using System.Text.Json;
+using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Commands;
 
@@ -18,8 +19,8 @@ public sealed partial class Drill<TSession>
 
     /// <summary>The spots (0-based) he skipped in this session, for the drill's OnSession to drop again after a hot reload.</summary>
     public IReadOnlyCollection<int> Gone => _gone;
-    /// <summary>The spot he is on now (0-based index into the session's spots, its label), null: none is running.</summary>
-    public Func<(int Index, string Label)?> SkipSpot { get; init; } = () => null;
+    /// <summary>The spot he is on now (0-based index into the session's spots, its label, whether its rep is on), null: none is running.</summary>
+    public Func<(int Index, string Label, bool Live)?> SkipSpot { get; init; } = () => null;
     /// <summary>Drop that spot for the session and go on to the next; false: it is the last one left, not dropped.</summary>
     public Func<int, bool> OnSkip { get; init; } = _ => false;
 
@@ -66,6 +67,24 @@ public sealed partial class Drill<TSession>
             if (SkipSpot() is null) { if (tries > 0) TestSkip(fields, tries - 1); return; }
             Skip(null, "e2e self-skip");
         }, CounterStrikeSharp.API.Modules.Timers.TimerFlags.STOP_ON_MAPCHANGE);
+    }
+
+    /// <summary>The end of the label of the self-test's staged spot to skip (coach.skipped.stage), and how far into a rep.</summary>
+    const string SkipMe = " (skip me)";
+    const float SkipMeS = 0.3f;
+    float? _liveAt;
+    public static bool IsSkipMe(string label) => label.EndsWith(SkipMe, StringComparison.Ordinal);
+
+    /// <summary>The self-test's one !skip of that spot: mid-rep, as he does it, and after the e2e's hot reload.</summary>
+    void PollTestSkip()
+    {
+        if (!TookOver || _gone.Count > 0 || SkipSpot() is not { Live: true } at || !IsSkipMe(at.Label))
+        {
+            _liveAt = null;
+            return;
+        }
+        _liveAt ??= Server.CurrentTime;
+        if (Server.CurrentTime >= _liveAt + SkipMeS) Skip(null, "e2e self-skip");
     }
 
     /// <summary>The skip: `why` is what he typed after it.</summary>

@@ -97,6 +97,8 @@ void main() {
     expect(find.text('Right: Palace'), findsOneWidget);
     expect(_painter(tester).polys, hasLength(1));
     expect(_painter(tester).tap, isNotNull);
+    // not the app's amber: Anubis' radar is that color
+    expect(_painter(tester).color, calloutColor);
     await _tapRadar(tester, 100, 900); // answered: ignored
     expect(coach.posts, hasLength(2));
   });

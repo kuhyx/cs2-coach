@@ -8,7 +8,7 @@ namespace StrafeFlow;
 
 public sealed partial class StrafeFlow
 {
-    (int, string)? SkipAt() => _phase is Phase.Move or Phase.Stop or Phase.Rest ? (_n.Stops, $"stop {_n.Stops + 1}, {Name(_dir)}") : null;
+    (int, string, bool)? SkipAt() => _phase is Phase.Move or Phase.Stop or Phase.Rest ? (_n.Stops, $"stop {_n.Stops + 1}, {Name(_dir)}", _phase is Phase.Move or Phase.Stop) : null;
 
     bool SkipCue(int _)
     {

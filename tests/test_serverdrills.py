@@ -37,8 +37,10 @@ class RegistryTest(unittest.TestCase):
                 f = serverdrills.write_session("peeks", "de_nuke", "s2", 3, test=True, folder=src, wins_needed=1)
             self.assertFalse(stale.exists())  # one drill plays at a time
             self.assertEqual(f, Path(tmp) / "home/cs2-server/game/csgo/peekreplay/session.json")
+            one = {"label": "x", "limit": 73.1}
+            two = one | {"id": "e2e-skip", "label": "x (skip me)"}   # the spot its bot !skips (coach.skipped.stage)
             self.assertEqual(json.loads(f.read_text()), {"id": "s2", "map": "de_nuke", "minutes": 3, "wins_needed": 1,
-                                                         "lap_wins": peekreplay.LAP_WINS, "spots": [{"label": "x", "limit": 73.1}], "keys": skipped.keys([{"label": "x"}]), "test": True,
+                                                         "lap_wins": peekreplay.LAP_WINS, "spots": [one, two], "keys": skipped.keys([one, two]), "test": True,
                                                          "plan": {"pool": 1, "retired": [], "filled": [], "recheck": []},
                                                          "timescale": peektest.TIMESCALE})
             with mock.patch.object(serverdrills, "server_home", return_value=home):

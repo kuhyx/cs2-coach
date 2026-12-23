@@ -24,6 +24,8 @@ FILE = paths.main_root() / "data" / "skipped_spots.jsonl"
 LISTS = ("spots", "routes")  # a session body's spot lists (flow has none)
 MORE = ("spares", "previews")  # what NadeDrill appends to its spots later, in this order (Spare.cs, Preview.cs)
 KEYS = ("nade", "me", "pos", "start", "target", "killer")  # what places a spot
+SKIP_ME = " (skip me)"  # the label of the self-test's staged spot ends so (stage)
+ONCE = ("probes", "decoy")  # staged on one spot only (coach.tradeswing); xhair alternates the side of its angle spots
 
 ASK = ("Rows with event \"skip\" are spots he skipped with !skip (reason: what he typed; \"label\"; \"key\"): he found "
        "them undoable or broken (a bot running away, no way to win). Never offer them again, and for each pattern "
@@ -93,13 +95,27 @@ def read(plugin: str, mp: str, f: Path) -> list[dict]:
     return [s for s, k in zip(spots, keys(spots), strict=True) if k not in away] if away else spots
 
 
+def stage(plugin: str, body: dict) -> dict:
+    """A self-test's `body` with one more spot, a copy of a spot next to it: before the last one, so the session goes
+    on after it (nades: the last, its other spots' staged throws go by their number). Its bot !skips it mid-rep, once
+    the e2e's hot reload is over (DrillCore Skip.cs PollTestSkip); every other spot is played as ever."""
+    name = next((n for n in LISTS if body.get(n)), None)
+    if name is None:
+        return dict(body)
+    ss = body[name]
+    at = len(ss) if plugin == "NadeDrill" else max(1, len(ss) - 1)
+    of = ss[0] if plugin == "NadeDrill" else ss[-1 if plugin == "SprayDrill" else at - 1]  # spray's nearest is a blocked one
+    me = {k: v for k, v in of.items() if k not in ONCE} | {"id": "e2e-skip", "label": f"{of.get('label', '')}{SKIP_ME}"}
+    return body | {name: [*ss[:at], me, *ss[at:]]}
+
+
 def drop(plugin: str, mp: str, body: dict, test: bool = False) -> dict:
     """`body` without the skipped spots, and its "keys" (what the plugin's skip rows name them by). A crashed
     session's plan (coach.naderesume) keeps its order for the plugin's state: "gone" lists the skipped (0-based)."""
-    out, ks = dict(body), []
+    out, ks = stage(plugin, body) if test else dict(body), []
     away = set() if test else gone(plugin, mp)  # a self-test plays its staged spots
     for name in LISTS + MORE:
-        if isinstance(spots := body.get(name), list):
+        if isinstance(spots := out.get(name), list):
             pairs = list(zip(keys(spots), spots, strict=True))
             left = pairs if body.get("resume_of") else [p for p in pairs if p[0] not in away]
             left = left or (pairs if name in LISTS else [])

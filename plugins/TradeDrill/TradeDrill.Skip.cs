@@ -27,7 +27,7 @@ public sealed partial class Progress
 
 public sealed partial class TradeDrill
 {
-    (int, string)? SkipAt() => _progress == null || _phase is Phase.Done or Phase.Idle ? null : (_progress.Current, Current?.Label ?? "");
+    (int, string, bool)? SkipAt() => _progress == null || _phase is Phase.Done or Phase.Idle ? null : (_progress.Current, Current?.Label ?? "", _phase is Phase.Live);
 
     bool DropSpot(int i)
     {

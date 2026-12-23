@@ -10,6 +10,7 @@
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Timers;
+using DrillCore;
 
 namespace TradeDrill;
 
@@ -60,7 +61,7 @@ public sealed partial class TradeDrill
     /// <summary>Self-test, at the cue: the rep after TestVoidTries counted ones, once, the killer takes his own life.</summary>
     void TestVoid(CCSPlayerController killer)
     {
-        if (!_d.Test || _testVoided || _progress?.Tries.Sum() != TestVoidTries) return;
+        if (!_d.Test || _testVoided || _progress?.Tries.Sum() != TestVoidTries || Drill<Session>.IsSkipMe(Current?.Label ?? "")) return;  // its spot comes again: not the skipped one
         _testVoided = true;
         AddTimer(TestVoidS, () =>
         {

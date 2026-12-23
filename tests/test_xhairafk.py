@@ -54,8 +54,12 @@ class ScoreTest(unittest.TestCase):
     def test_the_staged_events_wait_for_the_hot_reload(self) -> None:
         # 2026-12-23: at 4 times the speed the e2e's reload cut the staged pause, so the new build staged it again
         d = Path(__file__).resolve().parent.parent / "plugins" / "XhairReplay"
-        self.assertIn("_reloaded = k != null;", (d / "XhairReplay.cs").read_text())
-        self.assertIn("_testAfk == 0 && _reloaded && _tally.Reps >= 1", (d / "XhairReplay.Away.cs").read_text())
+        # and a slow boot starts the map twice: the state kept from the first start is no hot reload, a running clock is
+        core = (d.parent / "DrillCore" / "Drill.cs").read_text()
+        self.assertEqual(core.count("TookOver = true;"), 1)
+        self.assertLess(core.index('GetProperty("session").GetString() == s.Id'), core.index("TookOver = true;"))
+        self.assertIn("        Started = null;\n        TookOver = false;", core)
+        self.assertIn("_testAfk == 0 && _d.TookOver && _tally.Reps >= 1", (d / "XhairReplay.Away.cs").read_text())
         self.assertIn("_testVoided || _testAfk != 2 ||", (d / "XhairReplay.Void.cs").read_text())
 
     def test_the_drill_checks_have_it(self) -> None:

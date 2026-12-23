@@ -43,6 +43,14 @@ class SafetyTest(unittest.TestCase):
         self.assertEqual(main.count('ExecuteCommand("bot_stop 1");'), 1)  # StartRep's, before a rep
         self.assertNotIn('"bot_stop 1"', judge)
 
+    def test_a_skipped_reps_clicks_go_to_the_next_row(self) -> None:
+        # a skipped rep writes no row: the click of the pause before it was in none (2026-12-23, an xhair e2e)
+        self.assertIn("Since += _took.Since;", (ROOT / "plugins/DrillCore/Safety.cs").read_text())
+        users = {f.parent.name for f in (ROOT / "plugins").glob("*/*.cs") if "_safety.Take(" in f.read_text()}
+        self.assertEqual(users, {"XhairReplay", "PeekReplay"})
+        for p in users:
+            self.assertIn("if (RepOn) _safety.GiveBack();", (ROOT / "plugins" / p / f"{p}.Skip.cs").read_text())
+
 
 class PeeksTest(unittest.TestCase):
     """The peek drill (idea 1797596495-4): its self-test checks the held pauses; its shots are its

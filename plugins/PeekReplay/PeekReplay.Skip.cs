@@ -24,11 +24,14 @@ public sealed partial class Progress
 
 public sealed partial class PeekReplay
 {
-    (int, string)? SkipAt() => _progress == null || _phase is Phase.Done or Phase.Idle ? null : (_progress.Current, Current?.Label ?? "");
+    (int, string, bool)? SkipAt() => _progress == null || _phase is Phase.Done or Phase.Idle ? null : (_progress.Current, Current?.Label ?? "", RepOn);
+
+    bool RepOn => _phase is Phase.Replay or Phase.Fight;
 
     bool DropSpot(int i)
     {
         if (_progress == null || !_progress.Remove(i)) return false;
+        if (RepOn) _safety.GiveBack();
         RepOver();
         if (!_progress.Next(skip: true))
         {

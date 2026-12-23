@@ -11,7 +11,7 @@ public sealed partial class SprayDrill
         if (_tally is { } t && t.Gone(t.Current)) t.Skip();
     }
 
-    (int, string)? SkipAt() => _tally == null || _phase is Phase.Done or Phase.Idle ? null : (_tally.Current, Current?.Label ?? "");
+    (int, string, bool)? SkipAt() => _tally == null || _phase is Phase.Done or Phase.Idle ? null : (_tally.Current, Current?.Label ?? "", _phase is Phase.Ready);
 
     bool DropSpot(int i)
     {

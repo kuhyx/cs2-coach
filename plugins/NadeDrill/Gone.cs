@@ -32,7 +32,7 @@ public sealed partial class NadeDrill
         if (_tally is { } t && t.Gone(t.Current)) t.Skip();
     }
 
-    (int, string)? SkipAt() => _tally == null || _phase is Phase.Done or Phase.Idle ? null : (_tally.Current, Current?.Label ?? "");
+    (int, string, bool)? SkipAt() => _tally == null || _phase is Phase.Done or Phase.Idle ? null : (_tally.Current, Current?.Label ?? "", _phase is Phase.Flying);
 
     bool DropSpot(int i)
     {

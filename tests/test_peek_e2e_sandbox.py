@@ -22,6 +22,7 @@ from coach import (
     recording,
     serverdrills,
     sessionreview,
+    skipped,
     today,
 )
 from coach import practice as P
@@ -75,7 +76,8 @@ class SandboxTest(TempTest):
                              peekserver.IDLE)  # idle priority next to his CS2
             f = serverdrills.write_session("peeks", "de_dust2", "sid", 7, dest=box / "srv")
             body = json.loads(f.read_text())
-            self.assertEqual((body["test"], body["wins_needed"], body["spots"]), (True, 1, [s | {"limit": 73.1} for s in spots]))
+            staged = spots + [spots[0] | {"id": "e2e-skip", "label": spots[0]["label"] + skipped.SKIP_ME}]  # its bot !skips it
+            self.assertEqual((body["test"], body["wins_needed"], body["spots"]), (True, 1, [s | {"limit": 73.1} for s in staged]))
         self.assertEqual(P.ACTIVE, active)  # patches end with the stack
 
     def test_no_real_tracker_no_copy(self) -> None:

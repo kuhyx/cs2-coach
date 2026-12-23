@@ -28,6 +28,7 @@ public sealed class Tally
     {
         _s = spots.Count > 0 ? spots : new[] { new Spot() };
         _rng = rng ?? new Random();
+        _skipMe = _s.ToList().FindIndex(x => Drill<Session>.IsSkipMe(x.Label));
         Test = new TestLaps(runLen, testAfterS, testLaps, elapsed ?? (() => 0), _rng);
         _recent = _s.Select(s => s.Recent.TakeLast(Window).ToList()).ToList();
         Hint = new Hints(_recent);
@@ -72,6 +73,7 @@ public sealed class Tally
     }
 
     readonly HashSet<int> _gone = new();
+    readonly int _skipMe;  // the self-test's spot to !skip (DrillCore Skip.cs), -1: none
 
     /// <summary>!skip (XhairReplay.Skip.cs): spot i never comes again this session, a test lap draws another in its
     /// place; on to the next if it is the one he is on. False when no other spot is left.</summary>
@@ -95,7 +97,7 @@ public sealed class Tally
     /// every other spot is retired, any of them.</summary>
     void Next()
     {
-        if (Test.Pick(Spots, Retired, Current, _gone.Contains) is { } t)
+        if (Test.Pick(Spots, Retired, Current, _gone.Contains, _skipMe) is { } t)
         {
             Current = t;
             return;

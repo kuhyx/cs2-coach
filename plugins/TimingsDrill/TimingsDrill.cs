@@ -65,7 +65,7 @@ public sealed partial class TimingsDrill : BasePlugin
                 _phase = Phase.Idle;
             },
             State = () => _tally?.Save(),
-            SkipSpot = () => _tally == null || _phase is Phase.Done or Phase.Idle ? null : (_tally.Current, Current?.Label ?? ""),
+            SkipSpot = () => _tally == null || _phase is Phase.Done or Phase.Idle ? null : (_tally.Current, Current?.Label ?? "", _phase is Phase.Run),
             OnSkip = i => _tally?.Remove(i) == true && Skipped(),
             Begin = StartRep,
             HudBody = HudBody,  // Big.cs

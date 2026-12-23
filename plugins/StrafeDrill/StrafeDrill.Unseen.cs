@@ -11,6 +11,7 @@
 // Self-test: after the peeks spot's check, a plain A-D spot is played UnseenN times with the bot kept out of sight
 // ("test_unseen" on their rows), so it is parked and never drawn again.
 using CounterStrikeSharp.API.Core;
+using DrillCore;
 
 namespace StrafeDrill;
 
@@ -72,10 +73,15 @@ public sealed partial class StrafeDrill
     }
 
     /// <summary>Self-test, after TestLeave: once the peeks spot was played in the A-D half, a plain spot
-    /// (no close pistol, long, seed or peeks spot) TestUnseenN times.</summary>
+    /// (no close pistol, long, seed or peeks spot) TestUnseenN times, then the spot to !skip (DrillCore Skip.cs).</summary>
     void TestUnseenGo()
     {
-        if (!_d.Test || !_testBroke || !_testPeeked || _wBlock || _testUnseens >= TestUnseenN || _d.Session is not { } se || _tally == null) return;
+        if (!_d.Test || !_testBroke || !_testPeeked || _wBlock || _d.Session is not { } se || _tally == null) return;
+        if (_testUnseens >= TestUnseenN)
+        {
+            if (se.Spots.FindIndex(x => Drill<Session>.IsSkipMe(x.Label)) is var k and >= 0 && _tally.Weight(k) > 0) _tally.Go(k);
+            return;
+        }
         if (_testUnseenSpot < 0)
             _testUnseenSpot = se.Spots.FindIndex(x => !x.ClosePistol && x.Dist < LongDist && x.Seed == null && x.Peek == null);
         if (_testUnseenSpot >= 0 && _tally.Weight(_testUnseenSpot) > 0) _tally.Go(_testUnseenSpot);

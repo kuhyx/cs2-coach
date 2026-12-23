@@ -75,7 +75,17 @@ public sealed class Safety
     public Dictionary<string, object?> Take(CCSPlayerController? me)
     {
         var row = new Dictionary<string, object?> { ["idle"] = Since, ["idle_fired"] = Fired, ["idle_armed"] = Armed(me) };
-        Since = Fired = 0;
+        (_took, Since, Fired) = ((Since, Fired), 0, 0);
         return row;
+    }
+
+    (int Since, int Fired) _took;  // what the last Take() counted
+
+    /// <summary>The rep of the last Take() ends without a row (!skip): its pause's clicks and shots go to the next rep's.</summary>
+    public void GiveBack()
+    {
+        Since += _took.Since;
+        Fired += _took.Fired;
+        _took = default;
     }
 }
