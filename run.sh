@@ -44,6 +44,7 @@ step() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
 source "$REPO/scripts/stamps.sh"
 source "$REPO/scripts/app_builds.sh"
 source "$REPO/scripts/phone_step.sh"
+source "$REPO/scripts/keyrec_step.sh"
 
 # 1. System tools. Maps command -> Arch package.
 install_system_tools() {
@@ -165,6 +166,7 @@ $(systemctl --user is-active "${ALWAYS_ON[@]}" 2>/dev/null || true)"
         systemctl --user enable --quiet --now "${ALWAYS_ON[@]}"
     fi
     # Pick up new code and new units.
+    restart_keyrec
     if ((RESTART_GUI)) || ! fresh gui "$REPO/coach"; then
         begin gui
         systemctl --user restart cs2-coach-gui.service

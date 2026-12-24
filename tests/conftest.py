@@ -59,6 +59,8 @@ from coach import (
     roundclips,
     roundreview,
     gui_data,
+    heartbeat,
+    keyrec,
     sessionreview,
     skipped,
     steamlogin,
@@ -139,6 +141,8 @@ def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(ledger, "KEY_FILE", tmp_path / "no-key")
     monkeypatch.setattr(lockdays, "_CACHE", {})
     monkeypatch.setattr(pluginready, "_send", lambda head, body: None)  # no notification on his desktop
+    monkeypatch.setattr(heartbeat, "FILE", tmp_path / "inputrec_beat.json")  # nor his key recorder's heartbeat
+    monkeypatch.setattr(keyrec, "_restart", lambda: None)  # nor its unit restarted (tests/test_keyrec.py lifts it)
     monkeypatch.setattr(launch, "map_weights", lambda: {})  # not his matches (tests/test_map_pick.py)
     # GSI's map as this process saw it: each test starts as a fresh coach (no map arrived yet)
     monkeypatch.setattr(automatch, "ARRIVED", {"posts": 0, "map": None, "t": None})

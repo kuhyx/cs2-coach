@@ -20,7 +20,7 @@ import sys
 import time
 from pathlib import Path
 
-from coach import claudegate, dmdemoread, dmshots, drilldemo, drillchat, drillframes, drillplan, history, hudrule, ideamarks, ideas, inputs, matchvideo, moments, peekserver, recording, reviewframes, reviewgate, reviewhistory, reviewinput, roundreview, serverdrills, skipped, throwreview, throwrule, video, videofloor
+from coach import claudegate, dmdemoread, dmshots, drilldemo, drillchat, drillframes, drillplan, history, hudrule, ideamarks, ideas, inputs, keyrec, matchvideo, moments, peekserver, recording, reviewframes, reviewgate, reviewhistory, reviewinput, roundreview, serverdrills, skipped, throwreview, throwrule, video, videofloor
 from coach.reviewask import CLAUDE, LIMIT, LINE, WHY, ask, failed, fit  # noqa: F401  (roundreview, reviewplan: S.ask)
 from coach.inputrec import INPUTS
 from coach.paths import ROOT, videos_dir
@@ -87,8 +87,7 @@ def _drill(drill: str) -> dict | None:
 
 
 def _logs(rec: dict) -> list[Path]:
-    return sorted(f for f in INPUTS.glob("*.csv.gz") if f.stat().st_mtime >= rec["started"] - 60) \
-        if INPUTS.exists() else []
+    return keyrec.logs_since(INPUTS, rec["started"] - 60)
 
 
 def brief(rec: dict, firsts: list[tuple[float, str]] | None = None, stops: dict | None = None) -> dict:
@@ -102,14 +101,14 @@ def brief(rec: dict, firsts: list[tuple[float, str]] | None = None, stops: dict 
     d = _drill(str(rec.get("drill")))
     knife = (d or {}).get("min_shots") == 0  # no shooting: a click is a knife swing (1797515461-6)
     grenade = throwreview.note(rec.get("drill")) or drillframes.note(rec)  # grenades, Recoil Master
-    return {"session": rec, "drill": d,
-            # menu and Steam clicks are no first shots (a DM never queued read as 100 % stopped)
-            "first_shots": (dmshots.of(rec, logs, reps or wins, firsts, stops) if rec.get("drill") == "dm"  # the score's speed replay
-                            else inputs.analyze_log_window(logs, reps or wins, firsts, stop_at=stops))
-            if wins and not knife and not grenade else None,
+    # menu and Steam clicks are no first shots (a DM never queued read as 100 % stopped)
+    shots = (dmshots.of(rec, logs, reps or wins, firsts, stops) if rec.get("drill") == "dm"  # the score's speed replay
+             else inputs.analyze_log_window(logs, reps or wins, firsts, stop_at=stops)) \
+        if wins and not knife and not grenade else None
+    return {"session": rec, "drill": d, "first_shots": shots,
             "first_shots_note": grenade if grenade else "not measured: he was never on the drill map" if not wins
             else "knife, not counted: a drill without shooting" if knife
-            else "his reps only, not shots while loading or between reps" if reps else None,
+            else off if not shots and (off := keyrec.why(rec)) else "his reps only, not shots while loading or between reps" if reps else None,
             "demo": {"file": str(demo), "numbers": demo_numbers(demo),
                      "reps": drilldemo.reps(demo, rec.get("rows"))} if demo else None} \
         | reviewhistory.around(rec, history.load()) | drillframes.brief(rec)  # throws, rifle sprays

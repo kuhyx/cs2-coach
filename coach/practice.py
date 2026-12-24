@@ -20,7 +20,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import (automatch, blocks, cs2ctl, dmblock, dmdrill, dmqueue, dmstripstart, gamelog, history, leadin, matchfocus, matchnudge, matchqueue, offline,
+from coach import (automatch, blocks, cs2ctl, dmblock, dmdrill, dmqueue, dmstripstart, gamelog, history, keyrec, leadin, matchfocus, matchnudge, matchqueue, offline,
                    peekserver, plugclock, pluginready, recording, refill, rejoin, serverdrills, sessionreview, today)
 from coach.cs2ctl import NETCON_PORT, gsi_auth_ok, gsi_token, install_gsi  # noqa: F401  (re-exported)
 from coach.inputrec import INPUTS
@@ -90,15 +90,7 @@ def _save_active(a: dict | None, why: str = "dropped") -> None:
 
 
 def _samples() -> list[dict]:
-    if not SAMPLES.exists():
-        return []
-    out = []
-    for ln in SAMPLES.read_text().splitlines():
-        try:
-            out.append(json.loads(ln))
-        except json.JSONDecodeError:
-            continue
-    return out
+    return history.load(SAMPLES)
 
 
 def _drill(drill_id: str) -> dict:
@@ -169,9 +161,7 @@ def abort() -> None:
 # ---- evidence
 
 def _input_logs(since: float) -> list[Path]:
-    if not INPUTS.exists():
-        return []
-    return sorted(p for p in INPUTS.glob("*.csv.gz") if p.stat().st_mtime >= since)
+    return keyrec.logs_since(INPUTS, since)
 
 
 def evidence(a: dict, now: float | None = None) -> dict:
@@ -200,13 +190,14 @@ def evidence(a: dict, now: float | None = None) -> dict:
     ev = {
         "elapsed_s": round(now - a["started"]), "on_map_min": round(on_map_s / 60, 1),
         "active_min": active_min, "need_min": need_min, "shots": shots, "need_shots": d.get("min_shots", 0),
-        "kills": kills, "hs": hs, "inputs": bool(logs),
+        "kills": kills, "hs": hs,
         "gsi": bool(last) and now - last["t"] <= GSI_ALIVE, "on_map": bool(last) and _on_target(a, last),
         "seen_map": any(_on_target(a, s) for s in samples), "cs2": cs2ctl.cs2_running(),
         "wins": [[round(x), round(b)] for x, b in wins],  # on the map (sessionreview)
         "deaths_t": death_times(a, samples),  # review frames at his deaths
         "kills_t": kill_times(a, samples), "guns_t": gun_times(a, samples),  # their shots' labels
     }
+    ev |= keyrec.evidence(logs, wins, minutes)  # was the key recorder running: before matchnudge, which reads "recorder"
     ev |= matchnudge.evidence(a, ev, samples, quiet, now)  # a match: idle_s
     ev["ok_time"] = active_min >= need_min
     ev["this_min"] = int(now // 60) in minutes  # the minute now already counts (plugclock.write)
@@ -261,6 +252,7 @@ def _tick() -> str | list | None:
         ev = evidence(a)
         _credit(a, ev)  # minutes count as they come
         plugclock.write(a, ev, time.time())  # the plugin's clock: these minutes too
+        keyrec.warn(a, ev, _save_active)  # a match without its key log
         matchnudge.check(a, ev)  # idle in a live match
         if a.get("auto"):  # his own match: no next drill after it
             automatch.end(a, automatch.AUTO_END_S)

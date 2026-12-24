@@ -9,9 +9,13 @@ import subprocess
 UNIT = "cs2-coach-video.service"
 
 
-def _systemctl(verb: str) -> None:
-    subprocess.Popen(["systemctl", "--user", verb, "--no-block", UNIT],
+def systemctl(verb: str, unit: str) -> None:
+    subprocess.Popen(["systemctl", "--user", verb, "--no-block", unit],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def _systemctl(verb: str) -> None:
+    systemctl(verb, UNIT)
 
 
 def start() -> None:
