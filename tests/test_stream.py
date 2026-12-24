@@ -16,10 +16,12 @@ FAKES = {
     "setsid": '"$@"',
     "ip": "echo '1.1.1.1 via 10.0.0.1 dev wlan7 src 10.0.0.2'",
     "ssh": 'echo "ssh ${!#}" >>"$CALLS"; exit "${SSH_RC:-0}"',
-    "steam": 'echo "steam $*" >>"$CALLS"',
+    "steam": 'echo "steam $*" >>"$CALLS"; echo "$DISPLAY" >>"$CALLS.display"',
     "sudo": 'echo "sudo $*" >>"$CALLS"; [[ $* != *"-f -" ]] || cat >>"$CALLS"',
-    "systemctl": 'echo "systemctl $*" >>"$CALLS"; [[ $* != *is-active* || -n ${ACTIVE:-} ]]',
-    "systemd-run": ('echo "systemd-run $*" >>"$CALLS"; [[ $* != *"steam -silent" || -n ${NO_LOGIN:-} ]] || '
+    "systemctl": ('echo "systemctl $*" >>"$CALLS"; case $* in *is-active*screen) [[ -z ${NO_SCREEN:-} ]] ;; '
+                  '*is-active*) [[ -n ${ACTIVE:-} ]] ;; *Environment*) echo "A=b DISPLAY=:181 C=d" ;; esac'),
+    "systemd-run": ('echo "systemd-run $*" >>"$CALLS"; [[ $* == *"steam -silent" ]] || exit 0; '
+                    '[[ -z ${NO_UNIT:-} ]] || exit 1; [[ -n ${NO_LOGIN:-} ]] || '
                     'echo "Logged On" >>"$HOME/.local/share/Steam/logs/connection_log.txt"'),
     # The stream client shows up on the second look and is gone on the fourth.
     "pgrep": ('[[ $1 != -x ]] || exit "${STEAM_RC:-1}"; echo x >>"$CALLS.n"; '
@@ -43,7 +45,8 @@ def pc(tmp_path: Path):
         calls.write_text("")
         done = subprocess.run([str(TOOLS / script), *args], check=False, capture_output=True, text=True, timeout=20, env={
             **os.environ, "HOME": str(tmp_path), "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}",
-            "CALLS": str(calls), "CS2_STREAM_SCHEDULE": str(tmp_path / "schedule"), **env})
+            "CALLS": str(calls), "CS2_STREAM_SCHEDULE": str(tmp_path / "schedule"), "DISPLAY": ":0",
+            "CS2_STREAM_SOCKETS": str(tmp_path / "sockets"), **env})
         return done, calls.read_text()
 
     return run
@@ -71,17 +74,53 @@ def test_host_does_not_start_in_the_curfew(pc):
     assert "systemd-run" not in calls
 
 
-def test_host_starts_until_the_curfew_and_brings_his_video_settings_back(pc, tmp_path: Path):
+VIDEO = '\t"setting.defaultres"\t\t"{}"\n\t"setting.defaultresheight"\t\t"{}"\n\t"setting.fullscreen"\t\t"0"\n'
+
+
+@pytest.mark.parametrize("left_over", [False, True])
+def test_host_starts_until_the_curfew_and_brings_his_video_settings_back(pc, tmp_path: Path, left_over: bool):
     video = tmp_path / ".local/share/Steam/userdata/1/730/local/cfg/cs2_video.txt"
-    video.parent.mkdir(parents=True)
-    video.write_text("his")
-    done, calls = pc("cs2-stream-host", "start")
     keep = tmp_path / ".cache/cs2-stream/cs2_video.txt"
+    video.parent.mkdir(parents=True)
+    video.write_text(VIDEO.format(3840, 2160))
+    if left_over:  # the last stream had no clean end: the copy is his, the live file is not
+        keep.parent.mkdir(parents=True)
+        keep.write_text(VIDEO.format(2560, 1440))
+    done, calls = pc("cs2-stream-host", "start")
     assert done.returncode == 0, done.stderr
     assert "ready, 706 minutes" in done.stdout
     assert calls.count(f"RuntimeMaxSec={706 * 60}") == 2
-    assert f"ExecStopPost=/usr/bin/cp -p {keep} {video}" in calls
-    assert keep.read_text() == "his"
+    assert "Xvfb :180 -screen 0 1280x1024x24" in calls
+    assert f"ExecStopPost=/usr/bin/mv -f {keep} {video}" in calls
+    assert video.read_text() == VIDEO.format(1280, 1024)
+    assert keep.read_text() == (VIDEO.format(2560, 1440) if left_over else VIDEO.format(3840, 2160))
+
+
+@pytest.mark.parametrize(("fault", "code"), [("NO_SCREEN", 6), ("NO_UNIT", 7)])
+def test_host_leaves_his_video_settings_alone_when_a_unit_does_not_start(pc, tmp_path: Path, fault: str, code: int):
+    video = tmp_path / ".local/share/Steam/userdata/1/730/local/cfg/cs2_video.txt"
+    video.parent.mkdir(parents=True)
+    video.write_text(VIDEO.format(3840, 2160))
+    done, calls = pc("cs2-stream-host", "start", **{fault: "1"})
+    assert done.returncode == code
+    assert video.read_text() == VIDEO.format(3840, 2160)
+    assert not (tmp_path / ".cache/cs2-stream/cs2_video.txt").exists()
+    assert ("steam -silent" in calls) == (fault == "NO_UNIT")
+
+
+def test_host_never_takes_the_screen_of_another_session(pc, tmp_path: Path):
+    (tmp_path / "sockets").mkdir()
+    (tmp_path / "sockets/X180").touch()
+    _, calls = pc("cs2-stream-host", "start")
+    assert "Xvfb :181 " in calls
+    assert "--setenv=DISPLAY=:181 " in calls
+
+
+def test_host_stops_steam_on_its_own_screen(pc, tmp_path: Path):
+    done, calls = pc("cs2-stream-host", "stop", ACTIVE="1")
+    assert done.returncode == 0, done.stderr
+    assert "steam -shutdown" in calls
+    assert (tmp_path / "calls.display").read_text() == ":181\n"
 
 
 def test_host_without_video_settings_restores_nothing(pc):

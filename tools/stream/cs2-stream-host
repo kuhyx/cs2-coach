@@ -1,18 +1,25 @@
 #!/usr/bin/env bash
 # Runs on the desktop: Steam on an invisible screen, for `cs2-stream` on the laptop.
 #
-#   cs2-stream-host start    Steam on Xvfb :97, until `stop` or the curfew
+#   cs2-stream-host start    Steam on a free Xvfb screen, until `stop` or the curfew
 #   cs2-stream-host stop
 #   cs2-stream-host status
 #
 # The real screen stays locked and parked. Everything ends when the night
-# curfew starts, and nothing starts inside it. CS2 adapts its video settings to
-# the invisible screen; the file from before comes back when Steam ends.
+# curfew starts, and nothing starts inside it. CS2 gets the invisible screen's
+# size meanwhile; kuhy's own video settings come back when Steam ends.
 set -euo pipefail
 schedule=${CS2_STREAM_SCHEDULE:-/etc/shutdown-schedule.conf}
-screen=:97
-size=1280x1024x24 # kuhy's CS2 resolution: another one cuts the picture off
+sockets=${CS2_STREAM_SOCKETS:-/tmp/.X11-unix}
+width=1280 height=1024 # on 1280x720 the bottom of CS2 was cut off
 units=(cs2-stream-steam cs2-stream-screen)
+
+# Other sessions run their tests on invisible screens too: never one of theirs.
+free_screen() {
+	local n=180
+	while [[ -e $sockets/X$n ]]; do n=$((n + 1)); done
+	echo ":$n"
+}
 
 # Seconds until the curfew; 0 inside it. An unreadable schedule counts as curfew.
 seconds_left() {
@@ -28,9 +35,10 @@ seconds_left() {
 }
 
 stop() {
-	local unit
+	local unit screen
 	if systemctl --user -q is-active cs2-stream-steam; then
-		DISPLAY=$screen timeout 20 steam -shutdown &>/dev/null </dev/null || true
+		screen=$(systemctl --user show cs2-stream-steam -p Environment --value | grep -o 'DISPLAY=[^ ]*' || true)
+		DISPLAY=${screen#DISPLAY=} timeout 20 steam -shutdown &>/dev/null </dev/null || true
 		for _ in {1..20}; do
 			systemctl --user -q is-active cs2-stream-steam || break
 			sleep 1
@@ -43,7 +51,7 @@ stop() {
 
 start() {
 	local left log=$HOME/.local/share/Steam/logs/connection_log.txt mark
-	local video keep=$HOME/.cache/cs2-stream/cs2_video.txt restore=()
+	local screen video keep=$HOME/.cache/cs2-stream/cs2_video.txt restore=()
 	left=$(seconds_left "$(date +%u)" "$((10#$(date +%H) * 60 + 10#$(date +%M)))")
 	if ((left < 120)); then
 		echo "night curfew: no streaming now" >&2
@@ -59,20 +67,33 @@ start() {
 	fi
 	systemctl --user stop cs2-stream-screen 2>/dev/null || true
 	mark=$(stat -c %s "$log" 2>/dev/null || echo 0)
+	screen=$(free_screen)
 	systemd-run --user -q --collect --unit=cs2-stream-screen -p RuntimeMaxSec="$left" \
-		Xvfb "$screen" -screen 0 "$size" -nolisten tcp
+		Xvfb "$screen" -screen 0 "${width}x${height}x24" -nolisten tcp
 	sleep 2
+	if ! systemctl --user -q is-active cs2-stream-screen; then
+		echo "the invisible screen $screen did not start" >&2
+		exit 6
+	fi
 	for video in "$HOME"/.local/share/Steam/userdata/*/730/local/cfg/cs2_video.txt; do
 		[[ -f $video ]] || continue
 		mkdir -p "${keep%/*}"
-		cp -p "$video" "$keep"
-		restore=(-p "ExecStopPost=/usr/bin/cp -p $keep $video")
+		# A copy still here is his: the last stream had no clean end (a power cut).
+		[[ -f $keep ]] || cp -p "$video" "$keep"
+		sed -i -E -e "s/(\"setting.defaultres\"[[:space:]]+)\"[0-9]+\"/\1\"$width\"/" \
+			-e "s/(\"setting.defaultresheight\"[[:space:]]+)\"[0-9]+\"/\1\"$height\"/" "$video"
+		restore=(-p "ExecStopPost=/usr/bin/mv -f $keep $video")
 		break
 	done
 	# "sw": games draw on the graphics card, and the picture is copied to Xvfb.
 	systemd-run --user -q --collect --unit=cs2-stream-steam -p RuntimeMaxSec="$left" \
 		-p BindsTo=cs2-stream-screen.service "${restore[@]}" \
-		--setenv=DISPLAY="$screen" --setenv=MESA_VK_WSI_DEBUG=sw steam -silent
+		--setenv=DISPLAY="$screen" --setenv=MESA_VK_WSI_DEBUG=sw steam -silent || {
+		if ((${#restore[@]})); then mv -f "$keep" "$video"; fi
+		systemctl --user stop cs2-stream-screen
+		echo "Steam's unit did not start" >&2
+		exit 7
+	}
 	for _ in {1..90}; do
 		if grep -q "Logged On" < <(tail -c "+$((mark + 1))" "$log" 2>/dev/null); then
 			echo "ready, $((left / 60)) minutes until the curfew"

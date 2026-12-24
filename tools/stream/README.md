@@ -7,8 +7,8 @@ between your own two PCs, over your VPN: no subscription.
    invisible 1280x1024 screen, so the desktop stays locked.
 2. Steam opens on the laptop, on CS2's page. Click **STREAM** (or **CONNECT**). If the button says
    something else (**PAUSE** while CS2 downloads), pick "Stream from: archlinux" with the arrow next to it.
-3. A minute after you close CS2, everything stops by itself, and your CS2 video settings on the desktop
-   are put back.
+3. A minute after you close CS2, everything stops by itself. CS2 runs at 1280x1024 meanwhile; your own
+   video settings on the desktop are put back then (the copy: `~/.cache/cs2-stream/cs2_video.txt`).
 
 - It never starts inside the night curfew, and it ends when the curfew starts.
 - If Steam already runs on the desktop's own screen, it does not start. Close that Steam first.
