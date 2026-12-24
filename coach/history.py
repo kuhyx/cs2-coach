@@ -27,27 +27,21 @@ or still searching at 15 min, coach.matchqueue: "queue_state"); a ▶ match "dro
 tagged no_queue, long_queue or left_cs2 (coach.matchnoshow), idle on it "no_input" or "no_key_log"
 (coach.matchidle). coach.review reads it.
 
-A DM start that never reached the map and ended within RETRY_S writes no line (review
-1797514568: five such drops, 6 to 75 s, before one real session): it is a queue retry, kept in
-RETRIES next to the history until the day's next DM line, which carries them as
-"queue_retries" (how many) and "queue_retry_s" (their seconds).
-
-Each DM start off the map says how the coach's queue stood as he left (coach.dmqueue.state,
-review 1797520982: four drops 26 to 75 s and no telling a failed queue from his quit): a
-"no_queue" line has "queue_state", the retries "queue_retry_states" ({state: how many}); "none":
-no queue ran for it. The log says it too.
+A DM start that never reached the map in its first two minutes writes no line: a queue retry, which the
+day's next DM line carries (coach.dmretry: "queue_retries", "queue_state").
 """
 from __future__ import annotations
 
 import fcntl
 import json
 import logging
+import shutil
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from coach import dmqueue, dmwarmup, matchidle, matchnoshow, rmask, serverdrills, spraydrill
+from coach import dmretry, dmwarmup, matchidle, matchnoshow, rmask, serverdrills, spraydrill
 from coach.paths import ROOT
 
 HISTORY = ROOT / "data" / "history.jsonl"
@@ -56,8 +50,6 @@ KEEP = ("elapsed_s", "on_map_min", "active_min", "need_min", "shots", "need_shot
         "ok_reps", "why", "countable", "server_ready", "ready_t", "joined", "joined_t", "rejoins",
         "offline_t", "no_plugin", "stale_plugin", "deaths_t", "plan", "kills_t", "guns_t", "moving_at",
         "credited_min", "open_min", "shots_of", "clicks", "off_ladder_min", "paused_min", "paused_by", "idle_s")  # a complete session short of its minutes (coach.serverplay.short)
-RETRY_S = 120   # a DM start off the map shorter than this: a queue retry, no line
-RETRIES = "dm_retries.json"
 OFF_MAP = ("no_server", "no_join", "quit_before_map")  # a server drill dropped before its map, by why
 log = logging.getLogger(__name__)
 
@@ -75,10 +67,10 @@ def record(active: Path, why: str, evidence: Callable[[dict], dict]) -> dict | N
         log.exception("history: no evidence for %s", a.get("drill"))
         ev = None
     sid, drill = a.get("server"), a.get("drill")
-    q = _queue(a) if drill == "dm" and ev and ev.get("seen_map") is False else None
-    if (secs := _retry_s(drill, ev)) is not None:
+    q = dmretry.queue(a) if drill == "dm" and ev and ev.get("seen_map") is False else None
+    if (secs := dmretry.seconds(drill, ev)) is not None:
         log.info("history: DM queue retry, %.0f s in the menu, queue %s", secs, q)
-        _retried(a.get("date"), secs, q or "none")
+        dmretry.add(HISTORY, a.get("date"), secs, q or "none")
         return None
     if why == "dropped" and q:
         why = "no_queue"  # ended in the menu: never queued (not: left a game)
@@ -108,17 +100,19 @@ def record(active: Path, why: str, evidence: Callable[[dict], dict]) -> dict | N
         log.info("history: DM off the map (%s), queue %s", why, q)
     elif drill == "match" and a.get("queue_state"):
         row["queue_state"] = a["queue_state"]  # a ▶ match's queue as CS2's GO button last showed it (coach.matchqueue)
+    if drill == "match":  # who opened it; "valve" comes later (coach.matchvalve)
+        row |= {"auto": bool(a.get("auto")), "how": a.get("how")}
     if a.get("off_focus_s"):
         row["off_focus_s"] = a["off_focus_s"]  # a ▶ match he left CS2 for (coach.matchfocus)
     if isinstance(then := a.get("then"), list) and then:
         row["lead_of"] = then[0]  # a lead-in: its minutes count for the drill after it (played)
-    if drill == "dm" and (r := _pending()).get("date") == a.get("date") and r.get("n"):
-        row |= {"queue_retries": r["n"], "queue_retry_s": r.get("s")} | ({"queue_retry_states": r["q"]} if r.get("q") else {})
+    if drill == "dm":
+        row |= dmretry.fields(HISTORY, a.get("date"))
     try:
         with locked(), HISTORY.open("a") as f:  # never while rewrite() writes the file again
             f.write(json.dumps(row, separators=(",", ":")) + "\n")
         if drill == "dm":
-            HISTORY.with_name(RETRIES).unlink(missing_ok=True)  # taken (or another day's)
+            dmretry.taken(HISTORY)
     except OSError:
         log.exception("history: cannot write %s", HISTORY)
     rmask.keep(a, ev, why)  # a verified spray session that saved no rung asks for it (coach.rmask)
@@ -152,47 +146,10 @@ def rewrite(rec: dict) -> bool:
                 lines[i] = json.dumps(rec, separators=(",", ":"))
                 tmp = HISTORY.with_suffix(".tmp")
                 tmp.write_text("\n".join(lines) + "\n")
+                shutil.copystat(HISTORY, tmp)  # its time stays the last session's end (automatch.last_end)
                 tmp.replace(HISTORY)
                 return True
     return False
-
-
-def _retry_s(drill: object, ev: dict | None) -> float | None:
-    """A queue retry's seconds: a DM start that never reached the map, ended within RETRY_S."""
-    e = (ev or {}).get("elapsed_s")
-    if drill == "dm" and ev and ev.get("seen_map") is False and isinstance(e, (int, float)) and e < RETRY_S:
-        return float(e)
-    return None
-
-
-def _queue(a: dict) -> str:
-    """How the coach's DM queue stood for this session (coach.dmqueue.state): 'queued' (searching:
-    he left), 'trying' (still clicking), 'timeout' / 'aspect' / 'error' (it failed), 'none'."""
-    started = a.get("started")
-    return (dmqueue.state(float(started)) if isinstance(started, (int, float)) else None) or "none"
-
-
-def _pending() -> dict:
-    """The queue retries not yet on a DM line: {"date", "n", "s"} ({}: none)."""
-    try:
-        r = json.loads(HISTORY.with_name(RETRIES).read_text())
-    except (OSError, json.JSONDecodeError):
-        return {}
-    return r if isinstance(r, dict) else {}
-
-
-def _retried(day: object, secs: float, q: str) -> None:
-    """One more queue retry today, with its queue state (another day's are dropped)."""
-    r = _pending()
-    r = r if r.get("date") == day else {"date": day, "n": 0, "s": 0}
-    r["n"], r["s"] = int(r.get("n") or 0) + 1, round(float(r.get("s") or 0) + secs)
-    qs = q0 if isinstance(q0 := r.get("q"), dict) else {}
-    r["q"] = qs | {q: int(qs.get(q) or 0) + 1}
-    try:
-        HISTORY.parent.mkdir(parents=True, exist_ok=True)
-        HISTORY.with_name(RETRIES).write_text(json.dumps(r))
-    except OSError:
-        log.exception("history: cannot write %s", RETRIES)
 
 
 def played(path: Path | None = None) -> dict[str, dict[str, int]]:

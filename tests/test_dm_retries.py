@@ -1,5 +1,5 @@
 """Review 1797514568-3: DM starts that never reached the map are queue retries, not sessions
-(coach.history), and Valve's DM warmup is no live time (coach.session_math.on_live)."""
+(coach.dmretry), and Valve's DM warmup is no live time (coach.session_math.on_live)."""
 from __future__ import annotations
 
 import json
@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from coach import cs2ctl, dmdrill, history, practice, review
+from coach import cs2ctl, dmdrill, dmretry, history, practice, review
 from coach import session_math as sm
 
 DAY = "2026-12-17"
@@ -21,7 +21,7 @@ def _end(tmp: Path, ev: dict | None, why: str = "dropped", **kw: object) -> dict
 
 
 def _retries() -> Path:
-    return history.HISTORY.with_name(history.RETRIES)
+    return history.HISTORY.with_name(dmretry.RETRIES)
 
 
 def test_short_drops_off_the_map_leave_no_line_and_ride_on_the_real_session(tmp_path: Path) -> None:
@@ -37,7 +37,7 @@ def test_short_drops_off_the_map_leave_no_line_and_ride_on_the_real_session(tmp_
 
 def test_long_or_unknown_waits_still_are_no_queue_lines(tmp_path: Path) -> None:
     _end(tmp_path, {"seen_map": False, "elapsed_s": 30})
-    row = _end(tmp_path, {"seen_map": False, "elapsed_s": history.RETRY_S})
+    row = _end(tmp_path, {"seen_map": False, "elapsed_s": dmretry.RETRY_S})
     assert row is not None and (row["why"], row["queue_retries"]) == ("no_queue", 1)
     assert _end(tmp_path, {"seen_map": False})["why"] == "no_queue"  # type: ignore[index]
     assert _end(tmp_path, None) is not None  # no evidence: on record
@@ -60,7 +60,7 @@ def test_a_bad_retries_file_or_disk_never_raises(tmp_path: Path, monkeypatch: py
     _end(tmp_path, {"seen_map": False, "elapsed_s": 10})
     assert json.loads(_retries().read_text())["n"] == 1
     _retries().write_text("{")
-    assert history._pending() == {}
+    assert dmretry.pending(history.HISTORY) == {}
     monkeypatch.setattr(history, "HISTORY", tmp_path / "file" / "history.jsonl")
     (tmp_path / "file").write_text("not a dir")
     assert _end(tmp_path, {"seen_map": False, "elapsed_s": 10}) is None  # logged, not raised

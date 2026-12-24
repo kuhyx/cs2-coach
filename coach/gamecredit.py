@@ -13,13 +13,15 @@ each fetch and analysis (coach.ingest) `settle` squares the ledger with it:
 - a live match session no Valve match covers is voided ("void:<its entry>", the lock
   subtracts its minutes): once a list fetched VOID_AFTER past its end reaches back before it.
 A session overlapping a Valve match pays it live; the credit adds only what it missed.
+Last, each match row of the history gets "valve": is it on that list (coach.matchvalve)? Rows that
+paid 0 minutes too, which are no ledger entry; it moves no minutes.
 """
 from __future__ import annotations
 
 import json
 from datetime import date, datetime
 
-from coach import ledger, matchfetch
+from coach import ledger, matchfetch, matchvalve
 from coach.paths import MATCHES
 
 FROM = date(2026, 12, 15)        # the first plan week (cs2-guard JUDGE_FROM)
@@ -65,11 +67,16 @@ def sessions(rows: list[dict]) -> dict[str, dict]:
     return out
 
 
+def played(m: dict) -> tuple[float, float]:
+    """When Valve match `m` was played: from its matchtime, for its report's minutes."""
+    return m["time"], m["time"] + (report_minutes(m.get("demo") or "") or DEFAULT_MIN) * 60
+
+
 def window(m: dict) -> tuple[float, float]:
     """The span a live session of Valve match `m` overlaps (a ▶ session may start long before,
     in the queue: overlap, not its start, ties it to the match)."""
-    mins = report_minutes(m.get("demo") or "") or DEFAULT_MIN
-    return m["time"] - BEFORE_S, m["time"] + mins * 60 + AFTER_S
+    lo, hi = played(m)
+    return lo - BEFORE_S, hi + AFTER_S
 
 
 def _over(s: dict, lo: float, hi: float) -> bool:
@@ -85,7 +92,8 @@ def _running_start() -> float | None:
 
 
 def settle(now: float | None = None) -> dict:
-    """Credit Valve's matches, void live sessions Valve never had. Returns what it wrote."""
+    """Credit Valve's matches, void live sessions Valve never had, then say on each match row whether
+    Valve lists it. Returns what it wrote ("stamped": rows whose "valve" changed, if any)."""
     st = matchfetch.load_state()
     valve = [m for m in (st.get("valve") or {}).values() if isinstance(m, dict) and m.get("time")]
     rows = ledger.signed()
@@ -118,6 +126,8 @@ def settle(now: float | None = None) -> dict:
                   "ended_at": s["end"], "why": "no Valve match"}
         if ledger.add(f"void:{base}", "void", str(s["day"]), detail):
             done["voided"].append(base)
+    if n := matchvalve.stamp([played(m) for m in valve], seen, VOID_AFTER):
+        done["stamped"] = n
     return done
 
 

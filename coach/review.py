@@ -24,6 +24,7 @@ from coach import (
     dmwarmup,
     history,
     idlephase,
+    matchvalve,
     peekburst,
     peekcounterreview,
     peekearly,
@@ -227,7 +228,7 @@ def build(plan: dict, tracker: dict, hist: list[dict], matches: list[dict], toda
             drill_moving = reps([row for x in h[-5:] for row in x.get("rows") or []]).get("moving_pct")
     key, limit = MATCH_MOVING
     match_moving = [m[key] for m in matches[-10:] if isinstance(m.get(key), (int, float))]
-    out += ["## How you play: drill against match", ""]
+    out += [*matchvalve.section(hist), "## How you play: drill against match", ""]
     if drill_moving is not None and match_moving:
         mm = round(statistics.mean(match_moving), 1)
         out.append(f"- Moving first shots: {drill_moving}% in the strafe drill, {mm}% in your last {len(match_moving)} matches")

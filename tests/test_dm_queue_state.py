@@ -1,5 +1,5 @@
 """Review 1797520982-5: each DM start off the map keeps how the coach's queue stood as he left
-(coach.dmqueue.state), so the review tells a failed queue from his quit (coach.history,
+(coach.dmqueue.state), so the review tells a failed queue from his quit (coach.dmretry,
 coach.review)."""
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from coach import dmqueue, history, review
+from coach import dmqueue, dmretry, history, review
 
 DAY = "2026-12-17"
 
@@ -48,7 +48,7 @@ def test_a_no_queue_line_says_its_queue_state(tmp_path: Path) -> None:
 
 
 def test_an_old_retries_file_without_states_still_counts(tmp_path: Path) -> None:
-    history.HISTORY.with_name(history.RETRIES).write_text(json.dumps({"date": DAY, "n": 2, "s": 50, "q": [1]}))
+    history.HISTORY.with_name(dmretry.RETRIES).write_text(json.dumps({"date": DAY, "n": 2, "s": 50, "q": [1]}))
     _end(tmp_path, {"seen_map": False, "elapsed_s": 10})
     row = _end(tmp_path, {"seen_map": True, "elapsed_s": 900}, why="logged")
     assert row is not None and (row["queue_retries"], row["queue_retry_states"]) == (3, {"none": 1})
