@@ -24,7 +24,8 @@ the rest), "resumed" (a crashed lineups session the next one went on in, coach.n
 "resumed_by"), "stale" (past MAX_SESSION), "left_cs2" (a ▶ match off its map, CS2 not in front for 5 min,
 coach.matchfocus: "off_focus_s"), "no_queue" / "long_queue" (a ▶ match with no search seen in 6 min,
 or still searching at 15 min, coach.matchqueue: "queue_state"); a ▶ match "dropped" off its map is
-tagged no_queue, long_queue or left_cs2 (coach.matchnoshow). coach.review reads it.
+tagged no_queue, long_queue or left_cs2 (coach.matchnoshow), idle on it "no_input" or "no_key_log"
+(coach.matchidle). coach.review reads it.
 
 A DM start that never reached the map and ended within RETRY_S writes no line (review
 1797514568: five such drops, 6 to 75 s, before one real session): it is a queue retry, kept in
@@ -46,7 +47,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from coach import dmqueue, dmwarmup, matchnoshow, rmask, serverdrills, spraydrill
+from coach import dmqueue, dmwarmup, matchidle, matchnoshow, rmask, serverdrills, spraydrill
 from coach.paths import ROOT
 
 HISTORY = ROOT / "data" / "history.jsonl"
@@ -83,6 +84,8 @@ def record(active: Path, why: str, evidence: Callable[[dict], dict]) -> dict | N
         why = "no_queue"  # ended in the menu: never queued (not: left a game)
     elif why == "dropped" and drill == "match" and ev and ev.get("seen_map") is False:  # coach.matchnoshow
         why = matchnoshow.kind({"drill": drill, "evidence": ev} | {k: a[k] for k in ("off_focus_s", "queue_state") if k in a}) or why
+    elif why == "dropped" and (idle := matchidle.kind(drill, ev)):
+        why = idle  # no_input or no_key_log
     elif why in ("dropped", "partial") and ev and ev.get("no_plugin") and not ev.get("verified"):
         why = "no_plugin"  # on the map, the drill's plugin never ran (coach.pluginready): not his attempt
     elif why in ("dropped", "partial") and ev and ev.get("stale_plugin") and not ev.get("verified"):

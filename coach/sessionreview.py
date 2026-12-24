@@ -167,8 +167,7 @@ def review(rec: dict) -> Path:
         new = ideas.dedupe([c for c in r.get("drill_changes") or [] if isinstance(c, dict)], prior)
         r["drill_changes"] = [c | {"id": f"{i}-{n}"} for n, c in enumerate(new)]
         r["moments"] = moments.clean(r.get("moments"), dur) if mkv else []
-    head = {"id": i, "drill": rec.get("drill"), "date": rec.get("date"), "started": rec.get("started"),
-            "video": str(mkv) if mkv else None, "video_s": dur, "video_note": bad, "demo": str(find_demo(rec) or "") or None, "made": time.time()}
+    head = reviewgate.head(rec) | {"video": str(mkv) if mkv else None, "video_s": dur, "video_note": bad, "demo": str(find_demo(rec) or "") or None, "made": time.time()}
     f = _write(i, head | ({"status": "done", "review": r} if r else {"status": "failed", "error": WHY["error"]}))
     if r is None:
         failed(i, "Session review", WHY["error"])
@@ -178,12 +177,13 @@ def review(rec: dict) -> Path:
 
 def queue(rec: dict | None) -> bool:
     """Start the review job of a session that just ended. False if none."""
-    if reviewgate.skip(rec, MIN_S):  # too short, or never on its map
+    if reviewgate.skip(rec, MIN_S):  # too short, never on its map or idle on it
+        if rec and (body := reviewgate.fixed(rec)):
+            _write(sid(rec), body)
         return False
     i = sid(rec)
     why = claudegate.paused()  # near his limit: held for claudegate.resume
-    _write(i, {"id": i, "drill": rec.get("drill"), "date": rec.get("date"), "started": rec.get("started"),
-               "status": "pending"} | ({"paused": why} if why else {}))
+    _write(i, reviewgate.head(rec) | {"status": "pending"} | ({"paused": why} if why else {}))
     if why:
         return True
     cmd = ["systemd-run", "--user", f"--unit=cs2-coach-review-{i}", "--collect", "--quiet",
