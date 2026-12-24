@@ -55,7 +55,7 @@ KEEP = ("elapsed_s", "on_map_min", "active_min", "need_min", "shots", "need_shot
         "seen_map", "ok_time", "ok_shots", "verified", "score", "log_lines", "rules", "wins", "idle_shots", "idle_by", "idle_line", "idle_flag",
         "ok_reps", "why", "countable", "server_ready", "ready_t", "joined", "joined_t", "rejoins",
         "offline_t", "no_plugin", "stale_plugin", "deaths_t", "plan", "kills_t", "guns_t", "moving_at",
-        "credited_min", "open_min", "shots_of", "clicks", "off_ladder_min", "paused_min", "paused_by")  # a complete session short of its minutes (coach.serverplay.short)
+        "credited_min", "open_min", "shots_of", "clicks", "off_ladder_min", "paused_min", "paused_by", "idle_s")  # a complete session short of its minutes (coach.serverplay.short)
 RETRY_S = 120   # a DM start off the map shorter than this: a queue retry, no line
 RETRIES = "dm_retries.json"
 OFF_MAP = ("no_server", "no_join", "quit_before_map")  # a server drill dropped before its map, by why

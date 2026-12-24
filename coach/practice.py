@@ -20,27 +20,18 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import (automatch, blocks, cs2ctl, dmblock, dmdrill, dmqueue, gamelog, history, leadin, matchfocus, matchqueue, offline, peekserver,
-                   plugclock, pluginready, recording, refill, rejoin, serverdrills, sessionreview, today)
-from coach import dmstripstart
+from coach import (automatch, blocks, cs2ctl, dmblock, dmdrill, dmqueue, dmstripstart, gamelog, history, leadin, matchfocus, matchnudge, matchqueue, offline,
+                   peekserver, plugclock, pluginready, recording, refill, rejoin, serverdrills, sessionreview, today)
 from coach.cs2ctl import NETCON_PORT, gsi_auth_ok, gsi_token, install_gsi  # noqa: F401  (re-exported)
 from coach.inputrec import INPUTS
 from coach.inputs import input_events
-from coach.launch import PracticeError, busy, one_start
-from coach.launch import launch as _launch
-from coach.launch import target as _target
-from coach.session_end import credit as _credit  # noqa: F401  (re-exported: tests)
-from coach.session_end import finish
+from coach.launch import PracticeError, busy, launch as _launch, one_start, target as _target
+from coach.session_end import credit as _credit, finish  # noqa: F401  (re-exported: tests)
 from coach.today import next_drill
 from coach.paths import ROOT
-from coach.session_math import SAMPLE_GAP  # noqa: F401
-from coach.session_math import death_times, gun_times, kill_times
-from coach.session_math import gsi_sample as _sample
-from coach.session_math import inside as _inside
-from coach.session_math import kill_counts as _kill_counts
-from coach.session_math import on_target as _on_target
-from coach.session_math import score as _score
-from coach.session_math import windows as _windows
+from coach.session_math import SAMPLE_GAP, death_times, gun_times, kill_times  # noqa: F401
+from coach.session_math import (gsi_sample as _sample, inside as _inside, kill_counts as _kill_counts, on_target as _on_target,
+                                score as _score, windows as _windows)
 
 DATA = ROOT / "data"
 ACTIVE = DATA / "active.json"
@@ -61,7 +52,7 @@ def on_gsi(body: dict) -> None:
     session, a ranked match he queued himself opens one (coach.automatch)."""
     with LOCK:
         a = _load_active()
-        s = _sample(body)
+        s = _sample(body) | matchnudge.sample(body)
         automatch.LAST_GSI[0] = s
         dmqueue.note(s)
         arrived = automatch.arrival(s)
@@ -193,7 +184,8 @@ def evidence(a: dict, now: float | None = None) -> dict:
     minutes: set[int] = set()
     shots = 0
     clicks: list[tuple[float, str, str]] = []
-    for t, kind, code in input_events(logs, a["started"], now):
+    quiet: list = []
+    for t, kind, code in matchnudge.watch(a, input_events(logs, a["started"], now), now, quiet):
         if not _inside(t, wins):
             continue
         minutes.add(int(t // 60))
@@ -215,6 +207,7 @@ def evidence(a: dict, now: float | None = None) -> dict:
         "deaths_t": death_times(a, samples),  # review frames at his deaths
         "kills_t": kill_times(a, samples), "guns_t": gun_times(a, samples),  # their shots' labels
     }
+    ev |= matchnudge.evidence(a, ev, samples, quiet, now)  # a match: idle_s
     ev["ok_time"] = active_min >= need_min
     ev["this_min"] = int(now // 60) in minutes  # the minute now already counts (plugclock.write)
     ev["ok_shots"] = shots >= ev["need_shots"]
@@ -268,6 +261,7 @@ def _tick() -> str | list | None:
         ev = evidence(a)
         _credit(a, ev)  # minutes count as they come
         plugclock.write(a, ev, time.time())  # the plugin's clock: these minutes too
+        matchnudge.check(a, ev)  # idle in a live match
         if a.get("auto"):  # his own match: no next drill after it
             automatch.end(a, automatch.AUTO_END_S)
             return None
