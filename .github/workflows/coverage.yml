@@ -28,8 +28,13 @@ jobs:
         uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
+      - if: matrix.suite == 'coach'
+        run: sudo apt-get install -y -q --no-install-recommends qrencode
       - if: matrix.suite == 'guard'
-        run: sudo apt-get install -y -q --no-install-recommends xvfb python3-tk
+        run: |
+          sudo apt-get install -y -q --no-install-recommends xvfb python3-tk
+          # The guard reads the plan from the coach at its place on kuhy's PC.
+          mkdir -p ~/src && ln -s "$GITHUB_WORKSPACE" ~/src/cs2-coach
       - if: matrix.suite == 'matchfetch'
         uses: pnpm/action-setup@v4
         with:

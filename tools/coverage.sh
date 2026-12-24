@@ -92,7 +92,7 @@ run_suite() {  # a background job, so its own environment
     # Not git commit's GIT_INDEX_FILE: in a new worktree guard's pip clones kuhyx/utils, and git wrote that repo's 1607
     # files into the index of the commit being made (2026-12-22, twice).
     # shellcheck disable=SC2046  # one variable name a word
-    unset $(git rev-parse --local-env-vars)
+    unset $(git rev-parse --local-env-vars) SUITES  # SUITES: the coach suite tests this script
     export COVERAGE_FILE="$LOGS/$1.cov"  # one data file a suite: guard's pytest-cov and coach's coverage run at once and clobbered one file
     case "$1" in
         coach) coach_suite ;;
