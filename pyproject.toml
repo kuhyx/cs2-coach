@@ -5,6 +5,11 @@ description = "Demo analysis and training tooling for CS2 Premier climb"
 requires-python = ">=3.12,<3.14"
 dependencies = ["demoparser2", "pandas", "python-xlib", "vdf"]
 
+# Seconds-long jobs that skip the PC-wide build queue (todoImplementer, DOCS-turns-builds-slots.md): the list of
+# open ideas, and pytest on named test files. The whole suite still waits for a build slot.
+# buildlock: small coach.ideas
+# buildlock: small pytest
+
 # 100 % line coverage is required to commit and push (.githooks/, tools/coverage.sh).
 [tool.coverage.run]
 source = ["coach", "shield", "tools"]
