@@ -52,6 +52,37 @@ printf 'SF:lib/a.dart\\nDA:1,%s\\n' "$hits" > "$out"
         self.assertNotIn(OWN, "".join(bundles))
         self.assertEqual(got & {"DISPLAY", "WAYLAND_DISPLAY"}, set())
 
+    def test_at_night_one_compiler_at_a_time_and_a_red_site_run_still_fails(self) -> None:
+        # 2026-12-24: both at once, beside the other suites, passed the run's 4 GB and the kernel killed it
+        for night, site_exit, want in (("1", 0, 0), ("1", 1, 1), ("0", 0, 0), ("0", 1, 1)):
+            with self.subTest(night=night, site_exit=site_exit), tempfile.TemporaryDirectory() as d:
+                root = Path(d)
+                for sub in ("tools", "app/lib", "app/test/x", "bin"):
+                    (root / sub).mkdir(parents=True)
+                shutil.copy(REPO / "tools" / "app_coverage.sh", root / "tools")
+                (root / "app/lib/a.dart").write_text("")
+                (root / "app/test/x/a_test.dart").write_text("")
+                # each run says when it starts and ends; the site run is the one with a coverage path
+                (root / "bin/flutter").write_text(f"""#!/bin/sh
+[ "$1" = test ] || exit 0
+out=coverage/lcov.info name=main code=0
+case "$*" in *--coverage-path=*) out=coverage/lcov.site.info name=site code={site_exit} ;; esac
+echo "$name starts" >> {root}/log
+i=0  # the main run waits for the site run to start: 0.5 s at night (it must not), 20 s by day (a busy PC)
+while [ $name = main ] && [ $i -lt {5 if night == "1" else 200} ] && ! grep -q site {root}/log; do sleep 0.1; i=$((i+1)); done
+printf 'SF:lib/a.dart\\nDA:1,1\\n' > "$out"
+echo "$name ends" >> {root}/log
+exit $code
+""")
+                (root / "bin/flutter").chmod(0o755)
+                env = os.environ | {"PATH": f"{root}/bin:{os.environ['PATH']}", "COVERAGE_ALL": night}
+                r = subprocess.run(["bash", str(root / "tools/app_coverage.sh")], env=env, capture_output=True, text=True,
+                                   check=False)
+                self.assertEqual(r.returncode, want, r.stderr)
+                log = (root / "log").read_text().splitlines()
+                one_by_one = ["main starts", "main ends", "site starts", "site ends"]
+                self.assertEqual(log == one_by_one, night == "1", log)
+
 
 class CoverageTest(unittest.TestCase):
     """tools/coverage.sh in a small repo, with stubs that log a line when the app suite or uv runs."""

@@ -31,12 +31,17 @@ run=(.dart_tool/bundles/*_test.dart)
 flutter pub get >/dev/null
 mkdir -p coverage
 rm -f coverage/lcov.info coverage/lcov.site.info
-env -u DISPLAY -u WAYLAND_DISPLAY flutter test --no-pub --coverage --coverage-path=coverage/lcov.site.info \
-    --dart-define=SITE_APP=true -r failures-only test/site >coverage/site.log 2>&1 &
-site=$!
+site_run() {
+    env -u DISPLAY -u WAYLAND_DISPLAY flutter test --no-pub --coverage --coverage-path=coverage/lcov.site.info \
+        --dart-define=SITE_APP=true -r failures-only test/site >coverage/site.log 2>&1
+}
+# At night (COVERAGE_ALL=1) every suite runs at once, and two Dart compilers of 1.4 GB beside them passed the 4 GB a
+# run may take: the kernel killed it (2026-12-24). There the second one starts when the first has ended.
+site=""
+[[ "${COVERAGE_ALL:-0}" == 1 ]] || { site_run & site=$!; }
 main=0
 env -u DISPLAY -u WAYLAND_DISPLAY flutter test --no-pub --coverage -r failures-only "${run[@]}" || main=$?
-wait "$site" || { cat coverage/site.log; exit 1; }
+if [[ -n "$site" ]]; then wait "$site"; else site_run; fi || { cat coverage/site.log; exit 1; }
 [[ $main == 0 ]] || exit "$main"
 lcov=coverage/lcov.merged.info
 awk -F'[:,]' '/^SF:/ { f = $2 } /^DA:/ { hits[f ":" $2] += $3; seen[f] = 1 }
