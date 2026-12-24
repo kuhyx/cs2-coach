@@ -1,6 +1,6 @@
 name: one-sentence
 
-# kuhy's one-sentence HUD rule (CLAUDE.md). The git hooks run the same check (tools/coverage.sh); a clone
+# kuhy's one-sentence HUD rule (CLAUDE.md). The git hooks run the same check (tools/gate.sh); a clone
 # without them is caught here.
 on:
   push:

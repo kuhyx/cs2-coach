@@ -8,7 +8,7 @@
 #   1. system tools (uv, node, pnpm, notify-send, xdotool, and
 #      pip + tkinter for the system python) via pacman
 #   2. Python env (.venv, Python 3.12 fetched by uv) from uv.lock; git hooks (.githooks/:
-#      commit and push need all tests passing at 100 % coverage)
+#      commit and push run the tests of the change)
 #   3. the app's Linux build (app/, the same Flutter app as on the phone), only when app/
 #      changed since the last build; the Steam helper for match demos (tools/matchfetch/)
 #   4. systemd user units (the app's API, input recorder, ingest, weekly report); the API
@@ -79,7 +79,7 @@ install_system_tools() {
 # downloads it if the system one (e.g. 3.14) does not fit.
 install_python_env() {
     step "Python env"
-    # Commits and pushes need every test green at 100 % coverage (tools/coverage.sh).
+    # Commits and pushes run the tests of the change (tools/gate.sh); CI runs them all.
     [[ "$(git -C "$REPO" config core.hooksPath || true)" == .githooks ]] \
         || git -C "$REPO" config core.hooksPath .githooks
     if [[ -x "$REPO/.venv/bin/python" ]] && fresh uv "$REPO/pyproject.toml" "$REPO/uv.lock"; then

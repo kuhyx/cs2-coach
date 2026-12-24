@@ -1,0 +1,48 @@
+name: coverage
+
+# Every suite at 100 % line coverage (tools/coverage.sh). The git hooks run only the tests of the change.
+on:
+  push:
+    branches: [main, todo/072e36aa]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: coverage-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  suite:
+    name: ${{ matrix.suite }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [coach, guard, matchfetch, app]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - if: matrix.suite == 'coach'
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - if: matrix.suite == 'guard'
+        run: sudo apt-get install -y -q --no-install-recommends xvfb python3-tk
+      - if: matrix.suite == 'matchfetch'
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+          package_json_file: tools/matchfetch/package.json
+      - if: matrix.suite == 'matchfetch'
+        run: pnpm -C tools/matchfetch install --frozen-lockfile
+      - if: matrix.suite == 'app'
+        run: sudo apt-get install -y -q --no-install-recommends libmpv2
+      - if: matrix.suite == 'app'
+        uses: kuhyx/utils/flutter-setup@flutter-setup-v1
+        with:
+          flutter-version: 3.50.3
+      - run: tools/coverage.sh
+        env:
+          SUITES: ${{ matrix.suite }}

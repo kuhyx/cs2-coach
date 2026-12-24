@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# 100 % test coverage is required to commit and to push (tools/coverage.sh). An empty commit (the index's
-# tree is HEAD's, e.g. a "Skip [id]: why" note) changes nothing that HEAD's own commit did not already test.
+# The tests of the change (tools/gate.sh), under a hard limit of 10 s, 2 GiB and 3 threads (kuhyx/utils gate_cap).
+# An empty commit (the index's tree is HEAD's, e.g. a "Skip [id]: why" note) changes nothing to test.
 if head_tree="$(git rev-parse -q --verify 'HEAD^{tree}')" && [[ "$(git write-tree)" == "$head_tree" ]]; then
     echo "pre-commit: the tree is HEAD's (an empty commit), nothing new to test"
     exit 0
 fi
-exec "$(git rev-parse --show-toplevel)/tools/coverage.sh"
+cap="${UTILS_ROOT:-$HOME/src/utils}/gate_cap/gate_cap.sh"
+gate=("$(git rev-parse --show-toplevel)/tools/gate.sh" HEAD)
+if [[ -x "$cap" ]]; then exec "$cap" pre-commit -- "${gate[@]}"; fi
+exec "${gate[@]}"

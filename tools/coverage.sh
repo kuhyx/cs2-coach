@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Every test suite at 100 % line coverage, or a non-zero exit. The git hooks
-# (.githooks/pre-commit, pre-push; run.sh points git at them) run this, so a
-# commit or push with a failing test or an uncovered line is refused.
+# Every test suite at 100 % line coverage, or a non-zero exit. CI runs this
+# (.github/workflows/coverage.yml); the git hooks run only the tests of the
+# change (tools/gate.sh).
 # A pass with no unstaged change records the index's tree (.git/coverage-passed), so the
 # push of a commit whose tree already passed skips a second identical run (.githooks/pre-push).
 #   coach, shield, tools: pytest + coverage (fail_under = 100 in pyproject.toml)
@@ -33,6 +33,8 @@ grep -qxE 'ALL|pyproject\.toml|uv\.lock|tools/coverage\.sh|tools/app_coverage\.s
 touches() { [[ $all == 1 ]] || grep -qE "$1" <<<"$changed"; }
 
 suites=()
+# SUITES="coach app" (CI): exactly these.
+if [[ -n "${SUITES:-}" ]]; then touches() { return 1; }; read -ra suites <<<"$SUITES"; fi
 touches '^(coach|tests|tools|shield|plugins|drills|cfg|scripts|data)/|^[^/]+\.py$' && suites+=(coach)
 touches '^guard/' && suites+=(guard)
 touches '^tools/matchfetch/' && suites+=(matchfetch)

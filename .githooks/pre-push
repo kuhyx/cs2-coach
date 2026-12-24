@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# 100 % test coverage is required to commit and to push (tools/coverage.sh). A pushed commit
-# whose tree already passed it (its pre-commit run, .git/coverage-passed), or whose tree is the
-# remote's (only empty commits on top, e.g. a "Skip [id]: why" note), is not run again.
+# The tests of the pushed commits (tools/gate.sh), under a hard limit of 10 s, 2 GiB and 3 threads (kuhyx/utils
+# gate_cap). A pushed commit whose tree already passed tools/coverage.sh (.git/coverage-passed), or whose tree is
+# the remote's (only empty commits on top, e.g. a "Skip [id]: why" note), is not run again.
 REPO="$(git rev-parse --show-toplevel)"
 PASSED="$(git rev-parse --git-path coverage-passed)"
 ZERO=0000000000000000000000000000000000000000
@@ -10,6 +10,10 @@ while read -r _ local_sha _ remote_sha; do
     tree="$(git rev-parse "$local_sha^{tree}")"
     grep -qx "$tree" "$PASSED" 2>/dev/null && continue
     [[ "$remote_sha" != "$ZERO" ]] && [[ "$(git rev-parse -q --verify "$remote_sha^{tree}" 2>/dev/null)" == "$tree" ]] && continue
-    exec "$REPO/tools/coverage.sh"
+    base="$(git merge-base "$local_sha" '@{upstream}' 2>/dev/null || git merge-base "$local_sha" origin/main)"
+    cap="${UTILS_ROOT:-$HOME/src/utils}/gate_cap/gate_cap.sh"
+    gate=("$REPO/tools/gate.sh" "$base")
+    if [[ -x "$cap" ]]; then exec "$cap" pre-push -- "${gate[@]}"; fi
+    exec "${gate[@]}"
 done
-echo "pre-push: every pushed tree already passed tools/coverage.sh"
+echo "pre-push: every pushed tree already passed"
