@@ -45,9 +45,10 @@ jobs:
       - if: matrix.suite == 'app'
         run: sudo apt-get install -y -q --no-install-recommends libmpv2
       - if: matrix.suite == 'app'
-        uses: kuhyx/utils/flutter-setup@flutter-setup-v1
+        uses: kuhyx/utils/flutter-setup@flutter-setup-v2
         with:
           flutter-version: 3.50.3
+          working-directory: app
       - run: tools/coverage.sh
         env:
           SUITES: ${{ matrix.suite }}
