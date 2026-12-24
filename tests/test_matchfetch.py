@@ -7,7 +7,6 @@ import bz2
 import io
 import json
 import stat
-import time
 from pathlib import Path
 from unittest import mock
 
@@ -75,7 +74,7 @@ const req = JSON.parse((await lines.next()).value)
 console.log(JSON.stringify({ cmd: process.argv[2], req }))
 console.log('not json')
 if (req.ask) { console.log(JSON.stringify({ need: 'code' })); console.log(JSON.stringify({ code: (await lines.next()).value })) }
-if (req.hang) await new Promise((r) => setTimeout(r, 10000))
+if (req.hang) { await new Promise((r) => setTimeout(r, 10000)); console.log(JSON.stringify({ hung: true })) }
 process.exit(0)  // like helper.mjs: stdin stays open
 """
 
@@ -104,10 +103,14 @@ def test_helper_talks_json_lines(fake_helper: Path) -> None:
     assert M.helper("login", {"qr": True})[0]["cmd"] == "login"
 
 
-def test_helper_is_killed_after_its_limit(fake_helper: Path) -> None:
-    t = time.time()
-    assert M.helper("matches", {"hang": True}, limit=0.5)[0]["req"] == {"hang": True}
-    assert time.time() - t < 5
+def test_helper_is_killed_after_its_limit(fake_helper: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The limit runs out here once the helper has answered: on a busy PC node alone takes over 0.5 s to start."""
+    timer = mock.Mock()
+    monkeypatch.setattr(M, "threading", mock.Mock(Timer=timer))
+    rows = M.helper("matches", {"hang": True}, lambda row, p: timer.call_args.args[1](), limit=0.5)
+    assert rows == [{"cmd": "matches", "req": {"hang": True}}]  # killed: no "hung" row
+    timer.assert_called_once_with(0.5, mock.ANY)
+    timer.return_value.start.assert_called_once_with()
 
 
 def test_helper_without_node(monkeypatch: pytest.MonkeyPatch) -> None:
