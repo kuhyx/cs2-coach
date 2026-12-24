@@ -2,7 +2,7 @@ name: cs2_coach
 description: "CS2 Coach on phone and desktop: plan, progress, match map views, session reviews."
 publish_to: 'none'
 
-version: 0.1.7+8
+version: 0.1.8+9
 
 environment:
   sdk: ^3.14.3
@@ -11,7 +11,7 @@ dependencies:
   design_system:
     git:
       url: https://github.com/kuhyx/utils
-      ref: design_system-v0.5.3
+      ref: design_system-v0.6.5
       path: design_system
   fl_chart: ^1.1.1
   flutter:

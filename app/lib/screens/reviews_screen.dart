@@ -190,8 +190,9 @@ class _ReviewScreenState extends State<ReviewScreen>
                     top: 8,
                     right: 8,
                     child: SafeArea(
-                      child: FilledButton.tonalIcon(
+                      child: FilledButton.icon(
                         key: const ValueKey('review-notes'),
+                        style: AppButton.filled(AppButtonTone.onImage),
                         onPressed: () => _tabs.animateTo(1),
                         icon: const Icon(Icons.notes),
                         label: const Text('Notes'),
@@ -209,10 +210,11 @@ class _ReviewScreenState extends State<ReviewScreen>
                   'Summary',
                   fill: true,
                   children: [
-                    InkWell(
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
                       onTap: () =>
                           showSheet(context, 'Summary', [Text(r.summary)]),
-                      child: Text(
+                      title: Text(
                         r.summary,
                         maxLines: 5,
                         overflow: TextOverflow.ellipsis,

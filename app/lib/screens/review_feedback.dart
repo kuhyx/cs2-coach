@@ -29,21 +29,22 @@ class ReviewFeedback extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final f = feedback;
-    const muted = TextStyle(color: AppPalette.mutedOnDark);
+    final mutedColor = Theme.of(context).colorScheme.onSurfaceVariant;
+    final muted = TextStyle(color: mutedColor);
     if (f.pending) {
-      return const Row(
-        key: ValueKey('feedback-pending'),
+      return Row(
+        key: const ValueKey('feedback-pending'),
         children: [
-          Icon(Icons.hourglass_top, size: 16, color: AppPalette.mutedOnDark),
-          SizedBox(width: AppSpacing.sm),
+          Icon(Icons.hourglass_top, size: 16, color: mutedColor),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(child: Text(readingIt, style: muted)),
         ],
       );
     }
     if (!f.done) {
-      return const Text(
+      return Text(
         'Claude could not read this review.',
-        key: ValueKey('feedback-failed'),
+        key: const ValueKey('feedback-failed'),
         style: muted,
       );
     }

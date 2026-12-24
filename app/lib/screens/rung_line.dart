@@ -66,18 +66,16 @@ class _RungLineState extends State<RungLine> {
   }
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) => AppCard(
     onTap: widget.live.askRung ? _ask : null,
-    child: Padding(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      child: Center(
-        child: FittedBox(
-          child: Text(
-            widget.live.rung,
-            key: const ValueKey('rung-line'),
-            maxLines: 1,
-            style: Theme.of(context).textTheme.displayLarge,
-          ),
+    margin: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+    child: Center(
+      child: FittedBox(
+        child: Text(
+          widget.live.rung,
+          key: const ValueKey('rung-line'),
+          maxLines: 1,
+          style: Theme.of(context).textTheme.displayLarge,
         ),
       ),
     ),

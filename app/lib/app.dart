@@ -37,7 +37,8 @@ class CoachApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     title: 'CS2 Coach',
     debugShowCheckedModeBanner: false,
-    theme: buildDarkTheme(),
+    theme: buildLightTheme(),
+    darkTheme: buildDarkTheme(),
     // Screens are made to fit the phone without scrolling; a bigger system
     // font would push them off the bottom, so the text keeps its size.
     // The player scope sits above the routes, so a review opened from any

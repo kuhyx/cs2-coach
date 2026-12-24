@@ -224,15 +224,11 @@ class _ReviewVideoState extends State<ReviewVideo> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       if (next != null)
-                        InkWell(
-                          onTap: () => _jump(next),
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(
-                              AppSpacing.md,
-                              AppSpacing.xs,
-                              AppSpacing.md,
-                              0,
-                            ),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton(
+                            style: AppButton.small,
+                            onPressed: () => _jump(next),
                             child: Text(
                               'Next ${clock(next.seconds)} · ${next.title}',
                               maxLines: 1,

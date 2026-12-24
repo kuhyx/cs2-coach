@@ -31,7 +31,9 @@ class RoundConfirm extends StatelessWidget {
         if (c.read.isNotEmpty)
           Text(
             'Claude: ${c.read}',
-            style: const TextStyle(color: AppPalette.mutedOnDark),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
         const SizedBox(height: AppSpacing.sm),
         Wrap(

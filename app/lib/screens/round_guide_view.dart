@@ -190,7 +190,7 @@ class _RoundGuideState extends State<RoundGuideView> {
         if (q.hint.isNotEmpty) 'Look at: ${q.hint}.',
         if (a == null && q.hint.isEmpty) 'Watch the replay at $at, then pick.',
       ].join(' '),
-      style: const TextStyle(color: AppPalette.mutedOnDark),
+      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
     );
   }
 

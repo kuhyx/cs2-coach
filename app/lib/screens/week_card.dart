@@ -82,13 +82,8 @@ class WeekCard extends StatelessWidget {
           ? null
           : TextButton(
               key: const ValueKey('review-next'),
-              // as tall as the title: the card stays short on a phone
-              style: TextButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                minimumSize: Size.zero,
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-              ),
+              // small: the card stays short on a phone
+              style: AppButton.small,
               onPressed: () => Navigator.push(
                 context,
                 MaterialPageRoute<void>(
@@ -185,33 +180,29 @@ class WeekCard extends StatelessWidget {
     String? how,
     VoidCallback? onTap,
   }) => Expanded(
-    child: InkWell(
+    child: AppCard(
       key: ValueKey('week-$label'),
+      margin: const EdgeInsets.only(right: AppSpacing.xs),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
       onTap:
           onTap ??
           (how == null ? null : () => showSheet(context, label, [Text(how)])),
-      child: Padding(
-        padding: const EdgeInsets.only(
-          top: AppSpacing.xs,
-          right: AppSpacing.sm,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Three cells share a phone's width: shrink, so the target shows.
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                '$label ${fmt(hours)}/${fmt(target)} h'
-                '${how == null ? (onTap == null ? '' : ' ✎') : ' ⓘ'}',
-                maxLines: 1,
-              ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Three cells share a phone's width: shrink, so the target shows.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              '$label ${fmt(hours)}/${fmt(target)} h'
+              '${how == null ? (onTap == null ? '' : ' ✎') : ' ⓘ'}',
+              maxLines: 1,
             ),
-            LinearProgressIndicator(
-              value: target == 0 ? 0 : math.min(1, hours / target),
-            ),
-          ],
-        ),
+          ),
+          LinearProgressIndicator(
+            value: target == 0 ? 0 : math.min(1, hours / target),
+          ),
+        ],
       ),
     ),
   );

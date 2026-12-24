@@ -47,20 +47,23 @@ class PlanScreen extends StatelessWidget {
                   children: [
                     for (final p in plan.phases.skip(i).take(2))
                       Expanded(
-                        child: InkWell(
+                        child: AppCard(
+                          selected: identical(p, c.phase),
+                          margin: const EdgeInsets.all(AppSpacing.xs / 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                            vertical: AppSpacing.xs,
+                          ),
                           onTap: () => showSheet(
                             context,
                             '${p.name} · ${p.target}',
                             [Text('Months ${p.months}'), Text(p.goal)],
                           ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 3),
-                            child: Text(
-                              'M${p.months} ${p.name} ${p.target}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: identical(p, c.phase) ? current : small,
-                            ),
+                          child: Text(
+                            'M${p.months} ${p.name} ${p.target}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: identical(p, c.phase) ? current : small,
                           ),
                         ),
                       ),

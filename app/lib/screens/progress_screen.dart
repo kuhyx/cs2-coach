@@ -77,7 +77,13 @@ class ProgressScreen extends StatelessWidget {
                         child: FitList(
                           count: weak.length,
                           extent: 44,
-                          item: (context, i) => InkWell(
+                          item: (context, i) => AppCard(
+                            padding: const EdgeInsets.fromLTRB(
+                              AppSpacing.sm,
+                              AppSpacing.xs,
+                              AppSpacing.sm,
+                              0,
+                            ),
                             onTap: () => _metricSheet(context, weak[i], st),
                             child: _weakness(weak[i]),
                           ),

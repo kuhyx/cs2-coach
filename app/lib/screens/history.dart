@@ -32,14 +32,19 @@ class PracticeSection extends StatelessWidget {
       final v = avg(key);
       final t = st.inputTargets[key];
       final ok = v != null && t != null && t.gap(v) <= 0;
-      return Chip(
-        label: Text('$label ${fmt(v)} %'),
-        avatar: t == null || v == null
+      final judged = t != null && v != null;
+      return AppPill(
+        '$label ${fmt(v)} %',
+        tone: !judged
+            ? AppPillTone.neutral
+            : ok
+            ? AppPillTone.success
+            : AppPillTone.danger,
+        icon: !judged
             ? null
-            : Icon(
-                ok ? Icons.check_circle : Icons.cancel,
-                color: ok ? AppPalette.success : AppPalette.danger,
-              ),
+            : ok
+            ? Icons.check_circle
+            : Icons.cancel,
       );
     }
 
@@ -56,16 +61,10 @@ class PracticeSection extends StatelessWidget {
             children: [
               stat(_moving, 'Moving'),
               stat(_counter, 'Counter-strafed'),
-              Chip(
-                label: Text(
-                  'Stop to shot ${fmt(avg('median_stop_to_shot_ms'), 0)} ms',
-                ),
+              AppPill(
+                'Stop to shot ${fmt(avg('median_stop_to_shot_ms'), 0)} ms',
               ),
-              Chip(
-                label: Text(
-                  'Shots ${logs.fold(0, (n, l) => n + l.firstShots)}',
-                ),
-              ),
+              AppPill('Shots ${logs.fold(0, (n, l) => n + l.firstShots)}'),
             ],
           ),
           Expanded(child: _chart(context)),

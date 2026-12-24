@@ -331,10 +331,7 @@ class _ReviewRoundState extends State<ReviewRoundScreen> {
         key: const ValueKey('review-note'),
         controller: _note,
         maxLines: 3,
-        decoration: const InputDecoration(
-          labelText: 'Next time I will…',
-          border: OutlineInputBorder(),
-        ),
+        decoration: const InputDecoration(labelText: 'Next time I will…'),
       ),
       const SizedBox(height: AppSpacing.sm),
       ListenableBuilder(

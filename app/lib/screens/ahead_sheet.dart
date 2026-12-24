@@ -9,6 +9,7 @@ import 'package:cs2_coach/data/state.dart';
 import 'package:cs2_coach/services/store.dart';
 import 'package:cs2_coach/ui/common.dart';
 import 'package:cs2_coach/ui/fit.dart';
+import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -90,10 +91,11 @@ class AheadButton extends StatelessWidget {
             'Played for ${dayLabel(day)}',
             if (it.owed > 0) 'the lock still wants ${it.owed}′ (any drill)',
           ].join(': '),
-          child: Chip(
+          child: AppPill(
+            '${it.drill.name} ${it.played}/${it.full}′ done',
             key: ValueKey('ahead-$day-${it.drill.id}'),
-            avatar: const Icon(Icons.check_circle),
-            label: Text('${it.drill.name} ${it.played}/${it.full}′ done'),
+            tone: AppPillTone.success,
+            icon: Icons.check_circle,
           ),
         )
       : ActionChip(

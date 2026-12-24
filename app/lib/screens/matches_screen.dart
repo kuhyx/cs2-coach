@@ -201,9 +201,10 @@ class _MatchScreenState extends State<MatchScreen>
         'Verdict',
         fill: true,
         children: [
-          InkWell(
+          ListTile(
+            contentPadding: EdgeInsets.zero,
             onTap: () => showSheet(context, 'Verdict', [Text(m.summary)]),
-            child: Text(
+            title: Text(
               m.summary,
               maxLines: 4,
               overflow: TextOverflow.ellipsis,
@@ -247,7 +248,7 @@ class _MatchScreenState extends State<MatchScreen>
         if (m.metric(key) case final v?) (t, v),
     ];
     Widget stat(String label, String key, [int digits = 1]) =>
-        Chip(label: Text('$label ${fmt(m.metric(key), digits)}'));
+        AppPill('$label ${fmt(m.metric(key), digits)}');
     return _pad(
       Section(
         'Numbers',
