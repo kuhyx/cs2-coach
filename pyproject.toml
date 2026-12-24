@@ -6,9 +6,10 @@ requires-python = ">=3.12,<3.14"
 dependencies = ["demoparser2", "pandas", "python-xlib", "vdf"]
 
 # Seconds-long jobs that skip the PC-wide build queue (todoImplementer, DOCS-turns-builds-slots.md): the list of
-# open ideas, and pytest on named test files. The whole suite still waits for a build slot.
+# open ideas, pytest on named test files, a ship without a bot e2e. The whole suite still waits for a build slot.
 # buildlock: small coach.ideas
 # buildlock: small pytest
+# buildlock: small tools.shipcoach
 
 # 100 % line coverage is required to commit and push (.githooks/, tools/coverage.sh).
 [tool.coverage.run]

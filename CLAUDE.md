@@ -30,7 +30,8 @@
 - A commit and its bot e2e always run at the same time, never one after the other (kuhy, 2026-12-18:
   "make them always run at the same time"): `uv run python tools/ship.py -m MSG [--deploy]` (in the
   background) commits what is staged while the e2e of every drill whose plugin it touches runs, and
-  pushes only once all passed.
+  pushes only once all passed. No drill touched: `uv run --frozen python -m tools.shipcoach` with the same
+  flags skips the PC's build queue.
 - run.sh (new code, a rebuild) never waits for his session either (kuhy, 2026-12-17: "resilient to
   being rebuilt even in the middle of drill"). The coach's stop waits for a drill start or log in
   flight, the session lives on disk; the DM queue runs in its own scope; each app build gets its own
