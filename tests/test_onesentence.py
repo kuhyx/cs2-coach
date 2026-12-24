@@ -60,9 +60,8 @@ class CheckTest(unittest.TestCase):
     def test_an_unclosed_initializer_is_its_rest(self) -> None:
         self.assertEqual(onesentence.initializer("{ a { b }", 0), "{ a { b }")
 
-    def test_hooks_and_ci_run_it(self) -> None:
-        for f in ("tools/coverage.sh", ".github/workflows/one-sentence.yml"):
-            self.assertIn("python3 tools/onesentence.py", (ROOT / f).read_text())
+    def test_the_full_run_runs_it(self) -> None:
+        self.assertIn("python3 tools/onesentence.py", (ROOT / "tools/coverage.sh").read_text())
 
 
 class ClampTest(unittest.TestCase):

@@ -79,7 +79,7 @@ install_system_tools() {
 # downloads it if the system one (e.g. 3.14) does not fit.
 install_python_env() {
     step "Python env"
-    # Commits and pushes run the tests of the change (tools/gate.sh); CI runs them all.
+    # Commits and pushes run the tests of the change (tools/gate.sh); the nightly run runs them all.
     [[ "$(git -C "$REPO" config core.hooksPath || true)" == .githooks ]] \
         || git -C "$REPO" config core.hooksPath .githooks
     if [[ -x "$REPO/.venv/bin/python" ]] && fresh uv "$REPO/pyproject.toml" "$REPO/uv.lock"; then

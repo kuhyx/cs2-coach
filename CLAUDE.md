@@ -53,7 +53,7 @@
   line, flash or menu; the detail goes to his console (Drill.Console), the rows and the review. Rows
   log hud_lines (exactly 1) and the drill's e2e fails above it (coach/tradebig.py). The review, round,
   weekly-plan and idea-task prompts carry this (`coach/hudrule.py`). `tools/onesentence.py`
-  (pre-commit and CI) fails a plugin without both flags or with a two-sentence string; DrillCore
+  (pre-commit and the nightly run) fails a plugin without both flags or with a two-sentence string; DrillCore
   cuts a two-sentence flash or HudBody at run time (Sentence.cs).
 - Nade throws are judged only by where they land, never by how fast he threw (kuhy, 2026-12-20: "the
   flashes are supposed to be thrown fast, who cares how much time I took to throw them if I did them
@@ -165,6 +165,7 @@
 
 - run: `./run.sh` (installs what changed, opens the app)
 - test: `uv run pytest -q`
+- nightly: `pnpm -C tools/matchfetch install --frozen-lockfile && COVERAGE_ALL=1 tools/coverage.sh`
 - test-changed: `scripts/test_changed.sh`
 - lint: n/a: dropped (kuhy, 2026-11-27)
 - coverage: n/a: dropped (kuhy, 2026-11-27)

@@ -36,7 +36,7 @@ Training + analysis tooling for the 12-month CS2 Premier plan (target: top 10 % 
 | `tools/peekserver/e2e.py` | a server drill (`--drill peeks`, `xhair`, `strafe`, `spray`, `nades`, `dm` or `timings`) end to end with no player: a bot plays you (your recorded path, your gun), the plugin and the coach run for real (results, score, lock minutes, server stop); the coach's files go to a temp dir. It runs on its own server copy (`coach/testserver.py`), so it never waits for your session; `--deploy` installs the plugin on the live server after every check passes (hot reload, your spot and counts kept) | `uv run python tools/peekserver/e2e.py` (manual, ~5 min) |
 | `tools/peekserver/e2e_client.py` | It runs the drill in the real game; its fake coach gives no time | `uv run python tools/peekserver/e2e_client.py` (by hand, when no one is at the PC) |
 | `tools/peekserver/release.py` | It frees the desktop for the client test. The lock steps back for that run only and gives no minutes. The top bar shows each release. | used by `e2e_client.py` |
-| `tools/coverage.sh` + `.githooks/` | all tests (coach, guard, matchfetch helper, app) at 100 % line coverage; the git hooks test only the change | CI (`coverage.yml`), git hooks (`run.sh` sets `core.hooksPath`) |
+| `tools/coverage.sh` + `.githooks/` | all tests (coach, guard, matchfetch helper, app) at 100 % line coverage; the git hooks test only the change | the nightly run on the PC, git hooks (`run.sh` sets `core.hooksPath`) |
 
 ## Match demos (no clicking)
 
@@ -74,4 +74,4 @@ Scores: counter-strafe comes from the key log, official Deathmatch from kills wi
 
 Only lurk and rotate timings is typed: it tests memory, and the game has nothing to check it against. If a log-scored session finds no log at all, it asks for the number too, and saves the session marked as typed. A bar at the top of every page shows the running session. Sessions with an automatic score are logged on their own once you leave the map.
 
-After changing code, run `./run.sh` again. Tests: `tools/coverage.sh` (all, 100 % coverage), run by CI; the git hooks test only the change, for at most 10 s.
+After changing code, run `./run.sh` again. Tests: `tools/coverage.sh` (all, 100 % coverage), run each night on the PC; the git hooks test only the change, for at most 10 s.

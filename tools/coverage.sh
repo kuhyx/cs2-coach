@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Every test suite at 100 % line coverage, or a non-zero exit. CI runs this
-# (.github/workflows/coverage.yml); the git hooks run only the tests of the
+# Every test suite at 100 % line coverage, or a non-zero exit. The nightly run
+# on the PC runs this (CLAUDE.md); the git hooks run only the tests of the
 # change (tools/gate.sh).
 # A pass with no unstaged change records the index's tree (.git/coverage-passed), so the
 # push of a commit whose tree already passed skips a second identical run (.githooks/pre-push).
@@ -24,7 +24,7 @@ changed="$( { git diff --cached --name-only HEAD 2>/dev/null; git diff --name-on
               git diff --name-only '@{upstream}...HEAD' 2>/dev/null || echo ALL; } | sort -u)"
 # No changed file over 15000 bytes (CLAUDE.md "Limits"; the suites below may be narrowed, this never is).
 python3 tools/sizecheck.py <<<"$changed" || exit 1
-# One sentence on the HUD in every drill plugin (CLAUDE.md; CI: .github/workflows/one-sentence.yml).
+# One sentence on the HUD in every drill plugin (CLAUDE.md).
 python3 tools/onesentence.py || exit 1
 all=0
 [[ -z "$changed" ]] && all=1  # nothing changed (a run by hand): every suite
@@ -33,7 +33,7 @@ grep -qxE 'ALL|pyproject\.toml|uv\.lock|tools/coverage\.sh|tools/app_coverage\.s
 touches() { [[ $all == 1 ]] || grep -qE "$1" <<<"$changed"; }
 
 suites=()
-# SUITES="coach app" (CI): exactly these.
+# SUITES="coach app": exactly these.
 if [[ -n "${SUITES:-}" ]]; then touches() { return 1; }; read -ra suites <<<"$SUITES"; fi
 touches '^(coach|tests|tools|shield|plugins|drills|cfg|scripts|data)/|^[^/]+\.py$' && suites+=(coach)
 touches '^guard/' && suites+=(guard)

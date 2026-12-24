@@ -3,7 +3,7 @@
 Fails on a `new Drill<...>` without `BigHud = true` and `OneSentence = true`, and on a string literal whose
 first line holds two sentences (the lines after a break are not on the HUD: DrillCore sends them to his
 console). Literals of the console, trace and log calls are not on the HUD and are not checked. Run by
-tools/coverage.sh (the git hooks) and .github/workflows/one-sentence.yml. Text put together at run time is
+tools/coverage.sh (the git hooks and the nightly run). Text put together at run time is
 DrillCore's to cut (plugins/DrillCore/Sentence.cs, the same sentence-end rule).
 """
 from __future__ import annotations
