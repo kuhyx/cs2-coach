@@ -3,7 +3,7 @@ name: coverage
 # Every suite at 100 % line coverage (tools/coverage.sh). The git hooks run only the tests of the change.
 on:
   push:
-    branches: [main, todo/072e36aa]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
