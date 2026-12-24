@@ -9,6 +9,8 @@ decides what failing means: it fails CLOSED (stays locked).
 
 from __future__ import annotations
 
+from datetime import datetime
+import fcntl
 import hashlib
 import hmac
 import json
@@ -52,6 +54,32 @@ def verified_rows(ledger: Path, key_file: Path) -> list[dict[str, object]]:
         else:
             _logger.warning("skipping an unsigned or edited row %r", row.get("entry_id"))
     return out
+
+
+def _created(row: dict[str, object]) -> float:
+    try:
+        return datetime.fromisoformat(str(row.get("created_at"))).timestamp()
+    except ValueError:
+        return 0.0
+
+
+def merge(ledger: Path, key_file: Path, rows: list[dict[str, object]]) -> int:
+    """Add the ``rows`` of other PCs the ledger lacks, signed with this PC's key, in time order
+    (a ``void`` comes after its credit); how many. Under the coach's lock (``coach.ledger``)."""
+    with ledger.with_suffix(".lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        have = {row["entry_id"] for row in verified_rows(ledger, key_file)}
+        new = [dict(row) for row in rows if row["entry_id"] not in have]
+        if not new:
+            return 0
+        key = key_file.read_bytes().strip()
+        for row in new:
+            row["hmac"] = signature(row, key)
+        kept = json.loads(ledger.read_text(encoding="utf-8"))["entries"] if ledger.exists() else []
+        tmp = ledger.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"entries": sorted([*kept, *new], key=_created)}, indent=1), encoding="utf-8")
+        tmp.replace(ledger)
+    return len(new)
 
 
 def minutes_by_day(ledger: Path, key_file: Path, drill: str | None = None) -> dict[str, int]:

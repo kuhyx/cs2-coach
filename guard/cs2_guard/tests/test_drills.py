@@ -24,6 +24,7 @@ def coach(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (tmp_path / "drills.json").write_text(json.dumps(plan))
     monkeypatch.setattr(real, "PLAN", tmp_path / "drills.json")
     monkeypatch.setattr(real, "TRACKER", tmp_path / "tracker.json")
+    monkeypatch.setattr(real, "SYNCED_TRACKER", tmp_path / "synced.json")
     real._cache.clear()
     return tmp_path
 
@@ -87,3 +88,10 @@ def test_no_drill_hours_or_an_unreadable_plan_asks_the_base_tiers(coach: Path) -
     assert _drills.quota(DAY) == 130
     (coach / "drills.json").write_text("{")
     assert _drills.quota(DAY) == 130
+
+
+def test_another_pcs_tracker_is_read_only_without_an_own_one(coach: Path) -> None:
+    sessions(coach / "synced.json", 12, 11)
+    assert _drills.week_cap(DAY) is None
+    sessions(coach / "tracker.json", 5)
+    assert _drills.week_cap(DAY) == 60

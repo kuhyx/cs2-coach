@@ -13,5 +13,7 @@ In the queue of locks it comes last, after LeetCode (`DOCS-lock-order.md`).
 
 - `CLAUDE.md` holds the rules and the laws that must stay true.
 - You install the app as `kuhy` with `./run.sh` at the repo root, or with `guard/install.sh` alone.
+- Each PC shares its CS2 minutes with the others: `python3 -m cs2_guard sync` runs after each session and every 5 minutes.
+- `guard/install.sh --sync-only` installs that sharing without the lock, for a second PC.
 - You never use `sudo` for it.
 - The command `python3 -m cs2_guard status` shows the verdict and does not lock.

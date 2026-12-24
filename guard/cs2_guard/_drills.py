@@ -20,7 +20,7 @@ import importlib.util
 import json
 from typing import TYPE_CHECKING, Any, Final
 
-from cs2_guard._constants import COACH, quota_for
+from cs2_guard._constants import COACH, LEDGER, quota_for
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -28,9 +28,15 @@ if TYPE_CHECKING:
 
 PLAN: Final = COACH / "drills" / "drills.json"
 TRACKER: Final = COACH / "data" / "tracker.json"
+SYNCED_TRACKER: Final = LEDGER.with_name("tracker_synced.json")
+"""Another PC's tracker facts (``_sync``), read while this PC has no tracker of its own."""
 TODAY: Final = COACH / "coach" / "weekhours.py"
 _cache: dict[tuple[object, ...], tuple[dict[str, Any], list[dict[str, Any]], int | None]] = {}
 _module: list[ModuleType] = []
+
+
+def _tracker() -> Path:
+    return TRACKER if TRACKER.exists() else SYNCED_TRACKER
 
 
 def _today() -> ModuleType:
@@ -54,7 +60,7 @@ def _plan() -> dict[str, Any]:
 
 def _settings() -> dict[str, Any]:
     """The tracker's settings: the start day and the week drill hours he set (``coach.gui_data.plan``)."""
-    got: dict[str, Any] = json.loads(TRACKER.read_text()).get("settings") or {} if TRACKER.exists() else {}
+    got: dict[str, Any] = json.loads(_tracker().read_text()).get("settings") or {} if _tracker().exists() else {}
     return got
 
 
@@ -68,7 +74,7 @@ def _stamp(path: Path) -> int:
 def _read(day: date) -> tuple[dict[str, Any], list[dict[str, Any]], int | None]:
     """(plan, sessions, the week's game cap in minutes or None), read again whenever the plan, a drill
     or the tracker changes. OSError / ValueError when the coach's files can't be read."""
-    key = (day, _stamp(PLAN), _stamp(TRACKER), *(_stamp(p) for p in sorted((PLAN.parent / "drill").glob("*.json"))))
+    key = (day, _stamp(PLAN), _stamp(_tracker()), *(_stamp(p) for p in sorted((PLAN.parent / "drill").glob("*.json"))))
     if key not in _cache:
         plan, settings = _plan(), _settings()
         if settings.get("start_date"):
@@ -76,7 +82,7 @@ def _read(day: date) -> tuple[dict[str, Any], list[dict[str, Any]], int | None]:
         if settings.get("week_drills_h"):
             plan["week_drills_h"] = dict(settings["week_drills_h"])
         cap = plan.get("games_h_until_gates")
-        sessions = json.loads(TRACKER.read_text()).get("sessions", []) if TRACKER.exists() else []
+        sessions = json.loads(_tracker().read_text()).get("sessions", []) if _tracker().exists() else []
         passed = cap is None or _today().gates_passed(plan, sessions, day)
         _cache.clear()
         _cache[key] = (plan, sessions, None if passed else round(float(cap) * 60))

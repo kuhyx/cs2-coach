@@ -20,3 +20,4 @@ This is `guard/` in the cs2-coach repo (merged from the old cs2-guard repo on 20
 - Rank 120: the last lock (`DOCS-lock-order.md`, copied in every guard repo; `test_lock_order.py`).
 - Test holds: `_standdown.active()` (`holds.covers("cs2")`) stands the gate down; the debt re-arms when the hold ends.
 - Morning session carrot and tonight's night lockdown: the gate does not lock on that run (`_gate.gate_hold`).
+- Sync (kuhy, 2026-12-24: the laptop's bar still asked for CS2 the desktop's lock had as paid): `_sync.py`, as book-guard's: one sealed crdt_sync record per signed ledger row under `cs2-guard-sync/devices-e2e`, re-signed here with this PC's key; plus the tracker facts `_drills` reads, used only on a PC without `data/tracker.json`. `cs2-guard-sync.path` (ledger or tracker changed) and `.timer` (5 min). It never decides the gate; only `cs2-guard sync` imports crdt_sync. The laptop has `install.sh --sync-only` (no lock).

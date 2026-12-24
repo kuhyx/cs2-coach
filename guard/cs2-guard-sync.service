@@ -1,0 +1,12 @@
+[Unit]
+Description=Push the CS2 ledger and take the rows of the other PCs
+# The coach may write its tracker many times in a row: never a failed .path for it.
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -m cs2_guard sync
+# No network is not a failed unit: the journal says why, the lock judges the local file.
+SuccessExitStatus=1
+Nice=10
+TimeoutStartSec=2min

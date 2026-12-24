@@ -1,0 +1,9 @@
+[Unit]
+Description=Push the CS2 ledger as soon as the coach credits a session
+
+[Path]
+PathChanged=%h/.local/share/cs2_guard/ledger.json
+PathChanged=%h/src/cs2-coach/data/tracker.json
+
+[Install]
+WantedBy=default.target

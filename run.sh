@@ -225,8 +225,8 @@ install_guard() {
     local url
     url="$(cat "$HOME"/.local/lib/python3*/site-packages/cs2_guard-*.dist-info/direct_url.json 2>/dev/null || true)"
     if [[ "$url" == *"\"file://$REPO/guard\""* ]] && systemctl --user is-active --quiet cs2-guard.timer \
-        && fresh guard "$REPO/guard/pyproject.toml" "$REPO/guard/install.sh" "$REPO/guard/cs2-guard.service" \
-            "$REPO/guard/cs2-guard.timer"; then
+        && fresh guard "$REPO/guard/pyproject.toml" "$REPO/guard/install.sh" \
+            "$REPO"/guard/cs2-guard*.{service,timer,path}; then
         echo "up to date"
         return
     fi

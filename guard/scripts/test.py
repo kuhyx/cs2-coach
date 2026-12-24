@@ -24,10 +24,10 @@ def ensure_venv() -> str:
         subprocess.check_call([pip, "install", "--upgrade", "pip"])
         subprocess.check_call([pip, "install", "-e", ".[dev]"])
     else:
-        # Check if cs2_guard is importable; if not, reinstall
+        # Check if cs2_guard and its newest dependency are importable; if not, reinstall
         try:
             subprocess.check_call(
-                [python, "-c", "import cs2_guard"],
+                [python, "-c", "import cs2_guard, crdt_sync"],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )

@@ -46,12 +46,23 @@ def _cmd_owed(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_sync(_args: argparse.Namespace) -> int:
+    """One ledger sync now; exit 1 only when it failed."""
+    from cs2_guard import _sync  # noqa: PLC0415  (the lock itself never needs crdt_sync)
+
+    result = _sync.sync()
+    sys.stdout.write(f"{result.reason}\n")
+    return 0 if result.ok else 1
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="cs2-guard", epilog=credit_line())
     subs = parser.add_subparsers(dest="command", required=True)
     lock = subs.add_parser("lock", help="run the gate (locks only when owed)")
     lock.add_argument("--production", action="store_true")
     lock.set_defaults(func=_cmd_lock)
+    sync = subs.add_parser("sync", help="push this PC's CS2 ledger and take the other PCs' rows")
+    sync.set_defaults(func=_cmd_sync)
     status = subs.add_parser("status", help="print the verdict, never lock")
     status.add_argument("--at", type=datetime.fromisoformat, default=None,
                         help="judge this moment instead of now (YYYY-MM-DDTHH:MM)")

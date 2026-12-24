@@ -1,0 +1,10 @@
+[Unit]
+Description=Take the CS2 minutes played on the other PCs
+
+[Timer]
+# A calendar timer: it also fires right after a resume.
+OnCalendar=*:0/5
+Persistent=true
+
+[Install]
+WantedBy=timers.target
