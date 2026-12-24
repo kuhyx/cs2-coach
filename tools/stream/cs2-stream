@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# Play CS2 on this laptop, computed by the desktop (Steam Remote Play).
+#
+#   cs2-stream         start; ends by itself a minute after you close CS2
+#   cs2-stream stop    clean up by hand
+#
+# Only kuhy's own two PCs take part; the picture comes over the VPN.
+# While it runs, other downloads on this laptop get at most 150 kB/s: on a
+# phone hotspot they would take the bandwidth the picture needs.
+set -euo pipefail
+host=${CS2_STREAM_HOST:-desktop}
+table=cs2_stream
+client=steamrt64/streaming_client
+night=cs2-laptop-night.service
+
+say() {
+	echo "$1"
+	notify-send -a CS2 "CS2 stream" "$1" 2>/dev/null || true
+}
+on_host() { ssh -o BatchMode=yes -o ConnectTimeout=20 "$host" ".local/bin/cs2-stream-host $1"; }
+playing() { pgrep -f "^$HOME/.local/share/Steam/$client" >/dev/null; }
+
+limit_rules() {
+	cat <<-EOF
+		table inet $table
+		delete table inet $table
+		table inet $table {
+			chain input {
+				type filter hook input priority -5; policy accept;
+				iifname != "$1" accept
+				meta l4proto != tcp accept
+				limit rate over 150 kbytes/second burst 100 kbytes drop
+			}
+		}
+	EOF
+}
+limit_on() {
+	local dev
+	dev=$(ip -o route get 1.1.1.1 | sed -n 's/.* dev \([^ ]*\).*/\1/p')
+	limit_rules "$dev" | sudo -n nft -f - || echo "no limit on other downloads (needs sudo)" >&2
+}
+limit_off() { sudo -n nft delete table inet "$table" 2>/dev/null || true; }
+
+# Steam, signed in. Before the limit: a slow network makes a fresh Steam give up.
+steam_up() {
+	local log=$HOME/.local/share/Steam/logs/connection_log.txt mark
+	if pgrep -x steam >/dev/null; then return; fi
+	mark=$(stat -c %s "$log" 2>/dev/null || echo 0)
+	setsid steam &>/dev/null </dev/null &
+	for _ in {1..90}; do
+		if grep -q "Logged On" < <(tail -c "+$((mark + 1))" "$log" 2>/dev/null); then return; fi
+		sleep 1
+	done
+	say "Steam on this laptop is not signed in yet"
+}
+
+resume_night=0
+cleanup() {
+	trap - EXIT INT TERM
+	limit_off
+	on_host stop || echo "the desktop did not answer; it stops at the curfew" >&2
+	if ((resume_night)); then systemctl --user start "$night"; fi
+}
+
+start() {
+	say "Starting Steam on the desktop (up to 90 s)"
+	on_host start || {
+		say "The desktop did not start; see the terminal"
+		exit 1
+	}
+	trap cleanup EXIT INT TERM
+	if systemctl --user -q is-active "$night"; then
+		resume_night=1
+		systemctl --user stop "$night"
+	fi
+	steam_up
+	limit_on
+	steam steam://nav/games/details/730 &>/dev/null </dev/null &
+	say "Steam opens on CS2: click STREAM (or CONNECT). If the button says something else, pick \"Stream from: archlinux\" with the arrow next to it"
+	for _ in {1..600}; do
+		playing && break
+		sleep 1
+	done
+	playing || {
+		say "No stream started in 10 minutes"
+		return
+	}
+	# A minute without a stream is the end: a launch can fail, and STREAM works again.
+	local gone=0
+	while ((gone < 30)); do
+		gone=$((gone + 1))
+		if playing; then gone=0; fi
+		sleep 2
+	done
+	say "The stream ended"
+}
+
+main() {
+	case ${1:-start} in
+	start) start ;;
+	stop) cleanup ;;
+	*)
+		sed -n '2,9s/^# \{0,1\}//p' "$0"
+		exit 2
+		;;
+	esac
+}
+
+[[ ${BASH_SOURCE[0]} != "$0" ]] || main "$@"
