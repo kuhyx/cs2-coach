@@ -191,10 +191,14 @@ class WeekCard extends StatelessWidget {
           // Three cells share a phone's width: shrink, so the target shows.
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(
-              '$label ${fmt(hours)}/${fmt(target)} h'
-              '${how == null ? (onTap == null ? '' : ' ✎') : ' ⓘ'}',
-              maxLines: 1,
+            child: Row(
+              children: [
+                Text('$label ${fmt(hours)}/${fmt(target)} h', maxLines: 1),
+                if (how != null || onTap != null) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  Icon(how == null ? Icons.edit : Icons.info_outline, size: 16),
+                ],
+              ],
             ),
           ),
           LinearProgressIndicator(
