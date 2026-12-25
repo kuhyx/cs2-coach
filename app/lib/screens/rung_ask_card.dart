@@ -47,16 +47,16 @@ class _RungAskState extends State<RungAskCard> {
         Row(
           children: [
             Expanded(
-              child: DropdownMenu<int>(
+              child: AppMenuField<int>(
                 key: const ValueKey('rung-ask'),
-                expandedInsets: EdgeInsets.zero,
-                requestFocusOnTap: false,
-                initialSelection: _value,
-                dropdownMenuEntries: [
+                initialValue: ask.choices.any((c) => c.value == _value)
+                    ? _value
+                    : null,
+                items: [
                   for (final c in ask.choices)
-                    DropdownMenuEntry(value: c.value, label: c.label),
+                    DropdownMenuItem(value: c.value, child: Text(c.label)),
                 ],
-                onSelected: (v) => setState(() => _value = v ?? _value),
+                onChanged: (v) => setState(() => _value = v ?? _value),
               ),
             ),
             const SizedBox(width: AppSpacing.sm),

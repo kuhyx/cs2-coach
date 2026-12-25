@@ -1,7 +1,7 @@
 import 'package:cs2_coach/app.dart';
 import 'package:cs2_coach/screens/offline_dialog.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../support/fake_player.dart';
 import '../support/offline_kit.dart';
