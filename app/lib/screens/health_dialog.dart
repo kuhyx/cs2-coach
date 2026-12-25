@@ -41,7 +41,6 @@ class HealthDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final h = health;
     Widget row(bool ok, String title, String value) => ListTile(
-      dense: true,
       leading: Icon(
         ok ? Icons.check_circle : Icons.error,
         color: ok ? AppPalette.success : AppPalette.danger,
@@ -74,7 +73,6 @@ class HealthDialog extends StatelessWidget {
             row(true, 'Demos', '${h.demos}'),
             if (h.lastRelease case final text?)
               ListTile(
-                dense: true,
                 leading: Icon(
                   Icons.lock_open,
                   color: h.releaseActive ? AppPalette.warning : null,

@@ -76,7 +76,7 @@ class ProgressScreen extends StatelessWidget {
                       Expanded(
                         child: FitList(
                           count: weak.length,
-                          extent: 44,
+                          extent: 48,
                           item: (context, i) => AppCard(
                             padding: const EdgeInsets.fromLTRB(
                               AppSpacing.sm,

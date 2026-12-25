@@ -1,11 +1,17 @@
 import 'package:cs2_coach/services/store.dart';
+import 'package:design_system/design_system.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'fake_coach.dart';
 
-/// [child] in a MaterialApp with a Scaffold (for snack bars).
-Widget host(Widget child) => MaterialApp(home: Scaffold(body: child));
+/// [child] in a MaterialApp with a Scaffold (for snack bars). [themed] in the
+/// app's own themes, which a sheet keeps from the moment it opens.
+Widget host(Widget child, {bool themed = false}) => MaterialApp(
+  theme: themed ? buildLightTheme() : null,
+  darkTheme: themed ? buildDarkTheme() : null,
+  home: Scaffold(body: child),
+);
 
 /// A store over [coach] with its state loaded; disposed (and its poll timer
 /// with it) after the widget tree is gone.
@@ -20,12 +26,14 @@ Future<CoachStore> loaded(WidgetTester tester, FakeCoach coach) async {
 Future<CoachStore> pumpScreen(
   WidgetTester tester,
   FakeCoach coach,
-  Widget Function(CoachStore store) screen,
-) async {
+  Widget Function(CoachStore store) screen, {
+  bool themed = false,
+}) async {
   final store = await loaded(tester, coach);
   await tester.pumpWidget(
     host(
       ListenableBuilder(listenable: store, builder: (_, _) => screen(store)),
+      themed: themed,
     ),
   );
   await tester.pump();

@@ -226,14 +226,14 @@ class _ReplayViewState extends State<ReplayView>
   }
 
   Widget _rounds() => SizedBox(
-    height: 44,
+    height: 48,
     child: ListView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
       children: [
         for (final (i, r) in widget.replay.rounds.indexed)
           Padding(
-            padding: const EdgeInsets.all(AppSpacing.xs),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
             child: ChoiceChip(
               key: ValueKey('round-$i'),
               label: Text('${r.number}'),
@@ -348,7 +348,7 @@ class _ReplayViewState extends State<ReplayView>
         children: [
           for (final k in _r.kills)
             Padding(
-              padding: const EdgeInsets.all(AppSpacing.xs),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
               child: ActionChip(
                 onPressed: () => _seek(k.t - 3),
                 label: Text(
@@ -356,13 +356,15 @@ class _ReplayViewState extends State<ReplayView>
                   '› ${names[k.victim] ?? k.victim} · ${k.weapon}'
                   '${k.hs ? ' · HS' : ''}',
                 ),
-                side: BorderSide(
-                  color: k.victim == me
-                      ? AppPalette.danger
-                      : k.killer == me
-                      ? AppPalette.success
-                      : AppPalette.lineDark,
-                ),
+                // his death red, his kill green, as on the scrubber
+                avatar: k.victim != me && k.killer != me
+                    ? null
+                    : CircleAvatar(
+                        radius: 5,
+                        backgroundColor: k.victim == me
+                            ? AppPalette.danger
+                            : AppPalette.success,
+                      ),
               ),
             ),
         ],

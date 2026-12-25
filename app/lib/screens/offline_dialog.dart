@@ -59,12 +59,10 @@ class OfflineDialog extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              dense: true,
               title: const Text('Last sync with the coach'),
               trailing: Text(at == null ? 'never' : _when(at)),
             ),
             ListTile(
-              dense: true,
               title: const Text('Session videos on the phone'),
               trailing: Text(
                 '${d.count('videos')} of '
@@ -72,23 +70,19 @@ class OfflineDialog extends StatelessWidget {
               ),
             ),
             ListTile(
-              dense: true,
               title: const Text('Round clips on the phone'),
               trailing: Text('${d.count('clips')}'),
             ),
             ListTile(
-              dense: true,
               title: const Text('Space used'),
               trailing: Text('${(d.bytes / 1e6).toStringAsFixed(0)} MB'),
             ),
             ListTile(
-              dense: true,
               title: const Text('Waiting to send'),
               trailing: Text('${store.pending}'),
             ),
             SwitchListTile(
               key: const ValueKey('offline-mobile'),
-              dense: true,
               title: const Text('Videos on mobile data'),
               value: sync.mobileVideos,
               onChanged: (on) => sync.mobileVideos = on,

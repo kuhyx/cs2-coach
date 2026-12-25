@@ -51,7 +51,7 @@ void main() {
   testWidgets('he reads a change and keeps it, neutral or up', (tester) async {
     final coach = _coach([_item('a'), _item('b')])
       ..bodies['a'] = 'the whole message';
-    await pumpScreen(tester, coach, TodayScreen.new);
+    await pumpScreen(tester, coach, TodayScreen.new, themed: true);
     expect(find.text('2 new'), findsOneWidget);
     await _open(tester);
     expect(
@@ -79,7 +79,7 @@ void main() {
 
   testWidgets('a body that does not load says so', (tester) async {
     final coach = _coach([_item('a')])..failing.add('/api/change/a');
-    await pumpScreen(tester, coach, TodayScreen.new);
+    await pumpScreen(tester, coach, TodayScreen.new, themed: true);
     await _open(tester);
     await tester.tap(find.text('title a'));
     await tester.pumpAndSettle();
@@ -88,7 +88,7 @@ void main() {
 
   testWidgets('a thumbs down needs his words, then reverts', (tester) async {
     final coach = _coach([_item('a')]);
-    await pumpScreen(tester, coach, TodayScreen.new);
+    await pumpScreen(tester, coach, TodayScreen.new, themed: true);
     await _open(tester);
     await tester.tap(find.byKey(const ValueKey('rate-down-a')));
     await tester.pumpAndSettle();
@@ -115,7 +115,7 @@ void main() {
       _item('b', {'rating': 'down', 'state': 'live'}),
       _item('c', {'rating': 'down', 'state': 'failed', 'why': 'conflict'}),
     ]);
-    await pumpScreen(tester, coach, TodayScreen.new);
+    await pumpScreen(tester, coach, TodayScreen.new, themed: true);
     expect(find.text('changes'), findsOneWidget);
     await _open(tester);
     expect(find.text('reverting…'), findsOneWidget);
@@ -128,7 +128,7 @@ void main() {
     final coach = _coach([
       _item('b', {'rating': 'down', 'state': 'live'}),
     ]);
-    await pumpScreen(tester, coach, TodayScreen.new);
+    await pumpScreen(tester, coach, TodayScreen.new, themed: true);
     expect(find.byKey(const ValueKey('changes-nades')), findsNothing);
   });
 }

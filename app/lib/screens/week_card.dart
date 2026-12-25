@@ -82,8 +82,6 @@ class WeekCard extends StatelessWidget {
           ? null
           : TextButton(
               key: const ValueKey('review-next'),
-              // small: the card stays short on a phone
-              style: AppButton.small,
               onPressed: () => Navigator.push(
                 context,
                 MaterialPageRoute<void>(

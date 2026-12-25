@@ -128,7 +128,6 @@ class LogList extends StatelessWidget {
                 item: (sheet, i) {
                   final (index, date, text) = rows[rows.length - 1 - i];
                   return ListTile(
-                    dense: true,
                     contentPadding: EdgeInsets.zero,
                     leading: Text(date),
                     title: Text(text),

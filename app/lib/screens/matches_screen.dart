@@ -267,13 +267,12 @@ class _MatchScreenState extends State<MatchScreen>
           Expanded(
             child: FitList(
               count: targets.length,
-              extent: 44,
+              extent: 48,
               item: (_, i) {
                 final (t, v) = targets[i];
                 final ok = t.gap(v) <= 0;
                 return ListTile(
                   contentPadding: EdgeInsets.zero,
-                  dense: true,
                   leading: Icon(
                     ok ? Icons.check_circle : Icons.cancel,
                     color: ok ? AppPalette.success : AppPalette.danger,
