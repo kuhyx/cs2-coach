@@ -344,9 +344,7 @@ class _MatchScreenState extends State<MatchScreen>
                 return ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: CircleAvatar(
-                    child: r != null
-                        ? const Icon(Icons.check, color: AppPalette.success)
-                        : Text('$round'),
+                    child: r != null ? const Icon(Icons.check) : Text('$round'),
                   ),
                   title: Text(
                     why,

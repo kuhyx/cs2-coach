@@ -171,7 +171,13 @@ void main() {
       (store) =>
           MatchScreen(store: store, match: store.state!.matches.first, tab: 2),
     );
-    expect(find.byIcon(Icons.check), findsOneWidget);
+    // the tick stands on the circle in the words' colour, as a number does: a
+    // green one could not be seen on the accent
+    final tick = find.byIcon(Icons.check);
+    expect(tick, findsOneWidget);
+    expect(tester.widget<Icon>(tick).color, isNull);
+    final scheme = Theme.of(tester.element(tick)).colorScheme;
+    expect(IconTheme.of(tester.element(tick)).color, scheme.onPrimaryContainer);
     expect(find.text('Reviewed 2026-12-16: jiggle and flash'), findsOneWidget);
     // the open round first, the reviewed one after it
     expect(
