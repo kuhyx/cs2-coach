@@ -149,7 +149,6 @@ class _ReviewVideoState extends State<ReviewVideo> {
           children: [
             GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: () => _controls ? _setControls(false) : _showControls(),
               onHorizontalDragStart: (_) => _drag = 0,
               onHorizontalDragUpdate: (d) => _drag += d.delta.dx,
               onHorizontalDragEnd: (d) => _dragEnd(
@@ -164,48 +163,52 @@ class _ReviewVideoState extends State<ReviewVideo> {
                 d.primaryVelocity ?? 0,
                 (dy) => dy > 0 ? widget.onSwipeAway : null,
               ),
-              child: ColoredBox(
-                color: Colors.black,
-                child: Center(
-                  child: AspectRatio(
-                    aspectRatio: 16 / 9,
-                    child: LayoutBuilder(
-                      builder: (context, box) => Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          p.buildSurface(),
-                          CustomPaint(
-                            painter: MomentPainter([
-                              for (final m in active) ...m.shapes,
-                            ]),
-                          ),
-                          if (active.isNotEmpty)
-                            Positioned(
-                              top: box.maxHeight * 0.1,
-                              left: box.maxWidth * 0.2,
-                              right: box.maxWidth * 0.2,
-                              child: Center(
-                                child: GestureDetector(
-                                  onTap: () {
-                                    unawaited(p.pause());
-                                    unawaited(
-                                      showSheet(context, active.last.title, [
-                                        Text(active.last.text),
-                                      ]),
-                                    );
-                                  },
-                                  child: Text(
-                                    active.last.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: white.copyWith(
-                                      backgroundColor: shade,
+              child: AppTap(
+                label: 'Show or hide the controls',
+                onTap: () => _controls ? _setControls(false) : _showControls(),
+                child: ColoredBox(
+                  color: Colors.black,
+                  child: Center(
+                    child: AspectRatio(
+                      aspectRatio: 16 / 9,
+                      child: LayoutBuilder(
+                        builder: (context, box) => Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            p.buildSurface(),
+                            CustomPaint(
+                              painter: MomentPainter([
+                                for (final m in active) ...m.shapes,
+                              ]),
+                            ),
+                            if (active.isNotEmpty)
+                              Positioned(
+                                top: box.maxHeight * 0.1,
+                                left: box.maxWidth * 0.2,
+                                right: box.maxWidth * 0.2,
+                                child: Center(
+                                  child: AppTap(
+                                    onTap: () {
+                                      unawaited(p.pause());
+                                      unawaited(
+                                        showSheet(context, active.last.title, [
+                                          Text(active.last.text),
+                                        ]),
+                                      );
+                                    },
+                                    child: Text(
+                                      active.last.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: white.copyWith(
+                                        backgroundColor: shade,
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -227,7 +230,6 @@ class _ReviewVideoState extends State<ReviewVideo> {
                         Align(
                           alignment: Alignment.centerLeft,
                           child: TextButton(
-                            style: AppButton.small,
                             onPressed: () => _jump(next),
                             child: Text(
                               'Next ${clock(next.seconds)} · ${next.title}',

@@ -6,13 +6,14 @@
 /// button came out at its phone size there. On a desktop the app is laid out
 /// on the window's size over [autoZoom] and scaled up by it, text, icons,
 /// paddings and dialogs alike; Ctrl + / Ctrl - change it by [step] from there
-/// and Ctrl 0 goes back, kept across starts, each change shown in a snack
-/// bar ("Zoom 120 %"). The phone is never scaled: its
+/// and Ctrl 0 goes back, kept across starts, each change shown in a
+/// toast ("Zoom 120 %"). The phone is never scaled: its
 /// screens already fit it (ui/fit.dart).
 library;
 
 import 'dart:async';
 
+import 'package:design_system/design_system.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -108,14 +109,7 @@ class _AppZoomState extends State<AppZoom> {
     if (to == null) return false;
     final v = (to.clamp(minZoom, maxZoom) * 10).round() / 10;
     setState(() => _mine = v);
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('Zoom ${(v * 100).round()} %'),
-          duration: const Duration(seconds: 1),
-        ),
-      );
+    showToast(context, 'Zoom ${(v * 100).round()} %');
     unawaited(
       SharedPreferences.getInstance().then((p) => p.setDouble(_key, v)),
     );

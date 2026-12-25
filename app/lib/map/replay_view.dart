@@ -196,29 +196,17 @@ class _ReplayViewState extends State<ReplayView>
       left: AppSpacing.sm,
       right: AppSpacing.sm,
       top: AppSpacing.xs,
-      child: Material(
-        color: AppPalette.danger.withValues(alpha: 0.9),
-        borderRadius: BorderRadius.circular(8),
-        child: Padding(
-          padding: const EdgeInsets.only(left: AppSpacing.md),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'This is what and where it went wrong: '
-                  '${widget.note}.$at Press play to watch it.',
-                  maxLines: 4,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white),
-                ),
-              ),
-              IconButton(
-                tooltip: 'Close',
-                color: Colors.white,
-                icon: const Icon(Icons.close),
-                onPressed: () => setState(() => _noted = false),
-              ),
-            ],
+      // A banner's wash lets the map through, so it lies on a card.
+      child: AppCard(
+        padding: EdgeInsets.zero,
+        child: AppBanner(
+          'This is what and where it went wrong: '
+          '${widget.note}.$at Press play to watch it.',
+          tone: AppPillTone.danger,
+          action: IconButton(
+            tooltip: 'Close',
+            icon: const Icon(Icons.close),
+            onPressed: () => setState(() => _noted = false),
           ),
         ),
       ),
