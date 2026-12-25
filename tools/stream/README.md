@@ -14,6 +14,8 @@ between your own two PCs, over your VPN: no subscription.
 - If Steam already runs on the desktop's own screen, it does not start. Close that Steam first.
 - While it runs, other downloads on the laptop get at most 150 kB/s (nft table `cs2_stream`).
 - Measured on a phone hotspot, 2026-12-24: 21-24.5 fps at 1280x720.
+- Steam was deleted from the laptop on 2026-12-25. Install it and log in again before the next stream.
+- CS2 running on the laptop itself: no stable 30 fps, see `laptop-fps.md`.
 
 Install: link `cs2-stream` into `~/.local/bin` on the laptop, and copy `cs2-stream-host` to
 `~/.local/bin` on the desktop. Tests: `tests/test_stream.py`.
