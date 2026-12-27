@@ -11,7 +11,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import calloutquiz, changes, drillplan, history, lockdays, matchfetch, practice, clipstatus, rmask, rmgun, rmnow, roundclips, roundguide, roundrepeat, roundreview, sessionreview, steamlogin
+from coach import calloutquiz, changes, drillplan, history, lockdays, matchfetch, phonereview, practice, clipstatus, rmask, rmgun, rmnow, roundclips, roundguide, roundrepeat, roundreview, sessionreview, steamlogin
 from coach.paths import DEMOS, MATCHES, REPORTS, ROOT, library_folders
 from coach.report import INPUT_TARGETS, TARGETS
 
@@ -267,10 +267,13 @@ def apply(action: str, body: dict) -> None:
             # the seconds he was active on its page (the app's review_clock.dart)
             "seconds": min(REVIEW_MAX_S, int(_num(body.get("seconds"), 0, 1e7))),
             # his pick per guide question next to the demo's; Claude's read of it all (coach.roundreview)
-            "id": rid, "answers": roundreview.answers(body.get("answers")), "feedback": {"status": "pending"},
+            "id": rid, "answers": roundreview.answers(body.get("answers")),
+            # read on the phone already (coach.phonereview): kept; only its drill ideas are made here
+            "feedback": (read := phonereview.from_phone(body.get("feedback"), body.get("read_by")))
+            or {"status": "pending"},
             **({"uid": uid} if uid else {})})
         save_tracker(t)
-        if not roundreview.queue(rid):  # in the background: the request never waits for Claude
+        if not roundreview.queue(rid) and read is None:  # in the background: the request never waits for Claude
             t["reviews"][-1]["feedback"] = {"status": "failed"}
             save_tracker(t)
         return

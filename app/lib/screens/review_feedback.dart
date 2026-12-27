@@ -7,16 +7,31 @@ library;
 import 'package:cs2_coach/data/round_review.dart';
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phone_claude/phone_claude.dart';
 
 /// Shown while Claude reads a review.
 const readingIt = 'Claude is reading your review…';
 
+/// Shown while the phone reads a review.
+const phoneReadingIt = 'Reading your review on the phone…';
+
+/// Under a phone's read: what only the PC does with a review.
+const pcOnlyIdeas = 'Drill ideas, demos and video stay on the PC.';
+
+String _pending(RoundFeedback f) => f.by == null ? readingIt : phoneReadingIt;
+
+String _failed(RoundFeedback f) =>
+    f.why.isEmpty ? 'Claude could not read this review.' : f.why;
+
+String _reader(RoundFeedback f) =>
+    f.by == AnsweredBy.phoneModel ? 'Small model' : 'Claude';
+
 /// One line of [f] for a round's list entry.
 String feedbackLine(RoundFeedback f) => f.pending
-    ? readingIt
+    ? _pending(f)
     : f.done
-    ? 'Claude: ${f.feedback}'
-    : 'Claude could not read this review.';
+    ? '${_reader(f)}: ${f.feedback}'
+    : _failed(f);
 
 /// Claude's read of a review, or that it is still reading it.
 class ReviewFeedback extends StatelessWidget {
@@ -37,13 +52,13 @@ class ReviewFeedback extends StatelessWidget {
         children: [
           Icon(Icons.hourglass_top, size: 16, color: mutedColor),
           const SizedBox(width: AppSpacing.sm),
-          Expanded(child: Text(readingIt, style: muted)),
+          Expanded(child: Text(_pending(f), style: muted)),
         ],
       );
     }
     if (!f.done) {
       return Text(
-        'Claude could not read this review.',
+        _failed(f),
         key: const ValueKey('feedback-failed'),
         style: muted,
       );
@@ -53,7 +68,7 @@ class ReviewFeedback extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Claude on your review',
+          '${_reader(f)} on your review',
           style: Theme.of(context).textTheme.titleSmall,
         ),
         if (f.feedback.isNotEmpty) Text(f.feedback),
@@ -62,6 +77,10 @@ class ReviewFeedback extends StatelessWidget {
         for (final c in f.corrections) Text('• $c'),
         for (final l in f.lessons) Text('Next game: $l'),
         for (final d in f.drills) Text('For the drills: $d', style: muted),
+        if (f.by case final by?) ...[
+          AnsweredByLabel(by),
+          Text(pcOnlyIdeas, style: muted),
+        ],
       ],
     );
   }

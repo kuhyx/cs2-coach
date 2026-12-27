@@ -99,7 +99,7 @@ class _ReviewRoundState extends State<ReviewRoundScreen> {
 
   /// His latest review of this round, null when he has none.
   RoundReview? get _earlier => reviewOf(
-    widget.store.state!.roundReviews,
+    widget.store.roundReviews,
     widget.match.id,
     widget.tick,
     widget.round,

@@ -33,7 +33,7 @@ def quick(r: dict) -> bool:
 
 def right(r: dict) -> bool:
     """A full review whose read Claude agreed with, and none of his picks against the demo's."""
-    fb = r.get("feedback") or {}
+    fb = roundreview.coach_read(r)
     return (fb.get("status") == "done" and str(fb.get("read") or "").strip().lower().startswith(RIGHT)
             and not quick(r) and all(roundreview.verdict(a) != "wrong" for a in r.get("answers") or []))
 

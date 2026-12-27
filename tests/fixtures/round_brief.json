@@ -1,0 +1,257 @@
+{
+ "reports": {
+  "m1": {
+   "map": "de_mirage",
+   "leak": {
+    "kind": "utility"
+   },
+   "verdict": {
+    "summary": "v"
+   },
+   "flagged_rounds": [
+    {
+     "tick": 17283,
+     "round": 3,
+     "place": "Underpass",
+     "kind": "utility",
+     "why": "died holding a flash",
+     "killer_weapon": "ak47",
+     "held": [
+      "flashbang"
+     ],
+     "mate_dist": 370,
+     "mate_saw": null,
+     "guide": {
+      "facts": {
+       "aim_off": 0.7,
+       "nades": []
+      },
+      "questions": [
+       {
+        "q": "Who shot first?",
+        "options": [
+         "You",
+         "Him"
+        ],
+        "answer": 0,
+        "why": "0.14 s",
+        "hint": "h"
+       },
+       {
+        "q": "Better?",
+        "options": [
+         "A flash",
+         "None"
+        ],
+        "answer": null,
+        "why": "",
+        "hint": ""
+       }
+      ]
+     }
+    },
+    {
+     "tick": 99,
+     "round": 7,
+     "kind": "trade",
+     "guide": null
+    }
+   ]
+  }
+ },
+ "review": {
+  "date": "2026-12-27",
+  "match": "m1",
+  "tick": 17283,
+  "round": 3,
+  "note": "flash first",
+  "seconds": 90,
+  "answers": [
+   {
+    "q": "Who shot first?",
+    "pick": "Him",
+    "demo": "You"
+   },
+   {
+    "q": "A",
+    "pick": "x",
+    "demo": "x"
+   },
+   {
+    "q": "B",
+    "pick": "y",
+    "demo": null
+   },
+   {
+    "q": "C",
+    "pick": "Not sure",
+    "demo": "z"
+   },
+   {
+    "q": "D",
+    "pick": null,
+    "demo": "z"
+   }
+  ]
+ },
+ "others": [
+  {
+   "date": "2026-12-20",
+   "match": "m1",
+   "tick": 1,
+   "round": 7,
+   "note": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+   "feedback": {
+    "status": "done",
+    "read": " r ",
+    "lessons": [
+     "l"
+    ]
+   }
+  },
+  {
+   "date": "2026-12-21",
+   "match": "gone",
+   "tick": 2,
+   "round": 1,
+   "note": "old"
+  },
+  {
+   "date": "2026-12-22",
+   "match": "gone",
+   "tick": 2,
+   "round": 2,
+   "note": "small",
+   "feedback": {
+    "status": "done",
+    "by": "phoneModel",
+    "read": "Right.",
+    "lessons": [
+     "unchecked"
+    ]
+   }
+  }
+ ],
+ "brief": {
+  "review": {
+   "date": "2026-12-27",
+   "match": "m1",
+   "round": 3,
+   "note": "flash first",
+   "seconds": 90
+  },
+  "answers": [
+   {
+    "q": "Who shot first?",
+    "pick": "Him",
+    "demo": "You",
+    "verdict": "wrong"
+   },
+   {
+    "q": "A",
+    "pick": "x",
+    "demo": "x",
+    "verdict": "right"
+   },
+   {
+    "q": "B",
+    "pick": "y",
+    "demo": null,
+    "verdict": "his own judgement: no demo answer"
+   },
+   {
+    "q": "C",
+    "pick": "Not sure",
+    "demo": "z",
+    "verdict": "not sure"
+   },
+   {
+    "q": "D",
+    "pick": null,
+    "demo": "z",
+    "verdict": "not answered"
+   }
+  ],
+  "answers_note": null,
+  "flag": {
+   "round": 3,
+   "place": "Underpass",
+   "kind": "utility",
+   "why": "died holding a flash",
+   "also": null,
+   "killer_weapon": "ak47",
+   "held": [
+    "flashbang"
+   ],
+   "mate_dist": 370,
+   "mate_saw": null,
+   "seen_by": null,
+   "eco": null
+  },
+  "guide": {
+   "facts": {
+    "aim_off": 0.7,
+    "nades": []
+   },
+   "questions": [
+    {
+     "q": "Who shot first?",
+     "options": [
+      "You",
+      "Him"
+     ],
+     "why": "0.14 s",
+     "hint": "h",
+     "demo": "You"
+    },
+    {
+     "q": "Better?",
+     "options": [
+      "A flash",
+      "None"
+     ],
+     "why": "",
+     "hint": "",
+     "demo": null
+    }
+   ]
+  },
+  "match": {
+   "map": "de_mirage",
+   "leak": {
+    "kind": "utility"
+   },
+   "verdict": {
+    "summary": "v"
+   }
+  },
+  "earlier": [
+   {
+    "date": "2026-12-20",
+    "round": 7,
+    "note": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+    "lessons": [
+     "l"
+    ],
+    "kind": "trade",
+    "read": "r"
+   },
+   {
+    "date": "2026-12-21",
+    "round": 1,
+    "note": "old",
+    "lessons": [],
+    "kind": null,
+    "read": ""
+   },
+   {
+    "date": "2026-12-22",
+    "round": 2,
+    "note": "small",
+    "lessons": [],
+    "kind": null,
+    "read": ""
+   }
+  ]
+ }
+}

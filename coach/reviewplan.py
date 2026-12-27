@@ -153,7 +153,7 @@ def brief(new: list[dict], ms: dict[str, dict]) -> dict:
         "week": {"review_h": review_h, "reviews": len(new), "review_s": sum(int(r.get("seconds") or 0) for r in new)},
         "matches": {i: _match(m) for i, m in ms.items() if i in used},
         "reviews": [{"id": r["id"]} | {k: v for k, v in R.brief(r, []).items() if k != "earlier"}
-                    | {"coach": {k: (r.get("feedback") or {}).get(k) for k in ("read", "plan", "corrections", "lessons")},
+                    | {"coach": {k: R.coach_read(r).get(k) for k in ("read", "plan", "corrections", "lessons")},
                        "drill_changes": [c.get("id") for c in (r.get("feedback") or {}).get("drill_changes") or []]}
                     for r in new],
         "earlier_plans": sorted(f"reports/{f.name}" for f in REPORTS.glob("review-plan-*.md")),

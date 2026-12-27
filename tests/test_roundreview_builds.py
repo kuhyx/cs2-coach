@@ -61,7 +61,7 @@ def test_builds_on_reaches_the_idea_it_names(env: Path, capsys: pytest.CaptureFi
     G.save_tracker({"reviews": [review(id="4", feedback={"status": "done", "drill_changes": OLD}),
                                 review(feedback={"status": "done", "builds_on": [ANSWER["builds_on"][0]]}),
                                 review(id="6", round=9, feedback=None)]})
-    got = R.also([OLD[0], OLD[1], {"title": "no id"}])
+    got = R.roundideas.also([OLD[0], OLD[1], {"title": "no id"}])
     assert got[0]["also"] == ["round review 5 (2026-12-19, round 3): round 3: a flash in hand again"]
     assert "also" not in got[1] and got[2] == {"title": "no id"}
     # the implementer of 4-0 reads it in its listing

@@ -305,7 +305,7 @@ class _MatchScreenState extends State<MatchScreen>
     final seen = [
       for (var i = 0; i < m.flagged.length; i++)
         reviewOf(
-          widget.store.state!.roundReviews,
+          widget.store.roundReviews,
           m.id,
           _tickOf(m, i),
           m.flagged[i].$1,

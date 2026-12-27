@@ -76,9 +76,9 @@ def _changes(reviews: list[dict], skip: str | None = None) -> list[dict]:
     """Every drill change of the reviews (newest first, as sessionreview.load() gives them), oldest first, then
     his round reviews' (coach.roundreview: kuhy, 2026-12-19, "taking them into consideration when devising drills?"),
     then the plans' (coach.plan: "can you make tdo implemetner implement its ideas automatically")."""
-    from coach import plan, roundreview  # roundreview imports this module
+    from coach import plan, roundideas  # it imports this module
     return [c for r in reversed(reviews) if r.get("id") != skip
-            for c in ((r.get("review") or {}).get("drill_changes") or [])] + roundreview.changes(skip) + plan.changes()
+            for c in ((r.get("review") or {}).get("drill_changes") or [])] + roundideas.changes(skip) + plan.changes()
 
 
 def earlier(reviews: list[dict], done: dict[str, str], skip: str | None = None) -> list[dict]:
@@ -243,14 +243,14 @@ def main(argv: list[str] | None = None) -> int:
     """`list`: the ideas left; `next [drill]`: the oldest one (of that drill); none: ensure() and what it did."""
     args = argv if argv is not None else sys.argv[1:]
     if args[:1] in (["list"], ["next"]):
-        from coach import roundreview, sessionreview as S
+        from coach import roundideas, sessionreview as S
         reviews = S.load()
         done = S._done()
         todo, branch = left(reviews, done), ideamarks.unshipped(done)
         if args[0] == "next":  # the ones on a branch last: most are being shipped right now
             todo = sorted((c for c in todo if not args[1:] or c.get("drill") in args[1:]),
                           key=lambda c: c["id"] in branch)
-        print(listing(roundreview.also(todo),  # with later round reviews' builds_on notes
+        print(listing(roundideas.also(todo),  # with later round reviews' builds_on notes
                       first=args[0] == "next", par=lanes.parallel(reviews), branch=branch))
     else:
         print(ensure())

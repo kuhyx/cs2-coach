@@ -34,7 +34,7 @@ import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 
-from coach import changes as ratedchanges, claudegate, hudrule, ideas, roundguide, throwrule
+from coach import changes as ratedchanges, claudegate, hudrule, ideas, roundguide, roundideas, throwrule
 from coach.paths import MATCHES, ROOT
 
 SHAPE = ('{"feedback": str, "read": str, "plan": str, "corrections": [str], "lessons": [str], '
@@ -113,9 +113,15 @@ def verdict(a: dict) -> str:
     return "right" if pick == demo else "wrong"
 
 
+def coach_read(r: dict) -> dict:
+    """Review `r`'s feedback where it may count as the coach's read: the phone's small model's is unchecked."""
+    fb = r.get("feedback") or {}
+    return {} if fb.get("by") == "phoneModel" else fb
+
+
 def _short(r: dict) -> dict:
     return {"date": r.get("date"), "round": r.get("round"), "note": (r.get("note") or "")[:400],
-            "lessons": (r.get("feedback") or {}).get("lessons") or []}
+            "lessons": coach_read(r).get("lessons") or []}
 
 
 def brief(r: dict, others: list[dict]) -> dict:
@@ -135,28 +141,28 @@ def brief(r: dict, others: list[dict]) -> dict:
             for q in g.get("questions") or []]} if g else None,
         "match": {k: rep.get(k) for k in ("map", "leak", "verdict")} if rep else None,
         "earlier": [_short(o) | {"kind": (flag_of(o, reps)[1] or {}).get("kind"),
-                                 "read": _text((o.get("feedback") or {}).get("read"), 300)} for o in others[-EARLIER:]],
+                                 "read": _text(coach_read(o).get("read"), 300)} for o in others[-EARLIER:]],
     }
 
 
+# coach.phonereview sends the phone INTRO and REPEAT (drill changes need the PC)
+INTRO = ("You are kuhy's CS2 coach. He just reviewed one round of a match he died in: he watched its replay, "
+         "answered the guide's questions (answers: his pick next to what the demo shows, and the verdict) and "
+         "wrote what he will do instead (review.note). flag is why the coach flagged the round (held: the "
+         "grenades he died with; mate_dist: his nearest living teammate, in units; mate_saw: the s from his "
+         "death at which a living teammate first saw his killer, null: none did; eco: the money), guide the "
+         "facts the demo holds. Tell him, short and plain, whether his read of the round and his plan are a "
+         "good idea and why, and where he misjudged it (his note or a pick against the demo's numbers) what "
+         "to correct. Distance alone does not mean a trade was on: when mate_saw is null, take his own read "
+         "about walls, smoke and levels seriously. Cite numbers. lessons: 1 to 3 short rules for his next "
+         "games. ")
+REPEAT = ("When an earlier review (earlier: its flag kind and the "
+          "coach's read) shows he already read this pattern right, keep feedback to 2 or 3 sentences. ")
+
+
 def prompt(b: dict) -> str:
-    return ("You are kuhy's CS2 coach. He just reviewed one round of a match he died in: he watched its replay, "
-            "answered the guide's questions (answers: his pick next to what the demo shows, and the verdict) and "
-            "wrote what he will do instead (review.note). flag is why the coach flagged the round (held: the "
-            "grenades he died with; mate_dist: his nearest living teammate, in units; mate_saw: the s from his "
-            "death at which a living teammate first saw his killer, null: none did; eco: the money), guide the "
-            "facts the demo holds. Tell him, short and plain, whether his read of the round and his plan are a "
-            "good idea and why, and where he misjudged it (his note or a pick against the demo's numbers) what "
-            "to correct. Distance alone does not mean a trade was on: when mate_saw is null, take his own read "
-            "about walls, smoke and levels seriously. Cite numbers. lessons: 1 to 3 short rules for his next "
-            "games. drill_changes: only where his reviews (this one and the earlier ones) keep naming something "
-            "a drill should train and does not yet; you may read drills/ and plugins/ to see what the drills do. "
-            "At most ONE drill change per pattern (the fault behind the death: died holding a grenade, shot while "
-            "moving, ...). When an EARLIER IDEAS one that is accepted or open already trains this round's pattern, "
-            "in any words, suggest none for it: add {id: that idea's id, note: what this round adds to it, one "
-            "sentence} to builds_on, or leave both out. When an earlier review (earlier: its flag kind and the "
-            "coach's read) shows he already read this pattern right, keep feedback to 2 or 3 sentences. "
-            + throwrule.THROWS + " " + hudrule.SENTENCE + f" Answer with ONE JSON object only, no prose around it, shaped: {SHAPE}\n\nROUND REVIEW:\n"
+    return (INTRO + roundideas.DRILLS + REPEAT + throwrule.THROWS + " " + hudrule.SENTENCE
+            + f" Answer with ONE JSON object only, no prose around it, shaped: {SHAPE}\n\nROUND REVIEW:\n"
             + json.dumps(b, default=str))
 
 
@@ -188,6 +194,8 @@ def run(i: str) -> dict | None:
     why = claudegate.paused()
     if why:  # near his weekly usage limit: pending, for claudegate.resume
         return _hold(i, why)
+    if (r.get("feedback") or {}).get("ideas_due"):
+        return roundideas.add(r, t)
     prior = ideas.earlier(S.load(), S._done(), skip=i)  # no repeats of earlier drill changes, none against them
     a = S.ask(prompt(brief(r, [o for o in t["reviews"] if o is not r])) + ideas.context(prior) + ratedchanges.rejected())
     fb: dict = {"status": "failed", "made": time.time()}
@@ -210,22 +218,6 @@ def run(i: str) -> dict | None:
     return fb
 
 
-def changes(skip: str | None = None) -> list[dict]:
-    """The drill changes of his round reviews (review `skip` left out), oldest first."""
-    return [c for r in _tracker().get("reviews") or [] if r.get("id") != skip
-            for c in (r.get("feedback") or {}).get("drill_changes") or []]
-
-
-def also(todo: list[dict]) -> list[dict]:
-    """The ideas `todo`, each with what later round reviews add to it (their builds_on) as "also", oldest first."""
-    add: dict[str, list[str]] = {}
-    for r in _tracker().get("reviews") or []:
-        for b in (r.get("feedback") or {}).get("builds_on") or []:
-            add.setdefault(b.get("id"), []).append(
-                f"round review {r.get('id')} ({r.get('date')}, round {r.get('round')}): {b.get('note')}")
-    return [c | {"also": add[c["id"]]} if c.get("id") in add else c for c in todo]
-
-
 def context(n: int = EARLIER) -> str:
     """His latest round reviews with their lessons, for a session review's prompt."""
     rows = [_short(r) for r in (_tracker().get("reviews") or [])[-n:]]
@@ -233,13 +225,16 @@ def context(n: int = EARLIER) -> str:
 
 
 def _hold(i: str, why: str) -> dict:
-    """Review `i` pending while the coach's Claude calls are paused (coach.claudegate); its feedback."""
+    """Review `i` pending while the coach's Claude calls are paused (coach.claudegate); its feedback. A read
+    it already has stays."""
     from coach import gui_data as G
     fb = {"status": "pending", "paused": why}
     with locked():
         t = _tracker()
         r = _find(t, i)
         if r is not None:
+            if (r.get("feedback") or {}).get("status") == "done":
+                return r["feedback"]
             r["feedback"] = fb
             G.save_tracker(t)
     return fb
@@ -259,7 +254,8 @@ def queue(i: str) -> bool:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """`<id>`: read that review; `all`: every review without done feedback (the ones from before this, too)."""
+    """`<id>`: read that review; `all`: every review without done feedback (the ones from before this, too),
+    and the drill ideas still due on those the phone read."""
     from coach import gui_data as G
     args = argv if argv is not None else sys.argv[1:]
     ids = args[:1]
@@ -273,6 +269,7 @@ def main(argv: list[str] | None = None) -> int:
                 if r["id"] in ids:
                     r["feedback"] = {"status": "pending"}  # the app shows Claude reading it
             G.save_tracker(t)
+            ids += [r["id"] for r in t.get("reviews") or [] if (r.get("feedback") or {}).get("ideas_due")]
     with ThreadPoolExecutor(AT_ONCE) as pool:  # each read is a Claude call of its own
         read = [fb for fb in pool.map(run, ids) if fb is not None]
     ideas.ensure()  # its drill changes, if any, go to the one task

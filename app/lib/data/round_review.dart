@@ -3,6 +3,7 @@
 library;
 
 import 'package:cs2_coach/data/json.dart';
+import 'package:phone_claude/phone_claude.dart';
 
 /// One reviewed round.
 class RoundReview {
@@ -64,6 +65,8 @@ class RoundFeedback {
     this.corrections = const [],
     this.lessons = const [],
     this.drills = const [],
+    this.by,
+    this.why = '',
   });
 
   /// Reads a review's "feedback", null when it has none.
@@ -76,6 +79,8 @@ class RoundFeedback {
       plan: str(v['plan']),
       corrections: strs(v['corrections']),
       lessons: strs(v['lessons']),
+      by: AnsweredBy.values.asNameMap()[str(v['by'])],
+      why: str(v['why']),
       drills: [
         for (final c in objs(v['drill_changes']))
           if (str(c['title']).isNotEmpty) str(c['title']),
@@ -103,6 +108,12 @@ class RoundFeedback {
 
   /// The titles of the drill changes it asked for.
   final List<String> drills;
+
+  /// Who on the phone read it or is reading it, null: the PC.
+  final AnsweredBy? by;
+
+  /// Why the phone could not read it, in plain words; else empty.
+  final String why;
 
   /// Claude is still reading it.
   bool get pending => status == 'pending';

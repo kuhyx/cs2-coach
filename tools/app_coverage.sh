@@ -56,10 +56,10 @@ while IFS= read -r f; do
     fi
 # files_web.dart imports dart:js_interop, which no VM test can load: it is
 # checked in the browser by the site publisher and by hand. site_app.dart,
-# files.dart and plan_data*.dart are consts and exports: no line to cover
+# files.dart, plan_data*.dart and *.g.dart are consts and exports: no line to cover
 done < <(find lib -name '*.dart' ! -path lib/site/files_web.dart \
     ! -path lib/site_app.dart ! -path lib/site/files.dart \
-    ! -path 'lib/site/plan_data*.dart' | sort)
+    ! -path 'lib/site/plan_data*.dart' ! -path '*.g.dart' | sort)
 missed="$(awk -F'[:,]' '/^SF:/ { f = $2 } /^DA:/ && $3 == 0 { print f ":" $2 }' "$lcov")"
 if [[ -n "$missed" ]]; then
     echo "app coverage: uncovered lines:"

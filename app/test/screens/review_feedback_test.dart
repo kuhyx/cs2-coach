@@ -1,8 +1,11 @@
 // kuhy, 2026-12-19: "are my thoughts and answers going anywhere? Is Claude
 // reading them, for example to say if they are a good idea?"
+import 'package:cs2_coach/data/round_review.dart';
 import 'package:cs2_coach/screens/matches_screen.dart';
+import 'package:cs2_coach/screens/review_feedback.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phone_claude/phone_claude.dart';
 
 import '../support/fake_coach.dart';
 import '../support/fixtures.dart';
@@ -34,6 +37,8 @@ Future<FakeCoach> _open(WidgetTester tester, Map<String, dynamic> json) async {
 }
 
 void main() {
+  phoneTests();
+
   testWidgets('his answers go with his note, next to the demo', (tester) async {
     final json = stateJson();
     final m = (json['matches'] as List).first as Map<String, dynamic>;
@@ -131,5 +136,61 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('feedback-line')), findsNothing);
+  });
+}
+
+// the PC out of reach: the phone's read, named for what it is
+void phoneTests() {
+  testWidgets("the small model's read says so, and what stays on the PC", (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ReviewFeedback(
+            RoundFeedback(
+              status: 'done',
+              feedback: 'Fine.',
+              by: AnsweredBy.phoneModel,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Small model on your review'), findsOneWidget);
+    expect(find.byType(AnsweredByLabel), findsOneWidget);
+    expect(find.text(pcOnlyIdeas), findsOneWidget);
+    expect(find.textContaining('Claude'), findsNothing);
+  });
+
+  testWidgets('pending and failed on the phone', (tester) async {
+    const pending = RoundFeedback(
+      status: 'pending',
+      by: AnsweredBy.phoneClaude,
+    );
+    const failed = RoundFeedback(status: 'failed', why: 'Not read: no.');
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [ReviewFeedback(pending), ReviewFeedback(failed)],
+          ),
+        ),
+      ),
+    );
+    expect(find.text(phoneReadingIt), findsOneWidget);
+    expect(find.text('Not read: no.'), findsOneWidget);
+    expect(feedbackLine(pending), phoneReadingIt);
+    expect(feedbackLine(failed), 'Not read: no.');
+    expect(
+      feedbackLine(
+        const RoundFeedback(
+          status: 'done',
+          feedback: 'ok',
+          by: AnsweredBy.phoneModel,
+        ),
+      ),
+      'Small model: ok',
+    );
   });
 }

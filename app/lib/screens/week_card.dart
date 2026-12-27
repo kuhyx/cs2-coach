@@ -71,10 +71,11 @@ class WeekCard extends StatelessWidget {
             .where((m) => inWeek(m.date))
             .fold(0, (n, m) => n + m.minutes) +
         (st.gamesCarry[st.today] ?? 0);
+    // the coach's only: what waits on the phone is not counted yet
     final review = st.roundReviews
         .where((r) => inWeek(r.date))
         .fold(0, (n, r) => n + r.seconds);
-    final next = _nextReview(st);
+    final next = _nextReview(st, st.roundReviews);
     final gamesH = gamesHours(st.plan, st.sessions, st.today);
     return Section(
       c.started ? (week?.name ?? 'This week') : 'Starts in ${c.daysToStart} d',
@@ -129,12 +130,15 @@ class WeekCard extends StatelessWidget {
 
   /// The newest match with a flagged round not reviewed yet, and how many
   /// rounds are left in every match; null when none.
-  static (MatchSummary, int)? _nextReview(CoachState st) {
+  static (MatchSummary, int)? _nextReview(
+    CoachState st,
+    List<RoundReview> reviews,
+  ) {
     MatchSummary? newest;
     var left = 0;
     for (final m in st.matches) {
       final open = m.flaggedKeys.where(
-        (k) => reviewOf(st.roundReviews, m.id, k.$1, k.$2) == null,
+        (k) => reviewOf(reviews, m.id, k.$1, k.$2) == null,
       );
       if (open.isEmpty) continue;
       left += open.length;

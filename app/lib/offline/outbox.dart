@@ -12,6 +12,7 @@ import 'dart:math';
 
 import 'package:cs2_coach/data/coach_api.dart';
 import 'package:cs2_coach/offline/disk.dart';
+import 'package:phone_claude/phone_claude.dart';
 
 /// The actions that wait for the coach when it cannot be reached. The drills
 /// (start, finish, ...) need the PC at that moment, so they never wait.
@@ -54,10 +55,61 @@ class Outbox {
   }
 
   static const _name = 'outbox.json';
+  static const _ask = 'phone_ask';
 
   /// Where it is kept.
   final OfflineDisk disk;
   final _items = <(String, Map<String, dynamic>)>[];
+
+  /// The uids the phone is reading (phone_read.dart): not sent meanwhile. Kept
+  /// in memory only, so after a restart the coach reads them itself.
+  final _held = <Object?>{};
+
+  /// Keeps the action of [uid] back until [release].
+  void hold(String uid) => _held.add(uid);
+
+  /// Whether the action of [uid] is kept back.
+  bool holds(Object? uid) => _held.contains(uid);
+
+  /// The id the phone was asked under about [body], null if none.
+  static String? askedId(Map<String, dynamic> body) => body[_ask] as String?;
+
+  /// Lets the action of [uid] go.
+  void release(String uid) => _held.remove(uid);
+
+  /// The waiting bodies of [action], oldest first.
+  Iterable<Map<String, dynamic>> bodies(String action) => [
+    for (final (a, b) in _items)
+      if (a == action) b,
+  ];
+
+  /// Keeps the phone's reading with the waiting review of [uid], so the coach
+  /// stores it and does not read the review again.
+  void read(String uid, Map<String, Object?> feedback, String by) {
+    for (final (_, body) in _items) {
+      if (body['uid'] != uid) continue;
+      body['feedback'] = feedback;
+      body['read_by'] = by;
+    }
+    _save();
+  }
+
+  /// Keeps the [id] the phone is asked under with the waiting review of [uid].
+  void asked(String uid, String id) {
+    for (final (_, body) in _items) {
+      if (body['uid'] == uid) body[_ask] = id;
+    }
+    _save();
+  }
+
+  /// Stops the phone's question about [body], if one was asked and not read:
+  /// it outlives the app, and would run beside the coach's reading.
+  Future<void> _cancelAsk(Map<String, dynamic> body) async {
+    final id = body.remove(_ask);
+    if (id is! String || body['read_by'] != null) return;
+    // never throws; unconfirmed, the review still goes to the coach
+    await PhoneClaude.instance.cancel(id);
+  }
 
   /// How many actions wait.
   int get length => _items.length;
@@ -83,15 +135,18 @@ class Outbox {
   /// the ones behind it).
   Future<int> flush(CoachApi api) async {
     var sent = 0;
-    while (_items.isNotEmpty) {
-      final (action, body) = _items.first;
+    for (final item in List.of(_items)) {
+      final (action, body) = item;
+      // another flush sent it, or the phone is reading it
+      if (!_items.contains(item) || _held.contains(body['uid'])) continue;
+      await _cancelAsk(body);
       try {
         await api.post(action, body);
         sent++;
       } on CoachApiException catch (e) {
         if (undelivered(e)) break;
       }
-      _items.removeAt(0);
+      _items.remove(item);
       _save();
     }
     return sent;

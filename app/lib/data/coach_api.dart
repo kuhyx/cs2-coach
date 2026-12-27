@@ -81,6 +81,23 @@ class CoachApiException implements Exception {
   String toString() => status == 0 ? message : 'HTTP $status: $message';
 }
 
+/// A request that certainly never reached the coach, so asking someone else
+/// cannot make it answered twice (offline/phone_read.dart).
+class CoachUnreached extends CoachApiException {
+  /// See [CoachApiException].
+  const new(super.status, super.message, [super.detail]);
+}
+
+/// The network errors of a connection that was never made.
+const _neverConnected = [
+  'Connection refused',
+  'HTTP connection timed out',
+  'Connection failed',
+  'No route to host',
+  'Network is unreachable',
+  'Failed host lookup',
+];
+
 /// Typed access to the coach's endpoints.
 class CoachApi {
   /// An API over [client] (injected so tests can fake the server).
@@ -189,7 +206,11 @@ class CoachApi {
     final response = await _reach(call);
     if (response.statusCode != 200) {
       final (message, detail) = _error(response);
-      throw CoachApiException(response.statusCode, message, detail);
+      final code = response.statusCode;
+      // a gateway's 502/503: the coach behind it never got the request
+      throw code == 502 || code == 503
+          ? CoachUnreached(code, message, detail)
+          : CoachApiException(code, message, detail);
     }
     return response;
   }
@@ -204,7 +225,10 @@ class CoachApi {
       } on Exception catch (error) {
         if (!'$error'.contains('Connection refused') ||
             !DateTime.now().isBefore(end)) {
-          throw CoachApiException(0, 'The coach is not reachable: $error');
+          final message = 'The coach is not reachable: $error';
+          throw _neverConnected.any('$error'.contains)
+              ? CoachUnreached(0, message)
+              : CoachApiException(0, message);
         }
       }
       await Future<void>.delayed(retryEvery);

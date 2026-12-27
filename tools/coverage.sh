@@ -38,14 +38,16 @@ if [[ -n "${SUITES:-}" ]]; then touches() { return 1; }; read -ra suites <<<"$SU
 touches '^(coach|tests|tools|shield|plugins|drills|cfg|scripts|data)/|^[^/]+\.py$' && suites+=(coach)
 touches '^guard/' && suites+=(guard)
 touches '^tools/matchfetch/' && suites+=(matchfetch)
-# app/ reads nothing outside app/ (no asset, path or fixture), so an app/ that passed once is not run again: not for a
-# change of this file, nor in the next worktree (the record is the repo's, not the worktree's).
+# app/ reads one file outside app/ (the round brief's cases, shared with the coach suite), so an app/ that passed
+# once with that file is not run again: not for a change of this file, nor in the next worktree (the record is the
+# repo's, not the worktree's).
 app_passed="$(git rev-parse --path-format=absolute --git-common-dir)/app-coverage-passed"
+app_shared=tests/fixtures/round_brief.json
 app_key=""
-if git diff --quiet -- app tools/app_coverage.sh && [[ -z "$(git ls-files -o --exclude-standard app)" ]]; then
-    app_key="$(git write-tree --prefix=app/) $(git hash-object tools/app_coverage.sh)"
+if git diff --quiet -- app tools/app_coverage.sh "$app_shared" && [[ -z "$(git ls-files -o --exclude-standard app)" ]]; then
+    app_key="$(git write-tree --prefix=app/) $(git hash-object tools/app_coverage.sh) $(git hash-object "$app_shared")"
 fi
-if touches '^app/|^tools/app_coverage\.sh$'; then
+if touches '^app/|^tools/app_coverage\.sh$|^tests/fixtures/round_brief\.json$'; then
     if [[ "${COVERAGE_ALL:-0}" != 1 && -n "$app_key" ]] && grep -qxF "$app_key" "$app_passed" 2>/dev/null; then
         echo "== app: this app/ already passed"
     else

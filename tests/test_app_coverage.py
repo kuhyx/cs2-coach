@@ -93,11 +93,11 @@ class CoverageTest(unittest.TestCase):
         self.root = Path(tmp.name) / "repo"
         self.log = Path(tmp.name) / "log"
         self.log.write_text("")
-        for sub in ("tools", "app", "tests", "bin", "guard/scripts"):
+        for sub in ("tools", "app", "tests/fixtures", "bin", "guard/scripts"):
             (self.root / sub).mkdir(parents=True)
         shutil.copy(REPO / "tools" / "coverage.sh", self.root / "tools")
         for f in ("tools/sizecheck.py", "tools/onesentence.py", "tests/test_a.py", "app/a.dart", "uv.lock", "pyproject.toml",
-                  "guard/scripts/test.py"):
+                  "guard/scripts/test.py", "tests/fixtures/round_brief.json"):
             (self.root / f).write_text("")
         (self.root / ".gitignore").write_text(".venv\n")
         self.script("tools/app_coverage.sh", f"echo app >> {self.log}; test ! -e app/bad")
@@ -132,6 +132,9 @@ class CoverageTest(unittest.TestCase):
     def test_an_app_that_passed_is_not_run_again(self) -> None:
         self.assertEqual(self.run_it(), (0, ["app", "uv"]))
         self.assertEqual(self.run_it(), (0, []))
+        (self.root / "tests/fixtures/round_brief.json").write_text("new")  # app/'s test reads it
+        self.git("add", "-A")
+        self.assertEqual(self.run_it(), (0, ["app"]))
         self.assertEqual(self.run_it(COVERAGE_ALL="1"), (0, ["app"]))
         (self.root / "app/bad").write_text("")  # not in the index: never taken for the tree that passed
         self.assertEqual(self.run_it(), (1, ["app"]))

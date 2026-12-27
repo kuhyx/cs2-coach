@@ -11,10 +11,12 @@ import 'package:cs2_coach/data/health.dart';
 import 'package:cs2_coach/data/json.dart';
 import 'package:cs2_coach/data/overview.dart';
 import 'package:cs2_coach/data/replay.dart';
+import 'package:cs2_coach/data/round_review.dart';
 import 'package:cs2_coach/data/rung_ask.dart';
 import 'package:cs2_coach/data/state.dart';
 import 'package:cs2_coach/offline/disk.dart';
 import 'package:cs2_coach/offline/outbox.dart';
+import 'package:cs2_coach/offline/phone_read.dart';
 import 'package:cs2_coach/offline/sync.dart';
 import 'package:cs2_coach/services/connection.dart';
 import 'package:material_ui/material_ui.dart';
@@ -55,6 +57,17 @@ class CoachStore extends ChangeNotifier {
 
   /// The last state, null before the first load.
   CoachState? state;
+
+  late final PhoneReads? _phone = switch (outbox) {
+    null => null,
+    final box => PhoneReads(box),
+  };
+
+  /// His round reviews: the coach's, then the waiting ones the phone reads.
+  List<RoundReview> get roundReviews {
+    final kept = state?.roundReviews ?? const <RoundReview>[];
+    return _phone?.overlay(kept) ?? kept;
+  }
 
   /// Each drill's changes since he last played it, to rate (by drill id).
   Map<String, DrillChanges> changes = const {};
@@ -121,6 +134,7 @@ class CoachStore extends ChangeNotifier {
     } on CoachApiException catch (e) {
       error = '$e';
       errorStatus = e.status;
+      if (undelivered(e)) _rejoinPhone();
     }
     try {
       final h = await health();
@@ -175,10 +189,28 @@ class CoachStore extends ChangeNotifier {
     } on CoachApiException catch (e) {
       if (box == null || !queued.contains(action) || !undelivered(e)) rethrow;
       box.add(action, sent);
+      if (e is CoachUnreached && action == 'review') {
+        unawaited(_readOnPhone(sent));
+      }
       notifyListeners();
       throw const QueuedAction();
     }
     await refresh();
+  }
+
+  /// Joins the questions the phone got before the app was closed.
+  void _rejoinPhone() {
+    for (final body in _phone?.unheard() ?? const <Map<String, dynamic>>[]) {
+      unawaited(_readOnPhone(body));
+    }
+  }
+
+  /// Has the phone read the waiting review [body], then sends it if it can.
+  Future<void> _readOnPhone(Map<String, Object?> body) async {
+    final read = await _phone!.read(body, state, () {
+      if (!_disposed) notifyListeners();
+    });
+    if (read && !_disposed) await refresh();
   }
 
   /// Keeps [action] on the phone, to go when the coach is back.

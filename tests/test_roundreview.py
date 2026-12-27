@@ -95,7 +95,7 @@ def test_run_writes_the_feedback(env: Path) -> None:
     assert G.load_tracker()["reviews"][1]["feedback"] == fb
     # the ideas see it: accepted with the session reviews' ones
     assert [c["id"] for c in ideas.left(S.load(), {})] == ["4-0", "5-0"]
-    assert [c["id"] for c in R.changes(skip="5")] == ["4-0"]
+    assert [c["id"] for c in R.roundideas.changes(skip="5")] == ["4-0"]
     with mock.patch.object(S, "ask", return_value=None):
         assert R.run("5")["status"] == "failed"
 

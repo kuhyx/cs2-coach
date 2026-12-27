@@ -80,7 +80,8 @@ def held() -> tuple[list[str], list[str]]:
         if d.get("status") == "pending" and d.get("paused"):
             sess.append(str(d.get("id") or f.stem))
     rounds = [str(r.get("id")) for r in roundreview._tracker().get("reviews") or []
-              if (r.get("feedback") or {}).get("status") == "pending" and (r.get("feedback") or {}).get("paused")]
+              if (r.get("feedback") or {}).get("status") == "pending" and (r.get("feedback") or {}).get("paused")
+              or (r.get("feedback") or {}).get("ideas_due")]
     return sess, rounds
 
 
