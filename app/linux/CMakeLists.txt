@@ -74,6 +74,32 @@ set_target_properties(${BINARY_NAME}
 # them to the application.
 include(flutter/generated_plugins.cmake)
 
+# media_kit_video 2.0.1 can freeze the whole app: a clip closed while a frame
+# waits leaves that frame to run on freed memory (media-kit issue 1442). Build
+# the plugin from copies with the fix of media-kit pull request 1504. Once a
+# release has the fix, the patch stops applying here: delete it and this block.
+set(MEDIA_KIT_PATCH
+  "${CMAKE_CURRENT_SOURCE_DIR}/patches/media_kit_video-2.0.1-idle_source.patch")
+set(MEDIA_KIT_COPY "${CMAKE_BINARY_DIR}/media_kit_video_patched")
+file(REMOVE_RECURSE "${MEDIA_KIT_COPY}")
+file(COPY "${FLUTTER_MANAGED_DIR}/ephemeral/.plugin_symlinks/media_kit_video/linux"
+  DESTINATION "${MEDIA_KIT_COPY}")
+execute_process(
+  COMMAND patch -p1 --forward --no-backup-if-mismatch -i "${MEDIA_KIT_PATCH}"
+  WORKING_DIRECTORY "${MEDIA_KIT_COPY}"
+  RESULT_VARIABLE MEDIA_KIT_PATCH_RESULT
+  OUTPUT_VARIABLE MEDIA_KIT_PATCH_OUTPUT
+  ERROR_VARIABLE MEDIA_KIT_PATCH_OUTPUT)
+if(NOT MEDIA_KIT_PATCH_RESULT EQUAL 0)
+  message(FATAL_ERROR
+    "${MEDIA_KIT_PATCH} does not apply: ${MEDIA_KIT_PATCH_RESULT} "
+    "${MEDIA_KIT_PATCH_OUTPUT}")
+endif()
+get_target_property(MEDIA_KIT_SOURCES media_kit_video_plugin SOURCES)
+list(TRANSFORM MEDIA_KIT_SOURCES PREPEND "${MEDIA_KIT_COPY}/linux/")
+set_target_properties(media_kit_video_plugin PROPERTIES
+  SOURCES "${MEDIA_KIT_SOURCES}")
+
 
 # === Installation ===
 # By default, "installing" just makes a relocatable bundle in the build
