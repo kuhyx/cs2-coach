@@ -1,6 +1,6 @@
 """Live end-to-end test of a server drill (default: replayed peeks) with the real CS2 client and a mock coach.
 
-    uv run python tools/peekserver/e2e_client.py [--drill peeks] [--minutes 3] [--spots 2]
+    .venv/bin/python tools/peekserver/e2e_client.py [--drill peeks] [--minutes 3] [--spots 2]
 
 Like e2e.py, the coach's state (active session, tracker, ledger, key, server mark)
 lives in a temp dir: the run gives the lock no minutes and kuhy's records never
@@ -46,7 +46,7 @@ _RSPEC = importlib.util.spec_from_file_location("peekserver_release", HERE / "re
 RELEASE = importlib.util.module_from_spec(_RSPEC)
 _RSPEC.loader.exec_module(RELEASE)
 
-from coach import cs2ctl, launch, ledger, peekserver, serverdrills
+from coach import cs2ctl, e2eslot, launch, ledger, peekserver, serverdrills
 from coach import practice as P
 
 INPUTREC_UNIT = "cs2-coach-inputrec.service"
@@ -252,4 +252,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(e2eslot.refused() or main())   # no build slot held for a wait

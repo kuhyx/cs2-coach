@@ -19,7 +19,7 @@ import ship
 def main(argv: list[str]) -> int:
     drills = ship.drills_touched(sorted(set(ship.staged()) | set(ship.unpushed()[1])))
     if drills or any(a.startswith("--d") and a != "--deploy" for a in argv):
-        print("needs a bot e2e, so a build slot: uv run python tools/ship.py", ", ".join(drills))
+        print("needs a bot e2e: .venv/bin/python tools/ship.py", ", ".join(drills))
         return 1
     return ship.main(argv)
 

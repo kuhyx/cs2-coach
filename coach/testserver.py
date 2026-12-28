@@ -22,8 +22,8 @@ Slot with its own tree, ports, unit, lock and plugin build. Slot 0 keeps the nam
 27125, e2e-test.lock), so an e2e from older code shares slot 0 only; slot n is
 cs2-server-test<n>/ on ports PORT/TV_PORT + n * SLOT_STEP. claimed() gives an e2e the first
 free slot, or waits for one. A copy is about 300 MB (the rest is hard links); a running one wants 0.9-1.0 GB of
-anonymous memory, whatever the launch options, map or .NET settings (measured 2026-12-18), which MEMHIGH holds to
-about 100 MB in RAM: the rest goes to swap (zram here), so footprint() tells RAM and swap apart.
+anonymous memory, whatever the launch options, map or .NET settings (measured 2026-12-18), which testmemory.MEMHIGH holds to
+about 100 MB in RAM where there is swap for the rest (zram here), so footprint() tells RAM and swap apart.
 Ports: the game's are 27125, 27135, ... and GOTV's 27030, 27040, ...: never each other's (they end in 5 and
 0), never the live server's 27115 and 27020 or Steam's 27031-27037, for any slot number.
 """
@@ -40,7 +40,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from coach import lanes, peekserver, serverdrills, steamlink
+from coach import lanes, peekserver, serverdrills, steamlink, testmemory
 
 TREE = "cs2-server-test"
 INSTALL_TREE = "test"     # install.sh CS2COACH_SERVER_TREE: the plugins go to cs2-server-test/
@@ -50,7 +50,6 @@ UNIT = "cs2-coach-peekserver-test.service"
 STAMP = ".mirror"         # in the copy: what it was made from
 LINK_MIN = 1 << 20        # bytes: bigger files are hard links
 SLOT_STEP = 10            # slot n's game and GOTV ports: PORT and TV_PORT + n * this
-MEMHIGH = "100M"          # a test unit's MemoryHigh (kuhy, 2026-12-18: "make the peaks 10x smaller"); CS2COACH_TEST_MEMHIGH
 
 
 def count() -> int:
@@ -283,61 +282,6 @@ def patches(slot: Slot = FIRST) -> list[tuple[object, str, object]]:
     return [(drillchat, "start_unit", lambda: True), (serverdrills, "TREE", slot.tree), (peekserver, "PORT", slot.port), (peekserver, "TV_PORT", slot.tv_port),
             (peekserver, "UNIT", slot.unit), (peekserver, "running", functools.partial(running, slot)),
             (practice, "CLEARED_GRACE", 0.5),
-            (peekserver, "unit_command", functools.partial(unit_command, live=peekserver.unit_command, cap=False)),
-            (peekserver, "wait_ready", functools.partial(capped_ready, slot, live=peekserver.wait_ready)),
-            (peekserver, "stop", stopper(slot))]
-
-
-def memhigh() -> str:
-    """The test units' MemoryHigh: CS2COACH_TEST_MEMHIGH, else MEMHIGH; "" or "0" none (the old 1 GB peaks)."""
-    v = os.environ.get("CS2COACH_TEST_MEMHIGH", MEMHIGH)
-    return "" if v in ("", "0") else v
-
-
-def unit_command(mp: str, idle: bool = False, live=None, cap: bool = True) -> list[str]:
-    """The live systemd-run line (`live`, else peekserver's) plus the test unit's memory limit: past
-    MemoryHigh the kernel reclaims (swaps out) instead of growing, so the unit's RAM peak stays near it.
-    The e2e boots without it (cap False) and caps once ready (capped_ready)."""
-    cmd = (live or peekserver.unit_command)(mp, idle)
-    high = memhigh()
-    if high and cap:
-        cmd.insert(cmd.index("--collect"), f"--property=MemoryHigh={high}")
-    return cmd
-
-
-def capped_ready(slot: Slot, drill: str, sid: str, *a, live=None, **kw) -> bool:
-    """peekserver.wait_ready, then the unit's MemoryHigh (kuhy, 2026-12-18: "make it fast even under
-    heavy load"): capped from the start, the boot's ~1 GB of allocations were throttled into swap, 11-14 s
-    against 5-8 s without (one slot, load 11), so it boots free and only the rest of the run is held
-    near memhigh(); its RAM peak is the boot's few seconds."""
-    ok = (live or peekserver.wait_ready)(drill, sid, *a, **kw)
-    high = memhigh()
-    if ok and high:
-        subprocess.run(["systemctl", "--user", "set-property", "--runtime", slot.unit, f"MemoryHigh={high}"],
-                       check=False, capture_output=True, timeout=60)
-    return ok
-
-
-def footprint(slot: Slot = FIRST) -> str:
-    """What the slot's unit took, said honestly: systemd's MemoryPeak is RAM only and leaves out
-    what went to swap, so the real footprint is the RAM now plus the swap now. "" if it is not running."""
-    out = subprocess.run(["systemctl", "--user", "show", slot.unit, "-p", "MemoryCurrent", "-p", "MemoryPeak",
-                          "-p", "MemorySwapCurrent", "-p", "MemorySwapPeak"], check=False, capture_output=True, text=True).stdout
-    v = {k: int(x) for k, _, x in (line.partition("=") for line in out.split()) if x.isdigit()}
-    if "MemoryCurrent" not in v:
-        return ""
-    mb = {k: round(x / 1048576) for k, x in v.items()}
-    return (f"test server {slot.n} memory: RAM {mb['MemoryCurrent']} MB now, {mb.get('MemoryPeak', 0)} MB peak; "
-            f"swap {mb.get('MemorySwapCurrent', 0)} MB now, {mb.get('MemorySwapPeak', 0)} MB peak; "
-            f"real footprint {mb['MemoryCurrent'] + mb.get('MemorySwapCurrent', 0)} MB")
-
-
-def stopper(slot: Slot, stop=None, say=print):
-    """peekserver.stop that first says the slot's footprint (the unit's counters go with it)."""
-    stop = stop or peekserver.stop
-
-    def stop_and_say(force: bool = False) -> None:
-        if (force or peekserver.MARK.exists()) and (line := footprint(slot)):
-            say(line)
-        stop(force=force)
-    return stop_and_say
+            (peekserver, "unit_command", functools.partial(testmemory.unit_command, live=peekserver.unit_command, cap=False)),
+            (peekserver, "wait_ready", functools.partial(testmemory.capped_ready, slot, live=peekserver.wait_ready)),
+            (peekserver, "stop", testmemory.stopper(slot))]

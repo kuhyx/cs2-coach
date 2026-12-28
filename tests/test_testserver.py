@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from coach import peekserver, serverdrills, testserver as T
+from coach import peekserver, serverdrills, testmemory as M, testserver as T
 
 
 class TreeTest(unittest.TestCase):
@@ -122,58 +122,22 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(a[a.index("-port") + 1], str(T.PORT))
         self.assertEqual(a[a.index("+tv_port") + 1], str(T.TV_PORT))
         with mock.patch.dict(os.environ, {"CS2COACH_TEST_MEMHIGH": "200M"}):
-            cmd = T.unit_command("de_dust2", True)  # the test unit: the live line plus its limit
+            cmd = M.unit_command("de_dust2", True)  # the test unit: the live line plus its limit
             self.assertEqual(got["unit_command"]("de_dust2", True), peekserver.unit_command("de_dust2", True))  # the e2e boots free
         self.assertEqual(cmd[cmd.index("--collect") - 1], "--property=MemoryHigh=200M")
         self.assertEqual([c for c in cmd if "MemoryHigh" not in c], peekserver.unit_command("de_dust2", True))
         with mock.patch.object(peekserver, "wait_ready", return_value=True), \
-                mock.patch.object(T.subprocess, "run") as run, mock.patch.dict(os.environ, {"CS2COACH_TEST_MEMHIGH": "200M"}):
-            self.assertTrue(T.capped_ready(T.FIRST, "peeks", "sid"))  # ready: capped now
+                mock.patch.object(T.subprocess, "run") as run, mock.patch.object(M, "swap_fits") as fits, \
+                mock.patch.dict(os.environ, {"CS2COACH_TEST_MEMHIGH": "200M"}):
+            self.assertTrue(M.capped_ready(T.FIRST, "peeks", "sid"))  # ready: capped now
             self.assertEqual(run.call_args[0][0][-2:], [T.UNIT, "MemoryHigh=200M"])
             run.reset_mock()
+            fits.return_value = False
+            self.assertTrue(M.capped_ready(T.FIRST, "peeks", "sid"))
+            run.assert_not_called()  # no swap left for it: free, not frozen
             self.assertFalse(got["wait_ready"]("peeks", "sid", live=lambda *a, **k: False))
             run.assert_not_called()  # never ready: nothing to cap
         self.assertNotIn("MemoryHigh", " ".join(peekserver.unit_command("de_dust2")))  # the live one: none
-
-
-class MemoryTest(unittest.TestCase):
-    """The test units' MemoryHigh and their honest footprint (kuhy, 2026-12-18: "make the peaks 10x smaller")."""
-
-    def test_memhigh_default_override_and_off(self) -> None:
-        with mock.patch.dict(os.environ):
-            os.environ.pop("CS2COACH_TEST_MEMHIGH", None)
-            self.assertEqual(T.memhigh(), T.MEMHIGH)
-            for v, want in (("300M", "300M"), ("0", ""), ("", "")):
-                os.environ["CS2COACH_TEST_MEMHIGH"] = v
-                self.assertEqual(T.memhigh(), want)
-            cmd = T.unit_command("de_dust2")  # off: the live line as it is
-        self.assertEqual(cmd, peekserver.unit_command("de_dust2"))
-
-    def test_footprint_is_ram_plus_swap(self) -> None:
-        out = "MemoryCurrent=146800640\nMemoryPeak=152043520\nMemorySwapCurrent=891289600\nMemorySwapPeak=[not set]\n"
-        with mock.patch.object(T.subprocess, "run", return_value=mock.Mock(stdout=out)) as run:
-            line = T.footprint(T.Slot(2))
-        self.assertIn("cs2-coach-peekserver-test2.service", run.call_args[0][0])
-        self.assertEqual(line, "test server 2 memory: RAM 140 MB now, 145 MB peak; swap 850 MB now, 0 MB peak; "
-                               "real footprint 990 MB")
-        with mock.patch.object(T.subprocess, "run", return_value=mock.Mock(stdout="MemoryCurrent=[not set]\n")):
-            self.assertEqual(T.footprint(), "")  # not running
-
-    def test_stopper_says_the_footprint_then_stops(self) -> None:
-        stop, said = mock.Mock(), []
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(peekserver, "MARK", Path(tmp) / "m.json"), \
-                mock.patch.object(T, "footprint", return_value="test server 0 memory: ...") as fp:
-            T.stopper(T.FIRST, stop, said.append)()  # not the coach's, not forced: nothing to say
-            self.assertEqual((said, fp.call_count), ([], 0))
-            T.stopper(T.FIRST, stop, said.append)(force=True)
-            peekserver.MARK.write_text("{}")
-            fp.return_value = ""  # gone already: nothing to say
-            T.stopper(T.FIRST, stop, said.append)()
-        self.assertEqual(said, ["test server 0 memory: ..."])
-        self.assertEqual(stop.call_args_list, [mock.call(force=False), mock.call(force=True), mock.call(force=False)])
-        with mock.patch.object(peekserver, "stop") as live, mock.patch.object(T, "footprint", return_value=""):
-            T.stopper(T.FIRST)(force=True)  # by default: peekserver's stop
-        live.assert_called_once_with(force=True)
 
 
 class ClaimTest(unittest.TestCase):

@@ -1,6 +1,6 @@
 """Several finished commits out with one e2e, one coverage and one deploy (2026-12-28, seven ideas on NadeDrill).
 
-    uv run python tools/shiptrain.py [--deploy] [COMMIT ...]
+    .venv/bin/python tools/shiptrain.py [--deploy] [COMMIT ...]
 
 tools/ship.py ships one commit, and its e2e runs again whenever another ship moved the same plugin: N agents on one
 plugin pay for up to N times N e2e runs, and hold the deploy lock for minutes. Here each agent ends with one local
@@ -19,6 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import ship
+from coach import e2eslot
 
 
 def pick(commits: list[str], say=print) -> bool:
@@ -55,4 +56,4 @@ def main(argv: list[str], say=print) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(e2eslot.refused() or main(sys.argv[1:]))   # no build slot held for its e2e

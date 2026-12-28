@@ -61,9 +61,8 @@ public sealed partial class NadeDrill
         Utilities.SetStateChanged(pawn, "CCSPlayerPawnBase", "m_flFlashMaxAlpha");
         if (alpha > 0f) return;
         pawn.FlashDuration = 0f;
-        pawn.BlindUntilTime = Server.CurrentTime;
+        pawn.BlindUntilTime = Server.CurrentTime;   // not networked: a state change for it only logs a warning, each tick of a flight
         Utilities.SetStateChanged(pawn, "CCSPlayerPawnBase", "m_flFlashDuration");
-        Utilities.SetStateChanged(pawn, "CCSPlayerPawnBase", "m_blindUntilTime");
     }
 
     /// <summary>The row's "self_blind_s": a flashbang's blind on him (0: none read), null for every other nade and a throw with no burst.</summary>

@@ -1,6 +1,6 @@
 """Where each book lineup (drills/lineups/) bursts on our server: the test server throws it.
 
-    uv run python tools/peekserver/nadecal.py de_mirage [--minutes 20]
+    .venv/bin/python tools/peekserver/nadecal.py de_mirage [--minutes 20]
 
 The nades self-test (tools/peekserver/e2e.py) on `map`, its test data the map's book
 lineups: each aimed at its radar spot ("approx", at the thrower's height), two throws
@@ -31,7 +31,7 @@ REPO = Path(__file__).resolve().parents[2]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from coach import nadedrill, nadeplan, nadesuspect, serverdrills
+from coach import e2eslot, nadedrill, nadeplan, nadesuspect, serverdrills
 from tools.peekserver import e2e
 
 DRILL = "nades"
@@ -163,4 +163,4 @@ def main(argv: list[str] | None = None, f: Path | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(e2eslot.refused() or main())   # no build slot held for a wait

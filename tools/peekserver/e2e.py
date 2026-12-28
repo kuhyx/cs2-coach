@@ -1,6 +1,6 @@
 """Headless end-to-end test of a server drill (default: replayed peeks): no CS2 client, no player.
 
-    uv run python tools/peekserver/e2e.py [--drill peeks] [--spots 2] [--minutes N] [--more-maps] [--deploy]
+    .venv/bin/python tools/peekserver/e2e.py [--drill peeks] [--spots 2] [--minutes N] [--more-maps] [--deploy]
 
 It runs the real coach flow: practice.start(drill) boots the dedicated server
 (coach.peekserver), the drill's plugin loads the session, then plays it with a
@@ -50,6 +50,7 @@ from coach import (
     chatprobe,
     cs2ctl,
     e2ephases as ph,
+    e2eslot,
     gui_data,
     history,
     leadin,
@@ -280,4 +281,4 @@ def run(args: argparse.Namespace) -> list[tuple[str, bool]]:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(e2eslot.refused() or main())   # no build slot held for a wait

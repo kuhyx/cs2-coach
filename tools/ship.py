@@ -1,7 +1,7 @@
 """Commit and its bot e2e at the same time, then push (kuhy, 2026-12-18: "make them always run at the
 same time").
 
-    uv run python tools/ship.py -m MESSAGE [--drill trade ...] [--deploy]
+    .venv/bin/python tools/ship.py -m MESSAGE [--drill trade ...] [--deploy]
 
 Commits what is staged. The drills: --drill, else every server drill whose plugin the staged change or a
 local commit not on the upstream yet touches (both go out with the push) (plugins/<plugin>/,
@@ -45,7 +45,7 @@ sys.path.insert(0, str(REPO / "tools"))
 
 import shipmap
 import shipmsg
-from coach import serverdrills, testserver
+from coach import e2eslot, serverdrills, testserver
 
 BUILD = ["nice", "-n", "19", "ionice", "-c", "3"]  # a deploy's rebuild yields to his running CS2 (e2e.py's)
 UNLOCKED_RERUNS = 1  # e2e reruns without the locks after the upstream changed a plugin, before one under them
@@ -277,4 +277,4 @@ def main(argv: list[str] | None = None) -> int:
     return 0 if ship(jobs(a.message, drills, a.deploy, empty=empty, commit=not ahead), a.deploy) else 1
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(e2eslot.refused() or main())

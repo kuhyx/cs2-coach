@@ -210,7 +210,7 @@ public sealed partial class NadeDrill : BasePlugin
             }
         }
         if (_goneAt is { } g && now - g >= GoneS) EndThrow(_lastPos, "gone");
-        else if (now - _thrownAt > FlyMaxS) EndThrow(_lastPos, "timeout");
+        else if (now - _thrownAt > FlyS) EndThrow(_lastPos, "timeout");   // TestSpeed.cs
     }
 
     void EndThrow(float[]? land, string how)
