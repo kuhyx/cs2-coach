@@ -43,6 +43,8 @@ class SessionTest(test_session_learning.LearningTest):
 def test_the_three_retests_count_a_comeback_does_not() -> None:
     got = [(PLAYED[i]["label"].split(" Smoke")[0], PLAYED[i]["landed"]) for i in nadeclosing.due(PLAYED)]
     assert got == [("T A Long", True), ("T Arch", True), ("CT B Cut Off", False)]
+    ready = {"event": "ready"}   # a row that is no throw is none between, and keeps the others' places
+    assert nadeclosing.due([ready, *PLAYED]) == [i + 1 for i in nadeclosing.due(PLAYED)]
     near = [r | {"label": "x"} if r["label"].startswith("T Cart") else r for r in PLAYED[:24]]
     assert nadeclosing.due([r for r in near if r["label"] != "x"]) == []   # Arch alone was between
 
