@@ -68,6 +68,7 @@ public sealed partial class NadeDrill
             st["later"] = State(p);
             _d.Trace($"placed {Held.LaterS} s on: {Said((Dictionary<string, object?>)st["later"]!)}");
         }, TimerFlags.STOP_ON_MAPCHANGE);
+        ViewWatch(me, pawn, _settled);   // Placed.cs
         if (rep && _d.Test) AddTimer(Held.KickS, () => Kick(me, n), TimerFlags.STOP_ON_MAPCHANGE);
     }
 

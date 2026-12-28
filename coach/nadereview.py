@@ -26,7 +26,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 
-from coach import nadeaim, nadecam, nadeedge, nadefragile, nadeheld, nadeidle, naderush
+from coach import nadeaim, nadecam, nadeedge, nadefragile, nadeheld, nadeidle, nadeplaced, naderush
 from coach.nadescore import retests
 
 NOTE = "grenade drill: throws are judged in rows (release, jump, aim)"
@@ -57,17 +57,19 @@ def throws(rows: list[dict]) -> dict:
             and r.get("how") != "stuck" and r.get("rush") is not True]  # a stuck row was never thrown; a rushed one is no aim error (coach.naderush)
     mean = (lambda i: round(sum(a[i] for a in aims) / len(aims), 1)) if aims else (lambda i: None)
     drift = [r["drift"] for r in rs if isinstance(r.get("drift"), list) and len(r["drift"]) == 2]
+    moved = [r["drift"] for r in rs if r.get("drift") in drift and nadeplaced.his(r)]   # else the drill's tilt, not his mouse
     return {"throws": len(rs), "blind_first_throws": len(firsts),
             "blind_first_landed": sum(bool(r.get("landed")) for r in firsts),
             "wrong_lineups": sum(r["result"] == "wrong_lineup" for r in rs),
             "jump_blocked": nadeheld.count(rows),   # held by the server (coach.nadeheld): no throws
+            "view_faults": len(nadeplaced.faults(rows)),   # the drill's view never held (coach.nadeplaced): no throws
             "learn_voids": sum(bool(r.get("learn_void")) for r in rs),   # learn throws with the wrong click, a moved mouse, a jump or feet off
             "bounced": dict(Counter(str(r.get("label", r["spot"])) for r in rs if r["result"] == "bounced")),
             "retests": retests(rs), "blind_throws": len(blind), "blind_lands": sum(bool(r.get("landed")) for r in blind),
             "aimed_misses": len(aims), "mean_dpitch": mean(0), "mean_dyaw": mean(1),
             "sign": "corrections, over the aimed misses (dpitch, dyaw, else the why): mean_dpitch > 0 aim higher (up), mean_dyaw > 0 aim right",
-            "exact_angle_throws": len(drift), "drifted": sum(max(map(abs, d)) > DRIFT for d in drift),
-            "max_drift": max((round(max(map(abs, d)), 1) for d in drift), default=None),
+            "exact_angle_throws": len(drift), "drifted": sum(max(map(abs, d)) > DRIFT for d in moved),
+            "max_drift": max((round(max(map(abs, d)), 1) for d in moved), default=None),
             "drift_sign": "drift [dpitch, dyaw]: his view's move from the exact angles to the release, pitch + down, yaw + left",
             **naderush.evidence(rs), "aim_ranges": nadeaim.ranges(rs), "landings": nadeedge.lineups(rs),
             "fragile": nadefragile.lineups(rs), **nadeidle.lost(rows), **nadecam.evidence(rs)}

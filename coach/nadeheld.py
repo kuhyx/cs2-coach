@@ -18,7 +18,7 @@ the crouch is checked through the duck state 0.2 s after the place.
 """
 from __future__ import annotations
 
-from coach import nadevz
+from coach import nadeplaced, nadevz
 
 MS, VZ, RISE, LIFT, KICK_VZ = 150.0, 50.0, 2.0, 2.0, 200.0   # the plugin's Held.Ms, Vz, Rise, Lift, KickVz
 HELD = " (held)"   # the staged copy's label ends so (Held.Test)
@@ -67,4 +67,4 @@ def checks(reps: list[dict]) -> list[tuple[str, bool]]:
              and (held[0].get("try") != 0 or after[0].get("first") is True)),
             ("every throw's row says he was walking, on the ground, not ducked 0.2 s after the place, and the bot's kick up carried",
              bool(throws) and all(free(r.get("placed")) and jumped(r.get("placed")) for r in throws)),
-            *nadevz.inside(reps, HELD)]
+            *nadevz.inside(reps, HELD), *nadeplaced.checks(reps, HELD)]

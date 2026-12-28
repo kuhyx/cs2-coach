@@ -75,15 +75,12 @@ public static class Game
         return n;
     }
 
-    /// <summary>Put the pawn at a pose: position, view and velocity.</summary>
+    /// <summary>Put the pawn at a pose: position, view (the body upright: View.cs) and velocity.</summary>
     public static void Move(CCSPlayerController c, Pose q)
     {
         var pawn = c.PlayerPawn.Value;
         if (pawn == null) return;
-        pawn.Teleport(new Vector3(q.X, q.Y, q.Z), new Vector3(q.Pitch, q.Yaw, 0), new Vector3(q.Vx, q.Vy, q.Vz));
-        pawn.EyeAngles.X = q.Pitch;
-        pawn.EyeAngles.Y = q.Yaw;
-        Utilities.SetStateChanged(pawn, "CCSPlayerPawn", "m_angEyeAngles");
+        View.Set(pawn, q.Pitch, q.Yaw, new Vector3(q.X, q.Y, q.Z), new Vector3(q.Vx, q.Vy, q.Vz));
     }
 
     /// <summary>The game's own spotting (radar): `target` is seen by `watcher`.</summary>

@@ -40,7 +40,7 @@ csgo/nadedrill/results.jsonl:
      "rush": true if a MISS released within 1 s on the spot and over 12° off (coach.naderush: no aim error; a throw that landed is never judged by its time),
      "pictured": degrees his view was put back on the exact angles in a counted miss's picture before it|null,
      "stand_off": [dx, dy] his feet less the pos at the release, "stand_ring": the spot's rings back (coach.nadestand), "aim_in_range", "fragile" (coach.nadefragile), "aim_01", "knife_edge" (coach.nadeknife),
-     "placed": his state at the place and 0.2 s on (coach.nadeheld)}
+     "placed": his state and view after the place (nadeheld, nadeplaced)}
     {"t", "session", "map", "event": "jump_blocked", "spot", "label", "jump_ms", "vz", ...: the server held his jump, no throw (coach.nadeheld)}
     {"t", "session", "map", "event": "complete|timeup", "throws", "spots", "idle_s"}
 

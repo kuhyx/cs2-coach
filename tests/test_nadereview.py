@@ -22,8 +22,8 @@ ROWS = [row(1, True, "blind", "missed", "3.7° up, 6.3° right, jump"),
         row(2, False, "blind", "landed"),
         row(3, True, "blind", "landed"),
         row(4, True, "call", "missed", "spot 40 off"),          # aim within 0.5 degrees: 0, 0
-        row(6, True, "learn", "missed", "aim 3.9° higher, 1.1° left", shown=True, drift=[3.9, -0.4]),  # since review 1797593309
-        row(6, False, "learn", "landed", shown=True, drift=[0.2, -0.3]),
+        row(6, True, "learn", "missed", "aim 3.9° higher, 1.1° left", shown=True, drift=[3.9, -0.4], placed={"ask": [-20, 0]}),  # since review 1797593309
+        row(6, False, "learn", "landed", shown=True, drift=[0.2, -0.3], placed={"ask": [-20, 0]}),
         row(6, False, "learn", "landed", shown=True, drift="bad"),
         row(5, False, "blind", "missed", "no throw in 30 s", how="stuck"),  # never thrown
         {"event": "complete", "throws": 7, "spots": 5}, "junk"]
