@@ -4,7 +4,7 @@
 // twice (Tally.Record) queues a retest (QueueRetest, callable by any rule) that comes RetestAfter
 // spots later, or RetestWaitS after it was queued once no other spot is left (a comeback
 // ComebackWaitS; the wait's countdown and wait_s: Wait.cs). A retest is one
-// throw, blind, from the spot: its row says "first": false, "retest": true, it counts toward no
+// throw, blind, from the spot (a passed one's after 2 other lineups counts: Closing.cs): else its row says "first": false, "retest": true, it counts toward no
 // score (landed_of_5) and moves no level; coach.nadeplan.stage skips it (a blind-lap rep of a spot
 // moved up a stage is a counted first throw instead, Promote.cs). The HUD's word for the
 // view says "RETEST: blind" in place of "BLIND"; the review counts them apart, "retests 2/3".
@@ -43,10 +43,10 @@ public sealed partial class Tally
 
     /// <summary>At a new visit: a due retest becomes the current spot (0); with none due and no
     /// other spot left (`ended`), the seconds until the first is (> 0); else -1, go on.</summary>
-    public float TakeRetest(float now, bool ended)
+    public float TakeRetest(float now, bool ended, bool closing = false)
     {
         if (Retesting || Try > 0 || _due.Count == 0) return -1f;
-        var due = _due.FirstOrDefault(d => Visits >= d.Visit || ended && now - d.At >= WaitOf(d));
+        var due = (closing ? CloseDue() : null) ?? _due.FirstOrDefault(d => Visits >= d.Visit || ended && now - d.At >= WaitOf(d));
         if (due == null) return ended ? _due.Min(d => d.At + WaitOf(d) - now) : -1f;
         _due.Remove(due);
         (_back, Current, Retesting, Streak, MissRun, Misses, _comeback, _lapRetest) = (Current, due.Spot, true, 0, 0, 0, due.Comeback, due.Lap);
@@ -64,7 +64,9 @@ public sealed partial class Tally
     void RetestThrow(bool landed, bool shown)
     {
         RowWhy = _comeback ? LeftOnMisses : MarksWhy();   // Clean.cs
+        var at = Current;
         if (!ComebackStep()) RetestDone(landed, shown);
+        Thrown(at);   // Closing.cs
     }
 
     void RetestDone(bool landed, bool shown)
@@ -78,11 +80,13 @@ public sealed partial class Tally
     bool Ended(int laps) => laps > 0 && Visits >= laps * _spots;
 
     /// <summary>Kept across a hot reload: the queue and a retest under way.</summary>
-    public sealed record Kept(List<Due> Due, int Back, bool Retesting, int Retests, int RetestsLanded, bool Comeback = false, bool LapRetest = false);
-    Kept KeepRetests() => new(_due.ToList(), _back, Retesting, Retests, RetestsLanded, _comeback, _lapRetest);
+    public sealed record Kept(List<Due> Due, int Back, bool Retesting, int Retests, int RetestsLanded, bool Comeback = false, bool LapRetest = false,
+        int[]? Order = null, int[]? Passed = null);   // Closing.cs
+    Kept KeepRetests() => new(_due.ToList(), _back, Retesting, Retests, RetestsLanded, _comeback, _lapRetest, _order.ToArray(), _passed.ToArray());
     void LoadRetests(Kept? k)
     {
         if (k == null) return;
+        LoadOrder(k.Order, k.Passed);
         (_due, _back, Retesting, Retests, RetestsLanded) = (k.Due.Where(d => d.Spot >= 0 && d.Spot < _spots).ToList(),
             Math.Clamp(k.Back, 0, _spots - 1), k.Retesting, k.Retests, k.RetestsLanded);
         (_comeback, _lapRetest) = (Retesting && k.Comeback, Retesting && k.LapRetest);   // a comeback's rung is the kept Level
@@ -105,7 +109,7 @@ public sealed partial class NadeDrill
     {
         if (_tally == null || _d.Session is not { } session) return false;
         var ended = session.Laps > 0 && _tally.Visits >= session.Laps * session.Spots.Count;
-        var wait = _tally.TakeRetest(Server.CurrentTime, ended);
+        var wait = _tally.TakeRetest(Server.CurrentTime, ended, ClosingNow(session));   // Closing.cs
         if (wait <= 0f)
         {
             Waited(wait == 0f);   // Wait.cs: the next row's wait_s

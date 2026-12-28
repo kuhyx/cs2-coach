@@ -21,7 +21,8 @@ Under LAST tests the session can't reach the gate (review 1797596074: a 5-minute
 (coach.today.gate_passed, app logic.dart gateStatus). The plugin's HUD says "first throws 3/5
 needed" in place of the score until then (NadeDrill Tally.Score, the same tests).
 A retest (NadeDrill Retest.cs, review 1797596074: a spot landed twice with the marks, thrown blind
-again 2 spots later) is no first throw and no test: "retests" counts its lands apart, "2/3".
+again 2 spots later) is no first throw and no test: "retests" counts its lands apart, "2/3". One of a
+lineup he passed this session with 2 others between is a test: its row is "first" (coach.nadeclosing).
 clean_of_5 is landed_of_5 counting only the centred lands (clean(), coach.nadeclean); not the gate.
 """
 from __future__ import annotations

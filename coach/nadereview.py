@@ -15,7 +15,7 @@ and per lineup how many throws bounced back off the wall or roof in front of him
 label -> count; review 1797595598: 10 of 13 hold-W window smokes burst in T spawn, the why only
 "17.2° down" or "jump"), the session's seconds with no input (coach.nadeidle); and the retests apart,
 "retests": "2/3" (a spot landed twice with the marks thrown blind again later in the session, NadeDrill
-Retest.cs, review 1797596074; None: none), and per lineup the pitch and yaw range of his landed
+Retest.cs, review 1797596074; None: none; a passed lineup's with 2 others between is a first throw, coach.nadeclosing), and per lineup the pitch and yaw range of his landed
 throws next to his misses' ("aim_ranges", coach.nadeaim.ranges; review 1797683317), and its centred and
 edge landings and closest landed aim to a missed one ("landings", coach.nadeedge.lineups; review 1797758181), and the
 bounce-fragile lineups' feet and verdict ("fragile", coach.nadefragile.lineups; review 1797862708).

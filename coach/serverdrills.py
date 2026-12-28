@@ -25,7 +25,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from coach import (idlephase, nadedrill, nadefresh, nadetest, peekburst, peekreplay, peektest, peekvoid, pluginbuild,
+from coach import (idlephase, nadeclosing, nadedrill, nadefresh, nadetest, peekburst, peekreplay, peektest, peekvoid, pluginbuild,
                    spraydrill, strafedrill, strafeflow, strafeseed, skipped, timingsdrill, tradedrill, utildrill, xhairreplay)
 from coach.serverplay import live, played, short, windows
 
@@ -38,7 +38,7 @@ class SelfTest:
     checks: Callable[[list[dict]], list[tuple[str, bool]]]   # the drill's own checks on its rep lines
     show: tuple[str, ...] = ()                               # result line keys shown while it runs
     timescale: float = 4.0                                   # times faster the game runs (host_timescale)
-    minutes: float = 8                                       # session minutes (the coach's clock, e2e --minutes)
+    minutes: float = 8                                       # the coach's clock (e2e --minutes)
     end: str = "complete"                                    # how the session ends: its end row's event
     rows: bool = False                                       # checks get every row, not reps only
 
@@ -85,7 +85,7 @@ DRILLS: dict[str, ServerDrill] = {
     "nades": ServerDrill(
         "nades", "NadeDrill", nadedrill.maps, nadefresh.session, nadefresh.score,
         client_cfg=nadedrill.CLIENT_CFG,
-        selftest=SelfTest(nadetest.TEST_MAP, nadetest.test_stage, nadetest.test_checks,
+        selftest=SelfTest(nadetest.TEST_MAP, nadetest.test_stage, nadeclosing.test_checks,
                           ("spot", "label", "nade", "first", "result", "dist", "how", "event"), 8.0, 18, rows=True)),
     **{k: ServerDrill(k, "NadeDrill", nadedrill.maps, nadefresh.of(k), nadefresh.score, nadedrill.CLIENT_CFG, refill=True)
        for k in nadefresh.KINDS if k != "nades"},

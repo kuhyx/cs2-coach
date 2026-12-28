@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from coach import nadedrill, naderesume, nadespare
+from coach import nadeclosing, nadedrill, naderesume, nadespare
 
 # kuhy, 2026-12-18: "Instead of [the] utility on enemies drill ... separate drills just for learning
 # smokes, separate for learning nice flashes and separate for learning all other nades, right now in
@@ -71,7 +71,7 @@ def session(mp: str, start_spot: int = 0, more_maps: bool = False, **opts) -> di
     laps = opts.pop("fill_laps", None)   # the self-test's: its blind laps, no spares
     body = nadedrill.session(mp, **opts)
     if laps or not opts.get("every"):   # spare lineups and a blind lap fill the block (coach.nadespare)
-        body |= {"fill": True, "fill_laps": laps, "dead_laps": 1, "spares": [], "spares_why": "no_spares"} if laps \
+        body |= {"fill": True, "fill_laps": laps, "dead_laps": 1, "close_at": nadeclosing.TEST_AT, "spares": [], "spares_why": "no_spares"} if laps \
             else nadespare.extra(mp, body, opts.get("folder") or nadedrill.OUT, opts.get("only"), more_maps)
     if keep:
         naderesume.save(mp, body, _folder())

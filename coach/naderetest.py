@@ -4,7 +4,9 @@ went blind miss -> marks land -> marks land -> next spot and was never thrown bl
 A spot whose throws with the marks land twice in a row comes back RETEST_AFTER spots later (or
 30 s after, once no other spot is left; coach.nadecomeback.RETEST_WAIT_S) for one blind throw from the spot: its row says "first":
 false, "retest": true, "view": "blind", "level": "retest", never passed. It counts toward no
-score (coach.nadescore: "retests" "2/3" apart) and moves no stage (coach.nadeplan.stage).
+score (coach.nadescore: "retests" "2/3" apart) and moves no stage (coach.nadeplan.stage). One of a
+lineup he had passed this session, with 2 others thrown since, is a counted first throw instead
+(coach.nadeclosing): it is no row of these checks.
 """
 from __future__ import annotations
 
@@ -13,13 +15,14 @@ RETEST_AFTER = 2   # the plugin's Tally.RetestAfter: other spots between
 
 def spaced(rows: list[dict], i: int) -> bool:
     """Rows[i], a retest: RETEST_AFTER other spots were thrown since its lineup's last other row, or it
-    came once no other spot was left (Retest.cs Due: waited, "wait_s", or overdue by RETEST_WAIT_S)."""
+    came once no other spot was left (Retest.cs Due: waited, "wait_s", or overdue by RETEST_WAIT_S), or
+    at the session's end, which takes a passed lineup's with no wait ("closing", coach.nadeclosing)."""
     from coach.nadecomeback import RETEST_WAIT_S
     label = rows[i].get("label")
     last = max((j for j in range(i) if rows[j].get("label") == label and not rows[j].get("retest")), default=None)
     t0, t1 = (rows[k].get("t") for k in (last or 0, i))
     return last is not None and (len({r.get("spot") for r in rows[last + 1:i] if r.get("label") != label}) >= RETEST_AFTER
-                                 or rows[i].get("wait_s") is not None or t0 is not None and t1 is not None and t1 - t0 >= RETEST_WAIT_S)
+                                 or rows[i].get("closing") or rows[i].get("wait_s") is not None or t0 is not None and t1 is not None and t1 - t0 >= RETEST_WAIT_S)
 
 
 def checks(rows: list[dict]) -> list[tuple[str, bool]]:

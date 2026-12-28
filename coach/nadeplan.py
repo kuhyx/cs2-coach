@@ -16,7 +16,8 @@ from coach import nadedeaths, nadehabit, naderecall, nadefragile, nadeselfflash,
 from coach.nadedrill import HABIT, NAMES, ORDER
 
 SESSION_SPOTS = 12  # book lineups in one session (a map has up to ~100: plan() picks them)
-NEW_SPOTS = 3       # never-thrown lineups a session takes on (a map's first session: SESSION_SPOTS)
+NEW_SPOTS = 3       # never-thrown lineups a session takes on
+FIRST_NEW = 6       # ... with none under way, a map's first session (review 1798457114: he passed 5 in 19 minutes)
 REVIEW = 2          # mastered lineups a session reviews
 LEARN_LANDS = 2     # lands with the marks before he aims on his own
 AIM_SESSIONS = 2    # sessions whose first unaided throw landed before it is only called
@@ -49,7 +50,7 @@ def stage(rows: list[dict]) -> tuple[str, int]:
     "call" (only the call, "Smoke: Window": he walks there from spawn and throws). A call whose
     first throw missed sends it back to "aim" until one lands. A retest (a blind throw later in the
     session, "retest": true) moves no stage, nor does a "learn_void" learn throw; a blind-lap rep of a lineup that
-    passed in the session is a counted first throw ("promoted": true, coach.nadepromote) and moves it like any. Returns (stage, call sessions
+    passed in the session is a counted first throw ("promoted": true, coach.nadepromote, nadeclosing) and moves it like any. Returns (stage, call sessions
     landed since): MASTERED of them is mastered (only a review now and then)."""
     st, n = "learn", 0
     # a suspect target's throws don't count (coach.nadesuspect), nor a retest's (NadeDrill Retest.cs, review 1797596074),
@@ -74,8 +75,8 @@ def plan(ss: list[dict], rows: list[dict], size: int = SESSION_SPOTS, new: int =
     never thrown (by technique in kuhy's order, only up to the one unlocked, coach.nadetech;
     then the ones he throws in matches first, coach.nadehabit; then up to half `new` where he dies in matches, coach.nadedeaths; then a call he has no lineup for
     yet first, so a session teaches more calls; then easy
-    first, the book's order: smokes, flashes, molotovs, HEs; with none under way, as many as
-    fit: a 20-minute session of 3 would be thin), then
+    first, the book's order: smokes, flashes, molotovs, HEs; with none under way,
+    FIRST_NEW: a 20-minute session of 3 would be thin, of 12 leaves no time to retest), then
     REVIEW mastered ones (the longest unthrown); `size` in all. Each says which it is ("plan":
     going, new or review; the session's evidence counts them, review 1797593309). A lineup under
     way brings its set (coach.nadesets: the others thrown from its spot) right after it, whole
@@ -128,7 +129,7 @@ def plan(ss: list[dict], rows: list[dict], size: int = SESSION_SPOTS, new: int =
         calls[x["callout"]] += 1
     room, took, up = size - len(pick), sum(x["plan"] == "new" for x in pick), nadedeaths.first(ranked, died, max(1, new // 2))
     pick += [x | {"plan": "new"} for *_, x in sorted(ranked, key=lambda t: (*t[:2], t[4]["label"] not in up, *t[2:4]))
-             if x["label"] not in have][:max(0, min(new - took, room) if going else room)]
+             if x["label"] not in have][:max(0, min(new - took if going else max(new, FIRST_NEW), room))]
     pick += [x | {"plan": "review"} for *_, x in sorted(done, key=lambda t: t[:2])
              if x["label"] not in have][:max(REVIEW, size - len(pick))]
     if recall:   # due lineups first, blind (coach.naderecall)

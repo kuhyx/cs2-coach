@@ -10,16 +10,17 @@ never "passed", and it adds to the score's tests (coach.nadescore). At "aim" a l
 "call" (the lap after serves it from spawn: "view": "call", "stage": "call"); at "call" a miss
 moves it back to "aim", as coach.nadeplan.stage() does from the same rows (it reads a promoted
 row as the counted first throw it is). Nothing new on the HUD: its instruction line says "BLIND"
-or "CALL: go there" where a retest said "RETEST: blind".
+or "CALL: go there" where a retest said "RETEST: blind". A passed lineup's plain retest with 2 other
+lineups between counts the same way, "retest_why": "landed_with_marks" (coach.nadeclosing).
 """
 from __future__ import annotations
 
 
 def counted(r: dict) -> bool:
-    """A promoted lap rep as the plugin writes it: a first throw at aim or call, no retest, no pass."""
+    """A promoted rep as the plugin writes it: a first throw at aim or call, no retest, no pass."""
     stage = r.get("stage")
     return bool(r.get("promoted") and r.get("first") and not r.get("retest") and not r.get("shown") and not r.get("passed")
-                and r.get("level") == "retest" and r.get("retest_why") in ("lap", "edge")
+                and r.get("level") == "retest" and r.get("retest_why") in ("lap", "edge", "landed_with_marks")
                 and r.get("view") == ("call" if stage == "call" or r.get("pair_call") else "blind") and stage in ("aim", "call"))
 
 
