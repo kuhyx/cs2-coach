@@ -3,6 +3,7 @@
 # coach's own restart: a new coach with an old recorder, one without coach.heartbeat, would call it down.
 restart_keyrec() {
     fresh keyrec "$REPO"/coach/{inputrec,heartbeat,cs2procs,paths}.py "$REPO/systemd/cs2-coach-inputrec.service" && return
+    later && return
     begin keyrec
     systemctl --user restart cs2-coach-inputrec.service
     done_ keyrec

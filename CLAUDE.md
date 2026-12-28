@@ -164,7 +164,8 @@
 
 ## Commands
 
-- run: `./run.sh` (installs what changed, opens the app)
+- run: `./run.sh` (opens the app in under 1 s, always (kuhy, 2026-12-28); what changed installs in the background,
+  `scripts/background.sh`: a new step with slow work calls `later` first)
 - test: `uv run pytest -q`
 - nightly: `pnpm -C tools/matchfetch install --frozen-lockfile && COVERAGE_ALL=1 tools/coverage.sh`
 - test-changed: `scripts/test_changed.sh`

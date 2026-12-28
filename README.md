@@ -2,7 +2,7 @@
 
 Training + analysis tooling for the 12-month CS2 Premier plan (target: top 10 % / LE+).
 
-**Install and open:** `./run.sh`. It installs missing tools with pacman (uv, Node, pnpm, notify-send), sets up Python 3.12/3.13 from `uv.lock`, builds the app's Linux version (`app/`, needs `flutter`) when it changed, installs and starts the services in `systemd/`, adds **CS2 Coach** to the app menu, installs the daily lock (`guard/`) and cs2-shield (`shield/`, needs sudo), and opens the app. You can run it again at any time; steps with nothing to do are skipped.
+**Install and open:** `./run.sh`. It installs missing tools with pacman (uv, Node, pnpm, notify-send), sets up Python 3.12/3.13 from `uv.lock`, builds the app's Linux version (`app/`, needs `flutter`) when it changed, installs and starts the services in `systemd/`, adds **CS2 Coach** to the app menu, installs the daily lock (`guard/`) and cs2-shield (`shield/`, needs sudo), and opens the app. It takes under a second: what changed installs in the background.
 
 | Piece | What | Runs |
 |---|---|---|

@@ -14,11 +14,13 @@ install_phone_app() {
         echo "up to date"
         return
     fi
+    later && return
     begin phone
     "$REPO/scripts/phone_app.sh" || rc=$?
     if ((rc == 0)); then
         done_ phone
     else
         echo "phone deploy failed ($rc; 48 = the app store is broken: fix it); next run.sh tries again" >&2
+        notify-send -a "CS2 Coach" "CS2 Coach: the phone build failed ($rc)" "the next run.sh tries again" || true
     fi
 }

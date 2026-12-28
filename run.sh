@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 # Install everything cs2-coach needs, then open the app.
 #
-# Under a second when nothing changed (kuhy, 2026-12-16: "the ENTIRE run.sh should take NO
-# LONGER than 1 second"): each step keeps a stamp (~/.local/state/cs2-coach/run/) and only works
-# when a file it depends on is newer, or what it installs is missing. `./run.sh --force` redoes
-# every step. Steps:
+# Under a second, always (kuhy, 2026-12-28; scripts/background.sh): each step keeps a stamp
+# (~/.local/state/cs2-coach/run/) and only works when a file it depends on is newer, or what it
+# installs is missing, and then in the background. `./run.sh --force` redoes every step. Steps:
 #   1. system tools (uv, node, pnpm, notify-send, xdotool, and
 #      pip + tkinter for the system python) via pacman
 #   2. Python env (.venv, Python 3.12 fetched by uv) from uv.lock; git hooks (.githooks/:
@@ -21,8 +20,8 @@
 #   8. the peek server (tools/peekserver/): a CS2 dedicated server of its own (links to Steam's
 #      game files; ~70 GB with no game on this disk), Metamod + CounterStrikeSharp, the drill plugins. Updated in the background
 #      (cs2-coach-peekserver-update, idle priority) every 6 h or when plugins/ changed
-#   9. open the app window (not with --no-open: scripts/sync_main.sh, which .githooks/reference-transaction
-#      starts on each push to origin/main, runs it, so what the idea lanes push is live at once)
+#   9. open the app window (--no-open: none, and the work is done before it returns: the background
+#      unit, and scripts/sync_main.sh on each push to origin/main)
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
@@ -39,12 +38,13 @@ RESTART_GUI=0
 
 step() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
 
-# Step stamps: code_of, fresh, begin, done_.
+# Step stamps: code_of, fresh, begin, done_, later.
 # shellcheck source=scripts/stamps.sh
 source "$REPO/scripts/stamps.sh"
 source "$REPO/scripts/app_builds.sh"
 source "$REPO/scripts/phone_step.sh"
 source "$REPO/scripts/keyrec_step.sh"
+source "$REPO/scripts/background.sh"
 
 # 1. System tools. Maps command -> Arch package.
 install_system_tools() {
@@ -58,6 +58,7 @@ install_system_tools() {
     # The daily lock runs on the system python: it needs pip and tkinter there (checked again
     # once that python changes: asking it costs a third of a second).
     if ! fresh pytools "$(readlink -f /usr/bin/python3)"; then
+        later sudo && return
         begin pytools
         /usr/bin/python3 -m pip --version >/dev/null 2>&1 || missing+=(python-pip)
         /usr/bin/python3 -c "import tkinter" >/dev/null 2>&1 || missing+=(tk)
@@ -68,6 +69,7 @@ install_system_tools() {
         return
     fi
     echo "missing: ${missing[*]}"
+    later sudo && return
     if ! command -v pacman >/dev/null 2>&1; then
         echo "Error: no pacman. Install these with your package manager, then re-run." >&2
         exit 1
@@ -87,6 +89,7 @@ install_python_env() {
         echo "up to date"
         return
     fi
+    later && return
     begin uv
     (cd "$REPO" && uv sync --locked)
     done_ uv
@@ -100,6 +103,7 @@ pnpm_install() {
         echo "node packages: up to date"
         return
     fi
+    later && return
     begin "$name"
     (cd "$dir" && pnpm install --frozen-lockfile --reporter=silent)
     done_ "$name"
@@ -119,6 +123,7 @@ build_app() {
         echo "up to date"
         return
     fi
+    later && return
     if ! command -v flutter >/dev/null 2>&1; then
         echo "Error: no flutter on PATH (it builds the app)." >&2
         exit 1
@@ -152,6 +157,7 @@ install_units() {
             -e "s#@XAUTHORITY@#${XAUTHORITY:-$HOME/.Xauthority}#g" \
             "$src" >"$tmp"
         cmp -s "$tmp" "$dst" && continue
+        later && { rm -f "$tmp"; return; }
         cp "$tmp" "$dst"
         changed=1
     done
@@ -163,11 +169,13 @@ install_units() {
     states="$(systemctl --user is-enabled "${ALWAYS_ON[@]}" 2>/dev/null || true)
 $(systemctl --user is-active "${ALWAYS_ON[@]}" 2>/dev/null || true)"
     if grep -qvxE 'enabled|active' <<<"$states"; then
+        later && return
         systemctl --user enable --quiet --now "${ALWAYS_ON[@]}"
     fi
     # Pick up new code and new units.
     restart_keyrec
     if ((RESTART_GUI)) || ! fresh gui "$REPO/coach"; then
+        later && return
         begin gui
         systemctl --user restart cs2-coach-gui.service
         done_ gui
@@ -185,6 +193,7 @@ deploy_cfgs() {
         && fresh cfg "$REPO/cfg" "$REPO/tools/deploy_cfg.sh" "$REPO/coach/practice.py" "$REPO/coach/paths.py"; then
         return
     fi
+    later && return
     # Until CS2 is installed, wait for the download and copy the cfgs in.
     dest="$("$REPO/.venv/bin/python" -c "import sys; sys.path.insert(0, '$REPO')
 from coach.paths import cs2_dir
@@ -232,6 +241,7 @@ install_guard() {
         echo "up to date"
         return
     fi
+    later && return
     begin guard
     "$REPO/guard/install.sh"
     done_ guard
@@ -247,7 +257,7 @@ install_shield() {
         && cmp -s "$s/cs2-coach-ananicy.hook" /etc/pacman.d/hooks/cs2-coach-ananicy.hook \
         && systemctl is-active --quiet cs2-shield.service; then
         echo "up to date"
-    else
+    elif ! later sudo; then
         "$s/install.sh"
     fi
     if grep -qx c077 /sys/bus/usb/devices/*/idProduct 2>/dev/null; then
@@ -257,7 +267,7 @@ install_shield() {
             && cmp -s "$m/cs2-coach-mousepoll.service" /etc/systemd/system/cs2-coach-mousepoll.service \
             && cmp -s "$m/90-cs2-coach-mousepoll.rules" /etc/udev/rules.d/90-cs2-coach-mousepoll.rules; then
             echo "mouse 1000 Hz fix: up to date"
-        else
+        elif ! later sudo; then
             "$m/install.sh"
         fi
     fi
@@ -328,9 +338,10 @@ main() {
     for arg in "$@"; do
         case "$arg" in
             --force) rm -rf "$STAMPS" ;;
-            --no-open) open=0 ;;  # scripts/sync_main.sh: install what the lanes pushed, no window
+            --no-open) open=0 ;;
         esac
     done
+    quick_or_locked "$open" "$@"
     install_system_tools
     install_python_env
     build_app
@@ -342,13 +353,7 @@ main() {
     install_shield
     install_peekserver
     install_radar
-    ((open)) || return 0
-    step "Opening CS2 Coach"
-    if pgrep -x cs2 >/dev/null 2>&1; then  # never a window over his game (a drill, a match)
-        echo "CS2 is running: not now (the app menu's CS2 Coach opens it)"
-    else
-        "$REPO/scripts/open_ui.sh"
-    fi
+    finish "$open"
 }
 
 # Sourceable for testing single steps; runs everything when executed.
