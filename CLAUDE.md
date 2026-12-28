@@ -31,7 +31,8 @@
   "make them always run at the same time"): `uv run python tools/ship.py -m MSG [--deploy]` (in the
   background) commits what is staged while the e2e of every drill whose plugin it touches runs, and
   pushes only once all passed. No drill touched: `uv run --frozen python -m tools.shipcoach` with the same
-  flags skips the PC's build queue.
+  flags skips the PC's build queue. Several ideas on one plugin at once: each agent ends with one tested local
+  commit, `uv run python tools/shiptrain.py --deploy HASH ...` ships them with one e2e and one deploy.
 - run.sh (new code, a rebuild) never waits for his session either (kuhy, 2026-12-17: "resilient to
   being rebuilt even in the middle of drill"). The coach's stop waits for a drill start or log in
   flight, the session lives on disk; the DM queue runs in its own scope; each app build gets its own
