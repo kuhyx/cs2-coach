@@ -15,14 +15,17 @@ StandOff.Say is SAY u; never under TOL_MIN, where StandOff.Text could name no ax
 his feet don't tell the misses apart, and coach.nadeplan serves another way to the same landing
 (coach.nadeways) in its place (swaps()); "no_feet": not logged on both sides. A later session of
 the lineup that is not fragile clears it. A lineup tagged by nadeknife.N knife-edge misses (aim and feet
-on the book, coach.nadeknife) is "swap" whatever the rest says.
+on the book, coach.nadeknife; those from before its first landing too, coach.nadeknifeback) is "swap" whatever
+the rest says. One whose mark moved to a safer aim is "safer_aim" while it is not fragile there: the next plan
+keeps it, its mark there ("safe_off", [dpitch, dyaw] off the book). Rows from before that rule (no "knife_before")
+are judged by it now: Cart From CT Apts and Banana of session 1798457104 leave the next plan.
 """
 from __future__ import annotations
 
 import math
 from statistics import median
 
-from coach import nadeknife, nadesets, nadeways
+from coach import nadeknife, nadeknifeback, nadesets, nadeways
 from coach.nadestand import off
 
 SLACK, N, CENTRED_MIN = 2.0, 3, 3   # the plugin's Fragile.Slack, Fragile.N, LandBox.CentredMin
@@ -81,7 +84,7 @@ def _span(xs: list[float]) -> list[float] | None:
 
 
 def lineups(rows: list[dict]) -> dict[str, dict]:
-    """Label -> its verdict, for each lineup whose latest session made it fragile (see the module)."""
+    """Label -> its verdict, for each lineup its latest session left fragile or on a safer aim (see the module)."""
     latest: dict[str, str] = {}
     for r in rows:
         if "aim_in_range" in r:
@@ -89,17 +92,20 @@ def lineups(rows: list[dict]) -> dict[str, dict]:
     out = {}
     for label, sid in latest.items():
         g = [r for r in rows if str(r.get("label")) == label and str(r.get("session")) == sid and "aim_in_range" in r]
-        if not any(r.get("fragile") is True for r in g):
+        now = nadeknifeback.replay(g)[-1]
+        fragile = g[-1].get("fragile") is True if "knife_before" in g[-1] else now.fragile
+        safe = None if fragile else g[-1].get("safe_off")
+        if not fragile and not safe:
             continue
         land = [x for r in g if r.get("landed") is True and (x := off(r)) is not None]
         miss = [x for r in g if r.get("aim_in_range") is True and (x := off(r)) is not None]
         tol = max(TOL_MIN, float(math.ceil(max(land)))) if land else None
-        knife = nadeknife.count(g)   # knife-edge misses (coach.nadeknife): his feet were on the spot
-        verdict = "swap" if knife >= nadeknife.N else "no_feet" if not land or not miss \
+        knife = now.edge   # knife-edge misses on its mark (coach.nadeknifeback): his feet were on the spot
+        verdict = "safer_aim" if safe else "swap" if knife >= nadeknife.N else "no_feet" if not land or not miss \
             else "tighten_stand" if tol < SAY and median(miss) > tol else "swap"
         out[label] = {"session": sid, "misses_in_range": sum(r.get("aim_in_range") is True for r in g),
                       "landed_feet_u": _span(land), "missed_feet_u": _span(miss), "verdict": verdict,
-                      "knife_edge": knife, "stand_tol": tol if verdict == "tighten_stand" else None}
+                      "knife_edge": knife, "stand_tol": tol if verdict == "tighten_stand" else None, "safe_off": safe}
     return out
 
 
@@ -110,26 +116,20 @@ def swaps(rows: list[dict], book: list[dict]) -> set[str]:
 
 
 def tols(rows: list[dict]) -> dict[str, dict]:
-    """Label -> {"stand_tol": units} for the "tighten_stand" lineups (the plan puts it on the spot)."""
-    return {k: {"stand_tol": v["stand_tol"]} for k, v in lineups(rows).items() if v["verdict"] == "tighten_stand"}
+    """Label -> {"stand_tol": units} for the "tighten_stand" lineups, {"safe_off": [dpitch, dyaw]} for the
+    "safer_aim" ones (the plan puts it on the spot)."""
+    return {k: {f: v[f]} for k, v in lineups(rows).items() for f in ("stand_tol", "safe_off") if v[f]}
 
 
 def checks(rows: list[dict]) -> list[tuple[str, bool]]:
     """`rows`: the self-test's throw rows, in order."""
     want = expected(rows)
     inr = [r for r, w in zip(rows, want) if w]
-    n: dict[tuple, int] = {}
-    k: dict[tuple, int] = {}
-    tagged = True
-    for r in rows:
-        key = (r.get("session"), r.get("label"))
-        n[key] = n.get(key, 0) + (r.get("aim_in_range") is True)
-        k[key] = k.get(key, 0) + (r.get("knife_edge") is True)
-        tagged = tagged and r.get("fragile") is (n[key] >= N or k[key] >= nadeknife.N)
+    tagged = all(r.get("fragile") is w.fragile for r, w in zip(rows, nadeknifeback.replay(rows)))
     return [("every row replayed the bounce rule on B Window's numbers right (fragile_rule_ok)",
              bool(rows) and all(r.get("fragile_rule_ok") is True for r in rows)),
             (f"every plain aimed miss said whether its aim sat in its lineup's landed range (aim_in_range; {len(inr)} in range), "
              "those in range named no aim fix", bool(rows) and all(r.get("aim_in_range") is w for r, w in zip(rows, want))
              and not any(a in str(r.get("why")) for r in inr for a in AIM)),
-            (f"a lineup was tagged fragile from its {N}th in-range miss of the session on (or its {nadeknife.N}nd knife-edge miss)", tagged),
-            *nadeknife.checks(rows)]
+            (f"a lineup was tagged fragile from its {N}th in-range miss of the session on (or its {nadeknife.N}nd knife-edge miss, those before its first landing too)", tagged),
+            *nadeknife.checks(rows), *nadeknifeback.checks(rows)]

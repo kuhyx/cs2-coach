@@ -67,6 +67,7 @@ public sealed partial class NadeDrill
         (_ownTry, _ownFor, _ownPic) = (null, null, false);
         if (cand == null || !ok || _placed is not { } p || _drift is not { } d || !OwnPic.Near(OwnPic.Release(p, d), cand)) return false;
         Own(s, cand);
+        s.SafeOff = null;   // KnifeBack.cs: his picture takes the safer mark's place
         _aim = Bias.Of(s, p[0] + d[0], p[1] + d[1]);   // this throw's error against his picture
         (_ownPic, _ownRow) = (true, cand);
         _d.Console($"YOUR OWN PICTURE: {cand[0]:0.0}° pitch, {cand[1]:0.0}° yaw is this lineup's from now on");
@@ -108,7 +109,9 @@ public sealed partial class NadeDrill
     {
         (_ownTry, _ownFor, _ownRow, _ownPic) = (null, null, null, false);
         var f = Path.Combine(_d.Dir, "results.jsonl");
-        if (_d.Session is not { } ses || !File.Exists(f)) return;
+        if (_d.Session is not { } ses) return;
+        SafeLoad(ses.Spots);   // KnifeBack.cs
+        if (!File.Exists(f)) return;
         foreach (var line in File.ReadLines(f))
             try
             {
@@ -116,9 +119,13 @@ public sealed partial class NadeDrill
                 var r = doc.RootElement;
                 if (r.ValueKind == JsonValueKind.Object && Proven.Moved(r)   // Proven.cs: or proven
                     && r.TryGetProperty("session", out var id) && id.ValueKind == JsonValueKind.String && id.GetString() == ses.Id
-                    && r.TryGetProperty("label", out var lb) && ses.Spots.FirstOrDefault(x => x.Label == lb.GetString()) is { Book: null } s
+                    && r.TryGetProperty("label", out var lb) && ses.Spots.FirstOrDefault(x => x.Label == lb.GetString()) is { } s
+                    && (s.Book == null || KnifeLog.Is(r, "own_pic"))   // his picture, after a safer mark too
                     && r.TryGetProperty("own_ang", out var a) && a.ValueKind == JsonValueKind.Array && a.GetArrayLength() == 2)
-                    Own(s, a.EnumerateArray().Select(c => c.GetSingle()).ToArray());
+                {
+                    if ((s.SafeOff = KnifeLog.Two(r, "safe_off")) is { } off) OwnOff(s, off);   // KnifeBack.cs: to 0.01°
+                    else Own(s, a.EnumerateArray().Select(c => c.GetSingle()).ToArray());
+                }
             }
             catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException) { }
     }

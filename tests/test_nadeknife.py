@@ -13,7 +13,7 @@ def row(result: str, aim: tuple | None = (0.0, 0.1), feet: float | None = 0.5, *
             "first": result == "landed", "level": "test", "why": None if result == "landed" else "", "grade": "centred" if result == "landed" else None,
             "dpitch": round(aim[0], 1) if aim else None, "dyaw": round(aim[1], 1) if aim else None, "aim_01": list(aim) if aim else None,
             "stand_off": [0.0, feet] if feet is not None else None, "aim_in_range": None,
-            "knife_edge": False, "knife_rule_ok": True, "fragile": False, "fragile_rule_ok": True} | k
+            "knife_edge": False, "knife_rule_ok": True, "knife_before": 0, "knife_back_ok": True, "fragile": False, "fragile_rule_ok": True} | k
 
 
 def knife(aim: tuple, **k: object) -> dict:

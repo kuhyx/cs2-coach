@@ -11,7 +11,7 @@ When coach.history.resume says the drill's last session today crashed on this ma
 says "RESUMED: spot 5, 1 more blind land to pass". Only within RESUME_S of its last row, only the
 plan the state belongs to (every row of it names the plan's lineup at its spot); else a fresh plan.
 The plugin's row {"event": "resumed", "of"} has coach.nadefresh.score count both sessions' rows
-as one (before()). The crashed record in the history becomes "resumed" ("resumed_by": the new session's start), so
+as one (before()). A lineup swapped out since does not come back with it (fit()). The crashed record in the history becomes "resumed" ("resumed_by": the new session's start), so
 the app offers no Resume for it again; its active minutes still count for the day (history.played).
 """
 from __future__ import annotations
@@ -75,6 +75,21 @@ def carry(mp: str, folder: Path, now: float | None = None, day: str | None = Non
         return None
     _mark(sid)
     return body | {"resume_of": sid}
+
+
+def fit(body: dict, mp: str) -> dict:
+    """The crashed plan `body` as its throws left it (review 1798457114): a lineup swapped out since for another way
+    to its landing (coach.nadefragile) is "gone" (0-based, coach.skipped.drop's: the order stays for the plugin's
+    state), a mark moved to a safer aim stays there ("safe_off"), and one no longer safer goes back to the book."""
+    from coach import nadedrill, nadefragile, nadeplan, skipped   # nadeplan imports nadedrill
+    rows, spots = nadeplan.past_rows(mp), body.get("spots") or []
+    if not spots or not nadefragile.lineups(rows):
+        return body
+    book = [s for s in skipped.read("NadeDrill", mp, nadedrill.spot_file(mp)) if s.get("source") == "book"]
+    away, tol = nadefragile.swaps(rows, book), nadefragile.tols(rows)
+    at = [i for i, s in enumerate(spots) if s.get("label") in away]
+    return body | {"spots": [{k: v for k, v in s.items() if k != "safe_off"} | tol.get(s.get("label"), {}) for s in spots]} \
+        | ({"gone": at} if at else {})
 
 
 def _mark(sid: str) -> None:

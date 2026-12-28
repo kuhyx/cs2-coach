@@ -8,8 +8,9 @@
 // else explains (no STOOD part, no release or technique part, the mouse on its angle) says
 // "BOUNCED 328" in place of "MISSED 328", with no second line (no SAME MISS aim advice either).
 // Every row of a plain aimed miss says "aim_in_range" true/false (null: no range yet, no aim, or
-// not a plain miss); once a lineup has Fragile.N such misses in range this session (a hot reload
-// reads them back) its rows say "fragile" true and his console says so. coach.nadefragile then
+// not a plain miss); once a lineup has Fragile.N such misses in range this session, those
+// he aimed himself in the range of the landings he aimed himself (KnifeBack.cs; a hot reload reads them
+// back), its rows say "fragile" true. coach.nadefragile then
 // compares his feet ("stand_off", StandOff.cs) on its landed and in-range missed throws: a spot's
 // "stand_tol" (units) tightens the STOOD part's limit (StandOff.Say) when his missed feet sat
 // further off than the landed ones, else the plan serves another way to the same landing.
@@ -57,7 +58,6 @@ public static class Fragile
 
 public sealed partial class NadeDrill
 {
-    readonly Dictionary<string, int> _fragileN = new();   // a lineup's in-range misses this session
     bool? _inRange;    // this throw's aim in its lineup's landed range, at the release (null: no range or no aim)
     bool _bounced;     // this miss's word is BOUNCED (SelfFlash.cs Word, Drift.cs Note)
 
@@ -70,23 +70,17 @@ public sealed partial class NadeDrill
         return _inRange == true || KnifeNear(s, aim) ? "" : fix;   // Knife.cs
     }
 
-    /// <summary>The row's "aim_in_range", "fragile" and "fragile_rule_ok"; sets this result's word.</summary>
+    /// <summary>The row's "aim_in_range" and "fragile_rule_ok"; sets this result's word.</summary>
     void Fragiled(Dictionary<string, object?> row, Spot s)
     {
         var inRange = row["result"] as string == "missed" && row["rush"] is not true && row["dpitch"] != null ? _inRange : null;
         _inRange = null;
         row["aim_in_range"] = inRange;
-        if (inRange == true && (_fragileN[s.Label] = _fragileN.GetValueOrDefault(s.Label) + 1) == Fragile.N)
-            _d.Console($"{s.Label}: {Fragile.N} misses with the aim in your landed range: bounce-fragile, the review checks your feet");
-        row["fragile"] = _fragileN.GetValueOrDefault(s.Label) >= Fragile.N | Knifed(row, s);   // Knife.cs
+        Knifed(row);   // Knife.cs; "fragile" itself: KnifeBack.cs, on the finished row
         row["fragile_rule_ok"] = Fragile.RuleOk();
         _bounced = row["knife_edge"] is true || Fragile.Says(inRange, _why, _drift is { } d && Drift.Text(d) != null);
     }
 
-    /// <summary>SameLoad: a hot reload's in-range misses count again.</summary>
-    void FragileAdd(string label, JsonElement r)
-    {
-        if (r.TryGetProperty("aim_in_range", out var v) && v.ValueKind == JsonValueKind.True) _fragileN[label] = _fragileN.GetValueOrDefault(label) + 1;
-        KnifeAdd(label, r);   // Knife.cs
-    }
+    /// <summary>SameLoad: a hot reload's in-range and knife-edge misses count again (KnifeBack.cs).</summary>
+    void FragileAdd(string label, JsonElement r) => KnifeOf(label).Add(r);
 }

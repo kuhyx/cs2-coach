@@ -7,7 +7,7 @@ S, L = "1797862701-de_dust2", "T Molotov to Clear Close Mid Corners (stand still
 
 
 def row(result: str | None, grade: str | None, dp: float | None, dy: float | None, **k: object) -> dict:
-    return {"session": S, "label": L, "result": result, "grade": grade, "dpitch": dp, "dyaw": dy, "rush": False} | k
+    return {"session": S, "label": L, "result": result, "grade": grade, "dpitch": dp, "dyaw": dy, "rush": False, "placed": {"body": 0.0}} | k
 
 
 # His Close Mid rows of session 1797862701, in order (view: blind, learn x3, hints, learn x3, hints x2, fade x2, blind x3).

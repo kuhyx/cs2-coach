@@ -13,7 +13,7 @@ def row(result: str, aim: tuple | None = None, label: str = WIN, session: str = 
     return {"session": session, "label": label, "result": result, "landed": result == "landed", "why": None if result == "landed" else "",
             "grade": "centred" if result == "landed" else None, "dpitch": aim[0] if aim else None, "dyaw": aim[1] if aim else None,
             "aim_in_range": None, "fragile": False, "fragile_rule_ok": True, "stand_off": [0.0, 2.0],
-            "aim_01": list(aim) if aim else None, "knife_edge": False, "knife_rule_ok": True} | k
+            "aim_01": list(aim) if aim else None, "knife_edge": False, "knife_rule_ok": True, "knife_before": 0, "knife_back_ok": True} | k
 
 
 def session(miss_off: list[float], land_off: float = 2.0, sid: str = "s1", label: str = WIN) -> list[dict]:
@@ -51,7 +51,7 @@ def test_in_range_uses_the_whole_sessions_landings() -> None:
 def test_lineups_tighten_when_the_missed_feet_sat_further_off() -> None:
     v = F.lineups(session([9.0, 10.0, 11.0], land_off=3.0))[WIN]
     assert v == {"session": "s1", "misses_in_range": 3, "landed_feet_u": [3.0, 3.0], "missed_feet_u": [9.0, 11.0],
-                 "verdict": "tighten_stand", "knife_edge": 0, "stand_tol": F.TOL_MIN}
+                 "verdict": "tighten_stand", "knife_edge": 0, "stand_tol": F.TOL_MIN, "safe_off": None}
     assert F.lineups(session([9.0, 10.0, 11.0], land_off=6.5))[WIN]["stand_tol"] == 7.0
     assert F.tols(session([9.0, 10.0, 11.0])) == {WIN: {"stand_tol": F.TOL_MIN}} and F.swaps(session([9.0, 10.0, 11.0]), []) == set()
 

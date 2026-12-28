@@ -121,5 +121,5 @@ def drop(plugin: str, mp: str, body: dict, test: bool = False) -> dict:
             left = left or (pairs if name in LISTS else [])
             out[name] = [s for _, s in left]
             ks += [k for k, _ in left]
-    at = [i for i, k in enumerate(ks) if k in away] if body.get("resume_of") else []
+    at = sorted({*(body.get("gone") or []), *(i for i, k in enumerate(ks) if k in away)}) if body.get("resume_of") else []   # naderesume.fit's too
     return out | ({"keys": ks} if ks else {}) | ({"gone": at} if at else {})

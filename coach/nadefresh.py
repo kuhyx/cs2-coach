@@ -65,7 +65,7 @@ def session(mp: str, start_spot: int = 0, more_maps: bool = False, **opts) -> di
     (coach.nadenospare)."""
     keep = not opts.get("every") and "folder" not in opts
     if keep and start_spot and (body := naderesume.carry(mp, _folder())):
-        return body
+        return naderesume.fit(body, mp)
     if not opts.get("every") and stale(mp, opts.get("folder")):
         nadedrill.write(out=opts.get("folder") or nadedrill.OUT)
     laps = opts.pop("fill_laps", None)   # the self-test's: its blind laps, no spares

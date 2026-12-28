@@ -5,7 +5,8 @@ took 21 of his 76 throws, three blind misses only 0.2 to 0.45° off the book's a
 A plain miss, not shown, not a retest, aim within DEG of the book's angles on both axes, feet within
 FEET u of the spot, nothing else in its why and the mouse on its angle, of a lineup that landed this
 session from an aim within DEG, says "BOUNCED 214", moves no rung of the ladder and is no first throw
-(its row's "first" false, "knife_edge" true). The Nth of a lineup in a session tags it "fragile";
+(its row's "first" false, "knife_edge" true). The Nth of a lineup in a session, near misses from before its first
+landing counted too (coach.nadeknifeback), tags it "fragile";
 coach.nadefragile gives it the verdict "swap" (his feet were on the spot), so the review lists it and
 the next plan serves another way to the same landing. Every row logs "aim_01", its aim to 0.01°.
 """
@@ -41,20 +42,22 @@ def count(rows: list[dict]) -> int:
 
 def checks(rows: list[dict]) -> list[tuple[str, bool]]:
     """`rows`: the self-test's throw rows, in order. Each knife-edge row was one by the rule, held its
-    rung (the lineup's next row on the same level) and was no first throw; at most N a lineup a session."""
+    rung (the lineup's next row on the same level) and was no first throw; at most N a lineup a session on one mark (a moved one, coach.nadeproven, starts afresh, proven)."""
     proven: set[tuple] = set()
     n: dict[tuple, int] = {}
     ok = True
     for i, r in enumerate(rows):
-        key = (r.get("session"), r.get("label"))
+        key = (r.get("session"), r.get("label"), r.get("aim_ref") == "own")
         if r.get("knife_edge") is True:
             n[key] = n.get(key, 0) + 1
-            nxt = next((x for x in rows[i + 1:] if (x.get("session"), x.get("label")) == key), None)
+            nxt = next((x for x in rows[i + 1:] if (x.get("session"), x.get("label")) == key[:2]), None)
             ok = ok and key in proven and r.get("result") == "missed" and not r.get("shown") and not r.get("retest") \
                 and near(aim(r)) and (feet(r) or 99.0) <= FEET + 0.05 and not r.get("why") and r.get("first") is False \
                 and n[key] <= N and (nxt is None or nxt.get("level") == r.get("level"))
         if r.get("landed") is True and r.get("shown") is False and near(aim(r)):
             proven.add(key)
+        if r.get("proven") is True:
+            proven.add((*key[:2], True))
     thrown = [r for r in rows if r.get("dpitch") is not None]
     return [("every row replayed the knife-edge rule on Under Balcony's numbers right (knife_rule_ok)",
              bool(rows) and all(r.get("knife_rule_ok") is True for r in rows)),

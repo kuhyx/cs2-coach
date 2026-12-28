@@ -10,13 +10,12 @@
 // second line, its why has no aim part (Fragile.cs RangeFix: the 0.4° fix told him nothing), the
 // ladder holds (Tally.Record: no try, no level, no streak moves), it is no first throw (the row's
 // "first" false, no picture after it) and his console names the aim and feet. At most Knife.N a
-// lineup a session: the Knife.N-th tags it fragile (the row's "fragile", Fragile.cs), the review lists
+// lineup a session: the Knife.N-th, near misses from before its first landing counted too
+// (KnifeBack.cs), tags it fragile (the row's "fragile"), the review lists
 // it and the next plan serves another way to the same landing (coach.nadefragile: his feet were on
 // the spot, so the verdict is "swap"); a later one counts as any miss. Every row logs "aim_01", its
 // aim to 0.01°, "knife_edge" and "knife_rule_ok" (the rule replayed, coach.nadeknife.checks).
 // HUD budget / one sentence: no new line; the result's word is BOUNCED, the next line the same rung's.
-using System.Text.Json;
-
 namespace NadeDrill;
 
 public static class Knife
@@ -62,56 +61,31 @@ public sealed partial class Tally
 
 public sealed partial class NadeDrill
 {
-    readonly Dictionary<string, int> _knifeN = new();   // a lineup's knife-edge misses this session
-    readonly HashSet<string> _knifeOk = new();         // lineups landed this session from an aim within Knife.Deg
     bool _knife;   // this throw is a knife-edge miss
 
     /// <summary>RangeFix: no aim fix on an aim within Knife.Deg of a lineup proven this session.</summary>
-    bool KnifeNear(Spot s, float[]? aim) => _knifeOk.Contains(s.Label) && Knife.Near(aim);
+    bool KnifeNear(Spot s, float[]? aim) => KnifeOf(s.Label).Known && Knife.Near(aim);
 
     /// <summary>EndThrow, before Record (after Wrong): this throw is knife-edge; Tally.Record then moves nothing.</summary>
     bool KnifeEdge(Spot s, bool landed, float[]? land)
     {
         var off = s.Pos is { Length: 3 } p && _feet is { } f ? StandOff.Of(f, p) : null;
         _knife = !landed && !_shown && _tally is { Retesting: false } && Result(landed, land, s) == "missed"
-                 && _knifeN.GetValueOrDefault(s.Label) < Knife.N
-                 && Knife.Is(_knifeOk.Contains(s.Label), _aim, off, _why, _drift is { } d && Drift.Text(d) != null);
+                 && KnifeOf(s.Label).Held < Knife.N
+                 && Knife.Is(KnifeOf(s.Label).Known, _aim, off, _why, _drift is { } d && Drift.Text(d) != null);
         _tally?.KnifeEdge(_knife);
         if (_knife && _aim is { } a && off is { } o)
             _d.Console($"{s.Label}: knife-edge miss, aim {a[0]:0.00}° / {a[1]:0.00}° off the book, feet {MathF.Sqrt(o[0] * o[0] + o[1] * o[1]):0.0} u off the spot: the ladder holds, not counted");
         return _knife;
     }
 
-    /// <summary>Fragiled: the row's "aim_01", "knife_edge", "knife_rule_ok"; true once the lineup is knife-fragile.</summary>
-    bool Knifed(Dictionary<string, object?> row, Spot s)
+    /// <summary>Fragiled: the row's "aim_01", "knife_edge", "knife_rule_ok" (its count and "fragile": KnifeBack.cs).</summary>
+    void Knifed(Dictionary<string, object?> row)
     {
         row["aim_01"] = _aim is { } a ? new[] { Math.Round(a[0], 2), Math.Round(a[1], 2) } : null;
         row["knife_edge"] = _knife;
         row["knife_rule_ok"] = Knife.RuleOk();
-        if (row["landed"] is true && row["shown"] is false && Knife.Near(_aim)) _knifeOk.Add(s.Label);
-        if (_knife)
-        {
-            row["first"] = false;
-            if ((_knifeN[s.Label] = _knifeN.GetValueOrDefault(s.Label) + 1) == Knife.N)
-                _d.Console($"{s.Label}: {Knife.N} knife-edge misses, aim and feet on the book: fragile, the next plan serves another way to its landing");
-        }
+        if (_knife) row["first"] = false;
         _knife = false;
-        return _knifeN.GetValueOrDefault(s.Label) >= Knife.N;
-    }
-
-    /// <summary>SameLoad: forget the session's before a hot reload reads it back.</summary>
-    void KnifeClear()
-    {
-        _knifeN.Clear();
-        _knifeOk.Clear();
-    }
-
-    /// <summary>FragileAdd: a hot reload's knife-edge misses and proven angles count again.</summary>
-    void KnifeAdd(string label, JsonElement r)
-    {
-        if (r.TryGetProperty("knife_edge", out var k) && k.ValueKind == JsonValueKind.True) _knifeN[label] = _knifeN.GetValueOrDefault(label) + 1;
-        if (r.TryGetProperty("landed", out var l) && l.ValueKind == JsonValueKind.True && r.TryGetProperty("shown", out var sh) && sh.ValueKind == JsonValueKind.False
-            && r.TryGetProperty("aim_01", out var a) && a.ValueKind == JsonValueKind.Array && a.GetArrayLength() == 2
-            && Knife.Near(a.EnumerateArray().Select(c => c.GetSingle()).ToArray())) _knifeOk.Add(label);
     }
 }
