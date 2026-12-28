@@ -14,11 +14,49 @@ while IFS= read -r f; do
     [[ -n "$f" && -e "$f" ]] && CHANGED+=("$f")
 done < <({ git diff --name-only "${TEST_CHANGED_BASE:-HEAD}" 2>/dev/null || true; git ls-files --others --exclude-standard; } | sort -u)
 
-# The Flutter app (app/): flutter test when anything under it changed.
-if grep -q '^app/' < <(printf '%s\n' "${CHANGED[@]}"); then
-    if out="$(cd app && flutter test --reporter=failures-only 2>&1)"; then echo "flutter test (app): pass"
-    else tail -n 40 <<<"$out"; echo "flutter test (app): FAIL"; exit 1; fi
-fi
+# The Flutter app (app/): the tests of the changed files, beside the Python ones. All of its suite takes 25 s, and
+# run first it used up a hook's 6 s (scripts/fit.sh): commits passed with "NO test finished" (2026-12-28).
+# A lib file's tests: the one named after it, else those that import it, else the whole suite.
+app_tests() {
+    local f t rel hit
+    for f in "${CHANGED[@]}"; do
+        case "$f" in
+            app/test/*_test.dart) echo "${f#app/}" ;;
+            app/lib/*.dart)
+                rel="${f#app/lib/}"
+                t="test/${rel%.dart}_test.dart"
+                if [[ -e "app/$t" ]]; then echo "$t"; continue; fi
+                hit="$(cd app && grep -rlF --include='*_test.dart' "package:cs2_coach/$rel" test || true)"
+                echo "${hit:-ALL}"
+                ;;
+            app/*.md) ;;
+            app/*) echo ALL ;;
+        esac
+    done | sort -u
+}
+
+run_app() {
+    local args=(--reporter=failures-only) files
+    [[ -z "${GATE_CAP_END:-}" ]] || args=(--reporter=compact)  # in a hook fit.sh reads what passed so far
+    [[ app/.dart_tool/package_config.json -nt app/pubspec.lock ]] && args+=(--no-pub)
+    mapfile -t files < <(app_tests)
+    [[ ${#files[@]} -gt 0 ]] || return 0
+    [[ " ${files[*]} " == *" ALL "* ]] && files=()
+    if (cd app && flutter test "${args[@]}" "${files[@]}" 2>&1); then echo "flutter test (app): pass"
+    else echo "flutter test (app): FAIL"; return 1; fi
+}
+
+APP_PID=""
+if grep -q '^app/' < <(printf '%s\n' "${CHANGED[@]}"); then run_app & APP_PID=$!; fi
+
+# Ends with the Python tests' exit code RC, or the app's when they passed.
+finish() {
+    if [[ -n "$APP_PID" ]]; then
+        if [[ $1 -ne 0 ]]; then kill "$APP_PID" 2>/dev/null || true
+        else wait "$APP_PID" || exit 1; fi
+    fi
+    exit "$1"
+}
 
 pytest_run() {
     if [[ -f uv.lock ]]; then uv run pytest "$@"
@@ -27,7 +65,7 @@ pytest_run() {
 }
 
 if grep -qs testmon pyproject.toml requirements*.txt; then
-    pytest_run --testmon -q --tb=short; exit $?
+    rc=0; pytest_run --testmon -q --tb=short || rc=$?; finish $rc
 fi
 
 full=0
@@ -48,9 +86,11 @@ for f in "${CHANGED[@]}"; do
 done
 
 if [[ $full -eq 0 && ${#CHANGED[@]} -eq 0 ]]; then echo "no changes vs HEAD: nothing to test"; exit 0; fi
-if [[ $full -eq 0 && ${#tests[@]} -gt 0 ]]; then pytest_run -q --tb=short "${tests[@]}"; exit $?; fi
+if [[ $full -eq 0 && ${#tests[@]} -gt 0 ]]; then rc=0; pytest_run -q --tb=short "${tests[@]}" || rc=$?; finish $rc; fi
 if [[ $full -eq 0 ]] && ! grep -q '\.py$' < <(printf '%s\n' "${CHANGED[@]}"); then
-    echo "no python changes: nothing to test"; exit 0
+    echo "no python changes: nothing to test"; finish 0
 fi
 echo "no mapped tests: running full suite"
-pytest_run -q --tb=short
+rc=0
+pytest_run -q --tb=short || rc=$?
+finish $rc
