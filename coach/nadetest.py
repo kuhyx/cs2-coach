@@ -28,16 +28,17 @@ from coach import (
     nadepicture,
     nadeproven,
     naderecall,
+    naderefind,
     naderetest,
     naderush,
     nadeselfflash,
     nadesets,
     nadespare,
+    nadestaged,
     nadestand,
     nadestill,
     nadeswitch,
     nadetries,
-    nadeturn,
     nadevz,
     nadewrongcall,
 )
@@ -107,13 +108,13 @@ def test_stage(tmp: Path, n: int) -> dict:
     flash = nadeselfflash.stage(book) + nadeedgehelp.stage(book) + nadeexact.stage(nadecentre.stage(book)) + nademarks.stage(book) + nadestill.stage(ss[0]) if ss else []
     bounce = [nadehelp.stage(ss[0]), nadefirstbounce.stage(nadebounce.stage(ss[0])), naderush.stage(ss[0]), nadeheld.stage(ss[0]), nadewrongcall.stage(ss[0]), nadeswitch.stage(ss[0], book), nadenudge.stage(ss[0])] if ss else []   # NEAR's exact throws miss near
     (tmp / "nades").mkdir(exist_ok=True)
-    nadedrill.spot_file(TEST_MAP, tmp / "nades").write_text(json.dumps(nadetries.cap(naderecall.stage(ss) + learn + never + moved + bounce + flash)))
+    nadedrill.spot_file(TEST_MAP, tmp / "nades").write_text(json.dumps(nadetries.cap(naderecall.stage(ss) + learn + never + moved + bounce + flash[:-2] + naderefind.stage(ss) + flash[-2:])))   # their retests come 2 spots later
     old = {"map": TEST_MAP, "session": "e2e-earlier"}
     rows = [old | {"label": s["label"], "landed": True} for s in ss + flash + learn + bounce] \
         + [old | {"label": s["label"], "landed": False} for s in never] \
         + [old | {"map": "de_other", "label": s["label"], "landed": True} for s in never] \
-        + (nadebias.staged(TEST_MAP, ss[0]["label"]) if ss else []) + [r for s in flash if s["label"].endswith(nadeselfflash.SELF) for r in nadeturn.staged(TEST_MAP, s["label"])] \
-        + [r for s in bounce if s["label"].endswith(nadenudge.TEST) for r in nadenudge.staged(TEST_MAP, s["label"])]
+        + (nadebias.staged(TEST_MAP, ss[0]["label"]) if ss else []) \
+        + nadestaged.rows(TEST_MAP, flash + bounce) + naderefind.staged(TEST_MAP, ss)
     taught = tmp / "nades" / "taught.jsonl"
     taught.write_text("".join(json.dumps(r) + "\n" for r in rows) + "{\n[1]\n")
     return {"folder": tmp / "nades", "laps": 1, "tries": TRIES, "every": True, "stuck": 3.0, "taught": str(taught), "fill_laps": 2, "cam_probe": nadecam.stage()}

@@ -59,7 +59,7 @@ public sealed partial class NadeDrill
             return true;
         }
         var secs = session.Stuck(_view);
-        if (now - _stuckFrom < secs) return false;
+        if (now - _stuckFrom < secs || Refinding) return false;   // Refind.cs: no time limit
         Stuck(secs);
         return _phase != Phase.Ready;
     }

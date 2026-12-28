@@ -45,6 +45,8 @@ class SelfTest(unittest.TestCase):
             taught = Path(opts["taught"]).read_text().splitlines()
             session = nd.session("de_dust2", opts["folder"], tries=opts["tries"], every=True, taught=opts["taught"])
             self.assertNotIn("taught_from", nd.session("de_dust2", opts["folder"], every=True))
+        ss, copies, odd_ss = ss[:-2], ss[-2:], [*odd_ss[:-3], odd_ss[-1]]
+        self.assertEqual(copies, nadetries.cap(nadetest.naderefind.stage(ss)))   # Refind.cs
         # standing throws first (a jumpthrow, a weaker or a running one after), his habits (a
         # target near the formula's throw) before the book's (cs2util's real burst), smokes first
         self.assertEqual([(s["source"], s["nade"], s["count"], s.get("how")) for s in ss],
@@ -77,7 +79,7 @@ class SelfTest(unittest.TestCase):
         self.assertEqual(ss[-3], nadetries.cap([nadetest.nadewrongcall.stage(base)])[0])
         self.assertEqual(ss[-2], nadeswitch.stage(base, []))   # jumped
         self.assertEqual(ss[-1], nadetries.cap([nadetest.nadenudge.stage(base)])[0])   # CallNudge.cs
-        self.assertEqual([s.get("stage") for s in odd_ss], [None, "aim", *[None] * 3, "aim", *[None] * 5, "aim", None, "call", "learn"])   # n odd: only nadestill's learn spot
+        self.assertEqual([s.get("stage") for s in odd_ss], [None, "aim", *[None] * 3, "aim", *[None] * 5, "aim", None, "call", "learn"])   # n odd
         self.assertEqual((opts["tries"], opts["every"], opts["stuck"]), (nadetest.TRIES, True, 3.0))
         self.assertEqual(ss[-5]["tries"], nadetries.TRIES[naderush.RUSH])   # coach.nadetries
         self.assertEqual(session["taught_from"], opts["taught"])
@@ -85,7 +87,7 @@ class SelfTest(unittest.TestCase):
         self.assertEqual(taught[-2:], ["{", "[1]"])   # lines Taught.Landed must skip
         landed = {r["label"] for r in rows if r["landed"] and r["map"] == "de_dust2"}
         self.assertTrue(still.endswith(nadetest.nadestill.STILL))
-        self.assertEqual(landed, {still, *(s["label"] for s in ss[:-9] + ss[-7:])})   # every spot but the never-landed (and the moving) one
+        self.assertEqual(landed, {still, *(s["label"] for s in ss[:-9] + ss[-7:] + copies)})   # not the never-landed, the moving
         self.assertEqual({r["map"] for r in rows if r["label"] == ss[-9]["label"]}, {"de_dust2", "de_other"})
 
     # mocked: each tested in tests/test_<module>.py
@@ -94,16 +96,17 @@ class SelfTest(unittest.TestCase):
     @mock.patch.object(nadetest.nadestand, "checks", return_value=[])
     @mock.patch.object(nadeswitch, "checks", return_value=[])
     @mock.patch.object(naderush, "checks", return_value=[])
-    @mock.patch.object(nadetest.nadecam, "checks", return_value=[])   # tests/test_nadecam.py
+    @mock.patch.object(nadetest.nadecam, "checks", return_value=[])
     @mock.patch.object(nadetest.nadelearnvoid, "checks", return_value=[])
-    @mock.patch.object(nadetest.nadeproven, "checks", return_value=[])   # tests/test_nadeproven.py
+    @mock.patch.object(nadetest.nadeproven, "checks", return_value=[])
     @mock.patch.object(nadetest.nadeownpic, "checks", return_value=[])
     @mock.patch.object(nadetest.nadecomeback, "checks", return_value=[])
     @mock.patch.object(nadetest.nadevz, "checks", return_value=[])
     @mock.patch.object(nadeaim, "checks", return_value=[])
-    @mock.patch("coach.nadeweak.checks", return_value=[])   # tests/test_nadeweak.py
-    @mock.patch("coach.nadeturn.checks", return_value=[])   # tests/test_nadeturn.py
-    @mock.patch("coach.nadenudge.checks", return_value=[])   # tests/test_nadenudge.py
+    @mock.patch("coach.nadeweak.checks", return_value=[])
+    @mock.patch("coach.nadeturn.checks", return_value=[])
+    @mock.patch("coach.nadenudge.checks", return_value=[])
+    @mock.patch("coach.naderefind.checks", new=lambda reps: [])
     @mock.patch.object(nadehelp, "checks", return_value=[])
     @mock.patch.object(nadebias, "checks", return_value=[])
     @mock.patch.object(naderetest, "checks", return_value=[])

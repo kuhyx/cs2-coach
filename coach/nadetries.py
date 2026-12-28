@@ -20,6 +20,7 @@ TRIES = {
     " (exact land)": 3,     # nadeexact.TEST: its first exact landing edge, the next ones graded by it
     " (wall) (learn)": 2,   # nademarks.WALL: its aim_at
     " (call nudge)": 2,   # nadenudge.TEST: its nudge call rep, then a plain call
+    " refind)": 6,        # naderefind.LEFT, RIGHT: up to the second 3-second throw, the refind
 }
 
 

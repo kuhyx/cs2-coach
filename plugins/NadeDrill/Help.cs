@@ -58,7 +58,7 @@ public sealed partial class NadeDrill
     string? _help;             // this throw's help_level (null: none), for After (Picture.cs)
 
     /// <summary>The marks' timer: fade's run and aim gone after FadeS, nudge's aim after NudgeS.</summary>
-    float? Fades => _view switch { "fade" => FadeS, "nudge" => NudgeS, _ => null };
+    float? Fades => _view switch { "fade" => RefindFade(), "nudge" => NudgeS, _ => null };
 
     /// <summary>The row's "help_level" on a counted miss that leaves the spot on (else null), and the
     /// next try's level set by it.</summary>

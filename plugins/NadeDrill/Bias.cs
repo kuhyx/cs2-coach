@@ -150,6 +150,7 @@ public sealed partial class NadeDrill
         Settled(row);   // Held.cs
         Owned(row, s);   // OwnPic.cs
         Switched(row, landed, s);   // TechSwitch.cs
+        Refound(row, s);   // Refind.cs
         Proved(row, s);   // Proven.cs: last, the row's aims in the book's frame
         return row;
     }
