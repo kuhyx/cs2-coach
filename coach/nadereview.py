@@ -18,14 +18,15 @@ label -> count; review 1797595598: 10 of 13 hold-W window smokes burst in T spaw
 Retest.cs, review 1797596074; None: none; a passed lineup's with 2 others between is a first throw, coach.nadeclosing), and per lineup the pitch and yaw range of his landed
 throws next to his misses' ("aim_ranges", coach.nadeaim.ranges; review 1797683317), and its centred and
 edge landings and closest landed aim to a missed one ("landings", coach.nadeedge.lineups; review 1797758181), and the
-bounce-fragile lineups' feet and verdict ("fragile", coach.nadefragile.lineups; review 1797862708).
+bounce-fragile lineups' feet and verdict ("fragile", coach.nadefragile.lineups; review 1797862708), and the landing views
+with a wall in the way ("landing_views_blocked", coach.nadecam; review 1798457114).
 """
 from __future__ import annotations
 
 import re
 from collections import Counter
 
-from coach import nadeaim, nadeedge, nadefragile, nadeheld, nadeidle, naderush
+from coach import nadeaim, nadecam, nadeedge, nadefragile, nadeheld, nadeidle, naderush
 from coach.nadescore import retests
 
 NOTE = "grenade drill: throws are judged in rows (release, jump, aim)"
@@ -69,4 +70,4 @@ def throws(rows: list[dict]) -> dict:
             "max_drift": max((round(max(map(abs, d)), 1) for d in drift), default=None),
             "drift_sign": "drift [dpitch, dyaw]: his view's move from the exact angles to the release, pitch + down, yaw + left",
             **naderush.evidence(rs), "aim_ranges": nadeaim.ranges(rs), "landings": nadeedge.lineups(rs),
-            "fragile": nadefragile.lineups(rs), **nadeidle.lost(rows)}
+            "fragile": nadefragile.lineups(rs), **nadeidle.lost(rows), **nadecam.evidence(rs)}

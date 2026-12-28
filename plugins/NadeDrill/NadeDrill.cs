@@ -157,6 +157,7 @@ public sealed partial class NadeDrill : BasePlugin
         StuckStart(_repStart);
         _proj = null;
         _lastPos = _trail = null;
+        _flight.Clear(); CamProbes();
         _goneAt = null;
         _restFor = 0;
         _d.Started ??= DrillKit.Now();
@@ -175,7 +176,7 @@ public sealed partial class NadeDrill : BasePlugin
 
     void OnTick()
     {
-        Hold();   // the picture: Picture.cs
+        Hold(); CamHold();   // the picture, the landing view: Picture.cs, NadeDrill.CamHold.cs
         if (_phase is Phase.Ready && _d.TimeUp())
         {
             Finish("timeup");
@@ -193,7 +194,7 @@ public sealed partial class NadeDrill : BasePlugin
             // the flight drawn behind it (kuhy: "a smoke camera that shows as it is being thrown and where it lands")
             if (_trail is not { } t || Throw.Dist(t, new[] { o.X, o.Y, o.Z }) >= 12f)
             {
-                if (_trail is { } u) Marks.Line(new Vector3(u[0], u[1], u[2]), new Vector3(o.X, o.Y, o.Z), Color.White, 1.5f);
+                if (_trail is { } u) FlightLine(new Vector3(u[0], u[1], u[2]), new Vector3(o.X, o.Y, o.Z));
                 _trail = new[] { o.X, o.Y, o.Z };
             }
             _lastPos = new[] { o.X, o.Y, o.Z };
@@ -226,7 +227,7 @@ public sealed partial class NadeDrill : BasePlugin
         var counts = first && !_shown && !s.TargetSuspect && !knife;
         var (bad, again) = LearnVoid(s, dist);   // LearnVoid.cs: the wrong click or a moved mouse on a learn throw: repeated
         var passed = _tally.Record(counts, landed, _shown, s.Stage != "learn", Server.CurrentTime);
-        _d.Row(Weak(Aimed(new Dictionary<string, object?>
+        _d.Row(CamRow(land, Weak(Aimed(new Dictionary<string, object?>
         {
             ["spot"] = spot, ["label"] = s.Label, ["nade"] = s.Nade, ["first"] = first, ["retest"] = retest, ["shown"] = _shown,
             ["land"] = land?.Select(c => Math.Round(c, 1)).ToArray(), ["dist"] = dist is { } x ? Math.Round(x, 1) : null,
@@ -240,7 +241,7 @@ public sealed partial class NadeDrill : BasePlugin
             ["wrong_lineup"] = wrong?.Label, ["pictured"] = Pictured(), ["learn_void"] = bad != null,
             ["hud_lines"] = HudLines(), ["technique"] = s.Technique,   // NadeDrill.Big.cs
             ["aim_at"] = Math.Round(AimReach(s)),   // AimWall.cs
-        }, landed, s)));   // Bias.cs
+        }, landed, s))));   // Bias.cs
         Promote(s, spot - 1, passed, up, landed);   // Promote.cs
         _d.Trace($"throw end ({how}): {(landed ? "landed" : "missed")}, {dist:0} units off");
         if (land != null)

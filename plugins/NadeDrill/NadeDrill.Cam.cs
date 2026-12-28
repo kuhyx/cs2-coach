@@ -1,9 +1,9 @@
 // NadeDrill's smoke camera (kuhy 2026-12-18: "a 'smoke camera' that shows as it is being thrown
 // and where it lands"). A moment after the release his view leaves his body and follows the
-// grenade from behind and above (his pawn, held still with no gravity and no damage, is moved
-// each tick, his HUD hidden), its flight drawn as a white line behind it (OnTick). At the burst it rises over
-// the landing and looks down on it, the landing ring and the cross where it burst, for the
-// pause; then he is put back where he threw from before the next throw is placed.
+// grenade from behind and above (his pawn, frozen, no damage, is moved each tick, his HUD
+// hidden), its flight drawn as a white line behind it (OnTick). At the burst it goes to the side over
+// the landing, in the open (LandCam.cs), and looks down on it, the landing ring and the cross where it
+// burst, for the pause, held there each tick (NadeDrill.CamHold.cs: frozen, it still falls); then he is put back where he threw from before the next throw is placed.
 // No real camera entity: CS2 gives a live player no view but his own, so the view is his pawn.
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
@@ -16,7 +16,6 @@ public sealed partial class NadeDrill
 {
     const float CamDelayS = 0.3f;   // he sees his own release first
     const float CamBack = 80f, CamUp = 24f;   // behind and over the grenade
-    const float CamLandBack = 260f, CamLandUp = 180f;   // over the landing, looking down on it
 
     Pose? _camFrom;   // where he threw from: he goes back there
     Vector3 _camDir = Vector3.UnitX;
@@ -40,12 +39,12 @@ public sealed partial class NadeDrill
         Look(me, o - _camDir * CamBack + new Vector3(0, 0, CamUp), o);
     }
 
-    /// <summary>The burst: the view over the landing, looking down on it.</summary>
+    /// <summary>The burst: the view on the eye CamRow chose, looking at the landing, held there (CamHold).</summary>
     void CamLand(float[] land)
     {
-        if (_camFrom == null || _d.Me() is not { } me) return;
-        var at = new Vector3(land[0], land[1], land[2]);
-        Look(me, at - _camDir * CamLandBack + new Vector3(0, 0, CamLandUp), at);
+        if (_camFrom == null || _landEye is not { } eye || _d.Me() is not { } me) return;
+        Look(me, eye.Eye, new Vector3(land[0], land[1], land[2]));
+        _landFeet = eye.Eye - new Vector3(0, 0, Throw.EyeZ);
     }
 
     // CS2's HIDEHUD bits: weapon selection, all, health, crosshair, radar, mini scoreboard
@@ -72,6 +71,7 @@ public sealed partial class NadeDrill
     void CamOff()
     {
         PictureOff();   // Picture.cs
+        _landFeet = null;
         if (_camFrom is not { } from) return;
         _camFrom = null;
         if (_d.Me() is not { } me || me.PlayerPawn.Value is not { } pawn) return;

@@ -1,5 +1,4 @@
-"""The lineups drill's headless self-test (coach.serverdrills.SelfTest, tools/peekserver/e2e.py):
-its spots and checks."""
+"""The lineups drill's self-test (tools/peekserver/e2e.py): its spots and checks."""
 from __future__ import annotations
 
 import itertools
@@ -12,6 +11,7 @@ from coach import (
     nadeaim,
     nadebias,
     nadebounce,
+    nadecam,
     nadecentre,
     nadecomeback,
     nadedrill,
@@ -59,11 +59,11 @@ def _replayable(s: dict) -> tuple:
 TRIES = 20   # nadedrill.session()'s: a ceiling, the ladder moves a spot on
 THROW_S, BOARD_S, RESTART_S = 0.7, 0.5, 4.0   # the plugin's TestThrowS, TestBoardS, TestRestartS (NadeDrill.Stuck.cs)
 DRIFT = 2.0   # the plugin's TestDriftDeg (Drift.cs): the bot's view moved down on a throw from the exact angles
-LEARN, NEVER, CLIMB = " (learn)", " (never landed)", " (climb)"   # the staged copies' labels end so
+LEARN, NEVER, CLIMB = " (learn)", " (never landed)", " (climb)"   # the copies' labels end so
 SUSPECT = " (suspect)"   # the last spot's label, staged target_suspect (coach.nadesuspect)
 WRONG = " (wrong lineup)"   # the third spot's: the first's throw, its own target far off (Sets.cs)
 JUMP_MS = 60.0   # the plugin's TestJumpMs (Release.cs): a jumpthrow lineup's release after the jump
-MOVED = " (run one step)"   # a copy of the first staged on the move: the plugin drops it on load (Moving.cs)
+MOVED = " (run one step)"   # the first's copy on the move, dropped on load (Moving.cs)
 ON_MOVE = re.compile(r"\b(hold [WAD]|run|walk)\b")   # nadedrill.how_text()'s moves in a label
 
 
@@ -116,7 +116,7 @@ def test_stage(tmp: Path, n: int) -> dict:
         + [r for s in bounce if s["label"].endswith(nadenudge.TEST) for r in nadenudge.staged(TEST_MAP, s["label"])]
     taught = tmp / "nades" / "taught.jsonl"
     taught.write_text("".join(json.dumps(r) + "\n" for r in rows) + "{\n[1]\n")
-    return {"folder": tmp / "nades", "laps": 1, "tries": TRIES, "every": True, "stuck": 3.0, "taught": str(taught), "fill_laps": 2}
+    return {"folder": tmp / "nades", "laps": 1, "tries": TRIES, "every": True, "stuck": 3.0, "taught": str(taught), "fill_laps": 2, "cam_probe": nadecam.stage()}
 
 
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
@@ -171,7 +171,7 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             *nadebounce.checks(rows), *nadefirstbounce.checks(rows), *nadeselfflash.checks(rows, every), *nadeidle.checks(reps, BOARD_S, RESTART_S), *nadebias.checks(rows), *nadehelp.checks(rows),
             *naderetest.checks(rows), *nadevz.checks(throws, CLIMB),
             *nadeaim.checks(rows), *naderecall.checks(rows), *nadecomeback.checks(rows), *nadespare.checks(reps),
-            *nademarks.checks(rows), *nadelearnvoid.checks(rows), *nadeownpic.checks(rows), *nadeproven.checks(every), *naderush.checks(rows), *nadeheld.checks(reps), *nadewrongcall.checks(every), *nadestand.checks(every), *nadeswitch.checks(every)]
+            *nademarks.checks(rows), *nadelearnvoid.checks(rows), *nadeownpic.checks(rows), *nadeproven.checks(every), *naderush.checks(rows), *nadeheld.checks(reps), *nadewrongcall.checks(every), *nadestand.checks(every), *nadeswitch.checks(every), *nadecam.checks(reps)]
 
 
 def release_checks(throws: list[dict], rows: list[dict]) -> list[tuple[str, bool]]:

@@ -94,6 +94,7 @@ class SelfTest(unittest.TestCase):
     @mock.patch.object(nadetest.nadestand, "checks", return_value=[])
     @mock.patch.object(nadeswitch, "checks", return_value=[])
     @mock.patch.object(naderush, "checks", return_value=[])
+    @mock.patch.object(nadetest.nadecam, "checks", return_value=[])   # tests/test_nadecam.py
     @mock.patch.object(nadetest.nadelearnvoid, "checks", return_value=[])
     @mock.patch.object(nadetest.nadeproven, "checks", return_value=[])   # tests/test_nadeproven.py
     @mock.patch.object(nadetest.nadeownpic, "checks", return_value=[])
