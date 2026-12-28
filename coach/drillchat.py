@@ -30,7 +30,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from coach import chatbug, chatlive, chatlock, claudegate, drillplan, serverdrills
+from coach import chatbug, chatlive, chatlock, chatwords, claudegate, drillplan, serverdrills
 from coach.paths import ROOT, main_root
 
 # kuhy's checkout's log, from a worktree too: the watcher runs from whichever checkout started the server (the
@@ -47,10 +47,10 @@ POLL_S = 1.0
 MAX_REPLY = 400   # characters: a few lines of his chat
 ROWS = 30         # his last reps in the prompt
 STALE_S = 300     # seconds: a line older than this when first seen is noted, not answered in his chat now
-FALLBACK = "noted, I could not answer right now; it goes into your session review"
+FALLBACK = "Noted for your session review. I could not answer right now."  # its first sentence fits the HUD
 REVIEW_ASK = ("Rows with event 'chat' are what he wrote to you in game chat during the drill: take each "
               "seriously, say in 'improve' what it tells you, and turn a drill problem he names into a drill_change. "
-              + chatbug.REVIEW)
+              + chatwords.REVIEW + chatbug.REVIEW)
 
 
 def _jsonl(f: Path) -> list[dict]:
@@ -114,7 +114,7 @@ def prompt(drill: str, m: dict) -> str:
             "printed as is in his game chat, so it is only the reply itself, no preamble: plain text, no markdown, "
             f"at most {MAX_REPLY - 100} characters, direct and practical: answer "
             "his question or tell him what to do right now. If he names a problem with the drill, say it is "
-            "noted for his session review. " + chatbug.RULE)
+            "noted for his session review. " + chatwords.RULE + chatbug.RULE)
 
 
 def ask(text: str) -> str | None:
@@ -186,8 +186,12 @@ def run_once(now: Callable[[], float] | None = None) -> int:
     for d, _f, m in copies:  # logged, so never answered later
         once(m, lambda d=d, m=m: _append(LOG, {**m, "drill": d, "reply": None, "copy": True, "replied": now()}))
     fresh = 0
-    for d, f, m in keep:  # an old line: noted for his review (it reads chat rows), never sent to his chat
-        if stale(m, now()):
+    # no words: noted, no answer (coach.chatwords). An old line: noted for his review (it reads chat rows), never sent
+    # to his chat
+    for d, f, m in keep:
+        if not chatwords.has(m.get("text")):
+            once(m, lambda d=d, m=m: _append(LOG, {**m, "drill": d, "reply": None, "wordless": True, "replied": now()}))
+        elif stale(m, now()):
             once(m, lambda d=d, m=m: _append(LOG, {**m, "drill": d, "reply": None, "stale": True, "replied": now()}))
         else:
             fresh += once(m, lambda d=d, f=f, m=m: answer(d, f, m))

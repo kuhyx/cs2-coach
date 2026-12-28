@@ -2,7 +2,7 @@
 // fades during reps, and he spent the next reps in the menu waiting for it). The HUD budget (kuhy,
 // 2026-12-18: one instruction line, one result line) holds: these only follow a chat he typed.
 //  - The result line (the flash's slot, Hud.cs) is borrowed: "Claude: thinking…" from the ack until
-//    the answer is printed, then "Claude: <its first 110 characters>" for 6 s. A rep's result
+//    the answer is printed, then "Claude: <its start, one line of 40>" for 6 s (ChatWords.cs). A rep's result
 //    flashed after it takes the slot back while it shows; the newer one wins.
 //  - The next rep waits: a drill's rep start asks ChatHeld(start) first, and once he chatted it is
 //    held until a movement key (W/A/S/D), then started. Meanwhile the instruction line says so.
@@ -46,8 +46,11 @@ public sealed partial class Drill<TSession>
     /// <summary>An answer printed in his chat: its start on the HUD for a while.</summary>
     void Answered(string text)
     {
-        if (OneSentence) text = Sentence.First(text);  // the whole answer is in his chat
-        ChatShow(string.Join("\n", Wrap("Claude: " + Clip(text, AnswerChars), BigHud ? BigLine : HudLine)), AnswerS);
+        const string who = "Claude: ";
+        var line = OneSentence ? who + ChatWords.Short(text, BigLine - who.Length)   // the whole answer is in his chat
+            : string.Join("\n", Wrap(who + Clip(text, AnswerChars), BigHud ? BigLine : HudLine));
+        Trace($"chat on the HUD: {line}");
+        ChatShow(line, AnswerS);
     }
 
     void ChatShow(string line, float s)

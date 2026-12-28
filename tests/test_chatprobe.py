@@ -70,16 +70,21 @@ class RunTest(Box):
         self.assertEqual(probe.read_text(), none + "\n")
         self.take(serverdrills.folder("xhair"), none, None)
         step(3.0)
+        self.assertEqual(probe.read_text(), chatprobe.WORDLESS + "\n")
+        probe.unlink()
+        rows = ({"event": "chat", "text": chatprobe.WORDLESS}, {"result": "won"}, {"result": "lost"})
+        (self.folder / "results.jsonl").write_text("".join(json.dumps({"session": SID, **r}) + "\n" for r in rows))
+        step(3.5)
         self.printed()
         self.assertEqual(a["chat"]["asked"], [1, 1])
         with mock.patch.object(drillchat, "run_once") as again:
             step(4.0)  # done: nothing more
         again.assert_not_called()
         res = chatprobe.checks("peeks", a)
-        self.assertEqual(len(res), 8)
+        self.assertEqual(len(res), 11)
         self.assertEqual([n for n, ok in res if not ok], [])
         self.assertFalse(probe.exists())
-        self.assertEqual(len(said), 2)
+        self.assertEqual(len(said), 3)
         self.assertIn("taken by 1 plugin(s) in 2.0 s: peekreplay", said[0])
         # the watcher's log is the run's, never his data/chat.jsonl
         self.assertEqual(len((self.tmp / "chat.jsonl").read_text().splitlines()), 2)
@@ -111,7 +116,7 @@ class RunTest(Box):
         self.assertFalse((self.folder / "chat_probe").exists())
         res = chatprobe.checks("peeks", a)
         self.assertEqual([ok for _, ok in res], [False])
-        self.assertEqual([ok for _, ok in chatprobe.checks("peeks", {"server": SID})], [False] * 8)
+        self.assertEqual([ok for _, ok in chatprobe.checks("peeks", {"server": SID})], [False] * 11)
 
 
 class FreshenTest(Box):

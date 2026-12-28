@@ -11,6 +11,8 @@ loaded plugin's say listener hears. Two lines:
 Then the watcher's own pass (coach.drillchat.run_once) runs twice, Claude stubbed: each line must be asked once and
 its reply printed once. Counted: the chat_in.jsonl lines of every drill folder, the prompts, and the server
 console's "chat: <line>" (logged by the plugin that took it) and "chat reply: <reply>".
+Then (idea 1798457114-5) a lone backslash: in the rows once, passed on by nobody, and the reps go on. NadeDrill also
+gets LONG, whose reply is the one that took two HUD lines: one line of it there, all of it in chat.
 """
 from __future__ import annotations
 
@@ -20,11 +22,16 @@ import time
 from pathlib import Path
 from unittest import mock
 
-from coach import drillchat, peekserver, serverdrills, testserver
+from coach import chatwords, drillchat, peekserver, serverdrills, testserver
 
 PROBE = "e2e chat probe"   # DrillCore Chat.cs Probe
 NOSESSION = "nosession"    # Chat.cs ProbeNoSession
 REPLY = "e2e reply "   # Chat.cs ProbeReply: printed in chat, never on the HUD (it covered StrafeFlow's STOP cue)
+WORDLESS = "\\"           # a message with no words (coach.chatwords)
+LONG = "long"              # the line whose reply goes on the HUD too: NadeDrill only, it covers a cue for 6 s
+LONG_REPLY = ("Only a \"\\\" came through, so carry on. B Cut Off from Garden: feet still, no jump. Aim is very high, "
+              "almost straight up. Settle the crosshair on the yellow cross, then left click.")
+LONG_HUD = "Claude: Only a \"\\\" came through…"
 WAIT_S = 20.0              # a probe line not taken by then: its checks fail, the run goes on
 PLUGINS = Path("game/csgo/addons/counterstrikesharp/plugins")
 
@@ -47,6 +54,17 @@ def freshen(slot: testserver.Slot, built: str) -> None:
 
 def lines(sid: str) -> tuple[str, str]:
     return f"{PROBE} {sid}", f"{PROBE} {sid} {NOSESSION}"
+
+
+def says(drill: str, sid: str) -> list[str]:
+    """Every line the bot says, in order."""
+    long = [f"{PROBE} {sid} {LONG}"] if serverdrills.DRILLS[drill].plugin == "NadeDrill" else []
+    return [*lines(sid), WORDLESS, *long]
+
+
+def noted(drill: str, sid: str) -> list[int]:
+    """Where the wordless line stands in the session's rows."""
+    return [i for i, r in enumerate(serverdrills.rows(drill, sid)) if r.get("event") == "chat" and r.get("text") == WORDLESS]
 
 
 def reply(sid: str, i: int) -> str:
@@ -72,7 +90,7 @@ def watched(sid: str, tmp: Path) -> list[int]:
             if json.dumps(text) in prompt:
                 asked[i] += 1
                 return reply(sid, i)
-        return "e2e: another line"
+        return LONG_REPLY if json.dumps(f"{PROBE} {sid} {LONG}") in prompt else "e2e: another line"
 
     with mock.patch.object(drillchat, "ask", ask), mock.patch.object(drillchat, "LOG", tmp / "chat.jsonl"):
         drillchat.run_once()
@@ -82,15 +100,15 @@ def watched(sid: str, tmp: Path) -> list[int]:
 
 def step(drill: str, a: dict, tmp: Path, say=print, now=time.time) -> None:
     """One e2e tick, from the boot on: say the next probe line once the last was taken (or WAIT_S), then
-    have the watcher answer both."""
+    have the watcher answer them."""
     sid = a.get("server")
     st = a.setdefault("chat", {"sent": 0, "at": 0.0, "asked": None})
     if not sid or st["asked"] is not None:
         return
-    texts = lines(sid)
+    texts = says(drill, sid)
     if st["sent"]:
         text = texts[st["sent"] - 1]
-        got = taken(text)
+        got = [serverdrills.folder(drill)] * len(noted(drill, sid)) if text == WORDLESS else taken(text)
         if not got and now() - st["at"] < WAIT_S:
             return
         say(f"chat probe: {text!r} taken by {len(got)} plugin(s) in {now() - st['at']:.1f} s: "
@@ -131,4 +149,12 @@ def checks(drill: str, a: dict) -> list[tuple[str, bool]]:
             (f"his chat line, {way}: Claude asked exactly once, over two watcher passes", asked[i] == 1),
             (f"his chat line, {way}: Claude's reply printed once", said(f"chat reply: {reply(sid, i)}") == 1),
         ]
+    at = noted(drill, sid)
+    reps = [r for r in serverdrills.rows(drill, sid)[at[0]:] if not r.get("event")] if at else []
+    out += [("a message with no words: noted once in the rows", len(at) == 1),
+            ("a message with no words: no ack, no reply", bool(at) and not taken(WORDLESS)),
+            (f"a message with no words: the reps go on by themselves ({len(reps)} after it)", len(reps) >= 2)]
+    if len(says(drill, sid)) > 3:
+        out += [("a long reply: one line on the HUD", said(f"chat on the HUD: {LONG_HUD}") == 1 and len(LONG_HUD) <= chatwords.HUD),
+                ("a long reply: all of it in his chat", said(f"chat reply: {LONG_REPLY}") == 1)]
     return out

@@ -10,8 +10,9 @@
 //
 // Exactly one drill answers (review 1797757861: every loaded drill plugin printed "got it", 6 times
 // for one "test"): a claim file (csgo/chat_claim) picks the drill with a session, else the first other. Chat fades during reps, so the HUD's result line is borrowed
-// (ChatHud.cs): "Claude: thinking…" until the answer, then its first 110 characters for 6 s. And the
+// (ChatHud.cs): "Claude: thinking…" until the answer, then its start on one line for 6 s. And the
 // next rep waits for a movement key once he chatted (ChatHeld), so none starts while he reads.
+// A message with no letter or digit (ChatWords.cs) is only noted in the rows: no ack, reply or hold.
 using System.Text.Json;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
@@ -40,7 +41,7 @@ public sealed partial class Drill<TSession>
         if (p is not { IsValid: true, IsHLTV: false }) return HookResult.Continue;
         var text = info.ArgString.Trim().Trim('"').Trim();
         if (text == "" || text[0] is '!' or '/') return HookResult.Continue;
-        if (p.IsBot && !text.StartsWith(Probe, StringComparison.Ordinal)) return HookResult.Continue;
+        if (p.IsBot && !text.StartsWith(Probe, StringComparison.Ordinal) && !(Test && !ChatWords.Has(text))) return HookResult.Continue;
         var wait = p.IsBot && text.EndsWith(ProbeNoSession, StringComparison.Ordinal);
         // Exactly one plugin takes the line, a session or not (kuhy, 2026-12-20, the third time: "I WANT EXACTLY
         // ONE ALWAYS"): the one with this map's session claims it now; the rest wait a frame and the first of them
@@ -76,6 +77,12 @@ public sealed partial class Drill<TSession>
         try { hud = HudBody(); }
         catch (Exception ex) when (ex is InvalidOperationException or NullReferenceException) { }
         Row(new Dictionary<string, object?> { ["event"] = "chat", ["text"] = text, ["hud"] = hud });
+        if (!ChatWords.Has(text))
+        {
+            Trace($"chat with no words, noted only: {text}");
+            if (!p.IsBot) Chatted();   // he had the chat box open: a rep he typed in is still void
+            return;
+        }
         var line = new Dictionary<string, object?>
         {
             ["t"] = DrillKit.Now(), ["drill"] = _p.ModuleName, ["session"] = Session?.Id, ["map"] = Session?.Map,

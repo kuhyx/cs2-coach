@@ -25,8 +25,10 @@ class ChatOnceTest(unittest.TestCase):
         self.assertIn("if (Session != null && !wait) Take(p, key, text);", heard)
         self.assertIn("else Server.NextFrame(() => Take(p, key, text));", heard)
         self.assertNotIn("PrintToChat", heard)
-        # a bot's chat is no one's, but the e2e's probe (coach.chatprobe), which alone may skip the session's turn
-        self.assertIn("if (p.IsBot && !text.StartsWith(Probe, StringComparison.Ordinal)) return", heard)
+        # a bot's chat is no one's, but the e2e's probe and its line with no words (coach.chatprobe); only the
+        # probe may skip the session's turn
+        self.assertIn("if (p.IsBot && !text.StartsWith(Probe, StringComparison.Ordinal) && !(Test && !ChatWords.Has(text))) return",
+                      heard)
         self.assertIn("var wait = p.IsBot && text.EndsWith(ProbeNoSession", heard)
         self.assertIn('Path.GetDirectoryName(Dir)!, "chat_claim"', src)  # one file beside every drill's folder
         body = said()
@@ -35,7 +37,7 @@ class ChatOnceTest(unittest.TestCase):
         self.assertLess(guard, body.index("Row("))
         self.assertLess(guard, body.index("chat_in.jsonl"))
         self.assertLess(guard, body.index("PrintToChat"))
-        self.assertEqual(body.count("PrintToChat"), 1)
+        self.assertEqual(body.count("PrintToChat"), 1)  # none for a message with no words
 
     def test_thinking_after_the_ack_and_the_answer_on_the_hud(self) -> None:
         body = said()
