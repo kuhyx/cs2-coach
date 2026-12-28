@@ -41,9 +41,10 @@ def freshen(slot: testserver.Slot, built: str) -> None:
     (testserver.stamp), and the probe counts who answers among the plugins he really runs. Their build stamps
     go, so a later e2e of one of them builds its own again. The chat lines of the last e2e on this slot go too:
     each run logs its answers in its own temp dir, so the next one within drillchat.STALE_S answered them again
-    ("e2e: another line"), drawn over StrafeFlow's STOP cue (2026-12-22)."""
+    ("e2e: another line"), drawn over StrafeFlow's STOP cue (2026-12-22). A killed run's last probe line too: the
+    next run's bot said it, and the wordless one stood in its rows twice (2026-12-28)."""
     for d in serverdrills.DRILLS.values():
-        for f in ("chat_in.jsonl", "chat_out.jsonl"):
+        for f in ("chat_in.jsonl", "chat_out.jsonl", "chat_probe"):
             (testserver.root(slot) / "game" / "csgo" / d.plugin.lower() / f).unlink(missing_ok=True)
     src, dst = testserver.live() / PLUGINS, testserver.root(slot) / PLUGINS
     for name in {d.plugin for d in serverdrills.DRILLS.values()} - {built}:

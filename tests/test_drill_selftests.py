@@ -12,7 +12,7 @@ from unittest import mock
 
 from coach import (gui_data, nadedrill, serverdrills, spraydrill, strafedrill, timingsdrill, utildrill,
                    xhairreplay)
-from coach import drillplan, nadefresh, nadetest
+from coach import drillplan, nadeclosing, nadefresh, nadetest
 from coach import practice as P
 from tests.test_xhairreplay import duel
 
@@ -55,11 +55,12 @@ class NewDrillsTest(unittest.TestCase):
             sd = serverdrills.get(drill)
             assert sd is not None and sd.selftest is not None
             self.assertEqual((sd.plugin, sd.client_cfg, sd.selftest.map), (plugin, mod.CLIENT_CFG, "de_dust2"))
-            tm = nadetest if drill == "nades" else mod  # the nades self-test lives in coach/nadetest.py
+            stage = nadetest.test_stage if drill == "nades" else mod.test_stage   # its self-test: coach/nadetest.py,
+            checks = nadeclosing.test_checks if drill == "nades" else mod.test_checks   # with the closing blinds' own
             session = nadefresh.session if drill == "nades" else mod.session   # its spot file rebuilt when stale
             score = nadefresh.score if drill == "nades" else mod.score   # a resumed session over the crashed one
             self.assertEqual((sd.maps, sd.session, sd.score), (mod.maps, session, score))
-            self.assertEqual((sd.selftest.stage, sd.selftest.checks), (tm.test_stage, tm.test_checks))
+            self.assertEqual((sd.selftest.stage, sd.selftest.checks), (stage, checks))
             cfg = mod.client_cfg()
             self.assertIn(f'bind "F6" "css_{prefix}_again"', cfg)
             self.assertIn(f'bind "F7" "css_{prefix}_next"', cfg)
