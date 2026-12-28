@@ -23,6 +23,13 @@ def credit(a: dict, ev: dict) -> None:
         P._save_active(a)
 
 
+def learning(ev: dict) -> bool:
+    """A lineups session whose every lineup was new to him: throws, but no test of his memory, so no score
+    (coach.nadescore: landed_of_5 None, "countable" false). It was played in full all the same."""
+    log = ev.get("log") or {}
+    return log.get("countable") is False and bool(log.get("throws"))
+
+
 def finish(value: object = None) -> dict:
     """Log the running session if verified. Self-scored drills need `value` once verified."""
     from coach import practice as P
@@ -58,6 +65,8 @@ def finish(value: object = None) -> dict:
         if d.get("score") == "none":  # a match: the ledger rows are the record
             P._save_active(None, "match")
             return {"logged": None, "evidence": ev}
+        if score is None and learning(ev):  # kuhy, 2026-12-28: 73 throws at 8 new smokes, "Too few shots to measure"
+            score = 0  # no test landed; its "countable" false keeps it out of the gate (weekhours.gated)
         if score is None:
             raise PracticeError("noscore", ev)
         t = load_tracker()

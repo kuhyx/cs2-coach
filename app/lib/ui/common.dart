@@ -14,7 +14,7 @@ const errorText = {
   'restart': 'CS2 would not close; the coach could not move it to the drill',
   'busy': 'A drill is already running',
   'unverified': 'Nothing to credit yet: no time on the map, or too few shots',
-  'noscore': 'Too few shots to measure',
+  'noscore': 'No score yet: the drill counted too few reps',
   'nocfg': 'No peek spots yet: download a Premier demo and scan it',
   'none': 'No drill is running',
   'ahead': 'That drill cannot be played ahead for that day',
