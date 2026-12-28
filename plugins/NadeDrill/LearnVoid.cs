@@ -8,6 +8,7 @@
 // "learn_void": true. Tally.Void repeats it: no try, no level moves (Tally.Record), at most MaxVoids
 // in a row, the next goes on as it is (a lineup whose click is wrong in its file must not trap him).
 // coach.nadeplan.stage counts none toward its learn landings; coach.nadelearnvoid checks the self-test.
+// A jump on a lineup with none, or his feet off the spot, voids it too: LearnStill.cs.
 // A void only for its drift that landed centred is his own picture's candidate (OwnPic.cs).
 namespace NadeDrill;
 
@@ -46,6 +47,11 @@ public sealed partial class NadeDrill
         var wrong = new List<string>();
         if (_shown && _clickName != null && s.Click != null && _clickName != s.Click && Release.Name(_clickName) is { } nm)
             wrong.Add(nm[..^6].ToUpper() + nm[^6..]);   // "RIGHT click"
+        if (StillVoid(s, wrong.Count > 0) is { } still)   // LearnStill.cs: a jump, his feet off the spot
+        {
+            OwnRepeat(s, false);   // OwnPic.cs: no candidate of his
+            return (still, _tally!.Void(true));
+        }
         var moved = _shown && _drift is { } d ? MathF.Max(MathF.Abs(d[0]), MathF.Abs(d[1])) : 0f;
         var drift = moved > VoidDeg && wrong.Count == 0;
         if (OwnRepeat(s, drift && dist <= s.Radius)) return (null, _tally!.Void(false));   // OwnPic.cs: his own picture

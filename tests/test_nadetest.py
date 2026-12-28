@@ -41,6 +41,7 @@ class SelfTest(unittest.TestCase):
             odd = nadetest.test_stage(Path(tmp) / "odd", 3)
             odd_ss = json.loads((odd["folder"] / "n_de_dust2.json").read_text())
             ss = json.loads((opts["folder"] / "n_de_dust2.json").read_text())
+            still = ss.pop()["label"]   # the last one: coach.nadestill's
             taught = Path(opts["taught"]).read_text().splitlines()
             session = nd.session("de_dust2", opts["folder"], tries=opts["tries"], every=True, taught=opts["taught"])
             self.assertNotIn("taught_from", nd.session("de_dust2", opts["folder"], every=True))
@@ -76,14 +77,15 @@ class SelfTest(unittest.TestCase):
         self.assertEqual(ss[-3], nadetries.cap([nadetest.nadewrongcall.stage(base)])[0])
         self.assertEqual(ss[-2], nadeswitch.stage(base, []))   # jumped
         self.assertEqual(ss[-1], nadetries.cap([nadetest.nadenudge.stage(base)])[0])   # CallNudge.cs
-        self.assertEqual([s.get("stage") for s in odd_ss], [None, "aim", *[None] * 3, "aim", *[None] * 5, "aim", None, "call"])   # n odd: no learn spot
+        self.assertEqual([s.get("stage") for s in odd_ss], [None, "aim", *[None] * 3, "aim", *[None] * 5, "aim", None, "call", "learn"])   # n odd: only nadestill's learn spot
         self.assertEqual((opts["tries"], opts["every"], opts["stuck"]), (nadetest.TRIES, True, 3.0))
         self.assertEqual(ss[-5]["tries"], nadetries.TRIES[naderush.RUSH])   # coach.nadetries
         self.assertEqual(session["taught_from"], opts["taught"])
         rows = [json.loads(x) for x in taught[:-2]]
         self.assertEqual(taught[-2:], ["{", "[1]"])   # lines Taught.Landed must skip
         landed = {r["label"] for r in rows if r["landed"] and r["map"] == "de_dust2"}
-        self.assertEqual(landed, {s["label"] for s in ss[:-9] + ss[-7:]})   # every spot but the never-landed (and the moving) one
+        self.assertTrue(still.endswith(nadetest.nadestill.STILL))
+        self.assertEqual(landed, {still, *(s["label"] for s in ss[:-9] + ss[-7:])})   # every spot but the never-landed (and the moving) one
         self.assertEqual({r["map"] for r in rows if r["label"] == ss[-9]["label"]}, {"de_dust2", "de_other"})
 
     # mocked: each tested in tests/test_<module>.py

@@ -10,8 +10,11 @@ after that goes on as it is (a lineup whose click is wrong in its file must not 
 throws a jumpthrow lineup with a right click, a left-click lineup's, so its learn throws are void.
 coach.nadeplan.stage counts none of them toward the learn landings. A void only for its drift that
 landed centred is his own picture once repeated (coach.nadeownpic): that repeat is drifted, no void.
+A jump on a lineup with none, or his feet off the spot, voids it too (coach.nadestill, checked here).
 """
 from __future__ import annotations
+
+from coach import nadestill
 
 MAX_VOIDS = 2      # the plugin's Tally.MaxVoids: repeats in a row
 DRIFT_DEG = 5.0    # NadeDrill.VoidDeg
@@ -45,6 +48,7 @@ def checks(rows: list[dict]) -> list[tuple[str, bool]]:
     void = [r for r in rows if r.get("learn_void")]
     return [(f"a learn throw with the wrong click or past {DRIFT_DEG:g}° of drift was void and thrown again, "
              f"on the same level and try, at most {MAX_VOIDS} times in a row ({len(void)} void)",
-             bool(void) and all(r.get("shown") and (r.get("click") is not None or drifted(r)) for r in void)
+             bool(void) and all(r.get("shown") and (r.get("click") is not None or drifted(r) or r.get("void_why")) for r in void)
              and not any(r.get("learn_void") for r in rows if not r.get("shown")) and repeated(rows)
-             and not any(drifted(r) for r in rows if r.get("shown") and not r.get("learn_void") and not r.get("own_pic")))]
+             and not any(drifted(r) for r in rows if r.get("shown") and not r.get("learn_void") and not r.get("own_pic"))),
+            *nadestill.checks(rows)]

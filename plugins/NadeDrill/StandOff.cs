@@ -64,6 +64,7 @@ public sealed partial class NadeDrill
             pawn.Teleport(new Vector3(o.X - StandOff.TestLeft * MathF.Sin(y), o.Y + StandOff.TestLeft * MathF.Cos(y), o.Z), null, null);
             _d.Trace($"test: moved {StandOff.TestLeft:0} u left of the spot before the release");
         }
+        StillTest(pawn);   // LearnStill.cs
         _feet = new[] { o.X, o.Y };
     }
 
@@ -79,6 +80,7 @@ public sealed partial class NadeDrill
     /// <summary>The row's "stand_off" and "stand_ring"; a miss far off the spot gives the next try its rings.</summary>
     void Stood(Dictionary<string, object?> row, bool landed, Spot s)
     {
+        (row["void_why"], row["still_rule_ok"]) = (_voidWhy, LearnStill.RuleOk());   // LearnStill.cs
         row["stand_ring"] = _ringBack.Remove(s.Label);
         var off = s.Pos is { Length: 3 } p && _feet is { } f ? StandOff.Of(f, p) : null;
         row["stand_off"] = off?.Select(c => Math.Round(c, 1)).ToArray();

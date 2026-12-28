@@ -60,7 +60,7 @@ def throws(rows: list[dict]) -> dict:
             "blind_first_landed": sum(bool(r.get("landed")) for r in firsts),
             "wrong_lineups": sum(r["result"] == "wrong_lineup" for r in rs),
             "jump_blocked": nadeheld.count(rows),   # held by the server (coach.nadeheld): no throws
-            "learn_voids": sum(bool(r.get("learn_void")) for r in rs),   # learn throws with the wrong click or a moved mouse
+            "learn_voids": sum(bool(r.get("learn_void")) for r in rs),   # learn throws with the wrong click, a moved mouse, a jump or feet off
             "bounced": dict(Counter(str(r.get("label", r["spot"])) for r in rs if r["result"] == "bounced")),
             "retests": retests(rs), "blind_throws": len(blind), "blind_lands": sum(bool(r.get("landed")) for r in blind),
             "aimed_misses": len(aims), "mean_dpitch": mean(0), "mean_dyaw": mean(1),
