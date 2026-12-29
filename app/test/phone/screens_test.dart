@@ -1,8 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:cs2_coach/phone/drills.dart';
-import 'package:cs2_coach/phone/height_scene.dart';
-import 'package:cs2_coach/phone/height_view.dart';
 import 'package:cs2_coach/phone/lineups_view.dart';
 import 'package:cs2_coach/phone/phone_run.dart';
 import 'package:cs2_coach/phone/phone_screen.dart';
@@ -230,45 +228,6 @@ void main() {
     await settle(tester);
   });
 
-  testWidgets('height: drag onto the head, or miss it', (tester) async {
-    final coach = FakeCoach();
-    await _open(
-      tester,
-      coach,
-      PhoneDrill.height,
-      (run) => HeightScreen(run, rng: math.Random(5)),
-    );
-    final scene = find.byKey(const ValueKey('scene'));
-    HeightPainter painter() => tester
-        .widgetList<CustomPaint>(find.byType(CustomPaint))
-        .map((p) => p.painter)
-        .whereType<HeightPainter>()
-        .single;
-    // in small steps until the crosshair is on the head
-    final g = await tester.startGesture(tester.getCenter(scene));
-    await g.moveBy(const Offset(0, 30));
-    for (var i = 0; i < 400; i++) {
-      final s = painter().scene;
-      if (s.judge(painter().aim).$1) break;
-      await g.moveBy(Offset(0, painter().aim > s.step ? 2 : -2));
-      await tester.pump();
-    }
-    await g.up();
-    await tester.pumpAndSettle();
-    expect(find.text('HEAD'), findsOneWidget);
-    await tester.drag(scene, const Offset(0, 60)); // told already
-    await tester.pump(rightFor);
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Drag to'), findsOneWidget);
-    await tester.drag(scene, const Offset(0, -300));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('HIGH'), findsOneWidget);
-    await tester.tap(find.text('Next'));
-    await tester.pumpAndSettle();
-    expect(_answers(coach).map((a) => a.$2), [true, false]);
-    await settle(tester);
-  });
-
   testWidgets('the list opens each drill', (tester) async {
     final coach = FakeCoach();
     final store = await pumpScreen(tester, coach, PhoneButton.new);
@@ -331,6 +290,28 @@ void main() {
     await tester.pumpAndSettle();
     final screen = tester.widget<StrafeScreen>(find.byType(StrafeScreen));
     expect(screen.run.day, startsWith('2026-12-'));
+    await tester.pageBack();
+    await settle(tester);
+  });
+
+  testWidgets("a drill that needs the game offers the phone's own", (
+    tester,
+  ) async {
+    final json = stateJson();
+    (json['plan'] as Map)['drills'] = [drillJson('xhair')];
+    final coach = FakeCoach(state: json);
+    await pumpScreen(tester, coach, TodayScreen.new);
+    await tester.tap(find.byKey(const ValueKey('phone-start-xhair')));
+    await tester.pumpAndSettle();
+    for (final d in PhoneDrill.values) {
+      expect(
+        find.byKey(ValueKey('phone-${d.id}')),
+        PhoneDrill.own.contains(d) ? findsOneWidget : findsNothing,
+      );
+    }
+    await tester.tap(find.text('Economy'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PhoneQuizScreen), findsOneWidget);
     await tester.pageBack();
     await settle(tester);
   });

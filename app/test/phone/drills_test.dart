@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:cs2_coach/phone/drills.dart';
-import 'package:cs2_coach/phone/height_scene.dart';
 import 'package:cs2_coach/phone/lineups.dart';
 import 'package:cs2_coach/phone/phone_store.dart';
 import 'package:cs2_coach/phone/strafe_sim.dart';
@@ -20,7 +19,8 @@ StrafeSim _ran() => StrafeSim()
 
 void main() {
   test('only the planned drills with a phone version have one', () {
-    expect(PhoneDrill.versionOf('xhair'), PhoneDrill.height);
+    expect(PhoneDrill.versionOf('strafe'), PhoneDrill.strafe);
+    expect(PhoneDrill.versionOf('xhair'), isNull);
     expect(PhoneDrill.versionOf('spray'), isNull);
   });
 
@@ -57,20 +57,6 @@ void main() {
       ..release(1, 2)
       ..to(4);
     expect(sim.idle, isTrue);
-  });
-
-  test('height: head, high and low, by the floor he stands on', () {
-    const s = HeightScene(400, 24, 50);
-    expect(s.start, 74);
-    expect(s.judge(29), (true, 'HEAD'));
-    expect(s.judge(34), (false, 'HIGH 25 cm'));
-    expect(s.judge(0), (false, 'LOW 61 cm'));
-    final rng = math.Random(1);
-    for (var i = 0; i < 200; i++) {
-      final r = HeightScene.random(rng);
-      expect(r.judge(r.start).$1, isFalse); // never right from the start
-      expect(r.step, inInclusiveRange(-64, 72));
-    }
   });
 
   test("today's minutes survive a restart, yesterday's do not count", () {

@@ -55,14 +55,6 @@ enum PhoneDrill {
     'Counter-strafe',
     'Stop with the opposite key, then shoot.',
     Icons.swap_horiz,
-  ),
-
-  /// Head height on floors higher and lower than his.
-  height(
-    'xhair',
-    'Crosshair height',
-    'Put the crosshair where the head will be.',
-    Icons.height,
   );
 
   new(this.id, this.title, this.how, this.icon);
@@ -79,8 +71,13 @@ enum PhoneDrill {
   /// Its icon.
   final IconData icon;
 
+  /// The phone's own drills: what he plays here on the day of a drill that
+  /// needs the game (kuhy, 2026-12-29: "just let user do the mobile only
+  /// drills when on mobile").
+  static const List<PhoneDrill> own = [economy, damage, names];
+
   /// The phone version of the planned drill [id], null when it has none
-  /// (spray, peeks and deathmatch need the game).
+  /// (crosshair height, spray, peeks and deathmatch need the game).
   static PhoneDrill? versionOf(String id) =>
       values.where((d) => d.id == id).firstOrNull;
 }

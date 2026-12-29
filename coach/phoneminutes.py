@@ -30,7 +30,7 @@ GUESSES = 3
 AHEAD_DAYS = 6  # coach.today.AHEAD_DAYS (that module imports history, which imports this one)
 KEEP_UIDS = 500
 ONLY = ("phone_economy", "phone_names", "phone_damage")
-VERSIONS = ("smokes", "flashes", "strafe", "xhair")
+VERSIONS = ("smokes", "flashes", "strafe")
 _lock = threading.Lock()  # the GUI server answers on threads
 
 

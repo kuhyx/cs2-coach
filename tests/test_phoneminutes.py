@@ -70,16 +70,16 @@ def test_only_the_days_offered_are_played_ahead(want: object) -> None:
 
 
 def test_never_from_the_future(tmp_path: Path) -> None:
-    pm.answer({"drill": "xhair", "right": True, "at": T0 + timedelta(days=3).total_seconds(), "s": 5}, now=T0)
+    pm.answer({"drill": "strafe", "right": True, "at": T0 + timedelta(days=3).total_seconds(), "s": 5}, now=T0)
     assert pm.load()["last"] == T0
     pm.FILE.write_text("[broken")
     assert pm.load()["secs"] == {}
 
 
 @pytest.mark.parametrize("bad", [
-    {"drill": "dm"}, {"right": "yes"}, {"at": None}, {"s": True}])
+    {"drill": "dm"}, {"drill": "xhair"}, {"right": "yes"}, {"at": None}, {"s": True}])
 def test_bad_answers_are_refused(bad: dict) -> None:
-    body = {"drill": "xhair", "right": True, "at": T0, "s": 4}
+    body = {"drill": "strafe", "right": True, "at": T0, "s": 4}
     gui_data.apply("phone", body)
     with pytest.raises(gui_data.BadRequest):
         gui_data.apply("phone", body | bad)

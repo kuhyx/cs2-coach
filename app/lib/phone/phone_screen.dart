@@ -2,7 +2,6 @@
 library;
 
 import 'package:cs2_coach/phone/drills.dart';
-import 'package:cs2_coach/phone/height_view.dart';
 import 'package:cs2_coach/phone/lineups_view.dart';
 import 'package:cs2_coach/phone/phone_run.dart';
 import 'package:cs2_coach/phone/quiz_view.dart';
@@ -32,20 +31,22 @@ Future<void> openPhoneDrill(
         ),
         PhoneDrill.smokes || PhoneDrill.flashes => LineupsScreen(run),
         PhoneDrill.strafe => StrafeScreen(run),
-        PhoneDrill.height => HeightScreen(run),
       },
     ),
   );
   await store.refresh();
 }
 
-/// Every phone drill with today's minutes.
+/// The phone drills with today's minutes.
 class PhoneScreen extends StatefulWidget {
-  /// The drills over [store].
-  const new(this.store, {super.key});
+  /// The [drills] over [store].
+  const new(this.store, {this.drills = PhoneDrill.values, super.key});
 
   /// The coach.
   final CoachStore store;
+
+  /// The drills listed: every one, or the phone's own.
+  final List<PhoneDrill> drills;
 
   @override
   State<PhoneScreen> createState() => _PhoneScreenState();
@@ -59,9 +60,9 @@ class _PhoneScreenState extends State<PhoneScreen> {
       top: false,
       child: FitScreen(
         FitList(
-          count: PhoneDrill.values.length,
+          count: widget.drills.length,
           extent: 76,
-          item: (context, i) => _row(context, PhoneDrill.values[i]),
+          item: (context, i) => _row(context, widget.drills[i]),
         ),
       ),
     ),
@@ -83,24 +84,37 @@ class _PhoneScreenState extends State<PhoneScreen> {
   }
 }
 
-/// The button on a planned drill's row that plays its phone version.
+/// The button on a planned drill's row: its phone version, or the phone's own
+/// drills when it needs the game (the lock counts those minutes too).
 class PhoneDrillButton extends StatelessWidget {
-  /// Plays [drill] over [store].
-  const new(this.store, this.drill, {super.key});
+  /// For the planned drill [id] over [store].
+  const new(this.store, this.id, {super.key});
 
   /// The coach.
   final CoachStore store;
 
-  /// The phone version.
-  final PhoneDrill drill;
+  /// The planned drill's id.
+  final String id;
 
   @override
-  Widget build(BuildContext context) => IconButton(
-    key: ValueKey('phone-start-${drill.id}'),
-    tooltip: 'Play it here, without CS2',
-    icon: const Icon(Icons.phone_android),
-    onPressed: () => openPhoneDrill(context, store, drill),
-  );
+  Widget build(BuildContext context) {
+    final version = PhoneDrill.versionOf(id);
+    return IconButton(
+      key: ValueKey('phone-start-$id'),
+      tooltip: version != null
+          ? 'Play it here, without CS2'
+          : 'Play a phone drill instead, without CS2',
+      icon: const Icon(Icons.phone_android),
+      onPressed: () => version != null
+          ? openPhoneDrill(context, store, version)
+          : Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => PhoneScreen(store, drills: PhoneDrill.own),
+              ),
+            ),
+    );
+  }
 }
 
 /// The button to every phone drill, for Today's header.
