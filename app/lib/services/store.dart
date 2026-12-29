@@ -99,6 +99,29 @@ class CoachStore extends ChangeNotifier {
 
   Timer? _timer;
   bool _disposed = false;
+  AppLifecycleListener? _screen;
+  bool _onScreen = true;
+
+  /// Whether the app is seen. Off screen the coach is asked nothing, unless an
+  /// action still waits to be sent: the polls kept the phone's radio on (19 of
+  /// the app's 23 mAh in 4 h, 2026-12-29). Back on screen it asks at once.
+  bool get onScreen => _onScreen;
+  set onScreen(bool seen) {
+    if (seen == _onScreen) return;
+    _onScreen = seen;
+    if (seen) {
+      unawaited(refresh());
+    } else if (pending == 0) {
+      _timer?.cancel();
+    }
+  }
+
+  /// Keeps [onScreen] as the system says (the phone only: a desktop window
+  /// costs no battery).
+  void followScreen() => _screen ??= AppLifecycleListener(
+    onHide: () => onScreen = false,
+    onShow: () => onScreen = true,
+  );
   final _overviews = <String, Future<Map<String, Overview>>>{};
   final _replays = <String, Future<Replay>>{};
   final _images = <String, Future<Uint8List>>{};
@@ -154,7 +177,11 @@ class CoachStore extends ChangeNotifier {
     if (_disposed) return;
     notifyListeners();
     final recording = state?.matches.any((m) => m.recordingClips) ?? false;
-    _timer = Timer(state?.active == null && !recording ? idle : busy, refresh);
+    _timer?.cancel(); // two loads at once leave one timer
+    if (_onScreen || pending > 0) {
+      final wait = state?.active == null && !recording ? idle : busy;
+      _timer = Timer(wait, refresh);
+    }
     if (error == null) unawaited(sync?.run());
   }
 
@@ -317,6 +344,7 @@ class CoachStore extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _screen?.dispose();
     _timer?.cancel();
     super.dispose();
   }

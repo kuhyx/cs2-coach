@@ -31,6 +31,7 @@ Future<void> main() async {
   final disk = await OfflineDisk.open();
   store = CoachStore(CoachApi(config), disk: disk)..restore();
   store.sync = OfflineSync(store, disk);
+  if (Platform.isAndroid) store.followScreen();
   unawaited(store.refresh());
   runApp(CoachApp(store: store, player: MediaKitPlayer.new));
   // a new build installed while this window is open: it reopens on it

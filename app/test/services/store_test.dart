@@ -1,10 +1,12 @@
 import 'package:cs2_coach/data/coach_api.dart';
 import 'package:cs2_coach/services/store.dart';
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/fake_coach.dart';
 import '../support/fixtures.dart';
+import '../support/offline_kit.dart';
 
 void main() {
   test('loads, polls faster while a drill runs, stops on dispose', () {
@@ -32,6 +34,67 @@ void main() {
       async.elapse(const Duration(minutes: 1));
       expect(coach.gets.length, 3);
     });
+  });
+
+  test('off screen it asks nothing, back on screen it asks at once', () {
+    fakeAsync((async) {
+      final coach = FakeCoach();
+      final store = CoachStore(coach.api)..refresh();
+      async.flushMicrotasks();
+      final shown = coach.gets.length;
+      store.onScreen = false;
+      async.elapse(const Duration(minutes: 5));
+      expect(coach.gets.length, shown);
+      store.onScreen = true;
+      async.flushMicrotasks();
+      expect(coach.gets.length, shown + 1);
+      async.elapse(const Duration(seconds: 30));
+      expect(coach.gets.length, shown + 2);
+      // hidden while a load runs: that load is the last one
+      store
+        ..refresh()
+        ..onScreen = false;
+      async.elapse(const Duration(minutes: 5));
+      expect(coach.gets.length, shown + 3);
+      store.dispose();
+    });
+  });
+
+  test('off screen it goes on until what waits is sent', () {
+    fakeAsync((async) {
+      final coach = FakeCoach()..down = true;
+      final store = CoachStore(coach.api, disk: tempDisk())
+        ..queue('review', {'match': 'm1'})
+        ..refresh();
+      async.flushMicrotasks();
+      expect(store.pending, 1);
+      store.onScreen = false;
+      coach.down = false;
+      async.elapse(const Duration(seconds: 30));
+      expect(store.pending, 0);
+      final sent = coach.gets.length;
+      async.elapse(const Duration(minutes: 5));
+      expect(coach.gets.length, sent);
+      store.dispose();
+    });
+  });
+
+  testWidgets('it follows the app off the screen and back', (tester) async {
+    final coach = FakeCoach();
+    final store = CoachStore(coach.api)..followScreen();
+    addTearDown(store.dispose);
+    [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ].forEach(tester.binding.handleAppLifecycleStateChanged);
+    expect(store.onScreen, isFalse);
+    [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ].forEach(tester.binding.handleAppLifecycleStateChanged);
+    expect(store.onScreen, isTrue);
   });
 
   test('a refresh after dispose does not notify', () async {
