@@ -9,6 +9,7 @@ import 'package:cs2_coach/phone/quiz_view.dart';
 import 'package:cs2_coach/phone/strafe_view.dart';
 import 'package:cs2_coach/screens/callouts_screen.dart';
 import 'package:cs2_coach/services/store.dart';
+import 'package:cs2_coach/ui/common.dart';
 import 'package:cs2_coach/ui/fit.dart';
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
@@ -60,24 +61,6 @@ Future<void> openPhoneFor(
   ),
 };
 
-/// Today asks nothing more: said instead of a drill.
-class DoneToday extends StatelessWidget {
-  /// The line.
-  const new({super.key});
-
-  @override
-  Widget build(BuildContext context) => const Align(
-    alignment: Alignment.topLeft,
-    child: Row(
-      children: [
-        Icon(Icons.check_circle, color: AppPalette.success),
-        SizedBox(width: AppSpacing.sm),
-        Expanded(child: Text('Done for today, nothing left to play.')),
-      ],
-    ),
-  );
-}
-
 /// The phone drills with today's minutes.
 class PhoneScreen extends StatefulWidget {
   /// The [drills] over [store].
@@ -105,7 +88,10 @@ class _PhoneScreenState extends State<PhoneScreen> {
       child: FitScreen(
         // today was paid by the drill he comes back from: no other one
         widget.day == null && widget.store.state!.todayDone
-            ? const DoneToday()
+            ? const Padding(
+                padding: EdgeInsets.all(AppSpacing.md),
+                child: DoneToday(),
+              )
             : FitList(
                 count: widget.drills.length,
                 extent: 76,

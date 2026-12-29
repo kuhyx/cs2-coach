@@ -13,11 +13,13 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:cs2_coach/data/callouts.dart';
+import 'package:cs2_coach/data/logic.dart';
 import 'package:cs2_coach/data/metrics.dart';
 import 'package:cs2_coach/phone/drills.dart';
 import 'package:cs2_coach/phone/phone_run.dart';
 import 'package:cs2_coach/services/callout_store.dart';
 import 'package:cs2_coach/services/store.dart';
+import 'package:cs2_coach/ui/common.dart';
 import 'package:cs2_coach/ui/fit.dart';
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
@@ -61,8 +63,18 @@ class _CalloutsScreenState extends State<CalloutsScreen> {
     _maps = _load();
   });
 
+  // the quiz pays today's minutes like any phone drill: closed on a paid day
+  // too (kuhy, 2026-12-29: "dont allow me to do extra drill that day")
   @override
-  Widget build(BuildContext context) => FutureBuilder<List<CalloutMap>>(
+  Widget build(BuildContext context) =>
+      widget.day == null && (widget.store.state?.todayDone ?? false)
+      ? const Padding(
+          padding: EdgeInsets.all(AppSpacing.md),
+          child: DoneToday(),
+        )
+      : _list();
+
+  Widget _list() => FutureBuilder<List<CalloutMap>>(
     future: _maps,
     builder: (context, snap) {
       if (snap.hasError) return _failed(snap.error, _reload);
@@ -105,7 +117,11 @@ class _CalloutsScreenState extends State<CalloutsScreen> {
                 ),
               ),
             );
+            if (!mounted) return;
             _reload();
+            // these minutes may have paid the day
+            await widget.store.refresh();
+            if (mounted) setState(() {});
           },
         );
       }

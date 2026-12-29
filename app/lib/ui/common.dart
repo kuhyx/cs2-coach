@@ -166,3 +166,21 @@ class Section extends StatelessWidget {
     ),
   );
 }
+
+/// Today asks nothing more: said instead of a drill.
+class DoneToday extends StatelessWidget {
+  /// The line.
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Align(
+    alignment: Alignment.topLeft,
+    child: Row(
+      children: [
+        Icon(Icons.check_circle, color: AppPalette.success),
+        SizedBox(width: AppSpacing.sm),
+        Expanded(child: Text('Done for today, nothing left to play.')),
+      ],
+    ),
+  );
+}

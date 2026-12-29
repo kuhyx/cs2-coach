@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/fake_coach.dart';
+import '../support/fixtures.dart';
 import '../support/harness.dart';
 
 final _radar = find.byWidgetPredicate(
@@ -50,6 +51,28 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(coach.gets.where((g) => g == '/api/callouts').length, before + 1);
+  });
+
+  testWidgets("a paid day's quiz is a coming day's", (tester) async {
+    // kuhy 2026-12-29: "dont allow me to do extra drill that day"
+    final json = stateJson();
+    final coach = FakeCoach(state: json);
+    await _open(tester, coach);
+    // the quiz's minutes pay the day: back on the maps, it is closed
+    json['lock'] = [
+      {'day': json['today'], 'owed': 0},
+    ];
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Done for today'), findsOneWidget);
+    expect(find.text('Mirage'), findsNothing);
+    await pumpScreen(
+      tester,
+      coach,
+      (s) => CalloutsScreen(s, day: '2026-12-31', key: UniqueKey()),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Mirage'), findsOneWidget);
   });
 
   testWidgets('no maps yet, or the coach down: said so, with a retry', (
