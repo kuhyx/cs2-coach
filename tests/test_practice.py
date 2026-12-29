@@ -45,10 +45,10 @@ class PracticeTest(unittest.TestCase):
             mock.patch.object(P, "_launch", lambda t: "netcon"),
             mock.patch.object(cs2ctl, "workshop_state",
                               lambda wid: {"id": wid, "subscribed": True, "map": MAPS.get(wid, "map")}),
-            # no local server here (its drills: test_practice_peeks), whatever data/ holds
+            # no local server (test_practice_peeks), whatever data/ holds
             mock.patch.object(peekserver, "usable", return_value=False),
             mock.patch.object(P.today, "minutes_for", return_value=None),  # any day: own minutes
-            mock.patch.object(P.leadin, "_played", return_value=True),  # strafe itself, not its flow (test_leadin)
+            mock.patch.multiple(P.leadin, _played=lambda *a: True, _share_left=lambda *a: 0),  # no lead-in (test_leadin)
         ]
         for p in patches:
             p.start()

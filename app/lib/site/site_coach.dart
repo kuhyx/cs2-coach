@@ -4,6 +4,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:cs2_coach/data/callouts.dart';
 import 'package:cs2_coach/data/json.dart';
@@ -15,6 +16,9 @@ import 'package:cs2_coach/site/site_phone.dart';
 import 'package:cs2_coach/site/verdict.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+
+/// The longest session, coach/blocks.py BLOCK_MIN.
+const siteSessionMax = 15;
 
 /// Where the data is kept.
 const siteKey = 'site_coach';
@@ -231,7 +235,7 @@ class SiteCoach {
         _data['active'] = {
           'drill': drill['id'],
           'started': _seconds,
-          'need_min': drill['minutes'],
+          'need_min': min(int0(drill['minutes']), siteSessionMax),
           'day': body['day'],
         };
       case 'finish':

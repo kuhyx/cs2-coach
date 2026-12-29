@@ -118,6 +118,7 @@ def _start(drill_id: str, day: str | None = None, part: int | None = None, avoid
         t = _target(d, avoid=avoid or [])
         # after a crash today: from its spot (history.resume), the day's minutes left
         minutes, block = blocks.cut(d, mins if ahead else mins or d["minutes"], ahead)
+        then = leadin.then_after(then, mins, minutes)
         opts = {} if ahead else history.resume(d["id"], t.get("map"), date.today().isoformat())
     # a server drill: its server loads the map meanwhile (outside LOCK)
     srv = t.get("server")

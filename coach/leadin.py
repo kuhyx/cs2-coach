@@ -49,9 +49,12 @@ def pick(drill: Callable[[str], dict], drill_id: str, day: str | None,
     else:
         lead = drill(d["lead_in"])
         lead_min = lead["minutes"]
+        plan_day = ahead or date.today().isoformat()
         if share := d.get("lead_share"):  # a lead-in that is half the day, not a 5' warm-up (Trade, then Peeks)
-            lead_min = max(lead_min, round((mins or d["minutes"]) * share))
-        if _played(d["lead_in"], ahead or date.today().isoformat()):
+            lead_min = _share_left(d["lead_in"], plan_day, share, mins or d["minutes"], lead_min)
+        elif _played(d["lead_in"], plan_day):
+            lead_min = 0
+        if lead_min <= 0:
             return d, _floor(d, mins), ahead, None
     rest = (mins or d["minutes"]) - lead_min  # the two add up to the day's minutes left, exactly
     if rest <= 0:  # no more left than the lead-in's: the drill itself
@@ -59,7 +62,32 @@ def pick(drill: Callable[[str], dict], drill_id: str, day: str | None,
     return lead, lead_min, ahead, [d["id"], day, _floor(d, rest)]  # coach.practice: start(*then)
 
 
+def then_after(then: list | None, lead_min: int | None, minutes: int | None) -> list | None:
+    """The session's "then" once coach.blocks cut it to `minutes`: a lead-in's block that is not its
+    last goes back to the pick (start the drill, no part), which gives the lead-in's next one."""
+    return then[:2] if then and minutes < lead_min else then
+
+
+def verified_min(drill_id: str, plan_day: str) -> int:
+    """Active minutes of `drill_id`'s logged sessions for `plan_day`."""
+    return sum((s.get("evidence") or {}).get("active_min") or 0 for s in _logged(drill_id, plan_day))
+
+
+def _share_left(drill_id: str, plan_day: str, share: float, left: int, least: int) -> int:
+    """Minutes still to play of a lead-in that is `share` of the day: that share of the day's
+    minutes (the drill's `left` and what the lead-in played), less what it played over its blocks.
+    A logged session without its minutes counts as the whole lead-in."""
+    if any("active_min" not in (s.get("evidence") or {}) for s in _logged(drill_id, plan_day)):
+        return 0
+    done = verified_min(drill_id, plan_day)
+    return max(least, round((left + done) * share)) - done
+
+
 def _played(drill_id: str, plan_day: str) -> bool:
+    return bool(_logged(drill_id, plan_day))
+
+
+def _logged(drill_id: str, plan_day: str) -> list[dict]:
     from coach.gui_data import load_tracker
-    return any(s.get("drill") == drill_id and (s.get("for") or s.get("date")) == plan_day and s.get("verified")
-               for s in load_tracker()["sessions"])
+    return [s for s in load_tracker()["sessions"]
+            if s.get("drill") == drill_id and (s.get("for") or s.get("date")) == plan_day and s.get("verified")]

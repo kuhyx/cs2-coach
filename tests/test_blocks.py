@@ -1,4 +1,4 @@
-"""A long day of one drill in blocks of at most drills.json "block" minutes, each its own session
+"""A long day of one drill in blocks of at most 15 minutes, or a smaller "block", each its own session
 (review 1797596495: 80 minutes of peeks, a 10-minute drill; he stopped at 11 and it could not pass)."""
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import test_practice_peeks  # its fixtures; a module import, so its tests are no
 from coach import blocks, refill, serverdrills
 from coach import practice as P
 
-PEEKS = {"id": "peeks", "minutes": 10, "block": 20}
+PEEKS = {"id": "peeks", "minutes": 10, "block": 15}
 
 
 def items(full: int = 80, left: int = 80, drilled: bool = False) -> dict:
@@ -23,17 +23,18 @@ def items(full: int = 80, left: int = 80, drilled: bool = False) -> dict:
 class CutTest(unittest.TestCase):
     def cut(self, minutes: int, full: int | None = 80, ahead: str | None = None, d: dict = PEEKS) -> tuple:
         plan = items(full) if full is not None else {"items": [{"drill": "dm", "full": 90}]}
-        with mock.patch.object(blocks.plan, "today", return_value=plan) as today:
+        with mock.patch.object(blocks.plan, "today", return_value=plan) as today, \
+                mock.patch.object(blocks.leadin, "verified_min", return_value=0):
             got = blocks.cut(d, minutes, ahead)
-        if d.get("block") and minutes > 0:
+        if minutes > 0:
             today.assert_called_once_with(date.fromisoformat(ahead) if ahead else date.today())
         return got
 
     def test_the_day_in_even_blocks_of_at_most_its_block(self) -> None:
-        self.assertEqual(self.cut(80), (20, [1, 4]))
-        self.assertEqual(self.cut(69, ahead="2026-12-19"), (18, [1, 4]))  # 18, 17, 17, 17
-        self.assertEqual(self.cut(51), (17, [2, 4]))
-        self.assertEqual(self.cut(17), (17, [4, 4]))  # the last block says so too
+        self.assertEqual(self.cut(80), (14, [1, 6]))
+        self.assertEqual(self.cut(69, ahead="2026-12-19"), (14, [2, 6]))  # 14, 14, 14, 14, 13
+        self.assertEqual(self.cut(51), (13, [3, 6]))
+        self.assertEqual(self.cut(13), (13, [6, 6]))  # the last block says so too
         self.assertEqual(self.cut(25, full=25), (13, [1, 2]))
 
     def test_one_block_is_no_block(self) -> None:
@@ -41,8 +42,8 @@ class CutTest(unittest.TestCase):
         self.assertEqual(self.cut(10, full=None), (10, None))  # not on that day's list: its own minutes
         self.assertEqual(self.cut(30, full=None), (15, [1, 2]))
 
-    def test_a_drill_without_blocks_keeps_its_minutes(self) -> None:
-        self.assertEqual(self.cut(80, d={"id": "dm", "minutes": 90}), (80, None))
+    def test_a_drill_without_a_block_is_cut_too(self) -> None:
+        self.assertEqual(self.cut(80, d={"id": "dm", "minutes": 90}, full=None), (14, [1, 6]))
         self.assertEqual(self.cut(0), (0, None))
 
 
@@ -88,13 +89,13 @@ class BlockSessionTest(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
 
-    def test_the_first_of_four_blocks_then_the_next(self) -> None:
-        self.session("peeks", "de_dust2", "casual", 20.5, 3)
+    def test_the_first_of_six_blocks_then_the_next(self) -> None:
+        self.session("peeks", "de_dust2", "casual", 14.5, 3)
         a = P._load_active()
-        self.assertEqual((a["minutes"], a["block"]), (20, [1, 4]))
-        self.assertEqual(P.live()["block"], [1, 4])  # type: ignore[index]
+        self.assertEqual((a["minutes"], a["block"]), (14, [1, 6]))
+        self.assertEqual(P.live()["block"], [1, 6])  # type: ignore[index]
         self.results(12)  # the plugin's reps
         with mock.patch.object(P.today, "today", return_value=items(left=60)):
-            after = P._tick()  # its 20 minutes played: logged, the next block
+            after = P._tick()  # its 14 minutes played: logged, the next block
         self.assertEqual(after[:3], ["peeks", None, 60])  # type: ignore[index]
         self.assertIsNone(P._load_active())
