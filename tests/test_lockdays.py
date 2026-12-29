@@ -57,7 +57,8 @@ def test_a_day_played_ahead_is_done_only_once_the_lock_is_paid() -> None:
     assert [(i["done"], i["owed"]) for i in T.items(PLAN, s, day, {"2026-12-16": 130}, b)] == [(False, 130)]
     assert [(i["done"], i["owed"]) for i in T.items(PLAN, s, day, {"2026-12-16": 0}, b)] == [(True, 0)]
     assert [(i["done"], i["owed"]) for i in T.items(PLAN, s, day, None, b)] == [(True, 0)]
-    assert [i["done"] for i in T.items(PLAN, s, day, {"2026-12-16": 0})] == [False]  # paid, no drill minutes
+    # paid by the bank with no drill minutes: done too, as the daily limits say (kuhy, 2026-12-29)
+    assert [(i["done"], i["drilled"]) for i in T.items(PLAN, s, day, {"2026-12-16": 0})] == [(True, False)]
 
 
 def test_today_asks_the_lock(monkeypatch: pytest.MonkeyPatch) -> None:

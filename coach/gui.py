@@ -27,6 +27,7 @@ from urllib.parse import urlsplit
 from coach import cliplock, gui_app, gui_data, matchfetch, practice
 
 MAX_BODY = 64 * 1024
+JSON = "application/json; charset=utf-8"
 GZIP_OVER = 1024  # bytes: a smaller answer goes out as it is
 STOP_WAIT_S = 170.0  # a drill start: its server boot (peekserver.READY_S 120 s) and CS2's launch
 UPKEEP = threading.Lock()  # one upkeep round: a logged drill and the next one's start
@@ -47,19 +48,17 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_a) -> None:
         pass
 
-    def _send(self, code: int, body: bytes) -> None:
-        # the state is 1.3 MB of text, too slow on mobile data as it is
-        packed = len(body) > GZIP_OVER and "gzip" in (self.headers.get("Accept-Encoding") or "")
-        if packed:
-            body = gzip.compress(body, 5)
+    def _send(self, code: int, body: bytes, ctype: str = JSON, headers: dict | None = None) -> None:
+        out = {"Content-Type": ctype, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"} | (headers or {})
+        if ctype.startswith("application/json") and "Content-Encoding" not in out:
+            out["Vary"] = "Accept-Encoding"
+            # the app's state is 1.3 MB of text, too slow on mobile data as it is
+            if len(body) > GZIP_OVER and "gzip" in (self.headers.get("Accept-Encoding") or ""):
+                body = gzip.compress(body, 5)
+                out["Content-Encoding"] = "gzip"
         self.send_response(code)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Vary", "Accept-Encoding")
-        if packed:
-            self.send_header("Content-Encoding", "gzip")
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Length", str(len(body)))
+        for k, v in (out | {"Content-Length": str(len(body))}).items():
+            self.send_header(k, v)
         self.end_headers()
         self.wfile.write(body)
 
@@ -91,14 +90,7 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         r = gui_app.route(path)
         if isinstance(r, tuple):
-            code, body, ctype, headers = r
-            self.send_response(code)
-            self.send_header("Content-Type", ctype)
-            self.send_header("Content-Length", str(len(body)))
-            for k, v in ({"Cache-Control": "no-store"} | headers).items():
-                self.send_header(k, v)
-            self.end_headers()
-            return self.wfile.write(body)
+            return self._send(*r)
         if r is not None:
             return gui_app.send_file(self, r)
         if path == "/api/state":

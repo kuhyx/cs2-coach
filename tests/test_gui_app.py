@@ -171,6 +171,23 @@ def test_app_routes(server, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     assert req(srv, "GET", "/api/a/b/c")[0] == 404
 
 
+def test_the_phones_state_is_packed_and_nothing_twice(server, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    srv, big = server(), {"matches": [], "reviews": ["the same words again"] * 500}
+    monkeypatch.setattr(gui.gui_data, "state", lambda: big)
+    code, h, plain = req(srv, "GET", "/api/app/state")
+    assert (code, "Content-Encoding" in h, json.loads(plain)) == (200, False, big)
+    code, h, body = req(srv, "GET", "/api/app/state", **{"Accept-Encoding": "gzip"})
+    assert (code, h["Content-Encoding"], gzip.decompress(body)) == (200, "gzip", plain)
+    assert len(body) == int(h["Content-Length"]) < len(plain) / 10
+    replay = gzip.compress(bytes(range(256)) * 20, 0)
+    monkeypatch.setattr(gui_app.replay, "load", lambda _i, _m: replay)
+    assert req(srv, "GET", "/api/replay/m1", **{"Accept-Encoding": "gzip"})[2] == replay  # packed on disk
+    png = tmp_path / "x.png"
+    png.write_bytes(bytes(5000))
+    monkeypatch.setattr(gui_app.radar, "image", lambda _n: png)
+    assert req(srv, "GET", "/api/radar/x.png", **{"Accept-Encoding": "gzip"})[2] == bytes(5000)
+
+
 def test_video_streams_with_ranges(server, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     srv = server()
     f = tmp_path / "s.mkv"
