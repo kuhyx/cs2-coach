@@ -10,6 +10,7 @@ import 'package:cs2_coach/phone/quiz_view.dart';
 import 'package:cs2_coach/phone/strafe_view.dart';
 import 'package:cs2_coach/screens/today_screen.dart';
 import 'package:cs2_coach/services/store.dart';
+import 'package:design_system/design_system.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -302,7 +303,7 @@ void main() {
       find
           .descendant(
             of: find.byType(ChoiceGrid),
-            matching: find.byType(OutlinedButton),
+            matching: find.byType(AppCard),
           )
           .first,
     );

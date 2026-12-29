@@ -135,9 +135,8 @@ class _StrafeScreenState extends State<StrafeScreen>
         onPointerDown: (_) => down(),
         onPointerUp: (_) => up(),
         onPointerCancel: (_) => up(),
-        child: Material(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(16),
+        child: AppCard(
+          padding: EdgeInsets.zero,
           child: Center(
             child: FittedBox(
               child: Text(

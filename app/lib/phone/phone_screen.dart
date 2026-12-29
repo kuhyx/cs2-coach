@@ -98,7 +98,6 @@ class PhoneDrillButton extends StatelessWidget {
   Widget build(BuildContext context) => IconButton(
     key: ValueKey('phone-start-${drill.id}'),
     tooltip: 'Play it here, without CS2',
-    visualDensity: VisualDensity.compact,
     icon: const Icon(Icons.phone_android),
     onPressed: () => openPhoneDrill(context, store, drill),
   );

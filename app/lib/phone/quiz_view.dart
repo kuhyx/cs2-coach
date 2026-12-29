@@ -176,12 +176,13 @@ class ChoiceGrid extends StatelessWidget {
   /// One answer's height.
   final double height;
 
-  Color? _color(int i) => right == null
+  /// The mark on answer [i]: right, or wrong if he tapped it.
+  (IconData, Color)? _mark(int i) => right == null
       ? null
       : i == right
-      ? AppPalette.success
+      ? (Icons.check, AppPalette.success)
       : i == picked
-      ? AppPalette.danger
+      ? (Icons.close, AppPalette.danger)
       : null;
 
   @override
@@ -197,18 +198,28 @@ class ChoiceGrid extends StatelessWidget {
                   padding: const EdgeInsets.all(AppSpacing.xs),
                   child: SizedBox(
                     height: height,
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        backgroundColor: _color(i)?.withValues(alpha: 0.35),
-                        padding: const EdgeInsets.all(AppSpacing.xs),
-                      ),
-                      onPressed: () => onPick(i),
+                    child: AppCard(
+                      padding: const EdgeInsets.all(AppSpacing.xs),
+                      onTap: () => onPick(i),
                       // wrapped, then shrunk: never cut
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 144),
-                          child: Text(choices[i], textAlign: TextAlign.center),
+                      child: Center(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            children: [
+                              if (_mark(i) case (final icon, final color)?)
+                                Icon(icon, color: color),
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 144,
+                                ),
+                                child: Text(
+                                  choices[i],
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
