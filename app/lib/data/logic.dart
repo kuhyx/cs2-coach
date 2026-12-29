@@ -201,7 +201,7 @@ class TodayItem {
   /// Minutes today.
   final int minutes;
 
-  /// Played for this day, and the lock wants nothing more for it.
+  /// The lock wants nothing more for this day (played, or paid by its bank).
   final bool done;
 
   /// Minutes the lock still wants for this day.
@@ -325,10 +325,11 @@ int weekPlayed(Plan plan, String day, Map<String, Map<String, int>> played) => [
 /// week's end never ask more in all than the week still misses
 /// ([weekTarget] less [weekPlayed]; kuhy, 2026-12-19: "I have 7.3/8 hr done
 /// so I am missing ... 42 minutes in total ... tomorrow play ahead shows 0
-/// minutes"). Done: drilled, and the lock
-/// wants nothing more for it ([owed], from the coach's "lock"): 5 minutes
-/// played ahead for Saturday aren't Saturday done while the lock still asks
-/// its 130 (kuhy, 2026-12-17).
+/// minutes"). Done: the lock wants nothing more for it ([owed], from the
+/// coach's "lock"), its bank counted, as the daily limits show it (kuhy,
+/// 2026-12-29); the drill's rest is then optional. 5 minutes played ahead for
+/// Saturday aren't Saturday done: the lock still asks its 130. A day [owed]
+/// doesn't list: drilled.
 List<TodayItem> todayPlan(
   Plan plan,
   List<Session> sessions,
@@ -366,7 +367,7 @@ List<TodayItem> todayPlan(
       played: paid,
       focus: !passed[d.id]!,
       maintenance: passed[d.id]!,
-      done: (owed[today] ?? 0) == 0 && asked == 0,
+      done: (owed[today] ?? asked) == 0,
       owed: owed[today] ?? 0,
       drilled: asked == 0,
       full: minutes,

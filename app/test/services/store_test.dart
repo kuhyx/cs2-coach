@@ -60,6 +60,41 @@ void main() {
     });
   });
 
+  test('a load cut by leaving the screen is not "not reachable"', () {
+    fakeAsync((async) {
+      final coach = FakeCoach();
+      final store = CoachStore(coach.api);
+      coach.down = true;
+      store
+        ..refresh()
+        ..onScreen = false;
+      async.elapse(const Duration(seconds: 20));
+      expect((store.error, store.errorStatus), (null, null));
+      // on screen it is told, and asked again soon
+      store.onScreen = true;
+      async.elapse(const Duration(seconds: 12));
+      expect(store.errorStatus, 0);
+      coach.down = false;
+      async.elapse(const Duration(seconds: 17));
+      expect(store.error, isNull);
+      // what failed before is no news once he looks again
+      coach.down = true;
+      store.refresh();
+      async.elapse(const Duration(seconds: 12));
+      expect(store.errorStatus, 0);
+      store.onScreen = false;
+      coach.down = false;
+      var told = false;
+      store
+        ..addListener(() => told = store.error == null)
+        ..onScreen = true;
+      expect(told, isTrue);
+      async.flushMicrotasks();
+      expect(store.error, isNull);
+      store.dispose();
+    });
+  });
+
   test('off screen it goes on until what waits is sent', () {
     fakeAsync((async) {
       final coach = FakeCoach()..down = true;

@@ -126,6 +126,25 @@ void main() {
       );
     });
 
+    test('a read that broke off is asked once more, a POST is not', () async {
+      var calls = 0;
+      final api = CoachApi(
+        config,
+        client: MockClient((_) async {
+          if (calls++ == 0) throw const SocketException('Connection reset');
+          return http.Response('{"ok":true}', 200);
+        }),
+      );
+      expect(await api.getJson('/api/app/state'), {'ok': true});
+      expect(calls, 2);
+      calls = 0;
+      await expectLater(
+        api.post('start', const {}),
+        throwsA(isA<CoachApiException>().having((e) => e.status, 's', 0)),
+      );
+      expect(calls, 1);
+    });
+
     test('a coach restart is waited out, POSTs too', () async {
       var calls = 0;
       final api = CoachApi(

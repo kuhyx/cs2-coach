@@ -92,6 +92,8 @@
   time to justify no drills on ... friday?"). The coach asks the lock itself (`cs2-guard owed`,
   `coach/lockdays.py`: quota, own minutes, bank run on past today), never a copy of its rules;
   the app gets it as state "lock". 5 minutes played ahead for Saturday don't make Saturday done.
+  A day the lock calls paid (bank too) IS done (kuhy, 2026-12-29: "daily limit shows cs2 coach done"),
+  its drill "optional".
 - 7 drills, one a weekday, every week (kuhy, 2026-12-21: "every week will be consistent"), from Tue 22 Dec: Mon Smoke
   lineups, Tue Crosshair height, Wed Counter-strafe (the flow is its first part), Thu Flash, Molotov and HE lineups
   (never with smokes; `mollies` ended, `merged_into` flashes), Fri Spray control, Sat Peek your lost duels and trade

@@ -6,6 +6,7 @@ the app token, gui_data and practice are faked.
 from __future__ import annotations
 
 import fcntl
+import gzip
 import http.client
 import json
 import tempfile
@@ -91,6 +92,19 @@ class ServerTest(unittest.TestCase):
         self.assertIsNone(json.loads(self.req("GET", "/api/live")[2]))
         code, _h, body = self.req("GET", "/api/nope")
         self.assertEqual((code, json.loads(body)), (404, {"error": "not found"}))
+
+    def test_a_big_answer_is_packed_for_who_unpacks_it(self) -> None:
+        big = {"reviews": ["the same words again"] * 500}
+        self.patch(gui.gui_data, "state", return_value=big)
+        code, h, plain = self.req("GET", "/api/state")
+        self.assertEqual((code, json.loads(plain), h.get("Content-Encoding")), (200, big, None))
+        code, h, body = self.req("GET", "/api/state", **{"Accept-Encoding": "gzip"})
+        self.assertEqual((code, h["Content-Encoding"], h["Content-Length"]), (200, "gzip", str(len(body))))
+        self.assertEqual(gzip.decompress(body), plain)
+        self.assertLess(len(body), len(plain) / 10)
+        # a small one goes out as it is
+        _code, h, body = self.req("GET", "/api/nope", **{"Accept-Encoding": "gzip"})
+        self.assertEqual((h.get("Content-Encoding"), json.loads(body)), (None, {"error": "not found"}))
 
     def test_no_web_pages(self) -> None:
         for path in ("/", "/drills/", "/index.html"):

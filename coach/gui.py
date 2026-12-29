@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import fcntl
+import gzip
 import json
 import os
 import signal
@@ -26,6 +27,7 @@ from urllib.parse import urlsplit
 from coach import cliplock, gui_app, gui_data, matchfetch, practice
 
 MAX_BODY = 64 * 1024
+GZIP_OVER = 1024  # bytes: a smaller answer goes out as it is
 STOP_WAIT_S = 170.0  # a drill start: its server boot (peekserver.READY_S 120 s) and CS2's launch
 UPKEEP = threading.Lock()  # one upkeep round: a logged drill and the next one's start
 
@@ -46,8 +48,15 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def _send(self, code: int, body: bytes) -> None:
+        # the state is 1.3 MB of text, too slow on mobile data as it is
+        packed = len(body) > GZIP_OVER and "gzip" in (self.headers.get("Accept-Encoding") or "")
+        if packed:
+            body = gzip.compress(body, 5)
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Vary", "Accept-Encoding")
+        if packed:
+            self.send_header("Content-Encoding", "gzip")
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Length", str(len(body)))

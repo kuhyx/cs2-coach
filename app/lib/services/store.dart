@@ -31,6 +31,7 @@ class CoachStore extends ChangeNotifier {
     this.api, {
     this.idle = const Duration(seconds: 30),
     this.busy = const Duration(seconds: 2),
+    this.lost = const Duration(seconds: 5),
     this.disk,
   }) : outbox = disk == null ? null : Outbox(disk);
 
@@ -55,6 +56,9 @@ class CoachStore extends ChangeNotifier {
 
   /// The poll interval while a drill runs.
   final Duration busy;
+
+  /// The poll interval on screen while the coach does not answer.
+  final Duration lost;
 
   /// The last state, null before the first load.
   CoachState? state;
@@ -109,12 +113,23 @@ class CoachStore extends ChangeNotifier {
   set onScreen(bool seen) {
     if (seen == _onScreen) return;
     _onScreen = seen;
+    if (!seen) _hides++;
     if (seen) {
+      // what failed before he looked is no news: this load tells
+      if (errorStatus == 0) {
+        error = errorStatus = null;
+        notifyListeners();
+      }
       unawaited(refresh());
     } else if (pending == 0) {
       _timer?.cancel();
     }
   }
+
+  /// How often the app left the screen: Android cuts a load it was in, which
+  /// says nothing about the coach (kuhy, 2026-12-29: "coach not reachable",
+  /// with the coach up).
+  int _hides = 0;
 
   /// Keeps [onScreen] as the system says (the phone only: a desktop window
   /// costs no battery).
@@ -154,6 +169,7 @@ class CoachStore extends ChangeNotifier {
   /// Loads the state now and keeps polling.
   Future<void> refresh() async {
     _timer?.cancel();
+    final hides = _hides;
     try {
       var raw = await api.getJson('/api/app/state');
       if (await _flush()) raw = await api.getJson('/api/app/state');
@@ -162,9 +178,11 @@ class CoachStore extends ChangeNotifier {
       error = null;
       errorStatus = null;
     } on CoachApiException catch (e) {
-      error = '$e';
-      errorStatus = e.status;
-      if (undelivered(e)) _rejoinPhone();
+      if (hides == _hides || e.status != 0) {
+        error = '$e';
+        errorStatus = e.status;
+        if (undelivered(e)) _rejoinPhone();
+      }
     }
     try {
       final h = await health();
@@ -179,7 +197,11 @@ class CoachStore extends ChangeNotifier {
     final recording = state?.matches.any((m) => m.recordingClips) ?? false;
     _timer?.cancel(); // two loads at once leave one timer
     if (_onScreen || pending > 0) {
-      final wait = state?.active == null && !recording ? idle : busy;
+      final wait = _onScreen && errorStatus == 0
+          ? lost
+          : state?.active == null && !recording
+          ? idle
+          : busy;
       _timer = Timer(wait, refresh);
     }
     if (error == null) unawaited(sync?.run());

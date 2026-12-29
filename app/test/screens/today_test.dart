@@ -162,6 +162,25 @@ void main() {
     );
   });
 
+  testWidgets('a day paid by the bank is done, its drill optional', (
+    tester,
+  ) async {
+    // kuhy 2026-12-29: "daily limit shows cs2 coach done but the coach itself
+    // still shows 30 minutes to be done"
+    tester.view.physicalSize = const Size(1000, 3000);
+    addTearDown(tester.view.reset);
+    final json = stateJson()
+      ..['lock'] = [
+        {'day': '2026-12-16', 'owed': 0},
+      ];
+    final coach = FakeCoach(state: json);
+    await pumpScreen(tester, coach, TodayScreen.new);
+    expect(find.text('1/1'), findsOneWidget);
+    expect(find.text('optional'), findsOneWidget);
+    expect(find.byIcon(Icons.check_circle), findsOneWidget);
+    expect(find.byKey(const ValueKey('start-nades')), findsOneWidget);
+  });
+
   testWidgets('minutes already played come off the day', (tester) async {
     tester.view.physicalSize = const Size(1000, 3000);
     addTearDown(tester.view.reset);

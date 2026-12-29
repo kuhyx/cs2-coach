@@ -133,6 +133,7 @@ class CoachApi {
   Future<String> getText(String path) async {
     final response = await _send(
       () => _client.get(config.url(path), headers: config.headers),
+      again: true,
     );
     return utf8.decode(response.bodyBytes);
   }
@@ -178,6 +179,7 @@ class CoachApi {
   Future<Uint8List> getBytes(String path) async {
     final response = await _send(
       () => _client.get(config.url(path), headers: config.headers),
+      again: true,
     );
     return response.bodyBytes;
   }
@@ -202,8 +204,11 @@ class CoachApi {
   /// The session video URL of review [reviewId] (HTTP Range for seeking).
   Uri video(String reviewId) => config.url('/api/video/$reviewId');
 
-  Future<http.Response> _send(Future<http.Response> Function() call) async {
-    final response = await _reach(call);
+  Future<http.Response> _send(
+    Future<http.Response> Function() call, {
+    bool again = false,
+  }) async {
+    final response = await _reach(call, again: again);
     if (response.statusCode != 200) {
       final (message, detail) = _error(response);
       final code = response.statusCode;
@@ -215,14 +220,25 @@ class CoachApi {
     return response;
   }
 
-  Future<http.Response> _reach(Future<http.Response> Function() call) async {
+  /// [again]: a read, so one that broke off is asked once more. Android closes
+  /// an app's connections once it leaves the screen, and the first call after
+  /// it is back can get a dead one.
+  Future<http.Response> _reach(
+    Future<http.Response> Function() call, {
+    required bool again,
+  }) async {
     final end = DateTime.now().add(restartWait);
+    var retry = again;
     while (true) {
       try {
         final response = await call();
         final restarting = const {502, 503}.contains(response.statusCode);
         if (!restarting || !DateTime.now().isBefore(end)) return response;
       } on Exception catch (error) {
+        if (retry && !_neverConnected.any('$error'.contains)) {
+          retry = false;
+          continue;
+        }
         if (!'$error'.contains('Connection refused') ||
             !DateTime.now().isBefore(end)) {
           final message = 'The coach is not reachable: $error';

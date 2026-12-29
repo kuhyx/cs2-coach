@@ -170,9 +170,10 @@ def items(plan: dict, sessions: list[dict], day: date, owed: dict[str, int] | No
     `drilled`: nothing left to ask, not offered again (kuhy: "I see rule deathmatch as already done
     ... 90/90' done"); a session for the day short of its minutes is not ("88/90' done, so is it
     DONE or is it 88/90 with 2 minutes remaining?").
-    `done`: drilled, and the lock wants nothing more for the day (`owed`, day -> minutes, from
-    coach.lockdays; a day `owed` doesn't list counts as paid): 5 minutes played ahead for
-    Saturday are not Saturday done while the lock still asks its 130.
+    `done`: the lock wants nothing more for the day (`owed`, day -> minutes, from coach.lockdays), its
+    bank counted (kuhy, 2026-12-29: "daily limit shows cs2 coach done but the coach itself still shows
+    30 minutes to be done"); the drill's rest is then optional. 5 minutes played ahead for Saturday
+    are not Saturday done: the lock still asks its 130. A day `owed` doesn't list: drilled.
     """
     got = _own(plan, sessions, day, played)
     if not got:
@@ -188,12 +189,12 @@ def items(plan: dict, sessions: list[dict], day: date, owed: dict[str, int] | No
             if x != day and (x < day or x.weekday() in own_days(plan, x)) and (o := _own(plan, sessions, x, played)):
                 missing -= o[1] - o[3]
         asked = max(0, min(asked, missing))
-    left = (owed or {}).get(day.isoformat(), 0)
+    left = (owed or {}).get(day.isoformat())
     return [{
         "drill": d["id"], "name": d["name"], "icon": d.get("icon", ""),
         "minutes": asked, "played": paid, "full": minutes,
         "focus": not passed[d["id"]], "maintenance": passed[d["id"]],
-        "done": left == 0 and asked == 0, "drilled": asked == 0, "owed": left,
+        "done": asked == 0 if left is None else left == 0, "drilled": asked == 0, "owed": left or 0,
     }]
 
 

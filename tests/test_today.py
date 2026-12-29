@@ -157,12 +157,18 @@ class TodayTest(unittest.TestCase):
         self.assertEqual((it["drilled"], it["done"]), (True, True))
         self.assertFalse(items(plan, [], sun)[0]["drilled"])
 
+    def test_a_day_the_lock_calls_paid_is_done(self) -> None:
+        # kuhy 2026-12-29: "daily limit shows cs2 coach done"
+        for owed, done in ({"2026-12-15": 0}, True), ({"2026-12-15": 5}, False), ({}, False):
+            it, = items(PLAN, [], date(2026, 12, 15), owed)
+            self.assertIs(it["done"], done)
+
     def test_a_session_for_the_day_short_of_its_minutes_is_not_drilled(self) -> None:
         # kuhy 2026-12-18: "88/90' done, so is it DONE or is it 88/90 with 2 minutes remaining?"
         plan = PLAN | {"drills": [*PLAN["drills"], drill("dm", weekly={"weekday": 6, "minutes": 90})]}
         s = [{"drill": "dm", "date": "2026-12-18", "for": "2026-12-20", "value": 30, "verified": True}]
         it, = items(plan, s, date(2026, 12, 20), {"2026-12-20": 0}, {"2026-12-20": {"dm": 88}})
-        self.assertEqual((it["drilled"], it["done"], it["played"], it["minutes"]), (False, False, 88, 2))
+        self.assertEqual((it["drilled"], it["done"], it["played"], it["minutes"]), (False, True, 88, 2))
 
     def test_as_many_drills_as_rotation_days_move_on_each_lap(self) -> None:
         plan = PLAN | {"drills": [*(drill(f"d{i}") for i in range(6)), drill("w", weekly={"weekday": 6, "minutes": 9})]}

@@ -68,17 +68,22 @@ class TodayScreen extends StatelessWidget {
     // coach if I supposedly finished them already")
     final items = [
       for (final i in plan)
-        if (!i.drilled && !i.done) i,
+        if (!i.drilled) i,
     ];
+    // paid by the lock's bank: done, as the daily limits say, and the drill
+    // is still there to play (kuhy, 2026-12-29)
+    final paidAhead = items.isNotEmpty && items.every((i) => i.done);
     final total = plan.fold(0, (n, i) => n + i.minutes);
-    final done = plan.length - items.length;
+    final done = plan.where((i) => i.drilled || i.done).length;
     Widget row(BuildContext context, int i, int lines) {
       final it = items[i];
       final d = it.drill;
       final resume = st.resume.contains(d.id);
       return ListTile(
         contentPadding: EdgeInsets.zero,
-        leading: const Icon(Icons.radio_button_unchecked),
+        leading: it.done
+            ? const Icon(Icons.check_circle, color: AppPalette.success)
+            : const Icon(Icons.radio_button_unchecked),
         // beside the phone button a long name needs a second line
         title: Text(
           d.name,
@@ -108,7 +113,9 @@ class TodayScreen extends StatelessWidget {
             if (PhoneDrill.versionOf(d.id) case final phone?)
               PhoneDrillButton(store, phone),
             Text(
-              it.played > 0
+              it.done
+                  ? 'optional'
+                  : it.played > 0
                   ? '${it.played}/${it.played + it.minutes}′'
                   : '${it.minutes}′',
             ),
@@ -144,7 +151,7 @@ class TodayScreen extends StatelessWidget {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('$done/${plan.length} · $total′'),
+          Text('$done/${plan.length}${paidAhead ? '' : ' · $total′'}'),
           PhoneButton(store),
           AheadButton(store),
         ],

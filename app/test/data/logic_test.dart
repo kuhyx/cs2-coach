@@ -406,6 +406,16 @@ void main() {
       played: p16,
     ).single;
     expect((played.done, played.owed), (false, 130));
+    // kuhy 2026-12-29: "daily limit shows cs2 coach done but the coach itself
+    // still shows 30 minutes": the lock's bank paid the day, the drill is left
+    for (final (owed, done) in [
+      ({'2026-12-18': 0}, true),
+      ({'2026-12-18': 5}, false),
+      (<String, int>{}, false),
+    ]) {
+      final it = todayPlan(daily, s, '2026-12-18', owed: owed).single;
+      expect((it.done, it.drilled), (done, false), reason: '$owed');
+    }
     // kuhy 2026-12-18: Rule DM 88′ played for Sunday, the lock still wants
     // 130 there: drilled, its full minutes kept for "90/90′ done"
     final sun = todayPlan(
