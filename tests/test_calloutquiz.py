@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from coach import calloutquiz as q
-from coach import callouts, gui_app, gui_data, history, radar
+from coach import callouts, gamefacts, gui_app, gui_data, history, radar
 
 POLY = [{"lower": False, "pts": [[0, 0], [10, 0], [10, 10]]}]
 NAMES = {"de_dust2": [{"place": p, "name": n, "polys": POLY}
@@ -20,6 +20,7 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(radar, "RADAR", tmp_path / "radar")
     (tmp_path / "radar").mkdir()
     (tmp_path / "radar" / callouts.INDEX).write_text(json.dumps(NAMES))
+    (tmp_path / "radar" / gamefacts.INDEX).write_text(json.dumps({"pl": {"Pit": "Dół"}}))
     monkeypatch.setattr(q, "PROGRESS", tmp_path / "data" / "callouts.json")
     monkeypatch.setattr(q, "MATCHES", tmp_path / "matches")
     monkeypatch.setattr(q, "_seen", {})
@@ -42,7 +43,7 @@ def test_seen_counts_his_places(world: Path) -> None:
 def test_new_names_his_most_met_first(world: Path) -> None:
     got = q.quiz("de_dust2", now=1000)
     assert [p["place"] for p in got["places"]] == ["Pit", "LongA", "ARamp", "BDoors"]
-    assert got["places"][0] | {"polys": None} == {"place": "Pit", "name": "Pit", "polys": None, "box": 0,
+    assert got["places"][0] | {"polys": None} == {"place": "Pit", "name": "Pit", "pl": "Dół", "polys": None, "box": 0,
                                                   "known": False, "seen": 3, "due": None, "right": 0, "wrong": 0}
     assert got["known_at"] == q.KNOWN
     assert q.quiz("de_nowhere") is None
@@ -73,8 +74,8 @@ def test_maps_known_due_and_played_first(world: Path) -> None:
     q.PROGRESS.write_text(json.dumps({"de_dust2": {"LongA": {"box": 2, "due": 5000}, "Pit": {"box": -1, "due": 10},
                                                    "ARamp": "junk"}, "de_mirage": "junk"}))
     assert q.maps(now=1000) == [
-        {"map": "de_mirage", "total": 1, "known": 0, "due": 0, "played": 2, "rev": "1-0"},
-        {"map": "de_dust2", "total": 4, "known": 1, "due": 1, "played": 1, "rev": "4-0"}]
+        {"map": "de_mirage", "total": 1, "known": 0, "due": 0, "played": 2, "rev": "1-0-pl"},
+        {"map": "de_dust2", "total": 4, "known": 1, "due": 1, "played": 1, "rev": "4-0-pl"}]
     assert q.answer({"map": "de_mirage", "place": "Jungle", "right": False}, now=1)["wrong"] == 1
     assert q.maps()[0]["due"] == 1
 
@@ -112,7 +113,7 @@ def test_routes(world: Path) -> None:
 def test_quiz_carries_what_the_phone_scores_by(world: Path) -> None:
     gui_data.apply("callout", {"map": "de_dust2", "place": "LongA", "right": True})
     got = q.quiz("de_dust2")
-    assert (got["intervals"], got["miss_s"], got["rev"]) == (list(q.INTERVALS), q.MISS_S, "4-1")
+    assert (got["intervals"], got["miss_s"], got["rev"]) == (list(q.INTERVALS), q.MISS_S, "4-1-pl")
     due = {p["place"]: p["due"] for p in got["places"]}
     assert due["Pit"] is None and due["LongA"] > 0
     assert q.maps()[1]["rev"] == got["rev"]

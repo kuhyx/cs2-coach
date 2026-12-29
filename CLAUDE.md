@@ -151,6 +151,9 @@
 - The phone gets every app/ change: `scripts/phone_app.sh` (release APK, the shared kuhy key,
   onto kuhy's app store through ~/.claude/scripts/phone_deploy.sh; the phone installs it from there);
   run.sh runs it when app/ sources changed (`scripts/phone_step.sh`).
+- Phone drills, without CS2 (kuhy, 2026-12-29: "they should count towards activity lock"): `app/lib/phone/`; the
+  answers pay the lock and the plan's minutes (`coach/phoneminutes.py`), but are never a score, so no gate passes on
+  them. Spray, peeks and DM have no phone version.
 
 ## Limits
 

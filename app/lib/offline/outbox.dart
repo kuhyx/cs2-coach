@@ -16,11 +16,23 @@ import 'package:phone_claude/phone_claude.dart';
 
 /// The actions that wait for the coach when it cannot be reached. The drills
 /// (start, finish, ...) need the PC at that moment, so they never wait.
-const queued = {'review', 'suggestion', 'change_rating', 'rating', 'callout'};
+const queued = {
+  'review',
+  'suggestion',
+  'change_rating',
+  'rating',
+  'callout',
+  _phone,
+};
+
+/// A phone drill's answer; those that wait go out many at a time, an hour
+/// offline is 600 of them.
+const _phone = 'phone';
+const _batch = 200;
 
 /// The actions the coach counts once per `uid` (a review's minutes are paid
 /// once, however many times the phone sends it).
-const _counted = {'review', 'rating', 'callout'};
+const _counted = {'review', 'rating', 'callout', _phone};
 
 /// Whether [e] means the coach never got the request (offline, restarting).
 bool undelivered(CoachApiException e) => const {0, 502, 503}.contains(e.status);
@@ -64,6 +76,9 @@ class Outbox {
   /// The uids the phone is reading (phone_read.dart): not sent meanwhile. Kept
   /// in memory only, so after a restart the coach reads them itself.
   final _held = <Object?>{};
+
+  /// The one on its way: nothing is added to it any more.
+  (String, Map<String, dynamic>)? _sending;
 
   /// Keeps the action of [uid] back until [release].
   void hold(String uid) => _held.add(uid);
@@ -125,7 +140,22 @@ class Outbox {
 
   /// Queues [action] and keeps the queue.
   void add(String action, Map<String, Object?> body) {
-    _items.add((action, {...body}));
+    final last = _items.lastOrNull;
+    if (action == _phone && last?.$1 == _phone && last != _sending) {
+      final answers = last!.$2['answers'] as List<dynamic>;
+      if (answers.length < _batch) {
+        answers.add(body);
+        return _save();
+      }
+    }
+    _items.add((
+      action,
+      action == _phone
+          ? {
+              'answers': <dynamic>[body],
+            }
+          : {...body},
+    ));
     _save();
   }
 
@@ -140,11 +170,14 @@ class Outbox {
       // another flush sent it, or the phone is reading it
       if (!_items.contains(item) || _held.contains(body['uid'])) continue;
       await _cancelAsk(body);
+      _sending = item;
       try {
         await api.post(action, body);
         sent++;
       } on CoachApiException catch (e) {
         if (undelivered(e)) break;
+      } finally {
+        _sending = null;
       }
       _items.remove(item);
       _save();

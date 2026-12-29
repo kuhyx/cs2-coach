@@ -16,6 +16,7 @@ import 'dart:io';
 import 'package:cs2_coach/data/coach_api.dart';
 import 'package:cs2_coach/data/round_clips.dart';
 import 'package:cs2_coach/offline/disk.dart';
+import 'package:cs2_coach/phone/phone_store.dart';
 import 'package:cs2_coach/services/callout_store.dart';
 import 'package:cs2_coach/services/store.dart';
 import 'package:material_ui/material_ui.dart';
@@ -56,6 +57,7 @@ class OfflineSync extends ChangeNotifier {
   static const _mobileFlag = 'mobile_videos';
   Future<void>? _current;
   bool _down = false;
+  bool _phoneKept = false;
 
   /// Whether a pass runs now.
   bool get running => _current != null;
@@ -108,6 +110,11 @@ class OfflineSync extends ChangeNotifier {
       }
     }
     await store.keepCallouts(_try);
+    // the drills' data changes with a game update: once an app run is enough
+    if (!_phoneKept) {
+      await store.keepPhone(_try);
+      _phoneKept = !_down;
+    }
     if (!await _mediaAllowed()) return;
     for (final m in st.matches) {
       for (final clip in m.clips.nonNulls) {

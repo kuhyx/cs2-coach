@@ -301,20 +301,20 @@ install_peekserver() {
 }
 
 # 9. Radar images for the app's map view, from the drill server's VPK (Valve's images stay out of
-# the repo): again only when the server's CS2 updated, in the background at idle priority.
+# the repo): again when one is missing (-nt) or the server's CS2 updated, in the background.
 install_radar() {
     step "Radar images (coach.radar)"
     local share="$HOME/.local/share/cs2-coach"
-    local idx="$share/radar/overviews.json" names="$share/radar/callouts.json"
+    local idx="$share/radar/overviews.json" names="$share/radar/callouts.json" facts="$share/radar/gamefacts.json"
     local vpk="$share/cs2-server/game/csgo/pak01_dir.vpk"
     if [[ ! -f "$vpk" ]]; then
         echo "no server VPK yet: after the peek server's install"
-    elif [[ -f "$idx" && -f "$names" && ! "$vpk" -nt "$idx" && ! "$vpk" -nt "$names" ]]; then
+    elif [[ ! "$vpk" -nt "$idx" && ! "$vpk" -nt "$names" && ! "$vpk" -nt "$facts" ]]; then
         echo "up to date"
     elif ! systemctl --user is-active --quiet cs2-coach-radar.service; then
         systemd-run --user --unit=cs2-coach-radar --collect --quiet --property=Nice=19 \
             --property=CPUWeight=1 --property=IOWeight=1 --working-directory="$REPO" \
-            "$REPO/.venv/bin/python" -m coach.callouts # the radar, then its place names
+            "$REPO/.venv/bin/python" -m coach.callouts # radar, names, gamefacts
         echo "extracting in the background: journalctl --user -u cs2-coach-radar -f"
     fi
 }

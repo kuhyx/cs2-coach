@@ -124,7 +124,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Right: A Site'), findsNothing);
     expect(find.textContaining('Tap '), findsOneWidget);
-    expect(store.pending, 1);
+    // the quiz's answer, and its time for the lock
+    expect(store.pending, 2);
     await tester.pumpWidget(const SizedBox());
   });
 }

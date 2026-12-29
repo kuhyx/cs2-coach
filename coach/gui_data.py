@@ -11,7 +11,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import calloutquiz, changes, drillplan, history, lockdays, matchfetch, phonereview, practice, clipstatus, rmask, rmgun, rmnow, roundclips, roundguide, roundrepeat, roundreview, sessionreview, steamlogin
+from coach import calloutquiz, changes, drillplan, history, lockdays, matchfetch, phoneminutes, phonereview, practice, clipstatus, rmask, rmgun, rmnow, roundclips, roundguide, roundrepeat, roundreview, sessionreview, steamlogin
 from coach.paths import DEMOS, MATCHES, REPORTS, ROOT, library_folders
 from coach.report import INPUT_TARGETS, TARGETS
 
@@ -234,6 +234,12 @@ def apply(action: str, body: dict) -> None:
     if action == "callout":  # one answer in the callouts trainer (coach.calloutquiz)
         try:
             calloutquiz.answer(body)
+        except ValueError as e:
+            raise BadRequest(str(e)) from e
+        return
+    if action == "phone":  # one answer in a phone drill: its time pays the lock (coach.phoneminutes)
+        try:
+            phoneminutes.answers(body)
         except ValueError as e:
             raise BadRequest(str(e)) from e
         return

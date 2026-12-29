@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 import 'fixtures.dart';
+import 'phone_fixtures.dart';
 
 /// A 1x1 transparent PNG.
 final png = base64Decode(
@@ -58,6 +59,10 @@ class FakeCoach {
   };
   Map<String, dynamic> calloutQuiz = calloutQuizJson();
 
+  /// /api/gamefacts and /api/lineups, the phone drills' data.
+  Map<String, dynamic> gameFacts = gameFactsJson();
+  Map<String, dynamic> lineups = lineupsJson();
+
   /// /api/change/<sha>'s whole messages.
   Map<String, String> bodies = {};
 
@@ -101,7 +106,9 @@ class FakeCoach {
       return http.Response('{"error":"token"}', 403);
     }
     if (failing.contains(path)) return http.Response('{"error":"down"}', 500);
-    if (path.startsWith('/api/phone')) return _phone(r, path);
+    if (r.method == 'GET' && path.startsWith('/api/phone')) {
+      return _phone(r, path);
+    }
     if (r.method == 'POST') {
       final action = path.split('/').last;
       posts.add((action, jsonDecode(r.body) as Map<String, dynamic>));
@@ -117,6 +124,8 @@ class FakeCoach {
     gets.add(path);
     if (path == '/api/app/state') return _json(state);
     if (path == '/api/radar') return _json(radar);
+    if (path == '/api/gamefacts') return _json(gameFacts);
+    if (path == '/api/lineups') return _json(lineups);
     if (path == '/api/callouts') return _json(callouts);
     if (path == '/api/callouts/de_mirage') return _json(calloutQuiz);
     if (path == '/api/callouts/de_nuke') {

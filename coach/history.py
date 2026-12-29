@@ -41,7 +41,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from coach import dmretry, dmwarmup, matchidle, matchnoshow, rmask, serverdrills, spraydrill
+from coach import dmretry, dmwarmup, matchidle, matchnoshow, phoneminutes, rmask, serverdrills, spraydrill
 from coach.paths import ROOT
 
 HISTORY = ROOT / "data" / "history.jsonl"
@@ -158,8 +158,9 @@ def played(path: Path | None = None) -> dict[str, dict[str, int]]:
     dropped, crashed. One count everywhere (kuhy, 2026-12-18: "minutes and time should ALWAYS be
     counted EVERYWHERE the SAME WAY ... use THE SAME EXACT LOGIC EVERYWHERE"): a logged session
     counted its minutes in full here (805d89d) while the lock and the live bar counted active ones.
-    A lead-in's minutes count for the drill it leads into ("lead_of"): its day is that drill's."""
-    out: dict[str, dict[str, int]] = {}
+    A lead-in's minutes count for the drill it leads into ("lead_of"): its day is that drill's.
+    The phone drills' paid minutes are in it too (coach.phoneminutes), not when asked for one file."""
+    out: dict[str, dict[str, int]] = phoneminutes.played() if path is None else {}
     for r in load(path):
         ev = r.get("evidence") or {}
         # a row from before "countable" (2026-12-17): verified, as coach.session_end credits it

@@ -3,14 +3,19 @@
 /// even without need to play in game itself"). A map list with the names
 /// known, and per map one calm question at a time: a new name is shown on
 /// the radar with four names to pick from, a name he got right once is
-/// asked as "Tap Long A".
+/// asked as "Tap Long A". Each question is in English or in Polish, and now
+/// and then one name is asked in the other language (kuhy, 2026-12-29: "map
+/// location and names drills (Polish and English)").
 library;
 
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:cs2_coach/data/callouts.dart';
 import 'package:cs2_coach/data/metrics.dart';
+import 'package:cs2_coach/phone/drills.dart';
+import 'package:cs2_coach/phone/phone_run.dart';
 import 'package:cs2_coach/services/callout_store.dart';
 import 'package:cs2_coach/services/store.dart';
 import 'package:cs2_coach/ui/fit.dart';
@@ -129,6 +134,13 @@ class _CalloutQuizScreenState extends State<CalloutQuizScreen> {
   CalloutQuiz? _quiz;
   Callout? _ask;
   List<String> _choices = const [];
+  late final _run = PhoneRun(widget.store, PhoneDrill.names);
+
+  /// Whether the names to pick from or to tap are the Polish ones.
+  bool _polish = false;
+
+  /// Whether the other language's name is asked, not the place.
+  bool _words = false;
 
   /// Null while asking; then whether he was right.
   bool? _right;
@@ -171,14 +183,22 @@ class _CalloutQuizScreenState extends State<CalloutQuizScreen> {
   void _start(CalloutQuiz quiz, String? last) {
     _quiz = quiz;
     _ask = quiz.next(last);
-    _choices = _ask == null ? const [] : quiz.choices(_ask!, _rng);
+    final ask = _ask;
+    final pl = ask != null && ask.pl.isNotEmpty;
+    _polish = pl && _rng.nextBool();
+    _words = pl && ask.box > 0 && ask.pl != ask.name && _rng.nextInt(4) == 0;
+    _choices = ask == null
+        ? const []
+        : quiz.choices(ask, _rng, polish: _polish);
     _right = null;
     _tap = null;
   }
 
   void _answer(bool right) {
+    unawaited(_run.answer(context, right: right));
     setState(() => _right = right);
-    _saving = _save(_ask!.place, right);
+    // a translation says nothing about where the place is
+    if (!_words) _saving = _save(_ask!.place, right);
   }
 
   Future<void> _save(String place, bool right) async {
@@ -201,10 +221,11 @@ class _CalloutQuizScreenState extends State<CalloutQuizScreen> {
   }
 
   void _tapped(Offset at, double width) {
-    if (_right != null || _ask == null || _ask!.box == 0) return;
+    final ask = _ask;
+    if (_right != null || ask == null || ask.box == 0 || _words) return;
     final (x, y) = (at.dx * 1024 / width, at.dy * 1024 / width);
     _tap = (x, y);
-    _answer(_ask!.near(x, y));
+    _answer(_quiz!.hits(ask, x, y, polish: _polish));
   }
 
   @override
@@ -219,6 +240,12 @@ class _CalloutQuizScreenState extends State<CalloutQuizScreen> {
                 ? mapName(_map)
                 : '${mapName(_map)} · ${q.known} of ${q.places.length} known',
           ),
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: AppSpacing.md),
+              child: Text(_run.minutes),
+            ),
+          ],
         ),
         body: SafeArea(top: false, child: FitScreen(_body(snap))),
       );
@@ -297,30 +324,43 @@ class _CalloutQuizScreenState extends State<CalloutQuizScreen> {
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(right ? 'Right: ${ask.name}' : 'It was ${ask.name}', style: big),
+          Text(
+            right ? 'Right: ${ask.both}' : 'It was ${ask.both}',
+            style: big,
+            textAlign: TextAlign.center,
+          ),
           const SizedBox(height: AppSpacing.md),
           FilledButton(onPressed: _next, child: const Text('Next')),
         ],
       );
     }
-    if (ask.box > 0) {
-      return Text('Tap ${ask.name}', style: big, textAlign: TextAlign.center);
+    final name = ask.named(polish: _polish);
+    if (ask.box > 0 && !_words) {
+      return Text('Tap $name', style: big, textAlign: TextAlign.center);
     }
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('What is this called?', style: big),
+        Text(
+          !_words
+              ? 'What is this called?'
+              : _polish
+              ? 'What is ${ask.name} in Polish?'
+              : 'What is ${ask.pl} in English?',
+          style: big,
+          textAlign: TextAlign.center,
+        ),
         const SizedBox(height: AppSpacing.sm),
         for (var r = 0; r < _choices.length; r += 2)
           Row(
             children: [
-              for (final name in _choices.skip(r).take(2))
+              for (final choice in _choices.skip(r).take(2))
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.all(AppSpacing.xs),
                     child: OutlinedButton(
-                      onPressed: () => _answer(name == ask.name),
-                      child: Text(name, maxLines: 1),
+                      onPressed: () => _answer(choice == name),
+                      child: Text(choice, maxLines: 1),
                     ),
                   ),
                 ),

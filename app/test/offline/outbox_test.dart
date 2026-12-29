@@ -63,6 +63,46 @@ void main() {
     expect(box.length, 0);
   });
 
+  test('phone answers wait as one, 200 at most', () async {
+    final coach = FakeCoach();
+    final disk = tempDisk();
+    final box = Outbox(disk);
+    for (var i = 0; i < 201; i++) {
+      box.add('phone', {'n': i});
+    }
+    expect((box.length, Outbox(disk).length), (2, 2));
+    final sending = box.flush(coach.api);
+    await Future<void>.delayed(Duration.zero);
+    expect(await sending, 2);
+    List<dynamic> sent(int i) => coach.posts[i].$2['answers'] as List<dynamic>;
+    expect((sent(0).length, sent(1).length), (200, 1));
+    expect(sent(1), [
+      {'n': 200},
+    ]);
+  });
+
+  test('an answer given at any moment of a send arrives once', () async {
+    for (var steps = 0; steps < 40; steps++) {
+      final coach = FakeCoach();
+      final box = Outbox(tempDisk())..add('phone', {'n': 0});
+      final sending = box.flush(coach.api);
+      for (var i = 0; i < steps; i++) {
+        await Future<void>.microtask(() {});
+      }
+      box.add('phone', {'n': 1});
+      await sending;
+      await box.flush(coach.api);
+      expect(
+        [
+          for (final p in coach.posts)
+            for (final a in p.$2['answers'] as List) (a as Map)['n'],
+        ],
+        [0, 1],
+        reason: 'added after $steps steps',
+      );
+    }
+  });
+
   test('the queued note', () {
     expect(const QueuedAction().toString(), contains('Saved on this phone'));
     expect(undelivered(const CoachApiException(0, 'x')), isTrue);

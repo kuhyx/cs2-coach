@@ -161,7 +161,7 @@ void main() {
     quiz = answered(quiz, 'BombsiteA', right: true, at: 1000);
     var a = place(quiz, 'BombsiteA');
     expect((a['box'], a['due'], a['right'], a['known']), (1, 1600, 1, false));
-    expect(quiz['rev'], '4-1');
+    expect(quiz['rev'], '4-1-pl');
     // early: counted, no step up
     quiz = answered(quiz, 'BombsiteA', right: true, at: 1100);
     a = place(quiz, 'BombsiteA');
@@ -172,7 +172,7 @@ void main() {
     quiz = answered(quiz, 'BombsiteA', right: false, at: 2000);
     a = place(quiz, 'BombsiteA');
     expect((a['box'], a['due'], a['wrong'], a['known']), (0, 2300, 1, false));
-    expect(quiz['rev'], '4-4');
+    expect(quiz['rev'], '4-4-pl');
     // a coach that sent no intervals: due again at once
     final bare = answered(
       {...quiz, 'intervals': null},

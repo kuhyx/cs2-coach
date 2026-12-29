@@ -100,7 +100,9 @@ void main() {
     // not the app's amber: Anubis' radar is that color
     expect(_painter(tester).color, calloutColor);
     await _tapRadar(tester, 100, 900); // answered: ignored
-    expect(coach.posts, hasLength(2));
+    expect(coach.posts.where((p) => p.$1 == 'callout'), hasLength(2));
+    // every answer is practice too: its time pays the lock
+    expect(coach.posts.where((p) => p.$1 == 'phone'), hasLength(2));
   });
 
   testWidgets('the right choice; a tap far off is wrong', (tester) async {
@@ -122,6 +124,54 @@ void main() {
     await tester.pumpAndSettle();
     await _tapRadar(tester, 100, 900);
     expect(find.text('It was Palace'), findsOneWidget);
+  });
+
+  testWidgets('Polish: places by their Polish name, and the words alone', (
+    tester,
+  ) async {
+    final quiz = calloutQuizJson(box: 1);
+    const pl = ['Bomba A', 'Pałac', 'Przejście', 'Rynek'];
+    final coach = FakeCoach()
+      ..calloutQuiz = {
+        ...quiz,
+        'places': [
+          for (final (i, p) in (quiz['places'] as List).indexed)
+            {...p as Map<String, dynamic>, 'pl': pl[i]},
+        ],
+      };
+    final seen = <String>{};
+    for (var seed = 0; seed < 40; seed++) {
+      await pumpScreen(
+        tester,
+        coach,
+        (s) => CalloutQuizScreen(
+          key: ValueKey(seed),
+          store: s,
+          map: const CalloutMap('de_mirage', 3, 1, 0),
+          rng: math.Random(seed),
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (final q in [
+        'Tap A Site',
+        'Tap Bomba A',
+        'What is A Site in Polish?',
+        'What is Bomba A in English?',
+      ]) {
+        if (find.text(q).evaluate().isEmpty || !seen.add(q)) continue;
+        if (!q.startsWith('What')) continue;
+        coach.posts.clear();
+        await _tapRadar(tester, 200, 200); // no question about the place
+        expect(coach.posts, isEmpty);
+        final right = q.contains('Polish') ? 'Bomba A' : 'A Site';
+        await tester.tap(find.widgetWithText(OutlinedButton, right));
+        await tester.pumpAndSettle();
+        expect(find.text('Right: A Site · Bomba A'), findsOneWidget);
+        // practice, but the place keeps its box
+        expect([for (final p in coach.posts) p.$1], ['phone']);
+      }
+    }
+    expect(seen, hasLength(4));
   });
 
   testWidgets('a lower floor name is asked on the lower radar', (tester) async {

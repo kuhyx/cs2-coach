@@ -14,6 +14,8 @@ Routes (GET) on top of the web GUI's:
     /api/phonevideo/<review id>  its phone-sized copy (coach.phonevideo, 409 "preparing" until made)
     /api/phoneclip/<match>/<tick>  a round clip's phone-sized copy, the same way
     /api/change/<sha>        the whole message of a change he can rate (coach.changes)
+    /api/gamefacts           the guns' damage and prices and the money rules (coach.gamefacts)
+    /api/lineups             the nade book on the radar, for the phone (coach.phonelineups)
     /api/callouts[/<map>]    the callouts trainer's maps, or one map's names (coach.calloutquiz)
 """
 from __future__ import annotations
@@ -25,7 +27,7 @@ import secrets
 import subprocess
 from pathlib import Path
 
-from coach import calloutquiz, changes, gui_data, phonevideo, radar, replay, roundclips, sessionreview
+from coach import calloutquiz, changes, gamefacts, gui_data, phonelineups, phonevideo, radar, replay, roundclips, sessionreview
 from coach.paths import MATCHES, ROOT
 
 APP_TOKEN = ROOT / "data" / "app_token"
@@ -116,6 +118,10 @@ def route(path: str) -> tuple[int, bytes, str, dict] | Path | None:
         return 200, json.dumps(slim(gui_data.state()), default=str).encode(), js, {}
     if path == "/api/radar":
         return 200, json.dumps(radar.overviews()).encode(), js, {}
+    if path == "/api/gamefacts":
+        return 200, json.dumps(gamefacts.load()).encode(), js, {}
+    if path == "/api/lineups":
+        return 200, json.dumps(phonelineups.load()).encode(), js, {}
     if path.startswith("/api/callouts"):
         return calloutquiz.route(path)
     parts = path.split("/")

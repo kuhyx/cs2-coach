@@ -188,7 +188,9 @@ def test_a_map_that_cannot_be_read_keeps_its_names(server: Path, monkeypatch: py
 
 @pytest.mark.parametrize(("ages", "runs"), [
     ({}, True), ({"overviews.json": 5}, True), ({"overviews.json": 5, "callouts.json": -5}, True),
-    ({"overviews.json": -5, "callouts.json": 5}, True), ({"overviews.json": 5, "callouts.json": 5}, False)])
+    ({"overviews.json": -5, "callouts.json": 5}, True), ({"overviews.json": 5, "callouts.json": 5}, True),
+    ({"overviews.json": 5, "callouts.json": 5, "gamefacts.json": -5}, True),
+    ({"overviews.json": 5, "callouts.json": 5, "gamefacts.json": 5}, False)])
 def test_run_sh_reads_again_when_either_file_is_older(tmp_path: Path, ages: dict[str, int], runs: bool) -> None:
     """run.sh's install_radar: seconds newer than the server's main VPK, per file; systemctl and systemd-run faked."""
     share, bin_ = tmp_path / ".local/share/cs2-coach", tmp_path / "bin"

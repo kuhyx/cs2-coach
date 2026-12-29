@@ -18,6 +18,7 @@ import 'package:cs2_coach/offline/disk.dart';
 import 'package:cs2_coach/offline/outbox.dart';
 import 'package:cs2_coach/offline/phone_read.dart';
 import 'package:cs2_coach/offline/sync.dart';
+import 'package:cs2_coach/phone/phone_store.dart';
 import 'package:cs2_coach/services/connection.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -89,6 +90,12 @@ class CoachStore extends ChangeNotifier {
 
   /// The coach's last health, null when unknown.
   Health? coachHealth;
+
+  /// The phone drills' seconds today.
+  late final phoneDay = PhoneDay(disk);
+
+  /// The phone lineups' boxes.
+  late final phoneCards = PhoneCards(disk);
 
   Timer? _timer;
   bool _disposed = false;
@@ -221,13 +228,13 @@ class CoachStore extends ChangeNotifier {
 
   /// [name]'s text from the coach, kept on the phone; while the coach is out of
   /// reach, or when it fails, the kept copy.
-  Future<String> _text(String name, String path) async {
+  Future<String> text(String name, String path) async {
     final kept = disk?.readText(name);
     if (kept != null && error != null) return kept;
     try {
-      final text = await api.getText(path);
-      disk?.writeText(name, text);
-      return text;
+      final got = await api.getText(path);
+      disk?.writeText(name, got);
+      return got;
     } on CoachApiException {
       if (kept == null) rethrow;
       return kept;
@@ -237,7 +244,7 @@ class CoachStore extends ChangeNotifier {
   /// The whole message of change [sha].
   Future<String> changeBody(String sha) async => str(
     CoachApi.decodeObject(
-      await _text('change/$sha.json', '/api/change/$sha'),
+      await text('change/$sha.json', '/api/change/$sha'),
     )['body'],
   );
 
@@ -247,7 +254,7 @@ class CoachStore extends ChangeNotifier {
     '',
     () async => {
       for (final MapEntry(:key, :value) in CoachApi.decodeObject(
-        await _text('radar.json', '/api/radar'),
+        await text('radar.json', '/api/radar'),
       ).entries)
         if (value is Map<String, dynamic>) key: Overview.fromJson(value),
     },
@@ -273,7 +280,7 @@ class CoachStore extends ChangeNotifier {
     _replays,
     id,
     () async => Replay.fromJson(
-      CoachApi.decodeObject(await _text('replay/$id.json', '/api/replay/$id')),
+      CoachApi.decodeObject(await text('replay/$id.json', '/api/replay/$id')),
     ),
   );
 

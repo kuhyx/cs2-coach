@@ -11,6 +11,7 @@ import 'package:cs2_coach/data/rating_target.dart';
 import 'package:cs2_coach/site/plan_data.dart';
 import 'package:cs2_coach/site/samples.dart';
 import 'package:cs2_coach/site/sandbox_map.dart';
+import 'package:cs2_coach/site/site_phone.dart';
 import 'package:cs2_coach/site/verdict.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -134,6 +135,8 @@ class SiteCoach {
     if (path == '/api/radar/$sandboxMap.png') {
       return http.Response.bytes(await sandboxRadar(), 200);
     }
+    if (path == '/api/gamefacts') return _json(siteFacts());
+    if (path == '/api/lineups') return _json(siteLineups());
     if (path == '/api/callouts') return _json(_calloutList());
     if (path == '/api/callouts/$sandboxMap') {
       return _json(ordered(_quiz(), _seconds));
@@ -301,6 +304,8 @@ class SiteCoach {
                 key: p[key],
             },
         };
+      case 'phone':
+        break; // no lock here for its minutes to pay
       default:
         return 'This needs the coach on a PC.';
     }
@@ -319,6 +324,7 @@ class SiteCoach {
           return <String, dynamic>{
             'place': place,
             'name': name,
+            'pl': sandboxPolish[place],
             'polys': [
               {
                 'pts': [
@@ -342,7 +348,7 @@ class SiteCoach {
       'known_at': 2,
       'intervals': const [600, 86400, 259200, 604800, 1814400],
       'miss_s': 300,
-      'rev': '$answers',
+      'rev': '$answers-pl',
       'places': places,
     };
   }

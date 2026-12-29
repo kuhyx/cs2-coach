@@ -9,6 +9,8 @@ import 'package:cs2_coach/data/logic.dart';
 import 'package:cs2_coach/data/metrics.dart';
 import 'package:cs2_coach/data/state.dart';
 import 'package:cs2_coach/map/replay_view.dart';
+import 'package:cs2_coach/phone/drills.dart';
+import 'package:cs2_coach/phone/phone_screen.dart';
 import 'package:cs2_coach/screens/ahead_sheet.dart';
 import 'package:cs2_coach/screens/changes_sheet.dart';
 import 'package:cs2_coach/screens/rung_ask_card.dart';
@@ -77,10 +79,19 @@ class TodayScreen extends StatelessWidget {
       return ListTile(
         contentPadding: EdgeInsets.zero,
         leading: const Icon(Icons.radio_button_unchecked),
-        title: Text(d.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+        // beside the phone button a long name needs a second line
+        title: Text(
+          d.name,
+          maxLines: lines > 3 ? 2 : 1,
+          overflow: TextOverflow.ellipsis,
+        ),
         // one sentence (kuhy, 2026-12-19: "make ALL DESCRIPTIONS OF
         // EVERYTHING ONE SENTENCE MAX"); the gate is in its sheet
-        subtitle: Text(d.how, maxLines: lines, overflow: TextOverflow.ellipsis),
+        subtitle: Text(
+          d.how,
+          maxLines: lines > 3 ? lines - 2 : lines,
+          overflow: TextOverflow.ellipsis,
+        ),
         onTap: () => showSheet(context, d.name, [
           Text('Gate: ${d.gate}'),
           const SizedBox(height: AppSpacing.sm),
@@ -94,6 +105,8 @@ class TodayScreen extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             ChangesButton(store, d.id, d.name),
+            if (PhoneDrill.versionOf(d.id) case final phone?)
+              PhoneDrillButton(store, phone),
             Text(
               it.played > 0
                   ? '${it.played}/${it.played + it.minutes}′'
@@ -130,7 +143,11 @@ class TodayScreen extends StatelessWidget {
       fill: true,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
-        children: [Text('$done/${plan.length} · $total′'), AheadButton(store)],
+        children: [
+          Text('$done/${plan.length} · $total′'),
+          PhoneButton(store),
+          AheadButton(store),
+        ],
       ),
       children: [
         Expanded(
@@ -338,9 +355,10 @@ const double _rowBase = 40;
 /// One more subtitle line (bodyMedium, 20 px).
 const double _lineH = 20;
 
-/// The subtitle lines each of [count] rows gets in [height]: 1 to 6, so a
+/// The lines each of [count] rows gets in [height]: 1 to 8 (two of a tall row's
+/// are the title's second one and its room, the rest the subtitle's), so a
 /// drill's "how" reads whole on a tall screen and stays one line on a short
 /// one (the rest is in its sheet).
 int rowLines(double height, int count) => count == 0 || !height.isFinite
     ? 1
-    : ((height / count - _rowBase) / _lineH).floor().clamp(1, 6);
+    : ((height / count - _rowBase) / _lineH).floor().clamp(1, 8);

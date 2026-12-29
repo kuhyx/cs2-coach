@@ -231,6 +231,9 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, subprocess.SubprocessError) as e:
         print(f"callouts: {e}", file=sys.stderr)
         return 1
+    from coach import gamefacts  # it reads this module's names
+
+    gamefacts.extract(force="--force" in args)
     d = load()
     print(f"callouts: {sum(map(len, d.values()))} names on {len(d)} maps" if ok else "callouts: no maps yet")
     return 0

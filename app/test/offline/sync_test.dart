@@ -23,6 +23,8 @@ void main() {
     expect(disk.readBytes('videos/1765.mp4'), hasLength(80));
     expect(disk.has('state.json'), isTrue);
     expect(disk.has('callouts/de_mirage.json'), isTrue);
+    expect(disk.has('gamefacts.json'), isTrue);
+    expect(disk.has('lineups.json'), isTrue);
     // the second pass asks for nothing it holds, only for the callouts' revs
     coach.gets.clear();
     final before = coach.posts.length;

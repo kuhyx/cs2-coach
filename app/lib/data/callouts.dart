@@ -107,8 +107,9 @@ class CalloutPoly {
 
 /// One name on a map: what the game calls it, where it is, how he does.
 class Callout {
-  /// Place [place] shown as [name], drawn by [polys], in box [box].
-  const new(this.place, this.name, this.polys, {this.box = 0});
+  /// Place [place] shown as [name], [pl] in Polish, drawn by [polys], in box
+  /// [box].
+  const new(this.place, this.name, this.polys, {this.box = 0, this.pl = ''});
 
   /// Reads one place of /api/callouts/<map>.
   factory fromJson(Map<String, dynamic> json) => Callout(
@@ -117,6 +118,7 @@ class Callout {
     [for (final p in objs(json['polys'])) CalloutPoly.fromJson(p)]
       ..removeWhere((p) => p.points.length < 3),
     box: int0(json['box']),
+    pl: str(json['pl']),
   );
 
   /// The game's place, such as LongA.
@@ -124,6 +126,15 @@ class Callout {
 
   /// Its name in words, such as Long A.
   final String name;
+
+  /// Its name in the Polish game, empty without one.
+  final String pl;
+
+  /// Its name in Polish when [polish] and it has one, else in English.
+  String named({required bool polish}) => polish && pl.isNotEmpty ? pl : name;
+
+  /// Both names, one when they are the same.
+  String get both => pl.isEmpty || pl == name ? name : '$name · $pl';
 
   /// Its outlines.
   final List<CalloutPoly> polys;
@@ -181,14 +192,25 @@ class CalloutQuiz {
     return places.isEmpty ? null : places.first;
   }
 
-  /// [c]'s name and up to three other names, shuffled by [rng].
-  List<String> choices(Callout c, math.Random rng) {
+  /// [c]'s name and up to three other names, in Polish when [polish],
+  /// shuffled by [rng].
+  List<String> choices(Callout c, math.Random rng, {bool polish = false}) {
+    final right = c.named(polish: polish);
     final others = {
       for (final o in places)
-        if (o.name != c.name) o.name,
+        if (o.named(polish: polish) != right) o.named(polish: polish),
     }.toList()..shuffle(rng);
-    return [c.name, ...others.take(3)]..shuffle(rng);
+    return [right, ...others.take(3)]..shuffle(rng);
   }
+
+  /// Whether a tap at ([x], [y]) hits [c], or another place of its floor
+  /// with the same name.
+  bool hits(Callout c, double x, double y, {bool polish = false}) => places.any(
+    (o) =>
+        o.lower == c.lower &&
+        o.named(polish: polish) == c.named(polish: polish) &&
+        o.near(x, y),
+  );
 
   /// The name a tap at ([x], [y]) on the [lower] floor hits, if any.
   Callout? at(double x, double y, {required bool lower}) {
@@ -271,6 +293,6 @@ Map<String, dynamic> answered(
   return ordered({
     ...quiz,
     'places': places,
-    'rev': '${places.length}-$answers',
+    'rev': '${places.length}-$answers-pl',
   }, at);
 }

@@ -83,15 +83,21 @@ extension CalloutStore on CoachStore {
       'at': at,
       'uid': newUid(),
     };
+    await send(_action, body);
+  }
+
+  /// Posts one answer, [body] of [action]. With the coach out of reach it
+  /// waits on the phone, and no error is thrown.
+  Future<void> send(String action, Map<String, Object?> body) async {
     // behind the ones that wait, so they reach the coach in order
-    if (outbox != null && (error != null || _waiting)) {
-      return queue(_action, body);
+    if (outbox != null && (error != null || outbox!.waits(action))) {
+      return queue(action, body);
     }
     try {
-      await api.post(_action, body);
+      await api.post(action, body);
     } on CoachApiException catch (e) {
       if (outbox == null || !undelivered(e)) rethrow;
-      queue(_action, body);
+      queue(action, body);
     }
   }
 

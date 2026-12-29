@@ -1,7 +1,7 @@
 """Every test: the drill server's marker lives in a temp dir, so no test can stop kuhy's live
 server. test_practice's abort ran the real peekserver.stop(): the marker existed while a drill
 ran, so each commit and push (the hooks run the suite) killed it ("app id invalid" on join).
-Nor can one write to his session history (coach.history.HISTORY) or his reports (coach.review),
+Nor can one write to his session history (coach.history.HISTORY) or phone minutes (coach.phoneminutes) or his reports (coach.review),
 read his Steam token or reach Steam (coach.matchfetch: no token, so nothing to fetch), or click
 his CS2's menu (coach.dmqueue: a DM start would queue him), nor play a sound or keep his DM
 warning's, block's or console's state (coach.dmwarn, coach.dmrun, coach.dmblock, coach.dmconsole), nor watch or restart his video (coach.dmvideo), nor press a key in his CS2 or move its demos (coach.dmdemo, coach.dmdemoread), nor post a task to his
@@ -43,6 +43,7 @@ from coach import (
     matchqueue,
     nadedeaths,
     peekserver,
+    phoneminutes,
     plan,
     pluginready,
     dmstripstart,
@@ -80,6 +81,7 @@ def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(roundclips, "WORK", tmp_path / "clipwork")
     monkeypatch.setenv("CS2COACH_SERVER_HOME", str(tmp_path / "srv"))  # no plugin file on his server (played.json)
     monkeypatch.setattr(history, "HISTORY", tmp_path / "history.jsonl")
+    monkeypatch.setattr(phoneminutes, "FILE", tmp_path / "phone_minutes.json")
     monkeypatch.setattr(dmstripstart, "launch", lambda: None)  # never his strip over CS2 (tests/test_dmstrip.py lifts it)
     monkeypatch.setattr(review, "REPORTS", tmp_path / "reports")
     # never move the drill server's demos (tests/test_recording.py lifts it)

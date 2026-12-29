@@ -1,10 +1,18 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:cs2_coach/data/coach_api.dart';
+import 'package:cs2_coach/data/json.dart';
 import 'package:cs2_coach/data/replay.dart';
 import 'package:cs2_coach/data/state.dart';
+import 'package:cs2_coach/phone/damage.dart';
+import 'package:cs2_coach/phone/drills.dart';
+import 'package:cs2_coach/phone/economy.dart';
+import 'package:cs2_coach/phone/lineups.dart';
+import 'package:cs2_coach/phone/phone_store.dart';
 import 'package:cs2_coach/site/sandbox_map.dart';
 import 'package:cs2_coach/site/site_coach.dart';
+import 'package:cs2_coach/site/site_phone.dart';
 import 'package:cs2_coach/site/verdict.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -101,7 +109,23 @@ void main() {
     await fails(c, 'delete', {'kind': 'rating', 'index': 4});
     await api(c).post('delete', {'kind': 'rating', 'index': 0});
     expect((await state(c)).ratings, isEmpty);
+    await api(c).post('phone', {'drill': 'phone_economy', 'right': true});
     await fails(c, 'ingest', {});
+  });
+
+  test('the drills without CS2 have their numbers and lineups', () async {
+    final facts = await api(coach()).getJson('/api/gamefacts');
+    final eco = Economy(facts, math.Random(1));
+    expect(eco.lossBonus(1), 1900);
+    expect(Damage(facts, math.Random(1)).ask().choices, isNotEmpty);
+    final maps = obj((await api(coach()).getJson('/api/lineups'))['maps']);
+    for (final d in [PhoneDrill.smokes, PhoneDrill.flashes]) {
+      final book = LineupBook(maps, d);
+      expect(book.maps, [sandboxMap]);
+      final l = book.next(sandboxMap, PhoneCards(null), 0);
+      expect(book.stands(sandboxMap, l, math.Random(1)).length, 4);
+    }
+    expect(sandboxPolish.keys, sandboxPlaces.keys);
   });
 
   test('the sample map and its replays', () async {

@@ -2,6 +2,7 @@
 // without need of scrolling". Every tab and sub-tab on several phones: no
 // vertical scrolling (lists page sideways) and no overflow.
 import 'package:cs2_coach/app.dart';
+import 'package:cs2_coach/phone/drills.dart';
 import 'package:cs2_coach/services/store.dart';
 import 'package:cs2_coach/video/review_video.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -72,6 +73,21 @@ void main() {
         await _tap(tester, find.text(t).last);
         _fits(tester, t);
       }
+      await _tap(tester, find.text('Today').last);
+      await _tap(tester, find.byKey(const ValueKey('phone-drills')));
+      _fits(tester, 'phone drills');
+      for (final d in PhoneDrill.values) {
+        final row = find.byKey(ValueKey('phone-${d.id}'));
+        while (row.evaluate().isEmpty) {
+          await _tap(tester, find.byIcon(Icons.chevron_right));
+        }
+        await _tap(tester, row);
+        _fits(tester, 'phone ${d.id}');
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+      }
+      await tester.pageBack();
+      await tester.pumpAndSettle();
       await _tap(tester, find.text('Callouts').last);
       await _tap(tester, find.text('Mirage'));
       _fits(tester, 'callouts quiz');

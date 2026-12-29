@@ -127,15 +127,16 @@ void main() {
     addTearDown(tester.view.reset);
     await pumpScreen(tester, FakeCoach(), TodayScreen.new);
     expect(lines(), 6);
+    expect(tester.widget<Text>(find.text('Drill nades')).maxLines, 2);
     tester.view.physicalSize = const Size(2000, 900);
     await tester.pumpAndSettle();
     expect(lines(), lessThan(6));
   });
 
-  test('rows share the height in subtitle lines, 1 to 6', () {
+  test('rows share the height in lines, 1 to 8', () {
     expect(rowLines(60, 1), 1);
     expect(rowLines(100, 1), 3);
-    expect(rowLines(1000, 1), 6);
+    expect(rowLines(1000, 1), 8);
     expect(rowLines(100, 0), 1);
     expect(rowLines(double.infinity, 1), 1);
   });

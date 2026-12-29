@@ -6,6 +6,8 @@ library;
 
 import 'package:cs2_coach/data/logic.dart';
 import 'package:cs2_coach/data/state.dart';
+import 'package:cs2_coach/phone/drills.dart';
+import 'package:cs2_coach/phone/phone_screen.dart';
 import 'package:cs2_coach/services/store.dart';
 import 'package:cs2_coach/ui/common.dart';
 import 'package:cs2_coach/ui/fit.dart';
@@ -66,8 +68,10 @@ class AheadButton extends StatelessWidget {
                                   spacing: 8,
                                   runSpacing: 4,
                                   children: [
-                                    for (final it in items)
+                                    for (final it in items) ...[
                                       _chip(context, st, day, it),
+                                      ?_phone(context, day, it),
+                                    ],
                                   ],
                                 ),
                               ),
@@ -121,4 +125,18 @@ class AheadButton extends StatelessWidget {
                   );
                 },
         );
+
+  /// The phone version of [it], for [day] too; null when it has none or the
+  /// day is done.
+  Widget? _phone(BuildContext context, String day, TodayItem it) =>
+      switch (PhoneDrill.versionOf(it.drill.id)) {
+        final phone? when !it.drilled => ActionChip(
+          key: ValueKey('ahead-phone-$day-${phone.id}'),
+          tooltip: 'Play it here for ${dayLabel(day)}, without CS2',
+          avatar: const Icon(Icons.phone_android),
+          label: const Text('Here'),
+          onPressed: () => openPhoneDrill(context, store, phone, day: day),
+        ),
+        _ => null,
+      };
 }

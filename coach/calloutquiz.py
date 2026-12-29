@@ -26,7 +26,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from coach import callouts, history
+from coach import callouts, gamefacts, history
 from coach.paths import MATCHES, ROOT
 
 PROGRESS = ROOT / "data" / "callouts.json"
@@ -97,7 +97,8 @@ def played() -> Counter:
 
 def _rev(cards: list[dict]) -> str:
     """Changes with every name added or answer recorded."""
-    return f"{len(cards)}-{sum(int(c.get('right') or 0) + int(c.get('wrong') or 0) for c in cards)}"
+    n = sum(int(c.get("right") or 0) + int(c.get("wrong") or 0) for c in cards)
+    return f"{len(cards)}-{n}-pl"  # "-pl": the names came with Polish ones (2026-12-29), a copy kept before is old
 
 
 def order(places: list[dict], prog: dict, weight: Counter, now: float) -> list[dict]:
@@ -134,11 +135,12 @@ def quiz(m: str, now: float | None = None) -> dict | None:
     prog = load().get(m)
     prog = prog if isinstance(prog, dict) else {}
     weight = seen().get(m, Counter())
-    rows, cards = [], []
+    rows, cards, pl = [], [], gamefacts.load()["pl"]
     for e in order(places, prog, weight, now):
         c = _card({m: prog}, m, e["place"])
         cards.append(c)
-        rows.append(e | {"box": _box(c), "known": _box(c) >= KNOWN, "seen": weight[e["place"]],
+        rows.append(e | {"pl": str(pl.get(e["place"]) or ""), "seen": weight[e["place"]],
+                         "box": _box(c), "known": _box(c) >= KNOWN,
                          "due": float(c.get("due") or 0) if c else None,
                          "right": int(c.get("right") or 0), "wrong": int(c.get("wrong") or 0)})
     return {"map": m, "known_at": KNOWN, "intervals": list(INTERVALS), "miss_s": MISS_S,
