@@ -112,13 +112,13 @@ class TodayScreen extends StatelessWidget {
             ChangesButton(store, d.id, d.name),
             if (PhoneDrill.versionOf(d.id) case final phone?)
               PhoneDrillButton(store, phone),
-            Text(
-              it.done
-                  ? 'optional'
-                  : it.played > 0
-                  ? '${it.played}/${it.played + it.minutes}′'
-                  : '${it.minutes}′',
-            ),
+            // done: the tick says it, and a word here cuts the drill's name
+            if (!it.done)
+              Text(
+                it.played > 0
+                    ? '${it.played}/${it.played + it.minutes}′'
+                    : '${it.minutes}′',
+              ),
             IconButton(
               key: ValueKey('start-${d.id}'),
               tooltip: siteApp

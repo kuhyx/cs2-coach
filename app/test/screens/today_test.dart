@@ -162,7 +162,7 @@ void main() {
     );
   });
 
-  testWidgets('a day paid by the bank is done, its drill optional', (
+  testWidgets('a day paid by the bank is done, its drill startable', (
     tester,
   ) async {
     // kuhy 2026-12-29: "daily limit shows cs2 coach done but the coach itself
@@ -176,7 +176,7 @@ void main() {
     final coach = FakeCoach(state: json);
     await pumpScreen(tester, coach, TodayScreen.new);
     expect(find.text('1/1'), findsOneWidget);
-    expect(find.text('optional'), findsOneWidget);
+    expect(find.textContaining('10′'), findsNothing);
     expect(find.byIcon(Icons.check_circle), findsOneWidget);
     expect(find.byKey(const ValueKey('start-nades')), findsOneWidget);
   });
