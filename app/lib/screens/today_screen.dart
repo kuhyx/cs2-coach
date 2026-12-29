@@ -69,11 +69,13 @@ class TodayScreen extends StatelessWidget {
       for (final i in plan)
         if (!i.drilled) i,
     ];
-    // paid by the lock's bank: done, as the daily limits say, and the drill
-    // is still there to play (kuhy, 2026-12-29)
-    final paidAhead = items.isNotEmpty && items.every((i) => i.done);
-    final total = plan.fold(0, (n, i) => n + i.minutes);
-    final done = plan.where((i) => i.drilled || i.done).length;
+    // nothing left to play, as the daily limits say: no drill is shown or
+    // started, only a coming day's (kuhy, 2026-12-29: "if ... I already done
+    // them then don't show me an drill to be done")
+    final closed = st.todayDone;
+    // drilled while the lock still wants minutes: those are what is left
+    final total = plan.fold(0, (n, i) => n + (i.drilled ? i.owed : i.minutes));
+    final done = plan.where((i) => i.done).length;
     Widget row(BuildContext context, int i, int lines) {
       final it = items[i];
       final d = it.drill;
@@ -86,9 +88,7 @@ class TodayScreen extends StatelessWidget {
           : 1;
       return ListTile(
         contentPadding: EdgeInsets.zero,
-        leading: it.done
-            ? const Icon(Icons.check_circle, color: AppPalette.success)
-            : const Icon(Icons.radio_button_unchecked),
+        leading: const Icon(Icons.radio_button_unchecked),
         title: Text(
           d.name,
           maxLines: nameLines,
@@ -115,13 +115,11 @@ class TodayScreen extends StatelessWidget {
           children: [
             ChangesButton(store, d.id, d.name),
             PhoneDrillButton(store, d.id),
-            // done: the tick says it, and a word here cuts the drill's name
-            if (!it.done)
-              Text(
-                it.played > 0
-                    ? '${it.played}/${it.played + it.minutes}′'
-                    : '${it.minutes}′',
-              ),
+            Text(
+              it.played > 0
+                  ? '${it.played}/${it.played + it.minutes}′'
+                  : '${it.minutes}′',
+            ),
             IconButton(
               key: ValueKey('start-${d.id}'),
               tooltip: siteApp
@@ -154,8 +152,8 @@ class TodayScreen extends StatelessWidget {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('$done/${plan.length}${paidAhead ? '' : ' · $total′'}'),
-          PhoneButton(store),
+          Text('$done/${plan.length}${closed ? '' : ' · $total′'}'),
+          if (!closed) PhoneButton(store),
           AheadButton(store),
         ],
       ),
@@ -164,8 +162,14 @@ class TodayScreen extends StatelessWidget {
           // the rows share the height: a long "how" wraps onto the room
           // left instead of one cut line (kuhy, 2026-12-18: "all this free
           // real estate on desktop that is being wasted and text truncated")
-          child: items.isEmpty
-              ? const Text('All drilled today.')
+          child: closed
+              ? const DoneToday()
+              : items.isEmpty
+              ? Text(
+                  plan.isEmpty
+                      ? 'No drill today.'
+                      : 'Drill done, the lock still wants $total′.',
+                )
               : LayoutBuilder(
                   builder: (context, box) {
                     final lines = rowLines(box.maxHeight, items.length);

@@ -172,7 +172,7 @@ def items(plan: dict, sessions: list[dict], day: date, owed: dict[str, int] | No
     DONE or is it 88/90 with 2 minutes remaining?").
     `done`: the lock wants nothing more for the day (`owed`, day -> minutes, from coach.lockdays), its
     bank counted (kuhy, 2026-12-29: "daily limit shows cs2 coach done but the coach itself still shows
-    30 minutes to be done"); the drill's rest is then optional. 5 minutes played ahead for Saturday
+    30 minutes to be done"); its rest is not offered. 5 minutes played ahead for Saturday
     are not Saturday done: the lock still asks its 130. A day `owed` doesn't list: drilled.
     """
     got = _own(plan, sessions, day, played)

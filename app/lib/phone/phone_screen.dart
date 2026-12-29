@@ -1,6 +1,7 @@
 /// The drills on the phone: the list of them, and what opens each.
 library;
 
+import 'package:cs2_coach/data/logic.dart';
 import 'package:cs2_coach/phone/drills.dart';
 import 'package:cs2_coach/phone/lineups_view.dart';
 import 'package:cs2_coach/phone/phone_run.dart';
@@ -9,6 +10,7 @@ import 'package:cs2_coach/phone/strafe_view.dart';
 import 'package:cs2_coach/screens/callouts_screen.dart';
 import 'package:cs2_coach/services/store.dart';
 import 'package:cs2_coach/ui/fit.dart';
+import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Opens [drill], for the plan day [day] when it is played ahead; the plan's
@@ -27,7 +29,10 @@ Future<void> openPhoneDrill(
         PhoneDrill.economy || PhoneDrill.damage => PhoneQuizScreen(run),
         PhoneDrill.names => Scaffold(
           appBar: phoneBar(run),
-          body: SafeArea(top: false, child: FitScreen(CalloutsScreen(store))),
+          body: SafeArea(
+            top: false,
+            child: FitScreen(CalloutsScreen(store, day: day)),
+          ),
         ),
         PhoneDrill.smokes || PhoneDrill.flashes => LineupsScreen(run),
         PhoneDrill.strafe => StrafeScreen(run),
@@ -37,16 +42,55 @@ Future<void> openPhoneDrill(
   await store.refresh();
 }
 
+/// Opens the phone version of the planned drill [id], or the list of the
+/// phone's own when it needs the game (the lock counts those minutes too);
+/// for the plan day [day] when it is played ahead.
+Future<void> openPhoneFor(
+  BuildContext context,
+  CoachStore store,
+  String id, {
+  String? day,
+}) => switch (PhoneDrill.versionOf(id)) {
+  final version? => openPhoneDrill(context, store, version, day: day),
+  null => Navigator.push<void>(
+    context,
+    MaterialPageRoute(
+      builder: (_) => PhoneScreen(store, drills: PhoneDrill.own, day: day),
+    ),
+  ),
+};
+
+/// Today asks nothing more: said instead of a drill.
+class DoneToday extends StatelessWidget {
+  /// The line.
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Align(
+    alignment: Alignment.topLeft,
+    child: Row(
+      children: [
+        Icon(Icons.check_circle, color: AppPalette.success),
+        SizedBox(width: AppSpacing.sm),
+        Expanded(child: Text('Done for today, nothing left to play.')),
+      ],
+    ),
+  );
+}
+
 /// The phone drills with today's minutes.
 class PhoneScreen extends StatefulWidget {
   /// The [drills] over [store].
-  const new(this.store, {this.drills = PhoneDrill.values, super.key});
+  const new(this.store, {this.drills = PhoneDrill.values, this.day, super.key});
 
   /// The coach.
   final CoachStore store;
 
   /// The drills listed: every one, or the phone's own.
   final List<PhoneDrill> drills;
+
+  /// The plan day they are played ahead for, null for today.
+  final String? day;
 
   @override
   State<PhoneScreen> createState() => _PhoneScreenState();
@@ -59,11 +103,14 @@ class _PhoneScreenState extends State<PhoneScreen> {
     body: SafeArea(
       top: false,
       child: FitScreen(
-        FitList(
-          count: widget.drills.length,
-          extent: 76,
-          item: (context, i) => _row(context, widget.drills[i]),
-        ),
+        // today was paid by the drill he comes back from: no other one
+        widget.day == null && widget.store.state!.todayDone
+            ? const DoneToday()
+            : FitList(
+                count: widget.drills.length,
+                extent: 76,
+                item: (context, i) => _row(context, widget.drills[i]),
+              ),
       ),
     ),
   );
@@ -77,7 +124,7 @@ class _PhoneScreenState extends State<PhoneScreen> {
       subtitle: Text(d.how, maxLines: 1, overflow: TextOverflow.ellipsis),
       trailing: minutes == 0 ? null : Text('$minutes′ today'),
       onTap: () async {
-        await openPhoneDrill(context, widget.store, d);
+        await openPhoneDrill(context, widget.store, d, day: widget.day);
         if (mounted) setState(() {});
       },
     );
@@ -97,24 +144,14 @@ class PhoneDrillButton extends StatelessWidget {
   final String id;
 
   @override
-  Widget build(BuildContext context) {
-    final version = PhoneDrill.versionOf(id);
-    return IconButton(
-      key: ValueKey('phone-start-$id'),
-      tooltip: version != null
-          ? 'Play it here, without CS2'
-          : 'Play a phone drill instead, without CS2',
-      icon: const Icon(Icons.phone_android),
-      onPressed: () => version != null
-          ? openPhoneDrill(context, store, version)
-          : Navigator.push(
-              context,
-              MaterialPageRoute<void>(
-                builder: (_) => PhoneScreen(store, drills: PhoneDrill.own),
-              ),
-            ),
-    );
-  }
+  Widget build(BuildContext context) => IconButton(
+    key: ValueKey('phone-start-$id'),
+    tooltip: PhoneDrill.versionOf(id) != null
+        ? 'Play it here, without CS2'
+        : 'Play a phone drill instead, without CS2',
+    icon: const Icon(Icons.phone_android),
+    onPressed: () => openPhoneFor(context, store, id),
+  );
 }
 
 /// The button to every phone drill, for Today's header.

@@ -6,6 +6,7 @@ import 'package:cs2_coach/phone/phone_run.dart';
 import 'package:cs2_coach/phone/phone_screen.dart';
 import 'package:cs2_coach/phone/quiz_view.dart';
 import 'package:cs2_coach/phone/strafe_view.dart';
+import 'package:cs2_coach/screens/callouts_screen.dart';
 import 'package:cs2_coach/screens/today_screen.dart';
 import 'package:cs2_coach/services/store.dart';
 import 'package:design_system/design_system.dart';
@@ -313,6 +314,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(PhoneQuizScreen), findsOneWidget);
     await tester.pageBack();
+    await settle(tester);
+  });
+
+  testWidgets("a paid day's phone drills are a coming day's", (tester) async {
+    tester.view.physicalSize = const Size(3000, 6000);
+    addTearDown(tester.view.reset);
+    final json = stateJson();
+    (json['plan'] as Map)['drills'] = [drillJson('xhair')];
+    json['lock'] = [
+      {'day': json['today'], 'owed': 0},
+    ];
+    final coach = FakeCoach(state: json);
+    final store = await pumpScreen(tester, coach, TodayScreen.new);
+    await tester.tap(find.byKey(const ValueKey('ahead')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Here').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Map names'));
+    await tester.pumpAndSettle();
+    final names = tester.widget<CalloutsScreen>(find.byType(CalloutsScreen));
+    expect(names.day, startsWith('2026-12-'));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Economy'), findsOneWidget);
+    // the list for today itself is closed
+    await tester.pumpWidget(
+      MaterialApp(key: UniqueKey(), home: PhoneScreen(store)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Done for today'), findsOneWidget);
+    expect(find.text('Economy'), findsNothing);
     await settle(tester);
   });
 }

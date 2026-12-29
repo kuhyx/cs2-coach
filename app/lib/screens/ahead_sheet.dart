@@ -126,17 +126,17 @@ class AheadButton extends StatelessWidget {
                 },
         );
 
-  /// The phone version of [it], for [day] too; null when it has none or the
-  /// day is done.
-  Widget? _phone(BuildContext context, String day, TodayItem it) =>
-      switch (PhoneDrill.versionOf(it.drill.id)) {
-        final phone? when !it.drilled => ActionChip(
-          key: ValueKey('ahead-phone-$day-${phone.id}'),
-          tooltip: 'Play it here for ${dayLabel(day)}, without CS2',
+  /// [it] on the phone, for [day] too: its phone version, or the phone's own
+  /// drills when it needs the game; null when the day is done.
+  Widget? _phone(BuildContext context, String day, TodayItem it) => it.drilled
+      ? null
+      : ActionChip(
+          key: ValueKey('ahead-phone-$day-${it.drill.id}'),
+          tooltip: PhoneDrill.versionOf(it.drill.id) != null
+              ? 'Play it here for ${dayLabel(day)}, without CS2'
+              : 'Play a phone drill for ${dayLabel(day)}, without CS2',
           avatar: const Icon(Icons.phone_android),
           label: const Text('Here'),
-          onPressed: () => openPhoneDrill(context, store, phone, day: day),
-        ),
-        _ => null,
-      };
+          onPressed: () => openPhoneFor(context, store, it.drill.id, day: day),
+        );
 }

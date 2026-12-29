@@ -40,10 +40,13 @@ Widget _failed(Object? error, VoidCallback retry) => Center(
 /// The maps, the ones he plays most first, each with its names known.
 class CalloutsScreen extends StatefulWidget {
   /// The maps of [store]'s coach.
-  const new(this.store, {super.key});
+  const new(this.store, {this.day, super.key});
 
   /// The coach.
   final CoachStore store;
+
+  /// The plan day its minutes are for, null for today.
+  final String? day;
 
   @override
   State<CalloutsScreen> createState() => _CalloutsScreenState();
@@ -95,7 +98,11 @@ class _CalloutsScreenState extends State<CalloutsScreen> {
             await Navigator.push(
               context,
               MaterialPageRoute<void>(
-                builder: (_) => CalloutQuizScreen(store: widget.store, map: m),
+                builder: (_) => CalloutQuizScreen(
+                  store: widget.store,
+                  map: m,
+                  day: widget.day,
+                ),
               ),
             );
             _reload();
@@ -113,7 +120,13 @@ typedef _Loaded = (CalloutQuiz, Uint8List, Uint8List?);
 /// One map's quiz: one name at a time.
 class CalloutQuizScreen extends StatefulWidget {
   /// The quiz of [map].
-  const new({required this.store, required this.map, this.rng, super.key});
+  const new({
+    required this.store,
+    required this.map,
+    this.rng,
+    this.day,
+    super.key,
+  });
 
   /// The coach.
   final CoachStore store;
@@ -123,6 +136,9 @@ class CalloutQuizScreen extends StatefulWidget {
 
   /// Shuffles the choices (a seeded one in tests).
   final math.Random? rng;
+
+  /// The plan day its minutes are for, null for today.
+  final String? day;
 
   @override
   State<CalloutQuizScreen> createState() => _CalloutQuizScreenState();
@@ -134,7 +150,7 @@ class _CalloutQuizScreenState extends State<CalloutQuizScreen> {
   CalloutQuiz? _quiz;
   Callout? _ask;
   List<String> _choices = const [];
-  late final _run = PhoneRun(widget.store, PhoneDrill.names);
+  late final _run = PhoneRun(widget.store, PhoneDrill.names, day: widget.day);
 
   /// Whether the names to pick from or to tap are the Polish ones.
   bool _polish = false;

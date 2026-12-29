@@ -50,6 +50,11 @@ def days() -> list[dict] | None:
     return _CACHE[key]
 
 
+def paid_today() -> bool:
+    """The lock wants nothing more today (False when it can't say)."""
+    return (owed() or {}).get(date.today().isoformat()) == 0
+
+
 def owed() -> dict[str, int] | None:
     """Day (ISO) -> minutes the lock still wants for it; None when it can't say."""
     rows = days()

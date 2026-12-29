@@ -327,7 +327,7 @@ int weekPlayed(Plan plan, String day, Map<String, Map<String, int>> played) => [
 /// so I am missing ... 42 minutes in total ... tomorrow play ahead shows 0
 /// minutes"). Done: the lock wants nothing more for it ([owed], from the
 /// coach's "lock"), its bank counted, as the daily limits show it (kuhy,
-/// 2026-12-29); the drill's rest is then optional. 5 minutes played ahead for
+/// 2026-12-29); the drill's rest is then not offered. 5 minutes played ahead for
 /// Saturday aren't Saturday done: the lock still asks its 130. A day [owed]
 /// doesn't list: drilled.
 List<TodayItem> todayPlan(
@@ -373,6 +373,16 @@ List<TodayItem> todayPlan(
       full: minutes,
     ),
   ];
+}
+
+/// Whether today asks nothing more of him.
+extension TodayDone on CoachState {
+  /// Today's drill is done or paid: only a coming day is played (kuhy,
+  /// 2026-12-29: "dont allow me to do extra drill that day").
+  bool get todayDone {
+    final p = todayPlan(plan, sessions, today, owed: owed, played: played);
+    return p.isNotEmpty && p.every((i) => i.done);
+  }
 }
 
 /// The weekday of [iso], 0 = Monday (coach/today.py's date.weekday()).

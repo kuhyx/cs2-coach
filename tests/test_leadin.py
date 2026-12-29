@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import date
 from pathlib import Path
 from unittest import mock
 
@@ -11,6 +12,7 @@ import pytest
 from coach import gui_data as G
 from coach import leadin
 from coach import practice as P
+from coach.launch import PracticeError
 
 DRILLS = {"flow": {"id": "flow", "minutes": 5, "warmup": True},
           "strafe": {"id": "strafe", "minutes": 10, "lead_in": "flow"},
@@ -71,3 +73,18 @@ def test_no_more_left_than_the_lead_in_is_the_drill_itself(tracker: Path, monkey
     # the lead-in and the rest add up to the minutes left, exactly (kuhy, 2026-12-18: "THE SAME EXACT LOGIC")
     monkeypatch.setattr(leadin.today, "slot", lambda d, day: (4, None))
     assert pick("strafe") == (DRILLS["strafe"], 4, None, None)
+
+
+def test_a_paid_day_takes_only_a_coming_days_drill(tracker: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # kuhy, 2026-12-29: "dont allow me to do extra drill that day, only if I click future date"
+    today = date.today().isoformat()
+    owed = {today: 0}
+    monkeypatch.setattr(leadin.lockdays, "owed", lambda: owed)
+    for day in (None, today):
+        with pytest.raises(PracticeError) as e:
+            pick("spray", day)
+        assert e.value.code == "paid"
+    assert pick("spray", "2099-01-01")[0]["id"] == "spray"
+    assert pick("strafe", None, 7)[:2] == (DRILLS["strafe"], 7)  # a running session's next part goes on
+    owed[today] = 5
+    assert pick("spray")[0]["id"] == "spray"

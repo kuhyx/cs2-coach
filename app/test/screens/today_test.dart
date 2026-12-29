@@ -115,8 +115,8 @@ void main() {
     // coach if I supposedly finished them already"
     expect(find.text('Drill nades'), findsNothing);
     expect(find.byKey(const ValueKey('start-nades')), findsNothing);
-    expect(find.text('All drilled today.'), findsOneWidget);
-    expect(find.text('1/1 · 0′'), findsOneWidget);
+    expect(find.textContaining('Done for today'), findsOneWidget);
+    expect(find.text('1/1'), findsOneWidget);
   });
 
   testWidgets('a tall screen wraps the drill text, a short one cuts it', (
@@ -162,11 +162,24 @@ void main() {
     );
   });
 
-  testWidgets('a day paid by the bank is done, its drill startable', (
+  testWidgets('drilled, but the lock wants more: it says so', (tester) async {
+    final json = stateJson()
+      ..['played'] = {
+        '2026-12-16': {'nades': 12},
+      }
+      ..['lock'] = [
+        {'day': '2026-12-16', 'owed': 15},
+      ];
+    await pumpScreen(tester, FakeCoach(state: json), TodayScreen.new);
+    expect(find.text('Drill done, the lock still wants 15′.'), findsOneWidget);
+    expect(find.text('0/1 · 15′'), findsOneWidget);
+    expect(find.byKey(const ValueKey('phone-drills')), findsOneWidget);
+  });
+
+  testWidgets('a day paid by the bank offers only the coming days', (
     tester,
   ) async {
-    // kuhy 2026-12-29: "daily limit shows cs2 coach done but the coach itself
-    // still shows 30 minutes to be done"
+    // kuhy 2026-12-29: "daily limit shows cs2 coach done but the coach"
     tester.view.physicalSize = const Size(1000, 3000);
     addTearDown(tester.view.reset);
     final json = stateJson()
@@ -178,7 +191,14 @@ void main() {
     expect(find.text('1/1'), findsOneWidget);
     expect(find.textContaining('10′'), findsNothing);
     expect(find.byIcon(Icons.check_circle), findsOneWidget);
-    expect(find.byKey(const ValueKey('start-nades')), findsOneWidget);
+    // "dont allow me to do extra drill that day"
+    expect(find.text('Drill nades'), findsNothing);
+    expect(find.byKey(const ValueKey('start-nades')), findsNothing);
+    expect(find.byIcon(Icons.phone_android), findsNothing);
+    expect(find.byKey(const ValueKey('phone-drills')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('ahead')));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.play_arrow), findsWidgets);
   });
 
   testWidgets('minutes already played come off the day', (tester) async {
