@@ -87,11 +87,12 @@ def _chain(t: float, first: float, held: list[tuple[float, float | None]], cuts:
 
 
 def gun_kills(a: dict, samples: list[dict], shots: list[tuple[float, str]] | None = None,
-              clicks: list[tuple[float, str, str]] | None = None) -> dict[str, list]:
+              clicks: list[tuple[float, str, str]] | None = None, each: list | None = None) -> dict[str, list]:
     """{gun: [kills, headshot kills, {opening: kills}]} in DM: each rise of the GSI counters
     goes to the gun in his hands in that post (none or the medi-shot: the last one within GUN_RECALL_S),
     and to the opening of its fight (opening();
-    `shots`: (unix time, class) in time order; `clicks`: (unix time, kind, code))."""
+    `shots`: (unix time, class) in time order; `clicks`: (unix time, kind, code);
+    `each` collects each rise: (post time, gun, kills, headshot kills, opening), coach.dmholds)."""
     out: dict[str, list] = {}
     prev: tuple[int, int] | None = None
     shots = shots or []
@@ -116,6 +117,8 @@ def gun_kills(a: dict, samples: list[dict], shots: list[tuple[float, str]] | Non
             c[1] += max(0, h - prev[1])
             how = opening(s["t"], shots, ts, held, downs, [c for c in cuts if c < round(s["t"], 2)])
             c[2][how] = c[2].get(how, 0) + k - prev[0]
+            if each is not None:
+                each.append((s["t"], str(gun or "?"), k - prev[0], max(0, h - prev[1]), how))
         prev = (k, h)
     return out
 

@@ -18,7 +18,8 @@ ONE message at a time (review 1797840367: up to five joined with " · ", against
 rule): the wrong gun in his hands, then video not recording, then the
 dominant fault, then the map target, then the session's tallies (kills with other guns, sprays
 past 5 bullets, the running moving share). Between maps the block's line and his kill rate per
-opening (coach.dmrate) and follow-up taps on the move (coach.dmfollow), and on the map each message ranked under the one shown, go to his console
+opening (coach.dmrate) and by hold length (coach.dmholds), follow-up taps on the move
+(coach.dmfollow), and on the map each message ranked under the one shown, go to his console
 (coach.dmconsole) and the review (the session's evidence).
 """
 from __future__ import annotations
@@ -30,6 +31,7 @@ from coach import (
     dmconsole,
     dmfault,
     dmfollow,
+    dmholds,
     dmoffgun,
     dmqueue,
     dmrate,
@@ -86,7 +88,7 @@ def hint(a: dict, ev: dict, now: float | None = None) -> str | None:
     if gap := dmblock.watch(a, ev, now):  # back in the menu, short of his minutes: queued again
         waited, st, say = gap
         q = {"loading": LOADING, "trying": QUEUEING, "queued": SEARCHING}.get(st or "", QUEUE)
-        rate = (f" · {r}" if (r := dmrate.live(rules)) else "") + dmfollow.live(rules)  # kills per opening, follow-ups
+        rate = (f" · {r}" if (r := dmrate.live(rules)) else "") + dmfollow.live(rules) + dmholds.live(rules)
         dmconsole.once(a, f"Between maps: {say}{rate}")  # the strip: the queue alone
         return QUEUE if waited >= dmblock.NUDGE_S[0] and st != "queued" else q
     dmrun.bell(a["started"], rules.get("moving_n"))  # a bell on each moving first shot (coach.dmrun)

@@ -123,7 +123,8 @@ class JudgeTest(unittest.TestCase):
         self.assertEqual((r["kills"], r["counted"], out["score"], r["raw_10min"]), (4, 2, 2.0, 4.0))
         self.assertEqual((r["lost"], r["unmatched"], r["score_range"]), ({"moving first shot": 1}, 1, [2.0, 3.0]))
         self.assertEqual(r["unmatched_pct"], 25.0)
-        self.assertTrue(dmdrill.report(r).endswith("lost 1 to: moving first shot 1; score 2.0, up to 3.0 with 1 not matched; HS 0 %; "
+        self.assertTrue(dmdrill.report(r).endswith("lost 1 to: moving first shot 1; score 2.0, up to 3.0 with 1 not matched; "
+                                                    "kills (headshots) by mouse1 hold: taps 3 (0), bursts 0 (0), sprays 0 (0), 1 not matched; HS 0 %; "
                                                     "moving first shots W/S 0.0 %, A/D 33.3 %; "  # 25 % not matched: no kill rates
                                                     "median stop to shot 85 ms (counter 70, release 100); first shots on the move: 0 with a key held, "
                                                     "early (keys up, still too fast): 0 after a tap; 1 after letting go, median 100 ms"))

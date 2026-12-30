@@ -53,7 +53,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from coach import dmaway, dmboard, dmbursts, dmcounter, dmdead, dmfault, dmfollow, dmhs, dmmaps, dmnokill, dmoffgun, dmopen, dmrate, dmshots, dmside, dmslump, dmstep, history, paths, setups
+from coach import dmaway, dmboard, dmbursts, dmcounter, dmdead, dmfault, dmfollow, dmholds, dmhs, dmmaps, dmnokill, dmoffgun, dmopen, dmrate, dmshots, dmside, dmslump, dmstep, history, paths, setups
 from coach.dmhint import hint, recent  # noqa: F401  (hint: practice.live)
 from coach.dmlast import last_shots
 from coach.dmopen import gun_kills  # noqa: F401  (tests, test_dm_retries)
@@ -194,8 +194,8 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     shots: list[tuple[float, str]] = []
     moved: dict[float, str] = {}  # a moving one's key (coach.dmfault)
     stopped: dict[float, int] = {}  # stop to shot, ms
-    first = dmshots.first(logs, wins, samples, shots, stopped, moved, (dead := dmdead.spans(a, samples)))  # the strip's speed replay
-    sp = dmside.plan(a, samples, shots, clicks, wins, d["guns"])  # one rifle per side (coach.dmside)
+    first = dmshots.first(logs, wins, samples, shots, stopped, moved, (dead := dmdead.spans(a, samples)))
+    sp = dmside.plan(a, samples, shots, clicks, wins, d["guns"])
     by, gun, mine = sp.by, sp.gun, sp.mine
     own = [by[g] for g in by if g in mine]
     bc = dmbursts.count(clicks, samples, wins, dead)
@@ -216,7 +216,7 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
              "by_gun": {g: c[0] for g, c in by.items()}, "first_shots": first.get("first_shots", 0),
              **bc, "moving_pct": first.get("moving_pct"), **dmfault.keep(first),
              "stop_to_shot_ms": first.get("median_stop_to_shot_ms"), "counter_stop_ms": first.get("median_counter_stop_ms"),
-             "release_stop_ms": first.get("median_release_stop_ms"), "checks": checks, "kept": False if local else all(judged) if judged else None, **opened, **hs, **dmdead.keep(dead, first), **dmfollow.keep(first), **dmaway.keep(away, dead), **dmslump.keep(a, samples)}
+             "release_stop_ms": first.get("median_release_stop_ms"), "checks": checks, "kept": False if local else all(judged) if judged else None, **opened, **hs, **dmdead.keep(dead, first), **dmfollow.keep(first), **dmaway.keep(away, dead), **dmslump.keep(a, samples), **dmholds.keep(sp, a, samples, shots, clicks, dead)}
     per10 = SECS / on_map_s if on_map_s >= MIN_SECS and not local else None
     raw = round(n_counted * per10, 1) if per10 else None
     if (score := dmcounter.gate(raw, checks)) != raw:  # counter-strafes broken: under the gate
@@ -259,7 +259,7 @@ def report(rules: dict) -> str:
         out += f"; raw {raw}/10min"
     if lost := rules.get("lost"):  # which rule took the kills away
         out += f"; lost {sum(lost.values())} to: " + ", ".join(f"{g.removeprefix('weapon_')} {k}" for g, k in lost.items())
-    return out + "".join(m.line(rules) for m in (dmopen, dmhs, dmrate, dmcounter, dmfault, dmmaps, dmstep, dmdead, dmfollow, dmslump))
+    return out + "".join(m.line(rules) for m in (dmopen, dmholds, dmhs, dmrate, dmcounter, dmfault, dmmaps, dmstep, dmdead, dmfollow, dmslump))
 
 
 def main() -> None:
