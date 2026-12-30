@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from coach import excused
+from coach import excused, gui_data
 
 DAY = date.today()
 ISO = DAY.isoformat()
@@ -30,3 +30,9 @@ def test_days_long_gone_are_dropped_and_a_broken_file_is_empty() -> None:
     for bad in ("nope", "[1]"):
         excused.FILE.write_text(bad)
         assert excused.load() == {}
+
+
+def test_the_plan_every_reader_gets_holds_the_excused_minutes() -> None:
+    assert "excused" not in gui_data.plan()
+    excused.keep(DAY, 23, False)
+    assert gui_data.plan()["excused"] == {ISO: 23}
