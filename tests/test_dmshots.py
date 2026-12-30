@@ -68,6 +68,19 @@ def test_the_session_review_replays_the_record(tmp_path: Path) -> None:
     assert [t for t, _ in firsts] == [100.4, 107.0, 108.0]
 
 
+def test_a_medi_shot_click_is_no_first_or_follow_up_shot(tmp_path: Path) -> None:
+    lines = ["0,k+,w,,", "1000,b+,1,,", "1200,b+,1,,", "3000,b+,1,,", "3200,b+,1,,"]
+    samples = [{"t": 100.0, "me": True, "gun": "weapon_healthshot"}, {"t": 102.0, "me": True, "gun": "weapon_ak47"}]
+    shots: list = []
+    with mock.patch.object(IN, "no_shot_windows", return_value=[]):
+        r = dmshots.first([log(tmp_path, lines)], [(100.0, 110.0)], samples, shots, {}, {})
+    assert shots == [(103.0, "moving")]
+    assert r["first_shots"] == 1 and r["follow_ups"] == 1 and r["dead_clicks"] == 0
+    held = [{"t": 100.0, "me": True, "gun": "weapon_knife"}]  # dead, whatever he held is a dead click
+    live = dmshots.replay([log(tmp_path, lines)], [(100.0, 110.0)], held, [(100.0, 110.0)])
+    assert live.shots == [] and len(live.gone) == 2
+
+
 def test_nothing_to_judge(tmp_path: Path) -> None:
     assert dmshots.first([], [(0, 1)], [], [], {}, {}) == {}
     assert dmshots.first([log(tmp_path)], [], [], [], {}, {}) == {}

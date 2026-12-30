@@ -129,3 +129,19 @@ def test_context_the_guns_top_speed_and_death() -> None:
 def test_slid_is_what_the_tap_score_drops() -> None:
     from coach import dmopen
     assert "release" in dmopen.LOST and dmlast.slid("release", "tap") and not dmlast.slid("release", "hs")
+
+
+def test_a_medi_shot_knife_or_grenade_click_is_no_shot() -> None:
+    for gun in ("weapon_healthshot", "weapon_knife_t", "weapon_bayonet", "weapon_hegrenade", "weapon_flashbang",
+                "weapon_molotov", "weapon_decoy", "weapon_c4"):
+        live = dmlast.Live()
+        live.context(gun, 100)
+        live.feed(1000, "k+", "w")
+        assert live.feed(2500, "b+", "1") is None and live.shots == [] and live.last is None, gun
+        live.context("weapon_ak47", 100)  # the AK is out: that click hid nothing, this one is his first shot
+        assert live.feed(2600, "b+", "1").endswith(" moving, 1/1")
+    for gun in ("weapon_taser", "weapon_glock"):
+        live = dmlast.Live()
+        live.context(gun, 100)
+        live.feed(1000, "k+", "w")
+        assert live.feed(2500, "b+", "1").endswith(" moving, 1/1"), gun

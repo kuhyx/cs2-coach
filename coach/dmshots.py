@@ -2,15 +2,16 @@
 the strip judged by replayed speed while the score, moving %, counted kills, bell and fault cue kept
 the key-only rule, a release within 80 ms moving, so a ✓ on screen could lose its kill in the score).
 
-coach.dmlast.Live replays his keys (coach.movesim) from LEAD_S before the session, with his gun and
-health from the GSI samples as they come (Live.context: the gun's top speed, 34 % of it moving; a
-post about someone else keeps his own gun). Dead (coach.dmdead spans) he has no speed and a click is
-no first shot, counted as "dead_clicks". Every later press of an engagement is named too, on the move
-or not ("follow_ups", "follow_moving_pct", coach.dmfollow: info only). A first shot over 34 % is moving,
-a release still sliding included; a stopped one keeps the key log's name, counter, release or still,
-and its stop to shot ms. Only first shots inside the windows count, none in a no-shot drill's
-(coach.inputs.no_shot_windows). first() gives analyze_log_window's keys over them (coach.dmdrill.judge);
-of() the same for a recorded session (coach.sessionreview), his gun changes and dead spans from its record."""
+coach.dmlast.Live replays his keys (coach.movesim) from LEAD_S before the session, with his gun and health
+from the GSI samples as they come (Live.context: the gun's top speed, 34 % of it moving; a post about
+someone else keeps his own gun). Dead (coach.dmdead spans) he has no speed and a click is no first shot,
+counted as "dead_clicks". Alive with a knife, grenade, C4 or medi-shot in hand (Live.idle), a click is no
+shot at all. Every later press of an engagement is named too, on the move or not ("follow_ups",
+"follow_moving_pct", coach.dmfollow: info only). A first shot over 34 % is moving, a release still sliding
+included; a stopped one keeps the key log's name, counter, release or still, and its stop to shot ms. Only
+first shots inside the windows count, none in a no-shot drill's (coach.inputs.no_shot_windows). first()
+gives analyze_log_window's keys over them (coach.dmdrill.judge); of() the same for a recorded session
+(coach.sessionreview), his gun changes and dead spans from its record."""
 from __future__ import annotations
 
 from collections import Counter
@@ -33,7 +34,7 @@ class Judged(dmlast.Live):
         self.follow: list[tuple[int, bool]] = []  # each later press of an engagement, alive: on the move
 
     def feed(self, t: int, kind: str, code: str) -> str | None:
-        press = kind == "b+" and code == "1"
+        press = kind == "b+" and code == "1" and not self.idle()
         later = press and t - self.shot <= self.GAP and not self.sim.dead  # a follow-up tap (coach.dmfollow)
         if press and t - self.shot > self.GAP and self.sim.dead:
             self.gone.append(t)

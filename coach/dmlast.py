@@ -13,12 +13,14 @@ from coach.duelmath import MAX_SPEED, MOVING_FRACTION
 from coach.movesim import TOP, Speed
 
 N = 5  # his last first shots the share is over
+# in his hands, a click is no shot (review 1798637763: a medi-shot click was the only "moving" one); the zeus is one
+NOT_SHOTS = ("knife", "bayonet", "grenade", "flashbang", "molotov", "decoy", "c4", "healthshot")
 
 
 class Live:
     """His first shots as his keys and buttons arrive (coach.inputlive), no log between: feed() each
     (X time ms, kind, code) and a first shot returns the strip's sentence at once. A first shot is a
-    click 500 ms after the last, him alive; "moving" when his replayed speed (coach.movesim) is over 34 % of his gun's top speed,
+    click 500 ms after the last, him alive, a gun in hand (idle()); "moving" when his replayed speed (coach.movesim) is over 34 % of his gun's top speed,
     else as coach.inputs.analyze_log names how he stood: a counter-strafe when the opposite key was
     tapped within 120 ms of the release, "release" for a let-go stop, "still" for neither."""
     MOVE = {"w": "s", "s": "w", "a": "d", "d": "a"}
@@ -34,6 +36,7 @@ class Live:
         self.stop: dict[float, int] = {}
         self.speed: dict[float, int] = {}
         self.sim = Speed()
+        self.gun: str | None = None  # in his hands (context)
         self.last: dict | None = None  # the last first shot's last_shots(), for detail() on his console
         self.rule: str | None = "tap"  # the DM rule (coach.dmrule), for slid(): tools/dmstrip sets it from the coach
 
@@ -44,13 +47,18 @@ class Live:
         elif kind == "k-" and code in self.MOVE:
             self.down.pop(code, None)
             self.released[code] = t
-        elif kind == "b+" and code == "1":
+        elif kind == "b+" and code == "1" and not self.idle():
             first, self.shot = t - self.shot > self.GAP, t
             if first and not self.sim.dead:  # dead, a click fires nothing (coach.dmdead)
                 self.shots.append((t, self.classify(t)))
                 self.last = last_shots(self.shots, self.moved, self.stop, self.speed)
                 return say(self.last, self.rule)
         return None
+
+    def idle(self) -> bool:
+        """A click now is no shot at all: alive with a knife, grenade, C4 or medi-shot in hand (dead,
+        the gun says nothing: a dead click, coach.dmdead)."""
+        return not self.sim.dead and any(x in (self.gun or "") for x in NOT_SHOTS)
 
     def classify(self, t: int) -> str:
         self.speed[t] = round(sp := self.sim.speed(t))
@@ -64,7 +72,9 @@ class Live:
 
     def context(self, gun: str | None, hp: int | None) -> None:
         """What the keys cannot say (GSI, coach.dmqueue.gun_hp): the gun's top speed sets how fast
-        he gets and how fast is "moving" (34 % of it); dead, he does not move whatever he holds."""
+        he gets and how fast is "moving" (34 % of it); dead, he does not move whatever he holds.
+        The gun's name also says whether a click shoots at all (idle())."""
+        self.gun = gun
         self.sim.top = MAX_SPEED.get(gun.removeprefix("weapon_"), 230) if gun else TOP
         self.sim.dead = hp == 0
 
