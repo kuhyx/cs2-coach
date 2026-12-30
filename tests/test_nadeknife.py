@@ -49,7 +49,7 @@ def test_checks_catch_each_broken_rule() -> None:
     assert ok([{**g[0], "aim_01": None}, *g[1:]]) == [True, False, True]
     assert ok([*g[:5], {**g[5], "aim_01": [-0.3, -0.1]}]) == [True, False, True]   # not the row's tenths
     for bad in ({"aim_01": [0.6, 0.0], "dpitch": 0.6}, {"stand_off": [0.0, 2.5]}, {"stand_off": None}, {"why": "STOOD 9 u LEFT"},
-                {"first": True}, {"shown": True}, {"retest": True}, {"result": "bounced"}):
+                {"first": True}, {"shown": True}, {"retest": True}, {"result": "wrong_lineup"}):
         assert ok([g[0], {**g[1], **bad}, *g[2:]])[2] is False, bad
     assert ok(g[1:])[2] is False   # no landing at the angle before it
     assert ok([g[0], g[1], {**g[2], "level": "hints"}, *g[3:]])[2] is False   # the rung moved

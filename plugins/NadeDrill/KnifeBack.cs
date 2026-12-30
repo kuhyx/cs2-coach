@@ -14,7 +14,8 @@
 // up to 33 u behind the spot and those throws left up to 7.7° low (idea 1798457114-0). A tilted body could
 // outlast the placing, so a mark moves only on landings whose row says his body stood upright: "placed"'s
 // "body", idea 0's field, within BodyDeg. A row without it still counts for the fragile tag, never for a
-// move: Banana's own rows of that day tag it and move nothing.
+// move: Banana's own rows of that day tag it and move nothing. Without a safer aim, a clean split of
+// landings and misses moves it too (KnifeSplit.cs), safe_off as well.
 // A moved mark starts a fresh log, its angle proven. "safe_off" ([dpitch, dyaw] off the book, 0.01°) is on
 // every row while the mark is the safer one; coach.nadefragile hands it to the next plan (Spot.SafeOff),
 // until the lineup is fragile there too. HUD budget: nothing new on screen, his console says why.
@@ -30,7 +31,7 @@ public sealed partial class Spot
     [JsonPropertyName("safe_off")] public double[]? SafeOff { get; set; }
 }
 
-public sealed class KnifeLog
+public sealed partial class KnifeLog
 {
     public const int SafeMin = 2;            // centred landings together: a safer aim
     public const double SafeSpread = 0.3;    // within this of the group's first, each axis; no miss as near their mean
@@ -88,6 +89,8 @@ public sealed class KnifeLog
         _cent.Clear();
         _sure.Clear();
         _miss.Clear();
+        _up.Clear();
+        _off.Clear();
     }
 
     /// <summary>The mark moved to a proven or a safer aim: a fresh log in its frame, the angle landed.</summary>
@@ -114,6 +117,7 @@ public sealed class KnifeLog
         var res = Str(r, "result");
         if (res == "missed" && Is(r, "aim_in_range") && Fragile.Range(_cent, _land) is { } range && Fragile.In(range, a)) _in++;
         if (res is "missed" or "bounced") _miss.Add(a);
+        SplitAdd(r, a, res);   // KnifeSplit.cs
         if (res == "landed") _land.Add(a);
         if (res == "landed" && Str(r, "grade") == "centred")
         {
@@ -189,7 +193,7 @@ public static class KnifeBack
             && stay.Select(Run).All(x => x is { Back: 1, Log.Edge: true } && x.Log.Safer() == null)
             && Run(cart.Select(put)) is { Back: 0, Log: { Tagged: false, Known: false } } && Run(banana.Select(put)).Log.Safer() == null;
         b.Log.Moved();
-        return ok && b.Log is { Tagged: false, Known: true, Held: 0 } && b.Log.Safer() == null;
+        return KnifeLog.SplitOk() && ok && b.Log is { Tagged: false, Known: true, Held: 0 } && b.Log.Safer() == null;
     }
 }
 

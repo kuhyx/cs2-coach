@@ -2,7 +2,7 @@
 from Suicide bounced off the scaffolding 4 of 4, its levels went blind, hints, hints, hints, never the
 exact angles, and it never came back in the session).
 
-BOUNCES_TO_LEARN "bounced" results in a row on a spot still on (a shown throw neither adds nor breaks
+BOUNCES_TO_LEARN "bounced" results in a row on a spot still on (a shown or knife-edge throw neither adds nor breaks
 the run) put its next try on the exact angles: the view "learn", shown, counted nowhere. A spot that
 leaves after 3 misses in a row comes back COMEBACK_AFTER spots later (or once no other spot is left):
 learn (shown), hints, then one blind throw, every row "retest": true, "retest_why": "left_on_misses"
@@ -27,7 +27,7 @@ def bounced_learns(rows: list[dict]) -> list[tuple[bool, dict | None]]:
     exact angles (shown), and that row."""
     out, run = [], 0
     for i, r in enumerate(rows):
-        if r.get("shown"):
+        if r.get("shown") or r.get("knife_edge") is True:
             continue
         nxt = rows[i + 1] if i + 1 < len(rows) else None
         on = nxt is not None and nxt.get("label") == r.get("label") and bool(nxt.get("retest")) == bool(r.get("retest"))

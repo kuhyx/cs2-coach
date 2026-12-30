@@ -12,7 +12,7 @@ no miss within SAFE_SPREAD of their mean: the mark moves there (coach.nadeproven
 Only throws he aimed himself count: on the exact angles the drill tilted his body with the view, so his eye and
 the nade's start sat off the spot (idea 1798457114-0). That tilt could outlast the placing, so a mark moves only
 on landings whose row says his body stood upright ("placed"'s "body", idea 0's field, within BODY_DEG); a row
-without it still counts for the tag. A moved mark starts a fresh log, its angle proven; "safe_off" ([dpitch,
+without it still counts for the tag. Without a safer aim a clean split moves it too (coach.nadesplit). A moved mark starts a fresh log, its angle proven; "safe_off" ([dpitch,
 dyaw] off the book) is on every row while it holds, and coach.nadefragile hands it to the next plan.
 """
 from __future__ import annotations
@@ -20,7 +20,7 @@ from __future__ import annotations
 import math
 from typing import NamedTuple
 
-from coach import nadeknife, nadeproven
+from coach import nadeknife, nadeproven, nadesplit
 
 SAFE_MIN, SAFE_SPREAD, SAFE_DEG, BODY_DEG = 2, 0.3, 0.4, 1.0   # KnifeLog.SafeMin, SafeSpread, SafeDeg, BodyDeg
 
@@ -57,6 +57,8 @@ class Log:
         self.cent: list[tuple[float, float]] = []
         self.sure: list[tuple[float, float]] = []   # centred, his body upright
         self.miss: list[tuple[float, float]] = []
+        self.up: list[tuple[float, float]] = []    # upright: every landing
+        self.off: list[tuple[float, float]] = []   # ... and the plain misses and bounces
 
     def moved(self) -> None:
         """The mark moved: a fresh log in its frame, the angle landed."""
@@ -80,6 +82,8 @@ class Log:
         self.inr += bool(res == "missed" and r.get("aim_in_range") is True and rng and nadefragile.inside(rng, a))
         if res in ("missed", "bounced"):
             self.miss.append(a)
+        if upright(r):
+            nadesplit.add(self.up, self.off, r, a)
         if res == "landed":
             self.land.append(a)
             if r.get("grade") == "centred":
@@ -135,7 +139,7 @@ def replay(rows: list[dict]) -> list[Step]:
         if r.get("aim_ref") == "own" or r.get("own_pic") is True:
             his.add(key)
         far = None if key in his else nadeproven.centre(log.sure)
-        m = None if key in his else far or log.safer()
+        m = None if key in his else far or log.safer() or nadesplit.split(log)
         if m or r.get("proven") is True:
             log.moved()
             his.add(key)

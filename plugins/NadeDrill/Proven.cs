@@ -44,12 +44,12 @@ public static class Proven
 public sealed partial class NadeDrill
 {
     /// <summary>Aimed's, after Owned: the row's "proven" and "book_ang"; the lineup moves to his proven aim,
-    /// or a knife-edge one to its safer aim (KnifeBack.cs; the row's "safe_off").</summary>
+    /// or a fragile one to its safer aim (KnifeBack.cs, KnifeSplit.cs; the row's "safe_off").</summary>
     void Proved(Dictionary<string, object?> row, Spot s)
     {
         row["proven"] = false;
         var log = KnifeBacked(row, s);
-        if (s is { Book: null, Ang: { Length: 2 } } && (log.Far() ?? log.Safer()) is { } m)
+        if (s is { Book: null, Ang: { Length: 2 } } && (log.Far() ?? log.Safer() ?? log.Split()) is { } m)
         {
             var safer = log.Far() == null;
             if (safer) s.SafeOff = m.Select(c => Math.Round(c, 2)).ToArray();
@@ -57,7 +57,7 @@ public sealed partial class NadeDrill
             log.Moved();
             _sides = null;   // Refind.cs: his blind misses' aims, read again in the new frame
             row["fragile"] = log.Tagged;
-            _d.Console($"{s.Label}: {(safer ? $"{KnifeLog.SafeMin}+ centred landings clear of its misses" : $"{Proven.Min}+ centred landings")} at {m[0]:0.0}° pitch, {m[1]:0.0}° yaw off the book: the yellow cross is there from now on");
+            _d.Console($"{s.Label}: {(safer ? "its landings clear of its misses" : $"{Proven.Min}+ centred landings")} at {m[0]:0.0}° pitch, {m[1]:0.0}° yaw off the book: the yellow cross is there from now on");
         }
         (row["book_ang"], row["safe_off"]) = (s.Book?.Select(c => Math.Round(c, 1)).ToArray(), s.SafeOff);
         BadLineup(row, log, s);   // BadLineup.cs: may leave the lineup

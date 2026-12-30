@@ -1,8 +1,8 @@
 // NadeDrill: a lineup that leaves on misses comes back at the exact angles (review 1797683317:
 // Mid Doors from Suicide bounced off the scaffolding 4 of 4, even 2.6° off; its levels went
 // blind, hints, hints, hints, never the exact angles, and it never came back in the session).
-// - BouncesToLearn "bounced" results in a row on a spot (Bounce.cs; a shown throw neither adds
-//   nor breaks the run) make its next try "learn": the exact angles with every mark, shown (it
+// - BouncesToLearn "bounced" results in a row on a spot (Bounce.cs; a shown or knife-edge
+//   throw neither adds nor breaks the run) make its next try "learn": the exact angles with every mark, shown (it
 //   counts nowhere), then the marks again.
 // - A spot that leaves after Tally.MissesToSkip misses in a row comes back ComebackAfter spots
 //   later (or Tally.ComebackWaitS after, once no other spot is left; Wait.cs): learn (shown), then
@@ -61,6 +61,7 @@ public sealed partial class NadeDrill
         row["wrong_by"] = _wrongBy;   // WrongAim.cs
         ClosingRow(row);   // Closing.cs
         row["wait_s"] = WaitS();   // Wait.cs
-        _tally?.Bounced(row.GetValueOrDefault("spot") is int n ? n - 1 : -1, row.GetValueOrDefault("result") is "bounced", _shown);
+        _tally?.Bounced(row.GetValueOrDefault("spot") is int n ? n - 1 : -1, row.GetValueOrDefault("result") is "bounced",
+            _shown || row.GetValueOrDefault("knife_edge") is true);   // a knife-edge bounce: as if not thrown
     }
 }

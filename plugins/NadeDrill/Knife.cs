@@ -1,7 +1,8 @@
 // NadeDrill: a knife-edge lineup's near-perfect miss doesn't reset his ladder (review 1797863474:
 // Under Balcony molotov took 21 of his 76 throws; three blind misses were only 0.2 to 0.45° off the
 // book's angles, 214, 329 and 192 u off, one told "height OK · side OK", and each sent him back to
-// the marks). A plain miss ("missed": not a wall bounce, not another lineup's), not shown, not a
+// the marks). A plain miss or wall bounce ("missed" or "bounced" (idea
+// 1798456040-2: Jungle&Connector's two bounces each sent him back), not another lineup's), not shown, not a
 // retest or a promoted rep, with his aim at the release within Knife.Deg of the book's angles on
 // both axes, his feet within Knife.Feet of the spot (StandOff.cs), nothing else in its why (no
 // STOOD, release or technique part) and the mouse on its angle, of a lineup that already landed
@@ -27,7 +28,7 @@ public static class Knife
     /// <summary>`aim` ([dpitch, dyaw]) within Deg of the book's angles on both axes.</summary>
     public static bool Near(float[]? aim) => aim is { Length: 2 } a && Math.Abs(a[0]) <= Deg && Math.Abs(a[1]) <= Deg;
 
-    /// <summary>A plain miss is knife-edge: the angle `proven`, the aim near, the feet (`off`, [dx, dy]) on the spot, no other why, no drift.</summary>
+    /// <summary>A plain miss or bounce is knife-edge: the angle `proven`, the aim near, the feet (`off`, [dx, dy]) on the spot, no other why, no drift.</summary>
     public static bool Is(bool proven, float[]? aim, float[]? off, string why, bool drifted) =>
         proven && Near(aim) && off is { Length: 2 } o && MathF.Sqrt(o[0] * o[0] + o[1] * o[1]) <= Feet && why == "" && !drifted;
 
@@ -70,7 +71,7 @@ public sealed partial class NadeDrill
     bool KnifeEdge(Spot s, bool landed, float[]? land)
     {
         var off = s.Pos is { Length: 3 } p && _feet is { } f ? StandOff.Of(f, p) : null;
-        _knife = !landed && !_shown && _tally is { Retesting: false } && Result(landed, land, s) == "missed"
+        _knife = !landed && !_shown && _tally is { Retesting: false } && Result(landed, land, s) is "missed" or "bounced"
                  && KnifeOf(s.Label).Held < Knife.N
                  && Knife.Is(KnifeOf(s.Label).Known, _aim, off, _why, _drift is { } d && Drift.Text(d) != null);
         _tally?.KnifeEdge(_knife);

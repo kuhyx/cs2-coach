@@ -2,7 +2,7 @@
 took 21 of his 76 throws, three blind misses only 0.2 to 0.45° off the book's angles were 214, 329 and
 192 u off, one told "height OK · side OK", and each sent him back to the marks).
 
-A plain miss, not shown, not a retest, aim within DEG of the book's angles on both axes, feet within
+A plain miss or bounce, not shown, not a retest, aim within DEG of the book's angles on both axes, feet within
 FEET u of the spot, nothing else in its why and the mouse on its angle, of a lineup that landed this
 session from an aim within DEG, says "BOUNCED 214", moves no rung of the ladder and is no first throw
 (its row's "first" false, "knife_edge" true). The Nth of a lineup in a session, near misses from before its first
@@ -51,7 +51,7 @@ def checks(rows: list[dict]) -> list[tuple[str, bool]]:
         if r.get("knife_edge") is True:
             n[key] = n.get(key, 0) + 1
             nxt = next((x for x in rows[i + 1:] if (x.get("session"), x.get("label")) == key[:2]), None)
-            ok = ok and key in proven and r.get("result") == "missed" and not r.get("shown") and not r.get("retest") \
+            ok = ok and key in proven and r.get("result") in ("missed", "bounced") and not r.get("shown") and not r.get("retest") \
                 and near(aim(r)) and (off := feet(r)) is not None and off <= FEET + 0.05 and not r.get("why") and r.get("first") is False \
                 and n[key] <= N and (nxt is None or nxt.get("level") == r.get("level"))
         if r.get("landed") is True and r.get("shown") is False and near(aim(r)):

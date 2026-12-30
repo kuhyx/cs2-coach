@@ -58,7 +58,7 @@ def test_throws_from_the_exact_angles_count_for_nothing() -> None:
 
 def test_a_miss_at_the_safer_aim_keeps_the_mark() -> None:
     rows = lines("Banana", BANANA, **UP)
-    assert not K.replay([*rows[:-1], {**rows[-2], "result": "bounced"}, rows[-1]])[-1].move
+    assert not K.replay([*rows[:-1], {**rows[-2], "result": "bounced", "why": ""}, rows[-1]])[-1].move
 
 
 def test_no_move_off_his_own_mark_nor_a_second_one() -> None:
