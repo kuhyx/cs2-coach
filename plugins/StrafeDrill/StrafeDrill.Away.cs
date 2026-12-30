@@ -114,6 +114,7 @@ public sealed partial class StrafeDrill
             return;
         }
         TestStrafe(me, s, t);
+        TestEarly(me, s);  // StrafeDrill.Shown.cs
         if (_testAway == 1 && t > TestBoardS) _testKeys |= PlayerButtons.Scoreboard;
     }
 }

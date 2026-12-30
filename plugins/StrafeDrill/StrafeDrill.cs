@@ -285,7 +285,7 @@ public sealed partial class StrafeDrill : BasePlugin
     {
         _phase = Phase.Done;
         if (_d.Session is not { } s || _tally == null) return;
-        _d.Console(_tally.Footer(0));  // the HUD says only "Session over" (StrafeDrill.Big.cs)
+        _d.Console(_tally.Footer(0)); EarlyEnd();  // Shown.cs; the HUD says only "Session over" (StrafeDrill.Big.cs)
         _d.Row(GoalEnd(new Dictionary<string, object?> { ["event"] = why, ["reps"] = _tally.Reps, ["spots"] = s.Spots.Count }));  // StrafeDrill.Goal.cs
     }
 }

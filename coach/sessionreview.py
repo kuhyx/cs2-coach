@@ -20,7 +20,7 @@ import sys
 import time
 from pathlib import Path
 
-from coach import claudegate, dmshots, drilldemo, drillchat, drillframes, drillplan, history, hudrule, ideamarks, ideas, inputs, keyrec, matchvideo, moments, peekserver, recording, reviewframes, reviewgate, reviewhistory, reviewinput, roundreview, serverdrills, skipped, throwreview, throwrule, video, videofloor
+from coach import claudegate, dmshots, drilldemo, drillchat, drillframes, drillplan, history, hudrule, ideamarks, ideas, inputs, keyrec, matchvideo, moments, peekserver, recording, reviewframes, reviewgate, reviewhistory, reviewinput, roundreview, serverdrills, skipped, strafeshown, throwreview, throwrule, video, videofloor
 from coach.reviewask import CLAUDE, LIMIT, LINE, WHY, ask, failed, fit  # noqa: F401  (roundreview, reviewplan: S.ask)
 from coach.inputrec import INPUTS
 from coach.paths import ROOT, videos_dir
@@ -103,12 +103,12 @@ def brief(rec: dict, firsts: list[tuple[float, str]] | None = None, stops: dict 
     grenade = throwreview.note(rec.get("drill")) or drillframes.note(rec)  # grenades, Recoil Master
     # menu and Steam clicks are no first shots (a DM never queued read as 100 % stopped)
     shots = (dmshots.of(rec, logs, reps or wins, firsts, stops) if rec.get("drill") == "dm"  # the score's speed replay
-             else inputs.analyze_log_window(logs, reps or wins, firsts, stop_at=stops)) \
+             else strafeshown.of(rec, logs, reps or wins, firsts, stops)) \
         if wins and not knife and not grenade else None
     return {"session": rec, "drill": d, "first_shots": shots,
             "first_shots_note": grenade if grenade else "not measured: he was never on the drill map" if not wins
             else "knife, not counted: a drill without shooting" if knife
-            else off if not shots and (off := keyrec.why(rec)) else "his reps only, not shots while loading or between reps" if reps else None,
+            else off if not shots and (off := keyrec.why(rec)) else "his reps only, not shots while loading or between reps" if reps else strafeshown.note(rec),
             "demo": {"file": str(demo), "numbers": demo_numbers(demo),
                      "reps": drilldemo.reps(demo, rec.get("rows"))} if demo else None} \
         | reviewhistory.around(rec, history.load()) | drillframes.brief(rec)  # throws, rifle sprays

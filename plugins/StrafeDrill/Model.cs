@@ -179,12 +179,12 @@ public sealed partial class Tally
     /// <summary>Kept across a hot reload (DrillCore Keep.cs).</summary>
     public sealed record Saved(int Shots, int Moving, int Current, int Reps, int Counter = 0, float ReactScale = 1f,
         int LapReps = 0, int LapWins = 0, bool Again = false, List<int[]>? Recent = null, int Release = 0, int Streak = 0,
-        int ShotsW = 0, int CounterW = 0, List<int>? Cleaned = null, List<int>? Dropped = null, List<bool>? Last = null, List<int>? Unseen = null, int TowardWait = 0, int TapReps = 0,
+        int ShotsW = 0, int CounterW = 0, List<int>? Cleaned = null, List<int>? Dropped = null, List<bool>? Last = null, List<int>? Unseen = null, int TowardWait = 0, int Early = 0, int TapReps = 0,
         int Click = 0, int Fasts = 0, List<bool>? ClickLast = null,  // StrafeDrill.Level.cs
         List<bool>? TapLast = null, string? TapEnd = null, bool TapRetried = false,
         TapBlocks? TapBack = null);  // StrafeDrill.TapBack.cs
     public Saved Save() => new(_shots, _moving, Current, Reps, _counter, ReactScale, _lapReps, _lapWins, _again, _recent, _release, Streak,
-        _shotsW, _counterW, _cleaned.ToList(), _dropped.ToList(), _last.ToList(), _unseen.ToList(), TowardWait, TapReps,
+        _shotsW, _counterW, _cleaned.ToList(), _dropped.ToList(), _last.ToList(), _unseen.ToList(), TowardWait, Early, TapReps,
         Click, Fasts, _clickLast.ToList(), _tapLast.ToList(), TapEnd, TapRetried, TapBack);
     public void Load(Saved k)
     {
@@ -196,7 +196,7 @@ public sealed partial class Tally
         _last = k.Last ?? new();
         TapLoad(k, StrafeDrill.TapWindow);  // StrafeDrill.Taps.cs
         ClickLoad(k);  // StrafeDrill.Level.cs
-        TowardWait = k.TowardWait;
+        (TowardWait, Early) = (k.TowardWait, k.Early);
         _unseen = Enumerable.Range(0, _spots).Select(i => k.Unseen?.ElementAtOrDefault(i) ?? 0).ToArray();
     }
 
