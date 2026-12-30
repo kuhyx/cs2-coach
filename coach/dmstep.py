@@ -3,10 +3,11 @@
 at 15 % fired all session without effect). The session's check stays at 15 % (dmdrill.MOVING_MAX);
 each map gets a reachable target of its own to beat:
 
-  map 1        his last DM session's moving first shots - STEP: the last one before
-               this session that measured them (coach.dmrule.session) over at least
+  map 1        the median moving first shots of his last LAST_N DM sessions - STEP, of those
+               before this one that measured them (coach.dmrule.session) over at least
                MIN_FIRST_SHOTS first shots (review 1798637763: a partial's 27 moved nothing),
-               CAP with none
+               of the one or two there are with fewer, CAP with none. Review 1798641538: the
+               last one alone, 4.5 minutes at 14.3 % after sessions at 34 %, set the 15 % gate
   each next    the map before's moving share - STEP (a map that judged nothing passes its
                target on)
   either way   never over CAP (review 1798639088: after a 39 % map the next target was 34 %, his
@@ -34,22 +35,25 @@ from coach.dmrun import RUN_N
 from coach.report import TARGETS
 
 CAP = 25                      # % moving: every map's target at most
-STEP = 5                      # % under the map before's (or the last session's) moving share
+STEP = 5                      # % under the map before's (or the last sessions') moving share
 FLOOR = round(TARGETS["moving_first_shots_pct"][0])  # the session's limit: the lowest target
 MIN_SHOTS = 20                # first shots on a map: fewer, its step is not judged
+LAST_N = 3                    # DM sessions whose median moving share sets map 1's target
+
+
+def _measured(a: dict, h: dict) -> float | None:
+    """h's moving first shots if it is a DM session before a over at least MIN_FIRST_SHOTS."""
+    if h.get("drill") != "dm" or h.get("started", 0) >= a.get("started", 0):
+        return None
+    ev = h.get("evidence") or {}
+    enough = ((ev.get("rules") or {}).get("first_shots") or 0) >= MIN_FIRST_SHOTS
+    return session(ev)["moving_first_shots_pct"] if enough else None
 
 
 def last(a: dict, past: list[dict]) -> float | None:
-    """His last DM session's moving first shots before this one (any end) over at least
-    MIN_FIRST_SHOTS first shots, None: none."""
-    for h in reversed(past):
-        if h.get("drill") == "dm" and h.get("started", 0) < a.get("started", 0):
-            ev = h.get("evidence") or {}
-            if ((ev.get("rules") or {}).get("first_shots") or 0) < MIN_FIRST_SHOTS:
-                continue
-            if (v := session(ev)["moving_first_shots_pct"]) is not None:
-                return v
-    return None
+    """The median of the last LAST_N sessions _measured before this one (any end), None: none."""
+    v = sorted([x for h in reversed(past) if (x := _measured(a, h)) is not None][:LAST_N])
+    return (v[(len(v) - 1) // 2] + v[len(v) // 2]) / 2 if v else None
 
 
 def _next(moving: float) -> int:

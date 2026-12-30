@@ -15,16 +15,28 @@ def m(mv: float | None, shots: int = 100, mins: float = 10.0) -> dict:
     return {"min": mins, "first_shots": shots, "moving_pct": mv}
 
 
-def test_last_session_moving_share() -> None:
+def test_last_sessions_moving_share() -> None:
     a = {"started": 100}
     past = [{"drill": "dm", "started": 10, "evidence": {"rules": {"moving_pct": 30.5, "first_shots": 50}}},
             {"drill": "dm", "started": 20, "evidence": {"rules": {
                 "first_shots": 60, "checks": [{"what": dmrule.MOVING_CHECK, "value": 41.0}]}}},
             {"drill": "dm", "started": 30}, {"drill": "strafe", "started": 40, "evidence": {"rules": {"moving_pct": 1.0}}},
             {"drill": "dm", "started": 200, "evidence": {"rules": {"moving_pct": 2.0}}}]
-    assert dmstep.last(a, past) == 41.0  # the latest before it that measured them, any end
+    assert dmstep.last(a, past) == 35.75  # the two before it that measured them, any end
     assert dmstep.last(a, past[:1]) == 30.5
     assert dmstep.last(a, past[2:]) is None
+
+
+def test_the_median_of_the_last_three_sets_the_first_target() -> None:
+    def dm_(started: int, mv: float) -> dict:
+        return {"drill": "dm", "started": started,
+                "evidence": {"rules": {"moving_pct": mv, "first_shots": 90}}}
+    past = [dm_(10, 2.0), dm_(20, 34.5), dm_(30, 34.0), dm_(40, 14.3)]
+    a = {"started": 100}
+    assert dmstep.last(a, past) == 34.0  # one short good run does not set it; the 4th back is out
+    maps = [m(34.4)]
+    dmstep.mark(maps, dmstep.last(a, past), False)
+    assert maps[0]["target"] == dmstep.CAP
 
 
 def test_a_short_partial_does_not_move_the_ladder() -> None:
