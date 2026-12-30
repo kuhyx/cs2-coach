@@ -29,7 +29,7 @@ import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from coach import dmaway, dmqueue
+from coach import dmaway, dmqueue, dmstep
 from coach.dmmaps import PLAYED_S
 from coach.paths import ROOT
 
@@ -115,7 +115,9 @@ def _away(s: dict, there: bool, now: float, say: str) -> None:
 
 
 def close(a: dict, ev: dict, now: float | None = None) -> bool:
-    """Each tick (coach.practice): no DM for IDLE_S while short, so the block ends. True: ended."""
+    """Each tick (coach.practice): a finished map's halves to his console (coach.dmstep); no DM
+    for IDLE_S while short, so the block ends. True: ended."""
+    dmstep.console(a, ev)
     wins = ev.get("wins") or []
     if not short(a, ev) or ev.get("on_map") or not wins or (now or time.time()) - wins[-1][1] < IDLE_S:
         return False

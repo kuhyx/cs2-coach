@@ -15,13 +15,17 @@ mark(): each map of rules["maps"] gets "target" (whole %) and "step_kept": its m
 under the target as the strip rounds it; None (not judged) under JUDGE_S live, under MIN_SHOTS
 first shots, with no kill on it (coach.dmnokill), or with an offline game in the session.
 coach.dmrule.counter_hard counts these maps in a row instead of whole sessions.
+A step is kept only if the map's rest after its first 5 minutes (coach.dmmaps "halves") is at or
+under the target too, judged with MIN_SHOTS first shots in it (review 1798638284: a map passed on
+its start and was not held). The next target still steps from the whole map.
+console(): once a map is over, both parts of it on his console.
 live(): the strip line on the map from his first spawn, "Map 2 target: ≤ 25 % moving · now 31 %"
 ("now" from the map's RUN_N-th first shot, as the session's running share).
-line(): the review line's "; steps kept 2/4: ≤ 25/26/21/16 %".
+line(): the review line's "; steps kept 2/4: ≤ 25/26/21/16 %", then each map's two parts.
 """
 from __future__ import annotations
 
-from coach import dmnokill
+from coach import dmconsole, dmnokill
 from coach.dmmaps import JUDGE_S
 from coach.dmrule import MIN_FIRST_SHOTS, session
 from coach.dmrun import RUN_N
@@ -50,6 +54,12 @@ def _next(moving: float) -> int:
     return max(FLOOR, round(moving) - STEP)
 
 
+def _rest(m: dict) -> dict | None:
+    """The map after its first 5 minutes, if it has enough first shots to judge."""
+    h = m.get("halves")
+    return h[1] if h and h[1]["first_shots"] >= MIN_SHOTS else None
+
+
 def mark(maps: list[dict], before: float | None, local: bool) -> None:
     """Each map's "target" and "step_kept" (the module doc), in place."""
     t = min(CAP, _next(before)) if before is not None else CAP
@@ -57,7 +67,9 @@ def mark(maps: list[dict], before: float | None, local: bool) -> None:
         mv = m.get("moving_pct")
         judged = (not local and mv is not None and (m.get("first_shots") or 0) >= MIN_SHOTS
                   and m.get("min", 0) * 60 >= JUDGE_S and not dmnokill.none(m))
-        m["target"], m["step_kept"] = t, round(mv) <= t if judged else None
+        rest = _rest(m)
+        held = judged and round(mv) <= t and (not rest or round(rest["moving_pct"]) <= t)
+        m["target"], m["step_kept"] = t, held if judged else None
         if judged:
             t = _next(mv)
 
@@ -73,10 +85,39 @@ def live(rules: dict) -> str | None:
     return f"Map {n} target: ≤ {m['target']} % moving{now}"
 
 
+def _halves(maps: list[dict]) -> list[tuple[int, dict, str]]:
+    """(number as on the strip, map, "counter 52 % then 19 %, moving …") of each map whose rest
+    has enough first shots to judge."""
+    out = []
+    for n, m in enumerate((x for x in maps if x.get("min", 0) * 60 >= JUDGE_S), 1):
+        if _rest(m):
+            h = m["halves"]
+            def two(key: str, h: list[dict] = h) -> str:
+                return " then ".join("-" if p[key] is None else f"{p[key]:.0f} %" for p in h)
+            out.append((n, m, f"counter {two('counter_of_moving_stops_pct')}, moving {two('moving_pct')}"))
+    return out
+
+
+def console(a: dict, ev: dict) -> None:
+    """Each finished map's two parts on his console (coach.dmconsole), once. The map he is on
+    is finished when he is in CS2's menu, or the session has its minutes."""
+    maps = (ev.get("rules") or {}).get("maps") or []
+    for n, m, both in _halves(maps if ev.get("menu") or ev.get("verified") else maps[:-1]):
+        step = ""
+        if m.get("step_kept") is not None:
+            step = f" · step ≤ {m['target']} % {'kept' if m['step_kept'] else 'missed'}"
+        dmconsole.once(a, f"Map {n}, first 5 min then the rest: {both}{step}")
+
+
 def line(rules: dict) -> str:
-    """The review line's part: the maps whose step was judged, kept of them and their targets."""
-    maps = [m for m in rules.get("maps") or [] if m.get("step_kept") is not None]
-    if not maps:
+    """The review line's part: the maps whose step was judged, kept of them, their targets, and
+    both parts of each of them that has two."""
+    maps = rules.get("maps") or []
+    judged = [m for m in maps if m.get("step_kept") is not None]
+    if not judged:
         return ""
-    kept = sum(m["step_kept"] for m in maps)
-    return f"; steps kept {kept}/{len(maps)}: ≤ " + "/".join(str(m["target"]) for m in maps) + " %"
+    kept = sum(m["step_kept"] for m in judged)
+    out = f"; steps kept {kept}/{len(judged)}: ≤ " + "/".join(str(m["target"]) for m in judged) + " %"
+    if parts := [f"map {n} {both}" for n, m, both in _halves(maps) if m.get("step_kept") is not None]:
+        out += "; by half of a map (first 5 min, then the rest): " + ", ".join(parts)
+    return out

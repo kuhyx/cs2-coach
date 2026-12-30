@@ -20,6 +20,11 @@ maps (90 / 10 = 9), "played": maps of 9 live minutes or more (PLAYED_S) in this 
 earlier ones for the same plan day, "kept": those of them that kept the rule}, so a block he stops
 at 43 minutes still records the 4 maps he did. report() reads
 "maps kept 1/4: 31/28/33/30 % moving; weekly: 4 of 9 maps played, 1 kept".
+
+"halves" (review 1798638284: a map read 34.5 % counter-strafed, about 52 % at its start and 19 %
+later): first shots, moving and counter-strafed % of the map's first HALF_S of played time (its
+windows, time out of CS2 already cut) and of the rest, however long. The cut stays put while a map
+goes on. A map of HALF_S or less has none. coach.dmstep wants the rest under the target too.
 """
 from __future__ import annotations
 
@@ -36,6 +41,8 @@ DRILLS = ROOT / "drills" / "drills.json"
 MAP_S = 600                  # a Valve DM map: 10 minutes
 PLAYED_S = 540               # a map counts for the weekly block from 9 live minutes on
 JUDGE_S = 60                 # shorter (a few s cut off by a vote or warmup): no map of "maps kept"
+HALF_S = MAP_S / 2           # a map's "first half": its first 5 minutes played
+HALF_KEYS = ("first_shots", "moving_pct", "counter_of_moving_stops_pct")
 NEW_MAP = ("gameover", "warmup")
 Win = tuple[float, float]
 
@@ -79,6 +86,18 @@ def first(shots: list[tuple[float, str]]) -> dict:
             "counter_of_moving_stops_pct": pct(c["counter"], moved)}
 
 
+def halves(shots: list[tuple[float, str]], wins: list[Win]) -> list[dict] | None:
+    """One map's "halves" (the module doc), None: HALF_S of play or less."""
+    left = HALF_S
+    for lo, hi in wins:
+        if hi - lo > left:
+            cut = lo + left
+            parts = ([x for x in shots if x[0] < cut], [x for x in shots if x[0] >= cut])
+            return [{k: f[k] for k in HALF_KEYS} for f in map(first, parts)]
+        left -= hi - lo
+    return None
+
+
 Judge = Callable[[dict, dict, dict, Win], tuple[list[dict], int, int]]
 
 
@@ -97,6 +116,8 @@ def score(a: dict, samples: list[dict], shots: list[tuple[float, str]], clicks: 
         out.append({"start": round(lo), "end": round(hi), "min": round(sum(b - x for x, b in mw) / 60, 1),
                     "kills": kills, "counted": counted, "hs": sum(c[1] for c in by.values()), **f,
                     "kept": False if local else all(judged) if judged and kills else None})  # no kill: coach.dmnokill
+        if h := halves(ms, mw):
+            out[-1]["halves"] = h
     return out
 
 

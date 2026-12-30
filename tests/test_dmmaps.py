@@ -50,6 +50,16 @@ def judge(ss: list[dict], wins: list, shots: list, tmp: Path, monkeypatch: pytes
     return dmdrill.judge(a, ss, [Path("x.csv.gz")], [], wins, 900, tmp, tmp)["rules"]
 
 
+def test_halves_cut_after_five_minutes_played() -> None:
+    shots = [(10, "counter"), (399, "moving"), (400, "release"), (650, "counter")]
+    wins = [(0, 200), (300, 700)]  # 200 s, away 100 s, so 5 min played end at 400
+    assert dmmaps.halves(shots, wins) == [
+        {"first_shots": 2, "moving_pct": 50.0, "counter_of_moving_stops_pct": 50.0},
+        {"first_shots": 2, "moving_pct": 0.0, "counter_of_moving_stops_pct": 50.0}]
+    assert dmmaps.halves(shots, [(0, 300)]) is None  # 5 min or less: no second part
+    assert dmmaps.halves([], []) is None
+
+
 TWO = [s(0, 0), s(300, 10, hs=6), s(305, 10, "gameover"), s(320, 0), s(600, 8, hs=2)]
 
 

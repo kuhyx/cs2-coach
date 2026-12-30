@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from coach import dmdrill, dmhint, dmrule, dmstep, history
+from coach import dmconsole, dmdrill, dmhint, dmrule, dmstep, history
 from tests.test_dmmaps import TWO, judge
 
 
@@ -51,6 +51,52 @@ def test_each_map_steps_down_from_the_last() -> None:
     edge = [m(25.5), m(24.5)]  # kept as the strip rounds it
     dmstep.mark(edge, None, False)
     assert [x["step_kept"] for x in edge] == [False, False] and edge[1]["target"] == 21
+
+
+def half(shots: int, mv: float | None, counter: float | None) -> dict:
+    return {"first_shots": shots, "moving_pct": mv, "counter_of_moving_stops_pct": counter}
+
+
+def test_the_rest_of_the_map_must_hold_the_target_too() -> None:
+    def kept(*halves: dict) -> bool | None:
+        maps = [m(22.0) | ({"halves": list(halves)} if halves else {}), m(30.0)]
+        dmstep.mark(maps, None, False)
+        assert maps[1]["target"] == 17  # steps from the whole map, held or not
+        return maps[0]["step_kept"]
+    first_part = half(50, 14.0, 52.0)
+    assert kept(first_part, half(43, 28.0, 19.0)) is False  # over 25 after the first 5 minutes
+    assert kept(first_part, half(20, 25.4, 19.0)) is True  # as the strip rounds it
+    assert kept(first_part, half(19, 90.0, 0.0)) is True  # too few first shots: judged as before
+    assert kept() is True  # no halves (a short map, an old session)
+    over = [m(30.0) | {"halves": [first_part, half(30, 5.0, 60.0)]}]
+    dmstep.mark(over, None, False)
+    assert over[0]["step_kept"] is False  # a good rest does not save the whole map
+    local = [m(22.0) | {"halves": [first_part, half(43, 28.0, 19.0)]}]
+    dmstep.mark(local, None, True)
+    assert local[0]["step_kept"] is None
+
+
+def test_both_parts_in_the_review_line_and_on_his_console() -> None:
+    two = [half(47, 14.9, 52.0), half(43, 27.9, 19.0)]
+    maps = [m(3.0, mins=0.5), m(22.8) | {"target": 25, "step_kept": False, "halves": two},
+            m(20.0) | {"target": 18, "step_kept": None, "halves": [half(0, None, None), half(30, 10.0, None)]},
+            m(20.0, mins=5.1) | {"target": 18, "step_kept": True, "halves": [half(40, 20.0, 40.0), half(2, 0.0, None)]}]
+    said = "counter 52 % then 19 %, moving 15 % then 28 %"
+    assert dmstep.line({"maps": maps}) == (
+        "; steps kept 1/2: ≤ 25/18 %; by half of a map (first 5 min, then the rest): map 1 " + said)
+    one = f"Map 1, first 5 min then the rest: {said} · step ≤ 25 % missed"
+    other = "Map 2, first 5 min then the rest: counter - then -, moving - then 10 %"
+
+    def console(ev: dict) -> list[str]:
+        for _ in range(2):  # each tick: said once
+            dmstep.console({"started": 1}, ev)
+        lines = dmconsole.LOG.read_text().splitlines() if dmconsole.LOG.exists() else []
+        return [x[9:] for x in lines]
+    assert console({}) == console({"rules": {"maps": maps[:2]}}) == []  # still on that map
+    assert console({"rules": {"maps": maps[:3]}}) == [one]  # the next map: that one is over
+    assert console({"menu": True, "rules": {"maps": maps}}) == [one, other]
+    last = [m(22.8) | {"target": 25, "step_kept": True, "halves": two}]
+    assert console({"verified": True, "rules": {"maps": last}})[-1].endswith("· step ≤ 25 % kept")
 
 
 def test_the_strip_line() -> None:
