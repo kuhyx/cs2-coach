@@ -54,6 +54,31 @@ def test_his_run_builds_nothing_itself(tmp_path: Path) -> None:
     assert "--unit=cs2-coach-install " in asked and not list((tmp_path / ".config/systemd/user").iterdir())
 
 
+def test_the_coach_is_installed_before_the_apps_are_built(tmp_path: Path) -> None:
+    """kuhy, 2026-12-30, 2 min 5 s after a push: "the install should NOT take longer than 10 seconds"."""
+    steps = ["install_system_tools", "install_python_env", "install_units", "install_desktop_entry", "install_guard",
+             "install_shield", "install_peekserver", "install_radar", "install_matchfetch", "build_app", "install_phone_app"]
+    fakes = "".join(f"{s}() {{ echo {s}; }}; " for s in steps)
+    out = bash(f"{fakes}real_checkout() {{ return 1; }}; quick_or_locked() {{ :; }}; main --no-open", tmp_path)
+    assert out.split() == steps
+
+
+@pytest.mark.parametrize(("active", "started"), [
+    ("", "--unit=cs2-coach-phone "), ("cs2-coach-phone.service", "--unit=cs2-coach-phone-next "),
+    ("cs2-coach-phone.service cs2-coach-phone-next.service", "")])
+def test_the_phone_builds_in_a_unit_of_its_own(tmp_path: Path, active: str, started: str) -> None:
+    assert "building in the background" in bash("install_phone_app", tmp_path, FAKE_ACTIVE=active)
+    asked = calls(tmp_path)
+    assert (started in asked and asked.count("systemd-run") == 1) if started else "systemd-run" not in asked
+
+
+def test_the_phones_unit_builds_it(tmp_path: Path) -> None:
+    """Here there is no deploy script (2): it says so, and with no stamp the next run tries again."""
+    r = bash("install_phone_app 2>&1", tmp_path, CS2C_PHONE_BUILD="1")
+    assert "phone deploy failed (2" in r and "systemd-run" not in calls(tmp_path)
+    assert not (tmp_path / ".local/state/cs2-coach/run/phone").exists()
+
+
 def test_nothing_changed_starts_no_unit(tmp_path: Path) -> None:
     assert bash("QUICK=1; start_install", tmp_path) == "" and calls(tmp_path) == ""
 

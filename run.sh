@@ -3,7 +3,8 @@
 #
 # Under a second, always (kuhy, 2026-12-28; scripts/background.sh): each step keeps a stamp
 # (~/.local/state/cs2-coach/run/) and only works when a file it depends on is newer, or what it
-# installs is missing, and then in the background. `./run.sh --force` redoes every step. Steps:
+# installs is missing, and then in the background. `./run.sh --force` redoes every step. The coach
+# goes first (4 to 8), the app's builds last (3), the phone's in a unit of its own. Steps:
 #   1. system tools (uv, node, pnpm, notify-send, xdotool, and
 #      pip + tkinter for the system python) via pacman
 #   2. Python env (.venv, Python 3.12 fetched by uv) from uv.lock; git hooks (.githooks/:
@@ -32,8 +33,6 @@ readonly STAMPS="${XDG_STATE_HOME:-$HOME/.local/state}/cs2-coach/run"
 readonly ALWAYS_ON=(cs2-coach-gui.service cs2-coach-inputrec.service
     cs2-coach-ingest.path cs2-coach-ingest.timer cs2-coach-report.timer cs2-coach-ideas.timer
     cs2-coach-clips.timer)
-readonly PEEK_UNIT=cs2-coach-peekserver-update.service
-readonly PEEK_EVERY_MIN=360
 RESTART_GUI=0
 
 step() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
@@ -43,6 +42,7 @@ step() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
 source "$REPO/scripts/stamps.sh"
 source "$REPO/scripts/app_builds.sh"
 source "$REPO/scripts/phone_step.sh"
+source "$REPO/scripts/peekserver_step.sh"
 source "$REPO/scripts/keyrec_step.sh"
 source "$REPO/scripts/background.sh"
 
@@ -273,52 +273,6 @@ install_shield() {
     fi
 }
 
-# 8. The drills' own CS2 server (never the Steam client's CS2). steamcmd checks for a minute,
-# the plugins build for longer: in the background at idle priority, like coach.peekserver does.
-install_peekserver() {
-    step "Peek server (tools/peekserver/)"
-    local stamp="$STAMPS/peekserver"
-    if systemctl --user is-active --quiet "$PEEK_UNIT"; then
-        echo "updating in the background: journalctl --user -u $PEEK_UNIT -f"
-        return
-    fi
-    if fresh peekserver "$REPO/plugins" "$REPO/tools/peekserver/install.sh" \
-        && [[ -z "$(find "$stamp" -mmin +"$PEEK_EVERY_MIN" -print 2>/dev/null)" ]]; then
-        echo "up to date (checked $(date -r "$stamp" +%H:%M); the next check after 6 h)"
-        return
-    fi
-    if pgrep -x cs2-peeksrv >/dev/null 2>&1; then
-        echo "a drill runs on it: updated next time"
-        return
-    fi
-    mkdir -p "$STAMPS"
-    systemctl --user reset-failed "$PEEK_UNIT" 2>/dev/null || true
-    systemd-run --user --unit="$PEEK_UNIT" --collect --quiet --property=Nice=19 \
-        --property=CPUWeight=1 --property=IOWeight=1 \
-        bash -c 'touch "$1.new" && "$2" && mv -f "$1.new" "$1" && printf "%s\n" "$3" >"$1.fn"' \
-        _ "$stamp" "$REPO/tools/peekserver/install.sh" "$(code_of install_peekserver)"
-    echo "updating in the background: journalctl --user -u $PEEK_UNIT -f"
-}
-
-# 9. Radar images for the app's map view, from the drill server's VPK (Valve's images stay out of
-# the repo): again when one is missing (-nt) or the server's CS2 updated, in the background.
-install_radar() {
-    step "Radar images (coach.radar)"
-    local share="$HOME/.local/share/cs2-coach"
-    local idx="$share/radar/overviews.json" names="$share/radar/callouts.json" facts="$share/radar/gamefacts.json"
-    local vpk="$share/cs2-server/game/csgo/pak01_dir.vpk"
-    if [[ ! -f "$vpk" ]]; then
-        echo "no server VPK yet: after the peek server's install"
-    elif [[ ! "$vpk" -nt "$idx" && ! "$vpk" -nt "$names" && ! "$vpk" -nt "$facts" ]]; then
-        echo "up to date"
-    elif ! systemctl --user is-active --quiet cs2-coach-radar.service; then
-        systemd-run --user --unit=cs2-coach-radar --collect --quiet --property=Nice=19 \
-            --property=CPUWeight=1 --property=IOWeight=1 --working-directory="$REPO" \
-            "$REPO/.venv/bin/python" -m coach.callouts # radar, names, gamefacts
-        echo "extracting in the background: journalctl --user -u cs2-coach-radar -f"
-    fi
-}
-
 # A clone whose data/ links into the real checkout (kuhy's ~/src/cs2-coach) runs its run.sh:
 # else each clone re-installs the guard (25 s) and points the services at its own code.
 real_checkout() {
@@ -342,17 +296,20 @@ main() {
         esac
     done
     quick_or_locked "$open" "$@"
+    # The coach first: its new code runs a second after a push. The app's compile (40 s) and the
+    # phone's (minutes) stood before its restart (kuhy, 2026-12-30, 2 min 5 s after a push:
+    # "the install should NOT take longer than 10 seconds").
     install_system_tools
     install_python_env
-    build_app
-    install_phone_app
-    install_matchfetch
     install_units
     install_desktop_entry
     install_guard
     install_shield
     install_peekserver
     install_radar
+    install_matchfetch
+    build_app
+    install_phone_app
     finish "$open"
 }
 
