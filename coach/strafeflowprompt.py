@@ -3,7 +3,7 @@ plugins/StrafeFlow/StrafeFlow.Prompt.cs).
 
 His let-gos came in clusters (7 in a row, 5 right after his best streak, 4 twice) and self pace showed
 only the streak. At his own pace, after the 2nd let_go row in a row the big streak number is swapped
-for the counter key of his current run ("TAP D" on an A run, "TAP A" on a D run) for his next
+for the counter key of the run ("TAP D" on an A run, "TAP A" on a D run) for his next
 PROMPT_RUNS runs (each judged stop or short run is one; another let-go starts the count over); a clean
 stop from a run at speed ends it early. Each stop row says "prompted" (the stop came while the key was
 shown), its "tap_key" and the "prompt_big" text on screen. score() adds prompts(): the prompted stops
@@ -15,6 +15,11 @@ on an A run, "A DOWN, THEN LIFT D" on a D run, for PROMPT_RUNS runs the same way
 is a roll (coach.strafeflowself.rolled, at most ROLL_MS) ends it early. A prompted row's
 "prompt_kind" says which prompt it was ("let_go" or "late"), and prompts() adds the median gap of
 the prompted and of the unprompted stops, and their late taps.
+
+Review 1798649965: in the pause the prompt followed the key he had just tapped, so it named the other
+side's keys before every run on the same side (12 of 12 prompted pauses). Now it stays about the coming
+side (the lead's, else the last judged run's) until a new run is under way, and each row logs the pause's
+text as "prompt_rest".
 """
 from __future__ import annotations
 
@@ -24,7 +29,7 @@ from coach.xhairscore import median
 PROMPT_AFTER = 2   # let-gos in a row that bring the key (plugin PromptAfter)
 LATE_AFTER = 3     # late taps in a row that bring the roll (plugin LateAfter)
 PROMPT_RUNS = 3    # runs it stays for (plugin PromptRuns)
-FIELDS = ("prompted", "prompt_kind", "tap_key", "prompt_big")  # the self-test's row fields for it
+FIELDS = ("prompted", "prompt_kind", "tap_key", "prompt_big", "prompt_rest")  # the self-test's row fields for it
 
 
 def expected(own: list[dict]) -> list[str | None]:
@@ -54,6 +59,18 @@ def big(r: dict) -> str:
     """The prompt a prompted row should have shown, with its color (orange)."""
     key, held = r["tap_key"], "A" if r["tap_key"] == "D" else "D"
     return (f"{key} DOWN, THEN LIFT {held}" if r.get("prompt_kind") == "late" else f"TAP {key}") + " #ffa500"
+
+
+def coming(prev: dict | None, r: dict) -> str | None:
+    """The side ("A" or "D") the pause before stop r was about; prev: the stop before it. A row's
+    "lead" says the lead was on in its pause, and then its own run is the lead side."""
+    return r.get("dir") if r.get("lead") else (prev or {}).get("dir")
+
+
+def rest(prev: dict | None, r: dict) -> str | None:
+    """The prompt the pause before stop r should have shown (None: none)."""
+    side = coming(prev, r)
+    return big({**r, "tap_key": "A" if side == "D" else "D"}) if r.get("prompted") and side else None
 
 
 def gaps(rs: list[dict]) -> int | None:
@@ -88,6 +105,8 @@ def test_checks(own: list[dict]) -> list[tuple[str, bool]]:
             ("prompt: the big text named the counter key of the run, not the streak",
              bool(on) and all(r.get("tap_key") == ("A" if r.get("dir") == "D" else "D")
                               and r.get("prompt_big") == big(r) for r in on)),
+            ("prompt: in the pause it kept the keys of the last judged run's side (the lead's)",
+             "late" in kinds and all(r.get("prompt_rest") == rest(p, r) for p, r in zip([None, *own], own))),
             ("prompt: no other stop showed a key", bool(own) and all(r.get("tap_key") is None and r.get("prompt_big") is None
                                                        and r.get("prompt_kind") is None
                                                        for r in own if not r.get("prompted")))]

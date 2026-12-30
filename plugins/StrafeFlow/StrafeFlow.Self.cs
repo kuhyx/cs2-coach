@@ -65,6 +65,7 @@ public sealed partial class StrafeFlow
         var tapped = _run != 0 && (keys & ~_keys & KeyOf(-_run)) != 0;
         _keys = keys;
         Draw(me);  // the result, or the key to tap (Big.cs, Prompt.cs)
+        PromptTick(keys, v, s.Limit);  // which run the prompt is about (Prompt.cs)
         if (_phase == Phase.Rest) { if (now >= _nextAt) Free(now); return; }
         if (_phase == Phase.Stop) { GapWatch(keys, now); Judging(s, now, v); }
         else if (_run != 0)

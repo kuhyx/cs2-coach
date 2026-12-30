@@ -140,7 +140,8 @@ def own(streak: int = 0) -> list[dict]:
                     "level": 0, "stop": 13 + i, "yaw_off": 0, "turns": 1, "cue_big": None, "dir": "DDADADADAD"[i],
                     "lead": i == 0, "lead_skipped": 1, "in_sync": True, "synced": 13 + i, "prompted": on,
                     "prompt_kind": {3: "let_go", 8: "late"}.get(i), "tap_key": {3: "A", 8: "D"}.get(i),
-                    "prompt_big": {3: "TAP A #ffa500", 8: "D DOWN, THEN LIFT A #ffa500"}.get(i)})
+                    "prompt_big": {3: "TAP A #ffa500", 8: "D DOWN, THEN LIFT A #ffa500"}.get(i),
+                    "prompt_rest": {3: "TAP D #ffa500", 8: "A DOWN, THEN LIFT D #ffa500"}.get(i)})
     return aimed(out)
 
 

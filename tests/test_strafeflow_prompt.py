@@ -50,6 +50,20 @@ class ExpectedTest(unittest.TestCase):
         self.assertEqual(P.big({"tap_key": "A", "prompt_kind": R}), "A DOWN, THEN LIFT D #ffa500")
 
 
+class RestTest(unittest.TestCase):
+    def test_after_a_late_tap_on_an_a_run_the_pause_keeps_the_a_runs_keys(self) -> None:
+        prev, on = row("late_tap", dir="A"), row("slow", dir="D", prompted=True, prompt_kind=R)
+        self.assertEqual(P.coming(prev, on), "A")
+        self.assertEqual(P.rest(prev, on), "D DOWN, THEN LIFT A #ffa500")
+        self.assertEqual(P.rest(prev, {**on, "prompt_kind": L}), "TAP D #ffa500")
+
+    def test_the_lead_side_while_the_lead_is_on_and_nothing_without_a_prompt_or_a_side(self) -> None:
+        prev, on = row("late_tap", dir="A"), row("slow", dir="D", prompted=True, prompt_kind=R, lead=True)
+        self.assertEqual(P.rest(prev, on), "A DOWN, THEN LIFT D #ffa500")
+        self.assertIsNone(P.rest(prev, {**on, "prompted": False}))
+        self.assertIsNone(P.rest(None, {**on, "lead": False}))
+
+
 class ScoreTest(unittest.TestCase):
     def test_prompted_stops_apart_from_the_rest(self) -> None:
         rs = [row("let_go"), row("let_go"), row("let_go", prompted=True), row("clean", prompted=True, gap_ms=10),
@@ -80,16 +94,19 @@ class ChecksTest(unittest.TestCase):
         late = "prompt: 3 late taps in a row brought the roll, and a rolled stop ended it"
         named = "prompt: the big text named the counter key of the run, not the streak"
         none = "prompt: no other stop showed a key"
-        self.assertEqual(self.failed([{**r, "prompted": False} for r in good]), [came, late, named, none])
-        self.assertEqual(self.failed([{**r, "prompted": True} if r["stop"] == 17 else r for r in good]), [came, late, named])
-        self.assertEqual(self.failed([{**r, "prompted": False} if r["stop"] == 16 else r for r in good]), [came, late, none])
+        kept = "prompt: in the pause it kept the keys of the last judged run's side (the lead's)"
+        flipped = [{**r, "prompt_rest": r["prompt_big"]} for r in good]  # the key he had just tapped
+        self.assertEqual(self.failed(flipped), [kept])
+        self.assertEqual(self.failed([{**r, "prompted": False} for r in good]), [came, late, named, kept, none])
+        self.assertEqual(self.failed([{**r, "prompted": True} if r["stop"] == 17 else r for r in good]), [came, late, named, kept])
+        self.assertEqual(self.failed([{**r, "prompted": False} if r["stop"] == 16 else r for r in good]), [came, late, kept, none])
         self.assertEqual(self.failed([{**r, "tap_key": "A"} if r["prompted"] else r for r in good]), [named])
         self.assertEqual(self.failed([{**r, "prompt_big": "4 #ffffff"} if r["prompted"] else r for r in good]), [named])
         self.assertEqual(self.failed([{**r, "prompt_big": "TAP D #ffa500"} if r["stop"] == 14 else r for r in good]), [none])
-        self.assertEqual(self.failed([{**r, "prompt_kind": L} if r["stop"] == 21 else r for r in good]), [came, late, named])
+        self.assertEqual(self.failed([{**r, "prompt_kind": L} if r["stop"] == 21 else r for r in good]), [came, late, named, kept])
         self.assertEqual(self.failed([{**r, "gap_ms": 60} if r["stop"] == 21 else r for r in good]), [came, late])
         self.assertEqual(self.failed([{**r, "prompt_kind": R} if r["stop"] == 18 else r for r in good]), [came, late, none])
-        self.assertEqual(self.failed([]), [came, late, named, none])
+        self.assertEqual(self.failed([]), [came, late, named, kept, none])
 
 
 if __name__ == "__main__":
