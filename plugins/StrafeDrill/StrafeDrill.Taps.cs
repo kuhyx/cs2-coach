@@ -9,10 +9,11 @@
 // adds no spot weight and no rep to the laps. Then the normal mixed spots begin.
 // They end when they are clean, not after 10 (idea 1798641538-4: his DM clicks still came 37 to 110 ms after the key
 // came up): once TapNeed of the last TapWindow are COUNTER (so TapWindow reps at least), at most TapMax. The last one's
-// row has "tap_end": "clean" or "cap". The count, the window and the end are kept over a hot reload; a state saved
-// before this rule (no window) with TapWindow reps had ended its opening. The tick stays on: these reps never reach
-// Tally.Record, which counts for it. Self-test: a TestTapWindow/Need/Max opening played twice, first releasing with no
-// tap (it ends at the cap), then tapping (it ends clean).
+// row has "tap_end": "clean" or "cap" (after a cap they come back in blocks, StrafeDrill.TapBack.cs). The count, the
+// window and the end are kept over a hot reload; a state saved before this rule (no window) with TapWindow reps had
+// ended its opening. The tick stays on: these reps never reach Tally.Record, which counts for it. Self-test: a
+// TestTapWindow/Need/Max opening played twice, first releasing with no tap (it ends at the cap), then tapping (it ends
+// clean).
 // A wall nearer than the spot's distance along his view: the bot stands TapBackU short of it (a solid trace), so he sees it.
 // But never in his face (idea 1798650060-0: at a 508 u spot a pillar beside him crossed his crosshair whenever he
 // strafed left; TapPin pulled the bot to 40 u short of it, in his face in 11 of the 17 reps looked at, and the knife
@@ -49,9 +50,14 @@ public sealed partial class Tally
     public void TapPlayed(bool counter, int window, int need, int max)
     {
         TapReps++;
+        TapSeen(counter, window);
+        TapEnd = TapReps >= window && TapCounters >= need ? "clean" : TapReps >= max ? "cap" : null;
+    }
+
+    void TapSeen(bool counter, int window)
+    {
         _tapLast.Add(counter);
         if (_tapLast.Count > window) _tapLast.RemoveAt(0);
-        TapEnd = TapReps >= window && TapCounters >= need ? "clean" : TapReps >= max ? "cap" : null;
     }
 
     /// <summary>Self-test: the opening from the start again, to show its other end.</summary>
@@ -64,7 +70,7 @@ public sealed partial class Tally
     /// <summary>Load: `window` is TapWindow, the reps after which the old fixed opening had ended.</summary>
     void TapLoad(Saved k, int window)
     {
-        (TapReps, TapRetried) = (k.TapReps, k.TapRetried);
+        (TapReps, TapRetried, TapBack) = (k.TapReps, k.TapRetried, k.TapBack);  // TapBack: StrafeDrill.TapBack.cs
         _tapLast = k.TapLast?.ToList() ?? new();
         TapEnd = k.TapEnd ?? (k.TapLast == null && k.TapReps >= window ? "clean" : null);
     }
@@ -87,8 +93,8 @@ public sealed partial class StrafeDrill
 
     (int Window, int Need, int Max) TapRule => _d.Test ? (TestTapWindow, TestTapNeed, TestTapMax) : (TapWindow, TapNeed, TapMax);
 
-    /// <summary>Self-test, the first opening: the bot playing me releases, no tap, so it ends at the cap.</summary>
-    bool TestNoTap => _d.Test && _tapRep && _tally is { TapRetried: false };
+    /// <summary>Self-test, the first opening (and the first block that comes back): the bot playing me releases, no tap, so it ends at the cap.</summary>
+    bool TestNoTap => _d.Test && _tapRep && (_tally is { TapRetried: false } || TestBackNoTap);
 
     /// <summary>The opening's spot: no seed, peeks or close pistol spot, the nearest to TapMidDist; -1: none.</summary>
     static int TapSpot(List<Spot> spots)
@@ -103,12 +109,13 @@ public sealed partial class StrafeDrill
         return best;
     }
 
-    /// <summary>StartRep: a tap rep while the opening is on, at its spot.</summary>
+    /// <summary>StartRep: a tap rep while the opening is on, or a block of them after it (StrafeDrill.TapBack.cs), at its spot.</summary>
     void TapStart()
     {
         _tapRep = _tapWall = false;
         _tapHeldAt = _tapDist = null;
-        if (_tally == null || _d.Session is not { } se || _tally.TapEnd != null || TapSpot(se.Spots) is not (>= 0 and var i)) return;
+        if (_tally == null || _d.Session is not { } se || TapSpot(se.Spots) is not (>= 0 and var i)) return;
+        if (!TapBackStart(se, i) && _tally.TapEnd != null) return;
         _tapRep = true;
         _tally.Go(i);
     }
@@ -189,21 +196,26 @@ public sealed partial class StrafeDrill
     Dictionary<string, object?> TapRow(bool counter)
     {
         if (!_tapRep || _tally == null) return new();
+        if (_backRep) return new(TapBackRow(counter).Concat(TapStood()));
         var (window, need, max) = TapRule;
         _tally.TapPlayed(counter, window, need, max);
-        return new()
-        {
-            ["tap_end"] = _tally.TapEnd, ["tap_dist"] = _tapDist is { } d ? Math.Round(d) : null,
-            ["tap_wait_s"] = _shownAt - _tapHeldAt is { } w ? Math.Round(w, 2) : null, ["tap_wall"] = _tapWall,
-        };
+        return new(TapStood()) { ["tap_end"] = _tally.TapEnd };
     }
+
+    /// <summary>Where a tap rep's bot stood, how long a wall held him back, and a wall after he showed.</summary>
+    Dictionary<string, object?> TapStood() => new()
+    {
+        ["tap_dist"] = _tapDist is { } d ? Math.Round(d) : null,
+        ["tap_wait_s"] = _shownAt - _tapHeldAt is { } w ? Math.Round(w, 2) : null, ["tap_wall"] = _tapWall,
+    };
 
     /// <summary>EndRep, in place of Tally.Record: a tap rep only counts in the opening; after its last the
     /// mixed spots are drawn by weight.</summary>
     bool TapRecord()
     {
         if (!_tapRep || _tally == null) return false;
-        if (_tally.TapEnd is not { } end) return true;
+        if (_backRep) TapBackRecord();
+        if (_backRep || _tally.TapEnd is not { } end) return true;
         _d.Console($"tap and click: {_tally.TapReps} reps, {_tally.TapCounters} of the last {TapRule.Window} COUNTER" +
                    (end == "cap" ? " (the most it asks)" : "") + ", now the mixed spots");
         if (_d.Test && end == "cap" && !_tally.TapRetried)

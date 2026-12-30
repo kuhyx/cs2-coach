@@ -28,18 +28,23 @@ public sealed partial class StrafeDrill
 
     /// <summary>The W block (kuhy, 2026-12-18: one task per block): the session's second half (by laps
     /// when it has laps, else by its clock), only once his A-D gate passed (the session's w_block) and
-    /// with a far spot. A title card at the switch; from then on only the far spots are drawn.</summary>
+    /// with a far spot. A title card at the switch; from then on only the far spots are drawn. Tap reps end first.</summary>
     void Block()
     {
-        if (TestHold) return;  // self-test: not before the A-D checks are done (StrafeDrill.TestBlock.cs)
-        if (_wBlock || _d.Session is not { WBlock: true } se || _tally == null || !FarLeft(se)) return;
-        var half = se.Laps > 0 ? _tally.Reps >= se.Laps * se.Spots.Count / 2 : _d.SecondsLeft() <= se.Minutes * 30;
-        if (!half) return;
+        if (_wBlock || _tapRep || _d.Session is not { } se || _tally == null || !WDue(se)) return;
         _wBlock = true;
         _tally.Only = se.Spots.Select(Far).ToArray();
         if (!Far(se.Spots[_tally.Current])) _tally.Skip();
         _d.Flash("PART 3: walk W at him, tap S to stop, then shoot", 4f);
         _d.Row(new Dictionary<string, object?> { ["event"] = "w_block", ["reps"] = _tally.Reps });
+    }
+
+    /// <summary>The W block's time has come (StrafeDrill.TapBack.cs asks too).</summary>
+    bool WDue(Session se)
+    {
+        if (TestHold) return false;  // self-test: not before the A-D checks are done (StrafeDrill.TestBlock.cs)
+        if (!se.WBlock || _tally == null || !FarLeft(se)) return false;
+        return se.Laps > 0 ? _tally.Reps >= se.Laps * se.Spots.Count / 2 : _d.SecondsLeft() <= se.Minutes * 30;
     }
 
     /// <summary>A far spot not skipped is left: without one there is no W block.</summary>

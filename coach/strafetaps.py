@@ -16,25 +16,40 @@ The bot never stands in his face (idea 1798650060-0: a pillar in the crosshair p
 killed twice): no nearer than MIN_DIST, or the spot's own distance. A nearer wall holds him back, HOLD_S at most, then
 he comes at the killer's place. Each tap row has "tap_dist" (the nearest he stood), "tap_wait_s" (held back this long)
 and "tap_wall" (a wall came into the crosshair after he showed); rows from before have none, only checks() asks for them.
+
+After an opening that ended at the cap they come back (idea 1798650060-2, StrafeDrill.TapBack.cs): BACK_REPS in a row
+after every BACK_EVERY main reps, a block of their own (kuhy: "One task per block, never mixed"), until TAP_NEED of the
+last TAP_WINDOW tap reps, the opening's included, are COUNTER. Their rows have "tap_back" (the block's number) and
+"tap_back_end" ("clean" on the rep that met the rule). score() counts them apart from the opening's.
 """
 from __future__ import annotations
 
+import itertools
 import statistics
 
 KIND = "tap"
 TAP_WINDOW, TAP_NEED, TAP_MAX = 10, 8, 25  # StrafeDrill.Taps.cs TapWindow, TapNeed, TapMax
 TEST_WINDOW, TEST_NEED, TEST_MAX = 3, 2, 4  # its self-test's
 MIN_DIST, HOLD_S = 300, 3.0  # TapMinDist, TapHoldS
+BACK_EVERY, BACK_REPS = 20, 5  # StrafeDrill.TapBack.cs BackEvery, BackReps
+TEST_BACK_EVERY, TEST_BACK_REPS = 4, 3  # its self-test's
 OPENED = ("the taps opened with tap-and-click reps: the first rows, at one spot with one gun, the bot never "
           "shooting, no spot weight added")
 ENDED = (f"the opening ended both ways: released, at the cap of {TEST_MAX} reps; then tapped, clean once {TEST_NEED} "
          f"of the last {TEST_WINDOW} were counter-strafes")
 APART = (f"the tap-and-click bot never stood nearer than {MIN_DIST} u and never hit, also with a wall in the crosshair: held back "
          f"until the view left it, and after {HOLD_S:.0f} s at his own place")
+BACK = (f"tap-and-click reps came back after the opening in blocks of {TEST_BACK_REPS}, at its spot and gun, {TEST_BACK_EVERY} "
+        f"or more main reps before each; the first released, a later one ended clean, then no more")
 
 
 def tap(r: dict) -> bool:
     return r.get("kind") == KIND
+
+
+def back(r: dict) -> bool:
+    """A tap rep that came back after the opening."""
+    return tap(r) and bool(r.get("tap_back"))
 
 
 def out(rs: list[dict]) -> list[dict]:
@@ -47,12 +62,15 @@ def counter(r: dict) -> bool:
 
 
 def score(rs: list[dict]) -> dict:
-    """"tap_reps": the tap-and-click reps; "tap_counter": how many of them were a counter-strafe; "tap_early_ms":
-    the median ms early of their moving shots (None: none)."""
-    taps = [r for r in rs if tap(r) and "result" in r]
+    """"tap_reps": the opening's tap-and-click reps; "tap_counter": how many of them were a counter-strafe;
+    "tap_early_ms": the median ms early of their moving shots (None: none). "tap_back_reps", "tap_back_counter": the
+    same two of those that came back after it."""
+    done = [r for r in rs if tap(r) and "result" in r]
+    taps, backs = [r for r in done if not back(r)], [r for r in done if back(r)]
     early = [r["early_ms"] for r in taps if isinstance(r.get("early_ms"), (int, float))]
     return {"tap_reps": len(taps), "tap_counter": sum(map(counter, taps)),
-            "tap_early_ms": statistics.median(early) if early else None}
+            "tap_early_ms": statistics.median(early) if early else None,
+            "tap_back_reps": len(backs), "tap_back_counter": sum(map(counter, backs))}
 
 
 def brief(rec: dict) -> dict:
@@ -64,7 +82,28 @@ def brief(rec: dict) -> dict:
     end = {"clean": f", ended clean ({TAP_NEED} of the last {TAP_WINDOW} counter-strafed)",
            "cap": f", stopped at the {TAP_MAX}-rep cap, never clean"}.get(ends[-1] if ends else "", "")
     early = "" if s["tap_early_ms"] is None else f"; its moving shots came a median {s['tap_early_ms']:.0f} ms early"
-    return {"strafe_opening": f"tap-and-click opening: {s['tap_reps']} reps, {s['tap_counter']} counter-strafes{end}{early}"}
+    got = {"strafe_opening": f"tap-and-click opening: {s['tap_reps']} reps, {s['tap_counter']} counter-strafes{end}{early}"}
+    if s["tap_back_reps"]:
+        backs = [r for r in rec["rows"] if back(r)]
+        clean = "then clean" if any(r.get("tap_back_end") for r in backs) else "not clean yet"
+        got["strafe_tap_back"] = (f"tap-and-click reps came back after it, {len({r['tap_back'] for r in backs})} blocks: "
+                                  f"{s['tap_back_reps']} reps, {s['tap_back_counter']} counter-strafes, {clean} "
+                                  f"({TAP_NEED} of the last {TAP_WINDOW})")
+    return got
+
+
+def _came_back(opening: dict, reps: list[dict]) -> bool:
+    """The self-test's blocks; `reps`: the rows after the opening."""
+    runs = [(b, list(g)) for b, g in itertools.groupby(reps, back)]
+    blocks, mains = [g for b, g in runs if b], [g for b, g in runs if not b]
+    rows = [r for g in blocks for r in g]
+    clean = [i for i in range(TEST_WINDOW - 1, len(rows)) if sum(map(counter, rows[i + 1 - TEST_WINDOW:i + 1])) >= TEST_NEED]
+    return (len(blocks) > 1 and not runs[0][0] and all(len(g) >= TEST_BACK_EVERY for g in mains[:len(blocks)])
+            and all({r["tap_back"] for r in g} == {i} and len({r.get("weight") for r in g}) == 1 for i, g in enumerate(blocks, 1))
+            and {(r.get("spot"), r.get("weapon")) for r in rows} == {(opening.get("spot"), opening.get("weapon"))}
+            and not any(r.get("dmg_taken") for r in rows) and not any(map(counter, blocks[0]))
+            and all(len(g) == TEST_BACK_REPS for g in blocks[:-1])
+            and clean == [i for i, r in enumerate(rows) if r.get("tap_back_end")] == [len(rows) - 1])
 
 
 def apart(r: dict) -> bool:
@@ -75,11 +114,12 @@ def apart(r: dict) -> bool:
 
 def checks(reps: list[dict]) -> list[tuple[str, bool]]:
     """The self-test's: the tap rows first and only there, at one spot and gun, a stop named, no damage taken, the
-    same weight on each, then the other reps; and the opening played twice, ending at the cap and then clean;
-    and the bot never near, with a wall that held him back a while and one that did to the end (StrafeDrill.TapTest.cs)."""
-    n = sum(map(tap, reps))
+    same weight on each, then the other reps; the opening played twice, ending at the cap and then clean; the bot
+    never near, with a wall that held him back a while and one that did to the end (StrafeDrill.TapTest.cs); and the
+    blocks that came back after it."""
+    n = sum(tap(r) and not back(r) for r in reps)
     first = reps[:n]
-    opened = (n > 0 and all(map(tap, first)) and len({(r.get("spot"), r.get("weapon")) for r in first}) == 1
+    opened = (n > 0 and all(tap(r) and not back(r) for r in first) and len({(r.get("spot"), r.get("weapon")) for r in first}) == 1
               and any(r.get("stop") for r in first) and not any(r.get("dmg_taken") for r in first)
               and len({r.get("weight") for r in first}) == 1 and len(reps) > n)
     again = first[TEST_MAX:]
@@ -87,4 +127,5 @@ def checks(reps: list[dict]) -> list[tuple[str, bool]]:
              and TEST_WINDOW <= len(again) and sum(map(counter, again[-TEST_WINDOW:])) >= TEST_NEED)
     held = [r["tap_wait_s"] for r in first if r.get("tap_wall") and r.get("tap_wait_s")]
     walled = any(w < HOLD_S for w in held) and any(w >= HOLD_S for w in held)
-    return [(OPENED, opened), (ENDED, ended), (APART, walled and all(map(apart, first)))]
+    return [(OPENED, opened), (ENDED, ended), (APART, walled and all(map(apart, first))),
+            (BACK, bool(first) and _came_back(first[0], reps[n:]))]

@@ -21,7 +21,8 @@ def ad(**kw: object) -> dict:
 class ScoreTest(unittest.TestCase):
     def test_taps_are_counted_apart(self) -> None:
         rs = [tap(), tap("release"), tap("moving", moving=True, result="moving"), ad(), {"event": "complete"}]
-        self.assertEqual(T.score(rs), {"tap_reps": 3, "tap_counter": 1, "tap_early_ms": None})
+        self.assertEqual(T.score(rs), {"tap_reps": 3, "tap_counter": 1, "tap_early_ms": None,
+                                       "tap_back_reps": 0, "tap_back_counter": 0})
         self.assertEqual(T.score([tap(early_ms=40), tap(early_ms=90), tap(), ad(early_ms=500)])["tap_early_ms"], 65)
         self.assertEqual(T.out(rs), rs[3:])
 
@@ -35,6 +36,8 @@ class ScoreTest(unittest.TestCase):
         base.pop("tap_counter")
         self.assertIsNone(base.pop("tap_early_ms"))
         self.assertIsNone(with_taps.pop("tap_early_ms"))
+        for got in (base, with_taps):
+            self.assertEqual((got.pop("tap_back_reps"), got.pop("tap_back_counter")), (0, 0))
         self.assertEqual(with_taps, base)
         self.assertEqual(with_taps["reps"], 12)
         self.assertEqual(with_taps["counter"], 0)
@@ -58,8 +61,8 @@ class BriefTest(unittest.TestCase):
 class ChecksTest(unittest.TestCase):
     def ok(self, reps: list[dict]) -> list[bool]:
         got = T.checks(reps)
-        self.assertEqual([n for n, _ in got], [T.OPENED, T.ENDED, T.APART])
-        return [ok for _, ok in got][:2]
+        self.assertEqual([n for n, _ in got], [T.OPENED, T.ENDED, T.APART, T.BACK])
+        return [ok for _, ok in got][:2]  # T.BACK: tests/test_strafetapback.py
 
     def test_the_opening(self) -> None:
         cap = [tap("release"), tap("release"), tap("release"), tap("release", tap_end="cap")]
@@ -134,7 +137,7 @@ class PluginTest(unittest.TestCase):
         self.assertIn('_tapRep ? "tap"', fwd)
         self.assertIn("_tapRep ? TapTask", fwd)
         model = (PLUGIN / "Model.cs").read_text()
-        for s in ("int TapReps = 0,", "List<bool>? TapLast = null, string? TapEnd = null, bool TapRetried = false);",
+        for s in ("int TapReps = 0,", "List<bool>? TapLast = null, string? TapEnd = null, bool TapRetried = false,",
                   "TapLoad(k, StrafeDrill.TapWindow);", "public bool Done(int laps) => laps > 0 && Reps >= laps * Playable;"):
             self.assertIn(s, model)
         self.assertIn("_tally.Reps < se.Laps * _tally.Playable * 3 / 4", (PLUGIN / "StrafeDrill.TestBlock.cs").read_text())
