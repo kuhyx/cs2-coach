@@ -11,7 +11,7 @@ JUDGE = (ROOT / "plugins/StrafeDrill/StrafeDrill.Judge.cs").read_text()
 
 
 def row(hud: str, tap: float | None = None, stop: str = "still", moving: bool | None = False) -> dict:
-    return {"result": "won", "stop": stop, "moving": moving, "tap_ms": tap, "hud_result": hud, "hud_lines": 1}
+    return {"result": "won", "stop": stop, "moving": moving, "tap_ms": tap, "real_tap": tap is not None, "hud_result": hud, "hud_lines": 1}
 
 
 class StillTest(unittest.TestCase):
@@ -19,6 +19,9 @@ class StillTest(unittest.TestCase):
         self.assertEqual(strafestill.shown(row("", 690.0)), "STILL 690 ms")
         self.assertEqual(strafestill.shown(row("", 1220)), "STILL 1220 ms")
         self.assertEqual(strafestill.shown(row("")), "STILL")
+        turn = row("", 1330) | {"up_ms": 643}  # review 1798650060: his last tap was a change of direction
+        self.assertEqual(strafestill.shown(turn | {"real_tap": False}), "RELEASED 643 ms")
+        self.assertEqual(strafestill.shown(turn | {"real_tap": None}), "STILL")  # can't tell
 
     def test_checks(self) -> None:
         ok = [row("STILL 690 ms", 690.0), row("STILL"), row("MOVING", 300.0, moving=True), row("COUNTER 80 ms", 80.0, "counter")]
@@ -33,7 +36,7 @@ class StillTest(unittest.TestCase):
         self.assertTrue(strafebig.one_sentence(row("STILL 1220 ms", 1220.0)))
 
     def test_plugin(self) -> None:
-        self.assertIn('_tapMs is { } t ? $"STILL {t:0} ms" : "STILL"', SRC)
+        self.assertIn('_realTap == true && _tapMs is { } t ? $"STILL {t:0} ms" : "STILL"', SRC)
         self.assertIn('_ => StillText() }', JUDGE)
 
 

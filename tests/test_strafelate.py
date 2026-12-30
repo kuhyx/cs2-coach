@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 def row(stop: str, tap: float | None = None, moving: bool | None = False, **kw) -> dict:
     late = tap if stop == "late" else None
     word = {"late": f"LATE {tap:.0f} ms" if tap is not None else "LATE", "release": "RELEASED", "counter": "COUNTER"}
-    return {"result": "won", "stop": stop, "moving": moving, "tap_ms": tap, "late_ms": late,
+    return {"result": "won", "stop": stop, "moving": moving, "tap_ms": tap, "late_ms": late, "real_tap": tap is not None,
             "hud_result": word.get(stop, "STILL"), **kw}
 
 
@@ -35,7 +35,8 @@ class LateTest(unittest.TestCase):
               {"result": "timeout", "stop": None, "moving": None}]
         base = strafedrill.score(rs * 3)
         self.assertEqual((base["release"], base["counter"]), (9, 3))  # late stays a release, never a counter
-        self.assertEqual(strafelate.score(rs * 3, base), {"late": 6, "late_pct": 40.0, "late_ms": 245.0})
+        self.assertEqual(strafelate.score(rs * 3, base), {"late": 6, "late_pct": 40.0, "late_ms": 245.0,
+                                                              "real_tap_pct": 75.0, "real_tap_ms": 190})
         self.assertEqual(strafelate.score(rs[:2], strafedrill.score(rs[:2]))["late_pct"], None)  # too few reps
         self.assertEqual(strafelate.score([row("late")], {"release_pct": 100.0})["late_ms"], None)
         s = strafeseed.score(rs * 3)

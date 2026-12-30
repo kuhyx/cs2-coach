@@ -40,7 +40,7 @@ ARMOUR = {"health": 100, "armor": 100, "helmet": True}
 TEST_LAPS = 5       # the self-test's laps: its A-D half (laps x spots / 2 reps) holds the close pistol streak
 #                     (up to 8 reps), the long, seed and peeks reps and the 2 unseen ones (4 laps: 12 reps, too few)
 TEST_SHOW = ("spot", "label", "kind", "result", "speed", "limit", "moving", "dist", "weight",  # the self-test's e2e log
-             "stop", "tap_ms", "late_ms", "test_late", "event",  # test_late: the staged late rep (StrafeDrill.LateTest.cs)
+             "stop", "tap_ms", "late_ms", "up_ms", "real_tap", "hud_result", "test_late", "event",  # test_late: the staged late rep (StrafeDrill.LateTest.cs)
              "tap_dist", "tap_wait_s", "tap_wall",  # where a tap rep's bot stood (coach.strafetaps)
              "toward", "off_rep", "seen_off_deg", "shot_off_deg")
 GUNS = (RIFLES - {"weapon_awp"}) | {"weapon_" + p for p in strafedrill.PISTOLS}

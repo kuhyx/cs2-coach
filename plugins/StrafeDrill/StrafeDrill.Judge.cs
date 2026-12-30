@@ -115,6 +115,7 @@ public sealed partial class StrafeDrill
     {
         _tapMs = _tapAt is { } t ? Math.Round((now - t) * 1000) : null;
         LetGo(now);
+        HowStopped();  // a real tap? (StrafeDrill.Released.cs)
         CueShot(now);
         ClickShot();  // a real tap? (StrafeDrill.Level.cs)
         _speedStop = speed > limit ? "moving" : LastFast(limit) is not { } f ? "still" : now - f <= CounterS ? "counter" : "release";

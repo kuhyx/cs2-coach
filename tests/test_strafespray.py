@@ -73,7 +73,7 @@ class PluginTest(unittest.TestCase):
         judge = (PLUGIN / "StrafeDrill.Judge.cs").read_text()
         self.assertIn('or "sprayed" && !BlindPark', judge)
         self.assertIn(".Concat(SprayRow(s, result))", judge)
-        self.assertIn("SprayHud(result) ?? Result(result, moving)", (PLUGIN / "StrafeDrill.Big.cs").read_text())
+        self.assertIn("SprayHud(result) ?? ReleasedHud(moving) ?? Result(result, moving)", (PLUGIN / "StrafeDrill.Big.cs").read_text())
         self.assertIn("TestSprayArm(bot);", (PLUGIN / "StrafeDrill.First.cs").read_text())
         self.assertIn("TestLateFight(me, s, now); TestSprayFire(me, s, now); }", main)  # its run goes on in its name, Fight
 

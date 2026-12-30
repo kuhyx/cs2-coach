@@ -3,18 +3,20 @@
 Review 1797862536: 6 of 13 results were a bare "STILL", which didn't tell him he waited 359 to 1220 ms after his
 tap before the shot. A still stop with a tap this rep (the row's tap_ms, tap to shot) now shows "STILL 690 ms" as
 the HUD's one sentence; with no tap it stays "STILL". Builds on idea 1797772856-1 (coach.strafelate), which names
-only taps up to 0.5 s, as LATE. The stop, the gate and the score are unchanged.
+only taps up to 0.5 s, as LATE. The stop, the gate and the score are unchanged. A tap that was not his stop is no wait:
+that still stop shows "RELEASED 643 ms", or "STILL" when it can't be told (idea 1798650060-3, coach.strafelate).
 """
 from __future__ import annotations
 
+from coach import strafelate
+
 WORD = "STILL"
-CHECK = "a still stop showed the wait from his tap to the shot, \"STILL <tap_ms> ms\", or \"STILL\" with no tap"
+CHECK = "a still stop showed the wait from his real tap to the shot, \"STILL <tap_ms> ms\", else \"RELEASED <up_ms> ms\" or \"STILL\""
 
 
 def shown(r: dict) -> str:
     """The sentence a still stop's row should have shown."""
-    t = r.get("tap_ms")
-    return f"{WORD} {t:.0f} ms" if isinstance(t, (int, float)) else WORD
+    return f"{WORD} {r['tap_ms']:.0f} ms" if r.get("real_tap") else strafelate.shown_released(r) or WORD
 
 
 def checks(reps: list[dict]) -> list[tuple[str, bool]]:

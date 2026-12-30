@@ -8,7 +8,7 @@ GSI's gun lagged the one his row had); mismatch() counts the frames where GSI's 
 from __future__ import annotations
 
 from coach import dmaway, repframes, sprayframes, sprayholds, throwreview, tradeframes
-from coach import strafetaps, strafetoward
+from coach import strafelate, strafetaps, strafetoward
 from coach.reviewframes import GAP_S, weapons
 
 note = sprayframes.note  # Recoil Master: no first shots, frames at his sprays (coach.sprayframes)
@@ -16,7 +16,7 @@ note = sprayframes.note  # Recoil Master: no first shots, frames at his sprays (
 
 def brief(rec: dict) -> dict:
     """The brief's drill parts: a grenade drill's throws, Recoil Master's rifle sprays (coach.sprayholds)."""
-    return throwreview.brief(rec.get("drill"), rec.get("rows") or []) | sprayholds.brief(rec) | strafetoward.brief(rec) | strafetaps.brief(rec)
+    return strafelate.brief(rec) | throwreview.brief(rec.get("drill"), rec.get("rows") or []) | sprayholds.brief(rec) | strafetoward.brief(rec) | strafetaps.brief(rec)
 
 
 def plan(rec: dict, firsts: list[tuple[float, str]]) -> dict:
