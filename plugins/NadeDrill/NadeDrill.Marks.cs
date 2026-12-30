@@ -157,7 +157,7 @@ public sealed partial class NadeDrill
             _d.Trace("test: no throw, stuck");
             return;
         }
-        var off = TestHasty(s) || TestRefindMiss(s) || odd && (_tally.Try == wait || test && k == 3) ? TestOffDeg : 0f;   // Rush.cs, Refind.cs
+        var off = TestHasty(s) || TestRefindMiss(s) || TestBad(s) || odd && (_tally.Try == wait || test && k == 3) ? TestOffDeg : 0f;   // Rush.cs, Refind.cs, BadLineup.cs
         var own = TestJump(s, ref off);   // TechSwitch.cs
         var (src, vel) = Throw.From(pos, ang[0], ang[1] + off, own);
         var proj = Utilities.CreateEntityByName<CBaseCSGrenadeProjectile>(Throw.Projectile(s.Nade));
@@ -187,7 +187,7 @@ public sealed partial class NadeDrill
         var now = Server.CurrentTime;
         if (fuse > 0 && (proj.DetonateTime <= now || proj.DetonateTime > now + 5f)) proj.DetonateTime = now + fuse;
         _d.Trace($"test throw {s.Nade}{(off != 0 ? $" {off} deg off" : "")}: vel {vel[0]:0},{vel[1]:0},{vel[2]:0}");
-        (pawn.EyeAngles.X, pawn.EyeAngles.Y) = (s.Ang![0], s.Ang[1] + off + TestEdgeAim(s));   // the bot aims as it throws (Bias.cs), at his own picture (OwnPic.cs)
+        (pawn.EyeAngles.X, pawn.EyeAngles.Y) = (s.Ang![0], s.Ang[1] + (TestBad(s) ? 0f : off) + TestEdgeAim(s));   // the bot aims as it throws (Bias.cs), at his own picture (OwnPic.cs)
         Thrown(proj);
         if (_phase != Phase.Flying) return;   // held (Held.cs)
         if (test && k == 2) TestStray(me, pawn, s);

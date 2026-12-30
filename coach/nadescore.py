@@ -23,11 +23,12 @@ needed" in place of the score until then (NadeDrill Tally.Score, the same tests)
 A retest (NadeDrill Retest.cs, review 1797596074: a spot landed twice with the marks, thrown blind
 again 2 spots later) is no first throw and no test: "retests" counts its lands apart, "2/3". One of a
 lineup he passed this session with 2 others between is a test: its row is "first" (coach.nadeclosing).
+A missed first throw of a lineup dropped as knife-edge this session is none either (coach.nadebad).
 clean_of_5 is landed_of_5 counting only the centred lands (clean(), coach.nadeclean); not the gate.
 """
 from __future__ import annotations
 
-from coach import nadebias, naderecall
+from coach import nadebad, nadebias, naderecall
 
 TESTS = ("aim", "call")
 LAST = 5
@@ -52,6 +53,7 @@ def retests(reps: list[dict]) -> str | None:
 
 def firsts(reps: list[dict], first: list[dict]) -> dict:
     """`reps`: the session's throws; `first`: its counted first throws, oldest first."""
+    first = nadebad.kept(reps, first)
     tests = [r for r in first if tested(r)]
     hit, all_hit = sum(bool(r["landed"]) for r in tests), sum(bool(r["landed"]) for r in first)
     preview = [r for r in reps if r.get("first") and not r.get("suspect") and not tested(r)]

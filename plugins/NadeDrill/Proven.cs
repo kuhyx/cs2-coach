@@ -59,5 +59,6 @@ public sealed partial class NadeDrill
             _d.Console($"{s.Label}: {(safer ? $"{KnifeLog.SafeMin}+ centred landings clear of its misses" : $"{Proven.Min}+ centred landings")} at {m[0]:0.0}° pitch, {m[1]:0.0}° yaw off the book: the yellow cross is there from now on");
         }
         (row["book_ang"], row["safe_off"]) = (s.Book?.Select(c => Math.Round(c, 1)).ToArray(), s.SafeOff);
+        BadLineup(row, log, s);   // BadLineup.cs: may leave the lineup
     }
 }

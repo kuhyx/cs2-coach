@@ -31,7 +31,7 @@ public sealed partial class NadeDrill
         var end = s.SparesWhy switch
         {
             WhyNextMap => !LastMinutes,
-            WhyNoSpares => s.Spots.Count > 0 && LandedAtCall(s) is var c && s.Spots.All(x => c.Contains(x.Label)),
+            WhyNoSpares => s.Spots.Count > 0 && LandedAtCall(s) is var c && s.Spots.Where((_, i) => _tally?.Gone(i) != true).All(x => c.Contains(x.Label)),   // Gone.cs
             _ => false,
         };
         if (end) _d.Row(new Dictionary<string, object?> { ["event"] = "spares", ["n"] = 0, ["why"] = s.SparesWhy });

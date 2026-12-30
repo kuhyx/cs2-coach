@@ -62,9 +62,9 @@ public sealed partial class NadeDrill
     /// what comes next (`help`) and the score on his console.</summary>
     void BigResult(string text, string help, float s)
     {
-        foreach (var l in Sentence.Lines(text + help)) _d.Console(l);
+        foreach (var l in Sentence.Lines(text + BadNext(help))) _d.Console(l);
         if (_tally != null) _d.Console(_tally.Footer(_d.SecondsLeft()));
-        var said = Sentence.Lines(text.Replace(" (shown)", ""));
+        var said = BadSaid(Sentence.Lines(text.Replace(" (shown)", "")));   // BadLineup.cs
         if (said.Length == 0) return;
         _d.Flash(said[0], said.Length > 1 ? FirstS : s);
         if (said.Length < 2) return;

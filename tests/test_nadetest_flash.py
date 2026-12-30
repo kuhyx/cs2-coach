@@ -25,7 +25,7 @@ class StageFlash(unittest.TestCase):
             ss = json.loads((opts["folder"] / "n_de_dust2.json").read_text())
             rows = [json.loads(x) for x in Path(opts["taught"]).read_text().splitlines()[:-2]]
         self.assertTrue(stage.call_args.args[0])   # the map's spots
-        self.assertEqual([ss[-5]["label"], ss[-2]["label"]], [flash["label"], face["label"]])   # after the bounce copy; nadetest.naderefind's two between, coach.nadestill's last
+        self.assertEqual([ss[-6]["label"], ss[-3]["label"]], [flash["label"], face["label"]])   # after the bounce copy; nadetest.naderefind's two between, coach.nadestill's and nadebad's last
         self.assertLessEqual({flash["label"], face["label"]}, {r["label"] for r in rows if r["landed"]})
 
 

@@ -9,6 +9,7 @@ from pathlib import Path
 
 from coach import (
     nadeaim,
+    nadebad,
     nadebias,
     nadebounce,
     nadecam,
@@ -108,7 +109,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     flash = nadeselfflash.stage(book) + nadeedgehelp.stage(book) + nadeexact.stage(nadecentre.stage(book)) + nademarks.stage(book) + nadestill.stage(ss[0]) if ss else []
     bounce = [nadehelp.stage(ss[0]), nadefirstbounce.stage(nadebounce.stage(ss[0])), naderush.stage(ss[0]), nadeheld.stage(ss[0]), nadewrongcall.stage(ss[0]), nadeswitch.stage(ss[0], book), nadenudge.stage(ss[0])] if ss else []   # NEAR's exact throws miss near
     (tmp / "nades").mkdir(exist_ok=True)
-    nadedrill.spot_file(TEST_MAP, tmp / "nades").write_text(json.dumps(nadetries.cap(naderecall.stage(ss) + learn + never + moved + bounce + flash[:-2] + naderefind.stage(ss) + flash[-2:])))   # their retests come 2 spots later
+    nadedrill.spot_file(TEST_MAP, tmp / "nades").write_text(json.dumps(nadetries.cap(naderecall.stage(ss) + learn + never + moved + bounce + flash[:-2] + naderefind.stage(ss) + flash[-2:] + nadebad.stage(ss))))   # retests 2 spots later
     old = {"map": TEST_MAP, "session": "e2e-earlier"}
     rows = [old | {"label": s["label"], "landed": True} for s in ss + flash + learn + bounce] \
         + [old | {"label": s["label"], "landed": False} for s in never] \
@@ -172,7 +173,7 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             *nadebounce.checks(rows), *nadefirstbounce.checks(rows), *nadeselfflash.checks(rows, every), *nadeidle.checks(reps, BOARD_S, RESTART_S), *nadebias.checks(rows), *nadehelp.checks(rows),
             *naderetest.checks(rows), *nadevz.checks(throws, CLIMB),
             *nadeaim.checks(rows), *naderecall.checks(rows), *nadecomeback.checks(rows), *nadespare.checks(reps),
-            *nademarks.checks(rows), *nadelearnvoid.checks(rows), *nadeownpic.checks(rows), *nadeproven.checks(every), *naderush.checks(rows), *nadeheld.checks(reps), *nadewrongcall.checks(every), *nadestand.checks(every), *nadeswitch.checks(every), *nadecam.checks(reps)]
+            *nademarks.checks(rows), *nadelearnvoid.checks(rows), *nadeownpic.checks(rows), *nadeproven.checks(every), *naderush.checks(rows), *nadeheld.checks(reps), *nadewrongcall.checks(every), *nadestand.checks(every), *nadeswitch.checks(every), *nadecam.checks(reps), *nadebad.checks(every)]
 
 
 def release_checks(throws: list[dict], rows: list[dict]) -> list[tuple[str, bool]]:

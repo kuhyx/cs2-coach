@@ -41,11 +41,11 @@ class SelfTest(unittest.TestCase):
             odd = nadetest.test_stage(Path(tmp) / "odd", 3)
             odd_ss = json.loads((odd["folder"] / "n_de_dust2.json").read_text())
             ss = json.loads((opts["folder"] / "n_de_dust2.json").read_text())
-            still = ss.pop()["label"]   # the last one: coach.nadestill's
+            still = ss[-2]["label"]   # coach.nadestill's, then nadebad's
             taught = Path(opts["taught"]).read_text().splitlines()
             session = nd.session("de_dust2", opts["folder"], tries=opts["tries"], every=True, taught=opts["taught"])
             self.assertNotIn("taught_from", nd.session("de_dust2", opts["folder"], every=True))
-        ss, copies, odd_ss = ss[:-2], ss[-2:], [*odd_ss[:-3], odd_ss[-1]]
+        ss, copies, odd_ss = ss[:-4], ss[-4:-2], [*odd_ss[:-4], odd_ss[-2]]
         self.assertEqual(copies, nadetries.cap(nadetest.naderefind.stage(ss)))   # Refind.cs
         # standing throws first (a jumpthrow, a weaker or a running one after), his habits (a
         # target near the formula's throw) before the book's (cs2util's real burst), smokes first
@@ -103,6 +103,7 @@ class SelfTest(unittest.TestCase):
     @mock.patch.object(nadetest.nadecomeback, "checks", return_value=[])
     @mock.patch.object(nadetest.nadevz, "checks", return_value=[])
     @mock.patch.object(nadeaim, "checks", return_value=[])
+    @mock.patch("coach.nadebad.checks", return_value=[])
     @mock.patch("coach.nadeweak.checks", return_value=[])
     @mock.patch("coach.nadeturn.checks", return_value=[])
     @mock.patch("coach.nadenudge.checks", return_value=[])
@@ -111,11 +112,11 @@ class SelfTest(unittest.TestCase):
     @mock.patch.object(nadebias, "checks", return_value=[])
     @mock.patch.object(naderetest, "checks", return_value=[])
     @mock.patch.object(nadebounce, "checks", return_value=[])
-    @mock.patch.object(nadefirstbounce, "checks", return_value=[])   # tests/test_nadefirstbounce.py
+    @mock.patch.object(nadefirstbounce, "checks", return_value=[])
     @mock.patch.object(nadeidle, "checks", return_value=[])
     @mock.patch.object(nadeselfflash, "checks", return_value=[])
     @mock.patch.object(nadetest, "moving_checks", return_value=[])   # tests/test_nadefresh.py
-    @mock.patch.object(nadetest.nadepicture, "checks", return_value=[])   # tests/test_nadepicture.py
+    @mock.patch.object(nadetest.nadepicture, "checks", return_value=[])
     @mock.patch.object(nadetest, "release_checks", return_value=[])   # tests/test_nadesuspect.py
     @mock.patch.object(nadetest.nademarks, "checks", return_value=[])   # tests/test_nademarks.py
     def test_checks(self, *_: mock.Mock) -> None:

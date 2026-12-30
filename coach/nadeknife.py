@@ -52,7 +52,7 @@ def checks(rows: list[dict]) -> list[tuple[str, bool]]:
             n[key] = n.get(key, 0) + 1
             nxt = next((x for x in rows[i + 1:] if (x.get("session"), x.get("label")) == key[:2]), None)
             ok = ok and key in proven and r.get("result") == "missed" and not r.get("shown") and not r.get("retest") \
-                and near(aim(r)) and (feet(r) or 99.0) <= FEET + 0.05 and not r.get("why") and r.get("first") is False \
+                and near(aim(r)) and (off := feet(r)) is not None and off <= FEET + 0.05 and not r.get("why") and r.get("first") is False \
                 and n[key] <= N and (nxt is None or nxt.get("level") == r.get("level"))
         if r.get("landed") is True and r.get("shown") is False and near(aim(r)):
             proven.add(key)

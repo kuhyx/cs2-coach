@@ -55,6 +55,7 @@ def test_checks_catch_each_broken_rule() -> None:
     assert ok([g[0], g[1], {**g[2], "level": "hints"}, *g[3:]])[2] is False   # the rung moved
     assert ok([*g[:4], {**g[3], "fragile": True}])[2] is False   # a third
     assert ok([g[0], g[1]])[2] is True   # the last throw of the session
+    assert ok([g[0], {**g[1], "stand_off": [0, 0]}])[2] is True   # right on the spot, as the bot stands
 
 
 def test_fragile_from_the_second_knife_edge_miss_and_a_swap() -> None:
