@@ -12,6 +12,7 @@ import pytest
 from coach import gui_data as G
 from coach import leadin
 from coach import practice as P
+from coach import refill
 from coach.launch import PracticeError
 
 DRILLS = {"flow": {"id": "flow", "minutes": 5, "warmup": True},
@@ -88,3 +89,18 @@ def test_a_paid_day_refuses_a_drill_but_not_a_running_ones_next_part(tracker: Pa
     assert pick("strafe", None, 7)[:2] == (DRILLS["strafe"], 7)
     owed[today] = 5
     assert pick("spray")[0]["id"] == "spray"
+
+
+def test_a_lead_in_done_early_leaves_its_minutes_to_the_drill(monkeypatch: pytest.MonkeyPatch) -> None:
+    """kuhy, 2026-12-30: the flow took 2 of its 5 minutes, the taps the 11 planned at its start, then 3 more on another map:
+    "just continue the drill until I do 3 minutes"."""
+    left = {"strafe": 14}
+    monkeypatch.setattr(leadin.catchup, "minutes", lambda d, day: left.get(d, 0))
+    a = {"drill": "flow", "then": ["strafe", None, 11]}
+    assert leadin.after(a) == ["strafe", None, 14]
+    assert refill.after(a, {"cs2": True}, DRILLS.__getitem__) == ["strafe", None, 14]
+    left.clear()  # refused or unknown: the part planned at its start
+    assert leadin.after(a) == ["strafe", None, 11]
+    assert leadin.after({"then": ["peeks", "2026-12-19"]}) == ["peeks", "2026-12-19"]  # a block of a lead-in: the pick
+    assert leadin.after({"then": None}) is None
+    assert leadin.after({}) is None

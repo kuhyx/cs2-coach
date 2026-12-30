@@ -2,7 +2,7 @@
 // 4 Dust2 flashes were passed 3.6 minutes in, and the next 39 blind laps of them could never move
 // the gate). coach.nadenospare fills the spares from the next technique first; with none, the
 // session says why ("spares_why"): "next_map" (another of the drill's maps is left today): every
-// spot done with more than MinLeftS left, it ends "complete" and the coach starts the drill on the
+// spot done with NextMapMinS or more left, it ends "complete" and the coach starts the drill on the
 // next map for the minutes left (coach.refill); "no_spares": the blind laps go on until every spot
 // has landed at "call" this session (on its own, not on the marks), then it ends "complete". Both
 // write {"event": "spares", "n": 0, "why"} first. Nothing new on the HUD.
@@ -19,6 +19,10 @@ public sealed partial class Session
 
 public sealed partial class NadeDrill
 {
+    const double NextMapMinS = 300;  // less left than this: laps here, no new map for it (kuhy, 2026-12-30: "3 minutes is such an insignificant number")
+
+    bool LastMinutes => _d.SecondsLeft() < NextMapMinS;
+
     public const string WhyNextMap = "next_map", WhyNoSpares = "no_spares";
 
     /// <summary>Every spot done, no spares: end now (true) instead of a blind lap.</summary>
@@ -26,7 +30,7 @@ public sealed partial class NadeDrill
     {
         var end = s.SparesWhy switch
         {
-            WhyNextMap => _d.SecondsLeft() > MinLeftS,
+            WhyNextMap => !LastMinutes,
             WhyNoSpares => s.Spots.Count > 0 && LandedAtCall(s) is var c && s.Spots.All(x => c.Contains(x.Label)),
             _ => false,
         };

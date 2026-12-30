@@ -6,7 +6,7 @@ START COUNTERs at first, STEP more each time a session reached it (target()), th
 A COUNTER's one sentence on the HUD says "COUNTER 3/10" in place of its ms (the ms stays on his console and in
 the row's tap_ms); the other results keep theirs. The COUNTER that reaches the target ends the session
 "complete", so the coach logs it and the day is done (coach.serverdrills.evidence: a complete session meets
-its requirement); the minutes stay the upper limit ("timeup"). Every rep row says "counter_target" and
+its requirement); the minutes stay the upper limit ("timeup"), and with under 5 of them left the taps go on. Every rep row says "counter_target" and
 "counters" (the session's COUNTERs, its own too: the gate's, a counter stop not moving at the shot), the end
 row "goal_met" too; score() adds the three. The self-test's target (TEST_TARGET) is never reached, so its laps
 end it as before; its rows must count each COUNTER and say "COUNTER n/99".

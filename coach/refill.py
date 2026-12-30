@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from coach import catchup, history, serverdrills
+from coach import catchup, history, leadin, serverdrills
 
 
 def after(a: dict, ev: dict, drill: Callable[[str], dict]) -> str | list | None:
@@ -11,7 +11,7 @@ def after(a: dict, ev: dict, drill: Callable[[str], dict]) -> str | list | None:
     (its id). Rule DM with CS2 closed or another mode's map up: nothing, he left (coach.dmblock)."""
     if a["drill"] == "dm" and (not ev["cs2"] or ev.get("elsewhere")):
         return None
-    return a.get("then") or again(a, ev, drill) or a["drill"]
+    return leadin.after(a) or again(a, ev, drill) or a["drill"]
 
 
 def again(a: dict, ev: dict, drill: Callable[[str], dict]) -> list | None:

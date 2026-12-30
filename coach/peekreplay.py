@@ -40,7 +40,7 @@ has only the spots with a miss in the last one (a miss; none: all), each
 LAP_WINS head-first wins in a row (a miss starts it again). Each rep row has its "lap". So the session
 ends on "timeup", unless another map has duels not cleared that day (session "more_maps", coach.refill.more;
 kuhy, 2026-12-18: "I still had like solid 70 minutes left ... practicing OTHER lost duels I had on OTHER
-MAPS"): then lap 1 cleared ends it "complete", the coach logs it and starts the drill on that map for the
+MAPS"): then lap 1 cleared with 5 minutes or more left ends it "complete", the coach logs it and starts the drill on that map for the
 day's minutes left (coach.refill.again). Laps are for the last map.
 Which spots a session takes, retired ones and rechecks: coach.peekpool, [1797597201-3].
 

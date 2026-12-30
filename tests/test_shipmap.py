@@ -41,8 +41,9 @@ def test_drill_modules() -> None:
     assert all(len(m) < 150 for m in mods.values())  # coach/ has 300+
 
 
-def test_coach_drills() -> None:
+def test_coach_drills(monkeypatch: pytest.MonkeyPatch) -> None:
     D = serverdrills.DRILLS
+    monkeypatch.setattr(M, "_was", lambda m: (REPO / "coach" / f"{m}.py").read_text())  # whatever this checkout is changing
     assert M.coach_drills(["coach/nadeselfflash.py"], D) == ["nades", "util"]  # the nades FACE check calls it
     assert M.coach_drills(["coach/tradedrill.py", "coach/x.py", "README.md"], D) == ["trade"]
     assert M.coach_drills(["coach/practice.py", "coach/serverdrills.py"], D) == []

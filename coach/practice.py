@@ -285,7 +285,7 @@ def _tick() -> str | list | None:
             except PracticeError:
                 return None  # self-scored: waits for the typed result
             if ev["cs2"]:  # he left the map, not the game: the next drill
-                return a.get("then") or a["drill"]
+                return leadin.after(a) or a["drill"]
         return None
 
 

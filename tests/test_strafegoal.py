@@ -73,9 +73,10 @@ class PluginTest(unittest.TestCase):
                   '$"COUNTER {CountersNow(true)}/{Goal}"', '$"COUNTER {t:0} ms"', '["counter_target"] = Goal, ["counters"] = CountersNow(counted)',
                   '(row["counter_target"], row["counters"], row["goal_met"]) = (Goal, CountersNow(false), GoalMet)'):
             self.assertIn(s, goal)
+        self.assertIn("GoalEnds => GoalMet && _d.SecondsLeft() >= LastS;", goal)  # the last minutes are played here
         judge = (PLUGIN / "StrafeDrill.Judge.cs").read_text()
         for s in ('"counter" => CounterHud(),', '.Concat(GoalRow(_stop == "counter" && moving == false && !_tapRep))',
-                  '|| GoalMet)', 'Finish(_d.TimeUp() && !GoalMet ? "timeup" : "complete");',
+                  '|| GoalEnds)', 'Finish(_d.TimeUp() && !GoalMet ? "timeup" : "complete");',
                   '_tally.Record(new Outcome(moving, _stop == "counter" && moving == false,'):
             self.assertIn(s, judge)
         self.assertLess(judge.index(".Concat(GoalRow("), judge.index("_tally.Record("))  # the row's count: this rep's too

@@ -13,7 +13,7 @@
 // A spot is cleared by N wins with the first hit on the head in its last 3 reps (Recent.cs), the first shot
 // not on the move (PeekReplay.Stop.cs: his speed and how he stopped, in each row; PeekReplay.Sight.cs:
 // its game times, for the demo parser). All cleared: if another map has duels not cleared today (session
-// more_maps), "complete": the coach starts that map (coach.refill); else the next lap, of the spots he
+// more_maps) and 5 minutes or more are left, "complete": the coach starts that map (coach.refill); else the next lap, of the spots he
 // missed, each N head-first wins in a row, until time up.
 //
 // Every rep is one JSON line in csgo/peekreplay/results.jsonl; coach.peekreplay scores it.
@@ -285,7 +285,7 @@ public sealed partial class PeekReplay : BasePlugin
         }
         if (!afk && !_progress.Next())
         {
-            if (_progress.Lap == 1 && _d.Session?.MoreMaps == true)
+            if (ToNextMap)
             {
                 _d.Flash("All cleared: on to another map's duels", 6f);
                 Finish("complete");  // the coach starts the next map (coach.refill)

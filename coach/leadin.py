@@ -2,7 +2,7 @@
 
 kuhy, 2026-12-17: "Counter-strafe flow ... merge it together with counter-strafe taps". Start
 on strafe runs the flow first, for the flow's own minutes; when it is logged, coach.practice
-starts the taps for what is left of the day's minutes (the session's "then"). The flow already
+starts the taps for what is left of the day's minutes by then (the session's "then", after()). The flow already
 logged for that plan day (or a part start, `part`): straight to the drill itself. Rule DM has no
 lead-in (kuhy, 2026-12-21: "drop this warmup"): it starts straight into Deathmatch.
 A DM session is never shorter than DM_MIN (review 1797522606: a 5-minute DM had 3.9 on the map).
@@ -63,6 +63,14 @@ def then_after(then: list | None, lead_min: int | None, minutes: int | None) -> 
     """The session's "then" once coach.blocks cut it to `minutes`: a lead-in's block that is not its
     last goes back to the pick (start the drill, no part), which gives the lead-in's next one."""
     return then[:2] if then and minutes < lead_min else then
+
+
+def after(a: dict) -> list | None:
+    """Session `a`'s "then" as it ends, its part at what the day lacks NOW: a lead-in done early leaves its minutes
+    to the drill, not to a session of their own (kuhy, 2026-12-30, the flow done in 2 of its 5: "just continue
+    the drill until I do 3 minutes")."""
+    then = a.get("then")
+    return [*then[:2], catchup.minutes(then[0], then[1]) or then[2]] if then and len(then) > 2 else then
 
 
 def verified_min(drill_id: str, plan_day: str) -> int:

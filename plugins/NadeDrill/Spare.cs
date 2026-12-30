@@ -70,7 +70,7 @@ public sealed partial class NadeDrill
             return true;
         }
         if (NoSpareEnd(s)) return false;   // NoSpare.cs: the next map, or every spot landed at call
-        if (DeadLaps(s)) return DeadFill(s);   // Preview.cs: laps that cannot count end, the previews first
+        if (DeadLaps(s) && !(s.MoreMaps && LastMinutes)) return DeadFill(s);   // Preview.cs: laps that cannot count end, the previews first
         if (s.FillLaps > 0 && _tally.Lap >= s.FillLaps) return false;
         var passed = Passed(s);
         var lap = _tally.Left(_tally.Paired(SwitchLap(s, WeakFirst(s, passed))));   // Weak.cs first; WrongCall.cs, TechSwitch.cs: the pair stays together

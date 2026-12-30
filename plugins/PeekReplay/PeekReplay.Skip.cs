@@ -28,6 +28,11 @@ public sealed partial class PeekReplay
 
     bool RepOn => _phase is Phase.Replay or Phase.Fight;
 
+    const double NextMapMinS = 300;  // less left than this: laps here, no new map for it (kuhy, 2026-12-30: "3 minutes is such an insignificant number")
+
+    /// <summary>Lap 1 all cleared: on to another map, with time left for one (the self-test's session is short).</summary>
+    bool ToNextMap => _progress?.Lap == 1 && _d.Session?.MoreMaps == true && (_d.Test || _d.SecondsLeft() >= NextMapMinS);
+
     bool DropSpot(int i)
     {
         if (_progress == null || !_progress.Remove(i)) return false;
@@ -35,7 +40,7 @@ public sealed partial class PeekReplay
         RepOver();
         if (!_progress.Next(skip: true))
         {
-            if (_progress.Lap == 1 && _d.Session?.MoreMaps == true)
+            if (ToNextMap)
             {
                 Finish("complete");  // as after a rep (EndRep): the rest is cleared, the coach starts the next map
                 return true;

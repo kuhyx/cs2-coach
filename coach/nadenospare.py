@@ -6,7 +6,7 @@ When coach.nadespare.spares() finds none of the unlocked technique, the spares a
 technique's never-thrown lineups (ahead(): crouch throws after standing ones; a technique with none
 on the map is passed over, as coach.nadetech does). Still none, the session says why
 ("spares_why", and "why" in its "plan"): NEXT_MAP when another of the drill's maps is left today
-(coach.refill.more's "more_maps"): every spot done, the NadeDrill plugin (NoSpare.cs) ends it
+(coach.refill.more's "more_maps"): every spot done with 5 minutes or more left, the NadeDrill plugin (NoSpare.cs) ends it
 "complete" and coach.refill starts the drill on the next map for the minutes left; NONE when none is:
 the blind laps go on only until every spot has landed at "call" this session, then "complete".
 """
