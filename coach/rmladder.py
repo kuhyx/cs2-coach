@@ -218,8 +218,9 @@ def walk(rs: list[dict], ptr: dict[str, int], any_bt: bool = False) -> dict:
         b = by.setdefault(f"{row['gun'] or '?'} {row['bt'] or '?'}%", {"sprays": 0, "clean": 0, "best": None})
         b["sprays"] += 1
         b["clean"] += row["clean"]
-        if b["best"] is None or row["in"] / row["of"] > b["best"][0] / b["best"][1]:
-            b["best"] = (row["in"], row["of"])
+        hit = min(row["in"], row["of"])  # a 31/30 is no better than 30/30 (idea 1798652118-5)
+        if b["best"] is None or hit / row["of"] > b["best"][0] / b["best"][1]:
+            b["best"] = (hit, row["of"])
         cur, g = current(cl), row["gun"]
         row["ladder"] = cur is None or g is None or row["bt"] is None or g == cur and (any_bt or row["bt"] in {
             rung(at(cur, c))[2] for c in (cl[cur], cl[cur] + 1) if c < PER})
@@ -228,8 +229,8 @@ def walk(rs: list[dict], ptr: dict[str, int], any_bt: bool = False) -> dict:
             continue
         if row["clean"] and armed[g]:
             cl[g], armed[g], best = cl[g] + 1, False, None if g == cur else best
-        elif g == cur and (best is None or row["in"] / row["of"] > best[0] / best[1]):
-            best = (row["in"], row["of"])
+        elif g == cur and (best is None or hit / row["of"] > best[0] / best[1]):
+            best = (hit, row["of"])
     for b in by.values():
         b["best"] = "{}/{}".format(*b["best"])
     r, cur = sum(cl.values()), current(cl)

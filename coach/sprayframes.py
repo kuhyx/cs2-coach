@@ -10,9 +10,12 @@ read again from the logs. A frame is AFTER_S after the spray's mouse1 release (i
 input log, else the line's time + 0.5 s), the target and its impacts still up. Rifles only
 (RIFLES, or a gun GSI did not read): a knife or a pistol never gets one. Of each gun at each
 bullet time its worst spray (tier 0) and its best (tier 1), at most coach.reviewframes.FRAMES,
-each labelled with gun, bullet time and hits. The yellow board is a shot counter (fired|magazine,
-"16|30" at t 1252 of the 15:04 video), not a score: the hits are the log's. Without a logged
-spray (the map's chat off), the frames go AFTER_S after his rifle mouse1 holds of at least
+each labelled with gun, bullet time and hits. The best is a full magazine if there is one, then the
+most hits, then the most in the inner ring, the latest of equals, and never one with more hits than
+bullets (idea 1798652118-5): the map counted 1 to 3 too many in 53 of his 1169 sprays, and review
+1798652118 got a 29|26 with 20 inner hits as the AK's best. The yellow board is a shot counter
+(fired|magazine, "16|30" at t 1252 of the 15:04 video), not a score: the hits are the log's. Without
+a logged spray (the map's chat off), the frames go AFTER_S after his rifle mouse1 holds of at least
 HOLD_S, by gun and hold.
 """
 from __future__ import annotations
@@ -73,9 +76,10 @@ def events(rs: list[dict]) -> list[dict]:
     out = []
     for (g, bt), group in by.items():
         lo = min(group, key=lambda r: (r["in"] / r["of"], r["t"]))
-        hi = max(group, key=lambda r: (r["in"] / r["of"], r["t"]))
+        hi = max((r for r in group if r is not lo and r["in"] <= r["of"]), default=None, key=lambda r: (
+            r["of"] >= rmladder.MAG.get(g or "", 20), r["in"] / r["of"], r.get("inner") or 0, r["t"]))
         for tier, r, what in ((0, lo, "worst"), (1, hi, "best")):
-            if tier and r is lo:
+            if r is None:
                 continue
             ring = f", inner {r['inner']}, outer {r['outer']}" if r.get("inner") is not None else ""
             out.append({"u": r["u"], "lead": -AFTER_S, "tier": tier,

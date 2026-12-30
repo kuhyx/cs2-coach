@@ -110,6 +110,14 @@ def test_walk_clears_once_per_setting() -> None:
     assert R.walk([row("ak47", 10, 30, 30)], dict.fromkeys(["ak47", "m4a1", "m4a1_silencer"], 60))["rung"] == 180
 
 
+def test_best_is_never_more_hits_than_bullets() -> None:
+    rs = [row("ak47", 10, 30, 30), row("ak47", 10, 28, 30), row("ak47", 10, 31, 30), row("m4a1", 10, 29, 26)]
+    w = R.walk(rs, {})  # the second clean one is the same setting: no clear, so the rung's best (idea 1798652118-5)
+    assert (w["rung"], w["best"]) == (1, "30/30")
+    assert [b["best"] for b in w["by"].values()] == ["30/30", "26/26"]
+    assert (w["by"]["ak47 10%"]["clean"], w["sprays"][2]["in"]) == (2, 31)  # still clean, the row as the map printed it
+
+
 def test_walk_keeps_each_gun_and_the_ladder_on_the_first_unfinished() -> None:
     rs = [row("m4a1", 10, 30, 30), row("m4a1", 10, 28, 30),  # the M4A4's own rung 0 clears; AK still the ladder's gun
           row("ak47", 25, 30, 30), row("ak47", 10, 30, 30), row("ak47", 25, 30, 30)]  # AK at rung 5: 10% or 25% count

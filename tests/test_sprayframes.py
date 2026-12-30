@@ -43,6 +43,25 @@ def test_worst_and_best_rifle_spray_of_each_gun_and_bullet_time() -> None:
     assert evs[3]["at"].startswith("0.5 s after his spray: gun ?, bullet time ?%, 5|6")
 
 
+def best(*rs: dict) -> list[float]:
+    """The "u" of the best still of these sprays (events' tier 1), [] without one."""
+    return [e["u"] for e in SF.events([r | {"u": r["t"]} for r in rs]) if e["tier"]]
+
+
+def test_best_is_a_full_magazine_with_the_most_inner_hits_never_more_hits_than_bullets() -> None:
+    """Idea 1798652118-5: his AK at 50% on 30 Dec had the 29/26 as its best."""
+    worst, over = spray(1, "ak47", 50, 11, 16, inner=9), spray(2, "ak47", 50, 29, 26, inner=20)
+    full = [spray(3, "ak47", 50, 30, 30, inner=30), spray(4, "ak47", 50, 30, 30, inner=26)]
+    short = spray(5, "ak47", 50, 26, 26, inner=26)
+    assert best(worst, over, *full, short) == [3]  # not the 29/26, not the later 30/30, not the short one
+    assert best(worst, spray(6, "ak47", 50, 27, 30, inner=20), short) == [6]  # the whole magazine first
+    assert best(worst, over, short, spray(7, "ak47", 50, 26, 28, inner=26)) == [5]  # none full: the most hits
+    assert best(worst, spray(8, "ak47", 50, 30, 30), spray(9, "ak47", 50, 30, 30)) == [9]  # an old row: no ring
+    assert best(worst, over) == [] == best(over)
+    m4 = [spray(t, "m4a1_silencer", 50, 20, 20, inner=i) for t, i in ((1, 20), (2, 17), (3, 19))]
+    assert best(*m4) == [3]  # all clean: the first one is the worst still, so not this one too
+
+
 def test_sprays_from_the_logs_at_their_release(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     log = tmp_path / "s.log"
     log.write_text("\n".join(result(30, 30, 30, 30) + result(40, 0, 2) + result(70, 30, 30, 28)))
