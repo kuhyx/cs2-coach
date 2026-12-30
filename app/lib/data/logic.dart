@@ -325,8 +325,9 @@ int weekPlayed(Plan plan, String day, Map<String, Map<String, int>> played) => [
 /// week's end never ask more in all than the week still misses
 /// ([weekTarget] less [weekPlayed]; kuhy, 2026-12-19: "I have 7.3/8 hr done
 /// so I am missing ... 42 minutes in total ... tomorrow play ahead shows 0
-/// minutes"); with the lock's own count ([left], its `drills_left`) they add
-/// up to exactly that, a day its bank pays not in it ([deal]). Done: the lock
+/// minutes"); with the lock's own count ([left], its `drills_left`) they and
+/// the drills missed add up to exactly that ([weekAsks]); today's own drill
+/// played, the lock's rest is the earliest one missed. Done: the lock
 /// wants nothing more for it ([owed], from the coach's "lock"), its bank
 /// counted, as the daily limits show it (kuhy, 2026-12-29); the drill's rest
 /// is then not offered. 5 minutes played ahead for Saturday aren't Saturday
@@ -342,22 +343,30 @@ List<TodayItem> todayPlan(
 }) {
   final filled = fillWeek(plan, sessions, today, played);
   if (filled[today] == null) return [];
-  final (d, minutes, passed, paid) = filled[today]!;
+  var (d, minutes, passed, paid) = filled[today]!;
   var asked = minutes - paid;
   final from = now ?? today;
-  final target = weekTarget(plan, sessions, today);
-  if (target != null &&
-      from.compareTo(today) <= 0 &&
-      !ownDays(plan, today).containsKey(weekday0(today))) {
-    final monday = weekDays(plan, today).first;
-    final lock = left[from.compareTo(monday) > 0 ? from : monday];
-    final days = [
-      for (final MapEntry(key: x, value: (_, m, _, p)) in filled.entries)
-        if (x.compareTo(from) >= 0 && (lock == null || owed[x] != 0))
-          (x, m - p, ownDays(plan, x).containsKey(weekday0(x))),
-    ];
-    final rest = lock ?? target - weekPlayed(plan, today, played);
-    asked = deal(days, rest, exact: lock != null)[today] ?? asked;
+  if (from.compareTo(today) <= 0) {
+    final week = weekAsks(
+      plan,
+      sessions,
+      filled,
+      today,
+      from,
+      owed: owed,
+      played: played,
+      left: left,
+    );
+    asked = week?.asks[today] ?? asked;
+    final want = owed[today] ?? 0;
+    if (week != null && from == today && asked == 0 && want > 0) {
+      for (final MapEntry(key: x, value: m) in week.gone.entries) {
+        if (m == 0) continue;
+        (d, minutes, passed, paid) = filled[x]!;
+        asked = math.min(m, want);
+        break;
+      }
+    }
   }
   return [
     TodayItem(

@@ -12,15 +12,15 @@ import '../support/fake_coach.dart';
 import '../support/fixtures.dart';
 import '../support/harness.dart';
 
-/// Wednesday 16 and Friday 18 paid by the bank, 55 drill minutes left.
-Map<String, dynamic> _paid() => stateJson()
+/// Wednesday 16 and Friday 18 paid by the bank, [left] drill minutes left.
+Map<String, dynamic> _paid([int left = 55]) => stateJson()
   ..['lock'] = [
     {
       'day': '2026-12-16',
       'asks': 42,
       'minutes': 0,
       'owed': 0,
-      'drills_left': 55,
+      'drills_left': left,
     },
     {'day': '2026-12-17', 'owed': 12, 'drills_left': 55},
     {'day': '2026-12-18', 'owed': 0, 'drills_left': 43},
@@ -29,21 +29,19 @@ Map<String, dynamic> _paid() => stateJson()
   ];
 
 void main() {
-  testWidgets('a paid day says what paid it; the days ahead add up', (
-    tester,
-  ) async {
+  /// The minutes of each day in the sheet, with [left] in the week.
+  Future<List<int>> ahead(WidgetTester tester, int left) async {
     tester.view.physicalSize = const Size(1000, 3000);
     addTearDown(tester.view.reset);
-    await pumpScreen(tester, FakeCoach(state: _paid()), TodayScreen.new);
+    await pumpScreen(tester, FakeCoach(state: _paid(left)), TodayScreen.new);
     expect(find.text('Done'), findsOneWidget);
     expect(find.text('Banked 42m'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('ahead')));
     await tester.pumpAndSettle();
-    expect(find.text('Ahead 55m'), findsOneWidget);
-    expect(find.textContaining(': paid'), findsOneWidget);
+    expect(find.text('Ahead ${left}m'), findsOneWidget);
     expect(find.byTooltip('Play Fri 18 Dec'), findsOneWidget);
-    final minutes = [
-      for (final day in ['17', '18', '19', '20'])
+    return [
+      for (final day in ['15', '16', '17', '18', '19', '20'])
         for (final text in tester.widgetList<Text>(
           find.descendant(
             of: find.byWidgetPredicate(
@@ -60,7 +58,25 @@ void main() {
           if (RegExp(r'(\d+)′').firstMatch(text.data!) case final m?)
             int.parse(m[1]!),
     ];
-    expect(minutes, [10, 10, 35]); // Friday has none; the last takes the rest
+  }
+
+  // kuhy, 2026-12-30: "sunday ... 77' minutes of rule deathmatch (why? ...)":
+  // the drills not done on the days before are their own, not Sunday's
+  testWidgets('a paid day says what paid it; the days ahead add up', (
+    tester,
+  ) async {
+    expect(await ahead(tester, 45), [10, 5, 10, 10, 10]); // Friday has none
+    expect(find.textContaining(': paid'), findsOneWidget);
+    expect(find.text('Drill strafe 10′ missed'), findsOneWidget); // Tuesday
+    expect(find.text('Drill nades 5′ missed'), findsOneWidget); // today
+  });
+
+  testWidgets('a paid day to come shows what the week still wants of it', (
+    tester,
+  ) async {
+    expect(await ahead(tester, 55), [10, 10, 10, 5, 10, 10]);
+    expect(find.textContaining(': paid'), findsNothing);
+    expect(find.text('Drill strafe 5′'), findsOneWidget); // Friday
   });
 
   testWidgets('the week card leaves exactly what the days ahead ask', (

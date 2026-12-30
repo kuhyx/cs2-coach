@@ -174,3 +174,27 @@ def deal(days: list[tuple[str, int, bool]], rest: int, exact: bool) -> dict[str,
     if exact and last and rest > 0:
         out[last] += rest
     return out
+
+
+def missed(behind: list[tuple[str, int]], over: int) -> dict[str, int]:
+    """`over` (what the lock wants above all the open days need) as the drills not done on the days `behind`,
+    (day, minutes undone): past, or paid by the bank; the earliest first. kuhy, 2026-12-30: Sunday asked 77' of
+    Rule DM with 23 left of it ("why? ... I ALREADY did 101 minutes"): 54 were Tuesday's and Wednesday's drills."""
+    out = {}
+    for x, undone in behind:
+        out[x] = give = max(0, min(undone, over))
+        over -= give
+    return out
+
+
+def week_asks(filled: dict[date, tuple[int, int, bool]], now: date, rest: int,
+              owed: dict[str, int] | None) -> tuple[dict[str, int], dict[str, int]]:
+    """(day -> the minutes it asks, day -> those missed on it) of a plan week, {day: (minutes, paid, its weekly
+    drill's own)}: the open days (from `now` on; `owed`, the lock's count, given: none its bank pays) by `deal`, the
+    others by `missed`. With the lock's count both together are `rest`. A day neither open nor behind asks nothing."""
+    def is_open(x: date) -> bool:
+        return x >= now and (owed is None or owed.get(x.isoformat()) != 0)
+    days = [(x.isoformat(), m - p, own) for x, (m, p, own) in filled.items() if is_open(x)]
+    behind = [(x.isoformat(), m - p) for x, (m, p, _) in filled.items() if not is_open(x)]
+    gone = {} if owed is None else missed(behind, rest - sum(need for _, need, _ in days))
+    return deal(days, rest - sum(gone.values()), owed is not None), gone

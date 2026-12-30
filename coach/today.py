@@ -26,8 +26,8 @@ from datetime import date, timedelta
 from coach.rotation import rotation_index, turn  # noqa: F401  (rotation_index: re-exported)
 
 from coach.weekhours import (  # noqa: F401  (re-exported: the gates live there for the lock)
-    deal, drill_minutes, fixed_minutes, games_h, gate_passed, gated, gates_passed, half_up, live, lock_minutes, own_days,
-    passes, setting, shares, spread, week, week_start, weekly)
+    drill_minutes, fixed_minutes, games_h, gate_passed, gated, gates_passed, half_up, live, lock_minutes, own_days,
+    passes, setting, shares, spread, week, week_asks, week_start, weekly)
 
 AHEAD_DAYS = 6  # the app lists the plan this many days after today
 
@@ -163,11 +163,12 @@ def items(plan: dict, sessions: list[dict], day: date, owed: dict[str, int] | No
     still misses (week_target less week_played): its weekly drills' own days in full, then the
     rotation days, the earlier first (kuhy, 2026-12-19: "I have
     7.3/8 hr done so I am missing ... 42 minutes in total ... tomorrow play ahead shows 0 minutes").
-    With the lock's own count (`left`, coach.lockdays.left) they add up to exactly that; a day its
-    bank pays is not in it (weekhours.deal).
+    With the lock's own count (`left`, coach.lockdays.left) they and the drills missed add up to
+    exactly that (weekhours.week_asks).
     `drilled`: nothing left to ask, not offered again (kuhy: "I see rule deathmatch as already done
     ... 90/90' done"); a session for the day short of its minutes is not ("88/90' done, so is it
     DONE or is it 88/90 with 2 minutes remaining?").
+    Today's own drill played in full, the lock still wanting minutes: the earliest drill missed this week.
     `done`: the lock wants nothing more for the day (`owed`, day -> minutes, from coach.lockdays), its
     bank counted (kuhy, 2026-12-29: "daily limit shows cs2 coach done but the coach itself still shows
     30 minutes to be done"); its rest is not offered. 5 minutes played ahead for Saturday
@@ -177,18 +178,16 @@ def items(plan: dict, sessions: list[dict], day: date, owed: dict[str, int] | No
     if day not in filled:
         return []
     d, minutes, passed, paid = filled[day]
-    asked, now = minutes - paid, now or day
-    target, fixed = week_target(plan, sessions, day), own_days(plan, day)
-    if target is not None and now <= day and day.weekday() not in fixed:
-        ahead = {x: o for x, o in filled.items() if x >= now}
+    asked, now, iso = minutes - paid, now or day, day.isoformat()
+    want, target = (owed or {}).get(iso), week_target(plan, sessions, day)
+    if target is not None and now <= day:
         lock = (left or {}).get(max(now, week_days(plan, day)[0]).isoformat())
-        if lock is not None:
-            ahead = {x: o for x, o in ahead.items() if (owed or {}).get(x.isoformat()) != 0}
-        if day in ahead:
-            rest = target - week_played(plan, day, played) if lock is None else lock
-            asked = deal([(x.isoformat(), o[1] - o[3], x.weekday() in own_days(plan, x)) for x, o in ahead.items()],
-                         rest, lock is not None)[day.isoformat()]
-    want = (owed or {}).get(day.isoformat())
+        asks, gone = week_asks({x: (m, p, x.weekday() in own_days(plan, x)) for x, (_, m, _, p) in filled.items()}, now,
+                               target - week_played(plan, day, played) if lock is None else lock,
+                               None if lock is None else owed or {})
+        asked = asks.get(iso, asked)
+        if day == now and not asked and want and (x := next((x for x in filled if gone.get(x.isoformat())), None)):
+            (d, minutes, passed, paid), asked = filled[x], min(gone[x.isoformat()], want)
     return [{
         "drill": d["id"], "name": d["name"], "icon": d.get("icon", ""),
         "minutes": asked, "played": paid, "full": minutes,

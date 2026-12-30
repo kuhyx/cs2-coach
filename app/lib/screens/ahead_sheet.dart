@@ -6,6 +6,7 @@ library;
 
 import 'package:cs2_coach/data/logic.dart';
 import 'package:cs2_coach/data/state.dart';
+import 'package:cs2_coach/data/weekfill.dart';
 import 'package:cs2_coach/phone/drills.dart';
 import 'package:cs2_coach/phone/phone_screen.dart';
 import 'package:cs2_coach/services/store.dart';
@@ -43,6 +44,15 @@ class AheadButton extends StatelessWidget {
       played: st.played,
       left: st.drillsLeft,
     );
+    // the drills not done on days gone by: in the week's rest too
+    final missed = missedPlan(
+      st.plan,
+      st.sessions,
+      st.today,
+      owed: st.owed,
+      played: st.played,
+      left: st.drillsLeft,
+    );
     final left = st.drillsLeft[st.today];
     // the week's rest, as the week card and the lock count it
     final title = left == null ? 'Ahead' : 'Ahead ${hm(left)}';
@@ -57,28 +67,25 @@ class AheadButton extends StatelessWidget {
                 child: SingleChildScrollView(
                   child: Column(
                     children: [
+                      for (final MapEntry(key: day, value: (drill, minutes))
+                          in missed.entries)
+                        if (day.compareTo(st.today) <= 0)
+                          _row(day, [
+                            AppPill(
+                              '${drill.name} $minutes′ missed',
+                              key: ValueKey('ahead-$day-missed'),
+                              tone: AppPillTone.warning,
+                              icon: Icons.history,
+                            ),
+                          ]),
                       for (final (day, items) in days)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: Row(
-                            children: [
-                              SizedBox(width: 96, child: Text(dayLabel(day))),
-                              Expanded(
-                                child: Wrap(
-                                  spacing: 8,
-                                  runSpacing: 4,
-                                  children: [
-                                    for (final it in items) ...[
-                                      _chip(context, st, day, it),
-                                      ?_phone(context, day, it),
-                                      ?_wants(day, it),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                        _row(day, [
+                          for (final it in items) ...[
+                            _chip(context, st, day, it, missed[day]?.$2),
+                            ?_phone(context, day, it),
+                            ?_wants(day, it),
+                          ],
+                        ]),
                     ],
                   ),
                 ),
@@ -87,8 +94,25 @@ class AheadButton extends StatelessWidget {
     );
   }
 
-  Widget _chip(BuildContext context, CoachState st, String day, TodayItem it) =>
-      it.drilled
+  Widget _row(String day, List<Widget> what) => Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: Row(
+      children: [
+        SizedBox(width: 96, child: Text(dayLabel(day))),
+        Expanded(child: Wrap(spacing: 8, runSpacing: 4, children: what)),
+      ],
+    ),
+  );
+
+  /// [it] of [day]; [missed]: what the week still wants of a day the bank
+  /// pays.
+  Widget _chip(
+    BuildContext context,
+    CoachState st,
+    String day,
+    TodayItem it,
+    int? missed,
+  ) => it.drilled
       // played for that day: done, not offered again (kuhy, 2026-12-18: "a
       // checkmark and Rule Deathmatch 90/90′ done")
       ? Tooltip(
@@ -107,9 +131,9 @@ class AheadButton extends StatelessWidget {
           label: Text(
             // paid by the bank: no minutes to do, so none to add up (kuhy,
             // 2026-12-30: "it SAID that I DO HAVE to do a drill today")
-            it.done
+            it.done && missed == null
                 ? '${it.drill.name}: paid'
-                : '${it.drill.name} ${it.minutes}′'
+                : '${it.drill.name} ${missed ?? it.minutes}′'
                       '${it.played > 0 ? ' (${it.played}′ played)' : ''}',
           ),
           onPressed: st.active != null

@@ -6,6 +6,7 @@ import 'dart:math' as math;
 
 import 'package:cs2_coach/data/logic.dart';
 import 'package:cs2_coach/data/state.dart';
+import 'package:cs2_coach/data/weekhours.dart';
 
 /// The plan week's days as {day: (drill, day's minutes, gates, minutes
 /// paid)} (coach/today.py fillWeek). Only the drill's own minutes in the plan
@@ -92,5 +93,90 @@ Map<String, int> deal(
     if (need > 0) last = x;
   }
   if (exact && last != null && over > 0) out[last] = out[last]! + over;
+  return out;
+}
+
+/// [over] (what the lock wants above all the open days need) as the drills
+/// not done on the days [behind], (day, minutes undone): past, or paid by the
+/// bank; the earliest first (coach/weekhours.py missed; kuhy, 2026-12-30:
+/// Sunday asked 77′ of Rule DM with 23 left of it, "why? ... I ALREADY did
+/// 101 minutes": 54 were Tuesday's and Wednesday's drills).
+Map<String, int> missed(List<(String, int)> behind, int over) {
+  final out = <String, int>{};
+  var rest = over;
+  for (final (x, undone) in behind) {
+    final give = math.max(0, math.min(undone, rest));
+    out[x] = give;
+    rest -= give;
+  }
+  return out;
+}
+
+/// What the days of [day]'s plan week ask from [from] (today) on, and what
+/// was missed on the others: together the lock's own count ([left]) when it
+/// has one (coach/weekhours.py week_asks). [filled] is [fillWeek]'s. Null: a
+/// week without drill hours.
+({Map<String, int> asks, Map<String, int> gone})? weekAsks(
+  Plan plan,
+  List<Session> sessions,
+  Map<String, (Drill, int, Map<String, bool>, int)> filled,
+  String day,
+  String from, {
+  required Map<String, int> owed,
+  required Map<String, Map<String, int>> played,
+  required Map<String, int> left,
+}) {
+  final target = weekTarget(plan, sessions, day);
+  if (target == null) return null;
+  final monday = weekDays(plan, day).first;
+  final lock = left[from.compareTo(monday) > 0 ? from : monday];
+  bool open(String x) =>
+      x.compareTo(from) >= 0 && (lock == null || owed[x] != 0);
+  final days = [
+    for (final MapEntry(key: x, value: (_, m, _, p)) in filled.entries)
+      if (open(x)) (x, m - p, ownDays(plan, x).containsKey(weekday0(x))),
+  ];
+  final rest = lock ?? target - weekPlayed(plan, day, played);
+  final gone = lock == null
+      ? const <String, int>{}
+      : missed([
+          for (final MapEntry(key: x, value: (_, m, _, p)) in filled.entries)
+            if (!open(x)) (x, m - p),
+        ], rest - days.fold(0, (n, d) => n + d.$2));
+  final asks = deal(
+    days,
+    rest - gone.values.fold(0, (a, b) => a + b),
+    exact: lock != null,
+  );
+  return (asks: asks, gone: gone);
+}
+
+/// The drills missed in the plan weeks [today] and the days ahead of it lie
+/// in: day -> (its drill, the minutes the lock still wants for it).
+Map<String, (Drill, int)> missedPlan(
+  Plan plan,
+  List<Session> sessions,
+  String today, {
+  required Map<String, int> owed,
+  required Map<String, Map<String, int>> played,
+  required Map<String, int> left,
+}) {
+  final out = <String, (Drill, int)>{};
+  for (final day in [today, isoFromDay(dayNumber(today) + aheadDays)]) {
+    final filled = fillWeek(plan, sessions, day, played);
+    final week = weekAsks(
+      plan,
+      sessions,
+      filled,
+      day,
+      today,
+      owed: owed,
+      played: played,
+      left: left,
+    );
+    for (final MapEntry(key: x, value: m) in (week?.gone ?? const {}).entries) {
+      if (m > 0) out[x] = (filled[x]!.$1, m);
+    }
+  }
   return out;
 }

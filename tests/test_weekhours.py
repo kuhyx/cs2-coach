@@ -119,16 +119,60 @@ def test_deal_gives_out_exactly_the_locks_count() -> None:
     assert W.deal([("sun", 0, False)], 9, True) == {"sun": 0} and W.deal([], 9, True) == {}
 
 
+def missed_on(plan: dict, played: dict, now: date, owed: dict, left: int) -> dict[str, int]:
+    filled = {x: (m, p, False) for x, (_, m, _, p) in T._fill(plan, [], now, played).items()}
+    return {x: m for x, m in W.week_asks(filled, now, left, owed)[1].items() if m}
+
+
 def test_the_days_ahead_add_up_to_what_the_lock_still_wants() -> None:
-    """A day its bank pays is not in the sum; the others make up exactly the lock's drills_left."""
+    """The open days and what was missed on the others (Wednesday: its bank paid it) make up the lock's drills_left."""
     plan = PLAN | {"drills": [drill(x) for x in "abcdefgh"]}
     wed, iso = WEEK[2], [d.isoformat() for d in WEEK]
     owed = dict.fromkeys(iso[3:], 50) | {iso[2]: 0}  # Wednesday: paid by the bank
     for left in (333, 200, 10):
         got = {d: T.items(plan, [], d, owed, now=wed, left={iso[2]: left})[0] for d in WEEK[2:]}
-        assert got[wed]["done"] and sum(i["minutes"] for d, i in got.items() if d != wed) == left
+        gone = missed_on(plan, {}, wed, owed, left)
+        assert got[wed]["done"] and sum(i["minutes"] for d, i in got.items() if d != wed) + sum(gone.values()) == left
         assert not any(i["done"] for d, i in got.items() if d != wed)
     monday = date(2026, 12, 21)  # next week's days read its own Monday's count
     nxt = [T.items(plan, [], monday + timedelta(days=k), {}, now=wed, left={iso[2]: 1, monday.isoformat(): 321})[0]
            for k in range(7)]
     assert sum(i["minutes"] for i in nxt) == 321
+
+
+def test_what_the_lock_wants_over_the_open_days_is_the_drills_missed() -> None:
+    """kuhy, 2026-12-30: "sunday ... 77' minutes of rule deathmatch (why? ...) even though I ALREADY did 101": 23 of
+    them were Sunday's, 54 the drills not done on Tuesday and Wednesday, which his Rule DM minutes had paid."""
+    assert W.missed([("tue", 38), ("wed", 39), ("thu", 38)], 54) == {"tue": 38, "wed": 16, "thu": 0}
+    assert W.missed([("tue", 38)], -5) == {"tue": 0} and W.missed([], 9) == {}
+    mon, tue, wed, thu, fri, sat, sun = WEEK
+    filled = {mon: (76, 76, False), tue: (38, 0, False), wed: (39, 0, False), thu: (38, 0, False),
+              fri: (76, 0, False), sat: (124, 0, False), sun: (124, 101, False)}
+    owed = {wed.isoformat(): 0, thu.isoformat(): 0, fri.isoformat(): 60, sat.isoformat(): 139, sun.isoformat(): 138}
+    asks, gone = W.week_asks(filled, wed, 277, owed)
+    assert list(asks.values()) == [76, 124, 23] and list(gone.values()) == [0, 38, 16, 0]
+    asks, gone = W.week_asks(filled, wed, 400, owed)  # more than the whole week misses: the last day's, as before
+    assert sum(asks.values()) + sum(gone.values()) == 400 and asks[sun.isoformat()] == 23 + 400 - 338
+    assert W.week_asks(filled, sun, 20, None) == ({sun.isoformat(): 20}, {})  # no lock to ask: nothing is missed
+
+
+def test_today_drilled_with_the_lock_still_wanting_minutes_is_the_drill_missed() -> None:
+    plan = PLAN | {"drills": [drill(x) for x in "abcdefgh"]}
+    tue, wed, iso = WEEK[1], WEEK[2], WEEK[2].isoformat()
+    ids = [T.pick(plan, [], d)[0]["id"] for d in WEEK]
+    full = [T.pick(plan, [], d)[1] for d in WEEK]
+    played = {WEEK[0].isoformat(): {ids[0]: full[0]}, iso: {ids[2]: full[2]}}
+    rest = sum(full[3:])
+
+    def on(day: date, owed: int, over: int, extra: int = 0) -> dict:
+        mine = played | {iso: played[iso] | {ids[1]: extra}}
+        return T.items(plan, [], day, {iso: owed}, mine, wed, {iso: rest + over})[0]
+    it = on(wed, 30, 20)  # Tuesday's drill, what the week still wants of it
+    assert (it["drill"], it["minutes"], it["played"], it["full"]) == (ids[1], 20, 0, full[1])
+    assert not it["drilled"] and not it["done"] and it["owed"] == 30
+    assert on(wed, 5, 20)["minutes"] == 5  # never more than the lock wants today
+    it = on(wed, 30, 12, 8)
+    assert (it["drill"], it["minutes"], it["played"]) == (ids[1], 12, 8)
+    for it in (on(wed, 0, 20), on(wed, 30, 0)):  # paid: no other drill; nothing missed: only a match pays the rest
+        assert it["drill"] == ids[2] and it["drilled"]
+    assert on(tue, 30, 20)["drill"] == ids[1] and on(WEEK[3], 30, 20)["drill"] == ids[3]

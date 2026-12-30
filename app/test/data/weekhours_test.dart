@@ -253,8 +253,19 @@ void main() {
     ).single;
     for (final left in [333, 200, 10]) {
       expect(on(wed, left).done, isTrue);
+      final gone = missedPlan(
+        p,
+        const [],
+        wed,
+        owed: owed,
+        played: const {},
+        left: {wed: left},
+      );
       expect(
-        _sum([for (final d in _week.sublist(3)) on(d, left).minutes]),
+        _sum([
+          for (final d in _week.sublist(3)) on(d, left).minutes,
+          for (final (_, m) in gone.values) m,
+        ]),
         left,
       );
     }
@@ -273,5 +284,64 @@ void main() {
       ]),
       321,
     );
+  });
+
+  test('what the lock wants over the open days is the drills missed', () {
+    // kuhy, 2026-12-30: "sunday ... 77' minutes of rule deathmatch (why? ...)
+    // even though I ALREADY did 101": 54 were Tuesday's and Wednesday's drills
+    expect(missed(const [('tue', 38), ('wed', 39), ('thu', 38)], 54), {
+      'tue': 38,
+      'wed': 16,
+      'thu': 0,
+    });
+    expect(missed(const [('tue', 38)], -5), {'tue': 0});
+    expect(missed(const [], 9), isEmpty);
+    final off = _plan({'cycle_weeks': <Object>[]});
+    expect(
+      missedPlan(
+        off,
+        const [],
+        _week[2],
+        owed: const {},
+        played: const {},
+        left: const {},
+      ),
+      isEmpty,
+    );
+  });
+
+  test('today drilled, the lock still wanting minutes: the drill missed', () {
+    final p = _plan({
+      'drills': [for (final x in 'abcdefgh'.split('')) _drill(x)],
+    });
+    final wed = _week[2];
+    final ids = [for (final d in _week) pickDrill(p, const [], d)!.$1.id];
+    final full = _minutes(p);
+    final rest = _sum(full.sublist(3));
+    TodayItem on(String day, int owed, int over, [int extra = 0]) => todayPlan(
+      p,
+      const [],
+      day,
+      owed: {wed: owed},
+      played: {
+        _week[0]: {ids[0]: full[0]},
+        wed: {ids[2]: full[2], ids[1]: extra},
+      },
+      left: {wed: rest + over},
+      now: wed,
+    ).single;
+    final it = on(wed, 30, 20); // Tuesday's drill, what the week still wants
+    expect((it.drill.id, it.minutes, it.played), (ids[1], 20, 0));
+    expect((it.full, it.owed), (full[1], 30));
+    expect((it.drilled, it.done), (false, false));
+    expect(on(wed, 5, 20).minutes, 5); // never more than the lock wants today
+    final part = on(wed, 30, 12, 8);
+    expect((part.drill.id, part.minutes, part.played), (ids[1], 12, 8));
+    // paid: no other drill; nothing missed: only a match pays the rest
+    for (final own in [on(wed, 0, 20), on(wed, 30, 0)]) {
+      expect((own.drill.id, own.drilled), (ids[2], true));
+    }
+    expect(on(_week[1], 30, 20).drill.id, ids[1]);
+    expect(on(_week[3], 30, 20).drill.id, ids[3]);
   });
 }
