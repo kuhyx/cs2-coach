@@ -64,8 +64,8 @@ public sealed partial class NadeDrill
     bool Landed(float? dist, Spot s, float[]? land)
     {
         var own = OwnCentred(land, s);   // Centre.cs: or centred on where the lineup really lands
-        var exact = ExactCentred(land, s);   // Exact.cs: or centred on where the exact angles land
         var landed = dist is { } e && e <= s.Radius;
+        var exact = ExactCentred(land, s, landed);   // Exact.cs: or centred on where the exact angles land
         _centred = landed && (Edge.Centred(dist!.Value, s.Radius) || own || exact);
         _tally!.Centred = _centred;
         return landed;

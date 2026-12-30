@@ -47,6 +47,6 @@ public sealed partial class NadeDrill
         _d.Trace($"edge help: {h}, the next try {t.Level}");
     }
 
-    /// <summary>Self-test: the bot's view off on the edge copy's first try (its throw is exact).</summary>
-    float TestEdgeAim(Spot s) => s.Label.EndsWith(EdgeHelp.Test) && _tally is { Try: 0, Retesting: false } ? EdgeHelp.TestDeg : 0f;
+    /// <summary>Self-test: the bot's view off on the edge copy's first try, and on Exact.cs's (its throw is exact).</summary>
+    float TestEdgeAim(Spot s) => _tally is not { Try: 0, Retesting: false } ? 0f : s.Label.EndsWith(EdgeHelp.Test) ? EdgeHelp.TestDeg : s.ExactTest ? Exact.TestDeg : 0f;
 }

@@ -76,6 +76,7 @@ public sealed partial class NadeDrill
         _missAim.Clear();   // Edge.cs
         _onBook.Clear();   // Centre.cs
         _exactAt.Clear();   // Exact.cs
+        _nearAt.Clear();
         _knifeLog.Clear();   // KnifeBack.cs
         _upLand.Clear();   // UpRange.cs
         _same = null;
@@ -94,6 +95,7 @@ public sealed partial class NadeDrill
                 var res = r.TryGetProperty("result", out var x) && x.ValueKind == JsonValueKind.String ? x.GetString() : null;
                 SameAdd(lb.GetString()!, res, land, OwnFramed(lb.GetString()!, r, Dbl(r, "dpitch") is { } p && Dbl(r, "dyaw") is { } y ? new[] { p, y } : null),
                     r.TryGetProperty("grade", out var g) && g.ValueKind == JsonValueKind.String && g.GetString() == "centred");
+                NearAdd(lb.GetString()!, land, Is(r, "exact_near"));   // Exact.cs
                 FragileAdd(lb.GetString()!, r);   // Fragile.cs
                 UpAdd(lb.GetString()!, KnifeLog.Is(r, "landed"), Dbl(r, "vz"));   // UpRange.cs
             }

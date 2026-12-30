@@ -17,7 +17,7 @@ TRIES = {
     " (wrong call)": 2,     # nadewrongcall.CALL: its wrong_lineup (the next laps' pair) and the picture
     " (self flash) (learn)": 3,   # nadeselfflash.SELF: its bursts' self_blind_s
     " (own centre)": 5,     # nadecentre.TEST: 3 edge landings, then graded by their own centre
-    " (exact land)": 3,     # nadeexact.TEST: its first exact landing edge, the next ones graded by it
+    " (exact land)": 3,     # nadeexact.TEST: a landing on the mark graded by its own burst, then an exact one
     " (wall) (learn)": 2,   # nademarks.WALL: its aim_at
     " (call nudge)": 2,   # nadenudge.TEST: its nudge call rep, then a plain call
     " refind)": 6,        # naderefind.LEFT, RIGHT: up to the second 3-second throw, the refind
