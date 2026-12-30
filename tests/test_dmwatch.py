@@ -189,13 +189,12 @@ def test_a_running_strip_holds_its_lock_and_is_the_only_one(world: list, monkeyp
         for s in range(0, 60, 5):
             dmwatch.look(coach(DM), free, T + s)
 
-    def window(root) -> tuple:
+    def window(root, font_pt: int, y_frac: float) -> None:
         windows.append(root)
-        return None, None
 
     root = SimpleNamespace(withdraw=lambda: None, after=lambda *a: None, mainloop=mainloop)
     monkeypatch.setattr(dmstrip.tk, "Tk", lambda: root)
-    monkeypatch.setattr(dmstrip, "window", window)
+    monkeypatch.setattr(dmstrip.dmwindow, "Strip", window)
     monkeypatch.setattr(dmstrip.threading, "Thread", lambda **k: SimpleNamespace(start=lambda: None))
     monkeypatch.setattr(dmwatch, "on_signals", lambda: None)
     dmstrip.main()

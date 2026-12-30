@@ -22,6 +22,7 @@ stretch: no DM time, review 1798637763).
 From a death until his next first shot it names his main fault, "Tap A↔D 9/20", in place of the shot line (coach.dmdeathcue).
 A shot just before his death post that did not fire leaves the last 5 as the post arrives (coach.dmlate).
 A moving first shot rings a short bell at the click (coach.dmrun, review 1798462069).
+The window keeps one width, so its text is never cut (coach.dmwindow).
 Run: python3 tools/dmstrip.py
 """
 from __future__ import annotations
@@ -38,7 +39,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from coach import dmaway, dmdeathcue, dmempty, dmlast, dmlate, dmoffgun, dmqueue, dmrun, dmslump, dmspray, dmwatch  # noqa: E402
+from coach import dmaway, dmdeathcue, dmempty, dmlast, dmlate, dmoffgun, dmqueue, dmrun, dmslump, dmspray, dmwatch, dmwindow  # noqa: E402
 POLL_MS = 2000
 FRONT_S = 0.5  # between looks at the window in front
 POST_S = 0.05  # between looks for a new GSI post (they come 0.1 s apart at the closest)
@@ -198,25 +199,6 @@ def listen(st: dict, live: dmlast.Live, watch: dmlate.Watch, lock: threading.Loc
             heard(st, live, watch, ev)
 
 
-def window(root: tk.Tk) -> tuple[tk.Toplevel, tk.Label]:  # pragma: no cover - a display
-    """The strip: no focus, no input (override-redirect), on top; the pointer and keys stay in the game."""
-    win = tk.Toplevel(root)
-    win.overrideredirect(True)
-    win.attributes("-topmost", True)
-    win.configure(bg="#111111")
-    label = tk.Label(win, text="", fg=colour(""), bg="#111111", font=("sans", FONT_PT, "bold"), padx=36, pady=4)
-    label.pack()
-    return win, label
-
-
-def show(win: tk.Toplevel, label: tk.Label, text: str) -> None:  # pragma: no cover - a display
-    """`text` in its colour, centred on DP-1 (3840x2160 at 0,0) with its bottom edge at Y_FRAC."""
-    label.configure(text=text, fg=colour(text))
-    win.update_idletasks()
-    win.geometry(f"+{(3840 - win.winfo_reqwidth()) // 2}+{round(2160 * Y_FRAC) - win.winfo_reqheight()}")
-    win.lift()
-
-
 def hide(win: tk.Toplevel, away: bool, hidden: bool) -> bool:
     """Off the screen while `away` (CS2 is not the front window, or Tab is down), back after; returns
     whether it is hidden."""
@@ -248,7 +230,7 @@ def main() -> None:  # pragma: no cover - his desktop
     threading.Thread(target=looks, args=(st, stop), daemon=True).start()
     root = tk.Tk()
     root.withdraw()
-    win, label = window(root)
+    strip = dmwindow.Strip(root, FONT_PT, Y_FRAC)
     shown, hidden = [""], [False]
 
     def tick() -> None:
@@ -259,8 +241,8 @@ def main() -> None:  # pragma: no cover - his desktop
             return
         if (text := line(st)) and text != shown[0]:
             shown[0] = text
-            show(win, label, text)
-        hidden[0] = hide(win, st.get("away", False) or st.get("tab", False), hidden[0])
+            strip.show(text, colour(text))
+        hidden[0] = hide(strip.win, st.get("away", False) or st.get("tab", False), hidden[0])
         root.after(10, tick)
 
     root.after(0, tick)
