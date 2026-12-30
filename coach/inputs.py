@@ -5,6 +5,9 @@ For every *first* shot (mouse1 with no mouse1 in the previous 500 ms) it classif
   moving   - a movement key still held at the shot (inaccurate shot)
   counter  - strafe key released and the opposite key tapped right before the shot (correct)
   release  - key released without a counter-tap (slower stop; sliding)
+A counter too (idea 1798650748-4, coach.countertap): a tap clicked so late that the run key's release is over 300 ms
+old (late_pct marks it), and one whose key is still down at the shot, unless his replayed speed (coach.movesim) is
+still over 34 %: that stays moving. Its stop to shot is from the tap, the key has not come up yet.
 With `slide_ms` (the strafe drill's console score) a release shot sooner than that after the
 release counts as moving: friction alone has not yet slowed him to accurate speed (SLIDE_MS).
 Deathmatch passes FAST_RELEASE_MS. Stop to shot has a median over all stops and one each for
@@ -29,7 +32,7 @@ import statistics
 import sys
 from pathlib import Path
 
-from coach import drillplan, strafelate
+from coach import countertap, drillplan, movesim, strafelate
 from coach.inputrec import INPUTS
 from coach.paths import ROOT
 
@@ -72,6 +75,7 @@ def analyze_log(path: Path, windows: list[tuple[float, float]] | None = None,
     last_release: dict[str, int] = {}
     last_press: dict[str, int] = {}
     last_shot = -10**9
+    sim = movesim.Speed()
     counts = {"still": 0, "moving": 0, "counter": 0, "release": 0}
     stop_to_shot: dict[str, list[int]] = {"counter": [], "release": []}
     keys = {"ws": 0, "ad": 0}  # moving first shots by the key that moved him
@@ -99,6 +103,8 @@ def analyze_log(path: Path, windows: list[tuple[float, float]] | None = None,
             continue
         t_s, kind, code, *_ = line.rstrip("\n").split(",")
         t = int(t_s)
+        if kind in ("k+", "k-"):
+            sim.feed(t, kind, code)
         if kind == "k+" and code in MOVE:
             down[code] = t
             last_press[code] = t
@@ -122,8 +128,12 @@ def analyze_log(path: Path, windows: list[tuple[float, float]] | None = None,
                 gone += 1  # dead: the click fires nothing
                 continue
             held = [k for k in down if MOVE[k] not in down]
+            tapped = countertap.tap(t, down, last_press, last_release)
             if held:
-                hit("moving", moved="".join(held))
+                if tapped and sim.speed(t) <= movesim.MOVING:  # the counter key still down
+                    hit("counter", t - last_press[tapped])
+                else:
+                    hit("moving", moved="".join(held))
                 continue
             recent = [k for k, rt in last_release.items() if t - rt <= RECENT]
             if not recent:
@@ -132,9 +142,9 @@ def analyze_log(path: Path, windows: list[tuple[float, float]] | None = None,
             # counter-strafe = a key released while/just before its opposite was tapped
             pairs = [k for k in recent if MOVE[k] in last_press
                      and abs(last_press[MOVE[k]] - last_release[k]) <= COUNTER_WIN]
-            if pairs:
-                k = MOVE[pairs[0]]  # the counter key; its release = moment of stop
-                hit("counter", t - last_release.get(k, last_release[pairs[0]]))
+            if pairs or tapped:
+                k = MOVE[pairs[0]] if pairs else tapped  # the counter key; its release = moment of stop
+                hit("counter", t - last_release.get(k, last_release[MOVE[k]]))
                 late += strafelate.late(t - last_press[k])
             else:
                 k = max(recent, key=lambda r: last_release[r])  # the key let go last

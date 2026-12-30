@@ -43,12 +43,13 @@ def test_the_strip_text_is_short() -> None:
     assert dmlast.say(dmlast.last_shots([(1.0, "still")], {}, {}, {1.0: 0})) == "0 still, 0/1"  # standing, not the drilled stop
 
 
-def test_live_classifies_like_the_log(tmp_path) -> None:
+def test_live_classifies_like_the_log(tmp_path, monkeypatch) -> None:
     """The strip's Live and coach.inputs.analyze_log name how he stood from the same keys the same way
-    (Live's speed forced to 0: a held key is then "still", and the log's let-go under SLIDE_MS "release")."""
+    (the replayed speed forced to 0 in both: a held run key is then "still", a counter key still down "counter")."""
     import gzip
     import random
-    from coach import inputs
+    from coach import inputs, movesim
+    monkeypatch.setattr(movesim.Speed, "speed", lambda self, t: 0.0)
     rng = random.Random(7)
     ev, t = [], 1000
     for _ in range(4000):
@@ -61,7 +62,6 @@ def test_live_classifies_like_the_log(tmp_path) -> None:
     shots: list = []
     inputs.analyze_log(tmp_path / "x.csv.gz", [(0, 1e9)], shots, None, skip=[])
     live = dmlast.Live()
-    live.sim.speed = lambda t: 0.0
     for e in ev:
         live.feed(*e)
     assert shots and [c for _, c in live.shots] == ["still" if c == "moving" else c for _, c in shots]

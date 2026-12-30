@@ -11,8 +11,9 @@ Over his last N (20) first shots under "tap" it counts the three bad classes, ea
   ws        moving on W/S alone: "Walking 4/20: S"
 
 A moving first shot is one of two habits (idea 1798640852-4: of 7 stills, 3 had A or D down, 4 were
-clicked 22-84 ms after the keys came up): "held", a key still down, or "early", a counter or release
-stop (coach.dmlast.Live.by_keys, so it has a stop ms) clicked before his speed was down. The fault is
+clicked 22-84 ms after the keys came up): "held", a run key still down, or "early", a counter (its key
+may still be down: coach.countertap) or release stop (coach.dmlast.Live.by_keys, so it has a stop ms)
+clicked before his speed was down. The fault is
 chosen on both together, as before, so splitting cannot hand the cue to another fault; when most of the
 named one's are early, the cue is "Early 4/20" instead. That wording has LEAD
 too: it changes once early or held leads the other by LEAD, or fewer than LEAD are early (on his sessions
@@ -111,8 +112,8 @@ def _early(rules: dict) -> str:
     """"3 early (...)" on a session judged before the split, else each kind's count and median."""
     got = [(rules.get(f"early_{k}") or 0, words, rules.get(f"early_{k}_ms")) for k, words in HOW.items()]
     if not any(n for n, _, _ in got):
-        return f"{rules.get('moving_early') or 0} early (keys up, still too fast)"
-    return "early (keys up, still too fast): " + "; ".join(
+        return f"{rules.get('moving_early') or 0} early (stopping, still too fast)"
+    return "early (stopping, still too fast): " + "; ".join(
         f"{n} {words}" + (f", median {ms} ms" if n else "") for n, words, ms in got)
 
 

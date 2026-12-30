@@ -9,7 +9,7 @@ rifle's top speed), or not and then how he got there: still, counter-strafed or 
 called 38 of 79 "moving" shots right that his demos' speed said were not)."""
 from __future__ import annotations
 
-from coach import dmboard
+from coach import countertap, dmboard
 from coach.duelmath import MAX_SPEED, MOVING_FRACTION
 from coach.movesim import TOP, Speed
 
@@ -24,7 +24,8 @@ class Live:
     (X time ms, kind, code) and a first shot returns the strip's sentence at once. A first shot is a
     click 500 ms after the last, him alive, a gun in hand, no scoreboard cursor (idle()); "moving" when his replayed speed (coach.movesim) is over 34 % of his gun's top speed,
     else as coach.inputs.analyze_log names how he stood: a counter-strafe when the opposite key was
-    tapped within 120 ms of the release, "release" for a let-go stop, "still" for neither."""
+    tapped within 120 ms of the release (its key may still be down, or his click late: coach.countertap),
+    "release" for a let-go stop, "still" for neither."""
     MOVE = {"w": "s", "s": "w", "a": "d", "d": "a"}
     GAP, RECENT, COUNTER, SLIDE = 500, 300, 120, 80
 
@@ -84,8 +85,11 @@ class Live:
         self.sim.dead = hp == 0
 
     def by_keys(self, t: int) -> str:
+        tapped = countertap.tap(t, self.down, self.pressed, self.released)
         if [k for k in self.down if self.MOVE[k] not in self.down]:
-            return "moving"
+            if tapped:  # the counter key still down: its stop is timed from the tap
+                self.stop[t] = t - self.pressed[tapped]
+            return "counter" if tapped else "moving"
         if not (recent := [k for k, r in self.released.items() if t - r <= self.RECENT]):
             return "still"
         pairs = [k for k in recent if self.MOVE[k] in self.pressed and abs(self.pressed[self.MOVE[k]] - self.released[k]) <= self.COUNTER]
@@ -93,7 +97,7 @@ class Live:
             self.stop[t] = t - self.released.get(self.MOVE[pairs[0]], self.released[pairs[0]])
             return "counter"
         self.stop[t] = t - self.released[max(recent, key=self.released.__getitem__)]
-        return "release"
+        return "counter" if tapped else "release"
 
 
 def replay(events) -> list[tuple[float, str]]:
@@ -149,7 +153,7 @@ def detail(last: dict | None, rule: str | None = "tap") -> str | None:
     s, c = last["last"], last["last"]["class"]
     if c == "moving":
         what = "moving " + {"ad": "A/D", "ws": "W/S"}.get(s["key"], "")
-        if s["ms"] is not None:  # only a counter or release has one: the keys were up
+        if s["ms"] is not None:  # only a counter or release has one: he was stopping
             what = f"{what.strip()}, clicked {s['ms']} ms {HOW.get(s.get('how'), 'after key up')}"
     elif c == "still":
         what = "standing still"

@@ -127,4 +127,4 @@ class JudgeTest(unittest.TestCase):
                                                     "kills (headshots) by mouse1 hold: taps 3 (0), bursts 0 (0), sprays 0 (0), 1 not matched; HS 0 %; "
                                                     "moving first shots W/S 0.0 %, A/D 33.3 %; "  # 25 % not matched: no kill rates
                                                     "median stop to shot 85 ms (counter 70, release 100); first shots on the move: 0 with a key held, "
-                                                    "early (keys up, still too fast): 0 after a tap; 1 after letting go, median 100 ms"))
+                                                    "early (stopping, still too fast): 0 after a tap; 1 after letting go, median 100 ms"))

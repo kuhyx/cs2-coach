@@ -111,7 +111,7 @@ def test_the_review_counts_held_and_early() -> None:
     rules = F.keep(first)
     assert rules == {"moving_ws_pct": 1.0, "moving_ad_pct": 2.0, "moving_held": 3, "moving_early": 4,
                      "early_counter": None, "early_counter_ms": None, "early_release": None, "early_release_ms": None}
-    assert F.line(rules) == "; first shots on the move: 3 with a key held, 4 early (keys up, still too fast)"
+    assert F.line(rules) == "; first shots on the move: 3 with a key held, 4 early (stopping, still too fast)"
     assert F.line(F.keep({})) == ""  # a session judged before them
 
 
@@ -122,9 +122,9 @@ def test_the_early_clicks_split_by_how_he_stopped() -> None:
                    "early_t": [(1.0, "after letting go"), (2.0, "after letting go"), (3.0, "after a tap")]}
     assert F.split({}, stops) == {"early_counter": 0, "early_counter_ms": None, "early_release": 0, "early_release_ms": None}
     rules = F.keep(got | {"moving_held": 0, "moving_early": 3})
-    assert F.line(rules) == ("; first shots on the move: 0 with a key held, early (keys up, still too fast): "
+    assert F.line(rules) == ("; first shots on the move: 0 with a key held, early (stopping, still too fast): "
                              "1 after a tap, median 90 ms; 2 after letting go, median 50 ms")
     one = rules | {"early_counter": 0, "early_counter_ms": None}
     assert F.line(one).endswith(": 0 after a tap; 2 after letting go, median 50 ms")  # no median of none
     held = F.keep(F.split({}, {}) | {"moving_held": 2, "moving_early": 0})
-    assert F.line(held) == "; first shots on the move: 2 with a key held, 0 early (keys up, still too fast)"
+    assert F.line(held) == "; first shots on the move: 2 with a key held, 0 early (stopping, still too fast)"
