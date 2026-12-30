@@ -104,8 +104,7 @@ def test_nothing_starts_after_he_left() -> None:
 
 def test_the_minutes_short_are_the_next_block_even_of_a_one_block_day() -> None:
     a = A | {"date": "2026-12-30", "block": None, "then": None, "map": None}
-    day = {"items": [{"drill": "dm", "minutes": 2, "drilled": False}]}
-    with mock.patch.object(refill.plan, "today", return_value=day), \
+    with mock.patch.object(refill.catchup, "minutes", return_value=2), \
             mock.patch.object(refill.history, "cleared_maps", return_value=[]), \
             mock.patch.object(refill.serverdrills, "get", return_value=None):
         assert refill.after(a, {"cs2": True, "map_done": True}, lambda d: {}) == ["dm", None, 2, []]

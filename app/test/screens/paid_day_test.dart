@@ -90,6 +90,18 @@ void main() {
     expect(coach.posts.last.$2, {'drill': 'strafe'}); // for today
   });
 
+  // kuhy, 2026-12-30: "NOTHING got granted seemingly (I do not see n minutes
+  // played)", after 13 of a missed drill's 38 minutes
+  testWidgets('a missed drill says what was played of it', (tester) async {
+    final state = _paid(41)
+      ..['played'] = {
+        '2026-12-16': {'strafe': 4},
+      };
+    await pumpScreen(tester, FakeCoach(state: state), TodayScreen.new);
+    expect(find.text('Drill strafe 6′ missed (4′ played)'), findsOneWidget);
+    expect(find.text('Drill nades 5′'), findsOneWidget); // none of it played
+  });
+
   testWidgets('the sheet starts them too, and closes', (tester) async {
     final coach = FakeCoach(state: _paid(45));
     await pumpScreen(tester, coach, TodayScreen.new);

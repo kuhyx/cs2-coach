@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import unittest
 from dataclasses import replace
-from datetime import date
 from unittest import mock
 
 from coach import blocks, drillplan, refill, serverdrills
@@ -39,10 +38,10 @@ class LineupBlocksTest(unittest.TestCase):
         maps = ["de_mirage", "de_dust2", "de_inferno"]
         sd = replace(serverdrills.DRILLS["smokes"], maps=lambda ms: [m for m in ms if m in maps])
         with mock.patch.dict(serverdrills.DRILLS, {"smokes": sd}), \
-                mock.patch.object(refill.plan, "today", return_value=plan("smokes", 90, 67)) as today, \
+                mock.patch.object(refill.catchup, "minutes", return_value=67) as left, \
                 mock.patch.object(refill.history, "cleared_maps", return_value=[]):
             got = refill.again(a, {"log": {"complete": False}}, self.drills.__getitem__)
-        today.assert_called_once_with(date(2026, 12, 19))
+        left.assert_called_once_with("smokes", None)
         self.assertEqual(got, ["smokes", None, 67, ["de_dust2"]])
 
 

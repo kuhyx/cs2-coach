@@ -50,3 +50,12 @@ def slot(drill_id: str, day: str | None) -> tuple[int | None, str | None]:
     if owed.get(iso) == 0:  # no extra drill (kuhy, 2026-12-29: "dont allow me to do extra drill that day")
         raise PracticeError("paid", f"{drill_id}: nothing left for {iso}")
     return today.slot(drill_id, day)
+
+
+def minutes(drill_id: str, day: str | None) -> int:
+    """What a start of `drill_id` for `day` has left to play, 0 when it is refused (coach.refill: its next block;
+    kuhy, 2026-12-30: 13 of 38 minutes of a missed drill, "the drill did NOT automatically continue")."""
+    try:
+        return slot(drill_id, day)[0] or 0
+    except PracticeError:
+        return 0

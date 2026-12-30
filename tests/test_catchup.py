@@ -7,7 +7,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from coach import catchup, gui_data, history, lockdays
+from coach import catchup, gui_data, history, lockdays, refill
 from coach.launch import PracticeError
 
 NAMES = ["smokes", "xhair", "strafe", "flashes", "spray", "peeks", "dm"]
@@ -84,3 +84,16 @@ def test_a_lock_that_cannot_say_leaves_the_plan(monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(lockdays, "owed", lambda: None)
     monkeypatch.setattr(catchup.today, "slot", lambda d, day: (50, day))
     assert catchup.slot("strafe", THU) == (50, THU)
+
+
+def test_a_missed_drills_next_block_starts_by_itself_until_its_minutes_are_in(lock: dict) -> None:
+    """kuhy, 2026-12-30: 13 of 38 minutes of Tuesday's drill, then "the drill did NOT automatically continue"."""
+    a = {"drill": "xhair", "date": WED, "for": None, "server": None, "map": None, "block": [1, 3], "then": None}
+    ev = {"cs2": True}
+    lock["played"][WED]["xhair"] = 14
+    lock["left"] -= 14
+    assert refill.after(a, ev, lambda d: {"id": d}) == ["xhair", None, 26, []]
+    lock["played"][WED]["xhair"] = 40
+    lock["left"] -= 26
+    assert catchup.minutes("xhair", None) == 0 and refill.again(a, ev, lambda d: {"id": d}) is None
+    assert catchup.minutes("strafe", None) == 14  # today's own: what the week wants of it, not its day's 40

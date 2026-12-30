@@ -48,7 +48,7 @@ class StrafeBlocksTest(unittest.TestCase):
         maps = ["de_mirage", "de_dust2", "de_inferno"]
         sd = replace(serverdrills.DRILLS["strafe"], maps=lambda ms: [m for m in ms if m in maps])
         with mock.patch.dict(serverdrills.DRILLS, {"strafe": sd}), \
-                mock.patch.object(refill.plan, "today", return_value=plan(39, 22)), \
+                mock.patch.object(refill.catchup, "minutes", return_value=22), \
                 mock.patch.object(refill.history, "cleared_maps", return_value=[]):
             got = refill.again(a, {"log": {"complete": False}}, self.drills.__getitem__)
         self.assertEqual(got, ["strafe", DAY, 22, ["de_dust2"]])

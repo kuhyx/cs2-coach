@@ -55,7 +55,7 @@ class NextBlockTest(unittest.TestCase):
     def again(self, a: dict = A, left: int = 60, drilled: bool = False, maps: list[str] = MAPS,
               cleared: list[str] | None = None) -> list | None:
         with mock.patch.dict(serverdrills.DRILLS, {"peeks": replace(serverdrills.DRILLS["peeks"], maps=lambda ms: maps)}), \
-                mock.patch.object(refill.plan, "today", return_value=items(80, left, drilled)), \
+                mock.patch.object(refill.catchup, "minutes", return_value=0 if drilled else left), \
                 mock.patch.object(refill.history, "cleared_maps", return_value=cleared or []):
             return refill.again(a, {"log": {"complete": False}}, lambda d: {"id": d, "launch": {"maps": self.MAPS}})
 
@@ -95,7 +95,7 @@ class BlockSessionTest(unittest.TestCase):
         self.assertEqual((a["minutes"], a["block"]), (14, [1, 6]))
         self.assertEqual(P.live()["block"], [1, 6])  # type: ignore[index]
         self.results(12)  # the plugin's reps
-        with mock.patch.object(P.today, "today", return_value=items(left=60)):
+        with mock.patch.object(P.today, "minutes_for", return_value=60):
             after = P._tick()  # its 14 minutes played: logged, the next block
         self.assertEqual(after[:3], ["peeks", None, 60])  # type: ignore[index]
         self.assertIsNone(P._load_active())

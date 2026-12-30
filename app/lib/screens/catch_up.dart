@@ -34,6 +34,14 @@ Map<String, (Drill, int)> catchUp(CoachState st) {
   };
 }
 
+/// What was played of [day]'s drill, as the days ahead say it (kuhy,
+/// 2026-12-30, after 13 of its 38 minutes: "NOTHING got granted seemingly (I do
+/// not see n minutes played)").
+String _played(CoachState st, String day) {
+  final n = fillWeek(st.plan, st.sessions, day, st.played)[day]?.$4 ?? 0;
+  return n > 0 ? ' ($n′ played)' : '';
+}
+
 /// The chips that start [catchUp]'s drills on [store]'s coach, by day; [sheet]:
 /// they are in a sheet over [context], which closes first.
 Map<String, Widget> catchUpChips(
@@ -54,7 +62,7 @@ Map<String, Widget> catchUpChips(
         // "HOW ... AM I MISSING A WED 30TH december drill if it IS wednesday")
         label: Text(
           '${drill.name} $minutes′'
-          '${day.compareTo(st.today) < 0 ? ' missed' : ''}',
+          '${day.compareTo(st.today) < 0 ? ' missed' : ''}${_played(st, day)}',
         ),
         onPressed: st.active != null
             ? null

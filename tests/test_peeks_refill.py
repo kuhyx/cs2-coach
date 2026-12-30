@@ -38,12 +38,10 @@ class AgainTest(unittest.TestCase):
     A: ClassVar[dict] = {"drill": "peeks", "date": DAY, "for": None, "server": "s1", "map": "de_dust2"}
     EV: ClassVar[dict] = {"log": {"complete": True}}
 
-    def again(self, a: dict = A, ev: dict = EV, item: dict | None = None, cleared: list[str] | None = None,
+    def again(self, a: dict = A, ev: dict = EV, left: int = 70, cleared: list[str] | None = None,
               maps: list[str] = MAPS) -> list | None:
-        items = [{"drill": "dm", "drilled": False, "minutes": 30}] + \
-            ([item if item is not None else {"drill": "peeks", "drilled": False, "minutes": 70}] if item != {} else [])
         with mock.patch.dict(serverdrills.DRILLS, {"peeks": replace(serverdrills.DRILLS["peeks"], maps=lambda ms: maps)}), \
-                mock.patch.object(refill.plan, "today", return_value={"items": items}), \
+                mock.patch.object(refill.catchup, "minutes", return_value=left), \
                 mock.patch.object(refill.history, "cleared_maps", return_value=["de_dust2"] if cleared is None else cleared):
             return refill.again(a, ev, lambda d: {"id": d, "launch": {"maps": self.MAPS}})
 
@@ -57,9 +55,7 @@ class AgainTest(unittest.TestCase):
         self.assertIsNone(self.again(self.A | {"server": None}))  # its console version
         self.assertIsNone(self.again(self.A | {"drill": "xhair"}))  # no refill
         self.assertIsNone(self.again(self.A | {"drill": "dm"}))  # not a server drill
-        self.assertIsNone(self.again(item={"drill": "peeks", "drilled": True, "minutes": 0}))
-        self.assertIsNone(self.again(item={"drill": "peeks", "drilled": False, "minutes": 0}))
-        self.assertIsNone(self.again(item={}))  # not on that day's list
+        self.assertIsNone(self.again(left=0))  # played, or not for that day
         self.assertIsNone(self.again(cleared=self.MAPS))  # every map cleared
         self.assertIsNone(self.again(maps=["de_dust2"]))  # the only map with duels
 

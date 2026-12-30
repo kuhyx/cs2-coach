@@ -2,10 +2,8 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import date
 
-from coach import history, serverdrills
-from coach import today as plan
+from coach import catchup, history, serverdrills
 
 
 def after(a: dict, ev: dict, drill: Callable[[str], dict]) -> str | list | None:
@@ -30,15 +28,15 @@ def again(a: dict, ev: dict, drill: Callable[[str], dict]) -> list | None:
     if not (cleared or a.get("block") or ev.get("map_done")):  # ended with its map, maybe short
         return None
     day = a.get("for") or a["date"]
-    it = next((i for i in plan.today(date.fromisoformat(day))["items"] if i["drill"] == a["drill"]), None)
-    if not it or it["drilled"] or it["minutes"] <= 0:
+    minutes = catchup.minutes(a["drill"], a.get("for"))  # a missed drill's too: it is not on today's list
+    if minutes <= 0:
         return None
     done = history.cleared_maps(a["drill"], day)
     if cleared:
-        return [a["drill"], a.get("for"), it["minutes"], done] if _left(drill(a["drill"]), day) else None
+        return [a["drill"], a.get("for"), minutes, done] if _left(drill(a["drill"]), day) else None
     if a.get("map") and _left(drill(a["drill"]), day, a["map"]):
         done = [*done, a["map"]]
-    return [a["drill"], a.get("for"), it["minutes"], done]
+    return [a["drill"], a.get("for"), minutes, done]
 
 
 def _left(d: dict, day: str, but: str | None = None) -> list[str]:
