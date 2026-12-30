@@ -35,11 +35,12 @@ def test_the_strip_text_is_short() -> None:
     """The strip: the speed, one word and the moving count only (idea 1797840757-2); the key, stop and ms are detail()'s."""
     assert dmlast.say(dmlast.last_shots([(1.0, "moving")], {1.0: "ad"}, {}, {1.0: 107})) == "107 moving, 1/1"
     shots = [(1.0, "moving"), (2.0, "moving"), (3.0, "still"), (4.0, "still"), (5.0, "counter")]
-    assert dmlast.say(dmlast.last_shots(shots, {}, {5.0: 83}, {5.0: 9})) == "9 stopped, 2/5"
+    assert dmlast.say(dmlast.last_shots(shots, {}, {5.0: 83}, {5.0: 9})) == "9 counter, 2/5"
     shots = [(1.0, "moving"), (2.0, "still"), (3.0, "still"), (4.0, "still"), (5.0, "release")]
     assert dmlast.say(dmlast.last_shots(shots, {}, {5.0: 64}, {5.0: 71})) == "71 let go, 1/5"  # the score drops it: red
     assert dmlast.say(dmlast.last_shots([(1.0, "release")], {}, {1.0: 120}), "hs") == "stopped, 0/1"  # "hs" counts it
     assert dmlast.say(dmlast.last_shots([(1.0, "release")], {}, {1.0: 120}), None) == "let go, 0/1"
+    assert dmlast.say(dmlast.last_shots([(1.0, "still")], {}, {}, {1.0: 0})) == "0 still, 0/1"  # standing, not the drilled stop
 
 
 def test_live_classifies_like_the_log(tmp_path) -> None:
@@ -71,7 +72,7 @@ def test_live_counter_strafe() -> None:
     live = dmlast.Live()
     for e in [(1000, "k+", "a"), (1500, "k-", "a"), (1510, "k+", "d"), (1640, "k-", "d")]:
         assert live.feed(*e) is None
-    assert live.feed(1660, "b+", "1") == "9 stopped, 0/1"
+    assert live.feed(1660, "b+", "1") == "9 counter, 0/1"
     assert dmlast.detail(live.last) == "Last 1: 0 % moving · last shot: ✓ counter-strafed 20 ms before · 9 u/s"
     live = dmlast.Live()  # the same tap only 50 ms long: still too fast to have stopped him
     for e in [(1000, "k+", "a"), (1500, "k-", "a"), (1510, "k+", "d"), (1560, "k-", "d")]:

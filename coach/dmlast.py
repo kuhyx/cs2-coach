@@ -122,13 +122,15 @@ def slid(c: str, rule: str | None) -> bool:
 
 def say(last: dict | None, rule: str | None = "tap") -> str | None:
     """The strip's one short sentence, read between fights (idea 1797840757-2): the last shot's speed and
-    word, then how many of the last 5 were moving, "107 moving, 3/5", "0 stopped, 1/5", or "0 let go, 1/5"
-    for a let-go stop the score will not count (slid()); no speed yet (the coach's rows): "moving, 3/5".
+    word, then how many of the last 5 were moving: "107 moving, 3/5", "0 counter, 1/5" (counter-strafed),
+    "0 still, 1/5" (standing), "0 let go, 1/5" for a let-go stop the score will not count (slid()), or
+    "0 stopped, 1/5" for one it counts (rule "hs"); no speed yet (the coach's rows): "moving, 3/5". The counter-strafe
+    has a word of its own because it is the stop the score's check asks for (idea 1798639876-3).
     None: no shot yet. The key, the stop and its ms go to detail() (his console) and the rows (coach.dmdrill)."""
     if not last:
         return None
     s, c = last["last"], last["last"]["class"]
-    word = "moving" if c == "moving" else "let go" if slid(c, rule) else "stopped"
+    word = c if c != "release" else "let go" if slid(c, rule) else "stopped"
     where = f"{s['speed']} " if s.get("speed") is not None else ""
     return f"{where}{word}, {round(last['moving_pct'] * last['n'] / 100)}/{last['n']}"
 

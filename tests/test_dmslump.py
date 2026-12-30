@@ -52,20 +52,20 @@ def test_rules_and_the_review_line() -> None:
 
 
 def test_the_strip_reads_slump_from_the_death_until_the_next_first_shot() -> None:
-    st = {"text": "0 stopped, 1/5", "shot_at": 90}
+    st = {"text": "0 still, 1/5", "shot_at": 90}
     seen = [dmslump.see(st, s) for s in dying(4, t=96)]
-    assert seen == [None] * 5 and dmstrip.line(st) == "0 stopped, 1/5"
+    assert seen == [None] * 5 and dmstrip.line(st) == "0 still, 1/5"
     assert dmslump.see(st, post(101, 0, 5)) == dmslump.ADVICE.format(5)
     assert dmstrip.line(st) == "SLUMP 5"
     assert dmslump.see(st, post(101, 0, 5)) is None and dmstrip.line(st) == "SLUMP 5"  # the same post again
     st["shot_at"] = 102
-    assert dmstrip.line(st) == "0 stopped, 1/5"
+    assert dmstrip.line(st) == "0 still, 1/5"
     assert dmslump.see(st, post(105, 0, 6)) is None and dmstrip.line(st) == "SLUMP 6"  # advice once a run
     st |= {"warn": "BUY M4A1-S", "warn_gun": "weapon_mp9", "gun": "weapon_mp9"}
     assert dmstrip.line(st) == "BUY M4A1-S"
     st["warn"] = None
     dmslump.see(st, post(110, 1, 6))  # a kill
-    assert dmstrip.line(st) == "0 stopped, 1/5"
+    assert dmstrip.line(st) == "0 still, 1/5"
 
 
 def test_a_noted_post_reaches_the_strip_and_a_first_shot_takes_the_line_back(tmp_path, monkeypatch, capsys) -> None:
@@ -78,4 +78,4 @@ def test_a_noted_post_reaches_the_strip_and_a_first_shot_takes_the_line_back(tmp
     assert "hold one angle, take one stopped shot" in capsys.readouterr().out
     assert dmstrip.line(st) == "SLUMP 5"
     dmstrip.heard(st, shots, watch, (1000, "b+", "1"))
-    assert st["shot_at"] > 105 and dmstrip.line(st).endswith("stopped, 0/1")
+    assert st["shot_at"] > 105 and dmstrip.line(st).endswith("still, 0/1")
