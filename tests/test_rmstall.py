@@ -51,18 +51,18 @@ def short(bt: int, hit: int, of: int) -> dict:
 
 def test_a_clean_short_spray_is_no_failure() -> None:
     """Review 1798655993: 14 of 14 on the AK counted toward "Stuck: 50%"."""
-    assert R.walk([short(75, 14, 14) for _ in range(S.STALL)], {"ak47": 18})["stuck"] is None
+    assert R.walk([short(75, 14, 14) for _ in range(S.STALL)], M4S | {"ak47": 18})["stuck"] is None
     miss = [spray("ak47", 75, 28) for _ in range(S.STALL)]
-    w = R.walk(miss, {"ak47": 18})
+    w = R.walk(miss, M4S | {"ak47": 18})
     assert S.line(w) == "Stuck: 50%"
     short_miss = [short(75, 13, 14) for _ in range(S.STALL)]
-    assert R.walk(short_miss, {"ak47": 18})["stuck"] is None  # adds nothing
-    w = R.walk(miss[1:] + short_miss + miss[:1], {"ak47": 18})
+    assert R.walk(short_miss, M4S | {"ak47": 18})["stuck"] is None  # adds nothing
+    w = R.walk(miss[1:] + short_miss + miss[:1], M4S | {"ak47": 18})
     assert w["stuck"]["sprays"] == S.STALL  # and takes nothing off
-    assert R.walk(miss[1:] + [short(75, 14, 14)] + miss[:1], {"ak47": 18})["stuck"] is None  # count starts over
-    assert R.walk(miss + [short(75, 14, 14)], {"ak47": 18})["stuck"] is None  # ends it on the rung
-    assert R.walk(miss + [short(50, 14, 14)], {"ak47": 18})["stuck"] is None  # and where the line sent him
-    assert R.walk(miss + [short(50, 13, 14)], {"ak47": 18})["stuck"]["bt"] == 50
+    assert R.walk(miss[1:] + [short(75, 14, 14)] + miss[:1], M4S | {"ak47": 18})["stuck"] is None  # count starts over
+    assert R.walk(miss + [short(75, 14, 14)], M4S | {"ak47": 18})["stuck"] is None  # ends it on the rung
+    assert R.walk(miss + [short(50, 14, 14)], M4S | {"ak47": 18})["stuck"] is None  # and where the line sent him
+    assert R.walk(miss + [short(50, 13, 14)], M4S | {"ak47": 18})["stuck"]["bt"] == 50
 
 
 def test_the_lowest_bullet_time_keeps_its_rung_and_a_finished_ladder_never_stalls() -> None:
