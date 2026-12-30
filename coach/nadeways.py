@@ -2,8 +2,11 @@
 (review 1797595598: 6 of the 10 spots served were smokes for the same Window, from T Spawn and
 its variants plus the Trash Can; 16 of 26 throws on one call, 1 landed).
 
-Ways: the same side and grenade, landing within SPREAD x the lineup's radius of each other; a
-group is every lineup linked so (as coach.nadesets links a set by where they stand). The easiest
+Ways: the same side and grenade, and either the same "target" in cs2util's book or landing within
+SPREAD x the lineup's radius of each other; a group is every lineup linked so (as coach.nadesets
+links a set by where they stand). The target counts because one call's smokes can burst further
+apart: A Short From Outside Long and From Drum, 185 u, were no ways of each other, so the
+knife-edge first one had no swap (coach.nadefragile.swaps, review 1798458821). The easiest
 first (key()): standing < crouching < standing jumpthrow < crouch jumpthrow, then the book's
 difficulty. coach.nadeplan.plan() serves of a group only its mastered ways (reviews) and the
 first not yet mastered; the others are alternates and wait, so they unlock one at a time. A set
@@ -22,9 +25,11 @@ DIFFICULTY = ["easy", "medium", "hard"]
 
 
 def _same(a: dict, b: dict) -> bool:
+    if a.get("side") != b.get("side") or a["nade"] != b["nade"]:
+        return False
     la, lb, r = a.get("land"), b.get("land"), max(a.get("radius") or 0, b.get("radius") or 0)
-    return a.get("side") == b.get("side") and a["nade"] == b["nade"] and isinstance(la, list) and isinstance(lb, list) \
-        and r > 0 and math.dist(la, lb) <= SPREAD * r
+    return bool(a.get("target")) and a["target"] == b.get("target") \
+        or isinstance(la, list) and isinstance(lb, list) and r > 0 and math.dist(la, lb) <= SPREAD * r
 
 
 def key(s: dict) -> tuple[int, int]:

@@ -124,7 +124,7 @@ def groups(throws: list[dict]) -> list[list[dict]]:
 
 
 def load_book(folder: Path | None = None) -> dict[str, list[dict]]:
-    """map -> the book's lineups (drills/lineups/<map>-<nn>.json, joined in file order)."""
+    """map -> the book's lineups (drills/lineups/<map>-<nn>.json in file order)."""
     book: dict[str, list[dict]] = {}
     for f in sorted((folder or BOOK).glob("*-*.json")):
         try:
@@ -136,18 +136,18 @@ def load_book(folder: Path | None = None) -> dict[str, list[dict]]:
 
 
 def title(name: str) -> str:
-    """cs2util's name; 13 have only their slug ("a-site-cross-smoke"): "A Site Cross Smoke"."""
+    """cs2util's name; a bare slug ("a-site-cross-smoke") as "A Site Cross Smoke"."""
     return name.replace("-", " ").title() if " " not in name and "-" in name else name
 
 
 def book_spot(mp: str, e: dict, land: list[float] | None = None) -> dict:
-    """A book lineup as a spot; `land`: the target instead of its burst (nadecal stages it so)."""
+    """A book lineup as a spot; `land`: the target instead of its burst (nadecal)."""
     k = kind(e["nade"])
     return {"map": mp, "nade": k, "weapon": weapon(k, e["side"]), "side": e["side"],
             "label": f"{e['side']} {title(e['name'])} ({how_text(e)})", "count": 0, "pos": e["pos"], "ang": e["ang"],
             "land": land or e["land"], "radius": gamelog.LAND_R[k],
             "vel": [0.0, 0.0, JUMP_VZ if e["how"] == "jumpthrow" else 0.0], "air": None,
-            "source": "book", "id": e["id"], "how": e["how"], "move": e.get("move") or "standing",
+            "source": "book", "id": e["id"], "target": e.get("target"), "how": e["how"], "move": e.get("move") or "standing",
             "click": e.get("click") or "left", "difficulty": e.get("difficulty"), "learned": False,
             "callout": e.get("callout") or e["name"], "instruction": e.get("instruction") or "", "first_bounce": e.get("first_bounce")}
 

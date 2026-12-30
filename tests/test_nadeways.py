@@ -1,8 +1,12 @@
 """coach.nadeways: lineups landing on one spot, one way at a time; coach.nadeplan serves them so."""
 from __future__ import annotations
 
+import math
 import unittest
+from unittest import mock
 
+from coach import nadedrill as N
+from coach import nadefragile
 from coach import nadeplan as P
 from coach import nadeways as W
 
@@ -72,10 +76,6 @@ class WaysTest(unittest.TestCase):
         self.assertEqual([x["label"] for x in got], ["going From Xbox", "sib mid", "easy window"])
         self.assertEqual([o["label"] for o in got[0]["set"]["siblings"]], ["sib jump", "sib mid"])   # wrong_lineup still knows it
 
-
-if __name__ == "__main__":
-    unittest.main()
-
     def test_plan_skips_a_lineup_that_blinds_him(self) -> None:
         """coach.nadeselfflash: his latest exact-angle throw of it blinded him over 1 s: another way of its
         landing is served in its place, a lone one not at all."""
@@ -85,3 +85,29 @@ if __name__ == "__main__":
         self.assertEqual([x["label"] for x in P.plan([cart, under, lone], [])], ["cart", "lone"])
         got = P.plan([cart, under, lone], blind)
         self.assertEqual([(x["label"], x["callout"]) for x in got], [("under", "Smoke: Window, 2 of 2 ways")])
+
+    def test_one_target_is_one_landing_spot(self) -> None:
+        """Review 1798458821: the book's two smokes for A Short burst 185 u apart and its two Long take protection
+        ones 181 u, past SPREAD: by their book target each pair is one landing spot, one way at a time."""
+        book = {e["id"]: N.book_spot("de_dust2", e) for e in N.load_book()["de_dust2"]}
+        outside, drum, long, long1 = (book[f"dust2-smoke-{k}"] for k in (
+            "a-short-smoke-from-outside-long", "a-short-smoke-from-drum", "long-take-protection-smoke", "long-take-protection-smoke-from-t-spawn1"))
+        for a, b in ((outside, drum), (long, long1)):
+            self.assertGreater(math.dist(a["land"], b["land"]), W.SPREAD * a["radius"])
+            self.assertTrue(W._same(a, b))
+            for other in ({"side": "CT"}, {"nade": "flashbang"}, {"target": None}, {"target": "another"}):
+                self.assertFalse(W._same(a, {**b, **other}), other)
+            self.assertFalse(W._same({**a, "target": None}, {**b, "target": None}))   # no target is no shared one
+        four = [outside, drum, long, long1]
+        self.assertEqual(W.ways(four, set()), ({outside["label"], long1["label"]}, {drum["label"]: [1, 2], long["label"]: [1, 2]}))
+        self.assertEqual(W.ways(four, {drum["label"], long["label"]})[0], set())   # mastered: the other way unlocks
+        swap = {outside["label"]: {"verdict": "swap", "stand_tol": None, "safe_off": None}}   # the session's knife-edge one
+        with mock.patch.object(nadefragile, "lineups", return_value=swap):
+            self.assertEqual(nadefragile.swaps([], four), {outside["label"]})
+            got = P.plan(four, rows(outside["label"], "learn", "learn") + rows(drum["label"], "learn", t=2))
+        self.assertEqual([(x["label"], x["callout"]) for x in got if "A Short" in x["callout"]],
+                         [(drum["label"], "Smoke: A Short, 1 of 2 ways")])
+
+
+if __name__ == "__main__":
+    unittest.main()
