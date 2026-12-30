@@ -25,7 +25,7 @@ def test_stage_is_the_first_on_another_target_in_no_set() -> None:
 
 def test_checks() -> None:
     good = [wrong(), {"label": "B", "landed": True}, pair(CALL), pair("A"), {"label": "B", "landed": True}]
-    assert all(ok for _, ok in W.checks(good))
+    assert all(ok for _, ok in W.checks(good)[:2])   # the rest: tests/test_nadewrongaim.py
     ok = lambda rows, i: W.checks(rows)[i][1]   # noqa: E731
     assert not ok([], 0) and not ok([], 1)
     assert not ok([wrong(result="missed"), *good[1:]], 0)

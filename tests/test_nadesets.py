@@ -37,8 +37,9 @@ class SetsTest(unittest.TestCase):
         self.assertEqual(got[b["label"]]["from"], "Xbox")   # none of its own: the set's first
         self.assertEqual(got[c["label"]]["from"], "Tunnels")
         self.assertEqual(got[a["label"]]["call"], "CT SPAWN")
-        self.assertEqual(got[a["label"]]["siblings"], [{"label": "Mid doors", "call": "MID DOORS", "land": b["land"]},
-                                                       {"label": c["label"], "call": "LOWER FROM TUNNELS", "land": c["land"]}])
+        self.assertEqual(got[a["label"]]["siblings"], [{"label": "Mid doors", "call": "MID DOORS", "land": b["land"], "ang": None},
+                                                       {"label": c["label"], "call": "LOWER FROM TUNNELS", "land": c["land"], "ang": None}])
+        self.assertEqual(S.tags([a, {**b, "ang": [-9.0, 4.0]}])[a["label"]]["siblings"][0]["ang"], [-9.0, 4.0])   # WrongAim.cs
         x, y = s("x", [0, 0, 0]), s("y", [1, 0, 0])
         self.assertEqual(S.tags([x, y])["x"]["from"], "this spot")
 

@@ -200,7 +200,7 @@ public sealed partial class Tally
         if (Retesting)
         {
             CountUp(counts, landed, test);   // Promote.cs
-            RetestThrow(landed, shown);   // Retest.cs, Comeback.cs
+            RetestThrow(landed, shown, now);   // Retest.cs, Comeback.cs
             return false;
         }
         if (counts)
@@ -238,6 +238,7 @@ public sealed partial class Tally
     {
         if (Retesting)
         {
+            MixOff();   // WrongAim.cs
             RetestDone(false, true);   // skipped: back where the session was, not counted
             if (!_gone.Contains(Current)) return;   // Gone.cs
         }
@@ -247,7 +248,7 @@ public sealed partial class Tally
         do (Visits, Current) = (Visits + 1, (Current + 1) % _spots); while (_gone.Contains(Current));   // Gone.cs: past the skipped
     }
 
-    public bool Done(int laps) => Ended(laps) && _due.Count == 0 && !Retesting;
+    public bool Done(int laps) => Ended(laps) && _due.Count == 0 && !Retesting && !MixDue;
 
     /// <summary>What comes next, for the result's flash.</summary>
     public string Next() => Level switch

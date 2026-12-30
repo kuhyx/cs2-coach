@@ -41,7 +41,9 @@ class SelfTest(unittest.TestCase):
             odd = nadetest.test_stage(Path(tmp) / "odd", 3)
             odd_ss = json.loads((odd["folder"] / "n_de_dust2.json").read_text())
             ss = json.loads((opts["folder"] / "n_de_dust2.json").read_text())
-            still = ss[-2]["label"]   # coach.nadestill's, then nadebad's
+            mixed = ss[-3:-1]   # WrongAim.cs
+            del ss[-3:-1], odd_ss[-3:-1]
+            still = ss[-2]["label"]   # nadebad last
             taught = Path(opts["taught"]).read_text().splitlines()
             session = nd.session("de_dust2", opts["folder"], tries=opts["tries"], every=True, taught=opts["taught"])
             self.assertNotIn("taught_from", nd.session("de_dust2", opts["folder"], every=True))
@@ -71,23 +73,23 @@ class SelfTest(unittest.TestCase):
         self.assertEqual(ss[2]["technique"], "standing throws, 1/3 at call")
         self.assertTrue(ss[-10]["label"].endswith(nadetest.LEARN) and ss[-9]["label"].endswith(nadetest.NEVER))
         self.assertEqual((ss[-8]["label"], ss[-8]["move"]), (ss[0]["label"] + nadetest.MOVED, "running_one_step"))
-        base = {k: v for k, v in ss[0].items() if k not in ("recall", "recall_n")}   # the first a recall spot, no copy
+        base = {k: v for k, v in ss[0].items() if k not in ("recall", "recall_n")}   # a recall spot, no copy
         self.assertEqual((ss[0]["recall_n"], [s for s in ss if s.get("recall")]), ([1, 1], ss[:1]))
         self.assertEqual(ss[-7], nadetries.cap([nadehelp.stage(base)])[0])   # a near miss (Help.cs)
         self.assertEqual(ss[-6], nadefirstbounce.stage(nadebounce.stage(base)))   # thrown at the floor (Bounce.cs)
         self.assertEqual(ss[-4], nadetries.cap([nadetest.nadeheld.stage(base)])[0])   # Held.cs
         self.assertEqual(ss[-3], nadetries.cap([nadetest.nadewrongcall.stage(base)])[0])
-        self.assertEqual(ss[-2], nadeswitch.stage(base, []))   # jumped
+        self.assertEqual(ss[-2], nadeswitch.stage(base, []))
         self.assertEqual(ss[-1], nadetries.cap([nadetest.nadenudge.stage(base)])[0])   # CallNudge.cs
         self.assertEqual([s.get("stage") for s in odd_ss], [None, "aim", *[None] * 3, "aim", *[None] * 5, "aim", None, "call", "learn"])   # n odd
         self.assertEqual((opts["tries"], opts["every"], opts["stuck"]), (nadetest.TRIES, True, 3.0))
         self.assertEqual(ss[-5]["tries"], nadetries.TRIES[naderush.RUSH])   # coach.nadetries
         self.assertEqual(session["taught_from"], opts["taught"])
         rows = [json.loads(x) for x in taught[:-2]]
-        self.assertEqual(taught[-2:], ["{", "[1]"])   # lines Taught.Landed must skip
+        self.assertEqual(taught[-2:], ["{", "[1]"])   # Taught.Landed skips them
         landed = {r["label"] for r in rows if r["landed"] and r["map"] == "de_dust2"}
         self.assertTrue(still.endswith(nadetest.nadestill.STILL))
-        self.assertEqual(landed, {still, *(s["label"] for s in ss[:-9] + ss[-7:] + copies)})   # not the never-landed, the moving
+        self.assertEqual(landed, {still, *(s["label"] for s in ss[:-9] + ss[-7:] + copies + mixed)})   # no NEVER, MOVED
         self.assertEqual({r["map"] for r in rows if r["label"] == ss[-9]["label"]}, {"de_dust2", "de_other"})
 
     # mocked: each tested in tests/test_<module>.py

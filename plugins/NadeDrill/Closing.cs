@@ -46,7 +46,7 @@ public sealed partial class Tally
     public bool HasPassed(int i) => _passed.Contains(i) || _up.ContainsKey(i);
 
     /// <summary>This visit is a plain retest that counts.</summary>
-    bool CountedRetest => Retesting && !_comeback && !_lapRetest && HasPassed(Current) && Between(Current) >= Others;
+    bool CountedRetest => Retesting && !_comeback && !_lapRetest && !_mixing && HasPassed(Current) && Between(Current) >= Others;
 
     /// <summary>The end of a session of `minutes` with `left` s left (`at`: Session.CloseAt).</summary>
     public static bool Closing(double minutes, double left, double at = 0) =>

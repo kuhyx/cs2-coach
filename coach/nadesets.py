@@ -6,8 +6,9 @@ Siblings: the same side and grenade, standing within NEAR of each other; a set i
 linked so. coach.nadeplan.plan() serves a lineup under way with its siblings right after it, each
 in its own stage, and never half a set. Each lineup of a set gets "set": {"from": where they
 stand (the "From X" of its name, else of a sibling's: "Xbox"), "call": its callout in capitals,
-"siblings": [{"label", "call", "land"}]}. The NadeDrill plugin (Sets.cs) shows "From Xbox:
-CT SPAWN" and logs a missed first throw that burst on a sibling's target as "wrong_lineup".
+"siblings": [{"label", "call", "land", "ang"}]}. The NadeDrill plugin (Sets.cs) shows "From Xbox:
+CT SPAWN" and logs a missed first throw that burst on a sibling's target, or any missed blind throw
+aimed at a sibling's angles (WrongAim.cs, coach.nadewrongaim), as "wrong_lineup".
 """
 from __future__ import annotations
 
@@ -61,7 +62,7 @@ def tags(ss: list[dict]) -> dict[str, dict]:
         common = next((w for w in where if w), "this spot")
         for s, w in zip(g, where):
             out[s["label"]] = {"from": w or common, "call": call(s),
-                               "siblings": [{"label": o["label"], "call": call(o), "land": o["land"]} for o in g if o is not s]}
+                               "siblings": [{"label": o["label"], "call": call(o), "land": o["land"], "ang": o.get("ang")} for o in g if o is not s]}
     return out
 
 

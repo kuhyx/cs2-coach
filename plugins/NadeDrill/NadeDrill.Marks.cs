@@ -147,7 +147,7 @@ public sealed partial class NadeDrill
             _d.Trace("test: idle, no throw (paused)");
             return;
         }
-        var k = _tally!.Retesting || _tally.Try == 0 && s.Label.EndsWith(WrongCallTest) || s.Label.EndsWith(EdgeHelp.Test) || s.CentreTest || s.ExactTest || s.Label.EndsWith(CallNudge.Test) || s.Label.EndsWith(LearnStill.Test) || s.Label.EndsWith(Refind.Test) ? 0 : _tally.Visits % 4;   // a retest (Retest.cs): exact, it lands
+        var k = _tally!.Retesting || _tally.Try == 0 && s.Label.EndsWith(WrongCallTest) || s.Label.EndsWith(EdgeHelp.Test) || s.CentreTest || s.ExactTest || s.Label.EndsWith(CallNudge.Test) || s.Label.EndsWith(LearnStill.Test) || s.Label.EndsWith(Refind.Test) || s.Label.Contains(WrongAim.Test) ? 0 : _tally.Visits % 4;   // a retest (Retest.cs): exact, it lands
         var odd = k % 2 == 1;
         var test = _d.Session?.StuckS != null;
         // a learn-stage spot's first try is on the exact angles: stuck there only puts it back
@@ -157,7 +157,7 @@ public sealed partial class NadeDrill
             _d.Trace("test: no throw, stuck");
             return;
         }
-        var off = TestHasty(s) || TestRefindMiss(s) || TestBad(s) || odd && (_tally.Try == wait || test && k == 3) ? TestOffDeg : 0f;   // Rush.cs, Refind.cs, BadLineup.cs
+        var off = TestHasty(s) || TestRefindMiss(s) || TestMixed(s) || TestBad(s) || odd && (_tally.Try == wait || test && k == 3) ? TestOffDeg : 0f;   // Rush.cs, Refind.cs, WrongAim.cs, BadLineup.cs
         var own = TestJump(s, ref off);   // TechSwitch.cs
         var (src, vel) = Throw.From(pos, ang[0], ang[1] + off, own);
         var proj = Utilities.CreateEntityByName<CBaseCSGrenadeProjectile>(Throw.Projectile(s.Nade));

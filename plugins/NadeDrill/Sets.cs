@@ -6,7 +6,7 @@
 // CT SPAWN"; a missed first throw (not shown) that burst within WrongR of a sibling's target is
 // "wrong_lineup", the row names that sibling and the result says "you threw MID DOORS", in every
 // view (Drift.cs Note). A sibling with no target (the self-test's) is taken at its last burst
-// this session.
+// this session. Any missed blind throw aimed at a sibling's angles is one too (WrongAim.cs).
 using System.Text.Json.Serialization;
 
 namespace NadeDrill;
@@ -23,6 +23,8 @@ public sealed class Sibling
     [JsonPropertyName("label")] public string Label { get; set; } = "";
     [JsonPropertyName("call")] public string Call { get; set; } = "";
     [JsonPropertyName("land")] public float[]? Land { get; set; }
+    /// <summary>[pitch, yaw] of its throw (WrongAim.cs); null: a plan from before 2026-12-30, the self-test's.</summary>
+    [JsonPropertyName("ang")] public float[]? Ang { get; set; }
 }
 
 public sealed partial class Spot
@@ -37,23 +39,25 @@ public sealed partial class NadeDrill
     readonly Dictionary<string, float[]> _bursts = new();   // label -> its last burst this session
     Sibling? _wrong;            // this throw's: the sibling whose lineup he threw
 
-    /// <summary>At a throw's end, before its row: the sibling a missed first throw burst on (its
-    /// why then starts "you threw MID DOORS"), else null.</summary>
+    /// <summary>At a throw's end, before its row: the sibling a missed first throw burst on, or any
+    /// missed blind throw was aimed at (its why then starts "you threw MID DOORS"), else null.</summary>
     Sibling? Wrong(Spot s, float[]? land, bool landed, bool first)
     {
-        (_wrong, _wrongLine) = (null, null);
+        (_wrong, _wrongLine, _wrongBy) = (null, null, null);
         if (land == null) return null;
         if (!landed && first && !_shown && s.Set is { } t)
             _wrong = t.Siblings
                 .Select(o => (o, at: o.Land ?? _bursts.GetValueOrDefault(o.Label)))
                 .Where(x => x.o.Call != t.Call && x.at is { Length: 3 } && Throw.Dist(land, x.at!) <= WrongR)
                 .OrderBy(x => Throw.Dist(land, x.at!)).Select(x => x.o).FirstOrDefault();
+        if (_wrong == null && (_wrong = AimedAt(s, landed)) != null) _wrongBy = "aim";   // WrongAim.cs
         if (!landed && first && !_shown) _wrong ??= Elsewhere(s, land);   // WrongCall.cs: any lineup of the session
         if (_wrong != null)
         {
             WrongCall(s, _wrong);
+            _wrongBy ??= "burst";
             _why = "you threw " + _wrong.Call + (_why != "" ? ", " + _why : "");
-            _d.Trace($"wrong lineup: burst on {_wrong.Label}'s target");
+            _d.Trace($"wrong lineup by its {_wrongBy}: {_wrong.Label}");
         }
         _bursts[s.Label] = land;
         return _wrong;

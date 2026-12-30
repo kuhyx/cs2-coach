@@ -8,9 +8,9 @@ public sealed partial class Tally
                                string Level = "blind", int Streak = 0, int MissRun = 0, double IdleS = 0, int Tests = -1,
                                Kept? Retest = null, bool Brief = false, int SparesIn = 0, int Lap = 0,
                                bool LastCentred = true, int Edges = 0, int[]? EdgeOut = null, Dictionary<int, string>? Up = null, int[]? Pair = null,
-                               Dictionary<int, int>? Switch = null, int[]? Weak = null, int[]? Bad = null);
+                               Dictionary<int, int>? Switch = null, int[]? Weak = null, int[]? Bad = null, List<Mix>? Mixes = null, bool Mixing = false);
     public Saved Save() => new(_first, _firstLanded, Current, Try, Throws, Visits, Misses, Level, Streak, MissRun, IdleS, _tests,
-        KeepRetests(), Brief, SparesIn, Lap, _lastCentred, _edges, _edgeOut.ToArray(), Raised(), KeepPair(), Switches(), WeakSpots.ToArray(), _bad.ToArray());
+        KeepRetests(), Brief, SparesIn, Lap, _lastCentred, _edges, _edgeOut.ToArray(), Raised(), KeepPair(), Switches(), WeakSpots.ToArray(), _bad.ToArray(), _mixes.ToList(), _mixing);
     public void Load(Saved k)
     {
         (_spots, SparesIn, Lap) = (_spots - SparesIn + Math.Max(0, k.SparesIn), Math.Max(0, k.SparesIn), k.Lap);   // Spare.cs
@@ -19,6 +19,7 @@ public sealed partial class Tally
          Math.Clamp(k.Misses, 0, _tries), k.Level ?? "blind", k.Streak, Math.Clamp(k.MissRun, 0, MissesToSkip - 1), k.IdleS,
          k.Tests < 0 ? k.First : k.Tests);   // saved before Tests: its counted first throws
         LoadRetests(k.Retest);
+        LoadMix(k.Mixes, k.Mixing);   // WrongAim.cs
         Brief = k.Brief;   // Help.cs
         _lastCentred = k.LastCentred;   // Clean.cs
         LoadEdge(k.Edges, k.EdgeOut);

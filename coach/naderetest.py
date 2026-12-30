@@ -29,7 +29,7 @@ def checks(rows: list[dict]) -> list[tuple[str, bool]]:
     """`rows`: the self-test's reps (those with "landed"), in order."""
     from coach import nadedrill, nadeplan
     every = [r for r in rows if r.get("retest") and r.get("level") == "retest" and not r.get("shown")]   # a comeback's blind one too
-    rt = [i for i, r in enumerate(rows) if r.get("retest") and r.get("retest_why") not in ("left_on_misses", "lap")]   # coach.nadecomeback, nadespare
+    rt = [i for i, r in enumerate(rows) if r.get("retest") and r.get("retest_why") not in ("left_on_misses", "lap", "wrong_call")]   # coach.nadecomeback, nadespare, nadewrongaim
     plain = [r for r in rows if not r.get("retest")]
     landed = sum(map(nadedrill.nadescore.clean, every))
     return [("a spot landed twice with the marks came back blind 2 spots later, a retest: not first, not passed",

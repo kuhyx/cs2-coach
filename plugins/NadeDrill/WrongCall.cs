@@ -5,8 +5,7 @@
 // the session (its spots, spares and previews), or within WrongU of its target, is "wrong_lineup"
 // on it: same nade, not target_suspect, and its target off this one's by more than both rings
 // (rings that touch: a plain miss of one would read as the other). The one big result sentence
-// becomes "WRONG CALL: that was MID FROM CART, the call is UP BALCONY FROM PALACE" (a set
-// sibling's the same); the row's why still says "you threw MID FROM CART". The miss counts for
+// becomes "WRONG CALL: that was MID FROM CART" (a set sibling's the same); the row's why still says "you threw MID FROM CART". The miss counts for
 // the called lineup. The next PairLaps blind laps serve the two one after the other as calls
 // (rows "pair_call": true), so he has to tell them apart. Kept across a hot reload.
 using System.Text.RegularExpressions;
@@ -75,7 +74,10 @@ public sealed partial class NadeDrill
     /// <summary>A wrong lineup's result sentence and its pair for the next laps.</summary>
     void WrongCall(Spot s, Sibling w)
     {
-        _wrongLine = $"WRONG CALL: that was {w.Call}, the call is {(s.Set is { } t ? t.Call : Name(s))}";
-        if (_d.Session is { } ses && _tally != null) _tally.Pair(_tally.Current, ses.Spots.FindIndex(o => o.Label == w.Label));
+        _wrongLine = $"WRONG CALL: that was {w.Call}";
+        if (_d.Session is not { } ses || _tally == null) return;
+        var thrown = ses.Spots.FindIndex(o => o.Label == w.Label);
+        _tally.Pair(_tally.Current, thrown);
+        if (w.Ang is { Length: 2 }) _tally.Mixup(_tally.Current, thrown);   // WrongAim.cs: thrown from this spot, so alternately, blind
     }
 }

@@ -45,7 +45,9 @@ public sealed partial class Tally
     /// other spot left (`ended`), the seconds until the first is (> 0); else -1, go on.</summary>
     public float TakeRetest(float now, bool ended, bool closing = false)
     {
-        if (Retesting || Try > 0 || _due.Count == 0) return -1f;
+        if (Retesting || Try > 0) return -1f;
+        if (TakeMix()) return 0f;   // WrongAim.cs: two mixed-up lineups' turns first
+        if (_due.Count == 0) return -1f;
         var due = (closing ? CloseDue() : null) ?? _due.FirstOrDefault(d => Visits >= d.Visit || ended && now - d.At >= WaitOf(d));
         if (due == null) return ended ? _due.Min(d => d.At + WaitOf(d) - now) : -1f;
         _due.Remove(due);
@@ -61,10 +63,11 @@ public sealed partial class Tally
 
     /// <summary>A retest's throw: a comeback's next rung (Comeback.cs), else counted apart and back
     /// to the spot the session was at.</summary>
-    void RetestThrow(bool landed, bool shown)
+    void RetestThrow(bool landed, bool shown, float now)
     {
-        RowWhy = _comeback ? LeftOnMisses : MarksWhy();   // Clean.cs
+        RowWhy = _mixing ? MixWhy : _comeback ? LeftOnMisses : MarksWhy();   // Clean.cs
         var at = Current;
+        MixThrow(landed, shown, now);   // WrongAim.cs
         if (!ComebackStep()) RetestDone(landed, shown);
         Thrown(at);   // Closing.cs
     }
@@ -72,9 +75,9 @@ public sealed partial class Tally
     void RetestDone(bool landed, bool shown)
     {
         _comeback = false;
-        _edgeOut.Remove(Current);   // Clean.cs: its retest is done
+        if (!_mixing) _edgeOut.Remove(Current);   // Clean.cs: its retest is done
         if (!shown && !PromotedRep) (Retests, RetestsLanded) = (Retests + 1, RetestsLanded + (landed && Centred ? 1 : 0));
-        (Current, Retesting, Try, Misses, MissRun, Level, Streak) = (_back, false, 0, 0, 0, "blind", 0);
+        (Current, Retesting, _mixing, Try, Misses, MissRun, Level, Streak) = (_back, false, false, 0, 0, 0, "blind", 0);
     }
 
     bool Ended(int laps) => laps > 0 && Visits >= laps * _spots;
@@ -97,7 +100,7 @@ public sealed partial class Tally
 public sealed partial class NadeDrill
 {
     /// <summary>The start flash's first line.</summary>
-    string StartWord(Spot s) => Resumed() + (WeakHint() ?? (_tally!.Retesting && !_tally.PromotedRep ? (_view == "blind" ? "RETEST: blind" : "BACK: " + s.Hint(_view, false)) : _tally.Try > 0 ? "Again: " + s.Hint(_view, false)
+    string StartWord(Spot s) => Resumed() + (MixWord(s) ?? WeakHint() ?? (_tally!.Retesting && !_tally.PromotedRep ? (_view == "blind" ? "RETEST: blind" : "BACK: " + s.Hint(_view, false)) : _tally.Try > 0 ? "Again: " + s.Hint(_view, false)
         : RecallWord(s) is { } rw ? rw : _shown ? "New lineup: learn it on the exact angles" : s.TargetSuspect ? "Target suspect: this one does not count" : "This one counts"));   // Weak.cs
 
     /// <summary>The HUD's word for the view: a retest's blind throw says so ("RETEST: blind" for "BLIND").</summary>

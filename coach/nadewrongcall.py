@@ -11,6 +11,8 @@ a wrong call's two lineups one after the other as calls: two rows in a row "pair
 """
 from __future__ import annotations
 
+from coach import nadewrongaim
+
 CALL = " (wrong call)"   # the staged copy's label ends so (WrongCall.cs WrongCallTest)
 OFF = 2000.0             # units along y from the first's target
 
@@ -32,4 +34,5 @@ def checks(reps: list[dict]) -> list[tuple[str, bool]]:
              bool(wrong) and wrong[0].get("result") == "wrong_lineup" and f"{wrong[0].get('wrong_lineup')}{CALL}" == wrong[0]["label"]
              and str(wrong[0].get("why")).startswith("you threw ")),
             ("the next lap served a wrong call's two lineups one after the other as calls, the called one first (pair_call)",
-             any(p in pairs for p in served) and all(r.get("view") == "call" for r in reps if r.get("pair_call")))]
+             any(p in pairs for p in served) and all(r.get("view") == "call" for r in reps if r.get("pair_call"))),
+            *nadewrongaim.checks(reps)]

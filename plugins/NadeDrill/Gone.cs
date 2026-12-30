@@ -19,6 +19,7 @@ public sealed partial class Tally
         if (i < 0 || i >= _spots || (!_gone.Contains(i) && _gone.Count + 1 >= _spots)) return false;
         _gone.Add(i);
         _due.RemoveAll(d => d.Spot == i);
+        MixGone(i);   // WrongAim.cs
         return true;
     }
 }

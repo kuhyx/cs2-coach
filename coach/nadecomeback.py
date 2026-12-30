@@ -85,7 +85,7 @@ def due_wait(rows: list[dict], i: int) -> bool:
     with no "t" had to wait (no wait_s there fails)."""
     label, plain = rows[i].get("label"), [j for j, r in enumerate(rows) if not r.get("retest")]
     last = max((j for j in plain if j < i and rows[j].get("label") == label), default=None)
-    if last is None:
+    if last is None or rows[i].get("retest_why") == "wrong_call":   # a mixed-up lineup's turn is served at once (coach.nadewrongaim)
         return False
     visits = sum(1 for j in range(last + 1, i) if rows[j].get("label") != label and rows[j].get("label") != rows[j - 1].get("label"))
     if visits >= (COMEBACK_AFTER if rows[i].get("retest_why") == LEFT else 2):   # naderetest.RETEST_AFTER
@@ -118,7 +118,7 @@ def wait_summary(rows: list[dict]) -> str:
 def checks(rows: list[dict]) -> list[tuple[str, bool]]:
     """`rows`: the self-test's throw rows (with "landed"), in order."""
     learns, backs = bounced_learns(rows), comebacks(rows)
-    whys = {r.get("retest_why") for r in rows if r.get("retest")} <= {LEFT, "landed_with_marks", "lap", "edge"}
+    whys = {r.get("retest_why") for r in rows if r.get("retest")} <= {LEFT, "landed_with_marks", "lap", "edge", "wrong_call"}
     return [(f"{BOUNCES_TO_LEARN} bounced in a row on a spot: its next try was on the exact angles, shown",
              bool(learns) and all(ok for ok, _ in learns)),
             (f"a spot that left on misses came back {COMEBACK_AFTER} spots later: learn (shown), hints, a blind retest, "

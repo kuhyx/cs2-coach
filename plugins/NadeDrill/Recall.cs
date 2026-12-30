@@ -26,7 +26,7 @@ public sealed partial class NadeDrill
     /// <summary>A recall spot's first try's start word, else null.</summary>
     string? RecallWord(Spot s) => s.Review is { } r && _tally is { Try: 0, Retesting: false } ? r + ": blind, from memory" : null;
 
-    /// <summary>The row's "recall": a recall spot's first throw.</summary>
-    void Recalled(Dictionary<string, object?> row) =>
-        row["recall"] = Current is { Recall: true } && row.GetValueOrDefault("first") is true;
+    /// <summary>The row's "recall": a recall spot's first throw. `s`: the thrown spot (Current is the next one by now).</summary>
+    void Recalled(Dictionary<string, object?> row, Spot s) =>
+        row["recall"] = s.Recall && row.GetValueOrDefault("first") is true;
 }

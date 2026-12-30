@@ -31,7 +31,7 @@ public sealed partial class Tally
     {
         if (!_again) return false;
         _again = false;
-        if (Retesting) RowWhy = _comeback ? LeftOnMisses : LandedWithMarks;
+        if (Retesting) RowWhy = _mixing ? MixWhy : _comeback ? LeftOnMisses : LandedWithMarks;
         return true;
     }
 }
@@ -68,8 +68,8 @@ public sealed partial class NadeDrill
     {
         if (bad != null) return bad + (_ownTry != null ? "" : help);   // OwnPic.cs: one sentence
         if (_ownPic) return OwnPic.Mine + help;
-        if (_rushText is { } rush) return rush + help;   // Rush.cs: in place of the result
         if (_wrongLine is { } w) return w + help;   // WrongCall.cs: in place of the result
+        if (_rushText is { } rush) return rush + help;   // Rush.cs: in place of the result
         var line = how == "stuck" ? "STUCK"
             : Word(landed, GradeDist(landed, dist))   // SelfFlash.cs, Centre.cs
               + (Note(landed) is { Length: > 0 } n ? $"\n{n}" : "");

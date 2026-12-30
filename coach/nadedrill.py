@@ -33,7 +33,7 @@ csgo/nadedrill/results.jsonl:
               (pitch + down, yaw + left; null: he aimed himself),
      "jump_ms": his release less his jump press, "click": left|right|both, "vz": up at the release,
      "suspect": a target_suspect spot's throw, not counted (coach.nadesuspect),
-     "wrong_lineup": the set's sibling, else the session's lineup, a missed first throw burst on (coach.nadesets, nadewrongcall)|null,
+     "wrong_lineup": the set's sibling, else the session's lineup, a miss burst on or aimed at ("wrong_by"; coach.nadewrongaim)|null,
      "pair_call": a lap rep of a wrong call's two lineups, served as calls (coach.nadewrongcall),
      "bounce_at": [x, y, z] where a "bounced" miss hit the wall in front (Bounce.cs)|null,
      "first_bounce", "first_bounce_off": coach.nadefirstbounce,
