@@ -40,6 +40,7 @@ class WarningTest(unittest.TestCase):
         dmhint.hint({"drill": "dm", "started": 1.0}, ev | {"rules": rules})
         self.assertEqual(len(dmconsole.LOG.read_text().splitlines()), 2)  # and again in the next
         self.assertIsNone(dmhint.warning({"lost": {"not headshots": 4} | {k: 3 for k in dmopen.LOST.values()}, "checks": [{"what": "bursts past 5 bullets (%)", "ok": None}]}))
+        self.assertIsNone(dmhint.warning({"lost": {"released stop (slid)": 3}}))  # an old session's name: no gun
 
 
 def fault(f: str, n: int) -> dict:

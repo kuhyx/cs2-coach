@@ -1,7 +1,7 @@
 """The strip over CS2 with his DM first shots (kuhy, 2026-12-21: "I do not see on screen moving first
 shots N % line", "it should appear within 100 ms of me shooting"): one line at the lower middle of DP-1,
 his main screen: one short sentence, the last first shot's speed and word and how many of his last 5
-first shots were moving, "107 moving, 3/5" or "64 slid, 3/5" in red (moving, or a let-go stop the score
+first shots were moving, "107 moving, 3/5" or "0 let go, 3/5" in red (moving, or a let-go stop the score
 will not count) or "0 stopped, 1/5" in green, at 72 pt (idea 1797840757-2); the key, the stop and its ms
 go to his console (this strip's stdout, data/dmstrip.log) and the rows. Shots come
 from his keys and clicks as they happen (coach.inputlive, coach.dmlast.Live); `coach.practice --live`,
@@ -29,7 +29,7 @@ sys.path.insert(0, str(ROOT))
 from coach import dmlast, dmoffgun  # noqa: E402
 POLL_MS = 2000
 FONT_PT = 72  # past BigHud's 64 (kuhy, 2026-12-20: "the font size should be MUCH BIGGER"); 22 pt was hard to read between fights
-COLOURS = {"moving": "#ff4040", "slid": "#ff4040", "stopped": "#40e060"}  # by say()'s word; anything else (waiting) amber
+COLOURS = {"moving": "#ff4040", "let go": "#ff4040", "stopped": "#40e060"}  # by say()'s word; anything else (waiting) amber
 Y_FRAC = 0.74  # of DP-1's height: above CS2's "Invulnerability cancelled" memo (lower middle), kuhy 2026-12-21 (0.70, then "a little bit lower")
 
 
@@ -59,10 +59,10 @@ def line(st: dict) -> str | None:
 
 
 def colour(text: str) -> str:
-    """The text's colour: red when the last shot was moving or slid or the gun is wrong, green when he stopped."""
+    """The text's colour: red when the last shot was moving or let go or the gun is wrong, green when he stopped."""
     if text.startswith("BUY "):
         return COLOURS["moving"]
-    return COLOURS.get(text.split(",")[0].split(" ")[-1], "#e0a030")
+    return COLOURS.get(text.split(",")[0].lstrip("0123456789 "), "#e0a030")  # the word, without the speed
 
 
 def poll() -> dict | None:

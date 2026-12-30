@@ -23,12 +23,12 @@ def test_sentence_for_a_dm_session() -> None:
     ls = {"n": 5, "moving_pct": 40.0, "last": {"class": "moving", "key": "ad", "ms": None}}
     assert dmstrip.sentence(live(last_shots=ls)) == "moving, 2/5"
     ls = {"n": 5, "moving_pct": 20.0, "last": {"class": "release", "key": None, "ms": 90}}
-    assert dmstrip.sentence(live(last_shots=ls, rule="tap")) == "slid, 1/5"
+    assert dmstrip.sentence(live(last_shots=ls, rule="tap")) == "let go, 1/5"
     assert dmstrip.sentence(live(last_shots=ls, rule="hs")) == "stopped, 1/5"
 
 
 def test_red_when_moving_green_when_stopped_at_bighud_size() -> None:
-    assert dmstrip.colour("107 moving, 3/5") == dmstrip.colour("64 slid, 3/5") == dmstrip.colour("moving, 1/5") == "#ff4040"
+    assert dmstrip.colour("107 moving, 3/5") == dmstrip.colour("0 let go, 0/1") == dmstrip.colour("let go, 1/5") == dmstrip.colour("moving, 1/5") == "#ff4040"
     assert dmstrip.colour("0 stopped, 1/5") == dmstrip.colour("stopped, 0/1") == "#40e060"
     assert dmstrip.colour("Waiting for your first shots") == dmstrip.colour("") == "#e0a030"
     assert dmstrip.FONT_PT == 72 and dmstrip.Y_FRAC == 0.74  # his placement stays

@@ -62,7 +62,7 @@ class GunKillsTest(unittest.TestCase):
     def test_tap_counts_only_still_and_counter_openings(self) -> None:
         own = [[6, 0, {"still": 1, "counter": 1, "release": 2, "moving": 1, "?": 1}], [2, 0, {"none": 1, "moving": 1}]]
         self.assertEqual(dmopen.counted(own), 3)
-        self.assertEqual(dmopen.lost(own), {"moving first shot": 2, "released stop (slid)": 2, "no shot within 1.5 s": 1})
+        self.assertEqual(dmopen.lost(own), {"moving first shot": 2, "let go, no counter-tap": 2, "no shot within 1.5 s": 1})
         self.assertEqual(dmopen.lost([[1, 0, {"counter": 1}]]), {})
 
 

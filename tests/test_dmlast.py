@@ -23,8 +23,8 @@ def test_every_way_a_last_shot_reads() -> None:
     assert one("moving") == "Last 1: 100 % moving · last shot: ✗ moving"
     assert one("still") == "Last 1: 0 % moving · last shot: ✓ standing still"
     assert one("counter", ms=83) == "Last 1: 0 % moving · last shot: ✓ counter-strafed 83 ms before"
-    assert one("release", ms=120) == "Last 1: 0 % moving · last shot: ✗ let go 120 ms before (slid)"
-    assert one("release") == "Last 1: 0 % moving · last shot: ✗ let go (slid)"
+    assert one("release", ms=120) == "Last 1: 0 % moving · last shot: ✗ let go 120 ms before"
+    assert one("release") == "Last 1: 0 % moving · last shot: ✗ let go"
     got = dmlast.last_shots([(1.0, "release")], {}, {1.0: 120})
     assert dmlast.detail(got, "hs") == "Last 1: 0 % moving · last shot: ✓ let go 120 ms before"
     got = dmlast.last_shots([(1.0, "moving")], {1.0: "ad"}, {}, {1.0: 112})
@@ -37,9 +37,9 @@ def test_the_strip_text_is_short() -> None:
     shots = [(1.0, "moving"), (2.0, "moving"), (3.0, "still"), (4.0, "still"), (5.0, "counter")]
     assert dmlast.say(dmlast.last_shots(shots, {}, {5.0: 83}, {5.0: 9})) == "9 stopped, 2/5"
     shots = [(1.0, "moving"), (2.0, "still"), (3.0, "still"), (4.0, "still"), (5.0, "release")]
-    assert dmlast.say(dmlast.last_shots(shots, {}, {5.0: 64}, {5.0: 71})) == "71 slid, 1/5"  # the score drops it: red
+    assert dmlast.say(dmlast.last_shots(shots, {}, {5.0: 64}, {5.0: 71})) == "71 let go, 1/5"  # the score drops it: red
     assert dmlast.say(dmlast.last_shots([(1.0, "release")], {}, {1.0: 120}), "hs") == "stopped, 0/1"  # "hs" counts it
-    assert dmlast.say(dmlast.last_shots([(1.0, "release")], {}, {1.0: 120}), None) == "slid, 0/1"
+    assert dmlast.say(dmlast.last_shots([(1.0, "release")], {}, {1.0: 120}), None) == "let go, 0/1"
 
 
 def test_live_classifies_like_the_log(tmp_path) -> None:
@@ -94,7 +94,7 @@ def test_live_names_moving_by_the_speed_not_the_held_key() -> None:
     live = dmlast.Live()
     for e in [(1000, "k+", "w"), (2000, "k-", "w")]:
         live.feed(*e)
-    assert live.feed(2250, "b+", "1").endswith(" slid, 0/1")  # a let-go stop "tap" drops
+    assert live.feed(2250, "b+", "1").endswith(" let go, 0/1")  # a let-go stop "tap" drops
     live = dmlast.Live()
     live.rule = "hs"
     for e in [(1000, "k+", "w"), (2000, "k-", "w")]:

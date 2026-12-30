@@ -25,9 +25,10 @@ from coach.session_math import on_live
 OPENING_S = 1.5               # s from the opening first shot (or his last click) to the kill
 STOPPED = ("still", "counter")  # under "tap": the kill counts
 MOVING = "moving first shot"  # rules["lost"]: tap kills opened on the move
-LOST = {"moving": MOVING, "release": "released stop (slid)", "none": f"no shot within {OPENING_S} s"}
+LOST = {"moving": MOVING, "release": "let go, no counter-tap", "none": f"no shot within {OPENING_S} s"}
 GUN_RECALL_S = 2.0            # s back a post with no gun looks for the last one in his hands
-RULE_LOST = ("not headshots", *LOST.values())  # rules["lost"] keys that are no gun
+# rules["lost"] keys that are no gun; "released stop (slid)" is "release"'s name in old sessions
+RULE_LOST = ("not headshots", "released stop (slid)", *LOST.values())
 
 
 def spans(clicks: list[tuple[float, str, str]]) -> list[tuple[float, float | None]]:
