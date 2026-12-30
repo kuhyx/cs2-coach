@@ -27,6 +27,8 @@ from __future__ import annotations
 import itertools
 import statistics
 
+from coach import strafeopening
+
 KIND = "tap"
 TAP_WINDOW, TAP_NEED, TAP_MAX = 10, 8, 25  # StrafeDrill.Taps.cs TapWindow, TapNeed, TapMax
 TEST_WINDOW, TEST_NEED, TEST_MAX = 3, 2, 4  # its self-test's
@@ -74,15 +76,19 @@ def score(rs: list[dict]) -> dict:
 
 
 def brief(rec: dict) -> dict:
-    """The session review's part for a strafe session with an opening."""
+    """The session review's part for a strafe session with an opening, or with one earlier that day."""
     s = score(rec.get("rows") or []) if rec.get("drill") == "strafe" else {"tap_reps": 0}
-    if not s["tap_reps"]:
-        return {}
+    if not s["tap_reps"] and not s.get("tap_back_reps"):
+        return strafeopening.brief(rec)
     ends = [r["tap_end"] for r in rec["rows"] if r.get("tap_end")]
     end = {"clean": f", ended clean ({TAP_NEED} of the last {TAP_WINDOW} counter-strafed)",
-           "cap": f", stopped at the {TAP_MAX}-rep cap, never clean"}.get(ends[-1] if ends else "", "")
+           "cap": f", stopped at the {TAP_MAX}-rep cap, never clean",
+           "time": f", cut at half the time of a session under {strafeopening.SHORT_MIN} minutes, the day's next one goes on",
+           }.get(ends[-1] if ends else "", "")
     early = "" if s["tap_early_ms"] is None else f"; its moving shots came a median {s['tap_early_ms']:.0f} ms early"
-    got = {"strafe_opening": f"tap-and-click opening: {s['tap_reps']} reps, {s['tap_counter']} counter-strafes{end}{early}"}
+    got = strafeopening.brief(rec)
+    if s["tap_reps"]:
+        got["strafe_opening"] = f"tap-and-click opening: {s['tap_reps']} reps, {s['tap_counter']} counter-strafes{end}{early}"
     if s["tap_back_reps"]:
         backs = [r for r in rec["rows"] if back(r)]
         clean = "then clean" if any(r.get("tap_back_end") for r in backs) else "not clean yet"
@@ -116,7 +122,7 @@ def checks(reps: list[dict]) -> list[tuple[str, bool]]:
     """The self-test's: the tap rows first and only there, at one spot and gun, a stop named, no damage taken, the
     same weight on each, then the other reps; the opening played twice, ending at the cap and then clean; the bot
     never near, with a wall that held him back a while and one that did to the end (StrafeDrill.TapTest.cs); and the
-    blocks that came back after it."""
+    blocks that came back after it; and the opening once a day (coach.strafeopening)."""
     n = sum(tap(r) and not back(r) for r in reps)
     first = reps[:n]
     opened = (n > 0 and all(tap(r) and not back(r) for r in first) and len({(r.get("spot"), r.get("weapon")) for r in first}) == 1
@@ -128,4 +134,4 @@ def checks(reps: list[dict]) -> list[tuple[str, bool]]:
     held = [r["tap_wait_s"] for r in first if r.get("tap_wall") and r.get("tap_wait_s")]
     walled = any(w < HOLD_S for w in held) and any(w >= HOLD_S for w in held)
     return [(OPENED, opened), (ENDED, ended), (APART, walled and all(map(apart, first))),
-            (BACK, bool(first) and _came_back(first[0], reps[n:]))]
+            (BACK, bool(first) and _came_back(first[0], reps[n:])), *strafeopening.checks(reps)]

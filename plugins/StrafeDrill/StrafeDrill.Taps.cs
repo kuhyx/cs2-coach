@@ -36,7 +36,7 @@ public sealed partial class Tally
     /// <summary>Tap-and-click reps played this session (kept over a hot reload).</summary>
     public int TapReps { get; set; }
 
-    /// <summary>How the opening ended: "clean", "cap"; null: still on (kept over a hot reload).</summary>
+    /// <summary>How the opening ended: "clean", "cap", "time" (StrafeDrill.Opening.cs); null: still on (kept over a hot reload).</summary>
     public string? TapEnd { get; private set; }
 
     /// <summary>Self-test: the opening was started over once (kept over a hot reload).</summary>
@@ -72,6 +72,7 @@ public sealed partial class Tally
     {
         (TapReps, TapRetried, TapBack) = (k.TapReps, k.TapRetried, k.TapBack);  // TapBack: StrafeDrill.TapBack.cs
         _tapLast = k.TapLast?.ToList() ?? new();
+        Before = k.Before;  // StrafeDrill.Opening.cs
         TapEnd = k.TapEnd ?? (k.TapLast == null && k.TapReps >= window ? "clean" : null);
     }
 }
@@ -113,6 +114,7 @@ public sealed partial class StrafeDrill
     /// <summary>StartRep: a tap rep while the opening is on, or a block of them after it (StrafeDrill.TapBack.cs), at its spot.</summary>
     void TapStart()
     {
+        OpeningSay();  // once a day (StrafeDrill.Opening.cs)
         _tapRep = _tapWall = false;
         _tapHeldAt = _tapDist = null;
         if (TapNext() is not { } i) return;
@@ -203,10 +205,11 @@ public sealed partial class StrafeDrill
     /// <summary>The rep row: a tap rep is counted here (`counter`: it was a COUNTER); "tap_end" on the last one; where the bot stood.</summary>
     Dictionary<string, object?> TapRow(bool counter)
     {
-        if (!_tapRep || _tally == null) return new();
+        if (!_tapRep || _tally == null) return new() { ["tap_before"] = _tally?.Before };
         if (_backRep) return new(TapBackRow(counter).Concat(TapStood()));
         var (window, need, max) = TapRule;
         _tally.TapPlayed(counter, window, need, max);
+        OpeningHalf();
         return new(TapStood()) { ["tap_end"] = _tally.TapEnd };
     }
 
@@ -215,6 +218,7 @@ public sealed partial class StrafeDrill
     {
         ["tap_dist"] = _tapDist is { } d ? Math.Round(d) : null,
         ["tap_wait_s"] = _shownAt - _tapHeldAt is { } w ? Math.Round(w, 2) : null, ["tap_wall"] = _tapWall,
+        ["tap_before"] = _tally?.Before,
     };
 
     /// <summary>EndRep, in place of Tally.Record: a tap rep only counts in the opening; after its last the
@@ -222,10 +226,11 @@ public sealed partial class StrafeDrill
     bool TapRecord()
     {
         if (!_tapRep || _tally == null) return false;
+        OpeningKeep();
         if (_backRep) TapBackRecord();
         if (_backRep || _tally.TapEnd is not { } end) return true;
         _d.Console($"tap and click: {_tally.TapReps} reps, {_tally.TapCounters} of the last {TapRule.Window} COUNTER" +
-                   (end == "cap" ? " (the most it asks)" : "") + ", now the mixed spots");
+                   (end == "cap" ? " (the most it asks)" : end == "time" ? " (half of a short session, the rest next time today)" : "") + ", now the mixed spots");
         if (_d.Test && end == "cap" && !_tally.TapRetried)
         {
             _tally.TapRetry();  // self-test: once more, tapping, for the clean end

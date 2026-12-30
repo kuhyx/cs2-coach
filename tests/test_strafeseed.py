@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 from unittest import mock
 
@@ -113,13 +114,15 @@ class SeedsTest(unittest.TestCase):
         self.assertEqual(len(ss.session("de_inferno", self.out)["spots"]), 1)
         with mock.patch("coach.strafekinds.unlocked", return_value=False), mock.patch("coach.strafegoal.target", return_value=15):  # no W block
             self.assertEqual(ss.session("de_dust2", self.out, 2),
-                             {"laps": 2, "spots": [{"map": "de_dust2"}], "w_block": False, "counter_target": 15, "click_level": 300})
+                             {"laps": 2, "spots": [{"map": "de_dust2"}], "w_block": False, "counter_target": 15, "click_level": 300,
+                              "day": date.today().isoformat()})
         self.assertEqual(ss.session("de_dust2", self.out, counter_target=20)["counter_target"], 20)
         self.assertEqual(ss.session("de_dust2", self.out, click_level=200)["click_level"], 200)
         self.assertTrue(ss.session("de_dust2", self.out, w_block=True)["w_block"])
         self.assertEqual(ss.session("de_inferno", other)["spots"], [])
         self.assertEqual(ss.session("de_inferno", other)["counter_target"], 0)  # not the real drill: no target
         self.assertEqual(ss.session("de_inferno", other)["click_level"], 0)
+        self.assertEqual(ss.session("de_inferno", other)["day"], "")  # no day: no opening kept
         strafedrill.spot_file("de_inferno", other.mkdir() or other).write_text("[]")
         self.assertEqual(ss.session("de_inferno", other)["spots"], [])
         self.assertEqual(ss.session("de_inferno", other)["counter_target"], 0)  # not the real drill: no target
@@ -143,6 +146,7 @@ class SelfTestTest(unittest.TestCase):
                 with mock.patch.object(strafedrill, "test_stage", stage):
                     opts = ss.test_stage(Path(d), 3)
                 self.assertEqual(opts["counter_target"], 99)  # coach.strafegoal: never reached, its laps end it
+                self.assertTrue(opts["day"].startswith("test "))  # never his opening.json
                 got = json.loads(strafedrill.spot_file(strafedrill.TEST_MAP, opts["folder"]).read_text())
             seed = got[-1]
             self.assertEqual(len(got), len(staged) + 2)  # the seed, last, and a peeks spot
@@ -153,7 +157,7 @@ class SelfTestTest(unittest.TestCase):
 
     def test_checks(self) -> None:
         last = lambda reps: ss.test_checks(reps)[-1][1]
-        self.assertEqual(len(ss.test_checks([])), len(strafedrill.test_checks([])) + 27)  # the counter key's release (coach.strafehold), the two clicks before a tap rep, the shown times' 2, the walk-in bot's cover and the hit through a wall, the tap reps that come back (coach.strafetaps), the tap bot never near (coach.strafetaps), the peeks spot's check, the HUD's, the late tap's 2, the follow-up's 2, the unseen park, the blocked reps, the tick's, the still wait, the COUNTER target, the click level, the hit reps, the spray's 2, the tap opening's 2, the seed's, the bot off the crosshair
+        self.assertEqual(len(ss.test_checks([])), len(strafedrill.test_checks([])) + 28)  # the opening once a day (coach.strafeopening), the counter key's release (coach.strafehold), the two clicks before a tap rep, the shown times' 2, the walk-in bot's cover and the hit through a wall, the tap reps that come back (coach.strafetaps), the tap bot never near (coach.strafetaps), the peeks spot's check, the HUD's, the late tap's 2, the follow-up's 2, the unseen park, the blocked reps, the tick's, the still wait, the COUNTER target, the click level, the hit reps, the spray's 2, the tap opening's 2, the seed's, the bot off the crosshair
         self.assertFalse(last([]))
         self.assertTrue(last([{"seed": [1, 2, 3], "weight": 3.0, "dist": 400}, {"seed": [1, 2, 3], "dist": 380}]))
         self.assertFalse(last([{"seed": [1, 2, 3], "weight": 1.0, "dist": 400}]))

@@ -22,7 +22,9 @@ from __future__ import annotations
 
 import json
 import math
+import time
 from collections import Counter
+from datetime import date
 from pathlib import Path
 
 from coach import (history, setups, strafebig, strafeblocked, strafecue, strafedrill, strafefollow, strafehit, strafekinds, strafegoal, strafelate, strafelevel,
@@ -42,7 +44,7 @@ TEST_LAPS = 5       # the self-test's laps: its A-D half (laps x spots / 2 reps)
 #                     (up to 8 reps), the long, seed and peeks reps and the 2 unseen ones (4 laps: 12 reps, too few)
 TEST_SHOW = ("spot", "label", "kind", "result", "speed", "limit", "moving", "dist", "weight",  # the self-test's e2e log
              "stop", "tap_ms", "late_ms", "up_ms", "real_tap", "hud_result", "test_late", "event",  # test_late: the staged late rep (StrafeDrill.LateTest.cs)
-             "tap_dist", "tap_wait_s", "tap_wall",  # where a tap rep's bot stood (coach.strafetaps)
+             "tap_dist", "tap_wait_s", "tap_wall", "tap_end", "tap_before",  # where a tap rep's bot stood (coach.strafetaps); strafeopening
              "toward", "off_rep", "seen_off_deg", "shot_off_deg", "cover", "cover_u", "through_wall", "head_dmg", "head_usual")
 TEST_SHOW += strafehold.FIELDS
 GUNS = (RIFLES - {"weapon_awp"}) | {"weapon_" + p for p in strafedrill.PISTOLS}
@@ -110,19 +112,21 @@ def maps(candidates: list[str], folder: Path = strafedrill.OUT) -> list[str]:
 
 
 def session(mp: str, folder: Path = strafedrill.OUT, laps: int = 0, w_block: bool | None = None,
-            start_spot: int = 0, counter_target: int | None = None, click_level: int | None = None) -> dict:
+            start_spot: int = 0, counter_target: int | None = None, click_level: int | None = None, day: str | None = None) -> dict:
     """strafedrill.session plus the map's seeds (only the real drill, folder OUT), and "w_block": the
     W reps as the session's second half, once his A-D gate passed (None: ask the tracker). `start_spot`
     (coach.history.resume after a crash) is ignored: the plugin draws each spot at random by its weight
     (StrafeDrill Model.cs Tally), so there is no order to go on from. "counter_target": the COUNTERs that
-    end it (None: coach.strafegoal's next for the real drill, 0 for another folder); "click_level": the tap to shot ms a FAST must beat (coach.strafelevel, the same)."""
+    end it (None: coach.strafegoal's next for the real drill, 0 for another folder); "click_level": the tap to shot ms a FAST must beat (coach.strafelevel, the same).
+    "day": today, for the opening once a day (coach.strafeopening; "" for another folder: none kept)."""
     f = strafedrill.spot_file(mp, folder)
     ss = json.loads(f.read_text()) if f.exists() else []
     real = folder == strafedrill.OUT
     return {"laps": laps, "spots": ss + (seeds(mp) + strafepeek.spots(mp) if real else []),
             "w_block": strafekinds.unlocked() if w_block is None else w_block,
             "counter_target": counter_target if counter_target is not None else strafegoal.target() if real else 0,
-            "click_level": click_level if click_level is not None else strafelevel.start() if real else 0}
+            "click_level": click_level if click_level is not None else strafelevel.start() if real else 0,
+            "day": day if day is not None else date.today().isoformat() if real else ""}
 
 
 def test_stage(tmp: Path, n: int) -> dict:
@@ -130,7 +134,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     start's view can meet a wall 30 u away: bot e2e 2026-12-18), looking at its killer's eyes,
     with no killer place."""
     opts = strafedrill.test_stage(tmp, n) | {"w_block": True, "laps": TEST_LAPS, "counter_target": strafegoal.TEST_TARGET,
-                                              "click_level": strafelevel.START}
+                                              "click_level": strafelevel.START, "day": f"test {time.time()}"}
     f = strafedrill.spot_file(strafedrill.TEST_MAP, opts["folder"])
     ss = json.loads(f.read_text())
     src = max(ss, key=lambda s: s.get("dist") or 0)

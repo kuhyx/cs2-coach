@@ -178,13 +178,13 @@ public sealed partial class Tally
 
     /// <summary>Kept across a hot reload (DrillCore Keep.cs).</summary>
     public sealed record Saved(int Shots, int Moving, int Current, int Reps, int Counter = 0, float ReactScale = 1f,
-        int LapReps = 0, int LapWins = 0, bool Again = false, List<int[]>? Recent = null, int Release = 0, int Streak = 0,
+        int LapReps = 0, int LapWins = 0, bool Again = false, List<int[]>? Recent = null, int Release = 0, int Streak = 0, TapBefore? Before = null,  // Before: StrafeDrill.Opening.cs
         int ShotsW = 0, int CounterW = 0, List<int>? Cleaned = null, List<int>? Dropped = null, List<bool>? Last = null, List<int>? Unseen = null, int TowardWait = 0, int Early = 0, int TapReps = 0,
         int Click = 0, int Fasts = 0, List<bool>? ClickLast = null,  // StrafeDrill.Level.cs
         List<bool>? TapLast = null, string? TapEnd = null, bool TapRetried = false,
         TapBlocks? TapBack = null,  // StrafeDrill.TapBack.cs
         List<int?>? RhythmLast = null);  // StrafeDrill.Rhythm.cs
-    public Saved Save() => new(_shots, _moving, Current, Reps, _counter, ReactScale, _lapReps, _lapWins, _again, _recent, _release, Streak,
+    public Saved Save() => new(_shots, _moving, Current, Reps, _counter, ReactScale, _lapReps, _lapWins, _again, _recent, _release, Streak, Before,
         _shotsW, _counterW, _cleaned.ToList(), _dropped.ToList(), _last.ToList(), _unseen.ToList(), TowardWait, Early, TapReps,
         Click, Fasts, _clickLast.ToList(), _tapLast.ToList(), TapEnd, TapRetried, TapBack, _rhythmLast.ToList());
     public void Load(Saved k)
