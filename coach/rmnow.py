@@ -27,5 +27,6 @@ def live(a: dict | None, p: dict) -> dict | None:
         return a
     lg = (a.get("evidence") or {}).get("log") or {}
     cl = lg.get("ladder") or rmgun.load(d)
-    said = next((s for f in LINES if (s := f(lg))), None)
+    now = lg or rmshort.before(cl, rmgun.lengths())  # before the first spray: where he left off
+    said = next((s for f in LINES if (s := f(now))), None)
     return a | {"rung": said or rmgun.sentence(cl) or "Cleared."}

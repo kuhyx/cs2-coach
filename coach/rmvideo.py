@@ -151,7 +151,7 @@ def _correct(rec: dict) -> dict[str, int] | None:
         log.info("rmvideo: the logs no longer give the session's rungs; left as they are")
         return None
     n = fill(rs, hs, mkv)
-    lg = R.walk(rs, had)
+    lg = R.walk(rs, had, length=(ev.get("log") or {}).get("length_from"))
     log.info("rmvideo: board read on %d sprays; rungs %s, without the video %s", n, lg["ladder"], after)
     from coach import practice
     d = practice._drill("spray")

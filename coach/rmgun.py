@@ -39,6 +39,15 @@ def load(d: dict) -> dict[str, int]:
     return {g: int((raw.get(f"weapon_{g}") or {}).get("cleared", 0)) for g, _ in R.GUNS}
 
 
+def lengths() -> dict[str, int]:
+    """Gun -> the spray length kept for its rung (coach.rmshort; none kept: the whole magazine)."""
+    try:
+        raw = json.loads(PTR.read_text())
+    except (OSError, ValueError):
+        return {}
+    return {g: int(n) for g, _ in R.GUNS if (n := (raw.get(f"weapon_{g}") or {}).get("length"))}
+
+
 def known(d: dict) -> bool:
     """A pointer: saved, or a logged rung. Until then only the gun is checked (review
     1797797687: 33 min at AK 50% with no rung ever logged, so the ladder's 10% is a guess)."""
@@ -57,17 +66,20 @@ def how(p: dict) -> dict:
     """The plan as served to the app: the spray drill's one sentence is its rung to do."""
     for d in p.get("drills") or []:
         if d.get("metric") == "rungs_cleared" and (s := sentence(load(d))):
-            d["how"] = s
+            from coach import rmshort  # its length first, as in the live line
+            d["how"] = rmshort.line(rmshort.before(load(d), lengths())) or s
     return p
 
 
 def save(d: dict, ev: dict) -> None:
-    """Each gun's pointer to its file."""
+    """Each gun's pointer, and its spray length, to its file."""
     if d.get("metric") != "rungs_cleared" or "ladder" not in (lg := ev.get("log") or {}):
         return
     PTR.parent.mkdir(parents=True, exist_ok=True)
+    ln = lg.get("length") or {}
     PTR.write_text(json.dumps({f"weapon_{g}": {"cleared": c, "next": R.label(R.at(g, c)) if c < R.PER else None}
-                               for g, c in lg["ladder"].items()}, indent=1) + "\n")
+                               | ({"length": ln[g]} if g in ln else {}) for g, c in lg["ladder"].items()},
+                              indent=1) + "\n")
 
 
 def keep(a: dict, ev: dict | None) -> None:

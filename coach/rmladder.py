@@ -215,7 +215,7 @@ def arms(row: dict) -> bool:
     return bool(off) or row["of"] < TAP and (off is None or not row["in"])
 
 
-def walk(rs: list[dict], ptr: dict[str, int], any_bt: bool = False) -> dict:
+def walk(rs: list[dict], ptr: dict[str, int], any_bt: bool = False, length: dict | None = None) -> dict:
     """Each gun's own ladder from ptr (gun -> its rungs cleared, coach.rmgun): a clean spray at
     that gun's rung's bullet time clears it, armed once per setting (each gun's first, then the
     first after he shot the board: arms). A row is "ladder" when it is on a gun that is due, at its rung's or the next
@@ -225,7 +225,7 @@ def walk(rs: list[dict], ptr: dict[str, int], any_bt: bool = False) -> dict:
     p, armed, best, taps = sum(cl.values()), dict.fromkeys(cl, True), None, 0
     by: dict[str, dict] = {}
     from coach import rmboard, rmshort, rmstall  # a stalled rung sends him one bullet time down (idea 1797797687-3)
-    st, sh = rmstall.Stall(), rmshort.Short()  # a failing magazine is shortened first (idea 1798652118-3)
+    st, sh = rmstall.Stall(), rmshort.Short(length)  # its spray length (idea 1798655993-2)
     for row in rs:
         taps += (row.get("off") or 0) + (row["of"] < TAP)
         if arms(row):
@@ -256,7 +256,7 @@ def walk(rs: list[dict], ptr: dict[str, int], any_bt: bool = False) -> dict:
     return {"sprays": [x for x in rs if x["of"] >= TAP][-MAX_ROWS:], "taps": taps, "from": p, "rung": r,
             "cleared": r - p, "next": label(at(cur, cl[cur])) if cur else None,
             "best": "{}/{}".format(*best) if best else None, "by": by, "ladder": cl, "gun": cur,
-            "stuck": st.log(), "leave": rmclean.leave(rs, cur, cl), "ask": sh.log(cur, cl)}
+            "stuck": st.log(), "leave": rmclean.leave(rs, cur, cl), **sh.log(cur, cl)}
 
 
 def score(d: dict, logs: list[Path], wins: list[tuple[float, float]], ev: dict) -> int | None:
@@ -278,7 +278,7 @@ def score(d: dict, logs: list[Path], wins: list[tuple[float, float]], ev: dict) 
     if not any(x["of"] >= TAP for x in rs):
         return sum(rmgun.load(d).values())
     had = rmgun.load(d)
-    ev["log"] = walk(rs, had, not rmgun.known(d))
+    ev["log"] = walk(rs, had, not rmgun.known(d), rmgun.lengths())
     from coach import sprayholds  # the review's rungs before and after, board changes (idea 1798651269-5)
     ev["rungs"] = sprayholds.rungs(rs, had, ev["log"])
     rmgun.off_ladder(ev, [t for t, _, _ in evs if int(t // 60) in act and any(a <= t <= b for a, b in wins)], rs)

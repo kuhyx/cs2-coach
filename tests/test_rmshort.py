@@ -1,9 +1,13 @@
-"""coach.rmshort: a magazine that keeps failing is shortened to 24 bullets, then 26, then whole again."""
+"""coach.rmshort: each gun's spray length is kept, asked from the session's start and moved by 2."""
 from __future__ import annotations
+
+import json
+from pathlib import Path
 
 import pytest
 from test_rmladder import SPRAY, row
 
+from coach import rmgun as G
 from coach import rmladder as R
 from coach import rmnow as N
 from coach import rmshort as S
@@ -18,80 +22,103 @@ def spray(of: int = 30, hit: int | None = None, gun: str = "ak47", bt: int = 50,
     return row(gun, bt, hit, of) | {"hold_s": 6.0, "clean": hit >= of >= mag}
 
 
-def walk(rs: list[dict], ak: int = 12, m4: int = 18, m4s: int = 18) -> dict:   # M4s through 50%: the AK is due
-    return R.walk(rs, {"ak47": ak, "m4a1": m4, "m4a1_silencer": m4s})
+def ok(of: int, n: int = 3) -> list[dict]:
+    return [spray(of) for _ in range(n)]
 
 
-def said(rs: list[dict], ak: int = 12) -> str:
-    return N.live({"drill": "spray", "evidence": {"log": walk(rs, ak)}}, PLAN)["rung"]
+def miss(of: int = 30, n: int = 5) -> list[dict]:
+    return [spray(of, of - 2) for _ in range(n)]
 
 
-def fail(n: int = 10) -> list[dict]:
-    return [spray(hit=28) for _ in range(n)]
+def walk(rs: list[dict], length: int | None = None, ak: int = 12, m4: int = 18, m4s: int = 18) -> dict:
+    """M4s through 50%: the AK is due."""
+    ptr = {"ak47": ak, "m4a1": m4, "m4a1_silencer": m4s}
+    return R.walk(rs, ptr, length={"ak47": length} if length else None)
 
 
-def test_ten_full_magazines_with_fewer_than_five_clean_ask_for_24() -> None:
-    assert said(fail(9)) == RUNG
-    assert said(fail()) == "24 bullets."
-    four = [spray()] * 4 + fail(6)  # the first clean one clears the rung: the next has the same bullet time
-    assert said(four).startswith("24 bullets")
-    five = [spray()] * 5 + fail(5)
-    assert walk(five)["ask"] is None
-    assert walk([*five, spray(hit=28)])["ask"] == 24  # the last ten: one clean one has dropped out
+def said(rs: list[dict], length: int | None = None) -> str:
+    return N.live({"drill": "spray", "evidence": {"log": walk(rs, length)}}, PLAN)["rung"]
 
 
-def test_three_clean_in_a_row_go_to_26_and_three_more_bring_the_rung_back() -> None:
-    ok24, ok26 = spray(24), spray(26)
-    miss = spray(24, 23)
-    other = [spray(28), spray(), spray(24, gun="m4a1"), spray(24, bt=100), spray()]  # none says a thing
-    assert walk([*fail(), ok24, ok24, miss, ok24, ok24])["ask"] == 24
-    assert walk([*fail(), ok24, *other, ok24, ok24])["ask"] == 26
-    up = [*fail(), ok24, ok24, ok24]
-    assert said([*up, ok26, ok26]) == "26 bullets."
-    assert walk([*up, ok24, ok24, ok24])["ask"] == 26
-    done = [dict(x) for x in [*up, ok26, spray(26, 27), ok26]]  # the map counts a hit too many now and then
-    assert said(done) == RUNG
-    assert walk([*done, *fail(9)])["ask"] is None  # ten new magazines before it asks again
-    assert walk([*done, *fail(10)])["ask"] == 24
+def test_five_missed_in_a_row_take_two_bullets_off() -> None:
+    assert said(miss(n=4)) == RUNG
+    assert said(miss()) == "AK 50%: 28 bullets."
+    assert walk([*miss(n=4), spray(), *miss(n=4)])["ask"] is None  # not in a row
+    assert walk([*miss(), *miss(28)])["ask"] == 26
+    assert walk([*miss(), *miss(20)])["ask"] == 28  # another length says nothing
+    assert walk(miss(6), length=6)["ask"] == 6      # never a button's worth of bullets
+
+
+def test_three_clean_in_a_row_add_two_up_to_the_magazine() -> None:
+    other = [spray(10), spray(29), spray(24, gun="m4a1"), spray(24, bt=100)]  # none says a thing
+    assert walk([*ok(24, 2), spray(24, 23), *ok(24, 2)], 24)["ask"] == 24
+    assert walk([spray(24), *other, *ok(24, 2)], 24)["ask"] == 26
+    assert said([*ok(26), *ok(28)], 26) == RUNG
+    assert walk([*ok(28), *ok(14)], 28)["length"] == {"ak47": 30}  # the whole one is proven: nothing shortens it
+    assert walk([*ok(28), *miss()], 28)["ask"] == 28               # only five misses do
+    assert walk([spray(28), spray(28), spray(28, 29)], 28)["length"] == {"ak47": 30}  # the map counts a hit too many
+
+
+def test_his_own_clean_run_sets_the_length_if_longer_or_none_is_kept() -> None:
+    assert walk(ok(14))["ask"] == 14
+    assert walk([*ok(14), *ok(14)])["ask"] == 16
+    assert walk([*ok(20), *ok(14)])["ask"] == 20
+    assert walk(ok(22), 16)["ask"] == 22
+    assert walk(ok(8), 16)["ask"] == 16
+    assert walk(ok(5))["ask"] is None
 
 
 def test_asked_sprays_are_on_the_ladder_and_clear_nothing() -> None:
-    rs = [*fail(), spray(24), spray(24, 20)]
-    w = walk(rs)
+    rs = [spray(24), spray(24, 20), spray(22)]
+    w = walk(rs, 24)
     assert (w["cleared"], w["ask"]) == (0, 24)
-    assert [bool(x.get("asked")) for x in rs] == [False] * 10 + [True] * 2
-    assert all(x["ladder"] for x in rs)
+    assert [bool(x.get("asked")) for x in rs] == [True, True, False]
+    assert w["length_from"] == {"ak47": 24}
 
 
 def test_a_missed_shorter_one_adds_nothing_to_stuck_and_a_clean_one_ends_it() -> None:
-    some = [*fail(), *[spray(24, 20)] * 20]  # only full magazines count (coach.rmstall)
-    assert (walk(some)["stuck"], said(some)) == (None, "24 bullets.")
-    none = fail(15)
+    some = [*miss(n=4), *miss(24, 20)]  # only full magazines count (coach.rmstall)
+    assert walk(some)["stuck"] is None
+    none = miss(n=15)
     assert (walk(none)["stuck"]["bt"], said(none)) == (25, "Stuck: 25%")
-    back = [*none, spray(24)]
-    assert (walk(back)["stuck"], said(back)) == (None, "24 bullets.")
+    assert walk([*none, spray(26)])["stuck"] is None
 
 
 @pytest.mark.parametrize("change", [{"gun": "m4a1"}, {"bt": 75}])
-def test_only_full_magazines_of_the_ladders_gun_and_bullet_time_count(change: dict) -> None:
-    assert walk([*fail(9), spray(hit=28, **change), spray(29, 20)])["ask"] is None
+def test_only_the_ladders_gun_and_bullet_time_count(change: dict) -> None:
+    assert walk([*miss(n=4), spray(hit=28, **change)])["length"] == {}
 
 
-def test_the_next_bullet_time_starts_over_and_another_gun_gets_the_rungs_line() -> None:
-    assert walk([*fail(), spray()], ak=17)["ask"] is None  # that clear was the last rung at 50 %
-    assert walk([*fail(), spray(24, gun="m4a1")])["ask"] is None
-    assert walk([*fail(), spray(24, gun="m4a1"), spray(24)])["ask"] == 24
-    assert walk([*fail(), spray(24, bt=25)])["ask"] is None  # nor with another bullet time than the rung's
+def test_another_gun_or_bullet_time_in_hand_gets_the_rungs_line() -> None:
+    w = walk([spray(24, gun="m4a1")], 24)
+    assert (w["ask"], w["length"]) == (None, {"ak47": 24})
+    assert walk([spray(24, bt=25)], 24)["ask"] is None
 
 
-def test_the_m4a1_s_holds_twenty_so_its_lengths_are_14_and_16() -> None:
+def test_a_new_rung_starts_at_the_full_magazine() -> None:
+    w = walk([spray()], 24)  # a clean full one clears the rung
+    assert (w["cleared"], w["ask"], w["length"]) == (1, None, {})
+    assert walk([spray(), *miss()], 24)["ask"] == 28
+
+
+def test_the_m4a1_s_holds_twenty() -> None:
     quiet = {"gun": "m4a1_silencer", "mag": 20}
-    rs = [spray(20, 18, **quiet) for _ in range(10)]
-    assert walk(rs, ak=60, m4=60, m4s=12)["ask"] == 14
-    assert walk(rs + [spray(14, **quiet)] * 3, ak=60, m4=60, m4s=12)["ask"] == 16
+    rs = [spray(20, 18, **quiet) for _ in range(5)]
+    assert walk(rs, ak=60, m4=60, m4s=12)["ask"] == 18
+    assert walk(rs + [spray(18, **quiet) for _ in range(3)], ak=60, m4=60, m4s=12)["ask"] is None
 
 
-def test_no_line_before_the_first_spray_or_with_the_ladder_done() -> None:
+def test_no_length_with_the_ladder_done() -> None:
     assert S.line({}) is None
-    assert walk([])["ask"] is None
-    assert walk(fail(), ak=60, m4=60, m4s=60)["ask"] is None
+    assert walk(miss(), ak=60, m4=60, m4s=60)["ask"] is None
+
+
+def test_the_length_is_saved_and_opens_the_next_session(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(G, "PTR", tmp_path / "spray_ladder.json")
+    assert G.lengths() == {}
+    G.save(SPRAY, {"log": walk(ok(20))})
+    assert json.loads(G.PTR.read_text())["weapon_ak47"]["length"] == 20
+    assert "length" not in json.loads(G.PTR.read_text())["weapon_m4a1"]
+    assert G.lengths() == {"ak47": 20}
+    assert N.live({"drill": "spray"}, PLAN)["rung"] == "AK 50%: 20 bullets."
+    assert G.how({"drills": [dict(SPRAY)]})["drills"][0]["how"] == "AK 50%: 20 bullets."

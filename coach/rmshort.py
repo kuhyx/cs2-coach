@@ -1,83 +1,96 @@
-"""A magazine that keeps failing gets a length step: 24 bullets, 26, then the whole one again (idea 1798652118-3).
+"""The spray length per gun: it starts where he left off (idea 1798655993-2, after 1798652118-3).
 
-Review 1798652118: he built this step himself, but stayed at 28 for 71 sprays with 56% clean, no better than the
-full magazine (58%); 24 bullets was clearly easier (76%), so there the end of the spray can be learned. So: once
-fewer than CLEAN of his last LAST full magazines on the rung's gun and bullet time are clean, the app's one line
-(coach.rmnow) reads "24 bullets."; ROW clean sprays of 24 in a row make it "26 bullets.", ROW of 26 give the rung's
-line back. A clean full magazine clears its rung and the next rung mostly has the same bullet time, so the magazines
-are counted per gun and bullet time, what makes them hard, not per mode, dot and impacts.
+Review 1798652118: he built a length step himself; 24 bullets was clearly easier than the whole magazine (76%
+clean against 58%), so there the end of the spray can be learned. Review 1798655993: on the AK the fixed step (24,
+and only after 10 full magazines) was far too long: 14 bullets was solid (22 of 26), 16 broke (4 of 16), 20 went
+from 1 of 13 to 9 of 12. So each gun keeps a length beside its rung (data/spray_ladder.json, coach.rmgun):
+ROW clean sprays in a row at the length asked raise it by STEP up to the magazine, FAILS missed ones in a row
+lower it by STEP, and ROW clean in a row at a length of his own, longer than the one kept (or with none kept),
+make that the length. Below the magazine the app's one line (coach.rmnow) reads "AK 75%: 20 bullets.", from the
+session's start; at the magazine it is the rung's own line again. A new rung has no length: the whole magazine.
 
 A spray at the asked length is row["asked"]: minutes on the ladder and no clear (a clear needs the whole magazine).
 A clean one starts the "Stuck" count (coach.rmstall) over; a missed one, short of the magazine, adds nothing to it.
-Other lengths say nothing to the length step. 24 and 26 are of
-30; the M4A1-S holds 20, so there they are 14 and 16. The counts are this session's.
+Only the ladder's gun at its rung's bullet time counts, and a length's run is its own: sprays of other lengths
+neither add to it nor break it. The runs are this session's; only the length is kept.
 """
 from __future__ import annotations
 
-from collections import deque
-
+from coach import rmgun
 from coach import rmladder as R
 
-LAST, CLEAN = 10, 5  # his last full magazines, and fewer clean ones than this is failing
-ROW = 3              # clean sprays in a row at a length to go up
-SHORT = (6, 4)       # bullets under the magazine, one length after the other
+ROW = 3              # clean sprays in a row at a length to keep it or go up
+FAILS = 5            # missed ones in a row at the asked length to go down
+STEP = 2             # bullets, as the map's length buttons
+LEAST = R.TAP + 1    # the shortest length asked: fewer bullets than TAP are a board button
 
 
 class Short:
-    """The full magazines on the ladder's gun and bullet time, and the length asked for."""
+    """Each gun's length on its current rung; None: none kept, so the whole magazine."""
 
-    def __init__(self) -> None:
-        self.on: tuple[str, int] | None = None
-        self.hand: tuple = (None, None)      # gun and bullet time of his last spray
-        self._reset()
+    def __init__(self, length: dict[str, int] | None = None) -> None:
+        self.start = dict(length or {})
+        self.length = dict(self.start)
+        self.rung: dict[str, int] = {}                # gun -> the rungs cleared its length is for
+        self.runs: dict[tuple[str, int], int] = {}    # (gun, bullets) -> clean (+) or missed (-) in a row
+        self.hand: tuple = (None, None)               # gun and bullet time of his last spray
 
-    def _reset(self) -> None:
-        self.full: deque[bool] = deque(maxlen=LAST)
-        self.step: int | None = None         # index in SHORT while a length is asked
-        self.clean = 0                       # in a row at it
+    def _fresh(self, cl: dict[str, int]) -> None:
+        """A new rung starts at the full magazine."""
+        for g, c in cl.items():
+            if self.rung.setdefault(g, c) != c:
+                self.rung[g] = c
+                self._set(g, None)
 
-    def _turn(self, cur: str, cl: dict[str, int]) -> None:
-        """Another gun or bullet time on the ladder starts over."""
-        on = (cur, R.rung(R.at(cur, cl[cur]))[2])
-        if on != self.on:
-            self.on = on
-            self._reset()
+    def _set(self, g: str, n: int | None) -> None:
+        if n is None:
+            self.length.pop(g, None)
+        else:
+            self.length[g] = n
+        self.runs = {k: v for k, v in self.runs.items() if k[0] != g}
 
     def see(self, row: dict, cur: str | None, cl: dict[str, int]) -> None:
         """One printed spray (5+ bullets), before walk clears with it."""
+        self._fresh(cl)
         self.hand = (row["gun"], row["bt"])
-        if cur is None:
+        if cur is None or row["gun"] != cur or row["bt"] != R.rung(R.at(cur, cl[cur]))[2]:
             return
-        self._turn(cur, cl)
-        if (row["gun"], row["bt"]) != self.on:
-            return
-        mag = R.MAG[cur]
-        if self.step is None:
-            if row["of"] < mag:
-                return
-            self.full.append(row["clean"])
-            if len(self.full) == LAST and sum(self.full) < CLEAN:
-                self.step, self.clean = 0, 0
-        elif row["of"] == mag - SHORT[self.step]:
+        mag, kept = R.MAG[cur], self.length.get(cur)
+        asked, n = kept or mag, min(row["of"], mag)
+        if n == asked < mag:
             row["asked"] = row["ladder"] = True
-            self.clean = self.clean + 1 if row["in"] >= row["of"] else 0
-            if self.clean < ROW:
-                return
-            if self.step + 1 < len(SHORT):
-                self.step, self.clean = self.step + 1, 0
-            else:
-                self._reset()
+        was = self.runs.get((cur, n), 0)
+        run = max(was, 0) + 1 if row["in"] >= row["of"] else min(was, 0) - 1
+        self.runs[cur, n] = run
+        if run >= ROW:
+            if n == asked:
+                self._set(cur, min(mag, n + STEP))
+            elif n >= LEAST and (kept is None or n > kept):
+                self._set(cur, n)
+        elif run <= -FAILS and n == asked:
+            self._set(cur, max(LEAST, n - STEP))
 
-    def log(self, cur: str | None, cl: dict[str, int]) -> int | None:
-        """ev["log"]["ask"]: the bullets to spray now; None with another gun or bullet time in hand (the rung's line or
-        coach.rmclean's names what to change, and a length sprayed there would not count)."""
-        if cur is None:
-            return None
-        self._turn(cur, cl)
-        here = self.hand[0] == cur and self.hand[1] in (None, self.on[1])
-        return R.MAG[cur] - SHORT[self.step] if self.step is not None and here else None
+    def log(self, cur: str | None, cl: dict[str, int]) -> dict:
+        """ev["log"]: "ask" the bullets to spray now (None with the whole magazine, or with another gun or bullet time
+        in hand: the rung's line or coach.rmclean's names what to change), "length" to keep, "length_from" it had."""
+        self._fresh(cl)
+        ask = None
+        if cur is not None and self.hand[0] in (None, cur) \
+                and self.hand[1] in (None, R.rung(R.at(cur, cl[cur]))[2]):
+            ask = before(cl, self.length)["ask"]
+        return {"ask": ask, "length": self.length, "length_from": self.start}
+
+
+def before(cl: dict[str, int], length: dict[str, int]) -> dict:
+    """What line() reads, from the kept lengths alone: the line before his first spray."""
+    g = R.current(cl)
+    n = length.get(g) if g else None
+    return {"gun": g, "ladder": cl, "ask": n if n and n < R.MAG[g] else None}
 
 
 def line(lg: dict) -> str | None:
     """The app's one big line while a length is asked (None: the rung's own line)."""
-    return f"{lg['ask']} bullets." if lg.get("ask") else None
+    if not lg.get("ask"):
+        return None
+    g = lg["gun"]
+    return f"{rmgun.SHORT[g]} {R.rung(R.at(g, lg['ladder'][g]))[2]}%: {lg['ask']} bullets."
