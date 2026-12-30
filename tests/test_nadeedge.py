@@ -50,14 +50,16 @@ def test_expected_grades_and_lines():
 
 
 def test_checks_pass_on_the_plugin_rows_and_fail_on_a_lie():
-    rows = session()
+    jumped = row("CT", "missed", 816.0, (-0.3, 0.0), why="released 31 ms before the jump (up 151 u/s, the lineup's 280)")
+    rows = [*session(), jumped, row("CT", "landed", 2.0, (-0.3, 0.0))]
     for r, (g, e) in zip(rows, E.expected(rows)):
         r["grade"], r["edge"] = g, e
     assert all(ok for _, ok in E.checks(rows))
-    assert all(ok for _, ok in nadeaim.checks(rows)[-6:-4])
+    assert all(ok for _, ok in nadeaim.checks(rows)[-7:-4])
+    assert not E.checks(session())[1][1]   # no centred landing after a jumped miss: not shown
     rows[0]["edge"] = None
     assert not E.checks(rows)[0][1]
-    assert not E.checks([r for r in rows if not r.get("retest")])[1][1]
+    assert not E.checks([r for r in rows if not r.get("retest")])[2][1]
 
 
 def test_retests_count_centred_only():
@@ -75,3 +77,18 @@ def test_lineups_for_the_review():
                    CAR: {"centred": 2, "edge": 1, "near_miss": 2, "gap": 0.2}}
     assert nadereview.throws(rows)["landings"] == got
     assert E.lineups([row(CAR, "missed", 291.9, (-1.1, 2.8))]) == {}
+
+
+def test_a_jumped_or_wrong_click_miss_makes_no_edge():
+    at = {"session": 1, "label": "CT", "dpitch": -0.3, "dyaw": 0.0}
+    land = at | {"result": "landed", "landed": True, "dist": 2.0, "nade": "smokegrenade"}
+    for why in ("released 31 ms before the jump (up 151 u/s, the lineup's 280)", "released 31 ms before the jump",
+                "JUMPTHROW: you didn't jump (up 0 u/s), aim 2° HIGHER", "STAND-STILL lineup: you jumped (up 139 u/s)",
+                "up 260 u/s, your landed 126-211", "right click, the lineup: left click"):
+        rows = [at | {"result": "missed", "landed": False, "why": why}, land]
+        assert E.expected(rows, test=False)[1] == ("centred", None), why
+        assert E.lineups(rows)["CT"]["gap"] is None
+        assert E.after_technique([rows[0], land | {"grade": "centred"}])
+    aimed = [at | {"result": "missed", "landed": False, "why": "STOOD 20 u AHEAD of the spot ring"}, land]
+    assert E.expected(aimed, test=False)[1] == ("centred", "EDGE: 0.0° from a miss")
+    assert not E.after_technique([aimed[0], land | {"grade": "centred"}, at | {"rush": True}])

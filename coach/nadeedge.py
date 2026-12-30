@@ -7,7 +7,9 @@ flash's ring is 250 u: half of it would call T B Rush's 68 u centred), else "edg
 "grade" (null: no landing). The HUD's result word says EDGE for LANDED on an edge landing, and the
 line a miss's why takes names its bigger aim error, fix(): "aim 3.1° more RIGHT". A landing whose aim
 sits within NEAR degrees of a missed or bounced aim of its lineup in the session says instead
-near_miss(): "EDGE: 0.2° from a miss, aim 0.5° LOWER" (away from that miss). The row's "edge" is
+near_miss(): "EDGE: 0.2° from a miss, aim 0.5° LOWER" (away from that miss). A miss whose why has a
+jump, release-timing or click part is no such miss, aim_miss() (review 1798456040: a jumped CT Spawn
+throw had the right aim, and 7 of his 10 centred landings after it were told to move off it). The row's "edge" is
 that line (null: none); an edge one with the aim right and his feet off says where he stood
 (coach.nadeedgestood). A retest counts as landed only if centred (coach.nadescore.clean).
 lineups() gives the review each lineup's centred and edge landings and its closest landed aim to a
@@ -28,6 +30,12 @@ AXES = ("dpitch", "dyaw")
 
 def _aim(r: dict) -> tuple[float, float] | None:
     return (r["dpitch"], r["dyaw"]) if all(isinstance(r.get(k), (int, float)) for k in AXES) else None
+
+
+def aim_miss(r: dict) -> bool:
+    """Edge.AimMiss: a miss or bounce whose why has no jump, release-timing or click part."""
+    why = str(r.get("why") or "")
+    return r.get("result") in MISS and not any(p in why for p in ("u/s", " the jump", "click, the lineup:"))
 
 
 def centred(dist: float, nade: str) -> bool:
@@ -82,7 +90,7 @@ def expected(rows: list[dict], test: bool = True) -> list[tuple[str | None, str 
             grade = "centred" if centred(r["dist"], nade) or any(d is not None and centred(d, nade) for d in (own, ex)) else "edge"
             if aim:
                 edge = (nadeedgestood.line(r, box, aim) if grade == "edge" else None) or near_miss(missed.get(key, []), aim) or (None if grade == "centred" else fix(aim))
-        if r.get("result") in MISS and aim:
+        if aim_miss(r) and aim:
             missed.setdefault(key, []).append(aim)
         out.append((grade, edge))
     return out
@@ -90,19 +98,34 @@ def expected(rows: list[dict], test: bool = True) -> list[tuple[str | None, str 
 
 def lineups(rows: list[dict]) -> dict:
     """label -> {"centred", "edge": landings, "near_miss": landings told EDGE near a miss, "gap": the
-    closest of a landed aim to a missed one in degrees (None: no pair)}; lineups with no landing left out."""
+    closest of a landed aim to an aim miss's in degrees (None: no pair)}; lineups with no landing left out."""
     by: dict[str, dict[str, list]] = {}
     for r in rows:
         k = str(r.get("label", r.get("spot")))
         b = by.setdefault(k, {"landed": [], "missed": [], "rows": []})
         if r.get("landed"):
             b["rows"].append(r)
-        if (a := _aim(r)) and (r.get("landed") or r.get("result") in MISS) and r.get("rush") is not True:
+        if (a := _aim(r)) and (r.get("landed") or aim_miss(r)) and r.get("rush") is not True:
             b["landed" if r.get("landed") else "missed"].append(a)
     gaps = {k: min((_gap(a, m) for a in v["landed"] for m in v["missed"]), default=None) for k, v in by.items()}
     return {k: {"centred": sum(r.get("grade") != "edge" for r in v["rows"]), "edge": sum(r.get("grade") == "edge" for r in v["rows"]),
                 "near_miss": sum(str(r.get("edge")).startswith("EDGE:") for r in v["rows"]),
                 "gap": None if gaps[k] is None else round(gaps[k], 1)} for k, v in by.items() if v["rows"]}
+
+
+def after_technique(rows: list[dict]) -> list[dict]:
+    """The centred landings within NEAR of an earlier jumped or wrong-click miss's aim of their lineup."""
+    missed: dict[tuple, list] = {}
+    out = []
+    for r in rows:
+        key, aim = (r.get("session"), r.get("label")), _aim(r)
+        if not aim or r.get("rush") is True:
+            continue
+        if r.get("grade") == "centred" and any(_gap(m, aim) <= NEAR for m in missed.get(key, [])):
+            out.append(r)
+        if r.get("result") in MISS and not aim_miss(r):
+            missed.setdefault(key, []).append(aim)
+    return out
 
 
 def checks(rows: list[dict]) -> list[tuple[str, bool]]:
@@ -115,5 +138,7 @@ def checks(rows: list[dict]) -> list[tuple[str, bool]]:
              "an edge one said its aim's fix, one near a miss EDGE, no other did",
              bool(edge) and any(g == "centred" for g, _ in want)
              and all((r.get("grade"), r.get("edge")) == w for r, w in zip(rows, want))),
+            ("a centred landing at the aim of a jumped or wrong-click miss said no edge line",
+             any(r.get("edge") is None for r in after_technique(rows))),
             ("a retest that landed on the edge counted as no land",
              bool(rt) and all(not nadescore.clean(r) for r in rt))]

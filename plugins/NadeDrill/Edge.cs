@@ -8,7 +8,9 @@
 // the release, "aim 3.1° more RIGHT" (none past Edge.Min: none). A landing (centred or edge) whose
 // aim sits within Edge.Near of a missed aim of its lineup this session (missed or bounced, from
 // SameMiss.cs's rows; not a sibling's lineup) says instead "EDGE: 0.2° from a miss, aim 0.5° LOWER",
-// away from that miss on its bigger axis. The row's "grade" is centred|edge (null: no landing),
+// away from that miss on its bigger axis. A miss whose why has a jump, release-timing or click part
+// is no such miss (review 1798456040: a jumped CT Spawn throw had the right aim, and 7 of his 10
+// centred landings after it were told to move off that aim). The row's "grade" is centred|edge (null: no landing),
 // its "edge" that text (null: none). A retest counts as landed only if it is centred (Retest.cs,
 // coach.nadescore.retests). coach.nadeedge mirrors it and gives the review the counts and gaps.
 using System.Globalization;
@@ -23,6 +25,11 @@ public static class Edge
     static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     public static bool Centred(float dist, float radius) => dist < MathF.Min(Share * radius, CapU);
+
+    /// <summary>The miss was the aim's to explain: its why has no jump, release-timing or click part
+    /// (Release.Parts, TechHint).</summary>
+    public static bool AimMiss(string? why) => why == null
+        || !(why.Contains("u/s") || why.Contains(" the jump") || why.Contains("click, the lineup:"));
 
     static (int k, double v) Big(double p, double y) => Math.Abs(y) > Math.Abs(p) ? (1, y) : (0, p);
 
@@ -56,7 +63,7 @@ public static class Edge
 
 public sealed partial class NadeDrill
 {
-    readonly Dictionary<string, List<double[]>> _missAim = new();   // a lineup's missed aims this session (SameMiss.cs)
+    readonly Dictionary<string, List<double[]>> _missAim = new();   // its aim misses' aims this session (SameMiss.cs)
     bool _centred = true;   // this throw's grade
     string? _edge;          // this landing's line (null: none)
 
