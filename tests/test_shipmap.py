@@ -28,9 +28,9 @@ def test_imports() -> None:
 
 
 def test_drill_modules() -> None:
-    t = time.monotonic()
+    t = time.process_time()
     mods = M.drill_modules(serverdrills.DRILLS)
-    assert time.monotonic() - t < 5
+    assert time.process_time() - t < 5  # CPU s: on a loaded PC the wall clock measures the others
     assert sorted(mods) == sorted(k for k, d in serverdrills.DRILLS.items() if d.selftest)  # flashes: none
     assert {"nadedrill", "nadefresh", "nadetest", "nadeselfflash", "nadefragile"} <= mods["nades"]
     assert "strafegoal" in mods["strafe"] and "tradedrill" in mods["trade"]

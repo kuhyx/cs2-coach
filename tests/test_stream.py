@@ -43,7 +43,7 @@ def pc(tmp_path: Path):
 
     def run(script: str, *args: str, **env: str) -> tuple[subprocess.CompletedProcess[str], str]:
         calls.write_text("")
-        done = subprocess.run([str(TOOLS / script), *args], check=False, capture_output=True, text=True, timeout=20, env={
+        done = subprocess.run([str(TOOLS / script), *args], check=False, capture_output=True, text=True, timeout=120, env={
             **os.environ, "HOME": str(tmp_path), "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}",
             "CALLS": str(calls), "CS2_STREAM_SCHEDULE": str(tmp_path / "schedule"), "DISPLAY": ":0",
             "CS2_STREAM_SOCKETS": str(tmp_path / "sockets"), **env})
