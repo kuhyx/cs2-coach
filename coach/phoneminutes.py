@@ -62,6 +62,11 @@ def _pay(key: str, minutes: int, paid: int, at: float) -> bool:
     return ledger.add(entry, "credit", day, row) or any(r.get("entry_id") == entry for r in ledger.signed())
 
 
+def _note(drill: str, plan_day: str) -> None:
+    from coach import catchup  # (imports history, which imports this module)
+    catchup.note(drill, plan_day)
+
+
 def answers(body: dict, now: float | None = None) -> dict:
     """One answer, or those the phone kept while the coach was away ({"answers": [...]}: a bad one is left out)."""
     if not isinstance(body.get("answers"), list):
@@ -95,6 +100,8 @@ def answer(body: dict, now: float | None = None) -> dict:
         key = f"{day.isoformat()}|{_plan_day(body.get('for'), day)}|{drill}"
         d["secs"][key] = d["secs"].get(key, 0.0) + pays
         minutes, paid = int(d["secs"][key] // 60), d["paid"].get(key, 0)
+        if minutes > paid == 0:  # the day's first: as a start of the drill
+            _note(drill, key.split("|")[1])
         if minutes > paid and _pay(key, minutes, paid, at):
             d["paid"][key] = minutes
         FILE.parent.mkdir(parents=True, exist_ok=True)

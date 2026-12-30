@@ -9,9 +9,21 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from coach import history, lockdays, today
+from coach import excused, history, lockdays, today
 from coach.launch import PracticeError
 from coach.weekhours import week_asks
+
+
+def _week(plan: dict, sessions: list[dict], day: date, now: date, owed: dict[str, int], played: dict,
+          drills_left: dict[str, int]) -> tuple[dict, dict[str, int], dict[str, int]] | None:
+    """`day`'s plan week: (its days filled, what the open ones ask, what the week wants of the others); None: the
+    lock has no count for it."""
+    rest = drills_left.get(max(now, today.week_days(plan, day)[0]).isoformat())
+    if rest is None or today.week_target(plan, sessions, day) is None:
+        return None
+    filled = today._fill(plan, sessions, day, played)
+    return filled, *week_asks({x: (m, p, x.weekday() in today.own_days(plan, x))
+                               for x, (_, m, _, p) in filled.items()}, now, rest, owed)
 
 
 def left(plan: dict, sessions: list[dict], now: date, owed: dict[str, int], played: dict, drills_left: dict[str, int]
@@ -20,14 +32,31 @@ def left(plan: dict, sessions: list[dict], now: date, owed: dict[str, int], play
     plan weeks of `now` and the days ahead of it (app: missedPlan)."""
     out: dict[str, tuple[str, int]] = {}
     for day in (now, now + timedelta(days=today.AHEAD_DAYS)):
-        rest = drills_left.get(max(now, today.week_days(plan, day)[0]).isoformat())
-        if rest is None or today.week_target(plan, sessions, day) is None:
-            continue
-        filled = today._fill(plan, sessions, day, played)
-        _, gone = week_asks({x: (m, p, x.weekday() in today.own_days(plan, x)) for x, (_, m, _, p) in filled.items()},
-                            now, rest, owed)
-        out |= {x.isoformat(): (filled[x][0]["id"], gone[x.isoformat()]) for x in filled if gone.get(x.isoformat())}
+        if week := _week(plan, sessions, day, now, owed, played, drills_left):
+            filled, _, gone = week
+            out |= {x.isoformat(): (filled[x][0]["id"], gone[x.isoformat()]) for x in filled if gone.get(x.isoformat())}
     return out
+
+
+def note(drill_id: str, day: str | None) -> None:
+    """A start of `drill_id` for `day` (slot): the minutes the week does not ask of the day it plays stay off that
+    day (coach.excused), however the lock's bank moves the week's rest later."""
+    from coach.gui_data import load_tracker, plan
+    now, owed = date.today(), lockdays.owed()
+    on = date.fromisoformat(day) if day else now
+    if owed is None or on < now:  # `on` < `now`: a phone's answers from an earlier day
+        return
+    p, sessions = plan(), load_tracker()["sessions"]
+    week = _week(p, sessions, on, now, owed, history.played(), lockdays.left() or {})
+    if week is None:
+        return
+    filled, asks, gone = week
+    wants = {x: (asks | gone).get(x.isoformat(), 0) for x, (d, *_) in filled.items()
+             if d["id"] == drill_id and (x <= now if on == now else x == on)}
+    if wants:  # today: the earliest one missed, as slot takes it
+        x = next((x for x in wants if wants[x]), max(wants))
+        paid = filled[x][3]
+        excused.keep(x, today.pick(p, sessions, x)[1] - paid - wants[x], paid > 0)
 
 
 def slot(drill_id: str, day: str | None) -> tuple[int | None, str | None]:

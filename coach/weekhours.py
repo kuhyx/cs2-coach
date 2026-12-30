@@ -176,9 +176,16 @@ def deal(days: list[tuple[str, int, bool]], rest: int, exact: bool) -> dict[str,
     return out
 
 
+def excuse(plan: dict, day: date, minutes: int, played: int) -> int:
+    """`day`'s `minutes` once some are `played`: less what the week did not ask of it when he started it (plan
+    "excused", coach.excused), never under what he played. So a day he did in full does not open again (kuhy,
+    2026-12-30: Counter-strafe asked 16', he played 16, and an hour later it asked 23 more)."""
+    return max(played, minutes - (plan.get("excused") or {}).get(day.isoformat(), 0)) if played else minutes
+
+
 def missed(behind: list[tuple[str, int]], over: int) -> dict[str, int]:
     """`over` (what the lock wants above all the open days need) as the drills not done on the days `behind`,
-    (day, minutes undone): past, or paid by the bank; the earliest first. kuhy, 2026-12-30: Sunday asked 77' of
+    (day, minutes undone): past, or paid by the bank; the first of them first. kuhy, 2026-12-30: Sunday asked 77' of
     Rule DM with 23 left of it ("why? ... I ALREADY did 101 minutes"): 54 were Tuesday's and Wednesday's drills."""
     out = {}
     for x, undone in behind:
@@ -191,10 +198,14 @@ def week_asks(filled: dict[date, tuple[int, int, bool]], now: date, rest: int,
               owed: dict[str, int] | None) -> tuple[dict[str, int], dict[str, int]]:
     """(day -> the minutes it asks, day -> those missed on it) of a plan week, {day: (minutes, paid, its weekly
     drill's own)}: the open days (from `now` on; `owed`, the lock's count, given: none its bank pays) by `deal`, the
-    others by `missed`. With the lock's count both together are `rest`. A day neither open nor behind asks nothing."""
+    others by `missed`: the drills he has begun, then the rest, each the earliest first (kuhy, 2026-12-30: 23' of
+    Friday's spray left, yet it read paid and they went to days before it). With the lock's count both together are
+    `rest`. A day neither open nor behind asks nothing."""
     def is_open(x: date) -> bool:
         return x >= now and (owed is None or owed.get(x.isoformat()) != 0)
     days = [(x.isoformat(), m - p, own) for x, (m, p, own) in filled.items() if is_open(x)]
-    behind = [(x.isoformat(), m - p) for x, (m, p, _) in filled.items() if not is_open(x)]
-    gone = {} if owed is None else missed(behind, rest - sum(need for _, need, _ in days))
+    behind = [(x.isoformat(), m - p, p) for x, (m, p, _) in filled.items() if not is_open(x)]
+    begun_first = [(x, undone) for x, undone, p in sorted(behind, key=lambda b: not b[2])]
+    gone = {} if owed is None else missed(begun_first, rest - sum(need for _, need, _ in days))
+    gone = {x: gone[x] for x, _, _ in behind if x in gone}  # by day again
     return deal(days, rest - sum(gone.values()), owed is not None), gone

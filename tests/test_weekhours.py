@@ -156,6 +156,21 @@ def test_what_the_lock_wants_over_the_open_days_is_the_drills_missed() -> None:
     assert W.week_asks(filled, sun, 20, None) == ({sun.isoformat(): 20}, {})  # no lock to ask: nothing is missed
 
 
+def test_a_begun_drill_keeps_its_rest_and_a_day_done_in_full_never_grows() -> None:
+    """His Wednesday evening, 2026-12-30: 36 minutes over the open days, Friday 53 of 76 played and paid by the bank."""
+    mon, tue, wed, thu, fri, sat, sun = WEEK
+    plan = {"excused": {wed.isoformat(): 23}}
+    assert [W.excuse(plan, wed, 39, p) for p in (0, 2, 16, 20)] == [39, 16, 16, 20]
+    assert W.excuse(plan, thu, 38, 5) == W.excuse({}, wed, 38, 5) == 38
+    filled = {mon: (76, 76, False), tue: (38, 25, False), wed: (16, 16, False), thu: (38, 0, False),
+              fri: (76, 53, False), sat: (124, 0, False), sun: (124, 101, False)}
+    owed = {wed.isoformat(): 0, thu.isoformat(): 0, fri.isoformat(): 0, sat.isoformat(): 105, sun.isoformat(): 138}
+    asks, gone = W.week_asks(filled, wed, 183, owed)
+    assert list(asks.values()) == [124, 23]
+    assert gone == {x.isoformat(): m for x, m in ((mon, 0), (tue, 13), (wed, 0), (thu, 0), (fri, 23))}
+    assert list(gone) == [x.isoformat() for x in WEEK[:5]]
+
+
 def test_today_drilled_with_the_lock_still_wanting_minutes_is_the_drill_missed() -> None:
     plan = PLAN | {"drills": [drill(x) for x in "abcdefgh"]}
     tue, wed, iso = WEEK[1], WEEK[2], WEEK[2].isoformat()

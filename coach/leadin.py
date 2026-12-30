@@ -34,6 +34,8 @@ def pick(drill: Callable[[str], dict], drill_id: str, day: str | None,
     # a paid day takes only what the week still wants of a missed drill (coach.catchup); a match is no drill
     slot = today.slot if part or d["id"] == matchnoshow.MATCH else catchup.slot
     mins, ahead = slot(d["id"], day)
+    if slot is catchup.slot:
+        catchup.note(d["id"], day)  # what the week does not ask of this day stays off it
     shows = matchnoshow.streak(history.load(), date.today().isoformat()) if d["id"] == matchnoshow.MATCH else 0
     if part:
         if shows:  # the match after its flow: queue it now

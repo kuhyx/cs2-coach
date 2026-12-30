@@ -33,6 +33,7 @@ from coach import (
     dmvideo,
     dmwarn,
     dmwatch,
+    excused,
     gsikeep,
     lanes,
     launch,
@@ -90,6 +91,7 @@ def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CS2COACH_SERVER_HOME", str(tmp_path / "srv"))  # no plugin file on his server (played.json)
     monkeypatch.setattr(history, "HISTORY", tmp_path / "history.jsonl")
     monkeypatch.setattr(phoneminutes, "FILE", tmp_path / "phone_minutes.json")
+    monkeypatch.setattr(excused, "FILE", tmp_path / "excused.json")
     monkeypatch.setattr(dmstripstart, "launch", lambda: None)  # never his strip over CS2 (tests/test_dmstrip.py lifts it)
     monkeypatch.setattr(review, "REPORTS", tmp_path / "reports")
     # never move the drill server's demos (tests/test_recording.py lifts it)

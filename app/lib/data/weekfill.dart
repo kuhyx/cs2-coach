@@ -29,8 +29,8 @@ Map<String, (Drill, int, Map<String, bool>, int)> fillWeek(
   final paid = {for (final x in out.keys) x: 0};
   final left = <String, int>{};
   for (final x in week) {
-    final (d, m, _) = out[x] ?? (null, 0, null);
-    if (d == null) continue;
+    final (d, m, gates) = out[x] ?? (null, 0, null);
+    if (d == null || gates == null) continue;
     final ids = {
       d.id,
       d.leadIn,
@@ -47,6 +47,7 @@ Map<String, (Drill, int, Map<String, bool>, int)> fillWeek(
     );
     final take = math.min(left[d.id]!, m);
     paid[x] = take;
+    out[x] = (d, excuse(plan, x, m, take), gates);
     left[d.id] = left[d.id]! - take;
   }
   final lasts = {
@@ -96,9 +97,18 @@ Map<String, int> deal(
   return out;
 }
 
+/// [day]'s [minutes] once some are [played]: less what the week did not ask of
+/// it when he started it ([Plan.excused]), never under what he played, so a
+/// day he did in full does not open again (coach/weekhours.py excuse; kuhy,
+/// 2026-12-30: Counter-strafe asked 16′, he played 16, and an hour later it
+/// asked 23 more).
+int excuse(Plan plan, String day, int minutes, int played) => played == 0
+    ? minutes
+    : math.max(played, minutes - (plan.excused[day] ?? 0));
+
 /// [over] (what the lock wants above all the open days need) as the drills
 /// not done on the days [behind], (day, minutes undone): past, or paid by the
-/// bank; the earliest first (coach/weekhours.py missed; kuhy, 2026-12-30:
+/// bank; the first of them first (coach/weekhours.py missed; kuhy, 2026-12-30:
 /// Sunday asked 77′ of Rule DM with 23 left of it, "why? ... I ALREADY did
 /// 101 minutes": 54 were Tuesday's and Wednesday's drills).
 Map<String, int> missed(List<(String, int)> behind, int over) {
@@ -113,8 +123,9 @@ Map<String, int> missed(List<(String, int)> behind, int over) {
 }
 
 /// What the days of [day]'s plan week ask from [from] (today) on, and what
-/// was missed on the others: together the lock's own count ([left]) when it
-/// has one (coach/weekhours.py week_asks). [filled] is [fillWeek]'s. Null: a
+/// was missed on the others, the drills he has begun first, then the rest, each
+/// the earliest first: together the lock's own count ([left]) when it has one
+/// (coach/weekhours.py week_asks). [filled] is [fillWeek]'s. Null: a
 /// week without drill hours.
 ({Map<String, int> asks, Map<String, int> gone})? weekAsks(
   Plan plan,
@@ -137,12 +148,16 @@ Map<String, int> missed(List<(String, int)> behind, int over) {
       if (open(x)) (x, m - p, ownDays(plan, x).containsKey(weekday0(x))),
   ];
   final rest = lock ?? target - weekPlayed(plan, day, played);
-  final gone = lock == null
-      ? const <String, int>{}
-      : missed([
-          for (final MapEntry(key: x, value: (_, m, _, p)) in filled.entries)
-            if (!open(x)) (x, m - p),
-        ], rest - days.fold(0, (n, d) => n + d.$2));
+  final behind = [
+    for (final MapEntry(key: x, value: (_, m, _, p)) in filled.entries)
+      if (lock != null && !open(x)) (x, m - p, p > 0),
+  ];
+  final given = missed([
+    for (final begun in [true, false])
+      for (final (x, undone, b) in behind)
+        if (b == begun) (x, undone),
+  ], rest - days.fold(0, (n, d) => n + d.$2));
+  final gone = {for (final (x, _, _) in behind) x: given[x]!}; // by day again
   final asks = deal(
     days,
     rest - gone.values.fold(0, (a, b) => a + b),

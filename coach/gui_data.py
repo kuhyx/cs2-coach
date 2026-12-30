@@ -11,7 +11,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import calloutquiz, changes, drillplan, history, lockdays, matchfetch, phoneminutes, phonereview, practice, clipstatus, rmgun, rmnow, roundclips, roundguide, roundrepeat, roundreview, sessionreview, steamlogin
+from coach import calloutquiz, changes, drillplan, excused, history, lockdays, matchfetch, phoneminutes, phonereview, practice, clipstatus, rmgun, rmnow, roundclips, roundguide, roundrepeat, roundreview, sessionreview, steamlogin
 from coach.paths import DEMOS, MATCHES, REPORTS, ROOT, library_folders
 from coach.report import INPUT_TARGETS, TARGETS
 
@@ -68,6 +68,8 @@ def plan() -> dict:
         p["start_date"] = s["start_date"]
     if s.get("week_drills_h"):  # the drill hours he set for a plan week (week card; coach.weekhours)
         p["week_drills_h"] = dict(s["week_drills_h"])
+    if off := excused.load():  # what the week did not ask of a day he started (coach.excused)
+        p["excused"] = off
     return p
 
 

@@ -7,7 +7,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from coach import catchup, gui_data, history, lockdays, refill
+from coach import catchup, excused, gui_data, history, lockdays, phoneminutes, refill
 from coach.launch import PracticeError
 
 NAMES = ["smokes", "xhair", "strafe", "flashes", "spray", "peeks", "dm"]
@@ -34,7 +34,7 @@ def lock(monkeypatch: pytest.MonkeyPatch) -> dict:
          "played": {MON: {"smokes": 80}, WED: {"dm": 100}}}
     monkeypatch.setattr(catchup, "date", Wednesday)
     monkeypatch.setattr(catchup.today, "date", Wednesday)
-    monkeypatch.setattr(gui_data, "plan", lambda: PLAN)
+    monkeypatch.setattr(gui_data, "plan", lambda: PLAN | {"excused": excused.load()})
     monkeypatch.setattr(lockdays, "owed", lambda: k["owed"])
     monkeypatch.setattr(lockdays, "left", lambda: {WED: k["left"]})
     monkeypatch.setattr(history, "played", lambda: k["played"])
@@ -97,3 +97,46 @@ def test_a_missed_drills_next_block_starts_by_itself_until_its_minutes_are_in(lo
     lock["left"] -= 26
     assert catchup.minutes("xhair", None) == 0 and refill.again(a, ev, lambda d: {"id": d}) is None
     assert catchup.minutes("strafe", None) == 14  # today's own: what the week wants of it, not its day's 40
+
+
+def test_a_drill_played_to_what_it_asked_stays_done_when_the_bank_pays_more_days(lock: dict) -> None:
+    """kuhy, 2026-12-30: "I am pretty sure i did counter strafe": it asked 16 of its 39 minutes and he played them, then
+    an hour of Friday's spray let the bank pay Friday, whose rest made Wednesday ask 23 more, and Friday read paid."""
+    catchup.note("xhair", None)
+    catchup.note("strafe", None)
+    assert excused.load() == {WED: 26}  # Tuesday was asked in full, Wednesday 14 of its 40
+    lock["played"][WED] |= {"xhair": 25, "strafe": 14}
+    lock["left"] -= 39
+    lock["played"][FRI] = {"spray": 53}
+    lock["left"] -= 53
+    lock["owed"][FRI] = 0
+    assert refused("strafe", None) == "paid"
+    assert catchup.slot("xhair", None) == (15, None)
+    assert catchup.slot("spray", FRI) == (27, FRI)  # begun, not finished: its own rest is still its own
+    assert refused("flashes", THU) == "paid"
+    it = catchup.today.today(WEEK[2])["items"][0]
+    assert (it["drill"], it["played"], it["full"], it["minutes"], it["drilled"]) == ("strafe", 14, 14, 0, True)
+
+
+def test_a_start_ahead_notes_its_own_day_and_no_other(lock: dict, monkeypatch: pytest.MonkeyPatch) -> None:
+    catchup.note("spray", FRI)  # asked in full
+    catchup.note("spray", None)  # no day of it up to today
+    catchup.note("xhair", TUE)  # answered on the phone on a day gone by
+    lock["left"] = 80 + 130 + 30
+    assert excused.load() == {}
+    catchup.note("flashes", THU)  # paid, nothing of it asked
+    assert excused.load() == {THU: 40}
+    monkeypatch.setattr(lockdays, "left", lambda: None)
+    catchup.note("strafe", None)
+    monkeypatch.setattr(lockdays, "owed", lambda: None)
+    catchup.note("strafe", None)
+    assert excused.load() == {THU: 40}
+
+
+def test_the_phones_first_minute_of_a_drill_is_a_start_of_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    got: list = []
+    monkeypatch.setattr(catchup, "note", lambda *a: got.append(a))
+    monkeypatch.setattr(phoneminutes, "_pay", lambda *a: True)
+    for k in range(8):  # 20 s each: two minutes and more
+        phoneminutes.answer({"drill": "strafe", "right": True, "at": 1e9 + 20 * k, "s": 20}, 2e9)
+    assert got == [("strafe", date.fromtimestamp(1e9).isoformat())]

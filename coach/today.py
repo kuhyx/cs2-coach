@@ -26,7 +26,7 @@ from datetime import date, timedelta
 from coach.rotation import rotation_index, turn  # noqa: F401  (rotation_index: re-exported)
 
 from coach.weekhours import (  # noqa: F401  (re-exported: the gates live there for the lock)
-    drill_minutes, fixed_minutes, games_h, gate_passed, gated, gates_passed, half_up, live, lock_minutes, own_days,
+    drill_minutes, excuse, fixed_minutes, games_h, gate_passed, gated, gates_passed, half_up, live, lock_minutes, own_days,
     passes, setting, shares, spread, week, week_asks, week_start, weekly)
 
 AHEAD_DAYS = 6  # the app lists the plan this many days after today
@@ -138,6 +138,7 @@ def _fill(plan: dict, sessions: list[dict], day: date,
             ids = {d["id"], d.get("lead_in")} | {y["id"] for y in plan["drills"] if y.get("merged_into") == d["id"]}
             left[d["id"]] = sum(n for w in week for k, n in (played or {}).get(w.isoformat(), {}).items() if k in ids)
         out[x][3] = take = min(left[d["id"]], m)
+        out[x][1] = excuse(plan, x, m, take)
         left[d["id"]] -= take
     for last, drill_id in sorted((max(x for x in out if out[x][0]["id"] == i), i) for i in left):
         for x in week:

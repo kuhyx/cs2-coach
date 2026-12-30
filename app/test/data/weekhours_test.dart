@@ -310,6 +310,60 @@ void main() {
     );
   });
 
+  test('a begun drill keeps its rest, a day done in full never grows', () {
+    // kuhy, 2026-12-30: "I am pretty sure i did counter strafe": it asked 16 of
+    // its minutes, he played them, and the bank paying Friday opened it again
+    const names = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+    Plan plan(Map<String, int> excused) => _plan({
+      'drills': [
+        for (final (k, x) in names.indexed)
+          _drill(x, {
+            'weekly': {'weekday': k},
+          }),
+      ],
+      'excused': excused,
+    });
+    final [_, _, wed, thu, fri, sat, sun] = _week;
+    int full(int k) =>
+        fillWeek(plan(const {}), const [], wed, const {})[_week[k]]!.$2;
+    final cut = {wed: full(2) - 16};
+    final p = plan(cut);
+    expect(
+      [
+        for (final n in [0, 2, 20]) excuse(p, wed, full(2), n),
+      ],
+      [full(2), 16, 20],
+    );
+    final played = {
+      wed: {'b': full(1) - 13, 'c': 16},
+      fri: {'e': full(4) - 23},
+    };
+    final owed = {wed: 0, thu: 0, fri: 0, sat: 99, sun: 99};
+    final left = {wed: full(5) + full(6) + 13 + 23};
+    Map<String, int> gone(Plan p) => {
+      for (final MapEntry(:key, :value) in missedPlan(
+        p,
+        const [],
+        wed,
+        owed: owed,
+        played: played,
+        left: left,
+      ).entries)
+        if (key.compareTo(sun) <= 0) key: value.$2,
+    };
+    expect(gone(p), {_week[1]: 13, fri: 23});
+    final it = todayPlan(
+      p,
+      const [],
+      wed,
+      owed: owed,
+      played: played,
+      left: left,
+      now: wed,
+    ).single;
+    expect((it.played, it.full, it.minutes, it.drilled), (16, 16, 0, true));
+  });
+
   test('today drilled, the lock still wanting minutes: the drill missed', () {
     final p = _plan({
       'drills': [for (final x in 'abcdefgh'.split('')) _drill(x)],

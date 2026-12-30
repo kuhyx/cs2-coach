@@ -204,6 +204,7 @@ class Plan {
     this.dayMinutes = const [],
     this.gamesHUntilGates,
     this.weekDrillsH = const {},
+    this.excused = const {},
   });
 
   /// Reads the plan.
@@ -225,6 +226,10 @@ class Plan {
       for (final m in j['day_minutes'] as List<dynamic>? ?? const []) int0(m),
     ],
     weekDrillsH: obj(j['week_drills_h']),
+    excused: {
+      for (final MapEntry(:key, :value) in obj(j['excused']).entries)
+        key: int0(value),
+    },
   );
 
   /// The first day (YYYY-MM-DD).
@@ -251,6 +256,10 @@ class Plan {
 
   /// His drill hours per plan week (coach/weekhours.py setting).
   final Map<String, dynamic> weekDrillsH;
+
+  /// Day -> the minutes the week did not ask of it when he started it
+  /// (coach/excused.py).
+  final Map<String, int> excused;
 
   /// The one drill's minutes per weekday, Mon..Sun (empty: the drill's own).
   final List<int> dayMinutes;
