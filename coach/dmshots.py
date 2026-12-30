@@ -17,7 +17,7 @@ from __future__ import annotations
 from collections import Counter
 from pathlib import Path
 
-from coach import dmaway, dmdead, dmfollow, dmlast, dmlate, inputs
+from coach import dmaway, dmdead, dmfollow, dmlast, dmlate, dmmedi, inputs
 from coach.dmdead import Span
 from coach.duelmath import MOVING_FRACTION
 
@@ -58,7 +58,8 @@ def replay(logs: list[Path], wins: list[tuple[float, float]], samples: list[dict
         gun = s.get("gun") if s.get("me") else gun
         gsi.append((s["t"], gun, 0 if any(a <= s["t"] < b for a, b in dead or []) else None))
     live, i = Judged(), 0
-    for t, kind, code in inputs.input_events(logs, min(w[0] for w in wins) - LEAD_S, max(w[1] for w in wins)):
+    events = inputs.input_events(logs, min(w[0] for w in wins) - LEAD_S, max(w[1] for w in wins))
+    for t, kind, code in dmmedi.without(events, samples):  # a medi-shot click its post names too late
         if kind == "m":  # the strip gets no mouse motion either (coach.inputlive)
             continue
         while i < len(gsi) and gsi[i][0] <= t:
