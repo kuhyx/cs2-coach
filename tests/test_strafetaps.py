@@ -130,7 +130,7 @@ class PluginTest(unittest.TestCase):
         self.assertLess(main.index('EndRep("moving");'), main.index("if (first && TapShot())"))
         self.assertLess(main.index("TapPin(me, bot);"), main.index("if (_phase != Phase.Live) return;"))
         self.assertLess(main.index("TestStrafe(me, s, now - _repStart);"), main.index("TestTapFire(me, s, now - _repStart);"))  # the click after its tap
-        self.assertIn("|| t - at < TestTapFireS || Game.Speed(me) > s.Limit) return;", code)
+        self.assertIn("|| t - at < TestTapFireS || Game.Speed(me) > s.Limit || TestWaitWall()) return;", code)
         self.assertIn("GoalRow(_stop == \"counter\" && moving == false && !_tapRep)", (PLUGIN / "StrafeDrill.Judge.cs").read_text())  # no COUNTER toward the target
         self.assertIn("if (!TapRecord()) _tally.Record(", (PLUGIN / "StrafeDrill.Judge.cs").read_text())
         fwd = (PLUGIN / "StrafeDrill.Forward.cs").read_text()

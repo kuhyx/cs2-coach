@@ -17,6 +17,10 @@ public sealed partial class StrafeDrill
     const int TestAwayRep = 1, TestStayRep = 2;  // the tap reps played before each
     float? _testWall;  // degrees from the spot's view to the wall
 
+    /// <summary>Self-test, the rep that looks away: once he shows, it keeps turning back to the wall and does not click before
+    /// the wall is in the crosshair, TestWallS at most (a stopped bot's own AI turned its view off it: tap_wall false).</summary>
+    bool TestWaitWall() => TestNoTap && _tally!.TapReps == TestAwayRep && !_tapWall && !(Server.CurrentTime - _shownAt >= TestWallS);
+
     /// <summary>Self-test: the yaw the bot playing me looks along this tick.</summary>
     float TestView(CCSPlayerController me, Spot s, float yaw)
     {

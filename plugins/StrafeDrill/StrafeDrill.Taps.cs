@@ -80,6 +80,7 @@ public sealed partial class StrafeDrill
 {
     public const int TapWindow = 10, TapNeed = 8, TapMax = 25;          // clean: TapNeed COUNTERs in the last TapWindow
     const int TestTapWindow = 3, TestTapNeed = 2, TestTapMax = 4;       // self-test: fewer
+    const int TestTapAgainMax = 12;    // its second opening: a stop just as it flips sides is no COUNTER, twice in 4 reps now and then
     const float TapMidDist = 575f;     // mid-range: between a close spot (300) and a long one (LongDist)
     const float TapSlackZ = 32f;
     const float TapBackU = 40f;        // the bot stands this far short of the first wall his view meets
@@ -91,7 +92,7 @@ public sealed partial class StrafeDrill
     float? _tapHeldAt, _tapDist;  // a wall first held the bot back; the nearest he stood
     bool _tapWall;  // a wall came into the crosshair after he showed
 
-    (int Window, int Need, int Max) TapRule => _d.Test ? (TestTapWindow, TestTapNeed, TestTapMax) : (TapWindow, TapNeed, TapMax);
+    (int Window, int Need, int Max) TapRule => _d.Test ? (TestTapWindow, TestTapNeed, _tally is { TapRetried: true } ? TestTapAgainMax : TestTapMax) : (TapWindow, TapNeed, TapMax);
 
     /// <summary>Self-test, the first opening (and the first block that comes back): the bot playing me releases, no tap, so it ends at the cap.</summary>
     bool TestNoTap => _d.Test && _tapRep && (_tally is { TapRetried: false } || TestBackNoTap);
@@ -239,7 +240,7 @@ public sealed partial class StrafeDrill
     void TestTapFire(CCSPlayerController me, Spot s, float t)
     {
         if (!_d.Test || !(_tapRep || _towardRep) || _speed != null || _testTapFired == _repStart || _testStopAt is not { } at
-            || t - at < TestTapFireS || Game.Speed(me) > s.Limit) return;
+            || t - at < TestTapFireS || Game.Speed(me) > s.Limit || TestWaitWall()) return;
         _testTapFired = _repStart;
         _d.Trace("test: a tap or toward rep, the bot playing me clicks");
         var e = new EventWeaponFire(true) { Weapon = s.Me.Weapon };
