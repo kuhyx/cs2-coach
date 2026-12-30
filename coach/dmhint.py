@@ -47,6 +47,7 @@ from coach.dmwarn import RECENT_N  # his last first shots the warning looks at
 QUEUE = "Queue now in CS2: PLAY > Deathmatch"
 QUEUEING = "Queueing Deathmatch for you"
 SEARCHING = "Searching for a Deathmatch: CS2 joins by itself"
+LOADING = "Next map loading"
 NO_QUEUE_S = 180  # still in the menu: offer a drill that opens on a map
 NO_QUEUE = "No DM yet: queue, or abort and start Strafe"
 
@@ -82,7 +83,7 @@ def hint(a: dict, ev: dict, now: float | None = None) -> str | None:
     demo = dmdemo.follow(a, ev, now)  # a POV demo of each map, started, stopped, checked (coach.dmdemo)
     if gap := dmblock.watch(a, ev, now):  # back in the menu, short of his minutes: queued again
         waited, st, say = gap
-        q = {"trying": QUEUEING, "queued": SEARCHING}.get(st or "", QUEUE)
+        q = {"loading": LOADING, "trying": QUEUEING, "queued": SEARCHING}.get(st or "", QUEUE)
         rate = (f" · {r}" if (r := dmrate.live(rules)) else "") + dmfollow.live(rules)  # kills per opening, follow-ups
         dmconsole.once(a, f"Between maps: {say}{rate}")  # the strip: the queue alone
         return QUEUE if waited >= dmblock.NUDGE_S[0] and st != "queued" else q

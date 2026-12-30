@@ -49,11 +49,12 @@ def test_only_a_short_block_that_saw_dm() -> None:
 
 
 def test_a_map_end_queues_again_once_then_nudges_at_30_and_90_s(queues: list, sent: list) -> None:
-    dmqueue._save("trying", 3600.0)
-    assert dmblock.watch(A, MENU, 3600.0) == (0.0, "trying", "Map 5/9 · 44/72 min")
-    assert queues == [(3600.0, False)]  # in the menu: no disconnect
-    assert dmblock.watch(A, MENU, 3610.0)[:2] == (10.0, "trying") and len(queues) == 1
-    dmqueue._save("timeout", 3600.0)
+    assert dmblock.watch(A, MENU, 3600.0) == (0.0, "loading", "Map 5/9 · 44/72 min")
+    assert dmblock.watch(A, MENU, 3619.0)[1] == "loading" and queues == []
+    dmqueue._save("trying", 3620.0)
+    assert dmblock.watch(A, MENU, 3620.0)[:2] == (20.0, "trying")
+    assert queues == [(3620.0, False)]  # in the menu: no disconnect
+    dmqueue._save("timeout", 3620.0)
     assert dmblock.watch(A, MENU, 3631.0)[:2] == (31.0, "timeout")
     assert dmblock.watch(A, MENU, 3640.0) and sent == [("Queue now: PLAY > Deathmatch", "Map 5/9 · 44/72 min")]
     dmblock.watch(A, MENU, 3700.0)
@@ -61,12 +62,24 @@ def test_a_map_end_queues_again_once_then_nudges_at_30_and_90_s(queues: list, se
     dmblock.watch(A, MENU, 3800.0)
     assert len(sent) == 2
     nxt = MENU | {"wins": [[1700, 3590], [3700, 4300]]}  # the next map ended: queued again
-    assert dmblock.watch(A, nxt, 4310.0)[0] == 0.0 and len(queues) == 2
+    assert dmblock.watch(A, nxt, 4310.0)[0] == 0.0 and len(queues) == 1
+    assert dmblock.watch(A, nxt, 4330.0) and len(queues) == 2
+
+
+def test_the_servers_own_map_change_gets_no_click(queues: list) -> None:
+    """2026-12-30 14:46: dust2 over, GSI in "menu" for 4 s while mirage loaded, and the coach clicked."""
+    on = MENU | {"menu": False}
+    assert dmblock.watch(A, MENU, 3600.0)[1] == "loading"
+    assert dmblock.watch(A, MENU, 3610.0)[1] == "loading"  # a slow load
+    assert dmblock.watch(A, on, 3611.0) is None  # the next map, in warmup: no new window yet
+    assert dmblock.watch(A, MENU, 3625.0)[:2] == (0.0, "loading")  # the menu again: its own wait
+    assert queues == []
 
 
 def test_searching_is_no_nudge(queues: list, sent: list) -> None:
-    dmqueue._save("queued", 3600.0)
-    assert dmblock.watch(A, MENU, 3600.0)[1] == "queued"
+    dmblock.watch(A, MENU, 3600.0)
+    dmqueue._save("queued", 3620.0)
+    assert dmblock.watch(A, MENU, 3620.0)[1] == "queued"
     dmblock.watch(A, MENU, 3700.0)
     assert sent == []
 
@@ -76,18 +89,20 @@ def test_no_queue_on_a_map_or_with_cs2_gone(queues: list) -> None:
     assert dmblock.watch(A, MENU | {"menu": False}, 3600.0) is None  # another game's map: no clicks in it
     assert dmblock.watch(A, MENU | {"cs2": False}, 3600.0) is None
     assert queues == []
-    assert dmblock.watch(A, MENU | {"wins": []}, 3600.0) and queues == [(3600.0, False)]
+    assert dmblock.watch(A, MENU | {"wins": []}, 3600.0) and queues == []
+    assert dmblock.watch(A, MENU | {"wins": []}, 3620.0) and queues == [(3620.0, False)]
 
 
 def test_the_strip_says_the_queue_and_the_line(queues: list) -> None:
-    dmqueue._save("trying", 3600.0)
-    assert dmhint.hint(A, MENU, 3600.0) == dmhint.QUEUEING  # one sentence: the line goes to his console
-    dmqueue._save("queued", 3600.0)
-    assert dmhint.hint(A, MENU, 3605.0) == dmhint.SEARCHING
+    assert dmhint.hint(A, MENU, 3600.0) == dmhint.LOADING
+    dmqueue._save("trying", 3620.0)
+    assert dmhint.hint(A, MENU, 3620.0) == dmhint.QUEUEING  # one sentence: the line goes to his console
+    dmqueue._save("queued", 3620.0)
+    assert dmhint.hint(A, MENU, 3625.0) == dmhint.SEARCHING
     assert dmhint.hint(A, MENU, 3650.0) == dmhint.SEARCHING
-    dmqueue._save("timeout", 3600.0)
-    assert dmhint.hint(A, MENU, 3620.0) == dmhint.QUEUE
-    dmqueue._save("trying", 3600.0)
+    dmqueue._save("timeout", 3620.0)
+    assert dmhint.hint(A, MENU, 3628.0) == dmhint.QUEUE
+    dmqueue._save("trying", 3620.0)
     assert dmhint.hint(A, MENU, 3631.0) == dmhint.QUEUE  # 30 s, not searching
     assert dmconsole.LOG.read_text().count("Between maps: Map 5/9 · 44/72 min\n") == 1  # once, however often polled
     assert dmhint.hint(A, MENU | {"on_map": True, "menu": False}, 3700.0) is None

@@ -104,6 +104,8 @@ class MainTest(unittest.TestCase):
             self.addCleanup(p.stop)
         with self.assertLogs(s.log, "INFO") as logs, self.assertRaises(Stop):
             s.main()
+        # game.slice's memory protection comes first, on any CPU
+        self.assertEqual(cmds.pop(0)[3:], ["game.slice", "MemoryMin=6442450944", "MemoryLow=8589934592"])
         return cmds, sig, logs
 
     def test_split_loop_and_signal_handler(self) -> None:
@@ -136,11 +138,11 @@ class MainTest(unittest.TestCase):
             with self.assertLogs(s.log, "INFO") as logs, self.assertRaises(Stop):
                 s.main()
             self.assertEqual(logs.records[0].getMessage(), "game CPUs all, others unlimited")
-            self.assertEqual(len(cmds), 1)  # the startup release only
+            self.assertEqual([c[3] for c in cmds], ["game.slice", "user.slice"])  # memory protection, startup release
             handler = sig.signal.call_args_list[1].args[1]
             with self.assertRaises(SystemExit):
                 handler("INT", None)
-            self.assertEqual(len(cmds), 1)  # nothing limited, no EPP saved
+            self.assertEqual(len(cmds), 2)  # nothing limited, no EPP saved
 
 
 if __name__ == "__main__":

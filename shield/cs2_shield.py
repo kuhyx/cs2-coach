@@ -6,7 +6,7 @@ Runs as root (cs2-shield.service). Every 2 s it looks for a process named
 
 * CS2 moves into its own systemd scope (``game.slice``) on the CPUs with the
   largest L3 cache (the 3D V-cache CCD on a 7900X3D: 0-5,12-17). Its memory is
-  protected from reclaim (MemoryLow) and it gets a high CPU and IO weight.
+  protected from reclaim (MemoryMin and MemoryLow, on game.slice too) and it gets a high CPU and IO weight.
 * Every CS2 thread runs on the normal scheduler: a CS2 started from a
   SCHED_IDLE shell (Claude's tool shells are) inherits SCHED_IDLE and then
   waits whenever anything else wants its cores, which feels like mouse lag.
@@ -40,6 +40,7 @@ GAME_SLICE = "game.slice"
 SCOPE_PREFIX = "cs2-game-"
 OTHERS_SLICE = "user.slice"
 MEMORY_LOW = 8 << 30  # CS2 uses 3-5 GB; protection covers only what it uses
+MEMORY_MIN = 6 << 30  # never reclaimed: MemoryLow is only a wish once every other cgroup is squeezed
 GAME_WEIGHT = 1000  # default is 100
 POLL_SECONDS = 2.0
 
@@ -209,6 +210,13 @@ def scope_command(pid: int, game_cpus: list[int]) -> list[str]:
             f"{SCOPE_PREFIX}{pid}.scope", "fail", str(count), *props, "0"]
 
 
+def protect_memory() -> bool:
+    """Memory protection on game.slice itself: a cgroup gets no more than its parent has, so the
+    scope's MemoryLow did nothing under a slice at 0 (2026-12-30: 2.9 GB of CS2 in swap)."""
+    return run(["systemctl", "set-property", "--runtime", GAME_SLICE,
+                f"MemoryMin={MEMORY_MIN}", f"MemoryLow={MEMORY_LOW}"])
+
+
 def limit_others(cpus: list[int]) -> bool:
     """AllowedCPUs on user.slice; an empty list gives every CPU back."""
     return run(["systemctl", "set-property", "--runtime", OTHERS_SLICE,
@@ -263,6 +271,7 @@ def main() -> int:
     game, others = split_cpus(l3_groups())
     log.info("game CPUs %s, others %s", format_cpu_list(game) or "all",
              format_cpu_list(others) or "unlimited")
+    protect_memory()
     shield = Shield(game, others)
     # A crash or restart while CS2 ran must not leave user.slice limited.
     shield.limited = bool(others)

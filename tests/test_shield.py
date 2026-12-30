@@ -126,6 +126,14 @@ class ScopeCommandTest(unittest.TestCase):
         self.assertEqual(cmd[cmd.index("ssa(sv)a(sa(sv))") + 3], "5")
 
 
+class MemoryTest(unittest.TestCase):
+    def test_the_slice_is_protected_too(self) -> None:
+        with mock.patch.object(s, "run", return_value=True) as run:
+            self.assertTrue(s.protect_memory())
+        run.assert_called_once_with(["systemctl", "set-property", "--runtime", "game.slice",
+                                     "MemoryMin=6442450944", "MemoryLow=8589934592"])
+
+
 class ShieldTest(unittest.TestCase):
     def setUp(self) -> None:
         self.calls: list[list[str]] = []

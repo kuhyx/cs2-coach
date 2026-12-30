@@ -6,8 +6,8 @@ queue).
 While a DM session that has seen DM is short of its minutes (ok_time false: his active minutes,
 the one count of minutes everywhere, not the on-map ones):
 
-  between maps    GSI left the mode for CS2's menu (dmdrill.judge's "menu"): the coach queues
-                  again at once (coach.dmqueue, no disconnect: he is in the menu) and the strip
+  between maps    GSI left the mode for CS2's menu (dmdrill.judge's "menu") and stayed there LOAD_S:
+                  the coach queues again (coach.dmqueue, no disconnect: he is in the menu) and the strip
                   says how the queue stands, alone (the block's line(), "Map 5/9 · 44/72 min",
                   goes to his console, coach.dmconsole); still
                   not searching NUDGE_S after the map's end: "Queue now" (coach.dmhint), and a
@@ -34,6 +34,9 @@ from coach.dmmaps import PLAYED_S
 from coach.paths import ROOT
 
 STATE = ROOT / "data" / "dmblock.json"
+LOAD_S = 20          # s in the menu before the coach clicks: Valve's DM server moves him to the next map by
+                     # itself, and GSI says "menu" while it loads (2026-12-30: 4 s, about 10 s on a busy PC);
+                     # the coach took that for the menu and moved his mouse and clicked as the map came up
 NUDGE_S = (30, 90)   # s after the map's end, not searching: "Queue now"
 AWAY_S = 60          # s with CS2 not the window in front: the notification
 IDLE_S = 20 * 60     # s with no DM: the block ends as partial
@@ -79,12 +82,18 @@ def watch(a: dict, ev: dict, now: float) -> tuple[float, str | None, str] | None
     with _held(a) as s:
         _away(s, now, say)
         if ev.get("on_map") or not ev.get("menu") or not ev.get("cs2"):
+            s.pop("gap", None)  # not the menu: the next menu waits LOAD_S from its own start
             return None
         gap = (ev.get("wins") or [[0, 0]])[-1][1]  # the map's end: one queue per gap
         if s.get("gap") != gap:
-            s.update(gap=gap, t0=now, told=[])
+            s.update(gap=gap, t0=now, told=[], queued=None)
+        waited = now - s["t0"]
+        if s.get("queued") is None:
+            if waited < LOAD_S:
+                return waited, "loading", say
+            s["queued"] = now
             dmqueue.start(now, disconnect=False)
-        waited, st = now - s["t0"], dmqueue.state(s["t0"])
+        st = dmqueue.state(s["queued"])
         if st != "queued" and (due := [n for n in NUDGE_S if waited >= n and n not in s["told"]]):
             s["told"] += due
             _send("Queue now: PLAY > Deathmatch", say)

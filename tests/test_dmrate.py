@@ -41,6 +41,7 @@ def test_the_strip_between_maps(monkeypatch: pytest.MonkeyPatch) -> None:
     a = {"drill": "dm", "started": 1000.0, "stage": "run"}
     ev = {"seen_map": True, "on_map": False, "menu": True, "cs2": True, "ok_time": False, "active_min": 44,
           "need_min": 72.0, "wins": [[1000, 3590]], "rules": dmrate.count(BY, shots(16, 10, 4))}
-    dmqueue._save("queued", 3600.0)
-    assert dmhint.hint(a, ev, 3600.0) == dmhint.SEARCHING  # alone; the rest on his console
+    assert dmhint.hint(a, ev, 3600.0) == dmhint.LOADING
+    dmqueue._save("queued", 3620.0)
+    assert dmhint.hint(a, ev, 3620.0) == dmhint.SEARCHING  # alone; the rest on his console
     assert dmconsole.LOG.read_text().endswith(f" Between maps: {dmblock.line(ev)} · Kill rate: counter 38 %, release 20 %, moving 25 %\n")

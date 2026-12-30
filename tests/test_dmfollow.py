@@ -62,6 +62,7 @@ def test_his_console_between_maps(monkeypatch: pytest.MonkeyPatch) -> None:
     a = {"drill": "dm", "started": 1000.0, "stage": "run"}
     ev = {"seen_map": True, "on_map": False, "menu": True, "cs2": True, "ok_time": False, "active_min": 44,
           "need_min": 72.0, "wins": [[1000, 3590]], "rules": {"follow_ups": 853, "follow_moving_pct": 41.2}}
-    dmqueue._save("queued", 3600.0)
-    assert dmhint.hint(a, ev, 3600.0) == dmhint.SEARCHING  # nothing new on the strip
+    assert dmhint.hint(a, ev, 3600.0) == dmhint.LOADING
+    dmqueue._save("queued", 3620.0)
+    assert dmhint.hint(a, ev, 3620.0) == dmhint.SEARCHING  # nothing new on the strip
     assert dmconsole.LOG.read_text().endswith(f" Between maps: {dmblock.line(ev)} · Follow-up taps on the move 41 %\n")
