@@ -17,9 +17,9 @@ is a roll (coach.strafeflowself.rolled, at most ROLL_MS) ends it early. A prompt
 the prompted and of the unprompted stops, and their late taps.
 
 Review 1798649965: in the pause the prompt followed the key he had just tapped, so it named the other
-side's keys before every run on the same side (12 of 12 prompted pauses). Now it stays about the coming
-side (the lead's, else the last judged run's) until a new run is under way, and each row logs the pause's
-text as "prompt_rest".
+side's keys before every run on the same side (12 of 12 prompted pauses). Now it is about the side due
+(the lead's, else the one opposite the last judged run: only that is judged, StrafeFlow.Turn.cs) until a new
+run is under way, so a judged stop's pause named its own keys; each row logs that text as "prompt_rest".
 """
 from __future__ import annotations
 
@@ -61,18 +61,6 @@ def big(r: dict) -> str:
     return (f"{key} DOWN, THEN LIFT {held}" if r.get("prompt_kind") == "late" else f"TAP {key}") + " #ffa500"
 
 
-def coming(prev: dict | None, r: dict) -> str | None:
-    """The side ("A" or "D") the pause before stop r was about; prev: the stop before it. A row's
-    "lead" says the lead was on in its pause, and then its own run is the lead side."""
-    return r.get("dir") if r.get("lead") else (prev or {}).get("dir")
-
-
-def rest(prev: dict | None, r: dict) -> str | None:
-    """The prompt the pause before stop r should have shown (None: none)."""
-    side = coming(prev, r)
-    return big({**r, "tap_key": "A" if side == "D" else "D"}) if r.get("prompted") and side else None
-
-
 def gaps(rs: list[dict]) -> int | None:
     """The median gap_ms of these stops' taps (None: no tap)."""
     g = [r["gap_ms"] for r in rs if isinstance(r.get("gap_ms"), int)]
@@ -105,8 +93,8 @@ def test_checks(own: list[dict]) -> list[tuple[str, bool]]:
             ("prompt: the big text named the counter key of the run, not the streak",
              bool(on) and all(r.get("tap_key") == ("A" if r.get("dir") == "D" else "D")
                               and r.get("prompt_big") == big(r) for r in on)),
-            ("prompt: in the pause it kept the keys of the last judged run's side (the lead's)",
-             "late" in kinds and all(r.get("prompt_rest") == rest(p, r) for p, r in zip([None, *own], own))),
+            ("prompt: the pause before a prompted stop named the same key",
+             "late" in kinds and all(r.get("prompt_rest") == (big(r) if r.get("prompted") else None) for r in own)),
             ("prompt: no other stop showed a key", bool(own) and all(r.get("tap_key") is None and r.get("prompt_big") is None
                                                        and r.get("prompt_kind") is None
                                                        for r in own if not r.get("prompted")))]

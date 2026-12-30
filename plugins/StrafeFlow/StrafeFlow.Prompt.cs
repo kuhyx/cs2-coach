@@ -12,7 +12,7 @@
 // own counter tap had just flipped, so after an A run it said "A DOWN, THEN LIFT D" right before the next
 // A run, in all 12 prompted pauses): the run of a stop being judged; else a new run once one is under way
 // (one run key alone, over the limit, after he was under it, so the counter key still held after a short
-// run is none); else the coming side (Coming: the lead's, else the last judged run's).
+// run is none); else the side due (Turn.cs: the lead's, else the one opposite the last judged run).
 // HUD budget: the prompt replaces the streak in the same big text; no new line, no flash. Each stop row
 // says "prompted" (the stop came while a prompt was shown), its "prompt_kind" ("let_go" or "late"), its
 // "tap_key" and the "prompt_big" (the text and color on screen), and "prompt_rest", the text the pause
@@ -28,7 +28,6 @@ public sealed partial class Saved
     public int LateTaps { get; set; }  // self pace: late taps in a row
     public int Prompt { get; set; }    // self pace: runs left that show the prompt
     public string PromptKind { get; set; } = "";  // "let_go" (the key to tap) or "late" (the roll)
-    public int LastRun { get; set; }   // the last judged run's side (+1 D, -1 A, 0 none yet)
 }
 
 public sealed partial class StrafeFlow
@@ -45,15 +44,11 @@ public sealed partial class StrafeFlow
     string? Prompted()
     {
         if (_n.Prompt <= 0 || _d.Session is not { } s) return null;
-        var run = _phase == Phase.Stop ? _dir : _going != 0 ? _going : Coming(s);
+        var run = _phase == Phase.Stop ? _dir : _going != 0 ? _going : Turn(s);
         if (run == 0) return null;
         var (key, held) = run > 0 ? ("A", "D") : ("D", "A");
         return _n.PromptKind == "late" ? $"{key} DOWN, THEN LIFT {held}" : $"TAP {key}";
     }
-
-    /// <summary>The side the pause's prompt is about (+1 a D run, -1 an A run, 0 none): only lead-side runs
-    /// are judged while the lead is on (Lead.cs).</summary>
-    int Coming(Session s) => Lead(s) ? (s.LeadSide == "D" ? 1 : -1) : _n.LastRun;
 
     /// <summary>A tick at his own pace: the pause's text for the row, and whether a new run is under way.</summary>
     void PromptTick(PlayerButtons keys, float v, float limit)
@@ -63,7 +58,7 @@ public sealed partial class StrafeFlow
         else if (_stood && (keys == KeyOf(1) || keys == KeyOf(-1))) _going = keys == KeyOf(1) ? 1 : -1;
     }
 
-    /// <summary>A stop or a short run is over: back to the coming side.</summary>
+    /// <summary>A stop, a short, skipped or blocked run is over: back to the side due.</summary>
     void PromptPause() => (_going, _stood) = (0, false);
 
     static string? OnScreen() =>
@@ -85,7 +80,7 @@ public sealed partial class StrafeFlow
         row["tap_key"] = prompted ? (_dir > 0 ? "A" : "D") : null;
         row["prompt_big"] = prompted ? OnScreen() : null;
         row["prompt_rest"] = _rest;
-        (_rest, _n.LastRun) = (null, _dir);
+        _rest = null;
         PromptPause();
         if (!self) return;
         _n.LetGos = result == "let_go" ? _n.LetGos + 1 : 0;

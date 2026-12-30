@@ -22,6 +22,7 @@
 // Self-test: the session's "self_after" switches it to self pace after that many (cue) stops. Its bot
 // runs TestRunS at Top, taps the counter key and stops dead; its runs 3 and 4 it only lets go, its
 // third run is a short one at TestShortTop x Top; its runs 7 to 9 are late taps (the roll prompt, Prompt.cs).
+// Its run 3 it makes twice, first from the side of its last stop: skipped, "NOW A" (Turn.cs).
 using CounterStrikeSharp.API.Core;
 using DrillCore;
 using Vector3 = System.Numerics.Vector3;
@@ -39,11 +40,12 @@ public sealed partial class StrafeFlow
     const float TestLateTop = 0.6f;   // its late tap: slowed to this share of Top (under AtSpeed) ...
     const float TestLateS = 0.05f;    // ... for this long after the run, then it taps
     const int TestLateRun = 7;        // the first run of its LateAfter late taps in a row
-    const string SelfIntro = PressLift + "\nPART 1: MOVE ONLY, no shooting. Run A or D, tap the other key to stop dead. STREAK: clean stops in a row";
+    const string SelfIntro = PressLift + "\nPART 1: MOVE ONLY, no shooting. Run A and D in turn, tap the other key to stop dead. STREAK: clean stops in a row";
 
     int _run;                          // the run key held alone last (+1 D, -1 A, 0 none yet)
     float _botAt = -1f;                // self-test: its run began then
     int _botRun, _botDir = 1;          // self-test: its runs so far, this run's way
+    bool _botWrong;                    // self-test: its run from the wrong side is made
 
     /// <summary>His own pace: the session's, or the self-test's after its cue stops.</summary>
     bool Self(Session s) => s.Pace == "self" || s.SelfAfter > 0 && _n.Stops >= s.SelfAfter;
@@ -145,7 +147,8 @@ public sealed partial class StrafeFlow
         if (_phase == Phase.Rest) { _testKeys = 0; return; }
         if (_botAt < 0 || now - _botAt >= TestRunS + TestStillS)
         {
-            if (_botAt >= 0) _botRun++;
+            if (_botRun == 3 && !_botWrong) _botWrong = true;  // that was the wrong side: run 3 again
+            else if (_botAt >= 0) _botRun++;
             (_botAt, _botDir) = (now, -_botDir);
         }
         var t = now - _botAt;

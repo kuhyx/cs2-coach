@@ -7,7 +7,8 @@
 //   - cue pace: the cue ("D  >>>", "<<<  A" green, STOP red), between cues the last result ("CLEAN 85 ms") in
 //     the old sign's color (green clean, yellow up to LetGoMs, red past it), "Keep your crosshair still" while off;
 //   - self pace: the last result, "STREAK 3" after a clean stop, "LATE 62 ✓79", "SLOW 210 ✗79", "LET GO 240",
-//     in its gap's color (Gap.cs); the key prompt (Prompt.cs, orange) in its place while prompted;
+//     in its gap's color (Gap.cs); the key prompt (Prompt.cs, orange) in its place while prompted, "NOW D"
+//     after a skipped same-side run (Turn.cs);
 //   - "Press, then lift." before the first stop (the lead's "LEFT RUNS ONLY: stop with D"), "Clean 12" at the end.
 // A level up is a 3 s line in its place. The rest (the intro's detail, counts, clock, trends) goes to his
 // console (Drill.Console) at each stop and at the end. Each stop row says "hud_lines" (the most lines the HUD
@@ -36,6 +37,7 @@ public sealed partial class StrafeFlow
         var self = Self(s);
         if (!self && _phase == Phase.Move) return (_dir > 0 ? "D  >>>" : "<<<  A", Color.Lime);
         if (!self && _phase == Phase.Stop) return ("STOP", Color.Red);
+        if (self && Now(s) is { } n) return (n, Color.White);
         if (self && Prompted() is { } p) return (p, Color.Orange);
         if (Server.CurrentTime < _saidUntil) return (_said, Color.White);
         if (!self && _away) return ("Keep your crosshair still", Color.White);

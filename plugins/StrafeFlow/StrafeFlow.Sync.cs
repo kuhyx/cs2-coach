@@ -11,6 +11,7 @@ public sealed partial class StrafeFlow
     void SyncRow(Session s, Dictionary<string, object?> row)
     {
         LeadRow(s, row);  // before this stop counts
+        TurnRow(row);     // its side switched? (StrafeFlow.Turn.cs)
         var sync = _cueSpeed >= AtSpeed * s.Top;
         if (sync) _n.Synced++;
         row["in_sync"] = sync;

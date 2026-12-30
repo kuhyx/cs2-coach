@@ -29,14 +29,15 @@ class SidesTest(unittest.TestCase):
     def test_a_side_with_no_synced_stop_is_none_and_a_short_session_has_no_pct(self) -> None:
         g = F.score(run("D", "clean", 2) + [{**stop("clean", 1), "dir": "A", "in_sync": False}])
         self.assertEqual(g["sides"], {"A": None, "D": {"synced": 2, "tap_pct": None, "let_go_pct": None, "late_tap_pct": None,
-                                                     "taps": 2, "let_gos": 0, "gap_ms": None}})
+                                                     "taps": 2, "let_gos": 0, "gap_ms": None,
+                                                     "switched": 0, "switched_pct": None}})
         self.assertIsNone(S.line(g))
         self.assertEqual(F.score([])["sides"], {"A": None, "D": None})
 
     def test_the_report_line(self) -> None:
         g = F.score(run("A", "let_go", 4) + run("A", "clean", 6) + run("D", "clean", 10) + [END])
         self.assertEqual(S.line(g), "A runs 60.0 % taps, 40.0 % let go, 0.0 % late (10 stops); "
-                                    "D runs 100.0 % taps, 0.0 % let go, 0.0 % late (10 stops); "
+                                    "D runs 100.0 % taps, 0.0 % let go, 0.0 % late (10 stops), after a switch 100.0 % clean (1); "
                                     "A runs: 6 of 10 tapped, D runs: 10 of 10, start on A")
 
 
@@ -93,13 +94,36 @@ class SelfTestChecksTest(unittest.TestCase):
 
     def test_the_bot_s_lead(self) -> None:
         self.assertEqual(self.failed(own()), [])
-        self.assertEqual(len(self.failed([])), 3)
+        self.assertEqual(len(self.failed([])), 5)
         wrong = [{**r, "lead_skipped": 0} for r in own()]
         self.assertEqual(len(self.failed(wrong)), 1)
         both = [{**r, "lead": True} for r in own()]
-        self.assertEqual(len(self.failed(both)), 1)
+        self.assertEqual(len(self.failed(both)), 2)
         other = [{**r, "dir": "A"} for r in own()]
         self.assertEqual(len(self.failed(other)), 1)
+        same = [{**r, "switched": False} for r in own()]
+        self.assertEqual(self.failed(same), ["after the lead every judged stop switched sides"])
+        silent = [{**r, "now_big": None} for r in own()]
+        self.assertEqual(self.failed(silent), ["a run from the same side was not judged, NOW and the side due on screen"])
+
+
+class SwitchedTest(unittest.TestCase):
+    def test_a_session_from_before_is_told_from_its_dirs(self) -> None:
+        """An unsynced stop is still the last judged one; no wrong_side count, so no words about it."""
+        rs = run("A", "clean", 4) + run("D", "let_go") + [{**stop("clean", 1), "dir": "A", "in_sync": False}] \
+            + run("D", "clean", 4) + [END]
+        g = F.score(rs)
+        self.assertEqual((g["sides"]["D"]["switched"], g["sides"]["D"]["switched_pct"]), (2, 50.0))
+        self.assertEqual((g["sides"]["A"]["switched"], g["sides"]["A"]["switched_pct"]), (0, None))
+        self.assertIsNone(g["wrong_side"])
+        self.assertNotIn("wrong side", str(S.line(g)))
+
+    def test_the_rows_own_words_come_first(self) -> None:
+        rs = [{**r, "switched": True, "wrong_side": i} for i, r in enumerate(run("A", "clean", 3))]
+        self.assertEqual(S.switched(rs), rs)
+        g = F.score(rs + [END])
+        self.assertEqual((g["sides"]["A"]["switched"], g["wrong_side"]), (3, 2))
+        self.assertIn("2 runs from the wrong side not judged", str(S.line(g)))
 
 
 class ReviewTest(unittest.TestCase):

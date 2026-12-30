@@ -11,7 +11,7 @@ lead_side() reads the last session's score: when one side's tap_pct is LEAD_GAP 
 the other's (each over at least SIDE_MIN synced stops), session() writes "lead_side": that side and
 "lead_stops": LEAD_STOPS into the next session.json. The plugin then judges only runs from that side
 for his first LEAD_STOPS synced stops (the HUD's result line says "LEFT RUNS ONLY: stop with D"),
-both sides after. Rows of such a session say "lead" (a lead stop) and "lead_skipped" (runs not
+the sides alternate after. Rows of such a session say "lead" (a lead stop) and "lead_skipped" (runs not
 judged so far). Only at his own pace (a cue sets its own side).
 
 The tie (review 1797772732: tap_pct 0 on both sides, so the 10-point rule picked none, yet both
@@ -20,6 +20,11 @@ picks no side, the higher let_go_pct leads, then the longer median gap_ms (his s
 up to the tap, as an int: the plugin's), for TIE_STOPS synced stops. said() names it, in the report
 line and the plugin's end screen ("A runs: 2 let-gos, D runs: 0, start on A"; StrafeFlow.Side.cs,
 its end row's "lead_next" and "lead_said").
+
+The sides alternate (review 1798649965: D only 11 of 40 stops; StrafeFlow.Turn.cs): after the lead only
+a run from the side opposite the last judged stop is judged. A row says "switched", "wrong_side" (same-side
+runs not judged so far) and "now_big"; a row from before has "switched" told from its "dir" and the one
+before. side() adds "switched" (those synced stops) and "switched_pct" (clean % of them).
 """
 from __future__ import annotations
 
@@ -32,26 +37,43 @@ LEAD_GAP = 10        # points of tap_pct between the sides to lead with the weak
 SIDE_MIN = 8         # synced stops a side needs to be compared
 LEAD_STOPS = 10      # synced stops judged from the lead side alone (plugin LeadStops)
 TIE_STOPS = 5        # the same when the tap_pct rule picked none (a let-go or gap tie-break)
-FIELDS = ("lead", "lead_skipped", "lead_next", "lead_said")  # the self-test's row fields
+FIELDS = ("lead", "lead_skipped", "lead_next", "lead_said", "switched", "wrong_side", "now_big")  # the self-test's row fields
 TEST_LEAD = "D"      # the self-test's lead side: its bot starts on A
 
 
-def side(stops: list[dict], clean: Callable[[dict], bool], enough: bool) -> dict | None:
-    """One run side's synced `stops` scored apart, the taps and let-gos counted too, and the median
-    gap_ms of its self stops (truncated to an int, as the plugin's; None: no gap); None without any."""
+def switched(stops: list[dict]) -> list[dict]:
+    """The judged `stops`, in order, whose side differs from the one before: the plugin's word, else
+    from their "dir"."""
+    was = [None, *(r.get("dir") for r in stops)]
+    return [r for p, r in zip(was, stops) if r.get("switched", p is not None and r.get("dir") != p)]
+
+
+def wrong_side(stops: list[dict]) -> int | None:
+    """Runs from the same side not judged, the plugin's count; None: a session from before."""
+    return max((r["wrong_side"] for r in stops if "wrong_side" in r), default=None)
+
+
+def side(stops: list[dict], clean: Callable[[dict], bool], enough: bool, swapped: set[int]) -> dict | None:
+    """One run side's synced `stops` scored apart, the taps and let-gos counted too, those after a switch
+    (their id() in `swapped`) apart, and the median gap_ms of its self stops (truncated to an int, as the plugin's;
+    None: no gap); None without any."""
     n, taps, gos = len(stops), sum(clean(r) for r in stops), sum(r["result"] == "let_go" for r in stops)
     gap = median([r["gap_ms"] for r in stops if r.get("pace") == "self" and isinstance(r.get("gap_ms"), int)])
+
+    sw = [r for r in stops if id(r) in swapped]  # by identity: two rows can be equal
 
     def pct(k: int) -> float | None:
         return round(100 * k / n, 1) if enough else None
     return {"synced": n, "tap_pct": pct(taps), "let_go_pct": pct(gos),
+            "switched": len(sw), "switched_pct": round(100 * sum(map(clean, sw)) / len(sw), 1) if sw and enough else None,
             "late_tap_pct": pct(sum(r["result"] == "late_tap" for r in stops)),
             "taps": taps, "let_gos": gos, "gap_ms": None if gap is None else int(gap)} if n else None
 
 
-def sides(sync: list[dict], clean: Callable[[dict], bool], enough: bool) -> dict:
-    """Every run side's score from the synced stops."""
-    return {k: side([r for r in sync if r.get("dir") == k], clean, enough) for k in SIDES}
+def sides(sync: list[dict], clean: Callable[[dict], bool], enough: bool, stops: list[dict]) -> dict:
+    """Every run side's score from the synced stops; a switch is told from all judged `stops`."""
+    swapped = {id(r) for r in switched(stops)}
+    return {k: side([r for r in sync if r.get("dir") == k], clean, enough, swapped) for k in SIDES}
 
 
 def lead(g: dict) -> tuple[str, str] | None:
@@ -114,14 +136,17 @@ def line(g: dict) -> str | None:
     """The coach's report line: each run side's taps and let-gos, then said(); None without a side."""
     s = g.get("sides") or {}
     part = [f"{k} runs {v['tap_pct']} % taps, {v['let_go_pct']} % let go, {v['late_tap_pct']} % late ({v['synced']} stops)"
+            + ("" if v.get("switched_pct") is None else f", after a switch {v['switched_pct']} % clean ({v['switched']})")
             for k in SIDES if (v := s.get(k)) and v["tap_pct"] is not None]
-    return "; ".join(part + [x for x in (said(g),) if x]) or None
+    wrong = None if g.get("wrong_side") is None else f"{g['wrong_side']} runs from the wrong side not judged"
+    return "; ".join(part + [x for x in (said(g), wrong) if x]) or None
 
 
 def test_checks(rs: list[dict]) -> list[tuple[str, bool]]:
     """The self-test's lead: the bot's first run is on the other side, so it is not judged; its lead
-    stops are from TEST_LEAD alone, the row says so, and the later rows are both sides'. Each self row's
-    "lead_next" and "lead_said" are the coach's (nexts())."""
+    stops are from TEST_LEAD alone, the row says so, and the later rows are both sides', each a switch;
+    its run from the same side was skipped with NOW on screen. Each self row's "lead_next" and "lead_said"
+    are the coach's (nexts())."""
     own = [r for r in rs if "result" in r and r.get("pace") == "self"]
     lead = [r for r in own if r.get("lead")]
     return [("a run from the other side during the lead was not judged, the HUD's words said so",
@@ -129,6 +154,11 @@ def test_checks(rs: list[dict]) -> list[tuple[str, bool]]:
             ("the lead stops were from the lead side alone, then both sides",
              bool(lead) and all(r.get("dir") == TEST_LEAD for r in lead) and len(lead) < len(own)
              and {r.get("dir") for r in own[len(lead):]} == set(SIDES)),
+            ("after the lead every judged stop switched sides",
+             len(lead) < len(own) and all(r.get("switched") is True for r in own[len(lead):])),
+            ("a run from the same side was not judged, NOW and the side due on screen",
+             bool(own) and (own[-1].get("wrong_side") or 0) >= 1
+             and any(r.get("now_big") == f"NOW {r.get('dir')}" for r in own)),
             ("each self stop named the coach's side to start the next session on, and its words",
              bool(own) and all(nexts(rs, r) for r in own))]
 

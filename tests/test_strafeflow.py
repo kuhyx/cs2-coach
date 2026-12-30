@@ -137,10 +137,11 @@ def own(streak: int = 0) -> list[dict]:
                     "cue_speed": 215, "sounds": 1, "sound": DING[res == "clean"], "gap_ms": GAPS[res], "release_ms": None if res == "late_tap" else 230 if res == "let_go" else 16,
                     "tap_v": 129 if res == "late_tap" else None, "under_ms": 76 if res == "late_tap" else None,
                     "react_ms": None, "keys": True, "weapon": "weapon_ak47",
-                    "level": 0, "stop": 13 + i, "yaw_off": 0, "turns": 1, "cue_big": None, "dir": "DDADADADAD"[i],
+                    "level": 0, "stop": 13 + i, "yaw_off": 0, "turns": 1, "cue_big": None, "dir": "DADADADADA"[i],
+                    "switched": i > 0, "wrong_side": int(i > 0), "now_big": "NOW A" if i == 1 else None,
                     "lead": i == 0, "lead_skipped": 1, "in_sync": True, "synced": 13 + i, "prompted": on,
-                    "prompt_kind": {3: "let_go", 8: "late"}.get(i), "tap_key": {3: "A", 8: "D"}.get(i),
-                    "prompt_big": {3: "TAP A #ffa500", 8: "D DOWN, THEN LIFT A #ffa500"}.get(i),
+                    "prompt_kind": {3: "let_go", 8: "late"}.get(i), "tap_key": {3: "D", 8: "A"}.get(i),
+                    "prompt_big": {3: "TAP D #ffa500", 8: "A DOWN, THEN LIFT D #ffa500"}.get(i),
                     "prompt_rest": {3: "TAP D #ffa500", 8: "A DOWN, THEN LIFT D #ffa500"}.get(i)})
     return aimed(out)
 
