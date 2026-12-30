@@ -51,6 +51,11 @@ def fires_held(gun: str | None) -> bool:
     return gun is None or gun not in SEMI and (gun in RATE or dmoffgun.primary(gun))
 
 
+def spray(gun: str | None, hold_ms: int) -> bool:
+    """A burst held past the burst: the score's long burst, the strip's "SPRAY" (coach.dmspray)."""
+    return fires_held(gun) and hold_ms >= SPRAY_MS
+
+
 def bullets(gun: str | None, hold_ms: int) -> int:
     """Bullets a hold fires: 1 at the press, then one per cycle, at most a magazine."""
     if gun in SEMI:
@@ -88,7 +93,7 @@ def count(clicks: list[tuple[float, str, str]], samples: list[dict], wins: list[
     hs = holds([c for c in clicks if c[0] not in gone or c[1:] != ("b+", "1")], samples)
     auto = [(g, h) for g, h in hs if fires_held(g)]
     return {"presses": len(downs), "dead_presses": len(gone), "bursts": len(auto),
-            "long_bursts": sum(h >= SPRAY_MS for _, h in auto),
+            "long_bursts": sum(spray(g, h) for g, h in auto),
             "bullets": sum(bullets(g, h) for g, h in hs if g in SEMI or fires_held(g)),
             "holds_ms": [h for _, h in auto], "gsi_ammo": gsi_ammo(samples, wins)}
 

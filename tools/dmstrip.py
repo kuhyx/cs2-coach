@@ -13,6 +13,8 @@ session's gun lock, also on its next maps) reads "BUY M4A1-S" in red until the g
 the whole warning goes to his console.
 From a death that makes 5 or more without a kill until his next first shot it reads "SLUMP 5"
 (coach.dmslump, review 1798639088), under the wrong gun; the advice goes to his console.
+When a spray's mouse1 comes up it reads "SPRAY 14" (its bullets) in red until his next first shot
+(coach.dmspray, review 1798640852), under both.
 While CS2 is not the front window the strip is hidden and its clicks are no shots (coach.dmaway keeps the
 stretch: no DM time, review 1798637763).
 A shot just before his death post that did not fire leaves the last 5 as the post arrives (coach.dmlate).
@@ -32,7 +34,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from coach import dmaway, dmlast, dmlate, dmoffgun, dmqueue, dmslump, dmwatch  # noqa: E402
+from coach import dmaway, dmlast, dmlate, dmoffgun, dmqueue, dmslump, dmspray, dmwatch  # noqa: E402
 POLL_MS = 2000
 FRONT_S = 0.5  # between looks at the window in front
 POST_S = 0.05  # between looks for a new GSI post (they come 0.1 s apart at the closest)
@@ -60,17 +62,17 @@ def alarm(live: dict | None, now: float) -> tuple[str | None, str | None]:
 
 def line(st: dict) -> str | None:
     """The one sentence now: the wrong gun while it is still in his hands (his last GSI post, read
-    every 0.25 s, may change it before the next poll), else SLUMP (coach.dmslump), else the last shot, else
-    the coach's line."""
+    every 0.25 s, may change it before the next poll), else SLUMP (coach.dmslump), else SPRAY
+    (coach.dmspray), else the last shot, else the coach's line."""
     if st.get("warn") and st.get("gun") in (None, st.get("warn_gun")):
         return st["warn"]
-    return dmslump.strip(st) or st.get("text") or st.get("seed")
+    return dmslump.strip(st) or dmspray.strip(st) or st.get("text") or st.get("seed")
 
 
 def colour(text: str) -> str:
     """The text's colour: red when the last shot was moving or let go or the gun is wrong, green when he counter-strafed,
-    white for any other stop."""
-    if text.startswith("BUY "):
+    white for any other stop; a spray is red."""
+    if text.startswith(("BUY ", "SPRAY ")):
         return COLOURS["moving"]
     return COLOURS.get(text.split(",")[0].lstrip("0123456789 "), "#e0a030")  # the word, without the speed
 
@@ -138,6 +140,7 @@ def heard(st: dict, live: dmlast.Live, watch: dmlate.Watch, ev: tuple[int, str, 
         st["text"], st["shot_at"] = text, now  # a first shot ends the SLUMP line
         dmwatch.shot(st.get("started"))
         print(time.strftime("%H:%M:%S"), dmlast.detail(live.last, live.rule), flush=True)  # his console: the key, the stop, its ms
+    dmspray.heard(st, ev, time.time())  # a release sets no first shot, so after them
 
 
 def late(st: dict, live: dmlast.Live, watch: dmlate.Watch, path: Path | None = None) -> None:
@@ -148,6 +151,7 @@ def late(st: dict, live: dmlast.Live, watch: dmlate.Watch, path: Path | None = N
     try:
         gone = watch.post(smp := json.loads((path or dmqueue.LAST).read_text()), live)
         advice = dmslump.see(st, smp)
+        dmspray.see(st, smp)
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return  # no post yet, or not one
     if advice:  # his console: once a run of deaths without a kill
