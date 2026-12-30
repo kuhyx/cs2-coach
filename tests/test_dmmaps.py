@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from coach import dmdrill, dmmaps, history
+from coach import dmdrill, dmlives, dmmaps, history
 
 A = {"drill": "dm", "mode": "deathmatch"}
 
@@ -50,14 +50,19 @@ def judge(ss: list[dict], wins: list, shots: list, tmp: Path, monkeypatch: pytes
     return dmdrill.judge(a, ss, [Path("x.csv.gz")], [], wins, 900, tmp, tmp)["rules"]
 
 
-def test_halves_cut_after_five_minutes_played() -> None:
+def test_halves_cut_at_half_the_time_played() -> None:
+    def walked(*wins: tuple) -> dmlives.Walk:
+        return dmlives.Walk([], [], list(wins))
+
+    def got(shots: list, *wins: tuple) -> list | None:
+        h = dmmaps.halves(shots, walked(*wins))
+        return h and [(p["s"], p["first_shots"], p["moving_pct"], p["counter_of_moving_stops_pct"]) for p in h]
     shots = [(10, "counter"), (399, "moving"), (400, "release"), (650, "counter")]
-    wins = [(0, 200), (300, 700)]  # 200 s, away 100 s, so 5 min played end at 400
-    assert dmmaps.halves(shots, wins) == [
-        {"first_shots": 2, "moving_pct": 50.0, "counter_of_moving_stops_pct": 50.0},
-        {"first_shots": 2, "moving_pct": 0.0, "counter_of_moving_stops_pct": 50.0}]
-    assert dmmaps.halves(shots, [(0, 300)]) is None  # 5 min or less: no second part
-    assert dmmaps.halves([], []) is None
+    # 600 s played, 100 s away: 5 min played end at 400
+    assert got(shots, (0, 200), (300, 700)) == [(300, 2, 50.0, 50.0), (300, 2, 0.0, 50.0)]
+    assert got(shots, (0, 800)) == [(300, 1, 0.0, 100.0), (500, 3, 33.3, 33.3)]  # never later than 5 min
+    assert got(shots, (0, 20)) is None and got([], (0, 179)) is None  # under 3 min
+    assert got(shots, (0, 180)) == [(90, 1, 0.0, 100.0), (90, 3, 33.3, 33.3)]  # a later shot: the second's
 
 
 TWO = [s(0, 0), s(300, 10, hs=6), s(305, 10, "gameover"), s(320, 0), s(600, 8, hs=2)]
@@ -73,9 +78,12 @@ def test_each_map_judged_on_its_own(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     assert (m2["kills"], m2["counted"], m2["moving_pct"], m2["kept"]) == (8, 8, 50.0, False)
     assert "weekly" not in r  # no plan day: not the weekly block
     line = dmdrill.report(r)
-    assert line.endswith("; maps kept 1/2: 8/50 % moving; steps kept 1/2: ≤ 25/15 %")  # coach.dmstep
+    assert "; maps kept 1/2: 8/50 % moving; map 1 by halves (" in line
+    assert line.endswith("; steps kept 1/2: ≤ 25/15 %")  # coach.dmstep
     hs = judge(TWO, [(0, 305), (320, 600)], shots, tmp_path, monkeypatch, rule="hs")
-    assert dmmaps.line(hs) == "; maps kept 1/2: 60/25 % hs"
+    assert dmmaps.line(hs).startswith("; maps kept 1/2: 60/25 % hs; map 1 by halves (")
+    assert [len(x) for x in hs["lives"]] == [len(dmlives.FIELDS)] * 2  # one life a map, out of "maps"
+    assert all("lives" not in m for m in hs["maps"])
 
 
 def test_unjudged_and_offline_maps(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -88,7 +96,7 @@ def test_unjudged_and_offline_maps(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     off = judge(TWO, [(0, 305), (320, 600)], [], tmp_path, monkeypatch, local=1)
     assert [m["kept"] for m in off["maps"]] == [False, False]
     one = judge(TWO[:3], [(0, 305)], [], tmp_path, monkeypatch)
-    assert len(one["maps"]) == 1 and dmmaps.line(one) == ""  # one map: the session's line says it all
+    assert len(one["maps"]) == 1 and dmmaps.line(one).startswith("; map 1 by halves (")  # one map: no more than its halves
 
 
 def _drills(tmp: Path, monkeypatch: pytest.MonkeyPatch, weekly: dict | None) -> None:

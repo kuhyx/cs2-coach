@@ -28,9 +28,13 @@ is over every judged map, however short, so it can be more than "played". report
 "maps kept 1/4: 31/28/33/30 % moving; weekly: 4 of 9 maps played, 1 of 4 judged maps kept".
 
 "halves" (review 1798638284: a map read 34.5 % counter-strafed, about 52 % at its start and 19 %
-later): first shots, moving and counter-strafed % of the map's first HALF_S of played time (its
-windows, time out of CS2 already cut) and of the rest, however long. The cut stays put while a map
-goes on. A map of HALF_S or less has none. coach.dmstep wants the rest under the target too.
+later; review 1798640852 put the same split down to 3 minutes and added the kills): the map's first
+and second half of played time (its windows, time out of CS2 already cut), the cut never later than
+HALF_S, so on a map past 10 minutes it stays put while it goes on. Each: first shots, moving and
+counter-strafed %, and coach.dmlives' seconds, kills, deaths, headshot % and median life. A map
+under HALVES_S has none. coach.dmstep wants the rest of a map past HALF_S under the target too.
+
+keep() also moves each map's lives (coach.dmlives) into rules["lives"].
 """
 from __future__ import annotations
 
@@ -39,7 +43,7 @@ from collections import Counter
 from collections.abc import Callable
 from datetime import date
 
-from coach import dmbursts, dmnokill, drillplan, history, today
+from coach import dmbursts, dmlives, dmnokill, drillplan, history, today
 from coach.dmopen import gun_kills
 from coach.dmrule import MOVING_CHECK
 from coach.paths import ROOT
@@ -47,7 +51,8 @@ from coach.paths import ROOT
 DRILLS = ROOT / "drills" / "drills.json"
 MAP_S = 600                  # a Valve DM map: 10 minutes
 JUDGE_S = 60                 # shorter (a few s cut off by a vote or warmup): no map of "maps kept"
-HALF_S = MAP_S / 2           # a map's "first half": its first 5 minutes played
+HALF_S = MAP_S / 2           # a map's "first half" ends here at the latest: 5 minutes played
+HALVES_S = 180               # s played: a shorter map has no halves
 HALF_KEYS = ("first_shots", "moving_pct", "counter_of_moving_stops_pct")
 NEW_MAP = ("gameover", "warmup")
 Win = tuple[float, float]
@@ -92,16 +97,23 @@ def first(shots: list[tuple[float, str]]) -> dict:
             "counter_of_moving_stops_pct": pct(c["counter"], moved)}
 
 
-def halves(shots: list[tuple[float, str]], wins: list[Win]) -> list[dict] | None:
-    """One map's "halves" (the module doc), None: HALF_S of play or less."""
-    left = HALF_S
+def halves(shots: list[tuple[float, str]], walked: dmlives.Walk) -> list[dict] | None:
+    """One map's "halves" (the module doc), None: under HALVES_S of play."""
+    wins = walked.wins
+    total = sum(hi - lo for lo, hi in wins)
+    if total < HALVES_S:
+        return None
+    left = min(HALF_S, total / 2)
     for lo, hi in wins:
-        if hi - lo > left:
-            cut = lo + left
-            parts = ([x for x in shots if x[0] < cut], [x for x in shots if x[0] >= cut])
-            return [{k: f[k] for k in HALF_KEYS} for f in map(first, parts)]
+        if hi - lo >= left:
+            break
         left -= hi - lo
-    return None
+    cut = lo + left
+    out = []
+    for start, end in ((wins[0][0], cut), (cut, float("inf"))):  # a kill in the last post counts
+        f = first([x for x in shots if start <= x[0] < end])
+        out.append({k: f[k] for k in HALF_KEYS} | dmlives.numbers(walked, start, end))
+    return out
 
 
 Judge = Callable[[dict, dict, dict, Win], tuple[list[dict], int, int]]
@@ -125,9 +137,16 @@ def score(a: dict, samples: list[dict], shots: list[tuple[float, str]], clicks: 
         out.append({"start": round(lo), "end": round(hi), "min": round(sum(b - x for x, b in mw) / 60, 1),
                     "kills": kills, "counted": counted, "hs": sum(c[1] for c in by.values()), **f,
                     "kept": False if local else kept})
-        if h := halves(ms, mw):
+        walked = dmlives.walk(a, samples, dead, mw)
+        out[-1]["lives"] = dmlives.entries(walked, ms)
+        if h := halves(ms, walked):
             out[-1]["halves"] = h
     return out
+
+
+def keep(maps: list[dict]) -> dict:
+    """rules' "maps" and, out of them, "lives": every map's, in time order."""
+    return {"lives": [x for m in maps for x in m.pop("lives")], "maps": maps}
 
 
 def _weekly_dm() -> tuple[int, int | None] | None:
@@ -190,6 +209,8 @@ def line(rules: dict) -> str:
         out += "".join(f"; map {n} not judged ({m.get('first_shots', 0)} first shots)"
                        for n, m in enumerate(maps, 1) if m in kills and m not in judged)
         out += dmnokill.line(maps)
+    out += "".join(f"; map {n} by halves {dmlives.text(m['halves'])}" for n, m in enumerate(maps, 1)
+                   if any(p.get("kills") or p.get("deaths") for p in m.get("halves") or []))  # old: no counts
     if w := rules.get("weekly"):
         kept = f"{w['kept']} of {w['judged']} judged maps kept" if "judged" in w else f"{w['kept']} kept"  # old: no count
         out += f"; weekly: {w['played']} of {w['of']} maps played, {kept}"

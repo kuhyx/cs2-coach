@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from coach import dmconsole, dmdrill, dmhint, dmrule, dmstep, history
+from coach import dmconsole, dmdrill, dmhint, dmlives, dmrule, dmstep, history
 from tests.test_dmmaps import TWO, judge
 
 
@@ -94,16 +94,13 @@ def test_the_rest_of_the_map_must_hold_the_target_too() -> None:
     assert local[0]["step_kept"] is None
 
 
-def test_both_parts_in_the_review_line_and_on_his_console() -> None:
-    two = [half(47, 14.9, 52.0), half(43, 27.9, 19.0)]
+def test_both_halves_on_his_console() -> None:
+    def full(shots: int, mv: float | None, counter: float | None) -> dict:
+        return half(shots, mv, counter) | {"s": 300, "kills": 9, "deaths": 7, "hs_pct": 33, "life_s": 14.0}
+    two = [full(47, 14.9, 52.0), full(43, 27.9, 19.0)]
     maps = [m(3.0, mins=0.5), m(22.8) | {"target": 25, "step_kept": False, "halves": two},
-            m(20.0) | {"target": 18, "step_kept": None, "halves": [half(0, None, None), half(30, 10.0, None)]},
-            m(20.0, mins=5.1) | {"target": 18, "step_kept": True, "halves": [half(40, 20.0, 40.0), half(2, 0.0, None)]}]
-    said = "counter 52 % then 19 %, moving 15 % then 28 %"
-    assert dmstep.line({"maps": maps}) == (
-        "; steps kept 1/2: ≤ 25/18 %; by half of a map (first 5 min, then the rest): map 1 " + said)
-    one = f"Map 1, first 5 min then the rest: {said} · step ≤ 25 % missed"
-    other = "Map 2, first 5 min then the rest: counter - then -, moving - then 10 %"
+            m(20.0) | {"target": 18, "step_kept": None, "halves": two}, m(20.0, mins=2.0)]
+    said = f"halves {dmlives.text(two)}"
 
     def console(ev: dict) -> list[str]:
         for _ in range(2):  # each tick: said once
@@ -111,10 +108,17 @@ def test_both_parts_in_the_review_line_and_on_his_console() -> None:
         lines = dmconsole.LOG.read_text().splitlines() if dmconsole.LOG.exists() else []
         return [x[9:] for x in lines]
     assert console({}) == console({"rules": {"maps": maps[:2]}}) == []  # still on that map
-    assert console({"rules": {"maps": maps[:3]}}) == [one]  # the next map: that one is over
-    assert console({"menu": True, "rules": {"maps": maps}}) == [one, other]
+    assert console({"rules": {"maps": maps[:3]}}) == [f"Map 1 {said} · step ≤ 25 % missed"]
+    assert console({"menu": True, "rules": {"maps": maps}})[1:] == [f"Map 2 {said}"]
     last = [m(22.8) | {"target": 25, "step_kept": True, "halves": two}]
     assert console({"verified": True, "rules": {"maps": last}})[-1].endswith("· step ≤ 25 % kept")
+
+
+def test_a_map_of_five_minutes_has_no_step_on_its_halves() -> None:
+    bad = [half(50, 14.0, 52.0), half(43, 28.0, 19.0)]
+    maps = [m(22.0, mins=5.0) | {"halves": bad}, m(22.0, mins=5.1) | {"halves": bad}]
+    dmstep.mark(maps, None, False)
+    assert [x["step_kept"] for x in maps] == [True, False]
 
 
 def test_the_strip_line() -> None:
