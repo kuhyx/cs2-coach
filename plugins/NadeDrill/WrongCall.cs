@@ -78,6 +78,6 @@ public sealed partial class NadeDrill
         if (_d.Session is not { } ses || _tally == null) return;
         var thrown = ses.Spots.FindIndex(o => o.Label == w.Label);
         _tally.Pair(_tally.Current, thrown);
-        if (w.Ang is { Length: 2 }) _tally.Mixup(_tally.Current, thrown);   // WrongAim.cs: thrown from this spot, so alternately, blind
+        if (w.Ang is { Length: 2 }) _tally.Mixup(_tally.Current, thrown);   // WrongAim.cs: thrown from this spot, so in turns, blind
     }
 }

@@ -30,7 +30,7 @@ public sealed partial class NadeDrill
         if (_camFrom != null || TurnHud()) return "";   // the smoke camera, a turn away (Turn.cs): nothing in its way
         if ((PictureHud() ?? WaitHud()) is { } pic) return pic;   // Picture.cs, Wait.cs
         if (_awayFrom != null) return AwayHud(Server.CurrentTime);   // Idle.cs
-        return _phase == Phase.Flying ? "In the air" : RefindHud() ?? NudgeHud() ?? WeakHint() ?? ThrowLine(s);   // Refind.cs, CallNudge.cs, Weak.cs
+        return _phase == Phase.Flying ? "In the air" : RefindHud() ?? NudgeHud() ?? MixWord(s) ?? WeakHint() ?? ThrowLine(s);   // Refind.cs, CallNudge.cs, WrongAim.cs, Weak.cs
     }
 
     /// <summary>Before a throw: the call alone, else the lineup and its one action.</summary>

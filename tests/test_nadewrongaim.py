@@ -14,7 +14,7 @@ def turn(label: str, **k: object) -> dict:
 
 def rows(**k: object) -> list[dict]:
     first = {"label": UP, "first": True, "result": "wrong_lineup", "wrong_lineup": WITH, "wrong_by": "aim", "landed": False} | k
-    return [{"label": WITH, "landed": True}, first, turn(UP), turn(WITH), turn(UP), turn(WITH), {"label": "B", "landed": True}]
+    return [{"label": WITH, "landed": True}, first, turn(UP), turn(WITH), turn(WITH), turn(UP), {"label": "B", "landed": True}]
 
 
 def test_stage() -> None:
@@ -31,8 +31,8 @@ def test_checks() -> None:
     assert not W.checks(rows(wrong_by="burst"))[0][1] and not W.checks(rows(result="missed"))[0][1]
     assert not W.checks(rows(wrong_lineup="B"))[0][1]
     good = rows()
-    for bad in (good[:5], [*good, turn(UP)], [*good[:2], good[3], good[2], *good[4:]], [*good[:5], turn(WITH, landed=False)],
-                [*good[:5], turn(WITH, view="call")], [*good[:2], {"label": "B"}, *good[2:]]):
+    for bad in (good[:5], [*good, turn(UP)], [*good[:2], good[2], good[3], good[5], good[4], *good[6:]], [*good[:5], turn(UP, landed=False)],
+                [*good[:5], turn(UP, view="call")], [*good[:2], {"label": "B"}, *good[2:]]):
         assert not W.checks(bad)[1][1]
 
 

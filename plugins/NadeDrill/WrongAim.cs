@@ -6,8 +6,10 @@
 // Deg of a sibling's on both axes and nearer to it than to its own is "wrong_lineup" on that sibling,
 // whatever the click; the row's "wrong_by" says "aim" (else "burst"). An aim within Deg of its own
 // lineup is an aim error, never a wrong call. In the call view his feet must be on the spot too (Feet).
-// The two lineups are then served alternately, blind, from the spot, the called one first, until each
-// has landed InARow in a row (Tally.Mix; the rows' "retest_why": "wrong_call"). kuhy's ladder comes
+// The two lineups then take turns, blind, from the spot, in the order called, thrown, thrown, called
+// (and so on), so that swapping every time is no answer (review 1798456040), until each has landed
+// InARow in a row (Tally.Mix; the rows' "retest_why": "wrong_call"). A turn's one sentence is the call
+// and its action, "B SHORT: left click". kuhy's ladder comes
 // first: the called lineup's visit ends as it would, the turns start at the next one, before any other
 // retest or lineup, once both were thrown this session and neither waits for its comeback. They end
 // early on MissesToSkip misses in a row at one of the two (its comeback queued, Comeback.cs), on F7, or
@@ -39,10 +41,12 @@ public sealed partial class Tally
     public const string MixWhy = "wrong_call";
 
     /// <summary>Two mixed-up lineups: each one's lands in a row (InARow once reached: it stays), its
-    /// misses in a row, and whose turn it is.</summary>
+    /// misses in a row, and the turns thrown.</summary>
     public sealed record Mix(int Called, int Thrown, int CalledRun = 0, int ThrownRun = 0,
-                             int CalledMiss = 0, int ThrownMiss = 0, bool ThrownNext = false)
+                             int CalledMiss = 0, int ThrownMiss = 0, int Turns = 0)
     {
+        /// <summary>Called, thrown, thrown, called, ...</summary>
+        public bool ThrownNext => (Turns + 1) / 2 % 2 == 1;
         public bool Has(int i) => Called == i || Thrown == i;
     }
 
@@ -55,7 +59,7 @@ public sealed partial class Tally
     /// <summary>A pair waits for its turns (Done: the session goes on).</summary>
     public bool MixDue => _mixes.Any(MixReady);
 
-    /// <summary>He aimed at spot `thrown` on spot `called`'s call: serve the two alternately (a pair once).</summary>
+    /// <summary>He aimed at spot `thrown` on spot `called`'s call: serve the two in turns (a pair once).</summary>
     public void Mixup(int called, int thrown)
     {
         if (called == thrown || Math.Min(called, thrown) < 0 || Math.Max(called, thrown) >= _spots) return;
@@ -75,7 +79,7 @@ public sealed partial class Tally
         return true;
     }
 
-    /// <summary>RetestThrow's, before RetestDone: the turn's throw counted, the other one next; the pair
+    /// <summary>RetestThrow's, before RetestDone: the turn's throw counted; the pair
     /// done once both landed InARow in a row, or on MissesToSkip misses in a row of one.</summary>
     void MixThrow(bool landed, bool shown, float now)
     {
@@ -83,9 +87,9 @@ public sealed partial class Tally
         int Run(int r) => r >= InARow ? r : landed ? r + 1 : 0;
         int Miss(int r) => landed ? 0 : r + 1;
         var m = _mixes[0];
-        m = m.ThrownNext ? m with { ThrownRun = Run(m.ThrownRun), ThrownMiss = Miss(m.ThrownMiss), ThrownNext = false }
-                         : m with { CalledRun = Run(m.CalledRun), CalledMiss = Miss(m.CalledMiss), ThrownNext = true };
-        _mixes[0] = m;
+        m = m.ThrownNext ? m with { ThrownRun = Run(m.ThrownRun), ThrownMiss = Miss(m.ThrownMiss) }
+                         : m with { CalledRun = Run(m.CalledRun), CalledMiss = Miss(m.CalledMiss) };
+        _mixes[0] = m = m with { Turns = m.Turns + 1 };
         var stuck = Math.Max(m.CalledMiss, m.ThrownMiss) >= MissesToSkip;
         if (stuck) QueueComeback(Current, now);   // Comeback.cs
         if (stuck || m.CalledRun >= InARow && m.ThrownRun >= InARow) _mixes.RemoveAt(0);
@@ -129,8 +133,8 @@ public sealed partial class NadeDrill
             .Where(x => x.d != null).OrderBy(x => x.d).Select(x => x.x).FirstOrDefault();
     }
 
-    /// <summary>The start flash at one of the pair's turns: which of the two it is.</summary>
-    string? MixWord(Spot s) => _tally is { Mixing: true } ? $"NOW: {s.Set?.Call ?? Name(s)}" : null;
+    /// <summary>The start flash and the HUD at one of the pair's turns: which of the two it is, and how.</summary>
+    string? MixWord(Spot s) => _tally is { Mixing: true } ? $"{s.Set?.Call ?? Name(s)}: {Action(s)}" : null;
 
     /// <summary>Self-test: the called copy's first throw goes off, onto its sibling's angles.</summary>
     bool TestMixed(Spot s) => s.Label.EndsWith(WrongAim.Test + ")") && _tally is { Try: 0, Retesting: false };
