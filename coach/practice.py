@@ -20,7 +20,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import (automatch, blocks, cs2ctl, dmblock, dmdrill, dmqueue, dmstripstart, gamelog, history, keyrec, leadin, matchfocus, matchnudge, matchqueue, offline,
+from coach import (automatch, blocks, cs2ctl, dmblock, dmdrill, dmqueue, dmstripstart, gamelog, gsiclock, history, keyrec, leadin, matchfocus, matchnudge, matchqueue, offline,
                    peekserver, plugclock, pluginready, recording, refill, rejoin, serverdrills, sessionreview, today)
 from coach.cs2ctl import NETCON_PORT, gsi_auth_ok, gsi_token, install_gsi  # noqa: F401  (re-exported)
 from coach.inputrec import INPUTS
@@ -48,21 +48,24 @@ MATCH = {"id": "match", "name": "Premier match", "minutes": 20, "min_shots": 10,
 
 
 def on_gsi(body: dict) -> None:
-    """Store one GSI post while a session runs; run the drill cfg once its map is up. With no
-    session, a ranked match he queued himself opens one (coach.automatch)."""
+    """Store one GSI post; with no session, a ranked match may open one (coach.automatch)."""
+    gsiclock.arrive(body, lambda: _sample(body) | matchnudge.sample(body))
     with LOCK:
-        a = _load_active()
-        s = _sample(body) | matchnudge.sample(body)
-        automatch.LAST_GSI[0] = s
-        dmqueue.note(s)
-        arrived = automatch.arrival(s)
-        if not a and not (a := automatch.open_(s, arrived)):
-            return
-        with SAMPLES.open("a") as f:
-            f.write(json.dumps(s) + "\n")
-        if not a.get("cfg_sent") and _on_target(a, s) and a.get("exec") and cs2ctl.netcon([f"exec {a['exec']}"]):
-            a["cfg_sent"] = time.time()
-            _save_active(a)
+        gsiclock.drain(_take)
+
+
+def _take(s: dict) -> None:
+    a = _load_active()
+    automatch.LAST_GSI[0] = s
+    dmqueue.note(s)
+    arrived = automatch.arrival(s)
+    if a and s["t"] < a["started"] or not a and not (a := automatch.open_(s, arrived)):
+        return  # none, or from before it
+    with SAMPLES.open("a") as f:
+        f.write(json.dumps(s) + "\n")
+    if not a.get("cfg_sent") and _on_target(a, s) and a.get("exec") and cs2ctl.netcon([f"exec {a['exec']}"]):
+        a["cfg_sent"] = time.time()
+        _save_active(a)
 
 
 # ---- session state
@@ -200,6 +203,7 @@ def evidence(a: dict, now: float | None = None) -> dict:
     }
     ev |= keyrec.evidence(logs, wins, minutes)  # was the key recorder running: before matchnudge, which reads "recorder"
     ev |= matchnudge.evidence(a, ev, samples, quiet, now)  # a match: idle_s
+    ev |= gsiclock.evidence(samples)
     ev["ok_time"] = active_min >= need_min
     ev["this_min"] = int(now // 60) in minutes  # the minute now already counts (plugclock.write)
     ev["ok_shots"] = shots >= ev["need_shots"]
