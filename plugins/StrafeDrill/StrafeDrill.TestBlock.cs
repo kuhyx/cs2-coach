@@ -30,7 +30,7 @@ public sealed partial class StrafeDrill
 
     /// <summary>Self-test: every A-D check staged in the first half came (StrafeDrill.Streak.cs, Unseen.cs, Burst.cs, Follow.cs).</summary>
     bool TestDone => _testAway >= 2 && _testBroke && _testLong && _testSeeded && _testPeeked && _testUnseens >= TestUnseenN
-        && (_testBursted || _testBurstTries >= TestBurstTries) && _testFollowed;
+        && (_testBursted || _testBurstTries >= TestBurstTries) && _testFollowed && _testToward;
 
     /// <summary>Self-test: the W block waits for TestDone, at most until 3/4 of the session's reps (Block).</summary>
     bool TestHold => _d.Test && _tally != null && _d.Session is { Laps: > 0 } se

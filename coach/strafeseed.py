@@ -26,7 +26,8 @@ from collections import Counter
 from pathlib import Path
 
 from coach import (history, setups, strafebig, strafeblocked, strafecue, strafedrill, strafefollow, strafehit, strafekinds, strafegoal, strafelate,
-                   strafepeek, strafespray, strafestill, strafetaps, strafeunseen)
+                   strafepeek, strafespray, strafestill, strafetaps, strafetoward,
+                   strafeunseen)
 from coach.peekreplay import RIFLES, classname, limit
 
 RADIUS = 200.0      # units: one group; also a past clean win's reach
@@ -39,7 +40,8 @@ ARMOUR = {"health": 100, "armor": 100, "helmet": True}
 TEST_LAPS = 5       # the self-test's laps: its A-D half (laps x spots / 2 reps) holds the close pistol streak
 #                     (up to 8 reps), the long, seed and peeks reps and the 2 unseen ones (4 laps: 12 reps, too few)
 TEST_SHOW = ("spot", "label", "kind", "result", "speed", "limit", "moving", "dist", "weight",  # the self-test's e2e log
-             "stop", "tap_ms", "late_ms", "test_late", "event")  # test_late: the staged late rep (StrafeDrill.LateTest.cs)
+             "stop", "tap_ms", "late_ms", "test_late", "event",  # test_late: the staged late rep (StrafeDrill.LateTest.cs)
+             "toward", "off_rep", "seen_off_deg", "shot_off_deg")
 GUNS = (RIFLES - {"weapon_awp"}) | {"weapon_" + p for p in strafedrill.PISTOLS}
 
 
@@ -145,7 +147,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     base = strafedrill.score(strafeblocked.judged(rs), wins, slack)  # a blocked rep is no rep (coach.strafeblocked)
     return (base | strafepeek.score(reps) | strafelate.score(reps, base) | strafefollow.score(reps) | strafeunseen.score(rs, reps)
             | strafeblocked.score(reps) | strafecue.score(reps) | strafegoal.score(rs, reps) | strafehit.score(reps)
-            | strafespray.score(reps) | taps)
+            | strafespray.score(reps) | strafetoward.score(rs) | taps)
 
 
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
@@ -153,6 +155,6 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
     return [*strafedrill.test_checks(reps), *strafepeek.checks(reps), *strafebig.checks(reps), *strafelate.checks(reps),
             *strafefollow.checks(reps), *strafeunseen.checks(reps), *strafeblocked.checks(reps), *strafecue.checks(reps),
             *strafestill.checks(reps), *strafespray.checks(reps), *strafegoal.checks(strafetaps.out(reps)), *strafehit.checks(reps),
-            *strafetaps.checks(reps),
+            *strafetaps.checks(reps), *strafetoward.checks(reps),
             ("a DM seed was played: the bot placed by a trace along his view (its distance traced), first at weight 3",
              bool(seeded) and seeded[0].get("weight") == WEIGHT and all((r.get("dist") or 0) > 0 for r in seeded))]

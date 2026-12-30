@@ -57,6 +57,7 @@ public sealed partial class StrafeDrill
         if (Los.Feet(bot) is not { } b || Los.Clear(me, b with { Z = b.Z + Los.ChestZ }) is not { } clear) return;
         _looks++;
         if (clear) _clearLooks++;
+        if (clear && now != null) TowardSeen(me, bot);
     }
 
     /// <summary>EndRep: an unseen timeout after he appeared, with every trace (one more now) blocked, is "blocked".</summary>

@@ -60,7 +60,7 @@ public static class Seat
     static V V3(Vector3 v) => new(v.X, v.Y, v.Z);
 
     /// <summary>The floor under `p` with room for a player there; null when there is none.</summary>
-    static Vector3? Floor(Vector3 p, CBaseEntity me)
+    public static Vector3? Floor(Vector3 p, CBaseEntity me)
     {
         var down = Trace.TraceHullShape(new V(p.X, p.Y, p.Z + StepUp), new V(p.X, p.Y, p.Z - Drop),
             new V(-HalfWidth, -HalfWidth, 0), new V(HalfWidth, HalfWidth, Tall - StepUp), me, Body);

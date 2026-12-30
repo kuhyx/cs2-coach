@@ -45,7 +45,7 @@ public sealed partial class StrafeDrill
 
     /// <summary>Self-test, at a close pistol spot: the bot playing me keeps strafing into the shot
     /// until the streak breaks, then stops with a tap.</summary>
-    bool TestStop(Spot s, int lap) => s.ClosePistol ? Breaking : _fwd || _tapRep || (lap + _tally!.Current) % 2 == 0;  // a W rep: an S tap
+    bool TestStop(Spot s, int lap) => s.ClosePistol ? Breaking : _fwd || _tapRep || _towardRep || (lap + _tally!.Current) % 2 == 0;  // a W rep: an S tap
 
     /// <summary>Self-test, the fight at a close pistol spot: it keeps strafing (its shots move)
     /// until the streak breaks. There the killer has no weapon (Arm): at 98 units he won every
@@ -76,6 +76,7 @@ public sealed partial class StrafeDrill
         if (s.Dist >= LongDist) _testLong = true;
         if (s.Seed != null) _testSeeded = true;
         if (s.Peek != null) _testPeeked = true;
+        if (_towardRep && _speed != null) _testToward = true;
         var close = session.Spots.FindIndex(x => x.ClosePistol);
         if (close < 0 || _wBlock || Current is not { } now) return;  // the W block draws its own far spots
         if (_testBroke)
@@ -92,6 +93,7 @@ public sealed partial class StrafeDrill
     bool _testBroke;  // self-test: the streak was broken once
     bool _testLong;   // self-test: a long spot was played
     bool _testSeeded; // self-test: a DM seed was played
+    bool _testToward; // self-test: a bot-off-crosshair rep had its shot
     int _testTries;   // self-test: reps at the close pistol spot
 
     /// <summary>Self-test, the first rep: the close pistol spot.</summary>

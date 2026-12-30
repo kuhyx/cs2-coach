@@ -111,6 +111,7 @@ public sealed partial class StrafeDrill
         if (!_tapRep || _tally == null) return false;
         if (++_tally.TapReps < TapCount) return true;
         _tally.Skip();
+        _tally.TowardWait = _d.Test ? 0 : _rng.Next(0, 3);  // the first bot off the crosshair: not at a countable rep
         _d.Console($"tap and click: {TapCount} reps done, now the mixed spots");
         return true;
     }
@@ -125,10 +126,10 @@ public sealed partial class StrafeDrill
     /// its name (a weapon_fire event, as TestFire).</summary>
     void TestTapFire(CCSPlayerController me, Spot s, float t)
     {
-        if (!_d.Test || !_tapRep || _speed != null || _testTapFired == _repStart || _testStopAt is not { } at
+        if (!_d.Test || !(_tapRep || _towardRep) || _speed != null || _testTapFired == _repStart || _testStopAt is not { } at
             || t - at < TestTapFireS || Game.Speed(me) > s.Limit) return;
         _testTapFired = _repStart;
-        _d.Trace("test: a tap rep, the bot playing me clicks");
+        _d.Trace("test: a tap or toward rep, the bot playing me clicks");
         var e = new EventWeaponFire(true) { Weapon = s.Me.Weapon };
         e.Userid = me;
         e.FireEvent(false);

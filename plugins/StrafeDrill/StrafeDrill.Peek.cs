@@ -13,9 +13,13 @@ public sealed partial class StrafeDrill
     /// <summary>The other key's press was within PeekCounterS of the release of his way's key.</summary>
     bool PeekCounter() => _tapAt is { } t && _upAt is { } u && MathF.Abs(t - u) <= PeekCounterS;
 
-    /// <summary>A win after a release at a counter-only spot is a "released" rep.</summary>
+    /// <summary>A win after a release at a counter-only spot, or with the bot off the crosshair, is a "released" rep.</summary>
     string PeekReleased(Spot s, string result) =>
-        s.CounterOnly && _stop is "release" or "late" && result is "won" or "prefire" or "trade" ? "released" : result;
+        (s.CounterOnly && _stop is "release" or "late" || _towardRep && NoTap) && result is "won" or "prefire" or "trade" ? "released" : result;
+
+    /// <summary>Bot off the crosshair: also a shot from standing still without a tap as he let go (else
+    /// releasing, waiting and then aiming would win it); a tap then a slow flick stays a win.</summary>
+    bool NoTap => _stop is "release" or "late" || _stop == "still" && !PeekCounter();
 
     IEnumerable<KeyValuePair<string, object?>> PeekRow(Spot s) => new Dictionary<string, object?>
     {

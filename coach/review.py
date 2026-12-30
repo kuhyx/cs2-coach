@@ -34,6 +34,7 @@ from coach import (
     peektrigger,
     strafeflow,
     strafeflowtarget,
+    strafetoward,
     tradedrill,
     tradefloor,
     tradereach,
@@ -187,7 +188,7 @@ def drill(d: dict, h: list[dict], values: list[float]) -> tuple[list[str], list[
         facts += [f"{_day(x)}: {ln}" for x in h[-5:] if (ln := strafeflowtarget.line(strafeflow.score(x.get("rows") or [])))]
     facts += xhairmoving.facts(h, xhairscore.score)  # xhair: spots moving on his head (idea 1797771641-1)
     facts += idlephase.facts(h)  # peeks: the idle shots by phase (idea 1797684198-4)
-    facts += peekcounterreview.facts(h)  # peeks: head first, moving and counter-strafes, the last info (idea 1797684756-4)
+    facts += strafetoward.facts(h) + peekcounterreview.facts(h)  # peeks: head first, moving and counter-strafes, the last info (idea 1797684756-4)
     r = reps([row for x in h[-5:] for row in x.get("rows") or []])
     if r["n"]:
         line = f"last {r['n']} reps: " + ", ".join(f"{n} {k}" for k, n in sorted(r["results"].items(), key=lambda x: -x[1]))
