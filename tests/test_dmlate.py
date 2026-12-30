@@ -81,6 +81,8 @@ def test_the_session_review_keeps_the_scores_verdicts(tmp_path: Path) -> None:
     ev["rules"]["late_t"] = [[110000, "fired"]]
     got = dmshots.of({"evidence": ev}, logs, WINS)
     assert (got["first_shots"], got["late_t"]) == (2, [[110000, "fired"]])
+    ev["rules"]["late_t"] = [[100000, "unknown"]]  # scored when the window was shorter: 110.0 was no late click
+    assert dmshots.of({"evidence": ev}, logs, WINS)["first_shots"] == 2
 
 
 def test_a_map_with_no_kill_keeps_the_verdicts(tmp_path: Path, monkeypatch) -> None:

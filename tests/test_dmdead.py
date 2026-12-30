@@ -40,6 +40,8 @@ def test_keep_of_and_line() -> None:
     assert dmdead.of({"evidence": {"rules": {}}}) is None and dmdead.of({}) is None
     assert dmdead.line(k) == "; 3 clicks while dead, not first shots"
     assert dmdead.line({"dead_clicks": 0}) == dmdead.line({}) == ""
+    late = {"late_t": [[1000, "fired"], [2000, "unknown"], [3000, "fired"]]}
+    assert dmdead.line(late) == "; late clicks: 2 fired / 0 dry / 1 unknown"
 
 
 CLICKS = ["0,b+,1,,", "2000,k+,a,,", "2600,b+,1,,", "3000,k-,a,,", "4000,b+,1,,", "6000,b+,1,,"]  # t 1000 .. 1006
@@ -61,7 +63,8 @@ def test_a_click_after_a_death_is_dropped() -> None:
 def test_judge_drops_it_and_the_review_line_says_so(tmp_path: Path) -> None:
     p = log(CLICKS)
     (tmp_path / "dm.json").write_text(json.dumps({"rule": "tap", "guns": ["weapon_ak47"]}))
-    ss = [s(1000), s(1003.5, 0, deaths=1), s(1004.5, 90, me=False), s(1005, 100, deaths=1), s(1010) | {"kills": 1}]
+    ss = [s(1000) | {"ammo": 30}, s(1002.8) | {"ammo": 29},  # the shot 0.9 s before the death post fired (coach.dmlate)
+          s(1003.5, 0, deaths=1), s(1004.5, 90, me=False), s(1005, 100, deaths=1), s(1010) | {"kills": 1}]
     with mock.patch.object(IN, "no_shot_windows", return_value=[]):
         r = dmdrill.judge(A | {"started": 999.0}, ss, [p], [], [(1000, 1010)], 600.0, tmp_path, tmp_path)["rules"]
     assert (r["first_shots"], r["dead_clicks"], r["dead_t"]) == (3, 1, [[1003.5, 1005.0]])

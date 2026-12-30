@@ -35,7 +35,7 @@ sys.path.insert(0, str(ROOT))
 from coach import dmaway, dmlast, dmlate, dmoffgun, dmqueue, dmslump, dmwatch  # noqa: E402
 POLL_MS = 2000
 FRONT_S = 0.5  # between looks at the window in front
-POST_S = 0.1  # between looks for a new GSI post (they come 0.5 s apart)
+POST_S = 0.05  # between looks for a new GSI post (they come 0.1 s apart at the closest)
 FONT_PT = 72  # past BigHud's 64 (kuhy, 2026-12-20: "the font size should be MUCH BIGGER"); 22 pt was hard to read between fights
 COLOURS = {"moving": "#ff4040", "let go": "#ff4040", "counter": "#40e060", "still": "#ffffff", "stopped": "#ffffff"}  # by say()'s word; anything else (waiting) amber
 Y_FRAC = 0.74  # of DP-1's height: above CS2's "Invulnerability cancelled" memo (lower middle), kuhy 2026-12-21 (0.70, then "a little bit lower")

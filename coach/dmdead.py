@@ -12,6 +12,7 @@ spans in rules ("dead_clicks", "dead_t"), the review line says the count and the
 """
 from __future__ import annotations
 
+from coach import dmlate
 from coach.session_math import SAMPLE_GAP, on_live
 
 Span = tuple[float, float]
@@ -62,5 +63,7 @@ def of(rec: dict) -> list[Span] | None:
 
 
 def line(rules: dict) -> str:
-    """The review line's part: "; 12 clicks while dead, not first shots", "" with none."""
-    return f"; {n} clicks while dead, not first shots" if (n := rules.get("dead_clicks")) else ""
+    """The review line's part: "; 12 clicks while dead, not first shots", "" with none, and
+    coach.dmlate's counts of the clicks just before a death."""
+    dead = f"; {n} clicks while dead, not first shots" if (n := rules.get("dead_clicks")) else ""
+    return dead + dmlate.line(rules)

@@ -148,6 +148,7 @@ class GsiTest(unittest.TestCase):
         self.assertIn(f'"token" "{cs2ctl.gsi_token()}"', text)
         self.assertIn(f"127.0.0.1:{cs2ctl.GUI_PORT}/api/gsi", text)
         self.assertIn('"player_weapons" "1"', text)  # the gun in his hands (official deathmatch)
+        self.assertIn('"throttle"  "0.1"', text)  # a post between a click and his death (coach.dmlate)
 
     def test_auth(self) -> None:
         self.assertTrue(cs2ctl.gsi_auth_ok({"auth": {"token": cs2ctl.gsi_token()}}))

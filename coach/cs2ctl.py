@@ -132,7 +132,7 @@ def gsi_cfg_text() -> str:
  "uri"       "http://127.0.0.1:{GUI_PORT}/api/gsi"
  "timeout"   "5.0"
  "buffer"    "0.1"
- "throttle"  "0.5"
+ "throttle"  "0.1"
  "heartbeat" "10.0"
  "auth" {{ "token" "{gsi_token()}" }}
  "data"
