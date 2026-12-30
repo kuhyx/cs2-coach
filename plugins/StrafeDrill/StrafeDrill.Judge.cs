@@ -54,6 +54,7 @@ public sealed partial class StrafeDrill
         ResetCue();  // the tick when he can shoot (StrafeDrill.Cue.cs)
         ResetHit();
         ResetToward();
+        ResetCover(me, s);  // the walk-in bot out from behind cover (StrafeDrill.Cover.cs)
         _startHp = s.Me.Health > 0 ? s.Me.Health : 100;
     }
 
@@ -154,7 +155,7 @@ public sealed partial class StrafeDrill
         bool? moving = _stop == "moving" ? true : _speed is { } v ? v > s.Limit : null;
         var (away, awayS) = Aways();  // its pauses (StrafeDrill.Away.cs)
         var stood = _stop == "still" || (_stop is "release" or "late" && _speed < RestV);  // holding an angle, no strafe
-        var clean = won && _head == true && react < CleanS && !stood && FinishedFast;  // _head: the first hit's, a body-first win keeps its weight
+        var clean = won && _head == true && _wall != true && react < CleanS && !stood && FinishedFast;  // _head: the first hit's, a body-first win keeps its weight
         _d.Row(new Dictionary<string, object?>
         {
             ["spot"] = _tally.Current + 1, ["label"] = s.Label, ["kind"] = Kind, ["result"] = result, ["won"] = won,
@@ -168,8 +169,8 @@ public sealed partial class StrafeDrill
             ["dist"] = s.Dist, ["seed"] = s.Seed, ["weapon"] = s.Me.Weapon, ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2),
             ["away"] = away, ["away_s"] = awayS,
             ["streak"] = _tally.Streak, ["held_s"] = _heldS, ["trail"] = result == "moving" && s.ClosePistol ? _trail : null,
-        }.Concat(BurstRow(s.Limit, result == "moving")).Concat(PeekRow(s)).Concat(LateRow(result)).Concat(CueRow()).Concat(BigRow(result, moving)).Concat(FollowRow(result)).Concat(UnseenRow(result)).Concat(HitRow()).Concat(SprayRow(s, result)).Concat(TowardRow()).Concat(TapRow(_stop == "counter" && moving == false)).Concat(GoalRow(_stop == "counter" && moving == false && !_tapRep)).ToDictionary(x => x.Key, x => x.Value));  // shot_speeds, moving_shot_n, burst_moving
-        var bad = result is "lost" or "moving" or "parked" or "released" or "unfinished" or "timeout_alive" or "sprayed" && !BlindPark(result, s);  // timeout_unseen, blocked: no weight (StrafeDrill.Unseen.cs, .Blocked.cs)
+        }.Concat(BurstRow(s.Limit, result == "moving")).Concat(PeekRow(s)).Concat(LateRow(result)).Concat(CueRow()).Concat(BigRow(result, moving)).Concat(FollowRow(result)).Concat(UnseenRow(result)).Concat(HitRow()).Concat(SprayRow(s, result)).Concat(TowardRow()).Concat(CoverRow()).Concat(TapRow(_stop == "counter" && moving == false)).Concat(GoalRow(_stop == "counter" && moving == false && !_tapRep)).ToDictionary(x => x.Key, x => x.Value));  // shot_speeds, moving_shot_n, burst_moving
+        var bad = _wall != true && result is "lost" or "moving" or "parked" or "released" or "unfinished" or "timeout_alive" or "sprayed" && !BlindPark(result, s);  // timeout_unseen, blocked: no weight (StrafeDrill.Unseen.cs, .Blocked.cs)
         if (!TapRecord()) _tally.Record(new Outcome(moving, _stop == "counter" && moving == false, result == "parked", won, bad,
             clean, bad && s.ClosePistol, _stop is "release" or "late" && moving == false, _fwd, result is "timeout_unseen" or BlockedResult, result == BlockedResult));
         SpotUnseen();  // a spot unseen twice in a row was parked: its row, his console (StrafeDrill.Unseen.cs)
