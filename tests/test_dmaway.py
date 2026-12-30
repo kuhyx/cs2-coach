@@ -74,7 +74,7 @@ def test_judge_cuts_the_stretch_out_of_minutes_clicks_and_score(monkeypatch, tmp
 
 def test_the_review_replay_and_stills_cut_the_same(monkeypatch, tmp_path) -> None:
     seen: dict = {}
-    monkeypatch.setattr(dmshots, "first", lambda logs, wins, *a: seen.update(wins=wins) or {})
+    monkeypatch.setattr(dmshots, "first", lambda logs, wins, *a, **k: seen.update(wins=wins) or {})
     rec = {"drill": "dm", "evidence": {"deaths_t": [15.0, 40.0], "rules": {"away_t": [[10.0, 20.0]]}}}
     assert dmshots.of(rec, [], [(0.0, 30.0)]) is None and seen["wins"] == [(0.0, 10.0), (20.0, 30.0)]
     assert drillframes.plan(rec, [])["away"] == [(10.0, 20.0)] and "away" not in drillframes.plan({}, [])

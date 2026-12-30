@@ -7,9 +7,12 @@ every later press of an engagement, alive, too: on the move when his replayed sp
 the gun's top speed, as a moving first shot. Info only, no gate, nothing on screen (HUD budget):
 taps() gives coach.dmshots.first "follow_ups" and "follow_moving_pct" (the session review sees them
 in its first shots), keep() puts them in rules, line() in the review line, live() in the between-maps
-line on his console (coach.dmhint, coach.dmconsole).
+line on his console (coach.dmhint, coach.dmconsole). keep() and line() also carry the presses that were
+neither first shot nor follow-up, those on an empty magazine (coach.dmempty).
 """
 from __future__ import annotations
+
+from coach import dmempty
 
 Win = tuple[float, float]
 
@@ -22,14 +25,14 @@ def taps(follow: list[tuple[int, bool]], wins: list[Win], skip: list[Win]) -> di
 
 def keep(first: dict) -> dict:
     """rules' "follow_ups" and "follow_moving_pct" (None: no follow-up tap)."""
-    return {"follow_ups": first.get("follow_ups", 0), "follow_moving_pct": first.get("follow_moving_pct")}
+    return {"follow_ups": first.get("follow_ups", 0), "follow_moving_pct": first.get("follow_moving_pct"), **dmempty.keep(first)}
 
 
 def line(rules: dict) -> str:
     """The review line's part: "; follow-up taps on the move 41.2 % (of 853, info)", "" with none."""
     if (p := rules.get("follow_moving_pct")) is None:
-        return ""
-    return f"; follow-up taps on the move {p} % (of {rules.get('follow_ups')}, info)"
+        return dmempty.line(rules)
+    return f"; follow-up taps on the move {p} % (of {rules.get('follow_ups')}, info)" + dmempty.line(rules)
 
 
 def live(rules: dict) -> str:
