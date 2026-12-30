@@ -10,7 +10,7 @@ game he hosts (coach.cs2ctl listenserver.cfg `log on`), so game/csgo/logs/*.log 
   L ... say "| Outer/Fired: 0/30 (0%)"
 
 The map never prints its settings (ghosthair mode, dot size, impacts are lit buttons on its
-board), so a row's mode, size and impacts stay None. The gun comes from GSI (ev["guns_t"]),
+board): a row's are None unless his key set them (coach.rmboard). The gun comes from GSI (ev["guns_t"]),
 the bullet time from how long he held mouse1 (the input log): bullet time slows the gun's
 cycle, so (fired - 1) x cycle / hold is it. The board's buttons are pressed by shooting them:
 a near miss is logged as a 0/1 or 0/2 "spray" (a tap), a button hit is not logged at all, but SESS
@@ -207,7 +207,7 @@ def walk(rs: list[dict], ptr: dict[str, int], any_bt: bool = False) -> dict:
     cl = {g: min(PER, max(0, int(ptr.get(g, 0)))) for g, _ in GUNS}
     p, armed, best, taps = sum(cl.values()), dict.fromkeys(cl, True), None, 0
     by: dict[str, dict] = {}
-    from coach import rmstall  # a stalled rung sends him one bullet time down (idea 1797797687-3)
+    from coach import rmboard, rmstall  # a stalled rung sends him one bullet time down (idea 1797797687-3)
     st = rmstall.Stall()
     for row in rs:
         taps += (row.get("off") or 0) + (row["of"] < TAP)
@@ -225,7 +225,7 @@ def walk(rs: list[dict], ptr: dict[str, int], any_bt: bool = False) -> dict:
         row["ladder"] = cur is None or g is None or row["bt"] is None or g == cur and (any_bt or row["bt"] in {
             rung(at(cur, c))[2] for c in (cl[cur], cl[cur] + 1) if c < PER})
         st.see(row, cur, cl)
-        if g not in cl or cl[g] >= PER or row["bt"] != rung(at(g, cl[g]))[2]:
+        if g not in cl or cl[g] >= PER or row["bt"] != rung(at(g, cl[g]))[2] or rmboard.other(row, rung(at(g, cl[g]))[3]):
             continue
         if row["clean"] and armed[g]:
             cl[g], armed[g], best = cl[g] + 1, False, None if g == cur else best
@@ -254,6 +254,8 @@ def score(d: dict, logs: list[Path], wins: list[tuple[float, float]], ev: dict) 
     act = rmactive.mark(ev, evs, wins)
     hs = holds([(t, k, c) for t, k, c in evs if k in ("b+", "b-")])
     rs = board(hs, rows(lines, hs, ev.get("guns_t") or []), wins)
+    from coach import rmboard  # his key's settings on the rows (idea 1798651269-4)
+    rs = rmboard.fill(rs, hs, wins)
     from coach import rmgun  # the pointer per gun and the minutes off it (idea 1797775445-1)
     if not any(x["of"] >= TAP for x in rs):
         return sum(rmgun.load(d).values())

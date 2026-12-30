@@ -27,7 +27,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from coach import cs2ctl, rmgun, rmkeys
+from coach import cs2ctl, rmboard, rmgun, rmkeys
 from coach import rmladder as R
 from coach.paths import ROOT
 
@@ -59,7 +59,8 @@ def arm(d: dict, name: str | None) -> Path | None:
     g = gun(d)
     f = c / MAP / "userconfig.cfg"
     f.parent.mkdir(exist_ok=True)
-    f.write_text(HOOK + f"mp_ct_default_primary {g}\nmp_t_default_primary {g}\n" + rmkeys.cfg())
+    f.write_text(HOOK + f"mp_ct_default_primary {g}\nmp_t_default_primary {g}\n" + rmboard.hook() + rmkeys.cfg())
+    rmboard.write(c, rmgun.load(d))
     return f
 
 
@@ -137,6 +138,7 @@ def follow(a: dict, ev: dict, now: float | None = None) -> None:
     now = now or time.time()
     if not ev.get("on_map"):
         return None
+    rmboard.write(cfg_dir(), (ev.get("log") or {}).get("ladder"))  # a clear: his key's board moves on
     ss = [s for s in _samples() if s.get("t", 0) >= a["started"] and s.get("me") and str(s.get("map") or "").endswith(MAP)]
     if not ss:
         return None
