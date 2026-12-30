@@ -8,13 +8,14 @@ take new, of the techniques unlocked (coach.nadetech), none already in the sessi
 Spare.MinLeftS left, it appends the spares (an {"event": "spares"} row) instead of ending
 "complete"; once they are used up, a blind lap of the spots passed this session (all of them if
 none passed), one throw each, as retests: "retest": true, "retest_why": "lap", counted in no score
-and no stage. The lap goes round again until the clock ends the session, "timeup".
+and no stage. The lap goes round again until the clock ends the session, "timeup". The smokes
+drill has no spares: the laps are of its five (coach.nadefive).
 """
 from __future__ import annotations
 
 from pathlib import Path
 
-from coach import nadedrill, skipped
+from coach import nadedrill, nadefive, skipped
 
 SPARES = 4   # lineups held back for a session that runs out of spots
 LAP = "lap"  # a blind lap's rows' "retest_why" (NadeDrill Tally.LapWhy)
@@ -40,9 +41,11 @@ def extra(mp: str, body: dict, folder: Path = nadedrill.OUT, only: tuple[str, ..
     sp = spares(ss, rows, pick)
     rest = spares(ss, rows, pick + sp, len(ss))   # more of the unlocked technique: not a preview
     pv = nadenospare.ahead(ss, rows, pick + sp + rest)   # laps that cannot count: these next (Preview.cs)
-    if not sp:
-        sp, pv = pv, []
-    w = nadenospare.why(sp, more_maps)
+    if nadefive.smokes(ss):
+        sp, pv, w = nadefive.extra(sp, pv)
+    else:
+        sp, pv = (sp, pv) if sp else (pv, [])
+        w = nadenospare.why(sp, more_maps)
     plan = {**(body.get("plan") or {}), "spares": len(sp), "previews": len(pv),
             "mastered": (far := nadefocus.line(mp, ss, rows))} \
         | ({"why": w, "spares_why": w, "left": nadenospare.left(ss, rows, pick)} if w else {})
