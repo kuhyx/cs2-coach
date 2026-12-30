@@ -10,6 +10,10 @@ is not the place: nothing polls the hint once the quota is met or the app is clo
 up in /proc/locks and never taken: a strip just starting would find it held and exit. Two strips never
 run: the second one exits on that lock.
 
+So the one strip lives on into the next DM, which the coach starts within seconds, and it has to begin
+clean (fresh, review 1798640852: at 15:39:24 the old of two strips read "Last 5: 20 % moving" after the
+last session's shots, the new one "Last 1: 0 %"). A missed poll or a scoring session is no new one.
+
 strip_shots (first shots the strip showed, less those a death took back) and strip_restarts go into the
 session's evidence (coach.history). The strip prints why it ends to its own log. A hung strip still
 holds the lock and is not seen.
@@ -131,6 +135,24 @@ def run(practice) -> None:
             look(practice, free, time.time())
         except Exception:  # noqa: BLE001 - the watch must keep running
             traceback.print_exc()
+
+
+def fresh(st: dict, live, watch) -> None:
+    """The strip's state when `st`'s "started" is another DM session than the last one seen: no first
+    shots (dmlast.Live), none waiting for a death post (dmlate.Watch), no shot line, no slump run
+    (coach.dmslump). His keys and the gun in his hands stay. The caller holds the lock on `live`."""
+    if not (started := st.get("started")) or started == st.get("session"):
+        return
+    if st.get("session"):
+        live.shots.clear()
+        live.moved.clear()
+        live.stop.clear()
+        live.speed.clear()
+        live.last = st["text"] = None
+        watch.pending.clear()
+        st.pop("shot_at", None)
+        st.pop("slump", None)
+    st["session"] = started
 
 
 def say(text: str) -> None:

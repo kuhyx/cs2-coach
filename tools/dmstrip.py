@@ -98,9 +98,10 @@ def follow(st: dict, stop: threading.Event) -> None:
     sentence for the shots it already has. Five misses in a row end the strip."""
     while not stop.is_set():
         live = poll()
-        st["seed"], st["on"] = sentence(live), gate(live)
+        st["seed"] = sentence(live)
         dm = sentence(live) and live.get("stage") != "score"
         st["started"] = live.get("started") if dm else None
+        st["on"] = gate(live)  # after "started": the first click of a new session finds it (dmwatch.fresh)
         warn, st["warn_gun"] = alarm(live, time.time())
         if warn and warn != st.get("warn"):  # his console: the whole warning, once as it comes on
             print(time.strftime("%H:%M:%S"), dmoffgun.warn(live["evidence"]["rules"], time.time()), flush=True)
@@ -128,6 +129,7 @@ def heard(st: dict, live: dmlast.Live, watch: dmlate.Watch, ev: tuple[int, str, 
     """One key or button (the caller holds the lock on `live`): a first shot sets the text at once."""
     if st.get("away") and ev[1].startswith("b"):
         return  # a click outside CS2 is no shot
+    dmwatch.fresh(st, live, watch)
     text = live.feed(*ev)
     if not st["on"]:
         live.shots.clear()  # the menu's clicks are no shots
@@ -141,6 +143,7 @@ def heard(st: dict, live: dmlast.Live, watch: dmlate.Watch, ev: tuple[int, str, 
 def late(st: dict, live: dmlast.Live, watch: dmlate.Watch, path: Path | None = None) -> None:
     """Look at the newest GSI post (the caller holds the lock): his death takes a shot that did not fire
     back out of the last 5 (coach.dmlate), and may make a slump (coach.dmslump)."""
+    dmwatch.fresh(st, live, watch)  # here too: a new session must not wait for a click to drop the old line
     had = len(live.shots)
     try:
         gone = watch.post(smp := json.loads((path or dmqueue.LAST).read_text()), live)
