@@ -26,7 +26,7 @@ from datetime import date, timedelta
 from coach.rotation import rotation_index, turn  # noqa: F401  (rotation_index: re-exported)
 
 from coach.weekhours import (  # noqa: F401  (re-exported: the gates live there for the lock)
-    drill_minutes, fixed_minutes, games_h, gate_passed, gated, gates_passed, half_up, live, lock_minutes, own_days,
+    deal, drill_minutes, fixed_minutes, games_h, gate_passed, gated, gates_passed, half_up, live, lock_minutes, own_days,
     passes, setting, shares, spread, week, week_start, weekly)
 
 AHEAD_DAYS = 6  # the app lists the plan this many days after today
@@ -147,13 +147,9 @@ def _fill(plan: dict, sessions: list[dict], day: date,
     return {x: (d, m, g, p) for x, (d, m, g, p) in out.items()}
 
 
-def _own(plan: dict, sessions: list[dict], day: date, played: dict[str, dict[str, int]] | None):
-    """(drill, day's minutes, gates, its minutes paid) of `day`, or None: no drill (_fill)."""
-    return _fill(plan, sessions, day, played).get(day)
-
-
 def items(plan: dict, sessions: list[dict], day: date, owed: dict[str, int] | None = None,
-          played: dict[str, dict[str, int]] | None = None, now: date | None = None) -> list[dict]:
+          played: dict[str, dict[str, int]] | None = None, now: date | None = None,
+          left: dict[str, int] | None = None) -> list[dict]:
     """Exactly one drill (pick). Only that drill's own minutes count for it (kuhy, 2026-12-18:
     "if I did drill A minutes for given week (no matter on what day) I should only be granted
     drill A minutes"; Saturday's Peek your lost duels read done from a Rule DM session).
@@ -167,6 +163,8 @@ def items(plan: dict, sessions: list[dict], day: date, owed: dict[str, int] | No
     still misses (week_target less week_played): its weekly drills' own days in full, then the
     rotation days, the earlier first (kuhy, 2026-12-19: "I have
     7.3/8 hr done so I am missing ... 42 minutes in total ... tomorrow play ahead shows 0 minutes").
+    With the lock's own count (`left`, coach.lockdays.left) they add up to exactly that; a day its
+    bank pays is not in it (weekhours.deal).
     `drilled`: nothing left to ask, not offered again (kuhy: "I see rule deathmatch as already done
     ... 90/90' done"); a session for the day short of its minutes is not ("88/90' done, so is it
     DONE or is it 88/90 with 2 minutes remaining?").
@@ -175,26 +173,27 @@ def items(plan: dict, sessions: list[dict], day: date, owed: dict[str, int] | No
     30 minutes to be done"); its rest is not offered. 5 minutes played ahead for Saturday
     are not Saturday done: the lock still asks its 130. A day `owed` doesn't list: drilled.
     """
-    got = _own(plan, sessions, day, played)
-    if not got:
+    filled = _fill(plan, sessions, day, played)
+    if day not in filled:
         return []
-    d, minutes, passed, paid = got
+    d, minutes, passed, paid = filled[day]
     asked, now = minutes - paid, now or day
     target, fixed = week_target(plan, sessions, day), own_days(plan, day)
     if target is not None and now <= day and day.weekday() not in fixed:
-        week = week_days(plan, day)
-        missing = target - week_played(plan, day, played)
-        for x in week[week.index(max(now, week[0])):]:
-            # the weekly drills' own days are never cut (Rule DM's 90'): theirs come off first
-            if x != day and (x < day or x.weekday() in own_days(plan, x)) and (o := _own(plan, sessions, x, played)):
-                missing -= o[1] - o[3]
-        asked = max(0, min(asked, missing))
-    left = (owed or {}).get(day.isoformat())
+        ahead = {x: o for x, o in filled.items() if x >= now}
+        lock = (left or {}).get(max(now, week_days(plan, day)[0]).isoformat())
+        if lock is not None:
+            ahead = {x: o for x, o in ahead.items() if (owed or {}).get(x.isoformat()) != 0}
+        if day in ahead:
+            rest = target - week_played(plan, day, played) if lock is None else lock
+            asked = deal([(x.isoformat(), o[1] - o[3], x.weekday() in own_days(plan, x)) for x, o in ahead.items()],
+                         rest, lock is not None)[day.isoformat()]
+    want = (owed or {}).get(day.isoformat())
     return [{
         "drill": d["id"], "name": d["name"], "icon": d.get("icon", ""),
         "minutes": asked, "played": paid, "full": minutes,
         "focus": not passed[d["id"]], "maintenance": passed[d["id"]],
-        "done": asked == 0 if left is None else left == 0, "drilled": asked == 0, "owed": left or 0,
+        "done": asked == 0 if want is None else want == 0, "drilled": asked == 0, "owed": want or 0,
     }]
 
 
@@ -208,7 +207,7 @@ def today(day: date | None = None) -> dict:
     w |= {"games_h": games_h(p, sessions, day), "drills_h": w.get("drills_h", 0) if drills is None else drills / 60,
           "credit_h": week_credit(p, sessions, day) / 60}  # the days before the plan's start: done
     return {"day": day.isoformat(), "week": w,
-            "items": items(p, sessions, day, lockdays.owed(), history.played(), date.today())}
+            "items": items(p, sessions, day, lockdays.owed(), history.played(), date.today(), lockdays.left())}
 
 
 def minutes_for(drill_id: str, day: date | None = None) -> int | None:

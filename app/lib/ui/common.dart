@@ -107,6 +107,14 @@ String _fmt(double v) => v == v.roundToDouble() ? '${v.round()}' : '$v';
 String fmt(double? v, [int digits = 1]) =>
     v == null ? '–' : _fmt(double.parse(v.toStringAsFixed(digits)));
 
+/// [minutes] as hours and minutes, "1h 55m" (kuhy, 2026-12-30: "dor pthose
+/// weird fractions and just ouse 1hr and 55m").
+String hm(num minutes) {
+  final all = minutes.round();
+  final (h, m) = (all ~/ 60, all % 60);
+  return [if (h > 0) '${h}h', if (m > 0 || h == 0) '${m}m'].join(' ');
+}
+
 /// A card with a [title], an optional [trailing] action and [children].
 class Section extends StatelessWidget {
   /// A titled card; [fill] stretches it to the height it is given (for an
@@ -169,18 +177,31 @@ class Section extends StatelessWidget {
 
 /// Today asks nothing more: said instead of a drill.
 class DoneToday extends StatelessWidget {
-  /// The line.
-  const new({super.key});
+  /// The line; [bank]: the day's minutes his bank paid (kuhy, 2026-12-30: "it
+  /// SAID that I DO HAVE to do a drill today so what hpapened to it?").
+  const new({this.bank = 0, super.key});
+
+  /// Minutes played on earlier days that paid today.
+  final int bank;
 
   @override
-  Widget build(BuildContext context) => const Align(
+  Widget build(BuildContext context) => Align(
     alignment: Alignment.topLeft,
-    child: Row(
+    child: Wrap(
+      spacing: AppSpacing.lg,
       children: [
-        Icon(Icons.check_circle, color: AppPalette.success),
-        SizedBox(width: AppSpacing.sm),
-        Expanded(child: Text('Done for today, nothing left to play.')),
+        _part(Icons.check_circle, 'Done', color: AppPalette.success),
+        if (bank > 0) _part(Icons.savings_outlined, 'Banked ${hm(bank)}'),
       ],
     ),
+  );
+
+  static Widget _part(IconData icon, String text, {Color? color}) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, color: color),
+      const SizedBox(width: AppSpacing.sm),
+      Text(text),
+    ],
   );
 }

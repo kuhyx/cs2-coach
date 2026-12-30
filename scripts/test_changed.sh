@@ -46,16 +46,58 @@ run_app() {
     else echo "flutter test (app): FAIL"; return 1; fi
 }
 
-APP_PID=""
-if grep -q '^app/' < <(printf '%s\n' "${CHANGED[@]}"); then run_app & APP_PID=$!; fi
+# The lock (guard/) has its own packages (freedays, holds, gatelock) and a Tk window: its tests run in its own .venv,
+# the main checkout's from a worktree, on a display nobody sees. In the coach's .venv they could not even be
+# imported, and a commit that touched them failed (2026-12-30).
+# A module's tests: the one named after it (_bank.py: test_bank.py), else all of them (6 s).
+guard_tests() {
+    local f base
+    for f in "${CHANGED[@]}"; do
+        case "$f" in
+            guard/*/conftest.py | guard/pyproject.toml) echo ALL ;;
+            guard/cs2_guard/tests/test_*.py) echo "${f#guard/}" ;;
+            guard/cs2_guard/*.py)
+                base="$(basename "$f" .py)"
+                f="cs2_guard/tests/test_${base#_}.py"
+                if [[ -e "guard/$f" ]]; then echo "$f"; else echo ALL; fi
+                ;;
+        esac
+    done | sort -u
+}
 
-# Ends with the Python tests' exit code RC, or the app's when they passed.
-finish() {
-    if [[ -n "$APP_PID" ]]; then
-        if [[ $1 -ne 0 ]]; then kill "$APP_PID" 2>/dev/null || true
-        else wait "$APP_PID" || exit 1; fi
+run_guard() {
+    local py files screen=()
+    py="$PWD/guard/.venv/bin/python"
+    [[ -x "$py" ]] || py="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/guard/.venv/bin/python"
+    if [[ ! -x "$py" ]]; then
+        echo "lock tests (guard): FAIL, no guard/.venv (make it: cd guard && python3 scripts/test.py)"
+        return 1
     fi
-    exit "$1"
+    mapfile -t files < <(guard_tests)
+    [[ " ${files[*]} " == *" ALL "* ]] && files=()
+    command -v xvfb-run >/dev/null && screen=(xvfb-run -a)
+    if (cd guard && env -u DISPLAY -u WAYLAND_DISPLAY "${screen[@]}" "$py" -m pytest -q --tb=short \
+        -p no:cacheprovider "${files[@]}" 2>&1); then echo "lock tests (guard): pass"
+    else echo "lock tests (guard): FAIL"; return 1; fi
+}
+
+PIDS=()
+if grep -q '^app/' < <(printf '%s\n' "${CHANGED[@]}"); then run_app & PIDS+=($!); fi
+if [[ -n "$(guard_tests)" ]]; then run_guard & PIDS+=($!); fi
+
+# The rest of this script is the coach's own Python.
+COACH=()
+for f in "${CHANGED[@]}"; do [[ "$f" == guard/* ]] || COACH+=("$f"); done
+CHANGED=("${COACH[@]}")
+
+# Ends with the Python tests' exit code RC, or that of the app's or the lock's when they passed.
+finish() {
+    local pid rc="$1"
+    for pid in "${PIDS[@]}"; do
+        if [[ $rc -ne 0 ]]; then kill "$pid" 2>/dev/null || true
+        else wait "$pid" || rc=1; fi
+    done
+    exit "$rc"
 }
 
 pytest_run() {
@@ -85,7 +127,7 @@ for f in "${CHANGED[@]}"; do
     esac
 done
 
-if [[ $full -eq 0 && ${#CHANGED[@]} -eq 0 ]]; then echo "no changes vs HEAD: nothing to test"; exit 0; fi
+if [[ $full -eq 0 && ${#CHANGED[@]} -eq 0 ]]; then echo "no changes to the coach vs HEAD: nothing to test"; finish 0; fi
 if [[ $full -eq 0 && ${#tests[@]} -gt 0 ]]; then rc=0; pytest_run -q --tb=short "${tests[@]}" || rc=$?; finish $rc; fi
 if [[ $full -eq 0 ]] && ! grep -q '\.py$' < <(printf '%s\n' "${CHANGED[@]}"); then
     echo "no python changes: nothing to test"; finish 0

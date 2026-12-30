@@ -23,6 +23,13 @@ void main() {
     expect(fmt(2), '2');
     expect(fmt(2.345, 2), '2.35');
     expect(fmt(9123.4, 0), '9123');
+    // kuhy, 2026-12-30: "just ouse 1hr and 55m"
+    expect(
+      [
+        for (final m in [0, 55, 60, 114.6, 515]) hm(m),
+      ],
+      ['0m', '55m', '1h', '1h 55m', '8h 35m'],
+    );
   });
 
   testWidgets('runAction toasts success and shows failures', (tester) async {

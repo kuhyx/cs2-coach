@@ -59,9 +59,14 @@ class WeekCard extends StatelessWidget {
     // EVERYWHERE"); a match started from the lock is a game, not a drill
     // the days before the plan's start count as done (weekCredit): played,
     // so the target stays the week's own hours (drills + games + review)
-    final drills =
+    final played =
         weekPlayed(st.plan, st.today, st.played) +
         weekCredit(st.plan, st.sessions, st.today);
+    // what the bank pays counts too: the rest is exactly what the lock and
+    // the days ahead still ask (kuhy, 2026-12-30: "thats 323 minutes ... but
+    // 8.6 - 1.9 is 6.7 (!!!)")
+    final asked = drillMinutes(st.plan, st.sessions, st.today) ?? 0;
+    final drills = math.max(played, asked - (st.drillsLeft[st.today] ?? asked));
     // every match the coach fetched counts, Premier or not (kuhy, 2026-12-18:
     // "regular ranked ones, the ones on mirage and de dust 2")
     // what earlier weeks played beyond their hours is moved in: the lock's
@@ -78,7 +83,7 @@ class WeekCard extends StatelessWidget {
     final next = _nextReview(st, st.roundReviews);
     final gamesH = gamesHours(st.plan, st.sessions, st.today);
     return Section(
-      c.started ? (week?.name ?? 'This week') : 'Starts in ${c.daysToStart} d',
+      c.started ? (week?.name ?? 'Week') : 'Starts: ${c.daysToStart} d',
       trailing: next == null
           ? null
           : TextButton(
@@ -90,11 +95,11 @@ class WeekCard extends StatelessWidget {
                       MatchScreen(store: store, match: next.$1, tab: 2),
                 ),
               ),
-              child: Text('Review (${next.$2} left)'),
+              child: Text('Review ${next.$2}'),
             ),
       children: [
         Text(
-          'Cycle ${c.cycle} · week ${c.cycleWeek + 1}'
+          'Cycle ${c.cycle} · ${c.cycleWeek + 1}/${st.plan.cycleWeeks.length}'
           '${c.phase == null ? '' : ' · Month ${c.month}: ${c.phase!.name} '
                     '(${c.phase!.target}). ${c.phase!.goal}'}',
           maxLines: 1,
@@ -108,17 +113,17 @@ class WeekCard extends StatelessWidget {
             _cell(
               context,
               'Drills',
-              drills / 60,
-              (drillMinutes(st.plan, st.sessions, st.today) ?? 0) / 60,
-              onTap: () => _setHours(context, c.weekStart),
+              drills,
+              asked,
+              onTap: () => _setHours(context, c.weekStart, drills - played),
             ),
             if (week != null) ...[
-              _cell(context, 'Games', games / 60, gamesH, how: gamesHow),
+              _cell(context, 'Games', games, gamesH * 60, how: gamesHow),
               _cell(
                 context,
                 'Review',
-                review / 3600,
-                week.reviewH,
+                review / 60,
+                week.reviewH * 60,
                 how: reviewHow,
               ),
             ],
@@ -148,17 +153,18 @@ class WeekCard extends StatelessWidget {
   }
 
   /// Asks this week's drill hours; 0: the plan's own again. The days left
-  /// this week, today on, take the change.
-  Future<void> _setHours(BuildContext context, String week) async {
+  /// this week, today on, take the change. [paid]: the bank's minutes in the
+  /// count.
+  Future<void> _setHours(BuildContext context, String week, int paid) async {
     final st = store.state!;
     final plan = drillMinutes(st.plan, st.sessions, st.today, mine: false);
     final v = await askNumber(
       context,
-      title: 'Drill hours this week',
-      label: 'Hours (1-40, 0: the plan)',
+      title: 'Drills',
+      label: 'Hours (1-40)',
       hint:
-          'The days left this week, today on, change to fit them. '
-          "0: the plan's own (${fmt((plan ?? 0) / 60)} h).",
+          '0: plan ${hm(plan ?? 0)}'
+          '${paid == 0 ? '' : '\nBanked ${hm(paid)}'}',
       initial: weekSetting(st.plan, st.today)?.$1,
     );
     if (v == null || !context.mounted) return;
@@ -168,17 +174,15 @@ class WeekCard extends StatelessWidget {
         'week': week,
         'week_drills_h': v == 0 ? null : v,
       }),
-      done: v == 0
-          ? "This week: the plan's drill hours"
-          : 'This week: ${fmt(v)} h of drills',
+      done: v == 0 ? 'Plan ${hm(plan ?? 0)}' : 'Drills ${hm(v * 60)}',
     );
   }
 
   static Widget _cell(
     BuildContext context,
     String label,
-    double hours,
-    double target, {
+    num minutes,
+    num target, {
     String? how,
     VoidCallback? onTap,
   }) => Expanded(
@@ -197,7 +201,7 @@ class WeekCard extends StatelessWidget {
             fit: BoxFit.scaleDown,
             child: Row(
               children: [
-                Text('$label ${fmt(hours)}/${fmt(target)} h', maxLines: 1),
+                Text('$label ${hm(minutes)}/${hm(target)}', maxLines: 1),
                 if (how != null || onTap != null) ...[
                   const SizedBox(width: AppSpacing.xs),
                   Icon(how == null ? Icons.edit : Icons.info_outline, size: 16),
@@ -206,7 +210,7 @@ class WeekCard extends StatelessWidget {
             ),
           ),
           LinearProgressIndicator(
-            value: target == 0 ? 0 : math.min(1, hours / target),
+            value: target == 0 ? 0 : math.min(1, minutes / target),
           ),
         ],
       ),

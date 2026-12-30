@@ -104,3 +104,31 @@ def test_the_days_left_never_ask_more_than_the_week_still_misses() -> None:
     got = T.items(PLAN, [], sat, played=played, now=fri)[0]  # from Friday on: Friday's 74' come first
     assert got["minutes"] == 0 and got["drilled"] and got["done"]
     assert T.items(PLAN, [], fri, played=played, now=sat)[0]["minutes"] == 74  # a day behind him: as it was
+
+
+def test_deal_gives_out_exactly_the_locks_count() -> None:
+    """kuhy, 2026-12-30: "thats 323 minutes ... but 8.6 - 1.9 is 6.7 (!!!)": the days ahead and the week
+    card both read the lock's 339."""
+    days = [("thu", 38, False), ("fri", 76, False), ("sat", 124, False), ("sun", 85, False)]
+    assert W.deal(days, 339, True) == {"thu": 38, "fri": 76, "sat": 124, "sun": 101}  # over: the last day's
+    assert W.deal(days, 339, False)["sun"] == 85  # the plan's own count: no day over its need
+    assert W.deal(days, 100, True) == {"thu": 38, "fri": 62, "sat": 0, "sun": 0}
+    own = [("sat", 100, False), ("sun", 90, True)]  # Rule DM's own 90' first, never cut nor raised
+    assert W.deal(own, 150, True) == {"sat": 60, "sun": 90} and W.deal(own, 40, True) == {"sat": 0, "sun": 90}
+    assert W.deal([*own[:1], ("sun", 0, False)], 130, True) == {"sat": 130, "sun": 0}  # a day drilled takes none
+    assert W.deal([("sun", 0, False)], 9, True) == {"sun": 0} and W.deal([], 9, True) == {}
+
+
+def test_the_days_ahead_add_up_to_what_the_lock_still_wants() -> None:
+    """A day its bank pays is not in the sum; the others make up exactly the lock's drills_left."""
+    plan = PLAN | {"drills": [drill(x) for x in "abcdefgh"]}
+    wed, iso = WEEK[2], [d.isoformat() for d in WEEK]
+    owed = dict.fromkeys(iso[3:], 50) | {iso[2]: 0}  # Wednesday: paid by the bank
+    for left in (333, 200, 10):
+        got = {d: T.items(plan, [], d, owed, now=wed, left={iso[2]: left})[0] for d in WEEK[2:]}
+        assert got[wed]["done"] and sum(i["minutes"] for d, i in got.items() if d != wed) == left
+        assert not any(i["done"] for d, i in got.items() if d != wed)
+    monday = date(2026, 12, 21)  # next week's days read its own Monday's count
+    nxt = [T.items(plan, [], monday + timedelta(days=k), {}, now=wed, left={iso[2]: 1, monday.isoformat(): 321})[0]
+           for k in range(7)]
+    assert sum(i["minutes"] for i in nxt) == 321

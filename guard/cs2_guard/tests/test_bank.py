@@ -81,6 +81,24 @@ def test_ahead_runs_the_bank_on_past_today(world: World) -> None:
     assert days[0]["day"] == "2026-12-17"
 
 
+def test_drills_left_is_the_rest_of_the_week_off_the_bank_and_its_games(
+        world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """kuhy, 2026-12-30: "thats 323 minutes ... but 8.6 - 1.9 is 6.7 (!!!)": one count for the coach's
+    week card and its days ahead."""
+    del world
+    monkeypatch.setattr(_drills, "week_cap", lambda day: 60)
+    days = _bank.ahead(THU, {THU.isoformat(): 104, FRI.isoformat(): 10}, 5)
+    short = [d["asks"] - d["minutes"] - d["bank"] for d in days]
+    assert short[1:4] == [6, 130, 130]  # Thursday is paid, 60 of the 266 are the week's game hour
+    assert days[3]["games_owed"] == 60
+    assert [d["drills_left"] for d in days[:4]] == [206, 206, 200, 70]
+    # the days asked for end on Monday: its week still counts to its own Sunday
+    week = _bank.ahead(THU + timedelta(days=4), {}, 7)
+    assert days[4]["drills_left"] == week[0]["drills_left"] == sum(d["asks"] for d in week) - 60
+    # drills paid it all, the game hour is still owed: no drill left, never less than none
+    assert [d["drills_left"] for d in _bank.ahead(THU, {THU.isoformat(): 380}, 4)] == [0] * 4
+
+
 def test_owed_prints_the_days_ahead_as_json(world: World, capsys: pytest.CaptureFixture[str]) -> None:
     world.credit(THU, 300)  # 260 over: Friday 80, Saturday 130, 50 left for Sunday
     assert _cli.main(["owed", "--day", "2026-12-17", "--days", "4"]) == 0

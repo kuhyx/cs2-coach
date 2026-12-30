@@ -1,6 +1,7 @@
 // The twin of tests/test_weekhours.py: the same cases, the same minutes.
 import 'package:cs2_coach/data/logic.dart';
 import 'package:cs2_coach/data/state.dart';
+import 'package:cs2_coach/data/weekfill.dart';
 import 'package:cs2_coach/data/weekhours.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -212,5 +213,65 @@ void main() {
       74,
     );
     expect(weekPlayed(p, sat, played), 420);
+  });
+
+  test("deal gives out exactly the lock's count", () {
+    // kuhy, 2026-12-30: "thats 323 minutes ... but 8.6 - 1.9 is 6.7 (!!!)"
+    const days = [
+      ('thu', 38, false),
+      ('fri', 76, false),
+      ('sat', 124, false),
+      ('sun', 85, false),
+    ];
+    expect(deal(days, 339, exact: true).values, [38, 76, 124, 101]);
+    expect(deal(days, 339, exact: false).values, [38, 76, 124, 85]);
+    expect(deal(days, 100, exact: true).values, [38, 62, 0, 0]);
+    // Rule DM's own 90' first, never cut nor raised
+    const own = [('sat', 100, false), ('sun', 90, true)];
+    expect(deal(own, 150, exact: true), {'sat': 60, 'sun': 90});
+    expect(deal(own, 40, exact: true), {'sat': 0, 'sun': 90});
+    const drilled = [('sat', 100, false), ('sun', 0, false)];
+    expect(deal(drilled, 130, exact: true), {'sat': 130, 'sun': 0});
+    expect(deal(const [('sun', 0, false)], 9, exact: true), {'sun': 0});
+    expect(deal(const [], 9, exact: true), isEmpty);
+  });
+
+  test('the days ahead add up to what the lock still wants', () {
+    final p = _plan({
+      'drills': [for (final x in 'abcdefgh'.split('')) _drill(x)],
+    });
+    final wed = _week[2];
+    // Wednesday: paid by the bank, so not in the sum
+    final owed = {for (final d in _week.sublist(3)) d: 50, wed: 0};
+    TodayItem on(String day, int left) => todayPlan(
+      p,
+      const [],
+      day,
+      owed: owed,
+      left: {wed: left},
+      now: wed,
+    ).single;
+    for (final left in [333, 200, 10]) {
+      expect(on(wed, left).done, isTrue);
+      expect(
+        _sum([for (final d in _week.sublist(3)) on(d, left).minutes]),
+        left,
+      );
+    }
+    // next week's days read its own Monday's count
+    final monday = dayNumber('2026-12-21');
+    expect(
+      _sum([
+        for (var k = 0; k < 7; k++)
+          todayPlan(
+            p,
+            const [],
+            isoFromDay(monday + k),
+            left: {wed: 1, '2026-12-21': 321},
+            now: wed,
+          ).single.minutes,
+      ]),
+      321,
+    );
   });
 }

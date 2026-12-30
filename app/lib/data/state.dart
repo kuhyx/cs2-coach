@@ -8,6 +8,7 @@ import 'package:cs2_coach/data/review.dart';
 import 'package:cs2_coach/data/round_guide.dart';
 import 'package:cs2_coach/data/round_review.dart';
 
+export 'package:cs2_coach/data/lock_days.dart';
 export 'package:cs2_coach/data/rating_target.dart';
 export 'package:cs2_coach/data/round_clips.dart';
 
@@ -417,8 +418,7 @@ class CoachState {
     this.inputs = const [],
     this.inputTargets = const {},
     this.resume = const {},
-    this.owed = const {},
-    this.gamesCarry = const {},
+    this.lock = const {},
     this.played = const {},
     this.roundReviews = const [],
   });
@@ -441,13 +441,9 @@ class CoachState {
       for (final d in j['resume'] is List ? j['resume'] as List : const [])
         if (d is String) d,
     },
-    owed: {
+    lock: {
       for (final d in objs(j['lock']))
-        if (d['day'] is String) d['day'] as String: int0(d['owed']),
-    },
-    gamesCarry: {
-      for (final d in objs(j['lock']))
-        if (d['day'] is String) d['day'] as String: int0(d['games_carry']),
+        if (d['day'] is String) d['day'] as String: d,
     },
     played: {
       for (final e in obj(j['played']).entries)
@@ -496,13 +492,9 @@ class CoachState {
   /// in [played], like any session's).
   final Set<String> resume;
 
-  /// Day (YYYY-MM-DD) -> minutes the lock (cs2-guard) still wants for it, today
-  /// and the 6 days after; a day not here owes nothing more.
-  final Map<String, int> owed;
-
-  /// Day (YYYY-MM-DD) -> game minutes earlier weeks played beyond their hours
-  /// and carried into that day's week (the lock's, cs2-guard `games_carry`).
-  final Map<String, int> gamesCarry;
+  /// Day (YYYY-MM-DD) -> what the lock (cs2-guard owed) says of it, today and
+  /// the 6 days after ([LockDays]).
+  final Map<String, Map<String, dynamic>> lock;
 
   /// Plan day -> drill -> minutes short sessions already paid the lock for it
   /// (the coach's "played"): they come off that day's drill ([todayPlan]).

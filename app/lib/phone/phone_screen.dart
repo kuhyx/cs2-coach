@@ -1,6 +1,7 @@
 /// The drills on the phone: the list of them, and what opens each.
 library;
 
+import 'package:cs2_coach/data/lock_days.dart';
 import 'package:cs2_coach/data/logic.dart';
 import 'package:cs2_coach/phone/drills.dart';
 import 'package:cs2_coach/phone/lineups_view.dart';
@@ -88,9 +89,9 @@ class _PhoneScreenState extends State<PhoneScreen> {
       child: FitScreen(
         // today was paid by the drill he comes back from: no other one
         widget.day == null && widget.store.state!.todayDone
-            ? const Padding(
-                padding: EdgeInsets.all(AppSpacing.md),
-                child: DoneToday(),
+            ? Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: DoneToday(bank: widget.store.state!.bankPaid),
               )
             : FitList(
                 count: widget.drills.length,

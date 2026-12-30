@@ -38,7 +38,7 @@ def _ask() -> list[dict] | None:
 
 
 def days() -> list[dict] | None:
-    """[{day, asks, minutes, bank, owed}] for today and the 6 days after; None: the lock can't say."""
+    """[{day, asks, minutes, bank, owed, drills_left, ...}] for today and the 6 days after; None: the lock can't say."""
     try:
         stamp = ledger.LEDGER.stat().st_mtime_ns
     except OSError:
@@ -59,3 +59,9 @@ def owed() -> dict[str, int] | None:
     """Day (ISO) -> minutes the lock still wants for it; None when it can't say."""
     rows = days()
     return None if rows is None else {r["day"]: int(r["owed"]) for r in rows}
+
+
+def left() -> dict[str, int] | None:
+    """Day (ISO) -> drill minutes the lock still wants from it to its week's Sunday; None when it can't say."""
+    rows = days()
+    return None if rows is None else {r["day"]: int(r["drills_left"]) for r in rows if "drills_left" in r}

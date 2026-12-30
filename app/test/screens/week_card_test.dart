@@ -59,18 +59,18 @@ void main() {
     });
     await pumpScreen(tester, FakeCoach(state: json), WeekCard.new);
     expect(find.text('Drill week'), findsOneWidget);
-    expect(find.textContaining('Cycle 1 · week 1'), findsOneWidget);
-    expect(find.text('Drills 0.5/6 h'), findsOneWidget);
-    expect(find.text('Review 0.5/1 h'), findsOneWidget);
-    expect(find.text('Games 0/3 h'), findsOneWidget); // no cap in the plan
+    expect(find.textContaining('Cycle 1 · 1/'), findsOneWidget);
+    expect(find.text('Drills 30m/6h'), findsOneWidget);
+    expect(find.text('Review 30m/1h'), findsOneWidget);
+    expect(find.text('Games 0m/3h'), findsOneWidget); // no cap in the plan
     expect(find.byIcon(Icons.edit), findsOneWidget); // the drill hours
     expect(find.byIcon(Icons.info_outline), findsNWidgets(2));
     final capped = stateJson();
     (capped['plan'] as Map<String, dynamic>)['games_h_until_gates'] = 1;
     await pumpScreen(tester, FakeCoach(state: capped), WeekCard.new);
     // the 2 h the open gates cut from games go to drills
-    expect(find.text('Drills 0/8 h'), findsOneWidget);
-    expect(find.text('Games 0/1 h'), findsOneWidget);
+    expect(find.text('Drills 0m/8h'), findsOneWidget);
+    expect(find.text('Games 0m/1h'), findsOneWidget);
     // kuhy, 2026-12-21: last week's extra game minutes move in, as the lock
     // counts them (games_carry): 36 of the 60 min already played
     final carried = stateJson()
@@ -79,7 +79,7 @@ void main() {
       ];
     (carried['plan'] as Map<String, dynamic>)['games_h_until_gates'] = 1;
     await pumpScreen(tester, FakeCoach(state: carried), WeekCard.new);
-    expect(find.text('Games 0.6/1 h'), findsOneWidget);
+    expect(find.text('Games 36m/1h'), findsOneWidget);
     // kuhy, 2026-12-19: "cap total time should ALWAYS be 10hrs, even if a day
     // in a week got done automatically": Monday 14, before the plan's Tuesday
     // start, counts as played, and the cap stays the week's 8 h
@@ -93,8 +93,8 @@ void main() {
       const [],
       '2026-12-14',
     )!;
-    expect(find.text('Drills ${fmt(monday / 60)}/8 h'), findsOneWidget);
-    expect(find.text('Games 0/1 h'), findsOneWidget);
+    expect(find.text('Drills ${hm(monday)}/8h'), findsOneWidget);
+    expect(find.text('Games 0m/1h'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('week-Review')));
     await tester.pumpAndSettle();
@@ -108,7 +108,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // the newest match with a round left opens on its Rounds tab
-    await tester.tap(find.text('Review (1 left)'));
+    await tester.tap(find.text('Review 1'));
     await tester.pumpAndSettle();
     expect(find.text('Rounds to review'), findsOneWidget);
     expect(find.text('lost opening duel'), findsOneWidget);
@@ -122,7 +122,7 @@ void main() {
     Future<void> enter(String? text) async {
       await tester.tap(find.byKey(const ValueKey('week-Drills')));
       await tester.pumpAndSettle();
-      expect(find.textContaining("0: the plan's own (6 h)"), findsOneWidget);
+      expect(find.textContaining('0: plan 6h'), findsOneWidget);
       if (text == null) {
         await tester.tap(find.text('Cancel'));
       } else {
@@ -174,6 +174,6 @@ void main() {
         {'match': 'other', 'tick': 12615, 'round': 2, 'date': '2026-12-16'},
       ];
     await pumpScreen(tester, FakeCoach(state: json), WeekCard.new);
-    expect(find.text('Review (1 left)'), findsOneWidget);
+    expect(find.text('Review 1'), findsOneWidget);
   });
 }

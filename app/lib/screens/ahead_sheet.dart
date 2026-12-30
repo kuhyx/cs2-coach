@@ -41,18 +41,18 @@ class AheadButton extends StatelessWidget {
       st.today,
       owed: st.owed,
       played: st.played,
+      left: st.drillsLeft,
     );
+    final left = st.drillsLeft[st.today];
+    // the week's rest, as the week card and the lock count it
+    final title = left == null ? 'Ahead' : 'Ahead ${hm(left)}';
     return IconButton(
       key: const ValueKey('ahead'),
-      tooltip: "Play ahead: the next days' drills",
+      tooltip: 'Ahead',
       icon: const Icon(Icons.calendar_month),
       onPressed: days.isEmpty
           ? null
-          : () => showSheet(context, 'Play ahead', [
-              const Text(
-                'Its minutes are banked for the days after. A day played is '
-                'done (✓); minutes the lock still wants there, any drill pays.',
-              ),
+          : () => showSheet(context, title, [
               Flexible(
                 child: SingleChildScrollView(
                   child: Column(
@@ -71,6 +71,7 @@ class AheadButton extends StatelessWidget {
                                     for (final it in items) ...[
                                       _chip(context, st, day, it),
                                       ?_phone(context, day, it),
+                                      ?_wants(day, it),
                                     ],
                                   ],
                                 ),
@@ -91,10 +92,7 @@ class AheadButton extends StatelessWidget {
       // played for that day: done, not offered again (kuhy, 2026-12-18: "a
       // checkmark and Rule Deathmatch 90/90′ done")
       ? Tooltip(
-          message: [
-            'Played for ${dayLabel(day)}',
-            if (it.owed > 0) 'the lock still wants ${it.owed}′ (any drill)',
-          ].join(': '),
+          message: 'Played ${dayLabel(day)}',
           child: AppPill(
             '${it.drill.name} ${it.played}/${it.full}′ done',
             key: ValueKey('ahead-$day-${it.drill.id}'),
@@ -104,14 +102,15 @@ class AheadButton extends StatelessWidget {
         )
       : ActionChip(
           key: ValueKey('ahead-$day-${it.drill.id}'),
-          tooltip: [
-            'Play it now for ${dayLabel(day)}',
-            if (it.owed > 0) 'the lock still wants ${it.owed}′',
-          ].join(': '),
+          tooltip: 'Play ${dayLabel(day)}${it.owed > 0 ? ' ${it.owed}′' : ''}',
           avatar: const Icon(Icons.play_arrow),
           label: Text(
-            '${it.drill.name} ${it.minutes}′'
-            '${it.played > 0 ? ' (${it.played}′ played)' : ''}',
+            // paid by the bank: no minutes to do, so none to add up (kuhy,
+            // 2026-12-30: "it SAID that I DO HAVE to do a drill today")
+            it.done
+                ? '${it.drill.name}: paid'
+                : '${it.drill.name} ${it.minutes}′'
+                      '${it.played > 0 ? ' (${it.played}′ played)' : ''}',
           ),
           onPressed: st.active != null
               ? null
@@ -121,10 +120,23 @@ class AheadButton extends StatelessWidget {
                     context,
                     () =>
                         store.act('start', {'drill': it.drill.id, 'day': day}),
-                    done: 'Starting ${it.drill.name} for ${dayLabel(day)}',
+                    done: 'Starting ${it.drill.name}, ${dayLabel(day)}',
                   );
                 },
         );
+
+  /// The minutes the lock still wants for a [day] whose drill is done (any
+  /// drill pays them); null when it wants none.
+  Widget? _wants(String day, TodayItem it) => it.drilled && it.owed > 0
+      ? Tooltip(
+          message: 'Owed',
+          child: AppPill(
+            '${it.owed}′',
+            key: ValueKey('ahead-owed-$day'),
+            icon: Icons.lock_outline,
+          ),
+        )
+      : null;
 
   /// [it] on the phone, for [day] too: its phone version, or the phone's own
   /// drills when it needs the game; null when the day is done.
@@ -133,8 +145,8 @@ class AheadButton extends StatelessWidget {
       : ActionChip(
           key: ValueKey('ahead-phone-$day-${it.drill.id}'),
           tooltip: PhoneDrill.versionOf(it.drill.id) != null
-              ? 'Play it here for ${dayLabel(day)}, without CS2'
-              : 'Play a phone drill for ${dayLabel(day)}, without CS2',
+              ? 'Phone ${dayLabel(day)}'
+              : 'Swap ${dayLabel(day)}',
           avatar: const Icon(Icons.phone_android),
           label: const Text('Here'),
           onPressed: () => openPhoneFor(context, store, it.drill.id, day: day),

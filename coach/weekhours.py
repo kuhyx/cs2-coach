@@ -158,3 +158,19 @@ def spread(weights: list[float], total: int) -> list[int]:
         out.append(half_up(total * run / whole) - given)
         given += out[-1]
     return out
+
+
+def deal(days: list[tuple[str, int, bool]], rest: int, exact: bool) -> dict[str, int]:
+    """`rest` minutes over a week's open days, (day, the minutes it needs, whether they are its weekly
+    drill's own): those in full, then the others, the earlier first, none over its need. `exact` (`rest`
+    is the lock's own count): what is over goes on the last day that needs any, so the days add up to
+    `rest` (kuhy, 2026-12-30: "thats 323 minutes ... but 8.6 - 1.9 is 6.7 (!!!)")."""
+    out = {x: need for x, need, own in days if own}
+    rest, last = rest - sum(out.values()), None
+    for x, need, own in days:
+        if not own:
+            out[x] = max(0, min(need, rest))
+            rest, last = rest - out[x], x if need else last
+    if exact and last and rest > 0:
+        out[last] += rest
+    return out

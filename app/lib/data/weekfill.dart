@@ -67,11 +67,30 @@ Map<String, (Drill, int, Map<String, bool>, int)> fillWeek(
   };
 }
 
-/// [day]'s drill, its minutes, the gates and its minutes paid ([fillWeek];
-/// coach/today.py ownDay).
-(Drill, int, Map<String, bool>, int)? ownDay(
-  Plan plan,
-  List<Session> sessions,
-  String day,
-  Map<String, Map<String, int>> played,
-) => fillWeek(plan, sessions, day, played)[day];
+/// [rest] minutes over a week's open [days], (day, the minutes it needs,
+/// whether they are its weekly drill's own): those in full, then the others,
+/// the earlier first, none over its need. [exact] ([rest] is the lock's own
+/// count): what is over goes on the last day that needs any, so the days add
+/// up to [rest] (coach/weekhours.py deal; kuhy, 2026-12-30: "thats 323
+/// minutes ... but 8.6 - 1.9 is 6.7 (!!!)").
+Map<String, int> deal(
+  List<(String, int, bool)> days,
+  int rest, {
+  required bool exact,
+}) {
+  final out = {
+    for (final (x, need, own) in days)
+      if (own) x: need,
+  };
+  var over = rest - out.values.fold<int>(0, (a, b) => a + b);
+  String? last;
+  for (final (x, need, own) in days) {
+    if (own) continue;
+    final give = math.max(0, math.min(need, over));
+    out[x] = give;
+    over -= give;
+    if (need > 0) last = x;
+  }
+  if (exact && last != null && over > 0) out[last] = out[last]! + over;
+  return out;
+}

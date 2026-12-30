@@ -325,40 +325,39 @@ int weekPlayed(Plan plan, String day, Map<String, Map<String, int>> played) => [
 /// week's end never ask more in all than the week still misses
 /// ([weekTarget] less [weekPlayed]; kuhy, 2026-12-19: "I have 7.3/8 hr done
 /// so I am missing ... 42 minutes in total ... tomorrow play ahead shows 0
-/// minutes"). Done: the lock wants nothing more for it ([owed], from the
-/// coach's "lock"), its bank counted, as the daily limits show it (kuhy,
-/// 2026-12-29); the drill's rest is then not offered. 5 minutes played ahead for
-/// Saturday aren't Saturday done: the lock still asks its 130. A day [owed]
-/// doesn't list: drilled.
+/// minutes"); with the lock's own count ([left], its `drills_left`) they add
+/// up to exactly that, a day its bank pays not in it ([deal]). Done: the lock
+/// wants nothing more for it ([owed], from the coach's "lock"), its bank
+/// counted, as the daily limits show it (kuhy, 2026-12-29); the drill's rest
+/// is then not offered. 5 minutes played ahead for Saturday aren't Saturday
+/// done: the lock still asks its 130. A day [owed] doesn't list: drilled.
 List<TodayItem> todayPlan(
   Plan plan,
   List<Session> sessions,
   String today, {
   Map<String, int> owed = const {},
   Map<String, Map<String, int>> played = const {},
+  Map<String, int> left = const {},
   String? now,
 }) {
-  final got = ownDay(plan, sessions, today, played);
-  if (got == null) return [];
-  final (d, minutes, passed, paid) = got;
+  final filled = fillWeek(plan, sessions, today, played);
+  if (filled[today] == null) return [];
+  final (d, minutes, passed, paid) = filled[today]!;
   var asked = minutes - paid;
   final from = now ?? today;
   final target = weekTarget(plan, sessions, today);
   if (target != null &&
       from.compareTo(today) <= 0 &&
       !ownDays(plan, today).containsKey(weekday0(today))) {
-    // the days from [now] on never ask more in all than the week still
-    // misses: the weekly drills' own days in full, then the earlier days
-    var missing = target - weekPlayed(plan, today, played);
-    for (final x in weekDays(plan, today)) {
-      if (x.compareTo(from) < 0 || x == today) continue;
-      final own = ownDays(plan, x).containsKey(weekday0(x));
-      if (x.compareTo(today) > 0 && !own) continue;
-      if (ownDay(plan, sessions, x, played) case (_, final m, _, final p)) {
-        missing -= m - p;
-      }
-    }
-    asked = math.max(0, math.min(asked, missing));
+    final monday = weekDays(plan, today).first;
+    final lock = left[from.compareTo(monday) > 0 ? from : monday];
+    final days = [
+      for (final MapEntry(key: x, value: (_, m, _, p)) in filled.entries)
+        if (x.compareTo(from) >= 0 && (lock == null || owed[x] != 0))
+          (x, m - p, ownDays(plan, x).containsKey(weekday0(x))),
+    ];
+    final rest = lock ?? target - weekPlayed(plan, today, played);
+    asked = deal(days, rest, exact: lock != null)[today] ?? asked;
   }
   return [
     TodayItem(
@@ -375,12 +374,23 @@ List<TodayItem> todayPlan(
   ];
 }
 
-/// Whether today asks nothing more of him.
+/// Today's plan with all the coach and the lock say.
 extension TodayDone on CoachState {
+  /// [day]'s drill, today on ([todayPlan]).
+  List<TodayItem> planOf(String day) => todayPlan(
+    plan,
+    sessions,
+    day,
+    owed: owed,
+    played: played,
+    left: drillsLeft,
+    now: today,
+  );
+
   /// Today's drill is done or paid: only a coming day is played (kuhy,
   /// 2026-12-29: "dont allow me to do extra drill that day").
   bool get todayDone {
-    final p = todayPlan(plan, sessions, today, owed: owed, played: played);
+    final p = planOf(today);
     return p.isNotEmpty && p.every((i) => i.done);
   }
 }
@@ -412,19 +422,19 @@ List<(String, List<TodayItem>)> aheadPlan(
   String today, {
   Map<String, int> owed = const {},
   Map<String, Map<String, int>> played = const {},
+  Map<String, int> left = const {},
 }) => [
   for (var n = 1; n <= aheadDays; n++)
-    if (isoFromDay(dayNumber(today) + n) case final day
-        when todayPlan(
-          plan,
-          sessions,
-          day,
-          owed: owed,
-          played: played,
-          now: today,
-        ).isNotEmpty)
-      (
-        day,
-        todayPlan(plan, sessions, day, owed: owed, played: played, now: today),
-      ),
+    if (isoFromDay(dayNumber(today) + n) case final day)
+      if (todayPlan(
+            plan,
+            sessions,
+            day,
+            owed: owed,
+            played: played,
+            left: left,
+            now: today,
+          )
+          case final items when items.isNotEmpty)
+        (day, items),
 ];

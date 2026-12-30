@@ -55,13 +55,7 @@ class TodayScreen extends StatelessWidget {
   }
 
   Widget _drills(BuildContext context, CoachState st) {
-    final plan = todayPlan(
-      st.plan,
-      st.sessions,
-      st.today,
-      owed: st.owed,
-      played: st.played,
-    );
+    final plan = st.planOf(st.today);
     // a drill played in full is not on the list at all, as on the lock
     // (kuhy, 2026-12-19: "why do I still see those cs2 peek drill in cs2
     // coach if I supposedly finished them already")
@@ -163,7 +157,7 @@ class TodayScreen extends StatelessWidget {
           // left instead of one cut line (kuhy, 2026-12-18: "all this free
           // real estate on desktop that is being wasted and text truncated")
           child: closed
-              ? const DoneToday()
+              ? DoneToday(bank: st.bankPaid)
               : items.isEmpty
               ? Text(
                   plan.isEmpty

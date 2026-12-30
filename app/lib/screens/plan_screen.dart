@@ -97,8 +97,14 @@ class PlanScreen extends StatelessWidget {
                                   : null,
                             ),
                             Text(
-                              '${fmt(w.drillsH)} + ${fmt(w.gamesH)} + '
-                              '${fmt(w.reviewH)} h',
+                              [
+                                for (final h in [
+                                  w.drillsH,
+                                  w.gamesH,
+                                  w.reviewH,
+                                ])
+                                  hm(h * 60),
+                              ].join(' + '),
                               style: small,
                             ),
                           ],

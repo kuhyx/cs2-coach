@@ -41,6 +41,8 @@ class Day(TypedDict):
     games_owed: int
     games_carry: int
     """Game minutes earlier weeks held beyond their hours, carried into this day's week (``_games.carry``)."""
+    drills_left: int
+    """Drill minutes still wanted from this day to its week's Sunday, the bank and the week's games off them."""
 
 
 def asks(day: date) -> int:
@@ -69,19 +71,30 @@ def ahead(today: date, minutes: dict[str, int], days: int = 7,
 
     The bank runs on past today with the minutes logged so far (nothing more played),
     so a day played ahead "for" Saturday shows only what the bank really pays it: the
-    coach marks a day done only when this says it owes nothing.
+    coach marks a day done only when this says it owes nothing. ``drills_left``: the one count the
+    coach's week card and its days ahead add up to (kuhy, 2026-12-30: "thats 323 minutes ... but
+    8.6 - 1.9 is 6.7 (!!!)": the card left out what the bank had paid).
     """
     from cs2_guard import _games  # noqa: PLC0415  (_games reads asks from here)
 
     out: list[Day] = []
+    short: list[int] = []
     bank, day, games = balance(today, minutes), today, games or {}
-    for _ in range(days):
+    last = today + timedelta(days=days - 1)
+    while day <= last + timedelta(days=6 - last.weekday()):  # to the last day's Sunday
         own, asked = minutes.get(day.isoformat(), 0), asks(day)
         game_owed = _games.owed(day, games)
         out.append(Day(day=day.isoformat(), asks=asked, minutes=own, bank=bank,
                        owed=max(game_owed, asked - own - bank),
                        games_asks=_games.asks(day, games), games_owed=game_owed,
-                       games_carry=_games.carry(day, games)))
+                       games_carry=_games.carry(day, games), drills_left=0))
+        short.append(max(0, asked - own - bank))
         bank = min(BANK_CAP, max(0, bank + own - asked))
         day += timedelta(days=1)
-    return out
+    left = 0
+    for row, gap in zip(reversed(out), reversed(short), strict=True):
+        if date.fromisoformat(row["day"]).weekday() == 6:  # noqa: PLR2004  (a Sunday: its week's games)
+            left = -row["games_owed"]
+        left += gap
+        row["drills_left"] = max(0, left)
+    return out[:days]

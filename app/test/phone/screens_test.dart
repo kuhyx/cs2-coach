@@ -343,7 +343,7 @@ void main() {
       MaterialApp(key: UniqueKey(), home: PhoneScreen(store)),
     );
     await tester.pumpAndSettle();
-    expect(find.textContaining('Done for today'), findsOneWidget);
+    expect(find.text('Done'), findsOneWidget);
     expect(find.text('Economy'), findsNothing);
     await settle(tester);
   });

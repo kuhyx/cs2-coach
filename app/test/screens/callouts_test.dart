@@ -64,7 +64,7 @@ void main() {
     ];
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.textContaining('Done for today'), findsOneWidget);
+    expect(find.text('Done'), findsOneWidget);
     expect(find.text('Mirage'), findsNothing);
     await pumpScreen(
       tester,

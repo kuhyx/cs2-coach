@@ -62,7 +62,7 @@ void main() {
         '2026-12-21': {'dm': 600},
       };
     await pumpScreen(tester, FakeCoach(state: json), TodayScreen.new);
-    expect(find.textContaining('Drills 1.5/6 h'), findsOneWidget);
+    expect(find.textContaining('Drills 1h 30m/6h'), findsOneWidget);
   });
 
   testWidgets("the week counts its games' minutes, Premier or not", (
@@ -78,7 +78,7 @@ void main() {
         {'_id': 'e', '_date': '2026-12-21', 'map': 'de_nuke', 'minutes': 40},
       ];
     await pumpScreen(tester, FakeCoach(state: json), TodayScreen.new);
-    expect(find.textContaining('Games 1/3 h'), findsOneWidget);
+    expect(find.textContaining('Games 1h/3h'), findsOneWidget);
   });
 
   testWidgets('a crashed drill resumes with the minutes it had left', (
@@ -115,7 +115,7 @@ void main() {
     // coach if I supposedly finished them already"
     expect(find.text('Drill nades'), findsNothing);
     expect(find.byKey(const ValueKey('start-nades')), findsNothing);
-    expect(find.textContaining('Done for today'), findsOneWidget);
+    expect(find.text('Done'), findsOneWidget);
     expect(find.text('1/1'), findsOneWidget);
   });
 
@@ -156,10 +156,7 @@ void main() {
     await pumpScreen(tester, coach, TodayScreen.new);
     await tester.tap(find.byKey(const ValueKey('ahead')));
     await tester.pumpAndSettle();
-    expect(
-      find.byTooltip('Play it now for Thu 17 Dec: the lock still wants 130′'),
-      findsOneWidget,
-    );
+    expect(find.byTooltip('Play Thu 17 Dec 130′'), findsOneWidget);
   });
 
   testWidgets('drilled, but the lock wants more: it says so', (tester) async {
@@ -253,10 +250,9 @@ void main() {
       ),
       findsOneWidget,
     );
+    expect(find.byTooltip('Played Thu 17 Dec'), findsOneWidget);
     expect(
-      find.byTooltip(
-        'Played for Thu 17 Dec: the lock still wants 130′ (any drill)',
-      ),
+      find.descendant(of: find.byTooltip('Owed'), matching: find.text('130′')),
       findsOneWidget,
     );
   });
@@ -268,15 +264,12 @@ void main() {
     await pumpScreen(tester, coach, TodayScreen.new);
     await tester.tap(find.byKey(const ValueKey('ahead')));
     await tester.pumpAndSettle();
-    expect(find.text('Play ahead'), findsOneWidget);
+    expect(find.text('Ahead'), findsOneWidget);
     expect(find.text('Thu 17 Dec'), findsOneWidget);
     expect(find.text('Tue 22 Dec'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('ahead-2026-12-17-peeks')));
     await tester.pump();
-    expect(
-      find.textContaining('Starting Drill peeks for Thu 17 Dec'),
-      findsOne,
-    );
+    expect(find.textContaining('Starting Drill peeks, Thu 17 Dec'), findsOne);
     await settle(tester);
     expect(lastPost(coach), [
       'start',
@@ -287,7 +280,7 @@ void main() {
   testWidgets('before the start; a rating is logged', (tester) async {
     final coach = FakeCoach(state: stateJson(today: '2026-12-01'));
     await pumpScreen(tester, coach, TodayScreen.new);
-    expect(find.text('Starts in 14 d'), findsOneWidget);
+    expect(find.text('Starts: 14 d'), findsOneWidget);
     await tester.ensureVisible(find.byTooltip('Log rating'));
     await tester.tap(find.byTooltip('Log rating'));
     await tester.pumpAndSettle();
@@ -323,7 +316,7 @@ void main() {
         'drills': [drillJson('strafe')],
       };
     await pumpScreen(tester, FakeCoach(state: json), TodayScreen.new);
-    expect(find.text('This week'), findsOneWidget);
+    expect(find.text('Week'), findsOneWidget);
     expect(find.textContaining('– · plan today'), findsOneWidget);
   });
 

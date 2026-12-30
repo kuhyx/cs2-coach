@@ -13,6 +13,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:cs2_coach/data/callouts.dart';
+import 'package:cs2_coach/data/lock_days.dart';
 import 'package:cs2_coach/data/logic.dart';
 import 'package:cs2_coach/data/metrics.dart';
 import 'package:cs2_coach/phone/drills.dart';
@@ -68,9 +69,9 @@ class _CalloutsScreenState extends State<CalloutsScreen> {
   @override
   Widget build(BuildContext context) =>
       widget.day == null && (widget.store.state?.todayDone ?? false)
-      ? const Padding(
-          padding: EdgeInsets.all(AppSpacing.md),
-          child: DoneToday(),
+      ? Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: DoneToday(bank: widget.store.state!.bankPaid),
         )
       : _list();
 
