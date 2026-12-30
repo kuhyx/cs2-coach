@@ -5,7 +5,8 @@ the 27 moving first shots the review was about).
 frames() takes them at moments from the input log and GSI, in tiers:
   0  a first shot fired while moving     LEAD_S (0.2 s) before it: the strafe key still down
   1  a counter-strafed first shot        at the shot
-  1  a death (GSI: history's deaths_t)   DEATH_LEAD_S before the GSI post
+  1  a death (GSI: history's deaths_t)   just before the view after it, else DEATH_LEAD_S before the GSI
+                                         post; half of them from his longest run without a kill (coach.framedead)
 At most FRAMES: tier 0 first, then tier 1; a tier with more moments than frames left gets them
 spread over the session, and a moment under GAP_S from a taken one shares its frame. events()'
 moments with both tiers share the frames instead (review 1798639876: all 12 were moving shots, none
@@ -36,7 +37,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from coach import dmaway, framewhite, inputs, videogaps
+from coach import dmaway, framedead, framewhite, inputs, videogaps
 
 FRAMES = 12
 LEAD_S = 0.2          # before a moving first shot: his strafe key still down, the enemy in view
@@ -50,6 +51,7 @@ AFTER_S = 2.0         # a kill or death this soon after the shot followed it
 MOVING = 7            # of FRAMES for moving first shots, while there are counters or deaths
 SHOTS = {"moving": (LEAD_S, f"{LEAD_S} s before a first shot fired while moving", 0),
          "counter": (0.0, "a counter-strafed first shot", 1)}
+KEPT = ("clear_s", "kind", "lead", "run")  # what coach.framewhite and coach.framedead read of a picked moment
 
 
 def duration(mkv: Path) -> float | None:
@@ -93,7 +95,8 @@ def _fit(evs: list[dict], taken: list[dict], start: float, dur: float, gap: floa
     for e in sorted(evs, key=lambda e: e["u"]):
         t = videogaps.video_t(e["u"] - e["lead"], start, gaps)
         if 0 <= t <= dur and not videogaps.paused(e["u"], gaps) and _free(t, taken + cand, gap):
-            cand.append({"t": round(t, 2), "at": e["at"], "u": e["u"]} | {k: e[k] for k in ("clear_s", "lead") if "clear_s" in e})  # exact: keys read at it
+            more = KEPT if "clear_s" in e or e.get("kind") == "death" else ()
+            cand.append({"t": round(t, 2), "at": e["at"], "u": e["u"]} | {k: e[k] for k in more if k in e})  # exact: keys read at it
     return cand
 
 
@@ -113,7 +116,7 @@ def _shares(kinds: dict[str, list[dict]], n: int, *video) -> list[dict]:
         dead = min(len(_fit(kinds["death"], taken, *video)), max(round(left * 0.4), left - len(counters)))
         counters = _thin(counters, left - dead)
         taken += counters
-        taken += _thin(_fit(kinds["death"], taken, *video), n - len(taken))
+        taken += framedead.first(_fit(kinds["death"], taken, *video), n - len(taken), _thin)
         if len(taken) >= n or keep >= len(moving):
             return taken
         keep += n - len(taken)  # moments sharing frames left places over: back to the moving shots
@@ -212,8 +215,9 @@ def frames(mkv: Path, out: Path, dur: float | None, firsts: list[tuple[float, st
         return []
     start, gaps = video_start(mkv, dur), videogaps.read(mkv)
     evs = events(firsts or [], deaths or []) if evs is None else evs
-    evs = [e for e in evs if not dmaway.inside(e["u"], away or [])]
+    evs = framedead.run([e for e in evs if not dmaway.inside(e["u"], away or [])], kills)
     picks = [m for m in pick(evs, start, dur, n, spread, gap, gaps) if m["u"] is None or not dmaway.inside(m["u"], away or [])]
+    picks = sorted((framedead.living(mkv, m) for m in picks), key=lambda m: m["t"])  # deaths: before the red view
     keys: list = held(logs, [m["u"] for m in picks]) if logs and start is not None else [None] * len(picks)
     out.mkdir(parents=True, exist_ok=True)
     shots = []
