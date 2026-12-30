@@ -1,5 +1,5 @@
 """coach.dmmaps (review 1797531901, idea 0): every DM map scored on its own, rules["maps"], and
-the weekly block's maps of 9 minutes or more, rules["weekly"]."""
+the weekly block's maps by live minutes, rules["weekly"]."""
 from __future__ import annotations
 
 import json
@@ -97,7 +97,7 @@ def _drills(tmp: Path, monkeypatch: pytest.MonkeyPatch, weekly: dict | None) -> 
     monkeypatch.setattr(dmmaps, "DRILLS", f)
 
 
-def test_weekly_block_counts_maps_of_nine_minutes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_weekly_block_counts_live_minutes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _drills(tmp_path, monkeypatch, {"weekday": 6, "minutes": 90})
     sunday = A | {"for": "2026-12-20", "date": "2026-12-17", "started": 1000}
     earlier = [{"drill": "dm", "for": "2026-12-20", "started": 10, "evidence": {"rules": {"maps": [
@@ -108,15 +108,28 @@ def test_weekly_block_counts_maps_of_nine_minutes(tmp_path: Path, monkeypatch: p
         {"drill": "strafe", "date": "2026-12-20", "started": 50},
         {"drill": "dm", "for": "2026-12-20", "started": 2000, "evidence": {"rules": {"maps": [{"min": 10, "kept": True}]}}}]
     history.HISTORY.write_text("".join(json.dumps(h) + "\n" for h in earlier))
-    maps = [{"min": 9.0, "kept": True}, {"min": 8.9, "kept": True}]
-    assert dmmaps.weekly(sunday, maps) == {"of": 9, "played": 3, "kept": 2}
+    maps = [{"min": 8.9, "kept": True}, {"min": 8.9, "kept": None}, {"min": 0.9, "kept": True}]
+    assert dmmaps.weekly(sunday, maps) == {"of": 9, "played": 4, "judged": 4, "kept": 3}  # 41.7 min; 0.9: none
     assert dmmaps.line({"weekly": {"of": 9, "played": 4, "kept": 0}}) == "; weekly: 4 of 9 maps played, 0 kept"
-    assert dmmaps.weekly(A | {"date": "2026-12-20", "started": 1500}, []) == {"of": 9, "played": 2, "kept": 1}
+    assert dmmaps.weekly(A | {"date": "2026-12-20", "started": 1500}, []) == {"of": 9, "played": 2, "judged": 3, "kept": 2}
     assert dmmaps.weekly(A | {"date": "2026-12-19"}, maps) is None  # Saturday: no block
     assert dmmaps.weekly(A, maps) is None
     r = judge(TWO, [(0, 305), (320, 600)], [], tmp_path, monkeypatch, a=sunday)
-    assert r["weekly"] == {"of": 9, "played": 2, "kept": 1}
-    assert dmdrill.report(r).endswith("; weekly: 2 of 9 maps played, 1 kept")
+    assert r["weekly"] == {"of": 9, "played": 3, "judged": 3, "kept": 2}  # 23.9 + 9.8 live min; its two: moving unjudged
+    assert dmdrill.report(r).endswith("; weekly: 3 of 9 maps played, 2 of 3 judged maps kept")
+
+
+def test_blocks_of_ten_live_minutes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Review 1798639088: joined with 8:52 left, then played on; a row kept twice counts once."""
+    assert dmmaps.blocks([{"min": 8.9}, {"min": 3.5}]) == 1
+    assert dmmaps.blocks([{"min": 10.1}] * 3 + [{"min": 9.7}]) == 4  # 40.0 exactly
+    assert dmmaps.blocks([{"min": 0.9}] * 20 + [{}]) == 0
+    _drills(tmp_path, monkeypatch, {"weekday": 6, "minutes": 90})
+    row = {"drill": "dm", "date": "2026-12-20", "started": 10, "evidence": {"rules": {"maps": [{"min": 8.9}]}}}
+    history.HISTORY.write_text((json.dumps(row) + "\n") * 2)
+    live = A | {"date": "2026-12-20", "started": 20}
+    assert dmmaps.weekly(live, [{"min": 3.5}])["played"] == 1
+    assert dmmaps.weekly(live | {"started": 10}, [{"min": 8.9}])["played"] == 0  # its own row: not again
 
 
 def test_no_weekly_without_its_plan(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

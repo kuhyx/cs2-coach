@@ -34,8 +34,9 @@ def sent(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
 
 def test_the_line() -> None:
     assert dmblock.line(MENU) == "Map 5/9 · 44/72 min"
-    assert dmblock.line(MENU | {"on_map": True}) == "Map 4/9 · 44/72 min"  # his 4th map counts already
-    assert dmblock.line(MENU | {"on_map": True, "rules": {"maps": [{"min": 3.0}]}}) == "Map 1 · 44/72 min"
+    assert dmblock.line(MENU | {"on_map": True}) == "Map 5/9 · 44/72 min"  # one past the score's 4
+    assert dmblock.line(MENU | {"rules": {"weekly": {"of": 9, "played": 9, "kept": 0}}}) == "Map 9/9 · 44/72 min"
+    assert dmblock.line(MENU | {"rules": {"maps": [{"min": 8.9}, {"min": 3.5}]}}) == "Map 2 · 44/72 min"  # no block
     assert dmblock.line({}) == "Map 1 · 0/0 min"
 
 
@@ -117,7 +118,7 @@ def test_cs2_not_in_front_for_60_s(monkeypatch: pytest.MonkeyPatch, sent: list) 
     assert sent == []
     dmblock.watch(A, on, 160.0)
     dmblock.watch(A, on, 300.0)
-    assert sent == [("Back to CS2: your DM block is on", "Map 4/9 · 44/72 min")]  # once while away
+    assert sent == [("Back to CS2: your DM block is on", "Map 5/9 · 44/72 min")]  # once while away
     front[0] = True
     dmblock.watch(A, on, 310.0)
     front[0] = False

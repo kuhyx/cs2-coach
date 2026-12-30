@@ -19,10 +19,13 @@ name, or his kills counter went back (a new map or server). A short GSI gap insi
 in his sessions) keeps the map whole.
 
 The weekly block (drills.json dm "weekly", Sunday 90 minutes): rules["weekly"] = {"of": its
-maps (90 / 10 = 9), "played": maps of 9 live minutes or more (PLAYED_S) in this session and the
-earlier ones for the same plan day, "kept": those of them that kept the rule}, so a block he stops
-at 43 minutes still records the 4 maps he did. report() reads
-"maps kept 1/4: 31/28/33/30 % moving; weekly: 4 of 9 maps played, 1 kept".
+maps (90 / 10 = 9), "played": blocks(), the live minutes of this session's maps and the earlier
+ones for the same plan day, by 10, rounded down, "judged": those maps with a kept verdict, "kept":
+the ones that kept the rule}, so a block he stops at 43 minutes still records its 4 maps. Minutes,
+not maps of 9 live ones (review 1798639088: he joined a map with 8:52 left on its clock, so playing
+it to the end counted as nothing, and after 12.3 more live minutes the block still said 4). "kept"
+is over every judged map, however short, so it can be more than "played". report() reads
+"maps kept 1/4: 31/28/33/30 % moving; weekly: 4 of 9 maps played, 1 of 4 judged maps kept".
 
 "halves" (review 1798638284: a map read 34.5 % counter-strafed, about 52 % at its start and 19 %
 later): first shots, moving and counter-strafed % of the map's first HALF_S of played time (its
@@ -43,7 +46,6 @@ from coach.paths import ROOT
 
 DRILLS = ROOT / "drills" / "drills.json"
 MAP_S = 600                  # a Valve DM map: 10 minutes
-PLAYED_S = 540               # a map counts for the weekly block from 9 live minutes on
 JUDGE_S = 60                 # shorter (a few s cut off by a vote or warmup): no map of "maps kept"
 HALF_S = MAP_S / 2           # a map's "first half": its first 5 minutes played
 HALF_KEYS = ("first_shots", "moving_pct", "counter_of_moving_stops_pct")
@@ -147,24 +149,35 @@ def _day_minutes(day: date) -> int:
         return 0
 
 
+def _long(maps: list[dict]) -> list[dict]:
+    return [m for m in maps if m.get("min", 0) * 60 >= JUDGE_S]
+
+
+def blocks(maps: list[dict]) -> int:
+    """The block's maps played: MAP_S of live minutes each, on whatever maps (in tenths of a
+    minute, as "min" is kept: float sums would lose a map at an exact 40.0)."""
+    return sum(round(m["min"] * 10) for m in _long(maps)) // (MAP_S // 6)
+
+
 def weekly(a: dict, maps: list[dict]) -> dict | None:
     """rules["weekly"] on the DM's own weekday (by the plan day it is for), else None."""
     day, w = a.get("for") or a.get("date"), _weekly_dm()
     if not day or not w or date.fromisoformat(day).weekday() != w[0]:
         return None
-    past = [m for h in history.load() if h.get("drill") == "dm" and (h.get("for") or h.get("date")) == day
-            and h.get("started", 0) < a.get("started", 0)
-            for m in ((h.get("evidence") or {}).get("rules") or {}).get("maps") or []]
-    played = [m for m in past + maps if m.get("min", 0) * 60 >= PLAYED_S]
+    rows = {h.get("started", 0): h for h in history.load()  # by start: a session kept twice counts once
+            if h.get("drill") == "dm" and (h.get("for") or h.get("date")) == day
+            and h.get("started", 0) < a.get("started", 0)}
+    every = [m for h in rows.values() for m in ((h.get("evidence") or {}).get("rules") or {}).get("maps") or []] + maps
+    judged = [m["kept"] for m in _long(every) if m.get("kept") is not None]
     mins = w[1] if w[1] is not None else _day_minutes(date.fromisoformat(day))  # no minutes of its own: the day's share
-    return {"of": round(mins * 60 / MAP_S), "played": len(played), "kept": sum(m.get("kept") is True for m in played)}
+    return {"of": round(mins * 60 / MAP_S), "played": blocks(every), "judged": len(judged), "kept": sum(judged)}
 
 
 def line(rules: dict) -> str:
     """The review line's part: each map's moving first shots (hs %, rule "hs"), and the block.
     A map under JUDGE_S live is too short to judge: not in "maps kept" nor its count; a map of
     no kill (coach.dmnokill) or of "kept" None is not either, it is named "not judged"."""
-    out, maps = "", [m for m in rules.get("maps") or [] if m.get("min", 0) * 60 >= JUDGE_S]
+    out, maps = "", _long(rules.get("maps") or [])
     if len(maps) > 1:
         hs, kills = rules.get("rule") == "hs", [m for m in maps if not dmnokill.none(m)]
 
@@ -178,5 +191,6 @@ def line(rules: dict) -> str:
                        for n, m in enumerate(maps, 1) if m in kills and m not in judged)
         out += dmnokill.line(maps)
     if w := rules.get("weekly"):
-        out += f"; weekly: {w['played']} of {w['of']} maps played, {w['kept']} kept"
+        kept = f"{w['kept']} of {w['judged']} judged maps kept" if "judged" in w else f"{w['kept']} kept"  # old: no count
+        out += f"; weekly: {w['played']} of {w['of']} maps played, {kept}"
     return out

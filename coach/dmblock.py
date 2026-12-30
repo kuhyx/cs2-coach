@@ -30,7 +30,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 from coach import dmaway, dmqueue, dmstep
-from coach.dmmaps import PLAYED_S
+from coach.dmmaps import blocks
 from coach.paths import ROOT
 
 STATE = ROOT / "data" / "dmblock.json"
@@ -48,13 +48,13 @@ def short(a: dict, ev: dict) -> bool:
 
 
 def line(ev: dict) -> str:
-    """'Map 5/9 · 44/72 min': the map he plays next (on a map: this one) of the block's, and his minutes."""
+    """'Map 5/9 · 44/72 min': the map of the block his live minutes are on, one past the score's
+    "played" (coach.dmmaps.blocks; never past the block's last), and his minutes."""
     r = ev.get("rules") or {}
-    maps, w = r.get("maps") or [], r.get("weekly")
-    done = w["played"] if w else sum(m.get("min", 0) * 60 >= PLAYED_S for m in maps)
-    now_on = bool(ev.get("on_map")) and bool(maps) and maps[-1].get("min", 0) * 60 >= PLAYED_S
+    w = r.get("weekly")
+    n = (w["played"] if w else blocks(r.get("maps") or [])) + 1
     of = f"/{w['of']}" if w else ""
-    return f"Map {done + 1 - now_on}{of} · {ev.get('active_min', 0):g}/{ev.get('need_min', 0):g} min"
+    return f"Map {min(n, w['of']) if w else n}{of} · {ev.get('active_min', 0):g}/{ev.get('need_min', 0):g} min"
 
 
 @contextmanager
