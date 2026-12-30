@@ -56,6 +56,39 @@ class ScoreTest(unittest.TestCase):
         self.assertEqual(U.score([], []), {"unseen": 0, "spots_unseen": []})
 
 
+class DroppedTest(unittest.TestCase):
+    """Session 1798650052's row: Bombsite B vs Catwalk, 0 of 14 traces clear."""
+    ROW = {"event": "spot_unseen", "map": "de_mirage", "spot": 12, "label": "Peeks: Bombsite B vs Catwalk", "dist": 780,
+           "peek": "Bombsite B vs Catwalk", "me": [-1550.1, 162.2, -168.4], "killer": [-793.8, -29.8, -166.8]}
+
+    def dropped(self, bot: tuple = (-791.1, -29.8, -167.2), start: tuple = (-1550.1, 162.2, -168.4), mp: str = "de_mirage",
+                peek: str = "Bombsite B vs Catwalk", drill: str = "strafe", **row: object) -> bool:
+        """The spot at `bot` and `start` now, against the row with `row` changed."""
+        sp = {"map": mp, "peek": peek, "me": {"pos": list(start)}, "killer": {"pos": list(bot)}}
+        return U.dropped(sp, [{"drill": "flow"}, {"drill": "strafe", "rows": None},
+                              {"drill": drill, "rows": [{"result": "won"}, self.ROW | row]}])
+
+    def test_the_real_sight_nearest_the_old_median_is_the_same_place(self) -> None:
+        self.assertTrue(self.dropped())  # 2.7 u off
+        self.assertGreater(U.SAME_U, 19.7)  # the most the median and that sight are apart on his spots
+
+    def test_another_place_is_open_again(self) -> None:
+        x, y, z = self.ROW["killer"]
+        self.assertTrue(self.dropped((x, y + U.SAME_U - 0.1, z)))
+        self.assertFalse(self.dropped((x, y + U.SAME_U + 0.1, z)))
+        self.assertFalse(self.dropped(start=(-1500, 162.2, -168.4)))  # his start moved: another line to the bot
+
+    def test_only_its_own_row_counts(self) -> None:
+        for kw in ({"mp": "de_dust2"}, {"peek": "Apartments vs Apartments"}, {"drill": "peeks"}, {"event": None},
+                   {"killer": None}, {"me": None}):  # an old row without the places says nothing of them
+            self.assertFalse(self.dropped(**kw), kw)
+
+    def test_the_plugin_logs_the_places(self) -> None:
+        code = (PLUGIN / "StrafeDrill.Unseen.cs").read_text()
+        for s in ('["peek"] = s.Peek', '["me"] = s.Me.Pos', '["killer"] = s.Killer.Pos'):
+            self.assertIn(s, code)
+
+
 class PluginTest(unittest.TestCase):
     def test_the_plugin_parks_and_weighs(self) -> None:
         judge = (PLUGIN / "StrafeDrill.Judge.cs").read_text()

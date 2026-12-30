@@ -6,8 +6,11 @@ A spot of the peeks drill (data/peeks/replay_<map>.json, coach.peekreplay) that 
 the pool plays (coach.peekpool.pick) and that his last peeks session on the map did not clear
 clean (coach.peekpool.clean; none played yet: all open). It becomes a strafe spot: he starts
 where the peeks rep starts him, the bot comes at the place it showed up at his first sights
-(the median of his peeks rows' "sight_at" of that label, all sessions on the map; no sight, no
-spot; at most MAX_SPOTS a map), facing each other. The spot carries "peek" (its peeks label) and "counter_only": the
+(near_median of his peeks rows' "sight_at" of that label, all sessions on the map; no sight, no
+spot; at most MAX_SPOTS a map), facing each other. One an earlier strafe session dropped (blocked or
+unseen twice) is left out until its places change, and the next open one takes its slot (idea 1798650060-6:
+Bombsite B vs Catwalk, 0 of 14 traces clear, 17 s lost, was dropped for that session only;
+coach.strafeunseen.dropped). The spot carries "peek" (its peeks label) and "counter_only": the
 plugin counts a stop there as a counter-strafe only when the other key is pressed within 80 ms
 of letting go of his key and within 150 ms of the shot, as on every spot (StrafeDrill.Counter.cs, idea 1797861631-3:
 a peeks spot said "COUNTER 254 ms"; now LATE 254 ms); a release at the first shot fails the rep
@@ -21,7 +24,7 @@ import math
 import statistics
 from pathlib import Path
 
-from coach import peekpool, peekreplay, strafelate
+from coach import history, peekpool, peekreplay, strafelate, strafeunseen
 from coach.peekreplay import limit
 from coach.xhairreplay import aim
 
@@ -33,6 +36,12 @@ SIDE = ("weapon", "health", "armor", "helmet")
 def sights(rows: list[dict], label: str) -> list[list[float]]:
     return [r["sight_at"] for r in rows if r.get("label") == label and r.get("result") not in peekpool.AWAY
             and isinstance(r.get("sight_at"), list) and len(r["sight_at"]) == 3 and all(isinstance(c, (int, float)) for c in r["sight_at"])]
+
+
+def near_median(pts: list[list[float]]) -> list[float]:
+    """The sight nearest the median of `pts`: a median taken per axis can be a place where no bot ever stood."""
+    mid = [statistics.median(p[i] for p in pts) for i in range(3)]
+    return min(pts, key=lambda p: math.dist(p, mid))
 
 
 def spot(s: dict, mp: str, target: list[float]) -> dict | None:
@@ -60,8 +69,9 @@ def cleared(mine: list[dict], label: str) -> bool:
 
 
 def spots(mp: str, sessions: list[dict] | None = None, day: str | None = None,
-          folder: Path = peekreplay.OUT) -> list[dict]:
-    """The strafe spots of `mp`'s open peeks spots (none: no replay file, or all of them clean)."""
+          folder: Path = peekreplay.OUT, past: list[dict] | None = None) -> list[dict]:
+    """The strafe spots of `mp`'s open peeks spots (none: no replay file, or all of them clean or blocked).
+    `past`: the history's sessions, for the spots an earlier strafe session dropped."""
     f = peekreplay.replay_file(mp, folder)
     if not f.exists():
         return []
@@ -70,13 +80,14 @@ def spots(mp: str, sessions: list[dict] | None = None, day: str | None = None,
     rows = [r for s in mine for r in s["rows"]]
     pool = [s for s in peekpool.pick(json.loads(f.read_text()), mp, peekreplay.WINS_NEEDED, sessions, day)[0]
             if not s.get("recheck")]
+    past = history.load() if past is None else past
     out = []
     for s in pool:
         pts = sights(rows, s["label"])
         if not pts or cleared(mine, s["label"]):
             continue
-        sp = spot(s, mp, [round(statistics.median(p[i] for p in pts), 1) for i in range(3)])
-        if sp:
+        sp = spot(s, mp, near_median(pts))
+        if sp and not strafeunseen.dropped(sp, past):
             out.append(sp)
     return out[:MAX_SPOTS]
 

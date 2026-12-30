@@ -63,6 +63,26 @@ class Spots(unittest.TestCase):
         ss = [{"date": "2026-12-18", "map": MP, "rows": [r for x in labels for r in rows(x, 1, False, [5, 5, 5])]}]
         self.assertEqual([s["peek"] for s in sp.spots(MP, ss, "2026-12-20", self.tmp)], labels[:sp.MAX_SPOTS])
 
+    def test_the_bot_stands_where_one_stood(self) -> None:
+        pts = [[0, 100, 0], [100, 0, 0], [90, 90, 10], [100, 100, 0], [0, 0, 0]]
+        self.assertEqual(sp.near_median(pts), [90, 90, 10])  # the median per axis, 90,90,0, is nobody's place
+        self.assertEqual(sp.near_median([[0, 0, 0], [0, 10, 0]]), [0, 0, 0])  # as near: the first
+        ss = [{"date": "2026-12-18", "map": MP, "rows": [r for p in pts for r in rows("B vs Catwalk", 1, False, p)]}]
+        self.assertEqual(sp.spots(MP, ss, "2026-12-20", self.tmp)[0]["killer"]["pos"], [90, 90, 10])
+
+    def test_a_blocked_spot_stays_away_and_the_next_takes_its_slot(self) -> None:
+        labels = [f"S{i}" for i in range(sp.MAX_SPOTS + 1)]
+        (self.tmp / f"replay_{MP}.json").write_text(json.dumps([spot(x) for x in labels]))
+        ss = [{"date": "2026-12-18", "map": MP, "rows": [r for x in labels for r in rows(x, 1, False, [500, 5, 5])]}]
+        drop = {"event": "spot_unseen", "map": MP, "peek": "S1", "me": [0, 0, 0], "killer": [500, 5, 5]}
+        past = [{"drill": "strafe", "map": MP, "rows": [{"result": "blocked"}, drop]}]
+        left = ["S0", "S2", "S3", "S4"]
+        self.assertEqual([s["peek"] for s in sp.spots(MP, ss, "2026-12-20", self.tmp, past)], left)
+        with mock.patch("coach.history.load", return_value=past):  # his history is the default
+            self.assertEqual([s["peek"] for s in sp.spots(MP, ss, "2026-12-20", self.tmp)], left)
+        ss[0]["rows"] += rows("S1", 2, False, [500, 90, 5])  # new sights: its place moved
+        self.assertEqual([s["peek"] for s in sp.spots(MP, ss, "2026-12-20", self.tmp, past)], labels[:sp.MAX_SPOTS])
+
     def test_no_file_no_spots(self) -> None:
         self.assertEqual(sp.spots("de_nuke", [], None, self.tmp), [])
 
