@@ -78,6 +78,6 @@ public sealed partial class StrafeDrill
         else _testKeys = WayKey(dir > 0 ? 1 : -1);  // +dir: to his left (a W rep: forward)
         var off = 40f * MathF.Sin(t * MathF.PI / 0.6f);
         var (ux, uy) = _fwd ? (MathF.Cos(yaw), MathF.Sin(yaw)) : (-MathF.Sin(yaw), MathF.Cos(yaw));
-        Game.Move(me, new Pose(p[0] + ux * off, p[1] + uy * off, p[2] + TestLiftZ, a[1], a[0], ux * v, uy * v, 0));
+        Game.Move(me, new Pose(p[0] + ux * off, p[1] + uy * off, p[2] + TestLiftZ, TestView(me, s, a[1]), a[0], ux * v, uy * v, 0));
     }
 }

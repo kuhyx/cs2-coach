@@ -14,6 +14,15 @@
 // Tally.Record, which counts for it. Self-test: a TestTapWindow/Need/Max opening played twice, first releasing with no
 // tap (it ends at the cap), then tapping (it ends clean).
 // A wall nearer than the spot's distance along his view: the bot stands TapBackU short of it (a solid trace), so he sees it.
+// But never in his face (idea 1798650060-0: at a 508 u spot a pillar beside him crossed his crosshair whenever he
+// strafed left; TapPin pulled the bot to 40 u short of it, in his face in 11 of the 17 reps looked at, and the knife
+// killed him twice, as Engage let the bot go). Now one method, TapPlace, says where the bot of a tap rep stands,
+// and it says "nowhere" when the wall leaves less than TapMinDist (or the spot's own distance, if that is less).
+// Then, before he shows, TapHold looks again every 0.2 s, at most TapHoldS: after that he comes at the killer's own place, so
+// looking at a wall for good still ends the rep (his shot or the fight's clock). Once he shows, he stays at his last good place
+// until there is room again. Engage leaves a tap rep alone: bot_stop stays 1, so he never walks or stabs. Its row:
+// "tap_dist" (the nearest he stood until the first shot, flat), "tap_wait_s" (how long a wall held him back; null: none)
+// and "tap_wall" (a wall came into the crosshair after he showed). Self-test: StrafeDrill.TapTest.cs.
 // Self-test: the bot playing me clicks TestTapFireS after its tap (TestTapFire), its own AI rarely fired at him.
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Utils;
@@ -68,9 +77,13 @@ public sealed partial class StrafeDrill
     const float TapMidDist = 575f;     // mid-range: between a close spot (300) and a long one (LongDist)
     const float TapSlackZ = 32f;
     const float TapBackU = 40f;        // the bot stands this far short of the first wall his view meets
+    const float TapMinDist = 300f;     // the bot never stands nearer (a nearer spot: never nearer than the spot)
+    const float TapHoldS = 3f;         // a wall holds him back this long at most
     static readonly TraceOptions TapSolid = new() { InteractsWith = Contents.Solid };
 
     bool _tapRep;  // this rep is a tap-and-click rep
+    float? _tapHeldAt, _tapDist;  // a wall first held the bot back; the nearest he stood
+    bool _tapWall;  // a wall came into the crosshair after he showed
 
     (int Window, int Need, int Max) TapRule => _d.Test ? (TestTapWindow, TestTapNeed, TestTapMax) : (TapWindow, TapNeed, TapMax);
 
@@ -93,13 +106,23 @@ public sealed partial class StrafeDrill
     /// <summary>StartRep: a tap rep while the opening is on, at its spot.</summary>
     void TapStart()
     {
-        _tapRep = false;
+        _tapRep = _tapWall = false;
+        _tapHeldAt = _tapDist = null;
         if (_tally == null || _d.Session is not { } se || _tally.TapEnd != null || TapSpot(se.Spots) is not (>= 0 and var i)) return;
         _tapRep = true;
         _tally.Go(i);
     }
 
-    /// <summary>Show: the bot holds a knife only, frozen on his crosshair line; no walk in.</summary>
+    /// <summary>He is due: true while a wall in the crosshair holds him back (the next look in 0.2 s).</summary>
+    bool TapHold(float now)
+    {
+        if (!_tapRep || _d.Me() is not { } me || TapPlace(me) != null || now - (_tapHeldAt ??= now) >= TapHoldS) return false;
+        _appearAt = now + 0.2f;
+        _stillAt = null;  // he strafes: not parked
+        return true;
+    }
+
+    /// <summary>Show: the bot holds a knife only, frozen on his crosshair line (a wall there: at the killer's place); no walk in.</summary>
     void TapShow(CCSPlayerController bot)
     {
         if (!_tapRep) return;
@@ -107,19 +130,33 @@ public sealed partial class StrafeDrill
         bot.GiveNamedItem("weapon_knife");
         _arrived = true;
         Game.Freeze(bot, true);
+        if (Current is { } s) Game.Place(bot, s.Killer);
         if (_d.Me() is { } me) TapPin(me, bot);
     }
 
-    /// <summary>Every tick of a tap rep until his first shot: the bot on his crosshair line at the spot's
-    /// distance, his head on the crosshair (within TapSlackZ of the killer's height), facing him.</summary>
+    /// <summary>Every tick of a tap rep until his first shot: the bot at TapPlace; no room there: he stays.</summary>
     void TapPin(CCSPlayerController me, CCSPlayerController bot)
     {
-        if (!_tapRep || _speed != null || Current is not { Killer.Pos: { Length: 3 } k, Me.Pos: { Length: 3 } m }) return;
-        if (me.PlayerPawn.Value is not { AbsOrigin: { } o } pawn) return;
+        if (!_tapRep || _speed != null) return;
+        if (TapPlace(me) is { } at) Game.Move(bot, at);
+        else _tapWall = true;
+        if (Los.Feet(me) is { } a && Los.Feet(bot) is { } b)
+            _tapDist = MathF.Min(_tapDist ?? float.MaxValue, MathF.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y)));
+    }
+
+    /// <summary>Where a tap rep's bot stands: on his crosshair line at the spot's distance (TapReach: short of a
+    /// nearer wall), his head on the crosshair (within TapSlackZ of the killer's height), facing him. Null: the wall
+    /// leaves less than TapMinDist.</summary>
+    Pose? TapPlace(CCSPlayerController me)
+    {
+        if (Current is not { Killer.Pos: { Length: 3 } k, Me.Pos: { Length: 3 } m }) return null;
+        if (me.PlayerPawn.Value is not { AbsOrigin: { } o } pawn) return null;
         var (pitch, yaw) = (pawn.EyeAngles.X * MathF.PI / 180f, pawn.EyeAngles.Y * MathF.PI / 180f);
-        var d = TapReach(pawn, o, pitch, yaw, MathF.Sqrt((k[0] - m[0]) * (k[0] - m[0]) + (k[1] - m[1]) * (k[1] - m[1])));
-        var z = Math.Clamp(o.Z - MathF.Tan(pitch) * d, k[2] - TapSlackZ, k[2] + TapSlackZ);
-        Game.Move(bot, new Pose(o.X + MathF.Cos(yaw) * d, o.Y + MathF.Sin(yaw) * d, z, pawn.EyeAngles.Y + 180f, 0, 0, 0, 0));
+        var far = MathF.Sqrt((k[0] - m[0]) * (k[0] - m[0]) + (k[1] - m[1]) * (k[1] - m[1]));
+        float Z(float at) => Math.Clamp(o.Z - MathF.Tan(pitch) * at, k[2] - TapSlackZ, k[2] + TapSlackZ);
+        var d = TapReach(pawn, o, MathF.Atan2(o.Z - Z(far), far), yaw, far);  // to his head there: a look at the floor is no wall
+        if (d < MathF.Min(TapMinDist, far)) return null;
+        return new Pose(o.X + MathF.Cos(yaw) * d, o.Y + MathF.Sin(yaw) * d, Z(d), pawn.EyeAngles.Y + 180f, 0, 0, 0, 0);
     }
 
     /// <summary>The flat distance along his view to put the bot at: `d`, or TapBackU short of a nearer wall.</summary>
@@ -148,13 +185,17 @@ public sealed partial class StrafeDrill
         return true;
     }
 
-    /// <summary>The rep row: a tap rep is counted here (`counter`: it was a COUNTER); "tap_end" on the last one.</summary>
+    /// <summary>The rep row: a tap rep is counted here (`counter`: it was a COUNTER); "tap_end" on the last one; where the bot stood.</summary>
     Dictionary<string, object?> TapRow(bool counter)
     {
         if (!_tapRep || _tally == null) return new();
         var (window, need, max) = TapRule;
         _tally.TapPlayed(counter, window, need, max);
-        return new() { ["tap_end"] = _tally.TapEnd };
+        return new()
+        {
+            ["tap_end"] = _tally.TapEnd, ["tap_dist"] = _tapDist is { } d ? Math.Round(d) : null,
+            ["tap_wait_s"] = _shownAt - _tapHeldAt is { } w ? Math.Round(w, 2) : null, ["tap_wall"] = _tapWall,
+        };
     }
 
     /// <summary>EndRep, in place of Tally.Record: a tap rep only counts in the opening; after its last the

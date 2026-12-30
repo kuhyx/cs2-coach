@@ -58,8 +58,8 @@ class BriefTest(unittest.TestCase):
 class ChecksTest(unittest.TestCase):
     def ok(self, reps: list[dict]) -> list[bool]:
         got = T.checks(reps)
-        self.assertEqual([n for n, _ in got], [T.OPENED, T.ENDED])
-        return [ok for _, ok in got]
+        self.assertEqual([n for n, _ in got], [T.OPENED, T.ENDED, T.APART])
+        return [ok for _, ok in got][:2]
 
     def test_the_opening(self) -> None:
         cap = [tap("release"), tap("release"), tap("release"), tap("release", tap_end="cap")]
@@ -80,6 +80,38 @@ class ChecksTest(unittest.TestCase):
         self.assertIn((T.ENDED, True), strafeseed.test_checks(good))
 
 
+class ApartTest(unittest.TestCase):
+    def ok(self, *reps: dict) -> bool:
+        return dict(T.checks([*reps, ad()]))[T.APART]
+
+    def test_never_in_his_face(self) -> None:
+        def at(d: float | None, wait: float | None = None, **kw: object) -> dict:
+            return tap(tap_dist=d, tap_wait_s=wait, tap_wall=wait is not None, dist=508, **kw)
+
+        good = [at(505), at(310, 1.1), at(500, 3.0)]
+        self.assertTrue(self.ok(*good))
+        self.assertTrue(self.ok(*good, at(260) | {"dist": 255}))  # a nearer spot: its own distance
+        self.assertFalse(self.ok(*good, at(60)))  # in his face
+        self.assertFalse(self.ok(*good, at(None)))  # never measured
+        self.assertFalse(self.ok(*good, at(505, dmg_taken=40)))  # stabbed
+        self.assertFalse(self.ok(*good[:2]))  # no wall to the end
+        self.assertFalse(self.ok(good[0], good[2]))  # none that ended
+        self.assertFalse(self.ok(tap(), tap()))  # rows from before the fields
+
+    def test_the_plugin(self) -> None:
+        code = (PLUGIN / "StrafeDrill.Taps.cs").read_text()
+        for s in (f"TapMinDist = {T.MIN_DIST}f;", f"TapHoldS = {T.HOLD_S:.0f}f;", "if (d < MathF.Min(TapMinDist, far)) return null;",
+                  "if (TapPlace(me) is { } at) Game.Move(bot, at);", "_appearAt = now + 0.2f;", '["tap_dist"]', '["tap_wait_s"]', '["tap_wall"]'):
+            self.assertIn(s, code)
+        main = (PLUGIN / "StrafeDrill.cs").read_text()
+        engage = main[main.index("void Engage("):main.index("HookResult OnFire(")]
+        self.assertLess(engage.index("if (_tapRep) return;"), engage.index('"bot_stop 0"'))  # he never walks or stabs
+        appear = (PLUGIN / "StrafeDrill.Judge.cs").read_text().split("void Appear(")[1]
+        self.assertLess(appear.index("if (TapHold("), appear.index("Show(bot, s);"))
+        self.assertIn("TestView(me, s, a[1])", (PLUGIN / "StrafeDrill.Bot.cs").read_text())
+        self.assertTrue({"tap_dist", "tap_wait_s", "tap_wall"} <= set(strafeseed.TEST_SHOW))
+
+
 class PluginTest(unittest.TestCase):
     def test_the_plugin_opens_with_taps(self) -> None:
         code = (PLUGIN / "StrafeDrill.Taps.cs").read_text()
@@ -88,7 +120,7 @@ class PluginTest(unittest.TestCase):
                   'TapReps >= window && TapCounters >= need ? "clean" : TapReps >= max ? "cap" : null;',
                   "k.TapLast == null && k.TapReps >= window", 'bot.GiveNamedItem("weapon_knife");', "Game.Freeze(bot, true);",
                   'EndRep("shot");', '"Tap, click"', "public int TapReps",
-                  "var d = TapReach(pawn, o, pitch, yaw,", "- TapBackU) * flat"):
+                  "var d = TapReach(pawn, o, MathF.Atan2(o.Z - Z(far), far), yaw, far);", "- TapBackU) * flat"):
             self.assertIn(s, code)
         main = (PLUGIN / "StrafeDrill.cs").read_text()
         self.assertLess(main.index("TestOnce();"), main.index("TapStart();"))

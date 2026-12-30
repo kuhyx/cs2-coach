@@ -205,6 +205,7 @@ public sealed partial class StrafeDrill : BasePlugin
 
     void Engage(string why)
     {
+        if (_tapRep) return;  // Taps.cs
         _phase = Phase.Fight;
         TestLetGo();  // self-test: the bot fights on its own, its keys let go (StrafeDrill.FollowTest.cs)
         _d.Trace("engage: " + why);

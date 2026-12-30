@@ -93,6 +93,7 @@ public sealed partial class StrafeDrill
     /// <summary>He was due and you were above the limit `ago` seconds back (at most HistS): he comes.</summary>
     void Appear(CCSPlayerController bot, Spot s, float ago)
     {
+        if (TapHold(Server.CurrentTime)) return;  // a tap rep: a near wall in the crosshair (StrafeDrill.Taps.cs)
         _shownFastMs = Math.Round(ago * 1000);
         Show(bot, s);
     }
