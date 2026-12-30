@@ -34,7 +34,7 @@ class PlanScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Section(
-            'Year plan',
+            'Year',
             trailing: TextButton.icon(
               key: const ValueKey('start-date'),
               onPressed: () => _pickStart(context, plan),
@@ -78,7 +78,7 @@ class PlanScreen extends StatelessWidget {
             ],
           ),
           Section(
-            'The 3-week cycle',
+            'Cycle',
             trailing: Text('Cycle ${c.cycle}'),
             children: [
               Row(
@@ -113,14 +113,21 @@ class PlanScreen extends StatelessWidget {
                     ),
                 ],
               ),
-              Text('drills + games + review', style: small),
+              Wrap(
+                spacing: AppSpacing.sm,
+                children: [
+                  Text('drills', style: small),
+                  Text('games', style: small),
+                  Text('review', style: small),
+                ],
+              ),
             ],
           ),
           Expanded(
             child: Section(
               'Drills',
               fill: true,
-              trailing: Text('Gate: ${plan.passStreak} in a row'),
+              trailing: Text('Gate ×${plan.passStreak}'),
               children: [
                 Expanded(
                   child: FitList(
@@ -158,15 +165,15 @@ class PlanScreen extends StatelessWidget {
         ? 'every ${days[d.weeklyDay!]}'
               '${d.weeklyMinutes == null ? '' : ' · ${d.weeklyMinutes}′'}'
         : partOf.isNotEmpty
-        ? 'first part of ${partOf.join(' and ')}'
+        ? 'part: ${partOf.join(', ')}'
         : d.warmup
-        ? 'warm-up, never a day'
+        ? 'warm-up'
         : g.passed
-        ? 'passed: in turn once all pass'
-        : 'takes turns';
+        ? 'passed'
+        : 'rotates';
     final scores = g.last == null
-        ? 'no runs yet'
-        : 'last ${fmt(g.last)} · best ${fmt(g.best)}';
+        ? 'unplayed'
+        : '${fmt(g.last)} · best ${fmt(g.best)}';
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: Icon(
@@ -201,14 +208,14 @@ class PlanScreen extends StatelessWidget {
       initialDate: now,
       firstDate: DateTime(2024),
       lastDate: DateTime(2035),
-      helpText: 'The plan starts on',
+      helpText: 'Start',
     );
     if (day == null || !context.mounted) return;
     final iso = day.toIso8601String().substring(0, 10);
     await runAction(
       context,
       () => store.act('settings', {'start_date': iso}),
-      done: 'The plan starts on $iso',
+      done: 'Start: $iso',
     );
   }
 }

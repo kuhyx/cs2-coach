@@ -117,10 +117,10 @@ class TodayScreen extends StatelessWidget {
             IconButton(
               key: ValueKey('start-${d.id}'),
               tooltip: siteApp
-                  ? 'Start the timer'
+                  ? 'Start'
                   : !resume
-                  ? 'Start in CS2 on the PC'
-                  : 'Resume in CS2 on the PC: ${it.minutes}′ left',
+                  ? 'Start'
+                  : 'Resume: ${it.minutes}′',
               icon: Icon(!resume ? Icons.play_circle : Icons.replay),
               onPressed: st.active != null
                   ? null
@@ -128,11 +128,10 @@ class TodayScreen extends StatelessWidget {
                       context,
                       () => store.act('start', {'drill': d.id}),
                       done: siteApp
-                          ? 'Timer started: ${d.name}'
+                          ? 'Started: ${d.name}'
                           : !resume
-                          ? 'Starting ${d.name} on the PC'
-                          : 'Resuming ${d.name} on the PC: '
-                                '${it.minutes}′ left',
+                          ? 'Starting ${d.name}'
+                          : 'Resuming ${d.name}: ${it.minutes}′',
                     ),
             ),
           ],
@@ -141,7 +140,7 @@ class TodayScreen extends StatelessWidget {
     }
 
     return Section(
-      "Today's drill",
+      'Today',
       fill: true,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
@@ -159,11 +158,7 @@ class TodayScreen extends StatelessWidget {
           child: closed
               ? DoneToday(bank: st.bankPaid)
               : items.isEmpty
-              ? Text(
-                  plan.isEmpty
-                      ? 'No drill today.'
-                      : 'Drill done, the lock still wants $total′.',
-                )
+              ? Text(plan.isEmpty ? 'None' : 'Owed $total′')
               : LayoutBuilder(
                   builder: (context, box) {
                     final lines = rowLines(box.maxHeight, items.length);
@@ -187,14 +182,14 @@ class TodayScreen extends StatelessWidget {
     final expect = expectedRating(st.plan, st.today);
     final goal = st.plan.milestones.isEmpty ? 0.0 : st.plan.milestones.last.$2;
     return Section(
-      'Premier rating',
+      'Premier',
       trailing: IconButton(
-        tooltip: 'Log rating',
+        tooltip: 'Log',
         icon: const Icon(Icons.add_chart),
         onPressed: () async {
           final v = await askNumber(
             context,
-            title: 'Premier rating',
+            title: 'Premier',
             label: 'Rating',
             initial: last,
           );
@@ -212,11 +207,15 @@ class TodayScreen extends StatelessWidget {
         },
       ),
       children: [
-        Text(
-          '${last == null ? '–' : fmt(last, 0)} · '
-          'plan today ${fmt(expect, 0)} · goal ${fmt(goal, 0)}'
-          '${last == null ? '' : ' · ${last >= expect ? '+' : ''}'
-                    '${fmt(last - expect, 0)}'}',
+        Wrap(
+          spacing: AppSpacing.md,
+          children: [
+            Text(last == null ? '–' : fmt(last, 0)),
+            Text('Plan ${fmt(expect, 0)}'),
+            Text('Goal ${fmt(goal, 0)}'),
+            if (last != null)
+              Text('${last >= expect ? '+' : ''}${fmt(last - expect, 0)}'),
+          ],
         ),
       ],
     );
@@ -258,9 +257,9 @@ class LiveCard extends StatelessWidget {
             spacing: AppSpacing.sm,
             children: [
               check('CS2', ok: ev.cs2),
-              check('Game link', ok: ev.gsi),
-              check('On the map', ok: ev.onMap),
-              check(ev.verified ? 'Verified' : 'Not verified', ok: ev.verified),
+              check('Link', ok: ev.gsi),
+              check('Map', ok: ev.onMap),
+              check(ev.verified ? 'Verified' : 'Unverified', ok: ev.verified),
             ],
           ),
         Text(
@@ -276,8 +275,7 @@ class LiveCard extends StatelessWidget {
             '${ev.shotsLabel} ${ev.shots}/${ev.needShots} · kills ${ev.kills}'
             '${ev.score == null ? '' : ' · score ${fmt(ev.score)}'}',
           ),
-        if (live.stage == 'score')
-          const Text('Verified: type your result to log it.'),
+        if (live.stage == 'score') const Text('Score?'),
         const SizedBox(height: AppSpacing.sm),
         Row(
           children: [
@@ -311,11 +309,11 @@ class LiveCard extends StatelessWidget {
     if (!typed && !ev.verified && live.drill == 'dm') {
       final yes = await confirmDestructive(
         context,
-        title: 'End block?',
+        title: 'End?',
         message:
             '${fmt(ev.activeMin, 0)}/${fmt(ev.needMin, 0)} min, '
             '${ev.dmMaps} maps',
-        confirmLabel: 'End block',
+        confirmLabel: 'End',
       );
       if (!yes || !context.mounted) return;
     }
@@ -325,10 +323,7 @@ class LiveCard extends StatelessWidget {
         if (context.mounted) {
           showToast(
             context,
-            ev.verified
-                ? 'Logged'
-                : 'Ended short: ${fmt(ev.activeMin)} min credited to the lock, '
-                      'the drill stays open',
+            ev.verified ? 'Logged' : 'Credited ${fmt(ev.activeMin)} min',
           );
         }
         return;
@@ -344,7 +339,7 @@ class LiveCard extends StatelessWidget {
     final v = await askNumber(
       context,
       title: drill?.name ?? live.drill,
-      label: 'Your result',
+      label: 'Result',
       hint: drill?.gate,
       initial: ev.score, // measured (the spray rung from the map's lines): he confirms it
     );
@@ -352,7 +347,7 @@ class LiveCard extends StatelessWidget {
     await runAction(
       context,
       () => store.act('finish', {'value': v}),
-      done: ev.verified ? 'Logged' : 'Rung saved, the drill stays open',
+      done: ev.verified ? 'Logged' : 'Saved',
     );
   }
 }

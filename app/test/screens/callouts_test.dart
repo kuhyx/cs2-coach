@@ -40,12 +40,12 @@ void main() {
     final coach = FakeCoach();
     await pumpScreen(tester, coach, CalloutsScreen.new);
     await tester.pumpAndSettle();
-    expect(find.text('1 of 4 names known · 1 to repeat'), findsOneWidget);
-    expect(find.text('0 of 29 names known'), findsOneWidget);
+    expect(find.text('1/4 · repeat 1'), findsOneWidget);
+    expect(find.text('0/29'), findsOneWidget);
     await tester.tap(find.text('Mirage'));
     await tester.pumpAndSettle();
-    expect(find.text('Mirage · 1 of 3 known'), findsOneWidget);
-    expect(find.text('What is this called?'), findsOneWidget);
+    expect(find.text('Mirage · 1/3'), findsOneWidget);
+    expect(find.text('Name?'), findsOneWidget);
     expect(_painter(tester).polys, hasLength(1));
     final before = coach.gets.where((g) => g == '/api/callouts').length;
     await tester.pageBack();
@@ -81,15 +81,15 @@ void main() {
     final coach = FakeCoach()..callouts = {'maps': <Object>[]};
     await pumpScreen(tester, coach, CalloutsScreen.new);
     await tester.pumpAndSettle();
-    expect(find.text('No map names yet'), findsOneWidget);
+    expect(find.text('Empty'), findsOneWidget);
     coach.failing.add('/api/callouts');
     await pumpScreen(tester, coach, (s) => CalloutsScreen(s, key: UniqueKey()));
     await tester.pumpAndSettle();
-    expect(find.text('No map names'), findsOneWidget);
+    expect(find.text('Failed'), findsOneWidget);
     coach.failing.clear();
-    await tester.tap(find.text('Try again'));
+    await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
-    expect(find.text('No map names yet'), findsOneWidget);
+    expect(find.text('Empty'), findsOneWidget);
   });
 
   testWidgets('a new name: four choices, the answer saved and told', (
@@ -109,7 +109,7 @@ void main() {
     );
     expect(body['at'], isA<double>());
     expect(body['uid'], isNotNull);
-    expect(find.text('It was A Site'), findsOneWidget);
+    expect(find.text('Answer: A Site'), findsOneWidget);
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     // A Site was just asked: Palace, a name he knows, is a tap question
@@ -146,7 +146,7 @@ void main() {
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     await _tapRadar(tester, 100, 900);
-    expect(find.text('It was Palace'), findsOneWidget);
+    expect(find.text('Answer: Palace'), findsOneWidget);
   });
 
   testWidgets('Polish: places by their Polish name, and the words alone', (
@@ -178,8 +178,8 @@ void main() {
       for (final q in [
         'Tap A Site',
         'Tap Bomba A',
-        'What is A Site in Polish?',
-        'What is Bomba A in English?',
+        'A Site · Polish?',
+        'Bomba A · English?',
       ]) {
         if (find.text(q).evaluate().isEmpty || !seen.add(q)) continue;
         if (!q.startsWith('What')) continue;
@@ -221,7 +221,7 @@ void main() {
       ..failing.add('/api/radar/de_mirage_lower.png');
     await _open(tester, coach);
     expect(find.text('Tap Palace'), findsOneWidget);
-    expect(find.text('Mirage · 1 of 2 known'), findsOneWidget);
+    expect(find.text('Mirage · 1/2'), findsOneWidget);
   });
 
   testWidgets('a failed save or reload is shown; a failed load retried', (
@@ -242,18 +242,18 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Mirage'));
     await tester.pumpAndSettle();
-    expect(find.text('No map names'), findsOneWidget);
+    expect(find.text('Failed'), findsOneWidget);
     coach.failing.clear();
-    await tester.tap(find.text('Try again'));
+    await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
-    expect(find.text('What is this called?'), findsOneWidget);
+    expect(find.text('Name?'), findsOneWidget);
   });
 
   testWidgets('a map without outlines says so', (tester) async {
     final coach = FakeCoach()
       ..calloutQuiz = {'map': 'de_mirage', 'places': <Object>[]};
     await _open(tester, coach);
-    expect(find.text('No names on this map'), findsOneWidget);
+    expect(find.text('Nameless'), findsOneWidget);
   });
 
   test('the painter repaints on a new place or tap only', () {

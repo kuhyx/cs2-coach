@@ -30,12 +30,8 @@ Widget _failed(Object? error, VoidCallback retry) => Center(
   child: Column(
     mainAxisSize: MainAxisSize.min,
     children: [
-      EmptyState(
-        icon: Icons.cloud_off,
-        title: 'No map names',
-        message: '$error',
-      ),
-      TextButton(onPressed: retry, child: const Text('Try again')),
+      EmptyState(icon: Icons.cloud_off, title: 'Failed', message: '$error'),
+      TextButton(onPressed: retry, child: const Text('Retry')),
     ],
   ),
 );
@@ -84,8 +80,8 @@ class _CalloutsScreenState extends State<CalloutsScreen> {
       if (maps.isEmpty) {
         return const EmptyState(
           icon: Icons.place,
-          title: 'No map names yet',
-          message: 'The coach reads them from the game files after an update.',
+          title: 'Empty',
+          message: 'Update CS2',
         );
       }
       Widget row(BuildContext context, int i) {
@@ -103,8 +99,8 @@ class _CalloutsScreenState extends State<CalloutsScreen> {
           ),
           title: Text(mapName(m.map)),
           subtitle: Text(
-            '${m.known} of ${m.total} names known'
-            '${m.due > 0 ? ' · ${m.due} to repeat' : ''}',
+            '${m.known}/${m.total}'
+            '${m.due > 0 ? ' · repeat ${m.due}' : ''}',
           ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () async {
@@ -271,7 +267,7 @@ class _CalloutQuizScreenState extends State<CalloutQuizScreen> {
           title: Text(
             q == null
                 ? mapName(_map)
-                : '${mapName(_map)} · ${q.known} of ${q.places.length} known',
+                : '${mapName(_map)} · ${q.known}/${q.places.length}',
           ),
           actions: [
             Padding(
@@ -298,10 +294,10 @@ class _CalloutQuizScreenState extends State<CalloutQuizScreen> {
     if (data == null) return const Center(child: CircularProgressIndicator());
     final ask = _ask;
     if (ask == null) {
-      return const EmptyState(
+      return EmptyState(
         icon: Icons.place,
-        title: 'No names on this map',
-        message: 'The game has no place names drawn for it.',
+        title: 'Nameless',
+        message: mapName(_map),
       );
     }
     final (_, image, lower) = data;
@@ -358,7 +354,7 @@ class _CalloutQuizScreenState extends State<CalloutQuizScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            right ? 'Right: ${ask.both}' : 'It was ${ask.both}',
+            right ? 'Right: ${ask.both}' : 'Answer: ${ask.both}',
             style: big,
             textAlign: TextAlign.center,
           ),
@@ -376,10 +372,10 @@ class _CalloutQuizScreenState extends State<CalloutQuizScreen> {
       children: [
         Text(
           !_words
-              ? 'What is this called?'
+              ? 'Name?'
               : _polish
-              ? 'What is ${ask.name} in Polish?'
-              : 'What is ${ask.pl} in English?',
+              ? '${ask.name} · Polish?'
+              : '${ask.pl} · English?',
           style: big,
           textAlign: TextAlign.center,
         ),

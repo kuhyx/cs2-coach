@@ -28,8 +28,8 @@ void main() {
     expect(find.text('M1-3 Base 9-11k'), findsOneWidget);
     expect(find.text('Milestones: 9k · 11k · 15k'), findsOneWidget);
     expect(find.text('3 Game'), findsOneWidget);
-    expect(find.text('Gate: 2 in a row'), findsOneWidget);
-    expect(find.textContaining('last 30 · best 30'), findsOneWidget);
+    expect(find.text('Gate ×2'), findsOneWidget);
+    expect(find.textContaining('30 · best 30'), findsOneWidget);
     expect(find.byIcon(Icons.verified), findsOneWidget);
 
     await tester.tap(find.text('M1-3 Base 9-11k'));
@@ -79,10 +79,7 @@ void main() {
     ];
     await pumpScreen(tester, FakeCoach(state: json), PlanScreen.new);
     expect(find.textContaining('every Sunday · 90′'), findsOneWidget);
-    expect(
-      find.textContaining('first part of Drill strafe and Drill dm'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('part: Drill strafe, Drill dm'), findsOneWidget);
     await pumpScreen(tester, FakeCoach(state: json), TodayScreen.new);
     expect(find.text('Drill strafe'), findsOneWidget);
   });
@@ -92,7 +89,7 @@ void main() {
     await pumpScreen(tester, FakeCoach(state: json), PlanScreen.new);
     await tester.tap(find.byKey(const ValueKey('start-date')));
     await tester.pumpAndSettle();
-    expect(find.text('The plan starts on'), findsOneWidget);
+    expect(find.text('Start'), findsOneWidget);
   });
 
   testWidgets('progress: rating, match metrics, drills', (tester) async {

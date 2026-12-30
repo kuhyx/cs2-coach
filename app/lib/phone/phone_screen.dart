@@ -83,7 +83,7 @@ class PhoneScreen extends StatefulWidget {
 class _PhoneScreenState extends State<PhoneScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Drills without CS2')),
+    appBar: AppBar(title: const Text('Drills')),
     body: SafeArea(
       top: false,
       child: FitScreen(
@@ -133,9 +133,7 @@ class PhoneDrillButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IconButton(
     key: ValueKey('phone-start-$id'),
-    tooltip: PhoneDrill.versionOf(id) != null
-        ? 'Play it here, without CS2'
-        : 'Play a phone drill instead, without CS2',
+    tooltip: PhoneDrill.versionOf(id) != null ? 'Phone' : 'Swap',
     icon: const Icon(Icons.phone_android),
     onPressed: () => openPhoneFor(context, store, id),
   );
@@ -152,7 +150,7 @@ class PhoneButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IconButton(
     key: const ValueKey('phone-drills'),
-    tooltip: 'Every drill without CS2',
+    tooltip: 'Drills',
     icon: const Icon(Icons.quiz_outlined),
     onPressed: () => Navigator.push(
       context,

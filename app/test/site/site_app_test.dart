@@ -120,7 +120,7 @@ void main() {
       await tester.tap(
         find
             .byWidgetPredicate(
-              (w) => w is IconButton && w.tooltip == 'Start the timer',
+              (w) => w is IconButton && w.tooltip == 'Start',
             )
             .first,
       );

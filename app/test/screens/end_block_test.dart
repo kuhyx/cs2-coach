@@ -30,7 +30,7 @@ void main() {
     await pumpScreen(tester, coach, TodayScreen.new);
     await tester.tap(find.text('Finish'));
     await tester.pumpAndSettle();
-    expect(find.text('End block?'), findsOneWidget);
+    expect(find.text('End?'), findsOneWidget);
     expect(find.text('44/72 min, 5/9 maps'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await settle(tester);
@@ -38,7 +38,7 @@ void main() {
 
     await tester.tap(find.text('Finish'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('End block'));
+    await tester.tap(find.text('End'));
     await settle(tester);
     expect(lastPost(coach), ['finish', <String, dynamic>{}]);
   });

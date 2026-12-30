@@ -14,11 +14,11 @@ void main() {
     expect(find.text('Drill strafe'), findsNothing);
     expect(find.text('Drill dm'), findsNothing);
     expect(find.text('how nades'), findsOneWidget);
-    expect(find.text("Today's drill"), findsOneWidget);
+    expect(find.text('Today'), findsOneWidget);
     expect(find.text('0/1 · 10′'), findsOneWidget);
     expect(find.text('Drill week'), findsOneWidget);
     expect(find.textContaining('Month 1: Base'), findsOneWidget);
-    expect(find.textContaining('9100 · plan today'), findsOneWidget);
+    expect(find.text('9100'), findsOneWidget);
     await tester.tap(find.text('Drill nades'));
     await tester.pumpAndSettle();
     expect(find.text('Gate: gate nades'), findsOneWidget);
@@ -94,7 +94,7 @@ void main() {
     );
     await pumpScreen(tester, coach, TodayScreen.new);
     expect(find.text('3/10′'), findsOneWidget);
-    expect(find.byTooltip('Resume in CS2 on the PC: 7′ left'), findsOneWidget);
+    expect(find.byTooltip('Resume: 7′'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('start-nades')));
     await tester.pump();
     expect(find.textContaining('Resuming Drill nades'), findsOneWidget);
@@ -168,7 +168,7 @@ void main() {
         {'day': '2026-12-16', 'owed': 15},
       ];
     await pumpScreen(tester, FakeCoach(state: json), TodayScreen.new);
-    expect(find.text('Drill done, the lock still wants 15′.'), findsOneWidget);
+    expect(find.text('Owed 15′'), findsOneWidget);
     expect(find.text('0/1 · 15′'), findsOneWidget);
     expect(find.byKey(const ValueKey('phone-drills')), findsOneWidget);
   });
@@ -281,14 +281,14 @@ void main() {
     final coach = FakeCoach(state: stateJson(today: '2026-12-01'));
     await pumpScreen(tester, coach, TodayScreen.new);
     expect(find.text('Starts: 14 d'), findsOneWidget);
-    await tester.ensureVisible(find.byTooltip('Log rating'));
-    await tester.tap(find.byTooltip('Log rating'));
+    await tester.ensureVisible(find.byTooltip('Log'));
+    await tester.tap(find.byTooltip('Log'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(coach.posts, isEmpty);
     for (final bad in ['83909100', '-1', 'NaN']) {
-      await tester.tap(find.byTooltip('Log rating'));
+      await tester.tap(find.byTooltip('Log'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const ValueKey('number')), bad);
       await tester.tap(find.text('Save'));
@@ -297,7 +297,7 @@ void main() {
       await settle(tester);
       expect(coach.posts, isEmpty);
     }
-    await tester.tap(find.byTooltip('Log rating'));
+    await tester.tap(find.byTooltip('Log'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('number')), '9400');
     await tester.tap(find.text('Save'));
@@ -317,7 +317,7 @@ void main() {
       };
     await pumpScreen(tester, FakeCoach(state: json), TodayScreen.new);
     expect(find.text('Week'), findsOneWidget);
-    expect(find.textContaining('– · plan today'), findsOneWidget);
+    expect(find.textContaining('Plan '), findsOneWidget);
   });
 
   testWidgets('the live card finishes and aborts', (tester) async {
@@ -329,7 +329,7 @@ void main() {
     await pumpScreen(tester, coach, TodayScreen.new);
     expect(find.text('Drill strafe · '), findsNothing);
     expect(find.text('Played 2.5 / 8 min · block 1/4'), findsOneWidget);
-    expect(find.text('Not verified'), findsOneWidget);
+    expect(find.text('Unverified'), findsOneWidget);
     expect(find.text('2:05'), findsOneWidget);
     expect(find.textContaining('score 12.5'), findsOneWidget);
     final start = tester.widget<IconButton>(
@@ -348,7 +348,7 @@ void main() {
     coach.postReplies.remove('finish'); // the short session's rung is kept
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    expect(find.text('Rung saved, the drill stays open'), findsOneWidget);
+    expect(find.text('Saved'), findsOneWidget);
     await settle(tester);
     expect(lastPost(coach), [
       'finish',
@@ -376,7 +376,7 @@ void main() {
     );
     await pumpScreen(tester, coach, TodayScreen.new);
     expect(find.text('Verified'), findsOneWidget);
-    expect(find.textContaining('type your result'), findsOneWidget);
+    expect(find.text('Score?'), findsOneWidget);
     await tester.tap(find.text('Finish'));
     await tester.pumpAndSettle();
     final field = tester.widget<TextField>(
