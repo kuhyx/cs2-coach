@@ -24,7 +24,8 @@ A step on a map past 5 minutes is kept only if its second part (coach.dmmaps "ha
 under the target too, judged with MIN_SHOTS first shots in it (review 1798638284: a map passed on
 its start and was not held). A shorter map's halves are only reported. The next target still steps
 from the whole map.
-console(): once a map is over, both halves of it on his console (coach.dmlives.text).
+console(): once a map is over, its rifle's headshots (coach.dmhs.said) and both halves of it
+(coach.dmlives.text) on his console.
 live(): the strip line on the map from his first spawn, "Map 2 target: ≤ 25 % moving · now 31 %"
 ("now" from the map's RUN_N-th first shot, as the session's running share).
 line(): the review line's "; steps kept AK 1/1 (≤ 18 %), M4A1-S 0/2 (≤ 25/21 %)", per rifle (the
@@ -35,6 +36,7 @@ from __future__ import annotations
 import statistics
 
 from coach import dmconsole, dmlives, dmnokill
+from coach.dmhs import said as hs_said
 from coach.dmmaps import HALF_S, JUDGE_S
 from coach.dmoffgun import NAMES
 from coach.dmrun import RUN_N
@@ -100,11 +102,13 @@ def live(rules: dict) -> str | None:
 
 
 def console(a: dict, ev: dict) -> None:
-    """Each finished map's two halves on his console (coach.dmconsole), once. The map he is on
+    """Each finished map's headshots and halves on his console (coach.dmconsole), once. The map he is on
     is finished when he is in CS2's menu, or the session has its minutes."""
     maps = (ev.get("rules") or {}).get("maps") or []
     done = maps if ev.get("menu") or ev.get("verified") else maps[:-1]
     for n, m in enumerate((x for x in done if x.get("min", 0) * 60 >= JUDGE_S), 1):  # as on the strip
+        if hs := hs_said(n, m, ev["rules"]):
+            dmconsole.once(a, hs)
         if h := m.get("halves"):
             step = ""
             if m.get("step_kept") is not None:

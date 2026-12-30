@@ -39,7 +39,7 @@ holds the score under the gate (coach.dmcounter; review 1797520982). A first sho
 and his moving first shots on W/S and on A/D apart (review 1797522606).
 Each DM map is also judged on its own, rules["maps"], and the weekly block's maps (coach.dmmaps);
 under "tap" each map has a moving target that steps down (coach.dmstep). Kills per opening: coach.dmrate.
-Under "tap" his HS vs his baseline: coach.dmhs.
+Under "tap" his HS per rifle vs that rifle's baseline: coach.dmhs.
 
     python -m coach.dmdrill  # write data/dm/dm.json
 
@@ -205,9 +205,8 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     if tap:
         first = dmnokill.first(first, maps, samples, wins, logs, dead)
     checks, kills, n_counted = _checks(d["rule"], mine, by, first, bc)
-    hs = {"hs_pct": dmhs.pct(own)} | ({"hs_baseline": dmhs.baseline(a, past)} if tap else {})
-    if tap:  # his headshots, next to the counter-strafe check (coach.dmhs)
-        checks.append(dmhs.check(hs["hs_pct"], hs["hs_baseline"], dmhs.hard(a, past)))
+    hs = dmhs.rifles(a, maps, past) if tap else {}  # his headshots per rifle (coach.dmhs)
+    checks += dmhs.checks(hs, dmhs.hard(a, past))
     judged = [c["ok"] for c in checks if c["ok"] is not None]
     checks.append(_check("offline games (bots, not Valve's DM)", local, 0, False))
     opened = dmrate.count(by, shots)  # kills and first shots by opening (coach.dmrate)
@@ -216,7 +215,7 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
              "by_gun": {g: c[0] for g, c in by.items()}, "first_shots": first.get("first_shots", 0),
              **bc, "moving_pct": first.get("moving_pct"), **dmfault.keep(first),
              "stop_to_shot_ms": first.get("median_stop_to_shot_ms"), "counter_stop_ms": first.get("median_counter_stop_ms"),
-             "release_stop_ms": first.get("median_release_stop_ms"), "checks": checks, "kept": False if local else all(judged) if judged else None, **opened, **hs, **dmdead.keep(dead, first), **dmfollow.keep(first), **dmaway.keep(away, dead), **dmslump.keep(a, samples), **dmholds.keep(sp, a, samples, shots, clicks, dead)}
+             "release_stop_ms": first.get("median_release_stop_ms"), "checks": checks, "kept": False if local else all(judged) if judged else None, **opened, "hs_rifles": hs, **dmdead.keep(dead, first), **dmfollow.keep(first), **dmaway.keep(away, dead), **dmslump.keep(a, samples), **dmholds.keep(sp, a, samples, shots, clicks, dead)}
     per10 = SECS / on_map_s if on_map_s >= MIN_SECS and not local else None
     raw = round(n_counted * per10, 1) if per10 else None
     if (score := dmcounter.gate(raw, checks)) != raw:  # counter-strafes broken: under the gate

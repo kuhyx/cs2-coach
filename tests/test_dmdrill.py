@@ -79,12 +79,12 @@ class JudgeTest(unittest.TestCase):
                          [("your guns (% of kills)", 80.0, True), ("bursts past 5 bullets (%)", 0.0, True),
                           ("first shots on the move (%)", 30.0, False),
                           ("counter-strafed stops (% of stops from movement)", None, None),
-                          ("headshot kills (%)", 25.0, None)])  # info until 2 kept tap sessions (coach.dmhs)
+                          ("AK headshot kills (%)", 20.0, None)])  # info until 2 kept tap sessions (coach.dmhs)
         self.assertEqual((r["first_shots"], r["bursts"], r["kept"]), (60, 1, False))
         self.assertIn("rule tap, guns ak47 (T), 8/10 kills counted: your guns (% of kills) 80.0 (kept, >= 80.0)", dm.report(r))
         self.assertIn("first shots on the move (%) 30.0 (BROKE, <= 15.0)", dm.report(r))
         self.assertEqual((r["raw_10min"], r["lost"]), (10.0, {"weapon_knife": 2}))
-        self.assertIn("; raw 10.0/10min; lost 2 to: knife 2; HS 25 %", dm.report(r))
+        self.assertIn("; raw 10.0/10min; lost 2 to: knife 2; HS AK 20 %", dm.report(r))
 
     def test_too_few_first_shots_leave_the_moving_check_unjudged(self) -> None:
         r = self.judge(None, [s(0, 0), s(1, 8, 2)], [(1.0, "b+", "1"), (1.2, "b-", "1")], n=40)["rules"]
