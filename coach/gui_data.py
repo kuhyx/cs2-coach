@@ -201,7 +201,7 @@ def apply(action: str, body: dict) -> None:
         practice.finish(None if v in (None, "") else _num(v, -1e6, 1e6))
         return
     if action == "abort":
-        practice.abort()
+        practice.abort(his=True)
         return
     if action == "clip_now":  # "record this round's view now" (coach.clipstatus)
         try:

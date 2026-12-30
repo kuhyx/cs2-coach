@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from coach import (
+    aborting,
     automatch,
     changerevert,
     changes,
@@ -51,6 +52,7 @@ from coach import (
     dmstripstart,
     practice,
     recording,
+    rejoin,
     review,
     reviewask,
     reviewplan,
@@ -76,6 +78,10 @@ for _k in [k for k in os.environ if k.startswith("GIT_")]:
 @pytest.fixture(autouse=True)
 def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(peekserver, "MARK", tmp_path / "peekserver.json")
+    monkeypatch.setattr(aborting, "STAMP", tmp_path / "aborted")  # nor abort his drill's start
+    monkeypatch.setattr(aborting, "STARTING", tmp_path / "starting.lock")
+    monkeypatch.setattr(aborting, "close", lambda started: None)  # nor close his CS2 (tests/test_aborting.py lifts it)
+    monkeypatch.setattr(rejoin, "stop_joins", lambda: None)  # nor end his drill's join
     monkeypatch.setattr(gsikeep, "KEEP_S", 0.0)  # tests post at once, then fake the times: keep every post
     monkeypatch.setitem(sessionreview.WHY, "error", None)  # the last ask()'s error is module state
     monkeypatch.setattr(cliplock, "LOCK", tmp_path / "clips.lock")  # never his clip recorder's lock

@@ -1,0 +1,52 @@
+"""The week's drills left over on days the lock asks nothing more for (its bank paid them).
+
+kuhy, 2026-12-30: "wth is with those missed drills on tuesday and wednesday, WHY WERE THEY NOT SHOWN AS TO BE
+DONE TODAY": the bank had paid both days, so today read done, while the week still wanted 54 minutes of them.
+They are started today, at the minutes the week still wants. A coming day that is paid is not started at all
+(kuhy, 2026-12-30: "if it is ALREADY PAID ... WHY ... am I able to click on it").
+"""
+from __future__ import annotations
+
+from datetime import date, timedelta
+
+from coach import history, lockdays, today
+from coach.launch import PracticeError
+from coach.weekhours import week_asks
+
+
+def left(plan: dict, sessions: list[dict], now: date, owed: dict[str, int], played: dict, drills_left: dict[str, int]
+         ) -> dict[str, tuple[str, int]]:
+    """Day (ISO) -> (drill, minutes the week still wants of it), of the paid and the gone days in the
+    plan weeks of `now` and the days ahead of it (app: missedPlan)."""
+    out: dict[str, tuple[str, int]] = {}
+    for day in (now, now + timedelta(days=today.AHEAD_DAYS)):
+        rest = drills_left.get(max(now, today.week_days(plan, day)[0]).isoformat())
+        if rest is None or today.week_target(plan, sessions, day) is None:
+            continue
+        filled = today._fill(plan, sessions, day, played)
+        _, gone = week_asks({x: (m, p, x.weekday() in today.own_days(plan, x)) for x, (_, m, _, p) in filled.items()},
+                            now, rest, owed)
+        out |= {x.isoformat(): (filled[x][0]["id"], gone[x.isoformat()]) for x in filled if gone.get(x.isoformat())}
+    return out
+
+
+def slot(drill_id: str, day: str | None) -> tuple[int | None, str | None]:
+    """today.slot, with what the lock calls paid: on today also the drills missed this week, at the minutes the
+    week still wants; a paid day nothing else ("paid"), but the minutes the week still wants of a coming one."""
+    from coach.gui_data import load_tracker, plan
+    now, owed = date.today(), lockdays.owed()
+    iso = day or now.isoformat()
+    if owed is None:
+        return today.slot(drill_id, day)
+    rest = left(plan(), load_tracker()["sessions"], now, owed, history.played(), lockdays.left() or {})
+    if iso == now.isoformat():
+        if owed.get(iso) != 0 and today.minutes_for(drill_id):  # the day's own (or the one it asks of those missed)
+            return today.slot(drill_id, day)
+        for x, (drill, minutes) in sorted(rest.items()):
+            if x <= iso and drill == drill_id:
+                return minutes, None
+    elif iso in rest and rest[iso][0] == drill_id:
+        return rest[iso][1], iso
+    if owed.get(iso) == 0:  # no extra drill (kuhy, 2026-12-29: "dont allow me to do extra drill that day")
+        raise PracticeError("paid", f"{drill_id}: nothing left for {iso}")
+    return today.slot(drill_id, day)

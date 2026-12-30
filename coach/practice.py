@@ -3,9 +3,9 @@
 start(drill) launches CS2 into the drill (map + cfg, run by cs2ctl's session hook on map load)
 and opens a session; GSI posts map, mode and kills to /api/gsi, coach.inputrec records keys.
 finish() logs it only if the game shows it was done: its map (or mode) loaded, all its active
-minutes ("active_min": minutes with input, no AFK; the one count, kuhy 2026-12-18:
-"use THE SAME EXACT LOGIC EVERYWHERE"), at least min_shots first shots. A short session still
-pays the lock its measured minutes (kuhy, 2026-12-17), but logs no drill; the day stays open.
+minutes ("active_min": minutes with input, no AFK; the one count everywhere, kuhy 2026-12-18),
+at least min_shots first shots. A short session still pays the lock its measured minutes (kuhy,
+2026-12-17), but logs no drill; the day stays open.
 
 Scores: "input" (key log), "kills_10min" (DM, GSI), "dm" (coach.dmdrill), "log" (a server
 plugin's lines or CS2's log: coach.gamelog; none: typed), "self" (typed once verified). Lead-in:
@@ -20,7 +20,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import (automatch, blocks, cs2ctl, dmblock, dmdrill, dmqueue, dmstripstart, gamelog, gsiclock, gsikeep, history, keyrec, leadin, matchfocus, matchnudge, matchqueue, offline,
+from coach import (aborting, automatch, blocks, cs2ctl, dmblock, dmdrill, dmqueue, dmstripstart, gamelog, gsiclock, gsikeep, history, keyrec, leadin, matchfocus, matchnudge, matchqueue, offline,
                    peekserver, plugclock, pluginready, recording, refill, rejoin, serverdrills, sessionreview, today)
 from coach.cs2ctl import NETCON_PORT, gsi_auth_ok, gsi_token, install_gsi  # noqa: F401  (re-exported)
 from coach.inputrec import INPUTS
@@ -36,15 +36,14 @@ from coach.session_math import (gsi_sample as _sample, inside as _inside, kill_c
 DATA = ROOT / "data"
 ACTIVE = DATA / "active.json"
 SAMPLES = DATA / "active_samples.jsonl"
-GSI_ALIVE = 25.0         # GSI heartbeats every 10 s; older than this = game not reporting
-MAX_SESSION = 3 * 3600   # abandon sessions left open longer than this
-CLEARED_GRACE = 6.0      # replayed peeks: all spots cleared; let the player read it, then log
-SWITCH_GRACE = 45.0      # a hotkey map switch not on the drill map by then: restart CS2 into it
+GSI_ALIVE = 25.0         # GSI beats every 10 s; older: game not reporting
+MAX_SESSION = 3 * 3600   # drop sessions open longer
+CLEARED_GRACE = 6.0      # all spots cleared: let him read it, then log
+SWITCH_GRACE = 45.0      # a hotkey switch not landed: restart CS2
 LOCK = threading.RLock()
 MATCH = {"id": "match", "name": "Premier match", "minutes": 20, "min_shots": 10, "score": "none",
          "launch": {"modes": ["competitive", "premier", "scrimcomp2v2"]}}
-"""Not a drill: a real match, verified like one (GSI mode, active minutes). Wingman is
-"scrimcomp2v2" in GSI."""
+# a real match, verified like a drill; Wingman: "scrimcomp2v2"
 
 
 def on_gsi(body: dict) -> None:
@@ -84,7 +83,8 @@ def _save_active(a: dict | None, why: str = "dropped") -> None:
         ACTIVE.unlink(missing_ok=True)
         SAMPLES.unlink(missing_ok=True)
         cs2ctl.set_session_cfg(None)
-        peekserver.stop()  # the coach's server, if it started one
+        rejoin.stop_joins()
+        peekserver.stop()  # if the coach started it
         return
     tmp = ACTIVE.with_suffix(".tmp")
     tmp.write_text(json.dumps(a, indent=1))
@@ -112,13 +112,14 @@ def start(drill_id: str, day: str | None = None, part: int | None = None, avoid:
 
 
 def _start(drill_id: str, day: str | None = None, part: int | None = None, avoid: list[str] | None = None) -> dict:
+    t0 = time.time()
     with LOCK:
         a = _load_active()
-        if a and not (a.get("auto") and automatch.end(a, 0)):  # his own match over: it ends first
+        if a and not (a.get("auto") and automatch.end(a, 0)):  # his own match, over: ends first
             raise busy(a["drill"])
         d, mins, ahead, then = leadin.pick(_drill, drill_id, day, part)
         t = _target(d, avoid=avoid or [])
-        # after a crash today: from its spot (history.resume), the day's minutes left
+        # after a crash today: from its spot
         minutes, block = blocks.cut(d, mins if ahead else mins or d["minutes"], ahead)
         then = leadin.then_after(then, mins, minutes)
         opts = {} if ahead else history.resume(d["id"], t.get("map"), date.today().isoformat())
@@ -128,10 +129,11 @@ def _start(drill_id: str, day: str | None = None, part: int | None = None, avoid
         opts |= {"more_maps": True}  # lap 1 cleared: another map (coach.refill)
     sid = peekserver.boot(srv, t["map"], minutes, **opts) if srv else None
     with LOCK:
+        aborting.check(t0)
         if (a := _load_active()):
             raise busy(a["drill"])
         if srv and sid is None:
-            t = _target(d, server=False)  # the server would not come up: the console version
+            t = _target(d, server=False)  # no server: the console version
         cs2ctl.set_session_cfg(t["exec"])  # before the launch: the map load runs it
         try:
             how = _launch(t)
@@ -147,18 +149,23 @@ def _start(drill_id: str, day: str | None = None, part: int | None = None, avoid
         _save_active(a)
         SAMPLES.write_text("")
         if not sid:
-            recording.start(a)  # on video; a server drill's from its first rep, a match's on its map
+            recording.start(a)  # a server drill's from its first rep, a match's on its map
         if how == "netcon" and t["exec"] and not t["cmd"]:
             a["cfg_sent"] = time.time() if cs2ctl.netcon([f"exec {t['exec']}"]) else None
             _save_active(a)
         return a
 
 
-def abort() -> None:
+def abort(his: bool = False) -> None:
+    """`his`: his click, not the lock's: the CS2 opened for it closes too."""
+    aborting.note()
     with LOCK:
         if (a := _load_active()) and a.get("stage") != "score":
-            _credit(a, evidence(a))  # minutes played since the last tick still count
+            _credit(a, evidence(a))  # minutes since the last tick
+        opened = his and aborting.opened(a, _samples())
         _save_active(None)
+    if a and opened:
+        aborting.close(a["started"])
 
 
 # ---- evidence
@@ -238,8 +245,8 @@ def live() -> dict | None:
 
 
 def tick() -> None:
-    """Upkeep: auto-log finished auto-scored sessions, drop stale ones. Logged on its minutes,
-    or as he left its map with CS2 up: the next drill starts (outside LOCK: a slow boot)."""
+    """Upkeep: log finished auto-scored sessions, drop stale ones. Logged on its minutes, or as
+    he left its map: the next drill starts (outside LOCK: a slow boot)."""
     if (after := _tick()) is not None:
         _advance(after)
     recording.collect(peekserver.running())  # the server's demos to demos/drills/
@@ -277,7 +284,7 @@ def _tick() -> str | list | None:
                 finish()
             except PracticeError:
                 return None  # self-scored: waits for the typed result
-            if ev["cs2"]:  # he left the map, not the game: on to the next drill (kuhy)
+            if ev["cs2"]:  # he left the map, not the game: the next drill
                 return a.get("then") or a["drill"]
         return None
 
@@ -318,7 +325,7 @@ def _advance(after: str | list) -> None:
     try:
         start(*nxt)
     except PracticeError:
-        pass  # e.g. its Workshop map needs subscribing: the app shows it
+        pass  # e.g. a Workshop map to subscribe: the app shows it
 
 
 if __name__ == "__main__":

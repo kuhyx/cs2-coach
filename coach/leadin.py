@@ -14,8 +14,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import date
 
-from coach import history, lockdays, matchnoshow, today
-from coach.launch import PracticeError
+from coach import catchup, history, matchnoshow, today
 
 DM_MIN = 10  # minutes: queue, map vote and warmup eat a short DM, too few first shots are left
 
@@ -32,11 +31,9 @@ def pick(drill: Callable[[str], dict], drill_id: str, day: str | None,
     `part`: the minutes of a drill's own part after its lead-in (no lead-in again).
     """
     d = drill(drill_id)
-    # a paid day takes no extra drill, only a coming day's (kuhy, 2026-12-29: "dont allow me to do extra drill
-    # that day, only if I click future date"); a running session's next part goes on, a match is no drill
-    if not part and day in (None, "", date.today().isoformat()) and d["id"] != matchnoshow.MATCH and lockdays.paid_today():
-        raise PracticeError("paid", f"nothing left today, {drill_id} is for a coming day")
-    mins, ahead = today.slot(d["id"], day)
+    # a paid day takes only what the week still wants of a missed drill (coach.catchup); a match is no drill
+    slot = today.slot if part or d["id"] == matchnoshow.MATCH else catchup.slot
+    mins, ahead = slot(d["id"], day)
     shows = matchnoshow.streak(history.load(), date.today().isoformat()) if d["id"] == matchnoshow.MATCH else 0
     if part:
         if shows:  # the match after its flow: queue it now

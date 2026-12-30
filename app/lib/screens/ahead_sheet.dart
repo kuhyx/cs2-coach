@@ -9,6 +9,7 @@ import 'package:cs2_coach/data/state.dart';
 import 'package:cs2_coach/data/weekfill.dart';
 import 'package:cs2_coach/phone/drills.dart';
 import 'package:cs2_coach/phone/phone_screen.dart';
+import 'package:cs2_coach/screens/catch_up.dart';
 import 'package:cs2_coach/services/store.dart';
 import 'package:cs2_coach/ui/common.dart';
 import 'package:cs2_coach/ui/fit.dart';
@@ -69,22 +70,19 @@ class AheadButton extends StatelessWidget {
                   child: SingleChildScrollView(
                     child: Column(
                       children: [
-                        for (final MapEntry(key: day, value: (drill, minutes))
-                            in missed.entries)
-                          if (day.compareTo(st.today) <= 0)
-                            _row(day, [
-                              AppPill(
-                                '${drill.name} $minutes′ missed',
-                                key: ValueKey('ahead-$day-missed'),
-                                tone: AppPillTone.warning,
-                                icon: Icons.history,
-                              ),
-                            ]),
+                        for (final MapEntry(key: day, value: chip)
+                            in catchUpChips(
+                              context,
+                              store,
+                              sheet: true,
+                            ).entries)
+                          _row(day, [chip]),
                         for (final (day, items) in days)
                           _row(day, [
                             for (final it in items) ...[
                               _chip(context, st, day, it, missed[day]?.$2),
-                              ?_phone(context, day, it),
+                              if (!_paid(it, missed[day]?.$2))
+                                ?_phone(context, day, it),
                               ?_wants(day, it),
                             ],
                           ]),
@@ -107,6 +105,11 @@ class AheadButton extends StatelessWidget {
     ),
   );
 
+  /// Whether nothing of [it]'s day is left to play: the bank paid it, and the
+  /// week wants no minutes of it ([missed]) either.
+  static bool _paid(TodayItem it, int? missed) =>
+      it.done && !it.drilled && missed == null;
+
   /// [it] of [day]; [missed]: what the week still wants of a day the bank
   /// pays.
   Widget _chip(
@@ -127,17 +130,22 @@ class AheadButton extends StatelessWidget {
             icon: Icons.check_circle,
           ),
         )
+      : _paid(it, missed)
+      // nothing to start (kuhy, 2026-12-30: "if it is ALREADY PAID ... WHY ...
+      // am I able to click on it"), so no minutes to add up either
+      ? AppPill(
+          '${it.drill.name}: paid',
+          key: ValueKey('ahead-$day-${it.drill.id}'),
+          tone: AppPillTone.success,
+          icon: Icons.check_circle,
+        )
       : ActionChip(
           key: ValueKey('ahead-$day-${it.drill.id}'),
           tooltip: 'Play ${dayLabel(day)}${it.owed > 0 ? ' ${it.owed}′' : ''}',
           avatar: const Icon(Icons.play_arrow),
           label: Text(
-            // paid by the bank: no minutes to do, so none to add up (kuhy,
-            // 2026-12-30: "it SAID that I DO HAVE to do a drill today")
-            it.done && missed == null
-                ? '${it.drill.name}: paid'
-                : '${it.drill.name} ${missed ?? it.minutes}′'
-                      '${it.played > 0 ? ' (${it.played}′ played)' : ''}',
+            '${it.drill.name} ${missed ?? it.minutes}′'
+            '${it.played > 0 ? ' (${it.played}′ played)' : ''}',
           ),
           onPressed: st.active != null
               ? null

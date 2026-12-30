@@ -11,6 +11,7 @@ import 'package:cs2_coach/data/state.dart';
 import 'package:cs2_coach/map/replay_view.dart';
 import 'package:cs2_coach/phone/phone_screen.dart';
 import 'package:cs2_coach/screens/ahead_sheet.dart';
+import 'package:cs2_coach/screens/catch_up.dart';
 import 'package:cs2_coach/screens/changes_sheet.dart';
 import 'package:cs2_coach/screens/rung_ask_card.dart';
 import 'package:cs2_coach/screens/rung_line.dart';
@@ -63,9 +64,9 @@ class TodayScreen extends StatelessWidget {
       for (final i in plan)
         if (!i.drilled) i,
     ];
-    // nothing left to play, as the daily limits say: no drill is shown or
-    // started, only a coming day's (kuhy, 2026-12-29: "if ... I already done
-    // them then don't show me an drill to be done")
+    // nothing left to play, as the daily limits say: only what the week still
+    // wants of the drills missed is shown (kuhy, 2026-12-29: "if ... I already
+    // done them then don't show me an drill to be done")
     final closed = st.todayDone;
     // drilled while the lock still wants minutes: those are what is left
     final total = plan.fold(0, (n, i) => n + (i.drilled ? i.owed : i.minutes));
@@ -155,7 +156,7 @@ class TodayScreen extends StatelessWidget {
           // left instead of one cut line (kuhy, 2026-12-18: "all this free
           // real estate on desktop that is being wasted and text truncated")
           child: closed
-              ? DoneToday(bank: st.bankPaid)
+              ? _closed(context, st)
               : items.isEmpty
               ? Text(plan.isEmpty ? 'None' : 'Owed $total′')
               : LayoutBuilder(
@@ -175,6 +176,22 @@ class TodayScreen extends StatelessWidget {
       ],
     );
   }
+
+  /// A day that asks nothing more, with the drills the week still wants.
+  Widget _closed(BuildContext context, CoachState st) => SingleChildScrollView(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DoneToday(bank: st.bankPaid),
+        const SizedBox(height: AppSpacing.sm),
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.xs,
+          children: [...catchUpChips(context, store).values],
+        ),
+      ],
+    ),
+  );
 
   Widget _rating(BuildContext context, CoachState st) {
     final last = st.ratings.isEmpty ? null : st.ratings.last.rating;

@@ -193,7 +193,7 @@ class ApplyTest(Base):
         with self.assertRaisesRegex(G.BadRequest, "range"):
             G.apply("finish", {"value": 2e6})
         G.apply("abort", {})
-        abort.assert_called_once_with()
+        abort.assert_called_once_with(his=True)
         login = self.patch(G.steamlogin, "start_login")
         G.apply("steam_login", {})
         G.apply("steam_login", {"account": "kuhy", "password": "pw"})

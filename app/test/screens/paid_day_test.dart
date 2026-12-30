@@ -39,7 +39,6 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('ahead')));
     await tester.pumpAndSettle();
     expect(find.text('Ahead ${left}m'), findsOneWidget);
-    expect(find.byTooltip('Play Fri 18 Dec'), findsOneWidget);
     return [
       for (final day in ['15', '16', '17', '18', '19', '20'])
         for (final text in tester.widgetList<Text>(
@@ -67,8 +66,49 @@ void main() {
   ) async {
     expect(await ahead(tester, 45), [10, 5, 10, 10, 10]); // Friday has none
     expect(find.textContaining(': paid'), findsOneWidget);
-    expect(find.text('Drill strafe 10′ missed'), findsOneWidget); // Tuesday
-    expect(find.text('Drill nades 5′ missed'), findsOneWidget); // today
+    expect(find.byTooltip('Play Fri 18 Dec'), findsNothing); // paid: no start
+    expect(find.byTooltip('Phone Fri 18 Dec'), findsNothing);
+    final sheet = find.byType(SingleChildScrollView).last;
+    Finder row(String text) =>
+        find.descendant(of: sheet, matching: find.text(text));
+    expect(row('Drill strafe 10′ missed'), findsOneWidget); // Tuesday
+    expect(row('Drill nades 5′'), findsOneWidget); // today: not over yet
+  });
+
+  // kuhy, 2026-12-30: "wth is with those missed drills on tuesday and
+  // wednesday, WHY WERE THEY NOT SHOWN AS TO BE DONE TODAY"
+  testWidgets('a paid today starts the drills the week still wants', (
+    tester,
+  ) async {
+    final coach = FakeCoach(state: _paid(45));
+    await pumpScreen(tester, coach, TodayScreen.new);
+    expect(find.text('Done'), findsOneWidget);
+    expect(find.text('Drill nades 5′'), findsOneWidget);
+    await tester.tap(find.text('Drill strafe 10′ missed'));
+    await tester.pumpAndSettle();
+    expect(coach.posts.last.$1, contains('start'));
+    expect(coach.posts.last.$2, {'drill': 'strafe'}); // for today
+  });
+
+  testWidgets('the sheet starts them too, and closes', (tester) async {
+    final coach = FakeCoach(state: _paid(45));
+    await pumpScreen(tester, coach, TodayScreen.new);
+    await tester.tap(find.byKey(const ValueKey('ahead')));
+    await tester.pumpAndSettle();
+    const chip = ValueKey('ahead-2026-12-15-missed');
+    await tester.tap(find.byKey(chip));
+    await tester.pumpAndSettle();
+    expect(coach.posts.last.$2, {'drill': 'strafe'});
+    expect(find.text('Starting Drill strafe'), findsOneWidget);
+    expect(find.byKey(chip), findsNothing);
+  });
+
+  testWidgets('a paid today with nothing missed offers nothing', (
+    tester,
+  ) async {
+    await pumpScreen(tester, FakeCoach(state: _paid(30)), TodayScreen.new);
+    expect(find.text('Done'), findsOneWidget);
+    expect(find.byTooltip('Start'), findsNothing);
   });
 
   testWidgets('a paid day to come shows what the week still wants of it', (
@@ -77,6 +117,7 @@ void main() {
     expect(await ahead(tester, 55), [10, 10, 10, 5, 10, 10]);
     expect(find.textContaining(': paid'), findsNothing);
     expect(find.text('Drill strafe 5′'), findsOneWidget); // Friday
+    expect(find.byTooltip('Play Fri 18 Dec'), findsOneWidget);
   });
 
   testWidgets('the week card leaves exactly what the days ahead ask', (

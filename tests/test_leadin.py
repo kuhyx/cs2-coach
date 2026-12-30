@@ -75,16 +75,16 @@ def test_no_more_left_than_the_lead_in_is_the_drill_itself(tracker: Path, monkey
     assert pick("strafe") == (DRILLS["strafe"], 4, None, None)
 
 
-def test_a_paid_day_takes_only_a_coming_days_drill(tracker: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # kuhy, 2026-12-29: "dont allow me to do extra drill that day, only if I click future date"
+def test_a_paid_day_refuses_a_drill_but_not_a_running_ones_next_part(tracker: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # kuhy, 2026-12-29: "dont allow me to do extra drill that day"; the drills missed: tests/test_catchup.py
     today = date.today().isoformat()
     owed = {today: 0}
-    monkeypatch.setattr(leadin.lockdays, "owed", lambda: owed)
+    monkeypatch.setattr(leadin.catchup.lockdays, "owed", lambda: owed)
     for day in (None, today):
         with pytest.raises(PracticeError) as e:
             pick("spray", day)
         assert e.value.code == "paid"
     assert pick("spray", "2099-01-01")[0]["id"] == "spray"
-    assert pick("strafe", None, 7)[:2] == (DRILLS["strafe"], 7)  # a running session's next part goes on
+    assert pick("strafe", None, 7)[:2] == (DRILLS["strafe"], 7)
     owed[today] = 5
     assert pick("spray")[0]["id"] == "spray"

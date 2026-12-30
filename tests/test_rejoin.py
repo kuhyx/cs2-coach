@@ -62,10 +62,13 @@ def test_if_stuck_restarts_cs2_into_the_server(srv: Path, monkeypatch: pytest.Mo
     assert not rejoin.if_stuck(A | {"how": "netcon"}, OFF, saved.append) and len(saved) == 1
 
 
+STOP_JOINS = rejoin.stop_joins  # before conftest stubs it
+
+
 def test_stop_joins_ends_the_link_loop(monkeypatch: pytest.MonkeyPatch) -> None:
     run = mock.Mock()
     monkeypatch.setattr(rejoin, "subprocess", mock.Mock(run=run))
-    rejoin.stop_joins()
+    STOP_JOINS()
     run.assert_called_once_with(["pkill", "-f", "coach.launch --join"], check=False)
 
 

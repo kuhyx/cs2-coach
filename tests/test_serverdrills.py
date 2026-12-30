@@ -95,7 +95,7 @@ class TargetTest(unittest.TestCase):
         self.assertEqual(po.call_args_list[0][0][0][-1], url)
         self.assertEqual(po.call_args_list[1][0][0][-2:], ["--join", "peeks"])
         with mock.patch.object(launch.peekserver, "password", return_value="s3cret"), \
-                mock.patch.object(launch.cs2ctl, "cs2_running", return_value=False), \
+                mock.patch.object(launch.cs2ctl, "cs2_running", lambda: po.called), \
                 mock.patch.object(launch.cs2ctl, "cs2_window", return_value="1"), \
                 mock.patch.object(launch, "CONNECT_DELAY", 0), \
                 mock.patch.object(launch.serverdrills, "ready_session", return_value=None), \

@@ -208,6 +208,9 @@ def _join(url: str, drill: str | None) -> None:
     for i in range(JOIN_TRIES):
         if sid and serverdrills.joined(drill, sid):  # in already (the first link of a running CS2)
             return
+        if not cs2ctl.cs2_running():  # he closed it: a link would open it again (kuhy, 2026-12-30)
+            log.warning("CS2 was closed: no more joins")
+            return
         _steam_url(url)
         log.warning("join %d sent: %s", i + 1, url.rsplit("/", 1)[0])  # no password in the log
         if not sid:

@@ -92,6 +92,7 @@ class LaunchRunningTest(unittest.TestCase):
     def test_join_sends_again_until_the_plugin_sees_the_player(self) -> None:
         clock = itertools.chain([0.0, 0.0, 50.0, 100.0, 100.0], itertools.repeat(100.0))
         with mock.patch.object(launch.time, "time", lambda: next(clock)), mock.patch.object(launch.time, "sleep"), \
+                mock.patch.object(launch.cs2ctl, "cs2_running", return_value=True), \
                 mock.patch.object(launch.serverdrills, "ready_session", return_value="sid"), \
                 mock.patch.object(launch.serverdrills, "joined", side_effect=[False, False, False, True]) as joined, \
                 mock.patch.object(launch, "_steam_url") as url:
@@ -100,7 +101,7 @@ class LaunchRunningTest(unittest.TestCase):
         joined.assert_called_with("peeks", "sid")
 
     def test_join_gives_up_after_its_tries(self) -> None:
-        with mock.patch.object(launch, "JOIN_WAIT_S", -1), \
+        with mock.patch.object(launch, "JOIN_WAIT_S", -1), mock.patch.object(launch.cs2ctl, "cs2_running", return_value=True), \
                 mock.patch.object(launch.serverdrills, "ready_session", return_value="sid"), \
                 mock.patch.object(launch.serverdrills, "joined", return_value=False) as joined, \
                 mock.patch.object(launch, "_steam_url") as url, self.assertLogs(launch.log) as logs:

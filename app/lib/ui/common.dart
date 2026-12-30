@@ -19,7 +19,8 @@ const errorText = {
   'none': 'Idle',
   'ahead': 'Unavailable',
   'drilled': '✓ → Ranked',
-  'paid': '✓ → Calendar',
+  'paid': 'Paid',
+  'aborted': 'Aborted',
   'rung': '↑ Rung',
   'app token': '✗ Token',
 };
