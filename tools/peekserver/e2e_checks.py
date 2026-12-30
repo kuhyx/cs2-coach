@@ -17,8 +17,9 @@ def metric(drill: str) -> str:
 
 
 # a server drill off the plan keeps its plugin and its e2e: the metric its plugin scores (spray, kuhy 2026-12-20:
-# Recoil Master in his own CS2 until he masters it; its SprayDrill server drill stays, its maps in "plugin_maps")
-OFF_PLAN = {"spray": "hits_first10"}
+# Recoil Master in his own CS2 until he masters it; its SprayDrill server drill stays, its maps in "plugin_maps";
+# xhair, kuhy 2026-12-30: the Workshop prefire course; XhairReplay stays, its e2e on its self-test's map)
+OFF_PLAN = {"spray": "hits_first10", "xhair": "gate_runs"}
 
 
 def off_plan(tmp: Path, drill: str) -> Path | None:
@@ -29,7 +30,8 @@ def off_plan(tmp: Path, drill: str) -> Path | None:
     d = next(d for d in p["drills"] if d["id"] == drill)
     if drill not in OFF_PLAN or d["launch"].get("server"):
         return None
-    d |= {"score": "log", "metric": OFF_PLAN[drill], "launch": d["launch"] | {"server": True, "maps": d["launch"]["plugin_maps"]}}
+    maps = d["launch"].get("plugin_maps") or [serverdrills.DRILLS[drill].selftest.map]  # type: ignore[union-attr]
+    d |= {"score": "log", "metric": OFF_PLAN[drill], "launch": d["launch"] | {"server": True, "maps": maps}}
     (f := tmp / "drills.json").write_text(json.dumps(p))
     return f
 

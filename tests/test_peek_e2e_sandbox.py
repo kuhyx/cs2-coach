@@ -92,16 +92,18 @@ class SandboxTest(TempTest):
             E2E.sandbox(stack, box, {}, 8)
             self.assertFalse((box / "tracker.json").exists())
 
-    def test_spray_off_the_plan_plays_on_its_server_in_its_e2e(self) -> None:
-        real = gui_data.DRILLS
-        for drill in ("flow", "spray"):
+    def test_a_drill_off_the_plan_plays_on_its_server_in_its_e2e(self) -> None:
+        real, maps = gui_data.DRILLS, {}
+        for drill in ("flow", "spray", "xhair"):
             with ExitStack() as stack:
                 E2E.sandbox(stack, self.tmp, {}, 1, drill=drill)
                 d = next(d for d in drillplan.read(gui_data.DRILLS)["drills"] if d["id"] == drill)
                 self.assertEqual((d["launch"]["server"], d["score"]), (True, "log"))
-                self.assertEqual(E2E.metric(drill), {"flow": "tap_pct", "spray": "hits_first10"}.get(drill))
+                self.assertEqual(E2E.metric(drill), {"flow": "tap_pct", "spray": "hits_first10", "xhair": "gate_runs"}[drill])
             self.assertEqual(gui_data.DRILLS, real)
-        self.assertEqual(d["launch"]["maps"], d["launch"]["plugin_maps"])
+            maps[drill] = d["launch"]
+        self.assertEqual(maps["spray"]["maps"], maps["spray"]["plugin_maps"])
+        self.assertEqual(maps["xhair"]["maps"], [serverdrills.DRILLS["xhair"].selftest.map])
         self.assertIsNone(E2E._C.off_plan(self.tmp, "flow"))  # on the plan: its drills.json as it is
 
     def test_the_coach_logs_only_once_the_plugin_ended_it(self) -> None:
