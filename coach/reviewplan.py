@@ -26,7 +26,7 @@ from datetime import date
 from coach import changes, claudegate, hudrule, ideas, plan, roundreview as R, throwrule
 from coach.paths import DEMOS, REPORTS, ROOT
 
-RUN_S = 1500  # a run older than this is dead (sessionreview.CLAUDE_S is 1200)
+RUN_S = 2700  # a run older than this is dead: two claude runs of reviewask.CLAUDE_S (1200) at most, the second its resume
 RETRY_S = 6 * 3600  # a failed read is tried again after this
 STATS = ("kd", "adr", "hs_pct", "moving_first_shots_pct", "deaths_traded_pct", "opening_win_pct",
          "util_dmg_per_round")
@@ -200,7 +200,8 @@ def run(now: float) -> dict | None:
     report = str((a or {}).get("report") or "").strip()
     if not report:
         _save(s | {"status": "failed", "tried": now, "error": S.WHY["error"] or "no report in the answer"})
-        S.failed(str(int(now)), "Week plan", S.WHY["error"] or "no report in the answer")
+        S.failed(_monday(now).isoformat(), "Week plan",  # one id a week: its retries are one idea
+                 S.WHY["error"] or "no report in the answer")
         return {"status": "failed"}
     name = _free(date.fromtimestamp(now).isoformat())
     REPORTS.mkdir(parents=True, exist_ok=True)

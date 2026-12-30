@@ -172,6 +172,7 @@ def test_run_failed_read(env: Path) -> None:
     assert [c["drill"] for c in P.changes()] == ["review"]  # the failure is an idea: todoImplementer fixes it
     with mock.patch.object(S, "ask", return_value={"report": " "}):
         assert RP.run(SAT + RP.RETRY_S) == {"status": "failed"}
+    assert [c["title"] for c in P.changes()] == [f"Failed: Week plan {RP._monday(SAT)}"]  # the retry: the same idea
 
 
 def test_queue_starts_a_unit() -> None:

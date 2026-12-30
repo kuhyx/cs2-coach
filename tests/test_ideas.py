@@ -168,3 +168,16 @@ def test_state_file(tmp_path: Path) -> None:
     assert I._state() == {}
     I.TASK.write_text("{")
     assert I._state() == {}
+
+
+def test_failed_reviews_of_different_ids_are_different_ideas_until_done() -> None:
+    a = {"drill": "review", "title": "Failed: Session review 1798454969"}
+    b = {"drill": "review", "title": "Failed: Session review 1798456040"}
+    old = {"drill": "review", "title": "Session review 1797606364 failed: make it pass, then rerun it", "fate": "done"}
+    assert not I.same(a, b) and not I.same(a, old)
+    assert I.dedupe([a], [b, old]) == [a]
+    for fate in ("accepted", "open"):  # still being worked on: one idea
+        assert I.dedupe([a], [a | {"fate": fate}]) == []
+    for fate in ("done", "skipped"):  # it failed again after that: worked on again
+        assert I.dedupe([a], [a | {"fate": fate}]) == [a]
+    assert I.dedupe([a, a], []) == [a]

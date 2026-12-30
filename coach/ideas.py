@@ -53,9 +53,15 @@ def _words(s: str) -> set[str]:
 
 
 def same(a: dict, b: dict) -> bool:
-    """One idea: the same drill and titles sharing most of their words."""
+    """One idea: the same drill and titles sharing most of their words. A failed review's (coach.reviewask.failed:
+    "Failed: <what> <id>") only with the same title and not done or skipped yet: "Failed: Session review A" and "B"
+    share 3 of 4 words, and so did the done idea "Session review 1797606364 failed: ...", which left the eight
+    failures of 2026-12-28..30 without an idea. `b` is the earlier one."""
     if a.get("drill") != b.get("drill"):
         return False
+    s, t = a.get("title") or "", b.get("title") or ""
+    if s.startswith("Failed: ") or t.startswith("Failed: "):
+        return s == t and b.get("fate") not in ("done", "skipped")
     x, y = _words(a.get("title")), _words(b.get("title"))
     if not (x and y):  # a title of short words only: the same title
         return (a.get("title") or "").strip().lower() == (b.get("title") or "").strip().lower()

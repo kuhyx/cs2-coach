@@ -1,6 +1,9 @@
 """Claude headless, read-only, for the session, round and week reviews (coach.sessionreview, roundreview, reviewplan):
 ask() sends a prompt of at most LIMIT bytes on stdin (fit) and returns the JSON object of its answer, or None with
 why in WHY["error"]; failed() turns a failed review into an idea of its own.
+
+A run stopped at the context cap is resumed once and answers from what it read: all eight session reviews of
+2026-12-28..30 read their input and then whole source files (189-485 KB of them) past 170k, and ended with nothing.
 """
 from __future__ import annotations
 
@@ -33,9 +36,18 @@ DROP = ("CC_CONTINUE_HANDOFF_DIR", "TODOIMPL_RUN_DIR")
 # The cap still stops a review: the hook denies and ends the run at CC_CONTINUE_CAP, whatever CC_CONTINUE is, and the
 # answer is empty (reviews 1797865499 and 1797866339, 2026-12-22: stopped at 133k and 126k, "no JSON object ... empty").
 # The hook reads the cap from the settings env, which beats the process env, but a --settings env beats that. So this
-# run only gets 170k: the model's window is 200k and one Read adds up to ~25k tokens, so no run passes the window.
+# run only gets 170k, which bounds its time and cost, and ends with terminal_reason "hook_stopped" when it gets there.
+# Then it is resumed once (--resume) and told to answer now. The same cap would block that prompt (the hook also runs on
+# UserPromptSubmit: "context 4k >= 1k cap" in a probe), so the resume gets RESUME_CAP, the window of claude-opus-5-6
+# (modelUsage.contextWindow 1000000, measured 2026-12-30, so there is room for the answer). Its arguments and
+# environment are otherwise the first run's, so the prompt cache is read again, not rebuilt.
 REVIEW_CAP = "170000"
-SETTINGS = json.dumps({"env": {"CC_CONTINUE_CAP": REVIEW_CAP}})
+RESUME_CAP = "1000000"
+ANSWER_NOW = ("You are at the context limit of this review. Stop reading and use no more tools. Answer now, from what "
+              "you have read so far, with the ONE JSON object the first message asked for and nothing else.")
+# whole source files are what filled the 170k: said to every review run, outside the 15 KB prompt
+SPARE = ("Do not read source files (.py, .cs) whole: Grep for the part you need and Read only those lines "
+         "(offset, limit). Input files and stills you are told to read, you read as told.")
 
 
 def fit(text: str) -> str:
@@ -73,20 +85,31 @@ def first_object(res: str) -> dict:
     return best[0]
 
 
+def _claude(cap: str, prompt: str, *more: str) -> subprocess.CompletedProcess:
+    """One headless, read-only claude run under context cap `cap`, `prompt` on stdin."""
+    argv = [str(CLAUDE), "-p", "--output-format", "json", "--settings", json.dumps({"env": {"CC_CONTINUE_CAP": cap}}),
+            "--append-system-prompt", SPARE, "--allowedTools", "Read", "Glob", "Grep",
+            "--disallowedTools", "Edit", "Write", "Bash", "NotebookEdit", *more]
+    return subprocess.run(argv, input=prompt, cwd=ROOT, capture_output=True, text=True, timeout=CLAUDE_S, check=False,
+                          env={k: v for k, v in os.environ.items() if k not in DROP} | ENV)
+
+
 def ask(text: str) -> dict | None:
     """Claude headless, read-only; the JSON object of its answer, or None (why: WHY["error"], with what it said
-    when that holds no object). The prompt goes on stdin, at most LIMIT bytes (fit)."""
+    when that holds no object). The prompt goes on stdin, at most LIMIT bytes (fit). A run the cap stopped is
+    resumed once to answer."""
     WHY["error"] = None
     try:
-        out = subprocess.run([str(CLAUDE), "-p", "--output-format", "json", "--settings", SETTINGS,
-                              "--allowedTools", "Read", "Glob", "Grep",
-                              "--disallowedTools", "Edit", "Write", "Bash", "NotebookEdit"],
-                             input=fit(text), cwd=ROOT, capture_output=True, text=True, timeout=CLAUDE_S, check=False,
-                             env={k: v for k, v in os.environ.items() if k not in DROP} | ENV)
+        out = _claude(REVIEW_CAP, fit(text))
         j = json.loads(out.stdout)
+        cut = j.get("terminal_reason") == "hook_stopped"
+        if cut:
+            out = _claude(RESUME_CAP, ANSWER_NOW, "--resume", j["session_id"])
+            j = json.loads(out.stdout)
         res = j["result"]
         if "{" not in res or "}" not in res:
-            WHY["error"] = (f"no JSON object in Claude's answer ({j.get('subtype')}, {j.get('num_turns')} turns): "
+            how = f"{j.get('subtype')}, {j.get('num_turns')} turns" + (", resumed at the cap" if cut else "")
+            WHY["error"] = (f"no JSON object in Claude's answer ({how}): "
                             f"{(res or out.stderr).strip()[:300] or 'empty'}")
             return None
         r: dict = first_object(res)
@@ -99,7 +122,8 @@ def ask(text: str) -> dict | None:
 def failed(i: str, what: str, error: str | None) -> dict | None:
     """A review that failed becomes an idea of its own (drill "review"), so the one todoImplementer task fixes it
     at once (kuhy, 2026-12-20: "if review EVER FAILS AGAIN this should be noted in todoImplementer and worked on
-    immediately"); the new plan, or None when that failure is queued already."""
+    immediately"); the new plan, or None when that failure is queued already. Only the same id's open idea counts
+    as queued (coach.ideas.same)."""
     from coach import plan
     f = REVIEWS / f"{i}.failed.txt"
     f.parent.mkdir(parents=True, exist_ok=True)
