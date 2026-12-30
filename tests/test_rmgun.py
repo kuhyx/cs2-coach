@@ -50,21 +50,17 @@ def test_sentence_and_the_plan_the_app_gets() -> None:
     assert sp["how"] == "AK 10%: mode 3, dot 3, impacts on."
 
 
-def test_save_keeps_each_gun_and_a_typed_difference() -> None:
+def test_save_keeps_each_gun_as_measured() -> None:
     ev = {"log": {"ladder": {"ak47": 2, "m4a1": 1, "m4a1_silencer": 0}, "rung": 3}}
     RG.save({"id": "xhair"}, ev)
     assert not RG.PTR.exists()  # not the ladder drill
     RG.save(SPRAY, {})
-    assert not RG.PTR.exists()  # nothing measured, nothing typed
+    assert not RG.PTR.exists()  # nothing measured: unchanged
     RG.save(SPRAY, ev)
     saved = json.loads(RG.PTR.read_text())
     assert saved["weapon_ak47"] == {"cleared": 2, "next": "AK-47 10% mode 3, dot 2"}
     assert RG.load(SPRAY) == {"ak47": 2, "m4a1": 1, "m4a1_silencer": 0}
-    RG.save(SPRAY, ev, 5.0)  # he typed 2 more than measured: the ladder's gun (the AK) takes them
-    assert RG.load(SPRAY)["ak47"] == 4
-    RG.save(SPRAY, {}, 0)  # no spray printed, typed 0: the AK back to 0, within its 60
-    assert RG.load(SPRAY) == {"ak47": 0, "m4a1": 1, "m4a1_silencer": 0}
-    RG.save(SPRAY, {"log": {"ladder": {"ak47": 60, "m4a1": 60, "m4a1_silencer": 60}, "rung": 180}}, 170)
+    RG.save(SPRAY, {"log": {"ladder": {"ak47": 60, "m4a1": 60, "m4a1_silencer": 60}, "rung": 180}})
     assert json.loads(RG.PTR.read_text())["weapon_m4a1_silencer"] == {"cleared": 60, "next": None}  # all done
 
 
@@ -83,7 +79,7 @@ def test_credit_counts_only_minutes_on_the_ladder() -> None:
 
 
 class FinishTest(unittest.TestCase):
-    """finish() keeps the pointers: a short session's measured clears, a logged one's confirmed score."""
+    """finish() keeps the pointers: the measured clears, short or logged; none is asked for."""
 
     def setUp(self) -> None:
         test_practice.PracticeTest.setUp(self)  # type: ignore[arg-type]  (its fixtures, not its tests)
@@ -100,7 +96,21 @@ class FinishTest(unittest.TestCase):
         with mock.patch.object(P, "evidence", return_value=ev):
             out = P.finish()
         self.assertEqual((out["logged"], RG.load(SPRAY)["ak47"]), (None, 2))
-        self.active(stage="score", evidence=ev | {"verified": True, "ask_score": True, "active_min": 30})
-        self.assertEqual(P.finish("3")["logged"], 3.0)
+        self.active()
+        done = {"ladder": {"ak47": 3, "m4a1": 0, "m4a1_silencer": 0}, "rung": 3}
+        ev |= {"verified": True, "ask_score": False, "active_min": 30, "score": 3, "log": done}
+        with mock.patch.object(P, "evidence", return_value=ev):
+            self.assertEqual(P.finish()["logged"], 3)  # no number typed
         self.assertEqual(RG.load(SPRAY)["ak47"], 3)
-        self.assertEqual(G.load_tracker()["sessions"][-1]["value"], 3.0)
+        self.assertEqual(G.load_tracker()["sessions"][-1]["value"], 3)
+
+    def test_a_dropped_one_keeps_its_measured_rungs(self) -> None:
+        """Review 1797797687: verified, but dropped, so its clears were lost; then the app asked for them."""
+        a = {"drill": "spray"}
+        ev = {"verified": True, "log": {"ladder": {"ak47": 7, "m4a1": 0, "m4a1_silencer": 0}}}
+        RG.keep(a, ev | {"verified": False}, "dropped")
+        RG.keep(a, ev | {"log": None}, "dropped")
+        RG.keep(a, ev, "logged")  # finish() saved it
+        self.assertFalse(RG.PTR.exists())
+        RG.keep(a, ev, "dropped")
+        self.assertEqual(RG.load(SPRAY)["ak47"], 7)

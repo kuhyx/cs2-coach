@@ -84,7 +84,6 @@ class Live {
     required this.evidence,
     this.block = '',
     this.rung = '',
-    this.askRung = false,
   });
 
   /// Reads the coach's live object.
@@ -99,7 +98,6 @@ class Live {
       _ => '',
     },
     rung: str(j['rung']),
-    askRung: j['ask_rung'] == true,
   );
 
   /// The drill's id.
@@ -124,7 +122,4 @@ class Live {
   /// The spray ladder's rung to do now as one sentence (coach/rmnow.py), ''
   /// in every other drill.
   final String rung;
-
-  /// The spray ladder's pointer was never set: ask once for his rung.
-  final bool askRung;
 }

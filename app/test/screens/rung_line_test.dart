@@ -8,54 +8,26 @@ import '../support/harness.dart';
 
 const _line = 'AK 50%: mode 3, dot 3, impacts on.';
 
-FakeCoach _spray({required bool ask, required double started}) => FakeCoach(
-  state: stateJson(
-    active: liveJson(drill: 'spray')
-      ..['started'] = started
-      ..['rung'] = _line
-      ..['ask_rung'] = ask,
-  ),
-);
-
 void main() {
-  testWidgets('a spray session: its rung is the one line, asked once', (
+  testWidgets('a spray session: its rung is the one line, never asked', (
     tester,
   ) async {
-    final coach = _spray(ask: true, started: 2000);
-    final store = await pumpScreen(tester, coach, TodayScreen.new);
+    final coach = FakeCoach(
+      state: stateJson(
+        active: liveJson(drill: 'spray')
+          ..['rung'] = _line
+          ..['ask_rung'] = true, // an older coach: still no question
+      ),
+    );
+    await pumpScreen(tester, coach, TodayScreen.new);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('rung-line')), findsOneWidget);
     expect(find.text(_line), findsOneWidget);
     expect(find.text('Drill nades'), findsNothing); // the list, week, rating go
-    expect(find.text('Drill week'), findsNothing);
-    expect(find.text('Rung'), findsOneWidget);
-    await tester.tap(find.text('Cancel'));
+    await tester.tap(find.text(_line), warnIfMissed: false);
     await tester.pumpAndSettle();
-    expect(coach.posts, isEmpty);
-    // a poll does not ask again; a tap does
-    await store.refresh();
-    await tester.pumpAndSettle();
-    expect(find.text('Rung'), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('rung-line')));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const ValueKey('number')), '13');
-    await tester.tap(find.text('Save'));
-    await settle(tester);
-    expect(lastPost(coach), [
-      'rung',
-      {'value': 13},
-    ]);
-  });
-
-  testWidgets('a known rung is shown and never asked', (tester) async {
-    final coach = _spray(ask: false, started: 3000);
-    await pumpScreen(tester, coach, TodayScreen.new);
-    await tester.pumpAndSettle();
-    expect(find.text(_line), findsOneWidget);
-    expect(find.text('Rung'), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('rung-line')));
-    await tester.pumpAndSettle();
-    expect(find.text('Rung'), findsNothing);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.byType(Dialog), findsNothing);
     expect(coach.posts, isEmpty);
   });
 }

@@ -76,12 +76,12 @@ def test_credited_is_active_and_on_the_ladder(tmp_path: Path, monkeypatch: pytes
     monkeypatch.setattr(A, "samples", lambda: [{"t": T0 + 62, "activity": "menu"}, {"t": T0 + 119, "activity": "playing"}])
     ins = [inputs(tmp_path / "i.csv.gz", [(27, 29.9), (87, 89.9), (147, 149.9), (182, 184.9), (200, 200.1)])]
     ev = base(guns_t=AK + [[T0 + 140, "weapon_m4a1"], [T0 + 180, "weapon_ak47"]], need_min=1)
-    assert SM.score(SPRAY | {"score": "self"}, ins, [(T0, T0 + 230)], 230, ev) is not None
+    assert SM.score(SPRAY | {"score": "rungs"}, ins, [(T0, T0 + 230)], 230, ev) is not None
     assert (ev["active_min"], ev["off_ladder_min"]) == (2, {"m4a1 100%": 1})  # minutes 0 and 3 on the AK
     assert (ev["paused_min"], ev["paused_by"]) == (1, {"menu": 1, "no_spray": 0})
     ev = base(guns_t=AK)
     ins = [inputs(tmp_path / "j.csv.gz", [(400, 400.1)])]
-    assert SM.score(SPRAY | {"score": "self"}, ins, [(T0 + 360, T0 + 460)], 100, ev) is None  # no spray printed
+    assert SM.score(SPRAY | {"score": "rungs"}, ins, [(T0 + 360, T0 + 460)], 100, ev) == 0  # no spray printed
     assert (ev["active_min"], ev["paused_min"], ev["ok_time"]) == (0, 1, False)  # a tap only: paused
 
 

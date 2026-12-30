@@ -40,7 +40,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from coach import dmrequeue, dmretry, dmwarmup, dmwatch, matchidle, matchnoshow, phoneminutes, rmask, serverdrills, spraydrill
+from coach import dmrequeue, dmretry, dmwarmup, dmwatch, matchidle, matchnoshow, phoneminutes, rmgun, serverdrills, spraydrill
 from coach.paths import ROOT
 
 HISTORY = ROOT / "data" / "history.jsonl"
@@ -116,7 +116,7 @@ def record(active: Path, why: str, evidence: Callable[[dict], dict]) -> dict | N
             dmretry.taken(HISTORY)
     except OSError:
         log.exception("history: cannot write %s", HISTORY)
-    rmask.keep(a, ev, why)  # a verified spray session that saved no rung asks for it (coach.rmask)
+    rmgun.keep(a, ev, why)  # a verified spray session keeps its measured rungs however it ended
     return row
 
 

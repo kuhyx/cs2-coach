@@ -139,19 +139,19 @@ def test_score_from_logs_and_inputs(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr(R, "log_files", lambda since: [log])
     ins = [inputs(tmp_path / "i.csv.gz", [(3.6, 29.8), (38.5, 39.0), (43.0, 69.7)])]
     ev = {"guns_t": [[T0, "weapon_ak47"]], "kills": 0, "need_min": 2, "seen_map": True, "ok_shots": True, "active_min": 9}
-    d = SPRAY | {"score": "self"}
+    d = SPRAY | {"score": "rungs"}
     assert SM.score(d, ins, [(T0, T0 + 100)], 100, ev) == 2
     assert (ev["log"]["rung"], ev["log"]["taps"], len(ev["log"]["sprays"])) == (2, 2, 2)
     assert ev["log"]["sprays"][1]["inner"] == 28
     assert (ev["active_min"], ev["off_ladder_min"], ev["verified"]) == (2, {}, True)  # input in minutes 0 and 1
     ev = {}
-    assert SM.score(d, ins, [(T0 + 200, T0 + 300)], 100, ev) is None and "log" not in ev  # no spray printed
+    assert SM.score(d, ins, [(T0 + 200, T0 + 300)], 100, ev) == 0 and "log" not in ev  # no spray printed: the rung he had
     assert R.score(d, ins, [], ev) is None
 
 
-def test_evidence_fills_the_score_he_confirms(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_evidence_has_the_score_and_asks_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     calls = []
     monkeypatch.setattr(R, "score", lambda d, logs, wins, ev: calls.append(ev) or 3)
     a = {"drill": "spray", "started": time.time() - 30, "date": "2026-12-20", "map": "recoil_master", "id": 3100869952}
     ev = practice.evidence(a)
-    assert (ev["score"], ev["ask_score"], calls[0] is not None) == (3, True, True)
+    assert (ev["score"], ev["ask_score"], calls[0] is not None) == (3, False, True)

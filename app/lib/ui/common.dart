@@ -21,7 +21,6 @@ const errorText = {
   'drilled': '✓ → Ranked',
   'paid': 'Paid',
   'aborted': 'Aborted',
-  'rung': '↑ Rung',
   'app token': '✗ Token',
 };
 

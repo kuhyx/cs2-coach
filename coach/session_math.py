@@ -133,7 +133,7 @@ def gun_times(a: dict, samples: list[dict]) -> list[list]:
 
 def score(d: dict, logs: list[Path], wins: list[tuple[float, float]], on_map_s: float, ev: dict) -> float | None:
     kind = d.get("score", "self")
-    if d.get("metric") == "rungs_cleared":  # Recoil Master's chat lines (sets ev["log"]); he confirms it
+    if d.get("metric") == "rungs_cleared":  # Recoil Master's chat lines (sets ev["log"])
         from coach import rmladder
         return rmladder.score(d, logs, wins, ev)
     if kind == "kills_10min":

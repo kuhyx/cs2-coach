@@ -6,14 +6,11 @@ ladder starts each bullet time at mode 3 dot 3 with impacts on. The coach window
 pointer was a guess. While the spray ladder's session runs, the live session the app gets carries
 "rung": the rung to do now as one sentence ("AK 50%: mode 3, dot 3, impacts on."), from this
 session's measured clears (Recoil Master's chat lines, coach.rmladder) or the saved pointer
-(coach.rmgun), and "ask_rung": True while the pointer was never set (no save, no logged rung), so
-the app asks once for the highest rung he cleared. His answer (the "rung" action) sets each gun's
-pointer, the guns in order, 60 rungs each, and the ladder starts there.
+(coach.rmgun; at first what his past sprays show, coach.rmpast). It is never asked (kuhy, 2026-12-30).
 """
 from __future__ import annotations
 
 from coach import rmgun
-from coach import rmladder as R
 
 
 def _drill(p: dict, drill: object) -> dict | None:
@@ -27,14 +24,4 @@ def live(a: dict | None, p: dict) -> dict | None:
     lg = (a.get("evidence") or {}).get("log") or {}
     cl = lg.get("ladder") or rmgun.load(d)
     from coach import rmstall  # a stalled rung: one bullet time down (idea 1797797687-3)
-    return a | {"rung": rmstall.line(lg) or rmgun.sentence(cl) or "Cleared.", "ask_rung": not rmgun.known(d)}
-
-
-def set_rung(p: dict, n: int) -> None:
-    """His highest cleared rung (0..180) as each gun's pointer: AK-47's 60 first, then M4A4, then
-    M4A1-S. KeyError when the plan has no spray ladder."""
-    ds = [d for d in p.get("drills") or [] if d.get("metric") == "rungs_cleared"]
-    if not ds:
-        raise KeyError("rungs_cleared")
-    cl = {g: max(0, min(R.PER, n - i * R.PER)) for i, (g, _) in enumerate(R.GUNS)}
-    rmgun.save(ds[0], {"log": {"ladder": cl}})
+    return a | {"rung": rmstall.line(lg) or rmgun.sentence(cl) or "Cleared."}

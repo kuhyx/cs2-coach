@@ -13,27 +13,32 @@ do, e.g. "AK 10%: mode 3, dot 3, impacts on." (coach.gui_data.state); the game s
 from __future__ import annotations
 
 import json
+import logging
 
 from coach import rmladder as R
 from coach.paths import ROOT
 
 PTR = ROOT / "data" / "spray_ladder.json"
+log = logging.getLogger(__name__)
 SHORT = {"ak47": "AK", "m4a1": "M4A4", "m4a1_silencer": "M4A1-S"}
 
 
 def load(d: dict) -> dict[str, int]:
-    """Gun -> rungs cleared on it. Before the first save: the old single pointer (the last logged
-    spray session), read as the guns in order (60 each)."""
+    """Gun -> rungs cleared on it. Before the first save: what his past sprays show (coach.rmpast, saved
+    here), else the old single pointer (the last logged spray session), the guns in order (60 each)."""
     try:
         raw = json.loads(PTR.read_text())
     except (OSError, ValueError):
-        r = R.start(d)
+        from coach import rmpast
+        if not (r := R.start(d)) and (past := rmpast.start(d)):
+            save(d, {"log": {"ladder": past}})
+            return past
         return {g: max(0, min(R.PER, r - i * R.PER)) for i, (g, _) in enumerate(R.GUNS)}
     return {g: int((raw.get(f"weapon_{g}") or {}).get("cleared", 0)) for g, _ in R.GUNS}
 
 
 def known(d: dict) -> bool:
-    """A pointer he set: saved, or a logged rung. Until then only the gun is checked (review
+    """A pointer: saved, or a logged rung. Until then only the gun is checked (review
     1797797687: 33 min at AK 50% with no rung ever logged, so the ladder's 10% is a guess)."""
     return PTR.exists() or R.start(d) > 0
 
@@ -54,20 +59,25 @@ def how(p: dict) -> dict:
     return p
 
 
-def save(d: dict, ev: dict, value: object = None) -> None:
-    """Keep each gun's pointer once the session ends (partial or logged). A typed score other
-    than the measured one moves the ladder's gun by the difference, within its 60 rungs."""
-    if d.get("metric") != "rungs_cleared":
+def save(d: dict, ev: dict) -> None:
+    """Keep each gun's pointer once the session ends (partial or logged)."""
+    if d.get("metric") != "rungs_cleared" or "ladder" not in (lg := ev.get("log") or {}):
         return
-    lg = ev.get("log") or {}
-    if "ladder" not in lg and value is None:
-        return
-    cl = dict(lg["ladder"]) if "ladder" in lg else load(d)
-    if value is not None and (g := R.current(cl)):
-        cl[g] = max(0, min(R.PER, cl[g] + round(float(value)) - sum(cl.values())))  # type: ignore[arg-type]
     PTR.parent.mkdir(parents=True, exist_ok=True)
     PTR.write_text(json.dumps({f"weapon_{g}": {"cleared": c, "next": R.label(R.at(g, c)) if c < R.PER else None}
-                               for g, c in cl.items()}, indent=1) + "\n")
+                               for g, c in lg["ladder"].items()}, indent=1) + "\n")
+
+
+def keep(a: dict, ev: dict | None, why: str) -> None:
+    """A verified spray session that ended `why` without finish() (dropped, stale: review 1797797687) keeps its
+    measured clears too, never a question (kuhy, 2026-12-30). Never raises."""
+    if not ev or not ev.get("verified") or why in ("logged", "partial") or "ladder" not in (ev.get("log") or {}):
+        return  # those two saved it (coach.session_end)
+    try:
+        from coach import practice
+        save(practice._drill(str(a.get("drill"))), ev)
+    except Exception:  # a session's end must not fail on its rung
+        log.exception("rmgun: the rung of %s not kept", a.get("drill"))
 
 
 def credit(ev: dict, ts: list[float], rs: list[dict]) -> None:

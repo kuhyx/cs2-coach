@@ -13,7 +13,6 @@ import 'package:cs2_coach/phone/phone_screen.dart';
 import 'package:cs2_coach/screens/ahead_sheet.dart';
 import 'package:cs2_coach/screens/catch_up.dart';
 import 'package:cs2_coach/screens/changes_sheet.dart';
-import 'package:cs2_coach/screens/rung_ask_card.dart';
 import 'package:cs2_coach/screens/rung_line.dart';
 import 'package:cs2_coach/screens/week_card.dart';
 import 'package:cs2_coach/services/store.dart';
@@ -41,10 +40,9 @@ class TodayScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (live != null) LiveCard(store, live),
-          if (store.rungAsk case final ask?) RungAskCard(store, ask),
           // spray: its rung is the one big line (idea 1797797687-0)
           if (live != null && live.rung.isNotEmpty)
-            Expanded(child: RungLine(store, live))
+            Expanded(child: RungLine(live))
           else ...[
             Expanded(child: _drills(context, st)),
             WeekCard(store),
@@ -374,7 +372,6 @@ class LiveCard extends StatelessWidget {
       title: drill?.name ?? live.drill,
       label: 'Result',
       hint: drill?.gate,
-      // Measured (the spray rung from the map's lines): he confirms it.
       initial: ev.score,
     );
     if (v == null || !context.mounted) return;

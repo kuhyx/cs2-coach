@@ -71,7 +71,7 @@ class NewDrillsTest(unittest.TestCase):
         # spray: Recoil Master, a workshop map in his own CS2, until he masters it (kuhy, 2026-12-20);
         # its SprayDrill server drill stays registered, off the plan (its maps kept in "plugin_maps")
         self.assertEqual(plan["spray"]["launch"]["workshop"], [{"id": 3100869952, "map": "recoil_master"}])
-        self.assertEqual((plan["spray"]["score"], plan["spray"]["launch"].get("server")), ("self", None))
+        self.assertEqual((plan["spray"]["score"], plan["spray"]["launch"].get("server")), ("rungs", None))
         for drill, sd in serverdrills.DRILLS.items():
             if drill in ("spray", "xhair"):  # xhair: Workshop prefire courses since 2026-12-30 (tests/test_xhaircourse.py)
                 continue

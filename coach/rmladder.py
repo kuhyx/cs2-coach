@@ -20,7 +20,8 @@ with hints then 30 without; each 30 is 5 bullet times x 6 steps. A clean full sp
 bullet a hit, the whole magazine) on the rung's gun and bullet time clears it, once per
 setting: the first of a session and the first after a tap on the board (he changed a
 setting). Each gun keeps its own pointer (coach.rmgun, idea 1797775445-1); the score is the
-rungs cleared on all three, which he confirms.
+rungs cleared on all three: measured, never typed (kuhy, 2026-12-30: "data that could be
+recovered from the game data").
 """
 from __future__ import annotations
 
@@ -203,7 +204,7 @@ def walk(rs: list[dict], ptr: dict[str, int], any_bt: bool = False) -> dict:
 
 
 def score(d: dict, logs: list[Path], wins: list[tuple[float, float]], ev: dict) -> int | None:
-    """The rung now (sets ev["log"]); None without a printed spray: he types it, as before."""
+    """The rung now (sets ev["log"]); without a printed spray (the map's chat button off) the one he had."""
     if not wins:
         return None
     lo, hi = min(a for a, _ in wins), max(b for _, b in wins)
@@ -214,9 +215,9 @@ def score(d: dict, logs: list[Path], wins: list[tuple[float, float]], ev: dict) 
     from coach import rmactive  # a rifle spray while playing, or the minute is paused (idea 1797775445-3)
     act = rmactive.mark(ev, evs, wins)
     rs = rows(lines, holds([(t, k, c) for t, k, c in evs if k in ("b+", "b-")]), ev.get("guns_t") or [])
-    if not any(x["of"] >= TAP for x in rs):
-        return None
     from coach import rmgun  # the pointer per gun and the minutes on it (idea 1797775445-1)
+    if not any(x["of"] >= TAP for x in rs):
+        return sum(rmgun.load(d).values())
     ev["log"] = walk(rs, rmgun.load(d), not rmgun.known(d))
     rmgun.credit(ev, [t for t, _, _ in evs if int(t // 60) in act and any(a <= t <= b for a, b in wins)], rs)
     return ev["log"]["rung"]
