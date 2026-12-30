@@ -108,19 +108,18 @@ class FinishTest(unittest.TestCase):
         """Review 1797797687: verified, but dropped, so its clears were lost; then the app asked for them."""
         a = {"drill": "spray"}
         ev = {"verified": True, "log": {"ladder": {"ak47": 7, "m4a1": 0, "m4a1_silencer": 0}}}
-        RG.keep(a, ev | {"verified": False}, "dropped")
-        RG.keep(a, ev | {"log": None}, "dropped")
-        RG.keep(a, ev, "logged")  # finish() saved it
-        self.assertFalse(RG.PTR.exists())
-        RG.keep(a, ev, "dropped")
+        RG.keep(a, None)
+        RG.keep(a, ev | {"log": None})
+        self.assertFalse(RG.PTR.exists())  # no spray printed: nothing measured
+        RG.keep(a, ev)
         self.assertEqual(RG.load(SPRAY)["ak47"], 7)
         ev["log"]["ladder"]["ak47"] = 9  # 40 of its 76 minutes, then CS2 crashed
-        RG.keep(a, ev | {"verified": False, "countable": True}, "stale")
+        RG.keep(a, ev | {"verified": False, "countable": True})
         self.assertEqual(RG.load(SPRAY)["ak47"], 9)
 
     def test_a_rung_that_cannot_be_saved_never_stops_the_session_end(self) -> None:
         ev = {"verified": True, "log": {"ladder": {"ak47": 7, "m4a1": 0, "m4a1_silencer": 0}}}
         with mock.patch.object(RG, "save", side_effect=OSError("disk full")), self.assertLogs(RG.log, "ERROR") as said:
-            RG.keep({"drill": "spray"}, ev, "dropped")
+            RG.keep({"drill": "spray"}, ev)
         self.assertIn("the rung of spray not kept", said.output[0])
         self.assertFalse(RG.PTR.exists())

@@ -10,7 +10,7 @@ at least min_shots first shots. A short session still pays the lock its measured
 Scores: "input" (key log), "kills_10min" (DM, GSI), "dm" (coach.dmdrill), "log" (a server
 plugin's lines or CS2's log: coach.gamelog; none: typed), "self" (typed once verified). Lead-in:
 coach.leadin. Launch: coach.cs2ctl. Lock rows: coach.ledger. Ranked match: coach.automatch.
-CLI: python -m coach.practice --install-gsi | --start DRILL [--day DAY] | --live | --abort
+CLI: coach.session_cli
 """
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ SWITCH_GRACE = 45.0      # a hotkey switch not landed: restart CS2
 LOCK = threading.RLock()
 MATCH = {"id": "match", "name": "Premier match", "minutes": 20, "min_shots": 10, "score": "none",
          "launch": {"modes": ["competitive", "premier", "scrimcomp2v2"]}}
-# a real match, verified like a drill; Wingman: "scrimcomp2v2"
+# Wingman: "scrimcomp2v2"
 
 
 def on_gsi(body: dict) -> None:
@@ -75,16 +75,17 @@ def _load_active() -> dict | None:
         return None
 
 
-def _save_active(a: dict | None, why: str = "dropped") -> None:
+def _save_active(a: dict | None, why: str = "dropped", ev: dict | None = None) -> None:
     DATA.mkdir(exist_ok=True)
     if a is None:
-        sessionreview.queue(history.record(ACTIVE, why, evidence))  # history, Claude's review
-        recording.stop()  # its video
-        ACTIVE.unlink(missing_ok=True)
+        rec = history.record(ACTIVE, why, (lambda _: ev) if ev else evidence)  # `ev`: as finish() measured it
+        ACTIVE.unlink(missing_ok=True)  # first: an error below never ends it twice
         SAMPLES.unlink(missing_ok=True)
+        recording.stop()  # its video
         cs2ctl.set_session_cfg(None)
         rejoin.stop_joins()
         peekserver.stop()  # if the coach started it
+        sessionreview.queue(rec)
         return
     tmp = ACTIVE.with_suffix(".tmp")
     tmp.write_text(json.dumps(a, indent=1))
@@ -123,7 +124,7 @@ def _start(drill_id: str, day: str | None = None, part: int | None = None, avoid
         minutes, block = blocks.cut(d, mins if ahead else mins or d["minutes"], ahead)
         then = leadin.then_after(then, mins, minutes)
         opts = {} if ahead else history.resume(d["id"], t.get("map"), date.today().isoformat())
-    # a server drill: its server loads the map meanwhile (outside LOCK)
+    # its server loads the map meanwhile (outside LOCK)
     srv = t.get("server")
     if srv and refill.more(d, t["map"], ahead or date.today().isoformat()):
         opts |= {"more_maps": True}  # lap 1 cleared: another map (coach.refill)

@@ -60,7 +60,7 @@ def how(p: dict) -> dict:
 
 
 def save(d: dict, ev: dict) -> None:
-    """Keep each gun's pointer once the session ends (partial or logged)."""
+    """Each gun's pointer to its file."""
     if d.get("metric") != "rungs_cleared" or "ladder" not in (lg := ev.get("log") or {}):
         return
     PTR.parent.mkdir(parents=True, exist_ok=True)
@@ -68,11 +68,13 @@ def save(d: dict, ev: dict) -> None:
                                for g, c in lg["ladder"].items()}, indent=1) + "\n")
 
 
-def keep(a: dict, ev: dict | None, why: str) -> None:
-    """A spray session that ended `why` without finish() (dropped, stale: review 1797797687) keeps its measured
-    clears too, short or not: it is the whole day's minutes in one (coach.blocks "whole"). Never raises."""
-    if not ev or not ev.get("countable", ev.get("verified")) or why in ("logged", "partial") or "ladder" not in (ev.get("log") or {}):
-        return  # those two saved it (coach.session_end)
+def keep(a: dict, ev: dict | None) -> None:
+    """A spray session keeps its measured clears however it ended (review 1797797687: dropped, they were lost), short
+    or not: it is the whole day's minutes in one (coach.blocks "whole"). Saved only here, by coach.history.record once
+    its line is written, from that line's evidence: evidence worked out after the save starts at the moved pointer and
+    counts the clears again (review 1798651269: 2 clears, tracker and pointer 38, history 40). Never raises."""
+    if "ladder" not in ((ev or {}).get("log") or {}):
+        return
     try:
         from coach import practice
         save(practice._drill(str(a.get("drill"))), ev)

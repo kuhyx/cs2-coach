@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import time
 
-from coach import gamelog, ledger, rmgun
+from coach import gamelog, ledger
 from coach.launch import PracticeError
 
 
@@ -44,8 +44,7 @@ def finish(value: object = None) -> dict:
             credit(a, ev)
             if not a.get("credited_min"):
                 raise PracticeError("unverified", ev)
-            rmgun.save(d, ev)  # the spray ladder's measured rungs
-            P._save_active(None, "partial")  # short: its minutes paid the lock, no drill logged
+            P._save_active(None, "partial", ev)  # short: its minutes paid the lock, no drill logged
             return {"logged": None, "credited": a["credited_min"], "evidence": ev}
         credit(a, ev)
         score = ev["score"]
@@ -82,6 +81,5 @@ def finish(value: object = None) -> dict:
             row["typed"] = True
         t["sessions"].append(row)
         save_tracker(t)
-        rmgun.save(d, ev)
-        P._save_active(None, "logged")
+        P._save_active(None, "logged", ev)  # the tracker's numbers, not worked out again (coach.rmgun.keep)
         return {"logged": score, "evidence": ev}
