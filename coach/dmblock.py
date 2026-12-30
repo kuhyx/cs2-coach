@@ -13,7 +13,7 @@ the one count of minutes everywhere, not the on-map ones):
                   not searching NUDGE_S after the map's end: "Queue now" (coach.dmhint), and a
                   desktop notification at 30 s and at 90 s.
   CS2 not in front   for AWAY_S (60 s): a desktop notification with the same line, once each
-                  time he is away.
+                  time he is away. Every such stretch is kept too, and is no DM time (coach.dmaway).
   no DM for IDLE_S (20 min after his last DM): close() ends it as "partial" (its minutes pay the
                   lock, coach.session_end.finish), or "dropped" with nothing to credit. Before
                   that only his own Finish in the app ends it short.
@@ -29,7 +29,7 @@ import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from coach import cs2ctl, dmqueue
+from coach import dmaway, dmqueue
 from coach.dmmaps import PLAYED_S
 from coach.paths import ROOT
 
@@ -76,11 +76,15 @@ def _held(a: dict) -> Iterator[dict]:
 def watch(a: dict, ev: dict, now: float) -> tuple[float, str | None, str] | None:
     """Each live poll (coach.dmhint.hint): the focus nudge, and between maps the queue. Between
     maps (seconds since the map's end, the queue's state, line()), else None."""
+    if a.get("drill") != "dm" or a.get("stage") == "score":
+        return None
+    there = dmaway.front()
+    dmaway.note(a["started"], there, now)  # not DM time, his minutes in or not
     if not short(a, ev):
         return None
     say = line(ev)
     with _held(a) as s:
-        _away(s, now, say)
+        _away(s, there, now, say)
         if ev.get("on_map") or not ev.get("menu") or not ev.get("cs2"):
             s.pop("gap", None)  # not the menu: the next menu waits LOAD_S from its own start
             return None
@@ -100,24 +104,14 @@ def watch(a: dict, ev: dict, now: float) -> tuple[float, str | None, str] | None
         return waited, st, say
 
 
-def _away(s: dict, now: float, say: str) -> None:
-    if front():
+def _away(s: dict, there: bool, now: float, say: str) -> None:
+    if there:
         s["away"] = None
         return
     s["away"] = s.get("away") or now
     if now - s["away"] >= AWAY_S and s.get("away_told") != s["away"]:
         s["away_told"] = s["away"]
         _send("Back to CS2: your DM block is on", say)
-
-
-def front() -> bool:
-    """CS2's window is the one in front (unknown: True, no nudge)."""
-    try:
-        act = subprocess.run(["xdotool", "getactivewindow"], capture_output=True, text=True, timeout=5,
-                             check=False).stdout.strip()
-    except (OSError, subprocess.TimeoutExpired):
-        return True
-    return bool(act) and act == cs2ctl.cs2_window()
 
 
 def close(a: dict, ev: dict, now: float | None = None) -> bool:

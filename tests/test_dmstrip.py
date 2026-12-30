@@ -86,7 +86,7 @@ def test_gate_and_follow(monkeypatch) -> None:
     monkeypatch.setattr(dmstrip, "poll", poll)
     monkeypatch.setattr(dmstrip, "POLL_MS", 0)
     dmstrip.follow(st, stop)
-    assert st == {"seed": None, "on": False, "misses": 2, "rule": "hs", "warn": None, "warn_gun": None}  # the rule outlives a missed poll
+    assert st == {"seed": None, "on": False, "misses": 2, "rule": "hs", "warn": None, "warn_gun": None, "started": None}  # the rule outlives a missed poll
 
 
 AK, M4, USP = "weapon_ak47", "weapon_m4a1_silencer", "weapon_usp_silencer"
@@ -140,3 +140,41 @@ def test_on_a_new_map_of_the_session_the_lock_carries_over(tmp_path, monkeypatch
     assert (st["warn"], st["warn_gun"]) == (None, None)  # the last poll found no session
     st["warn"], st["warn_gun"] = dmstrip.alarm(on_map(rules), 120.0)
     assert dmstrip.line(st | {"gun": AK, "text": "0 stopped, 1/5"}) == "BUY M4A1-S"
+
+
+def test_hidden_and_kept_while_cs2_is_not_in_front(monkeypatch) -> None:
+    import threading
+    notes, front = [], [False]
+    monkeypatch.setattr(dmstrip.dmaway, "front", lambda: front[0])
+    monkeypatch.setattr(dmstrip.dmaway, "note", lambda started, there, now: notes.append((started, there)))
+    st: dict = {}
+    dmstrip.look(st)
+    assert st["away"] and notes == []  # no session yet: hidden, nothing kept
+    st["started"], stop = 1000.0, threading.Event()
+    front[0] = True
+    monkeypatch.setattr(dmstrip, "FRONT_S", 0)
+    monkeypatch.setattr(stop, "wait", lambda s: stop.set())
+    dmstrip.looks(st, stop)
+    assert not st["away"] and notes == [(1000.0, True)]
+
+    calls: list[str] = []
+
+    class Win:
+        def __getattr__(self, name):
+            return lambda: calls.append(name)
+    assert dmstrip.hide(Win(), False, False) is False and not calls
+    assert dmstrip.hide(Win(), True, False) and dmstrip.hide(Win(), True, True) and calls == ["withdraw"]
+    assert dmstrip.hide(Win(), False, True) is False and calls == ["withdraw", "deiconify", "lift"]
+
+
+def test_follow_keeps_the_running_sessions_start(monkeypatch) -> None:
+    import threading
+    stop, st = threading.Event(), {"misses": 0}
+
+    def poll():
+        stop.set()
+        return {"drill": "dm", "started": 7.0, "evidence": {"rules": {}}}
+    monkeypatch.setattr(dmstrip, "poll", poll)
+    monkeypatch.setattr(dmstrip, "POLL_MS", 0)
+    dmstrip.follow(st, stop)
+    assert st["started"] == 7.0

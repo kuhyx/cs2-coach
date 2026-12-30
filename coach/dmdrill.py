@@ -53,7 +53,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from coach import dmbursts, dmcounter, dmdead, dmfollow, dmhs, dmmaps, dmnokill, dmoffgun, dmopen, dmrate, dmshots, dmside, dmspots, dmstep, history, paths, setups
+from coach import dmaway, dmbursts, dmcounter, dmdead, dmfollow, dmhs, dmmaps, dmnokill, dmoffgun, dmopen, dmrate, dmshots, dmside, dmspots, dmstep, history, paths, setups
 from coach.dmhint import hint, recent  # noqa: F401  (hint: practice.live)
 from coach.dmlast import last_shots
 from coach.dmopen import gun_kills  # noqa: F401  (tests, test_dm_retries)
@@ -110,7 +110,7 @@ def dm_file(folder: Path = OUT) -> Path:
 
 
 def write(matches: list[dict] | None = None, out: Path = OUT) -> list[Path]:
-    """data/dm/dm.json from all his matches and his DM history (no matches: nothing written)."""
+    """data/dm/dm.json from his matches and DM history (no matches: none)."""
     out.mkdir(parents=True, exist_ok=True)
     ms = setups.load_matches() if matches is None else matches
     if not ms:
@@ -120,7 +120,7 @@ def write(matches: list[dict] | None = None, out: Path = OUT) -> list[Path]:
 
 
 def load(folder: Path | None = None) -> dict:
-    """His guns and rule (dm.json); before ingest wrote it, the default: the AK, tap."""
+    """His guns and rule (dm.json); none yet: the AK, tap."""
     try:
         return json.loads(dm_file(folder or OUT).read_text())
     except (OSError, json.JSONDecodeError):
@@ -136,9 +136,8 @@ def _logs_dir() -> Path | None:
 
 
 def local_games(wins: list[tuple[float, float]], logs_dir: Path | None = None) -> int:
-    """Local (offline, bots) games he played in the session: the server logs CS2 started in
-    its windows. cs2ctl's listenserver.cfg turns the log on for every game CS2 hosts itself;
-    on Valve's servers it never runs, so an official deathmatch leaves none."""
+    """Local (offline, bots) games in the session: the server logs CS2 started in its windows
+    (cs2ctl's listenserver.cfg logs every game CS2 hosts itself, never one on Valve's servers)."""
     logs_dir = logs_dir or _logs_dir()
     if logs_dir is None or not logs_dir.is_dir():
         return 0
@@ -150,8 +149,8 @@ def local_games(wins: list[tuple[float, float]], logs_dir: Path | None = None) -
 
 
 def _hosted_map(log: Path) -> bool:
-    """The log hosted a real map. CS2 starts its own '<empty>' map behind the main menu at
-    every launch (12-17: his 34-kill DM lost its score to that), which is no offline game."""
+    """The log hosted a real map, not the '<empty>' one CS2 starts behind the main menu at
+    every launch (12-17: his 34-kill DM lost its score to that)."""
     try:
         text = log.read_text(errors="replace")
     except OSError:
@@ -186,9 +185,12 @@ def _checks(rule: str, mine: set[str], by: dict, first: dict, bc: dict) -> tuple
 def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[float, str, str]],
           wins: list[tuple[float, float]], on_map_s: float, folder: Path | None = None,
           logs_dir: Path | None = None) -> dict:
-    """The session's score and rule report (evidence keys "score", "ask_score", "rules").
-    A local game in it (offline, bots) breaks "official server" and leaves no score."""
+    """The session's score and rule report (evidence "score", "ask_score", "rules"); a local
+    game in it (offline, bots) breaks "official server" and leaves no score."""
     d = load(folder)
+    local = local_games(wins, logs_dir)
+    away = dmaway.spans(a.get("started", 0))  # not DM time
+    on_map_s, wins, clicks = dmaway.apply(away, on_map_s, wins, clicks)
     shots: list[tuple[float, str]] = []
     moved: dict[float, str] = {}  # a moving one's key (coach.dmfault)
     stopped: dict[float, int] = {}  # stop to shot, ms
@@ -196,8 +198,7 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     sp = dmside.plan(a, samples, shots, clicks, wins, d["guns"])  # one rifle per side (coach.dmside)
     by, gun, mine = sp.by, sp.gun, sp.mine
     own = [by[g] for g in by if g in mine]
-    bc = dmbursts.count(clicks, samples, wins)  # presses, bursts, bullets... (coach.dmbursts)
-    local = local_games(wins, logs_dir)
+    bc = dmbursts.count(clicks, samples, wins)  # (coach.dmbursts)
     maps = dmmaps.score(a, samples, shots, clicks, wins, lambda b, f, c, w: _checks(d["rule"], mine, sp.relabel(b, w), f, c), bool(local))
     sp.mark(maps)
     past, tap = history.load(), d["rule"] == "tap"
@@ -215,7 +216,7 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
              "by_gun": {g: c[0] for g, c in by.items()}, "first_shots": first.get("first_shots", 0),
              **bc, "moving_pct": first.get("moving_pct"), **{k: first.get(k) for k in ("moving_ws_pct", "moving_ad_pct")},
              "stop_to_shot_ms": first.get("median_stop_to_shot_ms"), "counter_stop_ms": first.get("median_counter_stop_ms"),
-             "release_stop_ms": first.get("median_release_stop_ms"), "checks": checks, "kept": False if local else all(judged) if judged else None, **opened, **hs, **dmdead.keep(dead, first), **dmfollow.keep(first)}
+             "release_stop_ms": first.get("median_release_stop_ms"), "checks": checks, "kept": False if local else all(judged) if judged else None, **opened, **hs, **dmdead.keep(dead, first), **dmfollow.keep(first), **dmaway.keep(away, dead)}
     per10 = SECS / on_map_s if on_map_s >= MIN_SECS and not local else None
     raw = round(n_counted * per10, 1) if per10 else None
     if (score := dmcounter.gate(raw, checks)) != raw:  # counter-strafes broken: under the gate

@@ -7,7 +7,7 @@ drill's rows with a "weapon" give the gun of a frame's shot inside a rep (reps: 
 GSI's gun lagged the one his row had); mismatch() counts the frames where GSI's differed."""
 from __future__ import annotations
 
-from coach import repframes, sprayframes, sprayholds, throwreview, tradeframes
+from coach import dmaway, repframes, sprayframes, sprayholds, throwreview, tradeframes
 from coach.reviewframes import GAP_S, weapons
 
 note = sprayframes.note  # Recoil Master: no first shots, frames at his sprays (coach.sprayframes)
@@ -20,6 +20,11 @@ def brief(rec: dict) -> dict:
 
 def plan(rec: dict, firsts: list[tuple[float, str]]) -> dict:
     """reviewframes.frames' keyword arguments for the session record's frames."""
+    away = dmaway.of(rec)  # DM: no still while out of CS2
+    return _plan(rec, firsts) | ({"away": away} if away else {})
+
+
+def _plan(rec: dict, firsts: list[tuple[float, str]]) -> dict:
     ev, rows = rec.get("evidence") or {}, rec.get("rows") or []
     guns, deaths, reps = ev.get("guns_t"), ev.get("deaths_t"), weapons(rows)
     if sprayframes.on(rec):

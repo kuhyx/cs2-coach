@@ -17,7 +17,7 @@ from __future__ import annotations
 from collections import Counter
 from pathlib import Path
 
-from coach import dmdead, dmfollow, dmlast, inputs
+from coach import dmaway, dmdead, dmfollow, dmlast, inputs
 from coach.dmdead import Span
 from coach.duelmath import MOVING_FRACTION
 
@@ -100,8 +100,9 @@ def first(logs: list[Path], wins: list[tuple[float, float]], samples: list[dict]
 
 def of(rec: dict, logs: list[Path], wins: list[tuple[float, float]], firsts: list | None = None, stops: dict | None = None) -> dict | None:
     """The session review's DM first shots, as the score named them: the replay with the record's gun
-    changes (evidence "guns_t") and dead spans (rules "dead_t", each end a post); None with no first shot."""
-    dead = dmdead.of(rec) or []
+    changes (evidence "guns_t") and dead spans (rules "dead_t", each end a post), its time out of CS2 cut as in the
+    score (coach.dmaway); None with no first shot."""
+    dead, wins = dmdead.of(rec) or [], dmaway.cut(wins, dmaway.of(rec))
     samples = [{"t": t, "me": True, "gun": g} for t, g in (rec.get("evidence") or {}).get("guns_t") or []]
     samples += [{"t": t} for span in dead for t in span]  # no "me": his gun stays
     return first(logs, wins, samples, [] if firsts is None else firsts, {} if stops is None else stops, {}, dead) or None

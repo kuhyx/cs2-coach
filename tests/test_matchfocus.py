@@ -11,7 +11,7 @@ from unittest import mock
 import pytest
 import test_practice  # its fixtures; a module import, so its tests are not collected twice here
 
-from coach import dmblock, history, matchfocus, peekserver, practice, review
+from coach import dmaway, dmblock, history, matchfocus, peekserver, practice, review
 
 A = {"drill": "match", "started": 1000.0, "stage": "run", "date": "2026-12-19", "minutes": 20}
 MENU = {"seen_map": False, "on_map": False, "cs2": True}
@@ -21,7 +21,7 @@ T = 1000.0 + matchfocus.BOOT_S  # past the launch
 @pytest.fixture
 def world(monkeypatch: pytest.MonkeyPatch) -> dict:
     w: dict = {"front": False, "sent": [], "saved": [], "ended": []}
-    monkeypatch.setattr(dmblock, "front", lambda: w["front"])
+    monkeypatch.setattr(dmaway, "front", lambda: w["front"])
     monkeypatch.setattr(dmblock, "_send", lambda head, body: w["sent"].append((head, body)))
 
     def save(a: dict | None, why: str = "dropped") -> None:
@@ -89,7 +89,7 @@ class TickTest(unittest.TestCase):
     def setUp(self) -> None:
         test_practice.PracticeTest.setUp(self)  # type: ignore[arg-type]  (its fixtures, not its tests)
         for p in (mock.patch.object(peekserver, "stop", lambda force=False: None),
-                  mock.patch.object(dmblock, "front", lambda: False)):
+                  mock.patch.object(dmaway, "front", lambda: False)):
             p.start()
             self.addCleanup(p.stop)
 

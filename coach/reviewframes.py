@@ -32,7 +32,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from coach import framewhite, inputs, videogaps
+from coach import dmaway, framewhite, inputs, videogaps
 
 FRAMES = 12
 LEAD_S = 0.2          # before a moving first shot: his strafe key still down, the enemy in view
@@ -163,15 +163,18 @@ def frames(mkv: Path, out: Path, dur: float | None, firsts: list[tuple[float, st
            deaths: list | None = None, logs: list[Path] | None = None, n: int = FRAMES,
            stops: dict | None = None, kills: list | None = None, guns: list | None = None,
            evs: list[dict] | None = None, spread: bool = True, gap: float = GAP_S,
-           reps: list | None = None) -> list[dict]:
+           reps: list | None = None, away: list | None = None) -> list[dict]:
     """The review's frames of the video (see the module); [] without its length. `stops`: each
     stopped first shot's stop to shot ms by its time; `kills`, `guns`: GSI's (history's kills_t,
     guns_t; None: not saved); `evs`: the drill's own moments, in place of events(); `spread` False: no
-    frames spread over the video (a duel drill's: coach.repframes); `gap`: see pick(); `reps`: weapons()."""
+    frames spread over the video (a duel drill's: coach.repframes); `gap`: see pick(); `reps`: weapons();
+    `away`: a DM's time out of CS2, no frame from it (coach.dmaway)."""
     if not dur:
         return []
     start, gaps = video_start(mkv, dur), videogaps.read(mkv)
-    picks = pick(events(firsts or [], deaths or []) if evs is None else evs, start, dur, n, spread, gap, gaps)
+    evs = events(firsts or [], deaths or []) if evs is None else evs
+    evs = [e for e in evs if not dmaway.inside(e["u"], away or [])]
+    picks = [m for m in pick(evs, start, dur, n, spread, gap, gaps) if m["u"] is None or not dmaway.inside(m["u"], away or [])]
     keys: list = held(logs, [m["u"] for m in picks]) if logs and start is not None else [None] * len(picks)
     out.mkdir(parents=True, exist_ok=True)
     shots = []

@@ -10,6 +10,8 @@ no DM session runs. The wrong gun outranks the shot line (idea 1797867452-0: 36 
 warning reached only the lock's strip): an off-list primary in his hands over 3 s (coach.dmoffgun, the
 session's gun lock, also on its next maps) reads "BUY M4A1-S" in red until the gun in his hands changes;
 the whole warning goes to his console.
+While CS2 is not the front window the strip is hidden and its clicks are no shots (coach.dmaway keeps the
+stretch: no DM time, review 1798637763).
 Run: python3 tools/dmstrip.py
 """
 from __future__ import annotations
@@ -26,8 +28,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from coach import dmlast, dmoffgun  # noqa: E402
+from coach import dmaway, dmlast, dmoffgun  # noqa: E402
 POLL_MS = 2000
+FRONT_S = 0.5  # between looks at the window in front
 FONT_PT = 72  # past BigHud's 64 (kuhy, 2026-12-20: "the font size should be MUCH BIGGER"); 22 pt was hard to read between fights
 COLOURS = {"moving": "#ff4040", "let go": "#ff4040", "stopped": "#40e060"}  # by say()'s word; anything else (waiting) amber
 Y_FRAC = 0.74  # of DP-1's height: above CS2's "Invulnerability cancelled" memo (lower middle), kuhy 2026-12-21 (0.70, then "a little bit lower")
@@ -86,6 +89,8 @@ def follow(st: dict, stop: threading.Event) -> None:
     while not stop.is_set():
         live = poll()
         st["seed"], st["on"] = sentence(live), gate(live)
+        dm = sentence(live) and live.get("stage") != "score"
+        st["started"] = live.get("started") if dm else None
         warn, st["warn_gun"] = alarm(live, time.time())
         if warn and warn != st.get("warn"):  # his console: the whole warning, once as it comes on
             print(time.strftime("%H:%M:%S"), dmoffgun.warn(live["evidence"]["rules"], time.time()), flush=True)
@@ -93,6 +98,20 @@ def follow(st: dict, stop: threading.Event) -> None:
         st["rule"] = (((live or {}).get("evidence") or {}).get("rules") or {}).get("rule") or st.get("rule")
         st["misses"] = 0 if st["seed"] else st["misses"] + 1
         stop.wait(POLL_MS / 1000)
+
+
+def look(st: dict) -> None:
+    """One look at the window in front: the strip hides, a running session keeps the stretch."""
+    st["away"] = not (there := dmaway.front())
+    if started := st.get("started"):
+        dmaway.note(started, there, time.time())
+
+
+def looks(st: dict, stop: threading.Event) -> None:
+    """look() every FRONT_S (a thread: xdotool never holds up the strip)."""
+    while not stop.is_set():
+        look(st)
+        stop.wait(FRONT_S)
 
 
 def listen(st: dict) -> None:  # pragma: no cover - his X server
@@ -106,6 +125,8 @@ def listen(st: dict) -> None:  # pragma: no cover - his X server
             st["gun"] = gun  # a changed gun ends the wrong-gun line at once
             live.context(gun, hp)
             live.rule = st.get("rule") or "tap"
+        if st.get("away") and ev[1].startswith("b"):
+            continue  # a click outside CS2 is no shot
         text = live.feed(*ev)
         if not st["on"]:
             live.shots.clear()  # the menu's clicks are no shots
@@ -133,6 +154,17 @@ def show(win: tk.Toplevel, label: tk.Label, text: str) -> None:  # pragma: no co
     win.lift()
 
 
+def hide(win: tk.Toplevel, away: bool, hidden: bool) -> bool:
+    """Off the screen while CS2 is not the front window, back with it; returns whether it is hidden."""
+    if away != hidden:
+        if away:
+            win.withdraw()
+        else:
+            win.deiconify()
+            win.lift()
+    return away
+
+
 def main() -> None:  # pragma: no cover - his desktop
     """One short big line at the lower middle of his main screen (DP-1), over CS2. A shot shows within ~20 ms."""
     lock = (ROOT / "data" / "dmstrip.lock").open("a")  # one strip at a time: practice.start launches one per DM session
@@ -144,10 +176,11 @@ def main() -> None:  # pragma: no cover - his desktop
     stop = threading.Event()
     threading.Thread(target=follow, args=(st, stop), daemon=True).start()
     threading.Thread(target=listen, args=(st,), daemon=True).start()
+    threading.Thread(target=looks, args=(st, stop), daemon=True).start()
     root = tk.Tk()
     root.withdraw()
     win, label = window(root)
-    shown = [""]
+    shown, hidden = [""], [False]
 
     def tick() -> None:
         if st["misses"] >= 5:  # no DM session for ~10 s: done
@@ -157,6 +190,7 @@ def main() -> None:  # pragma: no cover - his desktop
         if (text := line(st)) and text != shown[0]:
             shown[0] = text
             show(win, label, text)
+        hidden[0] = hide(win, st.get("away", False), hidden[0])
         root.after(10, tick)
 
     root.after(0, tick)

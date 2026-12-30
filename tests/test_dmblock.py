@@ -8,9 +8,9 @@ import subprocess
 
 import pytest
 
-from coach import cs2ctl, dmblock, dmconsole, dmhint, dmqueue, practice
+from coach import dmaway, dmblock, dmconsole, dmhint, dmqueue, practice
 
-FRONT, SEND = dmblock.front, dmblock._send  # the real ones: conftest stubs them for every test
+SEND = dmblock._send  # the real one: conftest stubs it for every test
 A = {"drill": "dm", "started": 1000.0, "stage": "run"}
 WEEK = {"maps": [{"min": 10.4}, {"min": 10.5}, {"min": 0.2}, {"min": 10.3}, {"min": 10.4}],
         "weekly": {"of": 9, "played": 4, "kept": 0}}
@@ -110,7 +110,7 @@ def test_the_strip_says_the_queue_and_the_line(queues: list) -> None:
 
 def test_cs2_not_in_front_for_60_s(monkeypatch: pytest.MonkeyPatch, sent: list) -> None:
     front = [False]
-    monkeypatch.setattr(dmblock, "front", lambda: front[0])
+    monkeypatch.setattr(dmaway, "front", lambda: front[0])
     on = MENU | {"on_map": True, "menu": False}
     dmblock.watch(A, on, 100.0)
     dmblock.watch(A, on, 159.0)
@@ -127,24 +127,6 @@ def test_cs2_not_in_front_for_60_s(monkeypatch: pytest.MonkeyPatch, sent: list) 
     assert json.loads(dmblock.STATE.read_text())["started"] == 1000.0
     dmblock.watch(A | {"started": 2000.0}, on, 400.0)  # another session: its own state
     assert json.loads(dmblock.STATE.read_text()) == {"started": 2000.0, "away": 400.0}
-
-
-def test_front(monkeypatch: pytest.MonkeyPatch) -> None:
-    out = ["123\n"]
-
-    def run(cmd: list, **kw: object) -> subprocess.CompletedProcess:
-        if isinstance(out[0], Exception):
-            raise out[0]
-        return subprocess.CompletedProcess(cmd, 0, out[0], "")
-    monkeypatch.setattr(dmblock.subprocess, "run", run)
-    monkeypatch.setattr(cs2ctl, "cs2_window", lambda: "123")
-    assert FRONT()
-    out[0] = "456\n"
-    assert not FRONT()
-    out[0] = ""  # no window in front (the desktop): away
-    assert not FRONT()
-    out[0] = OSError("no xdotool")
-    assert FRONT()  # unknown: no nudge
 
 
 def test_send(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -3,7 +3,7 @@ session ran 1832 s, seen_map false; from t=381.5 s to 1754.8 s every frame showe
 study app and Jotform, while the clock and the recorder ran on, and it ended "dropped").
 
 While a ▶ match (not an auto one: that one opens on the map) has not seen its map, each tick
-(coach.practice._tick) asks whether CS2's window is in front (coach.dmblock.front, unknown: in
+(coach.practice._tick) asks whether CS2's window is in front (coach.dmaway.front, unknown: in
 front). Past the launch (BOOT_S, CS2 may still be starting):
 
   off focus AWAY_S (60 s)   a desktop notification, "Match session: CS2 isn't in front" / "Queue
@@ -23,7 +23,7 @@ from __future__ import annotations
 import logging
 import time
 
-from coach import dmblock
+from coach import dmaway, dmblock
 
 log = logging.getLogger(__name__)
 
@@ -44,7 +44,7 @@ def close(a: dict, ev: dict, now: float | None = None) -> bool:
     if not applies(a, ev) or now - a["started"] < BOOT_S:
         return False
     from coach import practice as P
-    if dmblock.front():
+    if dmaway.front():
         if a.get("away_t"):  # back: the stretch counts, the next one starts from zero
             a["off_focus_s"], a["away_t"] = round(a.get("off_focus_s", 0) + now - a["away_t"], 1), None
             P._save_active(a)
