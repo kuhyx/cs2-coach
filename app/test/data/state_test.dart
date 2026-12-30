@@ -40,7 +40,18 @@ void main() {
     final t = s.matchTargets['adr']!;
     expect([t.target, t.higher, t.label], [80, true, 'ADR']);
     expect(t.gap(60), 0.25);
-    expect(s.matchTargets['moving_first_shots_pct']!.gap(30), 1.0);
+    final moving = s.matchTargets['moving_first_shots_pct']!;
+    expect(moving.gap(30), 1.0);
+    // one word on screen; a metric it does not know keeps the coach's name
+    expect(moving.label, 'Moving');
+    final own = CoachState.fromJson({
+      'targets': {
+        'match': {
+          'new': {'target': 1, 'label': 'New'},
+        },
+      },
+    });
+    expect(own.matchTargets['new']!.label, 'New');
     expect(const Target(0, true, '').gap(5), 0.0);
     expect(s.today, '2026-12-16');
     expect(s.active!.drill, 'strafe');

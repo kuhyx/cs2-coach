@@ -77,8 +77,8 @@ void main() {
     );
     expect(j.jumps.first.name, 'The set-up');
     expect(j.stopOf(j.questions[1])!.t, 1.5);
-    expect(fromMoment(-5), '5 s before');
-    expect(fromMoment(1.5), '1.5 s after');
+    expect(fromMoment(-5), '−5 s');
+    expect(fromMoment(1.5), '+1.5 s');
     expect(
       const GuideJump(t: 0, label: 'x at quarter speed: y').quarter,
       isTrue,
@@ -146,10 +146,10 @@ void main() {
     await tester.pump(const Duration(minutes: 1));
     expect(find.textContaining('Counted: 1 min'), findsOneWidget);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.tap(find.text('Watch it in CS2 instead'));
+    await tester.tap(find.text('CS2'));
     await tester.pumpAndSettle();
     expect(
-      find.text('your AK-47, 76 HP · his MP5-SD · you threw: flashbang'),
+      find.text('You: AK-47, 76 HP · Him: MP5-SD · Nades: flashbang'),
       findsOneWidget,
     );
     expect(find.text('2. Your crosshair'), findsOneWidget);
@@ -161,28 +161,25 @@ void main() {
     expect(find.textContaining('0.25 s apart'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('q0-0')));
     await tester.pump();
-    expect(find.text('The demo says Him: 0.25 s apart'), findsOneWidget);
+    expect(find.text('Demo: Him · 0.25 s apart'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('q0-1')));
     await tester.pump();
     expect(find.text('Right: 0.25 s apart'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('q1-1')));
     await tester.pump();
-    expect(find.textContaining('No right answer here'), findsOneWidget);
+    expect(find.text('Note'), findsOneWidget);
     // not sure: the demo's answer, the hint, a seek to where it shows
     await tester.tap(find.byKey(const ValueKey('q0-unsure')));
     await tester.pump();
-    expect(find.textContaining('Look at'), findsNothing);
+    expect(find.textContaining('Look:'), findsNothing);
     for (final i in [2, 3]) {
       await tester.tap(find.byKey(ValueKey('q$i-unsure')));
       await tester.pump();
     }
-    expect(
-      find.text('Watch the replay at "The set-up", then pick.'),
-      findsNWidgets(2),
-    );
+    expect(find.text('Replay: "The set-up"'), findsNWidgets(2));
     await tester.tap(find.byKey(const ValueKey('q2-0')));
     await tester.pump();
-    expect(find.text('Watch the replay at "The set-up", then pick.'), findsOne);
+    expect(find.text('Replay: "The set-up"'), findsOne);
   });
 
   testWidgets('a guide without guns says nothing of them', (tester) async {
@@ -202,7 +199,7 @@ void main() {
     );
     await tester.tap(find.text('lost opening duel'));
     await tester.pumpAndSettle();
-    expect(find.text('your AK-47'), findsOneWidget);
+    expect(find.text('You: AK-47'), findsOneWidget);
   });
 
   testWidgets('a wide window: the replay left, the questions right', (
@@ -254,11 +251,11 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('q1-unsure')));
     await tester.pump();
     expect(
-      find.text('The demo says Him: 0.25 s apart. Look at: the feed.'),
+      find.text('Demo: Him · 0.25 s apart\nLook: the feed'),
       findsOneWidget,
     );
-    expect(find.text('Watch the replay at the moment, then pick.'), findsOne);
-    await tester.tap(find.text('Watch it in CS2 instead'));
+    expect(find.text('Replay: Moment'), findsOne);
+    await tester.tap(find.text('CS2'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('copy-cmd')), findsOneWidget);
   });

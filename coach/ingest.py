@@ -98,7 +98,7 @@ def notify(v: dict) -> None:
     head, _, body = v["summary"].partition(": ")
     try:
         subprocess.run(["notify-send", "-a", "cs2-coach", "-i", "applications-games", f"cs2-coach: {head}",
-                        body + "\nMore in the coach, Matches."], timeout=5, check=False)
+                        body], timeout=5, check=False)
     except (OSError, subprocess.TimeoutExpired):
         pass
 

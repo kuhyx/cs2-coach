@@ -7,6 +7,7 @@ import 'package:cs2_coach/main.dart' as app;
 import 'package:cs2_coach/site/data_dialog.dart';
 import 'package:cs2_coach/site/files.dart';
 import 'package:cs2_coach/site_app.dart';
+import 'package:design_system/design_system.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -47,38 +48,38 @@ void main() {
 
       String? downloaded;
       saver = (name, text) => downloaded = text;
-      await open('Download a backup');
+      await open('Backup');
       expect(downloaded, contains('sessions'));
 
-      await open('Start empty');
-      await tester.tap(find.text('Start empty').last);
+      await open('Erase');
+      await tester.tap(find.text('Erase').last);
       await settle(tester);
       expect(store.state!.matches, isEmpty);
 
       // a cancelled pick changes nothing, a wrong file says why
       picker = () async => null;
-      await open('Import a match report');
-      await open('Restore a backup');
+      await open('Import');
+      await open('Restore');
       picker = () async => file('{}');
-      await open('Import a match report');
-      await open('Restore a backup');
+      await open('Import');
+      await open('Restore');
       expect(store.state!.matches, isEmpty);
 
       picker = () async => file('{"map": "de_sandbox", "rounds": 9}');
-      await open('Import a match report');
+      await open('Import');
       expect(store.state!.matches, hasLength(1));
       picker = () async => file(downloaded!);
-      await open('Restore a backup');
+      await open('Restore');
       expect(store.state!.matches, hasLength(4));
 
-      await open('Load the sample');
-      await tester.tap(find.text('Load it'));
+      await open('Sample');
+      await tester.tap(find.text('Load'));
       await settle(tester);
 
       await tester.tap(find.text('Matches'));
       await tester.pumpAndSettle();
       picker = () async => null;
-      await tester.tap(find.text('Import a match (JSON)'));
+      await tester.tap(find.text('Import'));
       await settle(tester);
 
       // a flagged round of a sample match is reviewed, then a drill started
@@ -119,9 +120,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(
         find
-            .byWidgetPredicate(
-              (w) => w is IconButton && w.tooltip == 'Start',
-            )
+            .byWidgetPredicate((w) => w is AppTip && w.word == 'Start')
             .first,
       );
       await settle(tester);

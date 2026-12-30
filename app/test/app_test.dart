@@ -106,8 +106,8 @@ void main() {
     final store = await start(tester, coach);
     await store.refresh();
     await tester.pump();
-    expect(find.text('The coach is out of reach'), findsOneWidget);
-    await tester.tap(find.text('Change address'));
+    expect(find.text('Offline'), findsOneWidget);
+    await tester.tap(find.text('Address'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('coach-address')), findsOneWidget);
     await tester.tap(find.text('Cancel'));

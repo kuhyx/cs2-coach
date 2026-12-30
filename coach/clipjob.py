@@ -34,7 +34,7 @@ class Job:
         self.gs = self.gst = self.ff = None
         self.stage = ""
         self.display, self.mark, self.t0 = "", 0, 0.0
-        self.prog, self.where = None, ""  # the pass's clipstatus.Tracker; "Match 2 of 3: " when there are several
+        self.prog, self.where = None, ""  # the pass's clipstatus.Tracker; "2/3 · " when there are several
 
     def say(self, label: str, step: bool = False) -> None:
         """Tell the app what happens now (`step`: the one before it is done), and keep it for a wait's counter."""
@@ -65,7 +65,7 @@ class Job:
             if v := fn():
                 return v
             if self.prog:  # the stage with its seconds, so a long wait still moves
-                self.prog.beat(f"{self.stage}, {self.io.now() - start:.0f} s of at most {timeout:.0f}")
+                self.prog.beat(f"{self.stage} {self.io.now() - start:.0f}/{timeout:.0f} s")
             self.nap(step, step)
         raise Gone(f"no {what} in {timeout:.0f} s")
 
@@ -118,12 +118,12 @@ class Job:
 
     def up(self) -> str:
         """Wait for the instance, the demo and the PipeWire node; renice it; returns the node id."""
-        self.say("Starting the hidden CS2, waiting for its window")
+        self.say("Starting")
         self.display = self.wait(self._display, 150, "nested display")
         self.io.run(RENICE + cs2procs.clip(), check=False, capture_output=True)  # until the shield skips it
-        self.say("CS2 is up, loading the demo")
+        self.say("Demo")
         self.wait(self._skipped, 90, "demo", 0.2)
-        self.say("Demo loaded, connecting the video capture")
+        self.say("Capture")
         return self.wait(self._node, 30, "pipewire node")
 
     def start_rec(self, node: str) -> None:
@@ -140,7 +140,7 @@ class Job:
 
     def switch(self, m: dict) -> None:
         """Play the next match's demo on the same launch (F6)."""
-        self.say("Loading its demo")
+        self.say("Demo")
         write_cfgs(self.cfg, m)
         (self.cfg / "cs2coachplay.cfg").write_text(f"playdemo {m['dem']}\n")
         self.key("F6", 0)
@@ -151,7 +151,7 @@ class Job:
     def record(self, m: dict, marks: list[tuple[int, float]]) -> None:
         """Play each clip's window once at SPEED x; marks gets (flag tick, seconds into the session it starts)."""
         for i, (tick, start) in enumerate(m["clips"]):
-            self.say(f"Recording clip {i + 1} of {len(m['clips'])}, jumping to it")
+            self.say(f"Recording {i + 1}/{len(m['clips'])}")
             (self.cfg / "cs2coachgo.cfg").write_text(
                 f"demo_pause\ndemo_timescale {self.speed}\ndemo_gototick {start}\n")
             self.key("F9", 0)
@@ -160,11 +160,11 @@ class Job:
                 self.key("F11")  # demo bar off, only his HUD
             self.key("F10", 0)  # first person (gototick drops it) and resume
             marks.append((tick, self.io.now() - self.t0 + PAD))
-            self.say(f"Recording clip {i + 1} of {len(m['clips'])}, playing it")
+            self.say(f"Recording {i + 1}/{len(m['clips'])}")
             # the next goto must not come before the window's end (PAD + CLIP / SPEED), only the last needs a tail
             self.nap(clipcut.CLIP / self.speed + (TAIL if i == len(m["clips"]) - 1 else 0), 0.1)
             if self.prog:
-                self.prog.say(f"{self.where}Recorded clip {i + 1} of {len(m['clips'])}", True)
+                self.prog.say(f"{self.where}Recorded {i + 1}/{len(m['clips'])}", True)
 
     def stop_rec(self) -> None:
         self.gst.send_signal(signal.SIGINT)

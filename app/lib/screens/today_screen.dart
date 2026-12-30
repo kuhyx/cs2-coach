@@ -114,25 +114,24 @@ class TodayScreen extends StatelessWidget {
                   ? '${it.played}/${it.played + it.minutes}′'
                   : '${it.minutes}′',
             ),
-            IconButton(
-              key: ValueKey('start-${d.id}'),
-              tooltip: siteApp
-                  ? 'Start'
-                  : !resume
-                  ? 'Start'
-                  : 'Resume: ${it.minutes}′',
-              icon: Icon(!resume ? Icons.play_circle : Icons.replay),
-              onPressed: st.active != null
-                  ? null
-                  : () => runAction(
-                      context,
-                      () => store.act('start', {'drill': d.id}),
-                      done: siteApp
-                          ? 'Started: ${d.name}'
-                          : !resume
-                          ? 'Starting ${d.name}'
-                          : 'Resuming ${d.name}: ${it.minutes}′',
-                    ),
+            AppTip(
+              word: siteApp || !resume ? 'Start' : 'Resume: ${it.minutes}′',
+              demo: siteApp ? AppDemo.timer : AppDemo.play,
+              child: IconButton(
+                key: ValueKey('start-${d.id}'),
+                icon: Icon(!resume ? Icons.play_circle : Icons.replay),
+                onPressed: st.active != null
+                    ? null
+                    : () => runAction(
+                        context,
+                        () => store.act('start', {'drill': d.id}),
+                        done: siteApp
+                            ? 'Started: ${d.name}'
+                            : !resume
+                            ? 'Starting ${d.name}'
+                            : 'Resuming ${d.name}: ${it.minutes}′',
+                      ),
+              ),
             ),
           ],
         ),
@@ -183,36 +182,40 @@ class TodayScreen extends StatelessWidget {
     final goal = st.plan.milestones.isEmpty ? 0.0 : st.plan.milestones.last.$2;
     return Section(
       'Premier',
-      trailing: IconButton(
-        tooltip: 'Log',
-        icon: const Icon(Icons.add_chart),
-        onPressed: () async {
-          final v = await askNumber(
-            context,
-            title: 'Premier',
-            label: 'Rating',
-            initial: last,
-          );
-          if (v == null || !context.mounted) return;
-          // written this way round so that NaN is refused too
-          if (!(v >= 0 && v <= maxRating)) {
-            showError(context, 'A rating is 0 to $maxRating');
-            return;
-          }
-          await runAction(
-            context,
-            () => store.act('rating', {'rating': v, 'date': st.today}),
-            done: 'Saved',
-          );
-        },
+      trailing: AppTip(
+        word: 'Log',
+        demo: AppDemo.add,
+        child: IconButton(
+          icon: const Icon(Icons.add_chart),
+          onPressed: () async {
+            final v = await askNumber(
+              context,
+              title: 'Premier',
+              label: 'Rating',
+              initial: last,
+            );
+            if (v == null || !context.mounted) return;
+            // written this way round so that NaN is refused too
+            if (!(v >= 0 && v <= maxRating)) {
+              showError(context, 'Rating: 0-$maxRating');
+              return;
+            }
+            await runAction(
+              context,
+              () => store.act('rating', {'rating': v, 'date': st.today}),
+              done: 'Saved',
+            );
+          },
+        ),
       ),
       children: [
         Wrap(
           spacing: AppSpacing.md,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text(last == null ? '–' : fmt(last, 0)),
-            Text('Plan ${fmt(expect, 0)}'),
-            Text('Goal ${fmt(goal, 0)}'),
+            _stat(Icons.event, 'Plan ${fmt(expect, 0)}'),
+            _stat(Icons.flag, 'Goal ${fmt(goal, 0)}'),
             if (last != null)
               Text('${last >= expect ? '+' : ''}${fmt(last - expect, 0)}'),
           ],
@@ -220,6 +223,15 @@ class TodayScreen extends StatelessWidget {
       ],
     );
   }
+
+  static Widget _stat(IconData icon, String text) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, size: 16),
+      const SizedBox(width: AppSpacing.xs),
+      Text(text),
+    ],
+  );
 }
 
 /// The running drill: what the game confirmed, finish and abort.
@@ -263,17 +275,21 @@ class LiveCard extends StatelessWidget {
             ],
           ),
         Text(
-          'Played ${fmt(ev.activeMin)} / ${fmt(ev.needMin)} min'
-          '${live.block.isEmpty ? '' : ' · block ${live.block}'}',
+          '${fmt(ev.activeMin)} / ${fmt(ev.needMin)} min'
+          '${live.block.isEmpty ? '' : ' · Block ${live.block}'}',
         ),
         LinearProgressIndicator(
           value: ev.needMin == 0 ? 1 : math.min(1, ev.activeMin / ev.needMin),
           color: ev.okTime ? AppPalette.success : null,
         ),
         if (!siteApp)
-          Text(
-            '${ev.shotsLabel} ${ev.shots}/${ev.needShots} · kills ${ev.kills}'
-            '${ev.score == null ? '' : ' · score ${fmt(ev.score)}'}',
+          Wrap(
+            spacing: AppSpacing.md,
+            children: [
+              Text('${ev.shotsLabel} ${ev.shots}/${ev.needShots}'),
+              Text('Kills ${ev.kills}'),
+              if (ev.score != null) Text('Score ${fmt(ev.score)}'),
+            ],
           ),
         if (live.stage == 'score') const Text('Score?'),
         const SizedBox(height: AppSpacing.sm),
@@ -341,7 +357,8 @@ class LiveCard extends StatelessWidget {
       title: drill?.name ?? live.drill,
       label: 'Result',
       hint: drill?.gate,
-      initial: ev.score, // measured (the spray rung from the map's lines): he confirms it
+      // Measured (the spray rung from the map's lines): he confirms it.
+      initial: ev.score,
     );
     if (v == null || !context.mounted) return;
     await runAction(

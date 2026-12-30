@@ -103,14 +103,14 @@ void main() {
       PhoneDrill.damage,
       (run) => PhoneQuizScreen(run),
     );
-    expect(find.textContaining('not read the guns'), findsOneWidget);
+    expect(find.textContaining('Guns: 0'), findsOneWidget);
     coach.failing.add('/api/gamefacts');
-    await tester.tap(find.text('Try again'));
+    await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
-    expect(find.text('No drill data yet'), findsOneWidget);
+    expect(find.text('Offline'), findsOneWidget);
     coach.failing.clear();
     coach.gameFacts = facts;
-    await tester.tap(find.text('Try again'));
+    await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
     expect(find.byType(ChoiceGrid), findsOneWidget);
   });
@@ -129,12 +129,12 @@ void main() {
     ChoiceGrid grid() => tester.widget(find.byType(ChoiceGrid));
     expect(find.text('T: Window Smoke'), findsOneWidget);
     await _tapMap(tester, 20, 1000); // no dot there
-    expect(find.text('Where do you stand?'), findsOneWidget);
+    expect(find.text('Stand?'), findsOneWidget);
     await _tapMap(tester, 900, 300);
-    expect(find.text('Right'), findsOneWidget);
+    expect(find.text('✓'), findsOneWidget);
     await _tapMap(tester, 300, 200); // told already
     await tester.pump(rightFor);
-    expect(find.text('How do you throw it?'), findsOneWidget);
+    expect(find.text('Throw?'), findsOneWidget);
     grid().onPick(grid().choices.indexOf('jumpthrow'));
     grid().onPick(0);
     await tester.pump(rightFor);
@@ -143,7 +143,7 @@ void main() {
     // the next one wrong in both
     expect(find.text('T: Window Smoke'), findsOneWidget); // m2, from mid
     await _tapMap(tester, 300, 200);
-    expect(find.text('You stand here'), findsOneWidget);
+    expect(find.text('Here'), findsOneWidget);
     await tester.tap(find.text('Next'));
     await tester.pump();
     final how = grid().choices.indexOf('stand still, left click');
@@ -171,26 +171,26 @@ void main() {
       return LineupsScreen(run, rng: math.Random(1));
     });
     await _tapMap(tester, 700, 500); // m2's place: it lands where m1 does
-    expect(find.text('Right'), findsOneWidget);
+    expect(find.text('✓'), findsOneWidget);
     expect(find.text('Window Smoke From Mid'), findsOneWidget);
     await settle(tester);
     await tester.tap(find.byKey(const ValueKey('map')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Nuke'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('upper floor'), findsOneWidget);
+    expect(find.textContaining('↑'), findsOneWidget);
     await _tapMap(tester, 500, 500);
-    expect(find.text('Right'), findsOneWidget);
+    expect(find.text('✓'), findsOneWidget);
     await settle(tester);
   });
 
   testWidgets('lineups: none yet', (tester) async {
     final coach = FakeCoach()..lineups = {'maps': <String, Object?>{}};
     await _open(tester, coach, PhoneDrill.flashes, (run) => LineupsScreen(run));
-    expect(find.textContaining('no lineups yet'), findsOneWidget);
-    await tester.tap(find.text('Try again'));
+    expect(find.textContaining('Lineups: 0'), findsOneWidget);
+    await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('no lineups yet'), findsOneWidget);
+    expect(find.textContaining('Lineups: 0'), findsOneWidget);
   });
 
   testWidgets('strafe: the pads run, stop and shoot', (tester) async {
@@ -331,7 +331,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Here').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Map names'));
+    await tester.tap(find.text('Callouts'));
     await tester.pumpAndSettle();
     final names = tester.widget<CalloutsScreen>(find.byType(CalloutsScreen));
     expect(names.day, startsWith('2026-12-'));

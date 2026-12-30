@@ -29,11 +29,8 @@ CREDIT_MARGIN: Final = 16
 BAR_WIDTH: Final = 640
 BAR_HEIGHT: Final = 16
 PLAY: Final = "▶"
-MATCH_ROW: Final = {"drill": MATCH, "name": "Premier match", "minutes": 0, "done": False}
-HINT: Final = (
-    "Minutes count while you play the drill map. Alt-tab, idle or quit"
-    " and the lock comes back."
-)
+MATCH_ROW: Final = {"drill": MATCH, "name": "Ranked", "minutes": 0, "done": False}
+HINT: Final = "🎮 → ⏱ · Alt-Tab → 🔒"
 
 
 @dataclass
@@ -60,8 +57,7 @@ def fill_vars(shared: SharedVars, verdict: Verdict) -> None:
     """Show ``verdict``'s numbers."""
     bank = f"  (+{verdict.banked} banked)" if verdict.banked else ""
     # game minutes apart: drills never pay them (kuhy, 2026-12-18: "a + b please")
-    games = (f"\nGames {verdict.games} / {verdict.games_ask} min: play a ranked match"
-             " (Premier, Competitive or Wingman)") if verdict.games_ask else ""
+    games = f"\nRanked: {verdict.games} / {verdict.games_ask} min" if verdict.games_ask else ""
     shared.minutes.set(f"{verdict.minutes} / {verdict.quota} min{bank}{games}")
     shared.fraction.set(min(verdict.paid / max(verdict.quota, 1), 1.0))
 
@@ -89,7 +85,7 @@ def _row(
         row, text=str(item.get("name") or drill), bg=_PALETTE.bg, fg=_PALETTE.fg, font=(_FONT, 18),
     ).pack(side="left")
     minutes = int(item.get("minutes") or 0)
-    extra = f"  {minutes} min" if minutes else "  counts the whole match"
+    extra = f"  {minutes} min" if minutes else "  🏁"
     tk.Label(row, text=extra, bg=_PALETTE.bg, fg=_PALETTE.muted, font=(_FONT, 14)).pack(
         side="left"
     )
@@ -112,7 +108,7 @@ def build_lock(
     tk.Label(column, text=title, bg=_PALETTE.bg, fg=_PALETTE.accent,
              font=(_FONT, 32, "bold"), name="title").pack(anchor="w", pady=(0, 16))
     tk.Label(column, textvariable=shared.minutes, bg=_PALETTE.bg, fg=_PALETTE.fg,
-             font=(_FONT, 20), name="minutes").pack(anchor="w", pady=(0, 8))
+             font=(_FONT, 20), justify="left", name="minutes").pack(anchor="w", pady=(0, 8))
     gauge = tk.Canvas(column, name="bar", width=BAR_WIDTH, height=BAR_HEIGHT,
                       bg=_PALETTE.field_bg, highlightthickness=0)
     gauge.pack(anchor="w", pady=(0, 24))

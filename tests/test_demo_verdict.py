@@ -39,12 +39,12 @@ class HelpersTest(unittest.TestCase):
 class VerdictTest(unittest.TestCase):
     def test_clean_match(self) -> None:
         v = V.verdict(match())
-        self.assertEqual(v["summary"], "Mirage, 20-15: no big leak against the targets. Keep the drills going.")
+        self.assertEqual(v["summary"], "Mirage, 20-15 ✓")
         self.assertEqual((v["good"], v["bad"]), ([], []))
 
     def test_good_points(self) -> None:
         v = V.verdict(match(hs_pct=55.4, adr=91.2))
-        self.assertEqual(v["good"], ["Headshots 55%: your aim at the head is good.", "ADR 91: solid damage."])
+        self.assertEqual(v["good"], ["HS 55% ✓", "ADR 91 ✓"])
 
     def test_every_leak_in_order(self) -> None:
         m = match(map="de_nuke", kills=10, deaths=18, hs_pct=50.0, moving_first_shots_pct=40.0,
@@ -54,17 +54,16 @@ class VerdictTest(unittest.TestCase):
                   death_places={"Ramp": 1, "Outside": 4, "Heaven": 2})
         v = V.verdict(m)
         self.assertEqual([b["drill"] for b in v["bad"]], ["strafe", "peeks", "timings", "flashes", "peeks"])
-        self.assertIn("40% of your first shots", v["bad"][0]["text"])
-        self.assertIn("Opening duels: 1 won, 4 lost.", v["bad"][1]["text"])
-        self.assertIn("5 deaths nobody traded back (22% of your deaths were traded)", v["bad"][2]["text"])
-        self.assertIn("Utility damage 1 per round, 0.10 enemies flashed", v["bad"][3]["text"])
-        self.assertEqual(v["bad"][4]["text"], "You died most at Outside 4x, Heaven 2x. The peek drill rebuilds these spots.")
-        self.assertEqual(v["summary"], "Nuke, 10-18: Your aim isn't the problem. You lose rounds by shooting while "
-                                       "still moving, losing the first duel, dying alone and not using utility.")
+        self.assertIn("Moving: 40% > 15%", v["bad"][0]["text"])
+        self.assertIn("Openings: 1✓ 4✗", v["bad"][1]["text"])
+        self.assertIn("Untraded: 5 (⇄ 22%)", v["bad"][2]["text"])
+        self.assertIn("Utility: 1 ✗ · ⚡ 0.10 ✗", v["bad"][3]["text"])
+        self.assertEqual(v["bad"][4]["text"], "☠ Outside 4×, Heaven 2×")
+        self.assertEqual(v["summary"], "Nuke, 10-18: ✗ Moving +3")
 
     def test_single_leak_without_aim_lead(self) -> None:
         v = V.verdict(match(moving_first_shots_pct=30.0))
-        self.assertEqual(v["summary"], "Mirage, 20-15: You lose rounds by shooting while still moving.")
+        self.assertEqual(v["summary"], "Mirage, 20-15: ✗ Moving")
 
     def test_few_openings_say_nothing(self) -> None:
         v = V.verdict(match(opening_win=0, opening_loss=2, opening_win_pct=0.0))
@@ -75,12 +74,12 @@ class VerdictTest(unittest.TestCase):
 
     def test_missing_fields(self) -> None:
         v = V.verdict({"death_places": None})
-        self.assertEqual(v["summary"], "?, 0-0: no big leak against the targets. Keep the drills going.")
+        self.assertEqual(v["summary"], "?, 0-0 ✓")
 
     def test_untraded_without_traded_pct(self) -> None:
         m = match(untraded_deaths_with_team=4)
         del m["deaths_traded_pct"]
-        self.assertIn("(0% of your deaths were traded)", V.verdict(m)["bad"][0]["text"])
+        self.assertIn("(⇄ 0%)", V.verdict(m)["bad"][0]["text"])
 
 
 if __name__ == "__main__":

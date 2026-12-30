@@ -55,7 +55,7 @@ class ProgressScreen extends StatelessWidget {
               children: [
                 fill(
                   Section(
-                    'Premier rating',
+                    'Premier',
                     fill: true,
                     children: [
                       Expanded(child: _ratingChart(st, scheme)),
@@ -69,10 +69,10 @@ class ProgressScreen extends StatelessWidget {
                 fill(PracticeSection(st)),
                 fill(
                   Section(
-                    'Match metrics (last 10 matches)',
+                    'Matches · 10',
                     fill: true,
                     children: [
-                      if (weak.isEmpty) const Text('No matches yet.'),
+                      if (weak.isEmpty) const Empty(Icons.scoreboard, 'Empty'),
                       Expanded(
                         child: FitList(
                           count: weak.length,
@@ -94,7 +94,9 @@ class ProgressScreen extends StatelessWidget {
                 ),
                 fill(
                   drills.isEmpty
-                      ? const Center(child: Text('No drill sessions yet.'))
+                      ? const Center(
+                          child: Empty(Icons.fitness_center, 'Empty'),
+                        )
                       : FitList(
                           count: drills.length,
                           extent: 250,
@@ -146,8 +148,8 @@ class ProgressScreen extends StatelessWidget {
         ),
         ChartLine(name: 'you', points: mine, color: scheme.primary),
       ],
-      yTitle: 'Premier rating',
-      xTitle: 'date (weekly)',
+      yTitle: 'Premier',
+      xTitle: 'Weeks',
       xLabel: (d) => monthDay(isoFromDay(start + d.round())),
       xInterval: 7,
       minX: 0,
@@ -173,7 +175,7 @@ class ProgressScreen extends StatelessWidget {
       higher: d.higher,
       targetName: 'gate ${d.higher ? '≥' : '≤'} ${fmt(d.target)}',
       yTitle: d.metric.replaceAll('_', ' ').replaceAll('pct', '%'),
-      xTitle: 'session (number, date)',
+      xTitle: 'Session',
       xLabel: label,
       xInterval: every,
     );
@@ -197,7 +199,7 @@ class ProgressScreen extends StatelessWidget {
         child: Chart(
           lines: [
             ChartLine(
-              name: 'you, each match',
+              name: 'you',
               points: [
                 for (final (i, (_, v)) in played.indexed)
                   FlSpot(i.toDouble(), v),
@@ -210,7 +212,7 @@ class ProgressScreen extends StatelessWidget {
           targetName: 'target ${t.higher ? '≥' : '≤'} ${fmt(t.target)}',
           minY: 0,
           yTitle: t.label,
-          xTitle: 'match, oldest to newest (number, date)',
+          xTitle: 'Matches →',
           xLabel: label,
           xInterval: every,
         ),

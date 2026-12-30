@@ -152,7 +152,7 @@ class Chart extends StatelessWidget {
             for (final l in lines) key(bar(l.color), l.name),
             if (t != null && targetName != null)
               key(bar(AppPalette.success), targetName!),
-            if (t != null && higher != null) key(bar(zone, 10), 'on target'),
+            if (t != null && higher != null) key(bar(zone, 10), '✓'),
           ],
         ),
         const SizedBox(height: AppSpacing.xs),

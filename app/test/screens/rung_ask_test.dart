@@ -12,7 +12,7 @@ Map<String, dynamic> askJson({int initial = 4}) => {
   'date': '2026-12-22',
   'why': 'dropped',
   'minutes': 33,
-  'question': 'Highest rung cleared?',
+  'question': 'Rung?',
   'gun': 'AK-47',
   'choices': [
     {'value': 2, 'label': 'none'},
@@ -27,8 +27,8 @@ void main() {
   testWidgets('a dropped spray session asks its rung on Today', (tester) async {
     final coach = FakeCoach(state: stateJson()..['rung_ask'] = askJson());
     await pumpScreen(tester, coach, TodayScreen.new);
-    expect(find.text('Highest rung cleared?'), findsOneWidget);
-    expect(find.textContaining('ended dropped with no rung'), findsOneWidget);
+    expect(find.text('Rung?'), findsOneWidget);
+    expect(find.text('Unsaved'), findsOneWidget);
     expect(find.text('AK-47 10% mode 3, dot 1'), findsOneWidget); // measured
     await tester.tap(find.byKey(const ValueKey('rung-ask')));
     await tester.pumpAndSettle();
@@ -37,13 +37,13 @@ void main() {
     coach.state.remove('rung_ask');
     await tester.tap(find.byKey(const ValueKey('rung-save')));
     await tester.pumpAndSettle();
-    expect(find.text('Rung saved'), findsOneWidget);
+    expect(find.text('Saved'), findsOneWidget);
     await settle(tester);
     expect(lastPost(coach), [
       'spray_rung',
       {'value': 3},
     ]);
-    expect(find.text('Highest rung cleared?'), findsNothing);
+    expect(find.text('Rung?'), findsNothing);
   });
 
   testWidgets('a new question picks its own measured rung', (tester) async {
@@ -61,7 +61,7 @@ void main() {
     await pumpScreen(tester, coach, TodayScreen.new);
     await tester.tap(find.byKey(const ValueKey('start-nades')));
     await tester.pumpAndSettle();
-    expect(find.text('Save the rung asked above first'), findsOneWidget);
+    expect(find.text('↑ Rung'), findsOneWidget);
     await settle(tester);
   });
 

@@ -16,20 +16,20 @@ class RunningTest(unittest.TestCase):
         self.assertIsNone(dmrun.running(tap(9, 40.0)))
         self.assertIsNone(dmrun.running(tap(10, None)))
         self.assertIsNone(dmrun.running({"first_shots": 20, "moving_pct": 40.0}))  # "hs": no moving_n
-        self.assertEqual(dmrun.running(tap(10, 10.0)), "Moving first shots 10 % (≤ 15)")
-        self.assertEqual(dmrun.running(tap(10, 15.0)), "Moving first shots 15 % (≤ 15)")
-        self.assertEqual(dmrun.running(tap(12, 40.9)), "Moving first shots 41 % (≤ 15): stop before you click")
+        self.assertEqual(dmrun.running(tap(10, 10.0)), "Moving: 10 % (≤ 15)")
+        self.assertEqual(dmrun.running(tap(10, 15.0)), "Moving: 15 % (≤ 15)")
+        self.assertEqual(dmrun.running(tap(12, 40.9)), "Moving: 41 % (≤ 15)")
         # the strip names his fault already: no second "stop" on it
-        self.assertEqual(dmrun.running(tap(20, 40.9, recent={"moving_pct": 40.0})), "Moving first shots 41 % (≤ 15)")
+        self.assertEqual(dmrun.running(tap(20, 40.9, recent={"moving_pct": 40.0})), "Moving: 41 % (≤ 15)")
 
     def test_on_the_strip_after_the_fault(self) -> None:
         rules = tap(20, 30.0, 6, recent={"n": 20, "moving_pct": 20.0, "counter_pct": 50.0, "fault": "ad", "fault_n": 4})
         with mock.patch.object(dmvideo, "look", return_value=None):
             self.assertEqual(dmhint.hint({"drill": "dm", "started": 0.0}, {"seen_map": True, "rules": rules}, now=10.0),
-                             "Shooting mid-strafe 4/20")  # one sentence
+                             "Strafing 4/20")  # one sentence
             self.assertEqual(dmhint.hint({"drill": "dm", "started": 1.0}, {"seen_map": True, "rules": tap(20, 30.0, 6)}, now=10.0),
-                             "Moving first shots 30 % (≤ 15): stop before you click")
-        self.assertEqual(dmhint.warning(tap(10, 20.0)), "Moving first shots 20 % (≤ 15): stop before you click")
+                             "Moving: 30 % (≤ 15)")
+        self.assertEqual(dmhint.warning(tap(10, 20.0)), "Moving: 20 % (≤ 15)")
 
 
 class BellTest(unittest.TestCase):

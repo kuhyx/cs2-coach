@@ -5,7 +5,7 @@ import '../support/fake_coach.dart';
 import '../support/fixtures.dart';
 import '../support/harness.dart';
 
-/// A short DM block ends only once he confirms "End block?" (review
+/// A short DM block ends only once he confirms "End?" (review
 /// 1797531901): Finish alone no longer ends it as partial.
 Map<String, dynamic> dm(Map<String, dynamic> rules) {
   final live = liveJson(drill: 'dm');

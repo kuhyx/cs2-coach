@@ -38,7 +38,7 @@ def in_hand(a: dict, samples: list[dict]) -> dict | None:
 
 def warn(rules: dict, now: float) -> str | None:
     """"Not your gun: buy AK/M4A1-S" with an off-list primary in his hands over HOLD_S, else None."""
-    return "Not your gun: buy " + b if (b := buy(rules, now)) else None
+    return "Buy " + b if (b := buy(rules, now)) else None
 
 
 def buy(rules: dict, now: float) -> str | None:

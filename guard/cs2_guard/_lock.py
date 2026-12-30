@@ -62,10 +62,10 @@ if TYPE_CHECKING:
 _logger: Final = logging.getLogger(__name__)
 APP: Final = "cs2_guard"
 REFUSALS: Final = {
-    "subscribe": "Subscribe to the drill's workshop map in Steam (its page is open).",
-    "downloading": "The drill's workshop map is still downloading in Steam.",
-    "restart": "CS2 is open without the coach's console: close it, then press ▶ again.",
-    "drill": "The coach does not know this drill. Pick another one.",
+    "subscribe": "⬇ Subscribe",
+    "downloading": "⏳ Downloading",
+    "restart": "✕ CS2 → ▶",
+    "drill": "✗ Drill",
 }
 
 
@@ -107,8 +107,7 @@ class Cs2Lock:
         self._vars = make_vars(self.root)
         fill_vars(self._vars, verdict)
         if plan.get("error"):
-            say(self._vars, f"The coach did not answer ({plan['error']}): a match still counts.",
-                error=True)
+            say(self._vars, f"⚠ Coach: {plan['error']} · 🎮 ✓", error=True)
         self._watcher = DirWatcher(LEDGER.parent, {LEDGER.name})
         arbiter = Arbiter(
             APP, RANK_CS2_GUARD,
@@ -175,10 +174,10 @@ class Cs2Lock:
             _logger.warning("coach wants a desktop fix first: %s", detail)
             self._finish(Outcome("setup", drill, REFUSALS[detail]))
         elif kind == "refused":
-            say(self._vars, REFUSALS.get(detail, f"The coach said no: {detail}."), error=True)
+            say(self._vars, REFUSALS.get(detail, f"✗ Coach: {detail}"), error=True)
         else:
             _logger.error("the coach failed to start %s: %s", drill, detail)
-            say(self._vars, f"The coach failed: {detail}", error=True)
+            say(self._vars, f"⚠ Coach: {detail}", error=True)
 
     def _tick(self) -> None:
         while True:

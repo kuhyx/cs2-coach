@@ -20,17 +20,16 @@ def report(mine: list[float], his: list[float]) -> dict:
 
 
 def aim(g: dict) -> dict:
-    return next(q for q in g["questions"] if "crosshair" in q["q"])
+    return next(q for q in g["questions"] if "Crosshair" in q["q"])
 
 
 class FirstAimTest(unittest.TestCase):
     def test_he_fired_first_by_same(self) -> None:
         g = R.guide(report([-0.64], [-0.5]), FLAG)  # 0.14 s first, as D2a r12
         q = aim(g)
-        self.assertEqual((q["q"], q["answer"], q["why"]), ("At your first shot, where was your crosshair?", 2,
-                                                          "35 u at 1000 u, 2.0° off him"))
-        self.assertTrue(q["hint"].startswith("At your first shot your crosshair was 35 u from his head, 1000 u away"))
-        self.assertEqual(g["jumps"][q["jump"]], {"label": "Paused just before your first shot: where is your crosshair?",
+        self.assertEqual((q["q"], q["answer"], q["why"]), ("Crosshair? 🫵", 2, "35u @ 1000u · 2.0°"))
+        self.assertTrue(q["hint"].startswith("Head: 35u @ 1000u · 2.0°"))
+        self.assertEqual(g["jumps"][q["jump"]], {"label": "Crosshair",
                                                  "cmd": f"demo_gototick {DEATH - 73}; demo_pause", "t": -1.14})
         self.assertEqual((g["facts"]["aim_u"], g["facts"]["aim_off"]), (34.9, 2.0))
         f = D.facts(report([-0.64], [-0.5])["lost_duels"][0]["trace"])
@@ -42,9 +41,9 @@ class FirstAimTest(unittest.TestCase):
             with self.subTest(mine=mine):  # a draw, he shot first, another fight (ENGAGED), never fired
                 g = R.guide(report(mine, his), FLAG)
                 q = aim(g)
-                self.assertEqual((q["q"], q["answer"]), ("When he started shooting, where was your crosshair?", 0))
-                self.assertEqual(g["jumps"][q["jump"]]["label"], "Paused just before he shoots: where is your crosshair?")
-                self.assertTrue(q["hint"].startswith("At his first bullet"))
+                self.assertEqual((q["q"], q["answer"]), ("Crosshair? ☠", 0))
+                self.assertEqual(g["jumps"][q["jump"]]["label"], "Crosshair")
+                self.assertTrue(q["hint"].startswith("Head: "))
 
     def test_grenade_out_drops_it(self) -> None:
         g = R.guide(report([-0.64], [-0.5]), FLAG | {"in_hand": "High Explosive Grenade"})
@@ -52,11 +51,10 @@ class FirstAimTest(unittest.TestCase):
         self.assertNotIn("aim_u", g["facts"])
 
     def test_never_fired_killed_by_one_shot(self) -> None:
-        hint = next(q for q in R.guide(report([], [0.0]), FLAG)["questions"] if q["q"] == "You never fired. Why?")["hint"]
-        self.assertEqual(hint, "His last burst was one shot, the one that killed you, and you never shot back:"
-                               " watch the stop before his shot")  # 411 r1 read "He opened fire -0.00 s before"
-        hint = next(q for q in R.guide(report([], [-0.31]), FLAG)["questions"] if q["q"] == "You never fired. Why?")["hint"]
-        self.assertTrue(hint.startswith("He opened fire 0.31 s before you died and you never shot back"))
+        hint = next(q for q in R.guide(report([], [0.0]), FLAG)["questions"] if q["q"] == "0 shots?")["hint"]
+        self.assertEqual(hint, "☠ 1× 💀 · 🫵 0×")  # 411 r1 read "He opened fire -0.00 s before"
+        hint = next(q for q in R.guide(report([], [-0.31]), FLAG)["questions"] if q["q"] == "0 shots?")["hint"]
+        self.assertTrue(hint == "☠ -0.31s · 🫵 0×")
 
 
 if __name__ == "__main__":

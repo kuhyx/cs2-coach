@@ -16,7 +16,7 @@ import 'package:phone_claude/phone_claude.dart';
 
 /// The actions that wait for the coach when it cannot be reached. The drills
 /// (start, finish, ...) need the PC at that moment, so they never wait.
-const queued = {
+const Set<String> queued = {
   'review',
   'suggestion',
   'change_rating',
@@ -32,7 +32,7 @@ const _batch = 200;
 
 /// The actions the coach counts once per `uid` (a review's minutes are paid
 /// once, however many times the phone sends it).
-const _counted = {'review', 'rating', 'callout', _phone};
+const Set<String> _counted = {'review', 'rating', 'callout', _phone};
 
 /// Whether [e] means the coach never got the request (offline, restarting).
 bool undelivered(CoachApiException e) => const {0, 502, 503}.contains(e.status);
@@ -41,7 +41,7 @@ bool undelivered(CoachApiException e) => const {0, 502, 503}.contains(e.status);
 /// goes out when the coach is back.
 class QueuedAction extends CoachApiException {
   /// The note that the action waits.
-  const new() : super(0, 'Saved on this phone, it goes to the coach later');
+  const new() : super(0, 'Queued');
 }
 
 /// A new id for an action that must not be counted twice.

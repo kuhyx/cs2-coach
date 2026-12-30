@@ -59,11 +59,11 @@ def test_stuck_warned_and_restarted_twice_then_warned_only() -> None:
     mkv("2026-12-17_162307_dm.mkv", 10)
     with mock.patch.object(dmvideo.video, "restart") as restart:
         assert dmvideo.look(T0, T0 + 30) is None
-        assert dmvideo.look(T0, T0 + 90) == "Video not recording: restarted it"
-        assert dmvideo.look(T0, T0 + 100) == "Video not recording: restarted it"  # held to the next look
+        assert dmvideo.look(T0, T0 + 90) == "Video ✗ ⟳"
+        assert dmvideo.look(T0, T0 + 100) == "Video ✗ ⟳"  # held to the next look
         mkv("2026-12-17_162432_dm.mkv", 4)  # the restart's new file
         assert dmvideo.look(T0, T0 + 150) is None
-        assert dmvideo.look(T0, T0 + 210) == "Video not recording: restarted it"
+        assert dmvideo.look(T0, T0 + 210) == "Video ✗ ⟳"
         assert dmvideo.look(T0, T0 + 270) == dmvideo.OFF  # out of restarts
         assert restart.call_count == dmvideo.RESTARTS
 
@@ -71,15 +71,15 @@ def test_stuck_warned_and_restarted_twice_then_warned_only() -> None:
 def test_no_file_at_all_and_an_empty_one() -> None:
     with mock.patch.object(dmvideo.video, "restart") as restart:
         assert dmvideo.look(T0, T0) is None
-        assert dmvideo.look(T0, T0 + 60) == "Video not recording: restarted it"
+        assert dmvideo.look(T0, T0 + 60) == "Video ✗ ⟳"
         mkv("2026-12-17_162402_dm.mkv", 0)
-        assert dmvideo.look(T0, T0 + 120) == "Video not recording: restarted it"  # a file, nothing in it
+        assert dmvideo.look(T0, T0 + 120) == "Video ✗ ⟳"  # a file, nothing in it
     assert restart.call_count == 2
 
 
 def test_a_new_session_starts_over_and_a_broken_state_too() -> None:
     assert dmvideo.look(T0, T0) is None
-    assert dmvideo.look(T0, T0 + 60) == "Video not recording: restarted it"
+    assert dmvideo.look(T0, T0 + 60) == "Video ✗ ⟳"
     assert dmvideo.look(T0 + 1000, T0 + 1001) is None  # another session: noted again
     dmvideo.STATE.write_text("[")
     assert dmvideo.look(T0, T0 + 1002) is None
@@ -90,9 +90,9 @@ def test_a_new_session_starts_over_and_a_broken_state_too() -> None:
 def test_on_the_strip_before_the_fault() -> None:
     a = {"drill": "dm", "started": T0}
     ev = {"seen_map": True, "rules": {"recent": {"n": 20, "moving_pct": 20.0, "counter_pct": 30.0, "fault": "ad", "fault_n": 4}}}
-    assert dmhint.hint(a, ev, now=T0 + 10) == "Shooting mid-strafe 4/20"
-    assert dmhint.hint(a, ev, now=T0 + 70) == "Video not recording: restarted it"  # one sentence, before the fault
-    assert dmhint.hint(a, {"seen_map": True}, now=T0 + 110) == "Video not recording: restarted it"
+    assert dmhint.hint(a, ev, now=T0 + 10) == "Strafing 4/20"
+    assert dmhint.hint(a, ev, now=T0 + 70) == "Video ✗ ⟳"  # one sentence, before the fault
+    assert dmhint.hint(a, {"seen_map": True}, now=T0 + 110) == "Video ✗ ⟳"
 
 
 def test_restart_is_the_units(monkeypatch: pytest.MonkeyPatch) -> None:

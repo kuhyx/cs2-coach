@@ -49,9 +49,9 @@ def test_a_named_fault_too_few_to_show_gives_way_at_once() -> None:
 def test_cue() -> None:
     assert F.cue(None) is None
     assert F.cue({"fault": "release", "fault_n": 3}) is None  # 15 %: not over it
-    assert F.cue({"fault": "release", "fault_n": 9}) == "Let-go stops 9/20: TAP the other key, then click"
-    assert F.cue({"fault": "ad", "fault_n": 4}) == "Shooting mid-strafe 4/20"
-    assert F.cue({"fault": "ws", "fault_n": 5}) == "Shooting while walking forward 5/20: S to stop"
+    assert F.cue({"fault": "release", "fault_n": 9}) == "Counter 9/20: A↔D"
+    assert F.cue({"fault": "ad", "fault_n": 4}) == "Strafing 4/20"
+    assert F.cue({"fault": "ws", "fault_n": 5}) == "Walking 5/20: S"
     assert F.cue({"moving_pct": 40.0}) is None  # a look from before the fault
     assert not F.shown({"fault": "other", "fault_n": 9})
 
@@ -64,11 +64,11 @@ def test_on_the_strip_it_replaces_lines() -> None:
     a = {"drill": "dm", "started": 0.0}
     with mock.patch.object(dmvideo, "look", return_value=None):
         assert dmhint.hint(a, {"seen_map": True, "on_map": True, "rules": rules}, now=10.0) \
-            == "Let-go stops 7/20: TAP the other key, then click"  # one sentence: the fault first
+            == "Counter 7/20: A↔D"  # one sentence: the fault first
         assert dmhint.hint({"drill": "dm", "started": 1.0}, {"seen_map": True, "on_map": True, "rules": rules | {"recent": None}}, now=15.0) \
-            == "Map 1 target: ≤ 25 % moving · now 31 %"  # no fault: the map's target
+            == "Moving: 31 % (≤ 25 %)"  # no fault: the map's target
         assert dmhint.hint(a, {"seen_map": True, "rules": rules}, now=20.0) \
-            == "Let-go stops 7/20: TAP the other key, then click"  # no map line
+            == "Counter 7/20: A↔D"  # no map line
 
 
 def test_early_clicks_are_cued_when_most_of_the_moving_ones_are() -> None:
@@ -76,10 +76,10 @@ def test_early_clicks_are_cued_when_most_of_the_moving_ones_are() -> None:
     ad = [u for u, c in shots if c == "moving"]
     most = F.find(shots, moved, {u: 30 for u in ad[:5]})
     assert most == {"fault": "ad", "fault_n": 8, "early": 5}
-    assert F.cue(most) == "Early clicks 5/20: wait for the stop"
+    assert F.cue(most) == "Early 5/20"
     half = F.find(shots, moved, {u: 30 for u in ad[:4]})
     assert half == {"fault": "ad", "fault_n": 8}  # a tie: held
-    assert F.cue(half) == "Shooting mid-strafe 8/20"
+    assert F.cue(half) == "Strafing 8/20"
 
 
 def test_the_early_wording_changes_only_on_a_lead_of_three() -> None:

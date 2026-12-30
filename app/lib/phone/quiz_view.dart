@@ -41,7 +41,7 @@ class _PhoneQuizScreenState extends State<PhoneQuizScreen> {
     final rng = widget.rng ?? math.Random();
     final guns = facts['guns'];
     if (guns is! List || guns.isEmpty) {
-      throw const FormatException('The coach has not read the guns yet.');
+      throw const FormatException('Guns: 0');
     }
     final deck = Deck(
       widget.run.drill == PhoneDrill.economy
@@ -249,14 +249,14 @@ class PhoneFailed extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         EmptyState(
-          icon: Icons.cloud_off,
-          title: 'No drill data yet',
+          icon: error is FormatException ? Icons.inbox : Icons.cloud_off,
+          title: error is FormatException ? 'Empty' : 'Offline',
           message: switch (error) {
             FormatException(:final message) => message,
             _ => '$error',
           },
         ),
-        TextButton(onPressed: retry, child: const Text('Try again')),
+        TextButton(onPressed: retry, child: const Text('Retry')),
       ],
     ),
   );

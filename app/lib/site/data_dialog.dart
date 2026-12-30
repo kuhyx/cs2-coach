@@ -4,6 +4,7 @@ library;
 import 'package:cs2_coach/services/store.dart';
 import 'package:cs2_coach/site/files.dart';
 import 'package:cs2_coach/site/site_coach.dart';
+import 'package:cs2_coach/ui/common.dart';
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -27,7 +28,7 @@ Future<void> importMatch(BuildContext context, CoachStore store) async {
     return;
   }
   await store.refresh();
-  if (context.mounted) showToast(context, 'Match added');
+  if (context.mounted) showToast(context, 'Added');
 }
 
 /// Import, backup, restore, start empty, sample.
@@ -41,7 +42,7 @@ Future<void> showSiteData(BuildContext context, CoachStore store) async {
   await showDialog<void>(
     context: context,
     builder: (dialog) => AlertDialog(
-      title: const Text('Your data'),
+      title: const Text('Data'),
       // The rows bring their own side padding.
       contentPadding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
       scrollable: true,
@@ -50,14 +51,17 @@ Future<void> showSiteData(BuildContext context, CoachStore store) async {
         children: [
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-            child: Text(
-              'Kept only in this browser. A match report is the output of '
-              '"python -m coach.analyze DEMO > match.json".',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Empty(Icons.lock_outline, 'Local'),
+                SelectableText('python -m coach.analyze DEMO > match.json'),
+              ],
             ),
           ),
           ListTile(
             leading: const Icon(Icons.upload_file),
-            title: const Text('Import a match report'),
+            title: const Text('Import'),
             onTap: () async {
               Navigator.pop(dialog);
               await importMatch(context, store);
@@ -65,7 +69,7 @@ Future<void> showSiteData(BuildContext context, CoachStore store) async {
           ),
           ListTile(
             leading: const Icon(Icons.download),
-            title: const Text('Download a backup'),
+            title: const Text('Backup'),
             onTap: () {
               saver('cs2-coach-backup.json', siteData.export());
               Navigator.pop(dialog);
@@ -73,7 +77,7 @@ Future<void> showSiteData(BuildContext context, CoachStore store) async {
           ),
           ListTile(
             leading: const Icon(Icons.restore),
-            title: const Text('Restore a backup'),
+            title: const Text('Restore'),
             onTap: () async {
               Navigator.pop(dialog);
               final file = await picker();
@@ -89,26 +93,26 @@ Future<void> showSiteData(BuildContext context, CoachStore store) async {
           ),
           ListTile(
             leading: const Icon(Icons.delete_outline),
-            title: const Text('Start empty'),
+            title: const Text('Erase'),
             onTap: () async {
               final yes = await confirmDestructive(
                 dialog,
-                title: 'Start empty?',
-                message: 'Everything logged in this browser is forgotten.',
-                confirmLabel: 'Start empty',
+                title: 'Erase?',
+                message: 'Everything',
+                confirmLabel: 'Erase',
               );
               if (yes && dialog.mounted) await then(dialog, siteData.clear);
             },
           ),
           ListTile(
             leading: const Icon(Icons.science_outlined),
-            title: const Text('Load the sample'),
+            title: const Text('Sample'),
             onTap: () async {
               final yes = await confirmDestructive(
                 dialog,
-                title: 'Load the sample?',
-                message: 'It replaces what is logged in this browser.',
-                confirmLabel: 'Load it',
+                title: 'Sample?',
+                message: 'Overwrite',
+                confirmLabel: 'Load',
               );
               if (yes && dialog.mounted) await then(dialog, siteData.reset);
             },

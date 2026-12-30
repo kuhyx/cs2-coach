@@ -108,7 +108,6 @@ class _PhoneScreenState extends State<PhoneScreen> {
       key: ValueKey('phone-${d.id}'),
       leading: Icon(d.icon),
       title: Text(d.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(d.how, maxLines: 1, overflow: TextOverflow.ellipsis),
       trailing: minutes == 0 ? null : Text('$minutes′ today'),
       onTap: () async {
         await openPhoneDrill(context, widget.store, d, day: widget.day);
@@ -131,11 +130,14 @@ class PhoneDrillButton extends StatelessWidget {
   final String id;
 
   @override
-  Widget build(BuildContext context) => IconButton(
-    key: ValueKey('phone-start-$id'),
-    tooltip: PhoneDrill.versionOf(id) != null ? 'Phone' : 'Swap',
-    icon: const Icon(Icons.phone_android),
-    onPressed: () => openPhoneFor(context, store, id),
+  Widget build(BuildContext context) => AppTip(
+    word: PhoneDrill.versionOf(id) != null ? 'Phone' : 'Swap',
+    demo: AppDemo.play,
+    child: IconButton(
+      key: ValueKey('phone-start-$id'),
+      icon: const Icon(Icons.phone_android),
+      onPressed: () => openPhoneFor(context, store, id),
+    ),
   );
 }
 
@@ -148,13 +150,16 @@ class PhoneButton extends StatelessWidget {
   final CoachStore store;
 
   @override
-  Widget build(BuildContext context) => IconButton(
-    key: const ValueKey('phone-drills'),
-    tooltip: 'Drills',
-    icon: const Icon(Icons.quiz_outlined),
-    onPressed: () => Navigator.push(
-      context,
-      MaterialPageRoute<void>(builder: (_) => PhoneScreen(store)),
+  Widget build(BuildContext context) => AppTip(
+    word: 'Drills',
+    demo: AppDemo.open,
+    child: IconButton(
+      key: const ValueKey('phone-drills'),
+      icon: const Icon(Icons.quiz_outlined),
+      onPressed: () => Navigator.push(
+        context,
+        MaterialPageRoute<void>(builder: (_) => PhoneScreen(store)),
+      ),
     ),
   );
 }

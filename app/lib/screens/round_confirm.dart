@@ -27,7 +27,7 @@ class RoundConfirm extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(c.q, style: Theme.of(context).textTheme.titleSmall),
-        if (c.earlier.isNotEmpty) Text('You wrote then: ${c.earlier}'),
+        if (c.earlier.isNotEmpty) Text('Earlier: ${c.earlier}'),
         if (c.read.isNotEmpty)
           Text(
             'Claude: ${c.read}',
@@ -39,15 +39,17 @@ class RoundConfirm extends StatelessWidget {
         Wrap(
           spacing: AppSpacing.sm,
           children: [
-            FilledButton(
+            FilledButton.icon(
               key: const ValueKey('confirm-yes'),
               onPressed: () => onAnswer(true),
-              child: const Text('Yes: the same, save it'),
+              icon: const Icon(Icons.check),
+              label: const Text('Same'),
             ),
-            OutlinedButton(
+            OutlinedButton.icon(
               key: const ValueKey('confirm-no'),
               onPressed: () => onAnswer(false),
-              child: const Text('No: the whole guide'),
+              icon: const Icon(Icons.close),
+              label: const Text('Changed'),
             ),
           ],
         ),

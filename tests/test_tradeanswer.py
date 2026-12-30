@@ -16,15 +16,14 @@ def chance(**kw) -> dict:
 
 class TestAnswer(unittest.TestCase):
     def test_order(self) -> None:
-        self.assertEqual(A.answer(chance()), (A.YES, "300 u from his body, the killer 800 u off and in sight 1.5 s after"))
-        self.assertIn("in sight at once", A.answer(chance(seen_s=0.05))[1])
+        self.assertEqual(A.answer(chance()), (A.YES, "🤝 300u · ☠ 800u · 👁 +1.5s"))
+        self.assertIn("👁 0s", A.answer(chance(seen_s=0.05))[1])
         self.assertEqual(A.answer(chance(seen_s=None, busy=2, killer_dz=300))[0], A.NO_SIGHT)
-        self.assertEqual(A.answer(chance(busy=1)), (A.BUSY, "1 other enemy nearer you in sight"))
-        self.assertEqual(A.answer(chance(busy=2, killer_dz=-117)),
-                         (A.BUSY, "2 other enemies nearer you in sight; his killer 117 u below you"))
-        self.assertEqual(A.answer(chance(killer_dz=97, killer_dist=2000)), (A.BUSY, "his killer 97 u above you"))
+        self.assertEqual(A.answer(chance(busy=1)), (A.BUSY, "👁 +1"))
+        self.assertEqual(A.answer(chance(busy=2, killer_dz=-117)), (A.BUSY, "👁 +2 · ☠ ↓117u"))
+        self.assertEqual(A.answer(chance(killer_dz=97, killer_dist=2000)), (A.BUSY, "☠ ↑97u"))
         self.assertEqual(A.answer(chance(killer_dz=96))[0], A.YES)  # LEVEL_DZ itself is the same level
-        self.assertEqual(A.answer(chance(killer_dist=1401)), (A.FAR, "his killer 1401 u from you, past 1400 u"))
+        self.assertEqual(A.answer(chance(killer_dist=1401)), (A.FAR, "☠ 1401u > 1400u"))
         self.assertEqual(A.answer(chance(killer_dist=1400))[0], A.YES)
         self.assertEqual(A.answer(chance(busy=True, killer_dz="x", killer_dist=None))[0], A.YES)  # junk counts as 0
 
@@ -37,12 +36,11 @@ class TestAnswer(unittest.TestCase):
 
     def test_guide(self) -> None:
         q = R.guide({"trade_chances": [chance(busy=2, killer_dz=117)]}, FLAG)["questions"][0]
-        self.assertEqual((q["options"][q["answer"]], q["jump"]), ("No: busy or on another level", 2))
-        self.assertIn("800 u from you and 117 u above you, was in sight 1.5 s after", q["hint"])
-        self.assertIn("; 2 other enemies nearer you in sight too", q["hint"])
+        self.assertEqual((q["options"][q["answer"]], q["jump"]), ("Busy", 2))
+        self.assertEqual(q["hint"], "🤝 300u · ☠ 800u ↑117u · 👁 +1.5s · 👁 +2")
         q = R.guide({"trade_chances": [chance(seen_s=None, killer_dz=-20)]}, FLAG)["questions"][0]
-        self.assertEqual(q["options"][q["answer"]], "No: no line of sight")
-        self.assertIn("800 u from you, was never in sight and lived", q["hint"])
+        self.assertEqual(q["options"][q["answer"]], "Unseen")
+        self.assertEqual(q["hint"], "🤝 300u · ☠ 800u · 👁 ✗")
         self.assertEqual(q["jump"], 1)
 
 

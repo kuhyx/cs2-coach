@@ -8,17 +8,14 @@ import '../support/harness.dart';
 
 void main() {
   test('describes errors and numbers', () {
-    expect(describe(const CoachApiException(409, 'busy')), contains('already'));
+    expect(describe(const CoachApiException(409, 'busy')), 'Busy');
     expect(
       describe(const CoachApiException(409, 'busy', 'Molotov and HE lineups')),
-      'A drill is already running: Molotov and HE lineups',
+      'Busy: Molotov and HE lineups',
     );
-    expect(
-      describe(const CoachApiException(409, 'busy', '')),
-      'A drill is already running',
-    );
+    expect(describe(const CoachApiException(409, 'busy', '')), 'Busy');
     expect(describe(const CoachApiException(0, 'offline')), 'offline');
-    expect(describe(const CoachApiException(500, 'x')), contains('(x)'));
+    expect(describe(const CoachApiException(500, 'x')), 'Failed: x');
     expect(fmt(null), '–');
     expect(fmt(2), '2');
     expect(fmt(2.345, 2), '2.35');
@@ -61,13 +58,13 @@ void main() {
       isFalse,
     );
     await tester.pump();
-    expect(find.text('No drill is running'), findsOneWidget);
+    expect(find.text('Idle'), findsOneWidget);
     expect(
       await runAction(ctx, () async => throw const QueuedAction(), done: 'Yes'),
       isTrue,
     );
     await tester.pump();
-    expect(find.textContaining('Saved on this phone'), findsOneWidget);
+    expect(find.textContaining('Queued'), findsOneWidget);
     expect(find.text('Yes'), findsNothing);
     await tester.pumpAndSettle(const Duration(seconds: 10));
   });

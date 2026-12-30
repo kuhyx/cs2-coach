@@ -88,14 +88,14 @@ class _MatchMapState extends State<MatchMap> {
             children: [
               EmptyState(
                 icon: Icons.cloud_off,
-                title: 'No replay',
+                title: 'Replay',
                 message: '${snap.error}',
               ),
               TextButton(
                 onPressed: () => setState(() {
                   _loading = _load();
                 }),
-                child: const Text('Try again'),
+                child: const Text('Retry'),
               ),
             ],
           ),
@@ -108,9 +108,9 @@ class _MatchMapState extends State<MatchMap> {
       final (replay, overview, image, lower) = data;
       if (overview == null || image == null) {
         return const EmptyState(
-          icon: Icons.map_outlined,
-          title: 'No radar for this map',
-          message: 'The coach has no radar image of this map yet.',
+          icon: Icons.hide_image_outlined,
+          title: 'Radar',
+          message: '',
         );
       }
       final (at, moment) = widget.tick == null

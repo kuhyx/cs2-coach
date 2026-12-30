@@ -35,27 +35,24 @@ class GuideTest(unittest.TestCase):
     def test_he_shot_first_still_on_him(self) -> None:
         g = R.guide(report([-0.5], [-0.75]), FLAG)
         self.assertEqual(g["jumps"], [
-            {"label": "The set-up, 5 s before: where are you going, where is your team?", "cmd": "demo_gototick 10000",
-             "t": -5},
-            {"label": "Paused just before he shoots: where is your crosshair?",
-             "cmd": f"demo_gototick {DEATH - 48 - 32}; demo_pause", "t": -1.25},
-            {"label": "Your first shot, at quarter speed: were you still?",
-             "cmd": f"demo_gototick {DEATH - 32 - 32}; demo_timescale 0.25", "t": -1.0}])
+            {"label": "Setup −5s", "cmd": "demo_gototick 10000", "t": -5},
+            {"label": "Crosshair", "cmd": f"demo_gototick {DEATH - 48 - 32}; demo_pause", "t": -1.25},
+            {"label": "Still? ¼×", "cmd": f"demo_gototick {DEATH - 32 - 32}; demo_timescale 0.25", "t": -1.0}])
         self.assertEqual(g["facts"], {"his_gun": "M4A4", "my_gun": "AK-47", "my_hp": 76, "nades": ["flashbang"],
                                       "gap_s": 0.25, "aim_off": 0.0, "aim_u": 0.0, "aim_dist": 1000, "speed": 0})
         self.assertEqual([(q["q"], q["answer"], q.get("why"), q.get("jump")) for q in g["questions"]], [
-            ("Should you have taken this fight?", None, "76 HP", 0),  # coach.fightcall: the call before the aim
-            ("Who shot first?", 1, "250 ms apart", None),
-            ("When he started shooting, where was your crosshair?", 0, "0 u at 1000 u, 0.0° off him", 1),
-            ("Your first shot: were you standing still?", 0, "0 u/s, accurate below 73", 2),
-            ("Could a teammate trade you?", None, "", 0)])
-        self.assertEqual(g["questions"][1]["hint"], "Your burst began 0.50 s before you died, his 0.75 s: he fired first")
-        self.assertIn("your AK-47 is accurate only below 73 u/s", g["questions"][3]["hint"])
+            ("Fight?", None, "76 HP", 0),  # coach.fightcall: the call before the aim
+            ("First?", 1, "Δ 250 ms", None),
+            ("Crosshair? ☠", 0, "0u @ 1000u · 0.0°", 1),
+            ("Still?", 0, "0 u/s · ✓ ≤73", 2),
+            ("Traded?", None, "", 0)])
+        self.assertEqual(g["questions"][1]["hint"], "🫵 -0.50s · ☠ -0.75s")
+        self.assertIn("AK-47 ✓ ≤73 u/s", g["questions"][3]["hint"])
         self.assertTrue(all("hint" in q for q in g["questions"]))
-        self.assertIn("you fired first", R.guide(report([-0.8], [-0.5]), FLAG)["questions"][1]["hint"])
+        self.assertIn("🫵 -0.80s · ☠ -0.50s", R.guide(report([-0.8], [-0.5]), FLAG)["questions"][1]["hint"])
         draw = R.guide(report([-0.5], [-0.45]), FLAG)["questions"][1]
-        self.assertEqual((draw["options"][2], draw["answer"], draw["why"]), ("A draw: within 0.1 s", 2, "50 ms apart"))
-        self.assertEqual(draw["hint"], "You both opened fire 50 ms apart, under 100 ms: a draw")
+        self.assertEqual((draw["options"][2], draw["answer"], draw["why"]), ("Draw <0.1s", 2, "Δ 50 ms"))
+        self.assertEqual(draw["hint"], "Draw: 50 ms < 100 ms")
 
     def test_first_shots(self) -> None:
         for mine, his, answer in [([-0.8], [-0.5], 0), ([-0.5], [-0.45], 2)]:
@@ -69,20 +66,19 @@ class GuideTest(unittest.TestCase):
         self.assertEqual([q["answer"] for q in g["questions"][2:4]], [1, 1])
         g = R.guide(report([-0.5], [-0.75], yaw=-170, gun="Galil-ish"), FLAG)  # unknown gun: 230 u/s
         self.assertEqual(g["questions"][2]["answer"], 2)
-        self.assertEqual(g["questions"][3]["why"], "0 u/s, accurate below 78")
+        self.assertEqual(g["questions"][3]["why"], "0 u/s · ✓ ≤78")
 
     def test_never_fired_opening(self) -> None:
         g = R.guide(report([], [-0.5]), FLAG | {"why": "lost opening duel"})
         self.assertEqual(len(g["jumps"]), 2)
         self.assertEqual([q["q"] for q in g["questions"]], [
-            "Should you have taken this fight?", "When he started shooting, where was your crosshair?", "You never fired. Why?",
-            "Did you have to take this duel first?"])
+            "Fight?", "Crosshair? ☠", "0 shots?", "Entry?"])
         self.assertNotIn("gap_s", g["facts"])
 
     def test_no_shots_seen(self) -> None:
         g = R.guide(report([], []), FLAG)
         self.assertEqual(len(g["jumps"]), 1)
-        self.assertEqual([q["q"] for q in g["questions"]], ["Should you have taken this fight?", "Could a teammate trade you?"])
+        self.assertEqual([q["q"] for q in g["questions"]], ["Fight?", "Traded?"])
 
     def test_speed_one_frame(self) -> None:
         self.assertEqual(R.speed([{"t": 0, "me": [0, 0]}], 0), 0.0)
@@ -93,9 +89,7 @@ class GuideTest(unittest.TestCase):
         self.assertEqual(len(R.guide(report([-0.5], [-0.75]), flag)["jumps"]), 3)  # its duel found by death_tick
         g = R.guide({}, flag)
         self.assertEqual([j["t"] for j in g["jumps"]], [-5, -1])
-        self.assertEqual([q["q"] for q in g["questions"]], ["Which grenades did you still have when you died?",
-                                                            "Which one could have won this fight?",
-                                                            "Where was your nearest teammate?"])
+        self.assertEqual([q["q"] for q in g["questions"]], ["Nades?", "Needed?", "Teammate?"])
 
     def test_missed_trade(self) -> None:
         c = {"tick": DEATH, "dist": 300, "killer_dist": 800, "seen_s": 1.5, "me": {"weapon": "AK-47", "pos": [0, 0, 0],
@@ -107,15 +101,15 @@ class GuideTest(unittest.TestCase):
         self.assertEqual((g["facts"]["his_gun"], g["facts"]["aim_off"], g["facts"]["aim_u"]), ("M4A4", 10.0, 138.9))
         self.assertEqual([(q["answer"], q.get("jump")) for q in g["questions"]],
                          [(0, 2), (2, 1), (None, None)])
-        self.assertIn("in sight 1.5 s after", g["questions"][0]["why"])
-        self.assertIn("His killer had a M4A4, you a AK-47", g["questions"][2]["hint"])
-        self.assertNotIn("other enemy", g["questions"][0]["hint"])
+        self.assertIn("👁 +1.5s", g["questions"][0]["why"])
+        self.assertIn("☠ M4A4 · 🫵 AK-47", g["questions"][2]["hint"])
+        self.assertEqual(g["questions"][0]["hint"].count("👁"), 1)
         hint = R.guide({"trade_chances": [c | {"busy": 1}], "throws": []}, flag)["questions"][0]["hint"]
-        self.assertIn("; 1 other enemy nearer you in sight too", hint)
+        self.assertIn(" · 👁 +1", hint)
         g = R.guide({"trade_chances": [c | {"seen_s": 0.0, "me": {}}]}, flag)
         self.assertEqual([j["t"] for j in g["jumps"]], [-5, 0])
         self.assertEqual((len(g["questions"]), g["questions"][0]["jump"]), (2, 1))
-        self.assertIn("in sight at once", g["questions"][0]["why"])
+        self.assertIn("👁 0s", g["questions"][0]["why"])
 
 
 if __name__ == "__main__":

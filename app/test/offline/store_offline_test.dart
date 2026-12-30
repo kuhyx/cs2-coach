@@ -27,7 +27,7 @@ void main() {
     expect(second.state!.active, isNull); // nothing runs without the coach
     expect(second.lastSync, isNotNull);
     await second.refresh();
-    expect(second.error, contains('not reachable'));
+    expect(second.error, contains('Unreachable'));
     expect(second.state, isNotNull);
   });
 

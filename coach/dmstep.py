@@ -86,10 +86,11 @@ def live(rules: dict) -> str | None:
     maps = rules.get("maps") or []
     if rules.get("rule") != "tap" or not maps or "target" not in maps[-1]:
         return None
-    m, n = maps[-1], 1 + sum(x.get("min", 0) * 60 >= JUDGE_S for x in maps[:-1])
+    m = maps[-1]
     mv = m.get("moving_pct")
-    now = f" · now {mv:.0f} %" if mv is not None and (m.get("first_shots") or 0) >= RUN_N else ""
-    return f"Map {n} target: ≤ {m['target']} % moving{now}"
+    if mv is None or (m.get("first_shots") or 0) < RUN_N:
+        return f"Moving: ≤ {m['target']} %"
+    return f"Moving: {mv:.0f} % (≤ {m['target']} %)"
 
 
 def console(a: dict, ev: dict) -> None:

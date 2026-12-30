@@ -48,7 +48,8 @@ void main() {
   testWidgets('all well: a check, and the dialog lists it', (tester) async {
     await open(tester, FakeCoach());
     expect(find.byType(NavigationRail), findsOneWidget);
-    expect(find.byTooltip('Coach health: all well'), findsOneWidget);
+    expect(find.byTooltip('Health'), findsOneWidget);
+    expect(find.byIcon(Icons.check_circle_outline), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('health')));
     await tester.pumpAndSettle();
     expect(find.text('ready'), findsOneWidget);
@@ -57,7 +58,7 @@ void main() {
     expect(find.byIcon(Icons.lock_open), findsNothing);
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
-    expect(find.text('Coach health'), findsNothing);
+    expect(find.text('Health'), findsNothing);
   });
 
   testWidgets('trouble: a warning with the count', (tester) async {
@@ -74,15 +75,12 @@ void main() {
         },
       };
     await open(tester, coach);
-    expect(find.byTooltip('Coach health: 3 wrong'), findsOneWidget);
+    expect(find.widgetWithText(Badge, '3'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('health')));
     await tester.pumpAndSettle();
     expect(find.text('62 % downloaded'), findsOneWidget);
     expect(find.text('off'), findsNWidgets(2));
-    expect(
-      find.text('A lock steps back for a Claude test now'),
-      findsOneWidget,
-    );
+    expect(find.text('Released'), findsOneWidget);
     expect(find.text('leetcode_guard steps back'), findsOneWidget);
   });
 
@@ -100,8 +98,8 @@ void main() {
     await open(tester, coach);
     await tester.tap(find.byKey(const ValueKey('health')));
     await tester.pumpAndSettle();
-    expect(find.text('not installed'), findsOneWidget);
-    expect(find.text('Last lock release for a Claude test'), findsOneWidget);
+    expect(find.text('missing'), findsOneWidget);
+    expect(find.text('Release'), findsOneWidget);
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
     coach.failing.add('/api/health');

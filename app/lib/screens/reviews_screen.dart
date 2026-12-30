@@ -31,8 +31,8 @@ class ReviewsScreen extends StatelessWidget {
     if (reviews.isEmpty) {
       return const EmptyState(
         icon: Icons.rate_review,
-        title: 'No reviews yet',
-        message: 'Claude reviews each drill session after it ends.',
+        title: 'Empty',
+        message: 'Claude',
       );
     }
     return FitList(
@@ -51,10 +51,10 @@ class ReviewsScreen extends StatelessWidget {
           title: Text('${r.date} · ${r.drill}'),
           subtitle: Text(
             r.status == 'pending'
-                ? 'Claude is reviewing this session…'
+                ? 'Claude …'
                 : r.status == 'done'
                 ? r.summary
-                : 'The review failed.',
+                : 'Failed',
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
@@ -76,8 +76,9 @@ class ReviewsScreen extends StatelessWidget {
 }
 
 /// One review. Its video takes the whole screen, sideways, with no bar or
-/// tabs: a swipe left or its Notes button goes to the analysis, a swipe down or right back to
-/// the list (kuhy, 2026-12-17: "on video screen hide the top bar and tabs
+/// tabs: a swipe left or its Notes button goes to the analysis, a swipe down or
+/// right back to the list (kuhy, 2026-12-17: "on video screen hide the top bar
+/// and tabs
 /// ... so user can exit only by swiping").
 class ReviewScreen extends StatefulWidget {
   /// Review [id] of [store]'s state.
@@ -202,7 +203,7 @@ class _ReviewScreenState extends State<ReviewScreen>
                 ],
               )
             else
-              const Center(child: Text('No video of this session.')),
+              const Center(child: Empty(Icons.videocam_off, 'Video')),
             SafeArea(
               top: false,
               child: FitScreen(
@@ -309,14 +310,14 @@ class _ChangeCardState extends State<_ChangeCard> {
           controller: _note,
           minLines: 1,
           maxLines: 3,
-          decoration: const InputDecoration(labelText: 'Your changes'),
+          decoration: const InputDecoration(labelText: 'Changes'),
         ),
         const SizedBox(height: AppSpacing.sm),
         Wrap(
           spacing: AppSpacing.sm,
           children: [
             pick('implement', 'Implement'),
-            pick('change', 'With my changes'),
+            pick('change', 'Change'),
             pick('skip', 'Skip'),
           ],
         ),

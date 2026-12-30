@@ -9,19 +9,19 @@ import 'package:material_ui/material_ui.dart';
 
 /// The coach's error codes in words (coach/launch.py's PracticeError codes).
 const errorText = {
-  'subscribe': 'Subscribe to the map in Steam, then start again',
-  'downloading': 'The map is still downloading',
-  'restart': 'CS2 would not close; the coach could not move it to the drill',
-  'busy': 'A drill is already running',
-  'unverified': 'Nothing to credit yet: no time on the map, or too few shots',
-  'noscore': 'No score yet: the drill counted too few reps',
-  'nocfg': 'No peek spots yet: download a Premier demo and scan it',
-  'none': 'No drill is running',
-  'ahead': 'That drill cannot be played ahead for that day',
-  'drilled': 'Played in full today: only a ranked match pays what is left',
-  'paid': 'Done for today: pick a coming day in the calendar',
-  'rung': 'Save the rung asked above first',
-  'app token': 'The coach refused the app token',
+  'subscribe': 'Subscribe',
+  'downloading': 'Downloading…',
+  'restart': '✗ Restart',
+  'busy': 'Busy',
+  'unverified': 'Unverified',
+  'noscore': '✗ Reps',
+  'nocfg': '✗ Demo',
+  'none': 'Idle',
+  'ahead': 'Unavailable',
+  'drilled': '✓ → Ranked',
+  'paid': '✓ → Calendar',
+  'rung': '↑ Rung',
+  'app token': '✗ Token',
 };
 
 /// What [e] means for kuhy; a busy names the drill that runs (its detail).
@@ -31,8 +31,7 @@ String describe(CoachApiException e) {
   if (e.message == 'busy' && detail is String && detail.isNotEmpty) {
     return '$text: $detail';
   }
-  return text ??
-      (e.status == 0 ? e.message : 'That did not go through (${e.message})');
+  return text ?? (e.status == 0 ? e.message : 'Failed: ${e.message}');
 }
 
 /// Runs [call]; shows [done] when it worked, the reason when not.
@@ -61,6 +60,7 @@ Future<double?> askNumber(
   required String title,
   required String label,
   String? hint,
+  Widget? note,
   double? initial,
 }) {
   final field = TextEditingController(
@@ -76,7 +76,11 @@ Future<double?> askNumber(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (hint != null) Text(hint),
+            if (hint != null) ...[
+              Text(hint),
+              const SizedBox(height: AppSpacing.md),
+            ],
+            if (note != null) ...[note, const SizedBox(height: AppSpacing.md)],
             TextField(
               key: const ValueKey('number'),
               controller: field,
@@ -172,6 +176,28 @@ class Section extends StatelessWidget {
         ...children,
       ],
     ),
+  );
+}
+
+/// Nothing to show: what is missing as an icon, and one word.
+class Empty extends StatelessWidget {
+  /// [icon] beside [word].
+  const new(this.icon, this.word, {super.key});
+
+  /// What is missing.
+  final IconData icon;
+
+  /// One word.
+  final String word;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon),
+      const SizedBox(width: AppSpacing.sm),
+      Text(word),
+    ],
   );
 }
 

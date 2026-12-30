@@ -49,11 +49,11 @@ class PracticeSection extends StatelessWidget {
     }
 
     return Section(
-      'Practice: first shots (last 5 logs)',
+      'Practice · 5',
       fill: true,
       children: [
         if (logs.isEmpty)
-          const Text('No practice logs yet.')
+          const Empty(Icons.keyboard, 'Empty')
         else ...[
           Wrap(
             spacing: AppSpacing.xs,
@@ -61,9 +61,7 @@ class PracticeSection extends StatelessWidget {
             children: [
               stat(_moving, 'Moving'),
               stat(_counter, 'Counter-strafed'),
-              AppPill(
-                'Stop to shot ${fmt(avg('median_stop_to_shot_ms'), 0)} ms',
-              ),
+              AppPill('Delay ${fmt(avg('median_stop_to_shot_ms'), 0)} ms'),
               AppPill('Shots ${logs.fold(0, (n, l) => n + l.firstShots)}'),
             ],
           ),
@@ -93,8 +91,8 @@ class PracticeSection extends StatelessWidget {
       targetName: moving == null ? null : 'moving ≤ ${fmt(moving.target)} %',
       minY: 0,
       maxY: 100,
-      yTitle: '% of first shots',
-      xTitle: 'practice log (number, date)',
+      yTitle: 'Shots %',
+      xTitle: 'Log',
       xLabel: label,
       xInterval: every,
     );
@@ -157,7 +155,7 @@ class LogList extends StatelessWidget {
   ) async {
     final yes = await confirmDestructive(
       context,
-      title: 'Delete this $kind?',
+      title: 'Delete?',
       message: '$date: $text',
     );
     if (!yes || !context.mounted) return;

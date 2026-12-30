@@ -56,7 +56,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('review-done')));
     await tester.pump();
     await tester.pump();
-    expect(find.textContaining('Claude is reading it.'), findsOneWidget);
+    expect(find.textContaining('Counted:'), findsNWidgets(2));
     await settle(tester);
     expect(coach.posts.last.$2['answers'], [
       {'q': 'Who shot first?', 'pick': 'You', 'demo': 'Him'},
@@ -74,7 +74,7 @@ void main() {
       _reviewed({'status': 'pending'}),
     ];
     final coach = await _open(tester, json);
-    expect(find.text('Claude is reading your review…'), findsOneWidget);
+    expect(find.text('Claude …'), findsOneWidget);
     expect(find.text('Reviewed 2026-12-19: flash first'), findsOneWidget);
     await tester.tap(find.text('lost opening duel'));
     await tester.pumpAndSettle();
@@ -96,14 +96,14 @@ void main() {
     await tester.pump(const Duration(seconds: 31));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('feedback-pending')), findsNothing);
-    expect(find.text('Claude on your review'), findsOneWidget);
+    expect(find.text('Claude'), findsOneWidget);
     for (final t in [
       'Good plan, wrong read.',
-      'Your read: he shot first',
-      'Your plan: a flash wins it',
+      'Read: he shot first',
+      'Plan: a flash wins it',
       '• you were moving',
-      'Next game: stop, then shoot',
-      'For the drills: Flash then peek',
+      'Next: stop, then shoot',
+      'Drills: Flash then peek',
     ]) {
       expect(find.text(t), findsOneWidget, reason: t);
     }
@@ -118,7 +118,7 @@ void main() {
       _reviewed({'status': 'failed'}),
     ];
     final coach = await _open(tester, json);
-    expect(find.text('Claude could not read this review.'), findsOneWidget);
+    expect(find.text('Unread'), findsOneWidget);
     await tester.tap(find.text('lost opening duel'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('feedback-failed')), findsOneWidget);
@@ -127,8 +127,8 @@ void main() {
     ];
     await tester.pump(const Duration(seconds: 31));
     await tester.pumpAndSettle();
-    expect(find.text('Claude on your review'), findsOneWidget);
-    expect(find.textContaining('Your read'), findsNothing);
+    expect(find.text('Claude'), findsOneWidget);
+    expect(find.textContaining('Read:'), findsNothing);
     coach.state['match_reviews'] = [_reviewed(null)];
     await tester.pump(const Duration(seconds: 31));
     await tester.pumpAndSettle();
@@ -141,9 +141,7 @@ void main() {
 
 // the PC out of reach: the phone's read, named for what it is
 void phoneTests() {
-  testWidgets("the small model's read says so, and what stays on the PC", (
-    tester,
-  ) async {
+  testWidgets("the small model's read says so", (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
@@ -157,9 +155,8 @@ void phoneTests() {
         ),
       ),
     );
-    expect(find.text('Small model on your review'), findsOneWidget);
+    expect(find.text('Phone'), findsOneWidget);
     expect(find.byType(AnsweredByLabel), findsOneWidget);
-    expect(find.text(pcOnlyIdeas), findsOneWidget);
     expect(find.textContaining('Claude'), findsNothing);
   });
 
@@ -190,7 +187,7 @@ void phoneTests() {
           by: AnsweredBy.phoneModel,
         ),
       ),
-      'Small model: ok',
+      'Phone: ok',
     );
   });
 }

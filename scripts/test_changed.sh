@@ -121,7 +121,7 @@ for f in "${CHANGED[@]}"; do
                 tests+=("$f")
             else
                 while IFS= read -r t; do tests+=("$t"); done \
-                    < <(git ls-files "*test_${base}.py" "*${base}_test.py")
+                    < <(git ls-files "*test_${base}.py" "*${base}_test.py" ":!guard")  # guard has its own venv: run_guard
             fi
             ;;
     esac

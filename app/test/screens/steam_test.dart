@@ -38,9 +38,9 @@ Future<void> _close(WidgetTester tester) async {
 
 void main() {
   test("Steam's errors in words", () {
-    expect(steamWhy('InvalidPassword'), contains('password'));
-    expect(steamWhy('RateLimitExceeded'), contains('too many'));
-    expect(steamWhy('TwoFactorCodeMismatch'), 'wrong code');
+    expect(steamWhy('InvalidPassword'), 'Password');
+    expect(steamWhy('RateLimitExceeded'), 'Wait');
+    expect(steamWhy('TwoFactorCodeMismatch'), 'Code');
     expect(steamWhy(''), '?');
     expect(steamWhy('Odd'), 'Odd');
   });
@@ -60,7 +60,8 @@ void main() {
     await tester.pumpWidget(CoachApp(store: store, player: FakePlayer.new));
     await store.refresh();
     await tester.pump();
-    expect(find.text('Steam login expired'), findsOneWidget);
+    expect(find.text(steamLabel), findsOneWidget);
+    expect(find.byIcon(Icons.link_off), findsOneWidget);
     coach.steamToken = 'ok';
     await store.refresh();
     await tester.pump();
@@ -70,18 +71,20 @@ void main() {
   testWidgets('password, the mailed code, connected', (tester) async {
     final coach = FakeCoach()..steamToken = 'missing';
     await _open(tester, coach);
-    expect(find.text('Connect Steam'), findsOneWidget);
-    expect(find.text(steamLabel), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text(steamLabel),
+      ),
+      findsOneWidget,
+    );
     await _logIn(tester);
     expect(lastPost(coach), [
       'steam_login',
       {'account': 'me', 'password': 'pw'},
     ]);
-    expect(find.text('Logging in to Steam…'), findsOneWidget);
-    for (final (state, text) in [
-      ('link', 'Steam mailed you a link'),
-      ('approve', 'Tap Approve'),
-    ]) {
+    expect(find.text('Login…'), findsOneWidget);
+    for (final (state, text) in [('link', 'Link'), ('approve', 'Approve')]) {
       coach.login = {'state': state};
       await tester.pump(_poll);
       expect(find.textContaining(text), findsOneWidget);
@@ -91,9 +94,9 @@ void main() {
     coach.failing.clear();
     coach.login = {'state': 'code', 'email': 'gmail.com'};
     await tester.pump(_poll);
-    expect(find.textContaining('to your gmail.com address'), findsOneWidget);
+    expect(find.text('Code: gmail.com'), findsOneWidget);
     await tester.enterText(find.byKey(const ValueKey('steam-code')), ' ab1 ');
-    await tester.tap(find.text('Log in'));
+    await tester.tap(find.text('Login'));
     await tester.pump();
     expect(lastPost(coach), [
       'steam_code',
@@ -101,19 +104,19 @@ void main() {
     ]);
     coach.login = {'state': 'code', 'retry': true, 'email': true};
     await tester.pump(_poll);
-    expect(find.textContaining('Wrong code'), findsOneWidget);
-    expect(find.text('Type the Steam Guard code:'), findsOneWidget);
+    expect(find.textContaining('Wrong'), findsOneWidget);
+    expect(find.text('Code:'), findsOneWidget);
     await tester.enterText(find.byKey(const ValueKey('steam-code')), 'cd2');
     coach.login = {'state': 'checking'};
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
-    expect(find.text('Checking the code…'), findsOneWidget);
+    expect(find.text('Checking…'), findsOneWidget);
     coach
       ..login = {'state': 'ok'}
       ..steamToken = 'ok';
     await tester.pump(_poll);
     await tester.pump();
-    expect(find.textContaining('Connected.'), findsOneWidget);
+    expect(find.text('Connected'), findsOneWidget);
     await _close(tester);
     expect(find.byKey(const ValueKey('steam-connect')), findsNothing);
   });
@@ -124,14 +127,14 @@ void main() {
     final coach = FakeCoach()..steamToken = 'missing';
     await _open(tester, coach);
     coach.login = {'state': 'error', 'error': 'InvalidPassword'};
-    await tester.tap(find.text('Log in'));
+    await tester.tap(find.text('Login'));
     await tester.pump();
-    expect(find.textContaining('wrong account name'), findsOneWidget);
-    await tester.tap(find.text('Try again'));
+    expect(find.text('Failed: Password'), findsOneWidget);
+    await tester.tap(find.text('Retry'));
     await tester.pump();
     coach.failing.add('/api/steam_login');
     await _logIn(tester);
-    expect(find.textContaining('did not answer'), findsOneWidget);
+    expect(find.textContaining('Offline'), findsOneWidget);
     coach.login = {'state': 'waiting'};
     await _close(tester);
   });

@@ -3,12 +3,13 @@ library;
 
 import 'package:cs2_coach/data/json.dart';
 import 'package:cs2_coach/data/live.dart';
+import 'package:cs2_coach/data/match_summary.dart';
 import 'package:cs2_coach/data/rating_target.dart';
 import 'package:cs2_coach/data/review.dart';
-import 'package:cs2_coach/data/round_guide.dart';
 import 'package:cs2_coach/data/round_review.dart';
 
 export 'package:cs2_coach/data/lock_days.dart';
+export 'package:cs2_coach/data/match_summary.dart';
 export 'package:cs2_coach/data/rating_target.dart';
 export 'package:cs2_coach/data/round_clips.dart';
 
@@ -331,77 +332,27 @@ class Session {
   String get planDay => forDay.isEmpty ? date : forDay;
 }
 
-Map<String, Target> _targets(Object? v) => {
-  for (final MapEntry(:key, :value) in obj(v).entries)
-    key: Target.fromJson(obj(value)),
+/// One word per metric; the coach's own sentence stays for its weekly report.
+const _metricNames = {
+  'moving_first_shots_pct': 'Moving',
+  'deaths_traded_pct': 'Traded',
+  'untraded_deaths_with_team': 'Untraded',
+  'opening_win_pct': 'Openings',
+  'adr': 'ADR',
+  'hs_pct': 'HS',
+  'util_dmg_per_round': 'Utility',
+  'enemies_flashed_per_round': 'Flashed',
+  'moving_pct': 'Practice',
+  'counter_of_moving_stops_pct': 'Counter-strafe',
 };
 
-/// One played match's report, without its heavy map data.
-class MatchSummary {
-  /// A match report [raw].
-  const new(this.raw);
+Map<String, Target> _targets(Object? v) => {
+  for (final MapEntry(:key, :value) in obj(v).entries)
+    key: _named(key, Target.fromJson(obj(value))),
+};
 
-  /// Every metric as the coach sent it.
-  final Map<String, dynamic> raw;
-
-  /// Its id (the demo's name).
-  String get id => str(raw['_id']);
-
-  /// Its day.
-  String get date => str(raw['_date']);
-
-  /// The map.
-  String get map => str(raw['map']);
-
-  /// Rounds played.
-  int get rounds => int0(raw['rounds']);
-
-  /// Its length in minutes (coach/analyze.py), 0 when unknown.
-  int get minutes => int0(raw['minutes']);
-
-  /// [key] as a number, null when missing.
-  double? metric(String key) => numOrNull(raw[key]);
-
-  /// The verdict's one-line summary, '' when none.
-  String get summary => str(obj(raw['verdict'])['summary']);
-
-  /// What went well.
-  List<String> get good => strs(obj(raw['verdict'])['good']);
-
-  /// What went wrong: (text, drill id).
-  List<(String, String)> get bad => [
-    for (final b in objs(obj(raw['verdict'])['bad']))
-      (str(b['text']), str(b['drill'])),
-  ];
-
-  /// Rounds worth a look: (round, place, why, the console command that
-  /// jumps the demo there, such as `demo_gototick 12615`).
-  List<(int, String, String, String)> get flagged => [
-    for (final f in objs(raw['flagged_rounds']))
-      (int0(f['round']), str(f['place']), str(f['why']), str(f['cmd'])),
-  ];
-
-  /// Each flagged round's guided review (coach/roundguide.py), null: none.
-  List<RoundGuide?> get guides => [
-    for (final f in objs(raw['flagged_rounds']))
-      RoundGuide.fromJson(f['guide']),
-  ];
-
-  /// Each flagged moment once, as (tick, round): what a review is matched on.
-  List<(int, int)> get flaggedKeys => {
-    for (final f in objs(raw['flagged_rounds']))
-      (int0(f['tick']), int0(f['round'])),
-  }.toList();
-
-  /// Where he died, most first.
-  List<(String, int)> get deathPlaces {
-    final out = [
-      for (final MapEntry(:key, :value) in obj(raw['death_places']).entries)
-        (key, int0(value)),
-    ]..sort((a, b) => b.$2.compareTo(a.$2));
-    return out;
-  }
-}
+Target _named(String key, Target t) =>
+    Target(t.target, t.higher, _metricNames[key] ?? t.label);
 
 /// Everything the app shows.
 class CoachState {

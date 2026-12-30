@@ -50,8 +50,8 @@ def test_plan_passes_the_list_through(monkeypatch) -> None:
 
 def test_names_map_ids_to_names() -> None:
     today = {"items": [{"drill": "dm", "name": "Deathmatch"}, {"drill": "aim"}, "junk"]}
-    assert _gate.names(today) == {"match": "Premier match", "dm": "Deathmatch", "aim": "aim"}
-    assert _gate.names({"items": "junk"}) == {"match": "Premier match"}
+    assert _gate.names(today) == {"match": "Ranked", "dm": "Deathmatch", "aim": "aim"}
+    assert _gate.names({"items": "junk"}) == {"match": "Ranked"}
 
 
 def test_running_is_the_live_session_or_none(monkeypatch) -> None:

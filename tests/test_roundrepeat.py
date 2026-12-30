@@ -54,8 +54,8 @@ class MarkTest(unittest.TestCase):
         self.assertEqual([n for n, f in fl.items() if "repeat_of" in f], [16, 17])
         self.assertEqual(fl[16]["repeat_of"], {"id": "r1", "match": "a", "round": 14})
         self.assertEqual(fl[17]["guide"]["confirm"], {
-            "q": "Same as round 14?", "options": ["Yes", "No"], "of": "r1", "earlier": "stop first",
-            "read": "Correct. You moved.", "note": "Same as round 14: stop first"})
+            "q": "Same? r14", "options": ["Yes", "No"], "of": "r1", "earlier": "stop first",
+            "read": "Correct. You moved.", "note": "Same r14: stop first"})
         self.assertNotIn("confirm", fl[14]["guide"])  # reviewed: reopened, the full guide
 
     def test_across_matches_of_one_week_names_the_match(self) -> None:
@@ -66,7 +66,7 @@ class MarkTest(unittest.TestCase):
         R.mark([a, b, c, nxt], [review("r1", "a", 7), review("r2", "b", 4, "Good read."),
                                 review("x", "gone", 1), review("y", "b", 99, tick=1)])
         self.assertEqual(c["flagged_rounds"][0]["repeat_of"], {"id": "r2", "match": "b", "round": 4})
-        self.assertEqual(c["flagged_rounds"][0]["guide"]["confirm"]["q"], "Same as round 4 (Mirage, 2026-12-15)?")
+        self.assertEqual(c["flagged_rounds"][0]["guide"]["confirm"]["q"], "Same? r4 (Mirage, 2026-12-15)")
         self.assertFalse(any("repeat_of" in f for m in (a, b, nxt) for f in m["flagged_rounds"]))
 
     def test_no_read_right_no_repeat(self) -> None:

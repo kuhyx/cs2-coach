@@ -43,7 +43,7 @@ class _ConnectDialogState extends State<ConnectDialog> {
     final base = baseUrlOf(_address.text);
     final token = _token.text.trim();
     if (base == null || token.isEmpty) {
-      setState(() => _note = 'Type the address and the token.');
+      setState(() => _note = 'Incomplete');
       return;
     }
     setState(() => _busy = true);
@@ -57,14 +57,14 @@ class _ConnectDialogState extends State<ConnectDialog> {
     setState(() {
       _busy = false;
       _note = store.errorStatus == 403
-          ? 'The coach refused the token: copy it again.'
-          : 'No answer: ${store.error}';
+          ? '✗ Token'
+          : 'Unreachable: ${store.error}';
     });
   }
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Connect to the coach'),
+    title: const Text('Connect'),
     content: SizedBox(
       width: 360,
       child: Column(
@@ -77,7 +77,7 @@ class _ConnectDialogState extends State<ConnectDialog> {
             keyboardType: TextInputType.url,
             decoration: const InputDecoration(
               labelText: 'Address',
-              helperText: 'cs2.kuhy.duckdns.org from anywhere',
+              helperText: 'cs2.kuhy.duckdns.org',
             ),
           ),
           TextField(
@@ -85,8 +85,8 @@ class _ConnectDialogState extends State<ConnectDialog> {
             controller: _token,
             obscureText: true,
             decoration: const InputDecoration(
-              labelText: 'App token',
-              helperText: 'On the PC: ~/src/cs2-coach/data/app_token',
+              labelText: 'Token',
+              helperText: '~/src/cs2-coach/data/app_token',
             ),
             onSubmitted: (_) => _connect(),
           ),

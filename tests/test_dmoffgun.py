@@ -1,4 +1,4 @@
-"""coach.dmoffgun: "Not your gun: buy AK/M4A1-S" as soon as an off-list primary is in his hands
+"""coach.dmoffgun: "Buy AK/M4A1-S" as soon as an off-list primary is in his hands
 over 3 s (review 1797522606: he spawned with a Galil), cleared as the gun changes."""
 from __future__ import annotations
 
@@ -42,8 +42,8 @@ class WarnTest(unittest.TestCase):
     def test_after_three_seconds_of_an_off_list_primary(self) -> None:
         r = self.rules("weapon_galilar")
         self.assertIsNone(dmoffgun.warn(r, dmoffgun.HOLD_S))
-        self.assertEqual(dmoffgun.warn(r, 3.5), "Not your gun: buy AK/M4A1-S")
-        self.assertEqual(dmoffgun.warn(self.rules("weapon_awp"), 9.0), "Not your gun: buy AK/M4A1-S")
+        self.assertEqual(dmoffgun.warn(r, 3.5), "Buy AK/M4A1-S")
+        self.assertEqual(dmoffgun.warn(self.rules("weapon_awp"), 9.0), "Buy AK/M4A1-S")
 
     def test_his_guns_pistols_knives_and_grenades_say_nothing(self) -> None:
         for gun in ("weapon_ak47", "weapon_usp_silencer", "weapon_deagle", "weapon_knife_t", "weapon_bayonet", "weapon_flashbang", "weapon_c4"):
@@ -53,12 +53,12 @@ class WarnTest(unittest.TestCase):
 
     def test_past_the_first_rifle_kill_only_that_rifle(self) -> None:
         r = self.rules("weapon_m4a1_silencer", gun="weapon_ak47")
-        self.assertEqual(dmoffgun.warn(r, 9.0), "Not your gun: buy AK")
+        self.assertEqual(dmoffgun.warn(r, 9.0), "Buy AK")
         self.assertIsNone(dmoffgun.warn(self.rules("weapon_usp_silencer", gun="weapon_ak47"), 9.0))
         self.assertEqual(dmoffgun.warn({"guns": ["weapon_famas", "weapon_m4a1"], "in_hand": {"gun": "weapon_aug", "since": 0.0}}, 9.0),
-                         "Not your gun: buy famas/M4A4")
+                         "Buy famas/M4A4")
         self.assertEqual(dmoffgun.warn({"guns": ["weapon_glock"], "in_hand": {"gun": "weapon_aug", "since": 0.0}}, 9.0),
-                         "Not your gun: buy glock")  # no rifle of his: his guns
+                         "Buy glock")  # no rifle of his: his guns
 
 
 class LiveTest(unittest.TestCase):
@@ -67,10 +67,10 @@ class LiveTest(unittest.TestCase):
         rules = {"guns": GUNS, "in_hand": {"gun": "weapon_galilar", "since": 0.0}, "lost": {"weapon_galilar": 1}}
         with mock.patch.object(dmvideo, "look", return_value=None), mock.patch.object(dmwarn, "held", return_value=None):
             self.assertEqual(dmhint.hint(a, {"seen_map": True, "rules": rules}, now=10.0),
-                             "Not your gun: buy AK/M4A1-S")  # one sentence, the gun in his hands first
+                             "Buy AK/M4A1-S")  # one sentence, the gun in his hands first
             self.assertIsNone(dmhint.hint(a, {"seen_map": True, "rules": rules | {"in_hand": None, "lost": {}}}, now=10.0))
         self.assertEqual(dmhint.hint(a | {"stage": "score"}, {"seen_map": True, "rules": rules}, now=10.0),
-                         "Not your gun (galilar): 1 kills not counted")
+                         "galilar: 1 ✗")
 
     def test_judge_keeps_the_gun_in_his_hands(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

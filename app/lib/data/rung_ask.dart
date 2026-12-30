@@ -48,7 +48,7 @@ class RungAsk {
   /// The drill asked about.
   final String drill;
 
-  /// "Highest rung cleared?".
+  /// "Rung?".
   final String question;
 
   /// The ladder's gun, e.g. "AK-47".

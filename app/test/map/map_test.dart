@@ -148,12 +148,12 @@ void main() {
     await tester.drag(find.byType(Slider), const Offset(200, 0));
     await tester.pump();
     expect(find.text('0:00 / 0:03'), findsNothing);
-    await tester.tap(find.byTooltip('Lower floor'));
+    await tester.tap(find.byTooltip('Lower'));
     await tester.pump();
-    await tester.tap(find.byTooltip('Upper floor'));
-    await tester.tap(find.byTooltip('Hide names'));
+    await tester.tap(find.byTooltip('Upper'));
+    await tester.tap(find.byTooltip('Names'));
     await tester.pump();
-    await tester.tap(find.byTooltip('Show names'));
+    await tester.tap(find.byTooltip('Names'));
     await tester.tap(find.byKey(const ValueKey('round-1')));
     await tester.pump();
     expect(find.text('0:00 / 0:01'), findsOneWidget);
@@ -183,16 +183,10 @@ void main() {
     );
     expect(find.text('0:05 / 0:10'), findsOneWidget);
     expect(find.byTooltip('Play'), findsOneWidget);
-    expect(
-      find.text(
-        'This is what and where it went wrong: lost opening duel, at '
-        'TRamp. You die at 0:08. Press play to watch it.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('lost opening duel, at TRamp · ☠ 0:08'), findsOneWidget);
     await tester.tap(find.byTooltip('Close'));
     await tester.pump();
-    expect(find.textContaining('went wrong'), findsNothing);
+    expect(find.textContaining('lost opening duel'), findsNothing);
 
     await tester.pumpWidget(
       _app(
@@ -207,16 +201,10 @@ void main() {
       ),
     );
     expect(find.text('0:00 / 0:01'), findsOneWidget);
-    expect(
-      find.text(
-        'This is what and where it went wrong: x. Press play to '
-        'watch it.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('x'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('round-0')));
     await tester.pump();
-    expect(find.textContaining('went wrong'), findsNothing);
+    expect(find.text('x'), findsNothing);
   });
 
   test('a flagged tick finds its round and moment', () {
@@ -276,7 +264,7 @@ void main() {
     await tester.pumpWidget(
       _app(ReplayView(replay: Replay.fromJson({}), overview: _ov, image: png)),
     );
-    expect(find.text('No rounds'), findsOneWidget);
+    expect(find.text('Rounds: 0'), findsOneWidget);
     final zero = Replay.fromJson({
       'rounds': [
         {'len_s': 0},
@@ -285,7 +273,7 @@ void main() {
     await tester.pumpWidget(
       _app(ReplayView(replay: zero, overview: _ov, image: png)),
     );
-    expect(find.byTooltip('Lower floor'), findsNothing);
+    expect(find.byTooltip('Lower'), findsNothing);
   });
 
   testWidgets('the match map loads its data, or says why not', (tester) async {
@@ -297,7 +285,7 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     await tester.pumpAndSettle();
     expect(find.byType(ReplayView), findsOneWidget);
-    expect(find.byTooltip('Lower floor'), findsOneWidget);
+    expect(find.byTooltip('Lower'), findsOneWidget);
     expect(find.text('0:00 / 0:01'), findsOneWidget);
     coach.failing.add('/api/radar/de_nuke_lower.png');
     await tester.pumpWidget(
@@ -311,7 +299,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Lower floor'), findsNothing);
+    expect(find.byTooltip('Lower'), findsNothing);
     await tester.pumpWidget(
       _app(
         MatchMap(
@@ -323,7 +311,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('No radar for this map'), findsOneWidget);
+    expect(find.text('Radar'), findsOneWidget);
     coach.failing.add('/api/replay/m9');
     await tester.pumpWidget(
       _app(
@@ -336,9 +324,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('No replay'), findsOneWidget);
+    expect(find.text('Replay'), findsOneWidget);
     coach.failing.clear();
-    await tester.tap(find.text('Try again'));
+    await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
     expect(find.byType(ReplayView), findsOneWidget);
   });

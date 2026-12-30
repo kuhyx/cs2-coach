@@ -9,7 +9,7 @@ import 'package:cs2_coach/ui/common.dart';
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// "Highest rung cleared?", its rungs to pick from and Save.
+/// "Rung?", its rungs to pick from and Save.
 class RungAskCard extends StatefulWidget {
   /// The card for [ask] from [store].
   const new(this.store, this.ask, {super.key});
@@ -39,9 +39,15 @@ class _RungAskState extends State<RungAskCard> {
     return Section(
       ask.question,
       children: [
-        Text(
-          'Your ${ask.gun} spray session of ${ask.date} '
-          '(${fmt(ask.minutes, 0)} min) ended ${ask.why} with no rung saved.',
+        Wrap(
+          spacing: AppSpacing.md,
+          children: [
+            Text(ask.gun),
+            Text(ask.date),
+            Text('${fmt(ask.minutes, 0)} min'),
+            Text(ask.why),
+            const Empty(Icons.warning_amber, 'Unsaved'),
+          ],
         ),
         const SizedBox(height: AppSpacing.sm),
         Row(
@@ -65,7 +71,7 @@ class _RungAskState extends State<RungAskCard> {
               onPressed: () => runAction(
                 context,
                 () => widget.store.act('spray_rung', {'value': _value}),
-                done: 'Rung saved',
+                done: 'Saved',
               ),
               child: const Text('Save'),
             ),

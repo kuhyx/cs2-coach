@@ -153,7 +153,7 @@ class CoachApi {
     try {
       response = await _client.send(request);
     } on Exception catch (error) {
-      throw CoachApiException(0, 'The coach is not reachable: $error');
+      throw CoachApiException(0, 'Unreachable: $error');
     }
     final code = response.statusCode;
     if (code == 416) return; // the part is already the whole file
@@ -169,7 +169,7 @@ class CoachApi {
     try {
       await response.stream.forEach(out.writeFromSync);
     } on Exception catch (error) {
-      throw CoachApiException(0, 'The download broke off: $error');
+      throw CoachApiException(0, 'Interrupted: $error');
     } finally {
       out.closeSync();
     }
@@ -241,7 +241,7 @@ class CoachApi {
         }
         if (!'$error'.contains('Connection refused') ||
             !DateTime.now().isBefore(end)) {
-          final message = 'The coach is not reachable: $error';
+          final message = 'Unreachable: $error';
           throw _neverConnected.any('$error'.contains)
               ? CoachUnreached(0, message)
               : CoachApiException(0, message);

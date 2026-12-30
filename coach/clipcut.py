@@ -76,10 +76,10 @@ def finish(popen: Callable, sess: Path, jobs: list[tuple[float, Path]], speed: i
     the best rough take stays, marked `<tick>.rough` with its count (main records it again on a later run): he
     never ends up with fewer clips."""
     take = lambda d: d.with_name(d.name + ".take")  # noqa: E731
-    say(f"Cutting {len(jobs)} clips out of the recording (encoding)")
+    say(f"Cutting {len(jobs)}")
     made = cut_all(popen, sess, [(off, take(d)) for off, d in jobs], speed)
     sess.unlink(missing_ok=True)
-    say(f"Checking that {len(made)} clips are smooth")
+    say(f"Checking {len(made)}")
     dst, counts = {take(d): d for _, d in jobs}, distinct_all(popen, made)
     good, rough = [], []
     for t in made:

@@ -136,7 +136,7 @@ def watch(a: dict, ev: dict, now: float) -> tuple[float, str | None, str] | None
         st = dmqueue.state(s["queued"])
         if st != "queued" and (due := [n for n in NUDGE_S if waited >= n and n not in s["told"]]):
             s["told"] += due
-            _send("Queue now: PLAY > Deathmatch", say)
+            _send("Queue: Deathmatch", say)
         return waited, st, say
 
 
@@ -147,7 +147,7 @@ def _away(s: dict, there: bool, now: float, say: str) -> None:
     s["away"] = s.get("away") or now
     if now - s["away"] >= AWAY_S and s.get("away_told") != s["away"]:
         s["away_told"] = s["away"]
-        _send("Back to CS2: your DM block is on", say)
+        _send("Back: CS2", say)
 
 
 def close(a: dict, ev: dict, now: float | None = None) -> bool:

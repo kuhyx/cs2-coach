@@ -9,10 +9,9 @@ there instead (his own call: the demo can't tell a throw from walking an open an
 from __future__ import annotations
 
 OUT = ("grenade", "flashbang", "molotov", "decoy", "knife", "bayonet")  # demoparser2's active_weapon_name, lower case
-AIM_QS = ("When he started shooting, where was your crosshair?", "At your first shot, where was your crosshair?",
-          "Your first shot: were you standing still?", "You never fired. Why?")  # coach.roundguide._duel: about a gun he didn't hold
+AIM_QS = ("Crosshair? ☠", "Crosshair? 🫵", "Still?", "0 shots?")  # coach.roundguide._duel: about a gun he didn't hold
 AIM_FACTS = ("aim_off", "aim_u", "aim_dist", "speed")
-OPTIONS = ["Throwing it now", "Should have been behind cover", "Should have had the rifle"]
+OPTIONS = ["Throwing", "Cover", "Rifle"]
 
 
 def out(flag: dict) -> str | None:
@@ -23,7 +22,7 @@ def out(flag: dict) -> str | None:
 
 
 def ask(flag: dict, facts: dict, questions: list[dict], at: int) -> None:
-    """With a grenade or knife out: the aim questions of `questions` give way to "Why was it out here?"
+    """With a grenade or knife out: the aim questions of `questions` give way to "Why?"
     (in their place, at the stop the crosshair question had, else `at`), in place."""
     w = out(flag)
     if not w:
@@ -35,6 +34,5 @@ def ask(flag: dict, facts: dict, questions: list[dict], at: int) -> None:
     facts["in_hand"] = w
     questions[:] = [q for i, q in enumerate(questions) if i not in gone]
     questions.insert(gone[0] if gone else 0, {
-        "q": "Why was it out here?", "options": OPTIONS, "answer": None, "why": "", "jump": jump,
-        "hint": f"A tick before you died you held the {w}, not a gun: were you throwing it, or walking an open"
-                f" angle with it out? Watch this stop for where cover was"})
+        "q": "Why?", "options": OPTIONS, "answer": None, "why": "", "jump": jump,
+        "hint": f"✋ {w} · 🔫 ✗"})

@@ -24,23 +24,22 @@ def hint(g: dict, q: str) -> str:
 
 class LineTest(unittest.TestCase):
     def test_part(self) -> None:
-        self.assertEqual([H.part(g) for g in ("head", "left_arm", "generic", "")], ["HEAD", "LEFT ARM", "him", "him"])
+        self.assertEqual([H.part(g) for g in ("head", "left_arm", "generic", "")], ["HEAD ", "LEFT ARM ", "", ""])
 
     def test_one_hit_and_the_next_shot(self) -> None:  # 411 r4
         f = {"shots": [-0.062, -0.375, -0.219], "hits": [HEAD]}
-        self.assertEqual(H.line(f), ". You hit HEAD for 95, he had 5 HP left; your next shot came 0.16 s later")
+        self.assertEqual(H.line(f), " · 🎯 HEAD −95 → 5 HP · ⏱ +0.16s")
 
     def test_more_hits_and_no_shot_after(self) -> None:  # D2a r12; Mirage r3 (the hurt 10 ticks after his one shot)
         f = {"shots": [-0.438, -0.344, -0.234, -0.141, -0.031], "ammo": 0,
              "hits": [{"t": -0.234, "hitgroup": "chest", "dmg": 25, "hp": 34}, {"t": -0.141, "hitgroup": "stomach", "dmg": 32, "hp": 2}]}
-        self.assertEqual(H.line(f), ". You hit CHEST for 25, he had 34 HP left; your next shot came 0.09 s later;"
-                                    " 2 hits in 5 shots left him on 2 HP; your magazine was empty")
+        self.assertEqual(H.line(f), " · 🎯 CHEST −25 → 34 HP · ⏱ +0.09s · 2/5 🎯 → 2 HP · 🔫 0")
         f = {"shots": [-0.25], "hits": [{"t": -0.094, "hitgroup": "right_arm", "dmg": 20, "hp": 80}]}
-        self.assertEqual(H.line(f), ". You hit RIGHT ARM for 20, he had 80 HP left; you fired no shot after it")
+        self.assertEqual(H.line(f), " · 🎯 RIGHT ARM −20 → 80 HP · ⏱ ✗")
 
     def test_nothing_hit(self) -> None:
-        self.assertEqual(H.line({"shots": [-0.5], "hits": []}), ". You hit nothing in 1 shot")
-        self.assertEqual(H.line({"shots": [-0.5] * 6, "hits": [], "ammo": 0}), ". You hit nothing in 6 shots; your magazine was empty")
+        self.assertEqual(H.line({"shots": [-0.5], "hits": []}), " · 🎯 0/1")
+        self.assertEqual(H.line({"shots": [-0.5] * 6, "hits": [], "ammo": 0}), " · 🎯 0/6 · 🔫 0")
 
     def test_never_fired_or_no_hits_read(self) -> None:
         self.assertEqual(H.line({"shots": [], "hits": [HEAD]}), "")
@@ -56,30 +55,27 @@ class LineTest(unittest.TestCase):
 class GuideTest(unittest.TestCase):
     def test_on_the_shot_first_hint(self) -> None:
         g = R.guide(report([-0.375, -0.219, -0.062], [-0.219], my_hits=[HEAD], my_ammo=10), FLAG)
-        self.assertEqual(hint(g, "Who shot first?"), "Your burst began 0.38 s before you died, his 0.22 s: you fired first."
-                                                     " You hit HEAD for 95, he had 5 HP left; your next shot came 0.16 s later")
-        self.assertNotIn("You hit", hint(g, "Your first shot: were you standing still?"))
+        self.assertEqual(hint(g, "First?"), "🫵 -0.38s · ☠ -0.22s · 🎯 HEAD −95 → 5 HP · ⏱ +0.16s")
+        self.assertNotIn("🎯", hint(g, "Still?"))
         g = R.guide(report([-0.5, -0.4], [-0.45], my_hits=[]), FLAG)
-        self.assertTrue(hint(g, "Who shot first?").endswith("ms: a draw. You hit nothing in 2 shots"))
+        self.assertEqual(hint(g, "First?"), "Draw: 50 ms < 100 ms · 🎯 0/2")
 
     def test_on_the_still_hint_when_he_never_fired(self) -> None:
         g = R.guide(report([-0.5], [], my_hits=[], my_ammo=0), FLAG)
-        self.assertTrue(hint(g, "Your first shot: were you standing still?").endswith(
-            "u/s. You hit nothing in 1 shot; your magazine was empty"))
+        self.assertTrue(hint(g, "Still?").endswith("u/s · 🎯 0/1 · 🔫 0"))
 
     def test_never_fired_and_old_reports_unchanged(self) -> None:
         for args in (([], [-0.3]), ([-0.5], [-0.3])):  # no shot of his; a report without "my_hits"
             g = R.guide(report(*args), FLAG)
-            self.assertFalse([q for q in g["questions"] if "You hit" in (q.get("hint") or "")])
+            self.assertFalse([q for q in g["questions"] if "🎯" in (q.get("hint") or "")])
 
     def test_trade_magazine(self) -> None:
         c = {"tick": DEATH, "dist": 206, "killer_dist": 600, "seen_s": 0.0, "me": {"weapon": "M4A1-S", "ammo": 0},
              "killer": {"weapon": "ak47"}}
         rep, flag = {"trade_chances": [c]}, {"kind": "trade", "round": 3, "death_tick": DEATH}
-        self.assertTrue(hint(R._trade(rep, flag, DEATH), "What held you back?").endswith(
-            "to the moment he was in sight; your magazine was empty"))
+        self.assertTrue(hint(R._trade(rep, flag, DEATH), "Delay?").endswith(" · 🔫 0"))
         c["me"]["ammo"] = 4
-        self.assertTrue(hint(R._trade(rep, flag, DEATH), "What held you back?").endswith("to the moment he was in sight"))
+        self.assertNotIn("🔫 0", hint(R._trade(rep, flag, DEATH), "Delay?"))
 
 
 if __name__ == "__main__":

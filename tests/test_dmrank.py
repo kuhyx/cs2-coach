@@ -6,10 +6,10 @@ import pytest
 
 from coach import dmconsole, dmfault, dmhint, dmoffgun, dmstep, dmvideo
 
-GUN, VIDEO = "Not your gun: buy AK/M4A1-S", "Video not recording: restarted it"
-FAULT, STEP = "Shooting mid-strafe 6/20", "Map 2 target: ≤ 25 % moving · now 31 %"
+GUN, VIDEO = "Buy AK/M4A1-S", "Video ✗ ⟳"
+FAULT, STEP = "Strafing 6/20", "Moving: 31 % (≤ 25 %)"
 A, EV = {"drill": "dm", "started": 0.0}, {"seen_map": True, "on_map": True, "rules": {"lost": {"weapon_knife": 1}}}
-TALLY = "Not your gun (knife): 1 kills not counted"
+TALLY = "knife: 1 ✗"
 
 
 def say(monkeypatch: pytest.MonkeyPatch, **on: str | None) -> str | None:

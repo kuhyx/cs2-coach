@@ -13,18 +13,21 @@ Widget? healthButton(BuildContext context, CoachStore store) {
   final h = store.coachHealth;
   if (h == null) return null;
   final bad = h.problems;
-  return IconButton(
-    key: const ValueKey('health'),
-    tooltip: bad == 0 ? 'Coach health: all well' : 'Coach health: $bad wrong',
-    icon: bad == 0
-        ? const Icon(Icons.check_circle_outline, color: AppPalette.success)
-        : Badge(
-            label: Text('$bad'),
-            child: const Icon(Icons.warning_amber, color: AppPalette.warning),
-          ),
-    onPressed: () => showDialog<void>(
-      context: context,
-      builder: (context) => HealthDialog(h),
+  return AppTip(
+    word: 'Health',
+    demo: AppDemo.open,
+    child: IconButton(
+      key: const ValueKey('health'),
+      icon: bad == 0
+          ? const Icon(Icons.check_circle_outline, color: AppPalette.success)
+          : Badge(
+              label: Text('$bad'),
+              child: const Icon(Icons.warning_amber, color: AppPalette.warning),
+            ),
+      onPressed: () => showDialog<void>(
+        context: context,
+        builder: (context) => HealthDialog(h),
+      ),
     ),
   );
 }
@@ -49,7 +52,7 @@ class HealthDialog extends StatelessWidget {
       trailing: Text(value),
     );
     return AlertDialog(
-      title: const Text('Coach health'),
+      title: const Text('Health'),
       content: SizedBox(
         width: 420,
         child: Column(
@@ -57,12 +60,12 @@ class HealthDialog extends StatelessWidget {
           children: [
             row(
               h.cs2Ready,
-              'CS2 install',
+              'CS2',
               h.cs2Ready
                   ? 'ready'
                   : h.cs2Present
                   ? '${h.cs2Pct.round()} % downloaded'
-                  : 'not installed',
+                  : 'missing',
             ),
             for (final MapEntry(key: unit, value: name) in serviceNames.entries)
               row(
@@ -77,11 +80,7 @@ class HealthDialog extends StatelessWidget {
                   Icons.lock_open,
                   color: h.releaseActive ? AppPalette.warning : null,
                 ),
-                title: Text(
-                  h.releaseActive
-                      ? 'A lock steps back for a Claude test now'
-                      : 'Last lock release for a Claude test',
-                ),
+                title: Text(h.releaseActive ? 'Released' : 'Release'),
                 subtitle: Text(text),
               ),
           ],

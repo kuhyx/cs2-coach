@@ -104,7 +104,7 @@ def failed(i: str, what: str, error: str | None) -> dict | None:
     f = REVIEWS / f"{i}.failed.txt"
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(json.dumps({"source": f"{what} {i} failed", "drill_changes": [{
-        "drill": plan.LANE, "title": f"{what} {i} failed: make it pass, then rerun it",
+        "drill": plan.LANE, "title": f"Failed: {what} {i}",
         "why": f"{what} {i} got no answer from Claude: {error or 'no reason recorded'}",
         "change": f"Find why {what} {i} failed (the error above), fix the cause with a test, and rerun it so it "
                   "is done."}]}))

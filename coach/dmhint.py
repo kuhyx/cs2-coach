@@ -5,7 +5,7 @@ Under "tap" that includes his last RECENT_N (20) first shots (review 1797514568:
 first shots were on the move and he only learned it after 11.6 minutes, too late to correct).
 coach.dmdrill.judge puts their shares and dominant fault in rules["recent"] (recent()); hint()
 takes them through coach.dmwarn.held (a look every 30 s, a sound as it comes on, review 1797520982),
-warning() names the fault with its fix, "Let-go stops 9/20: TAP the other key, then click"
+warning() names the fault with its fix, "Counter 9/20: A↔D"
 (coach.dmfault, review 1797584299: it said "STOP before click: last 15 moving N %").
 Before it, from his 10th first shot, the session's running moving share, and a bell on each
 moving first shot (coach.dmrun, review 1797522104); on the map the map's target line has its
@@ -46,12 +46,12 @@ from coach import (
 from coach.dmopen import RULE_LOST  # rules["lost"] keys that are no gun
 from coach.dmwarn import RECENT_N  # his last first shots the warning looks at
 
-QUEUE = "Queue now in CS2: PLAY > Deathmatch"
-QUEUEING = "Queueing Deathmatch for you"
-SEARCHING = "Searching for a Deathmatch: CS2 joins by itself"
-LOADING = "Next map loading"
+QUEUE = "Queue: Deathmatch"
+QUEUEING = "Queueing…"
+SEARCHING = "Searching…"
+LOADING = "Loading…"
 NO_QUEUE_S = 180  # still in the menu: offer a drill that opens on a map
-NO_QUEUE = "No DM yet: queue, or abort and start Strafe"
+NO_QUEUE = "Queue ▶ / ■ Strafe"
 
 
 def recent(shots: list[tuple[float, str]], moved: dict[float, str] | None = None,
@@ -121,8 +121,8 @@ def _tallies(rules: dict, run: bool) -> list[str]:
     say = []
     if lost := {g: k for g, k in (rules.get("lost") or {}).items() if g not in RULE_LOST}:
         guns = ", ".join(g.removeprefix("weapon_") for g in lost)
-        this = f"; this {'side' if rules.get('side') else 'session'}: {g.removeprefix('weapon_')}" if (g := rules.get("gun")) else ""  # coach.dmside
-        say.append(f"Not your gun ({guns}{this}): {sum(lost.values())} kills not counted")
+        this = f" → {g.removeprefix('weapon_')}" if (g := rules.get("gun")) else ""  # coach.dmside: the gun that counts
+        say.append(f"{guns}: {sum(lost.values())} ✗{this}")  # kills that do not count
     if any(c.get("ok") is False and c.get("what", "").startswith("bursts") for c in rules.get("checks") or []):
-        say.append("Spray past 5 bullets: tap or burst")
+        say.append("Burst ≤5")
     return say + [w for w in (dmrun.running(rules) if run else None,) if w]  # from his 10th first shot

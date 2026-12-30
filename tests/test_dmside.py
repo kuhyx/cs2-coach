@@ -63,8 +63,8 @@ def test_both_sides_count_and_the_other_sides_rifle_does_not(tmp_path: Path) -> 
     line = dmdrill.report(r)
     assert line.startswith("rule tap, guns ak47 (T) / m4a1_silencer (CT), 10/14 kills counted")
     assert "lost 4 to: knife 2, m4a1_silencer on T 1, ak47 on CT 1" in line
-    assert dmhint.warning(r) == "Not your gun (knife, m4a1_silencer on T, ak47 on CT; this side: m4a1_silencer): 4 kills not counted"
-    assert dmoffgun.warn(r | {"in_hand": {"gun": AK, "since": 0.0}}, 10.0) == "Not your gun: buy M4A1-S"  # his side's rifle only
+    assert dmhint.warning(r) == "knife, m4a1_silencer on T, ak47 on CT: 4 ✗ → m4a1_silencer"
+    assert dmoffgun.warn(r | {"in_hand": {"gun": AK, "since": 0.0}}, 10.0) == "Buy M4A1-S"  # his side's rifle only
     assert dmside.label({"gun": AK}) == ", gun ak47" and dmside.label({}) == ""
     by = dmgun.rifles(r)
     assert by == {AK: {"score": 29.4, "moving": None}, M4: {"score": 33.3, "moving": None}}

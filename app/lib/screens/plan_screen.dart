@@ -114,11 +114,21 @@ class PlanScreen extends StatelessWidget {
                 ],
               ),
               Wrap(
-                spacing: AppSpacing.sm,
+                spacing: AppSpacing.md,
                 children: [
-                  Text('drills', style: small),
-                  Text('games', style: small),
-                  Text('review', style: small),
+                  for (final (icon, word) in const [
+                    (Icons.fitness_center, 'Drills'),
+                    (Icons.sports_esports, 'Games'),
+                    (Icons.rate_review, 'Review'),
+                  ])
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(icon, size: 16),
+                        const SizedBox(width: AppSpacing.xs),
+                        Text(word, style: small),
+                      ],
+                    ),
                 ],
               ),
             ],
@@ -160,20 +170,28 @@ class PlanScreen extends StatelessWidget {
       'Sunday',
     ];
     final kind = d.off
-        ? 'off'
+        ? 'Off'
         : d.weeklyDay != null
-        ? 'every ${days[d.weeklyDay!]}'
+        ? '⟳ ${days[d.weeklyDay!]}'
               '${d.weeklyMinutes == null ? '' : ' · ${d.weeklyMinutes}′'}'
         : partOf.isNotEmpty
-        ? 'part: ${partOf.join(', ')}'
+        ? 'Lead-in: ${partOf.join(' · ')}'
         : d.warmup
-        ? 'warm-up'
+        ? 'Warm-up'
         : g.passed
-        ? 'passed'
-        : 'rotates';
-    final scores = g.last == null
-        ? 'unplayed'
-        : '${fmt(g.last)} · best ${fmt(g.best)}';
+        ? 'Passed'
+        : 'Rotation';
+    final streak = '${g.streak}/${st.plan.passStreak}';
+    InlineSpan mark(IconData icon) => WidgetSpan(
+      alignment: PlaceholderAlignment.middle,
+      child: Padding(
+        padding: const EdgeInsets.only(
+          left: AppSpacing.sm,
+          right: AppSpacing.xs,
+        ),
+        child: Icon(icon, size: 14),
+      ),
+    );
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: Icon(
@@ -181,19 +199,36 @@ class PlanScreen extends StatelessWidget {
         color: g.passed ? AppPalette.success : null,
       ),
       title: Text(d.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(
-        '$kind · streak ${g.streak}/${st.plan.passStreak} · $scores',
+      subtitle: Text.rich(
+        TextSpan(
+          text: kind,
+          children: [
+            mark(Icons.local_fire_department),
+            TextSpan(text: streak),
+            if (g.last != null) ...[
+              mark(Icons.history),
+              TextSpan(text: fmt(g.last)),
+              mark(Icons.emoji_events),
+              TextSpan(text: fmt(g.best)),
+            ],
+          ],
+        ),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
       onTap: () => showSheet(context, d.name, [
-        Text('$kind · gate: ${d.gate}'),
-        Text(
-          [
-            if (g.passedOn case final on?) 'passed $on',
-            'streak ${g.streak}/${st.plan.passStreak}',
-            scores,
-          ].join(' · '),
+        Text(kind),
+        Text('Gate: ${d.gate}'),
+        Wrap(
+          spacing: AppSpacing.md,
+          children: [
+            if (g.passedOn case final on?) Text('Passed $on'),
+            Text('Streak $streak'),
+            if (g.last != null) ...[
+              Text('Last ${fmt(g.last)}'),
+              Text('Best ${fmt(g.best)}'),
+            ],
+          ],
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(d.how),

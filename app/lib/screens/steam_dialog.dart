@@ -8,22 +8,23 @@ import 'dart:async';
 import 'package:cs2_coach/data/coach_api.dart';
 import 'package:cs2_coach/data/json.dart';
 import 'package:cs2_coach/services/store.dart';
+import 'package:cs2_coach/ui/common.dart';
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The button's words.
-const steamLabel = 'Connect Steam for match demos';
+const steamLabel = 'Steam';
 
 /// Steam's error names in words.
 String steamWhy(String error) {
   if (RegExp('InvalidPassword', caseSensitive: false).hasMatch(error)) {
-    return 'wrong account name or password';
+    return 'Password';
   }
   if (RegExp('RateLimit', caseSensitive: false).hasMatch(error)) {
-    return 'too many tries: Steam wants a pause, try again in a while';
+    return 'Wait';
   }
   if (RegExp('InvalidLoginAuthCode|TwoFactorCodeMismatch').hasMatch(error)) {
-    return 'wrong code';
+    return 'Code';
   }
   return error.isEmpty ? '?' : error;
 }
@@ -75,7 +76,7 @@ class _SteamDialogState extends State<SteamDialog> {
     try {
       await widget.store.api.post(action, body);
     } on CoachApiException {
-      setState(() => _note = 'The coach did not answer: start again.');
+      setState(() => _note = 'Offline');
       return;
     }
     await _follow();
@@ -144,7 +145,7 @@ class _SteamDialogState extends State<SteamDialog> {
           key: const ValueKey('steam-account'),
           controller: _account,
           autofocus: true,
-          decoration: const InputDecoration(labelText: 'Steam account name'),
+          decoration: const InputDecoration(labelText: 'Account'),
         ),
         TextField(
           key: const ValueKey('steam-password'),
@@ -154,38 +155,31 @@ class _SteamDialogState extends State<SteamDialog> {
           onSubmitted: (_) => _start(),
         ),
         const SizedBox(height: AppSpacing.sm),
-        FilledButton(onPressed: _start, child: const Text('Log in')),
-        _say('Used once to log in, never stored. Steam then mails a code.'),
+        FilledButton(onPressed: _start, child: const Text('Login')),
+        const Empty(Icons.lock_outline, 'Unstored'),
       ];
     }
     final state = str(l['state']);
     if (state == 'ok' && _token == 'ok') {
       return [
-        _say(
-          'Connected. Match demos now download after each match, once CS2 '
-          'is closed.',
-        ),
+        const Empty(Icons.check_circle, 'Connected'),
+        const Empty(Icons.download, 'Demos'),
       ];
     }
     if (state == 'error') {
       return [
-        _say('Login failed: ${steamWhy(str(l['error']))}', danger: true),
+        _say('Failed: ${steamWhy(str(l['error']))}', danger: true),
         FilledButton(
           onPressed: () => setState(() => _login = null),
-          child: const Text('Try again'),
+          child: const Text('Retry'),
         ),
       ];
     }
     if (state == 'code') {
       final email = l['email'];
       return [
-        if (l['retry'] == true)
-          _say('Wrong code. Type the newest one again:', danger: true),
-        _say(
-          email is String
-              ? 'Steam mailed a code to your $email address. Type it here:'
-              : 'Type the Steam Guard code:',
-        ),
+        if (l['retry'] == true) _say('Wrong', danger: true),
+        Empty(Icons.mail_outline, email is String ? 'Code: $email' : 'Code:'),
         TextField(
           key: const ValueKey('steam-code'),
           controller: _code,
@@ -194,18 +188,16 @@ class _SteamDialogState extends State<SteamDialog> {
           onSubmitted: (_) => _sendCode(),
         ),
         const SizedBox(height: AppSpacing.sm),
-        FilledButton(onPressed: _sendCode, child: const Text('Log in')),
+        FilledButton(onPressed: _sendCode, child: const Text('Login')),
       ];
     }
-    return [
-      _say(switch (state) {
-        'checking' => 'Checking the code…',
-        'link' => 'Steam mailed you a link: open the mail and click it.',
-        'approve' || 'scanned' => 'Tap Approve in the Steam app.',
-        _ => 'Logging in to Steam…',
-      }),
-      const LinearProgressIndicator(),
-    ];
+    final (icon, word) = switch (state) {
+      'checking' => (Icons.hourglass_empty, 'Checking…'),
+      'link' => (Icons.mail_outline, 'Link'),
+      'approve' || 'scanned' => (Icons.phone_android, 'Approve'),
+      _ => (Icons.login, 'Login…'),
+    };
+    return [Empty(icon, word), const LinearProgressIndicator()];
   }
 
   Future<void> _sendCode() async {

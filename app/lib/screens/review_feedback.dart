@@ -10,21 +10,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phone_claude/phone_claude.dart';
 
 /// Shown while Claude reads a review.
-const readingIt = 'Claude is reading your review…';
+const readingIt = 'Claude …';
 
 /// Shown while the phone reads a review.
-const phoneReadingIt = 'Reading your review on the phone…';
-
-/// Under a phone's read: what only the PC does with a review.
-const pcOnlyIdeas = 'Drill ideas, demos and video stay on the PC.';
+const phoneReadingIt = 'Phone …';
 
 String _pending(RoundFeedback f) => f.by == null ? readingIt : phoneReadingIt;
 
-String _failed(RoundFeedback f) =>
-    f.why.isEmpty ? 'Claude could not read this review.' : f.why;
+String _failed(RoundFeedback f) => f.why.isEmpty ? 'Unread' : f.why;
 
 String _reader(RoundFeedback f) =>
-    f.by == AnsweredBy.phoneModel ? 'Small model' : 'Claude';
+    f.by == AnsweredBy.phoneModel ? 'Phone' : 'Claude';
 
 /// One line of [f] for a round's list entry.
 String feedbackLine(RoundFeedback f) => f.pending
@@ -67,20 +63,14 @@ class ReviewFeedback extends StatelessWidget {
       key: const ValueKey('feedback-done'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          '${_reader(f)} on your review',
-          style: Theme.of(context).textTheme.titleSmall,
-        ),
+        Text(_reader(f), style: Theme.of(context).textTheme.titleSmall),
         if (f.feedback.isNotEmpty) Text(f.feedback),
-        if (f.read.isNotEmpty) Text('Your read: ${f.read}'),
-        if (f.plan.isNotEmpty) Text('Your plan: ${f.plan}'),
+        if (f.read.isNotEmpty) Text('Read: ${f.read}'),
+        if (f.plan.isNotEmpty) Text('Plan: ${f.plan}'),
         for (final c in f.corrections) Text('• $c'),
-        for (final l in f.lessons) Text('Next game: $l'),
-        for (final d in f.drills) Text('For the drills: $d', style: muted),
-        if (f.by case final by?) ...[
-          AnsweredByLabel(by),
-          Text(pcOnlyIdeas, style: muted),
-        ],
+        for (final l in f.lessons) Text('Next: $l'),
+        for (final d in f.drills) Text('Drills: $d', style: muted),
+        if (f.by case final by?) AnsweredByLabel(by),
       ],
     );
   }

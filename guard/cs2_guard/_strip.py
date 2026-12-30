@@ -73,14 +73,14 @@ def _status(state: _State) -> str:
     ev = live.get("evidence") if isinstance(live.get("evidence"), dict) else {}
     assert isinstance(ev, dict)
     if live.get("stage") == "score":
-        return "Verified. Type the result in the coach app."
+        return "✓ ⌨ Result"
     if ev.get("on_map") and state.focused is False:
-        return "CS2 is not in front: go back or the lock returns."
+        return "⚠ Alt-Tab → 🔒"
     if isinstance(hint := live.get("hint"), str) and hint:  # the coach's next step (DM: queue)
         return hint
     if w.on_map_seen is None:
-        return "Loading… the lock returns if the map does not come up."
-    return "Back to the drill map, or the lock returns."
+        return "⏳ Loading → 🔒"
+    return "↩ Map · 🔒"
 
 
 def content(
@@ -100,7 +100,7 @@ def content(
         proof = f"block {block[0]}/{block[1]} · {proof}"
     day = f"{minutes}/{quota} min today"
     if games is not None:
-        day = f"Games {games[0]}/{games[1]} min: play a ranked match"
+        day = f"Ranked: {games[0]}/{games[1]} min"
     return StripContent(f"CS2 · {name}", (day, _status(state), proof))
 
 
@@ -237,7 +237,7 @@ def run_setup(message: str) -> None:
             root.quit()
             return
         strip.show(
-            StripContent("CS2 · fix first", (message, f"The lock returns in {left // 60}:{left % 60:02d}")),
+            StripContent("CS2 · ⚠ Fix", (message, f"🔒 {left // 60}:{left % 60:02d}")),
             _focus.cs2_rect(),
         )
         root.after(1000, tick)

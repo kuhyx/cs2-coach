@@ -30,7 +30,7 @@ def test_live_adds_the_rung_only_to_the_spray_ladder() -> None:
     a = N.live({"drill": "spray", "evidence": {"log": log}}, PLAN)
     assert (a["rung"], a["ask_rung"]) == ("AK 50%: mode 3, dot 2.", False)
     RG.PTR.write_text(json.dumps({f"weapon_{g}": {"cleared": 60} for g in ("ak47", "m4a1", "m4a1_silencer")}))
-    assert N.live({"drill": "spray"}, PLAN)["rung"] == "Every rung cleared."
+    assert N.live({"drill": "spray"}, PLAN)["rung"] == "Cleared."
 
 
 def test_set_rung_fills_the_guns_in_order() -> None:

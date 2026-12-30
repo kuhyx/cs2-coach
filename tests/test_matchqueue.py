@@ -43,7 +43,7 @@ def test_nudged_at_45_s_and_3_min_then_no_queue_at_6_min(world: dict) -> None:
     a = dict(A)
     assert not matchqueue.close(a, MENU, 1044.0) and world["sent"] == [] and world["saved"] == []
     assert not matchqueue.close(a, MENU, 1045.0)
-    assert world["sent"] == [("Queue now: PLAY > Premier", "No search yet: the session ends at 6 min")]
+    assert world["sent"] == [("Queue: Premier", "⏹ 6 min")]
     assert a["queue_told"] == [45] and world["saved"]  # kept: one nudge each, across ticks
     world["go"] = "idle"
     assert not matchqueue.close(a, MENU, 1100.0) and len(world["sent"]) == 1
@@ -91,8 +91,8 @@ def test_the_clock_by_default(world: dict) -> None:
 
 def test_the_strip_line_through_dmhint() -> None:
     assert dmhint.hint(A, MENU, 1044.0) is None
-    assert dmhint.hint(A, MENU, 1045.0) == "Queue now: PLAY > Premier"
-    assert dmhint.hint(A, MENU, 1180.0) == "Queue now: PLAY > Premier · no search: it ends at 6 min"
+    assert dmhint.hint(A, MENU, 1045.0) == "Queue: Premier"
+    assert dmhint.hint(A, MENU, 1180.0) == "Queue: Premier · ⏹ 6 min"
     assert dmhint.hint(A | {"queue_state": "searching"}, MENU, 1500.0) == matchqueue.SEARCHING
     assert dmhint.hint(A, MENU | {"seen_map": True}, 1500.0) is None
 

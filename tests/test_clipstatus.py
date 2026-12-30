@@ -21,14 +21,14 @@ def match(tmp_path, monkeypatch):
 
 
 def test_text_says_no_demo_gave_up_or_waiting():
-    assert "demo is not on disk" in S.text("m1", False)
-    assert "No attempt" in S.text("m1") and "next background pass" in S.text("m1")
+    assert S.text("m1", False) == "Demo ✗"
+    assert S.text("m1") == "Queued"
     S.note_pass("stepped aside, his CS2 is running")
     S.note("m1", "no clips, Gone: no nested display in 150 s")
     txt = S.text("m1")
-    assert "Last pass" in txt and "his CS2 is running" in txt and "no nested display" in txt
+    assert txt.startswith("⟳ ") and "his CS2 is running" in txt and "no nested display" in txt
     R._bump("m1", R.MAX_TRIES)
-    assert S.text("m1").startswith(f"Failed {R.MAX_TRIES} times in a row, trying again about ")
+    assert S.text("m1").startswith(f"Failed: {R.MAX_TRIES}× · ⟳ ")
     assert S._when(time.time() - 3 * 86400)[0].isalpha()  # another day: with its date
 
 
@@ -49,18 +49,18 @@ def test_record_now_forgives_the_fails_and_starts_a_pass(match):
 
 
 def test_record_now_says_why_not(match, monkeypatch):
-    with pytest.raises(S.Refused, match="no such match"):
+    with pytest.raises(S.Refused, match="Match ✗"):
         S.record_now("../x")
     (R.DEMOS / "m1.dem").unlink()
-    with pytest.raises(S.Refused, match="demo"):
+    with pytest.raises(S.Refused, match="Demo ✗"):
         S.record_now(match)
     (R.DEMOS / "m1.dem").write_text("x")
     with mock.patch("coach.clipwait.refuse", return_value="his CS2 is running"), \
-            pytest.raises(S.Refused, match="his CS2 is running"):
+            pytest.raises(S.Refused, match="✗ CS2"):
         S.record_now(match)
     with mock.patch("coach.clipwait.refuse", return_value=""), \
             mock.patch("coach.cliplock.recording", return_value=True), \
-            pytest.raises(S.Refused, match="already running"):
+            pytest.raises(S.Refused, match="Recording"):
         S.record_now(match)
     assert json.loads(json.dumps(S._read("now.json"))) == {}
 
@@ -83,10 +83,10 @@ def test_a_benched_match_is_tried_again_after_hours_not_never(match):
     assert [m["id"] for m in R.wanted()] == ["m1"]
     S.note("m1", "no clips, Gone: no nested display in 150 s")
     assert not S.rested("m1") and R.wanted() == []
-    assert "trying again about" in S.text("m1")
+    assert "· ⟳ " in S.text("m1")
     S._write("attempts.json", {"m1": {"at": time.time() - S.RETRY_S - 1, "result": "no clips"}})
     assert S.rested("m1") and [m["id"] for m in R.wanted()] == ["m1"]
-    assert "at the next background pass" in S.text("m1")
+    assert "· ⟳ " not in S.text("m1")
 
 
 def test_the_tracker_shows_each_step_to_the_round_and_a_dead_job_shows_none():
@@ -114,8 +114,8 @@ def t_pid():
 def test_record_now_shows_queued_at_once_refuses_a_second_click_and_a_stale_queue_lapses(match):
     with mock.patch.object(S.subprocess, "run"), mock.patch("coach.clipwait.refuse", return_value=""):
         S.record_now(match)
-        assert S.progress(match)["label"].startswith("Waiting for the recorder")
-        with pytest.raises(S.Refused, match="already running"):
+        assert S.progress(match)["label"] == "Queued"
+        with pytest.raises(S.Refused, match="Recording"):
             S.record_now(match)
         d = S._read("progress.json")
         S._write("progress.json", d | {"at": time.time() - S.QUEUED_S - 1})  # the service never took it

@@ -45,7 +45,7 @@ class AskTest(unittest.TestCase):
         self.assertEqual(history.load()[-1]["why"], "dropped")
         q = G.state()["rung_ask"]
         self.assertEqual((q["question"], q["gun"], q["why"], q["minutes"], q["initial"]),
-                         ("Highest rung cleared?", "AK-47", "dropped", 33, 4))
+                         ("Rung?", "AK-47", "dropped", 33, 4))
         self.assertEqual(q["choices"][0], {"value": 2, "label": "none"})
         self.assertEqual(q["choices"][1], {"value": 3, "label": "AK-47 10% mode 3, dot 2"})
         self.assertEqual((len(q["choices"]), q["choices"][-1]["value"]), (59, 60))

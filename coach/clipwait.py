@@ -36,6 +36,14 @@ def starting() -> bool:
     return False
 
 
+SHORT = {"his CS2 is running": "CS2", "a drill session is active": "Drill", "a drill is starting": "Drill"}
+
+
+def short(why: str) -> str:
+    """`why` as the app shows it (the log keeps the sentence)."""
+    return SHORT.get(why, why)
+
+
 def refuse() -> str:
     if cs2procs.his():
         return "his CS2 is running"

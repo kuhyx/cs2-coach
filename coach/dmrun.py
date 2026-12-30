@@ -30,8 +30,7 @@ def running(rules: dict) -> str | None:
     if "moving_n" not in rules or (rules.get("first_shots") or 0) < RUN_N or rules.get("moving_pct") is None:
         return None
     mv = rules["moving_pct"]
-    stop = ": stop before you click" if mv > dmwarn.WARN_PCT and not rules.get("recent") else ""
-    return f"Moving first shots {mv:.0f} % (≤ {dmwarn.WARN_PCT:.0f}){stop}"
+    return f"Moving: {mv:.0f} % (≤ {dmwarn.WARN_PCT:.0f})"
 
 
 def bell(started: float, moving_n: int | None) -> None:

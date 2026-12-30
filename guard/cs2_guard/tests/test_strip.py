@@ -20,7 +20,7 @@ def test_hidden_over_the_game_shown_off_it() -> None:
     assert step(s, 10) is Back.PLAY and not visible(s)
     s.answers.put((on_map(active_min=1), False))
     step(s, 20)
-    assert visible(s) and "not in front" in content(s, 5, 40).lines[1]
+    assert visible(s) and content(s, 5, 40).lines[1] == "⚠ Alt-Tab → 🔒"
 
 
 def test_a_hint_keeps_it_up_over_the_game() -> None:
@@ -57,4 +57,4 @@ def test_a_block_of_a_long_day_says_which() -> None:
 
 def test_content_says_the_games_owed_when_only_they_hold_the_lock() -> None:
     s = state()
-    assert content(s, 24, 130, (0, 30)).lines[0] == "Games 0/30 min: play a ranked match"
+    assert content(s, 24, 130, (0, 30)).lines[0] == "Ranked: 0/30 min"

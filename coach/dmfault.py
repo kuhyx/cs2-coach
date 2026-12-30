@@ -6,15 +6,15 @@ the other key instead of just letting go).
 Over his last N (20) first shots under "tap" it counts the three bad classes, each with its fix:
 
   release   a key let go without the other one tapped (coach.inputs "release"):
-            "Let-go stops 9/20: TAP the other key, then click"
-  ad        moving on A/D (held, or let go under FAST_RELEASE_MS): "Shooting mid-strafe 6/20"
-  ws        moving on W/S alone: "Shooting while walking forward 4/20: S to stop"
+            "Counter 9/20: A↔D"
+  ad        moving on A/D (held, or let go under FAST_RELEASE_MS): "Strafing 6/20"
+  ws        moving on W/S alone: "Walking 4/20: S"
 
 A moving first shot is one of two habits (idea 1798640852-4: of 7 stills, 3 had A or D down, 4 were
 clicked 22-84 ms after the keys came up): "held", a key still down, or "early", a counter or release
 stop (coach.dmlast.Live.by_keys, so it has a stop ms) clicked before his speed was down. The fault is
 chosen on both together, as before, so splitting cannot hand the cue to another fault; when most of the
-named one's are early, the cue is "Early clicks 4/20: wait for the stop" instead. That wording has LEAD
+named one's are early, the cue is "Early 4/20" instead. That wording has LEAD
 too: it changes once early or held leads the other by LEAD, or fewer than LEAD are early (on his sessions
 99 changes over 2743 shown steps, 205 without it, 68 of them the fault's own). Both counts go to the
 review (line()).
@@ -42,10 +42,10 @@ N = 20                        # his last first shots it looks at
 LEAD = 3                      # first shots another fault (or early against held) must lead by to replace it
 FAULTS = ("release", "ad", "ws")  # ties go to the first
 WARN_PCT = TARGETS["moving_first_shots_pct"][0]  # % of the window: the cue shows over this (dmwarn's)
-CUES = {"release": "Let-go stops {n}/{of}: TAP the other key, then click",
-        "ad": "Shooting mid-strafe {n}/{of}",
-        "ws": "Shooting while walking forward {n}/{of}: S to stop",
-        "early": "Early clicks {n}/{of}: wait for the stop"}
+CUES = {"release": "Counter {n}/{of}: A↔D",  # let-go stops: the fix is to tap the other key
+        "ad": "Strafing {n}/{of}",
+        "ws": "Walking {n}/{of}: S",  # S stops him
+        "early": "Early {n}/{of}"}  # clicks before the stop
 
 
 def _over(n: int) -> bool:

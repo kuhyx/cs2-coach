@@ -59,7 +59,8 @@ void main() {
     });
     await pumpScreen(tester, FakeCoach(state: json), WeekCard.new);
     expect(find.text('Drill week'), findsOneWidget);
-    expect(find.textContaining('Cycle 1 · 1/'), findsOneWidget);
+    expect(find.text('Cycle 1'), findsOneWidget);
+    expect(find.text('Week 1'), findsOneWidget);
     expect(find.text('Drills 30m/6h'), findsOneWidget);
     expect(find.text('Review 30m/1h'), findsOneWidget);
     expect(find.text('Games 0m/3h'), findsOneWidget); // no cap in the plan
@@ -98,19 +99,31 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('week-Review')));
     await tester.pumpAndSettle();
-    expect(find.text(reviewHow), findsOneWidget);
+    for (final (_, word, _, _) in reviewHow) {
+      final row = find.byKey(ValueKey('how-$word'));
+      expect(
+        find.descendant(of: row, matching: find.text(word)),
+        findsOneWidget,
+      );
+    }
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('week-Games')));
     await tester.pumpAndSettle();
-    expect(find.text(gamesHow), findsOneWidget);
+    for (final (_, word, _, _) in gamesHow) {
+      final row = find.byKey(ValueKey('how-$word'));
+      expect(
+        find.descendant(of: row, matching: find.text(word)),
+        findsOneWidget,
+      );
+    }
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
 
     // the newest match with a round left opens on its Rounds tab
     await tester.tap(find.text('Review 1'));
     await tester.pumpAndSettle();
-    expect(find.text('Rounds to review'), findsOneWidget);
+    expect(find.text('Review'), findsOneWidget);
     expect(find.text('lost opening duel'), findsOneWidget);
   });
 
@@ -122,7 +135,7 @@ void main() {
     Future<void> enter(String? text) async {
       await tester.tap(find.byKey(const ValueKey('week-Drills')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('0: plan 6h'), findsOneWidget);
+      expect(find.textContaining('0 → Plan (6h)'), findsOneWidget);
       if (text == null) {
         await tester.tap(find.text('Cancel'));
       } else {

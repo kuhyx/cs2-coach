@@ -108,7 +108,7 @@ class _StrafeScreenState extends State<StrafeScreen>
       fit: BoxFit.scaleDown,
       child: shot == null
           ? Text(
-              'Run with D, let it go,\ntap A to stop and FIRE.',
+              'D → A → FIRE',
               textAlign: TextAlign.center,
               style: text.headlineSmall,
             )

@@ -61,7 +61,7 @@ def plan() -> dict[str, object]:
 def names(today: dict[str, object]) -> dict[str, str]:
     """Drill id -> name, for the strip."""
     items = today.get("items")
-    out = {"match": "Premier match"}
+    out = {"match": "Ranked"}
     for item in items if isinstance(items, list) else []:
         if isinstance(item, dict):
             out[str(item.get("drill"))] = str(item.get("name") or item.get("drill"))

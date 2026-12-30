@@ -15,8 +15,8 @@ void main() {
   testWidgets('no matches yet; fetching asks the PC', (tester) async {
     final coach = FakeCoach(state: stateJson(matches: []));
     await pumpScreen(tester, coach, MatchesScreen.new);
-    expect(find.text('No matches yet'), findsOneWidget);
-    await tester.tap(find.text('Fetch new matches'));
+    expect(find.text('Empty'), findsOneWidget);
+    await tester.tap(find.text('Fetch'));
     await settle(tester);
     expect(coach.posts.single.$1, 'ingest');
   });
@@ -43,7 +43,7 @@ void main() {
     expect(find.text('no drill'), findsOneWidget);
     await tester.tap(find.text('no drill'));
     await tester.pumpAndSettle();
-    expect(find.text('To fix'), findsOneWidget);
+    expect(find.text('Fix'), findsOneWidget);
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
     await tester.tap(find.byType(InkWell).first);
@@ -88,10 +88,12 @@ void main() {
     // a round's review: how to watch it, the note, its time
     await tester.tap(find.text('Rounds'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Tap a round to review it'), findsOneWidget);
+    expect(find.text('Replay'), findsOneWidget);
+    expect(find.text('Answer'), findsOneWidget);
+    expect(find.text('Counted'), findsOneWidget);
     await tester.tap(find.text('lost opening duel'));
     await tester.pumpAndSettle();
-    expect(find.text('Review round 2'), findsOneWidget);
+    expect(find.text('Round 2'), findsOneWidget);
     // the replay is right here, on the flag's round (number 1), paused
     final review = tester.widget<ReplayView>(find.byType(ReplayView));
     expect((review.initialRound, review.moment, review.start), (0, 1.5, -5));
@@ -99,13 +101,10 @@ void main() {
     expect(find.textContaining('Counted: 0 min'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('back-to-it')));
     await tester.pump();
-    expect(find.textContaining('Watch → Your Matches → Mirage'), findsNothing);
-    await tester.tap(find.text('Watch it in CS2 instead'));
+    expect(find.textContaining('CS2 → Mirage'), findsNothing);
+    await tester.tap(find.text('CS2'));
     await tester.pumpAndSettle();
-    expect(
-      find.textContaining('Watch → Your Matches → Mirage'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('CS2 → Mirage'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('copy-cmd')));
     await tester.pump();
     expect(copied, 'demo_gototick 12615');
@@ -129,7 +128,7 @@ void main() {
       'date': '2026-12-16',
       'answers': <Object>[], // no guide: no questions
     });
-    expect(find.text('Review round 2'), findsNothing);
+    expect(find.text('Round 2'), findsNothing);
   });
 
   testWidgets('a reviewed round shows done, last, with its note; it reopens '
@@ -203,7 +202,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('review-done')));
     await settle(tester);
-    expect(find.text('Review round 2'), findsOneWidget);
+    expect(find.text('Round 2'), findsOneWidget);
   });
 
   testWidgets('an unreviewed round opens with an empty note', (tester) async {
@@ -325,10 +324,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('clip-record-now')));
     await tester.pumpAndSettle();
     expect(coach.posts.last.$1, 'clip_now');
-    expect(
-      find.textContaining('Step 0 of 8: Starting the hidden CS2'),
-      findsOne,
-    );
+    expect(find.textContaining('0/8 · Starting the hidden CS2'), findsOne);
     expect(enabled(), isFalse);
 
     // out of the round and back in: still the coach's progress, button grey
@@ -336,7 +332,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('lost opening duel'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Step 0 of 8'), findsOne);
+    expect(find.textContaining('0/8'), findsOne);
     expect(enabled(), isFalse);
 
     // a later poll: the next step, then the clip is there and plays
@@ -347,7 +343,7 @@ void main() {
     };
     await store.refresh();
     await tester.pumpAndSettle();
-    expect(find.text('Step 3 of 8: Recording clip 1 of 1'), findsOneWidget);
+    expect(find.text('3/8 · Recording clip 1 of 1'), findsOneWidget);
     f
       ..remove('clip_progress')
       ..remove('clip_status')
@@ -377,7 +373,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Rounds'));
     await tester.pumpAndSettle();
-    expect(find.text('No round stood out.'), findsOneWidget);
-    expect(find.textContaining('Where you died'), findsNothing);
+    expect(find.text('Clean'), findsOneWidget);
+    expect(find.textContaining('Deaths'), findsNothing);
   });
 }

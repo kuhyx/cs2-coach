@@ -15,11 +15,10 @@ import 'package:material_ui/material_ui.dart';
 const clipRates = [0.25, 0.5, 1.0];
 
 /// What the round shows until its clip has been recorded.
-const clipPending =
-    'Your view of this round gets recorded in the background soon';
+const clipPending = 'Queued';
 
 /// The button that records the round's view now.
-const clipRecordNow = 'Record now';
+const clipRecordNow = 'Record';
 
 /// The clip's length in seconds until the player knows it (6 s + 2 s).
 const clipSeconds = 8.0;
@@ -134,7 +133,7 @@ class _RoundClipState extends State<RoundClip> {
     if (_asking) return;
     setState(() {
       _asking = true;
-      _asked = 'Asking the coach to record...';
+      _asked = 'Asking…';
     });
     try {
       await widget.onRecord!();
@@ -163,10 +162,7 @@ class _RoundClipState extends State<RoundClip> {
         child: Column(
           children: [
             if (progress != null) ...[
-              const Text(
-                'Recording this round now',
-                textAlign: TextAlign.center,
-              ),
+              const Text('Recording', textAlign: TextAlign.center),
               const SizedBox(height: AppSpacing.xs),
               LinearProgressIndicator(
                 key: const ValueKey('clip-progress'),
@@ -174,7 +170,7 @@ class _RoundClipState extends State<RoundClip> {
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                'Step ${progress.done} of ${progress.total}: ${progress.label}',
+                '${progress.done}/${progress.total} · ${progress.label}',
                 key: const ValueKey('clip-stage'),
                 textAlign: TextAlign.center,
               ),

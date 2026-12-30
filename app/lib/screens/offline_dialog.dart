@@ -5,25 +5,25 @@ library;
 
 import 'package:cs2_coach/offline/sync.dart';
 import 'package:cs2_coach/services/store.dart';
+import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The banner when the coach is out of reach: why, which copy is shown, and
-/// how much of his work waits to be sent.
+/// The banner when the coach is out of reach: why, when the shown copy is from,
+/// and how much of his work waits to be sent.
 String offlineText(CoachStore store) {
   final at = store.lastSync;
   final waiting = store.pending;
   return [
-    store.errorStatus == 0
-        ? 'Offline: the coach is not reachable.'
-        : 'Offline: ${store.error}',
-    if (at != null) 'Showing the copy from ${_when(at)}.',
-    if (waiting > 0) '$waiting waiting to send when the coach is back.',
-  ].join(' ');
+    if (store.errorStatus == 0) 'Offline' else 'Offline: ${store.error}',
+    if (at != null) _when(at),
+    if (waiting > 0) '↑ $waiting',
+  ].join(' · ');
 }
 
 String _when(DateTime t) {
   String two(int n) => '$n'.padLeft(2, '0');
-  return '${t.year}-${two(t.month)}-${two(t.day)} ${two(t.hour)}:${two(t.minute)}';
+  return '${t.year}-${two(t.month)}-${two(t.day)} '
+      '${two(t.hour)}:${two(t.minute)}';
 }
 
 /// Opens the dialog of [sync]'s copy on the phone.
@@ -54,36 +54,46 @@ class OfflineDialog extends StatelessWidget {
       final d = sync.disk;
       final at = store.lastSync;
       return AlertDialog(
-        title: const Text('Offline copy'),
+        title: const Text('Offline'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              title: const Text('Last sync with the coach'),
-              trailing: Text(at == null ? 'never' : _when(at)),
+              leading: const Icon(Icons.sync),
+              title: const Text('Synced'),
+              trailing: Text(at == null ? 'Never' : _when(at)),
             ),
             ListTile(
-              title: const Text('Session videos on the phone'),
+              leading: const Icon(Icons.videocam),
+              title: const Text('Videos'),
               trailing: Text(
-                '${d.count('videos')} of '
+                '${d.count('videos')}/'
                 '${store.state?.reviews.where((r) => r.hasVideo).length ?? 0}',
               ),
             ),
             ListTile(
-              title: const Text('Round clips on the phone'),
+              leading: const Icon(Icons.movie),
+              title: const Text('Clips'),
               trailing: Text('${d.count('clips')}'),
             ),
             ListTile(
-              title: const Text('Space used'),
+              leading: const Icon(Icons.sd_storage),
+              title: const Text('Space'),
               trailing: Text('${(d.bytes / 1e6).toStringAsFixed(0)} MB'),
             ),
             ListTile(
-              title: const Text('Waiting to send'),
+              leading: const Icon(Icons.upload),
+              title: const Text('Queued'),
               trailing: Text('${store.pending}'),
             ),
             SwitchListTile(
               key: const ValueKey('offline-mobile'),
-              title: const Text('Videos on mobile data'),
+              secondary: const Icon(Icons.signal_cellular_alt),
+              title: const AppTip(
+                word: 'Download',
+                demo: AppDemo.download,
+                child: Text('Mobile'),
+              ),
               value: sync.mobileVideos,
               onChanged: (on) => sync.mobileVideos = on,
             ),
@@ -97,7 +107,7 @@ class OfflineDialog extends StatelessWidget {
           FilledButton(
             key: const ValueKey('offline-sync'),
             onPressed: sync.running ? null : store.refresh,
-            child: Text(sync.running ? 'Syncing...' : 'Sync now'),
+            child: Text(sync.running ? 'Syncing…' : 'Sync'),
           ),
         ],
       );

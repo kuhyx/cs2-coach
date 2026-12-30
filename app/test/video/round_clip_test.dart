@@ -108,7 +108,7 @@ void main() {
     expect(enabled(), isFalse);
     expect(find.text('Waiting for the next background pass'), findsNothing);
     expect(
-      find.text('Step 4 of 8: Recording clip 2 of 3, playing it'),
+      find.text('4/8 · Recording clip 2 of 3, playing it'),
       findsOneWidget,
     );
     expect(

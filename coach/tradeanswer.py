@@ -20,7 +20,7 @@ from __future__ import annotations
 from coach.tradebusy import LEVEL_DZ
 from coach.tradeband import FAR as TOO_FAR
 
-OPTIONS = ["Yes: close and in sight", "No: too far", "No: no line of sight", "No: busy or on another level"]
+OPTIONS = ["Yes", "Far", "Unseen", "Busy"]
 YES, FAR, NO_SIGHT, BUSY = range(4)
 SAME = 0.1                     # s: in sight this soon is at once (coach.roundguide.SAME)
 
@@ -30,20 +30,19 @@ def _num(v: object) -> float:
 
 
 def level(dz: float) -> str:
-    """'120 u above you' / '120 u below you'."""
-    return f"{abs(dz):.0f} u {'above' if dz > 0 else 'below'} you"
+    """'↑120u' above him / '↓120u' below him."""
+    return f"{'↑' if dz > 0 else '↓'}{abs(dz):.0f}u"
 
 
 def answer(c: dict) -> tuple[int, str]:
     """The option's index into OPTIONS and why, for chance `c`."""
     seen, busy, dz, kd = c.get("seen_s"), int(_num(c.get("busy"))), _num(c.get("killer_dz")), c.get("killer_dist")
     if seen is None:
-        return NO_SIGHT, "neither of you ever had the other in sight (a wall, a smoke or another level)"
+        return NO_SIGHT, "👁 ✗"
     if busy or abs(dz) > LEVEL_DZ:
-        parts = ([f"{busy} other {'enemy' if busy == 1 else 'enemies'} nearer you in sight"] if busy else []) + (
-            [f"his killer {level(dz)}"] if abs(dz) > LEVEL_DZ else [])
-        return BUSY, "; ".join(parts)
+        parts = ([f"👁 +{busy}"] if busy else []) + ([f"☠ {level(dz)}"] if abs(dz) > LEVEL_DZ else [])
+        return BUSY, " · ".join(parts)
     if _num(kd) > TOO_FAR:
-        return FAR, f"his killer {kd} u from you, past {TOO_FAR:.0f} u"
-    when = f"in sight {seen:.1f} s after" if seen >= SAME else "in sight at once"
-    return YES, f"{c.get('dist')} u from his body, the killer {kd} u off and {when}"
+        return FAR, f"☠ {kd}u > {TOO_FAR:.0f}u"
+    when = f"+{seen:.1f}s" if seen >= SAME else "0s"
+    return YES, f"🤝 {c.get('dist')}u · ☠ {kd}u · 👁 {when}"

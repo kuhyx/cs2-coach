@@ -16,7 +16,7 @@ void main() {
       FakeCoach(),
       (s) => ReviewsScreen(s, FakePlayer.new),
     );
-    expect(find.text('No reviews yet'), findsOneWidget);
+    expect(find.text('Empty'), findsOneWidget);
   });
 
   testWidgets('the list: done, pending, failed', (tester) async {
@@ -32,10 +32,10 @@ void main() {
     );
     await pumpScreen(tester, coach, (s) => ReviewsScreen(s, FakePlayer.new));
     expect(find.text('Good stops.'), findsNWidgets(2));
-    expect(find.textContaining('Claude is reviewing'), findsOneWidget);
-    expect(find.text('The review failed.'), findsOneWidget);
+    expect(find.textContaining('Claude …'), findsOneWidget);
+    expect(find.text('Failed'), findsOneWidget);
     expect(find.text('1'), findsOneWidget);
-    await tester.tap(find.text('The review failed.'));
+    await tester.tap(find.text('Failed'));
     await tester.pumpAndSettle();
     expect(find.byType(ReviewScreen), findsNothing);
   });
@@ -151,7 +151,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'only 9 min');
-    await tester.tap(find.text('With my changes'));
+    await tester.tap(find.text('Change'));
     await settle(tester);
     expect(lastPost(coach), [
       'suggestion',

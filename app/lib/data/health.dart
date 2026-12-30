@@ -8,9 +8,9 @@ import 'package:cs2_coach/data/json.dart';
 
 /// The background services and what they are called.
 const serviceNames = {
-  'cs2-coach-inputrec.service': 'Input recorder',
-  'cs2-coach-ingest.path': 'Demo watcher',
-  'cs2-coach-report.timer': 'Weekly report timer',
+  'cs2-coach-inputrec.service': 'Recorder',
+  'cs2-coach-ingest.path': 'Watcher',
+  'cs2-coach-report.timer': 'Report',
 };
 
 /// One look at the coach's health.

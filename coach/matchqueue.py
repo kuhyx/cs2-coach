@@ -35,8 +35,8 @@ log = logging.getLogger(__name__)
 NUDGE_S = (45, 180)       # s after ▶, not searching: "Queue now"
 NO_QUEUE_S = 6 * 60       # s after ▶, not searching: it ends as no_queue
 LONG_QUEUE_S = 15 * 60    # s after ▶, still searching: it ends as long_queue
-QUEUE = "Queue now: PLAY > Premier"
-SEARCHING = "Searching for a match: stay in CS2"
+QUEUE = "Queue: Premier"
+SEARCHING = "Searching…"
 STATES = {"red": "searching", "green": "idle"}  # the GO button's color (coach.dmqueue.go_color)
 
 Geo = tuple[int, int, int, int]
@@ -52,7 +52,7 @@ def hint(a: dict, ev: dict, now: float | None = None) -> str | None:
         return SEARCHING
     if waited < NUDGE_S[0]:
         return None
-    return QUEUE + (f" · no search: it ends at {NO_QUEUE_S // 60} min" if waited >= NUDGE_S[1] else "")
+    return QUEUE + (f" · ⏹ {NO_QUEUE_S // 60} min" if waited >= NUDGE_S[1] else "")
 
 
 def close(a: dict, ev: dict, now: float | None = None) -> bool:
@@ -69,7 +69,7 @@ def close(a: dict, ev: dict, now: float | None = None) -> bool:
     told = a.get("queue_told") or []
     if a.get("queue_state") != "searching" and (due := [n for n in NUDGE_S if waited >= n and n not in told]):
         a["queue_told"] = told + due
-        dmblock._send(QUEUE, f"No search yet: the session ends at {NO_QUEUE_S // 60} min")
+        dmblock._send(QUEUE, f"⏹ {NO_QUEUE_S // 60} min")
     why = None if a.get("away_t") or waited < (LONG_QUEUE_S if a.get("searching_t") else NO_QUEUE_S) else \
         "long_queue" if a.get("queue_state") == "searching" else "no_queue"  # a search seen: kept to LONG_QUEUE_S
     from coach import practice as P

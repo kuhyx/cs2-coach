@@ -76,7 +76,7 @@ class SiteCoach {
   void restore(String text) {
     final saved = jsonDecode(text);
     if (saved is! Map<String, dynamic> || saved['sessions'] is! List) {
-      throw const FormatException('not a CS2 Coach backup');
+      throw const FormatException('Backup?');
     }
     _data = saved;
     _save();
@@ -101,7 +101,7 @@ class SiteCoach {
     if (report is! Map<String, dynamic> ||
         report['map'] is! String ||
         report['rounds'] is! num) {
-      throw const FormatException('not a match report of coach.analyze');
+      throw const FormatException('Report?');
     }
     final id = str(report['demo'] ?? name)
         .replaceFirst(RegExp(r'\.(dem|json)(\.bz2)?$'), '');
@@ -152,9 +152,7 @@ class SiteCoach {
       }
     }
     return _json({
-      'error': path.startsWith('/api/replay/')
-          ? 'No replay: map views need the demo on your PC.'
-          : 'not here',
+      'error': path.startsWith('/api/replay/') ? 'Replay → PC' : 'not here',
     }, 404);
   }
 
@@ -311,7 +309,7 @@ class SiteCoach {
       case 'phone':
         break; // no lock here for its minutes to pay
       default:
-        return 'This needs the coach on a PC.';
+        return '→ PC';
     }
     return null;
   }

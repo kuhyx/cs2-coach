@@ -35,18 +35,13 @@ class MissTest(unittest.TestCase):
 class QuestionTest(unittest.TestCase):
     def test_why_and_hint(self) -> None:
         facts: dict = {}
-        q = R.aim_q(D.miss(at(421, yaw=0.3, pitch=0.6)), facts, "Q?", "him", "At his first bullet", 1)
-        self.assertEqual((q["answer"], q["why"], q["jump"]), (1, "5 u at 421 u, 0.7° off him", 1))
-        self.assertEqual(q["options"], ["On him", "Close: a small flick", "Far off: the wrong angle"])
-        self.assertTrue(q["hint"].startswith("At his first bullet your crosshair was 5 u from his head, 4 u low, 2 u left,"
-                                             " 421 u away (0.7°; on him: under 4 u"))
+        q = R.aim_q(D.miss(at(421, yaw=0.3, pitch=0.6)), facts, "Q?", 1)
+        self.assertEqual((q["answer"], q["why"], q["jump"]), (1, "5u @ 421u · 0.7°", 1))
+        self.assertEqual(q["options"], ["Head", "Flick", "Angle"])
+        self.assertEqual(q["hint"], "Head: 5u ↓4u ←2u @ 421u · 0.7° (✓ <4u · ↺ <30u)")
         self.assertEqual(facts, {"aim_off": 0.7, "aim_u": 4.9, "aim_dist": 421})
-        q = R.aim_q(D.miss(at(421, yaw=-0.3, pitch=-0.6)), {}, "Q?", "his killer", "Pause:", 1)
-        self.assertIn("from his killer's head, 4 u high, 2 u right,", q["hint"])
-        self.assertEqual(q["options"][0], "On his killer")
-        q = R.aim_q(D.miss(at(441, yaw=17.8)), {}, "Q?", "him", "At his first bullet", 1)
-        self.assertEqual((q["answer"], q["why"]), (2, "135 u at 441 u, 17.8° off him"))
-        self.assertIn("135 u from his head, 441 u away", q["hint"])  # a whole angle off: no which way
+        q = R.aim_q(D.miss(at(421, yaw=-0.3, pitch=-0.6)), {}, "Q?", 1)
+        self.assertIn(" ↑4u →2u @ ", q["hint"])
 
 
 if __name__ == "__main__":

@@ -16,7 +16,7 @@ class HintTest(unittest.TestCase):
         menu = {"seen_map": False, "cs2": True}
         self.assertEqual(dmhint.hint(a, menu, now=101.0), dmhint.QUEUE)
         self.assertEqual(dmhint.hint(a, menu, now=100.0 + dmhint.NO_QUEUE_S), dmhint.NO_QUEUE)
-        self.assertIn("PLAY > Deathmatch", dmhint.QUEUE)
+        self.assertIn("Deathmatch", dmhint.QUEUE)
 
     def test_none_in_a_game_or_for_other_drills(self) -> None:
         self.assertIsNone(dmhint.hint({"drill": "dm", "started": 0.0}, {"seen_map": True}, now=5.0))
@@ -33,8 +33,8 @@ class WarningTest(unittest.TestCase):
         self.assertIsNone(dmhint.hint(a, ev))
         rules = {"lost": {"weapon_knife": 2, "weapon_deagle": 1, "not headshots": 4},
                  "checks": [{"what": "bursts past 5 bullets (%)", "ok": False}, {"what": "your guns (% of kills)", "ok": False}]}
-        self.assertEqual(dmhint.hint(a, ev | {"rules": rules}), "Not your gun (knife, deagle): 3 kills not counted")  # one sentence
-        self.assertEqual(dmconsole.LOG.read_text().split(" ", 1)[1], "Spray past 5 bullets: tap or burst\n")  # the rest: his console
+        self.assertEqual(dmhint.hint(a, ev | {"rules": rules}), "knife, deagle: 3 ✗")  # one sentence
+        self.assertEqual(dmconsole.LOG.read_text().split(" ", 1)[1], "Burst ≤5\n")  # the rest: his console
         dmhint.hint(a, ev | {"rules": rules})
         self.assertEqual(len(dmconsole.LOG.read_text().splitlines()), 1)  # once per session
         dmhint.hint({"drill": "dm", "started": 1.0}, ev | {"rules": rules})
@@ -58,16 +58,16 @@ class MovingTest(unittest.TestCase):
 
     def test_warning_by_fault(self) -> None:
         self.assertIsNone(dmhint.warning({"recent": fault("release", 3)}))  # 15 %: none
-        self.assertEqual(dmhint.warning({"recent": fault("release", 9)}), "Let-go stops 9/20: TAP the other key, then click")
-        self.assertEqual(dmhint.warning({"recent": fault("ad", 6)}), "Shooting mid-strafe 6/20")
+        self.assertEqual(dmhint.warning({"recent": fault("release", 9)}), "Counter 9/20: A↔D")
+        self.assertEqual(dmhint.warning({"recent": fault("ad", 6)}), "Strafing 6/20")
         self.assertIsNone(dmhint.warning({"recent": {"n": 15, "moving_pct": 40.0, "counter_pct": 0.0}}))  # an old look
         self.assertIsNone(dmhint.warning({"recent": None}))
 
     def test_before_the_tallies_on_the_map(self) -> None:
         rules = {"lost": {"weapon_knife": 1}, "recent": fault("ws", 4)}
         self.assertEqual(dmhint.hint({"drill": "dm", "started": 0.0}, {"seen_map": True, "rules": rules}, now=10.0),
-                         "Shooting while walking forward 4/20: S to stop")
-        self.assertIn("Not your gun (knife): 1 kills not counted", dmconsole.LOG.read_text())
+                         "Walking 4/20: S")
+        self.assertIn("knife: 1 ✗", dmconsole.LOG.read_text())
 
     def test_held_for_thirty_seconds_then_cleared(self) -> None:
         a = {"drill": "dm", "started": 100.0}
@@ -75,15 +75,15 @@ class MovingTest(unittest.TestCase):
         def at(now: float, f: str, n: int) -> str | None:
             return dmhint.hint(a, {"seen_map": True, "rules": {"recent": fault(f, n)}}, now=now)
         with mock.patch.object(dmwarn, "_play") as play, mock.patch.object(dmvideo, "look", return_value=None):
-            self.assertEqual(at(200.0, "release", 8), "Let-go stops 8/20: TAP the other key, then click")
-            self.assertEqual(at(215.0, "release", 2), "Let-go stops 8/20: TAP the other key, then click")  # until the next look
+            self.assertEqual(at(200.0, "release", 8), "Counter 8/20: A↔D")
+            self.assertEqual(at(215.0, "release", 2), "Counter 8/20: A↔D")  # until the next look
             self.assertIsNone(at(230.0, "release", 2))
             self.assertEqual(play.call_count, 1)
-            self.assertEqual(at(260.0, "release", 4), "Let-go stops 4/20: TAP the other key, then click")
+            self.assertEqual(at(260.0, "release", 4), "Counter 4/20: A↔D")
             self.assertEqual(play.call_count, 2)  # on again: a sound again
-            self.assertEqual(at(290.0, "release", 5), "Let-go stops 5/20: TAP the other key, then click")
+            self.assertEqual(at(290.0, "release", 5), "Counter 5/20: A↔D")
             self.assertEqual(play.call_count, 2)  # the same fault: no sound
-            self.assertEqual(at(320.0, "ad", 8), "Shooting mid-strafe 8/20")
+            self.assertEqual(at(320.0, "ad", 8), "Strafing 8/20")
             self.assertEqual(play.call_count, 3)  # another fault: a sound
 
     def test_none_once_scored(self) -> None:

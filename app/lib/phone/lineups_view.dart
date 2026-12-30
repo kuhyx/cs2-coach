@@ -73,7 +73,7 @@ class _LineupsScreenState extends State<LineupsScreen> {
     final store = widget.run.store;
     _book = LineupBook(await store.lineups(), widget.run.drill);
     if (_book.maps.isEmpty) {
-      throw const FormatException('The coach has no lineups yet.');
+      throw const FormatException('Lineups: 0');
     }
     final map = want ?? _book.maps.first;
     _image = await store.radarImage(map);
@@ -164,7 +164,7 @@ class _LineupsScreenState extends State<LineupsScreen> {
               padding: const EdgeInsets.only(right: AppSpacing.md),
               child: AppMenuField<String>.small(
                 key: const ValueKey('map'),
-                tooltip: 'Another map',
+                tooltip: 'Map',
                 initialValue: map,
                 items: [
                   for (final m in _book.maps)
@@ -249,8 +249,8 @@ class _LineupsScreenState extends State<LineupsScreen> {
     final floor = l.landLower == l.posLower
         ? ''
         : l.landLower
-        ? ', lands on the lower floor'
-        : ', lands on the upper floor';
+        ? ' · ↓'
+        : ' · ↑';
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -260,12 +260,12 @@ class _LineupsScreenState extends State<LineupsScreen> {
         ),
         Text(
           c.throwing
-              ? 'How do you throw it?'
+              ? 'Throw?'
               : c.stood == null
-              ? 'Where do you stand?'
+              ? 'Stand?'
               : c.stood!
-              ? 'Right'
-              : 'You stand here',
+              ? '✓'
+              : 'Here',
           style: Theme.of(context).textTheme.titleLarge,
         ),
         const SizedBox(height: AppSpacing.sm),

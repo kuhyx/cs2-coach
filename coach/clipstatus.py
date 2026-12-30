@@ -104,7 +104,7 @@ class Tracker:
 
 def queue(mid: str) -> None:
     """`record_now` took the click: the service has not started yet."""
-    _write("progress.json", {"matches": [mid], "state": "queued", "label": "Waiting for the recorder to start",
+    _write("progress.json", {"matches": [mid], "state": "queued", "label": "Queued",
                              "done": 0, "total": 1, "at": time.time(), "pid": 0})
 
 
@@ -135,37 +135,36 @@ def _when(ts: float) -> str:
 
 
 def text(mid: str, has_demo: bool = True) -> str:
-    """What to tell him about match `mid`'s clips that are not recorded yet."""
+    """What to show him about match `mid`'s clips that are not recorded yet: the next try, then what the
+    last pass and this match's last try ended with."""
     from coach import roundclips  # noqa: PLC0415
     if not has_demo:
-        return "The match demo is not on disk, so this view cannot be recorded."
+        return "Demo ✗"
     last, run = _read("attempts.json").get(mid), _read("last_pass.json")
-    tried = f"Last attempt for this match: {_when(last['at'])}, {last['result']}." if last else \
-        "No attempt for this match is on record."
+    tried = f" · {_when(last['at'])}: {last['result']}" if last else ""
     if roundclips._fails().get(mid, 0) >= roundclips.MAX_TRIES:
-        nxt = "at the next background pass" if rested(mid) else f"about {_when(last['at'] + RETRY_S)}"
-        return f"Failed {roundclips.MAX_TRIES} times in a row, trying again {nxt}, or record it now. {tried}"
+        nxt = "" if rested(mid) else f" · ⟳ {_when(last['at'] + RETRY_S)}"
+        return f"Failed: {roundclips.MAX_TRIES}×{nxt}{tried}"
     if not run:
-        return f"Waiting for the next background pass (every 30 min). {tried}"
+        return f"Queued{tried}"
     nxt = max(run["at"] + EVERY_S, time.time())
-    return (f"Waiting for the next background pass, about {_when(nxt)} (every 30 min). "
-            f"Last pass {_when(run['at'])}: {run['result']}. {tried}")
+    return f"⟳ {_when(nxt)} · {_when(run['at'])}: {run['result']}{tried}"
 
 
 def record_now(mid: str) -> str:
     """Record match `mid`'s missing clips now: its failed tries are forgiven and a pass starts for it first.
     Refused (with the reason) when his CS2, a drill or another recording holds the machine."""
     from coach import cliplock, roundclips  # noqa: PLC0415
-    from coach.clipwait import refuse  # noqa: PLC0415
+    from coach.clipwait import refuse, short  # noqa: PLC0415
     if not ID.match(mid) or not (roundclips.MATCHES / f"{mid}.json").is_file():
-        raise Refused("no such match")
+        raise Refused("Match ✗")
     if not (roundclips.DEMOS / f"{mid}.dem").is_file():
-        raise Refused("the match demo is not on disk")
+        raise Refused("Demo ✗")
     if why := refuse():
-        raise Refused(f"not now, {why}")
+        raise Refused(f"✗ {short(why)}")
     if cliplock.recording() or (p := _read("progress.json")).get("state") == "queued" \
             and time.time() - p.get("at", 0) < QUEUED_S:
-        raise Refused("a recording is already running")
+        raise Refused("Recording")
     fails = roundclips._fails()
     fails.pop(mid, None)
     _write("fails.json", fails)

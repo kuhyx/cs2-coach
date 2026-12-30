@@ -56,8 +56,7 @@ def test_the_lock_and_status_show_the_game_minutes(world: World, capsys) -> None
     try:
         shared = make_vars(root)
         fill_vars(shared, _verdict.decide(datetime(2026, 12, 19, 12).astimezone()))
-        assert shared.minutes.get() == ("30 / 130 min\nGames 30 / 90 min: play a ranked match"
-                                        " (Premier, Competitive or Wingman)")
+        assert shared.minutes.get() == "30 / 130 min\nRanked: 30 / 90 min"
         items = [{"drill": "dm", "name": "DM", "minutes": 10, "done": False}]
         column = build_lock(root, shared, items, lambda _d: None, games_first=True)
         rows = {str(w).split("row_")[-1]: w for w in column.winfo_children() if "row_" in str(w)}

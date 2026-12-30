@@ -182,7 +182,7 @@ void main() {
         'Bomba A · English?',
       ]) {
         if (find.text(q).evaluate().isEmpty || !seen.add(q)) continue;
-        if (!q.startsWith('What')) continue;
+        if (!q.endsWith('?')) continue;
         coach.posts.clear();
         await _tapRadar(tester, 200, 200); // no question about the place
         expect(coach.posts, isEmpty);
@@ -231,7 +231,7 @@ void main() {
     await _open(tester, coach);
     await tester.tap(find.widgetWithText(OutlinedButton, 'A Site'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Not saved'), findsOneWidget);
+    expect(find.textContaining('Unsaved'), findsOneWidget);
     await settle(tester);
     coach.failing.add('/api/callouts/de_mirage');
     await tester.tap(find.text('Next'));

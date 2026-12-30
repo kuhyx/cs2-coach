@@ -21,7 +21,7 @@ from coach import roundreview, weekhours
 from coach.verdict import map_name
 
 NTH = 3  # the first flag of a week's kind that asks only "Same as round X?"
-ASK = "Same as round"
+ASK = "Same"  # also opens the "Same as round 3?" of older saved reviews
 # how Claude's reads open when they agree with his ("Fair", "Partly right" and the rest do not)
 RIGHT = ("correct", "good read", "your read is right", "right", "mostly right", "mostly correct")
 
@@ -75,9 +75,9 @@ def mark(matches: list[dict], reviews: list[dict]) -> None:
             r, bm, bf = of[-1]  # his latest
             n = bf.get("round")
             f["repeat_of"] = {"id": r.get("id"), "match": bm["_id"], "round": n}
-            q = f"{ASK} {n}?" if bm is m else f"{ASK} {n} ({map_name(bm.get('map'))}, {bm.get('_date')})?"
+            q = f"{ASK}? r{n}" if bm is m else f"{ASK}? r{n} ({map_name(bm.get('map'))}, {bm.get('_date')})"
             if f.get("guide"):
                 note = str(r.get("note") or "")
                 f["guide"]["confirm"] = {"q": q, "options": ["Yes", "No"], "of": r.get("id"), "earlier": note,
                                          "read": str((r.get("feedback") or {}).get("read") or ""),
-                                         "note": f"{q[:-1]}: {note}"}
+                                         "note": q.replace("?", "", 1) + f": {note}"}

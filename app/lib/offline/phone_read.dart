@@ -125,18 +125,16 @@ class PhoneReads {
 /// Why the phone gave no reading, in plain words.
 String phoneFailure(String code) {
   final why = switch (code) {
-    'limit' => 'Claude on the phone is at its usage limit',
-    'not_set_up' => 'Claude on the phone is not set up (open claude-phone)',
-    'not_logged_in' =>
-      'Claude on the phone is not logged in (open claude-phone and log in)',
-    'offline' => 'the phone is offline',
-    'no_local_model' =>
-      'the small model is not downloaded (open claude-phone on Wi-Fi)',
-    'not_allowed' => 'claude-phone did not let this app ask (update both apps)',
-    'busy_update' => 'claude-phone is updating',
-    'model_error' => 'the answer was not usable',
-    PhoneClaudeException.timeout => 'it took too long',
-    _ => 'claude-phone stopped before it answered',
+    'limit' => 'Limit',
+    'not_set_up' => 'claude-phone: setup',
+    'not_logged_in' => 'claude-phone: login',
+    'offline' => 'Offline',
+    'no_local_model' => 'claude-phone: model',
+    'not_allowed' => 'claude-phone: permission',
+    'busy_update' => 'claude-phone: updating',
+    'model_error' => 'Unusable',
+    PhoneClaudeException.timeout => 'Timeout',
+    _ => 'claude-phone: stopped',
   };
-  return 'Not read on the phone: $why. The PC reads it when it is back.';
+  return '✗ $why → PC';
 }

@@ -19,7 +19,7 @@ void main() {
     await tab(tester, 'Practice');
     expect(find.text('Moving 14 %'), findsOneWidget);
     expect(find.text('Counter-strafed 55 %'), findsOneWidget);
-    expect(find.text('Stop to shot 120 ms'), findsOneWidget);
+    expect(find.text('Delay 120 ms'), findsOneWidget);
     expect(find.text('Shots 60'), findsOneWidget);
     expect(find.byIcon(Icons.cancel), findsNWidgets(2));
 
@@ -77,7 +77,7 @@ void main() {
     final none = stateJson(inputs: []);
     await pumpScreen(tester, FakeCoach(state: none), ProgressScreen.new);
     await tab(tester, 'Practice');
-    expect(find.text('No practice logs yet.'), findsOneWidget);
+    expect(find.text('Empty'), findsOneWidget);
   });
 }
 

@@ -5,7 +5,7 @@ score prompt), so no rung was saved and any clear was lost. A logged session sav
 the prompt (coach.session_end.finish) and a short one through coach.rmpartial (idea 1797789708-0);
 every other end of a verified spray ladder session (dropped: the app's Abort, the lock or the GUI;
 stale: past MAX_SESSION) now keeps one question in data/spray_rung_ask.json, written from
-coach.history.record: "Highest rung cleared?" on the ladder's gun, its rungs and "none" as choices,
+coach.history.record: "Rung?" on the ladder's gun, its rungs and "none" as choices,
 the measured one (coach.rmladder's walk) picked. The app shows it on Today (state "rung_ask") and
 posts "spray_rung"; the answer goes to the gun's pointer (coach.rmgun.save). The app's next start
 of the drill waits for it (PracticeError "rung"); the lock's own start (coach.session_cli) never.
@@ -67,7 +67,7 @@ def pending(q: dict | None = None) -> dict | None:
     lo = q["base"][g]
     choices = [{"value": c, "label": "none" if c == lo else R.label(R.at(g, c - 1))} for c in range(lo, R.PER + 1)]
     return {"drill": q["drill"], "date": q["date"], "why": q["why"], "minutes": q["minutes"],
-            "question": "Highest rung cleared?", "gun": dict(R.GUNS)[g], "choices": choices,
+            "question": "Rung?", "gun": dict(R.GUNS)[g], "choices": choices,
             "initial": max(lo, min(R.PER, q["ladder"][g]))}
 
 

@@ -36,12 +36,10 @@ class MatchesScreen extends StatelessWidget {
             : runAction(
                 context,
                 () => store.act('ingest', {}),
-                done: 'Looking for new matches on the PC',
+                done: 'Fetching…',
               ),
         icon: const Icon(Icons.download),
-        label: const Text(
-          siteApp ? 'Import a match (JSON)' : 'Fetch new matches',
-        ),
+        label: const Text(siteApp ? 'Import' : 'Fetch'),
       ),
     );
     if (matches.isEmpty) {
@@ -51,10 +49,8 @@ class MatchesScreen extends StatelessWidget {
           const Expanded(
             child: EmptyState(
               icon: Icons.sports_esports,
-              title: 'No matches yet',
-              message: siteApp
-                  ? 'Import a report that coach.analyze made of a demo.'
-                  : 'Play a Premier match; the coach picks up its demo.',
+              title: 'Empty',
+              message: siteApp ? 'coach.analyze' : 'Premier ▶',
             ),
           ),
         ],
@@ -63,7 +59,15 @@ class MatchesScreen extends StatelessWidget {
     Widget row(BuildContext context, int i) {
       final m = matches[i];
       return ListTile(
-        leading: CircleAvatar(child: Text(mapCode(m.map))),
+        leading: CircleAvatar(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.xs),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(mapCode(m.map)),
+            ),
+          ),
+        ),
         title: Text(
           '${mapName(m.map)} · ${fmt(m.metric('kills'), 0)}-'
           '${fmt(m.metric('deaths'), 0)}-${fmt(m.metric('assists'), 0)}'
@@ -228,7 +232,7 @@ class _MatchScreenState extends State<MatchScreen>
                     overflow: TextOverflow.ellipsis,
                   ),
                   subtitle: drill.isEmpty ? null : Text('Drill: $drill'),
-                  onTap: () => showSheet(context, good ? 'Good' : 'To fix', [
+                  onTap: () => showSheet(context, good ? 'Good' : 'Fix', [
                     Text(text),
                     if (drill.isNotEmpty) Text('Drill: $drill'),
                   ]),
@@ -318,18 +322,19 @@ class _MatchScreenState extends State<MatchScreen>
     ];
     return _pad(
       Section(
-        'Rounds to review',
+        'Review',
         fill: true,
         children: [
           if (m.flagged.isEmpty)
-            const Text('No round stood out.')
+            const Empty(Icons.check_circle, 'Clean')
           else
-            const Text(
-              'Tap a round to review it: its replay opens paused just '
-              "before it; answer, then write what you'll do instead. The "
-              "time you're at it counts toward the week's review hours.",
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
+            const Wrap(
+              spacing: AppSpacing.md,
+              children: [
+                Empty(Icons.play_circle_outline, 'Replay'),
+                Empty(Icons.edit_note, 'Answer'),
+                Empty(Icons.timer_outlined, 'Counted'),
+              ],
             ),
           Expanded(
             child: FitList(
@@ -351,12 +356,15 @@ class _MatchScreenState extends State<MatchScreen>
                     overflow: TextOverflow.ellipsis,
                   ),
                   subtitle: _subtitle(place, r),
-                  trailing: IconButton(
-                    key: ValueKey('map-$i'),
-                    tooltip: 'Show on the map',
-                    icon: const Icon(Icons.map),
-                    onPressed: () =>
-                        _show(round, place.isEmpty ? why : '$why, at $place'),
+                  trailing: AppTip(
+                    word: 'Map',
+                    demo: AppDemo.show,
+                    child: IconButton(
+                      key: ValueKey('map-$i'),
+                      icon: const Icon(Icons.map),
+                      onPressed: () =>
+                          _show(round, place.isEmpty ? why : '$why, at $place'),
+                    ),
                   ),
                   onTap: () => Navigator.push(
                     context,
@@ -382,7 +390,7 @@ class _MatchScreenState extends State<MatchScreen>
           ),
           if (m.deathPlaces.isNotEmpty)
             Text(
-              'Where you died: '
+              'Deaths: '
               '${[for (final (p, n) in m.deathPlaces) '$p × $n'].join(' · ')}',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,

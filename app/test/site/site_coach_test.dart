@@ -192,10 +192,10 @@ void main() {
       'kills': 20,
       'deaths': 10,
     });
-    expect(clean['summary'], contains('no big leak'));
+    expect(clean['summary'], endsWith(' ✓'));
     expect(clean['good'], hasLength(2));
     final one = verdict({'hs_pct': 50, 'moving_first_shots_pct': 40});
-    expect(one['summary'], contains("Your aim isn't the problem"));
+    expect(one['summary'], endsWith(': ✗ Moving'));
     final all = verdict({
       'moving_first_shots_pct': 40,
       'opening_win': 1,
@@ -207,6 +207,6 @@ void main() {
       'death_places': {'Middle': 3, 'A Site': 5, 'Yard': 1},
     });
     expect(all['bad'], hasLength(5));
-    expect(all['summary'], contains(' and '));
+    expect(all['summary'], endsWith(': ✗ Moving +3'));
   });
 }

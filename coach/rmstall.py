@@ -60,5 +60,5 @@ class Stall:
 def line(lg: dict) -> str | None:
     """The app's one big line while stuck (None: the rung's own line)."""
     s = lg.get("stuck")
-    return f"Stuck: practise at {s['bt']}%." if s else None
+    return f"Stuck: {s['bt']}%" if s else None
 

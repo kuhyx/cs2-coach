@@ -37,17 +37,14 @@ void main() {
     final coach = FakeCoach()..token = 'secret';
     coach.api.config = const CoachConfig(baseUrl: 'http://pc:8765', token: '');
     final store = await start(tester, coach);
-    expect(find.text('Connect to your coach'), findsOneWidget);
+    expect(find.byKey(const ValueKey('connect-start')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('connect-start')));
     await tester.pumpAndSettle();
     expect(find.text('http://pc:8765'), findsOneWidget);
     await type(tester, '', '');
-    expect(find.text('Type the address and the token.'), findsOneWidget);
+    expect(find.text('Incomplete'), findsOneWidget);
     await type(tester, '10.8.0.1', 'wrong');
-    expect(
-      find.text('The coach refused the token: copy it again.'),
-      findsOneWidget,
-    );
+    expect(find.text('✗ Token'), findsOneWidget);
     await type(tester, '10.8.0.1', ' secret ');
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.byType(TodayScreen), findsOneWidget);
@@ -61,11 +58,11 @@ void main() {
   ) async {
     final coach = FakeCoach();
     await start(tester, coach);
-    await tester.tap(find.byTooltip('Coach connection'));
+    await tester.tap(find.byTooltip('Coach'));
     await tester.pumpAndSettle();
     coach.failing.add('/api/app/state');
     await type(tester, 'pc', 't');
-    expect(find.textContaining('No answer: HTTP 500'), findsOneWidget);
+    expect(find.textContaining('Unreachable:'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
@@ -73,7 +70,7 @@ void main() {
 
   testWidgets('the token submits from the keyboard', (tester) async {
     await start(tester, FakeCoach());
-    await tester.tap(find.byTooltip('Coach connection'));
+    await tester.tap(find.byTooltip('Coach'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('coach-token')), 't');
     await tester.testTextInput.receiveAction(TextInputAction.done);

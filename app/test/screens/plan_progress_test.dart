@@ -29,7 +29,11 @@ void main() {
     expect(find.text('Milestones: 9k · 11k · 15k'), findsOneWidget);
     expect(find.text('3 Game'), findsOneWidget);
     expect(find.text('Gate ×2'), findsOneWidget);
-    expect(find.textContaining('30 · best 30'), findsOneWidget);
+    expect(
+      // last, then best, each behind its icon
+      find.textContaining('30\uFFFC30', findRichText: true),
+      findsOneWidget,
+    );
     expect(find.byIcon(Icons.verified), findsOneWidget);
 
     await tester.tap(find.text('M1-3 Base 9-11k'));
@@ -40,7 +44,7 @@ void main() {
 
     await tester.tap(find.text('Drill dm'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('passed 2026-12-16'), findsOneWidget);
+    expect(find.textContaining('Passed 2026-12-16'), findsOneWidget);
     expect(find.text('how dm'), findsOneWidget);
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
@@ -78,8 +82,11 @@ void main() {
       },
     ];
     await pumpScreen(tester, FakeCoach(state: json), PlanScreen.new);
-    expect(find.textContaining('every Sunday · 90′'), findsOneWidget);
-    expect(find.textContaining('part: Drill strafe, Drill dm'), findsOneWidget);
+    expect(find.textContaining('⟳ Sunday · 90′'), findsOneWidget);
+    expect(
+      find.textContaining('Lead-in: Drill strafe · Drill dm'),
+      findsOneWidget,
+    );
     await pumpScreen(tester, FakeCoach(state: json), TodayScreen.new);
     expect(find.text('Drill strafe'), findsOneWidget);
   });
@@ -99,12 +106,12 @@ void main() {
     );
     await pumpScreen(tester, FakeCoach(state: json), ProgressScreen.new);
     expect(find.byType(LineChart), findsOneWidget);
-    expect(find.text('Premier rating'), findsWidgets);
+    expect(find.text('Premier'), findsWidgets);
 
     await tester.tap(find.text('Matches'));
     await tester.pumpAndSettle();
     expect(find.textContaining('ADR: 90 (≥ 80) · before 60 ▲'), findsOne);
-    expect(find.textContaining('Moving first shots: 10 (≤ 15)'), findsOne);
+    expect(find.textContaining('Moving: 10 (≤ 15)'), findsOne);
     await tester.tap(find.textContaining('ADR: 90'));
     await tester.pumpAndSettle();
     expect(find.text('target ≥ 80'), findsOneWidget);
@@ -126,10 +133,10 @@ void main() {
     await pumpScreen(tester, FakeCoach(state: none), ProgressScreen.new);
     await tester.tap(find.text('Matches'));
     await tester.pumpAndSettle();
-    expect(find.text('No matches yet.'), findsOneWidget);
+    expect(find.text('Empty'), findsOneWidget);
     await tester.tap(find.text('Drills'));
     await tester.pumpAndSettle();
-    expect(find.text('No drill sessions yet.'), findsOneWidget);
+    expect(find.text('Empty'), findsOneWidget);
   });
 
   testWidgets('targets of 0 and values of 0 fill the bar', (tester) async {

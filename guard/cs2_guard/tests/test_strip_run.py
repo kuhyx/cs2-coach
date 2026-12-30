@@ -56,16 +56,16 @@ def test_a_silent_coach_is_posted_as_lost(monkeypatch) -> None:
 
 def test_status_lines() -> None:
     s = state(live={"stage": "score"})
-    assert _status(s).startswith("Verified.")
+    assert _status(s) == "✓ ⌨ Result"
     s = state(live={"stage": "run", "evidence": {"on_map": True}}, focused=False)
-    assert "not in front" in _status(s)
+    assert _status(s) == "⚠ Alt-Tab → 🔒"
     s = state(live={"stage": "run", "evidence": "junk"})
-    assert _status(s).startswith("Loading")
+    assert _status(s) == "⏳ Loading → 🔒"
     s = state(live={"stage": "run", "evidence": {}, "hint": "Queue now in CS2: PLAY > Deathmatch"})
-    assert _status(s) == "Queue now in CS2: PLAY > Deathmatch"  # not "Loading…": DM waits for his queue
+    assert _status(s) == "Queue now in CS2: PLAY > Deathmatch"  # not "⏳ Loading": DM waits for his queue
     s = state(live={"stage": "run", "evidence": "junk"})
     s.watch.on_map_seen = 3.0
-    assert _status(s) == "Back to the drill map, or the lock returns."
+    assert _status(s) == "↩ Map · 🔒"
     assert content(s, 1, 40).lines[2] == "active 0/0 min"
 
 
@@ -232,8 +232,8 @@ def test_setup_counts_down_then_returns(monkeypatch) -> None:
     monkeypatch.setattr(_strip, "time", SimpleNamespace(monotonic=lambda: next(clock)))
     _strip.run_setup("Subscribe first.")
     first = Recorder.shown[0]
-    assert first.title == "CS2 · fix first"
-    assert first.lines == ("Subscribe first.", "The lock returns in 5:00")
+    assert first.title == "CS2 · ⚠ Fix"
+    assert first.lines == ("Subscribe first.", "🔒 5:00")
     assert Recorder.shown[1:] == [None]
 
 

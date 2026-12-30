@@ -221,7 +221,7 @@ def test_a_failed_review_says_why_and_goes_to_todoimplementer(env: Path, monkeyp
     with mock.patch.object(S.subprocess, "run", side_effect=OSError(7, "Argument list too long")):
         r = json.loads(S.review(REC).read_text())
     assert (r["status"], r["error"]) == ("failed", "OSError: [Errno 7] Argument list too long")
-    assert [c["title"] for c in plan.changes()] == [f"Session review {int(T0)} failed: make it pass, then rerun it"]
+    assert [c["title"] for c in plan.changes()] == [f"Failed: Session review {int(T0)}"]
     assert "Argument list too long" in plan.changes()[0]["why"]
     assert S.failed(str(int(T0)), "Session review", "again") is None  # once queued, not again
     with mock.patch.object(plan, "add", side_effect=ValueError("x")):

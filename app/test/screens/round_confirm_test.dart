@@ -72,14 +72,14 @@ void main() {
   ) async {
     final coach = await _open(tester);
     expect(find.text('Same as round 14?'), findsOneWidget);
-    expect(find.text('You wrote then: stop first'), findsOneWidget);
+    expect(find.text('Earlier: stop first'), findsOneWidget);
     expect(find.text('Claude: Correct. You moved.'), findsOneWidget);
     expect(find.byKey(const ValueKey('q0-0')), findsNothing);
     expect(find.byKey(const ValueKey('review-note')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('confirm-yes')));
     await tester.pump();
     await tester.pump();
-    expect(find.textContaining('Claude is reading it.'), findsOneWidget);
+    expect(find.textContaining('Counted:'), findsOneWidget);
     await settle(tester);
     final (action, body) = coach.posts.last;
     expect(action, 'review');
@@ -87,7 +87,7 @@ void main() {
     expect(body['answers'], [
       {'q': 'Same as round 14?', 'pick': 'Yes', 'demo': null},
     ]);
-    expect(find.text('Review round 2'), findsNothing);
+    expect(find.text('Round 2'), findsNothing);
   });
 
   testWidgets('No opens the whole guide and says so with the answers', (

@@ -22,7 +22,7 @@ RESTARTS = 2                  # restarts of the recorder a session, then only th
 LEAD_S = 120.0                # a video stamped this long before the start is still the session's
 STATE = ROOT / "data" / "dmvideo.json"
 VIDEOS = videos_dir()
-OFF = "Video not recording"
+OFF = "Video ✗"
 
 
 def _load() -> dict:
@@ -67,7 +67,7 @@ def look(started: float, now: float) -> str | None:
         if not grew and s.get("restarts", 0) < RESTARTS:
             video.restart()
             s["restarts"] = s.get("restarts", 0) + 1
-            s["on"] = f"{OFF}: restarted it"
+            s["on"] = f"{OFF} ⟳"
     STATE.parent.mkdir(parents=True, exist_ok=True)
     STATE.write_text(json.dumps(s))
     return s["on"]

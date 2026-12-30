@@ -7,6 +7,7 @@
 library;
 
 import 'package:cs2_coach/data/round_guide.dart';
+import 'package:cs2_coach/ui/common.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -60,30 +61,28 @@ class InCs2 extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ExpansionTile(
     key: const ValueKey('in-cs2'),
-    title: const Text('Watch it in CS2 instead'),
+    leading: const Icon(Icons.sports_esports),
+    title: const Text('CS2'),
     tilePadding: EdgeInsets.zero,
     childrenPadding: const EdgeInsets.only(bottom: AppSpacing.sm),
     expandedCrossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text(how),
-      const Text('Press ~ and paste a command into the console.'),
+      const Text('Console: ~'),
       for (final (i, (what, cmd)) in cmds.indexed)
         if (cmd.isNotEmpty) ...[
           if (what.isNotEmpty) Text(what),
           CopyCommand(cmd, id: i < ids.length ? ids[i] : null),
         ],
-      const Text(
-        'demo_pause / demo_resume stop and go; demo_timescale 1 is '
-        'normal speed again.',
-      ),
+      const Text('demo_pause · demo_resume · demo_timescale 1'),
     ],
   );
 }
 
-/// '5 s before' of [t] seconds from the moment.
+/// '−5 s' of [t] seconds from the moment.
 String fromMoment(double t) =>
-    '${t.abs().toStringAsFixed(t % 1 == 0 ? 0 : 1)} s '
-    '${t <= 0 ? 'before' : 'after'}';
+    '${t <= 0 ? '−' : '+'}'
+    '${t.abs().toStringAsFixed(t % 1 == 0 ? 0 : 1)} s';
 
 /// The stops and questions of [guide]; a stop or a "Not sure" calls [onSeek].
 class RoundGuideView extends StatefulWidget {
@@ -119,15 +118,15 @@ class _RoundGuideState extends State<RoundGuideView> {
     final theme = Theme.of(context).textTheme;
     final setting = [
       if (g.myGun.isNotEmpty)
-        'your ${g.myGun}${g.myHp == null ? '' : ', ${g.myHp} HP'}',
-      if (g.hisGun.isNotEmpty) 'his ${g.hisGun}',
-      if (g.nades.isNotEmpty) 'you threw: ${g.nades.join(', ')}',
+        'You: ${g.myGun}${g.myHp == null ? '' : ', ${g.myHp} HP'}',
+      if (g.hisGun.isNotEmpty) 'Him: ${g.hisGun}',
+      if (g.nades.isNotEmpty) 'Nades: ${g.nades.join(', ')}',
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (g.jumps.isNotEmpty) ...[
-          Text('Stop at each, in order', style: theme.titleSmall),
+          Text('Stops', style: theme.titleSmall),
           for (final (i, j) in g.jumps.indexed)
             Align(
               alignment: Alignment.centerLeft,
@@ -141,7 +140,7 @@ class _RoundGuideState extends State<RoundGuideView> {
         ],
         if (setting.isNotEmpty) Text(setting.join(' · ')),
         const SizedBox(height: AppSpacing.md),
-        Text('Answer from what you saw', style: theme.titleSmall),
+        Text('Questions', style: theme.titleSmall),
         for (final (i, q) in g.questions.indexed) ...[
           const SizedBox(height: AppSpacing.sm),
           Text(q.q),
@@ -158,7 +157,7 @@ class _RoundGuideState extends State<RoundGuideView> {
               ActionChip(
                 key: ValueKey('q$i-unsure'),
                 avatar: const Icon(Icons.help_outline),
-                label: const Text('Not sure'),
+                label: const Text('Unsure'),
                 onPressed: () => _notSure(i, q),
               ),
             ],
@@ -179,17 +178,17 @@ class _RoundGuideState extends State<RoundGuideView> {
     final a = q.answer;
     final stop = widget.guide.stopOf(q) ?? widget.guide.jumps.firstOrNull;
     final at = stop == null
-        ? 'the moment'
+        ? 'Moment'
         : stop.name.isEmpty
         ? fromMoment(stop.t)
         : '"${stop.name}"';
     return Text(
       [
         if (a != null)
-          'The demo says ${q.options[a]}${q.why.isEmpty ? '' : ': ${q.why}'}.',
-        if (q.hint.isNotEmpty) 'Look at: ${q.hint}.',
-        if (a == null && q.hint.isEmpty) 'Watch the replay at $at, then pick.',
-      ].join(' '),
+          'Demo: ${q.options[a]}${q.why.isEmpty ? '' : ' · ${q.why}'}',
+        if (q.hint.isNotEmpty) 'Look: ${q.hint}',
+        if (a == null && q.hint.isEmpty) 'Replay: $at',
+      ].join('\n'),
       style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
     );
   }
@@ -197,10 +196,10 @@ class _RoundGuideState extends State<RoundGuideView> {
   Widget _verdict(GuideQuestion q, int k) {
     final a = q.answer;
     if (a == null) {
-      return const Text('No right answer here: write what you saw below.');
+      return const Empty(Icons.edit_note, 'Note');
     }
     return Text(
-      a == k ? 'Right: ${q.why}' : 'The demo says ${q.options[a]}: ${q.why}',
+      a == k ? 'Right: ${q.why}' : 'Demo: ${q.options[a]} · ${q.why}',
       style: TextStyle(color: a == k ? AppPalette.success : AppPalette.danger),
     );
   }

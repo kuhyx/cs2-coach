@@ -28,14 +28,14 @@ void main() {
     expect(find.text(_line), findsOneWidget);
     expect(find.text('Drill nades'), findsNothing); // the list, week, rating go
     expect(find.text('Drill week'), findsNothing);
-    expect(find.text('Spray ladder: your rung'), findsOneWidget);
+    expect(find.text('Rung'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(coach.posts, isEmpty);
     // a poll does not ask again; a tap does
     await store.refresh();
     await tester.pumpAndSettle();
-    expect(find.text('Spray ladder: your rung'), findsNothing);
+    expect(find.text('Rung'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('rung-line')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('number')), '13');
@@ -52,10 +52,10 @@ void main() {
     await pumpScreen(tester, coach, TodayScreen.new);
     await tester.pumpAndSettle();
     expect(find.text(_line), findsOneWidget);
-    expect(find.text('Spray ladder: your rung'), findsNothing);
+    expect(find.text('Rung'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('rung-line')));
     await tester.pumpAndSettle();
-    expect(find.text('Spray ladder: your rung'), findsNothing);
+    expect(find.text('Rung'), findsNothing);
     expect(coach.posts, isEmpty);
   });
 }

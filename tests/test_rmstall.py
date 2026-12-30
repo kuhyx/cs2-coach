@@ -26,7 +26,7 @@ def test_fifteen_misses_on_the_rung_step_down_and_a_clean_one_there_comes_back()
     assert (w["rung"], w["stuck"]) == (13, None)  # the clear at rung 12 started rung 13's count: 14 misses
     w = R.walk(miss + [spray("ak47", 50, 28)], {"ak47": 13})
     assert w["stuck"] == {"rung": "AK-47 50% mode 3, dot 3, impacts off", "sprays": 15, "bt": 25}
-    assert N.live({"drill": "spray", "evidence": {"log": w}}, PLAN)["rung"] == "Stuck: practise at 25%."
+    assert N.live({"drill": "spray", "evidence": {"log": w}}, PLAN)["rung"] == "Stuck: 25%"
     low = [spray("ak47", 25, 27), spray("ak47", 10, 27)]
     w = R.walk(miss + [spray("ak47", 50, 28)] + low, {"ak47": 13})
     assert [x["ladder"] for x in low] == [True, False]  # practising where the line says counts as ladder minutes

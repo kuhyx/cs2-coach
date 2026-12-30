@@ -27,7 +27,7 @@ def live(a: dict | None, p: dict) -> dict | None:
     lg = (a.get("evidence") or {}).get("log") or {}
     cl = lg.get("ladder") or rmgun.load(d)
     from coach import rmstall  # a stalled rung: one bullet time down (idea 1797797687-3)
-    return a | {"rung": rmstall.line(lg) or rmgun.sentence(cl) or "Every rung cleared.", "ask_rung": not rmgun.known(d)}
+    return a | {"rung": rmstall.line(lg) or rmgun.sentence(cl) or "Cleared.", "ask_rung": not rmgun.known(d)}
 
 
 def set_rung(p: dict, n: int) -> None:

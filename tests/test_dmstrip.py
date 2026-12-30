@@ -162,7 +162,7 @@ def test_on_a_new_map_of_the_session_the_lock_carries_over(tmp_path, monkeypatch
     monkeypatch.setattr(dmstrip, "POLL_MS", 0)
     monkeypatch.setattr(dmstrip.time, "time", lambda: 120.0)
     dmstrip.follow(st, stop)
-    assert capsys.readouterr().out.count("Not your gun: buy M4A1-S") == 1  # his console, once as it came on
+    assert capsys.readouterr().out.count("Buy M4A1-S") == 1  # his console, once as it came on
     assert (st["warn"], st["warn_gun"]) == (None, None)  # the last poll found no session
     st["warn"], st["warn_gun"] = dmstrip.alarm(on_map(rules), 120.0)
     assert dmstrip.line(st | {"gun": AK, "text": "0 stopped, 1/5"}) == "BUY M4A1-S"

@@ -121,7 +121,7 @@ void main() {
         throwsA(
           isA<CoachApiException>()
               .having((e) => e.status, 'status', 0)
-              .having((e) => '$e', 'text', contains('not reachable')),
+              .having((e) => '$e', 'text', contains('Unreachable')),
         ),
       );
     });

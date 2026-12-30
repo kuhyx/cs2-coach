@@ -47,9 +47,8 @@ Map<String, Object> verdict(Map<String, dynamic> m) {
   String n(String key, [int digits = 0]) =>
       num0(m[key]).toStringAsFixed(digits);
   final good = <String>[
-    if (ok('hs_pct') ?? false)
-      'Headshots ${n('hs_pct')}%: your aim at the head is good.',
-    if (ok('adr') ?? false) 'ADR ${n('adr')}: solid damage.',
+    if (ok('hs_pct') ?? false) 'HS ${n('hs_pct')}% ✓',
+    if (ok('adr') ?? false) 'ADR ${n('adr')} ✓',
   ];
   final bad = <Map<String, String>>[];
   final short = <String>[];
@@ -59,40 +58,31 @@ Map<String, Object> verdict(Map<String, dynamic> m) {
   }
 
   if (ok('moving_first_shots_pct') == false) {
-    add(
-      '${n('moving_first_shots_pct')}% of your first shots were fired while '
-          'still moving (target 15% or less). Stop, then shoot.',
-      'strafe',
-      'shooting while still moving',
-    );
+    add('Moving: ${n('moving_first_shots_pct')}% > 15%', 'strafe', 'Moving');
   }
   if (int0(m['opening_win']) + int0(m['opening_loss']) >= 3 &&
       ok('opening_win_pct') == false) {
     add(
-      'Opening duels: ${int0(m['opening_win'])} won, '
-          '${int0(m['opening_loss'])} lost. '
-          'You start those rounds a player down.',
+      'Openings: ${int0(m['opening_win'])}✓ ${int0(m['opening_loss'])}✗',
       'peeks',
-      'losing the first duel',
+      'Openings',
     );
   }
   if (ok('untraded_deaths_with_team') == false) {
     add(
-      '${int0(m['untraded_deaths_with_team'])} deaths nobody traded back '
-          '(${n('deaths_traded_pct')}% of your deaths were traded). '
-          'Peek with a teammate close enough to trade.',
+      'Untraded: ${int0(m['untraded_deaths_with_team'])} '
+          '(⇄ ${n('deaths_traded_pct')}%)',
       'timings',
-      'dying alone',
+      'Untraded',
     );
   }
   if (ok('util_dmg_per_round') == false &&
       ok('enemies_flashed_per_round') == false) {
     add(
-      'Utility damage ${n('util_dmg_per_round')} per round, '
-          '${n('enemies_flashed_per_round', 2)} enemies flashed per round. '
-          'Throw a flash or a molly before you peek.',
+      'Utility: ${n('util_dmg_per_round')} ✗ · '
+          '⚡ ${n('enemies_flashed_per_round', 2)} ✗',
       'flashes',
-      'not using utility',
+      'Utility',
     );
   }
   final places = obj(m['death_places']).entries.toList()
@@ -100,24 +90,13 @@ Map<String, Object> verdict(Map<String, dynamic> m) {
   if (places.isNotEmpty) {
     final where = places
         .take(2)
-        .map((p) => '${p.key} ${int0(p.value)}x')
+        .map((p) => '${p.key} ${int0(p.value)}×')
         .join(', ');
-    bad.add({
-      'text': 'You died most at $where. The peek drill rebuilds these spots.',
-      'drill': 'peeks',
-    });
+    bad.add({'text': '☠ $where', 'drill': 'peeks'});
   }
   final score =
       '${mapName(str(m['map']))}, ${int0(m['kills'])}-${int0(m['deaths'])}';
-  final String summary;
-  if (short.isEmpty) {
-    summary = '$score: no big leak against the targets. Keep the drills going.';
-  } else {
-    final lead = (ok('hs_pct') ?? false) ? "Your aim isn't the problem. " : '';
-    final parts = short.length == 1
-        ? short.single
-        : '${short.sublist(0, short.length - 1).join(', ')} and ${short.last}';
-    summary = '$score: ${lead}You lose rounds by $parts.';
-  }
+  final more = short.length > 1 ? ' +${short.length - 1}' : '';
+  final summary = short.isEmpty ? '$score ✓' : '$score: ✗ ${short[0]}$more';
   return {'summary': summary, 'good': good, 'bad': bad};
 }

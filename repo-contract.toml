@@ -10,3 +10,12 @@ kind = "tool"
 build = "scripts/build_site_app.sh"
 dist = "app/build/site"
 limits = "No link to the game: you time and score drills yourself. No demo parsing (import the parser's JSON), videos or AI reviews. Maps are one invented sample map."
+
+[one_word]
+names = ["CS2 Coach", "python -m coach.analyze DEMO > match.json"]
+content = [
+  "coach/ideasprompt.py",
+  "coach/nadecam.py", "coach/nadedrill.py", "coach/nadeedge.py", "coach/strafepeek.py",
+  "coach/strafeseed.py", "coach/timingsdrill.py", "coach/tradedrill.py",
+]
+reason = "a prompt sent to a model; drill lines inside the game, where kuhy allows one short sentence (CLAUDE.md, 2026-12-20)"

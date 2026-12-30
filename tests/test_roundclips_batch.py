@@ -250,9 +250,8 @@ def test_the_batch_publishes_every_stage_and_ends_with_all_steps_done(w: World, 
     monkeypatch.setattr(R.clipstatus.Tracker, "put", lambda t, state: (seen.append((t.label, t.finished, t.total)), put(t, state))[1])
     assert R.run_batch(w.io, R.wanted(), w.cs2) == (3, 0)
     labels = [s[0] for s in seen]
-    for part in ("Starting the hidden CS2", "loading the demo", "connecting the video capture", "Match 1 of 2: Recording clip 1 of 2, playing it",
-                 "Match 2 of 2: Loading its demo", "Match 2 of 2: Recorded clip 1 of 1", "Stopping the capture",
-                 "(encoding)", "are smooth", "3 of 3 clips recorded"):
+    for part in ("Starting", "Demo", "Capture", "1/2 · Recording 1/2", "2/2 · Demo", "2/2 · Recorded 1/1", "Stopping",
+                 "Cutting 3", "Checking 3", "3/3"):
         assert any(part in label for label in labels), part
     assert {s[2] for s in seen} == {1 + 1 + 3 + 1} and [s[1] for s in seen] == sorted(s[1] for s in seen)  # steps only go up
     last = R.clipstatus._read("progress.json")
@@ -269,4 +268,4 @@ def test_a_click_that_finds_nothing_to_do_closes_its_queued_bar_and_its_priority
     (tmp_path / "demos" / "m1.dem").unlink()  # nothing wanted any more
     assert R.main(w.io) == 0
     assert S.progress("m1") is None and S.priority() is None
-    assert S._read("progress.json")["label"] == "Nothing to record"
+    assert S._read("progress.json")["label"] == "Nothing"

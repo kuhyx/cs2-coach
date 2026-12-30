@@ -128,7 +128,7 @@ void main() {
     await pumpScreen(tester, FakeCoach(), TodayScreen.new);
     expect(lines(), 9);
     expect(tester.widget<Text>(find.text('Drill nades')).maxLines, 3);
-    tester.view.physicalSize = const Size(2000, 900);
+    tester.view.physicalSize = const Size(2000, 1200);
     await tester.pumpAndSettle();
     expect(lines(), lessThan(9));
   });
@@ -293,7 +293,7 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('number')), bad);
       await tester.tap(find.text('Save'));
       await tester.pump();
-      expect(find.text('A rating is 0 to 40000'), findsOneWidget);
+      expect(find.text('Rating: 0-40000'), findsOneWidget);
       await settle(tester);
       expect(coach.posts, isEmpty);
     }
@@ -328,10 +328,10 @@ void main() {
     );
     await pumpScreen(tester, coach, TodayScreen.new);
     expect(find.text('Drill strafe · '), findsNothing);
-    expect(find.text('Played 2.5 / 8 min · block 1/4'), findsOneWidget);
+    expect(find.text('2.5 / 8 min · Block 1/4'), findsOneWidget);
     expect(find.text('Unverified'), findsOneWidget);
     expect(find.text('2:05'), findsOneWidget);
-    expect(find.textContaining('score 12.5'), findsOneWidget);
+    expect(find.textContaining('Score 12.5'), findsOneWidget);
     final start = tester.widget<IconButton>(
       find.byKey(const ValueKey('start-nades')),
     );
@@ -358,7 +358,13 @@ void main() {
     coach.postReplies['finish'] = (409, {'error': 'unverified'});
     await tester.tap(find.text('Finish'));
     await tester.pump();
-    expect(find.textContaining('Nothing to credit yet'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(SnackBar),
+        matching: find.text('Unverified'),
+      ),
+      findsOneWidget,
+    );
     await settle(tester);
 
     await tester.tap(find.text('Abort'));

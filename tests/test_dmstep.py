@@ -123,11 +123,11 @@ def test_a_map_of_five_minutes_has_no_step_on_its_halves() -> None:
 
 def test_the_strip_line() -> None:
     maps = [m(31.0) | {"target": 25}, m(0.0, mins=0.2) | {"target": 26}, m(28.0, shots=9) | {"target": 26}]
-    assert dmstep.live({"rule": "tap", "maps": maps}) == "Map 2 target: ≤ 26 % moving"  # no "now" before 10
+    assert dmstep.live({"rule": "tap", "maps": maps}) == "Moving: ≤ 26 %"  # no "now" before 10
     maps[-1]["first_shots"] = 10
-    assert dmstep.live({"rule": "tap", "maps": maps}) == "Map 2 target: ≤ 26 % moving · now 28 %"
-    assert dmstep.live({"rule": "tap", "maps": maps[:1]}) == "Map 1 target: ≤ 25 % moving · now 31 %"
-    assert dmstep.live({"rule": "tap", "maps": [m(None) | {"target": 25}]}) == "Map 1 target: ≤ 25 % moving"
+    assert dmstep.live({"rule": "tap", "maps": maps}) == "Moving: 28 % (≤ 26 %)"
+    assert dmstep.live({"rule": "tap", "maps": maps[:1]}) == "Moving: 31 % (≤ 25 %)"
+    assert dmstep.live({"rule": "tap", "maps": [m(None) | {"target": 25}]}) == "Moving: ≤ 25 %"
     assert dmstep.live({"rule": "hs", "maps": maps}) is None
     assert dmstep.live({"rule": "tap", "maps": []}) is None
     assert dmstep.live({"rule": "tap", "maps": [m(3.0)]}) is None  # a session from before the steps
@@ -155,7 +155,7 @@ def test_the_strip_shows_it_on_the_map() -> None:
     rules = {"rule": "tap", "maps": [m(31.0, shots=12) | {"target": 25}]}
     a = {"drill": "dm", "started": 0.0}
     assert dmhint.hint(a, {"seen_map": True, "on_map": True, "ok_time": True, "rules": rules}, now=10.0) \
-        == "Map 1 target: ≤ 25 % moving · now 31 %"
+        == "Moving: 31 % (≤ 25 %)"
     assert dmhint.hint(a, {"seen_map": True, "ok_time": True, "rules": rules}, now=10.0) is None  # off the map
 
 

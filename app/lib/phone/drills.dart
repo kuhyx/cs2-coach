@@ -10,63 +10,30 @@ import 'package:material_ui/material_ui.dart';
 /// (coach/phoneminutes.py ONLY and VERSIONS).
 enum PhoneDrill {
   /// The money rules.
-  economy(
-    'phone_economy',
-    'Economy',
-    'What rounds, kills and guns are worth.',
-    Icons.attach_money,
-  ),
+  economy('phone_economy', 'Economy', Icons.attach_money),
 
   /// Damage and falloff.
-  damage(
-    'phone_damage',
-    'Damage and falloff',
-    'What each gun does, and from how far.',
-    Icons.my_location,
-  ),
+  damage('phone_damage', 'Damage', Icons.my_location),
 
   /// The place names in English and Polish: the Callouts quiz.
-  names(
-    'phone_names',
-    'Map names',
-    'Every place in English and Polish.',
-    Icons.place,
-  ),
+  names('phone_names', 'Callouts', Icons.place),
 
   /// Smoke lineups from memory.
-  smokes(
-    'smokes',
-    'Smoke lineups',
-    'The spot and the throw from memory.',
-    Icons.cloud,
-  ),
+  smokes('smokes', 'Smokes', Icons.cloud),
 
   /// Flash, molotov and HE lineups from memory.
-  flashes(
-    'flashes',
-    'Flash, Molotov and HE lineups',
-    'The spot and the throw from memory.',
-    Icons.flash_on,
-  ),
+  flashes('flashes', 'Flashes', Icons.flash_on),
 
   /// Counter-strafe timing with two thumbs.
-  strafe(
-    'strafe',
-    'Counter-strafe',
-    'Stop with the opposite key, then shoot.',
-    Icons.swap_horiz,
-  );
+  strafe('strafe', 'Counter-strafe', Icons.swap_horiz);
 
-  new(this.id, this.title, this.how, this.icon);
+  new(this.id, this.title, this.icon);
 
   /// The id the coach counts it under.
   final String id;
 
   /// Its name.
   final String title;
-
-  /// What he does, in one sentence.
-  final String how;
 
   /// Its icon.
   final IconData icon;

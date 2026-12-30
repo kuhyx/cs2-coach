@@ -157,16 +157,14 @@ class _ReviewRoundState extends State<ReviewRoundScreen> {
           if (g != null && !yes) ..._answers.toJson(g),
         ],
       }),
-      done: siteApp
-          ? 'Reviewed: ${(s / 60).ceil()} min counted.'
-          : 'Reviewed: ${(s / 60).ceil()} min counted. Claude is reading it.',
+      done: 'Counted: ${(s / 60).ceil()} min',
     );
     if (ok && mounted) Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text('Review round ${widget.round}')),
+    appBar: AppBar(title: Text('Round ${widget.round}')),
     body: ActiveTime(
       clock: _clock,
       playing: () => _replay.playing,
@@ -274,10 +272,15 @@ class _ReviewRoundState extends State<ReviewRoundScreen> {
       if (g != null)
         RoundGuideView(guide: g, onSeek: _seek, answers: _answers)
       else ...[
-        const Text(
-          'The replay is paused 5 s before it. Watch it twice: once '
-          'following you, once following the killer. Where was your team, '
-          'did you stop before shooting, what utility could have helped?',
+        const Wrap(
+          spacing: AppSpacing.md,
+          children: [
+            Empty(Icons.visibility, 'You'),
+            Empty(Icons.gps_fixed, 'Killer'),
+            Empty(Icons.groups, 'Team'),
+            Empty(Icons.front_hand, 'Stop'),
+            Empty(Icons.local_fire_department, 'Utility'),
+          ],
         ),
         Align(
           alignment: Alignment.centerLeft,
@@ -285,15 +288,13 @@ class _ReviewRoundState extends State<ReviewRoundScreen> {
             key: const ValueKey('back-to-it'),
             onPressed: () => _seek(const GuideJump(t: -5)),
             icon: const Icon(Icons.replay),
-            label: const Text('Back to 5 s before'),
+            label: const Text('Rewind −5 s'),
           ),
         ),
       ],
       if (!siteApp)
         InCs2(
-          how:
-              'In CS2: Watch → Your Matches → ${mapName(m.map)}, ${m.date} → '
-              'Watch.',
+          how: 'CS2 → ${mapName(m.map)} · ${m.date}',
           cmds: [
             if (g == null || g.jumps.isEmpty)
               ('', w.cmd)
@@ -308,14 +309,8 @@ class _ReviewRoundState extends State<ReviewRoundScreen> {
           ],
         ),
       const SizedBox(height: AppSpacing.sm),
-      const Text('Write what you will do instead next time.'),
-      const SizedBox(height: AppSpacing.sm),
       if (earlier != null)
-        Text(
-          'Reviewed ${earlier.date}: your answer is below, edit it or add '
-          'to it.',
-          key: const ValueKey('reviewed'),
-        ),
+        Text('Reviewed ${earlier.date}', key: const ValueKey('reviewed')),
       // Claude's read of it, fresh from the state poll
       ListenableBuilder(
         listenable: w.store,
@@ -331,16 +326,15 @@ class _ReviewRoundState extends State<ReviewRoundScreen> {
         key: const ValueKey('review-note'),
         controller: _note,
         maxLines: 3,
-        decoration: const InputDecoration(labelText: 'Next time I will…'),
+        decoration: const InputDecoration(
+          icon: Icon(Icons.edit_note),
+          labelText: 'Plan',
+        ),
       ),
       const SizedBox(height: AppSpacing.sm),
       ListenableBuilder(
         listenable: _clock,
-        builder: (_, _) => Text(
-          'Counted: ${_clock.minutes} min. Only time you are at it counts '
-          "toward the week's review hours: the replay playing, or you did "
-          'something in the last minute, with this page in front.',
-        ),
+        builder: (_, _) => Text('Counted: ${_clock.minutes} min'),
       ),
       const SizedBox(height: AppSpacing.sm),
       FilledButton(

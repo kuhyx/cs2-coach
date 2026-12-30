@@ -234,7 +234,7 @@ class _CalloutQuizScreenState extends State<CalloutQuizScreen> {
     try {
       await widget.store.answerCallout(_map, place, right: right);
     } on Exception catch (e) {
-      if (mounted) showError(context, 'Not saved: $e');
+      if (mounted) showError(context, 'Unsaved: $e');
     }
   }
 

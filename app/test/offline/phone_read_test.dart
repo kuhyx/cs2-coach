@@ -175,7 +175,7 @@ void main() {
       await _review(store);
       final feedback = store.roundReviews.last.feedback!;
       expect(feedback.status, 'failed');
-      expect(feedback.why, contains('The PC reads it'));
+      expect(feedback.why, contains('→ PC'));
       coach.down = false;
       await store.refresh();
       expect(_sent(coach).containsKey('read_by'), isFalse);
@@ -230,10 +230,10 @@ void main() {
       'timeout',
       'disconnected',
     ]) {
-      expect(phoneFailure(code), startsWith('Not read on the phone: '));
+      expect(phoneFailure(code), startsWith('✗ '));
     }
     for (final code in ['not_set_up', 'not_logged_in', 'no_local_model']) {
-      expect(phoneFailure(code), contains('open claude-phone'));
+      expect(phoneFailure(code), contains('claude-phone: '));
     }
   });
 }

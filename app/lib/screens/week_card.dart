@@ -16,28 +16,59 @@ import 'package:cs2_coach/ui/fit.dart';
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// What counts as games.
-const gamesHow =
-    'Every ranked match counts, Premier or not: Competitive (Mirage, Dust 2, '
-    '…), Premier and Wingman. Queue it any way you like: the coach sees it '
-    "live and it pays the lock's minutes, no ▶ needed (minutes you play, with "
-    'keys or mouse). The lock asks for game minutes on its own, which drills '
-    "can't pay: half the week's games by Saturday night, the rest on "
-    "Sunday (Monday if Sunday falls short); 1 h a week until every drill's "
-    "gate is passed. This count is each match's "
-    'length, from its demo, fetched after the match. Only matches Valve '
-    'lists as yours count: one the coach missed live is added from that '
-    'list, and a demo you watch or a game you host (bots) is taken back.';
+/// One row of a cell's sheet: an icon, one word, then a mark and a number
+/// when the rule has them (drawn icons: the font lacks ✗ and ↗).
+typedef HowRow = (IconData, String, IconData?, String?);
 
-/// How review hours are filled.
-const reviewHow =
-    'Review = watching the rounds the coach flagged in your matches. Tap '
-    '"Review" at the top right of this card (or Matches → a match → Rounds): '
-    'it opens your newest match with a round left. Tap a round: its 2D '
-    'replay opens right there, paused just before it, with stops and '
-    'questions. Write what you will do instead and press Done. Only the '
-    'time you are at it counts: the replay playing, or you did something in '
-    'the last minute, with the page in front. No cap.';
+/// What counts as games.
+const gamesHow = <HowRow>[
+  (Icons.sports_esports, 'Competitive', Icons.check, null),
+  (Icons.military_tech, 'Premier', Icons.check, null),
+  (Icons.people, 'Wingman', Icons.check, null),
+  (Icons.sensors, 'Automatic', null, null),
+  (Icons.keyboard, 'Input', null, null),
+  (Icons.event, 'Saturday', null, '½'),
+  (Icons.event_available, 'Sunday', null, '½'),
+  (Icons.update, 'Monday', Icons.redo, null),
+  (Icons.lock_open, 'Gates', Icons.close, '1 h'),
+  (Icons.timer_outlined, 'Demo', null, null),
+  (Icons.verified_outlined, 'Valve', Icons.check, null),
+  (Icons.smart_toy_outlined, 'Bots', Icons.close, null),
+];
+
+/// How review hours are filled, in the order he does it.
+const reviewHow = <HowRow>[
+  (Icons.touch_app, 'Review', Icons.north_east, null),
+  (Icons.play_circle_outline, 'Replay', null, null),
+  (Icons.edit_note, 'Answer', null, null),
+  (Icons.check_circle_outline, 'Done', null, null),
+  (Icons.timer_outlined, 'Active', null, '60 s'),
+  (Icons.all_inclusive, 'Uncapped', null, null),
+];
+
+/// The rows of a cell's sheet.
+List<Widget> _howRows(List<HowRow> rows) => [
+  for (final (icon, word, mark, value) in rows)
+    Padding(
+      key: ValueKey('how-$word'),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+      child: Row(
+        children: [
+          Icon(icon),
+          const SizedBox(width: AppSpacing.sm),
+          Text(word),
+          if (mark != null) ...[
+            const SizedBox(width: AppSpacing.xs),
+            Icon(mark, size: 16),
+          ],
+          if (value != null) ...[
+            const SizedBox(width: AppSpacing.xs),
+            Text(value),
+          ],
+        ],
+      ),
+    ),
+];
 
 /// The week's hours.
 class WeekCard extends StatelessWidget {
@@ -98,13 +129,17 @@ class WeekCard extends StatelessWidget {
               child: Text('Review ${next.$2}'),
             ),
       children: [
-        Text(
-          'Cycle ${c.cycle} · ${c.cycleWeek + 1}/${st.plan.cycleWeeks.length}'
-          '${c.phase == null ? '' : ' · Month ${c.month}: ${c.phase!.name} '
-                    '(${c.phase!.target}). ${c.phase!.goal}'}',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+        Wrap(
+          spacing: AppSpacing.md,
+          children: [Text('Cycle ${c.cycle}'), Text('Week ${c.cycleWeek + 1}')],
         ),
+        if (c.phase != null)
+          Text(
+            'Month ${c.month}: ${c.phase!.name} '
+            '(${c.phase!.target}). ${c.phase!.goal}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         Row(
           children: [
             // the week's drill hours: his own for it, else the plan's plus the
@@ -161,10 +196,18 @@ class WeekCard extends StatelessWidget {
     final v = await askNumber(
       context,
       title: 'Drills',
-      label: 'Hours (1-40)',
-      hint:
-          '0: plan ${hm(plan ?? 0)}'
-          '${paid == 0 ? '' : '\nBanked ${hm(paid)}'}',
+      label: '1-40 h',
+      hint: '0 → Plan (${hm(plan ?? 0)})',
+      note: paid == 0
+          ? null
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.savings_outlined),
+                const SizedBox(width: AppSpacing.sm),
+                Text('Banked ${hm(paid)}'),
+              ],
+            ),
       initial: weekSetting(st.plan, st.today)?.$1,
     );
     if (v == null || !context.mounted) return;
@@ -183,7 +226,7 @@ class WeekCard extends StatelessWidget {
     String label,
     num minutes,
     num target, {
-    String? how,
+    List<HowRow>? how,
     VoidCallback? onTap,
   }) => Expanded(
     child: AppCard(
@@ -192,7 +235,7 @@ class WeekCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
       onTap:
           onTap ??
-          (how == null ? null : () => showSheet(context, label, [Text(how)])),
+          (how == null ? null : () => showSheet(context, label, _howRows(how))),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

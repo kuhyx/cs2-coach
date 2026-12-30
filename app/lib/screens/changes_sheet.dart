@@ -9,6 +9,7 @@ import 'package:cs2_coach/data/changes.dart';
 import 'package:cs2_coach/services/store.dart';
 import 'package:cs2_coach/ui/common.dart';
 import 'package:cs2_coach/ui/fit.dart';
+import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// "N new" on a drill's row: opens its changes; nothing when there are none.
@@ -32,7 +33,7 @@ class ChangesButton extends StatelessWidget {
     if (ch == null || (ch.open == 0 && !busy)) return const SizedBox.shrink();
     return TextButton(
       key: ValueKey('changes-$id'),
-      onPressed: () => showSheet(context, '$name: changes since ${ch.since}', [
+      onPressed: () => showSheet(context, '$name · since ${ch.since}', [
         Flexible(
           child: SingleChildScrollView(
             child: ListenableBuilder(
@@ -62,9 +63,16 @@ class ChangesButton extends StatelessWidget {
         : Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _rate(context, it, 'neutral', Icons.remove, 'Neutral: keep it'),
-              _rate(context, it, 'up', Icons.thumb_up, 'Good: keep it'),
-              _rate(context, it, 'down', Icons.thumb_down, 'Bad: revert it'),
+              _rate(context, it, 'neutral', Icons.remove, 'Neutral'),
+              _rate(context, it, 'up', Icons.thumb_up, 'Keep', AppDemo.done),
+              _rate(
+                context,
+                it,
+                'down',
+                Icons.thumb_down,
+                'Revert',
+                AppDemo.undo,
+              ),
             ],
           ),
   );
@@ -74,24 +82,28 @@ class ChangesButton extends StatelessWidget {
     ChangeItem it,
     String rating,
     IconData icon,
-    String tip,
-  ) => IconButton(
-    key: ValueKey('rate-$rating-${it.sha}'),
-    tooltip: tip,
-    icon: Icon(icon),
-    onPressed: () async {
-      final note = rating == 'down' ? await _why(context, it) : '';
-      if (note == null || !context.mounted) return;
-      await runAction(
-        context,
-        () => store.act('change_rating', {
-          'sha': it.sha,
-          'rating': rating,
-          'note': note,
-        }),
-        done: rating == 'down' ? 'Reverting it now' : 'Kept',
-      );
-    },
+    String tip, [
+    AppDemo? demo,
+  ]) => AppTip(
+    word: tip,
+    demo: demo,
+    child: IconButton(
+      key: ValueKey('rate-$rating-${it.sha}'),
+      icon: Icon(icon),
+      onPressed: () async {
+        final note = rating == 'down' ? await _why(context, it) : '';
+        if (note == null || !context.mounted) return;
+        await runAction(
+          context,
+          () => store.act('change_rating', {
+            'sha': it.sha,
+            'rating': rating,
+            'note': note,
+          }),
+          done: rating == 'down' ? 'Reverting…' : 'Kept',
+        );
+      },
+    ),
   );
 
   Future<void> _body(BuildContext context, ChangeItem it) => showDialog<void>(
@@ -102,7 +114,7 @@ class ChangesButton extends StatelessWidget {
         child: FutureBuilder<String>(
           future: store.changeBody(it.sha),
           builder: (context, snap) => Text(
-            snap.hasError ? 'Could not load it' : snap.data ?? 'Loading…',
+            snap.hasError ? 'Failed: ${snap.error}' : snap.data ?? 'Loading…',
           ),
         ),
       ),
@@ -121,7 +133,8 @@ class ChangesButton extends StatelessWidget {
     return showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('What is wrong with it?'),
+        icon: const Icon(Icons.undo),
+        title: const Text('Revert'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -132,7 +145,7 @@ class ChangesButton extends StatelessWidget {
               controller: field,
               autofocus: true,
               maxLines: 3,
-              decoration: const InputDecoration(labelText: 'Your words'),
+              decoration: const InputDecoration(labelText: 'Why?'),
             ),
           ],
         ),
@@ -148,7 +161,7 @@ class ChangesButton extends StatelessWidget {
               onPressed: field.text.trim().isEmpty
                   ? null
                   : () => Navigator.pop(context, field.text.trim()),
-              child: const Text('Revert it'),
+              child: const Text('Revert'),
             ),
           ),
         ],

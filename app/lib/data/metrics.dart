@@ -1,6 +1,7 @@
-/// What the progress and match screens compute over the matches and the plan's milestones: the mean of a
-/// metric, the weakest metrics against their targets, the rating the plan expects and a map's short names
-/// (split from logic.dart).
+/// What the progress and match screens compute over the matches and the plan's
+/// milestones: the mean of a metric, the weakest metrics against their targets,
+/// the rating the plan expects and a map's short names (split from
+/// logic.dart).
 library;
 
 import 'dart:math' as math;

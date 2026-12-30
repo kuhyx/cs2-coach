@@ -104,7 +104,7 @@ void main() {
   });
 
   test('the queued note', () {
-    expect(const QueuedAction().toString(), contains('Saved on this phone'));
+    expect(const QueuedAction().toString(), contains('Queued'));
     expect(undelivered(const CoachApiException(0, 'x')), isTrue);
     expect(undelivered(const CoachApiException(404, 'x')), isFalse);
   });

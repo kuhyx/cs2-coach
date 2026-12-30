@@ -57,7 +57,7 @@ def test_a_map_end_queues_again_once_then_nudges_at_30_and_90_s(queues: list, se
     assert queues == [(3620.0, False)]  # in the menu: no disconnect
     dmqueue._save("timeout", 3620.0)
     assert dmblock.watch(A, MENU, 3631.0)[:2] == (31.0, "timeout")
-    assert dmblock.watch(A, MENU, 3640.0) and sent == [("Queue now: PLAY > Deathmatch", "Map 5/9 · 44/72 min")]
+    assert dmblock.watch(A, MENU, 3640.0) and sent == [("Queue: Deathmatch", "Map 5/9 · 44/72 min")]
     dmblock.watch(A, MENU, 3700.0)
     assert len(sent) == 2 and len(queues) == 1
     dmblock.watch(A, MENU, 3800.0)
@@ -118,7 +118,7 @@ def test_cs2_not_in_front_for_60_s(monkeypatch: pytest.MonkeyPatch, sent: list) 
     assert sent == []
     dmblock.watch(A, on, 160.0)
     dmblock.watch(A, on, 300.0)
-    assert sent == [("Back to CS2: your DM block is on", "Map 5/9 · 44/72 min")]  # once while away
+    assert sent == [("Back: CS2", "Map 5/9 · 44/72 min")]  # once while away
     front[0] = True
     dmblock.watch(A, on, 310.0)
     front[0] = False

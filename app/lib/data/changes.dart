@@ -51,9 +51,9 @@ class ChangeItem {
 
   /// A down's revert in words.
   String get revert => switch (state) {
-    'live' => 'reverted, live',
-    'failed' => 'failed: $why',
-    _ => 'reverting…',
+    'live' => '✓ Reverted',
+    'failed' => 'Failed: $why',
+    _ => 'Reverting…',
   };
 }
 

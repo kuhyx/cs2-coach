@@ -169,8 +169,8 @@ class _ReplayViewState extends State<ReplayView>
     if (widget.replay.rounds.isEmpty) {
       return const EmptyState(
         icon: Icons.map_outlined,
-        title: 'No rounds',
-        message: 'The demo had no rounds to replay.',
+        title: 'Rounds: 0',
+        message: '',
       );
     }
     return Column(
@@ -191,7 +191,7 @@ class _ReplayViewState extends State<ReplayView>
   }
 
   Widget _note(BuildContext context) {
-    final at = _death == null ? '' : ' You die at ${clock(_death.t)}.';
+    final at = _death == null ? '' : ' · ☠ ${clock(_death.t)}';
     return Positioned(
       left: AppSpacing.sm,
       right: AppSpacing.sm,
@@ -200,8 +200,7 @@ class _ReplayViewState extends State<ReplayView>
       child: AppCard(
         padding: EdgeInsets.zero,
         child: AppBanner(
-          'This is what and where it went wrong: '
-          '${widget.note}.$at Press play to watch it.',
+          '${widget.note}$at',
           tone: AppPillTone.danger,
           action: IconButton(
             tooltip: 'Close',
@@ -310,15 +309,23 @@ class _ReplayViewState extends State<ReplayView>
           ),
           Text('${clock(_t)} / ${clock(_r.length)}'),
           if (widget.lowerImage != null)
-            IconButton(
-              tooltip: _lower ? 'Upper floor' : 'Lower floor',
-              icon: Icon(_lower ? Icons.upload : Icons.download),
-              onPressed: () => setState(() => _lower = !_lower),
+            AppTip(
+              word: _lower ? 'Upper' : 'Lower',
+              demo: AppDemo.toggle,
+              above: true,
+              child: IconButton(
+                icon: Icon(_lower ? Icons.upload : Icons.download),
+                onPressed: () => setState(() => _lower = !_lower),
+              ),
             ),
-          IconButton(
-            tooltip: _names ? 'Hide names' : 'Show names',
-            icon: Icon(_names ? Icons.label : Icons.label_off),
-            onPressed: () => setState(() => _names = !_names),
+          AppTip(
+            word: 'Names',
+            demo: _names ? AppDemo.hide : AppDemo.show,
+            above: true,
+            child: IconButton(
+              icon: Icon(_names ? Icons.label : Icons.label_off),
+              onPressed: () => setState(() => _names = !_names),
+            ),
           ),
         ],
       ),

@@ -2,8 +2,8 @@
 reports/review-plan-2026-12-22.md, F4: in 411 r4 his first shot hit the head for 95, the killer lived on
 5 HP and his next shot came 0.16 s later; in D2a r3 his magazine was empty as his mate died).
 
-    line(facts): ". You hit HEAD for 95, he had 5 HP left; your next shot came 0.16 s later",
-                 ". You hit nothing in 6 shots", ...; '' when he never fired (or no hits read)
+    line(facts): " · 🎯 HEAD −95 → 5 HP · ⏱ +0.16s" (the hit, the HP it left, his next shot),
+                 " · 🎯 0/6", ...; '' when he never fired (or no hits read)
     empty(me): his magazine was empty (coach.trades' "me": {"weapon", "ammo"})
 """
 from __future__ import annotations
@@ -11,16 +11,12 @@ from __future__ import annotations
 from coach.duelmath import TICKRATE
 from coach.trades import NOT_GUNS
 
-EMPTY = "; your magazine was empty"
+EMPTY = " · 🔫 0"
 
 
 def part(group: str) -> str:
-    """player_hurt's hitgroup as he reads it: 'left_arm' -> 'LEFT ARM'; 'generic' (no body part) -> 'him'."""
-    return "him" if group in ("generic", "") else group.replace("_", " ").upper()
-
-
-def _n(n: int, what: str) -> str:
-    return f"{n} {what}{'' if n == 1 else 's'}"
+    """player_hurt's hitgroup as he reads it: 'left_arm' -> 'LEFT ARM '; 'generic' (no body part) -> ''."""
+    return "" if group in ("generic", "") else group.replace("_", " ").upper() + " "
 
 
 def line(f: dict) -> str:
@@ -31,12 +27,12 @@ def line(f: dict) -> str:
         return ""
     tail = EMPTY if f.get("ammo") == 0 else ""
     if not hits:
-        return f". You hit nothing in {_n(len(shots), 'shot')}{tail}"
+        return f" · 🎯 0/{len(shots)}{tail}"
     h = hits[0]
     nxt = next((s for s in shots if s > h["t"] + 0.5 / TICKRATE), None)  # the shot that hit is on its tick
-    after = f"your next shot came {nxt - h['t']:.2f} s later" if nxt is not None else "you fired no shot after it"
-    more = f"; {_n(len(hits), 'hit')} in {_n(len(shots), 'shot')} left him on {hits[-1]['hp']} HP" if len(hits) > 1 else ""
-    return f". You hit {part(h['hitgroup'])} for {h['dmg']}, he had {h['hp']} HP left; {after}{more}{tail}"
+    after = f"+{nxt - h['t']:.2f}s" if nxt is not None else "✗"
+    more = f" · {len(hits)}/{len(shots)} 🎯 → {hits[-1]['hp']} HP" if len(hits) > 1 else ""
+    return f" · 🎯 {part(h['hitgroup'])}−{h['dmg']} → {h['hp']} HP · ⏱ {after}{more}{tail}"
 
 
 def empty(me: dict) -> bool:

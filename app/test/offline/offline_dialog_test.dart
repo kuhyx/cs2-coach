@@ -22,17 +22,20 @@ void main() {
     coach.down = true;
     await tester.tap(find.byTooltip('Refresh'));
     await tester.pump();
-    expect(offlineText(store), contains('Showing the copy from 20'));
+    expect(
+      offlineText(store),
+      matches(r'^Offline.* · 20\d\d-\d\d-\d\d \d\d:\d\d$'),
+    );
     await expectLater(
       store.act('rating', {'rating': 9000, 'date': '2026-12-16'}),
       throwsA(anything),
     );
     await tester.pump();
-    expect(find.textContaining('1 waiting to send'), findsOneWidget);
+    expect(find.textContaining('· ↑ 1'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Offline copy'));
+    await tester.tap(find.byTooltip('Offline'));
     await tester.pumpAndSettle();
-    expect(find.text('2 of 2'), findsOneWidget);
+    expect(find.text('2/2'), findsOneWidget);
     expect(find.text('1'), findsWidgets);
     await tester.tap(find.byKey(const ValueKey('offline-mobile')));
     await tester.pump();
@@ -51,6 +54,6 @@ void main() {
     store.error = 'down';
     expect(offlineText(store), 'Offline: down');
     store.errorStatus = 0;
-    expect(offlineText(store), 'Offline: the coach is not reachable.');
+    expect(offlineText(store), 'Offline');
   });
 }

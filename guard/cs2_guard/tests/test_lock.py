@@ -153,7 +153,7 @@ def test_press_runs_the_start_off_the_tk_thread(lock: _lock.Cs2Lock, monkeypatch
 def test_a_silent_coach_is_said_on_the_lock(arm) -> None:
     lock = arm({"items": [], "error": "coach.today: exit 1"})
     assert lock._vars.error.value is True
-    assert "did not answer (coach.today: exit 1)" in lock._vars.status.value
+    assert "Coach: coach.today: exit 1" in lock._vars.status.value
     assert lock._items == [] and lock._week == ""
 
 

@@ -112,32 +112,42 @@ class _HomeShellState extends State<HomeShell> {
               TextButton.icon(
                 key: const ValueKey('steam-connect'),
                 onPressed: () => connectSteam(context, _store),
-                icon: const Icon(Icons.link),
-                label: Text(
-                  _store.steamToken == 'expired'
-                      ? 'Steam login expired'
-                      : 'Connect Steam',
+                icon: Icon(
+                  _store.steamToken == 'expired' ? Icons.link_off : Icons.link,
+                  color: _store.steamToken == 'expired'
+                      ? AppPalette.danger
+                      : null,
                 ),
+                label: const Text('Steam'),
               ),
             ?healthButton(context, _store),
             if (_store.sync case final sync?)
-              IconButton(
-                tooltip: 'Offline copy',
-                icon: const Icon(Icons.download_for_offline),
-                onPressed: () => showOfflineCopy(context, _store, sync),
+              AppTip(
+                word: 'Offline',
+                demo: AppDemo.download,
+                child: IconButton(
+                  icon: const Icon(Icons.download_for_offline),
+                  onPressed: () => showOfflineCopy(context, _store, sync),
+                ),
               ),
             if (siteApp)
-              IconButton(
-                key: const ValueKey('site-data'),
-                tooltip: 'Your data',
-                icon: const Icon(Icons.folder_open),
-                onPressed: () => showSiteData(context, _store),
+              AppTip(
+                word: 'Data',
+                demo: AppDemo.open,
+                child: IconButton(
+                  key: const ValueKey('site-data'),
+                  icon: const Icon(Icons.folder_open),
+                  onPressed: () => showSiteData(context, _store),
+                ),
               )
             else
-              IconButton(
-                tooltip: 'Coach connection',
-                icon: const Icon(Icons.settings_ethernet),
-                onPressed: () => connectCoach(context, _store),
+              AppTip(
+                word: 'Coach',
+                demo: AppDemo.sync,
+                child: IconButton(
+                  icon: const Icon(Icons.settings_ethernet),
+                  onPressed: () => connectCoach(context, _store),
+                ),
               ),
             IconButton(
               tooltip: 'Refresh',
@@ -204,13 +214,7 @@ class _HomeShellState extends State<HomeShell> {
       ? Column(
           children: [
             const Expanded(
-              child: EmptyState(
-                icon: Icons.key,
-                title: 'Connect to your coach',
-                message:
-                    'Type its address and the app token from the PC once; '
-                    'the phone keeps them.',
-              ),
+              child: EmptyState(icon: Icons.key, title: 'Connect', message: ''),
             ),
             Padding(
               padding: const EdgeInsets.all(AppSpacing.md),
@@ -229,10 +233,8 @@ class _HomeShellState extends State<HomeShell> {
             const Expanded(
               child: EmptyState(
                 icon: Icons.cloud_off,
-                title: 'The coach is out of reach',
-                message:
-                    'The phone reaches it at cs2.kuhy.duckdns.org from any '
-                    'network; the PC must be on.',
+                title: 'Offline',
+                message: 'cs2.kuhy.duckdns.org',
               ),
             ),
             Text('${_store.api.config.baseUrl}: ${_store.error}'),
@@ -241,10 +243,11 @@ class _HomeShellState extends State<HomeShell> {
               child: Wrap(
                 spacing: AppSpacing.sm,
                 children: [
-                  OutlinedButton(
+                  OutlinedButton.icon(
                     key: const ValueKey('connect-retry'),
                     onPressed: () => connectCoach(context, _store),
-                    child: const Text('Change address'),
+                    icon: const Icon(Icons.edit),
+                    label: const Text('Address'),
                   ),
                   FilledButton(
                     onPressed: _store.refresh,

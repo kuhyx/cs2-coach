@@ -54,10 +54,7 @@ void main() {
     await pumpScreen(tester, coach, TodayScreen.new, themed: true);
     expect(find.text('2 new'), findsOneWidget);
     await _open(tester);
-    expect(
-      find.text('Drill nades: changes since 2026-12-20 13:21'),
-      findsOneWidget,
-    );
+    expect(find.text('Drill nades · since 2026-12-20 13:21'), findsOneWidget);
     await tester.tap(find.text('title a'));
     await tester.pumpAndSettle();
     expect(find.text('the whole message'), findsOneWidget);
@@ -83,7 +80,7 @@ void main() {
     await _open(tester);
     await tester.tap(find.text('title a'));
     await tester.pumpAndSettle();
-    expect(find.text('Could not load it'), findsOneWidget);
+    expect(find.textContaining('Failed: '), findsOneWidget);
   });
 
   testWidgets('a thumbs down needs his words, then reverts', (tester) async {
@@ -118,9 +115,9 @@ void main() {
     await pumpScreen(tester, coach, TodayScreen.new, themed: true);
     expect(find.text('changes'), findsOneWidget);
     await _open(tester);
-    expect(find.text('reverting…'), findsOneWidget);
-    expect(find.text('reverted, live'), findsOneWidget);
-    expect(find.text('failed: conflict'), findsOneWidget);
+    expect(find.text('Reverting…'), findsOneWidget);
+    expect(find.text('✓ Reverted'), findsOneWidget);
+    expect(find.text('Failed: conflict'), findsOneWidget);
     expect(find.byKey(const ValueKey('rate-up-a')), findsNothing);
   });
 

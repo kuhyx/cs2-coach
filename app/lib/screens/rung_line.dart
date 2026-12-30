@@ -53,15 +53,15 @@ class _RungLineState extends State<RungLine> {
   Future<void> _ask() async {
     final v = await askNumber(
       context,
-      title: 'Spray ladder: your rung',
-      label: 'Highest rung cleared (0-180)',
-      hint: 'Six a bullet time: AK 10% is 1-6, 25% 7-12, 50% 13-18; 0 if none.',
+      title: 'Rung',
+      label: '0-180',
+      hint: '10% 1-6 · 25% 7-12 · 50% 13-18 · ✗ 0',
     );
     if (v == null || !mounted) return;
     await runAction(
       context,
       () => widget.store.act('rung', {'value': v.round()}),
-      done: 'Rung saved',
+      done: 'Saved',
     );
   }
 
