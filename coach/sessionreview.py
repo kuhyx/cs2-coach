@@ -265,6 +265,8 @@ def main(argv: list[str] | None = None) -> int:
     if rec is None:
         return 1
     settle()
+    from coach import rmvideo  # his spray ladder after the boards in his video (idea 1798652118-0)
+    rmvideo.correct(rec)
     if not claudegate.paused() or not queue(rec):  # paused since: held as by queue()
         review(rec)
     return 0
