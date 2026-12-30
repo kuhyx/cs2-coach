@@ -60,7 +60,7 @@ class LineTest(unittest.TestCase):
         self.assertEqual(self.ok(), [False, False])
 
     def test_with_the_self_tests_checks(self) -> None:
-        self.assertEqual(len(nadebig.checks([row(1)], [row(1)])), 3)
+        self.assertEqual(len(nadebig.checks([row(1)], [row(1)])), 6)
 
 
 class PluginTest(unittest.TestCase):
@@ -80,7 +80,7 @@ class PluginTest(unittest.TestCase):
         self.assertIn('string DoneHud() => $"{(_timeUp ? "Time up" : "Done")}: {_tally!.Score}";', (PLUGIN / "Rush.cs").read_text())
         self.assertIn('"THIS is the picture: remember it"', (PLUGIN / "Picture.cs").read_text())
         self.assertNotIn("PrintToCenter", big)
-        self.assertIn('f.Act : $"{ShortCall(s)}: {Action(s)}"', big)   # the short call and the action; after a slip the action
+        self.assertIn('f.Act : $"{Named(s)}: {Action(s)}"', big)   # the short call and the action; after a slip the action
         self.assertIn("SpotLine(s)) +", big)   # the whole label on his console
         self.assertIn("Told(row, s);", (PLUGIN / "Bias.cs").read_text())
 

@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import itertools
 
+from coach import nadelandmark
+
 FIELDS = ("hud_lines", "technique", "throw_line")  # the throw row's fields for it
 CLICKS = {"left": "LEFT click", "right": "RIGHT click", "both": "LEFT+RIGHT click"}   # a row's click, as Action names it
 
@@ -26,7 +28,7 @@ def checks(rows: list[dict], every: list[dict] | None = None) -> list[tuple[str,
     return [(f"one sentence: the HUD never held more than one line (hud_lines {sorted(set(map(str, lines)))})",
              bool(rows) and all(n in (0, 1) for n in lines) and 1 in lines
              and all("technique" in r for r in rows)),
-            *(line_checks(every) if every is not None else [])]
+            *(line_checks(every) + nadelandmark.checks(every) if every is not None else [])]
 
 
 def after_slip(a: dict, b: dict) -> bool:

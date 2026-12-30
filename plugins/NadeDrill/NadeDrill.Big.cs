@@ -8,7 +8,7 @@
 // still, left click): left click" said the click twice, at the very end; he threw the waterfall with the wrong click 3
 // times in a row and twice forgot A Short's jump). The try right after a throw with the wrong click or no jump says only
 // the action, "LEFT+RIGHT click" (Told). The whole label is on his console (SpotLine). The row's "throw_line" is this
-// sentence; a weak lap's hint, a nudge or a refind shows in its place (HudBody), and so does the start flash's first
+// sentence (with marks on screen his landmark stands for the call: Landmark.cs); a weak lap's hint, a nudge or a refind shows in its place (HudBody), and so does the start flash's first
 // line for 2 s ("This one counts", "Again: MARKS").
 // A result: one word and one number, "LANDED 3", "EDGE 158", "MISSED 292" ("SELF-FLASHED 4.8 s" in its place), and
 // after FirstS its fix in its place ("aim 2° HIGHER, 1° more LEFT", "aim was right, STOOD 20 u AHEAD of the spot
@@ -44,13 +44,14 @@ public sealed partial class NadeDrill
 
     /// <summary>Before a throw: the call alone; after a slip on this lineup its action alone; else both.</summary>
     string ThrowLine(Spot s) => Sentence.First(_view == "call" ? s.Callout ?? s.Label
-        : _lapse is { } f && f.Label == s.Label ? f.Act : $"{(s.HowFixed ? s.Callout ?? ShortCall(s) : ShortCall(s))}: {Action(s)}");   // StandFix.cs: the book's name says jumpthrow
+        : _lapse is { } f && f.Label == s.Label ? f.Act : $"{Named(s)}: {Action(s)}");   // Landmark.cs
 
     /// <summary>The row's "throw_line"; whether this throw had the wrong click or no jump. Another lineup's throw
     /// (`_wrong`) is no slip of the hand: the next try needs the call.</summary>
     void Told(Dictionary<string, object?> row, Spot s)
     {
         row["throw_line"] = _line;
+        MarkRow(row, s);   // Landmark.cs
         var click = _clickName != null && s.Click != null && _clickName != s.Click;
         _lapse = _wrong == null && (click || s.Jumps && _tech != null) ? (s.Label, Action(s, click)) : null;   // TechSwitch.cs
     }
@@ -93,7 +94,9 @@ public sealed partial class NadeDrill
     {
         SayMastered();   // Focus.cs
         if (_tally!.Throws == 0) _lapse = null;   // a new session's first throw
+        _markSpot = s;
         _line = ThrowLine(s);
+        if (_d.Test) TestMark(s);   // Landmark.cs
         _d.Flash(StartWord(s) + (SetCall(s) is { Length: > 0 } c ? "\n" + c : ""), 2f);   // Retest.cs, Sets.cs
         var lines = (_view == "call" ? "" : SpotLine(s)) + "\n" + HintOf(s) + " · " + _tally!.Footer(_d.SecondsLeft()) + s.Suspect + LastLine(s);
         foreach (var l in Sentence.Lines(lines)) _d.Console(l);   // Recall.cs, Retest.cs, Release.cs, Bias.cs, Technique.cs

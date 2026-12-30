@@ -110,7 +110,7 @@ public sealed partial class NadeDrill : BasePlugin
                 _goneAt ??= Server.CurrentTime;
             }
         });
-        OwnBursts();   // his own throw's burst only: NadeDrill.Own.cs
+        OwnBursts(); MarkCommand();   // NadeDrill.Own.cs, Landmark.cs
         AddCommand("css_nade_again", "NadeDrill: this spot again", (p, _) => Restart(skip: false));
         AddCommand("css_nade_next", "NadeDrill: next spot", (p, _) => Restart(skip: true));
         AddCommand("css_nade_show", "NadeDrill: the exact angles (this throw does not count)", (p, _) => ShowAngles());
