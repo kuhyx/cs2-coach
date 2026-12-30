@@ -20,7 +20,7 @@ from __future__ import annotations
 from itertools import groupby
 from statistics import median
 
-from coach import rmactive, rmladder, sprayframes
+from coach import reviewframes, rmactive, rmladder, sprayboard, sprayframes, videogaps
 from coach.inputs import input_events
 
 MIN_S = rmactive.HOLD_S   # the spray that makes a minute active (coach.rmactive)
@@ -111,11 +111,30 @@ def rungs(rs: list[dict], had: dict[str, int], lg: dict) -> dict:
             "next": lg["next"], "board_changes": changes}
 
 
+STRETCHES = ("stretches: hits' whole magazines of each gun and bullet time, split at each board change (not one that "
+             "only set the spray length): at_s = the video time of the stretch's first one (null: no video), full, clean "
+             "and the longest run without a clean one. A fall from one stretch to the next is the setting, not his hand")
+
+
+def stretches(rec: dict, rs: list[dict]) -> dict:
+    """Of these sprays: each gun and bullet time between the board's changes (coach.sprayboard)."""
+    from coach.sessionreview import find_video
+    mkv = find_video(rec)
+    dur = reviewframes.duration(mkv) if mkv else None
+    start = reviewframes.video_start(mkv, dur) if dur else None
+    gaps = videogaps.read(mkv) if start is not None else []
+    at = (lambda u: None) if start is None else (lambda u: round(videogaps.video_t(u, start, gaps)))
+    by = sprayboard.stretches([r for r in rs if sprayframes._rifle(r.get("gun"))])
+    return {"stretches_note": STRETCHES, "stretches": {
+        _key(g[0][0]): [sprayboard.entry(s, at(s[0]["u"])) for s in g] for g in by.values()}}
+
+
 def brief(rec: dict) -> dict:
     """{"rifle_sprays": ...} on Recoil Master, {} for any other session."""
     if not sprayframes.on(rec):
         return {}
     from coach.sessionreview import _logs  # its INPUTS (tests point it elsewhere)
     logs, ev = _logs(rec), rec.get("evidence") or {}
-    return {"rifle_sprays": count(holds(rec, logs), ev.get("guns_t") or []) | hits(sprayframes.sprays(rec, logs)[0])
+    rs = sprayframes.sprays(rec, logs)[0]
+    return {"rifle_sprays": count(holds(rec, logs), ev.get("guns_t") or []) | hits(rs) | stretches(rec, rs)
             | ({"rungs": ev["rungs"]} if "rungs" in ev else {})}

@@ -14,13 +14,15 @@ each labelled with gun, bullet time and hits. The best is a full magazine if the
 most hits, then the most in the inner ring, the latest of equals, and never one with more hits than
 bullets (idea 1798652118-5): the map counted 1 to 3 too many in 53 of his 1169 sprays, and review
 1798652118 got a 29|26 with 20 inner hits as the AK's best. The yellow board is a shot counter
-(fired|magazine, "16|30" at t 1252 of the 15:04 video), not a score: the hits are the log's. Without
+(fired|magazine, "16|30" at t 1252 of the 15:04 video), not a score: the hits are the log's. A clean
+worst spray gets no frame; one such slot shows the first failed spray after the board change with the
+biggest drop (coach.sprayboard, idea 1798655993-4). Without
 a logged spray (the map's chat off), the frames go AFTER_S after his rifle mouse1 holds of at least
 HOLD_S, by gun and hold.
 """
 from __future__ import annotations
 
-from coach import rmladder
+from coach import rmboard, rmladder, sprayboard
 from coach.inputs import input_events
 from coach.reviewframes import GAP_S
 
@@ -49,31 +51,35 @@ def _name(g: str | None) -> str:
 
 
 def sprays(rec: dict, logs: list) -> tuple[list[dict], list[tuple[float, float]]]:
-    """His logged sprays (rmladder rows, fired >= TAP), each with "u": its mouse1 release, and
-    his mouse1 (press, release) holds inside the session's windows."""
+    """His logged sprays (rmladder rows, fired >= TAP), each with "u": its mouse1 release, and "board":
+    the board changed since the one before (coach.sprayboard); and his mouse1 (press, release) holds inside
+    the session's windows."""
     ev = rec.get("evidence") or {}
     wins = [tuple(w) for w in ev.get("wins") or []] or [(rec["started"], rec["ended"])]
     lo, hi = min(a for a, _ in wins), max(b for _, b in wins)
     hs = rmladder.holds([(t, k, c) for t, k, c in input_events(logs, lo - 60, hi + 5) if k in ("b+", "b-")])
-    rs = (ev.get("log") or {}).get("sprays") or rmladder.rows(
-        rmladder.says(rmladder.log_files(lo - 60), wins), hs, ev.get("guns_t") or [])
-    out = []
+    rs = (ev.get("log") or {}).get("sprays") or rmboard.fill(rmladder.rows(
+        rmladder.says(rmladder.log_files(lo - 60), wins), hs, ev.get("guns_t") or []), hs, wins)
+    out, board = [], False
     for r in rs:
+        board |= rmladder.arms(r)
         if r["of"] < rmladder.TAP:
             continue
         rel = [b for a, b in hs if round(b - a, 2) == r.get("hold_s") and abs(b - r["t"] - 0.5) <= rmladder.MATCH_S]
-        out.append(r | {"u": min(rel, key=lambda b: abs(b - r["t"] - 0.5)) if rel else r["t"] + 0.5})
+        out.append(r | {"u": min(rel, key=lambda b: abs(b - r["t"] - 0.5)) if rel else r["t"] + 0.5, "board": board})
+        board = False
     return out, [h for h in hs if any(a <= h[1] <= b for a, b in wins)]
 
 
 def events(rs: list[dict]) -> list[dict]:
     """coach.reviewframes moments: the worst (tier 0) and best (tier 1) rifle spray of each gun
-    at each bullet time, in ladder order."""
+    at each bullet time, in ladder order. A clean worst is skipped; then one slot shows where a board
+    change cost the most (coach.sprayboard.drop)."""
     by: dict[tuple, list[dict]] = {}
     for r in rs:
         if _rifle(r.get("gun")):
             by.setdefault((r.get("gun"), r.get("bt")), []).append(r)
-    out = []
+    out, freed, shown = [], False, []
     for (g, bt), group in by.items():
         lo = min(group, key=lambda r: (r["in"] / r["of"], r["t"]))
         hi = max((r for r in group if r is not lo and r["in"] <= r["of"]), default=None, key=lambda r: (
@@ -81,12 +87,25 @@ def events(rs: list[dict]) -> list[dict]:
         for tier, r, what in ((0, lo, "worst"), (1, hi, "best")):
             if r is None:
                 continue
-            ring = f", inner {r['inner']}, outer {r['outer']}" if r.get("inner") is not None else ""
-            out.append({"u": r["u"], "lead": -AFTER_S, "tier": tier,
-                        "at": f"{AFTER_S} s after his spray: {_name(g)}, bullet time {bt if bt else '?'}%, "
-                              f"{r['in']}|{r['of']} hits|fired{ring}; " + (f"the {what} of his {len(group)}" if len(group) > 1
-                              else "his only spray") + " at this gun and bullet time (the yellow board counts shots, not hits)"})
+            if tier == 0 and hi and sprayboard.clean(r):
+                freed = True
+                continue
+            shown.append(r)
+            out.append(_event(r, tier, f"the {what} of his {len(group)}" if len(group) > 1 else "his only spray"))
+    if freed and (d := sprayboard.drop([r for r in rs if _rifle(r.get("gun"))])):
+        r, was, now = d
+        if r not in shown:
+            a, b = (f"{sum(map(sprayboard.clean, s))} of {len(s)}" for s in (was, now))
+            out.append(_event(r, 0, f"his first failed one after the board change that cost most ({a} clean before, {b} after)"))
     return out
+
+
+def _event(r: dict, tier: int, what: str) -> dict:
+    ring = f", inner {r['inner']}, outer {r['outer']}" if r.get("inner") is not None else ""
+    return {"u": r["u"], "lead": -AFTER_S, "tier": tier,
+            "at": f"{AFTER_S} s after his spray: {_name(r.get('gun'))}, bullet time {r.get('bt') or '?'}%, "
+                  f"{r['in']}|{r['of']} hits|fired{ring}; {what} at this gun and bullet time "
+                  "(the yellow board counts shots, not hits)"}
 
 
 def holds(hs: list[tuple[float, float]], guns_t: list) -> list[dict]:
