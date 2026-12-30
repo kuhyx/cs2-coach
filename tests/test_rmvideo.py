@@ -111,7 +111,7 @@ def test_a_clear_on_other_settings_is_taken_back(saved: list, tmp_path: Path) ->
 
 
 def test_the_rungs_settings_keep_the_clear(saved: list, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(V, "frame", lambda m, t: picture(3, 3, True))
+    monkeypatch.setattr(V, "frame", lambda m, t: picture(1, 3, True))   # button 1: the whole pattern, rmboard.STEPS
     assert V.correct(rec()) is None
     assert saved == []
 
