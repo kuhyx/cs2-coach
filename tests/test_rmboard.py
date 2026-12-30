@@ -68,7 +68,8 @@ def test_the_key_reads_the_cfg_down_and_runs_it_up() -> None:
 def test_a_steps_cfg_sets_the_board_of_the_ladders_words() -> None:
     for i, words in enumerate(R.STEPS):
         mode, dot, imp = rmboard.STEPS[i]
-        assert words.startswith(f"mode {mode}, dot {dot}") and imp == words.endswith("impacts on")
+        his = {1: 3, 3: 2, 2: 1}[mode]  # the button from the left -> the number in his rule
+        assert words.startswith(f"mode {his}, dot {dot}") and imp == words.endswith("impacts on")
         c = rmboard.cfg(i)
         assert f"ghosthair_mode.{mode}_branch SetValueTest 1; " in c and f"ghosthair_size.{dot}_branch SetValueTest 1" in c
         assert f"pattern_settings.value SetValue {mode - 1}; ent_fire @rm.ghosthair.sizeset.value SetValue {dot - 1}" in c
@@ -77,6 +78,16 @@ def test_a_steps_cfg_sets_the_board_of_the_ladders_words() -> None:
         assert c.splitlines()[-1].startswith("alias cs2coach_rm_go ") and ran == [f"cs2coach_rm_b{n}" for n in range(1, 5)]
         assert all(ln.startswith(("// ", "alias cs2coach_rm_")) and len(ln) < 200 for ln in c.splitlines())
         assert c.index(".*_branch SetValueTest 0") < c.index("SetValueTest 1")  # the old lights out first
+
+
+def test_each_step_lights_the_button_that_shows_what_his_rule_says() -> None:
+    """The board as the map builds it (recoil_master's entities): MODE buttons at x -368, -343, -318 set pattern
+    0 FULL PATTERN, 1 SINGLE, 2 SINGLE + NEXT 2; SIZE 1-3 sit under them. Review 1798655993's still f08.jpg, the
+    whole red path on screen: the first MODE button from the left and the third SIZE button lit."""
+    shows = {1: "whole", 2: "single", 3: "next two"}
+    assert [shows[m] for m, _, _ in rmboard.STEPS] == ["whole"] * 4 + ["next two", "single"]
+    assert rmboard.STEPS[0][:2] == (1, 3)  # f08.jpg
+    assert "pattern_settings.value SetValue 0; " in rmboard.cfg(0)
 
 
 def test_write_follows_the_ladder(tmp_path: Path) -> None:
@@ -101,7 +112,7 @@ def test_presses_in_time_order_a_line_in_two_files_once(tmp_path: Path) -> None:
     b.write_text("\n".join([*press(10, 2), at(30, ROUND), at(40, 'server_cvar: "sv_tags" "mine"'), at(5, '"sv_tags" = ""')]))
     ps = rmboard.presses([a, b, tmp_path / "gone.log"], *WIN[0])
     assert [(t - T0, s) for t, s in ps] == [
-        (5, None), (10, None), (10, {"mode": 3, "size": 2, "impacts": False}), (20, None), (30, None), (40, None)]
+        (5, None), (10, None), (10, {"mode": 1, "size": 2, "impacts": False}), (20, None), (30, None), (40, None)]
     assert rmboard.presses([], *WIN[0]) == []
 
 
@@ -109,9 +120,9 @@ def test_sprays_after_a_press_carry_its_settings(log) -> None:  # noqa: ANN001
     log(*press(20, 0), *press(60, 2))
     rs = fill(spray(15), spray(30), spray(33, 1, 1), spray(40, 28), spray(66.9), spray(80))
     assert got(rs) == [(15, 30, None, None, None),  # before the first press
-                       (20, 0, 3, 3, True), (30, 30, 3, 3, True), (33, 1, 3, 3, True), (40, 30, 3, 3, True),
-                       (60, 0, 3, 2, False), (67, 30, None, None, None),  # its hold began inside the press's second
-                       (80, 30, 3, 2, False)]
+                       (20, 0, 1, 3, True), (30, 30, 1, 3, True), (33, 1, 1, 3, True), (40, 30, 1, 3, True),
+                       (60, 0, 1, 2, False), (67, 30, None, None, None),  # its hold began inside the press's second
+                       (80, 30, 1, 2, False)]
 
 
 @pytest.mark.parametrize("since", [
@@ -126,14 +137,14 @@ def test_a_shot_that_may_be_a_button_makes_them_unknown(log, since: list) -> Non
 def test_a_new_round_or_no_hold_makes_them_unknown(log) -> None:  # noqa: ANN001
     log(*press(20, 0), at(40, ROUND))
     lost = spray(55)[0] | {"hold_s": None}  # the key log missed its hold
-    assert [x[2] for x in got(fill(spray(35), spray(50), (lost, (T0 + 300, T0 + 301))))] == [3, 3, None, None]
+    assert [x[2] for x in got(fill(spray(35), spray(50), (lost, (T0 + 300, T0 + 301))))] == [1, 1, None, None]
 
 
 def test_other_compares_what_is_known() -> None:
     assert not rmboard.other({"of": 30}, 0) and not rmboard.other({"mode": None, "size": None, "impacts": None}, 0)
-    on = {"mode": 3, "size": 3, "impacts": True}
+    on = {"mode": 1, "size": 3, "impacts": True}
     assert [rmboard.other(on, i) for i in range(6)] == [False, True, True, True, True, True]
-    assert [rmboard.other({"mode": 3, "size": None, "impacts": None}, i) for i in range(6)] == [False] * 4 + [True] * 2
+    assert [rmboard.other({"mode": 1, "size": None, "impacts": None}, i) for i in range(6)] == [False] * 4 + [True] * 2
 
 
 def test_a_press_arms_and_only_the_rungs_own_settings_clear_it(log) -> None:  # noqa: ANN001
@@ -174,7 +185,7 @@ def test_score_puts_them_on_the_sessions_sprays(log, tmp_path: Path, monkeypatch
     log(*press(10, 2), *lines)
     ev = {"guns_t": [[T0, "weapon_ak47"]]}
     assert (R.score(D, [keys], WIN, ev), ev["log"]["taps"]) == (51, 1)
-    assert [(x["mode"], x["size"], x["impacts"], x["ladder"]) for x in ev["log"]["sprays"]] == [(3, 2, False, True)] * 2
+    assert [(x["mode"], x["size"], x["impacts"], x["ladder"]) for x in ev["log"]["sprays"]] == [(1, 2, False, True)] * 2
     assert {k: ev[k] for k in ev if k != "log"} == old  # his minutes and the review's rungs: the same
 
 

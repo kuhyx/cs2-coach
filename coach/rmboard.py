@@ -9,6 +9,12 @@ comes too late, the old one ran). CFG clears the lights, lights the rung's two, 
 and the impacts. Bullet time and hints stay his. Nothing shows in game but a console line at the map's load.
 Tested on our test server on 2026-12-30: all six steps set the board; with no player in it the tag stays 0.
 
+A mode here, in a row and in the log's tag is the board's button from the left, not the number in the
+ladder's words (idea 1798655993-3). The map's own entities and hints: button 1 (pattern value 0) is FULL
+PATTERN, 2 (value 1) SINGLE, 3 (value 2) SINGLE + NEXT 2. His rule names the whole pattern "mode 3" and
+goes harder to "mode 2", then "mode 1": whole, next two, single. Until then END lit button 3 for the whole
+pattern, and his stills (review 1798655993 f08.jpg: first MODE, third SIZE, the whole path) showed it.
+
 The proof: the last thing sent, the same way as the settings, is the server's `sv_tags`, a cvar CS2's log
 prints on each change (`sv_tags 0` first, or the same rung twice prints once):
 
@@ -31,7 +37,8 @@ from coach import rmladder as R
 
 KEY = "END"
 CFG = "cs2coach_board.cfg"
-STEPS = ((3, 3, 1), (3, 3, 0), (3, 2, 0), (3, 1, 0), (2, 1, 0), (1, 1, 0))  # R.STEPS: mode, dot, impacts
+# R.STEPS as the board's buttons from the left (mode, dot, impacts). His mode 3 -> 2 -> 1 is button 1 -> 3 -> 2.
+STEPS = ((1, 3, 1), (1, 3, 0), (1, 2, 0), (1, 1, 0), (3, 1, 0), (2, 1, 0))
 BTN = "@rm.menu.btn.map.ghosthair_"
 
 _TAGS = re.compile(r'server_cvar: "sv_tags" "(.*)"$')
