@@ -156,6 +156,7 @@ public sealed partial class StrafeDrill : BasePlugin
     void OnTick()
     {
         if (_phase == Phase.Away) Paused(Server.CurrentTime);  // StrafeDrill.Away.cs
+        Rhythm();
         if (_phase is not (Phase.Wait or Phase.Live or Phase.Fight) || Current is not { } s) return;
         var now = Server.CurrentTime;
         var dt = now - _lastTick;

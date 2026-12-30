@@ -28,7 +28,7 @@ public sealed partial class Tally
     /// <summary>`need` of the last `window` tap reps, the opening's and those that came back, were COUNTERs.</summary>
     public bool TapClean(int window, int need) => _tapLast.Count >= window && TapCounters >= need;
 
-    /// <summary>A rep starts after the opening: is it a tap rep? A block of `reps` starts after `every` main reps, if it `may`.</summary>
+    /// <summary>A rep after the opening, asked in the pause before it and at its start: is it a tap rep? A block of `reps` starts after `every` main reps, if it `may`.</summary>
     public bool TapBackNow(int every, int reps, bool may)
     {
         TapBack ??= new(Reps + every);
@@ -63,7 +63,7 @@ public sealed partial class StrafeDrill
 
     (int Every, int Reps) BackRule => _d.Test ? (TestBackEvery, TestBackReps) : (BackEvery, BackReps);
 
-    /// <summary>TapStart, the opening over: a tap rep that comes back, at the opening's spot?</summary>
+    /// <summary>TapNext, the opening over: a tap rep that comes back, at the opening's spot?</summary>
     bool TapBackStart(Session se, int spot)
     {
         _backRep = false;

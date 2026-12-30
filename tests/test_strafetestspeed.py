@@ -18,7 +18,7 @@ def test_live_numbers_kept():
 
 def test_test_only():
     speed = _src("StrafeDrill.TestSpeed.cs")
-    assert "float RestS => _d.Test ? TestPauseS : PauseS;" in speed
+    assert "float RestS => _d.Test && !RhythmDue ? TestPauseS : PauseS;" in speed
     assert "float AppearTopS => _d.Test ? TestAppearMaxS : _fwd ? ForwardAppearMaxS : AppearMaxS;" in speed
     assert "float FightForS => (TestUnseen ? TestUnseenFightS : FightS) - (_d.Test ? _walkOff : 0f);" in speed  # TestUnseen holds _d.Test
     # the session ends at the first W rep that passes coach/strafekinds.py's check: an S tap and a first shot

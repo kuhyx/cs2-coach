@@ -19,8 +19,8 @@ public sealed partial class StrafeDrill
     const float TestUnseenFightS = 1.5f;  // the staged unseen rep: hidden all the way, nothing to wait for
     const float TestWalkLeftS = 1.3f;     // the most walk left when he enters (his own sessions: 70-100 % of it)
 
-    /// <summary>The pause after a rep.</summary>
-    float RestS => _d.Test ? TestPauseS : PauseS;
+    /// <summary>The pause after a rep (his own length when the rhythm plays in it, StrafeDrill.Rhythm.cs).</summary>
+    float RestS => _d.Test && !RhythmDue ? TestPauseS : PauseS;
 
     /// <summary>The latest he comes after the strafe (AppearMinS the earliest).</summary>
     float AppearTopS => _d.Test ? TestAppearMaxS : _fwd ? ForwardAppearMaxS : AppearMaxS;

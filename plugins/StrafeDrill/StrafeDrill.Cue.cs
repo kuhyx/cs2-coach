@@ -58,9 +58,13 @@ public sealed partial class StrafeDrill
             || _cuedTap == t || v > limit || now - t > CounterS) return;
         _cuedTap = t;
         _cueAt = null;  // not played: no tick of this tap to time (an earlier tap's would be, longer ago than this tap)
-        if (me.PlayerPawn.Value is { IsValid: true } pawn && pawn.EmitSound(CueSound, new RecipientFilter { me }) != 0) _cueAt = now;
+        if (PlayClick(me)) _cueAt = now;
         else _d.Trace($"cue {CueSound}: not played");
     }
+
+    /// <summary>The click, to him alone; false: not played.</summary>
+    static bool PlayClick(CCSPlayerController me) =>
+        me.PlayerPawn.Value is { IsValid: true } pawn && pawn.EmitSound(CueSound, new RecipientFilter { me }) != 0;
 
     /// <summary>StopKind, the first shot: ms since the tick of his last tap (null: a later tap had none, e.g. still too fast).</summary>
     void CueShot(float now) => _cueToShotMs = _cueAt is { } c && _cuedTap == _tapAt ? Math.Round((now - c) * 1000) : null;

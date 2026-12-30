@@ -26,7 +26,7 @@ from collections import Counter
 from pathlib import Path
 
 from coach import (history, setups, strafebig, strafeblocked, strafecue, strafedrill, strafefollow, strafehit, strafekinds, strafegoal, strafelate, strafelevel,
-                   strafecover, strafepeek, strafeshown, strafespray, strafestill, strafetaps, strafetoward,
+                   strafecover, strafepeek, straferhythm, strafeshown, strafespray, strafestill, strafetaps, strafetoward,
                    strafeunseen)
 from coach.peekreplay import RIFLES, classname, limit
 
@@ -158,6 +158,6 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
     return [*strafedrill.test_checks(reps), *strafepeek.checks(reps), *strafebig.checks(reps), *strafelate.checks(reps),
             *strafefollow.checks(reps), *strafeunseen.checks(reps), *strafeblocked.checks(reps), *strafecue.checks(reps),
             *strafestill.checks(reps), *strafespray.checks(reps), *strafegoal.checks(strafetaps.out(reps)), *strafelevel.checks(strafetaps.out(reps)), *strafehit.checks(reps),
-            *strafetaps.checks(reps), *strafetoward.checks(reps), *strafecover.checks(reps), *strafeshown.checks(reps),
+            *strafetaps.checks(reps), *strafetoward.checks(reps), *straferhythm.checks(reps), *strafecover.checks(reps), *strafeshown.checks(reps),
             ("a DM seed was played: the bot placed by a trace along his view (its distance traced), first at weight 3",
              bool(seeded) and seeded[0].get("weight") == WEIGHT and all((r.get("dist") or 0) > 0 for r in seeded))]

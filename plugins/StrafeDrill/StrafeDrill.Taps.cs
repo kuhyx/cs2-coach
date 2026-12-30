@@ -115,10 +115,17 @@ public sealed partial class StrafeDrill
     {
         _tapRep = _tapWall = false;
         _tapHeldAt = _tapDist = null;
-        if (_tally == null || _d.Session is not { } se || TapSpot(se.Spots) is not (>= 0 and var i)) return;
-        if (!TapBackStart(se, i) && _tally.TapEnd != null) return;
+        if (TapNext() is not { } i) return;
         _tapRep = true;
-        _tally.Go(i);
+        _tally!.Go(i);
+    }
+
+    /// <summary>The spot of the next rep if that is a tap rep, else null; the pause before it asks too (StrafeDrill.Rhythm.cs),
+    /// and a block that is due starts with the first who asks.</summary>
+    int? TapNext()
+    {
+        if (_tally == null || _d.Session is not { } se || TapSpot(se.Spots) is not (>= 0 and var i)) return null;
+        return TapBackStart(se, i) || _tally.TapEnd == null ? i : null;
     }
 
     /// <summary>He is due: true while a wall in the crosshair holds him back (the next look in 0.2 s).</summary>

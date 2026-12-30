@@ -86,7 +86,7 @@ class PluginTest(unittest.TestCase):
 
     def test_the_other_files_know_them(self) -> None:
         taps = (PLUGIN / "StrafeDrill.Taps.cs").read_text()
-        for s in ("if (!TapBackStart(se, i) && _tally.TapEnd != null) return;", "if (_backRep) return new(TapBackRow(counter).Concat(TapStood()));",
+        for s in ("return TapBackStart(se, i) || _tally.TapEnd == null ? i : null;", "if (_backRep) return new(TapBackRow(counter).Concat(TapStood()));",
                   "if (_backRep) TapBackRecord();", "(k.TapReps, k.TapRetried, k.TapBack);", "|| TestBackNoTap);"):
             self.assertIn(s, taps)
         model = (PLUGIN / "Model.cs").read_text()
