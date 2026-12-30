@@ -150,3 +150,22 @@ def test_a_stray_short_map_is_left_out() -> None:
             {"min": 10.5, "moving_pct": 28, "kept": False}]
     assert dmmaps.line({"maps": maps}) == "; maps kept 1/2: 31/28 % moving"
     assert dmmaps.line({"maps": maps[:2]}) == ""  # one map left: the session's line says it all
+
+
+@pytest.mark.parametrize(("moving_ok", "other_ok", "local", "kept"), [
+    (None, True, False, None), (None, False, False, False), (True, True, False, True), (None, True, True, False)])
+def test_a_map_with_unjudged_moving_is_no_pass(moving_ok: bool | None, other_ok: bool, local: bool,
+                                               kept: bool | None) -> None:
+    checks = [{"what": "guns", "ok": other_ok}, {"what": dmdrill.MOVING_CHECK, "ok": moving_ok}]
+    [m] = dmmaps.score(A, [], [], [], [(0.0, 200.0)], lambda *_: (checks, 8, 8), local)
+    assert m["kept"] is kept
+
+
+def test_an_unjudged_map_is_named_and_counts_neither_way() -> None:
+    ok = {"min": 8.9, "kills": 31, "moving_pct": 39, "first_shots": 100, "kept": False}
+    thin = {"min": 3.5, "kills": 11, "moving_pct": 23.1, "first_shots": 39, "kept": None}
+    none = {"min": 3.0, "kills": 0, "kept": None}
+    assert dmmaps.line({"maps": [ok, thin, none]}) == (
+        "; maps kept 0/1: 39 % moving; map 2 not judged (39 first shots); not judged: 0 kills on map 3")
+    assert dmmaps.line({"maps": [thin, thin]}) == (
+        "; map 1 not judged (39 first shots); map 2 not judged (39 first shots)")

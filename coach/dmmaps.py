@@ -8,7 +8,10 @@ coach.dmdrill.judge keeps rules["maps"], one entry per map in time order:
   min           live minutes on it (no warmup, no end-of-map vote: session_math.on_live)
   kills, counted, hs   as the session's, over this map's kills only
   first_shots, moving_pct, counter_of_moving_stops_pct, release_pct   over its first shots
-  kept          every judged check of the rule kept on this map (None: nothing judged)
+  kept          every judged check of the rule kept on this map. None, neither a pass nor a miss:
+                nothing judged, no kill (coach.dmnokill), or no check broke but the tap rule's
+                moving share was too thin to judge (coach.dmrule.moving; review 1798639088: a map
+                of 39 first shots, 23.1 % moving over the 15 % limit, read as kept)
 
 A map is the session's on-map windows (session_math.windows) between two map changes: a window
 starts a new map when GSI showed the end-of-map vote or a warmup since the last one, another map
@@ -35,6 +38,7 @@ from datetime import date
 
 from coach import dmbursts, dmnokill, drillplan, history, today
 from coach.dmopen import gun_kills
+from coach.dmrule import MOVING_CHECK
 from coach.paths import ROOT
 
 DRILLS = ROOT / "drills" / "drills.json"
@@ -113,9 +117,12 @@ def score(a: dict, samples: list[dict], shots: list[tuple[float, str]], clicks: 
         f = first(ms)
         checks, kills, counted = judge(by, f, dmbursts.count(mc, samples, mw), (lo, hi))
         judged = [c["ok"] for c in checks if c["ok"] is not None]
+        kept = all(judged) if judged and kills else None  # no kill: coach.dmnokill
+        if kept and any(c["what"] == MOVING_CHECK and c["ok"] is None for c in checks):
+            kept = None  # the rule's main point went unjudged: no pass
         out.append({"start": round(lo), "end": round(hi), "min": round(sum(b - x for x, b in mw) / 60, 1),
                     "kills": kills, "counted": counted, "hs": sum(c[1] for c in by.values()), **f,
-                    "kept": False if local else all(judged) if judged and kills else None})  # no kill: coach.dmnokill
+                    "kept": False if local else kept})
         if h := halves(ms, mw):
             out[-1]["halves"] = h
     return out
@@ -156,7 +163,7 @@ def weekly(a: dict, maps: list[dict]) -> dict | None:
 def line(rules: dict) -> str:
     """The review line's part: each map's moving first shots (hs %, rule "hs"), and the block.
     A map under JUDGE_S live is too short to judge: not in "maps kept" nor its count; a map of
-    no kill is not either, it is named "not judged" (coach.dmnokill)."""
+    no kill (coach.dmnokill) or of "kept" None is not either, it is named "not judged"."""
     out, maps = "", [m for m in rules.get("maps") or [] if m.get("min", 0) * 60 >= JUDGE_S]
     if len(maps) > 1:
         hs, kills = rules.get("rule") == "hs", [m for m in maps if not dmnokill.none(m)]
@@ -164,9 +171,11 @@ def line(rules: dict) -> str:
         def val(m: dict) -> str:
             v = (100 * m["hs"] / m["kills"] if m.get("kills") else None) if hs else m.get("moving_pct")
             return "-" if v is None else f"{v:.0f}"
-        if kills:
-            out += (f"; maps kept {sum(m.get('kept') is True for m in kills)}/{len(kills)}: "
-                    + "/".join(val(m) for m in kills) + (" % hs" if hs else " % moving"))
+        if judged := [m for m in kills if m.get("kept", False) is not None]:
+            out += (f"; maps kept {sum(m.get('kept') is True for m in judged)}/{len(judged)}: "
+                    + "/".join(val(m) for m in judged) + (" % hs" if hs else " % moving"))
+        out += "".join(f"; map {n} not judged ({m.get('first_shots', 0)} first shots)"
+                       for n, m in enumerate(maps, 1) if m in kills and m not in judged)
         out += dmnokill.line(maps)
     if w := rules.get("weekly"):
         out += f"; weekly: {w['played']} of {w['of']} maps played, {w['kept']} kept"
