@@ -67,6 +67,10 @@ def finish(value: object = None) -> dict:
             return {"logged": None, "evidence": ev}
         if score is None and learning(ev):  # kuhy, 2026-12-28: 73 throws at 8 new smokes, "Too few shots to measure"
             score = 0  # no test landed; its "countable" false keeps it out of the gate (weekhours.gated)
+        if score is None and (ev.get("log") or {}).get("ended"):  # its plugin is over and no rep was a scored one (all taps
+            # of the opening): no more can come (kuhy, 2026-12-30: "I cannot click "Finish" ... even though I have 3/3 mins")
+            P._save_active(None, "partial")
+            return {"logged": None, "credited": a.get("credited_min"), "evidence": ev}
         if score is None:
             raise PracticeError("noscore", ev)
         t = load_tracker()

@@ -8,7 +8,7 @@ unverified one left no trace before. One line per session end:
 
 "rules": the official deathmatch's rule report (coach.dmdrill.judge); "warmup": the flow just before
 a DM (coach.dmwarmup.pairing, review 1797522104).
-why: "logged" (scored into the tracker), "match", "partial" (finished short: its minutes paid
+why: "logged" (scored into the tracker), "match", "partial" (finished short, or with no scored rep: its minutes paid
 the lock, no drill logged), "dropped" (abort: the player, the lock or
 the GUI), "no_queue" (a DM dropped in the menu, never queued), "no_server" / "no_join" /
 "quit_before_map" (a server drill dropped before he was on its map: its server never came up, it

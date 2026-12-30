@@ -12,7 +12,7 @@ import test_practice  # its fixtures; a module import, so its tests are not coll
 from coach import gui_data as G
 from coach import nadedrill
 from coach import practice as P
-from coach import weekhours
+from coach import strafeseed, weekhours
 from coach.launch import PracticeError
 
 
@@ -51,3 +51,17 @@ class LearningTest(unittest.TestCase):
             self.finish([])
         self.assertEqual(e.exception.code, "noscore")
         self.assertIsNotNone(P._load_active())
+
+    def test_a_block_over_with_no_scored_rep_ends_with_its_minutes(self) -> None:
+        """kuhy, 2026-12-30: 3/3 minutes, 50/30 shots, all 19 reps the opening's taps: Finish said "✗ Reps" for good."""
+        rows = [{"t": 1.0, "kind": "tap", "result": "shot", "stop": "late", "moving": False},
+                {"t": 2.0, "event": "timeup", "reps": 0}]
+        log = strafeseed.score(rows)
+        self.assertEqual((log["counter_pct"], log["tap_reps"], log["ended"]), (None, 1, "timeup"))
+        ev = {"verified": True, "countable": True, "active_min": 3, "shots": 50, "ask_score": False, "score": None, "log": log}
+        with mock.patch.object(P, "evidence", return_value=ev), mock.patch.object(P, "_drill", return_value=self.drill):
+            self.assertTrue(P._complete(P._load_active() | {"minutes": 3}, ev | {"log": log}))  # by itself, on the next tick
+        self.assertIsNone(P._load_active())
+        self.assertEqual(G.load_tracker()["sessions"], [])  # no drill logged, no made-up score
+        row = P.history.load()[-1]
+        self.assertEqual((row["why"], row["evidence"]["active_min"]), ("partial", 3))
