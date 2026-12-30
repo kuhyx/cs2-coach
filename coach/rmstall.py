@@ -6,7 +6,7 @@ coach.rmladder.walk: once 15 of his sprays (holds of rmactive.HOLD_S or more, th
 min_shots, idea 1797797687-2) went to the ladder's rung on its gun and bullet time with no clear,
 the session is stuck, and the app's one big line (coach.rmnow) says "Stuck: practise at 25%."
 (one bullet time below; at 10% there is none, so the rung's own line stays). His sprays on that
-gun at that bullet time then count as minutes on the ladder (rmgun.credit). A clean spray there
+gun at that bullet time then count as minutes on the ladder (rmgun.off_ladder). A clean spray there
 or on the rung ends it: the line goes back to the rung and its count starts over (2026-12-30: it said
 "Stuck: 25%" at 34 of 56 clean at 50%, the setting not changed so none of them a clear). The pointer never moves back,
 and a rung clears only at its own settings, as before.

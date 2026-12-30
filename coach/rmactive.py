@@ -7,9 +7,8 @@ with input on the map is active only when it has a mouse1 hold of HOLD_S or more
 (the gun from GSI, ev["guns_t"]; unread: not held against him) pressed while GSI's
 player.activity was "playing" (the last sample before it; none: playing). Every other input
 minute is paused: "menu" when GSI showed the menu or chat input in it, else "no_spray".
-coach.rmladder.score marks them first, and coach.rmgun.credit then credits only the active
-minutes on the ladder: credited = active and on the ladder; off_ladder_min counts active
-minutes only, paused_min the rest.
+Every active minute is credited, whatever the gun or rung (kuhy, 2026-12-30); off_ladder_min
+(coach.rmgun) says how many of them were off the ladder, paused_min counts the rest.
 """
 from __future__ import annotations
 

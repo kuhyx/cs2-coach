@@ -67,9 +67,9 @@ def test_samples_read_the_running_session(tmp_path: Path, monkeypatch: pytest.Mo
     assert A._samples() == [{"t": 1, "activity": "menu"}]
 
 
-def test_credited_is_active_and_on_the_ladder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_credited_is_every_active_minute(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Minute 0: an AK spray on the ladder; 1: the same in the menu; 2: an M4A4 spray (off the
-    ladder); 3: the AK again, then a tap. Credited 2, off the ladder 1, paused 1."""
+    ladder); 3: the AK again, then a tap. Credited 3 (kuhy, 2026-12-30), 1 of them off the ladder, paused 1."""
     log = tmp_path / "s.log"
     log.write_text("\n".join(result(30, 30, 30) + result(90, 30, 30) + result(150, 30, 30) + result(185, 30, 30)))
     monkeypatch.setattr(R, "log_files", lambda since: [log])
@@ -77,7 +77,7 @@ def test_credited_is_active_and_on_the_ladder(tmp_path: Path, monkeypatch: pytes
     ins = [inputs(tmp_path / "i.csv.gz", [(27, 29.9), (87, 89.9), (147, 149.9), (182, 184.9), (200, 200.1)])]
     ev = base(guns_t=AK + [[T0 + 140, "weapon_m4a1"], [T0 + 180, "weapon_ak47"]], need_min=1)
     assert SM.score(SPRAY | {"score": "rungs"}, ins, [(T0, T0 + 230)], 230, ev) is not None
-    assert (ev["active_min"], ev["off_ladder_min"]) == (2, {"m4a1 100%": 1})  # minutes 0 and 3 on the AK
+    assert (ev["active_min"], ev["off_ladder_min"]) == (3, {"m4a1 100%": 1})  # the M4A4's minute too
     assert (ev["paused_min"], ev["paused_by"]) == (1, {"menu": 1, "no_spray": 0})
     ev = base(guns_t=AK)
     ins = [inputs(tmp_path / "j.csv.gz", [(400, 400.1)])]

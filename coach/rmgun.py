@@ -1,13 +1,14 @@
-"""The spray ladder per gun, and only its minutes credited (idea 1797775445-1).
+"""The spray ladder per gun (idea 1797775445-1); every active minute counts, on the ladder or not.
 
 Review 1797775445: 7.3 min on the M4A1-S and 11 min on the M4A4 while the AK-47 hadn't cleared
 its first rung, and 9 rifle switches; the rule (drills/drill/spray.json) is AK-47 first, then
 M4A4, then M4A1-S. So each gun keeps its own pointer in data/spray_ladder.json, e.g.
 {"weapon_ak47": {"cleared": 2, "next": "AK-47 10% mode 3, dot 2"}, ...}; coach.rmladder.walk
-moves each one. The ladder's gun is the first in order short of its 60 rungs, and a session's
-minutes (active_min: what pays the lock and verifies the day) are only the minutes with a spray
-on that gun at its rung's or the next rung's bullet time. Every other minute goes to the review
-as off_ladder_min, by gun and bullet time. The app's one sentence for the drill is the rung to
+moves each one. The ladder's gun is the first in order short of its 60 rungs. A minute with no spray
+on that gun at its rung's or the next rung's bullet time is off the ladder: it goes to the review as
+off_ladder_min, by gun and bullet time, and still pays the lock and the day (active_min, coach.rmactive).
+Until 2026-12-30 it did not (kuhy, 34 min in with 21 credited, 11 of them lost on the AK at 50% once the
+rung moved to 75%: "I am ACTIVELY doing spray control which should be the most important"). The app's one sentence for the drill is the rung to
 do, e.g. "AK 10%: mode 3, dot 3, impacts on." (coach.gui_data.state); the game shows nothing new.
 """
 from __future__ import annotations
@@ -82,20 +83,15 @@ def keep(a: dict, ev: dict | None) -> None:
         log.exception("rmgun: the rung of %s not kept", a.get("drill"))
 
 
-def credit(ev: dict, ts: list[float], rs: list[dict]) -> None:
-    """Only the minutes on the ladder count: a minute with input (ts, on the map) takes the sprays
-    it overlaps, else the nearest one; it counts when one of them is "ladder" (rmladder.walk).
-    Sets active_min, off_ladder_min {"<gun> <bt>%": minutes} and redoes ok_time and verified."""
+def off_ladder(ev: dict, ts: list[float], rs: list[dict]) -> None:
+    """Sets off_ladder_min {"<gun> <bt>%": minutes}, for the review only: an active minute (ts, on the map)
+    takes the sprays it overlaps, else the nearest one; it is off when none is "ladder" (rmladder.walk)."""
     sp = [(x["t"] - (x["hold_s"] or 1), x["t"], x) for x in rs if x["of"] >= R.TAP]
-    on, off = 0, {}
+    off: dict[str, int] = {}
     for m in sorted({int(t // 60) for t in ts}):
         lo, hi = m * 60, m * 60 + 60
         own = [x for a, b, x in sp if a < hi and b >= lo] or [min(sp, key=lambda s: max(s[0] - hi, lo - s[1]))[2]]
-        if any(x["ladder"] for x in own):
-            on += 1
-        else:
+        if not any(x["ladder"] for x in own):
             k = f"{own[0]['gun']} {own[0]['bt']}%"
             off[k] = off.get(k, 0) + 1
-    ev["active_min"], ev["off_ladder_min"] = on, off
-    ev["ok_time"] = on >= ev["need_min"]
-    ev["verified"] = ev["seen_map"] and ev["ok_time"] and ev["ok_shots"]
+    ev["off_ladder_min"] = off

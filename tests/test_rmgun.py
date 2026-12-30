@@ -1,4 +1,4 @@
-"""coach.rmgun: the spray ladder per gun, its rung as the app's sentence, only its minutes credited."""
+"""coach.rmgun: the spray ladder per gun, its rung as the app's sentence, the minutes off it."""
 from __future__ import annotations
 
 import json
@@ -64,18 +64,15 @@ def test_save_keeps_each_gun_as_measured() -> None:
     assert json.loads(RG.PTR.read_text())["weapon_m4a1_silencer"] == {"cleared": 60, "next": None}  # all done
 
 
-def test_credit_counts_only_minutes_on_the_ladder() -> None:
+def test_minutes_off_the_ladder_are_named_and_still_count() -> None:
     rs = [spray(10, "ak47", 10, True, 26.0), spray(70, "m4a1", 25, False), spray(75, "ak47", 10, True),
           spray(130, "m4a1", 25, False, None), spray(131, "m4a1", 25, False, 1.0, fired=2),  # a tap: no spray
           spray(250, "m4a1_silencer", 10, False)]
     ts = [T0 + x for x in (5, 65, 125, 185, 245, 305)]  # minute 3 has no spray: the nearest (t 250, minute 4)
-    ev = {"need_min": 2, "seen_map": True, "ok_shots": True, "active_min": 6}
-    RG.credit(ev, ts, rs)
-    assert (ev["active_min"], ev["ok_time"], ev["verified"]) == (2, True, True)
+    ev = {"active_min": 6, "ok_time": True, "verified": True}
+    RG.off_ladder(ev, ts, rs)
+    assert (ev["active_min"], ev["ok_time"], ev["verified"]) == (6, True, True)
     assert ev["off_ladder_min"] == {"m4a1 25%": 1, "m4a1_silencer 10%": 3}  # minutes 2; 3, 4, 5 (nearest)
-    ev |= {"need_min": 3}
-    RG.credit(ev, ts, rs)
-    assert (ev["ok_time"], ev["verified"]) == (False, False)
 
 
 class FinishTest(unittest.TestCase):
