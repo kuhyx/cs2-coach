@@ -94,3 +94,28 @@ def test_a_constants_only_import_counts_by_its_constants(monkeypatch: pytest.Mon
     assert {"spray", "strafe"} <= set(M.coach_drills(["coach/inputrec.py", "coach/inputs.py"], D))
     monkeypatch.setattr(M, "same_constants", lambda m: False)
     assert {"spray", "strafe"} <= set(M.coach_drills(["coach/inputrec.py"], D))
+
+
+@pytest.mark.parametrize(("source", "names"), [
+    ("from coach import m\nm.A + m.f(1)\n", {"A", "f"}),
+    ("from coach import m as k, z\nk.A\nz.B\n", {"A"}),
+    ("from coach.m import A, f\n", {"A", "f"}),
+    ("from coach import m\ng(m)\n", None),
+    ("from coach.m import *\n", None),
+    ("import coach.m\n", None),
+    ("import os\n", set()),
+])
+def test_used(tmp_path: Path, source: str, names: set[str] | None) -> None:
+    (tmp_path / "f.py").write_text(source)
+    assert M.used(tmp_path / "f.py", "m") == names
+
+
+def test_only_a_drill_that_uses_the_changed_name_runs(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The nade drills take LAND_R and load_lineups from coach/gamelog.py, not its score()."""
+    now = (M.REPO / "coach/gamelog.py").read_text()
+    runs = lambda old: M.coach_drills(["coach/gamelog.py"], serverdrills.DRILLS)  # noqa: E731
+    for name, drills in (("def score(", False), ("LAND_R = ", True)):
+        assert name in now
+        was = now.replace(name, "OLD = 1\n" + (name.replace("(", "_(") if "(" in name else name + "1 + "), 1)
+        monkeypatch.setattr(M, "_was", lambda m, was=was: was)
+        assert ("nades" in runs(was)) is drills
