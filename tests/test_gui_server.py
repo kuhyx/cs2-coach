@@ -216,6 +216,8 @@ class MainTest(unittest.TestCase):
                     mock.patch.object(gui, "traceback") as tb, \
                     mock.patch.object(gui.practice, "install_gsi", **install), \
                     mock.patch.object(gui, "listen") as listen, \
+                    mock.patch.object(gui.practice, "_load_active", return_value={"drill": "dm"}), \
+                    mock.patch.object(gui.dmstripstart, "resume") as resume, \
                     mock.patch.object(gui.gui_app, "app_token") as tok, \
                     mock.patch.object(gui, "signal") as sig, mock.patch("builtins.print") as pr:
                 gui.main()
@@ -224,6 +226,7 @@ class MainTest(unittest.TestCase):
             srv.assert_called_once_with(9999)
             srv.return_value.serve_forever.assert_called_once_with()
             tok.assert_called_once_with()
+            resume.assert_called_once_with({"drill": "dm"}, gui.practice.MAX_SESSION)
             listen.assert_called_once_with(9999, {})
             th.Thread.assert_any_call(target=gui._upkeep, args=(9999, {}), daemon=True)
             self.assertEqual(th.Thread.return_value.start.call_count, 2)

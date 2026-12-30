@@ -4,9 +4,10 @@ from __future__ import annotations
 import importlib.util
 import json
 import subprocess
+import time
 from pathlib import Path
 
-from coach import dmstripstart
+from coach import cs2ctl, dmstripstart
 
 SPEC = importlib.util.spec_from_file_location("dmstrip", Path(__file__).resolve().parent.parent / "tools" / "dmstrip.py")
 dmstrip = importlib.util.module_from_spec(SPEC)
@@ -59,15 +60,33 @@ def test_launch_runs_the_strip_detached_and_never_fails_the_start(monkeypatch, t
     started = []
     monkeypatch.setattr(dmstripstart, "LOG", tmp_path / "dmstrip.log")
     monkeypatch.setattr(dmstripstart.subprocess, "Popen", lambda cmd, **kw: started.append((cmd, kw)))
+    monkeypatch.setattr(dmstripstart.shutil, "which", lambda name: "/usr/bin/" + name)
     REAL_LAUNCH()
     cmd, kw = started[0]
-    assert cmd[1].endswith("tools/dmstrip.py") and kw["env"]["DISPLAY"] and kw["start_new_session"]
+    scope = len(cs2ctl.OWN_SCOPE)  # out of the coach's cgroup: its restart must not kill the strip
+    assert cmd[:scope] == cs2ctl.OWN_SCOPE and cmd[scope] == dmstripstart.PYTHON
+    assert cmd[-1].endswith("tools/dmstrip.py") and kw["env"]["DISPLAY"] and kw["start_new_session"]
     assert kw["stdout"].name == str(tmp_path / "dmstrip.log")  # his console: the strip's detail lines
+
+    monkeypatch.setattr(dmstripstart.shutil, "which", lambda name: None)  # no systemd-run: a plain child
+    REAL_LAUNCH()
+    assert started[1][0][0] == dmstripstart.PYTHON
 
     def boom(*a, **k):
         raise OSError("no python")
     monkeypatch.setattr(dmstripstart.subprocess, "Popen", boom)
     REAL_LAUNCH()
+
+
+def test_a_coach_that_starts_gives_a_running_dm_session_its_strip_back(monkeypatch) -> None:
+    calls = []
+    monkeypatch.setattr(dmstripstart, "launch", lambda: calls.append(1))
+    a = {"drill": "dm", "stage": "run", "started": time.time() - 100}
+    for gone in (None, a | {"drill": "flow"}, a | {"stage": "score"}, a | {"started": time.time() - 700}):
+        dmstripstart.resume(gone, 600)
+    assert not calls
+    dmstripstart.resume(a, 600)
+    assert calls == [1]
 
 
 def test_gate_and_follow(monkeypatch) -> None:
