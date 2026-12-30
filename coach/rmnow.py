@@ -10,11 +10,11 @@ session's measured clears (Recoil Master's chat lines, coach.rmladder) or the sa
 """
 from __future__ import annotations
 
-from coach import rmclean, rmgun, rmstall
+from coach import rmclean, rmgun, rmshort, rmstall
 
 # What may take the rung line's place: each reads ev["log"] ({} before the first spray) and gives its sentence or
 # None; the first that has one is the line. A new reason: its own module's line(), at its place in this order.
-LINES = (rmstall.line, rmclean.line)
+LINES = (rmstall.line, rmshort.line, rmclean.line)
 
 
 def _drill(p: dict, drill: object) -> dict | None:

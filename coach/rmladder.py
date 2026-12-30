@@ -224,8 +224,8 @@ def walk(rs: list[dict], ptr: dict[str, int], any_bt: bool = False) -> dict:
     cl = {g: min(PER, max(0, int(ptr.get(g, 0)))) for g, _ in GUNS}
     p, armed, best, taps = sum(cl.values()), dict.fromkeys(cl, True), None, 0
     by: dict[str, dict] = {}
-    from coach import rmboard, rmstall  # a stalled rung sends him one bullet time down (idea 1797797687-3)
-    st = rmstall.Stall()
+    from coach import rmboard, rmshort, rmstall  # a stalled rung sends him one bullet time down (idea 1797797687-3)
+    st, sh = rmstall.Stall(), rmshort.Short()  # a failing magazine is shortened first (idea 1798652118-3)
     for row in rs:
         taps += (row.get("off") or 0) + (row["of"] < TAP)
         if arms(row):
@@ -241,6 +241,7 @@ def walk(rs: list[dict], ptr: dict[str, int], any_bt: bool = False) -> dict:
         cur, g = current(cl), row["gun"]
         row["ladder"] = cur is None or g is None or row["bt"] is None or g in due(cl) and (any_bt or row["bt"] in {
             rung(at(g, c))[2] for c in (cl[g], cl[g] + 1) if c < PER})
+        sh.see(row, cur, cl)
         st.see(row, cur, cl)
         if g not in cl or cl[g] >= PER or row["bt"] != rung(at(g, cl[g]))[2] or rmboard.other(row, rung(at(g, cl[g]))[3]):
             continue
@@ -255,7 +256,7 @@ def walk(rs: list[dict], ptr: dict[str, int], any_bt: bool = False) -> dict:
     return {"sprays": [x for x in rs if x["of"] >= TAP][-MAX_ROWS:], "taps": taps, "from": p, "rung": r,
             "cleared": r - p, "next": label(at(cur, cl[cur])) if cur else None,
             "best": "{}/{}".format(*best) if best else None, "by": by, "ladder": cl, "gun": cur,
-            "stuck": st.log(), "leave": rmclean.leave(rs, cur, cl)}
+            "stuck": st.log(), "leave": rmclean.leave(rs, cur, cl), "ask": sh.log(cur, cl)}
 
 
 def score(d: dict, logs: list[Path], wins: list[tuple[float, float]], ev: dict) -> int | None:
