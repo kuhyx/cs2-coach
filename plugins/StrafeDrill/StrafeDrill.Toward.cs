@@ -61,6 +61,7 @@ public sealed partial class StrafeDrill
             return;
         }
         (_towardRep, _offRep, _arrived, _walkOff) = (true, "placed", true, s.Walk);
+        _offBand ??= Band(TowardMinDeg, TowardMaxDeg);  // StrafeDrill.Wide.cs
         var face = Seat.Facing(at, Los.Feet(me)!.Value);
         Game.Move(bot, new Pose(at.X, at.Y, at.Z, face[1], 0, 0, 0, 0));
     }
@@ -121,6 +122,6 @@ public sealed partial class StrafeDrill
     {
         if (!_tapRep && _tally != null)
             _tally.TowardWait = _towardRep ? (_d.Test ? 2 : _rng.Next(1, 4)) : _tally.TowardWait - 1;
-        return new Dictionary<string, object?> { ["seen_off_deg"] = _seenOff, ["shot_off_deg"] = _shotOff, ["toward"] = _toward, ["off_rep"] = _offRep, ["wide"] = _wide, ["wide_side"] = _wideSide };
+        return new Dictionary<string, object?> { ["seen_off_deg"] = _seenOff, ["shot_off_deg"] = _shotOff, ["toward"] = _toward, ["off_rep"] = _offRep, ["wide"] = _wide, ["wide_side"] = _wideSide, ["off_band"] = _offBand };
     }
 }

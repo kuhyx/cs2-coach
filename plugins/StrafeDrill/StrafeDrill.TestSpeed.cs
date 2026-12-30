@@ -6,7 +6,10 @@
 // out TestUnseenFightS after his walk, at most TestWalkLeftS of the killer's path is left when he enters (a 3.8-4 s
 // walk in is cut to the length of the short spots' 1.3 s walk, so the bot playing me still stands as long before the
 // fight; the rep clock counts from there, so the fight after his arrival keeps its length), and the session is
-// complete after the first W rep with an S tap and a first shot (coach/strafekinds.py's check).
+// complete after the first W rep with an S tap and a first shot (coach/strafekinds.py's check), once the staged spray
+// rep came too (StrafeDrill.Spray.cs): it is staged only after the late rep, and when that was this first W rep the
+// session ended before it (e2e of 2026-12-30: no rep staged to spray, its check failed). For a spray rep still to come the
+// laps are one more (often 2 reps are left then).
 // The game also runs 4 times faster (host_timescale, coach.serverdrills.SelfTest): the same ticks, more a second,
 // so the bot playing me strafes, stops and fights as before.
 namespace StrafeDrill;
@@ -31,7 +34,20 @@ public sealed partial class StrafeDrill
     /// <summary>Show: how far along the killer's path he enters, r the draw (0-1).</summary>
     float WalkOff(Spot s, double r) => Math.Max(s.Walk * 0.3f * (float)r, _d.Test ? s.Walk - TestWalkLeftS : 0f);
 
+    bool _testWGood;  // self-test: a W rep with an S tap and a first shot came
+
+    /// <summary>The staged spray rep came or its tries are spent (his own sessions: always true).</summary>
+    bool TestSprayOver => !_d.Test || _testSprayed || _testSprayTries >= TestSprayTries;
+
+    /// <summary>The laps the session ends at.</summary>
+    int LapsNow(int laps) => laps > 0 && !TestSprayOver ? laps + 1 : laps;
+
     /// <summary>Self-test, at a rep's end (its row written, before ResetJudge): a W rep with an S tap and a first shot
-    /// (taps > 0, stop set) is all the W block's check needs, so the session is complete; a lost or blind one plays on.</summary>
-    bool TestWCapped() => _d.Test && _fwd && _taps > 0 && !string.IsNullOrEmpty(_stop);
+    /// (taps > 0, stop set) is all the W block's check needs, so the session is complete, once the spray rep is over; a
+    /// lost or blind one plays on.</summary>
+    bool TestWCapped()
+    {
+        _testWGood |= _d.Test && _fwd && _taps > 0 && !string.IsNullOrEmpty(_stop);
+        return _testWGood && TestSprayOver;
+    }
 }

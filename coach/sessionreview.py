@@ -22,7 +22,7 @@ from pathlib import Path
 
 from coach import claudegate, dmshots, drilldemo, drillchat, drillframes, drillplan, history, hudrule, ideamarks, ideas, inputs, keyrec, matchvideo, moments, peekserver, recording, reviewframes, reviewgate, reviewhistory, reviewinput, roundreview, serverdrills, sessionvideo, skipped, strafeshown, throwreview, throwrule, video, videofloor
 from coach.reviewask import CLAUDE, LIMIT, LINE, WHY, ask, failed, fit  # noqa: F401  (roundreview, reviewplan: S.ask)
-from coach import strafehold
+from coach import strafehold, strafewide
 from coach.inputrec import INPUTS
 from coach.paths import ROOT, videos_dir
 
@@ -100,7 +100,7 @@ def brief(rec: dict, firsts: list[tuple[float, str]] | None = None, stops: dict 
             else off if not shots and (off := keyrec.why(rec)) else "his reps only, not shots while loading or between reps" if reps else strafeshown.note(rec),
             "demo": {"file": str(demo), "numbers": demo_numbers(demo),
                      "reps": drilldemo.reps(demo, rec.get("rows"))} if demo else None} \
-        | reviewhistory.around(rec, history.load()) | drillframes.brief(rec) | strafehold.brief(rec)  # throws, rifle sprays
+        | reviewhistory.around(rec, past := history.load()) | drillframes.brief(rec) | strafehold.brief(rec) | strafewide.brief(rec, past)  # throws, rifle sprays
 
 
 def prompt(b: dict) -> str:

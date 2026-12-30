@@ -184,7 +184,7 @@ public sealed partial class StrafeDrill
         TestTowardGo();  // self-test: then the bot off his crosshair, until one had its shot (StrafeDrill.TowardTest.cs)
         _d.Trace($"rep end: {result}, speed {_speed}, stop {_stop}, over {_over}, early {_earlyMs} ms, up {_upMs} ms, first hit {FirstHit}, dmg {_dmgDealt}/{_dmgTaken}, streak {_tally.Streak}, held {_heldS}");
         Server.ExecuteCommand("bot_stop 1");
-        if (_d.TimeUp() || _tally.Done(session.Laps) || TestWCapped() || GoalEnds)  // TestWCapped: StrafeDrill.TestSpeed.cs; GoalMet: the COUNTER target (StrafeDrill.Goal.cs)
+        if (_d.TimeUp() || _tally.Done(LapsNow(session.Laps)) || TestWCapped() || GoalEnds)  // TestWCapped: StrafeDrill.TestSpeed.cs; GoalMet: the COUNTER target (StrafeDrill.Goal.cs)
         {
             Finish(_d.TimeUp() && !GoalMet ? "timeup" : "complete");
             return;

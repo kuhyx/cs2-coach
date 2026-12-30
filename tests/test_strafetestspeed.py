@@ -21,8 +21,12 @@ def test_test_only():
     assert "float RestS => _d.Test && !RhythmDue ? TestPauseS : PauseS;" in speed
     assert "float AppearTopS => _d.Test ? TestAppearMaxS : _fwd ? ForwardAppearMaxS : AppearMaxS;" in speed
     assert "float FightForS => (TestUnseen ? TestUnseenFightS : FightS) - (_d.Test ? _walkOff : 0f);" in speed  # TestUnseen holds _d.Test
-    # the session ends at the first W rep that passes coach/strafekinds.py's check: an S tap and a first shot
-    assert "bool TestWCapped() => _d.Test && _fwd && _taps > 0 && !string.IsNullOrEmpty(_stop);" in speed
+    # the session ends at the first W rep that passes coach/strafekinds.py's check, an S tap and a first shot, but never
+    # before the staged spray rep, which waits for the late rep (that one was the first W rep: no spray rep came)
+    assert "_testWGood |= _d.Test && _fwd && _taps > 0 && !string.IsNullOrEmpty(_stop);" in speed
+    assert "return _testWGood && TestSprayOver;" in speed
+    assert "bool TestSprayOver => !_d.Test || _testSprayed || _testSprayTries >= TestSprayTries;" in speed
+    assert "int LapsNow(int laps) => laps > 0 && !TestSprayOver ? laps + 1 : laps;" in speed  # his sessions: laps
     assert "_d.Test &&" in re.search(r"bool TestUnseen => [^;]+;", _src("StrafeDrill.Unseen.cs")).group(0)
 
 
@@ -30,7 +34,7 @@ def test_wired():
     main, judge = _src("StrafeDrill.cs"), _src("StrafeDrill.Judge.cs")
     assert "now - shown > FightForS + s.Walk)" in main
     assert "(AppearTopS - AppearMinS)" in main
-    assert "_tally.Done(session.Laps) || TestWCapped()" in judge
+    assert "_tally.Done(LapsNow(session.Laps)) || TestWCapped()" in judge
     assert "Later(RestS);" in judge and "Later(PauseS)" not in judge
     assert "TestDelay = TestDelayS," in main  # DrillCore reads it only on a test session (Drill.StartTest)
 

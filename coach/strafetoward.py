@@ -33,9 +33,10 @@ def line(rs: list[dict]) -> str:
 
 
 def facts(h: list[dict]) -> list[str]:
-    """One line per strafe session of `h` (the last 5) with enough reps."""
+    """One line per strafe session of `h` (the last 5) with enough reps, then the bands over the sessions."""
     return [f"{x.get('date') or ''}: {ln}" for x in h[-5:]
-            if x.get("drill") == "strafe" for ln in (line(x.get("rows") or []), strafewide.line(x.get("rows") or [])) if ln]
+            if x.get("drill") == "strafe" for ln in (line(x.get("rows") or []), strafewide.line(x.get("rows") or [])) if ln] \
+        + [ln for ln in [strafewide.bands(h)] if ln]
 
 
 def brief(rec: dict) -> dict:
