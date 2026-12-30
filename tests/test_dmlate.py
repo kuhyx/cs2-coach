@@ -6,7 +6,7 @@ import json
 import threading
 from pathlib import Path
 
-from coach import dmlast, dmlate, dmnokill, dmqueue, dmshots
+from coach import dmdead, dmdrill, dmhint, dmlast, dmlate, dmnokill, dmqueue, dmshots
 from tests.test_dmshots import log
 from tests.test_dmstrip import dmstrip
 
@@ -62,9 +62,52 @@ def first(tmp_path: Path, smp: list[dict], clicks: list[str] = CLICKS, late: tup
 
 def test_the_score_keeps_drops_or_leaves_out_the_late_shot(tmp_path: Path) -> None:
     fired, dry, unknown = (first(tmp_path, samples(a)) for a in (29, 30, None))
-    assert (fired["first_shots"], fired["dead_clicks"], fired["late_t"]) == (2, 1, [[110000, "fired"]])
-    assert (dry["first_shots"], dry["dead_clicks"], dry["late_t"]) == (1, 2, [[110000, "dry"]])
-    assert (unknown["first_shots"], unknown["dead_clicks"], unknown["late_t"]) == (1, 1, [[110000, "unknown"]])
+    assert (fired["first_shots"], fired["dead_clicks"], fired["late_t"]) == (2, 1, [[110000, "fired", "still"]])
+    assert (dry["first_shots"], dry["dead_clicks"], dry["late_t"]) == (1, 2, [[110000, "dry", "still"]])
+    assert (unknown["first_shots"], unknown["dead_clicks"], unknown["late_t"]) == (1, 1, [[110000, "unknown", "still"]])
+    assert "moving_range" not in fired and "moving_range" not in dry  # nothing left out unseen
+
+
+MOVING = [CLICKS[0], "9000,k+,d,,", *CLICKS[1:]]  # D is down at the click before the death
+
+
+def test_the_moving_share_is_also_said_with_the_unknown_clicks(tmp_path: Path, monkeypatch) -> None:
+    got = first(tmp_path, samples(None), MOVING)
+    assert (got["first_shots"], got["moving_pct"]) == (1, 0.0)  # the measured share, the check's, is as before
+    assert got["late_t"] == [[110000, "unknown", "moving"]]
+    assert got["moving_range"] == {"pct": 0.0, "with_unknown_pct": 50.0, "unknown": 1}
+    rules = dmdead.keep(SPAN, got)
+    assert (rules["late_t"], rules["moving_range"]) == (got["late_t"], got["moving_range"])
+    said = "moving 0 %, 50 % with 1 unknown click before a death"
+    assert dmdrill.report(rules).endswith(f"; late clicks: 0 fired / 0 dry / 1 unknown; {said}")
+    assert dmlate.live(rules) == " · M" + said[1:]
+    assert first(tmp_path, samples(30), MOVING)["late_t"] == [[110000, "dry", "moving"]]
+    monkeypatch.setattr(dmshots.inputs, "no_shot_windows", lambda: [(109.0, 111.0)])  # a no-shot drill's click
+    assert "moving_range" not in first(tmp_path, samples(None), MOVING)
+
+
+def test_the_moving_range_counts_only_clicks_inside_the_windows() -> None:
+    late = [[110000, "unknown", "moving"], [130000, "unknown", "moving"], [111000, "unknown", "still"], [112000, "fired", "moving"]]
+    mine = [(101.0, "moving"), (102.0, "still"), (103.0, "counter"), (112.0, "moving")]
+    got = dmlate.keep(late, mine, WINS, [])
+    assert got == {"late_t": late, "moving_range": {"pct": 50.0, "with_unknown_pct": 50.0, "unknown": 2}}
+    assert dmlate.share(got) == "moving 50 %, 50 % with 2 unknown clicks before a death"
+    assert dmlate.keep([], mine, WINS, []) == {}
+
+
+def test_a_session_from_before_the_range_reads_as_it_did() -> None:
+    old = {"late_t": [[110000, "unknown"], [111000, "dry"]]}
+    assert dmlate.line(old) == "; late clicks: 0 fired / 1 dry / 1 unknown"
+    assert dmlate.live(old) == dmlate.line({}) == dmlate.live({}) == ""
+
+
+def test_between_maps_his_console_says_it_and_the_strip_does_not(monkeypatch) -> None:
+    said = []
+    monkeypatch.setattr(dmhint.dmblock, "watch", lambda a, ev, now: (0, "queued", "Map 2"))
+    monkeypatch.setattr(dmhint.dmconsole, "once", lambda a, text: said.append(text))
+    rules = {"moving_range": {"pct": 27.5, "with_unknown_pct": 32.3, "unknown": 64}}
+    assert dmhint.hint({"drill": "dm", "started": 1.0}, {"seen_map": True, "rules": rules}, 2.0) == dmhint.SEARCHING
+    assert said == ["Between maps: Map 2 · Moving 27.5 %, 32.3 % with 64 unknown clicks before a death"]
 
 
 def test_a_dry_click_has_no_follow_ups(tmp_path: Path) -> None:
@@ -80,16 +123,17 @@ def test_the_session_review_keeps_the_scores_verdicts(tmp_path: Path) -> None:
     assert dmshots.of({"evidence": ev | {"kills_t": [110.2]}}, logs, WINS)["first_shots"] == 2
     ev["rules"]["late_t"] = [[110000, "fired"]]
     got = dmshots.of({"evidence": ev}, logs, WINS)
-    assert (got["first_shots"], got["late_t"]) == (2, [[110000, "fired"]])
+    assert (got["first_shots"], got["late_t"]) == (2, [[110000, "fired", "still"]])  # its class from the replay
     ev["rules"]["late_t"] = [[100000, "unknown"]]  # scored when the window was shorter: 110.0 was no late click
     assert dmshots.of({"evidence": ev}, logs, WINS)["first_shots"] == 2
 
 
 def test_a_map_with_no_kill_keeps_the_verdicts(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(dmnokill.dmmaps, "split", lambda smp, wins: [wins, []])
-    f = {"dead_clicks": 2, "late_t": [[110000, "dry"]]}
+    f = {"dead_clicks": 2, "late_t": [[110000, "dry", "still"]], "moving_range": {"pct": 1.0, "with_unknown_pct": 2.0, "unknown": 3}}
     got = dmnokill.first(f, [{"kills": 3}, {"kills": 0}], samples(30), WINS, [log(tmp_path, CLICKS)], SPAN)
-    assert (got["first_shots"], got["dead_clicks"], got["late_t"]) == (1, 2, [[110000, "dry"]])
+    assert (got["first_shots"], got["dead_clicks"], got["late_t"]) == (1, 2, [[110000, "dry", "still"]])
+    assert "moving_range" not in got  # over the maps with a kill, as moving_pct
 
 
 def test_the_strip_takes_the_shot_back_when_the_death_arrives(tmp_path: Path, monkeypatch, capsys) -> None:

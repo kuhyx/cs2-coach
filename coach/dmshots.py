@@ -33,7 +33,7 @@ class Judged(dmlast.Live):
         super().__init__()
         self.gone: list[int] = []  # his clicks while dead that would have been first shots
         self.follow: list[tuple[int, bool]] = []  # each later press of an engagement, alive: on the move
-        self.late: list[list] = []  # [ms, verdict] of each first shot just before a death (coach.dmlate)
+        self.late: list[list] = []  # [ms, verdict, class] of each first shot just before a death (coach.dmlate)
 
     def feed(self, t: int, kind: str, code: str) -> str | None:
         press = kind == "b+" and code == "1" and not self.idle()
@@ -71,7 +71,8 @@ def first(logs: list[Path], wins: list[tuple[float, float]], samples: list[dict]
     """analyze_log_window's shares for the score ({} with no first shot); `shots` gets each first shot's
     (unix time, class) in time order, `stop_at` a stopped one's ms, `moved_at` a moving one's key;
     "dead_clicks" counts his clicks inside the windows while dead (`dead`, coach.dmdead.spans), "late_t" the
-    verdicts on those just before a death (coach.dmlate; `late` as for replay())."""
+    verdicts on those just before a death, "moving_range" the moving share with the unknown ones too
+    (coach.dmlate; `late` as for replay())."""
     if not logs or not wins:
         return {}
     live, skip = replay(logs, wins, samples, dead, late), inputs.no_shot_windows()
@@ -102,7 +103,7 @@ def first(logs: list[Path], wins: list[tuple[float, float]], samples: list[dict]
     return {"first_shots": n, **{f"{k}_pct": round(100 * counts[k] / n, 1) for k in ("still", "moving", "counter", "release")},
             "counter_of_moving_stops_pct": round(100 * counts["counter"] / moved, 1) if moved else None,
             "dead_clicks": sum(any(a <= t / 1000 <= b for a, b in wins) for t in live.gone),
-            **dmfollow.taps(live.follow, wins, skip), **({"late_t": live.late} if live.late else {}),
+            **dmfollow.taps(live.follow, wins, skip), **dmlate.keep(live.late, mine, wins, skip),
             **inputs.by_key(keys, n), **why, **dmfault.split(early, stop_at), **inputs.medians(stops)}
 
 

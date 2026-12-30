@@ -9,6 +9,11 @@ something changed; another gun, a reload, a record that kept no ammo), out of th
 counted as a dead click. LATE_S is 1.0, not 0.6 (review 1798639876: a dead click 0.78 s before the death
 post). line() puts the three counts in the review line.
 
+The unknown ones are left out, yet some were real shots of a fight he lost (review 1798460611: 64 of them, 29
+moving; the moving share is 27.5 % without them, 32.3 % with them). So the moving share is also said with them in,
+rules["moving_range"] (keep, share): in the review line and between maps on his console (coach.dmhint), never on
+the strip. The check, the map targets and the score stay on the measured share.
+
 drop() does it for the score (coach.dmshots.replay); its verdicts stay in rules ("late_t"), as a session
 keeps no ammo for the review's replay. Watch does it on the strip (tools/dmstrip.py) when the death post
 arrives. Light imports only: the strip runs on the system Python."""
@@ -52,15 +57,15 @@ def drop(live, samples: list[dict], dead: list[tuple[float, float]], kills_t: li
          recorded: list | None = None) -> list[list]:
     """Take the first shots that did not fire before a death out of `live` (coach.dmshots.Judged): a dry
     one becomes a dead click, and the presses after it are no follow-ups. `recorded`: the verdicts the
-    score kept (rules "late_t"), used as they are; a shot not in them was no late one when it was scored
-    (LATE_S was 0.6). Returns [[X time ms, verdict]] of the shots judged."""
-    known, posts = dict(recorded or []), sorted(samples, key=lambda s: s["t"])
+    score kept (rules "late_t"; an older one has no class), used as they are; a shot not in them was no late one
+    when it was scored (LATE_S was 0.6). Returns [[X time ms, verdict, class]] of the shots judged."""
+    known, posts = {e[0]: e[1] for e in recorded or []}, sorted(samples, key=lambda s: s["t"])
     judged, kept = [], []
     for t, c in live.shots:
         u = t / 1000
         end = next((a for a, _ in dead if 0 < a - u <= LATE_S), None)
         if end is not None and (recorded is None or t in known):
-            judged.append([t, v := known.get(t) or judge(u, end, posts, kills_t)])
+            judged.append([t, v := known.get(t) or judge(u, end, posts, kills_t), c])
             if v == "dry":
                 live.gone.append(t)
                 live.follow = [f for f in live.follow if not u < f[0] / 1000 < end]
@@ -71,11 +76,38 @@ def drop(live, samples: list[dict], dead: list[tuple[float, float]], kills_t: li
     return judged
 
 
-def line(rules: dict) -> str:
-    """The review line's part: "; late clicks: 3 fired / 1 dry / 2 unknown", "" with none."""
-    if not (got := [v for _, v in rules.get("late_t") or []]):
+def keep(late: list[list], mine: list[tuple[float, str]], wins: list[tuple[float, float]], skip: list[tuple[float, float]]) -> dict:
+    """coach.dmshots.first's "late_t" (drop()'s, {} with none) and, with an unknown one inside the windows (none in a
+    no-shot drill's), "moving_range": the moving share of the first shots `mine` ((unix time, class), at least one)
+    as measured, "pct", and with the "unknown" late clicks counted too, "with_unknown_pct"."""
+    if not late:
+        return {}
+    out = [c for t, v, c in late if v == "unknown" and any(a <= t / 1000 <= b for a, b in wins)
+           and not any(a <= t / 1000 <= b for a, b in skip)]
+    if not out:
+        return {"late_t": late}
+    hit = [c for _, c in mine]
+    pct, both = (round(100 * x.count("moving") / len(x), 1) for x in (hit, hit + out))
+    return {"late_t": late, "moving_range": {"pct": pct, "with_unknown_pct": both, "unknown": len(out)}}
+
+
+def share(rules: dict) -> str:
+    """"moving 27.5 %, 32.3 % with 64 unknown clicks before a death", "" with no unknown one."""
+    if not (r := rules.get("moving_range")):
         return ""
-    return "; late clicks: " + " / ".join(f"{got.count(v)} {v}" for v in ("fired", "dry", "unknown"))
+    return f"moving {r['pct']:g} %, {r['with_unknown_pct']:g} % with {(n := r['unknown'])} unknown click{'s' * (n != 1)} before a death"
+
+
+def line(rules: dict) -> str:
+    """The review line's part: "; late clicks: 3 fired / 1 dry / 2 unknown; " and share(), "" with none."""
+    if not (got := [e[1] for e in rules.get("late_t") or []]):
+        return ""
+    return "; late clicks: " + " / ".join(f"{got.count(v)} {v}" for v in ("fired", "dry", "unknown")) + (f"; {s}" if (s := share(rules)) else "")
+
+
+def live(rules: dict) -> str:
+    """The between-maps console line's part, " · Moving 27.5 %, 32.3 % with ...", "" with no unknown one."""
+    return f" · {s[0].upper()}{s[1:]}" if (s := share(rules)) else ""
 
 
 class Watch:

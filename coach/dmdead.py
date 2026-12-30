@@ -51,9 +51,9 @@ def spans(a: dict, samples: list[dict]) -> list[Span]:
 
 def keep(dead: list[Span], first: dict) -> dict:
     """rules' "dead_clicks" (first shots dropped), "dead_t" (the spans) and, when a shot came just before one,
-    "late_t" (coach.dmlate's verdicts), both for the session review."""
+    "late_t" and "moving_range" (coach.dmlate's verdicts, and the moving share with the unknown ones), for the session review."""
     return {"dead_clicks": first.get("dead_clicks", 0), "dead_t": [[round(x, 2), round(b, 2)] for x, b in dead],
-            **({"late_t": first["late_t"]} if "late_t" in first else {})}
+            **{k: first[k] for k in ("late_t", "moving_range") if k in first}}
 
 
 def of(rec: dict) -> list[Span] | None:
@@ -64,6 +64,6 @@ def of(rec: dict) -> list[Span] | None:
 
 def line(rules: dict) -> str:
     """The review line's part: "; 12 clicks while dead, not first shots", "" with none, and
-    coach.dmlate's counts of the clicks just before a death."""
+    coach.dmlate's counts of the clicks just before a death, with their moving share."""
     dead = f"; {n} clicks while dead, not first shots" if (n := rules.get("dead_clicks")) else ""
     return dead + dmlate.line(rules)
