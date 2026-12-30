@@ -19,6 +19,11 @@ too: it changes once early or held leads the other by LEAD, or fewer than LEAD a
 99 changes over 2743 shown steps, 205 without it, 68 of them the fault's own). Both counts go to the
 review (line()).
 
+The early ones are two habits with two fixes (idea 1798641538-1: in 9 of 12 stills of one session the
+keys were up 37-110 ms before the click): after a tap (counter) the fix is to wait a moment longer, after
+letting go (release) it is to tap the other key. split() counts them apart with each one's median ms from
+stop to click, for the review line, and names each by its time for its still (coach.reviewframes).
+
 The largest one is named, ties to the first above. It changes only once another one leads it by
 LEAD (3) first shots, so the cue doesn't flicker: find() walks his whole session window by window,
 so each poll (a process of its own) gets the same answer with no state. While the named one is
@@ -28,6 +33,9 @@ on or changes; coach.dmhint puts it where "STOP before click: last 15 moving N %
 """
 from __future__ import annotations
 
+from statistics import median
+
+from coach.dmlast import HOW
 from coach.report import TARGETS
 
 N = 20                        # his last first shots it looks at
@@ -82,12 +90,33 @@ def cue(recent: dict | None) -> str | None:
     return CUES[recent["fault"]].format(n=recent["fault_n"], of=N)
 
 
+def split(how: dict[float, str], stop_at: dict[float, int]) -> dict:
+    """The early clicks (`how`: "counter" or "release" by shot time) apart: each kind's count and median
+    stop to click ms (None with none), and, with any, "early_t" [(time, words)] for the review's stills."""
+    out: dict = {}
+    for k in HOW:
+        ms = [stop_at[u] for u, c in how.items() if c == k]
+        out |= {f"early_{k}": len(ms), f"early_{k}_ms": round(median(ms)) if ms else None}
+    return out | ({"early_t": [(u, HOW[c]) for u, c in how.items()]} if how else {})
+
+
 def keep(first: dict) -> dict:
-    """The moving first shots' keys for coach.dmdrill's rules: by key, and held against early."""
-    return {k: first.get(k) for k in ("moving_ws_pct", "moving_ad_pct", "moving_held", "moving_early")}
+    """The moving first shots' keys for coach.dmdrill's rules: by key, held against early, and early by stop."""
+    keys = ("moving_ws_pct", "moving_ad_pct", "moving_held", "moving_early",
+            *(f"early_{k}{s}" for k in HOW for s in ("", "_ms")))
+    return {k: first.get(k) for k in keys}
+
+
+def _early(rules: dict) -> str:
+    """"3 early (...)" on a session judged before the split, else each kind's count and median."""
+    got = [(rules.get(f"early_{k}") or 0, words, rules.get(f"early_{k}_ms")) for k, words in HOW.items()]
+    if not any(n for n, _, _ in got):
+        return f"{rules.get('moving_early') or 0} early (keys up, still too fast)"
+    return "early (keys up, still too fast): " + "; ".join(
+        f"{n} {words}" + (f", median {ms} ms" if n else "") for n, words, ms in got)
 
 
 def line(rules: dict) -> str:
-    """The review's part: both counts of his moving first shots, "" with neither."""
+    """The review's part: his moving first shots held against early, the early ones by stop; "" with neither."""
     held, early = rules.get("moving_held") or 0, rules.get("moving_early") or 0
-    return f"; first shots on the move: {held} with a key held, {early} early (keys up, still too fast)" if held or early else ""
+    return f"; first shots on the move: {held} with a key held, {_early(rules)}" if held or early else ""

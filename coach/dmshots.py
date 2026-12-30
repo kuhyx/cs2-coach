@@ -9,7 +9,8 @@ counted as "dead_clicks". Alive with a knife, grenade, C4 or medi-shot in hand (
 shot at all. A first shot just before the death post counts only when it fired (coach.dmlate). Every later press of an engagement is named too, on the move or not ("follow_ups",
 "follow_moving_pct", coach.dmfollow: info only). A first shot over 34 % is moving, a release still sliding
 included, and counts as "moving_held" (by the keys alone he moves: one is down) or "moving_early" (they say
-counter or release, still too fast: coach.dmfault); in the air with neither, as neither. A stopped one keeps the key log's name, counter, release or still, and its stop to shot ms. Only
+counter or release, still too fast: coach.dmfault, which splits these into after a tap and after letting
+go, "early_t" naming each for the review's stills); in the air with neither, as neither. A stopped one keeps the key log's name, counter, release or still, and its stop to shot ms. Only
 first shots inside the windows count, none in a no-shot drill's (coach.inputs.no_shot_windows). first()
 gives analyze_log_window's keys over them (coach.dmdrill.judge); of() the same for a recorded session
 (coach.sessionreview), his gun changes and dead spans from its record."""
@@ -18,7 +19,7 @@ from __future__ import annotations
 from collections import Counter
 from pathlib import Path
 
-from coach import dmaway, dmdead, dmfollow, dmlast, dmlate, dmmedi, inputs
+from coach import dmaway, dmdead, dmfault, dmfollow, dmlast, dmlate, dmmedi, inputs
 from coach.dmdead import Span
 from coach.duelmath import MOVING_FRACTION
 
@@ -26,11 +27,10 @@ LEAD_S = 5.0  # of keys before the first window, for his speed at its first shot
 
 
 class Judged(dmlast.Live):
-    """Live that also keeps each first shot's key-log name (how he stopped, for the stop medians)."""
+    """Live that also keeps what only the score needs: dead clicks, follow-up taps and late clicks."""
 
     def __init__(self) -> None:
         super().__init__()
-        self.keyed: dict[float, str] = {}
         self.gone: list[int] = []  # his clicks while dead that would have been first shots
         self.follow: list[tuple[int, bool]] = []  # each later press of an engagement, alive: on the move
         self.late: list[list] = []  # [ms, verdict] of each first shot just before a death (coach.dmlate)
@@ -44,11 +44,6 @@ class Judged(dmlast.Live):
         if later:
             self.follow.append((t, self.sim.speed(t) > self.sim.top * MOVING_FRACTION))
         return said
-
-    def by_keys(self, t: int) -> str:
-        self.keyed[t] = c = super().by_keys(t)
-        return c
-
 
 def replay(logs: list[Path], wins: list[tuple[float, float]], samples: list[dict], dead: list[Span] | None = None,
            late: tuple = ((), None)) -> Judged:
@@ -82,6 +77,7 @@ def first(logs: list[Path], wins: list[tuple[float, float]], samples: list[dict]
     live, skip = replay(logs, wins, samples, dead, late), inputs.no_shot_windows()
     stops: dict[str, list[int]] = {"counter": [], "release": []}
     keys, mine = {"ws": 0, "ad": 0}, []
+    early: dict[float, str] = {}  # each early click's stop (coach.dmfault)
     why = {"moving_held": 0, "moving_early": 0}
     for t, c in live.shots:
         u = t / 1000
@@ -93,6 +89,8 @@ def first(logs: list[Path], wins: list[tuple[float, float]], samples: list[dict]
             moved_at[u] = k
             why["moving_held"] += live.keyed[t] == "moving"
             why["moving_early"] += t in live.stop
+            if t in live.stop:
+                early[u] = live.keyed[t]
         if t in live.stop:  # a stop by the keys, moving or not by speed (a release still sliding counts here too)
             stop_at[u] = live.stop[t]
             stops[live.keyed[t]].append(live.stop[t])
@@ -105,7 +103,7 @@ def first(logs: list[Path], wins: list[tuple[float, float]], samples: list[dict]
             "counter_of_moving_stops_pct": round(100 * counts["counter"] / moved, 1) if moved else None,
             "dead_clicks": sum(any(a <= t / 1000 <= b for a, b in wins) for t in live.gone),
             **dmfollow.taps(live.follow, wins, skip), **({"late_t": live.late} if live.late else {}),
-            **inputs.by_key(keys, n), **why, **inputs.medians(stops)}
+            **inputs.by_key(keys, n), **why, **dmfault.split(early, stop_at), **inputs.medians(stops)}
 
 
 def of(rec: dict, logs: list[Path], wins: list[tuple[float, float]], firsts: list | None = None, stops: dict | None = None) -> dict | None:

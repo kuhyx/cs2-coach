@@ -155,8 +155,9 @@ def review(rec: dict) -> Path:
     stops: dict[float, int] = {}
     b = brief(rec, firsts, stops) | ({"video_note": bad} if bad else {})
     ev, p = rec.get("evidence") or {}, drillframes.plan(rec, firsts)  # at his duels (review 1797522104), with its shot (1797584299)
+    early = (b.get("first_shots") or {}).pop("early_t", None)  # a DM's early clicks, for their stills
     b["frames"] = reviewframes.frames(mkv, REVIEWS / i, dur, firsts, p.pop("deaths"), _logs(rec), stops=stops,
-                                      kills=ev.get("kills_t"), guns=ev.get("guns_t"), **p) if mkv else []  # in reps (1797601184)
+                                      kills=ev.get("kills_t"), guns=ev.get("guns_t"), early=early, **p) if mkv else []  # in reps (1797601184)
     b["frames_gun_mismatch"] = drillframes.mismatch(b["frames"])  # shots whose rep row's gun GSI lagged (1797609737)
     prior = ideas.earlier(load(), _done(), skip=i)  # no repeats of earlier ideas, none against them
     small = reviewinput.shrink(b, REVIEWS / i)  # whole in Claude's context (1797606364: 254 KB, stopped at its cap)

@@ -35,6 +35,8 @@ def test_first_names_shots_by_the_replayed_speed(tmp_path: Path) -> None:
     assert r == {"first_shots": 4, "still_pct": 25.0, "moving_pct": 50.0, "counter_pct": 25.0, "release_pct": 0.0,
                  "counter_of_moving_stops_pct": 33.3, "moving_ws_pct": 0.0, "moving_ad_pct": 50.0,
                  "moving_held": 1, "moving_early": 1,  # 105.4 with W+A down; 100.4 a release still sliding
+                 "early_counter": 0, "early_counter_ms": None, "early_release": 1, "early_release_ms": 100,
+                 "early_t": [(100.4, "after letting go")],
                  "dead_clicks": 0, "follow_ups": 0, "follow_moving_pct": None, "median_stop_to_shot_ms": 85.0, "median_counter_stop_ms": 70, "median_release_stop_ms": 100}
 
 

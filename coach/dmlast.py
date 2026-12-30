@@ -14,6 +14,7 @@ from coach.duelmath import MAX_SPEED, MOVING_FRACTION
 from coach.movesim import TOP, Speed
 
 N = 5  # his last first shots the share is over
+HOW = {"counter": "after a tap", "release": "after letting go"}  # an early click (coach.dmfault): its stop
 # in his hands, a click is no shot (review 1798637763: a medi-shot click was the only "moving" one); the zeus is one
 NOT_SHOTS = ("knife", "bayonet", "grenade", "flashbang", "molotov", "decoy", "c4", "healthshot")
 
@@ -35,6 +36,7 @@ class Live:
         self.shots: list[tuple[float, str]] = []
         self.moved: dict[float, str] = {}
         self.stop: dict[float, int] = {}
+        self.keyed: dict[float, str] = {}  # each first shot's key-log name, how he stopped (by_keys)
         self.speed: dict[float, int] = {}
         self.sim = Speed()
         self.board = dmboard.Board()
@@ -54,7 +56,7 @@ class Live:
             first, self.shot = t - self.shot > self.GAP, t
             if first and not self.sim.dead:  # dead, a click fires nothing (coach.dmdead)
                 self.shots.append((t, self.classify(t)))
-                self.last = last_shots(self.shots, self.moved, self.stop, self.speed)
+                self.last = last_shots(self.shots, self.moved, self.stop, self.speed, self.keyed)
                 return say(self.last, self.rule)
         return None
 
@@ -65,7 +67,7 @@ class Live:
 
     def classify(self, t: int) -> str:
         self.speed[t] = round(sp := self.sim.speed(t))
-        c = self.by_keys(t)
+        self.keyed[t] = c = self.by_keys(t)
         if sp > self.sim.top * MOVING_FRACTION:
             touched = {**self.released, **self.pressed, **{k: t for k in self.down}}
             held_ad = {"a", "d"} & set(self.down)  # a diagonal W+A is A/D: it needs the strafe's counter-tap too
@@ -104,8 +106,8 @@ def replay(events) -> list[tuple[float, str]]:
 
 
 def last_shots(shots: list[tuple[float, str]], moved: dict[float, str], stop_at: dict[float, int],
-               speed: dict[float, int] | None = None) -> dict | None:
-    """{"n", "moving_pct", "last": {"class", "key", "ms"}} over his last N first shots ((unix time,
+               speed: dict[float, int] | None = None, keyed: dict[float, str] | None = None) -> dict | None:
+    """{"n", "moving_pct", "last": {"class", "key", "ms", "speed", "how": keyed's, by_keys' name}} over his last N first shots ((unix time,
     class) in time order; `moved`: a moving one's key, "ad" or "ws"; `stop_at`: a stopped one's ms
     from its stop to the shot; `speed`: u/s at each), None: no first shot yet."""
     if not shots:
@@ -113,7 +115,7 @@ def last_shots(shots: list[tuple[float, str]], moved: dict[float, str], stop_at:
     last = shots[-N:]
     u, c = last[-1]
     return {"n": len(last), "moving_pct": round(100 * sum(k == "moving" for _, k in last) / len(last), 1),
-            "last": {"class": c, "key": moved.get(u), "ms": stop_at.get(u), "speed": (speed or {}).get(u)}}
+            "last": {"class": c, "key": moved.get(u), "ms": stop_at.get(u), "speed": (speed or {}).get(u), "how": (keyed or {}).get(u)}}
 
 
 def slid(c: str, rule: str | None) -> bool:
@@ -140,15 +142,15 @@ def say(last: dict | None, rule: str | None = "tap") -> str | None:
 
 def detail(last: dict | None, rule: str | None = "tap") -> str | None:
     """The long form for his console: "Last 5: 40 % moving · last shot: ✗ moving A/D · 120 u/s"; a
-    slid() stop is ✗ too, "✗ let go 64 ms before"; an early click (coach.dmfault) says how long after the
-    keys came up: "✗ moving A/D, clicked 55 ms after key up"."""
+    slid() stop is ✗ too, "✗ let go 64 ms before"; an early click (coach.dmfault) says how he stopped and how
+    long before the click: "✗ moving A/D, clicked 55 ms after letting go" or "after a tap"."""
     if not last:
         return None
     s, c = last["last"], last["last"]["class"]
     if c == "moving":
         what = "moving " + {"ad": "A/D", "ws": "W/S"}.get(s["key"], "")
         if s["ms"] is not None:  # only a counter or release has one: the keys were up
-            what = f"{what.strip()}, clicked {s['ms']} ms after key up"
+            what = f"{what.strip()}, clicked {s['ms']} ms {HOW.get(s.get('how'), 'after key up')}"
     elif c == "still":
         what = "standing still"
     else:

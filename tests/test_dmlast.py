@@ -11,7 +11,7 @@ def test_no_first_shot_yet() -> None:
 def test_share_over_the_last_five_and_the_last_shot() -> None:
     shots = [(1.0, "moving"), (2.0, "still"), (3.0, "moving"), (4.0, "still"), (5.0, "still"), (6.0, "moving")]
     got = dmlast.last_shots(shots, {6.0: "ws", 3.0: "ad"}, {})
-    assert got == {"n": 5, "moving_pct": 40.0, "last": {"class": "moving", "key": "ws", "ms": None, "speed": None}}
+    assert got == {"n": 5, "moving_pct": 40.0, "last": {"class": "moving", "key": "ws", "ms": None, "speed": None, "how": None}}
     assert dmlast.say(got) == "moving, 2/5"
     assert dmlast.detail(got) == "Last 5: 40 % moving · last shot: ✗ moving W/S"
 
@@ -149,8 +149,12 @@ def test_a_medi_shot_knife_or_grenade_click_is_no_shot() -> None:
 
 
 def test_the_console_says_how_long_after_key_up_an_early_click_came() -> None:
-    last = {"n": 5, "moving_pct": 20.0, "last": {"class": "moving", "key": "ad", "ms": 55, "speed": 126}}
-    assert dmlast.detail(last) == "Last 5: 20 % moving · last shot: ✗ moving A/D, clicked 55 ms after key up · 126 u/s"
+    last = {"n": 5, "moving_pct": 20.0, "last": {"class": "moving", "key": "ad", "ms": 55, "speed": 126, "how": "release"}}
+    assert dmlast.detail(last) == "Last 5: 20 % moving · last shot: ✗ moving A/D, clicked 55 ms after letting go · 126 u/s"
+    tapped = last | {"last": last["last"] | {"how": "counter"}}
+    assert "clicked 55 ms after a tap" in dmlast.detail(tapped)
+    old = last | {"last": last["last"] | {"how": None}}
+    assert "clicked 55 ms after key up" in dmlast.detail(old)  # no name kept
     assert dmlast.say(last) == "126 moving, 1/5"  # the strip's word stays
     held = last | {"last": last["last"] | {"ms": None}}
     assert dmlast.detail(held) == "Last 5: 20 % moving · last shot: ✗ moving A/D · 126 u/s"

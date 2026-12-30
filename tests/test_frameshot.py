@@ -25,6 +25,9 @@ def test_shot_nearest_within_1_5_s() -> None:
     assert at(104.0, None, None)["kill"] is None and at(104.0, None, None)["death"] is None  # not saved
     assert at(106.0) == "no shot" and at(98.4) == "no shot"
     assert R.shot(80.0, 50.0, [(79.0, "still")], {}, [], [], None)["gun"] is None
+    early = [(100.0, "after a tap")]  # a DM's early click (coach.dmfault), on its own shot only
+    assert R.shot(100.0, 50.0, FIRSTS, STOPS, [], [], None, early=early)["early"] == "after a tap"
+    assert "early" not in R.shot(104.0, 50.0, FIRSTS, STOPS, [], [], None, early=early)
 
 
 def log(path: Path, lines: list[str]) -> Path:

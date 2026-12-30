@@ -101,5 +101,5 @@ class Watch:
         if not any(t in gone for t, _ in live.shots):
             return False
         live.shots = [s for s in live.shots if s[0] not in gone]
-        live.last = dmlast.last_shots(live.shots, live.moved, live.stop, live.speed)
+        live.last = dmlast.last_shots(live.shots, live.moved, live.stop, live.speed, live.keyed)
         return True
