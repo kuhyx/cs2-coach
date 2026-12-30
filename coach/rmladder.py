@@ -13,16 +13,22 @@ The map never prints its settings (ghosthair mode, dot size, impacts are lit but
 board), so a row's mode, size and impacts stay None. The gun comes from GSI (ev["guns_t"]),
 the bullet time from how long he held mouse1 (the input log): bullet time slows the gun's
 cycle, so (fired - 1) x cycle / hold is it. The board's buttons are pressed by shooting them:
-a near miss is logged as a 0/1 or 0/2 "spray" (a tap), a button hit is not logged at all (his video
-of 2026-12-30: 5 of 5 such clicks changed the mode), so every short click while playing is one (board).
+a near miss is logged as a 0/1 or 0/2 "spray" (a tap), a button hit is not logged at all, but SESS
+counts it (idea 1798651269-1): row["off"] = the bullets SESS rose by that no line shows since the
+line before. off >= 1: he shot a button. (His video of 2026-12-30: 7 of 9 such stops changed mode or
+dot size; the other 2 shot the desk's RESET, which looks the same here.) A line without SESS or with
+no line before it has off None; there a short click while playing that the map did not log is the
+button (board), and never where off is a number, so no press counts twice. A 31/30 line is no
+exception: its hits are one too many, its bullets are right (at 18:34:46 the video shows the change).
 
 The ladder (drills/drill/spray.json rules): AK-47, then M4A4, then M4A1-S; each gun 30 rungs
 with hints then 30 without; each 30 is 5 bullet times x 6 steps. A clean full spray (every
 bullet a hit, the whole magazine) on the rung's gun and bullet time clears it, once per
-setting: the first of a session and the first after a tap on the board (he changed a
-setting). Each gun keeps its own pointer (coach.rmgun, idea 1797775445-1); the score is the
-rungs cleared on all three: measured, never typed (kuhy, 2026-12-30: "data that could be
-recovered from the game data").
+setting: the first of a session and the first after he shot the board (off >= 1, or a tap
+with no hit; with off a number a short burst on the target is none). One clear per change: the
+counter shows that he pressed, not what. Each gun keeps its own pointer (coach.rmgun, idea
+1797775445-1); the score is the rungs cleared on all three: measured, never typed (kuhy,
+2026-12-30: "data that could be recovered from the game data").
 """
 from __future__ import annotations
 
@@ -48,7 +54,7 @@ MATCH_S = 3.0                                   # a spray's release this close t
 MAX_ROWS = 200
 
 _SAY = re.compile(r'"(.*?)<(-?\d+)><([^>]*)><[^>]*>" say "(.*)"$')
-_HITS = re.compile(r"\| Hits/Fired: (\d+)/(\d+)")
+_HITS = re.compile(r"\| Hits/Fired: (\d+)/(\d+)(?:.*\| SESS: \d+/(\d+))?")
 _RING = re.compile(r"\| (Inner|Outer)/Fired: (\d+)/")
 log_files = gamelog.log_files   # game/csgo/logs/*.log touched since (tests: none of his)
 
@@ -124,6 +130,7 @@ def bullet_time(fired: int, gun: str | None, hold_s: float | None) -> int | None
 def rows(lines: list[tuple[float, str]], hs: list[tuple[float, float]], guns_t: list) -> list[dict]:
     """One row per printed result, in time order; inner/outer from the lines after it."""
     out: list[dict] = []
+    sess, seen = None, 0  # SESS fired at its last line, the bullets printed since
     used: set[int] = set()
     for t, text in lines:
         if (r := _RING.match(text)) and out and t - out[-1]["t"] <= 2:
@@ -132,6 +139,12 @@ def rows(lines: list[tuple[float, str]], hs: list[tuple[float, float]], guns_t: 
         if not (h := _HITS.match(text)):
             continue
         hit, fired = int(h.group(1)), int(h.group(2))
+        off, seen = None, seen + fired
+        if h.group(3):
+            now = int(h.group(3))
+            if sess is not None:
+                off = now - (sess if now >= sess else 0) - seen  # fell: the map loaded again
+            sess, seen = now, 0
         gun = gun_at(guns_t, t)
         least = (fired - 1) * CYCLE.get(gun or "", 0.1) * 0.8  # too short for that many bullets: a tap after it
         near = [(abs(b - t - 0.5), i) for i, (a, b) in enumerate(hs)
@@ -143,17 +156,20 @@ def rows(lines: list[tuple[float, str]], hs: list[tuple[float, float]], guns_t: 
             hold = round(hs[i][1] - hs[i][0], 2)
         out.append({"t": t, "gun": gun, "bt": bullet_time(fired, gun, hold), "mode": None, "size": None,
                     "impacts": None, "in": hit, "of": fired, "inner": None, "outer": None, "hold_s": hold,
+                    "off": off if off is not None and off >= 0 else None,
                     "clean": hit >= fired >= MAG.get(gun or "", 20)})
     return out
 
 
 def board(hs: list[tuple[float, float]], rs: list[dict], wins: list[tuple[float, float]]) -> list[dict]:
-    """rs with a tap for each short click while playing that the map did not log: a button of its board hit."""
+    """rs with a tap for each short click while playing that the map did not log: a button of its board hit.
+    None before a row whose "off" is a number: SESS counted it."""
     from coach import rmactive  # not a click in the Esc menu
     ac = rmactive.acts(rmactive.samples())
     logged = [r["t"] for r in rs if r["of"] < TAP]
     hits = [{"t": b, "of": 0} for a, b in hs if b - a < CLICK_S and any(lo <= a <= hi for lo, hi in wins)
-            and rmactive.act_at(ac, a) == "playing" and not any(abs(b - t) <= 1.5 for t in logged)]
+            and rmactive.act_at(ac, a) == "playing" and not any(abs(b - t) <= 1.5 for t in logged)
+            and next((r for r in rs if r["t"] >= b), {}).get("off") is None]
     return sorted(rs + hits, key=lambda r: r["t"])
 
 
@@ -176,10 +192,16 @@ def current(cl: dict[str, int]) -> str | None:
     return next((g for g, _ in GUNS if cl.get(g, 0) < PER), None)
 
 
+def arms(row: dict) -> bool:
+    """He shot the map's board before this row, or this row is his shot at it: a setting may have changed."""
+    off = row.get("off")
+    return bool(off) or row["of"] < TAP and (off is None or not row["in"])
+
+
 def walk(rs: list[dict], ptr: dict[str, int], any_bt: bool = False) -> dict:
     """Each gun's own ladder from ptr (gun -> its rungs cleared, coach.rmgun): a clean spray at
     that gun's rung's bullet time clears it, armed once per setting (each gun's first, then the
-    first after a tap). A row is "ladder" when it is on the current gun at its rung's or the next
+    first after he shot the board: arms). A row is "ladder" when it is on the current gun at its rung's or the next
     one's bullet time (any_bt: any, the pointer never set); an unread gun or bullet time is not
     held against him."""
     cl = {g: min(PER, max(0, int(ptr.get(g, 0)))) for g, _ in GUNS}
@@ -188,8 +210,10 @@ def walk(rs: list[dict], ptr: dict[str, int], any_bt: bool = False) -> dict:
     from coach import rmstall  # a stalled rung sends him one bullet time down (idea 1797797687-3)
     st = rmstall.Stall()
     for row in rs:
+        taps += (row.get("off") or 0) + (row["of"] < TAP)
+        if arms(row):
+            armed = dict.fromkeys(cl, True)
         if row["of"] < TAP:
-            taps, armed = taps + 1, dict.fromkeys(cl, True)
             continue
         b = by.setdefault(f"{row['gun'] or '?'} {row['bt'] or '?'}%", {"sprays": 0, "clean": 0, "best": None})
         b["sprays"] += 1

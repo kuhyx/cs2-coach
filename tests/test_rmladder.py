@@ -21,9 +21,9 @@ def line(dt: int, text: str, who: str = ME) -> str:
     return time.strftime("L %m/%d/%Y - %H:%M:%S: ", time.localtime(T0 + dt)) + f'{who} say "{text}"'
 
 
-def result(dt: int, hit: int, fired: int, inner: int | None = None) -> list[str]:
+def result(dt: int, hit: int, fired: int, inner: int | None = None, sess: str = "1/2") -> list[str]:
     out = [line(dt, "-" * 20), line(dt, "[ CIRCLE TARGET ] Spray #1"),
-           line(dt, f"| Hits/Fired: {hit}/{fired} ({100 * hit // fired}%) | SESS: 1/2 (50%)")]
+           line(dt, f"| Hits/Fired: {hit}/{fired} ({100 * hit // fired}%) | SESS: {sess} (50%)")]
     if inner is not None:
         out += [line(dt + 1, f"| Inner/Fired: {inner}/{fired} (1%)"), line(dt + 1, f"| Outer/Fired: {hit - inner}/{fired} (1%)")]
     return out
@@ -159,6 +159,56 @@ def test_a_board_button_hit_is_a_tap_the_map_never_logs(monkeypatch: pytest.Monk
     rs = [row("ak47", 10, 30, 30) | {"t": T0 + 30}, row("ak47", 10, 30, 30) | {"t": T0 + 70}]
     assert R.walk(rs, {})["rung"] == 1  # the same setting
     assert R.walk(R.board([(T0 + 40, T0 + 40.07)], rs, [(T0, T0 + 200)]), {})["rung"] == 2
+
+
+def off(*said: str) -> list[int | None]:
+    return [r["off"] for r in R.rows([(10.0 * i, f"| Hits/Fired: {x}") for i, x in enumerate(said)], [], [])]
+
+
+def test_off_is_the_bullets_only_sess_counted() -> None:
+    assert off("29/30 (96.67%) | SESS: 29/41 (70.7%)", "30/30 (100%) | SESS: 59/71 (83%)",  # no line before; none
+               "30/30 (100%) | SESS: 89/103 (86%)", "31/30 (103.33%) | SESS: 120/134 (89%)") == [None, 0, 2, 1]
+    assert off("30/30 | SESS: 30/90", "30/30 | SESS: 30/31", "30/30 | SESS: 60/61") == [None, 1, 0]  # the map loaded again
+    assert off("30/30 | SESS: 30/40", "27/30 (90%)", "30/30 | SESS: 60/101") == [None, None, 1]  # DUMMY TARGET: no SESS
+    assert off("30/30 | SESS: 30/40", "30/30 | SESS: 30/50", "30/30 (100%)") == [None, None, None]  # fewer than printed
+
+
+def test_arms_after_a_shot_at_the_board() -> None:
+    full, burst, miss = row("ak47", 10, 30, 30), row("ak47", None, 3, 3), row("ak47", None, 0, 1)
+    assert [R.arms(x | {"off": o}) for x in (full, burst, miss) for o in (None, 0, 1)] == [
+        False, False, True, True, False, True, True, True, True]
+    assert [R.arms(x) for x in (full, burst, miss, {"t": 1.0, "of": 0})] == [False, True, True, True]  # an old row, a click
+    assert [R.walk([full | {"off": None}, burst | {"off": o}, full | {"off": 0}], {})["rung"] for o in (0, None)] == [1, 2]
+    w = R.walk([full | {"off": 1}, full | {"off": 2}, full | {"off": 0}], {})  # two shots before it: one clear
+    assert (w["rung"], w["taps"]) == (2, 3)
+
+
+def test_a_shot_sess_counted_is_no_second_tap(monkeypatch: pytest.MonkeyPatch) -> None:
+    from coach import rmactive
+    monkeypatch.setattr(rmactive, "samples", list)
+    rs = [row("ak47", 10, 30, 30) | {"t": T0 + 30 * i, "off": o} for i, o in enumerate((None, 1, 0, None), 1)]
+    hs = [(T0 + x, T0 + x + 0.07) for x in (20, 50, 80, 110, 130)]  # one before each row, one after the last
+    out = R.board(hs, rs, [(T0, T0 + 200)])
+    assert [round(x["t"] - T0) for x in out if x["of"] == 0] == [20, 110, 130]
+    assert R.walk(rs, {})["taps"] == 1
+
+
+def test_his_session_of_30_dec(tmp_path: Path) -> None:
+    """2026_12_30_182223.log, 18:31:26 to 18:33:43, from the AK's rung 12 (50%): he shot the board before 5 of
+    these sprays (his video), and the 3/3 is a burst on the target."""
+    said = ("18:31:26 29/30 1531/1575|18:31:33 30/30 1561/1605|18:31:43 30/30 1591/1636|"
+            "18:31:50 26/30 1617/1666|18:32:00 30/30 1647/1698|18:32:08 30/30 1677/1728|"
+            "18:32:40 30/30 1707/1759|18:32:47 29/30 1736/1789|18:32:54 28/30 1764/1819|"
+            "18:32:57 7/7 1771/1826|18:33:02 3/3 1774/1829|18:33:24 30/30 1804/1860|"
+            "18:33:31 30/30 1834/1890|18:33:43 30/30 1864/1921")
+    log, lo = tmp_path / "s.log", time.mktime((2026, 12, 30, 18, 31, 0, 0, 0, -1))
+    log.write_text("\n".join(f'L 12/30/2026 - {t}: {ME} say "| Hits/Fired: {h} (1%) | SESS: {s} (1%)"'
+                             for t, h, s in (x.split() for x in said.split("|"))))
+    lines = R.says([log], [(lo, lo + 180)])
+    rs = R.rows(lines, [(t - 6, t) for t, _ in lines], [[lo, "weapon_ak47"]])
+    assert [r["off"] for r in rs] == [None, 0, 1, 0, 2, 0, 1, 0, 0, 0, 0, 1, 0, 1]
+    assert R.walk(rs, {"ak47": 12})["ladder"]["ak47"] == 18  # the first clean one and the 5
+    assert R.walk([r | {"off": None} for r in rs], {"ak47": 12})["ladder"]["ak47"] == 14  # no counter: as before
 
 
 def test_evidence_has_the_score_and_asks_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
