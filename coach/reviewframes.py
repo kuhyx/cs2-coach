@@ -7,7 +7,10 @@ frames() takes them at moments from the input log and GSI, in tiers:
   1  a counter-strafed first shot        at the shot
   1  a death (GSI: history's deaths_t)   DEATH_LEAD_S before the GSI post
 At most FRAMES: tier 0 first, then tier 1; a tier with more moments than frames left gets them
-spread over the session, and a moment under GAP_S from a taken one shares its frame. Frames left
+spread over the session, and a moment under GAP_S from a taken one shares its frame. events()'
+moments with both tiers share the frames instead (review 1798639876: all 12 were moving shots, none
+of 27 counter-strafes or 74 deaths): moving shots take at most MOVING in 12, the rest go 3 to 2 to
+counter-strafed shots and deaths, and places one of the three cannot fill go to the others. Frames left
 over go to times spread over the video, as before (a drill without shooting has no moments).
 Moments are generic ({"u": unix time, "lead": s before it, "at": what it shows, "tier"}): a drill
 can give its own instead of events() (the lineups drill: coach.nadeframes, release and burst);
@@ -43,6 +46,7 @@ START_SLACK_S = 3.0   # the recorder starts within this of its file name's stamp
 KEYS_BACK_S = 60.0    # input log read before the first moment, for keys held into it
 NEAR_S = 1.5          # a frame's first shot: the nearest one within this of its moment
 AFTER_S = 2.0         # a kill or death this soon after the shot followed it
+MOVING = 7            # of FRAMES for moving first shots, while there are counters or deaths
 SHOTS = {"moving": (LEAD_S, f"{LEAD_S} s before a first shot fired while moving", 0),
          "counter": (0.0, "a counter-strafed first shot", 1)}
 
@@ -72,13 +76,46 @@ def video_start(mkv: Path, dur: float) -> float | None:
 
 def events(firsts: list[tuple[float, str]], deaths: list) -> list[dict]:
     """The moments worth a frame: first shots ((unix time, class) from coach.inputs) and deaths."""
-    out = [{"u": u, "lead": SHOTS[c][0], "at": SHOTS[c][1], "tier": SHOTS[c][2]} for u, c in firsts if c in SHOTS]
-    return out + [{"u": float(u), "lead": DEATH_LEAD_S, "at": "his death", "tier": 1} for u in deaths
+    out = [{"u": u, "lead": SHOTS[c][0], "at": SHOTS[c][1], "tier": SHOTS[c][2], "kind": c} for u, c in firsts if c in SHOTS]
+    return out + [{"u": float(u), "lead": DEATH_LEAD_S, "at": "his death", "tier": 1, "kind": "death"} for u in deaths
                   if isinstance(u, (int, float)) and not isinstance(u, bool)]
 
 
 def _free(t: float, taken: list[dict], gap: float) -> bool:
     return all(abs(t - m["t"]) >= gap for m in taken)
+
+
+def _fit(evs: list[dict], taken: list[dict], start: float, dur: float, gap: float,
+         gaps: videogaps.Gaps) -> list[dict]:
+    """pick()'s frames of these events: inside the video, not paused, apart from the taken ones and each other."""
+    cand: list[dict] = []
+    for e in sorted(evs, key=lambda e: e["u"]):
+        t = videogaps.video_t(e["u"] - e["lead"], start, gaps)
+        if 0 <= t <= dur and not videogaps.paused(e["u"], gaps) and _free(t, taken + cand, gap):
+            cand.append({"t": round(t, 2), "at": e["at"], "u": e["u"]} | {k: e[k] for k in ("clear_s", "lead") if "clear_s" in e})  # exact: keys read at it
+    return cand
+
+
+def _thin(cand: list[dict], k: int) -> list[dict]:
+    """At most k of them, spread over the session."""
+    return cand if len(cand) <= k else [cand[int((j + 0.5) * len(cand) / k)] for j in range(k)]
+
+
+def _shares(kinds: dict[str, list[dict]], n: int, *video) -> list[dict]:
+    """events()' moments of both tiers in n frames (see the module); `video`: _fit's start, dur, gap, gaps."""
+    moving = _fit(kinds["moving"], [], *video)
+    keep = max(n - len(_fit(kinds["counter"] + kinds["death"], [], *video)), round(n * MOVING / FRAMES))
+    while True:
+        taken = _thin(moving, keep)
+        left = n - len(taken)
+        counters = _fit(kinds["counter"], taken, *video)
+        dead = min(len(_fit(kinds["death"], taken, *video)), max(round(left * 0.4), left - len(counters)))
+        counters = _thin(counters, left - dead)
+        taken += counters
+        taken += _thin(_fit(kinds["death"], taken, *video), n - len(taken))
+        if len(taken) >= n or keep >= len(moving):
+            return taken
+        keep += n - len(taken)  # moments sharing frames left places over: back to the moving shots
 
 
 def pick(evs: list[dict], start: float | None, dur: float, n: int = FRAMES, spread: bool = True,
@@ -87,14 +124,13 @@ def pick(evs: list[dict], start: float | None, dur: float, n: int = FRAMES, spre
     start (the video's unix time unknown): spread ones only. `spread` False: no spread ones (coach.repframes);
     `gap`: moments closer share a frame (the trade drill's cue and shot: coach.tradeframes); `gaps`: its pauses."""
     taken: list[dict] = []
-    for tier in sorted({e["tier"] for e in evs}) if start is not None else []:
-        cand: list[dict] = []
-        for e in sorted((e for e in evs if e["tier"] == tier), key=lambda e: e["u"]):
-            t = videogaps.video_t(e["u"] - e["lead"], start, gaps)
-            if 0 <= t <= dur and not videogaps.paused(e["u"], gaps) and _free(t, taken + cand, gap):
-                cand.append({"t": round(t, 2), "at": e["at"], "u": e["u"]} | {k: e[k] for k in ("clear_s", "lead") if "clear_s" in e})  # exact: keys read at it
-        left = n - len(taken)
-        taken += cand if len(cand) <= left else [cand[int((j + 0.5) * len(cand) / left)] for j in range(left)]
+    kinds = {k: [e for e in evs if e.get("kind") == k] for k in ("moving", "counter", "death")}
+    if start is not None and kinds["moving"] and (kinds["counter"] or kinds["death"]):
+        taken = _shares(kinds, n, start, dur, gap, gaps)
+    else:
+        for tier in sorted({e["tier"] for e in evs}) if start is not None else []:
+            tiered = [e for e in evs if e["tier"] == tier]
+            taken += _thin(_fit(tiered, taken, start, dur, gap, gaps), n - len(taken))
     for k in range(n if spread else 0):
         t = round((k + 0.5) * dur / n, 1)
         if len(taken) < n and _free(t, taken, SPREAD_GAP_S):

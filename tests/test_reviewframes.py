@@ -60,8 +60,35 @@ def test_pick_moving_first_then_counter_and_deaths_then_spread() -> None:
                                                         (300.0, False)]  # 5000 s is past the video
     assert got[1] == {"t": 100.0, "at": R.SHOTS["moving"][1], "u": 100.2}  # the shot's time; 100.5 and 100.6 share it
     many = R.events([(float(t), "moving") for t in range(10, 130, 10)], [55.0])  # 12 moving shots, 3 frames
-    assert [m["t"] for m in R.pick(many, 0.0, 600.0, n=3)] == [29.8, 69.8, 109.8]  # spread, the death left out
+    assert [m["t"] for m in R.pick(many, 0.0, 600.0, n=3)] == [39.8, 54.7, 99.8]  # the death keeps a place
     assert R.pick([], 10.0, 600.0, n=2) == [{"t": 150.0, "at": None, "u": 160.0}, {"t": 450.0, "at": None, "u": 460.0}]
+
+
+def stills(moving: int, counter: int, death: int, n: int = 12) -> tuple[int, int, int]:
+    """How many of each pick() takes of that many moments, one every 10 s."""
+    firsts = [(10.0 * i, "moving") for i in range(1, moving + 1)]
+    firsts += [(3000.0 + 10 * i, "counter") for i in range(counter)]
+    got = R.pick(R.events(firsts, [6000.0 + 10 * i for i in range(death)]), 0.0, 9000.0, n=n, spread=False)
+    assert [m["t"] for m in got] == sorted(m["t"] for m in got) and len({m["t"] for m in got}) == len(got) <= n
+    return tuple(sum(m["at"] == at for m in got) for at in (R.SHOTS["moving"][1], R.SHOTS["counter"][1], "his death"))
+
+
+def test_pick_keeps_places_for_good_stops_and_deaths() -> None:
+    assert stills(49, 27, 74) == (7, 3, 2)  # session 1798639876: all 12 were moving shots
+    assert stills(3, 27, 74) == (3, 5, 4)  # too few moving: the others share its places, 3 to 2
+    assert stills(49, 1, 74) == (7, 1, 4)
+    assert stills(49, 27, 0) == (7, 5, 0)
+    assert stills(49, 1, 1) == (10, 1, 1)  # too few of tier 1: back to the moving shots
+    assert stills(49, 27, 74, n=6) == (4, 1, 1)
+    assert stills(20, 0, 0) == (12, 0, 0)  # one tier only: as before
+    assert stills(0, 27, 9) == (0, 9, 3)
+
+
+def test_pick_shared_frames_give_their_places_back() -> None:
+    """A death within GAP_S of a taken moving still has no still of its own."""
+    ev = R.events([(10.0 * i, "moving") for i in range(1, 21)], [10.2])
+    got = R.pick(ev, 0.0, 600.0, spread=False)
+    assert len(got) == 12 and all(m["at"] == R.SHOTS["moving"][1] for m in got)
 
 
 def log(path: Path, lines: list[str]) -> Path:
