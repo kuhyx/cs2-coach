@@ -20,6 +20,7 @@ dot size; the other 2 shot the desk's RESET, which looks the same here.) A line 
 no line before it has off None; there a short click while playing that the map did not log is the
 button (board), and never where off is a number, so no press counts twice. A 31/30 line is no
 exception: its hits are one too many, its bullets are right (at 18:34:46 the video shows the change).
+The shots at the spray length's buttons are taken off "off" again (coach.rmlength).
 
 The ladder (drills/drill/spray.json rules): each gun 30 rungs with hints then 30 without; each 30
 is 5 bullet times x 6 steps. One bullet time on all three rifles before the next, in the order AK-47,
@@ -134,6 +135,8 @@ def rows(lines: list[tuple[float, str]], hs: list[tuple[float, float]], guns_t: 
     out: list[dict] = []
     sess, seen = None, 0  # SESS fired at its last line, the bullets printed since
     used: set[int] = set()
+    from coach import rmlength  # row["length"]; its buttons are no new setting (idea 1798652118-2)
+    ln = rmlength.Length()
     for t, text in lines:
         if (r := _RING.match(text)) and out and t - out[-1]["t"] <= 2:
             out[-1][r.group(1).lower()] = int(r.group(2))
@@ -146,6 +149,8 @@ def rows(lines: list[tuple[float, str]], hs: list[tuple[float, float]], guns_t: 
             now = int(h.group(3))
             if sess is not None:
                 off = now - (sess if now >= sess else 0) - seen  # fell: the map loaded again
+            if now < (sess or 0):
+                ln = rmlength.Length()
             sess, seen = now, 0
         gun = gun_at(guns_t, t)
         least = (fired - 1) * CYCLE.get(gun or "", 0.1) * 0.8  # too short for that many bullets: a tap after it
@@ -160,6 +165,7 @@ def rows(lines: list[tuple[float, str]], hs: list[tuple[float, float]], guns_t: 
                     "impacts": None, "in": hit, "of": fired, "inner": None, "outer": None, "hold_s": hold,
                     "off": off if off is not None and off >= 0 else None,
                     "clean": hit >= fired >= MAG.get(gun or "", 20)})
+        ln.see(out[-1])
     return out
 
 

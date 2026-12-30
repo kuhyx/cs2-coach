@@ -28,6 +28,8 @@ NOTE = (f"his mouse1 holds of {MIN_S} s or more with a rifle in hand (GSI's gun 
         "count and median hold; knife and pistol holds are left out (not_rifle). No still, moving or counter "
         "%: he stands for every spray")
 HITS = ("hits: the sprays the map printed, by gun and bullet time, whole magazines only (shorter ones: not_full). "
+        "by_length: of the not_full ones, clean/all at each spray length he set on the board ('AK-47 50% 24' = 24 "
+        "bullets), without those he let go early. "
         "clean = every bullet hit; missed_by = sprays that failed by that many bullets; inner_pct = bullets in the "
         "inner ring; first_5_clean and last_15_clean = clean ones among its first 5 and last 15. Empty: the map's "
         "chat button was off. rungs: the ladder's cleared rungs per gun before and after; board_changes = full "
@@ -68,7 +70,8 @@ def _full(r: dict) -> bool:
 
 
 def hits(rs: list[dict]) -> dict:
-    """Of these sprays (coach.sprayframes.sprays): each gun and bullet time's hits, and how many were not_full."""
+    """Of these sprays (coach.sprayframes.sprays): each gun and bullet time's hits, how many were not_full,
+    and the clean ones per length he set."""
     rs = [r for r in rs if sprayframes._rifle(r.get("gun"))]
     by: dict[str, list[dict]] = {}
     for r in rs:
@@ -84,7 +87,12 @@ def hits(rs: list[dict]) -> dict:
                   "inner_pct": round(100 * sum(r["inner"] for r in ring) / sum(r["of"] for r in ring), 1) if ring else None,
                   "first_5_clean": sum(ok[:5]), "last_15_clean": sum(ok[-15:]),
                   "longest_clean_run": max(len(list(run)) if c else 0 for c, run in groupby(ok))}
-    return {"hits_note": HITS, "hits": out, "not_full": len(rs) - sum(map(len, by.values()))}
+    at: dict[str, list[bool]] = {}  # a spray length he set (coach.rmlength), idea 1798652118-2
+    for r in rs:
+        if not _full(r) and r["of"] == r.get("length"):
+            at.setdefault(f"{_key(r)} {r['of']}", []).append(r["in"] >= r["of"])
+    return {"hits_note": HITS, "hits": out, "not_full": len(rs) - sum(map(len, by.values())),
+            "by_length": {k: f"{sum(v)}/{len(v)}" for k, v in at.items()}}
 
 
 def rungs(rs: list[dict], had: dict[str, int], lg: dict) -> dict:

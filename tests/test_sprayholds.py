@@ -77,6 +77,16 @@ def test_hits_per_gun_and_bullet_time() -> None:
     assert (many["first_5_clean"], many["last_15_clean"], many["longest_clean_run"]) == (4, 14, 14)
 
 
+def test_clean_sprays_per_length_he_set() -> None:
+    rs = [spray(i, "ak47", 50, n, of, length=ln) for i, (n, of, ln) in enumerate(
+        [(24, 24, 24), (25, 24, 24), (23, 24, 24), (26, 28, 28), (11, 16, 28), (30, 30, 30)])]  # 11/16: let go early
+    rs += [spray(9, "m4a1_silencer", 50, 18, 18, length=18), spray(10, "ak47", 50, 24, 24),  # a row from before lengths
+           spray(11, None, None, 7, 7, length=None)]
+    out = SH.hits(rs)
+    assert out["by_length"] == {"AK-47 50% 24": "2/3", "AK-47 50% 28": "0/1", "M4A1-S 50% 18": "1/1"}
+    assert out["not_full"] == 8 and out["hits"]["AK-47 50%"]["full"] == 1
+
+
 def test_rungs_and_board_changes() -> None:
     click = {"t": 0, "of": 0}  # a button hit: the map prints nothing (coach.rmladder.board)
     full, m4 = spray(0, "ak47", 50, 30, 30), spray(0, "m4a1", 10, 29, 30)
