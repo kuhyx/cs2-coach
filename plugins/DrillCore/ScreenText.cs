@@ -12,10 +12,16 @@
 // is about 1 % of the width instead of 10-14 % (single frames still jitter, p90 6-9 %). Forward running
 // put the text at his eye, where it blinked out, so both horizontal axes lead. No smoothing (any delay on
 // the velocity fitted worse, and stops did not overshoot). Only while walking: a frozen pawn (NadeDrill's
-// camera, its picture) is not predicted. Vertical movement was not studied.
+// camera, its picture) is not predicted.
+//
+// In the air it leads by the vertical velocity too (review 1798454969: the sentence dropped off the bottom of
+// the screen in a jumpthrow). A jumpthrow in that video fits a lag of 0.030 s, the same as running. A plain
+// lead would aim under the floor just before landing (-300 u/s: 9 u, off screen again), so a fall stops at
+// the height he last stood at; lower than that (off a ledge) it is not stopped.
 using System.Drawing;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
+using CounterStrikeSharp.API.Modules.Utils;
 using Vector3 = System.Numerics.Vector3;
 
 namespace DrillCore;
@@ -32,6 +38,7 @@ public static class ScreenText
     static CCSPlayerController? _me;
     static string _shown = "";
     static float[]? _led;
+    static float _floor;   // the height he last stood at
 
     /// <summary>The entity, for Marks.OffTv.</summary>
     public static CPointWorldText? Entity => _text is { IsValid: true } t ? t : null;
@@ -70,9 +77,16 @@ public static class ScreenText
         var right = new Vector3(MathF.Sin(w), -MathF.Cos(w), 0);
         var up = Vector3.Cross(right, fwd);
         var rest = new Vector3(o.X, o.Y, o.Z + pawn.ViewOffset.Z) + fwd * Dist - up * Down;
-        var run = pawn.ActualMoveType == MoveType_t.MOVETYPE_WALK && pawn.AbsVelocity is { } v
-            ? new Vector3(v.X, v.Y, 0) : Vector3.Zero;
-        t.Teleport(rest + run * Lead, new Vector3(0, e.Y + 270f, 90f - e.X), Vector3.Zero);
+        var run = Vector3.Zero;
+        var rise = 0f;
+        var ground = ((PlayerFlags)pawn.Flags).HasFlag(PlayerFlags.FL_ONGROUND);
+        if (ground) _floor = o.Z;
+        if (pawn.ActualMoveType == MoveType_t.MOVETYPE_WALK && pawn.AbsVelocity is { } v)
+        {
+            run = new Vector3(v.X, v.Y, 0);
+            if (!ground) rise = o.Z >= _floor ? MathF.Max(v.Z * Lead, _floor - o.Z) : v.Z * Lead;
+        }
+        t.Teleport(rest + run * Lead + new Vector3(0, 0, rise), new Vector3(0, e.Y + 270f, 90f - e.X), Vector3.Zero);
         var speed = run.Length();
         if (speed > (_led?[0] ?? 0f) && t.AbsOrigin is { } now)   // read back off the entity
             _led = new[] { speed, Vector3.Dot(new Vector3(now.X, now.Y, now.Z) - rest, run) / speed };
