@@ -1,13 +1,13 @@
 {
  "id": "xhair",
  "name": "Crosshair height prefire",
- "how": "Prefire your lost duels with the crosshair already on the killer's head.",
- "rules": "On our server, where you lost duels: you start 1.5 s before the killer shot; he stands where he stood. The plugin measures how far your crosshair is off his head when you first see him. After 11 min, TEST: up to 3 laps of 5 different spots; only a clean lap counts for the gate. F6 = again, F7 = next spot Gate: 3 clean test laps (after 11 min of training, 5 different spots drawn evenly, up to 3 laps a session: 5 kills, every hit on the head, height and angle kept), every spot won 50 %+ of its last 6, median <= 3 deg off over 20+ reps. Where: Local CS2 server with the XhairReplay plugin; without it, Yprac prefire: Mirage, Dust II, Inferno",
- "where": "Our server with the XhairReplay plugin.",
+ "how": "Walk the prefire course: fire at each bot's spot as you swing, the crosshair already at head height.",
+ "rules": "Workshop prefire course (Mirage Prefire), in your own CS2: 4 stages of 12 bots, always on the same spots, and they shoot back. Clear a stage, walk on to the next; after stage 4 start again. Radio (Z) restarts and has the settings. A stage is clean with no death and your first hit on the head for 11 of its 12 bots. Gate: 3 clean stages of 4 in one run",
+ "where": "Workshop: Mirage Prefire; Dust 2 and Inferno Prefire take turns with it once you subscribe to them.",
  "minutes": 15,
  "daily": true,
- "gate": "3 clean test laps, crosshair 3° or less off.",
- "metric": "gate_runs",
+ "gate": "3 clean stages of 4 in one run.",
+ "metric": "clean_stages",
  "target": 3,
  "higher": true,
  "launch": {
@@ -22,17 +22,7 @@
     "id": 3289507717
    }
   ],
-  "exec": "coachlog",
-  "maps": [
-   "de_mirage",
-   "de_dust2",
-   "de_inferno",
-   "de_ancient",
-   "de_anubis",
-   "de_nuke",
-   "de_cache"
-  ],
-  "server": true
+  "exec": "coachlog"
  },
  "score": "log",
  "min_shots": 30,

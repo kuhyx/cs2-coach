@@ -145,17 +145,16 @@ class PracticeTest(unittest.TestCase):
         self.assertTrue(G.load_tracker()["sessions"][-1]["typed"])
 
     def test_log_scored_from_the_server_log(self) -> None:
-        self.session("xhair", "workshop/3267302800/prefire_mirage", "casual", 16.5, 3)
+        self.session("xhair", "workshop/3267302800/de_mirage", "casual", 16.5, 3)
         start = P._load_active()["started"]
         log = self.tmp / "L1.log"
         stamp = lambda t: time.strftime("L %m/%d/%Y - %H:%M:%S: ", time.localtime(t))  # noqa: E731
+        me, end = '"me<0><[U:1:1]><CT>"', stamp(start + 80)
         log.write_text("".join(
-            stamp(start + 60 + i) + f'"me<2><[U:1:1]><CT>" [0 0 0] attacked "B<{i + 9}><BOT><T>" [0 0 0] with "ak47" '
-            f'(damage "99") (damage_armor "0") (health "1") (armor "0") (hitgroup "head")\n'
-            + stamp(start + 60 + i) + f'"me<2><[U:1:1]><CT>" [0 0 0] killed "B<{i + 9}><BOT><T>" [0 0 0] with "ak47" (headshot)\n'
-            for i in range(6)))
+            stamp(start + 60 + i) + f'{me} [0 0 0] killed "B<{i + 9}><BOT><T>" [0 0 0] with "ak47" (headshot)\n' for i in range(12))
+            + f'{end}{me} say "1: A-SITE Complete"\n{end}{me} say "Deaths: 0"\n')
         with mock.patch.object(P.gamelog, "log_files", lambda since: [log]):
-            self.assertEqual(P.finish()["logged"], 1)
+            self.assertEqual(P.finish()["logged"], 1)  # one clean stage (coach.xhaircourse)
         self.assertNotIn("typed", G.load_tracker()["sessions"][-1])
 
     def test_start_arms_the_drill_cfg_for_the_map_load(self) -> None:

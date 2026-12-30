@@ -3,8 +3,9 @@
 ## Drills on our own server (kuhy, 2026-12-15)
 
 - Every drill gets its own map setup on the local server (`tools/peekserver/`, a plugin in `plugins/`).
-  Except deathmatch (kuhy, 2026-12-15): Valve's official DM against real people; the coach
-  only judges his rules from GSI and the input log (`coach/dmdrill.py`), no bots, no server.
+  Except deathmatch (kuhy, 2026-12-15): Valve's official DM against people, his rules read from
+  GSI and the input log (`coach/dmdrill.py`), no bots, no server. Except crosshair height (kuhy, 2026-12-30: "just
+  use existing "map prefire" maps"): Workshop maps in his own CS2, scored from its log (`coach/xhaircourse.py`).
 - Build each one from kuhy's own data: his demos, his deaths, his guns, his input logs.
   Except lineups (kuhy, 2026-12-18: "would it not be better to learn good ones? My nade throws
   are basically random"; "can't you put ALL good lineups there are?"): every curated cs2util.com
@@ -47,9 +48,8 @@
 - Never run `git stash`: other agents share the tree.
 - One sentence on the HUD (kuhy, 2026-12-20: "Crosshair height prefire suffers from extensive slop in
   text, there should be at most one sentence at all times in ALL DRILLS EVERYWHERE, and the font size
-  should be MUCH BIGGER, see how trade your mate managed that for example"; it replaces the 2026-12-18
-  "one instruction line and one result line" budget, "I get easily confused when I run them"): in
-  every drill the screen holds at most ONE short sentence at any moment (center text, HUD chat,
+  should be MUCH BIGGER, see how trade your mate managed that for example";
+  2026-12-18: "I get easily confused when I run them"): in every drill the screen holds at most ONE short sentence at any moment (center text, HUD chat,
   ScreenText, flashes, menus during reps, start and end screens), big, as TradeDrill's (DrillCore
   BigHud + OneSentence, plugins/TradeDrill/TradeDrill.Big.cs). A result's sentence is one word + one
   number (COUNTER 90 ms, TRADED 0.4 s). One task per block, never mixed (the counter-strafe drill:
@@ -64,8 +64,7 @@
   correctly and hit the spot, same for all other nades"). No think-time, minimum-time or "too fast"
   rule in any nade drill; a throw that lands right is never taken back, flagged or commented on for
   its time. Only a MISS released within 1 s of reaching the spot and over 12° off is "rushed" (NadeDrill
-  Rush.cs, kuhy 2026-12-20: "OVER 3 SECONDS? thats crazy, I would expect a rushed flash to be i dunno
-  maybe 1 second at most"). The idea generator's prompts carry this (`coach/throwrule.py`: the session,
+  Rush.cs, kuhy 2026-12-20: "i dunno maybe 1 second at most"). The idea generator's prompts carry this (`coach/throwrule.py`: the session,
   round and weekly reviews and the board task).
 - What he writes in game chat during a drill is always answered and noted (kuhy, 2026-12-18: "claude
   should always react and make a note of what I wrote in chat"): DrillCore Chat.cs -> chat_in.jsonl,

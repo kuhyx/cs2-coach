@@ -146,7 +146,8 @@ def target(drill: dict, server: bool = True, avoid: list[str] | tuple[str, ...] 
             cmd = f"exec {sd.client_cfg}; {cmd}"
         return t | {"map": m, "server": sd.id, "exec": None, "mode": None, "cmd": cmd}
     if L.get("workshop"):
-        w = _pick(L["workshop"], drill["id"], "workshop")
+        have = [w for w in L["workshop"] if cs2ctl.workshop_state(w["id"])["map"]]  # on disk: plays now
+        w = _pick(have or L["workshop"], drill["id"], "workshop")
         ws = cs2ctl.workshop_state(w["id"])
         name = ws["map"] or w.get("map")
         if not ws["subscribed"] and not ws["map"]:

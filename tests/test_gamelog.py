@@ -52,12 +52,6 @@ class GameLogTest(unittest.TestCase):
         self.assertTrue(e[2].headshot)
         self.assertEqual(e[3].pos, (5.0, 0.0, 0.0))
 
-    def test_clean_runs(self) -> None:
-        clean = [x for i in range(5) for x in (hit(self.t0 + i, "head", i), kill(self.t0 + i, i))]
-        low = [x for i in range(5) for x in (hit(self.t0 + 100 + i, "chest" if i == 2 else "head", i), kill(self.t0 + 100 + i, i))]
-        r = GL.clean_runs(self.evs(clean + low))  # 95 s apart: two runs
-        self.assertEqual((r["runs"], r["clean_runs"]), (2, 1))
-
     def test_spray_hits(self) -> None:
         lines, clicks = [], []
         for k in range(6):  # six 1.2 s sprays, 5 s apart; 7 torso hits + 2 legs each

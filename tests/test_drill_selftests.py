@@ -73,7 +73,7 @@ class NewDrillsTest(unittest.TestCase):
         self.assertEqual(plan["spray"]["launch"]["workshop"], [{"id": 3100869952, "map": "recoil_master"}])
         self.assertEqual((plan["spray"]["score"], plan["spray"]["launch"].get("server")), ("self", None))
         for drill, sd in serverdrills.DRILLS.items():
-            if drill == "spray":
+            if drill in ("spray", "xhair"):  # xhair: Workshop prefire courses since 2026-12-30 (tests/test_xhaircourse.py)
                 continue
             d = plan[drill]
             self.assertTrue(d["launch"]["server"], drill)

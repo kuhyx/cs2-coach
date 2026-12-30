@@ -14,9 +14,7 @@ Times have 1 s resolution (local clock, the same clock as the input log).
 "Me" is any attacker that is not a bot: drills are offline, with bots only.
 
 Scores:
-  clean_runs   (crosshair prefire): runs with >= RUN_MIN_KILLS kills where every
-               hit landed on the head. A run ends at a round start or after
-               RUN_GAP s without a hit.
+  clean_stages (crosshair prefire): coach.xhaircourse.
   hits_of_10   (spray): median, over sprays of >= SPRAY_MIN_BULLETS bullets, of the
                head/torso hits among the spray's first 10 bullets. Sprays come from
                the input log (mouse1 held); the bots barely take damage (spray.cfg),
@@ -46,8 +44,6 @@ from coach.paths import ROOT, cs2_dir
 
 LINEUPS = ROOT / "data" / "lineups.json"
 
-RUN_GAP = 20.0
-RUN_MIN_KILLS = 5
 BULLET_S = 0.1                 # AK-47 / M4A1-S cycle time (M4A4 0.09: close enough)
 SPRAY_BULLETS = 10
 SPRAY_MIN_BULLETS = 8          # a hold of >= 0.75 s; shorter is a burst, not a spray
@@ -112,15 +108,21 @@ def _is_bot(steamid: str | None, uid: str) -> bool:
     return steamid is None or steamid == "BOT" or uid == "0"
 
 
-def parse_line(line: str) -> Ev | None:
-    m = _LINE.match(line.strip())
-    if not m:
+def line_time(line: str) -> float | None:
+    """When the line was logged; None: no log line."""
+    if not (m := _LINE.match(line.strip())):
         return None
-    mo, dd, yy, hh, mi, ss, msg = m.groups()
+    mo, dd, yy, hh, mi, ss = map(int, m.groups()[:6])
     try:
-        t = time.mktime((int(yy), int(mo), int(dd), int(hh), int(mi), int(ss), 0, 0, -1))
+        return time.mktime((yy, mo, dd, hh, mi, ss, 0, 0, -1))
     except (OverflowError, ValueError):
         return None
+
+
+def parse_line(line: str) -> Ev | None:
+    if (t := line_time(line)) is None:
+        return None
+    msg = line.strip().split(": ", 1)[1]
     if _ROUND in msg:
         return Ev(t, "round")
     if (a := _ATTACK.search(msg)):
@@ -164,36 +166,6 @@ def events(paths: list[Path], wins: list[tuple[float, float]], slack: float = 1.
                 out.append(ev)
     out.sort(key=lambda e: e.t)
     return out, lines
-
-
-# ---- crosshair prefire
-
-def clean_runs(evs: list[Ev]) -> dict:
-    runs: list[dict] = []
-    cur: dict | None = None
-    last_t = None
-    for e in evs:
-        if e.kind == "round" or (cur and last_t is not None and e.t - last_t > RUN_GAP and e.kind in ("hit", "kill")):
-            if cur:
-                runs.append(cur)
-            cur = None
-        if e.kind not in ("hit", "kill") or not e.mine:
-            continue
-        cur = cur or {"kills": 0, "hits": 0, "head": 0}
-        if e.kind == "hit":
-            cur["hits"] += 1
-            cur["head"] += e.hitgroup == "head"
-        else:
-            cur["kills"] += 1
-        last_t = e.t
-    if cur:
-        runs.append(cur)
-    full = [r for r in runs if r["kills"] >= RUN_MIN_KILLS]
-    clean = [r for r in full if r["hits"] and r["head"] == r["hits"]]
-    hits = sum(r["hits"] for r in runs)
-    head = sum(r["head"] for r in runs)
-    return {"runs": len(full), "clean_runs": len(clean),
-            "head_pct": round(100 * head / hits, 1) if hits else None}
 
 
 # ---- spray
@@ -328,9 +300,10 @@ def score(metric: str, wins: list[tuple[float, float]], since: float, mapname: s
           input_evs: list[tuple[float, str, str]]) -> LogScore:
     evs, lines = events(log_files(since), wins)
     out = LogScore(lines=lines)
-    if metric in ("clean_runs", "gate_runs"):  # xhair's console fallback: no spots, plain clean runs
-        out.detail = clean_runs(evs)
-        out.score = out.detail["clean_runs"] if out.detail["runs"] else None
+    if metric == "clean_stages":  # crosshair prefire: the Workshop courses
+        from coach import xhaircourse  # late: it reads the log through this module
+        out.detail = xhaircourse.score(log_files(since), wins)
+        out.score = out.detail["clean_stages"]
     elif metric in ("hits_first10", "hits_of_10"):  # spray's console fallback: its first 10 bullets already
         out.detail = spray_hits(evs, sprays(input_evs))
         out.score = out.detail["hits_of_10"]

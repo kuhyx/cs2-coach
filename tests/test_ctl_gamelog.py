@@ -100,16 +100,6 @@ class EventsTest(unittest.TestCase):
 
 
 class ScoresTest(unittest.TestCase):
-    def test_clean_runs_ignore_the_bots_shots_and_split_on_rounds(self) -> None:
-        bot_shoots = hit(T0, "chest", who=BOT, victim=ME)
-        lines = [bot_shoots, round_start(T0)]
-        for i in range(5):
-            lines += [hit(T0 + 1 + i, "head"), kill(T0 + 1 + i)]
-        lines += [round_start(T0 + 10), hit(T0 + 11, "chest")]
-        evs, _ = GL.events([logfile(lines)], WINS)
-        self.assertEqual(GL.clean_runs(evs), {"runs": 1, "clean_runs": 1, "head_pct": 83.3})
-        self.assertEqual(GL.clean_runs([]), {"runs": 0, "clean_runs": 0, "head_pct": None})
-
     def test_sprays_only_mouse1(self) -> None:
         holds = GL.sprays([(0.0, "b+", "2"), (0.0, "b+", "1"), (0.5, "k+", "1"), (1.0, "b-", "2"),
                            (1.2, "b-", "1"), (2.0, "b-", "1")])
@@ -126,12 +116,6 @@ class ScoreEntryTest(unittest.TestCase):
     def score(self, metric: str, lines: list[str], **kw) -> GL.LogScore:
         with mock.patch.object(GL, "log_files", lambda since: [logfile(lines)]):
             return GL.score(metric, WINS, T0, kw.get("mapname"), kw.get("input_evs", []))
-
-    def test_clean_runs(self) -> None:
-        lines = [x for i in range(5) for x in (hit(T0 + i, "head"), kill(T0 + i))]
-        r = self.score("clean_runs", lines)
-        self.assertEqual((r.lines, r.score, r.detail["runs"]), (10, 1, 1))
-        self.assertIsNone(self.score("clean_runs", [hit(T0, "head")]).score)  # no full run yet
 
     def test_hits_of_10(self) -> None:
         holds = [e for k in range(5) for e in ((T0 + 10 * k + 0.1, "b+", "1"), (T0 + 10 * k + 1.2, "b-", "1"))]
