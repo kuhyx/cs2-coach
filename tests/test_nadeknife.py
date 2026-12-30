@@ -58,6 +58,13 @@ def test_checks_catch_each_broken_rule() -> None:
     assert ok([g[0], {**g[1], "stand_off": [0, 0]}])[2] is True   # right on the spot, as the bot stands
 
 
+def test_a_bounce_on_a_proven_aim_holds_the_ladder() -> None:
+    # Review 1798454969, Mid Doors throw 36: 0.32 / 0.22° off the book, feet on the spot, burst 980 u off.
+    rows = [row("landed", (0.36, 0.12)), row("bounced", (0.32, 0.22), 0.0, knife_edge=True, level="fade"),
+            row("landed", (0.4, 0.04), level="fade")]
+    assert K.checks(rows)[2] == ("every knife-edge miss (1) was one by the rule, held its rung and was no first throw", True)
+
+
 def test_fragile_from_the_second_knife_edge_miss_and_a_swap() -> None:
     g = good()
     assert all(ok for _, ok in nadefragile.checks(g))
