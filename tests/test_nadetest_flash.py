@@ -24,6 +24,7 @@ class StageFlash(unittest.TestCase):
             opts = nadetest.test_stage(Path(tmp), 4)
             ss = json.loads((opts["folder"] / "n_de_dust2.json").read_text())
             rows = [json.loads(x) for x in Path(opts["taught"]).read_text().splitlines()[:-2]]
+            del ss[-1]   # nadelift's
         self.assertTrue(stage.call_args.args[0])   # the map's spots
         self.assertEqual([ss[-8]["label"], ss[-5]["label"]], [flash["label"], face["label"]])   # after the bounce copy; nadetest.naderefind's two between, then coach.nadestill's
         first = {k: v for k, v in ss[0].items() if k not in ("recall", "recall_n")}

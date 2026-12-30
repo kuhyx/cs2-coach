@@ -18,7 +18,8 @@
 // did not change the flight, so the miss is the aim's or the feet's; "jump_ms" is logged anyway.
 // A spot coach.nadesuspect flags "target_suspect" (2+ throws with an empty why burst within 20 u
 // of each other, off the ring: the book's target may be off) says so on the HUD and its throws do
-// not count (the row's "suspect"), until tools/peekserver/nadecal.py stages its target again.
+// not count (the row's "suspect"), until one lands on the target
+// (SuspectLift.cs) or tools/peekserver/nadecal.py stages it again.
 using System.Text.Json.Serialization;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;

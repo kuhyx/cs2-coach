@@ -41,6 +41,7 @@ class SelfTest(unittest.TestCase):
             odd = nadetest.test_stage(Path(tmp) / "odd", 3)
             odd_ss = json.loads((odd["folder"] / "n_de_dust2.json").read_text())
             ss = json.loads((opts["folder"] / "n_de_dust2.json").read_text())
+            del ss[-1], odd_ss[-1]   # nadelift's
             mixed = ss[-3:-1]   # WrongAim.cs
             del ss[-3:-1], odd_ss[-3:-1]
             still = ss[-2]["label"]   # nadebad last
@@ -49,8 +50,7 @@ class SelfTest(unittest.TestCase):
             self.assertNotIn("taught_from", nd.session("de_dust2", opts["folder"], every=True))
         ss, copies, odd_ss = ss[:-4], ss[-4:-2], [*odd_ss[:-4], odd_ss[-2]]
         self.assertEqual(copies, nadetries.cap(nadetest.naderefind.stage(ss)))   # Refind.cs
-        # standing throws first (a jumpthrow, a weaker or a running one after), his habits (a
-        # target near the formula's throw) before the book's (cs2util's real burst), smokes first
+        # standing throws, habits, smokes first (nadetest._replayable)
         self.assertEqual([(s["source"], s["nade"], s["count"], s.get("how")) for s in ss],
                          [("demo", "smokegrenade", 3, None), ("demo", "smokegrenade", 3, "jumpthrow"), ("demo", "smokegrenade", 3, None),
                           ("demo", "molotov", 3, None),
@@ -106,6 +106,7 @@ class SelfTest(unittest.TestCase):
     @mock.patch.object(nadetest.nadevz, "checks", return_value=[])
     @mock.patch.object(nadeaim, "checks", return_value=[])
     @mock.patch("coach.nadebad.checks", return_value=[])
+    @mock.patch("coach.nadelift.checks", return_value=[])
     @mock.patch("coach.nadeweak.checks", return_value=[])
     @mock.patch("coach.nadeturn.checks", return_value=[])
     @mock.patch("coach.nadenudge.checks", return_value=[])

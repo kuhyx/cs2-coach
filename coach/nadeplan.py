@@ -28,7 +28,7 @@ DIFFICULTY = nadeways.DIFFICULTY
 
 def past_rows(mp: str) -> list[dict]:
     """The plugin's rows on `mp` so far (its results.jsonl keeps every session's), labels through coach.nadetypos."""
-    from coach import serverdrills   # serverdrills imports this module
+    from coach import nadelift, serverdrills   # serverdrills imports this module
     try:
         lines = (serverdrills.folder("nades") / "results.jsonl").read_text().splitlines()
     except OSError:
@@ -41,7 +41,7 @@ def past_rows(mp: str) -> list[dict]:
             continue
         if isinstance(r, dict) and r.get("map") == mp and r.get("label"):
             out.append(r | {"label": nadetypos.fix(r["label"])})   # an older label, its typo fixed since
-    return out
+    return nadelift.lift(out)   # a landed throw ends "target suspect"
 
 
 def stage(rows: list[dict]) -> tuple[str, int]:

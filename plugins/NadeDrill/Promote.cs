@@ -69,5 +69,6 @@ public sealed partial class NadeDrill
     {
         if (_tally == null || _d.Session is not { } s) return;
         foreach (var (i, st) in _tally.Raised().Where(p => p.Key < s.Spots.Count)) s.Spots[i].Stage = st;
+        SyncLifted(s);   // SuspectLift.cs
     }
 }

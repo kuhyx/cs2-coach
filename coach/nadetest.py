@@ -24,6 +24,7 @@ from coach import (
     nadeidle,
     nadenudge,
     nadelearnvoid,
+    nadelift,
     nademarks,
     nadeownpic,
     nadepicture,
@@ -71,7 +72,7 @@ ON_MOVE = re.compile(r"\b(hold [WAD]|run|walk)\b")   # nadedrill.how_text()'s mo
 
 
 def test_stage(tmp: Path, n: int) -> dict:
-    """`n` demo spots of TEST_MAP (_replayable first) into tmp/nades/; a real session's tries, one
+    """`n` TEST_MAP spots into tmp/nades/; a real session's tries, one
     lap, stuck after 3 s. The plugin throws for the bot (its first throw paused BOARD_S by the
     scoreboard, its second idle past RESTART_S, no throw, so it starts again); every other spot it throws nothing first
     (stuck: the next try gets the marks), then 20 degrees off, then exact, so a landed, a missed
@@ -83,16 +84,16 @@ def test_stage(tmp: Path, n: int) -> dict:
     it is staged a left-click jumpthrow, which the plugin's bot releases JUMP_MS after its jump with a right click, nadevz.TEST_VZ up against its staged range nadevz.TEST_OK (its why says all three). The third, WRONG, is the first's throw too (exact, its
     first visit's), its own target 2000 u off, in a set with the first, whose target it gets as
     the first's burst this session: its first throw is a "wrong_lineup" on the first.
-    With 2+ spots the last is staged target_suspect, SUSPECT.
-    With `n` even a copy of the first comes next at stage "learn": its first visit on the exact
+    With 2+ spots the last is SUSPECT, target_suspect.
+    With `n` even a "learn" copy of the first comes next: its first visit on the exact
     angles, not counted (its stuck clock would only put it back on the spot).
-    Last another copy at "aim" that taught.jsonl (staged rows from an earlier session: each other
+    Last a copy at "aim" that taught.jsonl (staged rows from an earlier session: each other
     spot landed, it only missed or landed on another map) has never landed: the plugin's
     Taught.Check must put it back to "learn" when the session loads. Then a copy thrown on the
     move, MOVED (a stale spot file's, review 1797595598): the plugin drops it on load. Then
     the stages of coach.nadehelp (NEAR: a near miss), nadebounce (BOUNCE: a throw at the floor),
     naderush (RUSH: a miss thrown within 1 s and off), nadeheld (HELD: its first jump held), nadeswitch (SWITCH: its flash jumped) and nadeselfflash (last: bot throws go by visit).
-    taught.jsonl also has 3 earlier small blind misses, all low, and a big one of the first spot
+    taught.jsonl has 3 earlier small blind misses, all low, and a big one of the first spot
     (coach.nadebias.staged: Bias.cs's HUD)."""
     book = test_spots(nadedrill.spot_file(TEST_MAP), nadedrill.spots)
     ss = sorted((s for s in book if s.get("pos")), key=_replayable)[:n]
@@ -110,7 +111,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     flash = nadeselfflash.stage(book) + nadeedgehelp.stage(book) + nadeexact.stage(nadecentre.stage(book)) + nademarks.stage(book) + nadestill.stage(ss[0]) + nadewrongaim.stage(ss) if ss else []
     bounce = [nadehelp.stage(ss[0]), nadefirstbounce.stage(nadebounce.stage(ss[0])), naderush.stage(ss[0]), nadeheld.stage(ss[0]), nadewrongcall.stage(ss[0]), nadeswitch.stage(ss[0], book), nadenudge.stage(ss[0])] if ss else []   # NEAR misses near
     (tmp / "nades").mkdir(exist_ok=True)
-    nadedrill.spot_file(TEST_MAP, tmp / "nades").write_text(json.dumps(nadetries.cap(naderecall.stage(ss) + learn + never + moved + bounce + flash[:-4] + naderefind.stage(ss) + flash[-4:] + nadebad.stage(ss))))
+    nadedrill.spot_file(TEST_MAP, tmp / "nades").write_text(json.dumps(nadetries.cap(naderecall.stage(ss) + learn + never + moved + bounce + flash[:-4] + naderefind.stage(ss) + flash[-4:] + nadebad.stage(ss) + nadelift.stage(ss))))
     old = {"map": TEST_MAP, "session": "e2e-earlier"}
     rows = [old | {"label": s["label"], "landed": True} for s in ss + flash + learn + bounce] \
         + [old | {"label": s["label"], "landed": False} for s in never] \
@@ -174,7 +175,7 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             *nadebounce.checks(rows), *nadefirstbounce.checks(rows), *nadeselfflash.checks(rows, every), *nadeidle.checks(reps, BOARD_S, RESTART_S), *nadebias.checks(rows), *nadehelp.checks(rows),
             *naderetest.checks(rows), *nadevz.checks(throws, CLIMB),
             *nadeaim.checks(rows), *naderecall.checks(rows), *nadecomeback.checks(rows), *nadespare.checks(reps),
-            *nademarks.checks(rows), *nadelearnvoid.checks(rows), *nadeownpic.checks(rows), *nadeproven.checks(every), *naderush.checks(rows), *nadeheld.checks(reps), *nadewrongcall.checks(every), *nadestand.checks(every), *nadeswitch.checks(every), *nadecam.checks(reps), *nadebad.checks(every)]
+            *nademarks.checks(rows), *nadelearnvoid.checks(rows), *nadeownpic.checks(rows), *nadeproven.checks(every), *naderush.checks(rows), *nadeheld.checks(reps), *nadewrongcall.checks(every), *nadestand.checks(every), *nadeswitch.checks(every), *nadecam.checks(reps), *nadebad.checks(every), *nadelift.checks(every)]
 
 
 def release_checks(throws: list[dict], rows: list[dict]) -> list[tuple[str, bool]]:

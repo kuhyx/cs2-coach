@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from coach import nadeclosing, nadedrill, naderesume, nadespare
+from coach import nadeclosing, nadedrill, nadelift, naderesume, nadespare
 
 # kuhy, 2026-12-18: "Instead of [the] utility on enemies drill ... separate drills just for learning
 # smokes, separate for learning nice flashes and separate for learning all other nades, right now in
@@ -86,4 +86,4 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None) -> dict
     first throws added up, as the plugin's HUD counts them on."""
     of = next((r.get("of") for r in rs if r.get("event") == "resumed"), None)
     old, at = naderesume.before(str(of)) if of else ([], [])
-    return nadedrill.score(old + rs, None if wins is None else at + list(wins))
+    return nadedrill.score(nadelift.lift(old + rs), None if wins is None else at + list(wins))

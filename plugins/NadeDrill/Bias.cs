@@ -147,6 +147,7 @@ public sealed partial class NadeDrill
                                  !landed && aim is { } e ? new[] { (float)Math.Round(e[0], 1), (float)Math.Round(e[1], 1) } : null, DrillKit.Now(), BiasClass.Of(s.Nade)));
         Helped(row);   // Help.cs: the next try's help, by the size of this miss
         Recalled(row, s);   // Recall.cs
+        row["suspect_cleared"] = _cleared;   // SuspectLift.cs
         SelfBlind(row);   // SelfFlash.cs
         Settled(row);   // Held.cs
         Owned(row, s);   // OwnPic.cs
