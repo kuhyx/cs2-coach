@@ -6,6 +6,9 @@ from unittest import mock
 
 from coach import dmfault as F
 from coach import dmhint, dmvideo
+from coach.dmlast import HOW
+
+LET_GO, TAPPED = HOW["release"], HOW["counter"]  # what an early click came after
 
 
 def seq(*runs: tuple[str, int]) -> tuple[list[tuple[float, str]], dict[float, str]]:
@@ -74,35 +77,67 @@ def test_on_the_strip_it_replaces_lines() -> None:
 def test_early_clicks_are_cued_when_most_of_the_moving_ones_are() -> None:
     shots, moved = seq(("still", 12), ("ad", 8))
     ad = [u for u, c in shots if c == "moving"]
-    most = F.find(shots, moved, {u: 30 for u in ad[:5]})
-    assert most == {"fault": "ad", "fault_n": 8, "early": 5}
-    assert F.cue(most) == "Early 5/20"
-    half = F.find(shots, moved, {u: 30 for u in ad[:4]})
+    most = F.find(shots, moved, {u: LET_GO for u in ad[:5]})
+    assert most == {"fault": "ad", "fault_n": 8, "early": 5, "early_how": "release"}
+    assert F.cue(most) == "Tap A↔D 5/20"
+    half = F.find(shots, moved, {u: LET_GO for u in ad[:4]})
     assert half == {"fault": "ad", "fault_n": 8}  # a tie: held
     assert F.cue(half) == "Strafing 8/20"
 
 
+def test_the_early_cue_says_what_to_do() -> None:
+    def cued(key: str, taps: int, let_go: int) -> str | None:
+        shots, moved = seq(("still", 14), (key, 6))
+        return F.cue(F.find(shots, moved, dict(zip(moved, [TAPPED] * taps + [LET_GO] * let_go))))
+
+    assert cued("ad", 1, 4) == "Tap A↔D 5/20"  # the count: every early one, however he stopped
+    assert cued("ws", 1, 4) == "Tap S 5/20"  # walking, S is the key that stops him
+    assert cued("ad", 4, 1) == cued("ws", 4, 1) == "Wait 5/20"
+    assert cued("ad", 3, 3) == "Tap A↔D 6/20"  # a tie: letting go
+    assert cued("ad", 1, 1) == "Strafing 6/20"  # most have a key held
+
+
+def test_a_look_from_before_the_kinds_keeps_the_faults_own_words() -> None:
+    old = {"n": 20, "moving_pct": 40.0, "fault": "ad", "fault_n": 8, "early": 5}  # data/dmwarn.json, an old session
+    assert F.shown(old)
+    assert F.cue(old) == "Strafing 8/20"
+
+
+def by_shot(marks: str) -> list[dict]:
+    """find() a shot at a time, A/D the moving key: L early after letting go, T early after a tap, H held,
+    "." a still one that pushes the oldest out."""
+    shots, moved = seq(*(("still" if m == "." else "ad", 1) for m in marks))
+    soon = {u: LET_GO if m == "L" else TAPPED for (u, _), m in zip(shots, marks) if m in "LT"}
+    return [f for i in range(F.N, len(shots) + 1) if (f := F.find(shots[:i], moved, soon))]
+
+
 def test_the_early_wording_changes_only_on_a_lead_of_three() -> None:
-    # his named moving fault, a shot at a time: E early, H held, "." a still one that pushes the oldest out
     def said(marks: str) -> list[int]:
-        shots, moved = seq(*(("still" if m == "." else "ad", 1) for m in marks))
-        stopped = {u: 30 for (u, _), m in zip(shots, marks) if m == "E"}
-        found = [F.find(shots[:i], moved, stopped) for i in range(F.N, len(shots) + 1)]
-        return [f.get("early", 0) for f in found if f]
+        return [f.get("early", 0) for f in by_shot(marks)]
 
     still = "." * 14
-    assert said(still + "EEEEHH") == [4]
-    assert said(still + "EEEEHH" + "HHHHH") == [4, 4, 4, 4, 4, 0]  # held leads by one, by two: it stays
-    assert said(still + "HHHHEE" + "EEEEE") == [0, 0, 0, 0, 0, 7]  # and the same the other way
-    assert said(still + "EEE.HH" + "." * 15) == [3] * 15 + [0]  # under three early ones: the fault's own words
+    assert said(still + "LLLLHH") == [4]
+    assert said(still + "LLLLHH" + "HHHHH") == [4, 4, 4, 4, 4, 0]  # held leads by one, by two: it stays
+    assert said(still + "HHHHLL" + "LLLLL") == [0, 0, 0, 0, 0, 7]  # and the same the other way
+    assert said(still + "LLL.HH" + "." * 15) == [3] * 15 + [0]  # under three early ones: the fault's own words
+
+
+def test_tap_or_wait_is_what_most_of_the_early_ones_need() -> None:
+    def said(marks: str) -> list[str | None]:
+        return [f.get("early_how") for f in by_shot(marks)]
+
+    still = "." * 14
+    assert said(still + "LLLLTT" + "TTT") == ["release"] * 3 + ["counter"]  # 4:2, 4:3, a tie keeps the word, 4:5
+    assert said(still + "TTTTLL" + "LLL") == ["counter"] * 3 + ["release"]
+    assert said(still + "TTTLLL") == ["release"]  # a tie at first: letting go
 
 
 def test_early_clicks_do_not_change_which_fault_is_named() -> None:
     shots, moved = seq(("still", 7), ("release", 6), ("ws", 7))  # split in two, ws would lose to release
-    stopped = {u: 40 for u, _ in shots}  # a release has a stop ms too: never "early"
-    assert F.find(shots, moved, stopped) == {"fault": "ws", "fault_n": 7, "early": 7}
-    assert F.find(*seq(("release", 9), ("still", 11)), stopped) == {"fault": "release", "fault_n": 9}
-    few = {"fault": "ad", "fault_n": 3, "early": 3}
+    soon = {u: LET_GO for u, _ in shots}  # a let-go stop that is no moving shot: never "early"
+    assert F.find(shots, moved, soon) == {"fault": "ws", "fault_n": 7, "early": 7, "early_how": "release"}
+    assert F.find(*seq(("release", 9), ("still", 11)), soon) == {"fault": "release", "fault_n": 9}
+    few = {"fault": "ad", "fault_n": 3, "early": 3, "early_how": "release"}
     assert F.cue(few) is None  # the group is what has to be over 15 %
 
 

@@ -195,6 +195,7 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     moved: dict[float, str] = {}  # a moving one's key (coach.dmfault)
     stopped: dict[float, int] = {}  # stop to shot, ms
     first = dmshots.first(logs, wins, samples, shots, stopped, moved, (dead := dmdead.spans(a, samples)))
+    soon = dict(first.get("early_t", ()))  # early clicks, before dmnokill
     sp = dmside.plan(a, samples, shots, clicks, wins, d["guns"])
     by, gun, mine = sp.by, sp.gun, sp.mine
     own = [by[g] for g in by if g in mine]
@@ -228,7 +229,7 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
         rules["lost"] |= dmopen.lost(own)
         rules |= dmopen.keep(own, n_counted, per10, score, checks)
         rules["moving_n"] = sum(c == "moving" for _, c in shots)
-        if last := recent(shots, moved, stopped):
+        if last := recent(shots, moved, soon):
             rules["recent"] = last
         rules["last_shots"] = last_shots(shots, moved, stopped)  # tools/dmstrip.py
     if d["rule"] == "tap":  # each map's moving target (coach.dmstep)

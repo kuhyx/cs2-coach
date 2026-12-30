@@ -60,6 +60,9 @@ class MovingTest(unittest.TestCase):
         self.assertIsNone(dmhint.warning({"recent": fault("release", 3)}))  # 15 %: none
         self.assertEqual(dmhint.warning({"recent": fault("release", 9)}), "Counter 9/20: A↔D")
         self.assertEqual(dmhint.warning({"recent": fault("ad", 6)}), "Strafing 6/20")
+        early = dmhint.recent([(float(i), "moving" if i % 2 else "still") for i in range(20)], None,
+                              {float(i): "after letting go" for i in range(20)})
+        self.assertEqual(dmhint.warning({"recent": early}), "Tap A↔D 10/20")  # early clicks: what to do
         self.assertIsNone(dmhint.warning({"recent": {"n": 15, "moving_pct": 40.0, "counter_pct": 0.0}}))  # an old look
         self.assertIsNone(dmhint.warning({"recent": None}))
 

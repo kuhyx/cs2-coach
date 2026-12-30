@@ -15,7 +15,7 @@ clicked 22-84 ms after the keys came up): "held", a run key still down, or "earl
 may still be down: coach.countertap) or release stop (coach.dmlast.Live.by_keys, so it has a stop ms)
 clicked before his speed was down. The fault is
 chosen on both together, as before, so splitting cannot hand the cue to another fault; when most of the
-named one's are early, the cue is "Early 4/20" instead. That wording has LEAD
+named one's are early, the cue counts those instead ("Tap" or "Wait", below). That wording has LEAD
 too: it changes once early or held leads the other by LEAD, or fewer than LEAD are early (on his sessions
 99 changes over 2743 shown steps, 205 without it, 68 of them the fault's own). Both counts go to the
 review (line()).
@@ -24,6 +24,12 @@ The early ones are two habits with two fixes (idea 1798641538-1: in 9 of 12 stil
 keys were up 37-110 ms before the click): after a tap (counter) the fix is to wait a moment longer, after
 letting go (release) it is to tap the other key. split() counts them apart with each one's median ms from
 stop to click, for the review line, and names each by its time for its still (coach.reviewframes).
+
+The cue says the fix most of the named fault's early ones need (idea 1798460611-1: "Early 5/20" read the
+same for both): after letting go "Tap A↔D 5/20", or "Tap S 5/20" when he walks; after a tap "Wait 5/20". The
+number is all of the early ones. A tie keeps the word it has, at first letting go. No LEAD here: with
+it 35 of the 284 early cues he would have seen, a look every 30 s, told him the fix of the fewer; without
+it none do, for 104 changes of wording instead of 90 over his sessions, and dmwarn sounds on neither.
 
 The largest one is named, ties to the first above. It changes only once another one leads it by
 LEAD (3) first shots, so the cue doesn't flicker: find() walks his whole session window by window,
@@ -45,8 +51,9 @@ FAULTS = ("release", "ad", "ws")  # ties go to the first
 WARN_PCT = TARGETS["moving_first_shots_pct"][0]  # % of the window: the cue shows over this (dmwarn's)
 CUES = {"release": "Counter {n}/{of}: A↔D",  # let-go stops: the fix is to tap the other key
         "ad": "Strafing {n}/{of}",
-        "ws": "Walking {n}/{of}: S",  # S stops him
-        "early": "Early {n}/{of}"}  # clicks before the stop
+        "ws": "Walking {n}/{of}: S"}  # S stops him
+TAP = {"ad": "Tap A↔D {n}/{of}", "ws": "Tap S {n}/{of}"}  # early clicks, most after letting go: by the named fault
+WAIT = "Wait {n}/{of}"  # most after a tap
 
 
 def _over(n: int) -> bool:
@@ -54,27 +61,31 @@ def _over(n: int) -> bool:
 
 
 def find(shots: list[tuple[float, str]], moved: dict[float, str] | None = None,
-         stopped: dict[float, int] | None = None) -> dict | None:
+         soon: dict[float, str] | None = None) -> dict | None:
     """{"fault", "fault_n"}: the named fault over his last N first shots ((unix time, class) in time
     order; `moved`: a moving one's key, "ad" or "ws", by its time, A/D if unknown), None: under N.
-    `stopped`: the stop ms by time; "early": the named moving fault's early clicks, only when they are cued."""
+    `soon`: each early click's HOW words by its time (split()'s "early_t"); "early": the named moving fault's
+    early clicks and "early_how" what most of them came after ("release" or "counter"), only when they are cued."""
     seq = [(moved or {}).get(u, "ad") if c == "moving" else c for u, c in shots]
-    soon = [c == "moving" and u in (stopped or {}) for u, c in shots]
-    cur, n, early, said = "", {}, 0, False
+    how = [(soon or {}).get(u, "") if c == "moving" else "" for u, c in shots]
+    cur, n, early, said, tapped = "", {}, 0, False, False
     for i in range(N, len(seq) + 1):
         win = seq[i - N:i]
         n = {f: win.count(f) for f in FAULTS}
         top = max(FAULTS, key=n.__getitem__)
         if anew := not cur or not _over(n[cur]) or n[top] >= n[cur] + LEAD:
             cur = top
-        early = sum(f == cur and e for f, e in zip(win, soon[i - N:i]))
+        why = [h for f, h in zip(win, how[i - N:i]) if f == cur and h]
+        early = len(why)
         lead = 2 * early - n[cur]
         if anew or abs(lead) >= LEAD:
             said = lead > 0
         said = said and early >= LEAD
+        taps = 2 * why.count(HOW["counter"]) - early
+        tapped = said and (taps > 0 or tapped and not taps)  # a tie keeps the word it has
     if not cur:
         return None
-    return {"fault": cur, "fault_n": n[cur]} | ({"early": early} if said else {})
+    return {"fault": cur, "fault_n": n[cur]} | ({"early": early, "early_how": "counter" if tapped else "release"} if said else {})
 
 
 def shown(recent: dict | None) -> bool:
@@ -86,8 +97,8 @@ def cue(recent: dict | None) -> str | None:
     """The strip's line for it, None: nothing over WARN_PCT."""
     if not recent or not shown(recent):
         return None
-    if early := recent.get("early"):
-        return CUES["early"].format(n=early, of=N)
+    if how := recent.get("early_how"):  # none in a look saved before it: the fault's own words
+        return (WAIT if how == "counter" else TAP[recent["fault"]]).format(n=recent["early"], of=N)
     return CUES[recent["fault"]].format(n=recent["fault_n"], of=N)
 
 

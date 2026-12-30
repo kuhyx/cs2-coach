@@ -55,10 +55,10 @@ NO_QUEUE = "Queue ▶ / ■ Strafe"
 
 
 def recent(shots: list[tuple[float, str]], moved: dict[float, str] | None = None,
-           stopped: dict[float, int] | None = None) -> dict | None:
+           soon: dict[float, str] | None = None) -> dict | None:
     """{"n", "moving_pct", "counter_pct", "fault", "fault_n"} over his last RECENT_N first shots
-    ((unix time, class), in time order; `moved`, `stopped`: coach.dmfault.find); fewer so far: None."""
-    if not (fault := dmfault.find(shots, moved, stopped)):
+    ((unix time, class), in time order; `moved`, `soon`: coach.dmfault.find); fewer so far: None."""
+    if not (fault := dmfault.find(shots, moved, soon)):
         return None
     last = [c for _, c in shots[-RECENT_N:]]
     pct = {c: round(100 * last.count(c) / len(last), 1) for c in ("moving", "counter")}

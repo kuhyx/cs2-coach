@@ -124,6 +124,20 @@ class JudgeTest(unittest.TestCase):
         self.assertNotIn("recent", r)  # under "hs" no moving warning
         self.assertNotIn("moving_n", r)
 
+    def test_early_clicks_are_cued_on_a_map_with_no_kill_yet(self) -> None:
+        """The start of a map: coach.dmnokill takes its shots out of the figures, not out of the live cue."""
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "in.csv.gz"
+            with gzip.open(log, "wt") as f:  # every 2 s A held for half a second, a click 40 ms after letting go
+                f.write("# anchor unix=100.000 xtime=0\n" + "".join(
+                    f"{t},k+,a,,\n{t + 500},k-,a,,\n{t + 540},b+,1,,\n{t + 600},b-,1,,\n" for t in range(0, 40000, 2000)))
+            ss = [s(100.0 + t, 0) | {"map": "de_dust2"} for t in range(0, 45, 5)]
+            r = dm.judge(A, ss, [log], [], [(100.0, 145.0)], 45.0, Path(tmp), Path(tmp))["rules"]
+        self.assertEqual((r["maps"][0]["kills"], r["first_shots"]), (0, 0))
+        self.assertEqual(r["recent"], {"n": 20, "moving_pct": 100.0, "counter_pct": 0.0, "fault": "ad", "fault_n": 20,
+                                       "early": 20, "early_how": "release"})
+        self.assertEqual(dm.dmfault.cue(r["recent"]), "Tap A↔D 20/20")
+
     def test_hs_rule_counts_headshot_kills_and_nothing_measured_is_unjudged(self) -> None:
         setup = {"guns": ["weapon_m4a1_silencer"], "rule": "hs"}
         out = self.judge(setup, [s(0, 0, 0, "weapon_m4a1_silencer"), s(1, 4, 2, "weapon_m4a1_silencer")], [], on_map_s=300.0)
