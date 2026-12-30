@@ -49,6 +49,7 @@ public sealed partial class NadeDrill
     void UpAdd(string label, bool landed, double? vz)
     {
         if (landed && vz >= UpRange.Jumped) Get(_upLand, label).Add((float)vz);
+        StandAdd(label, landed, vz);   // StandFix.cs
     }
 
     /// <summary>At the release (Release.cs ReleaseAt): the range this throw's jump is judged by.</summary>
@@ -62,6 +63,7 @@ public sealed partial class NadeDrill
     {
         row["vz_ok"] = s.Jumps ? s.VzOk?.Select(v => Math.Round(v)).ToArray() : null;
         (row["vz_fix"], row["vz_rule_ok"]) = (null, UpRange.RuleOk());
+        (row["how_fixed"], row["stand_rule_ok"]) = (s.HowFixed, StandFix.RuleOk());   // StandFix.cs: as this throw was judged
         UpAdd(s.Label, landed, row["vz"] as double?);
         if (landed || !_bounced || !s.Jumps || _jumpMs is not { } ms || MathF.Abs(ms) <= Release.LateMs
             || s.VzOk is not { Length: 2 } ok || _aim is not { } a) return;

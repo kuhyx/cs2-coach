@@ -22,6 +22,10 @@ the jump at 137 to 147 u/s, a lineup learned that day, so without a range, that 
 186 u/s): the plugin's UpRange.cs widens the plan's range by the session's landed throws from the MIN-th
 on, widen(). A row's "vz_ok" is the range its throw was judged by, "vz_fix" the aim fix a miss freed of
 the jump showed in its place (None: none), "vz_rule_ok" the plugin's rule replayed. Self-test: session().
+
+A book jumpthrow can be a standing throw (review 1798456040: CT Spawn From Tetris, 10 landings at 0 u/s up,
+both jumps over 800 u off): the plugin's StandFix.cs turns a spot standing once STAND_MIN throws of it landed
+without a jump this session and none landed with one, standing(); its later rows log "how_fixed": true.
 """
 from __future__ import annotations
 
@@ -29,6 +33,7 @@ import re
 
 MIN = 3          # landed throws before his range is the reference
 JUMPED = 50.0    # u/s up: a throw under it did not jump (the plugin's "jump" part)
+STAND_MIN = 3    # landed without a jump, none with one: a standing throw (the plugin's StandFix.Min)
 TOL = 30.0       # the plugin's Release.VzTol: this far outside his range is still normal
 SPEED = re.compile(r"up -?\d+ u/s, the lineup's -?\d+")   # the old speed part alone
 TEST_VZ = 200.0  # the plugin's TestVz (Release.cs): a self-test jumpthrow's speed up at the release
@@ -64,6 +69,31 @@ def widen(plan: list[float] | None, landed: list[float]) -> list[float] | None:
         return plan
     both = [*landed, *(plan or [])]
     return [min(both), max(both)]
+
+
+def standing(landed_vz: list[float]) -> bool:
+    """The plugin's StandFix.Is, on the speeds up of a jumpthrow lineup's landed throws."""
+    stood = sum(v < JUMPED for v in landed_vz)
+    return stood >= STAND_MIN and stood == len(landed_vz)
+
+
+def fixed(rows: list[dict]) -> list[tuple[str, bool]]:
+    """The self-test's: each row's "how_fixed" is standing() of its lineup's earlier landed throws (once
+    true it stays), and replays the rule on the Tetris throws."""
+    throws = [r for r in rows if "landed" in r and r.get("how") != "stuck"]
+    landed: dict[object, list[float]] = {}
+    done: set[object] = set()
+    right = True
+    for r in throws:
+        label, got = r.get("label"), r.get("how_fixed")
+        right = right and isinstance(got, bool) and (got or label not in done)
+        if got:
+            done.add(label)
+            right = right and standing(landed.get(label, []))
+        if r["landed"] and isinstance(r.get("vz"), (int, float)):
+            landed.setdefault(label, []).append(r["vz"])
+    return [("a jumpthrow lineup turns standing only after enough landed throws without a jump, and every row replays "
+             "the rule (review 1798456040)", bool(throws) and right and all(r.get("stand_rule_ok") is True for r in throws))]
 
 
 def empty(why: object) -> bool:
@@ -113,4 +143,5 @@ def session(rows: list[dict]) -> list[tuple[str, bool]]:
     return [(f"a jumpthrow lineup's speed range took in this session's landed throws from the {MIN}rd on ({wider} throws judged by a wider "
              "one than staged), and no miss inside its range named the jump", right and wider > 0 and blamed == 0),
             ("every throw's row replays the range on A Short's throws (review 1798458821)",
-             bool(throws) and all(r.get("vz_rule_ok") is True for r in throws))]
+             bool(throws) and all(r.get("vz_rule_ok") is True for r in throws)),
+            *fixed(rows)]

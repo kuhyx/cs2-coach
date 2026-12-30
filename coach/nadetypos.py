@@ -22,7 +22,13 @@ TYPOS = {
 WORD = re.compile(r"\b(" + "|".join(TYPOS) + r")\b")
 
 
+# a lineup whose label changed with its "how" (review 1798456040: thrown standing), so its history stays
+RELABELLED = {"T CT Spawn Smoke From Tetris (jumpthrow)": "T CT Spawn Smoke From Tetris (stand still, left click)"}
+
+
 def fix(text: object) -> object:
     """`text` with every whole-word typo of TYPOS fixed: "Ramp Fash From T Ramp" -> "Ramp Flash From T Ramp";
-    anything but a str as it is."""
+    anything but a str as it is. A RELABELLED label comes back as today's."""
+    if isinstance(text, str):
+        text = RELABELLED.get(text, text)
     return WORD.sub(lambda m: TYPOS[m.group(1)], text) if isinstance(text, str) else text

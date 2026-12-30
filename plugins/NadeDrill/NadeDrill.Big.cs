@@ -34,7 +34,8 @@ public sealed partial class NadeDrill
     }
 
     /// <summary>Before a throw: the call alone, else the lineup and its one action.</summary>
-    string ThrowLine(Spot s) => Sentence.First(_view == "call" ? s.Callout ?? s.Label : $"{s.Label}: {Action(s)}");
+    string ThrowLine(Spot s) => Sentence.First(s.HowFixed ? $"{s.Callout ?? s.Label}: {Action(s)}"   // StandFix.cs: the book's name says jumpthrow
+        : _view == "call" ? s.Callout ?? s.Label : $"{s.Label}: {Action(s)}");
 
     /// <summary>The throw in a few words: "left click", "crouch, right click", "one step, jumpthrow, left click".</summary>
     public static string Action(Spot s)

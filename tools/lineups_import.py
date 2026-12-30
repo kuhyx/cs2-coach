@@ -62,6 +62,10 @@ def positions(html: str) -> list[dict]:
     return json.JSONDecoder().raw_decode(text, i + len('"positions":'))[0]
 
 
+# cs2util's "needJump" wrong (review 1798456040: 10 landings at 0 u/s up, both jumps over 800 u off)
+STANDING = {"mirage-smoke-ct-spawn-smoke-from-tetris"}
+
+
 def entry(mp: str, p: dict) -> dict | None:
     """A cs2util lineup as a book lineup; None when it lacks a setpos/setang or its burst."""
     wc = p.get("worldCoordinates")
@@ -78,10 +82,11 @@ def entry(mp: str, p: dict) -> dict | None:
         return None
     en = (p.get("translations") or {}).get("en") or {}
     name = nadetypos.fix((en.get("name") or p["positionId"]).strip())   # cs2util's typos (coach.nadetypos)
-    return {"id": f"{mp[3:]}-{p['type']}-{p['positionId']}", "side": side, "nade": nade, "name": name,
+    key = f"{mp[3:]}-{p['type']}-{p['positionId']}"
+    return {"id": key, "side": side, "nade": nade, "name": name,
             "target": p.get("hotspotId") or p["positionId"], "callout": nadetypos.fix(callout(name, p.get("areas"))),
             "instruction": (en.get("instruction") or "").strip(),
-            "how": "jumpthrow" if p.get("needJump") else "throw", "move": p.get("movement") or "standing",
+            "how": "jumpthrow" if p.get("needJump") and key not in STANDING else "throw", "move": p.get("movement") or "standing",
             "click": p.get("mouseButton") or "left", "difficulty": p.get("difficulty"),
             "pos": [round(x, 2), round(y, 2), round(z - EYE_Z.get(p.get("movement") or "", EYE_Z_STAND), 2)], "ang": [round(pitch, 2), round(yaw, 2)],
             "land": [round(eff["x"], 1), round(eff["y"], 1), round(eff["z"], 1)],

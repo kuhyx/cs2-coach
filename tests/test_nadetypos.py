@@ -4,7 +4,7 @@ import re
 import unittest
 from pathlib import Path
 
-from coach import nadetypos
+from coach import nadedrill, nadetypos
 
 REPO = Path(__file__).resolve().parent.parent
 CS = (REPO / "plugins/NadeDrill/Typos.cs").read_text()
@@ -21,6 +21,14 @@ class TyposTest(unittest.TestCase):
         self.assertEqual(nadetypos.fix("Window Smoke"), "Window Smoke")
         self.assertIsNone(nadetypos.fix(None))
         self.assertEqual(nadetypos.fix(3), 3)
+
+    def test_relabelled_lineup_keeps_its_history(self) -> None:
+        old, new = next(iter(nadetypos.RELABELLED.items()))
+        self.assertEqual(nadetypos.fix(old), new)
+        self.assertEqual(dict(re.findall(r'\["([^"]+\))"\] = "([^"]+)"', CS)), nadetypos.RELABELLED)
+        e = next(e for e in json.loads((REPO / "drills/lineups/de_mirage-01.json").read_text())
+                 if e["id"] == "mirage-smoke-ct-spawn-smoke-from-tetris")
+        self.assertEqual(nadedrill.book_spot("de_mirage", e)["label"], new)
 
     def test_plugin_table_is_the_same(self) -> None:
         """Typos.cs (Bias.Row, Taught.Landed read old labels through it) has coach.nadetypos's table."""

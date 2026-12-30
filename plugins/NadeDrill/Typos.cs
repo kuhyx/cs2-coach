@@ -17,8 +17,14 @@ public static class Typos
         ["Sapwn"] = "Spawn", ["Lvy"] = "Ivy", ["Conncetor"] = "Connector", ["Bomp"] = "Bomb", ["Troof"] = "T Roof",
     };
 
+    /// <summary>A lineup whose label changed with its "how" (coach.nadetypos.RELABELLED).</summary>
+    public static readonly Dictionary<string, string> Relabelled = new()
+    {
+        ["T CT Spawn Smoke From Tetris (jumpthrow)"] = "T CT Spawn Smoke From Tetris (stand still, left click)",
+    };
+
     static readonly Regex Word = new($@"\b({string.Join('|', Table.Keys)})\b");
 
     /// <summary>`text` with every whole-word typo fixed: "T Ramp Fash From T Ramp (...)" -> "T Ramp Flash From T Ramp (...)".</summary>
-    public static string? Fix(string? text) => text == null ? null : Word.Replace(text, m => Table[m.Groups[1].Value]);
+    public static string? Fix(string? text) => text == null ? null : Word.Replace(Relabelled.GetValueOrDefault(text, text), m => Table[m.Groups[1].Value]);
 }

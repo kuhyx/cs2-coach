@@ -79,12 +79,12 @@ class Range(unittest.TestCase):
 
     def test_session_widens_the_range(self) -> None:
         def thrown(ok: object, vz: float = 200, landed: bool = True, **k: object) -> dict:
-            return row(vz, landed, jump_ms=60, vz_ok=ok, vz_rule_ok=True, why=None if landed else "") | k
+            return row(vz, landed, jump_ms=60, vz_ok=ok, vz_rule_ok=True, how_fixed=False, stand_rule_ok=True, why=None if landed else "") | k
         late = "released 60 ms after the jump (up 200 u/s, your landed 120-150)"
         day = [thrown([120, 150], landed=False, why=late), *(thrown([120, 150]) for _ in range(3)), thrown([120, 200], landed=False)]
-        stand = row(0, label="T Stand", jump_ms=None, vz_ok=None, vz_rule_ok=True)
+        stand = row(0, label="T Stand", jump_ms=None, vz_ok=None, vz_rule_ok=True, how_fixed=False, stand_rule_ok=True)
         def ok(rows: list[dict]) -> list[bool]:
-            return [good for _, good in V.session(rows)]
+            return [good for _, good in V.session(rows)[:2]]
         self.assertEqual(ok([*day, stand, {"event": "jump_blocked", "label": JT["label"]}, {"landed": False, "how": "stuck", "label": JT["label"]}]), [True, True])
         fresh = [thrown(None, vz) for vz in (186, 125, 173)]   # the plan gave none
         self.assertEqual(ok([*fresh, thrown([125, 186], 147, landed=False)]), [True, True])
@@ -106,6 +106,29 @@ class Range(unittest.TestCase):
         self.assertFalse(ok([{**miss, "vz": 0}, hit]))                 # its speed not the fake's
         self.assertFalse(ok([{**miss, "why": "released 60 ms after the jump"}, hit]))   # the speed not named
         self.assertFalse(ok([hit]))                                     # no miss to name it on
+
+
+class Standing(unittest.TestCase):
+    def test_rule(self) -> None:
+        self.assertTrue(V.standing([0, 0, 49.0]))
+        self.assertFalse(V.standing([0, 0]))
+        self.assertFalse(V.standing([0, 0, 0, 144]))
+
+    def test_rows(self) -> None:
+        def got(*rows: dict) -> bool:
+            return V.fixed(list(rows))[0][1]
+
+        def throw(fixed: object = False, vz: object = 0, landed: bool = True) -> dict:
+            return row(vz, landed, how_fixed=fixed, stand_rule_ok=True)
+
+        three = [throw(), throw(), throw()]
+        self.assertTrue(got(*three, throw(True), throw(True, 144, False), {"label": "x"}))
+        self.assertTrue(got(throw(vz=None)))
+        self.assertFalse(got(*three[:2], throw(True)))          # too soon
+        self.assertFalse(got(*three, throw(True), throw()))     # it went back
+        self.assertFalse(got(throw(None)))                      # not logged
+        self.assertFalse(got(row(0, how_fixed=False)))          # the rule not replayed
+        self.assertFalse(got())
 
 
 if __name__ == "__main__":

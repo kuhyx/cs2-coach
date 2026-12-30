@@ -79,6 +79,7 @@ public sealed partial class NadeDrill
         _nearAt.Clear();
         _knifeLog.Clear();   // KnifeBack.cs
         _upLand.Clear();   // UpRange.cs
+        _stoodLand.Clear();   // StandFix.cs
         _same = null;
         var f = Path.Combine(_d.Dir, "results.jsonl");
         if (_d.Session is not { } s || !File.Exists(f)) return;

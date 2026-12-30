@@ -46,6 +46,8 @@ class ImportTest(unittest.TestCase):
                              "pos": [1296.0, -352.0, -167.97], "ang": [-41.97, -172.17], "land": [-1193.9, -713.5, -166.0],
                              "src": "https://www.cs2util.com/mirage/smoke/a"})
         self.assertIsNone(LI.entry("de_mirage", ps[1]))  # no recorded burst
+        # cs2util says jumpthrow, his landings say standing (LI.STANDING)
+        self.assertEqual(LI.entry("de_mirage", pos("ct-spawn-smoke-from-tetris"))["how"], "throw")
         c = LI.entry("de_mirage", ps[2])
         self.assertEqual(LI.entry("de_mirage", {**ps[0], "movement": "crouching"})["pos"][2], -149.97)  # a crouched eye: 46 up
         self.assertEqual((c["side"], c["how"], c["click"]), ("CT", "throw", "right"))
