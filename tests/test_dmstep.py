@@ -1,5 +1,5 @@
 """coach.dmstep (review 1797531901, idea 2): a moving target per DM map that steps down from his
-last session, on the strip from his first spawn, in the review line and toward counter_hard."""
+last maps on that side, on the strip from his first spawn, in the review line and toward counter_hard."""
 from __future__ import annotations
 
 import json
@@ -15,59 +15,66 @@ def m(mv: float | None, shots: int = 100, mins: float = 10.0) -> dict:
     return {"min": mins, "first_shots": shots, "moving_pct": mv}
 
 
-def test_last_sessions_moving_share() -> None:
+def on(side: str | None, mv: float | None, shots: int = 100, mins: float = 10.0) -> dict:
+    return m(mv, shots, mins) | {"side": side}
+
+
+def dm_(started: int, *maps: dict) -> dict:
+    return {"drill": "dm", "started": started, "evidence": {"rules": {"maps": list(maps)}}}
+
+
+def mark(maps: list[dict], before: float | None, local: bool = False) -> None:
+    """dmstep.mark after one session of one map, `before` % moving (None: no session)."""
+    dmstep.mark(maps, {"started": 9}, [] if before is None else [dm_(1, m(before))], local)
+
+
+def test_his_last_maps_on_that_side() -> None:
     a = {"started": 100}
-    past = [{"drill": "dm", "started": 10, "evidence": {"rules": {"moving_pct": 30.5, "first_shots": 50}}},
-            {"drill": "dm", "started": 20, "evidence": {"rules": {
-                "first_shots": 60, "checks": [{"what": dmrule.MOVING_CHECK, "value": 41.0}]}}},
-            {"drill": "dm", "started": 30}, {"drill": "strafe", "started": 40, "evidence": {"rules": {"moving_pct": 1.0}}},
-            {"drill": "dm", "started": 200, "evidence": {"rules": {"moving_pct": 2.0}}}]
-    assert dmstep.last(a, past) == 35.75  # the two before it that measured them, any end
-    assert dmstep.last(a, past[:1]) == 30.5
-    assert dmstep.last(a, past[2:]) is None
+    past = [dm_(10, on("T", 27.8), on("CT", 38.9)), dm_(20, on("T", 18.0, shots=50), on("CT", 42.4)),
+            dm_(30, on("CT", 22.7, shots=22)), {"drill": "dm", "started": 40}, {"drill": "dm", "started": 41, "evidence": {}},
+            dm_(50, on("T", 1.0)) | {"drill": "strafe"}, dm_(200, on("T", 2.0), on("CT", 2.0))]
+    assert dmstep.last(a, past, "T") == pytest.approx(22.9)  # two there: their mean; not the later session's
+    assert dmstep.last(a, past, "CT") == 38.9  # one short good map does not set it
+    assert dmstep.last(a, past, None) is None
+    four = [dm_(10, on("T", 2.0), on("T", 23.1)), dm_(20, on("T", 36.4)), dm_(30, on("T", 14.3))]
+    assert dmstep.last(a, four, "T") == 23.1  # maps, not sessions; the 4th back is out
 
 
-def test_the_median_of_the_last_three_sets_the_first_target() -> None:
-    def dm_(started: int, mv: float) -> dict:
-        return {"drill": "dm", "started": started,
-                "evidence": {"rules": {"moving_pct": mv, "first_shots": 90}}}
-    past = [dm_(10, 2.0), dm_(20, 34.5), dm_(30, 34.0), dm_(40, 14.3)]
-    a = {"started": 100}
-    assert dmstep.last(a, past) == 34.0  # one short good run does not set it; the 4th back is out
-    maps = [m(34.4)]
-    dmstep.mark(maps, dmstep.last(a, past), False)
-    assert maps[0]["target"] == dmstep.CAP
+def test_a_map_that_judged_nothing_sets_no_first_target() -> None:
+    thin = [on("T", 3.7, shots=19), on("T", None), on("T", 3.7, mins=0.9), on("T", 0.0) | {"kills": 0},
+            on("T", 3.7) | {"step_kept": None}]  # the last: an offline game
+    assert dmstep.last({"started": 9}, [dm_(1, on("T", 35.1), *thin)], "T") == 35.1
+    assert dmstep.last({"started": 9}, [dm_(1, *thin)], "T") is None
 
 
-def test_a_short_partial_does_not_move_the_ladder() -> None:
-    def dm_(started: int, mv: float, shots: int | None) -> dict:
-        rules = {"moving_pct": mv} | ({} if shots is None else {"first_shots": shots})
-        return {"drill": "dm", "started": started, "evidence": {"verified": False, "rules": rules}}
-    past = [dm_(10, 35.1, 168), dm_(20, 3.7, dmrule.MIN_FIRST_SHOTS - 1), dm_(30, 0.0, None)]
-    assert dmstep.last({"started": 100}, past) == 35.1  # the one before, unverified too
-    assert dmstep.last({"started": 100}, past[1:]) is None
+def test_each_side_has_its_own_target() -> None:
+    maps = [on("T", 18.0), on("CT", 42.4), on("T", 30.0), on("CT", 24.0), on("CT", 20.0), on("T", 24.0)]
+    dmstep.mark(maps, {"started": 9}, [dm_(1, on("T", 27.8), on("CT", 38.9))], False)
+    # review 1798462069: 18 % with the AK set the M4 map's target to 15 %
+    assert [(x["target"], x["step_kept"]) for x in maps] == [
+        (23, True), (25, False), (15, False), (25, True), (19, False), (25, True)]
 
 
 def test_each_map_steps_down_from_the_last() -> None:
     maps = [m(31.0), m(24.0), m(12.0), m(None), m(30.0, shots=19), m(9.0, mins=0.5), m(25.4), m(30.0)]
-    dmstep.mark(maps, 34.2, False)
+    mark(maps, 34.2)
     assert [x["target"] for x in maps] == [25, 25, 19, 15, 15, 15, 15, 20]  # never over 25: 34 - 5, then 31 - 5
     assert [x["step_kept"] for x in maps] == [False, True, True, None, None, None, False, False]
     first = [m(16.0)]
-    dmstep.mark(first, 18.0, False)  # never under the session's 15 %
+    mark(first, 18.0)  # never under the session's 15 %
     assert (first[0]["target"], first[0]["step_kept"]) == (15, False)
-    dmstep.mark(first, None, False)  # no session before: the cap
+    mark(first, None)  # no session before: the cap
     assert (first[0]["target"], first[0]["step_kept"]) == (25, True)
-    dmstep.mark(first, None, True)  # an offline game: nothing judged
+    mark(first, None, True)  # an offline game: nothing judged
     assert first[0]["step_kept"] is None
     edge = [m(25.5), m(24.5)]  # kept as the strip rounds it
-    dmstep.mark(edge, None, False)
+    mark(edge, None)
     assert [x["step_kept"] for x in edge] == [False, False] and edge[1]["target"] == 21
 
 
 def test_a_bad_map_does_not_loosen_the_next_target() -> None:
     maps = [m(39.0), m(34.0), m(23.0)]  # review 1798639088: 34 % was his normal level
-    dmstep.mark(maps, 23.0, False)
+    mark(maps, 23.0)
     assert [(x["target"], x["step_kept"]) for x in maps] == [(18, False), (25, False), (25, True)]
 
 
@@ -78,7 +85,7 @@ def half(shots: int, mv: float | None, counter: float | None) -> dict:
 def test_the_rest_of_the_map_must_hold_the_target_too() -> None:
     def kept(*halves: dict) -> bool | None:
         maps = [m(22.0) | ({"halves": list(halves)} if halves else {}), m(30.0)]
-        dmstep.mark(maps, None, False)
+        mark(maps, None)
         assert maps[1]["target"] == 17  # steps from the whole map, held or not
         return maps[0]["step_kept"]
     first_part = half(50, 14.0, 52.0)
@@ -87,10 +94,10 @@ def test_the_rest_of_the_map_must_hold_the_target_too() -> None:
     assert kept(first_part, half(19, 90.0, 0.0)) is True  # too few first shots: judged as before
     assert kept() is True  # no halves (a short map, an old session)
     over = [m(30.0) | {"halves": [first_part, half(30, 5.0, 60.0)]}]
-    dmstep.mark(over, None, False)
+    mark(over, None)
     assert over[0]["step_kept"] is False  # a good rest does not save the whole map
     local = [m(22.0) | {"halves": [first_part, half(43, 28.0, 19.0)]}]
-    dmstep.mark(local, None, True)
+    mark(local, None, True)
     assert local[0]["step_kept"] is None
 
 
@@ -117,7 +124,7 @@ def test_both_halves_on_his_console() -> None:
 def test_a_map_of_five_minutes_has_no_step_on_its_halves() -> None:
     bad = [half(50, 14.0, 52.0), half(43, 28.0, 19.0)]
     maps = [m(22.0, mins=5.0) | {"halves": bad}, m(22.0, mins=5.1) | {"halves": bad}]
-    dmstep.mark(maps, None, False)
+    mark(maps, None)
     assert [x["step_kept"] for x in maps] == [True, False]
 
 
@@ -133,21 +140,28 @@ def test_the_strip_line() -> None:
     assert dmstep.live({"rule": "tap", "maps": [m(3.0)]}) is None  # a session from before the steps
 
 
-def test_the_review_line() -> None:
-    maps = [{"target": 25, "step_kept": False}, {"target": 26, "step_kept": None}, {"target": 26, "step_kept": True}]
-    assert dmstep.line({"maps": maps}) == "; steps kept 1/2: ≤ 25/26 %"
-    assert dmstep.line({"maps": maps[1:2]}) == dmstep.line({}) == ""
+def test_the_review_line_per_rifle() -> None:
+    def x(gun: str | None, target: int, kept: bool | None) -> dict:
+        return {"gun": gun, "target": target, "step_kept": kept}
+    ak, m4 = "weapon_ak47", "weapon_m4a1_silencer"
+    maps = [x(ak, 25, True), x(m4, 25, False), x(ak, 15, None), x(ak, 15, False), x("weapon_galilar", 25, True)]
+    assert dmstep.line({"maps": maps}) == "; steps kept AK 1/2 (≤ 25/15 %), M4A1-S 0/1 (≤ 25 %), galilar 1/1 (≤ 25 %)"
+    old = [{"target": 25, "step_kept": False}, x(None, 26, True)]  # no side known: no rifle named
+    assert dmstep.line({"maps": old}) == "; steps kept 1/2 (≤ 25/26 %)"
+    assert dmstep.line({"maps": maps[2:3]}) == dmstep.line({}) == ""
 
 
 def test_judge_marks_maps_under_tap_from_his_history(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    history.HISTORY.write_text(json.dumps({"drill": "dm", "started": 1, "evidence": {"rules": {"moving_pct": 26.0, "first_shots": 60}}}) + "\n")
+    history.HISTORY.write_text(json.dumps(dm_(1, on("T", 26.0), on("CT", 21.0))) + "\n")
+    two = [x | {"team": "T" if x["t"] < 310 else "CT"} for x in TWO]
     shots = [(float(t), "moving" if t < 260 else "counter") for t in range(240, 300)]  # map 1: 20 of 60
     shots += [(float(t), "moving" if t < 550 else "counter") for t in range(540, 600)]  # map 2: 10 of 60
     a = {"drill": "dm", "mode": "deathmatch", "started": 100}
-    r = judge(TWO, [(0, 305), (320, 600)], shots, tmp_path, monkeypatch, a=a)
-    assert [(x["target"], x["step_kept"]) for x in r["maps"]] == [(21, False), (25, True)]
-    assert dmdrill.report(r).endswith("; steps kept 1/2: ≤ 21/25 %")
-    hs = judge(TWO, [(0, 305), (320, 600)], shots, tmp_path, monkeypatch, a=a, rule="hs")
+    r = judge(two, [(0, 305), (320, 600)], shots, tmp_path, monkeypatch, a=a)
+    assert [(x["side"], x["target"], x["step_kept"]) for x in r["maps"]] == [("T", 21, False), ("CT", 16, False)]
+    assert dmstep.live(r) == "Moving: 17 % (≤ 16 %)"
+    assert dmdrill.report(r).endswith("; steps kept AK 0/1 (≤ 21 %), M4A1-S 0/1 (≤ 16 %)")
+    hs = judge(two, [(0, 305), (320, 600)], shots, tmp_path, monkeypatch, a=a, rule="hs")
     assert all("target" not in x for x in hs["maps"]) and dmstep.live(hs) is None
 
 

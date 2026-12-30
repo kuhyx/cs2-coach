@@ -233,7 +233,7 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
             rules["recent"] = last
         rules["last_shots"] = last_shots(shots, moved, stopped)  # tools/dmstrip.py
     if d["rule"] == "tap":  # each map's moving target (coach.dmstep)
-        dmstep.mark(maps, dmstep.last(a, past), bool(local))
+        dmstep.mark(maps, a, past, bool(local))
     rules |= dmmaps.keep(maps)  # each DM map on its own, and the weekly maps (coach.dmmaps)
     if (week := dmmaps.weekly(a, maps)) is not None:
         rules["weekly"] = week

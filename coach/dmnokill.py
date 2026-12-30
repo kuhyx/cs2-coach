@@ -3,12 +3,12 @@
 a 27 % session figure).
 
 A map of rules["maps"] (coach.dmmaps) with 0 kills:
-  - keeps no step (coach.dmstep.mark: step_kept None, the next map's target comes from the map
-    before it) and no "kept" of its own (coach.dmmaps.score);
+  - keeps no step (coach.dmstep.mark: step_kept None, the next target on its side comes from the
+    map before it there, coach.dmstep.last skips it too) and no "kept" of its own (coach.dmmaps.score);
   - under "tap" its first shots leave the session's first-shot figures (first(): moving, counter
-    of stops, release, W/S and A/D, stop to shot), so its checks, rules["moving_pct"], the strip's
-    running share (coach.dmrun) and the next session's map 1 target (coach.dmstep.last) are over
-    the maps he got a kill on; the strip's last shots (coach.dmlast) still see every shot;
+    of stops, release, W/S and A/D, stop to shot), so its checks, rules["moving_pct"] and the
+    strip's running share (coach.dmrun) are over the maps he got a kill on; the strip's last
+    shots (coach.dmlast) still see every shot;
   - shows in the review line as "; not judged: 0 kills on map 2" instead of in "maps kept".
 """
 from __future__ import annotations

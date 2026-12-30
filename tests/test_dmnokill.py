@@ -29,7 +29,7 @@ def test_it_keeps_no_step_and_passes_the_target_on() -> None:
     maps = [{"min": 10.0, "first_shots": 50, "moving_pct": 30.0, "kills": 9},
             {"min": 1.0, "first_shots": 39, "moving_pct": 0.0, "kills": 0},
             {"min": 10.0, "first_shots": 50, "moving_pct": 24.0, "kills": 5}]
-    dmstep.mark(maps, None, False)
+    dmstep.mark(maps, {}, [], False)
     assert [(m["target"], m["step_kept"]) for m in maps] == [(25, False), (25, None), (25, True)]
 
 
@@ -54,7 +54,7 @@ def test_the_session_is_judged_on_the_maps_with_a_kill(tmp_path: Path, monkeypat
     assert (mv["value"], mv["ok"]) == (48.0, False)
     said = dmdrill.report(r)
     assert "; maps kept 0/1: 48 % moving; not judged: 0 kills on map 2; map 1 by halves (" in said
-    assert said.endswith("; steps kept 0/1: ≤ 25 %")
+    assert said.endswith("; steps kept AK 0/1 (≤ 25 %)")
     every = judge(MAPS[:3] + [s(320, 0), s(380, 2)], [(0, 305), (320, 380)], shots, tmp_path, monkeypatch, a=DM)
     assert len(seen) == 1 and every["moving_pct"] == round(100 * 24 / 89, 1)  # a kill on each: as before
     hs = judge(MAPS, [(0, 305), (320, 380)], shots, tmp_path, monkeypatch, a=DM, rule="hs")
