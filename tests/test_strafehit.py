@@ -73,7 +73,7 @@ class PluginTest(unittest.TestCase):
 
     def test_the_first_clear_trace_starts_the_clock(self) -> None:
         sight = (PLUGIN / "StrafeDrill.InSight.cs").read_text()
-        for s in ("const float SeekS = 0.1f;", "const float ViewDeg = 40f;", "off >= ViewDeg", "TowardSeen(me, bot);",
+        for s in ("const float SeekS = 0.1f;", "const float ViewDeg = 40f;", "off >= (_wide == true ? WideViewDeg : ViewDeg)", "TowardSeen(me, bot);",
                   "_seenAt == null && Los.Clear(me, feet with { Z = feet.Z + Los.EyeZ })", "(_seenAt, _traceSeen) = (now, true);"):
             self.assertIn(s, sight)
         blocked = (PLUGIN / "StrafeDrill.Blocked.cs").read_text()

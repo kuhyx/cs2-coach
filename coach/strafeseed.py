@@ -31,7 +31,7 @@ from coach import (history, setups, strafebig, strafeblocked, strafecue, strafed
                    strafecover, strafepeek, straferhythm, strafeshown, strafespray, strafestill, strafetaps, strafetoward,
                    strafeunseen)
 from coach.peekreplay import RIFLES, classname, limit
-from coach import strafehold
+from coach import strafehold, strafewide
 
 RADIUS = 200.0      # units: one group; also a past clean win's reach
 MIN_SHOTS = 3       # shots for a group
@@ -47,7 +47,7 @@ TEST_SHOW = ("spot", "label", "kind", "result", "speed", "limit", "moving", "dis
              "tap_dist", "tap_wait_s", "tap_wall", "tap_end", "tap_before",  # where a tap rep's bot stood (coach.strafetaps); strafeopening
              "tap_reach", "test_reaches",  # its spot's room (coach.strafetaps)
              "toward", "off_rep", "seen_off_deg", "shot_off_deg", "cover", "cover_u", "through_wall", "head_dmg", "head_usual")
-TEST_SHOW += strafehold.FIELDS
+TEST_SHOW += strafehold.FIELDS + strafewide.FIELDS
 GUNS = (RIFLES - {"weapon_awp"}) | {"weapon_" + p for p in strafedrill.PISTOLS}
 
 

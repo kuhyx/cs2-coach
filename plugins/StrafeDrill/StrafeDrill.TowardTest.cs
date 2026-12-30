@@ -19,6 +19,7 @@ public sealed partial class StrafeDrill
     /// rep at a plain spot, staged.</summary>
     void TestTowardGo()
     {
+        if (_d.Test && _testToward) TestWideGo();  // then a wide one (StrafeDrill.Wide.cs)
         if (!_d.Test || _testToward || _wBlock || _d.Session is not { } se || _tally == null) return;
         if (!_testBroke || !_testSeeded || !_testPeeked || _testUnseens < TestUnseenN) return;
         if (se.Spots.Select((x, i) => Drill<Session>.IsSkipMe(x.Label) && _tally.Weight(i) > 0).Any(left => left)) return;

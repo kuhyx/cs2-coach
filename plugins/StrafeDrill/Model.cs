@@ -86,7 +86,7 @@ public sealed partial class Tally
         Current = _rng.Next(_spots);
     }
 
-    public float React(Spot s) => ReactScale >= 1f ? s.ReactS : Math.Min(s.ReactS, Math.Max(ReactFloor, s.ReactS * ReactScale));
+    public float React(Spot s) => ReactMore + (ReactScale >= 1f ? s.ReactS : Math.Min(s.ReactS, Math.Max(ReactFloor, s.ReactS * ReactScale)));  // ReactMore: StrafeDrill.Wide.cs
 
     /// <summary>He fights this long after he appeared, seen or not: shorter once the bot is harder.</summary>
     public float ShowFightS => ReactScale < 1f ? 1.0f : 1.5f;

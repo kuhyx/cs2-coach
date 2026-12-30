@@ -7,7 +7,7 @@ the rest, silent under MIN shots on either side. Older rows have none of these f
 """
 from __future__ import annotations
 
-from coach import strafetaps
+from coach import strafetaps, strafewide
 
 MIN = 5
 
@@ -15,7 +15,7 @@ MIN = 5
 def score(rs: list[dict]) -> dict:
     """"toward_shots"/"toward_moving_pct" and "other_shots"/"other_moving_pct": A/D reps with a first shot."""
     out: dict = {}
-    shot = [r for r in strafetaps.out(rs) if r.get("kind") != "w" and r.get("moving") is not None]
+    shot = [r for r in strafetaps.out(rs) if r.get("kind") != "w" and r.get("moving") is not None and not r.get("wide")]
     for name, side in (("toward", True), ("other", False)):
         mine = [bool(r["moving"]) for r in shot if r.get("toward") is side]
         out[f"{name}_shots"] = len(mine)
@@ -35,21 +35,22 @@ def line(rs: list[dict]) -> str:
 def facts(h: list[dict]) -> list[str]:
     """One line per strafe session of `h` (the last 5) with enough reps."""
     return [f"{x.get('date') or ''}: {ln}" for x in h[-5:]
-            if x.get("drill") == "strafe" and (ln := line(x.get("rows") or []))]
+            if x.get("drill") == "strafe" for ln in (line(x.get("rows") or []), strafewide.line(x.get("rows") or [])) if ln]
 
 
 def brief(rec: dict) -> dict:
     """The session review's part for a strafe session."""
-    ln = line(rec.get("rows") or []) if rec.get("drill") == "strafe" else ""
-    return {"strafe_toward": ln} if ln else {}
+    rs = rec.get("rows") or [] if rec.get("drill") == "strafe" else []
+    return {k: ln for k, ln in (("strafe_toward", line(rs)), ("strafe_wide", strafewide.line(rs))) if ln}
 
 
 def checks(reps: list[dict]) -> list[tuple[str, bool]]:
     """The self-test's: a bot placed off the crosshair was seen toward his strafe, 8 to 20 degrees off, and shot
     at; such a rep has no other variant."""
-    placed = [r for r in reps if r.get("off_rep") == "placed"]
+    placed = [r for r in reps if r.get("off_rep") == "placed" and not r.get("wide")]
     ok = any(r.get("toward") and 6 <= (r.get("seen_off_deg") or 0) <= 24 and r.get("shot_off_deg") is not None
              for r in placed)
     return [("a bot came off the crosshair toward his strafe (toward, seen_off_deg, shot_off_deg), on a plain rep",
              ok and not any(r.get("kind") in ("tap", "w") or r.get("seed") or r.get("peek") or r.get("test_late")
-                            or r.get("test_unseen") for r in placed))]
+                            or r.get("test_unseen") for r in placed)),
+            *strafewide.checks(reps)]

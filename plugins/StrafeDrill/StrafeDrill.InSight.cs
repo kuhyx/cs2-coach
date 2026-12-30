@@ -30,7 +30,7 @@ public sealed partial class StrafeDrill
         _lookMs += Stopwatch.GetElapsedTime(began).TotalMilliseconds;
         if (!clear) return;
         TowardSeen(me, bot);  // where he is, the first time (StrafeDrill.Toward.cs)
-        if (_seenAt != null || OffDeg(me, bot, out _) is not { } off || off >= ViewDeg) return;
+        if (_seenAt != null || OffDeg(me, bot, out _) is not { } off || off >= (_wide == true ? WideViewDeg : ViewDeg)) return;
         (_seenAt, _traceSeen) = (now, true);
         _d.Trace($"in sight {now - _shownAt:0.00} s after he came, {off:0.0} deg off ({(chest ? "chest" : "head only")}), {_looks} looks took {_lookMs:0.000} ms");
     }

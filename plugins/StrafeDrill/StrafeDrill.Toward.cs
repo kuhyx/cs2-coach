@@ -36,6 +36,7 @@ public sealed partial class StrafeDrill
     {
         (_towardRep, _offRep, _seenOff, _shotOff, _toward) = (false, null, null, null, null);
         _testTowardRep = TestTowardHere();  // StrafeDrill.TowardTest.cs
+        ResetWide();
     }
 
     bool TowardDue(Spot s) => !_tapRep && !_fwd && !s.ClosePistol && s.Peek == null && s.Seed == null
@@ -53,7 +54,7 @@ public sealed partial class StrafeDrill
     void TowardShow(CCSPlayerController bot, Spot s)
     {
         if (!TowardDue(s) || _d.Me() is not { } me) return;
-        if (TowardPlace(me, s) is not { } at)
+        if ((WidePlace(me, s) ?? TowardPlace(me, s, StrafeSide(), TowardMinDeg, TowardMaxDeg)) is not { } at)  // StrafeDrill.Wide.cs
         {
             _offRep = "no_place";
             _d.Trace("toward: no place with clear sight, a normal rep");
@@ -64,17 +65,16 @@ public sealed partial class StrafeDrill
         Game.Move(bot, new Pose(at.X, at.Y, at.Z, face[1], 0, 0, 0, 0));
     }
 
-    /// <summary>The bot's feet: the spot's distance (short of a wall) along his view turned toward his strafe.</summary>
-    Vector3? TowardPlace(CCSPlayerController me, Spot s)
+    /// <summary>The bot's feet: the spot's distance (short of a wall) along his view turned `min` to `max` degrees to `side` (+1 left).</summary>
+    Vector3? TowardPlace(CCSPlayerController me, Spot s, int side, float min, float max)
     {
-        var side = StrafeSide();
         if (side == 0 || s.Killer.Pos is not { Length: 3 } k || s.Me.Pos is not { Length: 3 } m) return null;
         if (me.PlayerPawn.Value is not { AbsOrigin: { } o } pawn) return null;
         var flat = MathF.Sqrt((k[0] - m[0]) * (k[0] - m[0]) + (k[1] - m[1]) * (k[1] - m[1]));
         var first = (float)_rng.NextDouble();
         for (var i = 0; i < TowardTries; i++)
         {
-            var deg = TowardMinDeg + (TowardMaxDeg - TowardMinDeg) * ((first + (float)i / TowardTries) % 1f);
+            var deg = min + (max - min) * ((first + (float)i / TowardTries) % 1f);
             var yaw = (pawn.EyeAngles.Y + side * deg) * MathF.PI / 180f;
             var d = TapReach(pawn, o, 0f, yaw, flat);
             if (d < TowardMinDist) continue;
@@ -121,6 +121,6 @@ public sealed partial class StrafeDrill
     {
         if (!_tapRep && _tally != null)
             _tally.TowardWait = _towardRep ? (_d.Test ? 2 : _rng.Next(1, 4)) : _tally.TowardWait - 1;
-        return new Dictionary<string, object?> { ["seen_off_deg"] = _seenOff, ["shot_off_deg"] = _shotOff, ["toward"] = _toward, ["off_rep"] = _offRep };
+        return new Dictionary<string, object?> { ["seen_off_deg"] = _seenOff, ["shot_off_deg"] = _shotOff, ["toward"] = _toward, ["off_rep"] = _offRep, ["wide"] = _wide, ["wide_side"] = _wideSide };
     }
 }
