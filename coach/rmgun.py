@@ -1,12 +1,13 @@
 """The spray ladder per gun (idea 1797775445-1); every active minute counts, on the ladder or not.
 
 Review 1797775445: 7.3 min on the M4A1-S and 11 min on the M4A4 while the AK-47 hadn't cleared
-its first rung, and 9 rifle switches; the rule (drills/drill/spray.json) is AK-47 first, then
+its first rung, and 9 rifle switches; the rule (drills/drill/spray.json) was AK-47 first, then
 M4A4, then M4A1-S. So each gun keeps its own pointer in data/spray_ladder.json, e.g.
 {"weapon_ak47": {"cleared": 2, "next": "AK-47 10% mode 3, dot 2"}, ...}; coach.rmladder.walk
-moves each one. The ladder's gun is the first in order short of its 60 rungs. A minute with no spray
-on that gun at its rung's or the next rung's bullet time is off the ladder: it goes to the review as
-off_ladder_min, by gun and bullet time, and still pays the lock and the day (active_min, coach.rmactive).
+moves each one. The ladder's gun is the first one due: one bullet time on all three before the next
+(coach.rmladder.due, idea 1798652118-1). A minute with no spray on a gun that is due, at its rung's or the
+next rung's bullet time, is off the ladder: it goes to the review as off_ladder_min, by gun and bullet
+time, and still pays the lock and the day (active_min, coach.rmactive).
 Until 2026-12-30 it did not (kuhy, 34 min in with 21 credited, 11 of them lost on the AK at 50% once the
 rung moved to 75%: "I am ACTIVELY doing spray control which should be the most important"). The app's one sentence for the drill is the rung to
 do, e.g. "AK 10%: mode 3, dot 3, impacts on." (coach.gui_data.state); the game shows nothing new.

@@ -1,11 +1,12 @@
 """coach.rmactive: a spray minute is active only with a rifle spray while playing."""
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
 
-from coach import history, practice
+from coach import history, practice, rmgun
 from coach import rmactive as A
 from coach import rmladder as R
 from coach import session_math as SM
@@ -69,10 +70,13 @@ def test_samples_read_the_running_session(tmp_path: Path, monkeypatch: pytest.Mo
 
 def test_credited_is_every_active_minute(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Minute 0: an AK spray on the ladder; 1: the same in the menu; 2: an M4A4 spray (off the
-    ladder); 3: the AK again, then a tap. Credited 3 (kuhy, 2026-12-30), 1 of them off the ladder, paused 1."""
+    ladder: its 100% is done, the AK's not); 3: the AK again, then a tap. Credited 3 (kuhy, 2026-12-30), 1 of
+    them off the ladder, paused 1."""
     log = tmp_path / "s.log"
     log.write_text("\n".join(result(30, 30, 30) + result(90, 30, 30) + result(150, 30, 30) + result(185, 30, 30)))
     monkeypatch.setattr(R, "log_files", lambda since: [log])
+    rmgun.PTR.write_text(json.dumps({"weapon_ak47": {"cleared": 24}, "weapon_m4a1": {"cleared": 30},
+                                     "weapon_m4a1_silencer": {"cleared": 30}}))
     monkeypatch.setattr(A, "samples", lambda: [{"t": T0 + 62, "activity": "menu"}, {"t": T0 + 119, "activity": "playing"}])
     ins = [inputs(tmp_path / "i.csv.gz", [(27, 29.9), (87, 89.9), (147, 149.9), (182, 184.9), (200, 200.1)])]
     ev = base(guns_t=AK + [[T0 + 140, "weapon_m4a1"], [T0 + 180, "weapon_ak47"]], need_min=1)
@@ -81,7 +85,7 @@ def test_credited_is_every_active_minute(tmp_path: Path, monkeypatch: pytest.Mon
     assert (ev["paused_min"], ev["paused_by"]) == (1, {"menu": 1, "no_spray": 0})
     ev = base(guns_t=AK)
     ins = [inputs(tmp_path / "j.csv.gz", [(400, 400.1)])]
-    assert SM.score(SPRAY | {"score": "rungs"}, ins, [(T0 + 360, T0 + 460)], 100, ev) == 0  # no spray printed
+    assert SM.score(SPRAY | {"score": "rungs"}, ins, [(T0 + 360, T0 + 460)], 100, ev) == 84  # no spray printed: as saved
     assert (ev["active_min"], ev["paused_min"], ev["ok_time"]) == (0, 1, False)  # a tap only: paused
 
 

@@ -5,8 +5,8 @@ corridor, the same view 3.8 min apart).
 The gun: the map's own cfg (cfg/maps/recoil_master.cfg in its VPK) sets sv_cheats 1, the default
 primary "" and the Deagle as secondary, then ends with `execifexists recoil_master/userconfig.cfg`,
 a user hook after it. arm() (from coach.launch.target, before the map loads) writes that file in
-his cfg folder: the default primary of both teams is the ladder's gun (coach.rmgun: the AK-47
-until its 60 rungs are cleared, then the M4A4, then the M4A1-S), so he spawns, and respawns, with it.
+his cfg folder: the default primary of both teams is the ladder's gun (coach.rmladder.current:
+one bullet time on the AK-47, then the M4A4, then the M4A1-S), so he spawns, and respawns, with it.
 
 The spot: taken once from his own GSI samples, never asked: the first sample with a rifle whose
 magazine dropped since the one before (he is spraying at the range) gives its "pos" (feet) and

@@ -21,8 +21,10 @@ no line before it has off None; there a short click while playing that the map d
 button (board), and never where off is a number, so no press counts twice. A 31/30 line is no
 exception: its hits are one too many, its bullets are right (at 18:34:46 the video shows the change).
 
-The ladder (drills/drill/spray.json rules): AK-47, then M4A4, then M4A1-S; each gun 30 rungs
-with hints then 30 without; each 30 is 5 bullet times x 6 steps. A clean full spray (every
+The ladder (drills/drill/spray.json rules): each gun 30 rungs with hints then 30 without; each 30
+is 5 bullet times x 6 steps. One bullet time on all three rifles before the next, in the order AK-47,
+M4A4, M4A1-S (due, idea 1798652118-1; until 2026-12-30 all 60 of the AK first, but he played 50 % on
+each: pointers 14, 12, 12, then 18, 18, 18, and his M4 minutes were off it). A clean full spray (every
 bullet a hit, the whole magazine) on the rung's gun and bullet time clears it, once per
 setting: the first of a session and the first after he shot the board (off >= 1, or a tap
 with no hit; with off a number a short burst on the target is none). One clear per change: the
@@ -187,9 +189,15 @@ def at(g: str, c: int) -> int:
     return [x for x, _ in GUNS].index(g) * PER + c
 
 
+def due(cl: dict[str, int]) -> list[str]:
+    """The guns whose next rung is at the lowest bullet time open, hints before no hints, in order."""
+    lap = {g: cl.get(g, 0) // len(STEPS) for g, _ in GUNS if cl.get(g, 0) < PER}
+    return [g for g, n in lap.items() if n == min(lap.values())]
+
+
 def current(cl: dict[str, int]) -> str | None:
-    """The ladder's gun: the first in order short of its 60 rungs (None: all 180 cleared)."""
-    return next((g for g, _ in GUNS if cl.get(g, 0) < PER), None)
+    """The ladder's gun: the first one due (None: all 180 cleared)."""
+    return next(iter(due(cl)), None)
 
 
 def arms(row: dict) -> bool:
@@ -201,7 +209,7 @@ def arms(row: dict) -> bool:
 def walk(rs: list[dict], ptr: dict[str, int], any_bt: bool = False) -> dict:
     """Each gun's own ladder from ptr (gun -> its rungs cleared, coach.rmgun): a clean spray at
     that gun's rung's bullet time clears it, armed once per setting (each gun's first, then the
-    first after he shot the board: arms). A row is "ladder" when it is on the current gun at its rung's or the next
+    first after he shot the board: arms). A row is "ladder" when it is on a gun that is due, at its rung's or the next
     one's bullet time (any_bt: any, the pointer never set); an unread gun or bullet time is not
     held against him."""
     cl = {g: min(PER, max(0, int(ptr.get(g, 0)))) for g, _ in GUNS}
@@ -222,8 +230,8 @@ def walk(rs: list[dict], ptr: dict[str, int], any_bt: bool = False) -> dict:
         if b["best"] is None or hit / row["of"] > b["best"][0] / b["best"][1]:
             b["best"] = (hit, row["of"])
         cur, g = current(cl), row["gun"]
-        row["ladder"] = cur is None or g is None or row["bt"] is None or g == cur and (any_bt or row["bt"] in {
-            rung(at(cur, c))[2] for c in (cl[cur], cl[cur] + 1) if c < PER})
+        row["ladder"] = cur is None or g is None or row["bt"] is None or g in due(cl) and (any_bt or row["bt"] in {
+            rung(at(g, c))[2] for c in (cl[g], cl[g] + 1) if c < PER})
         st.see(row, cur, cl)
         if g not in cl or cl[g] >= PER or row["bt"] != rung(at(g, cl[g]))[2] or rmboard.other(row, rung(at(g, cl[g]))[3]):
             continue

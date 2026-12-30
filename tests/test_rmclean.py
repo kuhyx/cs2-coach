@@ -10,6 +10,7 @@ from coach import rmnow as N
 from coach import rmstall as S
 
 PLAN = {"drills": [SPRAY]}
+M4S = {"m4a1": 60, "m4a1_silencer": 60}  # both through: the AK's rungs are the ones to do
 SHOT = {"t": 0.0, "of": 0}  # coach.rmladder.board: a short click the map did not log, a button of its board
 
 
@@ -19,7 +20,7 @@ def spray(bt: int | None, hit: int = 30, gun: str | None = "ak47", **more: objec
 
 def said(rs: list[dict], ak: int = 12) -> str:
     """The app's line after these rows, the AK starting with ak rungs cleared."""
-    return N.live({"drill": "spray", "evidence": {"log": R.walk(rs, {"ak47": ak})}}, PLAN)["rung"]
+    return N.live({"drill": "spray", "evidence": {"log": R.walk(rs, M4S | {"ak47": ak})}}, PLAN)["rung"]
 
 
 @pytest.mark.parametrize(("ak", "want"), [
@@ -83,7 +84,7 @@ def test_nothing_to_leave_on_a_first_step_not_cleared_or_a_finished_ladder() -> 
 
 def test_stuck_comes_first_and_two_clean_ones_where_it_sent_him_lead_back() -> None:
     rs = [spray(50)] * 2 + [spray(50, 28)] * S.STALL
-    assert R.walk(rs, {"ak47": 12})["leave"] == "shoot impacts off"
+    assert R.walk(rs, M4S | {"ak47": 12})["leave"] == "shoot impacts off"
     assert said(rs) == "Stuck: 25%"
     assert said([*rs, spray(25)]) == "AK 50%: mode 3, dot 3, impacts off."
     assert said([*rs, spray(25), spray(25)]) == "Clean: set 50%."

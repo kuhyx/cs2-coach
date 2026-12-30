@@ -38,7 +38,9 @@ def test_known_once_saved_or_logged() -> None:
 
 def test_sentence_and_the_plan_the_app_gets() -> None:
     assert RG.sentence({}) == "AK 10%: mode 3, dot 3, impacts on."
-    assert RG.sentence({"ak47": 60, "m4a1": 37}) == "M4A4 25%: mode 3, dot 3, impacts off, no hints."
+    assert RG.sentence({"ak47": 60, "m4a1": 37, "m4a1_silencer": 37}) == "M4A4 25%: mode 3, dot 3, impacts off, no hints."
+    assert RG.sentence({"ak47": 18, "m4a1": 12, "m4a1_silencer": 12}) == "M4A4 50%: mode 3, dot 3, impacts on."
+    assert RG.sentence({"ak47": 18, "m4a1": 18, "m4a1_silencer": 18}) == "AK 75%: mode 3, dot 3, impacts on."
     assert RG.sentence(dict.fromkeys(("ak47", "m4a1", "m4a1_silencer"), 60)) is None
     p = {"drills": [SPRAY | {}, {"id": "xhair", "how": "Hold it."}]}
     assert [d["how"] for d in RG.how(p)["drills"]] == ["AK 10%: mode 3, dot 3, impacts on.", "Hold it."]

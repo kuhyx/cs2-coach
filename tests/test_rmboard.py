@@ -17,6 +17,7 @@ from coach.paths import ROOT
 D = {"id": "spray", "metric": "rungs_cleared", "launch": {"workshop": [{"id": 3100869952}]}}
 T0 = time.mktime((2026, 12, 30, 19, 0, 0, 0, 0, -1))
 WIN = [(T0, T0 + 600)]
+M4S = {"m4a1": 18, "m4a1_silencer": 18}  # both through 50%: the AK's rungs are the ones to do
 ROUND = 'World triggered "Round_Start"'
 
 
@@ -139,7 +140,7 @@ def test_a_press_arms_and_only_the_rungs_own_settings_clear_it(log) -> None:  # 
     """AK 50%, 14 cleared: dot 2 is to do. He presses END again before the coach saw the clear: dot 2 stays."""
     log(*press(10, 2), *press(30, 2), *press(50, 3))
     rs = fill(spray(20), spray(40), spray(60))
-    w = R.walk(rs, {"ak47": 14})
+    w = R.walk(rs, M4S | {"ak47": 14})
     assert (w["ladder"]["ak47"], w["taps"], w["best"]) == (16, 3, None)  # 20: dot 2; 40: dot 2 again, none; 60: dot 1
     assert [x["ladder"] for x in w["sprays"]] == [True] * 3  # still minutes on the ladder
     bare = [r | {"mode": None, "size": None, "impacts": None} for r in rs]
@@ -159,7 +160,7 @@ def test_a_press_is_one_change_beside_the_sess_counter(log) -> None:  # noqa: AN
 
 def test_score_puts_them_on_the_sessions_sprays(log, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: ANN001
     monkeypatch.setattr(rmactive, "samples", lambda: [{"t": T0, "activity": "playing"}])
-    rmgun.PTR.write_text(json.dumps({"weapon_ak47": {"cleared": 14}}))
+    rmgun.PTR.write_text(json.dumps({f"weapon_{g}": {"cleared": n} for g, n in (M4S | {"ak47": 14}).items()}))
     keys, rows = tmp_path / "in.csv.gz", [f"# anchor unix={T0:.3f} xtime=0"]
     for b in (30, 50):
         rows += [f"{(b - 6) * 1000},b+,1,,", f"{b * 1000},b-,1,,"]
@@ -168,11 +169,11 @@ def test_score_puts_them_on_the_sessions_sprays(log, tmp_path: Path, monkeypatch
     lines = [said(30, 30, 30, "30/30"), said(50, 29, 30, "59/60")]
     log(*lines)
     ev: dict = {"guns_t": [[T0, "weapon_ak47"]]}
-    assert (R.score(D, [keys], WIN, ev), ev["log"]["taps"], ev["log"]["sprays"][0]["mode"]) == (15, 0, None)
+    assert (R.score(D, [keys], WIN, ev), ev["log"]["taps"], ev["log"]["sprays"][0]["mode"]) == (51, 0, None)
     old = {k: ev[k] for k in ev if k != "log"}
     log(*press(10, 2), *lines)
     ev = {"guns_t": [[T0, "weapon_ak47"]]}
-    assert (R.score(D, [keys], WIN, ev), ev["log"]["taps"]) == (15, 1)
+    assert (R.score(D, [keys], WIN, ev), ev["log"]["taps"]) == (51, 1)
     assert [(x["mode"], x["size"], x["impacts"], x["ladder"]) for x in ev["log"]["sprays"]] == [(3, 2, False, True)] * 2
     assert {k: ev[k] for k in ev if k != "log"} == old  # his minutes and the review's rungs: the same
 
@@ -180,14 +181,14 @@ def test_score_puts_them_on_the_sessions_sprays(log, tmp_path: Path, monkeypatch
 def test_the_coach_writes_the_key_and_each_new_rung(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(rmspawn, "cfg_dir", lambda: tmp_path)
     monkeypatch.setattr(practice, "SAMPLES", tmp_path / "samples.jsonl")
-    rmgun.PTR.write_text(json.dumps({"weapon_ak47": {"cleared": 14}}))
+    rmgun.PTR.write_text(json.dumps({f"weapon_{g}": {"cleared": n} for g, n in (M4S | {"ak47": 14}).items()}))
     f, a = tmp_path / rmboard.CFG, {"drill": "spray", "started": T0, "map": rmspawn.MAP}
     t = rmspawn.arm(D, "recoil_master").read_text()  # type: ignore[union-attr]
     assert rmboard.hook() in t and f.read_text() == rmboard.cfg(2)
-    for ev in ({"on_map": True}, {"on_map": True, "log": {}}, {"on_map": False, "log": {"ladder": {"ak47": 15}}}):
+    for ev in ({"on_map": True}, {"on_map": True, "log": {}}, {"on_map": False, "log": {"ladder": M4S | {"ak47": 15}}}):
         rmspawn.follow(a, ev)
         assert f.read_text() == rmboard.cfg(2)
-    rmspawn.follow(a, {"on_map": True, "log": {"ladder": {"ak47": 15}}})
+    rmspawn.follow(a, {"on_map": True, "log": {"ladder": M4S | {"ak47": 15}}})
     assert f.read_text() == rmboard.cfg(3)
 
 

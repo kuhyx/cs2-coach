@@ -119,17 +119,29 @@ def test_best_is_never_more_hits_than_bullets() -> None:
 
 
 def test_walk_keeps_each_gun_and_the_ladder_on_the_first_unfinished() -> None:
-    rs = [row("m4a1", 10, 30, 30), row("m4a1", 10, 28, 30),  # the M4A4's own rung 0 clears; AK still the ladder's gun
+    rs = [row("m4a1", 10, 30, 30), row("m4a1", 25, 28, 30),  # the M4A4's own rung 0 clears; 25% is not its next one
           row("ak47", 25, 30, 30), row("ak47", 10, 30, 30), row("ak47", 25, 30, 30)]  # AK at rung 5: 10% or 25% count
     w = R.walk(rs, {"ak47": 5})
-    assert (w["ladder"], w["gun"], w["from"], w["rung"]) == ({"ak47": 6, "m4a1": 1, "m4a1_silencer": 0}, "ak47", 5, 7)
-    assert [x["ladder"] for x in rs] == [False, False, True, True, True]
-    assert (w["next"], w["best"]) == ("AK-47 25% mode 3, dot 3, impacts on", "30/30")  # no tap: not re-armed
-    w = R.walk([row("ak47", 100, 30, 30), row("m4a1", 10, 29, 30), row("m4a1", 25, 30, 30)], {"ak47": 59})
+    assert (w["ladder"], w["gun"], w["from"], w["rung"]) == ({"ak47": 6, "m4a1": 1, "m4a1_silencer": 0}, "m4a1", 5, 7)
+    assert [x["ladder"] for x in rs] == [True, False, True, True, False]  # the AK through 10%: its 25% waits for the M4s
+    assert (w["next"], w["best"]) == ("M4A4 10% mode 3, dot 3, impacts off", None)
+    w = R.walk([row("ak47", 100, 30, 30), row("m4a1", 100, 29, 30), row("m4a1", 75, 30, 30)],
+               {"ak47": 59, "m4a1": 58, "m4a1_silencer": 60})
     assert (w["ladder"]["ak47"], w["gun"], w["best"]) == (60, "m4a1", "29/30")  # through: the M4A4 is next
     assert [x["ladder"] for x in w["sprays"]] == [True, True, False]
-    w = R.walk([row("ak47", 50, 30, 30), row("m4a1", 50, 30, 30)], {}, any_bt=True)  # no pointer set: the gun only
+    w = R.walk([row("ak47", 50, 30, 30), row("m4a1", 50, 30, 30)], {"m4a1": 6}, any_bt=True)  # no pointer set: the gun only
     assert [x["ladder"] for x in w["sprays"]] == [True, False]
+
+
+def test_one_bullet_time_on_all_three_rifles_before_the_next() -> None:
+    ak, m4, m4s = guns = [g for g, _ in R.GUNS]
+    for ptr, due in (((14, 12, 12), guns), ((18, 12, 12), [m4, m4s]), ((18, 18, 17), [m4s]), ((18, 18, 18), guns),
+                     ((30, 29, 30), [m4]), ((60, 60, 59), [m4s]), ((60, 60, 60), [])):  # 29: 100% with hints, before 30
+        cl = dict(zip(guns, ptr))
+        assert (R.due(cl), R.current(cl)) == (due, due[0] if due else None)
+    w = R.walk([row(ak, 50, 30, 30), row(ak, 50, 30, 30), row(m4s, 50, 20, 20), row(m4, 50, 30, 30)],
+               {ak: 17, m4: 12, m4s: 12})  # the AK through 50%, then both M4s at it, in either order
+    assert ([x["ladder"] for x in w["sprays"]], w["gun"]) == ([True, False, True, True], m4)
 
 
 def test_start_reads_the_last_logged_rung_on_the_map() -> None:

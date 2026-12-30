@@ -1,8 +1,8 @@
 {
  "id": "spray",
  "name": "Spray control AK/M4",
- "how": "Recoil Master (workshop map): AK-47 first, then M4A4, then M4A1-S. Clear a rung when every shot of the spray lands in the map's green circle, then go one rung harder.",
- "rules": "kuhy, 2026-12-20: Recoil Master - Spray Training (workshop 3100869952) is the spray drill until he masters it, not our own map. The ladder, at each bullet time from 10% up to 100%: mode 3 with the whole pattern, green dot size 3, impacts on; then impacts off; then impacts off with dot size 2; then dot size 1; then size 1 in mode 2; then mode 1. Clear a rung when every shot lands in the green circle. After 100% bullet time: the whole ladder again from 10% bullet time WITHOUT ANY HINTS, up to 100%. AK-47 first, then M4A4, then M4A1-S; other guns later, then real maps against real opponents. The coach records his screen and counts his minutes; the rung he cleared comes from the map's own lines in CS2's log, never typed.",
+ "how": "Recoil Master (workshop map): one bullet time on AK-47, M4A4 and M4A1-S, then the next. Clear a rung when every shot of the spray lands in the map's green circle, then go one rung harder.",
+ "rules": "kuhy, 2026-12-20: Recoil Master - Spray Training (workshop 3100869952) is the spray drill until he masters it, not our own map. The ladder, at each bullet time from 10% up to 100%: mode 3 with the whole pattern, green dot size 3, impacts on; then impacts off; then impacts off with dot size 2; then dot size 1; then size 1 in mode 2; then mode 1. Clear a rung when every shot lands in the green circle. After 100% bullet time: the whole ladder again from 10% bullet time WITHOUT ANY HINTS, up to 100%. One bullet time on all three rifles before the next, AK-47, then M4A4, then M4A1-S (since 2026-12-30, idea 1798652118-1; before, all of the AK-47 first); other guns later, then real maps against real opponents. The coach records his screen and counts his minutes; the rung he cleared comes from the map's own lines in CS2's log, never typed.",
  "where": "Recoil Master - Spray Training (workshop map) in his own CS2.",
  "minutes": 10,
  "daily": false,
