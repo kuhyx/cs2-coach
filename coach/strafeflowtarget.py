@@ -13,7 +13,7 @@ the review's facts the line "gap target 79 > 64 ms (12 hits)" (line()).
 """
 from __future__ import annotations
 
-from coach import strafeflowside
+from coach import strafeflowlate, strafeflowside
 from coach.strafeflowgap import GREEN_MS
 from coach.strafeflowself import self_paced
 from coach.xhairscore import median
@@ -64,10 +64,11 @@ def stats(stops: list[dict], end: dict) -> dict:
 
 
 def line(g: dict) -> str | None:
-    """The review's flow line: each run side (coach.strafeflowside) and the gap target; None: neither."""
+    """The review's flow line: each run side (coach.strafeflowside), the stops fast enough to shoot
+    (coach.strafeflowlate) and the gap target; None: none of them."""
     aim = f"gap target {g['gap_target_start']} > {g['gap_target_end']} ms ({g['gap_hits']} hits)" \
         if g.get("gap_target_start") is not None else None
-    return "; ".join(p for p in (strafeflowside.line(g), aim) if p) or None
+    return "; ".join(p for p in (strafeflowside.line(g), strafeflowlate.line(g), aim) if p) or None
 
 
 def said(r: dict) -> bool:

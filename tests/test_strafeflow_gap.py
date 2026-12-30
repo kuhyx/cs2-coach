@@ -28,7 +28,7 @@ class StatsTest(unittest.TestCase):
     def test_a_cue_row_s_gap_is_not_a_key_gap(self) -> None:
         cue = {**stop("clean", 1), "gap_ms": 716, "pace": "cue"}
         self.assertEqual(G.stats([cue]), {"gap_ms": None, "release_ms": None, "gap_trend_ms": [], "gap_red_pct": None,
-                                         "late_under_ms": None, "late_tap_v": None, "under_by_gap": []})
+                                         "late_under_ms": None, "late_tap_v": None, "under_by_gap": []} | strafeflowlate.under([]))
 
     def test_score_has_them(self) -> None:
         g = F.score([*own(), {"t": 200.0, "event": "complete", "stops": 6}])
