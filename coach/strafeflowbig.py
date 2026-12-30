@@ -6,15 +6,19 @@ The plugin now runs DrillCore's BigHud + OneSentence: one sentence in big text, 
 at his own pace one word and one number ("STREAK 3" after a clean stop, "LATE 62", "SLOW 210", "LET GO
 240"), then the gap target's mark (coach.strafeflowtarget). Each stop row says "hud_lines" (the most
 lines the HUD showed since the last stop) and "hud_color" (the result's color); its "said" is the sentence.
+A self-test stop row also has "hud_lead", [speed, u]: how far ahead of its resting place the text stood on
+the fastest tick since the last stop, which must be 0.030 s of that speed (idea 1798649965-4: it stays
+centred while he runs; plugins/DrillCore/ScreenText.cs).
 """
 from __future__ import annotations
 
 from coach.strafeflowgap import GREEN_MS, YELLOW_MS
 from coach.strafeflowself import self_paced
 
-FIELDS = ("hud_lines", "hud_color")  # the self-test's row fields for it (and "said", strafeflowtarget)
+FIELDS = ("hud_lines", "hud_color", "hud_lead")  # the self-test's row fields for it (and "said", strafeflowtarget)
 LIME, YELLOW, RED = "#00ff00", "#ffff00", "#ff0000"
 LET_GO_MS = 240  # the cue pace's yellow up to this (plugin LetGoMs)
+LEAD_S, LEAD_OFF_U, RUN_SPEED = 0.030, 0.1, 150  # ScreenText's lead, the check's slack, a run (u/s)
 
 
 def words(r: dict) -> str:
@@ -40,8 +44,11 @@ def test_checks(rs: list[dict]) -> list[tuple[str, bool]]:
     one word and one number."""
     stops = [r for r in rs if "result" in r and "stop" in r]  # judged stops (no_move, wrong_weapon: no "stop")
     own = [r for r in stops if self_paced(r)]
+    led = [r["hud_lead"] for r in stops if r.get("hud_lead")]
     return [("one sentence: the HUD never held more than one line", bool(stops) and all(r.get("hud_lines") in (0, 1) for r in stops)
              and any(r.get("hud_lines") == 1 for r in stops)),
             ("one sentence: each result in its color", bool(stops) and all(r.get("hud_color") == color(r) for r in stops)),
             ("one sentence: each self stop said one word and one number",
-             bool(own) and all((r.get("said") or "").split(" ✓")[0].split(" ✗")[0] == words(r) for r in own))]
+             bool(own) and all((r.get("said") or "").split(" ✓")[0].split(" ✗")[0] == words(r) for r in own)),
+            ("one sentence: the text stays ahead of a running eye by 0.030 s of its velocity",
+             any(s >= RUN_SPEED for s, _ in led) and all(abs(u - LEAD_S * s) <= LEAD_OFF_U for s, u in led))]

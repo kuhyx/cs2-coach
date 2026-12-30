@@ -42,13 +42,17 @@ class ChecksTest(unittest.TestCase):
     def test_the_self_test(self) -> None:
         good = played()
         self.assertEqual(self.failed(good), [])
-        lines, colored, said = (name for name, _ in B.test_checks(good))
+        lines, colored, said, leads = (name for name, _ in B.test_checks(good))
         self.assertEqual(self.failed([{**r, "hud_lines": 2} if r.get("stop") == 3 else r for r in good]), [lines])
         self.assertEqual(self.failed([{**r, "hud_lines": 0} for r in good]), [lines])
         self.assertEqual(self.failed([{**r, "hud_color": "#ffffff"} if r.get("stop") == 3 else r for r in good]), [colored])
         self.assertEqual(self.failed([{**r, "said": "CLEAN · gap 0 ms ✓79"} if r.get("pace") == "self" else r for r in good]),
                          [said])
-        self.assertEqual(self.failed([]), [lines, colored, said])
+        for led in (None, [20.0, 0.6]):  # never read, never ran
+            self.assertEqual(self.failed([{**r, "hud_lead": led} for r in good]), [leads])
+        for led in ([215.0, 0.0], [215.0, -6.45]):  # left at the eye, put behind it
+            self.assertEqual(self.failed([*good, {**good[-1], "hud_lead": led}]), [leads])
+        self.assertEqual(self.failed([]), [lines, colored, said, leads])
 
 
 class PluginTest(unittest.TestCase):
@@ -56,6 +60,8 @@ class PluginTest(unittest.TestCase):
         main = (PLUGIN / "StrafeFlow.cs").read_text()
         big = (PLUGIN / "StrafeFlow.Big.cs").read_text()
         self.assertIn("BigHud = true, OneSentence = true", main)
+        text = (PLUGIN.parent / "DrillCore" / "ScreenText.cs").read_text()
+        self.assertIn(f"const float Lead = {B.LEAD_S:.3f}f;", text)
         self.assertIn('"Press, then lift."', big)
         self.assertIn('$"Clean {_n.Clean}"', big)
         self.assertNotIn("PrintToCenter", (PLUGIN / "StrafeFlow.Cues.cs").read_text())

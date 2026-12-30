@@ -4,6 +4,15 @@
 // kuhy, on the lineups drill: "make font size in those descriptions at least x2 bigger". It
 // sits under the crosshair, centred, white on a dark box, about 2.5 times the center text's
 // height. Only he sees it, never GOTV (Marks.OffTv), as with the marks.
+//
+// While he runs it leads the eye by Lead x his horizontal velocity (review 1798649965: with A held
+// "Press, then lift." sat at 77 % of the screen's width, with D at 33 %): his client predicts his own
+// movement, the text is where the server last put it, about 2 ticks behind. From 30 fps video and demo
+// positions, sideways running: the lag is 0.029 s (A) and 0.031 s (D), and with 0.030 s the median offset
+// is about 1 % of the width instead of 10-14 % (single frames still jitter, p90 6-9 %). Forward running
+// put the text at his eye, where it blinked out, so both horizontal axes lead. No smoothing (any delay on
+// the velocity fitted worse, and stops did not overshoot). Only while walking: a frozen pawn (NadeDrill's
+// camera, its picture) is not predicted. Vertical movement was not studied.
 using System.Drawing;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
@@ -17,13 +26,24 @@ public static class ScreenText
     const float Down = 2.2f;      // under the crosshair (about 17 degrees)
     const int FontSize = 160;     // rasterised at this size: big, so it stays crisp up close
     const float UnitsPerPx = 0.002125f;   // 160 px x this: a line about 2.8 degrees of his view
+    const float Lead = 0.030f;    // s of his velocity the text is put ahead by
 
     static CPointWorldText? _text;
     static CCSPlayerController? _me;
     static string _shown = "";
+    static float[]? _led;
 
     /// <summary>The entity, for Marks.OffTv.</summary>
     public static CPointWorldText? Entity => _text is { IsValid: true } t ? t : null;
+
+    /// <summary>For a self-test, since the last call: [his speed on the fastest tick walking with text, how far
+    /// along it the entity then stood ahead of its place at rest (u)]; null: none.</summary>
+    public static float[]? TakeLed()
+    {
+        var led = _led;
+        _led = null;
+        return led;
+    }
 
     /// <summary>Show `text` to him ("" hides it).</summary>
     public static void Show(CCSPlayerController me, string text)
@@ -49,8 +69,13 @@ public static class ScreenText
         var fwd = new Vector3(MathF.Cos(p) * MathF.Cos(w), MathF.Cos(p) * MathF.Sin(w), -MathF.Sin(p));
         var right = new Vector3(MathF.Sin(w), -MathF.Cos(w), 0);
         var up = Vector3.Cross(right, fwd);
-        var at = new Vector3(o.X, o.Y, o.Z + pawn.ViewOffset.Z) + fwd * Dist - up * Down;
-        t.Teleport(at, new Vector3(0, e.Y + 270f, 90f - e.X), Vector3.Zero);
+        var rest = new Vector3(o.X, o.Y, o.Z + pawn.ViewOffset.Z) + fwd * Dist - up * Down;
+        var run = pawn.ActualMoveType == MoveType_t.MOVETYPE_WALK && pawn.AbsVelocity is { } v
+            ? new Vector3(v.X, v.Y, 0) : Vector3.Zero;
+        t.Teleport(rest + run * Lead, new Vector3(0, e.Y + 270f, 90f - e.X), Vector3.Zero);
+        var speed = run.Length();
+        if (speed > (_led?[0] ?? 0f) && t.AbsOrigin is { } now)   // read back off the entity
+            _led = new[] { speed, Vector3.Dot(new Vector3(now.X, now.Y, now.Z) - rest, run) / speed };
     }
 
     public static void Clear()

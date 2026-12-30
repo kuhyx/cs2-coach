@@ -12,7 +12,8 @@
 //   - "Press, then lift." before the first stop (the lead's "LEFT RUNS ONLY: stop with D"), "Clean 12" at the end.
 // A level up is a 3 s line in its place. The rest (the intro's detail, counts, clock, trends) goes to his
 // console (Drill.Console) at each stop and at the end. Each stop row says "hud_lines" (the most lines the HUD
-// showed since the last stop: 1) and "hud_color" (its result's color); coach/strafeflowbig.py checks them.
+// showed since the last stop: 1) and "hud_color" (its result's color); coach/strafeflowbig.py checks them,
+// and in the self-test "hud_lead", how far ahead the text stood on the fastest tick (ScreenText's lead).
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using DrillCore;
@@ -85,6 +86,7 @@ public sealed partial class StrafeFlow
     {
         row["hud_lines"] = _d.ShownLines;
         _d.ResetShown();
+        if (ScreenText.TakeLed() is { } led && _d.Test) row["hud_lead"] = led;
         row["hud_color"] = $"#{_toldColor.ToArgb() & 0xFFFFFF:x6}";
     }
 

@@ -104,7 +104,7 @@ def played() -> list[dict]:
                     "react_ms": 250, "decel_ms": 16 if res == "clean" else 230, "counter": res == "clean", "keys": True,
                     "stop": i + 1, "weapon": "weapon_ak47", "yaw_off": 20 if 7 <= i < 10 else 0, "turns": int(i >= 7),
                     "cue_big": "STOP #ff0000", "in_sync": True, "synced": i + 1, "hud_lines": 1,
-                    "hud_color": "#00ff00" if res == "clean" else "#ff0000"})
+                    "hud_color": "#00ff00" if res == "clean" else "#ff0000", "hud_lead": [215.0, 6.45]})
         if i == 2:  # its knife on the next cue: not judged (coach.strafeflowweapon)
             out.append(OFF)
         if i == 6:  # it turns off the axis (coach.strafeflowaxis)
