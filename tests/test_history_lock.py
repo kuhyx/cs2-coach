@@ -30,7 +30,7 @@ def test_rewrite_keeps_a_line_appended_after_the_caller_read() -> None:
 
 def test_rewrite_without_its_line() -> None:
     assert history.rewrite({"drill": "dm", "started": 1.0}) is False  # no file
-    history.HISTORY.write_text(_lines({"drill": "dm", "started": 2.0}, {"drill": "xhair", "started": 1.0}))
+    history.HISTORY.write_text("not json\n" + _lines({"drill": "dm", "started": 2.0}, {"drill": "xhair", "started": 1.0}))
     assert history.rewrite({"drill": "dm", "started": 1.0}) is False
 
 
