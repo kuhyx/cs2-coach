@@ -57,3 +57,19 @@ class TestPlaced(unittest.TestCase):
         self.assertEqual((got["view_faults"], got["throws"], got["exact_angle_throws"]), (1, 2, 2))
         self.assertEqual((got["drifted"], got["max_drift"]), (1, 0.7))
         self.assertEqual(nadereview.throws([old])["max_drift"], None)
+
+    def test_the_review_leaves_the_tilted_misses_out_of_the_mean_aim_and_the_ranges(self) -> None:
+        def miss(label: str, result: str, dpitch: float, dyaw: float) -> dict:   # review 1798454969's six rows
+            return thrown(label=label, landed=False, result=result, why="", shown=True, dpitch=dpitch, dyaw=dyaw,
+                          drift=[dpitch, dyaw], placed={"later": {}})
+        six = [miss("A", "missed", 4.0, 0.1), miss("Mid", "bounced", 3.2, 0.1), miss("Mid", "bounced", 3.3, 0.1),
+               miss("Window", "bounced", 7.7, 0.1), miss("Window", "bounced", 7.6, 0.2), miss("Window", "missed", 2.7, 2.6)]
+        upright_miss = miss("A", "missed", -0.9, -0.5) | {"placed": UP}
+        unshown = miss("Mid", "missed", 0.3, 0.0) | {"shown": False}
+        landed = miss("A", "landed", 4.0, 0.1) | {"landed": True}
+        got = nadereview.throws([*six, upright_miss, unshown, landed])
+        self.assertEqual((got["aimed_misses"], got["drill_tilted"], got["mean_dpitch"], got["mean_dyaw"]), (2, 6, -0.3, -0.2))
+        self.assertEqual(got["aim_ranges"]["A"]["missed"], {"n": 1, "pitch": [-0.9, -0.9], "yaw": [-0.5, -0.5]})
+        self.assertEqual(got["aim_ranges"]["A"]["landed"]["pitch"], [4.0, 4.0])
+        self.assertEqual(got["aim_ranges"]["Mid"]["missed"]["pitch"], [0.3, 0.3])
+        self.assertNotIn("Window", got["aim_ranges"])

@@ -23,6 +23,11 @@ def his(row: dict) -> bool:
     return isinstance(placed, dict) and "ask" in placed and placed.get("body", 0) is not None
 
 
+def tilted(row: dict) -> bool:
+    """A throw with the marks shown (the drill set his view) from before the fix: its aim is the tilt's, not his."""
+    return bool(row.get("shown")) and not his(row)
+
+
 def faults(rows: list[dict]) -> list[dict]:
     """The rows of throws from a view that never held."""
     return [r for r in rows if isinstance(r, dict) and r.get("event") == EVENT]

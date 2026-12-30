@@ -21,6 +21,9 @@ edge landings and closest landed aim to a missed one ("landings", coach.nadeedge
 bounce-fragile lineups' feet and verdict ("fragile", coach.nadefragile.lineups; review 1797862708), the landing views
 with a wall in the way ("landing_views_blocked", coach.nadecam; review 1798457114), and the blind test after a sideways
 miss with and without a refind ("refind", coach.naderefind; review 1798457114).
+
+A shown throw from a tilted view (coach.nadeplaced.tilted) is left out of the mean aim error and the misses' ranges,
+"drill_tilted" counting those misses (review 1798454969: 6 of 21 turned the mean from 0.4 down to 1.1 up).
 """
 from __future__ import annotations
 
@@ -54,8 +57,9 @@ def throws(rows: list[dict]) -> dict:
     rs = [r for r in rows if isinstance(r, dict) and "spot" in r and "result" in r]
     blind = [r for r in rs if r.get("view") == "blind"]
     firsts = [r for r in blind if r.get("first")]
-    aims = [_aim(r) for r in rs if r["result"] in MISSED and isinstance(r.get("why"), str)
-            and r.get("how") != "stuck" and r.get("rush") is not True]  # a stuck row was never thrown; a rushed one is no aim error (coach.naderush)
+    misses = [r for r in rs if r["result"] in MISSED and isinstance(r.get("why"), str)
+              and r.get("how") != "stuck" and r.get("rush") is not True]  # a stuck row was never thrown; a rushed one is no aim error (coach.naderush)
+    aims = [_aim(r) for r in misses if not nadeplaced.tilted(r)]
     mean = (lambda i: round(sum(a[i] for a in aims) / len(aims), 1)) if aims else (lambda i: None)
     drift = [r["drift"] for r in rs if isinstance(r.get("drift"), list) and len(r["drift"]) == 2]
     moved = [r["drift"] for r in rs if r.get("drift") in drift and nadeplaced.his(r)]   # else the drill's tilt, not his mouse
@@ -67,7 +71,7 @@ def throws(rows: list[dict]) -> dict:
             "learn_voids": sum(bool(r.get("learn_void")) for r in rs),   # learn throws with the wrong click, a moved mouse, a jump or feet off
             "bounced": dict(Counter(str(r.get("label", r["spot"])) for r in rs if r["result"] == "bounced")),
             "retests": retests(rs), "blind_throws": len(blind), "blind_lands": sum(bool(r.get("landed")) for r in blind),
-            "aimed_misses": len(aims), "mean_dpitch": mean(0), "mean_dyaw": mean(1),
+            "aimed_misses": len(aims), "drill_tilted": len(misses) - len(aims), "mean_dpitch": mean(0), "mean_dyaw": mean(1),
             "sign": "corrections, over the aimed misses (dpitch, dyaw, else the why): mean_dpitch > 0 aim higher (up), mean_dyaw > 0 aim right",
             "exact_angle_throws": len(drift), "drifted": sum(max(map(abs, d)) > DRIFT for d in moved),
             "max_drift": max((round(max(map(abs, d)), 1) for d in moved), default=None),

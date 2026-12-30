@@ -12,13 +12,13 @@ lineup in the session gets the row's "same_miss" (NadeDrill SameMiss.cs), shown 
 
 advice() is its second line, from the session's landed throws of the lineup so far. ranges() gives
 the review each lineup's pitch and yaw range on landed throws next to the range on misses
-(coach.nadereview's "aim_ranges").
+(coach.nadereview's "aim_ranges"), a tilted throw (coach.nadeplaced.tilted) no part of the misses'.
 """
 from __future__ import annotations
 
 import math
 
-from coach import nadebox, nadecentre, nadeclean, nadeedge, nadeexact
+from coach import nadebox, nadecentre, nadeclean, nadeedge, nadeexact, nadeplaced
 
 SAME_U = 25.0   # the plugin's SameMiss.U: units between two bursts, the same miss
 HAIR = 0.1      # SameMiss's Hair: degrees from the middle of his landed aim, none to name
@@ -84,13 +84,14 @@ def _span(aims: list[tuple[float, float]]) -> dict | None:
 
 def ranges(rows: list[dict]) -> dict:
     """label -> {"landed": {"n", "pitch": [lo, hi], "yaw": [lo, hi]} | None, "missed": the same over its
-    misses (missed, bounced, wrong_lineup)}, over the thrown rows with an aim; a lineup with neither
-    is left out."""
+    misses (missed, bounced, wrong_lineup)}, over the thrown rows with an aim, the misses without the tilted
+    ones; a lineup with neither is left out."""
     by: dict[str, dict[str, list]] = {}
     for r in rows:
         if isinstance(r, dict) and "result" in r and (a := _aim(r)) and r.get("how") != "stuck" and r.get("rush") is not True:
             side = "landed" if r["result"] == "landed" else "missed"
-            by.setdefault(str(r.get("label", r.get("spot"))), {"landed": [], "missed": []})[side].append(a)
+            if side == "landed" or not nadeplaced.tilted(r):
+                by.setdefault(str(r.get("label", r.get("spot"))), {"landed": [], "missed": []})[side].append(a)
     return {k: {s: _span(v[s]) for s in ("landed", "missed")} for k, v in by.items()}
 
 
