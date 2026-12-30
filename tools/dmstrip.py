@@ -6,7 +6,8 @@ will not count), "0 counter, 1/5" in green (only the habit he trains) or "0 stil
 go to his console (this strip's stdout, data/dmstrip.log) and the rows. Shots come
 from his keys and clicks as they happen (coach.inputlive, coach.dmlast.Live); `coach.practice --live`,
 every 2 s on a thread, says only whether a DM session is on its map and gives the first line. Ends when
-no DM session runs. The wrong gun outranks the shot line (idea 1797867452-0: 36 AK kills scored 0 while the
+no DM session runs; why it ends goes to the console, and a strip gone during a DM is started again
+(coach.dmwatch). The wrong gun outranks the shot line (idea 1797867452-0: 36 AK kills scored 0 while the
 warning reached only the lock's strip): an off-list primary in his hands over 3 s (coach.dmoffgun, the
 session's gun lock, also on its next maps) reads "BUY M4A1-S" in red until the gun in his hands changes;
 the whole warning goes to his console.
@@ -31,7 +32,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from coach import dmaway, dmlast, dmlate, dmoffgun, dmqueue, dmslump  # noqa: E402
+from coach import dmaway, dmlast, dmlate, dmoffgun, dmqueue, dmslump, dmwatch  # noqa: E402
 POLL_MS = 2000
 FRONT_S = 0.5  # between looks at the window in front
 POST_S = 0.1  # between looks for a new GSI post (they come 0.5 s apart)
@@ -76,12 +77,15 @@ def colour(text: str) -> str:
 
 def poll() -> dict | None:
     try:
-        out = subprocess.run([str(ROOT / ".venv/bin/python"), "-m", "coach.practice", "--live"], cwd=ROOT,
-                             capture_output=True, text=True, timeout=20, check=False).stdout
-        d = json.loads(out)
+        done = subprocess.run([str(ROOT / ".venv/bin/python"), "-m", "coach.practice", "--live"], cwd=ROOT,
+                              capture_output=True, text=True, timeout=20, check=False)
+        d = json.loads(done.stdout)
         return d if isinstance(d, dict) else None
-    except (OSError, ValueError, subprocess.TimeoutExpired):
-        return None
+    except (OSError, subprocess.TimeoutExpired) as e:
+        dmwatch.say(f"Strip: the coach did not answer ({type(e).__name__})")
+    except ValueError:
+        dmwatch.say(f"Strip: the coach did not answer ({' '.join((done.stderr or '').strip().splitlines()[-1:])})")
+    return None
 
 
 def gate(live: dict | None) -> bool:
@@ -130,12 +134,14 @@ def heard(st: dict, live: dmlast.Live, watch: dmlate.Watch, ev: tuple[int, str, 
     elif text:
         watch.shot(ev[0], now := time.time())
         st["text"], st["shot_at"] = text, now  # a first shot ends the SLUMP line
+        dmwatch.shot(st.get("started"))
         print(time.strftime("%H:%M:%S"), dmlast.detail(live.last, live.rule), flush=True)  # his console: the key, the stop, its ms
 
 
 def late(st: dict, live: dmlast.Live, watch: dmlate.Watch, path: Path | None = None) -> None:
     """Look at the newest GSI post (the caller holds the lock): his death takes a shot that did not fire
     back out of the last 5 (coach.dmlate), and may make a slump (coach.dmslump)."""
+    had = len(live.shots)
     try:
         gone = watch.post(smp := json.loads((path or dmqueue.LAST).read_text()), live)
         advice = dmslump.see(st, smp)
@@ -143,6 +149,8 @@ def late(st: dict, live: dmlast.Live, watch: dmlate.Watch, path: Path | None = N
         return  # no post yet, or not one
     if advice:  # his console: once a run of deaths without a kill
         print(time.strftime("%H:%M:%S"), advice, flush=True)
+    if gone:
+        dmwatch.shot(st.get("started"), len(live.shots) - had)
     if gone and st.get("text"):
         st["text"] = dmlast.say(live.last, live.rule)  # None with no shot left: the coach's line
         print(time.strftime("%H:%M:%S"), "Died: that last click fired nothing, not counted", flush=True)
@@ -203,17 +211,20 @@ def hide(win: tk.Toplevel, away: bool, hidden: bool) -> bool:
 
 def main() -> None:  # pragma: no cover - his desktop
     """One short big line at the lower middle of his main screen (DP-1), over CS2. A shot shows within ~20 ms."""
-    lock = (ROOT / "data" / "dmstrip.lock").open("a")  # one strip at a time: practice.start launches one per DM session
+    lock = dmwatch.LOCK.open("a")  # one strip at a time: practice.start and coach.dmwatch launch it
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
+        dmwatch.say("Strip ends: another strip holds the lock")
         return
+    dmwatch.on_signals()
     st: dict = {"seed": None, "on": False, "misses": 0, "text": None}
     stop = threading.Event()
     threading.Thread(target=follow, args=(st, stop), daemon=True).start()
-    live, watch, lock = dmlast.Live(), dmlate.Watch(), threading.Lock()  # `live`: the events' thread and the posts' one
-    threading.Thread(target=listen, args=(st, live, watch, lock), daemon=True).start()
-    threading.Thread(target=posts, args=(st, live, watch, lock, stop), daemon=True).start()
+    # not `lock`: rebinding that name closed the lock file, and a second strip was drawn over this one
+    live, watch, feeding = dmlast.Live(), dmlate.Watch(), threading.Lock()  # `live`: the events' thread and the posts' one
+    threading.Thread(target=listen, args=(st, live, watch, feeding), daemon=True).start()
+    threading.Thread(target=posts, args=(st, live, watch, feeding, stop), daemon=True).start()
     threading.Thread(target=looks, args=(st, stop), daemon=True).start()
     root = tk.Tk()
     root.withdraw()
@@ -222,6 +233,7 @@ def main() -> None:  # pragma: no cover - his desktop
 
     def tick() -> None:
         if st["misses"] >= 5:  # no DM session for ~10 s: done
+            dmwatch.say("Strip ends: no DM session in the last 5 polls of the coach")
             stop.set()
             root.destroy()
             return

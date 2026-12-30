@@ -24,7 +24,7 @@ import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
-from coach import cliplock, dmstripstart, gui_app, gui_data, matchfetch, practice
+from coach import cliplock, dmstripstart, dmwatch, gui_app, gui_data, matchfetch, practice
 
 MAX_BODY = 64 * 1024
 JSON = "application/json; charset=utf-8"
@@ -220,6 +220,7 @@ def main() -> None:
     gui_app.app_token()
     listen(a.port, up)
     dmstripstart.resume(practice._load_active(), practice.MAX_SESSION)  # restarted mid-DM: his strip
+    threading.Thread(target=dmwatch.run, args=(practice,), daemon=True).start()  # and one that dies later
     threading.Thread(target=_upkeep, args=(a.port, up), daemon=True).start()
     signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=stop, daemon=True).start())
     print(f"cs2-coach API on http://127.0.0.1:{a.port}", flush=True)

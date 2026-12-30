@@ -4,7 +4,7 @@ ran, so each commit and push (the hooks run the suite) killed it ("app id invali
 Nor can one write to his session history (coach.history.HISTORY) or phone minutes (coach.phoneminutes) or his reports (coach.review),
 read his Steam token or reach Steam (coach.matchfetch: no token, so nothing to fetch), or click
 his CS2's menu (coach.dmqueue: a DM start would queue him), nor play a sound or keep his DM
-warning's, block's or console's state (coach.dmwarn, coach.dmrun, coach.dmblock, coach.dmconsole), nor watch or restart his video (coach.dmvideo), nor press a key in his CS2 (coach.rmspawn), nor post a task to his
+warning's, block's or console's state (coach.dmwarn, coach.dmrun, coach.dmblock, coach.dmconsole, coach.dmwatch), nor watch or restart his video (coach.dmvideo), nor press a key in his CS2 (coach.rmspawn), nor post a task to his
 todoImplementer board (coach.ideas), nor ask his real lock what it is owed (coach.lockdays) or write its ledger (coach.ledger), nor
 pop a notification on his desktop (coach.pluginready), nor note his time out of CS2 (coach.dmaway), nor rate or revert his changes (coach.changes, coach.changerevert), nor follow his Claude pause or live usage (coach.claudegate). Nor does a test's git
 reach the real repo: a commit hook sets GIT_DIR, which wins over -C, so a test's `git init` in a temp dir made the shared
@@ -30,6 +30,7 @@ from coach import (
     dmrun,
     dmvideo,
     dmwarn,
+    dmwatch,
     lanes,
     launch,
     ledger,
@@ -103,6 +104,8 @@ def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(dmblock, "STATE", tmp_path / "dmblock.json")  # the block's queue and nudges
     monkeypatch.setattr(dmconsole, "STATE", tmp_path / "dmconsole.json")  # nor write his DM console
     monkeypatch.setattr(dmconsole, "LOG", tmp_path / "dmstrip.log")
+    monkeypatch.setattr(dmwatch, "STATE", tmp_path / "dmwatch.json")  # nor his strip's counts
+    monkeypatch.setattr(dmwatch, "LOCK", tmp_path / "dmstrip.lock")  # nor look at his strip's lock
     monkeypatch.setattr(dmblock, "_send", lambda head, body: None)
     monkeypatch.setattr(dmaway, "front", lambda: True)  # not his X desktop
     monkeypatch.setattr(dmaway, "STATE", tmp_path / "dmaway.json")  # nor keep his time out of CS2

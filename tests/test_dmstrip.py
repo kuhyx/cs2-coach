@@ -66,9 +66,11 @@ def test_launch_runs_the_strip_detached_and_never_fails_the_start(monkeypatch, t
     monkeypatch.setattr(dmstripstart, "LOG", tmp_path / "dmstrip.log")
     monkeypatch.setattr(dmstripstart.subprocess, "Popen", lambda cmd, **kw: started.append((cmd, kw)))
     monkeypatch.setattr(dmstripstart.shutil, "which", lambda name: "/usr/bin/" + name)
+    monkeypatch.setattr(dmstripstart, "display", lambda: {"XAUTHORITY": "/now"})
     REAL_LAUNCH()
     cmd, kw = started[0]
     scope = len(cs2ctl.OWN_SCOPE)  # out of the coach's cgroup: its restart must not kill the strip
+    assert started[0][1]["env"]["XAUTHORITY"] == "/now"
     assert cmd[:scope] == cs2ctl.OWN_SCOPE and cmd[scope] == dmstripstart.PYTHON
     assert cmd[-1].endswith("tools/dmstrip.py") and kw["env"]["DISPLAY"] and kw["start_new_session"]
     assert kw["stdout"].name == str(tmp_path / "dmstrip.log")  # his console: the strip's detail lines

@@ -40,11 +40,23 @@ def resume(a: dict | None, max_s: float) -> None:
         after(a)
 
 
+def display() -> dict[str, str]:
+    """DISPLAY and XAUTHORITY as his desktop session has them now. The coach's own are from its start, and
+    an X restart may have changed them since (2026-12-30: "Invalid MIT-MAGIC-COOKIE-1 key")."""
+    try:
+        out = subprocess.run(["systemctl", "--user", "show-environment"], capture_output=True, text=True,
+                             timeout=5, check=False).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return {}
+    pairs = (ln.partition("=") for ln in out.splitlines())
+    return {k: v for k, _, v in pairs if k in ("DISPLAY", "XAUTHORITY")}
+
+
 def launch() -> None:
     scope = cs2ctl.OWN_SCOPE if shutil.which("systemd-run") else []
     try:
         with LOG.open("a") as log:
-            subprocess.Popen([*scope, PYTHON, str(ROOT / "tools" / "dmstrip.py")], cwd=ROOT, env={"DISPLAY": ":0", **os.environ},
+            subprocess.Popen([*scope, PYTHON, str(ROOT / "tools" / "dmstrip.py")], cwd=ROOT, env={"DISPLAY": ":0", **os.environ, **display()},
                              stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
     except OSError:
         pass  # no strip is no reason to fail the start
