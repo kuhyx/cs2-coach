@@ -28,10 +28,11 @@ def calls(tmp: Path) -> str:
 
 
 def test_a_phone_build_does_not_make_the_next_run_build_again(tmp_path: Path) -> None:
-    src = tmp_path / "src/java/io/flutter/plugins/GeneratedPluginRegistrant.java"
+    # not $HOME/src: the find of his agents' PATH queues a search of that behind the others, over 20 s
+    src = tmp_path / "phone/java/io/flutter/plugins/GeneratedPluginRegistrant.java"
     src.parent.mkdir(parents=True)
-    (tmp_path / "src/Main.kt").touch()
-    step = f'step_() {{ fresh phone "{tmp_path}/src" && echo fresh || {{ begin phone; done_ phone; echo built; }}; }}; step_'
+    (tmp_path / "phone/Main.kt").touch()
+    step = f'step_() {{ fresh phone "{tmp_path}/phone" && echo fresh || {{ begin phone; done_ phone; echo built; }}; }}; step_'
     assert bash(step, tmp_path) == "built\n"
     later = time.time() + 5
     src.touch()
@@ -39,7 +40,7 @@ def test_a_phone_build_does_not_make_the_next_run_build_again(tmp_path: Path) ->
         os.utime(f, (later, later))
     os.utime(src.parent, (1, 1))
     assert bash(step, tmp_path) == "fresh\n"  # flutter writes it on every build
-    os.utime(tmp_path / "src/Main.kt", (later, later))
+    os.utime(tmp_path / "phone/Main.kt", (later, later))
     assert bash(step, tmp_path) == "built\n"
 
 
