@@ -12,6 +12,7 @@ taps' timing (coach.strafeflowlate).
 """
 from __future__ import annotations
 
+from coach import strafeflowblock as block
 from coach import strafeflowlate as late
 from coach.strafeflowself import ROLL_MS, self_paced
 from coach.xhairscore import median
@@ -21,7 +22,7 @@ YELLOW_MS = 80    # up to this: yellow, above it red (plugin GapYellowMs)
 TREND_EVERY = 10  # as the plugin's end screen
 TEST_GAP_MS = 40  # the self-test bot lets go and taps in one tick: its gap is about 0
 TEST_LATE_MS = 30  # its late tap (plugin TestLateS 50 ms after the release): a gap over this
-FIELDS = ("release_ms", "gap_trend_ms", *late.FIELDS)  # the self-test's row fields for it
+FIELDS = ("release_ms", "gap_trend_ms", *late.FIELDS, *block.FIELDS)  # the self-test's row fields for it
 
 
 def _ints(stops: list[dict], k: str) -> list[int]:

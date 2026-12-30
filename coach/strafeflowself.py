@@ -61,4 +61,6 @@ def test_checks(rs: list[dict], top: float) -> list[tuple[str, bool]]:
                  and not rolled(r.get("gap_ms")) for r in own)),
             ("self pace: a short run was not judged", bool(own) and own[-1].get("short") == 1
              and all((r.get("peak") or 0) >= SYNC_PEAK * top for r in own)),
+            ("self pace: a run stopped dead with no counter key was blocked, not judged",
+             bool(own) and own[-1].get("blocked") == 1),
             ("self pace: clean stops in a row made the streak", counted and max(streaks, default=0) >= 2)]

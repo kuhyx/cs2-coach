@@ -23,6 +23,8 @@
 // runs TestRunS at Top, taps the counter key and stops dead; its runs 3 and 4 it only lets go, its
 // third run is a short one at TestShortTop x Top; its runs 7 to 9 are late taps (the roll prompt, Prompt.cs).
 // Its run 3 it makes twice, first from the side of its last stop: skipped, "NOW A" (Turn.cs).
+// Its run 10 is cut to 0 u/s with no key down, as by a wall: not judged (Block.cs), and
+// its run 11 is from that side again, the one still due.
 using CounterStrikeSharp.API.Core;
 using DrillCore;
 using Vector3 = System.Numerics.Vector3;
@@ -40,6 +42,8 @@ public sealed partial class StrafeFlow
     const float TestLateTop = 0.6f;   // its late tap: slowed to this share of Top (under AtSpeed) ...
     const float TestLateS = 0.05f;    // ... for this long after the run, then it taps
     const int TestLateRun = 7;        // the first run of its LateAfter late taps in a row
+    const float TestLateFall = 25f;   // slowing to it by this a tick, as friction does (not a block)
+    const int TestBlockRun = 10;      // its run stopped dead with no counter key: blocked
     const string SelfIntro = PressLift + "\nPART 1: MOVE ONLY, no shooting. Run A and D in turn, tap the other key to stop dead. STREAK: clean stops in a row";
 
     int _run;                          // the run key held alone last (+1 D, -1 A, 0 none yet)
@@ -66,6 +70,7 @@ public sealed partial class StrafeFlow
         var keys = Keys(me);
         var tapped = _run != 0 && (keys & ~_keys & KeyOf(-_run)) != 0;
         _keys = keys;
+        var fell = Fell(now, v, keys);  // every tick (StrafeFlow.Block.cs)
         Draw(me);  // the result, or the key to tap (Big.cs, Prompt.cs)
         PromptTick(keys, v, s.Limit);  // which run the prompt is about (Prompt.cs)
         if (_phase == Phase.Rest) { if (now >= _nextAt) Free(now); return; }
@@ -74,6 +79,7 @@ public sealed partial class StrafeFlow
         {
             _peak = MathF.Max(_peak, v);
             _releaseAt = (keys & KeyOf(_run)) != 0 ? null : _releaseAt ?? now;
+            if (fell) Block(s);  // something stopped him, not he
             var fast = _peak >= SyncPeak * s.Top;  // StrafeFlow.Peak.cs
             if (Other(s) && fast && (tapped || v <= s.Limit)) Skip(s);
             else if (tapped && fast) Roll(s, now, v);  // a tap, or late_tap (Peak.cs)
@@ -136,6 +142,7 @@ public sealed partial class StrafeFlow
         row["gap_ms"] = _tapGapMs;  // the key gap, not a cue gap (StrafeFlow.Gap.cs)
         row["release_ms"] = _releaseMs;
         row["short"] = _n.Short;
+        row["blocked"] = _n.Blocked;
         AimRow(row);  // the gap target (Target.cs)
         LateRow(row);  // a late tap's tap_v and under_ms (Late.cs)
     }
@@ -149,7 +156,7 @@ public sealed partial class StrafeFlow
         {
             if (_botRun == 3 && !_botWrong) _botWrong = true;  // that was the wrong side: run 3 again
             else if (_botAt >= 0) _botRun++;
-            (_botAt, _botDir) = (now, -_botDir);
+            (_botAt, _botDir) = (now, _botRun == TestBlockRun + 1 ? _botDir : -_botDir);
         }
         var t = now - _botAt;
         if (t < TestRunS)
@@ -167,10 +174,12 @@ public sealed partial class StrafeFlow
             var (_, lx, ly) = Offset(pawn, _cx, _cy);
             var slow = t < TestRunS + TestLateS;
             _testKeys = slow || t >= TestRunS + TestLateS + TestTapS ? 0 : KeyOf(-_botDir);
-            pawn.Teleport(null, null, slow ? new Vector3(lx, ly, 0) * (TestLateTop * s.Top * _botDir) : Vector3.Zero);
+            var down = MathF.Max(TestLateTop * s.Top, s.Top - TestLateFall * (1 + MathF.Floor((t - TestRunS) * 64)));
+            pawn.Teleport(null, null, slow ? new Vector3(lx, ly, 0) * (down * _botDir) : Vector3.Zero);
             return;
         }
         if (_botRun is 3 or 4) { _testKeys = 0; return; }  // lets go twice in a row (the prompt): it slows on its own
+        if (_botRun == TestBlockRun) { _testKeys = 0; pawn.Teleport(null, null, Vector3.Zero); return; }  // a wall
         _testKeys = t < TestRunS + TestTapS ? KeyOf(-_botDir) : 0;
         pawn.Teleport(null, null, Vector3.Zero);
     }

@@ -133,7 +133,7 @@ def own(streak: int = 0) -> list[dict]:
     for i, res in enumerate(("clean", "let_go", "let_go", "clean", "clean", "late_tap", "late_tap", "late_tap", "clean", "clean")):
         on = i in (3, 8)
         streak = streak + 1 if res == "clean" else 0
-        out.append({**stop(res, streak, 16 if res == "clean" else 230), "pace": "self", "short": int(i > 0), "peak": 215,
+        out.append({**stop(res, streak, 16 if res == "clean" else 230), "pace": "self", "short": int(i > 0), "blocked": int(i > 8), "peak": 215,
                     "cue_speed": 215, "sounds": 1, "sound": DING[res == "clean"], "gap_ms": GAPS[res], "release_ms": None if res == "late_tap" else 230 if res == "let_go" else 16,
                     "tap_v": 129 if res == "late_tap" else None, "under_ms": 76 if res == "late_tap" else None,
                     "react_ms": None, "keys": True, "weapon": "weapon_ak47",

@@ -54,8 +54,9 @@ class SelfChecksTest(unittest.TestCase):
         late = "self pace: a tap after he had slowed was late_tap, not clean, still a stop from speed"
         short = "self pace: a short run was not judged"
         streak = "self pace: clean stops in a row made the streak"
+        blocked = "self pace: a run stopped dead with no counter key was blocked, not judged"
         ding = "self pace: each stop played its result's sound, one for clean, another for the rest"
-        self.assertEqual(self.failed(good[:-5]), [judged, late])
+        self.assertEqual(self.failed(good[:-5]), [judged, late, blocked])
         self.assertEqual(self.failed([{**r, "level_best": 2} if i == 0 else r for i, r in enumerate(good)]), [judged])
         self.assertEqual(self.failed([{**r, "stop_ms": 160} if r["clean"] else r for r in good]), [clean])
         self.assertEqual(self.failed([{**r, "cue_speed": 150} if r["clean"] else r for r in good]), [clean])
@@ -69,9 +70,10 @@ class SelfChecksTest(unittest.TestCase):
         self.assertEqual(self.failed([{**r, "short": 2} if i == 9 else r for i, r in enumerate(good)]), [short])
         self.assertEqual(self.failed([{**r, "peak": 182} if i == 2 else r for i, r in enumerate(good)]), [short])
         self.assertEqual(self.failed([{**r, "peak": 150} if i == 2 else r for i, r in enumerate(good)]), [short])
+        self.assertEqual(self.failed([{**r, "blocked": 0} for r in good]), [blocked])
         self.assertEqual(self.failed([{**r, "streak": 5} if i == 2 else r for i, r in enumerate(good)]), [streak])
         self.assertEqual(self.failed([{**r, "streak": 1} if r["clean"] else r for r in good]), [streak])
-        self.assertEqual(self.failed([stop("clean", 1)]), [judged, ding, clean, let_go, late, short, streak])
+        self.assertEqual(self.failed([stop("clean", 1)]), [judged, ding, clean, let_go, late, short, blocked, streak])
 
 
 if __name__ == "__main__":

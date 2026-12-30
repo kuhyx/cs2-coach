@@ -272,6 +272,6 @@ public sealed partial class StrafeFlow : BasePlugin
     {
         if (_phase == Phase.Done) return;
         _phase = Phase.Done;
-        _d.Row(Ended(LeadNext(AimEnd(new Dictionary<string, object?> { ["event"] = why, ["stops"] = _n.Stops, ["synced"] = _n.Synced, ["clean"] = _n.Clean, ["best"] = _n.Best, ["missed"] = _n.Missed, ["off_weapon"] = _n.Off, ["trend_ms"] = Trend(), ["gap_trend_ms"] = Medians(_n.Gaps) }))));
+        _d.Row(Ended(LeadNext(AimEnd(new Dictionary<string, object?> { ["event"] = why, ["stops"] = _n.Stops, ["synced"] = _n.Synced, ["clean"] = _n.Clean, ["best"] = _n.Best, ["missed"] = _n.Missed, ["off_weapon"] = _n.Off, ["blocked"] = _n.Blocked, ["trend_ms"] = Trend(), ["gap_trend_ms"] = Medians(_n.Gaps) }))));
     }
 }

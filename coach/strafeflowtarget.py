@@ -13,7 +13,7 @@ the review's facts the line "gap target 79 > 64 ms (12 hits)" (line()).
 """
 from __future__ import annotations
 
-from coach import strafeflowlate, strafeflowside
+from coach import strafeflowblock, strafeflowlate, strafeflowside
 from coach.strafeflowgap import GREEN_MS
 from coach.strafeflowself import self_paced
 from coach.xhairscore import median
@@ -60,7 +60,7 @@ def stats(stops: list[dict], end: dict) -> dict:
     first = own[0]["gap_target"] if own else None
     return {"gap_target_start": end.get("gap_target_start", first),
             "gap_target_end": end.get("gap_target_end", ladder(first, own)[-1] if own else None),
-            "gap_hits": end.get("gap_hits", sum(hit(r) for r in own) if own else None)}
+            "gap_hits": end.get("gap_hits", sum(hit(r) for r in own) if own else None)} | strafeflowblock.stats([*stops, end])
 
 
 def line(g: dict) -> str | None:
@@ -68,7 +68,7 @@ def line(g: dict) -> str | None:
     (coach.strafeflowlate) and the gap target; None: none of them."""
     aim = f"gap target {g['gap_target_start']} > {g['gap_target_end']} ms ({g['gap_hits']} hits)" \
         if g.get("gap_target_start") is not None else None
-    return "; ".join(p for p in (strafeflowside.line(g), strafeflowlate.line(g), aim) if p) or None
+    return "; ".join(p for p in (strafeflowside.line(g), strafeflowlate.line(g), aim, strafeflowblock.line(g)) if p) or None
 
 
 def said(r: dict) -> bool:
