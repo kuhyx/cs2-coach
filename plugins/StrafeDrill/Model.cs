@@ -180,9 +180,11 @@ public sealed partial class Tally
     public sealed record Saved(int Shots, int Moving, int Current, int Reps, int Counter = 0, float ReactScale = 1f,
         int LapReps = 0, int LapWins = 0, bool Again = false, List<int[]>? Recent = null, int Release = 0, int Streak = 0,
         int ShotsW = 0, int CounterW = 0, List<int>? Cleaned = null, List<int>? Dropped = null, List<bool>? Last = null, List<int>? Unseen = null, int TowardWait = 0, int TapReps = 0,
+        int Click = 0, int Fasts = 0, List<bool>? ClickLast = null,  // StrafeDrill.Level.cs
         List<bool>? TapLast = null, string? TapEnd = null, bool TapRetried = false);
     public Saved Save() => new(_shots, _moving, Current, Reps, _counter, ReactScale, _lapReps, _lapWins, _again, _recent, _release, Streak,
-        _shotsW, _counterW, _cleaned.ToList(), _dropped.ToList(), _last.ToList(), _unseen.ToList(), TowardWait, TapReps, _tapLast.ToList(), TapEnd, TapRetried);
+        _shotsW, _counterW, _cleaned.ToList(), _dropped.ToList(), _last.ToList(), _unseen.ToList(), TowardWait, TapReps,
+        Click, Fasts, _clickLast.ToList(), _tapLast.ToList(), TapEnd, TapRetried);
     public void Load(Saved k)
     {
         (_shots, _moving, Current, Reps) = (k.Shots, k.Moving, Math.Clamp(k.Current, 0, _spots - 1), k.Reps);
@@ -192,6 +194,7 @@ public sealed partial class Tally
         (_cleaned, _dropped) = ((k.Cleaned ?? new()).ToHashSet(), (k.Dropped ?? new()).Where(i => i < _spots).ToHashSet());
         _last = k.Last ?? new();
         TapLoad(k, StrafeDrill.TapWindow);  // StrafeDrill.Taps.cs
+        ClickLoad(k);  // StrafeDrill.Level.cs
         TowardWait = k.TowardWait;
         _unseen = Enumerable.Range(0, _spots).Select(i => k.Unseen?.ElementAtOrDefault(i) ?? 0).ToArray();
     }

@@ -41,7 +41,7 @@ def score(reps: list[dict], base: dict) -> dict:
 def told(r: dict) -> bool:
     """A late stop's row: its tap COUNTER_MS to LATE_MS before the shot, logged as late_ms, and shown "LATE <ms> ms"
     (an unfinished rep shows "FINISH <hp>" instead: coach.strafefollow; a sprayed one "SPRAYED 5": coach.strafespray)."""
-    return late(r.get("late_ms")) and r.get("late_ms") == r.get("tap_ms") and (
+    return late(r.get("late_ms")) and r.get("late_ms") == r.get("tap_ms") and (r.get("fast") or  # "FAST 3/10": coach.strafelevel
         r.get("result") in ("unfinished", "sprayed") or str(r.get("hud_result")) == f"{WORD} {r['late_ms']:.0f} ms")
 
 

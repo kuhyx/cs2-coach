@@ -7,6 +7,7 @@
 // with under LastS of them left the taps go on until they are in (GoalEnds).
 // A COUNTER is the gate's: the other key tapped within CounterS, not moving at the shot (Outcome.Counter).
 // Every rep row says "counter_target" and "counters" (this one's too), the end row "goal_met" as well.
+// Until his click level is down to 150 ms the line counts FASTs in their place (StrafeDrill.Level.cs).
 // HUD budget / one sentence: no new line; the title card names the target, the end screen says it was met.
 using System.Text.Json.Serialization;
 
@@ -29,8 +30,13 @@ public sealed partial class StrafeDrill
     /// <summary>The session's COUNTERs, this rep's too (`counted`: it was one, Record not run yet).</summary>
     int CountersNow(bool counted) => (_tally?.Counters ?? 0) + (counted ? 1 : 0);
 
+    /// <summary>What the finish line counts so far, this rep too if `counted`: the FASTs, with no click level the COUNTERs.</summary>
+    int LineNow(bool counted) => Level > 0 ? (_tally?.Fasts ?? 0) + (counted ? 1 : 0) : CountersNow(counted);
+
+    string LineWord => FastLine ? "FAST" : "COUNTER";
+
     /// <summary>The target was reached (after Record).</summary>
-    bool GoalMet => Goal > 0 && CountersNow(false) >= Goal;
+    bool GoalMet => Goal > 0 && LineNow(false) >= Goal;
 
     const double LastS = 300;  // no other session for less than this (kuhy, 2026-12-30: "just continue the drill until I do 3 minutes")
 
@@ -38,23 +44,25 @@ public sealed partial class StrafeDrill
     bool GoalEnds => GoalMet && _d.SecondsLeft() >= LastS;
 
     /// <summary>A COUNTER's sentence: "COUNTER 3/10" with a target, else (or a tap rep: it counts nothing, StrafeDrill.Taps.cs) its ms as before.</summary>
-    string CounterHud() => Goal > 0 && !_tapRep ? $"COUNTER {CountersNow(true)}/{Goal}" : _tapMs is { } t ? $"COUNTER {t:0} ms" : "COUNTER";
+    string CounterHud() => Goal > 0 && !_tapRep ? $"COUNTER {LineNow(true)}/{Goal}" : _tapMs is { } t ? $"COUNTER {t:0} ms" : "COUNTER";
 
     /// <summary>The title card of the taps.</summary>
-    string TitleCard() => Goal > 0 ? $"PART 2: {Goal} COUNTERs to finish: strafe A-D, tap the other key, shoot"
+    string TitleCard() => Goal > 0 && FastLine ? $"PART 2: {Goal} FASTs to finish: strafe A-D, tap the other key, shoot within {Level} ms"
+        : Goal > 0 ? $"PART 2: {Goal} COUNTERs to finish: strafe A-D, tap the other key, shoot"
         : "PART 2: strafe A-D, tap the other key, then shoot";
 
     /// <summary>The end screen's sentence once the target was met (null: the usual one).</summary>
-    string? GoalDone() => GoalMet ? $"Done: {Goal}/{Goal} COUNTERs" : null;
+    string? GoalDone() => GoalMet ? $"Done: {Goal}/{Goal} {LineWord}s" : null;
 
     /// <summary>The rep row's fields: the target and the COUNTERs so far, this rep's too.</summary>
     Dictionary<string, object?> GoalRow(bool counted) => Goal > 0
-        ? new() { ["counter_target"] = Goal, ["counters"] = CountersNow(counted) } : new();
+        ? new Dictionary<string, object?> { ["counter_target"] = Goal, ["counters"] = CountersNow(counted) }.Concat(LevelRow()).ToDictionary(x => x.Key, x => x.Value) : new();
 
     /// <summary>The end row, with the target's fields added.</summary>
     Dictionary<string, object?> GoalEnd(Dictionary<string, object?> row)
     {
         if (Goal > 0) (row["counter_target"], row["counters"], row["goal_met"]) = (Goal, CountersNow(false), GoalMet);
+        if (Goal > 0 && Level > 0) (row["click_level"], row["fasts"]) = (Level, _tally?.Fasts ?? 0);
         return row;
     }
 }

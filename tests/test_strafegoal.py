@@ -70,7 +70,7 @@ class PluginTest(unittest.TestCase):
     def test_the_plugin_counts_and_ends_on_it(self) -> None:
         goal = (PLUGIN / "StrafeDrill.Goal.cs").read_text()
         for s in ('[JsonPropertyName("counter_target")]', 'public int Counters => _counter;',
-                  '$"COUNTER {CountersNow(true)}/{Goal}"', '$"COUNTER {t:0} ms"', '["counter_target"] = Goal, ["counters"] = CountersNow(counted)',
+                  '$"COUNTER {LineNow(true)}/{Goal}"', '$"COUNTER {t:0} ms"', '["counter_target"] = Goal, ["counters"] = CountersNow(counted)',
                   '(row["counter_target"], row["counters"], row["goal_met"]) = (Goal, CountersNow(false), GoalMet)'):
             self.assertIn(s, goal)
         self.assertIn("GoalEnds => GoalMet && _d.SecondsLeft() >= LastS;", goal)  # the last minutes are played here

@@ -115,6 +115,7 @@ public sealed partial class StrafeDrill
         _tapMs = _tapAt is { } t ? Math.Round((now - t) * 1000) : null;
         LetGo(now);
         CueShot(now);
+        ClickShot();  // a real tap? (StrafeDrill.Level.cs)
         _speedStop = speed > limit ? "moving" : LastFast(limit) is not { } f ? "still" : now - f <= CounterS ? "counter" : "release";
         return _speedStop is "moving" or "still" ? _speedStop : Late(Countered(now, only) ? "counter" : "release", now);
     }
@@ -189,5 +190,6 @@ public sealed partial class StrafeDrill
     /// confused"). Over/early, the first bullet, prefire or trade stay in the row and the review.</summary>
     string Result(string result, bool? moving) => _speed is not { } x ? (result == "parked" ? "PARKED" : result == BlockedResult ? "BLOCKED" : "NO SHOT")
         : moving == true ? (_over is { } o ? $"MOVING +{o:0} u/s" : "MOVING")
+        : FastHud() is { } fast ? fast  // "FAST 3/10" (StrafeDrill.Level.cs)
         : _stop switch { "counter" => CounterHud(), "release" => "RELEASED", "late" => $"LATE {_lateMs:0} ms", _ => StillText() };
 }

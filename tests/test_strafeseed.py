@@ -85,7 +85,8 @@ class SeedsTest(unittest.TestCase):
         out = self.tmp / "strafe"
         out.mkdir()
         for p in (mock.patch("coach.history.HISTORY", self.hist), mock.patch.object(strafedrill, "OUT", out),
-                  mock.patch("coach.setups.load_matches", lambda: self.matches)):
+                  mock.patch("coach.setups.load_matches", lambda: self.matches),
+                  mock.patch("coach.strafelevel.start", return_value=300)):
             p.start()
             self.addCleanup(p.stop)
         self.out = out
@@ -112,11 +113,13 @@ class SeedsTest(unittest.TestCase):
         self.assertEqual(len(ss.session("de_inferno", self.out)["spots"]), 1)
         with mock.patch("coach.strafekinds.unlocked", return_value=False), mock.patch("coach.strafegoal.target", return_value=15):  # no W block
             self.assertEqual(ss.session("de_dust2", self.out, 2),
-                             {"laps": 2, "spots": [{"map": "de_dust2"}], "w_block": False, "counter_target": 15})
+                             {"laps": 2, "spots": [{"map": "de_dust2"}], "w_block": False, "counter_target": 15, "click_level": 300})
         self.assertEqual(ss.session("de_dust2", self.out, counter_target=20)["counter_target"], 20)
+        self.assertEqual(ss.session("de_dust2", self.out, click_level=200)["click_level"], 200)
         self.assertTrue(ss.session("de_dust2", self.out, w_block=True)["w_block"])
         self.assertEqual(ss.session("de_inferno", other)["spots"], [])
         self.assertEqual(ss.session("de_inferno", other)["counter_target"], 0)  # not the real drill: no target
+        self.assertEqual(ss.session("de_inferno", other)["click_level"], 0)
         strafedrill.spot_file("de_inferno", other.mkdir() or other).write_text("[]")
         self.assertEqual(ss.session("de_inferno", other)["spots"], [])
         self.assertEqual(ss.session("de_inferno", other)["counter_target"], 0)  # not the real drill: no target
@@ -150,7 +153,7 @@ class SelfTestTest(unittest.TestCase):
 
     def test_checks(self) -> None:
         last = lambda reps: ss.test_checks(reps)[-1][1]
-        self.assertEqual(len(ss.test_checks([])), len(strafedrill.test_checks([])) + 17)  # the peeks spot's check, the HUD's, the late tap's, the follow-up's 2, the unseen park, the blocked reps, the tick's, the still wait, the COUNTER target, the hit reps, the spray's 2, the tap opening's 2, the seed's, the bot off the crosshair
+        self.assertEqual(len(ss.test_checks([])), len(strafedrill.test_checks([])) + 18)  # the peeks spot's check, the HUD's, the late tap's, the follow-up's 2, the unseen park, the blocked reps, the tick's, the still wait, the COUNTER target, the click level, the hit reps, the spray's 2, the tap opening's 2, the seed's, the bot off the crosshair
         self.assertFalse(last([]))
         self.assertTrue(last([{"seed": [1, 2, 3], "weight": 3.0, "dist": 400}, {"seed": [1, 2, 3], "dist": 380}]))
         self.assertFalse(last([{"seed": [1, 2, 3], "weight": 1.0, "dist": 400}]))

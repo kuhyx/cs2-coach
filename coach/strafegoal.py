@@ -44,7 +44,8 @@ def score(rs: list[dict], reps: list[dict]) -> dict:
     last = next((r for r in reversed(reps) if "counter_target" in r), {})
     t = end.get("counter_target", last.get("counter_target"))
     n = end.get("counters", last.get("counters"))
-    met = end.get("goal_met", t is not None and n is not None and n >= t)
+    line = last.get("fasts", n)  # the FASTs, with a click level (coach.strafelevel)
+    met = end.get("goal_met", t is not None and line is not None and line >= t)
     return {"counter_target": t, "counters": n, "goal_met": met if t is not None else None}
 
 
@@ -55,5 +56,5 @@ def checks(reps: list[dict]) -> list[tuple[str, bool]]:
         n += counted(r)
         ok = ok and r.get("counter_target") == TEST_TARGET and r.get("counters") == n
         if counted(r) and r.get("result") not in ("unfinished", "sprayed"):  # FINISH <hp> (coach.strafefollow), SPRAYED (coach.strafespray) outrank it
-            ok = ok and r.get("hud_result") == f"COUNTER {n}/{TEST_TARGET}"
+            ok = ok and r.get("hud_result") == f"COUNTER {r.get('fasts', n)}/{TEST_TARGET}"
     return [(CHECK, ok)]
