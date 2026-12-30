@@ -47,7 +47,7 @@ class TestHeld(unittest.TestCase):
         self.assertEqual([ok for _, ok in nadeheld.checks([held(), thrown(first=False)])][0], False)
         self.assertEqual([ok for _, ok in nadeheld.checks([held(vz=80), thrown()])][0], False)
         self.assertEqual([ok for _, ok in nadeheld.checks([held(result="missed"), thrown()])][0], False)
-        self.assertEqual([ok for _, ok in nadeheld.checks([])], [False] * 7)   # 4 of them nadeplaced's
+        self.assertEqual([ok for _, ok in nadeheld.checks([])], [False] * 9)   # 2 of them nadevz.session, 4 nadeplaced
         late = thrown(landed=False, vz=nadevz.TEST_VZ, jump_ms=60.0, why="aim 20° more RIGHT")
         self.assertEqual(nadeheld.checks([held(), late])[2][1], True)   # coach.nadevz.inside on the copy
         stuck = thrown(how="stuck", placed=None)

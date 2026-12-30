@@ -10,7 +10,8 @@
 // His speed up is judged against his own landed throws (review 1797683317: Dust2's jumpthrows took
 // 280 u/s as the lineup's, his landed ones were at 126 to 213, so the speed was on every miss and
 // explained none): once 3 of a lineup's throws landed, the session's "vz_ok" [min, max] of them
-// (coach.nadevz); only a vz VzTol outside it is named, "up 260 u/s, your landed 126-211". Until
+// (coach.nadevz), widened by this session's landed throws once there are 3 (UpRange.cs); only a vz VzTol
+// outside it is named, "up 260 u/s, your landed 126-211". Until
 // then the speed is named only beside a release off the jump. Once his range is known the timing
 // is named only with his speed outside it (review 1797862708: a 543 u miss blamed on 47 ms, 159 u/s,
 // where the same lineup landed 2 u off at 47 ms, 161 u/s): a normal speed means the jump timing
@@ -31,7 +32,7 @@ public sealed partial class Spot
     /// <summary>The book's mouse button: left, right or both; null: not known.</summary>
     [JsonPropertyName("click")] public string? Click { get; set; }
     [JsonPropertyName("target_suspect")] public bool TargetSuspect { get; set; }
-    /// <summary>[min, max] u/s up of his landed throws of it (coach.nadevz); null: under 3 yet.</summary>
+    /// <summary>[min, max] u/s up of his landed throws of it (coach.nadevz; UpRange.cs: this session's too); null: under 3 yet.</summary>
     [JsonPropertyName("vz_ok")] public float[]? VzOk { get; set; }
 
     public bool Jumps => How == "jumpthrow" || Vel is { Length: 3 } v && v[2] > 100f;
@@ -115,5 +116,6 @@ public sealed partial class NadeDrill
         var at = _letGo is { } g && now - g < 1f ? g : now;
         _jumpMs = _jumpAt is { } j && at - j < 1f ? (at - j) * 1000f : null;
         (_clickName, _vz) = (Release.Click(_click), vz);
+        UpJudge(s);   // UpRange.cs
     }
 }

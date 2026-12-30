@@ -140,6 +140,7 @@ public sealed partial class NadeDrill
         Repeated(row, s);   // SameMiss.cs
         Stood(row, landed, s);   // StandOff.cs
         Fragiled(row, s);   // Fragile.cs
+        Upped(row, landed, s);   // UpRange.cs
         FirstBounced(row, s);   // FirstBounce.cs
         if (!rush && (landed || aim != null) && _view == "blind" && !_shown && row.GetValueOrDefault("suspect") is not true && _wrong == null)
             _blind.Add(new Blind(Bias.Key(_d.Session?.Map, label),

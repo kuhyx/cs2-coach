@@ -70,6 +70,30 @@ class Range(unittest.TestCase):
         self.assertFalse(ok([{**miss, "jump_ms": -60.0, "why": "released 60 ms before the jump"}]))
         self.assertFalse(ok([{**miss, "why": ""}]))   # the miss must still say why
 
+    def test_widen(self) -> None:
+        """Review 1798458821: A Short, learned that day, landed at 186, 125 and 173 u/s up."""
+        self.assertIsNone(V.widen(None, [186, 125]))
+        self.assertEqual(V.widen([120, 150], [186, 125]), [120, 150])   # under MIN: the plan's
+        self.assertEqual(V.widen(None, [186, 125, 173]), [125, 186])
+        self.assertEqual(V.widen([130, 190], [186, 125, 173]), [125, 190])
+
+    def test_session_widens_the_range(self) -> None:
+        def thrown(ok: object, vz: float = 200, landed: bool = True, **k: object) -> dict:
+            return row(vz, landed, jump_ms=60, vz_ok=ok, vz_rule_ok=True, why=None if landed else "") | k
+        late = "released 60 ms after the jump (up 200 u/s, your landed 120-150)"
+        day = [thrown([120, 150], landed=False, why=late), *(thrown([120, 150]) for _ in range(3)), thrown([120, 200], landed=False)]
+        stand = row(0, label="T Stand", jump_ms=None, vz_ok=None, vz_rule_ok=True)
+        def ok(rows: list[dict]) -> list[bool]:
+            return [good for _, good in V.session(rows)]
+        self.assertEqual(ok([*day, stand, {"event": "jump_blocked", "label": JT["label"]}, {"landed": False, "how": "stuck", "label": JT["label"]}]), [True, True])
+        fresh = [thrown(None, vz) for vz in (186, 125, 173)]   # the plan gave none
+        self.assertEqual(ok([*fresh, thrown([125, 186], 147, landed=False)]), [True, True])
+        self.assertEqual(ok([*fresh, thrown(None, 147, landed=False)]), [False, True])   # its own landings not counted
+        self.assertEqual(ok(day[:4]), [False, True])   # none widened: nothing shown
+        self.assertEqual(ok([*day[:4], {**day[4], "why": late}]), [False, True])   # the jump blamed inside the range
+        self.assertEqual(ok([*day, {**stand, "vz_rule_ok": False}]), [True, False])
+        self.assertEqual(ok([]), [False, False])
+
     def test_checks(self) -> None:
         why = f"released 60 ms after the jump (up {V.TEST_VZ:.0f} u/s, your landed 120-150), right click, the lineup: left click"
         miss = {"label": "A" + nadetest.CLIMB, "landed": False, "vz": V.TEST_VZ, "why": why}
