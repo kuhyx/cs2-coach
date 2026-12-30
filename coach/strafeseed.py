@@ -29,6 +29,7 @@ from coach import (history, setups, strafebig, strafeblocked, strafecue, strafed
                    strafecover, strafepeek, straferhythm, strafeshown, strafespray, strafestill, strafetaps, strafetoward,
                    strafeunseen)
 from coach.peekreplay import RIFLES, classname, limit
+from coach import strafehold
 
 RADIUS = 200.0      # units: one group; also a past clean win's reach
 MIN_SHOTS = 3       # shots for a group
@@ -43,6 +44,7 @@ TEST_SHOW = ("spot", "label", "kind", "result", "speed", "limit", "moving", "dis
              "stop", "tap_ms", "late_ms", "up_ms", "real_tap", "hud_result", "test_late", "event",  # test_late: the staged late rep (StrafeDrill.LateTest.cs)
              "tap_dist", "tap_wait_s", "tap_wall",  # where a tap rep's bot stood (coach.strafetaps)
              "toward", "off_rep", "seen_off_deg", "shot_off_deg", "cover", "cover_u", "through_wall", "head_dmg", "head_usual")
+TEST_SHOW += strafehold.FIELDS
 GUNS = (RIFLES - {"weapon_awp"}) | {"weapon_" + p for p in strafedrill.PISTOLS}
 
 
@@ -156,6 +158,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
     seeded = [r for r in reps if r.get("seed")]
     return [*strafedrill.test_checks(reps), *strafepeek.checks(reps), *strafebig.checks(reps), *strafelate.checks(reps),
+            *strafehold.checks(reps),
             *strafefollow.checks(reps), *strafeunseen.checks(reps), *strafeblocked.checks(reps), *strafecue.checks(reps),
             *strafestill.checks(reps), *strafespray.checks(reps), *strafegoal.checks(strafetaps.out(reps)), *strafelevel.checks(strafetaps.out(reps)), *strafehit.checks(reps),
             *strafetaps.checks(reps), *strafetoward.checks(reps), *straferhythm.checks(reps), *strafecover.checks(reps), *strafeshown.checks(reps),

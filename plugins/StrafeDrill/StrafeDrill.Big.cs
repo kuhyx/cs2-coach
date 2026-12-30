@@ -26,6 +26,7 @@ public sealed partial class StrafeDrill
     void ConsoleLine(Spot s, string result) => _d.Console(
         $"spot {_tally!.Current + 1} {s.Label}: {result}, speed {(_speed is { } v ? $"{v:0}" : "-")}/{s.Limit:0} u/s, stop {_stop ?? "-"}"
         + (_over is { } o ? $", over +{o:0}" : "") + (_earlyMs is { } e ? $", {e:0} ms early" : "") + (_tapMs is { } t ? $", tap {t:0} ms" : "") + FollowText()
+        + HoldText()
         + $" | {_tally.Footer(_d.SecondsLeft())}");
 
     /// <summary>The rep row's HUD fields: the result flashed through the pause (its sentence), the lines counted start again.</summary>

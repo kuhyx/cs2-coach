@@ -50,6 +50,7 @@ public sealed partial class StrafeDrill
         _dmgDealt = _dmgTaken = 0;
         _firstDmg = _firstGroup = null;
         ResetMiss();
+        ResetHold();
         ResetLate();
         ResetCue();  // the tick when he can shoot (StrafeDrill.Cue.cs)
         ResetHit();
@@ -75,6 +76,7 @@ public sealed partial class StrafeDrill
         }
         Cue(me, v, limit, now);  // StrafeDrill.Cue.cs
         KeyUp(keys, now);
+        Hold(keys, now);  // when the counter key comes up (StrafeDrill.Hold.cs)
         _keys = keys;
         return v;
     }
@@ -115,6 +117,7 @@ public sealed partial class StrafeDrill
     string StopKind(float limit, float speed, float now, bool only = false)
     {
         _tapMs = _tapAt is { } t ? Math.Round((now - t) * 1000) : null;
+        HoldShot(now);  // held, lifted before the shot? (StrafeDrill.Hold.cs)
         LetGo(now);
         HowStopped();  // a real tap? (StrafeDrill.Released.cs)
         CueShot(now);
@@ -162,6 +165,7 @@ public sealed partial class StrafeDrill
             ["speed"] = _speed is { } sp ? Math.Round(sp, 1) : null, ["limit"] = s.Limit, ["moving"] = moving,
             ["stop"] = _stop, ["speed_stop"] = _speedStop, ["tap_ms"] = _tapMs, ["taps"] = _taps,
             ["over"] = _over, ["early_ms"] = _earlyMs, ["up_ms"] = _upMs,
+            ["hold_ms"] = _holdMs, ["lift_to_shot_ms"] = _liftMs, ["key_down_at_shot"] = _keyDown,
             ["react_s"] = react, ["prefire"] = prefire, ["head"] = _head, ["first_hit"] = FirstHit, ["long"] = s.Dist >= LongDist, ["clean"] = clean, ["shown_fast_ms"] = _shownFastMs,
             ["dmg_taken"] = _dmgTaken, ["dmg_dealt"] = _dmgDealt, ["first_hit_dmg"] = _firstDmg,
             ["saw"] = _seenAt != null, ["bot_hp_end"] = bot?.PlayerPawn.Value?.Health,
