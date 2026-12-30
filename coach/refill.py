@@ -8,17 +8,26 @@ from coach import history, serverdrills
 from coach import today as plan
 
 
+def after(a: dict, ev: dict, drill: Callable[[str], dict]) -> str | list | None:
+    """What starts once session `a` is logged complete: its "then", the drill again, or the next drill
+    (its id). Rule DM with CS2 closed or another mode's map up: nothing, he left (coach.dmblock)."""
+    if a["drill"] == "dm" and (not ev["cs2"] or ev.get("elsewhere")):
+        return None
+    return a.get("then") or again(a, ev, drill) or a["drill"]
+
+
 def again(a: dict, ev: dict, drill: Callable[[str], dict]) -> list | None:
     """A server drill (serverdrills refill: peeks) that cleared every spot with the day's minutes
     not all played: the same drill again, on a map not cleared that day, for the minutes left
     (kuhy, 2026-12-18: "I finished it by successfully finishing all lost duels ... I still had like
     solid 70 minutes left ... this time could be spent practicing OTHER lost duels I had on OTHER
     MAPS and/or OTHER matches"). A block (coach.blocks) whose time is up: the next block, on
-    another map than this one while one is left (the plugin would start its duels over).
+    another map than this one while one is left (the plugin would start its duels over). So does a DM
+    block ended with its map (coach.dmblock), the only one of its day too.
     [drill, day, minutes, maps to avoid] for start(); None: the next drill."""
     sd = serverdrills.get(a["drill"])
     cleared = bool(sd and sd.refill and a.get("server") and (ev.get("log") or {}).get("complete"))
-    if not (cleared or a.get("block")):
+    if not (cleared or a.get("block") or ev.get("map_done")):  # ended with its map, maybe short
         return None
     day = a.get("for") or a["date"]
     it = next((i for i in plan.today(date.fromisoformat(day))["items"] if i["drill"] == a["drill"]), None)

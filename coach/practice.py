@@ -213,7 +213,7 @@ def evidence(a: dict, now: float | None = None) -> dict:
         kind = d.get("console_score", kind)
     if "ready_t" in a:  # a server drill: server up, him in (no_server, no_join)
         ev |= serverdrills.presence(a)
-    ev |= pluginready.evidence(a, ev, now)  # its plugin not running (no_plugin)
+    ev |= pluginready.evidence(a, ev, now) | dmblock.ends(a, ev, samples, now)  # no_plugin, DM map end
     if kind == "log" and a.get("server"):  # a server drill: its plugin's result lines
         serverdrills.evidence(a["drill"], ev, a["server"], wins, d["metric"], clicks)
     elif kind == "dm":
@@ -271,7 +271,7 @@ def _tick() -> str | list | None:
                 or matchfocus.close(a, ev) or matchqueue.close(a, ev):  # no connect; DM off it; match: no CS2
             return None
         if _complete(a, ev):
-            return a.get("then") or refill.again(a, ev, _drill) or a["drill"]
+            return refill.after(a, ev, _drill)
         if ev["verified"] and ev["seen_map"] and not ev["on_map"]:  # left the drill map (or CS2)
             try:
                 finish()
@@ -298,7 +298,7 @@ def _complete(a: dict, ev: dict) -> bool:
     d = _drill(a["drill"])
     if d["id"] == MATCH["id"] or d.get("score", "self") == "self":
         return False
-    cleared = (ev.get("log") or {}).get("complete") and time.time() - ev["log"].get("ended_t", 0) >= CLEARED_GRACE
+    cleared = ev.get("map_done") or (ev.get("log") or {}).get("complete") and time.time() - ev["log"].get("ended_t", 0) >= CLEARED_GRACE
     if not ev["verified"] or (ev["active_min"] < (a.get("minutes") or d["minutes"]) and not cleared):
         return False
     if ev.get("ask_score"):

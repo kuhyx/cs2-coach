@@ -14,6 +14,13 @@ the one count of minutes everywhere, not the on-map ones):
                   desktop notification at 30 s and at 90 s.
   CS2 not in front   for AWAY_S (60 s): a desktop notification with the same line, once each
                   time he is away. Every such stretch is kept too, and is no DM time (coach.dmaway).
+  a map ended       with MAP_MIN active minutes: the block is done (ends(); review 1798641538: a
+                  whole map, 10.1 live min and 90 first shots, was logged partial because the block
+                  asked for 15), and the day's minutes still open go to the next one (coach.refill).
+                  A block whose minutes are in waits for its map's end, BLOCK_MIN at most: active
+                  minutes are clock minutes with input, 1-2 over the map's live time, so it would
+                  end a minute before the map and every later block mid-map. Never ended, nor the
+                  next started, over another mode's map (a queue there would disconnect his match).
   no DM for IDLE_S (20 min after his last DM): close() ends it as "partial" (its minutes pay the
                   lock, coach.session_end.finish), or "dropped" with nothing to credit. Before
                   that only his own Finish in the app ends it short.
@@ -30,8 +37,10 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 from coach import dmaway, dmqueue, dmstep
-from coach.dmmaps import blocks
+from coach.blocks import BLOCK_MIN
+from coach.dmmaps import NEW_MAP, blocks
 from coach.paths import ROOT
+from coach.session_math import on_live, on_target
 
 STATE = ROOT / "data" / "dmblock.json"
 LOAD_S = 20          # s in the menu before the coach clicks: Valve's DM server moves him to the next map by
@@ -40,6 +49,7 @@ LOAD_S = 20          # s in the menu before the coach clicks: Valve's DM server 
 NUDGE_S = (30, 90)   # s after the map's end, not searching: "Queue now"
 AWAY_S = 60          # s with CS2 not the window in front: the notification
 IDLE_S = 20 * 60     # s with no DM: the block ends as partial
+MAP_MIN = 8          # active minutes with which a block ends with its map
 
 
 def short(a: dict, ev: dict) -> bool:
@@ -55,6 +65,32 @@ def line(ev: dict) -> str:
     n = (w["played"] if w else blocks(r.get("maps") or [])) + 1
     of = f"/{w['of']}" if w else ""
     return f"Map {min(n, w['of']) if w else n}{of} · {ev.get('active_min', 0):g}/{ev.get('need_min', 0):g} min"
+
+
+def _over(a: dict, samples: list[dict], now: float) -> bool:
+    """The map he last played is over: the vote or the next map's warmup since, or CS2's menu for
+    LOAD_S (shorter: the next map loading)."""
+    live = [i for i, s in enumerate(samples) if s.get("map") and on_live(a, s)]
+    if not live:
+        return False
+    if not samples[-1].get("map"):
+        return now - next(s["t"] for s in reversed(samples) if s.get("map")) >= LOAD_S
+    return any(s.get("phase") in NEW_MAP for s in samples[live[-1] + 1:])
+
+
+def ends(a: dict, ev: dict, samples: list[dict], now: float) -> dict:
+    """Over the DM evidence (coach.practice): "map_done", the block is complete with its map;
+    "hold", its minutes are in and its map still runs; "elsewhere", another mode's map is up."""
+    if a.get("drill") != "dm":
+        return {}
+    last = samples[-1] if samples else {}
+    other = bool(last.get("map")) and not on_target(a, last)
+    if not other and _over(a, samples, now):
+        if ev["active_min"] >= MAP_MIN and ev["seen_map"] and ev["ok_shots"]:
+            return {"map_done": True, "ok_time": True, "verified": True}
+        return {}
+    wait = ev["gsi"] and ev["cs2"] and not other and ev["need_min"] <= ev["active_min"] < BLOCK_MIN
+    return {"elsewhere": other, "hold": wait and ev["on_map_min"] < BLOCK_MIN}
 
 
 @contextmanager
@@ -116,8 +152,11 @@ def _away(s: dict, there: bool, now: float, say: str) -> None:
 
 def close(a: dict, ev: dict, now: float | None = None) -> bool:
     """Each tick (coach.practice): a finished map's halves to his console (coach.dmstep); no DM
-    for IDLE_S while short, so the block ends. True: ended."""
-    dmstep.console(a, ev)
+    for IDLE_S while short, so the block ends. True: ended, or held for its map's end (ends())."""
+    held = ev.get("hold")  # its minutes are in but its map still runs: no halves of that one yet
+    dmstep.console(a, ev | {"verified": False} if held else ev)
+    if held:
+        return True
     wins = ev.get("wins") or []
     if not short(a, ev) or ev.get("on_map") or not wins or (now or time.time()) - wins[-1][1] < IDLE_S:
         return False

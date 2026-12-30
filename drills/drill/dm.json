@@ -6,6 +6,7 @@
  "where": "Official Deathmatch, which the coach starts and queues.",
  "minutes": 10,
  "daily": true,
+ "block": 10,
  "gate": "25 kills in 10 minutes with the rules kept.",
  "metric": "kills_10min",
  "target": 25,
