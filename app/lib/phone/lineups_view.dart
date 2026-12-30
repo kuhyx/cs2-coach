@@ -160,23 +160,17 @@ class _LineupsScreenState extends State<LineupsScreen> {
         widget.run,
         actions: [
           if (_map case final map?)
-            PopupMenuButton<String>(
-              key: const ValueKey('map'),
-              tooltip: 'Another map',
-              onSelected: _open,
-              itemBuilder: (_) => [
-                for (final m in _book.maps)
-                  PopupMenuItem(value: m, child: Text(mapName(m))),
-              ],
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(mapName(map)),
-                    const Icon(Icons.arrow_drop_down),
-                  ],
-                ),
+            Padding(
+              padding: const EdgeInsets.only(right: AppSpacing.md),
+              child: AppMenuField<String>.small(
+                key: const ValueKey('map'),
+                tooltip: 'Another map',
+                initialValue: map,
+                items: [
+                  for (final m in _book.maps)
+                    DropdownMenuItem(value: m, child: Text(mapName(m))),
+                ],
+                onChanged: _open,
               ),
             ),
         ],
