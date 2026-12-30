@@ -3,13 +3,15 @@
 at 15 % fired all session without effect). The session's check stays at 15 % (dmdrill.MOVING_MAX);
 each map gets a reachable target of its own to beat:
 
-  map 1        min(CAP, his last DM session's moving first shots - STEP): the last one before
+  map 1        his last DM session's moving first shots - STEP: the last one before
                this session that measured them (coach.dmrule.session) over at least
                MIN_FIRST_SHOTS first shots (review 1798637763: a partial's 27 moved nothing),
                CAP with none
   each next    the map before's moving share - STEP (a map that judged nothing passes its
                target on)
-  either way   never under FLOOR, the session's 15 %: no step goes past the gate
+  either way   never over CAP (review 1798639088: after a 39 % map the next target was 34 %, his
+               normal level, so a bad map made a kept step easier) and never under FLOOR, the
+               session's 15 %: no step goes past the gate
 
 mark(): each map of rules["maps"] gets "target" (whole %) and "step_kept": its moving share at or
 under the target as the strip rounds it; None (not judged) under JUDGE_S live, under MIN_SHOTS
@@ -31,7 +33,7 @@ from coach.dmrule import MIN_FIRST_SHOTS, session
 from coach.dmrun import RUN_N
 from coach.report import TARGETS
 
-CAP = 25                      # % moving: map 1's target at most
+CAP = 25                      # % moving: every map's target at most
 STEP = 5                      # % under the map before's (or the last session's) moving share
 FLOOR = round(TARGETS["moving_first_shots_pct"][0])  # the session's limit: the lowest target
 MIN_SHOTS = 20                # first shots on a map: fewer, its step is not judged
@@ -51,7 +53,7 @@ def last(a: dict, past: list[dict]) -> float | None:
 
 
 def _next(moving: float) -> int:
-    return max(FLOOR, round(moving) - STEP)
+    return max(FLOOR, min(CAP, round(moving) - STEP))
 
 
 def _rest(m: dict) -> dict | None:
@@ -62,7 +64,7 @@ def _rest(m: dict) -> dict | None:
 
 def mark(maps: list[dict], before: float | None, local: bool) -> None:
     """Each map's "target" and "step_kept" (the module doc), in place."""
-    t = min(CAP, _next(before)) if before is not None else CAP
+    t = _next(before) if before is not None else CAP
     for m in maps:
         mv = m.get("moving_pct")
         judged = (not local and mv is not None and (m.get("first_shots") or 0) >= MIN_SHOTS

@@ -39,7 +39,7 @@ def test_a_short_partial_does_not_move_the_ladder() -> None:
 def test_each_map_steps_down_from_the_last() -> None:
     maps = [m(31.0), m(24.0), m(12.0), m(None), m(30.0, shots=19), m(9.0, mins=0.5), m(25.4), m(30.0)]
     dmstep.mark(maps, 34.2, False)
-    assert [x["target"] for x in maps] == [25, 26, 19, 15, 15, 15, 15, 20]  # map 1: min(25, 34 - 5)
+    assert [x["target"] for x in maps] == [25, 25, 19, 15, 15, 15, 15, 20]  # never over 25: 34 - 5, then 31 - 5
     assert [x["step_kept"] for x in maps] == [False, True, True, None, None, None, False, False]
     first = [m(16.0)]
     dmstep.mark(first, 18.0, False)  # never under the session's 15 %
@@ -51,6 +51,12 @@ def test_each_map_steps_down_from_the_last() -> None:
     edge = [m(25.5), m(24.5)]  # kept as the strip rounds it
     dmstep.mark(edge, None, False)
     assert [x["step_kept"] for x in edge] == [False, False] and edge[1]["target"] == 21
+
+
+def test_a_bad_map_does_not_loosen_the_next_target() -> None:
+    maps = [m(39.0), m(34.0), m(23.0)]  # review 1798639088: 34 % was his normal level
+    dmstep.mark(maps, 23.0, False)
+    assert [(x["target"], x["step_kept"]) for x in maps] == [(18, False), (25, False), (25, True)]
 
 
 def half(shots: int, mv: float | None, counter: float | None) -> dict:
@@ -123,8 +129,8 @@ def test_judge_marks_maps_under_tap_from_his_history(tmp_path: Path, monkeypatch
     shots += [(float(t), "moving" if t < 550 else "counter") for t in range(540, 600)]  # map 2: 10 of 60
     a = {"drill": "dm", "mode": "deathmatch", "started": 100}
     r = judge(TWO, [(0, 305), (320, 600)], shots, tmp_path, monkeypatch, a=a)
-    assert [(x["target"], x["step_kept"]) for x in r["maps"]] == [(21, False), (28, True)]
-    assert dmdrill.report(r).endswith("; steps kept 1/2: ≤ 21/28 %")
+    assert [(x["target"], x["step_kept"]) for x in r["maps"]] == [(21, False), (25, True)]
+    assert dmdrill.report(r).endswith("; steps kept 1/2: ≤ 21/25 %")
     hs = judge(TWO, [(0, 305), (320, 600)], shots, tmp_path, monkeypatch, a=a, rule="hs")
     assert all("target" not in x for x in hs["maps"]) and dmstep.live(hs) is None
 
