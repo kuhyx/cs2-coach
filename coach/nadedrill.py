@@ -14,7 +14,7 @@ for the self-test and to serve the book's like them first (coach.nadehabit): dem
 (coach.throws) grouped by side, kind and burst within gamelog.LAND_R, HABIT or more a spot. A data/lineups.json spot no spot matches: "pos": null.
 
 NadeDrill, by stage: learn stands him on the spot on the exact angles, marks drawn; aim
-there facing the target (his own aim, landing ring only); call at his side's spawn, only the
+there turned off target (his own aim, landing ring only); call at his side's spawn, only the
 call on the HUD. It gives the nade, reads the burst; the first throw at a spot counts. A miss
 says why (off the ring, "aim 4° HIGHER", no jump). A miss, or 45 s from spawn / 30 s on
 the spot with no throw ("stuck" row, a miss), gives the next try more help (call -> on the

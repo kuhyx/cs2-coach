@@ -39,6 +39,7 @@ class Checks(unittest.TestCase):
     @mock.patch("coach.nadeturn.checks", return_value=[])
     @mock.patch("coach.nadenudge.checks", return_value=[])
     @mock.patch("coach.naderefind.checks", lambda _: [])
+    @mock.patch("coach.nadestartoff.checks", lambda _: [])
     @mock.patch("coach.nadefocus.checks", lambda _: [])
     @mock.patch.object(nadehelp, "checks", return_value=[])
     @mock.patch.object(nadebias, "checks", return_value=[])

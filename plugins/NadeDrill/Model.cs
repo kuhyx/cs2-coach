@@ -21,13 +21,13 @@ public sealed partial class Spot
     [JsonPropertyName("vel")] public float[]? Vel { get; set; }
     [JsonPropertyName("air")] public float? Air { get; set; }
 
-    /// <summary>Facing the target, level: where he stands at the start of a throw (the aim is his).</summary>
+    /// <summary>Facing the target, level: how he is placed (the aim is his; blind: StartOff.cs).</summary>
     public float[] Facing => Pos is { Length: 3 } p
         ? new[] { 0f, MathF.Atan2(Land[1] - p[1], Land[0] - p[0]) * 180f / MathF.PI }
         : new[] { 0f, 0f };
 
     /// <summary>coach.nadedrill.stage: "learn" (the marks, the exact angles), "aim" (on the spot,
-    /// facing the target, the aim his own), "call" (only the call: he walks there from spawn).</summary>
+    /// no marks, the aim his own), "call" (only the call: he walks there from spawn).</summary>
     [JsonPropertyName("stage")] public string Stage { get; set; } = "aim";
     /// <summary>What a teammate would call: "Smoke: Window".</summary>
     [JsonPropertyName("callout")] public string? Callout { get; set; }

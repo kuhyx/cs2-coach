@@ -30,7 +30,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 
-from coach import nadeaim, nadecam, nadeedge, nadefragile, nadeheld, nadeidle, nadeplaced, naderefind, naderush
+from coach import nadeaim, nadecam, nadeedge, nadefragile, nadeheld, nadeidle, nadeplaced, naderefind, naderush, nadestartoff
 from coach.nadescore import retests
 
 NOTE = "grenade drill: throws are judged in rows (release, jump, aim)"
@@ -77,4 +77,5 @@ def throws(rows: list[dict]) -> dict:
             "max_drift": max((round(max(map(abs, d)), 1) for d in moved), default=None),
             "drift_sign": "drift [dpitch, dyaw]: his view's move from the exact angles to the release, pitch + down, yaw + left",
             **naderush.evidence(rs), "aim_ranges": nadeaim.ranges(rs), "landings": nadeedge.lineups(rs),
-            "fragile": nadefragile.lineups(rs), **nadeidle.lost(rows), **nadecam.evidence(rs), **naderefind.evidence(rs)}
+            "fragile": nadefragile.lineups(rs), **nadeidle.lost(rows), **nadecam.evidence(rs), **naderefind.evidence(rs),
+            **nadestartoff.evidence(rs)}

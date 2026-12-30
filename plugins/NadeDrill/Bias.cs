@@ -150,6 +150,7 @@ public sealed partial class NadeDrill
         row["suspect_cleared"] = _cleared;   // SuspectLift.cs
         SelfBlind(row);   // SelfFlash.cs
         Settled(row);   // Held.cs
+        StartedOff(row);   // StartOff.cs
         Owned(row, s);   // OwnPic.cs
         Switched(row, landed, s);   // TechSwitch.cs
         Told(row, s);   // NadeDrill.Big.cs

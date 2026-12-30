@@ -66,7 +66,7 @@ def checks(reps: list[dict]) -> list[tuple[str, bool]]:
     """The self-test's (every row; "fill_laps" 2, no spares): its spots done, a blind lap of the
     passed ones (the first lap's reps: one each, retest_why lap; the lineups moved up a stage are
     counted first throws instead, coach.nadepromote), then "complete"; coach.nadenospare's and coach.nadefocus' too."""
-    from coach import nadefocus, nadenospare, nadenudge, nadepromote, naderefind, nadeturn, nadeweak
+    from coach import nadefocus, nadenospare, nadenudge, nadepromote, naderefind, nadestartoff, nadeturn, nadeweak
     laps = [i for i, r in enumerate(reps) if r.get("event") == "lap"]
     after = [r for r in reps[laps[0] + 1:laps[1] if len(laps) > 1 else None] if "landed" in r] if laps else []
     passed = {r.get("label") for r in reps[:laps[0]] if r.get("passed")} if laps else set()
@@ -79,4 +79,4 @@ def checks(reps: list[dict]) -> list[tuple[str, bool]]:
                      if r.get("retest") else nadepromote.counted(r) or nadeweak.counted(r) for r in after)
              and lap_only(reps)), *nadenospare.checks(reps), *nadefocus.checks(reps), *nadepromote.checks(reps),
             *nadeweak.checks(reps), *nadeturn.checks(reps), *nadenudge.checks(reps),
-            *naderefind.checks(reps)]
+            *naderefind.checks(reps), *nadestartoff.checks(reps)]

@@ -3,10 +3,10 @@
 //
 // The coach writes csgo/nadedrill/session.json (coach.nadedrill, coach.nadeplan: map, spots,
 // tries, laps). Each spot has a stage. learn: you stand on the spot on the exact angles, with
-// the stand pillar (blue), the run line (orange), the aim circle (yellow, a red dot) and the
-// landing ring (green) drawn (NadeDrill.Marks.cs). aim: on the spot facing the target, the aim
-// yours (the aim circle hidden). A throw is followed by the smoke camera (NadeDrill.Cam.cs).
-// call: at your side's spawn with only the call ("Smoke: Window"); walk there and throw it.
+// the stand pillar (blue), run line (orange), the aim circle (yellow, a red dot) and the
+// landing ring (green) drawn (NadeDrill.Marks.cs). aim: on the spot, turned away, the aim
+// yours (circle hidden). A throw is followed by the smoke camera (NadeDrill.Cam.cs).
+// call: at your side's spawn with only the call ("Smoke: Window"); walk there, throw it.
 // The plugin reads where his own throw bursts (its detonate event, a molotov its fire: NadeDrill.Own.cs)
 // and how far that is from the lineup's burst; a miss says why (off the ring, the aim off by
 // so many degrees, no jump, the release off the jump, the button: Release.cs; from the exact angles,
@@ -147,7 +147,7 @@ public sealed partial class NadeDrill : BasePlugin
         (_why, _aim) = ("", null);
         KeysStart();   // Release.cs
         ClearForThrow();
-        var start = s.Start(_shown);
+        var start = Away(s, s.Start(_shown));   // StartOff.cs
         Game.Equip(me, start);
         if (_view == "call" && Spawn(s) is { } sp) Game.Place(me, sp);
         else Game.Place(me, start);   // no pos (a practice lineup): he walks there
