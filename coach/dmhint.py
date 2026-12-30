@@ -10,12 +10,12 @@ warning() names the fault with its fix, "Let-go stops 9/20: TAP the other key, t
 Before it, from his 10th first shot, the session's running moving share, and a bell on each
 moving first shot (coach.dmrun, review 1797522104); on the map the map's target line has its
 own "now" instead (fewer lines on the strip). First of all "Not your gun: buy AK/M4A1-S"
-while an off-list primary is in his hands, from spawn, before any kill is lost (coach.dmoffgun). After them "Video not recording" when the session's video stopped growing (coach.dmvideo), and
-"Demo not recording: press Scroll Lock" when his CS2 has no demo of the map (coach.dmdemo).
+while an off-list primary is in his hands, from spawn, before any kill is lost (coach.dmoffgun). After them "Video not recording" when the session's video stopped growing (coach.dmvideo). No demo
+of a DM map: `record` is a cheat command since CS2's 2025-12-09 build, refused on Valve's servers.
 On the map under "tap", from his first spawn, the map's own moving target, "Map 2 target: ≤ 25 % moving · now 31 %" (coach.dmstep).
 Between maps of a block short of its minutes: queued again, "Queue now" (coach.dmblock).
 ONE message at a time (review 1797840367: up to five joined with " · ", against kuhy's one-sentence
-rule): the wrong gun in his hands, then video not recording, then demo not recording, then the
+rule): the wrong gun in his hands, then video not recording, then the
 dominant fault, then the map target, then the session's tallies (kills with other guns, sprays
 past 5 bullets, the running moving share). Between maps the block's line and his kill rate per
 opening (coach.dmrate) and follow-up taps on the move (coach.dmfollow), and on the map each message ranked under the one shown, go to his console
@@ -28,7 +28,6 @@ import time
 from coach import (
     dmblock,
     dmconsole,
-    dmdemo,
     dmfault,
     dmfollow,
     dmoffgun,
@@ -80,7 +79,6 @@ def hint(a: dict, ev: dict, now: float | None = None) -> str | None:
     rules = ev.get("rules") or {}
     if a.get("stage") == "score":  # over: no more looks, nor sounds
         return warning(rules | {"recent": None})
-    demo = dmdemo.follow(a, ev, now)  # a POV demo of each map, started, stopped, checked (coach.dmdemo)
     if gap := dmblock.watch(a, ev, now):  # back in the menu, short of his minutes: queued again
         waited, st, say = gap
         q = {"loading": LOADING, "trying": QUEUEING, "queued": SEARCHING}.get(st or "", QUEUE)
@@ -92,7 +90,7 @@ def hint(a: dict, ev: dict, now: float | None = None) -> str | None:
     held = dmwarn.held(a["started"], rules.get("recent"), now)  # every look and sound runs, one message shows
     video = dmvideo.look(a["started"], now)  # his video growing, checked from the start (coach.dmvideo)
     tally = _tallies(rules, not step)
-    ranked = (dmoffgun.warn(rules, now), video, demo, dmfault.cue(held), step, *tally)
+    ranked = (dmoffgun.warn(rules, now), video, dmfault.cue(held), step, *tally)
     shown = _first(*ranked)
     for t in ranked:  # each message ranked under the one shown: his console
         if t != shown:

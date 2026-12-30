@@ -13,7 +13,8 @@ magazine dropped since the one before (he is spraying at the range) gives its "p
 "fwd" (view), kept in data/spray_spot.json. From then on, at each life's first alive sample
 (activity "playing", hp > 0) away from it, follow() (the lock's look, through coach.dmhint) runs
 `sv_cheats 1; setpos; setang` there (+ `give` and `use` when the gun in his hands is not the
-ladder's) through the bound key (coach.dmdemo._press: only while CS2's window is in front), once a
+ladder's) through the bound key (_press: cs2coach_next.cfg + Scroll Lock, as a drill's map switch,
+but only while CS2's window is in front: never over the app, never with his keys let go), once a
 life. setpos gets the eye (feet + 64): a standing eye if CS2 takes the eye, a short drop if it takes
 the feet (the map has no fall damage), never stuck in the floor. Nothing new shows in game.
 """
@@ -22,10 +23,11 @@ from __future__ import annotations
 import fcntl
 import json
 import math
+import subprocess
 import time
 from pathlib import Path
 
-from coach import cs2ctl, dmdemo, rmgun, rmkeys
+from coach import cs2ctl, rmgun, rmkeys
 from coach import rmladder as R
 from coach.paths import ROOT
 
@@ -110,6 +112,24 @@ def _load(started: float) -> dict:
     return s if isinstance(s, dict) and s.get("started") == started else {"started": started, "done": []}
 
 
+def _press(cmd: str) -> bool:
+    """Run `cmd` in his CS2 through the bound key; False if CS2 is not the window in front."""
+    d = cs2ctl.cfg_dir()
+    if d is None or not d.is_dir():
+        return False
+    (d / cs2ctl.NEXT_CFG).write_text(f"// written by cs2-coach: Recoil Master's spot (coach.rmspawn)\n{cmd}\n")
+    try:
+        act = subprocess.run(["xdotool", "getactivewindow"], capture_output=True, text=True, timeout=5,
+                             check=False).stdout.strip()
+        win = cs2ctl.cs2_window()
+        if not act or act != win:
+            return False
+        return subprocess.run(["xdotool", "key", cs2ctl.NEXT_KEY], capture_output=True, timeout=5,
+                              check=False).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
 def follow(a: dict, ev: dict, now: float | None = None) -> None:
     """Each look of the lock on a Recoil Master session: capture the spot, or put him on it once
     a life (module doc). Says nothing (None): the strip and the game get no new line."""
@@ -131,7 +151,7 @@ def follow(a: dict, ev: dict, now: float | None = None) -> None:
         if not _alive(last) or now - last["t"] > FRESH_S or (life := _life(ss)) in st["done"]:
             return None
         if (last.get("pos") and math.dist(last["pos"], sp["pos"]) <= NEAR_U) \
-                or dmdemo._press(place(sp, last.get("gun"), gun(_drill(a["drill"])))):
+                or _press(place(sp, last.get("gun"), gun(_drill(a["drill"])))):
             st["done"].append(life)
             STATE.write_text(json.dumps(st))
     return None

@@ -20,7 +20,7 @@ import sys
 import time
 from pathlib import Path
 
-from coach import claudegate, dmdemoread, dmshots, drilldemo, drillchat, drillframes, drillplan, history, hudrule, ideamarks, ideas, inputs, keyrec, matchvideo, moments, peekserver, recording, reviewframes, reviewgate, reviewhistory, reviewinput, roundreview, serverdrills, skipped, throwreview, throwrule, video, videofloor
+from coach import claudegate, dmshots, drilldemo, drillchat, drillframes, drillplan, history, hudrule, ideamarks, ideas, inputs, keyrec, matchvideo, moments, peekserver, recording, reviewframes, reviewgate, reviewhistory, reviewinput, roundreview, serverdrills, skipped, throwreview, throwrule, video, videofloor
 from coach.reviewask import CLAUDE, LIMIT, LINE, WHY, ask, failed, fit  # noqa: F401  (roundreview, reviewplan: S.ask)
 from coach.inputrec import INPUTS
 from coach.paths import ROOT, videos_dir
@@ -153,7 +153,6 @@ def review(rec: dict) -> Path:
     mkv = None if bad else mkv
     firsts: list[tuple[float, str]] = []
     stops: dict[float, int] = {}
-    dmdemoread.attach(rec, _logs(rec))  # each DM map's POV demo into rules["maps"] (review 1797584299)
     b = brief(rec, firsts, stops) | ({"video_note": bad} if bad else {})
     ev, p = rec.get("evidence") or {}, drillframes.plan(rec, firsts)  # at his duels (review 1797522104), with its shot (1797584299)
     b["frames"] = reviewframes.frames(mkv, REVIEWS / i, dur, firsts, p.pop("deaths"), _logs(rec), stops=stops,

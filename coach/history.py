@@ -130,7 +130,7 @@ def locked() -> Iterator[None]:
 
 
 def rewrite(rec: dict) -> bool:
-    """Session `rec`'s line (same drill and start) written again as `rec` (coach.dmdemoread's demos):
+    """Session `rec`'s line (same drill and start) written again as `rec` (coach.matchvalve, coach.naderesume):
     under locked(), the file read again, a temp file, then os.replace; False: no such line."""
     with locked():
         try:

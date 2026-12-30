@@ -1,4 +1,4 @@
-"""coach.history.locked and rewrite: a session line written again (coach.dmdemoread's demos) under
+"""coach.history.locked and rewrite: a session line written again (as coach.naderesume does) under
 the lock an append takes too, read again inside it, so a line appended meanwhile is not lost
 (a follow-up to b078359, which rewrote data/history.jsonl with no lock)."""
 from __future__ import annotations
@@ -19,7 +19,7 @@ def _lines(*rows: dict) -> str:
 def test_rewrite_keeps_a_line_appended_after_the_caller_read() -> None:
     old, new = {"drill": "dm", "started": 1.0}, {"drill": "dm", "started": 1.0, "demo": True}
     history.HISTORY.write_text(_lines(old) + "not json\n[1]\n")
-    assert history.load()[0] == old  # dmdemoread read the session here...
+    assert history.load()[0] == old  # the writer read the session here...
     with history.HISTORY.open("a") as f:  # ...then another session's line came
         f.write(_lines({"drill": "strafe", "started": 2.0}))
     assert history.rewrite(new)

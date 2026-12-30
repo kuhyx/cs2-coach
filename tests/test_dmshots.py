@@ -5,7 +5,6 @@ import gzip
 from pathlib import Path
 from unittest import mock
 
-from coach import dmdemoread as R
 from coach import dmlast, dmshots
 from coach import inputs as IN
 
@@ -94,10 +93,3 @@ def test_strip_names_a_diagonal_a_d() -> None:
     for t, kind, code in [(0, "k+", "a"), (10, "k+", "w"), (400, "b+", "1")]:
         live.feed(t, kind, code)
     assert live.moved == {400: "ad"}
-
-
-def test_key_off_counts_the_old_rule_against_the_demo() -> None:
-    row = lambda old, moving: {"t": 0, "speed": 0, "ad_ms": None, "key": None, "old": old, "moving": moving,
-                               "pitch_err": None, "died": False}
-    rows = [row("release", True), row("still", False), row("moving", False), row(None, True)]
-    assert R.summary([], rows)["key_off"] == [1, 1, 3]

@@ -9,9 +9,9 @@ cs2coach_<plugin>_<time>` with the session's settings and `tv_stoprecord` when t
 finishes or the coach stops the server (stop.json, peekserver.stop). collect() then moves
 finished demos from the server's csgo folder to demos/drills/ as cs2coach_<drill>_<time>, where `playdemo` (or the
 coach's demo tools) opens them. A session with no rep row and no shot keeps no demo (kept():
-review 1797519256, a 102 s demo of a map he never reached). His own CS2 opens no netcon on Linux, so a
-client `record` never ran (2026-12-15); since review 1797584299 Rule DM records each map in his CS2 through
-the bound key (coach.dmdemo, read by coach.dmdemoread). A match's demo is Valve's.
+review 1797519256, a 102 s demo of a map he never reached). Rule DM has no demo: it is on Valve's servers,
+and a client `record` is a cheat command since CS2's 2025-12-09 build (SteamTracking/GameTracking-CS2
+33e5306), so it needs sv_cheats 1. A match's demo is Valve's.
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ import shutil
 import time
 from pathlib import Path
 
-from coach import dmdemo, matchvideo, paths, serverdrills, video
+from coach import matchvideo, paths, serverdrills, video
 
 DRILL_DEMOS = paths.DEMOS / "drills"
 SETTLE_S = 20.0     # a demo unchanged this long is written out
@@ -53,9 +53,8 @@ def follow(a: dict, ev: dict | None = None) -> bool:
 
 
 def stop() -> None:
-    """The session ended: video off (the server's stop ends its demo), and a DM map's demo (coach.dmdemo)."""
+    """The session ended: video off (the server's stop ends its demo)."""
     video.stop()
-    dmdemo.stop()
 
 
 def collect(server_up: bool = False, now: float | None = None) -> list[Path]:

@@ -4,12 +4,15 @@ cfg folder: conftest; here a temp one)."""
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 from unittest import mock
 
 import pytest
 
-from coach import cs2ctl, dmdemo, dmhint, gui_data, launch, practice, rmgun, rmspawn
+from coach import cs2ctl, dmhint, gui_data, launch, practice, rmgun, rmspawn
+
+PRESS = rmspawn._press  # the real one (conftest stubs it for every test)
 
 CFG = rmspawn.cfg_dir  # the real one (conftest points it away)
 A = {"drill": "spray", "started": 1000.0, "map": "recoil_master"}
@@ -27,7 +30,7 @@ def run(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict:
     """Samples to write, keys pressed, the plan's spray drill (its pointer: AK-47 cleared)."""
     box: dict = {"keys": [], "ok": True}
     monkeypatch.setattr(practice, "SAMPLES", tmp_path / "samples.jsonl")
-    monkeypatch.setattr(dmdemo, "_press", lambda cmd: box["keys"].append(cmd) or box["ok"])
+    monkeypatch.setattr(rmspawn, "_press", lambda cmd: box["keys"].append(cmd) or box["ok"])
     monkeypatch.setattr(gui_data, "plan", lambda: {"drills": [{"id": "dm"}, D]})
     rmgun.PTR.write_text(json.dumps({"weapon_ak47": {"cleared": 60}}))
     box["put"] = lambda *ss: practice.SAMPLES.write_text("".join(json.dumps(x) + "\n" for x in ss))
@@ -125,3 +128,18 @@ def test_dmhint_hands_recoil_master_to_it(run: dict) -> None:
     with mock.patch.object(rmspawn, "follow", return_value=None) as f:
         assert dmhint.hint(A, ON, 5.0) is None
     f.assert_called_once_with(A, ON, 5.0)
+
+
+def test_press_only_into_cs2_in_front(tmp_path: Path) -> None:
+    with mock.patch.object(cs2ctl, "cfg_dir", return_value=None):
+        assert PRESS("echo x") is False
+    run = mock.Mock(side_effect=[mock.Mock(stdout="42\n"), mock.Mock(returncode=0)])
+    with mock.patch.object(cs2ctl, "cfg_dir", return_value=tmp_path), \
+            mock.patch.object(cs2ctl, "cs2_window", return_value="42"), mock.patch.object(subprocess, "run", run):
+        assert PRESS("echo x") is True
+        assert "echo x" in (tmp_path / "cs2coach_next.cfg").read_text()
+        assert run.call_args.args[0] == ["xdotool", "key", "Scroll_Lock"]
+        run.side_effect = [mock.Mock(stdout="7\n")]  # the app in front: no key
+        assert PRESS("echo x") is False
+        run.side_effect = OSError
+        assert PRESS("echo x") is False
