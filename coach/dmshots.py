@@ -6,7 +6,7 @@ coach.dmlast.Live replays his keys (coach.movesim) from LEAD_S before the sessio
 from the GSI samples as they come (Live.context: the gun's top speed, 34 % of it moving; a post about
 someone else keeps his own gun). Dead (coach.dmdead spans) he has no speed and a click is no first shot,
 counted as "dead_clicks". Alive with a knife, grenade, C4 or medi-shot in hand (Live.idle), a click is no
-shot at all. Every later press of an engagement is named too, on the move or not ("follow_ups",
+shot at all. A first shot just before the death post counts only when it fired (coach.dmlate). Every later press of an engagement is named too, on the move or not ("follow_ups",
 "follow_moving_pct", coach.dmfollow: info only). A first shot over 34 % is moving, a release still sliding
 included; a stopped one keeps the key log's name, counter, release or still, and its stop to shot ms. Only
 first shots inside the windows count, none in a no-shot drill's (coach.inputs.no_shot_windows). first()
@@ -17,7 +17,7 @@ from __future__ import annotations
 from collections import Counter
 from pathlib import Path
 
-from coach import dmaway, dmdead, dmfollow, dmlast, inputs
+from coach import dmaway, dmdead, dmfollow, dmlast, dmlate, inputs
 from coach.dmdead import Span
 from coach.duelmath import MOVING_FRACTION
 
@@ -32,6 +32,7 @@ class Judged(dmlast.Live):
         self.keyed: dict[float, str] = {}
         self.gone: list[int] = []  # his clicks while dead that would have been first shots
         self.follow: list[tuple[int, bool]] = []  # each later press of an engagement, alive: on the move
+        self.late: list[list] = []  # [ms, verdict] of each first shot just before a death (coach.dmlate)
 
     def feed(self, t: int, kind: str, code: str) -> str | None:
         press = kind == "b+" and code == "1" and not self.idle()
@@ -48,8 +49,10 @@ class Judged(dmlast.Live):
         return c
 
 
-def replay(logs: list[Path], wins: list[tuple[float, float]], samples: list[dict], dead: list[Span] | None = None) -> Judged:
-    """The strip's replay over the session's keys, his gun from each of his own GSI samples on, dead in `dead`."""
+def replay(logs: list[Path], wins: list[tuple[float, float]], samples: list[dict], dead: list[Span] | None = None,
+           late: tuple = ((), None)) -> Judged:
+    """The strip's replay over the session's keys, his gun from each of his own GSI samples on, dead in `dead`;
+    `late`: coach.dmlate.drop's kill times and recorded verdicts."""
     gsi, gun = [], None
     for s in sorted(samples, key=lambda s: s["t"]):
         gun = s.get("gun") if s.get("me") else gun
@@ -62,17 +65,19 @@ def replay(logs: list[Path], wins: list[tuple[float, float]], samples: list[dict
             live.context(*gsi[i][1:])
             i += 1
         live.feed(round(t * 1000), kind, code)
+    live.late = dmlate.drop(live, samples, dead or [], *late)
     return live
 
 
 def first(logs: list[Path], wins: list[tuple[float, float]], samples: list[dict], shots: list[tuple[float, str]],
-          stop_at: dict[float, int], moved_at: dict[float, str], dead: list[Span] | None = None) -> dict:
+          stop_at: dict[float, int], moved_at: dict[float, str], dead: list[Span] | None = None, late: tuple = ((), None)) -> dict:
     """analyze_log_window's shares for the score ({} with no first shot); `shots` gets each first shot's
     (unix time, class) in time order, `stop_at` a stopped one's ms, `moved_at` a moving one's key;
-    "dead_clicks" counts his clicks inside the windows while dead (`dead`, coach.dmdead.spans)."""
+    "dead_clicks" counts his clicks inside the windows while dead (`dead`, coach.dmdead.spans), "late_t" the
+    verdicts on those just before a death (coach.dmlate; `late` as for replay())."""
     if not logs or not wins:
         return {}
-    live, skip = replay(logs, wins, samples, dead), inputs.no_shot_windows()
+    live, skip = replay(logs, wins, samples, dead, late), inputs.no_shot_windows()
     stops: dict[str, list[int]] = {"counter": [], "release": []}
     keys, mine = {"ws": 0, "ad": 0}, []
     for t, c in live.shots:
@@ -94,15 +99,17 @@ def first(logs: list[Path], wins: list[tuple[float, float]], samples: list[dict]
     return {"first_shots": n, **{f"{k}_pct": round(100 * counts[k] / n, 1) for k in ("still", "moving", "counter", "release")},
             "counter_of_moving_stops_pct": round(100 * counts["counter"] / moved, 1) if moved else None,
             "dead_clicks": sum(any(a <= t / 1000 <= b for a, b in wins) for t in live.gone),
-            **dmfollow.taps(live.follow, wins, skip),
+            **dmfollow.taps(live.follow, wins, skip), **({"late_t": live.late} if live.late else {}),
             **inputs.by_key(keys, n), **inputs.medians(stops)}
 
 
 def of(rec: dict, logs: list[Path], wins: list[tuple[float, float]], firsts: list | None = None, stops: dict | None = None) -> dict | None:
     """The session review's DM first shots, as the score named them: the replay with the record's gun
-    changes (evidence "guns_t") and dead spans (rules "dead_t", each end a post), its time out of CS2 cut as in the
-    score (coach.dmaway); None with no first shot."""
+    changes (evidence "guns_t"), kills ("kills_t") and dead spans (rules "dead_t", each end a post) and the score's
+    "late_t", its time out of CS2 cut as in the score (coach.dmaway); None with no first shot."""
     dead, wins = dmdead.of(rec) or [], dmaway.cut(wins, dmaway.of(rec))
     samples = [{"t": t, "me": True, "gun": g} for t, g in (rec.get("evidence") or {}).get("guns_t") or []]
     samples += [{"t": t} for span in dead for t in span]  # no "me": his gun stays
-    return first(logs, wins, samples, [] if firsts is None else firsts, {} if stops is None else stops, {}, dead) or None
+    ev = rec.get("evidence") or {}
+    late = (ev.get("kills_t") or [], (ev.get("rules") or {}).get("late_t"))
+    return first(logs, wins, samples, [] if firsts is None else firsts, {} if stops is None else stops, {}, dead, late) or None

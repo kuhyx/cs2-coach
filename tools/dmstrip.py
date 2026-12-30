@@ -12,6 +12,7 @@ session's gun lock, also on its next maps) reads "BUY M4A1-S" in red until the g
 the whole warning goes to his console.
 While CS2 is not the front window the strip is hidden and its clicks are no shots (coach.dmaway keeps the
 stretch: no DM time, review 1798637763).
+A shot just before his death post that did not fire leaves the last 5 as the post arrives (coach.dmlate).
 Run: python3 tools/dmstrip.py
 """
 from __future__ import annotations
@@ -28,9 +29,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from coach import dmaway, dmlast, dmoffgun  # noqa: E402
+from coach import dmaway, dmlast, dmlate, dmoffgun, dmqueue  # noqa: E402
 POLL_MS = 2000
 FRONT_S = 0.5  # between looks at the window in front
+POST_S = 0.1  # between looks for a new GSI post (they come 0.5 s apart)
 FONT_PT = 72  # past BigHud's 64 (kuhy, 2026-12-20: "the font size should be MUCH BIGGER"); 22 pt was hard to read between fights
 COLOURS = {"moving": "#ff4040", "let go": "#ff4040", "stopped": "#40e060"}  # by say()'s word; anything else (waiting) amber
 Y_FRAC = 0.74  # of DP-1's height: above CS2's "Invulnerability cancelled" memo (lower middle), kuhy 2026-12-21 (0.70, then "a little bit lower")
@@ -114,25 +116,52 @@ def looks(st: dict, stop: threading.Event) -> None:
         stop.wait(FRONT_S)
 
 
-def listen(st: dict) -> None:  # pragma: no cover - his X server
-    """His keys and clicks as they happen (coach.inputlive): a first shot sets the text at once."""
-    from coach import dmqueue, inputlive
-    live, read = dmlast.Live(), 0.0
+def heard(st: dict, live: dmlast.Live, watch: dmlate.Watch, ev: tuple[int, str, str]) -> None:
+    """One key or button (the caller holds the lock on `live`): a first shot sets the text at once."""
+    if st.get("away") and ev[1].startswith("b"):
+        return  # a click outside CS2 is no shot
+    text = live.feed(*ev)
+    if not st["on"]:
+        live.shots.clear()  # the menu's clicks are no shots
+    elif text:
+        watch.shot(ev[0], time.time())
+        st["text"] = text
+        print(time.strftime("%H:%M:%S"), dmlast.detail(live.last, live.rule), flush=True)  # his console: the key, the stop, its ms
+
+
+def late(st: dict, live: dmlast.Live, watch: dmlate.Watch, path: Path | None = None) -> None:
+    """Look at the newest GSI post (the caller holds the lock): his death takes a shot that did not fire
+    back out of the last 5 (coach.dmlate)."""
+    try:
+        gone = watch.post(json.loads((path or dmqueue.LAST).read_text()), live)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return  # no post yet, or not one
+    if gone and st.get("text"):
+        st["text"] = dmlast.say(live.last, live.rule)  # None with no shot left: the coach's line
+        print(time.strftime("%H:%M:%S"), "Died: that last click fired nothing, not counted", flush=True)
+
+
+def posts(st: dict, live: dmlast.Live, watch: dmlate.Watch, lock: threading.Lock, stop: threading.Event) -> None:
+    """late() every POST_S (a thread: the death comes while no key does)."""
+    while not stop.is_set():
+        with lock:
+            late(st, live, watch)
+        stop.wait(POST_S)
+
+
+def listen(st: dict, live: dmlast.Live, watch: dmlate.Watch, lock: threading.Lock) -> None:  # pragma: no cover - his X server
+    """His keys and clicks as they happen (coach.inputlive)."""
+    from coach import inputlive
+    read = 0.0
     for ev in inputlive.stream():
-        if time.time() - read > 0.25:  # his gun and health, as the game last posted them
-            read = time.time()
-            gun, hp = dmqueue.gun_hp()
-            st["gun"] = gun  # a changed gun ends the wrong-gun line at once
-            live.context(gun, hp)
-            live.rule = st.get("rule") or "tap"
-        if st.get("away") and ev[1].startswith("b"):
-            continue  # a click outside CS2 is no shot
-        text = live.feed(*ev)
-        if not st["on"]:
-            live.shots.clear()  # the menu's clicks are no shots
-        elif text:
-            st["text"] = text
-            print(time.strftime("%H:%M:%S"), dmlast.detail(live.last, live.rule), flush=True)  # his console: the key, the stop, its ms
+        with lock:
+            if time.time() - read > 0.25:  # his gun and health, as the game last posted them
+                read = time.time()
+                gun, hp = dmqueue.gun_hp()
+                st["gun"] = gun  # a changed gun ends the wrong-gun line at once
+                live.context(gun, hp)
+                live.rule = st.get("rule") or "tap"
+            heard(st, live, watch, ev)
 
 
 def window(root: tk.Tk) -> tuple[tk.Toplevel, tk.Label]:  # pragma: no cover - a display
@@ -175,7 +204,9 @@ def main() -> None:  # pragma: no cover - his desktop
     st: dict = {"seed": None, "on": False, "misses": 0, "text": None}
     stop = threading.Event()
     threading.Thread(target=follow, args=(st, stop), daemon=True).start()
-    threading.Thread(target=listen, args=(st,), daemon=True).start()
+    live, watch, lock = dmlast.Live(), dmlate.Watch(), threading.Lock()  # `live`: the events' thread and the posts' one
+    threading.Thread(target=listen, args=(st, live, watch, lock), daemon=True).start()
+    threading.Thread(target=posts, args=(st, live, watch, lock, stop), daemon=True).start()
     threading.Thread(target=looks, args=(st, stop), daemon=True).start()
     root = tk.Tk()
     root.withdraw()

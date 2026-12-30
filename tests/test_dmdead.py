@@ -77,7 +77,7 @@ def test_the_session_review_drops_the_same_clicks(env: Path) -> None:  # noqa: F
             mock.patch.object(S.dmshots, "first", return_value={}) as an:
         assert S.brief(rec, [])["first_shots"] is None  # the score's speed replay (coach.dmshots), none here
     ss = [{"t": 1000.0, "me": True, "gun": "weapon_ak47"}, {"t": 1003.5}, {"t": 1005.0}]
-    assert an.call_args[0][2:] == (ss, [], {}, {}, [(1003.5, 1005.0)])
+    assert an.call_args[0][2:] == (ss, [], {}, {}, [(1003.5, 1005.0)], ([], None))
 
 
 def test_the_strip_drops_a_click_while_dead() -> None:

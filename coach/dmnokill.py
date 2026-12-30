@@ -28,12 +28,12 @@ def none(m: dict) -> bool:
 def first(f: dict, maps: list[dict], samples: list[dict], wins: list[dmmaps.Win], logs: list[Path],
           dead: list[tuple[float, float]] | None = None) -> dict:
     """The session's first-shot figures `f` (coach.dmshots.first's, the strip's speed replay) measured again without the
-    maps of no kill (dead clicks dropped, coach.dmdead: `f`'s count kept); `f` itself when every map had a kill."""
+    maps of no kill (dead clicks dropped, coach.dmdead: `f`'s count and "late_t" kept); `f` itself when every map had a kill."""
     if not any(none(m) for m in maps):
         return f
     left = [w for g, m in zip(dmmaps.split(samples, wins), maps) if not none(m) for w in g]
     got = dmshots.first(logs, left, samples, [], {}, {}, dead) if left else {}
-    return got | {k: f[k] for k in ("dead_clicks",) if k in f}
+    return got | {k: f[k] for k in ("dead_clicks", "late_t") if k in f}
 
 
 def line(maps: list[dict]) -> str:

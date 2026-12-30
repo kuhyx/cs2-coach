@@ -49,8 +49,10 @@ def spans(a: dict, samples: list[dict]) -> list[Span]:
 
 
 def keep(dead: list[Span], first: dict) -> dict:
-    """rules' "dead_clicks" (first shots dropped) and "dead_t" (the spans, for the session review)."""
-    return {"dead_clicks": first.get("dead_clicks", 0), "dead_t": [[round(x, 2), round(b, 2)] for x, b in dead]}
+    """rules' "dead_clicks" (first shots dropped), "dead_t" (the spans) and, when a shot came just before one,
+    "late_t" (coach.dmlate's verdicts), both for the session review."""
+    return {"dead_clicks": first.get("dead_clicks", 0), "dead_t": [[round(x, 2), round(b, 2)] for x, b in dead],
+            **({"late_t": first["late_t"]} if "late_t" in first else {})}
 
 
 def of(rec: dict) -> list[Span] | None:
