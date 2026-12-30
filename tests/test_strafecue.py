@@ -24,6 +24,9 @@ class CueTest(unittest.TestCase):
         self.assertEqual(C.on(late)[-2:], [False, True])  # the oldest counter drops out of the 10: back on
         self.assertEqual(C.on([{"result": "parked", "moving": None, "stop": None}, rep()]), [True, True])  # parked counts, no counter
 
+    def test_tap_reps_do_not_turn_it_off(self) -> None:
+        self.assertEqual(C.on([rep(kind="tap")] * 8 + [rep()]), [True] * 9)  # the plugin never records them
+
     def test_score(self) -> None:
         rs = [rep(tick=40), rep(tick=60), rep(cue=False), rep("release")]
         self.assertEqual(C.score(rs), {"cue_reps": 3, "cue_to_shot_ms": 50})

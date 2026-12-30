@@ -72,7 +72,7 @@ public sealed partial class StrafeDrill
         if (stop)
         {
             _testStopAt ??= t;
-            _testKeys = t - _testStopAt < TestTapS ? WayKey(-_side) : 0;
+            _testKeys = t - _testStopAt < TestTapS && !TestNoTap ? WayKey(-_side) : 0;  // no tap: Taps.cs
             if (Game.Speed(me) < 1f) return;
         }
         else _testKeys = WayKey(dir > 0 ? 1 : -1);  // +dir: to his left (a W rep: forward)

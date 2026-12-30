@@ -6,7 +6,8 @@
 //    been in the fight TestFireS with no shot, it fires one shot in its name (a weapon_fire event) while TestPush
 //    still holds it over the limit: a moving shot, so the streak breaks in about 3 reps.
 // 2. The W block began at rep 12 of 24 whether or not the A-D checks were done. Now it waits until they are
-//    (TestDone), at most until 3/4 of the session's reps, so the W block keeps at least a quarter.
+//    (TestDone), at most until 3/4 of the session's reps (of the spots not dropped, as the end counts them: with the
+//    unseen and the !skip spot out, "complete" came before the W block), so the W block keeps at least a quarter.
 // 3. The FINISH rep (StrafeDrill.Follow.cs) needs a first hit that leaves the bot alive, then a follow-up shot:
 //    plain reps often ended with a one-shot kill, and only Long A and BDoors were staged for it. On a rep staged
 //    for it the killer has TestToughHp (StrafeDrill.FollowTest.cs stages it at the follow-up shot).
@@ -34,7 +35,7 @@ public sealed partial class StrafeDrill
 
     /// <summary>Self-test: the W block waits for TestDone, at most until 3/4 of the session's reps (Block).</summary>
     bool TestHold => _d.Test && _tally != null && _d.Session is { Laps: > 0 } se
-        && _tally.Reps < se.Laps * se.Spots.Count * 3 / 4 && !TestDone;
+        && _tally.Reps < se.Laps * _tally.Playable * 3 / 4 && !TestDone;  // the laps Done counts
 
     /// <summary>Self-test, TestSpam (a close pistol fight): no shot of its own TestFireS in, one moving shot in its name.</summary>
     void TestFire(CCSPlayerController me, Spot s, float now)

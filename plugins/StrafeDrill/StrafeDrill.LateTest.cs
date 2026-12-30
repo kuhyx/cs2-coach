@@ -38,7 +38,7 @@ public sealed partial class StrafeDrill
     bool? TestLate(Spot s)
     {
         _testLate ??= _d.Test && !_testLated && _testLateTries < TestLateTries && s.Dist >= LongDist && !s.ClosePistol
-                      && !s.CounterOnly && !_testBurst && !TestUnseen && _tally!.Reps > 0;
+                      && !s.CounterOnly && !_testBurst && !TestUnseen && !_testTowardRep && _tally!.Reps > 0;
         return _testLate == true ? false : null;
     }
 

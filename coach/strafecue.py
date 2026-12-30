@@ -12,13 +12,15 @@ from __future__ import annotations
 
 import statistics
 
+from coach import strafetaps
+
 REPS = 10  # Tally.CueReps: the last judged reps the tick looks at
 OFF = 6    # Tally.CueOff: this many counter-strafes of them turn it off
 
 
 def judged(r: dict) -> bool:
-    """A rep the tally counts as a shot (its first shot judged, or parked)."""
-    return r.get("moving") is not None or r.get("result") == "parked"
+    """A rep the tally counts as a shot (its first shot judged, or parked); never a tap rep (coach.strafetaps)."""
+    return not strafetaps.tap(r) and (r.get("moving") is not None or r.get("result") == "parked")
 
 
 def counter(r: dict) -> bool:

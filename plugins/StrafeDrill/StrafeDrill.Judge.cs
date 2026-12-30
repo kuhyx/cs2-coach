@@ -165,7 +165,7 @@ public sealed partial class StrafeDrill
             ["dist"] = s.Dist, ["seed"] = s.Seed, ["weapon"] = s.Me.Weapon, ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2),
             ["away"] = away, ["away_s"] = awayS,
             ["streak"] = _tally.Streak, ["held_s"] = _heldS, ["trail"] = result == "moving" && s.ClosePistol ? _trail : null,
-        }.Concat(BurstRow(s.Limit, result == "moving")).Concat(PeekRow(s)).Concat(LateRow(result)).Concat(CueRow()).Concat(BigRow(result, moving)).Concat(FollowRow(result)).Concat(UnseenRow(result)).Concat(HitRow()).Concat(SprayRow(s, result)).Concat(TowardRow()).Concat(GoalRow(_stop == "counter" && moving == false && !_tapRep)).ToDictionary(x => x.Key, x => x.Value));  // shot_speeds, moving_shot_n, burst_moving
+        }.Concat(BurstRow(s.Limit, result == "moving")).Concat(PeekRow(s)).Concat(LateRow(result)).Concat(CueRow()).Concat(BigRow(result, moving)).Concat(FollowRow(result)).Concat(UnseenRow(result)).Concat(HitRow()).Concat(SprayRow(s, result)).Concat(TowardRow()).Concat(TapRow(_stop == "counter" && moving == false)).Concat(GoalRow(_stop == "counter" && moving == false && !_tapRep)).ToDictionary(x => x.Key, x => x.Value));  // shot_speeds, moving_shot_n, burst_moving
         var bad = result is "lost" or "moving" or "parked" or "released" or "unfinished" or "timeout_alive" or "sprayed" && !BlindPark(result, s);  // timeout_unseen, blocked: no weight (StrafeDrill.Unseen.cs, .Blocked.cs)
         if (!TapRecord()) _tally.Record(new Outcome(moving, _stop == "counter" && moving == false, result == "parked", won, bad,
             clean, bad && s.ClosePistol, _stop is "release" or "late" && moving == false, _fwd, result is "timeout_unseen" or BlockedResult, result == BlockedResult));
@@ -173,6 +173,7 @@ public sealed partial class StrafeDrill
         ConsoleLine(s, result);  // StrafeDrill.Big.cs
         TestLeave(s);  // self-test: a close spot is left once held, or with no streak
         TestUnseenGo();  // self-test: then a plain spot unseen twice (StrafeDrill.Unseen.cs)
+        TestTowardGo();  // self-test: then the bot off his crosshair, until one had its shot (StrafeDrill.TowardTest.cs)
         _d.Trace($"rep end: {result}, speed {_speed}, stop {_stop}, over {_over}, early {_earlyMs} ms, up {_upMs} ms, first hit {FirstHit}, dmg {_dmgDealt}/{_dmgTaken}, streak {_tally.Streak}, held {_heldS}");
         Server.ExecuteCommand("bot_stop 1");
         if (_d.TimeUp() || _tally.Done(session.Laps) || TestWCapped() || GoalMet)  // TestWCapped: StrafeDrill.TestSpeed.cs; GoalMet: the COUNTER target (StrafeDrill.Goal.cs)

@@ -4,7 +4,8 @@
 // the crosshair on that side, at a place with floor and clear sight: a counter tap and the mouse win it, a release
 // is "released", as is a shot from standing still without the tap
 // (StrafeDrill.Peek.cs). No such place: a normal rep, its row "off_rep": "no_place". Never with another
-// variant: no tap, W, close pistol, peeks or DM seed spot, nor a rep the self-test stages. No HUD text of its own.
+// variant: no tap, W, close pistol, peeks or DM seed spot, nor a rep the self-test stages (it stages its own,
+// StrafeDrill.TowardTest.cs). No HUD text of its own.
 // Every row: "seen_off_deg" (crosshair to head, the first time the bot is in clear sight), "toward" (then: the held
 // A/D key points to his side, at least OffMinDeg off; null: never in sight), "shot_off_deg" (at the first shot).
 using System.Numerics;
@@ -31,10 +32,14 @@ public sealed partial class StrafeDrill
     double? _seenOff, _shotOff;
     bool? _toward;
 
-    void ResetToward() => (_towardRep, _offRep, _seenOff, _shotOff, _toward) = (false, null, null, null, null);
+    void ResetToward()
+    {
+        (_towardRep, _offRep, _seenOff, _shotOff, _toward) = (false, null, null, null, null);
+        _testTowardRep = TestTowardHere();  // StrafeDrill.TowardTest.cs
+    }
 
-    bool TowardDue(Spot s) => _tally is { TowardWait: <= 0 } && !_tapRep && !_fwd && !s.ClosePistol && s.Peek == null
-        && s.Seed == null && !(_d.Test && (s.Dist >= LongDist || TestUnseen || _testBurst || TestFollowHere()));
+    bool TowardDue(Spot s) => !_tapRep && !_fwd && !s.ClosePistol && s.Peek == null && s.Seed == null
+        && (_testTowardRep || _tally is { TowardWait: <= 0 } && !(_d.Test && (s.Dist >= LongDist || TestUnseen || _testBurst || TestFollowHere())));
 
     /// <summary>+1: A held (or, with both or none, he was last going left); -1: right.</summary>
     int StrafeSide() => (_keys & (PlayerButtons.Moveleft | PlayerButtons.Moveright)) switch
