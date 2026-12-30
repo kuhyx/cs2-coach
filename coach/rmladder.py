@@ -234,10 +234,11 @@ def walk(rs: list[dict], ptr: dict[str, int], any_bt: bool = False) -> dict:
     for b in by.values():
         b["best"] = "{}/{}".format(*b["best"])
     r, cur = sum(cl.values()), current(cl)
+    from coach import rmclean  # clean twice on one setting: the button to shoot (idea 1798651269-3)
     return {"sprays": [x for x in rs if x["of"] >= TAP][-MAX_ROWS:], "taps": taps, "from": p, "rung": r,
             "cleared": r - p, "next": label(at(cur, cl[cur])) if cur else None,
             "best": "{}/{}".format(*best) if best else None, "by": by, "ladder": cl, "gun": cur,
-            "stuck": st.log()}
+            "stuck": st.log(), "leave": rmclean.leave(rs, cur, cl)}
 
 
 def score(d: dict, logs: list[Path], wins: list[tuple[float, float]], ev: dict) -> int | None:

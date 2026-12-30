@@ -10,7 +10,11 @@ session's measured clears (Recoil Master's chat lines, coach.rmladder) or the sa
 """
 from __future__ import annotations
 
-from coach import rmgun
+from coach import rmclean, rmgun, rmstall
+
+# What may take the rung line's place: each reads ev["log"] ({} before the first spray) and gives its sentence or
+# None; the first that has one is the line. A new reason: its own module's line(), at its place in this order.
+LINES = (rmstall.line, rmclean.line)
 
 
 def _drill(p: dict, drill: object) -> dict | None:
@@ -23,5 +27,5 @@ def live(a: dict | None, p: dict) -> dict | None:
         return a
     lg = (a.get("evidence") or {}).get("log") or {}
     cl = lg.get("ladder") or rmgun.load(d)
-    from coach import rmstall  # a stalled rung: one bullet time down (idea 1797797687-3)
-    return a | {"rung": rmstall.line(lg) or rmgun.sentence(cl) or "Cleared."}
+    said = next((s for f in LINES if (s := f(lg))), None)
+    return a | {"rung": said or rmgun.sentence(cl) or "Cleared."}
