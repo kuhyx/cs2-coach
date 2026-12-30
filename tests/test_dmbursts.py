@@ -27,10 +27,28 @@ class CountTest(unittest.TestCase):
                   (9.0, "b+", "1"), (9.4, "b-", "1")]            # the CZ fires while held: 5
         ss = [s(0.5), s(4.0, None), s(4.5, "weapon_deagle"), s(6.5, "weapon_knife_karambit"), s(8.5, "weapon_cz75a")]
         c = B.count(clicks, ss, [])
-        self.assertEqual(c, {"presses": 5, "bursts": 3, "long_bursts": 1, "bullets": 16,
+        self.assertEqual(c, {"presses": 5, "dead_presses": 0, "bursts": 3, "long_bursts": 1, "bullets": 16,
                              "holds_ms": [200, 600, 400], "gsi_ammo": None})
         self.assertEqual(B.count([(0.1, "b+", "1"), (0.9, "b-", "1")], ss, [])["long_bursts"], 1)  # before any post: a rifle
         self.assertEqual(B.check(c), {"n": 1, "of": 3})
+
+    def test_clicks_while_dead_are_no_bursts(self) -> None:
+        """Review 1798639088: 454 clicks while dead watered the burst share down."""
+        clicks = [(1.0, "b+", "1"), (1.6, "b-", "1")]  # one 600 ms spray
+        for i in range(10):                            # 10 clicks on the death screen
+            clicks += [(3.0 + i / 4, "b+", "1"), (3.1 + i / 4, "b-", "1")]
+        c = B.count(clicks, [s(0.5)], [(0, 10)], [(3.0, 6.0)])
+        self.assertEqual((c["presses"], c["dead_presses"], c["bursts"], c["long_bursts"], c["bullets"], c["holds_ms"]),
+                         (11, 10, 1, 1, 7, [600]))
+        self.assertEqual(B.check(c), {"n": 1, "of": 1})
+        self.assertEqual(B.line(c), "; mouse1 11 presses (10 while dead, in no burst), 1 bursts, about 7 bullets")
+
+    def test_a_press_alive_stays_and_one_at_the_respawn_counts(self) -> None:
+        clicks = [(1.0, "b+", "1"), (2.5, "b-", "1"),  # pressed alive, held past death: a burst
+                  (3.0, "b+", "1"), (4.5, "b-", "1"),  # pressed dead, released alive: none
+                  (4.0, "b+", "2"), (6.0, "b+", "1"), (6.1, "b-", "1")]  # the respawn post: alive
+        c = B.count(clicks, [s(0.5)], [(0, 10)], [(2.0, 4.0), (5.0, 6.0)])
+        self.assertEqual((c["presses"], c["dead_presses"], c["holds_ms"]), (3, 1, [1500, 100]))
 
     def test_bullets_from_hold_and_fire_rate(self) -> None:
         self.assertEqual([B.bullets("weapon_ak47", h) for h in (0, 99, 100, 499, 500)], [1, 1, 2, 5, 6])
@@ -76,6 +94,24 @@ class CountTest(unittest.TestCase):
 
 
 class ReportTest(unittest.TestCase):
+    def test_judge_leaves_dead_clicks_out_of_the_session_and_its_maps(self) -> None:
+        def post(t: float, hp: int, deaths: int) -> dict:
+            return {"t": t, "gun": "weapon_ak47", "me": True, "hp": hp, "deaths": deaths, "map": "de_dust2", "phase": "live", "mode": "deathmatch"}
+        clicks = [(1.0, "b+", "1"), (1.6, "b-", "1")]
+        for i in range(10):
+            clicks += [(3.0 + i / 4, "b+", "1"), (3.1 + i / 4, "b-", "1")]
+        with mock.patch.object(dm.dmshots, "first", return_value={}), \
+                mock.patch.object(dm, "load", return_value={"guns": ["weapon_ak47"], "rule": "tap"}):
+            r = dm.judge({"mode": "deathmatch"}, [post(0, 100, 0), post(2.0, 0, 1), post(6.0, 100, 1)],
+                         [Path("x")], clicks, [(0, 10)], 600.0)["rules"]
+        self.assertEqual((r["presses"], r["dead_presses"], r["bursts"], r["long_bursts"]), (11, 10, 1, 1))
+        self.assertIn({"n": 1, "of": 1}, [{k: c[k] for k in ("n", "of")} for c in r["checks"] if "of" in c])  # not 1 of 11
+        self.assertIn("(1 of 1 bursts; BROKE, <= 10.0)", dm.report(r))
+        with mock.patch.object(dm.dmmaps.dmbursts, "count", wraps=B.count) as counted, \
+                mock.patch.object(dm.dmshots, "first", return_value={}):
+            dm.judge({"mode": "deathmatch"}, [post(0, 100, 0), post(2.0, 0, 1), post(6.0, 100, 1)], [Path("x")], clicks, [(0, 10)], 600.0)
+        self.assertEqual([c.args[3] for c in counted.call_args_list], [[(2.0, 6.0)]] * 2)  # the session and its map
+
     def test_judge_keeps_the_counts_and_the_line_shows_them(self) -> None:
         clicks = [(1.0, "b+", "1"), (1.2, "b-", "1"), (2.0, "b+", "1"), (2.6, "b-", "1")]
         ss = [s(0, ammo=30), s(1.5, ammo=27), s(3.0, ammo=20)]

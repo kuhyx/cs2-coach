@@ -7,6 +7,8 @@ key log, read again, has 125 holds of 1 bullet and 14 of 6 or more, about 312 bu
 So judge() keeps (rules, count()):
 
   presses      mouse1 presses on the map, any gun (the evidence's "shots")
+  dead_presses those of them that start while he is dead (coach.dmdead spans); they are in
+               none of the four counts below
   bursts       those with a gun that fires while held: no pistol but the CZ, no knife,
                grenade, zeus or bomb (a knife swing or a throw is no burst)
   long_bursts  bursts held SPRAY_MS or more: a 6th rifle bullet at 600 rpm, past the burst
@@ -20,10 +22,15 @@ So judge() keeps (rules, count()):
 
 The burst check shows its count next to its share (check()), "9.9 (14 of 142 bursts)", so a
 one-burst swing is plain, and the review line has the counts (line()).
+
+A click on the death screen fires nothing (review 1798639088: 845 presses, 454 of them while
+dead, read as 5.5 % long bursts, 46 of 840, and passed; alive it was over 10 %, with 1395
+"bullets" against 391 GSI saw leave his magazine), so only presses that start alive are bursts.
 """
 from __future__ import annotations
 
 import bisect
+from collections.abc import Sequence
 from itertools import pairwise
 
 from coach import dmoffgun
@@ -73,11 +80,14 @@ def holds(clicks: list[tuple[float, str, str]], samples: list[dict]) -> list[tup
     return out
 
 
-def count(clicks: list[tuple[float, str, str]], samples: list[dict], wins: list[tuple[float, float]]) -> dict:
-    """The rules' counts (the module doc)."""
-    hs = holds(clicks, samples)
+def count(clicks: list[tuple[float, str, str]], samples: list[dict], wins: list[tuple[float, float]],
+          dead: Sequence[tuple[float, float]] = ()) -> dict:
+    """The rules' counts (the module doc); `dead`: coach.dmdead.spans."""
+    downs = [t for t, k, c in clicks if k == "b+" and c == "1"]
+    gone = {t for t in downs if any(lo <= t < hi for lo, hi in dead)}
+    hs = holds([c for c in clicks if c[0] not in gone or c[1:] != ("b+", "1")], samples)
     auto = [(g, h) for g, h in hs if fires_held(g)]
-    return {"presses": sum(k == "b+" and c == "1" for _, k, c in clicks), "bursts": len(auto),
+    return {"presses": len(downs), "dead_presses": len(gone), "bursts": len(auto),
             "long_bursts": sum(h >= SPRAY_MS for _, h in auto),
             "bullets": sum(bullets(g, h) for g, h in hs if g in SEMI or fires_held(g)),
             "holds_ms": [h for _, h in auto], "gsi_ammo": gsi_ammo(samples, wins)}
@@ -103,4 +113,5 @@ def line(rules: dict) -> str:
     if not rules.get("presses") or "bullets" not in rules:
         return ""
     gsi = f" (GSI ammo {g})" if (g := rules.get("gsi_ammo")) is not None else ""
-    return f"; mouse1 {rules['presses']} presses, {rules['bursts']} bursts, about {rules['bullets']} bullets{gsi}"
+    dead = f" ({n} while dead, in no burst)" if (n := rules.get("dead_presses")) else ""
+    return f"; mouse1 {rules['presses']} presses{dead}, {rules['bursts']} bursts, about {rules['bullets']} bullets{gsi}"

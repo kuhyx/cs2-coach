@@ -170,7 +170,7 @@ def test_a_stray_short_map_is_left_out() -> None:
 def test_a_map_with_unjudged_moving_is_no_pass(moving_ok: bool | None, other_ok: bool, local: bool,
                                                kept: bool | None) -> None:
     checks = [{"what": "guns", "ok": other_ok}, {"what": dmdrill.MOVING_CHECK, "ok": moving_ok}]
-    [m] = dmmaps.score(A, [], [], [], [(0.0, 200.0)], lambda *_: (checks, 8, 8), local)
+    [m] = dmmaps.score(A, [], [], [], [(0.0, 200.0)], lambda *_: (checks, 8, 8), local, [])
     assert m["kept"] is kept
 
 

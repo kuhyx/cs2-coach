@@ -198,8 +198,8 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     sp = dmside.plan(a, samples, shots, clicks, wins, d["guns"])  # one rifle per side (coach.dmside)
     by, gun, mine = sp.by, sp.gun, sp.mine
     own = [by[g] for g in by if g in mine]
-    bc = dmbursts.count(clicks, samples, wins)  # (coach.dmbursts)
-    maps = dmmaps.score(a, samples, shots, clicks, wins, lambda b, f, c, w: _checks(d["rule"], mine, sp.relabel(b, w), f, c), bool(local))
+    bc = dmbursts.count(clicks, samples, wins, dead)  # (coach.dmbursts)
+    maps = dmmaps.score(a, samples, shots, clicks, wins, lambda b, f, c, w: _checks(d["rule"], mine, sp.relabel(b, w), f, c), bool(local), dead)
     sp.mark(maps)
     past, tap = history.load(), d["rule"] == "tap"
     if tap:

@@ -108,7 +108,7 @@ Judge = Callable[[dict, dict, dict, Win], tuple[list[dict], int, int]]
 
 
 def score(a: dict, samples: list[dict], shots: list[tuple[float, str]], clicks: list[tuple[float, str, str]],
-          wins: list[Win], judge: Judge, local: bool) -> list[dict]:
+          wins: list[Win], judge: Judge, local: bool, dead: list[Win]) -> list[dict]:
     """rules["maps"]; `judge(by gun, first shots, burst counts, (start, end))` gives a map's (checks, kills, counted)."""
     out = []
     for mw in split(samples, wins):
@@ -117,7 +117,7 @@ def score(a: dict, samples: list[dict], shots: list[tuple[float, str]], clicks: 
         mc = [x for x in clicks if lo <= x[0] <= hi]
         by = gun_kills(a, [s for s in samples if lo <= s["t"] <= hi], ms, mc)
         f = first(ms)
-        checks, kills, counted = judge(by, f, dmbursts.count(mc, samples, mw), (lo, hi))
+        checks, kills, counted = judge(by, f, dmbursts.count(mc, samples, mw, dead), (lo, hi))
         judged = [c["ok"] for c in checks if c["ok"] is not None]
         kept = all(judged) if judged and kills else None  # no kill: coach.dmnokill
         if kept and any(c["what"] == MOVING_CHECK and c["ok"] is None for c in checks):
