@@ -231,6 +231,9 @@ def score(d: dict, logs: list[Path], wins: list[tuple[float, float]], ev: dict) 
     from coach import rmgun  # the pointer per gun and the minutes on it (idea 1797775445-1)
     if not any(x["of"] >= TAP for x in rs):
         return sum(rmgun.load(d).values())
-    ev["log"] = walk(rs, rmgun.load(d), not rmgun.known(d))
+    had = rmgun.load(d)
+    ev["log"] = walk(rs, had, not rmgun.known(d))
+    from coach import sprayholds  # the review's rungs before and after, board changes (idea 1798651269-5)
+    ev["rungs"] = sprayholds.rungs(rs, had, ev["log"])
     rmgun.credit(ev, [t for t, _, _ in evs if int(t // 60) in act and any(a <= t <= b for a, b in wins)], rs)
     return ev["log"]["rung"]
