@@ -4,7 +4,7 @@ ran, so each commit and push (the hooks run the suite) killed it ("app id invali
 Nor can one write to his session history (coach.history.HISTORY) or phone minutes (coach.phoneminutes) or his reports (coach.review),
 read his Steam token or reach Steam (coach.matchfetch: no token, so nothing to fetch), or click
 his CS2's menu (coach.dmqueue: a DM start would queue him), nor play a sound or keep his DM
-warning's, block's or console's state (coach.dmwarn, coach.dmrun, coach.dmblock, coach.dmconsole, coach.dmwatch), nor watch or restart his video (coach.dmvideo), nor press a key in his CS2 (coach.rmspawn), nor post a task to his
+warning's, block's or console's state (coach.dmwarn, coach.dmrun, coach.dmblock, coach.dmconsole, coach.dmwatch, coach.dmrequeue), nor watch or restart his video (coach.dmvideo), nor press a key in his CS2 (coach.rmspawn), nor post a task to his
 todoImplementer board (coach.ideas), nor ask his real lock what it is owed (coach.lockdays) or write its ledger (coach.ledger), nor
 pop a notification on his desktop (coach.pluginready), nor note his time out of CS2 (coach.dmaway), nor rate or revert his changes (coach.changes, coach.changerevert), nor follow his Claude pause or live usage (coach.claudegate). Nor does a test's git
 reach the real repo: a commit hook sets GIT_DIR, which wins over -C, so a test's `git init` in a temp dir made the shared
@@ -27,6 +27,7 @@ from coach import (
     dmblock,
     dmconsole,
     dmdrill,
+    dmrequeue,
     dmrun,
     dmvideo,
     dmwarn,
@@ -100,6 +101,8 @@ def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(dmqueue, "_spawn", lambda cmd: None)  # nor from a detached queue
     monkeypatch.setattr(dmqueue, "STATE", tmp_path / "dmqueue.json")
     monkeypatch.setattr(dmqueue, "LAST", tmp_path / "last_gsi.json")
+    monkeypatch.setattr(dmqueue, "SAMPLES", tmp_path / "active_samples.jsonl")
+    monkeypatch.setattr(dmrequeue, "STATE", tmp_path / "dmrequeue.json")  # nor his queue's restarts
     monkeypatch.setattr(dmwarn, "STATE", tmp_path / "dmwarn.json")
     monkeypatch.setattr(dmwarn, "_play", lambda *a: None)  # no sound on his desktop
     monkeypatch.setattr(dmrun, "STATE", tmp_path / "dmrun.json")

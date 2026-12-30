@@ -230,7 +230,8 @@ class MainTest(unittest.TestCase):
             listen.assert_called_once_with(9999, {})
             th.Thread.assert_any_call(target=gui._upkeep, args=(9999, {}), daemon=True)
             th.Thread.assert_any_call(target=gui.dmwatch.run, args=(gui.practice,), daemon=True)
-            self.assertEqual(th.Thread.return_value.start.call_count, 3)
+            th.Thread.assert_any_call(target=gui.dmrequeue.run, args=(gui.practice,), daemon=True)
+            self.assertEqual(th.Thread.return_value.start.call_count, 4)
             pr.assert_any_call("cs2-coach API on http://127.0.0.1:9999", flush=True)
             if "side_effect" in install:
                 tb.print_exc.assert_called_once_with()

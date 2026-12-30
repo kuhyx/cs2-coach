@@ -40,7 +40,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from coach import dmretry, dmwarmup, dmwatch, matchidle, matchnoshow, phoneminutes, rmask, serverdrills, spraydrill
+from coach import dmrequeue, dmretry, dmwarmup, dmwatch, matchidle, matchnoshow, phoneminutes, rmask, serverdrills, spraydrill
 from coach.paths import ROOT
 
 HISTORY = ROOT / "data" / "history.jsonl"
@@ -93,6 +93,7 @@ def record(active: Path, why: str, evidence: Callable[[dict], dict]) -> dict | N
     if drill == "dm" and row["evidence"] is not None:  # the flow before it, if any (coach.dmwarmup)
         row["evidence"]["warmup"] = dmwarmup.pairing(load(), a.get("started"))
         row["evidence"] |= dmwatch.facts(a.get("started"))  # its strip's shots and restarts
+        row["evidence"] |= dmrequeue.facts(a.get("started"), active.with_name("active_samples.jsonl"))
     if drill == "flow" and row["evidence"] is not None:  # raw clean % and sync % beside its score (dmwarmup.facts)
         row["evidence"] |= dmwarmup.facts((ev or {}).get("log"))
     if q:

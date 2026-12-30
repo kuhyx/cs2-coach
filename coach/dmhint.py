@@ -33,6 +33,7 @@ from coach import (
     dmoffgun,
     dmqueue,
     dmrate,
+    dmrequeue,
     dmrun,
     dmstep,
     dmvideo,
@@ -73,7 +74,9 @@ def hint(a: dict, ev: dict, now: float | None = None) -> str | None:
         return None
     now = now or time.time()
     if not ev.get("seen_map"):
-        if now - a["started"] >= NO_QUEUE_S:
+        if dmrequeue.dead(a["started"]):
+            return QUEUE  # died with the desktop: his click until it runs again
+        if now - dmrequeue.since(a["started"]) >= NO_QUEUE_S:
             return NO_QUEUE
         return {"trying": QUEUEING, "queued": SEARCHING}.get(dmqueue.state(a["started"]) or "", QUEUE)
     rules = ev.get("rules") or {}

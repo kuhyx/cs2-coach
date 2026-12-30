@@ -27,7 +27,9 @@ the game he is in.
 Points are fractions of the CS2 window, measured on his 3840x2160 (Panorama scales with the
 height, so any 16:9 size has them at the same place). Another aspect ratio: not tried, the app
 says to queue by hand (coach.dmhint.QUEUE). The state goes to data/dmqueue.json for the
-app's and the lock's hint.
+app's and the lock's hint, with the process's pid, start and a time it renews every BEAT_S: a queue
+that died with the desktop leaves "trying" (also when the X server drops it) and is started again
+(coach.dmrequeue).
 """
 from __future__ import annotations
 
@@ -39,8 +41,9 @@ import sys
 import threading
 import time
 from collections.abc import Callable
+from pathlib import Path
 
-from coach import cs2ctl
+from coach import cs2ctl, dmstripstart
 from coach.paths import ROOT
 
 STATE = ROOT / "data" / "dmqueue.json"
@@ -55,6 +58,7 @@ PLAY_EVERY = 0.5
 GO_WAIT = 1.0
 SAME_S = 30.0
 TIMEOUT = 180.0  # CS2 from cold takes ~50 s to its menu
+BEAT_S = 3.0  # a running queue renews its time in STATE this often
 
 LAST = ROOT / "data" / "last_gsi.json"  # the newest GSI post (note()), with or without a session
 SAMPLES = ROOT / "data" / "active_samples.jsonl"  # coach.practice's GSI samples of the session
@@ -174,9 +178,51 @@ def drive(geo: Callable[[], tuple[int, int, int, int] | None], grab: Grab, click
     return "aspect" if odd else "timeout"
 
 
+def born(pid: int) -> int | None:
+    """When process `pid` started (ticks since boot, /proc/PID/stat): a reused pid has another.
+    None: no such process, or one that ended and is not reaped (the queue is the coach's child)."""
+    try:
+        fields = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+    except (FileNotFoundError, ProcessLookupError):
+        return None
+    return None if fields[0] in ("Z", "X") else int(fields[19])
+
+
+def saved() -> dict:
+    """STATE as written, {} without one."""
+    try:
+        s = json.loads(STATE.read_text())
+    except (OSError, ValueError):
+        return {}
+    return s if isinstance(s, dict) else {}
+
+
 def _save(state: str, started: float) -> None:
     STATE.parent.mkdir(exist_ok=True)
-    STATE.write_text(json.dumps({"state": state, "started": started, "t": time.time()}))
+    pid = os.getpid()
+    tmp = STATE.with_suffix(f".{pid}.tmp")
+    tmp.write_text(json.dumps({"state": state, "started": started, "t": time.time(), "pid": pid, "born": born(pid)}))
+    tmp.replace(STATE)
+
+
+def guard(started: float, since: float, now: Callable[[], float] = time.monotonic) -> Callable[[], bool]:
+    """drive()'s in_map: on_map(since), and every BEAT_S the "trying" state written again while it
+    is still this process's (a newer queue has taken it over otherwise)."""
+    beat = now()
+
+    def check() -> bool:
+        nonlocal beat
+        if now() - beat >= BEAT_S:
+            beat = now()
+            s = saved()
+            if (s.get("pid"), s.get("started")) == (os.getpid(), started):
+                try:
+                    _save("trying", started)
+                except OSError:
+                    pass  # a missed beat must not end the queue
+        return on_map(since)
+
+    return check
 
 
 def state(started: float) -> str | None:
@@ -230,31 +276,37 @@ def _x() -> tuple[Callable[[], tuple[int, int, int, int] | None], Grab, Click]: 
     return geo, grab, click
 
 
-def run(started: float, disconnect: bool) -> str:  # pragma: no cover - drives his CS2
-    """The thread's body: leave a map CS2 is on (the key works in game), then queue."""
+def run(started: float, disconnect: bool, again: bool = False) -> str:
+    """The thread's body: leave a map CS2 is on (the key works in game), then queue. `again`
+    (coach.dmrequeue): no click once any map of the session showed, and the display's
+    variables read anew (an X restart changes the cookie the coach started with)."""
     _save("trying", started)
     try:
+        if again:
+            os.environ.update(dmstripstart.display())
         if disconnect:
             cs2ctl.switch_map("disconnect")
         geo, grab, click = _x()
-        begun = time.time()
-        how = drive(geo, grab, click, in_map=lambda: on_map(begun))
-    except Exception:  # noqa: BLE001 - X gone, xdotool missing: he queues by hand
+        how = drive(geo, grab, click, in_map=guard(started, started if again else time.time()))
+    except Exception as e:  # noqa: BLE001 - X gone, xdotool missing: he queues by hand
+        if type(e).__name__ == "ConnectionClosedError":
+            return "error"  # the X server dropped us: left "trying" for coach.dmrequeue
         how = "error"
     _save(how, started)
     return how
 
 
-def start(started: float, disconnect: bool) -> threading.Thread | None:
+def start(started: float, disconnect: bool, again: bool = False) -> threading.Thread | None:
     """Queue in a scope of its own: CS2 from cold takes ~50 s to its menu, and a coach restart
     for new code (run.sh, mid-drill too) killed a queue thread in it, the state left "trying"
     (kuhy, 2026-12-17: "resilient to being rebuilt even in the middle of a drill"). A thread
     only without systemd-run."""
     if shutil.which("systemd-run"):
         _spawn([*cs2ctl.OWN_SCOPE, sys.executable, "-m", "coach.dmqueue", repr(started),
-                *(["--disconnect"] if disconnect else [])])
+                *(["--disconnect"] if disconnect else []), *(["--again"] if again else [])])
         return None
-    t = threading.Thread(target=run, args=(started, disconnect), daemon=True, name="dmqueue")
+    args = (started, disconnect, again) if again else (started, disconnect)
+    t = threading.Thread(target=run, args=args, daemon=True, name="dmqueue")
     t.start()
     return t
 
@@ -264,9 +316,11 @@ def _spawn(cmd: list[str]) -> None:
 
 
 def main(argv: list[str]) -> str:
-    """`python -m coach.dmqueue STARTED [--disconnect]`: the queue of start(), detached."""
-    if not argv or argv[1:] not in ([], ["--disconnect"]):
-        raise SystemExit("usage: python -m coach.dmqueue STARTED [--disconnect]")
+    """`python -m coach.dmqueue STARTED [--disconnect|--again]`: the queue of start(), detached."""
+    if not argv or argv[1:] not in ([], ["--disconnect"], ["--again"]):
+        raise SystemExit("usage: python -m coach.dmqueue STARTED [--disconnect|--again]")
+    if argv[1:] == ["--again"]:
+        return run(float(argv[0]), False, True)
     return run(float(argv[0]), argv[1:] == ["--disconnect"])
 
 

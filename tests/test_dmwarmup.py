@@ -49,7 +49,7 @@ def test_history_records_a_dms_warm_up(tmp_path: Path) -> None:
     a.write_text(json.dumps({"drill": "dm", "date": DAY, "started": 1090.0, "mode": "deathmatch", "server": None, "minutes": 85}))
     history.record(a, "logged", lambda a: {"verified": True})
     history.record(a, "dropped", lambda a: 1 / 0)  # type: ignore[arg-type,return-value]  # no evidence: no warm-up
-    assert history.load()[1]["evidence"] == {"verified": True, "warmup": {"tap_pct": 72.5, "min_before": 1.5}, "strip_shots": 0, "strip_restarts": 0}
+    assert history.load()[1]["evidence"] == {"verified": True, "warmup": {"tap_pct": 72.5, "min_before": 1.5}, "strip_shots": 0, "strip_restarts": 0, "queue_restarts": 0}
     assert history.load()[2]["evidence"] is None
 
 
