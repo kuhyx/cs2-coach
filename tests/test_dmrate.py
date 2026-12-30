@@ -16,7 +16,8 @@ def shots(counter: int, release: int, moving: int, still: int = 0) -> list[tuple
 def test_count_keeps_kills_and_first_shots_by_opening() -> None:
     r = dmrate.count(BY, shots(20, 10, 5, 2))
     assert r == {"kills_by_opening": {"counter": 6, "release": 2, "still": 0, "moving": 1},
-                 "shots_by_opening": {"counter": 20, "release": 10, "still": 2, "moving": 5}}
+                 "shots_by_opening": {"counter": 20, "release": 10, "still": 2, "moving": 5},
+                 "unmatched_pct": 10.0}
     assert dmrate.count(BY, []) == {}  # no input log: nothing judged
     assert (dmrate.rate(r, "counter"), dmrate.rate(r, "still"), dmrate.rate({}, "counter")) == (30.0, 0.0, None)
 
@@ -51,3 +52,13 @@ def test_the_strip_between_maps(monkeypatch: pytest.MonkeyPatch) -> None:
     dmqueue._save("queued", 3620.0)
     assert dmhint.hint(a, ev, 3620.0) == dmhint.SEARCHING  # alone; the rest on his console
     assert dmconsole.LOG.read_text().endswith(f" Between maps: {dmblock.line(ev)} · Kill rate: counter 38 %, release 20 %, still -, moving 25 %\n")
+
+
+def test_no_rates_with_over_15_pct_of_kills_not_matched() -> None:
+    def rules(missed: int) -> dict:
+        by = {"weapon_ak47": [20, 0, {"counter": 20 - missed, "none": missed}]}
+        return dmrate.count(by, shots(20, 10, 5, 2))
+    at, over = rules(3), rules(4)  # 15 % and 20 %
+    assert at["unmatched_pct"] == 15.0 and dmrate.line(at) and dmrate.live(at) and dmrate.check(at)
+    assert over["unmatched_pct"] == 20.0 and over["kills_by_opening"]["counter"] == 16
+    assert (dmrate.line(over), dmrate.live(over), dmrate.check(over)) == ("", None, None)

@@ -225,9 +225,9 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     rules["lost"] = {g: c[0] for g, c in by.items() if g not in mine}  # off-list guns
     if d["rule"] == "hs" and (body := sum(k - h for k, h, _ in own)):
         rules["lost"]["not headshots"] = body
-    if d["rule"] == "tap":
+    if d["rule"] == "tap":  # and the live warnings (coach.dmhint)
         rules["lost"] |= dmopen.lost(own)
-    if d["rule"] == "tap":  # the live warnings (coach.dmhint)
+        rules |= dmopen.keep(own, n_counted, per10, score, checks)
         rules["moving_n"] = sum(c == "moving" for _, c in shots)
         if last := recent(shots, moved):
             rules["recent"] = last
@@ -259,7 +259,7 @@ def report(rules: dict) -> str:
         out += f"; raw {raw}/10min"
     if lost := rules.get("lost"):  # which rule took the kills away
         out += f"; lost {sum(lost.values())} to: " + ", ".join(f"{g.removeprefix('weapon_')} {k}" for g, k in lost.items())
-    return out + dmhs.line(rules) + dmrate.line(rules) + dmcounter.line(rules) + dmmaps.line(rules) + dmstep.line(rules) + dmdead.line(rules) + dmfollow.line(rules) + dmslump.line(rules)
+    return out + "".join(m.line(rules) for m in (dmopen, dmhs, dmrate, dmcounter, dmmaps, dmstep, dmdead, dmfollow, dmslump))
 
 
 def main() -> None:

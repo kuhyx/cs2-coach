@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from coach import dmdrill, dmopen
+from coach import dmcounter, dmdrill, dmopen
 
 A = {"mode": "deathmatch"}
 
@@ -52,9 +52,11 @@ class GunKillsTest(unittest.TestCase):
             return dmopen.opening(t, shots, [t for t, _ in shots], held, downs)
         self.assertEqual(at(0.5), "none")       # before any first shot
         self.assertEqual(at(2.6), "release")    # 1.6 s after it, still tapping 0.3 s before
-        self.assertEqual(at(3.9), "none")       # the taps ended 1.6 s before
+        self.assertEqual(at(3.9), "release")    # the taps ended 1.6 s before: the longer look-back
+        self.assertEqual(at(4.9), "none")       # ...2.6 s before: too long ago
         self.assertEqual(at(11.4), "counter")   # within OPENING_S of its first shot
-        self.assertEqual(at(12.2), "none")
+        self.assertEqual(at(12.2), "counter")   # 1.6 s after the burst
+        self.assertEqual(at(13.2), "none")
         self.assertEqual(at(24.0), "moving")    # still spraying
         self.assertEqual(dmopen.opening(5.0, [], [], held, downs), "?")
         self.assertEqual(dmopen.spans([(1.0, "b-", "1")]), [])  # a release with no press seen
@@ -62,8 +64,47 @@ class GunKillsTest(unittest.TestCase):
     def test_tap_counts_only_still_and_counter_openings(self) -> None:
         own = [[6, 0, {"still": 1, "counter": 1, "release": 2, "moving": 1, "?": 1}], [2, 0, {"none": 1, "moving": 1}]]
         self.assertEqual(dmopen.counted(own), 3)
-        self.assertEqual(dmopen.lost(own), {"moving first shot": 2, "let go, no counter-tap": 2, "no shot within 1.5 s": 1})
+        self.assertEqual(dmopen.lost(own), {"moving first shot": 2, "let go, no counter-tap": 2})  # "none": not lost
         self.assertEqual(dmopen.lost([[1, 0, {"counter": 1}]]), {})
+
+
+class LookBackTest(unittest.TestCase):  # a late kill post (review 1798639876)
+    SHOTS = [(10.0, "counter")]
+    TAPS = [(10.0, "b+", "1"), (10.1, "b-", "1"), (10.4, "b+", "1"), (10.5, "b-", "1")]
+
+    def at(self, t: float, clicks: list, cuts: tuple = ()) -> str:
+        held = dmopen.spans(clicks)
+        return dmopen.opening(t, self.SHOTS, [10.0], held, [d for d, _ in held], cuts)
+
+    def test_his_last_chain_up_to_2_5_s_back(self) -> None:
+        self.assertEqual(self.at(13.0, self.TAPS), "counter")
+        self.assertEqual(self.at(13.1, self.TAPS), "none")
+        self.assertEqual(self.at(12.5, []), "none")                    # no click logged: no chain
+
+    def test_not_past_another_kill_or_death(self) -> None:
+        self.assertEqual(self.at(12.5, self.TAPS, (9.0, 12.5)), "counter")  # before the chain, this post
+        self.assertEqual(self.at(12.5, self.TAPS, (10.3,)), "none")
+        self.assertEqual(self.at(12.5, self.TAPS, (11.0,)), "none")
+
+    def test_not_past_a_later_click_that_was_no_first_shot(self) -> None:  # dead, or a knife swing
+        self.assertEqual(self.at(13.0, self.TAPS + [(11.2, "b+", "1"), (11.3, "b-", "1")]), "none")
+
+    def test_the_kill_and_death_posts_cut_it(self) -> None:
+        def post(t: float, kills: int, deaths: int = 0) -> dict:
+            return s(t, kills) | {"deaths": deaths}
+        for ss, how in (([post(9, 0), post(12.3, 1)], {"counter": 1}),
+                        ([post(9, 0), post(11, 1), post(12.3, 2)], {"counter": 1, "none": 1}),
+                        ([post(9, 0), post(11, 0, 1), post(12.3, 1, 1)], {"none": 1})):
+            self.assertEqual(dmopen.gun_kills(A, ss, self.SHOTS, self.TAPS)["weapon_ak47"][2], how)
+
+    def test_keep_and_line(self) -> None:
+        own = [[3, 0, {"counter": 1, "none": 2}]]
+        self.assertEqual(dmopen.keep([[1, 0, {"counter": 1}]], 1, 1.0, 1.0, []), {})
+        self.assertEqual(dmopen.keep(own, 1, None, None, []), {"unmatched": 2})
+        self.assertEqual(dmopen.line({"unmatched": 2}), "; 2 not matched")
+        self.assertEqual(dmopen.line({}), "")
+        broke = [{"what": dmcounter.COUNTER_CHECK, "ok": False}]  # the upper end is held by the gate too
+        self.assertEqual(dmopen.keep(own, 20, 1.5, 24.9, broke), {"unmatched": 2, "score_range": [24.9, 24.9]})
 
 
 class JudgeTest(unittest.TestCase):
@@ -80,7 +121,8 @@ class JudgeTest(unittest.TestCase):
             out = dmdrill.judge(A, ss, [log], clicks, [(100.0, 110.0)], 600.0, Path(tmp), Path(tmp))
         r = out["rules"]
         self.assertEqual((r["kills"], r["counted"], out["score"], r["raw_10min"]), (4, 2, 2.0, 4.0))
-        self.assertEqual(r["lost"], {"moving first shot": 1, "no shot within 1.5 s": 1})  # the strip's speed replay (coach.dmshots)
-        self.assertTrue(dmdrill.report(r).endswith("lost 2 to: moving first shot 1, no shot within 1.5 s 1; HS 0 %; kill rate per opening: counter 100 % (1/1), "
-                                                    "release -, still 100 % (1/1), moving 100 % (1/1); moving first shots W/S 0.0 %, A/D 33.3 %; "
+        self.assertEqual((r["lost"], r["unmatched"], r["score_range"]), ({"moving first shot": 1}, 1, [2.0, 3.0]))
+        self.assertEqual(r["unmatched_pct"], 25.0)
+        self.assertTrue(dmdrill.report(r).endswith("lost 1 to: moving first shot 1; score 2.0, up to 3.0 with 1 not matched; HS 0 %; "
+                                                    "moving first shots W/S 0.0 %, A/D 33.3 %; "  # 25 % not matched: no kill rates
                                                     "median stop to shot 85 ms (counter 70, release 100)"))
