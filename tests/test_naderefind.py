@@ -12,7 +12,7 @@ def test_side_of_todays_misses():
     assert [n.side(row(dyaw=d, dpitch=p)) for p, d in ((0.8, 3.6), (1.2, 5.6))] == [1, 1]   # Moto: "more RIGHT"
     assert n.side(row(dyaw=-6.7, dpitch=0.6)) == -1 and n.side(row("retest", -9.6, dpitch=1.6)) == -1   # Garden: "more LEFT"
     assert n.side(row(dyaw=3.0)) == 1
-    for r in (row(dyaw=2.9), row(dyaw=5, dpitch=2.0), row(dyaw=5, landed=True), row("blind", 5), row(dyaw=5, how="stuck"),
+    for r in (row(dyaw=2.9), row(dyaw=5, dpitch=3.0), row(dyaw=5, landed=True), row("blind", 5), row(dyaw=5, how="stuck"),
               row(dyaw=5, shown=True), row(dyaw=5, rush=True), row(dyaw=None)):
         assert n.side(r) == 0
 
@@ -37,7 +37,7 @@ def test_staged_copies_are_armed():
     left, right = n.stage([FIRST, {"label": "B"}])
     assert left == {"label": "Mid" + n.LEFT, "stage": "aim", "pos": [1, 2, 3]} and right["label"] == "Mid" + n.RIGHT
     rows = n.staged("de_dust2", [FIRST])
-    assert [r["landed"] for r in rows] == [True, False] * 2 and [n.side(r) for r in rows] == [0, 1, 0, -1]
+    assert [r["landed"] for r in rows] == [True, False, False, True, False] and [n.side(r) for r in rows] == [0, 1, 1, 0, -1]
     assert n.stage([]) == n.staged("de_dust2", []) == []
 
 
@@ -54,9 +54,9 @@ def test_armed_until_a_blind_throw_lands():
 
 
 def ladder(end, off, **last):
-    base = {"label": "Mid" + end, "refind": False, "refind_due": False, "refind_off": None, "refind_sent": None,
+    base = {"label": "Mid" + end, "same_aim": False, "refind": False, "refind_due": False, "refind_off": None, "refind_sent": None,
             "refind_body": None, "drift": None, "placed": {"sets": 1}, "hud_lines": 1}
-    return [row("blind", 20.0, **base), *[row("hints", 0, True, **base)] * 2, row("fade", 0, True, **base),
+    return [row("blind", 20.0, dpitch=0.0, **base | {"same_aim": end == n.LEFT}), *[row("hints", 0, True, **base)] * 2, row("fade", 0, True, **base),
             row("fade", 0, True, **base | {"refind": True, "refind_due": True, "refind_off": [0.1, off],
                                              "refind_sent": [0.1, off], "refind_body": 0.0} | last)]
 
@@ -65,14 +65,14 @@ def test_checks():
     early = {"event": "refind_early", "label": "Mid" + n.LEFT, "after_s": 0.3}
     ok = lambda rows: [v for _, v in n.checks(rows)]
     right = ladder(n.RIGHT, -30.0)
-    assert ok([*ladder(n.LEFT, 30.0), early, *right]) == [True] * 4
-    assert ok([]) == [False] * 4
+    assert ok([*ladder(n.LEFT, 30.0), early, *right]) == [True] * 5
+    assert ok([]) == [False] * 5
     for bad in (dict(drift=[0, 30]), dict(hud_lines=2), dict(refind=False), dict(refind_off=None), dict(refind_off=[0, -30.0]),
                 dict(refind_sent=None), dict(refind_sent=[0.1, 0.0]), dict(refind_sent=[-40.0, 30.0]),   # not sent, not turned, not his height
                 dict(refind_body=None), dict(refind_body=-41.5), dict(placed={"sets": 2}), dict(placed=None)):
-        assert ok([*ladder(n.LEFT, 30.0, **bad), early, *right]) == [False, True, True, True], bad
+        assert ok([*ladder(n.LEFT, 30.0, **bad), early, *right]) == [False, True, True, True, True], bad
     other = row("fade", label="B", refind=True, refind_due=True)
-    assert ok([*ladder(n.LEFT, 30.0), early, *right, other]) == [True, False, True, True]
-    assert ok([*ladder(n.LEFT, 30.0), early | {"after_s": 0.5}, *right]) == [True, True, False, True]
+    assert ok([*ladder(n.LEFT, 30.0), early, *right, other]) == [True, False, True, True, True]
+    assert ok([*ladder(n.LEFT, 30.0), early | {"after_s": 0.5}, *right]) == [True, True, False, True, True]
     fault = {"event": "view_fault", "label": "Mid" + n.RIGHT}
-    assert ok([*ladder(n.LEFT, 30.0), early, fault, *right]) == [True, True, True, False]
+    assert ok([*ladder(n.LEFT, 30.0), early, fault, *right]) == [True, True, True, True, False]

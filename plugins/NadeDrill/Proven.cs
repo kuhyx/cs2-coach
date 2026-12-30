@@ -55,6 +55,7 @@ public sealed partial class NadeDrill
             if (safer) s.SafeOff = m.Select(c => Math.Round(c, 2)).ToArray();
             (row["proven"], row["own_ang"]) = (true, OwnOff(s, safer ? s.SafeOff! : m).Select(c => Math.Round(c, 1)).ToArray());
             log.Moved();
+            _sides = null;   // Refind.cs: his blind misses' aims, read again in the new frame
             row["fragile"] = log.Tagged;
             _d.Console($"{s.Label}: {(safer ? $"{KnifeLog.SafeMin}+ centred landings clear of its misses" : $"{Proven.Min}+ centred landings")} at {m[0]:0.0}° pitch, {m[1]:0.0}° yaw off the book: the yellow cross is there from now on");
         }

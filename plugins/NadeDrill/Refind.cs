@@ -4,7 +4,7 @@
 // landmark, he never had to find it). A lineup's last test or retest (view blind, level test or retest,
 // not shown, stuck, rushed, suspect or another lineup's) that missed with its height within HeightDeg
 // and SideDeg or more to a side (the row's dpitch and dyaw; dyaw > 0: he aimed LEFT, yaw + is left)
-// arms it; a landed blind throw or another kind of test miss disarms it. The ladder stays as it is.
+// arms it, and so does any blind miss at a wrong aim he released at before (SameAim.cs); a landed blind throw or another kind of test miss disarms it. The ladder stays as it is.
 // Armed, its second 3-second throw (level fade, one landed) is a refind: when the cross fades his view
 // turns to TurnBy to that side of the lineup's yaw, his height kept, and the one sentence is Text until
 // the release, with no time limit (StuckNow). Never in the middle of a throw: in the air, running or
@@ -30,7 +30,7 @@ namespace NadeDrill;
 
 public static class Refind
 {
-    public const double HeightDeg = 2.0, SideDeg = 3.0;
+    public const double HeightDeg = 3.0, SideDeg = 3.0;
     public const float TurnBy = 30f;
     public const float EarlyS = 0.4f, ReadS = 0.1f;
     public const string Text = "Find it again", EarlyText = "The view turned as you let go: again";
@@ -72,6 +72,7 @@ public sealed partial class NadeDrill
         if (_d.Session is not { } s) return new();
         if (_sides != null && _sidesOf == s.Id) return _sides;
         (_sides, _sidesOf) = (new(), s.Id);
+        _blindMiss.Clear();   // SameAim.cs
         var res = Path.Combine(_d.Dir, "results.jsonl");
         if (s.Test) SideRows(s.TaughtFrom, s.Map, null);
         SideRows(res, s.Map, s.Test ? s.Id : null);
@@ -92,7 +93,8 @@ public sealed partial class NadeDrill
                     if (r.ValueKind != JsonValueKind.Object || Str(r, "label") is not { } l || (Str(r, "map") ?? map) != map
                         || id != null && Str(r, "session") != id || Str(r, "view") != "blind" || Is(r, "shown") || Is(r, "rush")
                         || Is(r, "suspect") || Str(r, "wrong_lineup") != null || Str(r, "how") == "stuck" || !r.TryGetProperty("landed", out _)) continue;
-                    if (Refind.Step(Str(r, "level"), Is(r, "landed"), Num(r, "dpitch"), Num(r, "dyaw")) is { } side) _sides![l] = side;
+                    var aim = OwnFramed(l, r, Num(r, "dpitch") is { } p && Num(r, "dyaw") is { } y ? new[] { p, y } : null);   // OwnPic.cs
+                    if (BlindStep(l, Str(r, "level"), Is(r, "landed"), aim, out _) is { } side) _sides![l] = side;
                 }
                 catch (JsonException) { }
             }
@@ -118,7 +120,7 @@ public sealed partial class NadeDrill
         _refindOff = Off(s, pitch, yaw);
         if (_d.Test) Look(me, _viewN, new[] { pitch, yaw });   // Placed.cs: without the bot's own sway, until the read
         AddTimer(Refind.ReadS, () => RefindRead(s, rep), TimerFlags.STOP_ON_MAPCHANGE);
-        _d.Console($"{s.Label}: your last blind test was {(side > 0 ? "left" : "right")} of the aim, so the view turned {Refind.TurnBy:0}° {(side > 0 ? "left" : "right")}: find the picture, no time limit");
+        _d.Console($"{s.Label}: your blind aim was wrong, so the view turned {Refind.TurnBy:0}° {(side > 0 ? "left" : "right")}: find the picture, no time limit");
         _d.Trace($"refind: turned to {_refindOff[0]:0.0} pitch, {_refindOff[1]:0.0} yaw off the lineup, sent {(_refindSent is { } c ? $"{c[0]:0.0}, {c[1]:0.0}" : "nothing")}");
     }
 
@@ -170,13 +172,16 @@ public sealed partial class NadeDrill
     {
         var sides = Sides();
         var turned = RefindOn;
+        (_sameAim, row["same_aim"]) = (null, false);
         row["refind"] = turned;
         row["refind_due"] = _refindDue && row["view"] as string == "fade";
         (row["refind_sent"], row["refind_off"]) = turned ? (_refindSent, _refindOff) : (null, null);
         row["refind_body"] = turned ? _refindBody : null;
         if (row["view"] as string != "blind" || row["shown"] is true || row["rush"] is true || row["suspect"] is true
             || row["wrong_lineup"] != null || row["how"] as string == "stuck") return;
-        if (Refind.Step(row["level"] as string, row["landed"] is true, row["dpitch"] as double?, row["dyaw"] as double?) is { } side) sides[s.Label] = side;
+        var aim = row["dpitch"] is double p && row["dyaw"] is double y ? new[] { p, y } : null;
+        if (BlindStep(s.Label, row["level"] as string, row["landed"] is true, aim, out var same) is { } side) sides[s.Label] = side;
+        if (same) (_sameAim, row["same_aim"]) = (SameAim.Text(aim!), true);
     }
 
     /// <summary>Fade's marks this long (Help.cs Fades); the self-test's refind turns before the bot throws.</summary>
