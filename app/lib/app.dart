@@ -170,12 +170,18 @@ class _HomeShellState extends State<HomeShell> {
         body: Column(
           children: [
             if (_store.error != null && st != null)
-              AppBanner(
-                offlineText(_store),
-                icon: Icons.cloud_off,
-                action: TextButton(
-                  onPressed: _store.refresh,
-                  child: const Text('Retry'),
+              AppCard(
+                padding: EdgeInsets.zero,
+                child: ListTile(
+                  leading: Icon(
+                    Icons.cloud_off,
+                    color: AppPillTone.warning.color,
+                  ),
+                  title: Text(offlineText(_store)),
+                  trailing: TextButton(
+                    onPressed: _store.refresh,
+                    child: const Text('Retry'),
+                  ),
                 ),
               ),
             Expanded(child: body),

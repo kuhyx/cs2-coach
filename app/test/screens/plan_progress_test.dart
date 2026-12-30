@@ -2,6 +2,7 @@ import 'package:cs2_coach/screens/plan_screen.dart';
 import 'package:cs2_coach/screens/progress_screen.dart';
 import 'package:cs2_coach/screens/today_screen.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'package:design_system/design_system.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -159,6 +160,12 @@ void main() {
       find.byType(LinearProgressIndicator),
     );
     expect([for (final b in bars) b.value], [1.0, 1.0]);
+    // Both on target: the dot says it, the bar keeps the theme's colour.
+    final dots = tester.widgetList<AppDot>(find.byType(AppDot));
+    expect(
+      [for (final d in dots) d.tone],
+      [AppPillTone.success, AppPillTone.success],
+    );
   });
 }
 

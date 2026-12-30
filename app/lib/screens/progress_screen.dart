@@ -237,16 +237,21 @@ class ProgressScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            '${t.label}: ${fmt(w.value)} '
-            '(${t.higher ? '≥' : '≤'} ${fmt(t.target)})$trend',
+          Row(
+            spacing: AppSpacing.sm,
+            children: [
+              AppDot(tone: ok ? AppPillTone.success : AppPillTone.danger),
+              Expanded(
+                child: Text(
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  '${t.label}: ${fmt(w.value)} '
+                  '(${t.higher ? '≥' : '≤'} ${fmt(t.target)})$trend',
+                ),
+              ),
+            ],
           ),
-          LinearProgressIndicator(
-            value: share.clamp(0, 1).toDouble(),
-            color: ok ? AppPalette.success : AppPalette.danger,
-          ),
+          LinearProgressIndicator(value: share.clamp(0, 1).toDouble()),
         ],
       ),
     );

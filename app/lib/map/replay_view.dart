@@ -196,13 +196,12 @@ class _ReplayViewState extends State<ReplayView>
       left: AppSpacing.sm,
       right: AppSpacing.sm,
       top: AppSpacing.xs,
-      // A banner's wash lets the map through, so it lies on a card.
       child: AppCard(
         padding: EdgeInsets.zero,
-        child: AppBanner(
-          '${widget.note}$at',
-          tone: AppPillTone.danger,
-          action: IconButton(
+        child: ListTile(
+          leading: Icon(Icons.error_outline, color: AppPillTone.danger.color),
+          title: Text('${widget.note}$at'),
+          trailing: IconButton(
             tooltip: 'Close',
             icon: const Icon(Icons.close),
             onPressed: () => setState(() => _noted = false),

@@ -289,13 +289,20 @@ class LiveCard extends StatelessWidget {
               check(ev.verified ? 'Verified' : 'Unverified', ok: ev.verified),
             ],
           ),
-        Text(
-          '${fmt(ev.activeMin)} / ${fmt(ev.needMin)} min'
-          '${live.block.isEmpty ? '' : ' · Block ${live.block}'}',
+        Row(
+          spacing: AppSpacing.sm,
+          children: [
+            if (ev.okTime) const AppDot(tone: AppPillTone.success),
+            Expanded(
+              child: Text(
+                '${fmt(ev.activeMin)} / ${fmt(ev.needMin)} min'
+                '${live.block.isEmpty ? '' : ' · Block ${live.block}'}',
+              ),
+            ),
+          ],
         ),
         LinearProgressIndicator(
           value: ev.needMin == 0 ? 1 : math.min(1, ev.activeMin / ev.needMin),
-          color: ev.okTime ? AppPalette.success : null,
         ),
         if (!siteApp)
           Wrap(
