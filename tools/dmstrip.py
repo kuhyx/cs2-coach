@@ -10,6 +10,8 @@ no DM session runs. The wrong gun outranks the shot line (idea 1797867452-0: 36 
 warning reached only the lock's strip): an off-list primary in his hands over 3 s (coach.dmoffgun, the
 session's gun lock, also on its next maps) reads "BUY M4A1-S" in red until the gun in his hands changes;
 the whole warning goes to his console.
+From a death that makes 5 or more without a kill until his next first shot it reads "SLUMP 5"
+(coach.dmslump, review 1798639088), under the wrong gun; the advice goes to his console.
 While CS2 is not the front window the strip is hidden and its clicks are no shots (coach.dmaway keeps the
 stretch: no DM time, review 1798637763).
 A shot just before his death post that did not fire leaves the last 5 as the post arrives (coach.dmlate).
@@ -29,7 +31,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from coach import dmaway, dmlast, dmlate, dmoffgun, dmqueue  # noqa: E402
+from coach import dmaway, dmlast, dmlate, dmoffgun, dmqueue, dmslump  # noqa: E402
 POLL_MS = 2000
 FRONT_S = 0.5  # between looks at the window in front
 POST_S = 0.1  # between looks for a new GSI post (they come 0.5 s apart)
@@ -57,10 +59,11 @@ def alarm(live: dict | None, now: float) -> tuple[str | None, str | None]:
 
 def line(st: dict) -> str | None:
     """The one sentence now: the wrong gun while it is still in his hands (his last GSI post, read
-    every 0.25 s, may change it before the next poll), else the last shot, else the coach's line."""
+    every 0.25 s, may change it before the next poll), else SLUMP (coach.dmslump), else the last shot, else
+    the coach's line."""
     if st.get("warn") and st.get("gun") in (None, st.get("warn_gun")):
         return st["warn"]
-    return st.get("text") or st.get("seed")
+    return dmslump.strip(st) or st.get("text") or st.get("seed")
 
 
 def colour(text: str) -> str:
@@ -124,18 +127,21 @@ def heard(st: dict, live: dmlast.Live, watch: dmlate.Watch, ev: tuple[int, str, 
     if not st["on"]:
         live.shots.clear()  # the menu's clicks are no shots
     elif text:
-        watch.shot(ev[0], time.time())
-        st["text"] = text
+        watch.shot(ev[0], now := time.time())
+        st["text"], st["shot_at"] = text, now  # a first shot ends the SLUMP line
         print(time.strftime("%H:%M:%S"), dmlast.detail(live.last, live.rule), flush=True)  # his console: the key, the stop, its ms
 
 
 def late(st: dict, live: dmlast.Live, watch: dmlate.Watch, path: Path | None = None) -> None:
     """Look at the newest GSI post (the caller holds the lock): his death takes a shot that did not fire
-    back out of the last 5 (coach.dmlate)."""
+    back out of the last 5 (coach.dmlate), and may make a slump (coach.dmslump)."""
     try:
-        gone = watch.post(json.loads((path or dmqueue.LAST).read_text()), live)
+        gone = watch.post(smp := json.loads((path or dmqueue.LAST).read_text()), live)
+        advice = dmslump.see(st, smp)
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return  # no post yet, or not one
+    if advice:  # his console: once a run of deaths without a kill
+        print(time.strftime("%H:%M:%S"), advice, flush=True)
     if gone and st.get("text"):
         st["text"] = dmlast.say(live.last, live.rule)  # None with no shot left: the coach's line
         print(time.strftime("%H:%M:%S"), "Died: that last click fired nothing, not counted", flush=True)
