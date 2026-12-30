@@ -24,5 +24,5 @@ def test_labels_are_the_copies() -> None:
 def test_cap() -> None:
     spots = [{"label": "A"}, {"label": "A" + nadehelp.NEAR}, {"label": "F" + nadeselfflash.SELF}, {"label": "F" + nadeselfflash.FACE}, {}]
     got = nadetries.cap(spots)
-    assert [s.get("tries") for s in got] == [None, 2, 3, None, None]
+    assert [s.get("tries") for s in got] == [None, 2, 7, None, None]
     assert "tries" not in spots[1]   # copies, the staged spots untouched

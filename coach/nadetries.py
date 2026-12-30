@@ -15,7 +15,7 @@ TRIES = {
     " (rushed)": 4,         # naderush.RUSH: two rushed misses, each one's exact try after it
     " (held)": 3,           # nadeheld.HELD: stuck, the held jump, a big miss, its exact try
     " (wrong call)": 2,     # nadewrongcall.CALL: its wrong_lineup (the next laps' pair) and the picture
-    " (self flash) (learn)": 3,   # nadeselfflash.SELF: its bursts' self_blind_s
+    " (self flash) (learn)": 7,   # nadeselfflash.SELF: a shown miss (nadeshown), then up to 2 blind bursts' self_blind_s
     " (own centre)": 5,     # nadecentre.TEST: 3 edge landings, then graded by their own centre
     " (exact land)": 3,     # nadeexact.TEST: a landing on the mark graded by its own burst, then an exact one
     " (wall) (learn)": 2,   # nademarks.WALL: its aim_at

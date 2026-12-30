@@ -11,10 +11,11 @@ throws a jumpthrow lineup with a right click, a left-click lineup's, so its lear
 coach.nadeplan.stage counts none of them toward the learn landings. A void only for its drift that
 landed centred is his own picture once repeated (coach.nadeownpic): that repeat is drifted, no void.
 A jump on a lineup with none, or his feet off the spot, voids it too (coach.nadestill, checked here).
+What follows a shown throw that is not repeated: coach.nadeshown, checked here too.
 """
 from __future__ import annotations
 
-from coach import nadestill
+from coach import nadeshown, nadestill
 
 MAX_VOIDS = 2      # the plugin's Tally.MaxVoids: repeats in a row
 DRIFT_DEG = 5.0    # NadeDrill.VoidDeg
@@ -51,4 +52,4 @@ def checks(rows: list[dict]) -> list[tuple[str, bool]]:
              bool(void) and all(r.get("shown") and (r.get("click") is not None or drifted(r) or r.get("void_why")) for r in void)
              and not any(r.get("learn_void") for r in rows if not r.get("shown")) and repeated(rows)
              and not any(drifted(r) for r in rows if r.get("shown") and not r.get("learn_void") and not r.get("own_pic"))),
-            *nadestill.checks(rows)]
+            *nadestill.checks(rows), *nadeshown.checks(rows)]

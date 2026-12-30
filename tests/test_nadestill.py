@@ -31,7 +31,7 @@ def test_stage():
 
 def test_checks():
     assert all(ok for _, ok in ns.checks(GOOD)) and nadelearnvoid.repeated(GOOD)
-    assert all(ok for _, ok in nadelearnvoid.checks(GOOD))
+    assert all(ok for _, ok in nadelearnvoid.checks(GOOD)[:-2])   # the last two: coach.nadeshown's
     assert not ns.checks([])[0][1]
     assert not ns.checks(GOOD[:3])[0][1]                                      # it never went on
     assert not ns.checks([GOOD[0], GOOD[1], *GOOD[1:]])[0][1]                 # a count for each reason: a 4th shown throw

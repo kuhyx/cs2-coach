@@ -190,7 +190,7 @@ public sealed partial class Tally
     /// <summary>Misses in a row at one level that move the spot on, unpassed.</summary>
     public const int MissesToSkip = 3;
 
-    /// <summary>A throw: `shown` (on the exact angles) moves no level. True when the spot is passed.
+    /// <summary>A throw: `shown` (on the exact angles) only by ShownThrow. True when the spot is passed.
     /// The spot moves on once passed, after MissesToSkip misses in a row at one level, or at the
     /// session's tries (a ceiling).</summary>
     public bool Record(bool counts, bool landed, bool shown = false, bool test = false, float now = 0f)
@@ -227,7 +227,7 @@ public sealed partial class Tally
             }
             if (Level != was) (MissRun, Brief) = (0, false);
         }
-        else if (Level == "learn") Level = "hints";   // a big miss's exact try (Help.cs), then the marks
+        else ShownThrow(landed);   // ShownMiss.cs: a missed one, then the marks
         Thrown(Current, passed);   // Closing.cs
         if (stuck && !passed) QueueComeback(Current, now);   // left on misses: Comeback.cs
         if (passed || stuck || EdgeOut || ++Try >= Math.Min(_tries, Cap)) Skip();   // Cap: TestSpeed.cs

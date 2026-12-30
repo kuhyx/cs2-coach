@@ -148,8 +148,8 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
              bool(rows) and all(r.get("first") and r.get("shown") and r.get("view") == "learn"
                  for r in rows if r.get("stage") == "learn" and r.get("first"))),
             ("a lineup staged at aim he never landed was at learn on load (Taught.Check), the ones he landed stayed",
-             any(str(r.get("label")).endswith(NEVER) for r in rows)
-             and all((r.get("stage") == "learn") == str(r.get("label")).endswith((NEVER, LEARN)) for r in rows)),
+             any(k.endswith(NEVER) for k in by)  # no retests
+             and all((r.get("stage") == "learn") == k.endswith((NEVER, LEARN)) for k, rs in by.items() for r in rs)),
             ("every throw says its level and whether the spot passed",
              bool(rows) and all(r.get("level") in ("blind", "hints", "fade", "learn", "test", "retest") and "passed" in r for r in rows)),
             ("a spot that missed its blind throw passed after the marks, the marks for 3 s and a blind test", bool(climbed)),
