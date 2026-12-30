@@ -8,13 +8,18 @@ restarted (at most RESTARTS times a session), which starts a new file. The warni
 the next look and clears once the video grows again. As coach.dmwarn, the lock asks
 `coach.practice --live` every 5 s, each a process of its own, so the last look lives in
 data/dmvideo.json, keyed by the session's start.
+
+Recoil Master has the same check and restarts, without the words (coach.dmhint: he can do nothing
+about them, and the drill has one line). Its video is the newest of any drill's name that was
+written to since the session's start: a recorder already running then keeps its file and its older
+name (review 1798651269: "_session", stamped 231 s before the start), and is not restarted.
 """
 from __future__ import annotations
 
 import json
 import time
 
-from coach import video
+from coach import sessionvideo, video
 from coach.paths import ROOT, videos_dir
 
 CHECK_S = 60.0                # on the map this long, then again as often: the video must have grown
@@ -33,35 +38,32 @@ def _load() -> dict:
     return s if isinstance(s, dict) else {}
 
 
-def newest(started: float) -> list | None:
-    """[name, bytes] of the session's newest DM video (stamped from LEAD_S before its start), or None."""
-    hits = []
-    for f in VIDEOS.glob("*_dm.mkv"):
-        try:
-            t = time.mktime(time.strptime(f.name[:17], "%Y-%m-%d_%H%M%S"))
-        except ValueError:
-            continue
-        if t >= started - LEAD_S:
-            hits.append(f)
+def newest(started: float, drill: str = "dm") -> list | None:
+    """[name, bytes] of the session's newest video, or None: a DM's own (stamped from LEAD_S before
+    its start), another drill's of any name still written to since the start."""
+    dm = drill == "dm"
+    hits = [f for f in VIDEOS.glob("*_dm.mkv" if dm else "*.mkv")
+            if (t := sessionvideo.stamp(f)) is not None and (not dm or t >= started - LEAD_S)]
     if not hits:
         return None
     f = max(hits)
     try:
-        return [f.name, f.stat().st_size]
+        st = f.stat()
     except OSError:
         return None
+    return [f.name, st.st_size] if dm or st.st_mtime >= started else None
 
 
-def look(started: float, now: float) -> str | None:
+def look(started: float, now: float, drill: str = "dm") -> str | None:
     """The strip's video warning now, None while the video grows. The first call on the map only
     notes the file; a look every CHECK_S after it; a restart with each look that finds it stuck."""
     s = _load()
     if s.get("started") != started:
-        s = {"started": started, "t": now, "file": newest(started), "on": None, "restarts": 0}
+        s = {"started": started, "t": now, "file": newest(started, drill), "on": None, "restarts": 0}
     elif now - float(s.get("t") or 0) < CHECK_S:
         return s.get("on")
     else:
-        cur = newest(started)
+        cur = newest(started, drill)
         grew = cur is not None and cur[1] > 0 and cur != s.get("file")
         s |= {"t": now, "file": cur, "on": None if grew else OFF}
         if not grew and s.get("restarts", 0) < RESTARTS:

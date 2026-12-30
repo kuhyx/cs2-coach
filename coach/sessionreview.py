@@ -20,7 +20,7 @@ import sys
 import time
 from pathlib import Path
 
-from coach import claudegate, dmshots, drilldemo, drillchat, drillframes, drillplan, history, hudrule, ideamarks, ideas, inputs, keyrec, matchvideo, moments, peekserver, recording, reviewframes, reviewgate, reviewhistory, reviewinput, roundreview, serverdrills, skipped, strafeshown, throwreview, throwrule, video, videofloor
+from coach import claudegate, dmshots, drilldemo, drillchat, drillframes, drillplan, history, hudrule, ideamarks, ideas, inputs, keyrec, matchvideo, moments, peekserver, recording, reviewframes, reviewgate, reviewhistory, reviewinput, roundreview, serverdrills, sessionvideo, skipped, strafeshown, throwreview, throwrule, video, videofloor
 from coach.reviewask import CLAUDE, LIMIT, LINE, WHY, ask, failed, fit  # noqa: F401  (roundreview, reviewplan: S.ask)
 from coach import strafehold
 from coach.inputrec import INPUTS
@@ -44,21 +44,9 @@ def sid(rec: dict) -> str:
     return str(int(rec.get("started") or 0))
 
 
-def _stamped(f: Path, fmt: str, lo: float, hi: float, cut: slice) -> bool:
-    try:
-        t = time.mktime(time.strptime(f.stem[cut], fmt))
-    except ValueError:
-        return False
-    return lo <= t <= hi
-
-
 def find_video(rec: dict) -> Path | None:
-    """The session's screen video: started from 2 min before to its end, its drill's first (review
-    1797520982 took the next drill's video, started 0.2 s after its end, for its own 540 s one)."""
-    lo, hi = rec["started"] - 120, rec["ended"] - 1
-    hits = [f for f in sorted(VIDEOS.glob("*.mkv")) if _stamped(f, "%Y-%m-%d_%H%M%S", lo, hi, slice(0, 17))]
-    hits = [f for f in hits if f.stem.endswith(f"_{rec.get('drill')}")] or hits
-    return hits[-1] if hits else None
+    """The session's screen video (coach.sessionvideo.find)."""
+    return sessionvideo.find(rec, VIDEOS)
 
 
 def find_demo(rec: dict) -> Path | None:
@@ -154,11 +142,13 @@ def review(rec: dict) -> Path:
     mkv = None if bad else mkv
     firsts: list[tuple[float, str]] = []
     stops: dict[float, int] = {}
-    b = brief(rec, firsts, stops) | ({"video_note": bad} if bad else {})
+    b = brief(rec, firsts, stops)
     ev, p = rec.get("evidence") or {}, drillframes.plan(rec, firsts)  # at his duels (review 1797522104), with its shot (1797584299)
     early = (b.get("first_shots") or {}).pop("early_t", None)  # a DM's early clicks, for their stills
     b["frames"] = reviewframes.frames(mkv, REVIEWS / i, dur, firsts, p.pop("deaths"), _logs(rec), stops=stops,
-                                      kills=ev.get("kills_t"), guns=ev.get("guns_t"), early=early, **p) if mkv else []  # in reps (1797601184)
+                                      kills=ev.get("kills_t"), guns=ev.get("guns_t"), early=early, **sessionvideo.within(rec, mkv, p)) if mkv else []  # in reps (1797601184)
+    if bad := sessionvideo.note(bad, mkv, b["frames"]):  # why no stills (review 1798651269)
+        b["video_note"] = bad
     b["frames_gun_mismatch"] = drillframes.mismatch(b["frames"])  # shots whose rep row's gun GSI lagged (1797609737)
     prior = ideas.earlier(load(), _done(), skip=i)  # no repeats of earlier ideas, none against them
     small = reviewinput.shrink(b, REVIEWS / i)  # whole in Claude's context (1797606364: 254 KB, stopped at its cap)

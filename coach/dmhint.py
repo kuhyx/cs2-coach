@@ -72,6 +72,8 @@ def hint(a: dict, ev: dict, now: float | None = None) -> str | None:
     if a.get("drill") == "match":  # ▶ match: queue Premier (coach.matchqueue)
         return matchqueue.hint(a, ev, now)
     if a.get("map") == rmspawn.MAP:  # Recoil Master: onto the range (coach.rmspawn)
+        if ev.get("on_map") and a.get("stage") != "score":
+            dmvideo.look(a["started"], now or time.time(), a["drill"])  # its video grows, else the recorder restarts
         return rmspawn.follow(a, ev, now)
     if a.get("drill") != "dm":
         return None
