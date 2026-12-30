@@ -39,12 +39,12 @@ public sealed partial class NadeDrill
         return _phase == Phase.Flying ? "In the air" : RefindHud() ?? NudgeHud() ?? MixWord(s) ?? WeakHint() ?? ThrowLine(s);   // Refind.cs, CallNudge.cs, WrongAim.cs, Weak.cs
     }
 
-        if (_tally!.Throws == 0) _lapse = null;   // a new session's first throw
-        _line = ThrowLine(s);
+    string _line = "";                  // this throw's ThrowLine, for its row
+    (string Label, string Act)? _lapse;  // the last throw's lineup and action, when he got its click or its jump wrong
 
     /// <summary>Before a throw: the call alone; after a slip on this lineup its action alone; else both.</summary>
     string ThrowLine(Spot s) => Sentence.First(_view == "call" ? s.Callout ?? s.Label
-        : _lapse is { } f && f.Label == s.Label ? f.Act : $"{ShortCall(s)}: {Action(s)}");
+        : _lapse is { } f && f.Label == s.Label ? f.Act : $"{(s.HowFixed ? s.Callout ?? ShortCall(s) : ShortCall(s))}: {Action(s)}");   // StandFix.cs: the book's name says jumpthrow
 
     /// <summary>The row's "throw_line"; whether this throw had the wrong click or no jump. Another lineup's throw
     /// (`_wrong`) is no slip of the hand: the next try needs the call.</summary>
