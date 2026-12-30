@@ -30,7 +30,8 @@ class ShipTest(unittest.TestCase):
         alld = S.drills_touched(["plugins/DrillCore/Keep.cs"])
         self.assertIn("trade", alld)
         self.assertGreater(len(alld), 3)
-        self.assertEqual(S.drills_touched(["coach/nadeselfflash.py"]), ["nades", "util"])  # d917a44 ran none
+        with mock.patch.object(S.shipmap, "_was", return_value=""):  # all of it changed, whatever this branch edits
+            self.assertEqual(S.drills_touched(["coach/nadeselfflash.py"]), ["nades", "util"])  # d917a44 ran none
         self.assertEqual(S.drills_touched(["coach/tradedrill.py", "plugins/StrafeDrill/A.cs"]), ["strafe", "trade"])
         self.assertEqual(S.drills_touched(["coach/practice.py"]), [])  # the e2e harness's: no drill's
         self.assertIn("spray", alld)  # off the plan, its e2e still plays it on its server (e2e_checks.OFF_PLAN)

@@ -64,7 +64,7 @@ def checks(rows: list[dict], every: list[dict] | None = None) -> list[tuple[str,
     return [("a flashbang's row says how long it blinded him at his throw spot (self_blind_s, seconds); no other nade's row has one",
              bool(flash) and all(isinstance(r.get("self_blind_s"), (int, float)) and r["self_blind_s"] >= 0 for r in flash)
              and all((r.get("nade") == "flashbang") == isinstance(r.get("self_blind_s"), (int, float)) for r in rows)),
-            *face_checks(rows if every is None else burst(every)), *nadebig.checks(rows)]   # the one sentence: coach.nadebig
+            *face_checks(rows if every is None else burst(every)), *nadebig.checks(rows, every)]   # the one sentence: coach.nadebig
 
 
 def face_checks(rows: list[dict]) -> list[tuple[str, bool]]:
