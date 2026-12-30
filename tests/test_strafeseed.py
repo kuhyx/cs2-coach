@@ -99,7 +99,7 @@ class SeedsTest(unittest.TestCase):
         self.write([win])
         got = ss.seeds("de_mirage")
         self.assertEqual([(s["seed"][0], s["weight"]) for s in got], [(1000.0, 1.0), (0.0, ss.WEIGHT)])
-        self.assertEqual(got[0]["label"], "Match: 4 moving shots here")
+        self.assertEqual(got[0]["label"], "Match ×4")
         self.assertEqual([s["weight"] for s in ss.seeds("de_mirage", self.tmp / "none.jsonl")], [ss.WEIGHT] * 2)
 
     def test_maps_and_session(self) -> None:
@@ -146,7 +146,7 @@ class SelfTestTest(unittest.TestCase):
             self.assertEqual((seed["seed"], seed["weight"], seed["me"]["ang"]), ([0.0, 0.0, 0.0], ss.WEIGHT, ang))
             self.assertNotIn("pos", seed["killer"])
             self.assertEqual(opts["laps"], ss.TEST_LAPS)  # 5: in 4 the A-D half ran out before the unseen reps (e2e 1797949961)
-            self.assertIn(staged[-1]["label"], seed["label"])
+            self.assertEqual(seed["label"], "Seed")
 
     def test_checks(self) -> None:
         last = lambda reps: ss.test_checks(reps)[-1][1]

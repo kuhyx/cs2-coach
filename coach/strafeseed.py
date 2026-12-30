@@ -77,7 +77,7 @@ def spot(g: list[dict], mp: str, weight: float = WEIGHT) -> dict:
     guns = Counter(c for p in g if (c := classname(p.get("gun"))) in GUNS)
     gun = guns.most_common(1)[0][0] if guns else FALLBACK_GUN
     pos = [round(c, 1) for c in s["pos"]]
-    return {"map": mp, "label": f"Match: {len(g)} moving shots here", "seed": pos, "weight": weight,
+    return {"map": mp, "label": f"Match ×{len(g)}", "seed": pos, "weight": weight,
             "me": {"weapon": gun, **ARMOUR, "pos": pos, "ang": ang},
             "killer": {"weapon": FALLBACK_GUN, **ARMOUR}, "killer_frames": [],
             "dist": 0, "limit": limit(gun), "react_s": 0.3}
@@ -133,7 +133,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     ss.append(strafepeek.stage(ss))  # his open peeks spot (coach.strafepeek)
     d = [b - a for a, b in zip(me["pos"], k)]
     ang = [round(-math.degrees(math.atan2(d[2], math.hypot(d[0], d[1]))), 1), round(math.degrees(math.atan2(d[1], d[0])), 1)]
-    ss.append({"map": strafedrill.TEST_MAP, "label": f"DM seed (test, {src['label']})", "seed": me["pos"],
+    ss.append({"map": strafedrill.TEST_MAP, "label": "Seed", "seed": me["pos"],
                "weight": WEIGHT, "me": {**me, "ang": ang}, "killer": {"weapon": FALLBACK_GUN, **ARMOUR},
                "killer_frames": [], "dist": 0, "limit": src["limit"], "react_s": 0.3})
     f.write_text(json.dumps(ss))
