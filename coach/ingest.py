@@ -59,12 +59,13 @@ def _has_duels(report: Path) -> bool:
 def _current(report: Path) -> bool:
     """Also the throws (with their enemies), round paths, kill guns and trade chances (with their
     sight, coach.trades seen_s, and the closer enemies and height, coach.tradebusy) the nade, utility, timings, DM
-    and trade drills need; every death flag's weapon in his hand (coach.roundout)."""
+    and trade drills need; every death flag's weapon in his hand (coach.roundout); his moving first shots
+    (coach.matchmoving) for the strafe drill."""
     try:
         m = json.loads(report.read_text())
     except (OSError, json.JSONDecodeError):
         return False
-    return _has_duels(report) and all(k in m for k in ("throws", "paths", "kill_weapons", "trade_chances")) \
+    return _has_duels(report) and all(k in m for k in ("throws", "paths", "kill_weapons", "trade_chances", "moving_at")) \
         and all("enemies" in t for t in throws.util(m["throws"])) \
         and all("seen_s" in c and "busy" in c and "killer_dz" in c for c in m["trade_chances"]) \
         and all("other" in d["trace"] for d in m.get("lost_duels") or [] if "trace" in d) \
@@ -117,9 +118,11 @@ def main() -> None:
             continue
         if not player or (out.exists() and _current(out)):
             continue
+        new = not out.exists()  # a match read again for a new field is no news: no notification
         try:
             out.write_text(json.dumps(analyze.analyze(demo, player), indent=1, default=str))
-            fresh.add(demo.stem)
+            if new:
+                fresh.add(demo.stem)
             print("analyzed", demo.name)
         except BaseException:  # noqa: BLE001 - one broken demo must not stop the rest
             print("FAILED", demo.name)

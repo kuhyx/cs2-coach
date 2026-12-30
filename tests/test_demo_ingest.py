@@ -73,9 +73,10 @@ class ReportsTest(Tmp):
     def test_current_needs_throws_paths_and_guns(self) -> None:
         f = self.tmp / "c.json"
         self.assertFalse(I._current(f))  # missing
-        full = {"lost_duels": [], "throws": [], "paths": [], "kill_weapons": {}, "trade_chances": []}
+        full = {"lost_duels": [], "throws": [], "paths": [], "kill_weapons": {}, "trade_chances": [], "moving_at": []}
         cases = [(full, True), ({"lost_duels": []}, False), ({k: v for k, v in full.items() if k != "trade_chances"}, False), (full | {"lost_duels": [{"me": {}}]}, False),
                  ({k: v for k, v in full.items() if k != "paths"}, False),
+                 ({k: v for k, v in full.items() if k != "moving_at"}, False),  # re-read for coach.matchmoving
                  (full | {"throws": [{"nade": "flashbang", "side": "T", "land": [0, 0, 0], "air_s": 1.0}]}, False),
                  (full | {"throws": [{"nade": "flashbang", "side": "T", "land": [0, 0, 0], "air_s": 1.0, "enemies": []}]}, True),
                  (full | {"trade_chances": [{"outcome": "missed"}]}, False), (full | {"trade_chances": [{"seen_s": None}]}, False),
@@ -151,7 +152,8 @@ class MainTest(Tmp):
         for n in ("a", "broken", "done", "old"):
             (self.demos / f"{n}.dem").touch()
         (self.matches / "done.json").write_text(json.dumps({"lost_duels": [], "throws": [], "paths": [],
-                                                             "kill_weapons": {}, "trade_chances": []}))
+                                                             "kill_weapons": {}, "trade_chances": [],
+                                                             "moving_at": []}))
         (self.matches / "old.json").write_text(json.dumps({"adr": 80}))  # before lost duels: again
         (self.matches / "nothrows.json").write_text(json.dumps({"lost_duels": []}))  # before throws: again
         (self.demos / "nothrows.dem").touch()
@@ -162,7 +164,7 @@ class MainTest(Tmp):
         self.assertIn("ValueError: bad demo", err)
         self.assertFalse((self.matches / "broken.json").exists())
         self.assertEqual(json.loads((self.matches / "old.json").read_text())["demo"], "old.dem")
-        av.assert_called_once_with({"a", "nothrows", "old"})
+        av.assert_called_once_with({"a"})  # a match read again is no news: no notification
         deploy.assert_called_once_with([Path("/x/de_mirage.cfg")])
         self.assertIn("peek setups: de_mirage.cfg -> deployed", out)
         self.assertIn("peek replays: r.json", out)

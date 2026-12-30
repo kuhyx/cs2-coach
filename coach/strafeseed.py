@@ -1,18 +1,18 @@
-"""Strafe drill spots seeded from his DM moving shots (session review idea 1797584299-2: he
-plays Inferno, Mirage and Dust2 in DM and lost 70 kills to moving openings there, while the
-strafe drill used fixed spots from his match deaths).
+"""Strafe drill spots seeded from his match moving shots (session review idea 1797584299-2: 70
+kills lost to moving openings, while the strafe drill used fixed spots from his match deaths).
 
-coach.dmspots logs where he stood and looked at each DM first shot classed moving or release
-("moving_at" in history's DM rows). For the strafe session of a map: those of the last DAYS
-days on it, grouped (RADIUS units: the shot with the most others that near is a group's
-centre, its neighbours the group, MIN_SHOTS or more), the PER_MAP biggest groups. Each one is a
-spot at the shot of the group whose view agrees with the most others (within AGREE_DEG):
-his place and view there, his most used gun of the group (else FALLBACK_GUN), and a killer
-with an AK and no place, since GSI has no enemy position. The StrafeDrill plugin traces
-along his view for the bot's place (StrafeDrill.Seed.cs). A seed starts at weight WEIGHT in
-the weak-spot weighting (pick 1797508443-3), so it comes up first, and goes back to 1 once
-he wins it clean; one within RADIUS of a past clean win at a seed (history's strafe rows,
-"seed") starts at 1.
+coach.analyze keeps where he stood and looked at each moving first shot of a match ("moving_at"
+in its report, coach.matchmoving). Deathmatch was the first source, but it never had a place:
+GSI sends no position for one's own player, so no spot was ever seeded. For the strafe session
+of a map: the shots of every match report on it (no date window, as the lost-duel spots),
+grouped (RADIUS units: the shot with the most others that near is a group's centre, its
+neighbours the group, MIN_SHOTS or more), the PER_MAP biggest groups. Each one is a spot at the
+shot of the group whose view agrees with the most others (within AGREE_DEG): his place and view
+there, his most used gun of the group (else FALLBACK_GUN), and a killer with an AK and no
+place, since the shot says nothing of an enemy. The StrafeDrill plugin traces along his view
+for the bot's place (StrafeDrill.Seed.cs). A seed starts at weight WEIGHT in the weak-spot
+weighting (pick 1797508443-3), so it comes up first, and goes back to 1 once he wins it clean;
+one within RADIUS of a past clean win at a seed (history's strafe rows, "seed") starts at 1.
 
 The spot's extra fields: "seed": [x, y, z] (his place), "weight" (the start weight); the
 plugin's rows carry "seed" too. Only the real session gets seeds (folder OUT): the self-test
@@ -22,15 +22,13 @@ from __future__ import annotations
 
 import json
 import math
-import time
 from collections import Counter
 from pathlib import Path
 
-from coach import (history, strafebig, strafeblocked, strafecue, strafedrill, strafefollow, strafehit, strafekinds, strafegoal, strafelate,
+from coach import (history, setups, strafebig, strafeblocked, strafecue, strafedrill, strafefollow, strafehit, strafekinds, strafegoal, strafelate,
                    strafepeek, strafespray, strafestill, strafetaps, strafeunseen)
 from coach.peekreplay import RIFLES, classname, limit
 
-DAYS = 30           # DM sessions this recent
 RADIUS = 200.0      # units: one group; also a past clean win's reach
 MIN_SHOTS = 3       # shots for a group
 PER_MAP = 3         # groups a map
@@ -45,11 +43,10 @@ TEST_SHOW = ("spot", "label", "kind", "result", "speed", "limit", "moving", "dis
 GUNS = (RIFLES - {"weapon_awp"}) | {"weapon_" + p for p in strafedrill.PISTOLS}
 
 
-def shots(mp: str, rows: list[dict], now: float) -> list[dict]:
-    """His DM moving shots on `mp` from the last DAYS days, each with a place and a view."""
-    return [s for r in rows if r.get("drill") == "dm" and (r.get("started") or 0) >= now - DAYS * 86400
-            for s in (r.get("evidence") or {}).get("moving_at") or []
-            if s.get("map") == mp and len(s.get("pos") or ()) == 3 and len(s.get("fwd") or ()) == 3]
+def shots(mp: str, matches: list[dict]) -> list[dict]:
+    """His moving first shots in the match reports of `mp`, each with a place and a view."""
+    return [s for m in matches if m.get("map") == mp for s in m.get("moving_at") or []
+            if len(s.get("pos") or ()) == 3 and len(s.get("fwd") or ()) == 3]
 
 
 def groups(pts: list[dict]) -> list[list[dict]]:
@@ -78,7 +75,7 @@ def spot(g: list[dict], mp: str, weight: float = WEIGHT) -> dict:
     guns = Counter(c for p in g if (c := classname(p.get("gun"))) in GUNS)
     gun = guns.most_common(1)[0][0] if guns else FALLBACK_GUN
     pos = [round(c, 1) for c in s["pos"]]
-    return {"map": mp, "label": f"DM: {len(g)} moving shots here", "seed": pos, "weight": weight,
+    return {"map": mp, "label": f"Match: {len(g)} moving shots here", "seed": pos, "weight": weight,
             "me": {"weapon": gun, **ARMOUR, "pos": pos, "ang": ang},
             "killer": {"weapon": FALLBACK_GUN, **ARMOUR}, "killer_frames": [],
             "dist": 0, "limit": limit(gun), "react_s": 0.3}
@@ -90,12 +87,11 @@ def won(mp: str, rows: list[dict]) -> list[list[float]]:
             if x.get("map") == mp and x.get("clean") and len(x.get("seed") or ()) == 3]
 
 
-def seeds(mp: str, path: Path | None = None, now: float | None = None) -> list[dict]:
-    """The seeded spots of `mp` from the history (`path`: history.HISTORY)."""
-    rows = history.load(path)
-    clean = won(mp, rows)
+def seeds(mp: str, path: Path | None = None) -> list[dict]:
+    """The seeded spots of `mp` from the match reports; past wins from the history (`path`: history.HISTORY)."""
+    clean = won(mp, history.load(path))
     out = []
-    for g in groups(shots(mp, rows, time.time() if now is None else now)):
+    for g in groups(shots(mp, setups.load_matches())):
         s = spot(g, mp)
         if any(math.dist(s["seed"], c) <= RADIUS for c in clean):
             s["weight"] = 1.0

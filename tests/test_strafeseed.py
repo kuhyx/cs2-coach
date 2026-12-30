@@ -1,67 +1,48 @@
-"""coach.dmspots and coach.strafeseed: his DM moving shots logged with place and view, grouped
-into strafe drill spots that start at weight 3; session_math.gsi_sample's position."""
+"""coach.matchmoving and coach.strafeseed: his match moving shots kept with place and view, grouped
+into strafe drill spots that start at weight 3."""
 from __future__ import annotations
 
 import json
 import tempfile
-import time
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from coach import dmspots, session_math, strafedrill, strafeseed as ss
+import pandas as pd
 
-A = {"drill": "dm", "map": "de_mirage"}
+from coach import matchmoving, strafedrill, strafeseed as ss
+
 FWD = [1.0, 0.0, 0.0]
 
 
-def sample(t: float, **kw: object) -> dict:
-    return {"t": t, "me": True, "map": "de_mirage", "pos": [0.0, 0.0, 0.0], "fwd": FWD,
-            "gun": "weapon_ak47", **kw}
+def match(shots: list[dict], mp: str = "de_mirage") -> dict:
+    return {"map": mp, "moving_at": shots}
 
 
-def dm_row(shots: list[dict], started: float | None = None) -> dict:
-    return {"drill": "dm", "started": time.time() if started is None else started,
-            "evidence": {"moving_at": shots}}
+def shot(x: float, y: float = 0.0, fwd: list[float] = FWD, gun: str = "weapon_ak47") -> dict:
+    return {"pos": [x, y, 0.0], "fwd": fwd, "gun": gun}
 
 
-def shot(x: float, y: float = 0.0, fwd: list[float] = FWD, gun: str = "weapon_ak47", mp: str = "de_mirage") -> dict:
-    return {"t": 1.0, "map": mp, "pos": [x, y, 0.0], "fwd": fwd, "gun": gun, "class": "moving"}
+def fire(x: object = 1.04, yaw: float = 90.0, pitch: float = 30.0) -> dict:
+    return {"user_X": x, "user_Y": 2.0, "user_Z": 3.0, "user_yaw": yaw, "user_pitch": pitch, "weapon": "weapon_ak47"}
 
 
-class GsiPositionTest(unittest.TestCase):
-    def test_xyz(self) -> None:
-        self.assertEqual(session_math._xyz("1.26, -2.5, 3", 1), [1.3, -2.5, 3.0])
-        self.assertIsNone(session_math._xyz("1, x, 3", 0))
-        self.assertIsNone(session_math._xyz("1, 2", 0))
-        self.assertIsNone(session_math._xyz(None, 0))
+class MovingRowsTest(unittest.TestCase):
+    def test_place_and_view(self) -> None:
+        got = matchmoving.rows(pd.DataFrame([fire(), fire(None), fire(float("nan"))]))
+        self.assertEqual(got, [{"pos": [1.0, 2.0, 3.0], "fwd": [0.0, 0.866, -0.5], "gun": "weapon_ak47"}])
+        self.assertEqual(ss.spot(got * 3, "de_mirage")["me"]["ang"], [30.0, 90.0])  # down is positive, as the demo has it
 
-    def test_sample_pos_fwd(self) -> None:
-        s = session_math.gsi_sample({"player": {"position": "10.4, 20.6, -3.2", "forward": "0.70711, 0.70711, 0.0"}})
-        self.assertEqual((s["pos"], s["fwd"]), ([10.0, 21.0, -3.0], [0.707, 0.707, 0.0]))
-        self.assertNotIn("pos", session_math.gsi_sample({"player": {}}))
-
-
-class MovingAtTest(unittest.TestCase):
-    def test_classes_and_nearest(self) -> None:
-        samples = [sample(10.0), sample(11.0, pos=[5.0, 5.0, 5.0]), sample(10.5, me=False),
-                   sample(10.6, pos=None), sample(12.0, map="de_dust2")]
-        shots = [(10.2, "moving"), (10.8, "release"), (10.9, "counter"), (13.5, "moving")]
-        out = dmspots.moving_at(A, shots, sorted(samples, key=lambda s: s["t"]))
-        self.assertEqual([(o["t"], o["pos"], o["class"]) for o in out],
-                         [(10.2, [0.0, 0.0, 0.0], "moving"), (10.8, [5.0, 5.0, 5.0], "release")])
-        self.assertEqual(out[0]["map"], "de_mirage")
-
-    def test_no_sample(self) -> None:
-        self.assertEqual(dmspots.moving_at(A, [(1.0, "moving")], []), [])
+    def test_no_shot_or_no_columns(self) -> None:
+        self.assertEqual(matchmoving.rows(pd.DataFrame(columns=["weapon"])), [])
+        self.assertEqual(matchmoving.rows(pd.DataFrame([{"weapon": "weapon_ak47"}])), [])
 
 
 class GroupTest(unittest.TestCase):
     def test_shots_filter(self) -> None:
-        now = time.time()
-        rows = [dm_row([shot(0), shot(0, mp="de_dust2"), {"map": "de_mirage", "pos": [1, 2]}]),
-                dm_row([shot(1)], started=now - 31 * 86400), {"drill": "strafe"}, {"drill": "dm"}]
-        self.assertEqual(len(ss.shots("de_mirage", rows, now)), 1)
+        matches = [match([shot(0), {"pos": [1, 2]}]), match([shot(1)], "de_dust2"), match([shot(2)]),
+                   {"map": "de_mirage"}, {}]  # a report from before "moving_at"
+        self.assertEqual([s["pos"][0] for s in ss.shots("de_mirage", matches)], [0, 2])
 
     def test_groups(self) -> None:
         pts = [shot(x) for x in (0, 50, 100, 1000, 1050, 1100, 1150, 3000, 3050, 5000)]
@@ -100,9 +81,11 @@ class SeedsTest(unittest.TestCase):
         self.addCleanup(d.cleanup)
         self.tmp = Path(d.name)
         self.hist = self.tmp / "history.jsonl"
+        self.matches: list[dict] = []
         out = self.tmp / "strafe"
         out.mkdir()
-        for p in (mock.patch("coach.history.HISTORY", self.hist), mock.patch.object(strafedrill, "OUT", out)):
+        for p in (mock.patch("coach.history.HISTORY", self.hist), mock.patch.object(strafedrill, "OUT", out),
+                  mock.patch("coach.setups.load_matches", lambda: self.matches)):
             p.start()
             self.addCleanup(p.stop)
         self.out = out
@@ -112,14 +95,16 @@ class SeedsTest(unittest.TestCase):
 
     def test_seeds_weights(self) -> None:
         win = {"drill": "strafe", "rows": [{"map": "de_mirage", "clean": True, "seed": [1000.0, 0.0, 0.0]}]}
-        self.write([dm_row([shot(x) for x in (0, 10, 20, 1000, 1010, 1020, 1030)]), win])
+        self.matches = [match([shot(x) for x in (0, 10, 20, 1000)]), match([shot(x) for x in (1010, 1020, 1030)])]
+        self.write([win])
         got = ss.seeds("de_mirage")
         self.assertEqual([(s["seed"][0], s["weight"]) for s in got], [(1000.0, 1.0), (0.0, ss.WEIGHT)])
-        self.assertEqual(ss.seeds("de_mirage", self.hist, time.time() + 40 * 86400), [])
+        self.assertEqual(got[0]["label"], "Match: 4 moving shots here")
+        self.assertEqual([s["weight"] for s in ss.seeds("de_mirage", self.tmp / "none.jsonl")], [ss.WEIGHT] * 2)
 
     def test_maps_and_session(self) -> None:
         self.assertEqual(ss.maps(["de_mirage", "de_inferno"], self.out), [])
-        self.write([dm_row([shot(x, mp="de_inferno") for x in (0, 10, 20)])])
+        self.matches = [match([shot(x) for x in (0, 10, 20)], "de_inferno")]
         strafedrill.spot_file("de_dust2", self.out).write_text(json.dumps([{"map": "de_dust2"}]))
         self.assertEqual(ss.maps(["de_mirage", "de_inferno", "de_dust2"], self.out), ["de_inferno", "de_dust2"])
         other = self.tmp / "other"

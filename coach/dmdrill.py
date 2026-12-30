@@ -53,7 +53,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from coach import dmaway, dmbursts, dmcounter, dmdead, dmfollow, dmhs, dmmaps, dmnokill, dmoffgun, dmopen, dmrate, dmshots, dmside, dmspots, dmstep, history, paths, setups
+from coach import dmaway, dmbursts, dmcounter, dmdead, dmfollow, dmhs, dmmaps, dmnokill, dmoffgun, dmopen, dmrate, dmshots, dmside, dmstep, history, paths, setups
 from coach.dmhint import hint, recent  # noqa: F401  (hint: practice.live)
 from coach.dmlast import last_shots
 from coach.dmopen import gun_kills  # noqa: F401  (tests, test_dm_retries)
@@ -240,7 +240,6 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     if hand := dmoffgun.in_hand(a, samples):  # the gun in his hands now: the spawn warning (coach.dmoffgun)
         rules["in_hand"] = hand
     return {"score": score, "ask_score": False, "rules": rules,
-            "moving_at": dmspots.moving_at(a, shots, samples),  # strafe spots (coach.strafeseed)
             "menu": bool(samples) and not samples[-1].get("map")}  # in CS2's menu now (coach.dmblock)
 
 

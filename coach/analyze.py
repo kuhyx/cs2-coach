@@ -13,7 +13,7 @@ from pathlib import Path
 import pandas as pd
 from demoparser2 import DemoParser
 
-from coach import deathctx, deathkinds, economy, flagbudget, matchflags, peekother, roundpaths, throws, trades
+from coach import deathctx, deathkinds, economy, flagbudget, matchflags, matchmoving, peekother, roundpaths, throws, trades
 from coach.duels import add_traces
 from coach.paths import MATCHES, steamid64
 
@@ -228,6 +228,7 @@ def analyze(demo: Path, player: str) -> dict:
         "lost_duels": duels,
         "kill_weapons": dict(Counter(str(w) for w in my_kills.weapon)),
         "first_shot_weapons": dict(Counter(first_shots.w)),
+        "moving_at": matchmoving.rows(first_shots[first_shots.moving == 1]),  # coach.strafeseed
         "throws": found,
         "trade_chances": chances,  # coach.tradedrill
         "paths": roundpaths.paths(p, player, extra.get("round_freeze_end"), rounds_end),  # coach.timingsdrill

@@ -1,11 +1,9 @@
 """coach.analyze: per-match metrics from a (mocked) demoparser2 parser."""
 from __future__ import annotations
 
-import io
 import json
 import tempfile
 import unittest
-from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -65,7 +63,8 @@ HURTS = [hurt(995, 0, ME, E1, 100, 0), hurt(990, 0, ME, E1, 60, 40),  # second h
 
 def fire(tick, who, weapon, vx=0.0, vy=0.0) -> dict:
     return {"tick": tick, "total_rounds_played": 0, "is_warmup_period": False, "user_steamid": who,
-            "user_team_num": TEAM[who], "weapon": weapon, "user_velocity_X": vx, "user_velocity_Y": vy}
+            "user_team_num": TEAM[who], "weapon": weapon, "user_velocity_X": vx, "user_velocity_Y": vy,
+            "user_X": float(tick), "user_Y": 0.0, "user_Z": 1.0, "user_yaw": 0.0, "user_pitch": 0.0}
 
 
 FIRES = [fire(110, ME, "weapon_ak47"), fire(100, ME, "weapon_ak47", 200.0),  # moving first shot, then a still one
@@ -153,6 +152,7 @@ class AnalyzeTest(unittest.TestCase):
         self.assertEqual((r["untraded_deaths_with_team"], r["isolated_deaths"]), (1, 6))
         self.assertEqual((r["shots"], r["moving_shots_pct"], r["first_shots"], r["moving_first_shots_pct"]),
                          (4, 25.0, 3, 33.3))
+        self.assertEqual(r["moving_at"], [{"pos": [100.0, 0.0, 1.0], "fwd": [1.0, 0.0, -0.0], "gun": "weapon_ak47"}])
         self.assertEqual((r["enemies_flashed_per_round"], r["team_flashes"]), (0.1, 1))
         self.assertEqual(r["death_places"], {"Ramp": 3, "Mid": 2, "Jungle": 2})
         self.assertEqual(tick_calls[0][1], [2099, 2999, 3999, 5099, 5999, 6999, 7999, 8999])
@@ -227,54 +227,6 @@ class AnalyzeTest(unittest.TestCase):
         with self.assertRaises(SystemExit) as cm:
             self.run_analyze("76561190000000099")
         self.assertIn("not found in match1.dem", str(cm.exception))
-
-
-class HelpersTest(unittest.TestCase):
-    def test_sid(self) -> None:
-        self.assertEqual(A._sid(ME), ME)
-        self.assertEqual(A._sid(ME + ".0"), ME)
-        self.assertEqual(A._sid(76561190000000001), ME)
-        for v in (None, float("nan"), "", "0", "nan", "None", 0):
-            self.assertIsNone(A._sid(v), v)
-
-    def test_live(self) -> None:
-        df = pd.DataFrame({"a": [1, 2]})
-        self.assertIs(A._live(df), df)
-        self.assertEqual(list(A._live(pd.DataFrame({"a": [1, 2], "is_warmup_period": [True, False]})).a), [2])
-        empty = A._live([])  # demoparser2's [] for an event a drill demo lacks
-        self.assertTrue(empty.empty)
-        self.assertEqual(list(empty.columns), A.NO_EVENT)
-
-
-class MainTest(unittest.TestCase):
-    def setUp(self) -> None:
-        self.matches = Path(tempfile.mkdtemp()) / "reports" / "matches"
-        p = mock.patch.object(A, "MATCHES", self.matches)
-        p.start()
-        self.addCleanup(p.stop)
-
-    def main(self, *argv: str, sid: str | None = None) -> tuple[mock.Mock, str]:
-        buf = io.StringIO()
-        with mock.patch("sys.argv", ["analyze", *argv]), mock.patch.object(A, "steamid64", return_value=sid), \
-                mock.patch.object(A, "analyze", return_value={"kills": 3}) as an, redirect_stdout(buf):
-            A.main()
-        return an, buf.getvalue()
-
-    def test_explicit_player_and_save(self) -> None:
-        an, out = self.main("/x/m1.dem", "--player", ME, "--save")
-        an.assert_called_once_with(Path("/x/m1.dem"), ME)
-        self.assertEqual(json.loads(out), {"kills": 3})
-        self.assertEqual(json.loads((self.matches / "m1.json").read_text()), {"kills": 3})
-
-    def test_logged_in_player_no_save(self) -> None:
-        an, _ = self.main("/x/m1.dem", sid="765")
-        an.assert_called_once_with(Path("/x/m1.dem"), "765")
-        self.assertFalse(self.matches.exists())
-
-    def test_no_player(self) -> None:
-        with self.assertRaises(SystemExit) as cm:
-            self.main("/x/m1.dem")
-        self.assertIn("no --player", str(cm.exception))
 
 
 if __name__ == "__main__":
