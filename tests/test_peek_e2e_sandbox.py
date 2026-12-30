@@ -17,6 +17,7 @@ from coach import (
     gui_data,
     history,
     ledger,
+    lockdays,
     peekreplay,
     peekserver,
     recording,
@@ -56,7 +57,7 @@ class SandboxTest(TempTest):
         (box / "peeks").mkdir()
         peekreplay.replay_file("de_dust2", box / "peeks").write_text(json.dumps(spots))
         active = P.ACTIVE
-        with mock.patch.object(gui_data, "DATA", real), ExitStack() as stack:
+        with mock.patch.object(gui_data, "DATA", real), mock.patch.object(lockdays, "paid_today", lambda: True), ExitStack() as stack:
             with mock.patch.object(cs2ctl, "cs2_running", lambda: False), ExitStack() as fair:  # he isn't playing
                 E2E.sandbox(fair, box, {}, 7)
                 self.assertFalse(set(peekserver.IDLE) & set(peekserver.unit_command("de_dust2")))  # its fair CPU share
@@ -69,6 +70,7 @@ class SandboxTest(TempTest):
             self.assertEqual((P._launch({}), P._advance("peeks"), today.minutes_for("peeks")), ("e2e", None, 7))
             self.assertEqual(P._input_logs(0), [box / "inputs.csv.gz"])
             self.assertTrue(cs2ctl.cs2_running())
+            self.assertFalse(lockdays.paid_today())  # a drill starts on a day he has already paid too
             # his history, Claude's reviews, the video and his drill demos stay out of it
             self.assertEqual((history.HISTORY, recording.DRILL_DEMOS), (box / "history.jsonl", box / "drill_demos"))
             self.assertEqual((sessionreview.queue({"ended": 999}), recording.start({"drill": "peeks"}), recording.stop()), (False, None, None))

@@ -55,6 +55,7 @@ from coach import (
     history,
     leadin,
     ledger,
+    lockdays,
     peekserver,
     recording,
     refill,
@@ -138,6 +139,7 @@ def sandbox(stack: ExitStack, tmp: Path, opts: dict, minutes: float, drill: str 
         (cs2ctl, "set_session_cfg", lambda name: None), (cs2ctl, "cs2_running", lambda: True),
         (today, "minutes_for", lambda drill, day=None: minutes), (serverdrills, "write_session", write),
         (leadin, "_played", lambda drill, day: True),  # the drill under test, not its lead-in (flow)
+        (lockdays, "paid_today", lambda: False),  # his real lock says a finished day starts no drill (coach.leadin)
         # his history, Claude's reviews, screen video and drill demos stay his
         (history, "HISTORY", tmp / "history.jsonl"), (sessionreview, "queue", lambda rec: False),
         (recording, "start", lambda a=None: None), (recording, "stop", lambda: None),
