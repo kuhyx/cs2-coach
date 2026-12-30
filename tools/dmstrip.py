@@ -19,6 +19,7 @@ While Tab is down the strip is hidden, and a click on the scoreboard's cursor is
 While CS2 is not the front window the strip is hidden and its clicks are no shots (coach.dmaway keeps the
 stretch: no DM time, review 1798637763).
 A shot just before his death post that did not fire leaves the last 5 as the post arrives (coach.dmlate).
+A moving first shot rings a short bell at the click (coach.dmrun, review 1798462069).
 Run: python3 tools/dmstrip.py
 """
 from __future__ import annotations
@@ -35,7 +36,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from coach import dmaway, dmlast, dmlate, dmoffgun, dmqueue, dmslump, dmspray, dmwatch  # noqa: E402
+from coach import dmaway, dmlast, dmlate, dmoffgun, dmqueue, dmrun, dmslump, dmspray, dmwatch  # noqa: E402
 POLL_MS = 2000
 FRONT_S = 0.5  # between looks at the window in front
 POST_S = 0.05  # between looks for a new GSI post (they come 0.1 s apart at the closest)
@@ -138,6 +139,7 @@ def heard(st: dict, live: dmlast.Live, watch: dmlate.Watch, ev: tuple[int, str, 
     if not st["on"]:
         live.shots.clear()  # the menu's clicks are no shots
     elif text:
+        dmrun.click(live, st.get("started"))  # first: what follows writes to disk
         watch.shot(ev[0], now := time.time())
         st["text"], st["shot_at"] = text, now  # a first shot ends the SLUMP line
         dmwatch.shot(st.get("started"))
