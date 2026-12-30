@@ -25,7 +25,7 @@ def leave(rs: list[dict], cur: str | None, cl: dict[str, int]) -> str | None:
     for row in rs:
         if R.arms(row):
             n = 0
-        if row["of"] < R.TAP or row["gun"] is None or row["bt"] is None:
+        if row["of"] < R.TAP or row["gun"] is None or row["bt"] is None or row.get("real"):
             continue
         if (row["gun"], row["bt"]) != on:
             n, on = 0, (row["gun"], row["bt"])

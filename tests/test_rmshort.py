@@ -37,7 +37,7 @@ def walk(rs: list[dict], length: int | None = None, ak: int = 12, m4: int = 18, 
 
 
 def said(rs: list[dict], length: int | None = None) -> str:
-    return N.live({"drill": "spray", "evidence": {"log": walk(rs, length)}}, PLAN)["rung"]
+    return N.live({"drill": "spray", "evidence": {"log": walk(rs, length) | {"real": {"open": False}}}}, PLAN)["rung"]  # opening past
 
 
 def test_five_missed_in_a_row_take_two_bullets_off() -> None:
@@ -120,5 +120,5 @@ def test_the_length_is_saved_and_opens_the_next_session(tmp_path: Path, monkeypa
     assert json.loads(G.PTR.read_text())["weapon_ak47"]["length"] == 20
     assert "length" not in json.loads(G.PTR.read_text())["weapon_m4a1"]
     assert G.lengths() == {"ak47": 20}
-    assert N.live({"drill": "spray"}, PLAN)["rung"] == "AK 50%: 20 bullets."
+    assert N.live({"drill": "spray"}, PLAN)["rung"] == "3 sprays at 100%."  # coach.rmreal comes first
     assert G.how({"drills": [dict(SPRAY)]})["drills"][0]["how"] == "AK 50%: 20 bullets."

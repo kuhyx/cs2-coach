@@ -52,7 +52,7 @@ def short(bt: int, hit: int, of: int) -> dict:
 def test_a_clean_short_spray_is_no_failure() -> None:
     """Review 1798655993: 14 of 14 on the AK counted toward "Stuck: 50%"."""
     assert R.walk([short(75, 14, 14) for _ in range(S.STALL)], M4S | {"ak47": 18})["stuck"] is None
-    miss = [spray("ak47", 75, 28) for _ in range(S.STALL)]
+    miss = [spray("ak47", 75, 28, 4.2) for _ in range(S.STALL)]
     w = R.walk(miss, M4S | {"ak47": 18})
     assert S.line(w) == "Stuck: 50%"
     short_miss = [short(75, 13, 14) for _ in range(S.STALL)]

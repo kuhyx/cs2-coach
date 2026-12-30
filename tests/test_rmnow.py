@@ -23,8 +23,8 @@ def test_live_adds_the_rung_only_to_the_spray_ladder() -> None:
     other = {"drill": "xhair", "evidence": {}}
     assert N.live(other, PLAN) is other
     a = N.live({"drill": "spray", "evidence": {}}, PLAN)
-    assert a == {"drill": "spray", "evidence": {}, "rung": "AK 10%: mode 3, dot 3, impacts on."}
-    log = {"ladder": {"ak47": 14, "m4a1": 12, "m4a1_silencer": 12}}  # this session's clears win over the file
+    assert a == {"drill": "spray", "evidence": {}, "rung": "3 sprays at 100%."}  # coach.rmreal
+    log = {"ladder": {"ak47": 14, "m4a1": 12, "m4a1_silencer": 12}, "real": {"open": False}}  # this session's clears win over the file
     RG.PTR.write_text(json.dumps({"weapon_ak47": {"cleared": 2}}))
     a = N.live({"drill": "spray", "evidence": {"log": log}}, PLAN)
     assert a["rung"] == "AK 50%: mode 3, dot 2."
@@ -44,7 +44,7 @@ class StateTest(unittest.TestCase):
                         "minutes": 30, "stage": "run"})
         with mock.patch.object(P, "evidence", return_value={"verified": False}):
             a = G.state()["active"]
-            self.assertEqual(a["rung"], "AK 10%: mode 3, dot 3, impacts on.")
+            self.assertEqual(a["rung"], "3 sprays at 100%.")
             self.assertNotIn("ask_rung", a)
             self.assertNotIn("rung_ask", G.state())
         with self.assertRaises(KeyError):

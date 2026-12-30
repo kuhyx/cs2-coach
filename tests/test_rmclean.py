@@ -70,7 +70,7 @@ def test_another_bullet_time_or_gun_starts_the_count_again() -> None:
 
 def test_only_ever_up_in_bullet_time() -> None:
     assert said([spray(25)] * 2) == "Clean: set 50%."
-    assert said([spray(100)] * 2) == "AK 50%: mode 3, dot 3, impacts on."  # above the rung: no way down
+    assert said([spray(50, 28), spray(100), spray(100)]) == "AK 50%: mode 3, dot 3, impacts on."  # above the rung: no way down
     assert said([spray(50)] * 2, 0) == "AK 10%: mode 3, dot 3, impacts on."
 
 

@@ -20,7 +20,7 @@ from __future__ import annotations
 from itertools import groupby
 from statistics import median
 
-from coach import reviewframes, rmactive, rmladder, sprayboard, sprayframes, videogaps
+from coach import reviewframes, rmactive, rmladder, rmreal, sprayboard, sprayframes, videogaps
 from coach.inputs import input_events
 
 MIN_S = rmactive.HOLD_S   # the spray that makes a minute active (coach.rmactive)
@@ -137,4 +137,4 @@ def brief(rec: dict) -> dict:
     logs, ev = _logs(rec), rec.get("evidence") or {}
     rs = sprayframes.sprays(rec, logs)[0]
     return {"rifle_sprays": count(holds(rec, logs), ev.get("guns_t") or []) | hits(rs) | stretches(rec, rs)
-            | ({"rungs": ev["rungs"]} if "rungs" in ev else {})}
+            | ({"rungs": ev["rungs"]} if "rungs" in ev else {}) | rmreal.brief(rec)}
