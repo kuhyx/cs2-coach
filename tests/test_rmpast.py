@@ -36,3 +36,11 @@ def test_the_first_load_reads_his_past_sessions_and_keeps_it(tmp_path: Path, mon
     history.HISTORY.write_text(json.dumps({"drill": "flow"}) + "\n" + json.dumps(row) + "\n")
     assert rmgun.load(SPRAY)["ak47"] == 6
     assert json.loads(rmgun.PTR.read_text())["weapon_ak47"]["next"] == "AK-47 25% mode 3, dot 3, impacts on"
+
+
+def test_a_session_without_its_windows_or_its_log_moves_no_gun(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(R, "log_files", lambda since: [])
+    past = [{"drill": SPRAY["id"], "map": "recoil_master", "evidence": ev}
+            for ev in (None, {"wins": [[T0, T0 + 200]]})]  # an old row; one whose console log is gone
+    history.HISTORY.write_text("".join(json.dumps(r) + "\n" for r in past))
+    assert rmpast.start(SPRAY) is None
