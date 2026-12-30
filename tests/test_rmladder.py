@@ -149,6 +149,18 @@ def test_score_from_logs_and_inputs(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     assert R.score(d, ins, [], ev) is None
 
 
+def test_a_board_button_hit_is_a_tap_the_map_never_logs(monkeypatch: pytest.MonkeyPatch) -> None:
+    from coach import rmactive
+    monkeypatch.setattr(rmactive, "samples", lambda: [{"t": T0 + 80, "activity": "menu"}, {"t": T0 + 90, "activity": "playing"}])
+    rs = [row("ak47", 10, 30, 30) | {"t": T0 + 30}, row("ak47", 10, 0, 1) | {"t": T0 + 50}, row("ak47", 10, 30, 30) | {"t": T0 + 70}]
+    hs = [(T0 + x, T0 + x + 0.07) for x in (40, 50, 85, 95, 300)] + [(T0 + 60, T0 + 69)]
+    out = R.board(hs, rs, [(T0, T0 + 200)])  # 50: logged; 85: the Esc menu; 300: off the map; 60: a spray
+    assert [(round(x["t"] - T0), x["of"]) for x in out] == [(30, 30), (40, 0), (50, 1), (70, 30), (95, 0)]
+    rs = [row("ak47", 10, 30, 30) | {"t": T0 + 30}, row("ak47", 10, 30, 30) | {"t": T0 + 70}]
+    assert R.walk(rs, {})["rung"] == 1  # the same setting
+    assert R.walk(R.board([(T0 + 40, T0 + 40.07)], rs, [(T0, T0 + 200)]), {})["rung"] == 2
+
+
 def test_evidence_has_the_score_and_asks_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     calls = []
     monkeypatch.setattr(R, "score", lambda d, logs, wins, ev: calls.append(ev) or 3)

@@ -7,7 +7,8 @@ min_shots, idea 1797797687-2) went to the ladder's rung on its gun and bullet ti
 the session is stuck, and the app's one big line (coach.rmnow) says "Stuck: practise at 25%."
 (one bullet time below; at 10% there is none, so the rung's own line stays). His sprays on that
 gun at that bullet time then count as minutes on the ladder (rmgun.credit). A clean spray there
-ends it: the line goes back to the rung and its count starts over. The pointer never moves back,
+or on the rung ends it: the line goes back to the rung and its count starts over (2026-12-30: it said
+"Stuck: 25%" at 34 of 56 clean at 50%, the setting not changed so none of them a clear). The pointer never moves back,
 and a rung clears only at its own settings, as before.
 """
 from __future__ import annotations
@@ -15,7 +16,7 @@ from __future__ import annotations
 from coach import rmladder as R
 from coach.rmactive import HOLD_S
 
-STALL = 15   # sprays on one rung with no clear
+STALL = 15   # sprays in a row on one rung, none clean
 
 
 def below(bt: int) -> int | None:
@@ -45,7 +46,9 @@ class Stall:
             row["ladder"] = True   # practising where the line sent him: minutes on the ladder
             if row["clean"]:
                 self.n, self.at = 0, None   # back to the rung
-        elif row["bt"] == bt and (row.get("hold_s") or 0) >= HOLD_S and not row["clean"]:
+        elif row["bt"] == bt and row["clean"]:
+            self.n, self.at = 0, None   # not too hard
+        elif row["bt"] == bt and (row.get("hold_s") or 0) >= HOLD_S:
             self.n += 1
             if self.n >= STALL:
                 self.at = below(bt)

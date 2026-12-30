@@ -114,3 +114,6 @@ class FinishTest(unittest.TestCase):
         self.assertFalse(RG.PTR.exists())
         RG.keep(a, ev, "dropped")
         self.assertEqual(RG.load(SPRAY)["ak47"], 7)
+        ev["log"]["ladder"]["ak47"] = 9  # 40 of its 76 minutes, then CS2 crashed
+        RG.keep(a, ev | {"verified": False, "countable": True}, "stale")
+        self.assertEqual(RG.load(SPRAY)["ak47"], 9)

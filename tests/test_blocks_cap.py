@@ -1,5 +1,5 @@
 """No session of any drill is longer than 15 minutes (kuhy, 2026-12-29: every task in subtasks "NO LONGER
-than 15 minutes"), whatever a drill's JSON says; a day's longer minutes come as blocks. Never the match."""
+than 15 minutes"); a day's longer minutes come as blocks. Never the match, nor spray ("whole": kuhy, 2026-12-30)."""
 from __future__ import annotations
 
 import json
@@ -30,7 +30,13 @@ def play(d: dict, full: int) -> list[tuple[int, list[int] | None]]:
     return got
 
 
-@pytest.mark.parametrize("drill_id", sorted(DRILLS))
+def test_spray_is_one_session_for_the_whole_day() -> None:
+    """kuhy, 2026-12-30: "just let me play them for 80 minutes", no map reload between blocks."""
+    assert [k for k, d in DRILLS.items() if d.get("whole")] == ["spray"]
+    assert play(DRILLS["spray"], 80) == [(80, None)]
+
+
+@pytest.mark.parametrize("drill_id", sorted(k for k, d in DRILLS.items() if not d.get("whole")))
 def test_no_session_over_15_minutes(drill_id: str) -> None:
     d = DRILLS[drill_id]
     for full in range(1, 241):

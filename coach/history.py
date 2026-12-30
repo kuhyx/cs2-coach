@@ -116,7 +116,7 @@ def record(active: Path, why: str, evidence: Callable[[dict], dict]) -> dict | N
             dmretry.taken(HISTORY)
     except OSError:
         log.exception("history: cannot write %s", HISTORY)
-    rmgun.keep(a, ev, why)  # a verified spray session keeps its measured rungs however it ended
+    rmgun.keep(a, ev, why)  # a spray session keeps its measured rungs however it ended
     return row
 
 

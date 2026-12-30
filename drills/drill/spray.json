@@ -28,6 +28,7 @@
   ]
  },
  "score": "rungs",
+ "whole": true,
  "min_shots": 20,
  "weekly": {
   "weekday": 4,

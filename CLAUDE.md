@@ -103,15 +103,15 @@
   days AFTER that drill's last one, the earliest first (`coach/today.py` `_fill`, twin `_fill` in logic.dart; kuhy:
   130' of Spray on its Friday, "the extra 40 minutes ... moved to Saturday"). A first part's and a merged drill's
   minutes count for the drill. This replaces the fixed 90' below.
+- A day plays in blocks of 15 min at most (`coach/blocks.py`); spray is one, "whole" (kuhy, 2026-12-30:
+  "just let me play them").
 - Rule DM is every Sunday, 90 min, ALWAYS (kuhy, 2026-12-17: "EVERY WEEK ALWAYS ... not
   swapped/changed"): drills.json "weekly" {weekday, minutes} fixes a drill to its weekday, gate
   passed or not; the other drills take turns on the remaining days (`rotation_index`).
 - Counter-strafe flow is no drill of its own but strafe's first part (kuhy: "merge it together
   with counter-strafe taps"): strafe's "lead_in": "flow" makes Start run the flow for its 5 min,
   then the taps for the rest of the day (`coach/leadin.py`, the session's "then").
-- Rule DM starts with the flow too (review 1797520982, 2026-12-18: straight into DM at 4.3 %
-  counter-strafes): its 40 stops, then DM for the rest of the 90 min. DM is never locked behind
-  another session: one drill a day, DM every Sunday.
+- Rule DM has no lead-in (kuhy, 2026-12-21: "drop this warmup") and is never locked behind another session.
 - A drill swapped in or out takes effect from a later day: drills.json "from" / "until" (ISO), so
   today's pick never moves under him. Nades are learned from good lineups, one kind per drill
   (kuhy, 2026-12-18: "right now in this utility I am just throwing random nades and not learning

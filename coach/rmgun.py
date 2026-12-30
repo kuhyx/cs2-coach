@@ -69,9 +69,9 @@ def save(d: dict, ev: dict) -> None:
 
 
 def keep(a: dict, ev: dict | None, why: str) -> None:
-    """A verified spray session that ended `why` without finish() (dropped, stale: review 1797797687) keeps its
-    measured clears too, never a question (kuhy, 2026-12-30). Never raises."""
-    if not ev or not ev.get("verified") or why in ("logged", "partial") or "ladder" not in (ev.get("log") or {}):
+    """A spray session that ended `why` without finish() (dropped, stale: review 1797797687) keeps its measured
+    clears too, short or not: it is the whole day's minutes in one (coach.blocks "whole"). Never raises."""
+    if not ev or not ev.get("countable", ev.get("verified")) or why in ("logged", "partial") or "ladder" not in (ev.get("log") or {}):
         return  # those two saved it (coach.session_end)
     try:
         from coach import practice

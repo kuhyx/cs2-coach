@@ -12,8 +12,9 @@ game he hosts (coach.cs2ctl listenserver.cfg `log on`), so game/csgo/logs/*.log 
 The map never prints its settings (ghosthair mode, dot size, impacts are lit buttons on its
 board), so a row's mode, size and impacts stay None. The gun comes from GSI (ev["guns_t"]),
 the bullet time from how long he held mouse1 (the input log): bullet time slows the gun's
-cycle, so (fired - 1) x cycle / hold is it. The board's buttons are pressed by shooting them,
-which the map logs as 0/1 or 0/2 "sprays" (taps).
+cycle, so (fired - 1) x cycle / hold is it. The board's buttons are pressed by shooting them:
+a near miss is logged as a 0/1 or 0/2 "spray" (a tap), a button hit is not logged at all (his video
+of 2026-12-30: 5 of 5 such clicks changed the mode), so every short click while playing is one (board).
 
 The ladder (drills/drill/spray.json rules): AK-47, then M4A4, then M4A1-S; each gun 30 rungs
 with hints then 30 without; each 30 is 5 bullet times x 6 steps. A clean full spray (every
@@ -42,6 +43,7 @@ PER = RUNGS // len(GUNS)                        # 60 a gun
 CYCLE = {"m4a1": 0.09}                          # s between bullets; AK-47 and M4A1-S 0.1
 MAG = {"ak47": 30, "m4a1": 30, "m4a1_silencer": 20}
 TAP = 5                                         # fired below this: a board button, not a spray
+CLICK_S = 0.3                                   # held shorter: a click, on the board
 MATCH_S = 3.0                                   # a spray's release this close to its line (+0.5 s)
 MAX_ROWS = 200
 
@@ -145,6 +147,16 @@ def rows(lines: list[tuple[float, str]], hs: list[tuple[float, float]], guns_t: 
     return out
 
 
+def board(hs: list[tuple[float, float]], rs: list[dict], wins: list[tuple[float, float]]) -> list[dict]:
+    """rs with a tap for each short click while playing that the map did not log: a button of its board hit."""
+    from coach import rmactive  # not a click in the Esc menu
+    ac = rmactive.acts(rmactive.samples())
+    logged = [r["t"] for r in rs if r["of"] < TAP]
+    hits = [{"t": b, "of": 0} for a, b in hs if b - a < CLICK_S and any(lo <= a <= hi for lo, hi in wins)
+            and rmactive.act_at(ac, a) == "playing" and not any(abs(b - t) <= 1.5 for t in logged)]
+    return sorted(rs + hits, key=lambda r: r["t"])
+
+
 def start(d: dict) -> int:
     """The rung pointer before the per-gun one (coach.rmgun): the last logged spray session on the
     map's workshop ids, else 0."""
@@ -214,7 +226,8 @@ def score(d: dict, logs: list[Path], wins: list[tuple[float, float]], ev: dict) 
     rmshots.apply(ev, evs, wins)
     from coach import rmactive  # a rifle spray while playing, or the minute is paused (idea 1797775445-3)
     act = rmactive.mark(ev, evs, wins)
-    rs = rows(lines, holds([(t, k, c) for t, k, c in evs if k in ("b+", "b-")]), ev.get("guns_t") or [])
+    hs = holds([(t, k, c) for t, k, c in evs if k in ("b+", "b-")])
+    rs = board(hs, rows(lines, hs, ev.get("guns_t") or []), wins)
     from coach import rmgun  # the pointer per gun and the minutes on it (idea 1797775445-1)
     if not any(x["of"] >= TAP for x in rs):
         return sum(rmgun.load(d).values())
