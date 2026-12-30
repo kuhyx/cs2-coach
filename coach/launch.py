@@ -17,7 +17,7 @@ import time
 from collections.abc import Iterator
 from pathlib import Path
 
-from coach import clipyield, cs2ctl, dmqueue, peekserver, plugindeployed, serverdrills
+from coach import clipyield, cs2ctl, dmqueue, nadefocus, peekserver, plugindeployed, serverdrills
 from coach.cs2ctl import NETCON_PORT
 from coach.paths import ROOT
 
@@ -102,9 +102,12 @@ def map_weights() -> dict[str, float]:
     return w
 
 
-def _pick(options: list, drill: str, key: str) -> object:
+def _pick(options: list, drill: str, key: str, focus: str | None = None) -> object:
     """Rotate: maps by his matches, each map's share of this drill's sessions its weight
-    (map_weights; ties: the heavier, then list order); workshop maps, the least used."""
+    (map_weights; ties: the heavier, then list order); workshop maps, the least used. A drill with a
+    `focus` map stays on it, then on the next, until it is mastered (coach.nadefocus)."""
+    if key == "map" and focus and (mp := nadefocus.now(drill, focus, options)):
+        return mp
     used = [s.get(key) for s in _sessions_of(drill)]
     if key == "map" and (w := map_weights()):
         def share(o: str) -> tuple[float, float, int]:
@@ -139,7 +142,7 @@ def target(drill: dict, server: bool = True, avoid: list[str] | tuple[str, ...] 
             and plugindeployed.ok(sd.id):  # deployed from these sources (idea 1797770943-1)
         # A server drill: the local dedicated server runs the map, the client connects to it.
         # It comes first: the workshop map or console cfg below is its fallback.
-        m = _pick(rmaps, drill["id"], "map")
+        m = _pick(rmaps, drill["id"], "map", L.get("focus"))
         cmd = peekserver.connect_cmd()
         if sd.client_cfg:
             cfg_ready(sd.client_cfg)  # the plugin's key binds (peeks: F6/F7)
@@ -164,7 +167,7 @@ def target(drill: dict, server: bool = True, avoid: list[str] | tuple[str, ...] 
             maps = [m for m in maps if cfg_ready(t["exec"].replace("{map}", m))]
             if not maps:
                 raise PracticeError("nocfg", t["exec"])
-        m = _pick(maps, drill["id"], "map")
+        m = _pick(maps, drill["id"], "map", L.get("focus"))
         t |= {"map": m, "cmd": f"map {m}"}
         if t["exec"]:
             t["exec"] = t["exec"].replace("{map}", m)

@@ -32,8 +32,9 @@ def spares(ss: list[dict], rows: list[dict], pick: list[dict], n: int = SPARES, 
 def extra(mp: str, body: dict, folder: Path = nadedrill.OUT, only: tuple[str, ...] | None = None,
           more_maps: bool = False) -> dict:
     """The session body's "spares" and "fill" (its "plan" counts them too); none: the next
-    technique's, else why none (coach.nadenospare: `more_maps`, another map is left today)."""
-    from coach import nadenospare, nadeplan
+    technique's, else why none (coach.nadenospare: `more_maps`, another map is left today); "mastered",
+    how far he is on the map (coach.nadefocus)."""
+    from coach import nadefocus, nadenospare, nadeplan
     ss = [s for s in skipped.read("NadeDrill", mp, nadedrill.spot_file(mp, folder)) if not only or s.get("nade") in only]
     rows, pick = nadeplan.past_rows(mp), body.get("spots") or []
     sp = spares(ss, rows, pick)
@@ -42,9 +43,10 @@ def extra(mp: str, body: dict, folder: Path = nadedrill.OUT, only: tuple[str, ..
     if not sp:
         sp, pv = pv, []
     w = nadenospare.why(sp, more_maps)
-    plan = {**(body.get("plan") or {}), "spares": len(sp), "previews": len(pv)} \
+    plan = {**(body.get("plan") or {}), "spares": len(sp), "previews": len(pv),
+            "mastered": (far := nadefocus.line(mp, ss, rows))} \
         | ({"why": w, "spares_why": w, "left": nadenospare.left(ss, rows, pick)} if w else {})
-    return {"spares": sp, "previews": pv, "more_maps": more_maps, "fill": True, "plan": plan} | ({"spares_why": w} if w else {})
+    return {"spares": sp, "previews": pv, "more_maps": more_maps, "fill": True, "mastered": far, "plan": plan} | ({"spares_why": w} if w else {})
 
 
 def lap_only(reps: list[dict]) -> bool:
@@ -60,8 +62,8 @@ def lap_only(reps: list[dict]) -> bool:
 def checks(reps: list[dict]) -> list[tuple[str, bool]]:
     """The self-test's (every row; "fill_laps" 2, no spares): its spots done, a blind lap of the
     passed ones (the first lap's reps: one each, retest_why lap; the lineups moved up a stage are
-    counted first throws instead, coach.nadepromote), then "complete"; coach.nadenospare's too."""
-    from coach import nadenospare, nadenudge, nadepromote, naderefind, nadeturn, nadeweak
+    counted first throws instead, coach.nadepromote), then "complete"; coach.nadenospare's and coach.nadefocus' too."""
+    from coach import nadefocus, nadenospare, nadenudge, nadepromote, naderefind, nadeturn, nadeweak
     laps = [i for i, r in enumerate(reps) if r.get("event") == "lap"]
     after = [r for r in reps[laps[0] + 1:laps[1] if len(laps) > 1 else None] if "landed" in r] if laps else []
     passed = {r.get("label") for r in reps[:laps[0]] if r.get("passed")} if laps else set()
@@ -72,6 +74,6 @@ def checks(reps: list[dict]) -> list[tuple[str, bool]]:
              and {r.get("label") for r in after} == passed
              and all(r.get("retest_why") == LAP and not r.get("first") and r.get("view") == ("call" if r.get("pair_call") else "blind")
                      if r.get("retest") else nadepromote.counted(r) or nadeweak.counted(r) for r in after)
-             and lap_only(reps)), *nadenospare.checks(reps), *nadepromote.checks(reps),
+             and lap_only(reps)), *nadenospare.checks(reps), *nadefocus.checks(reps), *nadepromote.checks(reps),
             *nadeweak.checks(reps), *nadeturn.checks(reps), *nadenudge.checks(reps),
             *naderefind.checks(reps)]

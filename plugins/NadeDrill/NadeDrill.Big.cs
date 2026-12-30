@@ -53,6 +53,7 @@ public sealed partial class NadeDrill
     /// <summary>A throw's start: the start flash (its first line on the HUD), the rest of the old HUD on his console.</summary>
     void StartFlash(Spot s)
     {
+        SayMastered();   // Focus.cs
         _d.Flash(StartWord(s) + (SetCall(s) is { Length: > 0 } c ? "\n" + c : ""), 2f);   // Retest.cs, Sets.cs
         var lines = (_view == "call" ? "" : SpotLine(s)) + "\n" + HintOf(s) + " · " + _tally!.Footer(_d.SecondsLeft()) + s.Suspect + LastLine(s);
         foreach (var l in Sentence.Lines(lines)) _d.Console(l);   // Recall.cs, Retest.cs, Release.cs, Bias.cs, Technique.cs

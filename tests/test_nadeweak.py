@@ -73,5 +73,5 @@ def test_spare_and_promote_checks_take_weak_reps():
     rows = [mid("A", passed=True, stage="learn"), edge(stage="learn"), edge(stage="learn"), edge(stage="learn"),
             {"event": "lap", "n": 2}, rep(stage="learn"), up, {"event": "lap", "n": 2}, rep(stage="learn"), up | {"stage": "call", "view": "call"}]
     got = dict(nadespare.checks(rows))
-    assert all(v for k, v in got.items() if not any(w in k for w in ("turn", "call reps", "refind")))   # nadeturn, nadenudge, naderefind: their own tests
+    assert all(v for k, v in got.items() if not any(w in k for w in ("turn", "call reps", "refind", "console")))   # nadeturn, nadenudge, naderefind, nadefocus: their own tests
     assert nadepromote.checks(rows)[0][1]
