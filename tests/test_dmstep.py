@@ -17,13 +17,23 @@ def m(mv: float | None, shots: int = 100, mins: float = 10.0) -> dict:
 
 def test_last_session_moving_share() -> None:
     a = {"started": 100}
-    past = [{"drill": "dm", "started": 10, "evidence": {"rules": {"moving_pct": 30.5}}},
-            {"drill": "dm", "started": 20, "evidence": {"rules": {"checks": [{"what": dmrule.MOVING_CHECK, "value": 41.0}]}}},
+    past = [{"drill": "dm", "started": 10, "evidence": {"rules": {"moving_pct": 30.5, "first_shots": 50}}},
+            {"drill": "dm", "started": 20, "evidence": {"rules": {
+                "first_shots": 60, "checks": [{"what": dmrule.MOVING_CHECK, "value": 41.0}]}}},
             {"drill": "dm", "started": 30}, {"drill": "strafe", "started": 40, "evidence": {"rules": {"moving_pct": 1.0}}},
             {"drill": "dm", "started": 200, "evidence": {"rules": {"moving_pct": 2.0}}}]
     assert dmstep.last(a, past) == 41.0  # the latest before it that measured them, any end
     assert dmstep.last(a, past[:1]) == 30.5
     assert dmstep.last(a, past[2:]) is None
+
+
+def test_a_short_partial_does_not_move_the_ladder() -> None:
+    def dm_(started: int, mv: float, shots: int | None) -> dict:
+        rules = {"moving_pct": mv} | ({} if shots is None else {"first_shots": shots})
+        return {"drill": "dm", "started": started, "evidence": {"verified": False, "rules": rules}}
+    past = [dm_(10, 35.1, 168), dm_(20, 3.7, dmrule.MIN_FIRST_SHOTS - 1), dm_(30, 0.0, None)]
+    assert dmstep.last({"started": 100}, past) == 35.1  # the one before, unverified too
+    assert dmstep.last({"started": 100}, past[1:]) is None
 
 
 def test_each_map_steps_down_from_the_last() -> None:
@@ -62,7 +72,7 @@ def test_the_review_line() -> None:
 
 
 def test_judge_marks_maps_under_tap_from_his_history(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    history.HISTORY.write_text(json.dumps({"drill": "dm", "started": 1, "evidence": {"rules": {"moving_pct": 26.0}}}) + "\n")
+    history.HISTORY.write_text(json.dumps({"drill": "dm", "started": 1, "evidence": {"rules": {"moving_pct": 26.0, "first_shots": 60}}}) + "\n")
     shots = [(float(t), "moving" if t < 260 else "counter") for t in range(240, 300)]  # map 1: 20 of 60
     shots += [(float(t), "moving" if t < 550 else "counter") for t in range(540, 600)]  # map 2: 10 of 60
     a = {"drill": "dm", "mode": "deathmatch", "started": 100}

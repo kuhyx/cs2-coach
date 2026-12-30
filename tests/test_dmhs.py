@@ -12,9 +12,9 @@ from tests.test_dmdrill import s
 
 
 def dm(started: float, hs_pct: float | None = None, kills: int = 0, hs: int = 0, rule: str = "tap",
-       kept: bool | None = False, drill: str = "dm") -> dict:
+       kept: bool | None = False, drill: str = "dm", verified: bool = True) -> dict:
     rules = {"rule": rule, "kept": kept} | ({} if hs_pct is None else {"hs_pct": hs_pct})
-    return {"drill": drill, "started": started, "evidence": {"kills": kills, "hs": hs, "rules": rules}}
+    return {"drill": drill, "started": started, "evidence": {"verified": verified, "kills": kills, "hs": hs, "rules": rules}}
 
 
 def test_pct_of_his_own_guns_kills() -> None:
@@ -34,6 +34,7 @@ def test_hard_after_2_kept_tap_sessions() -> None:
     a = {"started": 100.0}
     assert not dmhs.hard(a, [dm(1, kept=True), dm(2, rule="hs", kept=True), dm(3, kept=None), dm(200, kept=True)])
     assert dmhs.hard(a, [dm(1, kept=True), dm(2, kept=False), dm(3, kept=True)])
+    assert not dmhs.hard(a, [dm(1, kept=True), dm(2, kept=True, verified=False)])  # a partial does not count
 
 
 def test_check_info_then_hard_with_its_floor() -> None:

@@ -4,7 +4,9 @@ at 15 % fired all session without effect). The session's check stays at 15 % (dm
 each map gets a reachable target of its own to beat:
 
   map 1        min(CAP, his last DM session's moving first shots - STEP): the last one before
-               this session that measured them (coach.dmrule.session), CAP with none
+               this session that measured them (coach.dmrule.session) over at least
+               MIN_FIRST_SHOTS first shots (review 1798637763: a partial's 27 moved nothing),
+               CAP with none
   each next    the map before's moving share - STEP (a map that judged nothing passes its
                target on)
   either way   never under FLOOR, the session's 15 %: no step goes past the gate
@@ -21,7 +23,7 @@ from __future__ import annotations
 
 from coach import dmnokill
 from coach.dmmaps import JUDGE_S
-from coach.dmrule import session
+from coach.dmrule import MIN_FIRST_SHOTS, session
 from coach.dmrun import RUN_N
 from coach.report import TARGETS
 
@@ -32,10 +34,14 @@ MIN_SHOTS = 20                # first shots on a map: fewer, its step is not jud
 
 
 def last(a: dict, past: list[dict]) -> float | None:
-    """His last DM session's moving first shots before this one (any end), None: none measured."""
+    """His last DM session's moving first shots before this one (any end) over at least
+    MIN_FIRST_SHOTS first shots, None: none."""
     for h in reversed(past):
         if h.get("drill") == "dm" and h.get("started", 0) < a.get("started", 0):
-            if (v := session(h.get("evidence") or {})["moving_first_shots_pct"]) is not None:
+            ev = h.get("evidence") or {}
+            if ((ev.get("rules") or {}).get("first_shots") or 0) < MIN_FIRST_SHOTS:
+                continue
+            if (v := session(ev)["moving_first_shots_pct"]) is not None:
                 return v
     return None
 

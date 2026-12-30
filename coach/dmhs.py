@@ -6,7 +6,8 @@ pct(): "hs_pct", his headshot kills of his own guns' kills (rules["hs_pct"], the
 baseline(): the median of his last BASE_N DM sessions before this one that measured it (their
 "hs_pct", GSI's headshots of all kills before it was kept), None with none.
 check(): "headshot kills (%)", next to the counter-strafe check, at least
-max(HS_FLOOR, baseline - BASE_DROP). Info until he has HARD_AFTER kept tap sessions, then hard.
+max(HS_FLOOR, baseline - BASE_DROP). Info until he has HARD_AFTER kept tap
+sessions that were verified (a partial is not one, review 1798637763), then hard.
 line(): the review line's "; HS 37 % (baseline 53 %)", under "tap" only (judge keeps "hs_baseline" then).
 """
 from __future__ import annotations
@@ -19,7 +20,7 @@ CHECK = "headshot kills (%)"
 HS_FLOOR = 40.0               # % the limit never goes under (coach.report.TARGETS' hs_pct)
 BASE_N = 5                    # his last DM sessions: the baseline's median
 BASE_DROP = 10.0              # % under his baseline still kept
-HARD_AFTER = 2                # kept tap sessions: the check counts from then on
+HARD_AFTER = 2                # verified kept tap sessions: the check counts from then on
 
 
 def pct(own: list) -> float | None:
@@ -44,8 +45,8 @@ def baseline(a: dict, past: list[dict]) -> float | None:
 
 
 def hard(a: dict, past: list[dict]) -> bool:
-    """HARD_AFTER kept tap sessions before `a`."""
-    rules = [(h.get("evidence") or {}).get("rules") or {} for h in _before(a, past)]
+    """HARD_AFTER verified kept tap sessions before `a`."""
+    rules = [ev.get("rules") or {} for h in _before(a, past) if (ev := h.get("evidence") or {}).get("verified")]
     return sum(r.get("rule") == "tap" and r.get("kept") is True for r in rules) >= HARD_AFTER
 
 
