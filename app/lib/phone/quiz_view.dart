@@ -95,7 +95,7 @@ class _PhoneQuizScreenState extends State<PhoneQuizScreen> {
             }
             final deck = snap.data;
             return deck == null
-                ? const Center(child: CircularProgressIndicator())
+                ? const Center(child: AppProgress())
                 : _question(deck, _q!);
           },
         ),

@@ -9,6 +9,7 @@ import 'package:cs2_coach/screens/progress_screen.dart';
 import 'package:cs2_coach/screens/reviews_screen.dart';
 import 'package:cs2_coach/screens/today_screen.dart';
 import 'package:cs2_coach/services/store.dart';
+import 'package:design_system/design_system.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -34,7 +35,7 @@ void main() {
     addTearDown(tester.view.reset);
     final coach = FakeCoach(state: stateJson(reviews: [reviewJson()]));
     final store = await start(tester, coach);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(AppProgress), findsOneWidget);
     await store.refresh();
     await tester.pump();
     expect(find.byType(NavigationBar), findsOneWidget);
@@ -76,30 +77,31 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
-  testWidgets('a rail on the desktop; offline banner and retry', (
-    tester,
-  ) async {
-    tester.view
-      ..physicalSize = const Size(1400, 900)
-      ..devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final coach = FakeCoach();
-    final store = await start(tester, coach);
-    await store.refresh();
-    await tester.pump();
-    expect(find.byType(NavigationRail), findsOneWidget);
-    await tester.tap(find.text('Plan'));
-    await tester.pump();
-    expect(find.byType(PlanScreen), findsOneWidget);
-    coach.failing.add('/api/app/state');
-    await tester.tap(find.byTooltip('Refresh'));
-    await tester.pump();
-    expect(find.textContaining('Offline:'), findsOneWidget);
-    coach.failing.clear();
-    await tester.tap(find.text('Retry'));
-    await tester.pump();
-    expect(find.textContaining('Offline:'), findsNothing);
-  });
+  testWidgets(
+    'the places at the top of a wide window; offline banner and retry',
+    (tester) async {
+      tester.view
+        ..physicalSize = const Size(1400, 900)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final coach = FakeCoach();
+      final store = await start(tester, coach);
+      await store.refresh();
+      await tester.pump();
+      expect(find.byType(AppPlaces), findsOneWidget);
+      await tester.tap(find.text('Plan'));
+      await tester.pump();
+      expect(find.byType(PlanScreen), findsOneWidget);
+      coach.failing.add('/api/app/state');
+      await tester.tap(find.byTooltip('Refresh'));
+      await tester.pump();
+      expect(find.textContaining('Offline:'), findsOneWidget);
+      coach.failing.clear();
+      await tester.tap(find.text('Retry'));
+      await tester.pump();
+      expect(find.textContaining('Offline:'), findsNothing);
+    },
+  );
 
   testWidgets('the coach out of reach at the start', (tester) async {
     final coach = FakeCoach()..failing.add('/api/app/state');

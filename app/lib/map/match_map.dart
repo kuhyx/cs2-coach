@@ -103,7 +103,7 @@ class _MatchMapState extends State<MatchMap> {
       }
       final data = snap.data;
       if (data == null) {
-        return const Center(child: CircularProgressIndicator());
+        return const Center(child: AppProgress());
       }
       final (replay, overview, image, lower) = data;
       if (overview == null || image == null) {

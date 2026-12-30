@@ -148,7 +148,7 @@
 
 - The Flutter app in `app/` is the only UI, on the phone (APK) and the desktop (its Linux build,
   `scripts/open_ui.sh`): "both cs2 desktop and mobile should use the same codebase". No web UI;
-  a new view goes into `app/` once and shows on both (wide windows get the NavigationRail).
+  a new view goes into `app/` once and shows on both (wide: places on top, never a side bar).
 - `coach/gui.py` serves only the JSON API the app reads.
 - The phone gets every app/ change: `scripts/phone_app.sh` (release APK, the shared kuhy key,
   onto kuhy's app store through ~/.claude/scripts/phone_deploy.sh; the phone installs it from there);

@@ -197,7 +197,7 @@ class _SteamDialogState extends State<SteamDialog> {
       'approve' || 'scanned' => (Icons.phone_android, 'Approve'),
       _ => (Icons.login, 'Login…'),
     };
-    return [Empty(icon, word), const LinearProgressIndicator()];
+    return [Empty(icon, word), const AppProgress()];
   }
 
   Future<void> _sendCode() async {

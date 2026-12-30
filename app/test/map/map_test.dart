@@ -6,6 +6,7 @@ import 'package:cs2_coach/map/map_painter.dart';
 import 'package:cs2_coach/map/match_map.dart';
 import 'package:cs2_coach/map/replay_view.dart';
 import 'package:cs2_coach/services/store.dart';
+import 'package:design_system/design_system.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -282,7 +283,7 @@ void main() {
     await tester.pumpWidget(
       _app(MatchMap(store: store, id: 'm1', map: 'de_nuke', round: 2)),
     );
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(AppProgress), findsOneWidget);
     await tester.pumpAndSettle();
     expect(find.byType(ReplayView), findsOneWidget);
     expect(find.byTooltip('Lower'), findsOneWidget);

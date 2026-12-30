@@ -55,6 +55,7 @@ class _RungAskState extends State<RungAskCard> {
             Expanded(
               child: AppMenuField<int>(
                 key: const ValueKey('rung-ask'),
+                tooltip: 'Rung',
                 initialValue: ask.choices.any((c) => c.value == _value)
                     ? _value
                     : null,

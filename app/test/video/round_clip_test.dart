@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cs2_coach/data/state.dart';
 import 'package:cs2_coach/video/round_clip.dart';
+import 'package:design_system/design_system.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -113,9 +114,7 @@ void main() {
     );
     expect(
       tester
-          .widget<LinearProgressIndicator>(
-            find.byKey(const ValueKey('clip-progress')),
-          )
+          .widget<AppProgress>(find.byKey(const ValueKey('clip-progress')))
           .value,
       0.5,
     );

@@ -104,6 +104,10 @@ class _HomeShellState extends State<HomeShell> {
 
       final body = FitScreen(st == null ? _loading() : _tabs[_tab].$3());
       final wide = MediaQuery.sizeOf(context).width >= 800;
+      final places = [
+        for (final (i, t) in _tabs.indexed)
+          NavigationDestination(icon: icon(i), label: t.$1),
+      ];
       return Scaffold(
         appBar: AppBar(
           title: Text(_tabs[_tab].$1),
@@ -155,6 +159,13 @@ class _HomeShellState extends State<HomeShell> {
               onPressed: _store.refresh,
             ),
           ],
+          bottom: wide
+              ? AppPlaces(
+                  destinations: places,
+                  selectedIndex: _tab,
+                  onDestinationSelected: _select,
+                )
+              : null,
         ),
         body: Column(
           children: [
@@ -167,28 +178,7 @@ class _HomeShellState extends State<HomeShell> {
                   child: const Text('Retry'),
                 ),
               ),
-            Expanded(
-              child: wide
-                  ? Row(
-                      children: [
-                        NavigationRail(
-                          selectedIndex: _tab,
-                          labelType: NavigationRailLabelType.all,
-                          onDestinationSelected: _select,
-                          destinations: [
-                            for (final (i, t) in _tabs.indexed)
-                              NavigationRailDestination(
-                                icon: icon(i),
-                                label: Text(t.$1),
-                              ),
-                          ],
-                        ),
-                        const VerticalDivider(width: 1),
-                        Expanded(child: body),
-                      ],
-                    )
-                  : body,
-            ),
+            Expanded(child: body),
           ],
         ),
         bottomNavigationBar: wide
@@ -196,10 +186,7 @@ class _HomeShellState extends State<HomeShell> {
             : NavigationBar(
                 selectedIndex: _tab,
                 onDestinationSelected: _select,
-                destinations: [
-                  for (final (i, t) in _tabs.indexed)
-                    NavigationDestination(icon: icon(i), label: t.$1),
-                ],
+                destinations: places,
               ),
       );
     },
@@ -209,7 +196,7 @@ class _HomeShellState extends State<HomeShell> {
 
   Widget _loading() => siteApp
       // the coach is in the page: only ever a moment
-      ? const Center(child: CircularProgressIndicator())
+      ? const Center(child: AppProgress())
       : _store.needsToken
       ? Column(
           children: [
@@ -227,7 +214,7 @@ class _HomeShellState extends State<HomeShell> {
           ],
         )
       : _store.error == null
-      ? const Center(child: CircularProgressIndicator())
+      ? const Center(child: AppProgress())
       : Column(
           children: [
             const Expanded(

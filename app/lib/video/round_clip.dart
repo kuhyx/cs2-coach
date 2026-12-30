@@ -164,7 +164,7 @@ class _RoundClipState extends State<RoundClip> {
             if (progress != null) ...[
               const Text('Recording', textAlign: TextAlign.center),
               const SizedBox(height: AppSpacing.xs),
-              LinearProgressIndicator(
+              AppProgress(
                 key: const ValueKey('clip-progress'),
                 value: progress.fraction,
               ),

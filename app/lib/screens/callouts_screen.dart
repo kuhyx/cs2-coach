@@ -76,7 +76,7 @@ class _CalloutsScreenState extends State<CalloutsScreen> {
     builder: (context, snap) {
       if (snap.hasError) return _failed(snap.error, _reload);
       final maps = snap.data;
-      if (maps == null) return const Center(child: CircularProgressIndicator());
+      if (maps == null) return const Center(child: AppProgress());
       if (maps.isEmpty) {
         return const EmptyState(
           icon: Icons.place,
@@ -291,7 +291,7 @@ class _CalloutQuizScreenState extends State<CalloutQuizScreen> {
       );
     }
     final data = snap.data;
-    if (data == null) return const Center(child: CircularProgressIndicator());
+    if (data == null) return const Center(child: AppProgress());
     final ask = _ask;
     if (ask == null) {
       return EmptyState(

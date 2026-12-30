@@ -162,7 +162,7 @@ class _LineupsScreenState extends State<LineupsScreen> {
           if (_map case final map?)
             Padding(
               padding: const EdgeInsets.only(right: AppSpacing.md),
-              child: AppMenuField<String>.small(
+              child: AppMenuField<String>(
                 key: const ValueKey('map'),
                 tooltip: 'Map',
                 initialValue: map,
@@ -181,7 +181,7 @@ class _LineupsScreenState extends State<LineupsScreen> {
           snap.hasError
               ? PhoneFailed(snap.error, () => _open(_map))
               : _card == null
-              ? const Center(child: CircularProgressIndicator())
+              ? const Center(child: AppProgress())
               : _body(_card!),
         ),
       ),

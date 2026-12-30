@@ -1,6 +1,7 @@
 import 'package:cs2_coach/app.dart';
 import 'package:cs2_coach/data/health.dart';
 import 'package:cs2_coach/services/store.dart';
+import 'package:design_system/design_system.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -47,7 +48,7 @@ void main() {
 
   testWidgets('all well: a check, and the dialog lists it', (tester) async {
     await open(tester, FakeCoach());
-    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byType(AppPlaces), findsOneWidget);
     expect(find.byTooltip('Health'), findsOneWidget);
     expect(find.byIcon(Icons.check_circle_outline), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('health')));
