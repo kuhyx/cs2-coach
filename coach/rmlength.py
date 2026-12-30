@@ -15,10 +15,19 @@ each shot at its two length buttons, and the magazine of a gun taken from the ra
 - "off" None (the first line of a session, a line without SESS): no telling, an even count is taken as the length.
 A new gun starts at its magazine. His gun keys (coach.rmkeys) leave the map's counter alone, so after one of them a
 shorter length is only known from its next change on; nothing in the log tells a key from the rack.
+
+The bullet time of a short spray (idea 1798655993-1, bullet_times): the firing time over the hold reads low when
+he lets go late, and the shorter the spray the lower. Review 1798655993: 21 AK sprays logged at 50%, the board at
+75% in both stills of them; 10 bullets at 75% take 1.2 s, and 0.35 s late reads 58%, which snaps to 50%. So a
+spray shorter than the magazine takes the bullet time of the last full magazine on its gun, while no shot at the
+board but the length's ("off" above) and no new map load lies between: the bullet time is the map's, for all
+guns. With no such magazine, LATE_S comes off its hold before the division.
 """
 from __future__ import annotations
 
 from coach import rmladder as R
+
+LATE_S = 0.35   # he lets go about this long after a short spray's last bullet
 
 
 class Length:
@@ -58,3 +67,22 @@ class Length:
         else:
             return
         self.now, self.open, self.took = fired + fired % 2, [], took
+
+
+def bullet_times(rows: list[dict], loads: set[int]) -> None:
+    """Sets the short sprays' "bt", after every row's "off" is final (see() gives shots back to earlier rows);
+    loads: the indexes of the rows that are the first of a new map load."""
+    full: dict[str, int] = {}
+    for i, r in enumerate(rows):
+        if i in loads or r["off"] != 0:   # off None: no telling
+            full.clear()
+        gun, fired, hold = r["gun"], r["of"], r["hold_s"]
+        if gun not in R.MAG or fired < R.TAP:
+            continue
+        if fired >= R.MAG[gun]:
+            if r["bt"] is not None:
+                full[gun] = r["bt"]
+        elif gun in full:
+            r["bt"] = full[gun]
+        elif hold and hold > LATE_S:
+            r["bt"] = R.bullet_time(fired, gun, hold - LATE_S)

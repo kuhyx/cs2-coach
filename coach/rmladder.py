@@ -12,7 +12,7 @@ game he hosts (coach.cs2ctl listenserver.cfg `log on`), so game/csgo/logs/*.log 
 The map never prints its settings (ghosthair mode, dot size, impacts are lit buttons on its
 board): a row's are None unless his key set them (coach.rmboard). The gun comes from GSI (ev["guns_t"]),
 the bullet time from how long he held mouse1 (the input log): bullet time slows the gun's
-cycle, so (fired - 1) x cycle / hold is it. The board's buttons are pressed by shooting them:
+cycle, so (fired - 1) x cycle / hold is it (a short spray: coach.rmlength.bullet_times). The board's buttons are pressed by shooting them:
 a near miss is logged as a 0/1 or 0/2 "spray" (a tap), a button hit is not logged at all, but SESS
 counts it (idea 1798651269-1): row["off"] = the bullets SESS rose by that no line shows since the
 line before. off >= 1: he shot a button. (His video of 2026-12-30: 7 of 9 such stops changed mode or
@@ -135,6 +135,7 @@ def rows(lines: list[tuple[float, str]], hs: list[tuple[float, float]], guns_t: 
     out: list[dict] = []
     sess, seen = None, 0  # SESS fired at its last line, the bullets printed since
     used: set[int] = set()
+    loads: set[int] = set()  # the rows that are the first of a new map load
     from coach import rmlength  # row["length"]; its buttons are no new setting (idea 1798652118-2)
     ln = rmlength.Length()
     for t, text in lines:
@@ -151,6 +152,7 @@ def rows(lines: list[tuple[float, str]], hs: list[tuple[float, float]], guns_t: 
                 off = now - (sess if now >= sess else 0) - seen  # fell: the map loaded again
             if now < (sess or 0):
                 ln = rmlength.Length()
+                loads.add(len(out))
             sess, seen = now, 0
         gun = gun_at(guns_t, t)
         least = (fired - 1) * CYCLE.get(gun or "", 0.1) * 0.8  # too short for that many bullets: a tap after it
@@ -166,6 +168,7 @@ def rows(lines: list[tuple[float, str]], hs: list[tuple[float, float]], guns_t: 
                     "off": off if off is not None and off >= 0 else None,
                     "clean": hit >= fired >= MAG.get(gun or "", 20)})
         ln.see(out[-1])
+    rmlength.bullet_times(out, loads)  # a short spray's hold reads low (idea 1798655993-1)
     return out
 
 
