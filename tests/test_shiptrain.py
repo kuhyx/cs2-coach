@@ -64,6 +64,14 @@ def test_two_commits_ship_as_they_are_with_one_e2e(wt: Path, shipped: list) -> N
     assert cmds["commit"] == ["cov"]
 
 
+def test_an_empty_commit_that_only_closes_an_idea_goes_along(wt: Path, shipped: list) -> None:
+    git(wt, "commit", "-q", "--allow-empty", "-m", "Skip x")
+    empty = git(wt, "rev-parse", "HEAD")
+    git(wt, "reset", "-q", "--hard", "origin/main")
+    assert T.main([empty, branch(wt, "y", "c.txt", "y\n")], print) == 0
+    assert git(wt, "log", "--format=%s", "origin/main..HEAD").splitlines() == ["idea y", "Skip x"]
+
+
 def test_a_conflict_stops_and_names_the_file_and_the_rest(wt: Path, shipped: list) -> None:
     a, b, c = branch(wt, "x", "a.txt", "x\n"), branch(wt, "y", "a.txt", "y\n"), branch(wt, "z", "c.txt", "z\n")
     said: list[str] = []

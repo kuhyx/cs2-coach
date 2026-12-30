@@ -7,8 +7,9 @@ plugin pay for up to N times N e2e runs, and hold the deploy lock for minutes. H
 commit, tested on its own; this picks them, in the order given, onto a fresh upstream in this (clean) worktree and
 ships them together as they are: every commit keeps its own message ([idea id], tests), the e2e and coverage run
 once, at the same time, on the tree that goes live. The rest (locks, rerun after a move, push) is ship.py's.
-A commit that does not apply stops it: resolve, `git cherry-pick --continue`, run it again with the ones after it.
-A failed check too: fix it with a commit on top (or drop the commit), run it again with no COMMIT.
+An empty commit (it only closes an idea) goes along. One that does not apply stops it: resolve, `git cherry-pick
+--continue`, run it again with the ones after it. A failed check too: fix it with a commit on top (or drop the
+commit), run it again with no COMMIT.
 """
 from __future__ import annotations
 
@@ -27,7 +28,8 @@ def pick(commits: list[str], say=print) -> bool:
     if commits and not ship.rebase(say):
         return False
     for i, c in enumerate(commits):
-        if subprocess.run(["git", "cherry-pick", c], cwd=ship.REPO, check=False, stdout=subprocess.DEVNULL).returncode:
+        if subprocess.run(["git", "cherry-pick", "--allow-empty", c], cwd=ship.REPO, check=False,
+                          stdout=subprocess.DEVNULL).returncode:
             rest = " ".join(commits[i + 1:]) or "no COMMIT"
             say(f"{c} does not apply: {', '.join(ship.git('diff', '--name-only', '--diff-filter=U').split())}. "
                 f"Resolve, git cherry-pick --continue, then run again with {rest}")
