@@ -32,7 +32,7 @@ class StatsTest(unittest.TestCase):
         g = F.score([*own(), {"t": 200.0, "event": "complete", "stops": 6}])
         self.assertEqual((g["late_under_ms"], g["late_tap_v"]), (76, 129))
         self.assertEqual(g["under_by_gap"], [{"ticks": 0, "n": 5, "gap_ms": 0, "under_ms": 16},
-                                             {"ticks": 4, "n": 3, "gap_ms": 60, "under_ms": 76}])
+                                             {"ticks": 3, "n": 3, "gap_ms": 47, "under_ms": 76}])
 
 
 class ChecksTest(unittest.TestCase):
@@ -46,7 +46,7 @@ class ChecksTest(unittest.TestCase):
         self.assertEqual(self.failed(good), [])
         self.assertEqual(F.TEST_FIELDS.count("tap_v") + F.TEST_FIELDS.count("under_ms"), 2)
         for fault in ({"tap_v": None}, {"tap_v": 172}, {"tap_v": 70, "limit": 73.1}, {"under_ms": None},
-                      {"under_ms": 59}, {"under_ms": 211}, {"gap_ms": None}):
+                      {"under_ms": 46}, {"under_ms": 211}, {"gap_ms": None}):
             self.assertEqual(self.failed([{**r, **fault} if r["result"] == "late_tap" else r for r in good]), [self.NAME], fault)
         self.assertEqual(self.failed([{**r, "tap_v": 129} if r["result"] == "clean" else r for r in good]), [self.NAME])
         self.assertEqual(self.failed([r for r in good if r["result"] != "late_tap"]), [self.NAME])

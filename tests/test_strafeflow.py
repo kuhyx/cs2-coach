@@ -123,7 +123,7 @@ def named(rs: list[dict]) -> list[dict]:
 
 
 DING = ("UI.ArmsRace.Weapon_LevelDown", "UI.ArmsRace.Kill1")  # the self stop's sound: miss, clean
-GAPS = {"clean": 0, "let_go": None, "late_tap": 60}  # the bot's key gaps: one tick, no tap, its 50 ms of slowing
+GAPS = {"clean": 0, "let_go": None, "late_tap": 47}  # the bot's key gaps: one tick, no tap, its 3 ticks of slowing
 
 
 def own(streak: int = 0) -> list[dict]:
@@ -147,13 +147,13 @@ def own(streak: int = 0) -> list[dict]:
 
 
 def aimed(own: list[dict]) -> list[dict]:
-    """Its gap target from 79: hits, let-go misses, 5 hits in a row (stops 3 to 7) and 64 after."""
+    """Its gap target from 47: hits, let-go misses, 5 hits in a row (stops 3 to 7), then 32 and no mark."""
     from coach import strafeflowbig as B, strafeflowtarget as T
     steps = T.ladder(T.TEST_TARGET, own)
     out = []
     for r, t in zip(own, steps):
         h = T.hit({**r, "gap_target": t})
-        mark = "" if r["gap_ms"] is None else f" {'✓' if h else '✗'}{t}"
+        mark = "" if r["gap_ms"] is None or t == T.FLOOR_MS else f" {'✓' if h else '✗'}{t}"
         out.append({**r, "gap_target": t, "gap_hit": h, "said": B.words(r) + mark, "hud_lines": 1, "hud_color": B.color(r)})
     return out
 
@@ -162,7 +162,7 @@ class SelfTestTest(unittest.TestCase):
     def test_stage_and_checks(self) -> None:
         self.assertEqual(F.test_stage(Path("/nonexistent"), 2),
                          {"stops": F.TEST_STOPS + 10, "level": 0, "bests": [0, 0, 0], "up": 2, "pace": "cue",
-                          "self_after": F.TEST_STOPS, "test_skip": F.TEST_SKIP, "lead": "D", "lead_stops": F.TEST_STOPS + 1, "gap_target": 79})
+                          "self_after": F.TEST_STOPS, "test_skip": F.TEST_SKIP, "lead": "D", "lead_stops": F.TEST_STOPS + 1, "gap_target": 47})
         good = played()
         self.assertTrue(all(ok for _, ok in F.test_checks(good)), F.test_checks(good))
         armed = [*good[:-1], {**good[-1], "dry": False, "shots": 0}]

@@ -7,8 +7,8 @@ median gap_ms minus STEP_MS, at least FLOOR_MS (94 > 79). A self stop whose gap_
 target is a hit; after RUN hits in a row the target drops STEP_MS, never under FLOOR_MS
 (79 > 64 > 49 > 34 > 32); a miss or a let-go (no gap) starts the run over. Clean and the 80 % gate
 are as they were. Each self stop row says "gap_target" (the target it was judged against), "gap_hit"
-and "said" (the result line: "LATE 62 ✓79" on a hit, "✗79" on a miss, a let-go no mark);
-the end row "gap_target_start", "gap_target_end" and "gap_hits". score() adds the three (stats()),
+and "said" (the result line: "LATE 62 ✓79" on a hit, "✗79" on a miss, a let-go no mark, and none at
+FLOOR_MS, where it only repeated the word, review 1798649965); the end row "gap_target_start", "gap_target_end" and "gap_hits". score() adds the three (stats()),
 the review's facts the line "gap target 79 > 64 ms (12 hits)" (line()).
 """
 from __future__ import annotations
@@ -21,7 +21,7 @@ from coach.xhairscore import median
 STEP_MS = 15        # under his last median gap, and each step down (plugin TargetStep)
 RUN = 5             # hits in a row that step it down (plugin TargetRun)
 FLOOR_MS = GREEN_MS  # never under a roll's gap (plugin GapGreenMs)
-TEST_TARGET = 79    # the self-test's start: its taps (gap ~0) and late taps (~47 ms) hit it, its let-gos don't
+TEST_TARGET = 47    # the self-test's start: taps (gap ~0) and late taps (~47 ms) hit it, down to FLOOR_MS in its run
 FIELDS = ("gap_target", "gap_hit", "said")  # the self-test's row fields for it
 
 
@@ -72,9 +72,10 @@ def line(g: dict) -> str | None:
 
 
 def said(r: dict) -> bool:
-    """The result line ended with the target, a check on a hit, a cross on a miss, none on a let-go."""
+    """The result line ended with the target, a check on a hit, a cross on a miss; no mark on a let-go
+    or at FLOOR_MS."""
     s, t = r.get("said") or "", r.get("gap_target")
-    if not isinstance(r.get("gap_ms"), int):
+    if not isinstance(r.get("gap_ms"), int) or t == FLOOR_MS:
         return "✓" not in s and "✗" not in s
     return s.endswith(f" ✓{t}" if hit(r) else f" ✗{t}")
 
@@ -82,11 +83,13 @@ def said(r: dict) -> bool:
 def test_checks(rs: list[dict]) -> list[tuple[str, bool]]:
     """The self-test's self stops from TEST_TARGET: each judged against the ladder's target, a hit
     when its gap is at most it, the target down STEP_MS after RUN hits in a row (its taps and late
-    taps in a row after its let-gos), the result line saying it. (Its checks get stop rows only.)"""
+    taps in a row after its let-gos), the result line saying it: taps judged both above FLOOR_MS (marked)
+    and at it (no mark). (Its checks get stop rows only.)"""
     own = [r for r in rs if "result" in r and self_paced(r)]
     steps = ladder(TEST_TARGET, own)
+    floor = {r.get("gap_target") == FLOOR_MS for r in own if isinstance(r.get("gap_ms"), int)}
     return [("gap target: each self stop judged against the target, down 15 ms after 5 hits in a row",
-             bool(own) and [r.get("gap_target") for r in own] == steps[:-1] and steps[-1] < TEST_TARGET
+             bool(own) and [r.get("gap_target") for r in own] == steps[:-1] and floor == {True, False}
              and all(r.get("gap_hit") is hit(r) for r in own)),
-            ("gap target: the result line ended with it, a check on a hit, a cross on a miss",
+            ("gap target: the result line ended with it, a check on a hit, a cross on a miss, none at 32",
              bool(own) and all(said(r) for r in own))]

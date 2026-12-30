@@ -66,13 +66,21 @@ class SelfTestChecksTest(unittest.TestCase):
 
     def test_the_bot_s_ladder_and_result_line(self) -> None:
         good = own()
-        self.assertEqual([r["gap_target"] for r in good], [79] * 8 + [64] * 2)
+        self.assertEqual([r["gap_target"] for r in good], [47] * 8 + [32] * 2)
         self.assertEqual(self.failed(played()), [])
         judged, told = (n for n, _ in T.test_checks(good))
-        self.assertEqual(self.failed([{**r, "gap_target": 79} for r in good]), [judged, told])    # never down
+        self.assertEqual(self.failed([{**r, "gap_target": 47} for r in good]), [judged, told])    # never down
         self.assertEqual(self.failed([{**r, "gap_hit": not r["gap_hit"]} if i == 0 else r for i, r in enumerate(good)]), [judged])
         self.assertEqual(self.failed(good[:5]), [judged])                                          # 4 hits only
         self.assertEqual(self.failed([{**r, "said": "CLEAN · gap 0 ms"} if i == 0 else r for i, r in enumerate(good)]), [told])
-        self.assertEqual(self.failed([{**r, "said": "LET GO · 230 ms ✗79"} if i == 1 else r for i, r in enumerate(good)]), [told])
+        self.assertEqual(self.failed([{**r, "said": "LET GO · 230 ms ✗47"} if i == 1 else r for i, r in enumerate(good)]), [told])
         self.assertEqual(self.failed([{**r, "said": None} if i == 1 else r for i, r in enumerate(good)]), [])
+        self.assertEqual(self.failed([{**r, "said": "STREAK 3 ✓32"} if i == 8 else r for i, r in enumerate(good)]), [told])
         self.assertEqual(self.failed([]), [judged, told])
+
+    def test_no_mark_once_the_target_is_the_roll(self) -> None:
+        at = {**gap(47, target=32), "said": "LATE 47"}
+        self.assertTrue(T.said(at))
+        self.assertFalse(T.said({**at, "said": "LATE 47 ✗32"}))
+        self.assertTrue(T.said({**gap(31, target=32), "said": "STREAK 3"}))
+        self.assertFalse(T.said({**gap(31, target=34), "said": "STREAK 3"}))  # above the roll: still marked

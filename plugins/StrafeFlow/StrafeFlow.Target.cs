@@ -6,7 +6,9 @@
 // drops TargetStep ms, never under GapGreenMs (79 > 64 > 49 > 34 > 32). A miss or a let-go (no tap)
 // starts the run over. Clean, the streak and the gate are as they were.
 // HUD budget / one sentence: no new line, the result line's sentence ends with the target, "LATE 62
-// ✓79" on a hit, "✗79" on a miss (a let-go: no mark). Each self stop row says "gap_target"
+// ✓79" on a hit, "✗79" on a miss (a let-go: no mark). No mark once the stop's target is GapGreenMs, the
+// roll itself (review 1798649965: from stop 12 on every STREAK had ✓32 and every LATE ✗32, the mark only
+// repeated the word): "STREAK 3", "LATE 47". Each self stop row says "gap_target"
 // (the target it was judged against; null: none), "gap_hit" and "said" (that result line); the end row
 // "gap_target_start", "gap_target_end" and "gap_hits".
 using System.Text.Json.Serialization;
@@ -45,7 +47,7 @@ public sealed partial class StrafeFlow
         _n.HitRun = hit ? _n.HitRun + 1 : 0;
         if (hit) _n.Hits++;
         if (_n.HitRun >= TargetRun) (_n.Target, _n.HitRun) = (Math.Max(GapGreenMs, aim - TargetStep), 0);
-        return gap is null ? "" : hit ? $" ✓{aim}" : $" ✗{aim}";
+        return gap is null || aim == GapGreenMs ? "" : hit ? $" ✓{aim}" : $" ✗{aim}";
     }
 
     /// <summary>The self stop row's target, hit and result line.</summary>
