@@ -45,6 +45,7 @@ TEST_LAPS = 5       # the self-test's laps: its A-D half (laps x spots / 2 reps)
 TEST_SHOW = ("spot", "label", "kind", "result", "speed", "limit", "moving", "dist", "weight",  # the self-test's e2e log
              "stop", "tap_ms", "late_ms", "up_ms", "real_tap", "hud_result", "test_late", "event",  # test_late: the staged late rep (StrafeDrill.LateTest.cs)
              "tap_dist", "tap_wait_s", "tap_wall", "tap_end", "tap_before",  # where a tap rep's bot stood (coach.strafetaps); strafeopening
+             "tap_reach", "test_reaches",  # its spot's room (coach.strafetaps)
              "toward", "off_rep", "seen_off_deg", "shot_off_deg", "cover", "cover_u", "through_wall", "head_dmg", "head_usual")
 TEST_SHOW += strafehold.FIELDS
 GUNS = (RIFLES - {"weapon_awp"}) | {"weapon_" + p for p in strafedrill.PISTOLS}

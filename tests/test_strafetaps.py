@@ -61,7 +61,7 @@ class BriefTest(unittest.TestCase):
 class ChecksTest(unittest.TestCase):
     def ok(self, reps: list[dict]) -> list[bool]:
         got = T.checks(reps)
-        self.assertEqual([n for n, _ in got], [T.OPENED, T.ENDED, T.APART, T.BACK, T.strafeopening.ONCE])
+        self.assertEqual([n for n, _ in got], [T.OPENED, T.ENDED, T.APART, T.BACK, T.OPEN, T.strafeopening.ONCE])
         return [ok for _, ok in got][:2]  # T.BACK: tests/test_strafetapback.py
 
     def test_the_opening(self) -> None:

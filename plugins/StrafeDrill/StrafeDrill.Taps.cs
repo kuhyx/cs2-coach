@@ -1,6 +1,6 @@
 // The taps open with tap-and-click reps (review 1797861631: his last tap came on average 484 ms before the shot;
 // finding and aiming at the bot was mixed into the same moment as learning the stop). A session's first reps
-// are at one mid-range spot (no seed, peeks or close pistol spot; the one nearest TapMidDist) with its one gun.
+// are at one mid-range spot (TapSpot, StrafeDrill.TapOpen.cs: open in front, nearest TapMidDist) with its one gun.
 // While he strafes, the bot comes standing on his crosshair line (head at the crosshair, at the spot's distance),
 // held there every tick until his first shot, with a knife only and frozen, so it never shoots: he only taps the
 // other key and clicks. The task sentence is "Tap, click"; the result is the usual one sentence (COUNTER 85 ms,
@@ -97,19 +97,6 @@ public sealed partial class StrafeDrill
 
     /// <summary>Self-test, the first opening (and the first block that comes back): the bot playing me releases, no tap, so it ends at the cap.</summary>
     bool TestNoTap => _d.Test && _tapRep && (_tally is { TapRetried: false } || TestBackNoTap);
-
-    /// <summary>The opening's spot: no seed, peeks or close pistol spot, the nearest to TapMidDist; -1: none.</summary>
-    static int TapSpot(List<Spot> spots)
-    {
-        var best = -1;
-        for (var i = 0; i < spots.Count; i++)
-        {
-            var s = spots[i];
-            if (s.Seed != null || s.Peek != null || s.ClosePistol || s.Killer.Pos is not { Length: 3 }) continue;
-            if (best < 0 || MathF.Abs(s.Dist - TapMidDist) < MathF.Abs(spots[best].Dist - TapMidDist)) best = i;
-        }
-        return best;
-    }
 
     /// <summary>StartRep: a tap rep while the opening is on, or a block of them after it (StrafeDrill.TapBack.cs), at its spot.</summary>
     void TapStart()
@@ -214,7 +201,7 @@ public sealed partial class StrafeDrill
     }
 
     /// <summary>Where a tap rep's bot stood, how long a wall held him back, and a wall after he showed.</summary>
-    Dictionary<string, object?> TapStood() => new()
+    Dictionary<string, object?> TapStood() => new(TapOpenRow())
     {
         ["tap_dist"] = _tapDist is { } d ? Math.Round(d) : null,
         ["tap_wait_s"] = _shownAt - _tapHeldAt is { } w ? Math.Round(w, 2) : null, ["tap_wall"] = _tapWall,

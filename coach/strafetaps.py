@@ -21,6 +21,10 @@ After an opening that ended at the cap they come back (idea 1798650060-2, Strafe
 after every BACK_EVERY main reps, a block of their own (kuhy: "One task per block, never mixed"), until TAP_NEED of the
 last TAP_WINDOW tap reps, the opening's included, are COUNTER. Their rows have "tap_back" (the block's number) and
 "tap_back_end" ("clean" on the rep that met the rule). score() counts them apart from the opening's.
+
+Their spot has open space in front (idea 1798650748-1, StrafeDrill.TapOpen.cs: by its recorded distance alone it was a
+lane between crates): of the spots with OPEN_U or more along their view, from the start and from 64 u to its left and
+right, the one nearest MID_DIST; none: the longest shortest reach. The first tap row has the three as "tap_reach".
 """
 from __future__ import annotations
 
@@ -33,6 +37,7 @@ KIND = "tap"
 TAP_WINDOW, TAP_NEED, TAP_MAX = 10, 8, 25  # StrafeDrill.Taps.cs TapWindow, TapNeed, TapMax
 TEST_WINDOW, TEST_NEED, TEST_MAX = 3, 2, 4  # its self-test's
 MIN_DIST, HOLD_S = 300, 3.0  # TapMinDist, TapHoldS
+OPEN_U, MID_DIST = 400, 575  # StrafeDrill.TapOpen.cs TapOpenU, TapMidDist
 BACK_EVERY, BACK_REPS = 20, 5  # StrafeDrill.TapBack.cs BackEvery, BackReps
 TEST_BACK_EVERY, TEST_BACK_REPS = 4, 3  # its self-test's
 OPENED = ("the taps opened with tap-and-click reps: the first rows, at one spot with one gun, the bot never "
@@ -43,6 +48,9 @@ APART = (f"the tap-and-click bot never stood nearer than {MIN_DIST} u and never 
          f"until the view left it, and after {HOLD_S:.0f} s at his own place")
 BACK = (f"tap-and-click reps came back after the opening in blocks of {TEST_BACK_REPS}, at its spot and gun, {TEST_BACK_EVERY} "
         f"or more main reps before each; the first released, a later one ended clean, then no more")
+
+OPEN = (f"the tap-and-click spot has open space in front: {OPEN_U} u from the start and from both sides, the nearest to "
+        f"{MID_DIST} u, or the most there is; its three reaches on the first tap row")
 
 
 def tap(r: dict) -> bool:
@@ -118,11 +126,21 @@ def apart(r: dict) -> bool:
     return d is not None and d >= min(MIN_DIST, r.get("dist") or MIN_DIST) and not r.get("dmg_taken")
 
 
+def _open(r: dict) -> bool:
+    """The row's spot is the rule's, from the self-test's "test_reaches": [spot, dist, left, start, right] of each."""
+    got = {int(i): (reach, abs(d - MID_DIST)) for i, d, *reach in r.get("test_reaches") or [] if len(reach) == 3}
+    fits = [i for i, (reach, _) in got.items() if min(reach) >= OPEN_U]
+    best = (min(fits, key=lambda i: got[i][1]) if fits
+            else min(got, key=lambda i: (-min(got[i][0]), got[i][1]), default=None))
+    return best is not None and r.get("spot") == best and r.get("tap_reach") == got[best][0]
+
+
 def checks(reps: list[dict]) -> list[tuple[str, bool]]:
     """The self-test's: the tap rows first and only there, at one spot and gun, a stop named, no damage taken, the
     same weight on each, then the other reps; the opening played twice, ending at the cap and then clean; the bot
-    never near, with a wall that held him back a while and one that did to the end (StrafeDrill.TapTest.cs); and the
-    blocks that came back after it; and the opening once a day (coach.strafeopening)."""
+    never near, with a wall that held him back a while and one that did to the end (StrafeDrill.TapTest.cs); the
+    blocks that came back after it; their spot open in front (a hot reload chooses again, so a later row can tell too);
+    and the opening once a day (coach.strafeopening)."""
     n = sum(tap(r) and not back(r) for r in reps)
     first = reps[:n]
     opened = (n > 0 and all(tap(r) and not back(r) for r in first) and len({(r.get("spot"), r.get("weapon")) for r in first}) == 1
@@ -134,4 +152,5 @@ def checks(reps: list[dict]) -> list[tuple[str, bool]]:
     held = [r["tap_wait_s"] for r in first if r.get("tap_wall") and r.get("tap_wait_s")]
     walled = any(w < HOLD_S for w in held) and any(w >= HOLD_S for w in held)
     return [(OPENED, opened), (ENDED, ended), (APART, walled and all(map(apart, first))),
-            (BACK, bool(first) and _came_back(first[0], reps[n:])), *strafeopening.checks(reps)]
+            (BACK, bool(first) and _came_back(first[0], reps[n:])),
+            (OPEN, bool(first) and all(map(_open, first[:1] + [r for r in reps if r.get("tap_reach")]))), *strafeopening.checks(reps)]
