@@ -1,4 +1,4 @@
-"""coach.strafehit: a bot he hit was not unseen (review 1797862536)."""
+"""coach.strafehit: a bot he hit was not unseen (review 1797862536), the clock starts by a trace (review 1798650060)."""
 from __future__ import annotations
 
 import unittest
@@ -13,6 +13,9 @@ def rep(result: str = "won", dmg: object = 100, by: object = "spotted", **kw: ob
     return {"spot": 1, "result": result, "dmg_dealt": dmg, "saw_by": by, "saw": by is not None, **kw}
 
 
+TRACED = rep(by="trace", seen_off_deg=7.7)
+
+
 class ChecksTest(unittest.TestCase):
     def ok(self, reps: list[dict]) -> bool:
         [(name, good)] = H.checks(reps)
@@ -20,19 +23,27 @@ class ChecksTest(unittest.TestCase):
         return good
 
     def test_hit_reps_are_seen(self) -> None:
-        self.assertTrue(self.ok([rep(), rep("timeout_alive", 32, "hit"), rep("blocked", 0, None)]))
-        self.assertTrue(self.ok([rep(), rep("timeout_unseen", 0, None), rep("lost", 0, "spotted")]))
+        self.assertTrue(self.ok([TRACED, rep("timeout_alive", 32, "hit"), rep("blocked", 0, None)]))
+        self.assertTrue(self.ok([TRACED, rep("timeout_unseen", 0, None), rep("lost", 0, "spotted")]))
 
     def test_what_fails(self) -> None:
         self.assertFalse(self.ok([]))
-        self.assertFalse(self.ok([rep("timeout_unseen", 0, None)]))             # no rep hit the bot
-        self.assertFalse(self.ok([rep(dmg=True)]))
-        self.assertFalse(self.ok([rep(), rep("timeout_unseen", 32, "hit")]))    # a hit rep logged unseen
-        self.assertFalse(self.ok([rep(), rep("blocked", 32, "hit")]))
-        self.assertFalse(self.ok([rep(), rep("timeout_alive", 32, None)]))      # a hit rep never seen
-        self.assertFalse(self.ok([rep(), rep(by="eyes")]))
-        self.assertFalse(self.ok([rep(), rep(by="hit", saw=False)]))           # saw_by against saw
-        self.assertFalse(self.ok([rep(), rep("lost", 0, None, saw=True)]))
+        self.assertFalse(self.ok([TRACED | {"dmg_dealt": 0}]))             # no rep hit the bot
+        self.assertFalse(self.ok([rep(dmg=True, by="trace", seen_off_deg=7.7)]))
+        self.assertFalse(self.ok([TRACED, rep("timeout_unseen", 32, "hit")]))    # a hit rep logged unseen
+        self.assertFalse(self.ok([TRACED, rep("blocked", 32, "hit")]))
+        self.assertFalse(self.ok([TRACED, rep("timeout_alive", 32, None)]))      # a hit rep never seen
+        self.assertFalse(self.ok([TRACED, rep(by="eyes")]))
+        self.assertFalse(self.ok([TRACED, rep(by="hit", saw=False)]))           # saw_by against saw
+        self.assertFalse(self.ok([TRACED, rep("lost", 0, None, saw=True)]))
+
+    def test_a_trace_started_the_clock(self) -> None:
+        self.assertTrue(self.ok([TRACED, rep()]))
+        for bad in ([rep()], [rep(by="hit")], [TRACED, rep(by="trace")], [rep(by="trace", seen_off_deg=None)]):
+            self.assertFalse(self.ok(bad))
+
+    def test_old_rows_are_still_seen(self) -> None:
+        self.assertTrue(all(H.seen(r) for r in (rep(), rep(by="hit"), rep("timeout_unseen", 0, None))))
 
     def test_the_self_test_runs_it(self) -> None:
         self.assertIn(H.SEEN, [n for n, _ in strafeseed.test_checks([])])
@@ -59,6 +70,18 @@ class PluginTest(unittest.TestCase):
                   "(_seenAt ?? _shownAt) is { } w"):
             self.assertIn(s, judge)
         self.assertLess(judge.index("result = Timeout();"), judge.index("result = Blocked(result);"))
+
+    def test_the_first_clear_trace_starts_the_clock(self) -> None:
+        sight = (PLUGIN / "StrafeDrill.InSight.cs").read_text()
+        for s in ("const float SeekS = 0.1f;", "const float ViewDeg = 40f;", "off >= ViewDeg", "TowardSeen(me, bot);",
+                  "_seenAt == null && Los.Clear(me, feet with { Z = feet.Z + Los.EyeZ })", "(_seenAt, _traceSeen) = (now, true);"):
+            self.assertIn(s, sight)
+        blocked = (PLUGIN / "StrafeDrill.Blocked.cs").read_text()
+        self.assertIn("_seenAt == null ? SeekS : LookS", blocked)
+        self.assertLess(blocked.index("if (clear) _clearLooks++;"), blocked.index("InSight(me, bot, b, clear, at, began);"))
+        self.assertIn("ResetInSight();", (PLUGIN / "StrafeDrill.Hit.cs").read_text())
+        main = (PLUGIN / "StrafeDrill.cs").read_text()   # the trace first, then Spotted: the earlier one counts
+        self.assertLess(main.index("Look(me, bot, now);"), main.index("if (_seenAt == null && Game.Spotted(bot, me)) _seenAt = now;"))
 
 
 if __name__ == "__main__":

@@ -4,8 +4,8 @@
 // a 90 damage head hit, saw=false). Now his first damage on the bot marks it seen from the moment it appeared
 // (_seenAt ??= _shownAt), so react_s is measured as before (from _shownAt when Spotted never fired, from Spotted when
 // it did, before the hit), and a timeout with damage dealt is timeout_alive: bad, +2 weight, never unseen or blocked
-// (StrafeDrill.Blocked.cs only looks at a timeout_unseen). Each rep row has "saw_by": "spotted", "hit" (seen only
-// by his hit) or null (never seen). The HUD is unchanged.
+// (StrafeDrill.Blocked.cs only looks at a timeout_unseen). Each rep row has "saw_by": "trace" (StrafeDrill.InSight.cs),
+// "spotted", "hit" (seen only by his hit) or null (never seen). The HUD is unchanged.
 using CounterStrikeSharp.API;
 
 namespace StrafeDrill;
@@ -14,9 +14,13 @@ public sealed partial class StrafeDrill
 {
     bool _hitSeen;  // this rep's bot was seen only by his hit on it
 
-    void ResetHit() => _hitSeen = false;
+    void ResetHit()
+    {
+        _hitSeen = false;
+        ResetInSight();
+    }
 
-    /// <summary>OnHurt, his damage on the bot: it was seen, from the moment it appeared if Spotted never fired.</summary>
+    /// <summary>OnHurt, his damage on the bot: it was seen, from the moment it appeared if no trace was clear and Spotted never fired.</summary>
     void HitSeen()
     {
         _hitSeen |= _seenAt == null;
@@ -28,6 +32,6 @@ public sealed partial class StrafeDrill
 
     IEnumerable<KeyValuePair<string, object?>> HitRow() => new Dictionary<string, object?>
     {
-        ["saw_by"] = _seenAt == null ? null : _hitSeen ? "hit" : "spotted",
+        ["saw_by"] = _seenAt == null ? null : _hitSeen ? "hit" : _traceSeen ? "trace" : "spotted",
     };
 }

@@ -76,7 +76,7 @@ public sealed partial class StrafeDrill
         if (s.Dist >= LongDist) _testLong = true;
         if (s.Seed != null) _testSeeded = true;
         if (s.Peek != null) _testPeeked = true;
-        if (_towardRep && _speed != null) _testToward = true;
+        if (_towardRep && _toward == true && _speed != null) _testToward = true;  // its check wants him toward the strafe
         var close = session.Spots.FindIndex(x => x.ClosePistol);
         if (close < 0 || _wBlock || Current is not { } now) return;  // the W block draws its own far spots
         if (_testBroke)
@@ -93,7 +93,7 @@ public sealed partial class StrafeDrill
     bool _testBroke;  // self-test: the streak was broken once
     bool _testLong;   // self-test: a long spot was played
     bool _testSeeded; // self-test: a DM seed was played
-    bool _testToward; // self-test: a bot-off-crosshair rep had its shot
+    bool _testToward; // self-test: a bot-off-crosshair rep on his strafe side had its shot
     int _testTries;   // self-test: reps at the close pistol spot
 
     /// <summary>Self-test, the first rep: the close pistol spot.</summary>

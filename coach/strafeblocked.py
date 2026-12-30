@@ -2,13 +2,14 @@
 
 Review 1797861631: Under A (spot 6, 277 u) took 19 of 99 reps; it gave all 4 PARKED reps, 5 of the 6 unseen
 timeouts and 3 losses with NO SHOT. Builds on idea 1797772856-3 (coach.strafeunseen) and idea 1797521996-0 (the
-spray drill's line of sight). From the bot's appearing, every 0.25 s and once more when the rep ends unseen, the
-plugin traces his eye to the bot's chest. A timeout he never saw the bot in with every trace blocked is "blocked":
-no lap rep, no weight, "BLOCKED" on the HUD in place of "NO SHOT". Each rep row has "sight_n" (its traces) and
-"sight_clear" (the clear ones). A blocked rep counts in the spot's unseen run (coach.strafeunseen.UNSEEN_N in a row
-drop it: kept in a row, as a seen rep shows he does see the bot there); the drop's row ("spot_unseen") and console
-line give his place ("me") and the bot's ("killer"). A PARKED rep at such a spot (its unseen run on, or its
-contact point blocked from his eye) adds no weight, and leaves the run as it was (he never saw the bot in it).
+spray drill's line of sight). From the bot's appearing, every 0.1 s until he is seen (coach.strafehit), then every
+0.25 s, and once more when the rep ends unseen, the plugin traces his eye to the bot's chest. A timeout he never
+saw the bot in with every trace blocked is "blocked": no lap rep, no weight, "BLOCKED" on the HUD in place of
+"NO SHOT". Each rep row has "sight_n" (its traces) and "sight_clear" (the clear ones). A blocked rep counts in the
+spot's unseen run (coach.strafeunseen.UNSEEN_N in a row drop it: kept in a row, as a seen rep shows he does see the
+bot there); the drop's row ("spot_unseen") and console line give his place ("me") and the bot's ("killer"). A PARKED
+rep at such a spot (its unseen run on, or its contact point blocked from his eye) adds no weight, and leaves the run
+as it was (he never saw the bot in it).
 score() leaves blocked reps out of the reps and wins (strafeseed.score) and counts them as "blocked".
 The self-test's staged unseen reps keep the bot far under the map, so their traces are blocked. Its check also wants
 a clear trace on a rep where his bullet hit the bot, won or not: 2 of 15 runs (2026-12-22) had no won rep, and failed.

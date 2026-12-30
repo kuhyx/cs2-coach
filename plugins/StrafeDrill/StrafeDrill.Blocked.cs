@@ -1,10 +1,11 @@
 // A spot where he never sees the bot (review 1797861631: Under A, spot 6 at 277 u, took 19 of 99 reps; it gave all
 // 4 PARKED reps, 5 of the 6 unseen timeouts and 3 losses with NO SHOT). Builds on idea 1797772856-3 (an unseen
 // timeout adds no weight, StrafeDrill.Unseen.cs) and idea 1797521996-0 (the spray drill's line of sight). From the
-// moment the bot appears, every LookS while he walks in, and once more when the rep ends unseen, a trace runs from
-// his eye (feet + EyeZ) to the bot's chest (feet + ChestZ), solid only (players, his own pawn and the bot are not in
-// its way). A timeout he never saw the bot in, with every trace blocked, is "blocked": no fail (no lap rep, no
-// weight) and "BLOCKED" on the HUD in place of "NO SHOT". Each rep row has "sight_n" (the traces) and "sight_clear"
+// moment the bot appears, every LookS while he walks in (every SeekS until he is seen, StrafeDrill.InSight.cs), and
+// once more when the rep ends unseen, a trace runs from his eye (feet + EyeZ) to the bot's chest (feet + ChestZ),
+// solid only (players, his own pawn and the bot are not in its way). A timeout he never saw the bot in, with every
+// trace blocked, is "blocked": no fail (no lap rep, no weight) and "BLOCKED" on the HUD in place of "NO SHOT". Each
+// rep row has "sight_n" (the traces) and "sight_clear"
 // (the clear ones). A blocked rep counts in the spot's unseen run (Tally.UnseenN in a row drop it, kept "in a row": a
 // seen rep shows he does see the bot there), and the drop's console line gives his place and the bot's. A PARKED
 // rep at a spot whose unseen run is on, or whose contact point is blocked from his eye, adds no weight either, and
@@ -42,7 +43,7 @@ public static class Los
 
 public sealed partial class StrafeDrill
 {
-    const float LookS = 0.25f;  // a trace to the bot this often while he walks in
+    const float LookS = 0.25f;  // a trace to the bot this often while he walks in, once he is seen
     const string BlockedResult = "blocked";
     int _looks, _clearLooks;  // this rep's traces to the bot, the clear ones
     float _lookAt;
@@ -52,12 +53,13 @@ public sealed partial class StrafeDrill
     /// <summary>OnTick while he walks in (the first: as he appears), and EndRep (`now` null): his eye to the bot's chest.</summary>
     void Look(CCSPlayerController me, CCSPlayerController bot, float? now = null)
     {
-        if (now is { } t && t - _lookAt < LookS) return;
+        if (now is { } t && t - _lookAt < (_seenAt == null ? SeekS : LookS)) return;
+        var began = System.Diagnostics.Stopwatch.GetTimestamp();  // no using: its TraceOptions hides CounterStrikeSharp's
         _lookAt = now ?? _lookAt;
         if (Los.Feet(bot) is not { } b || Los.Clear(me, b with { Z = b.Z + Los.ChestZ }) is not { } clear) return;
         _looks++;
         if (clear) _clearLooks++;
-        if (clear && now != null) TowardSeen(me, bot);
+        if (now is { } at) InSight(me, bot, b, clear, at, began);  // the reaction clock (StrafeDrill.InSight.cs)
     }
 
     /// <summary>EndRep: an unseen timeout after he appeared, with every trace (one more now) blocked, is "blocked".</summary>
