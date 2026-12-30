@@ -9,6 +9,7 @@ rifle's top speed), or not and then how he got there: still, counter-strafed or 
 called 38 of 79 "moving" shots right that his demos' speed said were not)."""
 from __future__ import annotations
 
+from coach import dmboard
 from coach.duelmath import MAX_SPEED, MOVING_FRACTION
 from coach.movesim import TOP, Speed
 
@@ -20,7 +21,7 @@ NOT_SHOTS = ("knife", "bayonet", "grenade", "flashbang", "molotov", "decoy", "c4
 class Live:
     """His first shots as his keys and buttons arrive (coach.inputlive), no log between: feed() each
     (X time ms, kind, code) and a first shot returns the strip's sentence at once. A first shot is a
-    click 500 ms after the last, him alive, a gun in hand (idle()); "moving" when his replayed speed (coach.movesim) is over 34 % of his gun's top speed,
+    click 500 ms after the last, him alive, a gun in hand, no scoreboard cursor (idle()); "moving" when his replayed speed (coach.movesim) is over 34 % of his gun's top speed,
     else as coach.inputs.analyze_log names how he stood: a counter-strafe when the opposite key was
     tapped within 120 ms of the release, "release" for a let-go stop, "still" for neither."""
     MOVE = {"w": "s", "s": "w", "a": "d", "d": "a"}
@@ -36,12 +37,14 @@ class Live:
         self.stop: dict[float, int] = {}
         self.speed: dict[float, int] = {}
         self.sim = Speed()
+        self.board = dmboard.Board()
         self.gun: str | None = None  # in his hands (context)
         self.last: dict | None = None  # the last first shot's last_shots(), for detail() on his console
         self.rule: str | None = "tap"  # the DM rule (coach.dmrule), for slid(): tools/dmstrip sets it from the coach
 
     def feed(self, t: int, kind: str, code: str) -> str | None:
         self.sim.feed(t, kind, code)
+        self.board.feed(kind, code)
         if kind == "k+" and code in self.MOVE:
             self.down[code] = self.pressed[code] = t
         elif kind == "k-" and code in self.MOVE:
@@ -56,9 +59,9 @@ class Live:
         return None
 
     def idle(self) -> bool:
-        """A click now is no shot at all: alive with a knife, grenade, C4 or medi-shot in hand (dead,
-        the gun says nothing: a dead click, coach.dmdead)."""
-        return not self.sim.dead and any(x in (self.gun or "") for x in NOT_SHOTS)
+        """A click now is no shot at all: on the scoreboard's cursor (coach.dmboard), or alive with a knife,
+        grenade, C4 or medi-shot in hand (dead, the gun says nothing: a dead click, coach.dmdead)."""
+        return self.board.cursor or not self.sim.dead and any(x in (self.gun or "") for x in NOT_SHOTS)
 
     def classify(self, t: int) -> str:
         self.speed[t] = round(sp := self.sim.speed(t))

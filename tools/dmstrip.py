@@ -15,6 +15,7 @@ From a death that makes 5 or more without a kill until his next first shot it re
 (coach.dmslump, review 1798639088), under the wrong gun; the advice goes to his console.
 When a spray's mouse1 comes up it reads "SPRAY 14" (its bullets) in red until his next first shot
 (coach.dmspray, review 1798640852), under both.
+While Tab is down the strip is hidden, and a click on the scoreboard's cursor is no shot (coach.dmboard).
 While CS2 is not the front window the strip is hidden and its clicks are no shots (coach.dmaway keeps the
 stretch: no DM time, review 1798637763).
 A shot just before his death post that did not fire leaves the last 5 as the post arrives (coach.dmlate).
@@ -133,6 +134,7 @@ def heard(st: dict, live: dmlast.Live, watch: dmlate.Watch, ev: tuple[int, str, 
         return  # a click outside CS2 is no shot
     dmwatch.fresh(st, live, watch)
     text = live.feed(*ev)
+    st["tab"] = live.board.tab  # the scoreboard is open: the strip would cover its bottom rows
     if not st["on"]:
         live.shots.clear()  # the menu's clicks are no shots
     elif text:
@@ -140,7 +142,8 @@ def heard(st: dict, live: dmlast.Live, watch: dmlate.Watch, ev: tuple[int, str, 
         st["text"], st["shot_at"] = text, now  # a first shot ends the SLUMP line
         dmwatch.shot(st.get("started"))
         print(time.strftime("%H:%M:%S"), dmlast.detail(live.last, live.rule), flush=True)  # his console: the key, the stop, its ms
-    dmspray.heard(st, ev, time.time())  # a release sets no first shot, so after them
+    if not (live.board.cursor and ev[1:] == ("b+", "1")):  # a scoreboard click starts no spray (coach.dmboard)
+        dmspray.heard(st, ev, time.time())  # a release sets no first shot, so after them
 
 
 def late(st: dict, live: dmlast.Live, watch: dmlate.Watch, path: Path | None = None) -> None:
@@ -206,7 +209,8 @@ def show(win: tk.Toplevel, label: tk.Label, text: str) -> None:  # pragma: no co
 
 
 def hide(win: tk.Toplevel, away: bool, hidden: bool) -> bool:
-    """Off the screen while CS2 is not the front window, back with it; returns whether it is hidden."""
+    """Off the screen while `away` (CS2 is not the front window, or Tab is down), back after; returns
+    whether it is hidden."""
     if away != hidden:
         if away:
             win.withdraw()
@@ -247,7 +251,7 @@ def main() -> None:  # pragma: no cover - his desktop
         if (text := line(st)) and text != shown[0]:
             shown[0] = text
             show(win, label, text)
-        hidden[0] = hide(win, st.get("away", False), hidden[0])
+        hidden[0] = hide(win, st.get("away", False) or st.get("tab", False), hidden[0])
         root.after(10, tick)
 
     root.after(0, tick)

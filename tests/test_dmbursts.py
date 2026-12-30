@@ -28,7 +28,7 @@ class CountTest(unittest.TestCase):
         ss = [s(0.5), s(4.0, None), s(4.5, "weapon_deagle"), s(6.5, "weapon_knife_karambit"), s(8.5, "weapon_cz75a")]
         c = B.count(clicks, ss, [])
         self.assertEqual(c, {"presses": 5, "dead_presses": 0, "bursts": 3, "long_bursts": 1, "bullets": 16,
-                             "holds_ms": [200, 600, 400], "gsi_ammo": None})
+                             "holds_ms": [200, 600, 400], "gsi_ammo": None, "board_clicks": 0})
         self.assertEqual(B.count([(0.1, "b+", "1"), (0.9, "b-", "1")], ss, [])["long_bursts"], 1)  # before any post: a rifle
         self.assertEqual(B.check(c), {"n": 1, "of": 3})
 

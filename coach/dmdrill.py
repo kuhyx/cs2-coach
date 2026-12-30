@@ -53,7 +53,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from coach import dmaway, dmbursts, dmcounter, dmdead, dmfault, dmfollow, dmhs, dmmaps, dmnokill, dmoffgun, dmopen, dmrate, dmshots, dmside, dmslump, dmstep, history, paths, setups
+from coach import dmaway, dmboard, dmbursts, dmcounter, dmdead, dmfault, dmfollow, dmhs, dmmaps, dmnokill, dmoffgun, dmopen, dmrate, dmshots, dmside, dmslump, dmstep, history, paths, setups
 from coach.dmhint import hint, recent  # noqa: F401  (hint: practice.live)
 from coach.dmlast import last_shots
 from coach.dmopen import gun_kills  # noqa: F401  (tests, test_dm_retries)
@@ -190,7 +190,7 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     d = load(folder)
     local = local_games(wins, logs_dir)
     away = dmaway.spans(a.get("started", 0))  # not DM time
-    on_map_s, wins, clicks = dmaway.apply(away, on_map_s, wins, clicks)
+    on_map_s, wins, clicks = dmaway.apply(away, on_map_s, wins, dmboard.mark(logs, clicks))
     shots: list[tuple[float, str]] = []
     moved: dict[float, str] = {}  # a moving one's key (coach.dmfault)
     stopped: dict[float, int] = {}  # stop to shot, ms
@@ -198,7 +198,7 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     sp = dmside.plan(a, samples, shots, clicks, wins, d["guns"])  # one rifle per side (coach.dmside)
     by, gun, mine = sp.by, sp.gun, sp.mine
     own = [by[g] for g in by if g in mine]
-    bc = dmbursts.count(clicks, samples, wins, dead)  # (coach.dmbursts)
+    bc = dmbursts.count(clicks, samples, wins, dead)
     maps = dmmaps.score(a, samples, shots, clicks, wins, lambda b, f, c, w: _checks(d["rule"], mine, sp.relabel(b, w), f, c), bool(local), dead)
     sp.mark(maps)
     past, tap = history.load(), d["rule"] == "tap"

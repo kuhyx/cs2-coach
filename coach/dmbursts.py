@@ -9,6 +9,8 @@ So judge() keeps (rules, count()):
   presses      mouse1 presses on the map, any gun (the evidence's "shots")
   dead_presses those of them that start while he is dead (coach.dmdead spans); they are in
                none of the four counts below
+  board_clicks presses on the open scoreboard's cursor (coach.dmboard): no shot, in none
+               of the other counts
   bursts       those with a gun that fires while held: no pistol but the CZ, no knife,
                grenade, zeus or bomb (a knife swing or a throw is no burst)
   long_bursts  bursts held SPRAY_MS or more: a 6th rifle bullet at 600 rpm, past the burst
@@ -33,7 +35,7 @@ import bisect
 from collections.abc import Sequence
 from itertools import pairwise
 
-from coach import dmoffgun
+from coach import dmboard, dmoffgun
 
 SPRAY_MS = 500                # mouse1 held this long: a 6th bullet at 600 rpm (AK, M4), past the burst
 SEMI = {f"weapon_{w}" for w in ("glock", "hkp2000", "usp_silencer", "p250", "fiveseven", "tec9", "deagle",
@@ -93,6 +95,7 @@ def count(clicks: list[tuple[float, str, str]], samples: list[dict], wins: list[
     hs = holds([c for c in clicks if c[0] not in gone or c[1:] != ("b+", "1")], samples)
     auto = [(g, h) for g, h in hs if fires_held(g)]
     return {"presses": len(downs), "dead_presses": len(gone), "bursts": len(auto),
+            "board_clicks": sum(k == "b+" and c == dmboard.CODE for _, k, c in clicks),
             "long_bursts": sum(spray(g, h) for g, h in auto),
             "bullets": sum(bullets(g, h) for g, h in hs if g in SEMI or fires_held(g)),
             "holds_ms": [h for _, h in auto], "gsi_ammo": gsi_ammo(samples, wins)}
@@ -119,4 +122,5 @@ def line(rules: dict) -> str:
         return ""
     gsi = f" (GSI ammo {g})" if (g := rules.get("gsi_ammo")) is not None else ""
     dead = f" ({n} while dead, in no burst)" if (n := rules.get("dead_presses")) else ""
-    return f"; mouse1 {rules['presses']} presses{dead}, {rules['bursts']} bursts, about {rules['bullets']} bullets{gsi}"
+    board = f", {n} more on the open scoreboard (no shot)" if (n := rules.get("board_clicks")) else ""
+    return f"; mouse1 {rules['presses']} presses{dead}, {rules['bursts']} bursts, about {rules['bullets']} bullets{gsi}{board}"
