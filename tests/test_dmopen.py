@@ -82,5 +82,5 @@ class JudgeTest(unittest.TestCase):
         self.assertEqual((r["kills"], r["counted"], out["score"], r["raw_10min"]), (4, 2, 2.0, 4.0))
         self.assertEqual(r["lost"], {"moving first shot": 1, "no shot within 1.5 s": 1})  # the strip's speed replay (coach.dmshots)
         self.assertTrue(dmdrill.report(r).endswith("lost 2 to: moving first shot 1, no shot within 1.5 s 1; HS 0 %; kill rate per opening: counter 100 % (1/1), "
-                                                    "release -, moving 100 % (1/1); moving first shots W/S 0.0 %, A/D 33.3 %; "
+                                                    "release -, still 100 % (1/1), moving 100 % (1/1); moving first shots W/S 0.0 %, A/D 33.3 %; "
                                                     "median stop to shot 85 ms (counter 70, release 100)"))

@@ -1,5 +1,5 @@
 """coach.dmrate (review 1797531901, idea 3): kills per opening, counter-strafed against released
-stops and moving ones, in the review line, on the strip between maps and as an info check."""
+stops, standing and moving ones, in the review line, on his console between maps and as an info check."""
 from __future__ import annotations
 
 import pytest
@@ -23,9 +23,15 @@ def test_count_keeps_kills_and_first_shots_by_opening() -> None:
 
 def test_the_lines() -> None:
     r = dmrate.count(BY, shots(16, 10, 0))
-    assert dmrate.line(r) == "; kill rate per opening: counter 38 % (6/16), release 20 % (2/10), moving -"
-    assert dmrate.live(r) == "Kill rate: counter 38 %, release 20 %, moving -"
+    assert dmrate.line(r) == "; kill rate per opening: counter 38 % (6/16), release 20 % (2/10), still -, moving -"
+    assert dmrate.live(r) == "Kill rate: counter 38 %, release 20 %, still -, moving -"
     assert (dmrate.line({}), dmrate.live({})) == ("", None)
+
+
+def test_standing_openings_show_their_kill_rate() -> None:  # idea 1798637763-4
+    r = dmrate.count(BY, shots(11, 4, 2, 12))
+    assert dmrate.line(r) == "; kill rate per opening: counter 54 % (6/11), release 50 % (2/4), still 0 % (0/12), moving 50 % (1/2)"
+    assert dmrate.live(r) == "Kill rate: counter 54 %, release 50 %, still 0 %, moving 50 %"
 
 
 def test_the_info_check_from_20_counter_openings() -> None:
@@ -44,4 +50,4 @@ def test_the_strip_between_maps(monkeypatch: pytest.MonkeyPatch) -> None:
     assert dmhint.hint(a, ev, 3600.0) == dmhint.LOADING
     dmqueue._save("queued", 3620.0)
     assert dmhint.hint(a, ev, 3620.0) == dmhint.SEARCHING  # alone; the rest on his console
-    assert dmconsole.LOG.read_text().endswith(f" Between maps: {dmblock.line(ev)} · Kill rate: counter 38 %, release 20 %, moving 25 %\n")
+    assert dmconsole.LOG.read_text().endswith(f" Between maps: {dmblock.line(ev)} · Kill rate: counter 38 %, release 20 %, still -, moving 25 %\n")

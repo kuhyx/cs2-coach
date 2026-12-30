@@ -6,8 +6,8 @@ count(): rules["kills_by_opening"], his kills (every gun's) by the class of the 
 opened their fight (coach.dmopen.opening: counter, release, still, moving), and
 rules["shots_by_opening"], his first shots by the same class. An opening's kill rate is its kills
 per 100 of its first shots (a burst that kills two in one fight counts both).
-line(): the review line's "; kill rate per opening: counter 31 % (5/16), release 18 % (4/22), moving 12 % (3/25)".
-live(): between maps, his console's (coach.dmhint, coach.dmconsole), "Kill rate: counter 31 %, release 18 %, moving 12 %".
+line(): the review line's "; kill rate per opening: counter 31 % (5/16), release 18 % (4/22), still 0 % (0/9), moving 12 % (3/25)".
+live(): between maps, his console's (coach.dmhint, coach.dmconsole), "Kill rate: counter 31 %, release 18 %, still 0 %, moving 12 %".
 check(): from MIN_COUNTER counter-strafed openings in the session on, info only (never breaks
 the rule): the counter-opening kill rate at least the release-opening one.
 """
@@ -16,7 +16,7 @@ from __future__ import annotations
 from collections import Counter
 
 CLASSES = ("counter", "release", "still", "moving")
-SHOWN = ("counter", "release", "moving")
+SHOWN = CLASSES  # standing openings too (idea 1798637763-4: 0 kills from 12, and no line said so)
 MIN_COUNTER = 20              # counter-strafed first shots in the session: the check from here on
 CHECK = "counter-opening kill rate (%)"
 
@@ -58,5 +58,5 @@ def line(rules: dict) -> str:
 
 
 def live(rules: dict) -> str | None:
-    """The strip's part between maps, None with no first shot logged."""
+    """His console's part between maps, None with no first shot logged."""
     return f"Kill rate: {each}" if (each := _each(rules, False)) else None

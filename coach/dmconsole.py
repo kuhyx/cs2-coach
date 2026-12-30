@@ -2,7 +2,7 @@
 joined the gun warning, the map target, the fault, video and demo with " · ", up to five at
 once, against kuhy's one-sentence rule). coach.dmhint shows one message; between maps it says
 "Queue now" alone and once() writes the block's maps, minutes and kill rates here, "Between maps:
-Map 5/9 · 44/72 min · Kill rate: counter 31 %, release 18 %, moving 12 %", and so the session's
+Map 5/9 · 44/72 min · Kill rate: counter 31 %, release 18 %, still 0 %, moving 12 %", and so the session's
 tallies that rank under the map target ("Not your gun (knife): 1 kills not counted").
 
 His console is data/dmstrip.log, the DM strip's own (coach.dmstripstart: Valve's DM runs no
