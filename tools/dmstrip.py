@@ -19,6 +19,7 @@ A click on an empty magazine reads "EMPTY 0" until his next first shot (coach.dm
 While Tab is down the strip is hidden, and a click on the scoreboard's cursor is no shot (coach.dmboard).
 While CS2 is not the front window the strip is hidden and its clicks are no shots (coach.dmaway keeps the
 stretch: no DM time, review 1798637763).
+From a death until his next first shot it names his main fault, "Tap A↔D 9/20", in place of the shot line (coach.dmdeathcue).
 A shot just before his death post that did not fire leaves the last 5 as the post arrives (coach.dmlate).
 A moving first shot rings a short bell at the click (coach.dmrun, review 1798462069).
 Run: python3 tools/dmstrip.py
@@ -37,7 +38,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from coach import dmaway, dmempty, dmlast, dmlate, dmoffgun, dmqueue, dmrun, dmslump, dmspray, dmwatch  # noqa: E402
+from coach import dmaway, dmdeathcue, dmempty, dmlast, dmlate, dmoffgun, dmqueue, dmrun, dmslump, dmspray, dmwatch  # noqa: E402
 POLL_MS = 2000
 FRONT_S = 0.5  # between looks at the window in front
 POST_S = 0.05  # between looks for a new GSI post (they come 0.1 s apart at the closest)
@@ -66,7 +67,8 @@ def alarm(live: dict | None, now: float) -> tuple[str | None, str | None]:
 def line(st: dict) -> str | None:
     """The one sentence now: the wrong gun while it is still in his hands (his last GSI post, read
     every 0.25 s, may change it before the next poll), else SLUMP (coach.dmslump), else EMPTY
-    (coach.dmempty), else SPRAY (coach.dmspray), else the last shot, else the coach's line."""
+    (coach.dmempty), else SPRAY (coach.dmspray), else after a death his main fault (coach.dmdeathcue, by dmslump),
+    else the last shot, else the coach's line."""
     if st.get("warn") and st.get("gun") in (None, st.get("warn_gun")):
         return st["warn"]
     return dmslump.strip(st) or dmempty.strip(st) or dmspray.strip(st) or st.get("text") or st.get("seed")
@@ -104,6 +106,7 @@ def follow(st: dict, stop: threading.Event) -> None:
     while not stop.is_set():
         live = poll()
         st["seed"] = sentence(live)
+        dmdeathcue.note(st, live)
         dm = sentence(live) and live.get("stage") != "score"
         st["started"] = live.get("started") if dm else None
         st["on"] = gate(live)  # after "started": the first click of a new session finds it (dmwatch.fresh)

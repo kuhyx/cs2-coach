@@ -16,6 +16,7 @@ Light imports only: the strip runs on the system Python.
 """
 from __future__ import annotations
 
+from coach import dmdeathcue
 from coach.session_math import on_live
 
 AT = 5  # deaths without a kill: a slump
@@ -83,6 +84,9 @@ def see(st: dict, smp: dict) -> str | None:
 
 
 def strip(st: dict) -> str | None:
-    """"SLUMP 5" while the run's last death is newer than his last first shot, else None."""
+    """While his last death is newer than his last first shot: "SLUMP 5" in a run, else his main fault
+    (coach.dmdeathcue); None otherwise."""
     run = st.get("slump")
-    return f"SLUMP {run.n}" if run and run.n >= AT and run.last > st.get("shot_at", 0) else None
+    if not run or run.last <= st.get("shot_at", 0):
+        return None
+    return f"SLUMP {run.n}" if run.n >= AT else dmdeathcue.strip(st)
