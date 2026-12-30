@@ -146,3 +146,11 @@ def test_a_medi_shot_knife_or_grenade_click_is_no_shot() -> None:
         live.context(gun, 100)
         live.feed(1000, "k+", "w")
         assert live.feed(2500, "b+", "1").endswith(" moving, 1/1"), gun
+
+
+def test_the_console_says_how_long_after_key_up_an_early_click_came() -> None:
+    last = {"n": 5, "moving_pct": 20.0, "last": {"class": "moving", "key": "ad", "ms": 55, "speed": 126}}
+    assert dmlast.detail(last) == "Last 5: 20 % moving · last shot: ✗ moving A/D, clicked 55 ms after key up · 126 u/s"
+    assert dmlast.say(last) == "126 moving, 1/5"  # the strip's word stays
+    held = last | {"last": last["last"] | {"ms": None}}
+    assert dmlast.detail(held) == "Last 5: 20 % moving · last shot: ✗ moving A/D · 126 u/s"

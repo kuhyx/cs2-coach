@@ -69,3 +69,46 @@ def test_on_the_strip_it_replaces_lines() -> None:
             == "Map 1 target: ≤ 25 % moving · now 31 %"  # no fault: the map's target
         assert dmhint.hint(a, {"seen_map": True, "rules": rules}, now=20.0) \
             == "Let-go stops 7/20: TAP the other key, then click"  # no map line
+
+
+def test_early_clicks_are_cued_when_most_of_the_moving_ones_are() -> None:
+    shots, moved = seq(("still", 12), ("ad", 8))
+    ad = [u for u, c in shots if c == "moving"]
+    most = F.find(shots, moved, {u: 30 for u in ad[:5]})
+    assert most == {"fault": "ad", "fault_n": 8, "early": 5}
+    assert F.cue(most) == "Early clicks 5/20: wait for the stop"
+    half = F.find(shots, moved, {u: 30 for u in ad[:4]})
+    assert half == {"fault": "ad", "fault_n": 8}  # a tie: held
+    assert F.cue(half) == "Shooting mid-strafe 8/20"
+
+
+def test_the_early_wording_changes_only_on_a_lead_of_three() -> None:
+    # his named moving fault, a shot at a time: E early, H held, "." a still one that pushes the oldest out
+    def said(marks: str) -> list[int]:
+        shots, moved = seq(*(("still" if m == "." else "ad", 1) for m in marks))
+        stopped = {u: 30 for (u, _), m in zip(shots, marks) if m == "E"}
+        found = [F.find(shots[:i], moved, stopped) for i in range(F.N, len(shots) + 1)]
+        return [f.get("early", 0) for f in found if f]
+
+    still = "." * 14
+    assert said(still + "EEEEHH") == [4]
+    assert said(still + "EEEEHH" + "HHHHH") == [4, 4, 4, 4, 4, 0]  # held leads by one, by two: it stays
+    assert said(still + "HHHHEE" + "EEEEE") == [0, 0, 0, 0, 0, 7]  # and the same the other way
+    assert said(still + "EEE.HH" + "." * 15) == [3] * 15 + [0]  # under three early ones: the fault's own words
+
+
+def test_early_clicks_do_not_change_which_fault_is_named() -> None:
+    shots, moved = seq(("still", 7), ("release", 6), ("ws", 7))  # split in two, ws would lose to release
+    stopped = {u: 40 for u, _ in shots}  # a release has a stop ms too: never "early"
+    assert F.find(shots, moved, stopped) == {"fault": "ws", "fault_n": 7, "early": 7}
+    assert F.find(*seq(("release", 9), ("still", 11)), stopped) == {"fault": "release", "fault_n": 9}
+    few = {"fault": "ad", "fault_n": 3, "early": 3}
+    assert F.cue(few) is None  # the group is what has to be over 15 %
+
+
+def test_the_review_counts_held_and_early() -> None:
+    first = {"moving_ws_pct": 1.0, "moving_ad_pct": 2.0, "moving_held": 3, "moving_early": 4, "other": 9}
+    rules = F.keep(first)
+    assert rules == {"moving_ws_pct": 1.0, "moving_ad_pct": 2.0, "moving_held": 3, "moving_early": 4}
+    assert F.line(rules) == "; first shots on the move: 3 with a key held, 4 early (keys up, still too fast)"
+    assert F.line(F.keep({})) == ""  # a session judged before them

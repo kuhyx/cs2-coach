@@ -137,12 +137,15 @@ def say(last: dict | None, rule: str | None = "tap") -> str | None:
 
 def detail(last: dict | None, rule: str | None = "tap") -> str | None:
     """The long form for his console: "Last 5: 40 % moving · last shot: ✗ moving A/D · 120 u/s"; a
-    slid() stop is ✗ too, "✗ let go 64 ms before"."""
+    slid() stop is ✗ too, "✗ let go 64 ms before"; an early click (coach.dmfault) says how long after the
+    keys came up: "✗ moving A/D, clicked 55 ms after key up"."""
     if not last:
         return None
     s, c = last["last"], last["last"]["class"]
     if c == "moving":
         what = "moving " + {"ad": "A/D", "ws": "W/S"}.get(s["key"], "")
+        if s["ms"] is not None:  # only a counter or release has one: the keys were up
+            what = f"{what.strip()}, clicked {s['ms']} ms after key up"
     elif c == "still":
         what = "standing still"
     else:

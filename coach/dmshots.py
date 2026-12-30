@@ -8,7 +8,8 @@ someone else keeps his own gun). Dead (coach.dmdead spans) he has no speed and a
 counted as "dead_clicks". Alive with a knife, grenade, C4 or medi-shot in hand (Live.idle), a click is no
 shot at all. A first shot just before the death post counts only when it fired (coach.dmlate). Every later press of an engagement is named too, on the move or not ("follow_ups",
 "follow_moving_pct", coach.dmfollow: info only). A first shot over 34 % is moving, a release still sliding
-included; a stopped one keeps the key log's name, counter, release or still, and its stop to shot ms. Only
+included, and counts as "moving_held" (by the keys alone he moves: one is down) or "moving_early" (they say
+counter or release, still too fast: coach.dmfault); in the air with neither, as neither. A stopped one keeps the key log's name, counter, release or still, and its stop to shot ms. Only
 first shots inside the windows count, none in a no-shot drill's (coach.inputs.no_shot_windows). first()
 gives analyze_log_window's keys over them (coach.dmdrill.judge); of() the same for a recorded session
 (coach.sessionreview), his gun changes and dead spans from its record."""
@@ -81,6 +82,7 @@ def first(logs: list[Path], wins: list[tuple[float, float]], samples: list[dict]
     live, skip = replay(logs, wins, samples, dead, late), inputs.no_shot_windows()
     stops: dict[str, list[int]] = {"counter": [], "release": []}
     keys, mine = {"ws": 0, "ad": 0}, []
+    why = {"moving_held": 0, "moving_early": 0}
     for t, c in live.shots:
         u = t / 1000
         if not any(a <= u <= b for a, b in wins) or any(a <= u <= b for a, b in skip):
@@ -89,6 +91,8 @@ def first(logs: list[Path], wins: list[tuple[float, float]], samples: list[dict]
         if c == "moving":
             keys[k := live.moved[t]] += 1
             moved_at[u] = k
+            why["moving_held"] += live.keyed[t] == "moving"
+            why["moving_early"] += t in live.stop
         if t in live.stop:  # a stop by the keys, moving or not by speed (a release still sliding counts here too)
             stop_at[u] = live.stop[t]
             stops[live.keyed[t]].append(live.stop[t])
@@ -101,7 +105,7 @@ def first(logs: list[Path], wins: list[tuple[float, float]], samples: list[dict]
             "counter_of_moving_stops_pct": round(100 * counts["counter"] / moved, 1) if moved else None,
             "dead_clicks": sum(any(a <= t / 1000 <= b for a, b in wins) for t in live.gone),
             **dmfollow.taps(live.follow, wins, skip), **({"late_t": live.late} if live.late else {}),
-            **inputs.by_key(keys, n), **inputs.medians(stops)}
+            **inputs.by_key(keys, n), **why, **inputs.medians(stops)}
 
 
 def of(rec: dict, logs: list[Path], wins: list[tuple[float, float]], firsts: list | None = None, stops: dict | None = None) -> dict | None:

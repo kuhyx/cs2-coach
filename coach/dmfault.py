@@ -10,6 +10,15 @@ Over his last N (20) first shots under "tap" it counts the three bad classes, ea
   ad        moving on A/D (held, or let go under FAST_RELEASE_MS): "Shooting mid-strafe 6/20"
   ws        moving on W/S alone: "Shooting while walking forward 4/20: S to stop"
 
+A moving first shot is one of two habits (idea 1798640852-4: of 7 stills, 3 had A or D down, 4 were
+clicked 22-84 ms after the keys came up): "held", a key still down, or "early", a counter or release
+stop (coach.dmlast.Live.by_keys, so it has a stop ms) clicked before his speed was down. The fault is
+chosen on both together, as before, so splitting cannot hand the cue to another fault; when most of the
+named one's are early, the cue is "Early clicks 4/20: wait for the stop" instead. That wording has LEAD
+too: it changes once early or held leads the other by LEAD, or fewer than LEAD are early (on his sessions
+99 changes over 2743 shown steps, 205 without it, 68 of them the fault's own). Both counts go to the
+review (line()).
+
 The largest one is named, ties to the first above. It changes only once another one leads it by
 LEAD (3) first shots, so the cue doesn't flicker: find() walks his whole session window by window,
 so each poll (a process of its own) gets the same answer with no state. While the named one is
@@ -22,30 +31,41 @@ from __future__ import annotations
 from coach.report import TARGETS
 
 N = 20                        # his last first shots it looks at
-LEAD = 3                      # first shots another fault must lead the named one by to replace it
+LEAD = 3                      # first shots another fault (or early against held) must lead by to replace it
 FAULTS = ("release", "ad", "ws")  # ties go to the first
 WARN_PCT = TARGETS["moving_first_shots_pct"][0]  # % of the window: the cue shows over this (dmwarn's)
 CUES = {"release": "Let-go stops {n}/{of}: TAP the other key, then click",
         "ad": "Shooting mid-strafe {n}/{of}",
-        "ws": "Shooting while walking forward {n}/{of}: S to stop"}
+        "ws": "Shooting while walking forward {n}/{of}: S to stop",
+        "early": "Early clicks {n}/{of}: wait for the stop"}
 
 
 def _over(n: int) -> bool:
     return 100 * n / N > WARN_PCT
 
 
-def find(shots: list[tuple[float, str]], moved: dict[float, str] | None = None) -> dict | None:
+def find(shots: list[tuple[float, str]], moved: dict[float, str] | None = None,
+         stopped: dict[float, int] | None = None) -> dict | None:
     """{"fault", "fault_n"}: the named fault over his last N first shots ((unix time, class) in time
-    order; `moved`: a moving one's key, "ad" or "ws", by its time, A/D if unknown), None: under N."""
+    order; `moved`: a moving one's key, "ad" or "ws", by its time, A/D if unknown), None: under N.
+    `stopped`: the stop ms by time; "early": the named moving fault's early clicks, only when they are cued."""
     seq = [(moved or {}).get(u, "ad") if c == "moving" else c for u, c in shots]
-    cur, n = "", {}
+    soon = [c == "moving" and u in (stopped or {}) for u, c in shots]
+    cur, n, early, said = "", {}, 0, False
     for i in range(N, len(seq) + 1):
         win = seq[i - N:i]
         n = {f: win.count(f) for f in FAULTS}
         top = max(FAULTS, key=n.__getitem__)
-        if not cur or not _over(n[cur]) or n[top] >= n[cur] + LEAD:
+        if anew := not cur or not _over(n[cur]) or n[top] >= n[cur] + LEAD:
             cur = top
-    return {"fault": cur, "fault_n": n[cur]} if cur else None
+        early = sum(f == cur and e for f, e in zip(win, soon[i - N:i]))
+        lead = 2 * early - n[cur]
+        if anew or abs(lead) >= LEAD:
+            said = lead > 0
+        said = said and early >= LEAD
+    if not cur:
+        return None
+    return {"fault": cur, "fault_n": n[cur]} | ({"early": early} if said else {})
 
 
 def shown(recent: dict | None) -> bool:
@@ -57,4 +77,17 @@ def cue(recent: dict | None) -> str | None:
     """The strip's line for it, None: nothing over WARN_PCT."""
     if not recent or not shown(recent):
         return None
+    if early := recent.get("early"):
+        return CUES["early"].format(n=early, of=N)
     return CUES[recent["fault"]].format(n=recent["fault_n"], of=N)
+
+
+def keep(first: dict) -> dict:
+    """The moving first shots' keys for coach.dmdrill's rules: by key, and held against early."""
+    return {k: first.get(k) for k in ("moving_ws_pct", "moving_ad_pct", "moving_held", "moving_early")}
+
+
+def line(rules: dict) -> str:
+    """The review's part: both counts of his moving first shots, "" with neither."""
+    held, early = rules.get("moving_held") or 0, rules.get("moving_early") or 0
+    return f"; first shots on the move: {held} with a key held, {early} early (keys up, still too fast)" if held or early else ""

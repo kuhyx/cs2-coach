@@ -52,10 +52,11 @@ NO_QUEUE_S = 180  # still in the menu: offer a drill that opens on a map
 NO_QUEUE = "No DM yet: queue, or abort and start Strafe"
 
 
-def recent(shots: list[tuple[float, str]], moved: dict[float, str] | None = None) -> dict | None:
+def recent(shots: list[tuple[float, str]], moved: dict[float, str] | None = None,
+           stopped: dict[float, int] | None = None) -> dict | None:
     """{"n", "moving_pct", "counter_pct", "fault", "fault_n"} over his last RECENT_N first shots
-    ((unix time, class), in time order; `moved`: coach.dmfault.find); fewer so far: None."""
-    if not (fault := dmfault.find(shots, moved)):
+    ((unix time, class), in time order; `moved`, `stopped`: coach.dmfault.find); fewer so far: None."""
+    if not (fault := dmfault.find(shots, moved, stopped)):
         return None
     last = [c for _, c in shots[-RECENT_N:]]
     pct = {c: round(100 * last.count(c) / len(last), 1) for c in ("moving", "counter")}
