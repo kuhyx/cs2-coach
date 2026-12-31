@@ -163,14 +163,14 @@ class _ReviewRoundState extends State<ReviewRoundScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text('Round ${widget.round}')),
+  Widget build(BuildContext context) => AppPage(
+    name: 'Round ${widget.round}',
     body: ActiveTime(
       clock: _clock,
       playing: () => _replay.playing,
       child: LayoutBuilder(
         builder: (context, box) {
-          const pad = EdgeInsets.all(AppSpacing.md);
+          final pad = const EdgeInsets.all(AppSpacing.md) + backRoom();
           if (box.maxWidth >= reviewWide) {
             return Padding(
               padding: pad,
@@ -267,6 +267,7 @@ class _ReviewRoundState extends State<ReviewRoundScreen> {
       ];
     }
     return [
+      Text('Round ${w.round}'),
       title,
       const SizedBox(height: AppSpacing.sm),
       if (g != null)

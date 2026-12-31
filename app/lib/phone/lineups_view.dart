@@ -12,6 +12,7 @@ import 'package:cs2_coach/phone/phone_run.dart';
 import 'package:cs2_coach/phone/phone_store.dart';
 import 'package:cs2_coach/phone/quiz_view.dart';
 import 'package:cs2_coach/screens/callouts_screen.dart';
+import 'package:cs2_coach/ui/common.dart';
 import 'package:cs2_coach/ui/fit.dart';
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
@@ -155,28 +156,11 @@ class _LineupsScreenState extends State<LineupsScreen> {
   @override
   Widget build(BuildContext context) => FutureBuilder<void>(
     future: _loading,
-    builder: (context, snap) => Scaffold(
-      appBar: phoneBar(
-        widget.run,
-        actions: [
-          if (_map case final map?)
-            Padding(
-              padding: const EdgeInsets.only(right: AppSpacing.md),
-              child: AppMenuField<String>(
-                key: const ValueKey('map'),
-                tooltip: 'Map',
-                initialValue: map,
-                items: [
-                  for (final m in _book.maps)
-                    DropdownMenuItem(value: m, child: Text(mapName(m))),
-                ],
-                onChanged: _open,
-              ),
-            ),
-        ],
-      ),
+    builder: (context, snap) => AppPage(
+      name: widget.run.drill.title,
       body: SafeArea(
         top: false,
+        minimum: backRoom(),
         child: FitScreen(
           snap.hasError
               ? PhoneFailed(snap.error, () => _open(_map))
@@ -198,6 +182,24 @@ class _LineupsScreenState extends State<LineupsScreen> {
           fit: BoxFit.scaleDown,
           child: SizedBox(width: 344, child: _panel(c)),
         ),
+      ),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        spacing: AppSpacing.md,
+        children: [
+          Text(widget.run.minutes),
+          if (_map case final map?)
+            AppMenuField<String>(
+              key: const ValueKey('map'),
+              tooltip: 'Map',
+              initialValue: map,
+              items: [
+                for (final m in _book.maps)
+                  DropdownMenuItem(value: m, child: Text(mapName(m))),
+              ],
+              onChanged: _open,
+            ),
+        ],
       ),
     ],
   );

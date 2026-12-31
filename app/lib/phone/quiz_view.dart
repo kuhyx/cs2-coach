@@ -11,6 +11,7 @@ import 'package:cs2_coach/phone/economy.dart';
 import 'package:cs2_coach/phone/phone_run.dart';
 import 'package:cs2_coach/phone/phone_store.dart';
 import 'package:cs2_coach/phone/question.dart';
+import 'package:cs2_coach/ui/common.dart';
 import 'package:cs2_coach/ui/fit.dart';
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
@@ -76,28 +77,31 @@ class _PhoneQuizScreenState extends State<PhoneQuizScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: phoneBar(widget.run),
+  Widget build(BuildContext context) => AppPage(
+    name: widget.run.drill.title,
     body: SafeArea(
       top: false,
-      child: FitScreen(
-        FutureBuilder<Deck>(
-          future: _deck,
-          builder: (context, snap) {
-            if (snap.hasError) {
-              return PhoneFailed(
-                snap.error,
-                () => setState(() {
-                  // may fail before the builder listens: it shows the error
-                  _deck = _load()..ignore();
-                }),
-              );
-            }
-            final deck = snap.data;
-            return deck == null
-                ? const Center(child: AppProgress())
-                : _question(deck, _q!);
-          },
+      child: Padding(
+        padding: backRoom(),
+        child: FitScreen(
+          FutureBuilder<Deck>(
+            future: _deck,
+            builder: (context, snap) {
+              if (snap.hasError) {
+                return PhoneFailed(
+                  snap.error,
+                  () => setState(() {
+                    // may fail before the builder listens: it shows the error
+                    _deck = _load()..ignore();
+                  }),
+                );
+              }
+              final deck = snap.data;
+              return deck == null
+                  ? const Center(child: AppProgress())
+                  : _question(deck, _q!);
+            },
+          ),
         ),
       ),
     ),
@@ -133,14 +137,14 @@ class _PhoneQuizScreenState extends State<PhoneQuizScreen> {
           ),
           SizedBox(
             height: 64,
-            child: missed
-                ? Center(
-                    child: FilledButton(
+            child: Center(
+              child: missed
+                  ? FilledButton(
                       onPressed: () => _next(deck),
                       child: const Text('Next'),
-                    ),
-                  )
-                : null,
+                    )
+                  : Text(widget.run.minutes),
+            ),
           ),
         ],
       ),

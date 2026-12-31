@@ -5,7 +5,15 @@ library;
 import 'package:cs2_coach/data/coach_api.dart';
 import 'package:cs2_coach/offline/outbox.dart';
 import 'package:design_system/design_system.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// Padding that keeps the floating back button off a page's content: only a
+/// system with no way back of its own (a window, a web page) gets the button.
+EdgeInsets backRoom() =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+    ? EdgeInsets.zero
+    : AppPage.room;
 
 /// The coach's error codes in words (coach/launch.py's PracticeError codes).
 const errorText = {

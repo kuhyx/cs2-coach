@@ -150,20 +150,17 @@ class _ReviewScreenState extends State<ReviewScreen>
       ];
       final full = r.hasVideo && _tabs.index == 0;
       _screen(full);
-      return Scaffold(
-        backgroundColor: full ? Colors.black : null,
-        appBar: full
+      final page = AppPage(
+        name: '${r.date} · ${r.drill}',
+        tabs: full
             ? null
-            : AppBar(
-                title: Text('${r.date} · ${r.drill}'),
-                bottom: TabBar(
-                  controller: _tabs,
-                  tabs: [
-                    const Tab(text: 'Video'),
-                    const Tab(text: 'Analysis'),
-                    Tab(text: 'Changes (${r.changes.length})'),
-                  ],
-                ),
+            : TabBar(
+                controller: _tabs,
+                tabs: [
+                  const Tab(text: 'Video'),
+                  const Tab(text: 'Analysis'),
+                  Tab(text: 'Changes (${r.changes.length})'),
+                ],
               ),
         // Rebuilt on turning: its pages kept the sideways width and the
         // swipe to Analysis landed on Changes.
@@ -175,14 +172,18 @@ class _ReviewScreenState extends State<ReviewScreen>
             if (r.hasVideo)
               Stack(
                 children: [
-                  ReviewVideo(
-                    player: widget.player,
-                    uri: video.uri,
-                    headers: video.headers,
-                    moments: r.moments,
-                    length: r.videoSeconds,
-                    onSwipeLeft: () => _tabs.animateTo(1),
-                    onSwipeAway: () => Navigator.maybePop(context),
+                  // The floating back button keeps off the video's controls.
+                  Padding(
+                    padding: backRoom(),
+                    child: ReviewVideo(
+                      player: widget.player,
+                      uri: video.uri,
+                      headers: video.headers,
+                      moments: r.moments,
+                      length: r.videoSeconds,
+                      onSwipeLeft: () => _tabs.animateTo(1),
+                      onSwipeAway: () => Navigator.maybePop(context),
+                    ),
                   ),
                   // The swipe left alone was never found: the notes were
                   // out of reach (kuhy, 2026-12-17: "when I click on this
@@ -206,10 +207,12 @@ class _ReviewScreenState extends State<ReviewScreen>
               const Center(child: Empty(Icons.videocam_off, 'Video')),
             SafeArea(
               top: false,
+              minimum: backRoom(),
               child: FitScreen(
                 Section(
                   'Summary',
                   fill: true,
+                  trailing: Text('${r.date} · ${r.drill}'),
                   children: [
                     ListTile(
                       contentPadding: EdgeInsets.zero,
@@ -247,6 +250,7 @@ class _ReviewScreenState extends State<ReviewScreen>
             ),
             SafeArea(
               top: false,
+              minimum: backRoom(),
               child: FitScreen(
                 FitList(
                   count: r.changes.length,
@@ -257,6 +261,14 @@ class _ReviewScreenState extends State<ReviewScreen>
             ),
           ],
         ),
+      );
+      // Black round the video, into the strips beside a camera cutout too.
+      final theme = Theme.of(context);
+      return Theme(
+        data: full
+            ? theme.copyWith(scaffoldBackgroundColor: Colors.black)
+            : theme,
+        child: page,
       );
     },
   );

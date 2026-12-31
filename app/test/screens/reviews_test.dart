@@ -72,7 +72,6 @@ void main() {
     expect(player.opened.toString(), 'http://pc:8765/api/video/1765');
     expect(player.headers, {'X-CS2C-App': 't'});
     expect(find.byKey(const ValueKey('surface')), findsOneWidget);
-    expect(find.byType(AppBar), findsNothing);
     expect(find.byType(TabBar), findsNothing);
     expect(chrome, [
       'setPreferredOrientations [DeviceOrientation.landscapeLeft, '
@@ -123,11 +122,11 @@ void main() {
     await tester.drag(find.byType(ReviewVideo), const Offset(0, 20));
     await tester.drag(find.byType(ReviewVideo), const Offset(0, -200));
     await tester.pumpAndSettle();
-    expect(find.byType(AppBar), findsNothing);
+    expect(find.byType(TabBar), findsNothing);
     chrome.clear();
     await tester.fling(find.byType(ReviewVideo), const Offset(-300, 0), 1000);
     await tester.pumpAndSettle();
-    expect(find.byType(AppBar), findsOneWidget);
+    expect(find.byType(TabBar), findsOneWidget);
     expect(chrome, [
       'setPreferredOrientations []',
       'setEnabledSystemUIMode SystemUiMode.edgeToEdge',
@@ -171,7 +170,7 @@ void main() {
 
     await tester.tap(find.text('Video'));
     await tester.pumpAndSettle();
-    expect(find.byType(AppBar), findsNothing);
+    expect(find.byType(TabBar), findsNothing);
     await tester.fling(find.byType(ReviewVideo), const Offset(0, 300), 1000);
     await tester.pumpAndSettle();
     expect(find.byType(ReviewScreen), findsNothing);
@@ -190,7 +189,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('review-notes')));
     await tester.pumpAndSettle();
     expect(find.text('Summary'), findsOneWidget);
-    expect(find.byType(AppBar), findsOneWidget);
+    expect(find.byType(TabBar), findsOneWidget);
   });
 
   testWidgets('a swipe right leaves the video too', (tester) async {
@@ -243,6 +242,8 @@ void main() {
     await store.refresh();
     await tester.pump();
     expect(find.text('Right'), findsNothing);
+    await tester.tap(find.text('Analysis'));
+    await tester.pumpAndSettle();
     expect(find.text(' · '), findsOneWidget);
   });
 }

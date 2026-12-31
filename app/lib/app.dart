@@ -73,6 +73,7 @@ typedef _Tab = (String, IconData, Widget Function());
 
 class _HomeShellState extends State<HomeShell> {
   int _tab = 0;
+  final GlobalKey _page = GlobalKey();
 
   CoachStore get _store => widget.store;
 
@@ -108,66 +109,67 @@ class _HomeShellState extends State<HomeShell> {
         for (final (i, t) in _tabs.indexed)
           NavigationDestination(icon: icon(i), label: t.$1),
       ];
-      return Scaffold(
-        appBar: AppBar(
-          title: Text(_tabs[_tab].$1),
-          actions: [
-            if (_store.steamToken case 'missing' || 'expired')
-              TextButton.icon(
-                key: const ValueKey('steam-connect'),
-                onPressed: () => connectSteam(context, _store),
-                icon: Icon(
-                  _store.steamToken == 'expired' ? Icons.link_off : Icons.link,
-                  color: _store.steamToken == 'expired'
-                      ? AppPalette.danger
-                      : null,
-                ),
-                label: const Text('Steam'),
-              ),
-            ?healthButton(context, _store),
-            if (_store.sync case final sync?)
-              AppTip(
-                word: 'Offline',
-                demo: AppDemo.download,
-                child: IconButton(
-                  icon: const Icon(Icons.download_for_offline),
-                  onPressed: () => showOfflineCopy(context, _store, sync),
-                ),
-              ),
-            if (siteApp)
-              AppTip(
-                word: 'Data',
-                demo: AppDemo.open,
-                child: IconButton(
-                  key: const ValueKey('site-data'),
-                  icon: const Icon(Icons.folder_open),
-                  onPressed: () => showSiteData(context, _store),
-                ),
-              )
-            else
-              AppTip(
-                word: 'Coach',
-                demo: AppDemo.sync,
-                child: IconButton(
-                  icon: const Icon(Icons.settings_ethernet),
-                  onPressed: () => connectCoach(context, _store),
-                ),
-              ),
-            IconButton(
-              tooltip: 'Refresh',
-              icon: const Icon(Icons.refresh),
-              onPressed: _store.refresh,
+      // the whole app's buttons: beside the places in a wide window; on the
+      // phone under Today's page (and while nothing is loaded yet)
+      final actions = [
+        if (_store.steamToken case 'missing' || 'expired')
+          TextButton.icon(
+            key: const ValueKey('steam-connect'),
+            onPressed: () => connectSteam(context, _store),
+            icon: Icon(
+              _store.steamToken == 'expired' ? Icons.link_off : Icons.link,
+              color: _store.steamToken == 'expired' ? AppPalette.danger : null,
             ),
-          ],
-          bottom: wide
-              ? AppPlaces(
-                  destinations: places,
-                  selectedIndex: _tab,
-                  onDestinationSelected: _select,
-                )
-              : null,
+            label: const Text('Steam'),
+          ),
+        ?healthButton(context, _store),
+        if (_store.sync case final sync?)
+          AppTip(
+            word: 'Offline',
+            demo: AppDemo.download,
+            child: IconButton(
+              icon: const Icon(Icons.download_for_offline),
+              onPressed: () => showOfflineCopy(context, _store, sync),
+            ),
+          ),
+        if (siteApp)
+          AppTip(
+            word: 'Data',
+            demo: AppDemo.open,
+            child: IconButton(
+              key: const ValueKey('site-data'),
+              icon: const Icon(Icons.folder_open),
+              onPressed: () => showSiteData(context, _store),
+            ),
+          )
+        else
+          AppTip(
+            word: 'Coach',
+            demo: AppDemo.sync,
+            child: IconButton(
+              icon: const Icon(Icons.settings_ethernet),
+              onPressed: () => connectCoach(context, _store),
+            ),
+          ),
+        IconButton(
+          tooltip: 'Refresh',
+          icon: const Icon(Icons.refresh),
+          onPressed: _store.refresh,
         ),
+      ];
+      return AppPage(
+        name: _tabs[_tab].$1,
+        actions: wide ? actions : const [],
+        tabs: wide
+            ? AppPlaces(
+                destinations: places,
+                selectedIndex: _tab,
+                onDestinationSelected: _select,
+              )
+            : null,
         body: Column(
+          // kept when the places move: the page is not built anew on turning
+          key: _page,
           children: [
             if (_store.error != null && st != null)
               AppCard(
@@ -185,6 +187,9 @@ class _HomeShellState extends State<HomeShell> {
                 ),
               ),
             Expanded(child: body),
+            // in the page, not over it: the screens never scroll
+            if (!wide && (_tab == 0 || st == null))
+              Wrap(alignment: WrapAlignment.center, children: actions),
           ],
         ),
         bottomNavigationBar: wide

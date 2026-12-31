@@ -260,25 +260,14 @@ class _CalloutQuizScreenState extends State<CalloutQuizScreen> {
   @override
   Widget build(BuildContext context) => FutureBuilder<_Loaded>(
     future: _loading,
-    builder: (context, snap) {
-      final q = _quiz;
-      return Scaffold(
-        appBar: AppBar(
-          title: Text(
-            q == null
-                ? mapName(_map)
-                : '${mapName(_map)} · ${q.known}/${q.places.length}',
-          ),
-          actions: [
-            Padding(
-              padding: const EdgeInsets.only(right: AppSpacing.md),
-              child: Text(_run.minutes),
-            ),
-          ],
-        ),
-        body: SafeArea(top: false, child: FitScreen(_body(snap))),
-      );
-    },
+    builder: (context, snap) => AppPage(
+      name: mapName(_map),
+      body: SafeArea(
+        top: false,
+        minimum: backRoom(),
+        child: FitScreen(_body(snap)),
+      ),
+    ),
   );
 
   Widget _body(AsyncSnapshot<_Loaded> snap) {
@@ -311,6 +300,14 @@ class _CalloutQuizScreenState extends State<CalloutQuizScreen> {
             fit: BoxFit.scaleDown,
             child: SizedBox(width: 360, child: _panel(context, ask)),
           ),
+        ),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: AppSpacing.md,
+          children: [
+            Text('${mapName(_map)} · ${_quiz!.known}/${_quiz!.places.length}'),
+            Text(_run.minutes),
+          ],
         ),
       ],
     );

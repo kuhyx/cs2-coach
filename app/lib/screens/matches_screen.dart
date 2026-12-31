@@ -149,25 +149,24 @@ class _MatchScreenState extends State<MatchScreen>
   @override
   Widget build(BuildContext context) {
     final m = widget.match;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('${mapName(m.map)} · ${m.date}'),
-        bottom: TabBar(
-          controller: _tabs,
-          labelPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-          tabs: const [
-            Tab(text: 'Verdict'),
-            Tab(text: 'Numbers'),
-            Tab(text: 'Rounds'),
-            Tab(text: 'Map'),
-          ],
-        ),
+    return AppPage(
+      name: '${mapName(m.map)} · ${m.date}',
+      tabs: TabBar(
+        controller: _tabs,
+        labelPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+        tabs: const [
+          Tab(text: 'Verdict'),
+          Tab(text: 'Numbers'),
+          Tab(text: 'Rounds'),
+          Tab(text: 'Map'),
+        ],
       ),
       // Off the system's gesture strip: the kill feed sat under it, and a
       // sideways swipe there switched apps (kuhy, 2026-12-17: "I can't
       // scroll this bottom chips").
       body: SafeArea(
         top: false,
+        minimum: backRoom(),
         child: FitScreen(
           TabBarView(
             controller: _tabs,
@@ -204,6 +203,7 @@ class _MatchScreenState extends State<MatchScreen>
       Section(
         'Verdict',
         fill: true,
+        trailing: Text('${mapName(m.map)} · ${m.date}'),
         children: [
           ListTile(
             contentPadding: EdgeInsets.zero,

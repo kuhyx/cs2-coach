@@ -48,7 +48,7 @@ void main() {
     expect(find.text('Name?'), findsOneWidget);
     expect(_painter(tester).polys, hasLength(1));
     final before = coach.gets.where((g) => g == '/api/callouts').length;
-    await tester.pageBack();
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(coach.gets.where((g) => g == '/api/callouts').length, before + 1);
   });
@@ -62,7 +62,7 @@ void main() {
     json['lock'] = [
       {'day': json['today'], 'owed': 0},
     ];
-    await tester.pageBack();
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Done'), findsOneWidget);
     expect(find.text('Mirage'), findsNothing);
@@ -238,7 +238,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Right: A Site'), findsOneWidget);
     await settle(tester);
-    await tester.pageBack();
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Mirage'));
     await tester.pumpAndSettle();

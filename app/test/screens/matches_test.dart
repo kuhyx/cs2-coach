@@ -46,7 +46,7 @@ void main() {
     expect(find.text('Fix'), findsOneWidget);
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(InkWell).first);
+    await tester.tap(find.byType(ListTile).first); // the summary
     await tester.pumpAndSettle();
     expect(find.text('Verdict'), findsNWidgets(3));
     await tester.tapAt(const Offset(10, 10));
@@ -328,7 +328,7 @@ void main() {
     expect(enabled(), isFalse);
 
     // out of the round and back in: still the coach's progress, button grey
-    await tester.pageBack();
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await tester.tap(find.text('lost opening duel'));
     await tester.pumpAndSettle();

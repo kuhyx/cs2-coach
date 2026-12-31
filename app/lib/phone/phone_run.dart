@@ -1,5 +1,4 @@
-/// One go at a phone drill: the clock behind each answer, and the bar every
-/// phone drill's screen has.
+/// One go at a phone drill: the clock behind each answer.
 library;
 
 import 'package:cs2_coach/data/coach_api.dart';
@@ -35,9 +34,6 @@ class PhoneRun {
       '${store.phoneDay.minutes(drill.id, epochNow())}′ today'
       '${store.phoneDay.stopped ? ', paused' : ''}';
 
-  /// Its name and today's minutes, for the app bar.
-  String get title => '${drill.title} · $minutes';
-
   /// Records an answer; [context] shows why when it could not be kept.
   Future<void> answer(BuildContext context, {required bool right}) async {
     final now = epochNow();
@@ -50,9 +46,3 @@ class PhoneRun {
     }
   }
 }
-
-/// The bar of [run]'s screen: its name and minutes, shrunk to the width.
-AppBar phoneBar(PhoneRun run, {List<Widget>? actions}) => AppBar(
-  title: FittedBox(fit: BoxFit.scaleDown, child: Text(run.title)),
-  actions: actions,
-);

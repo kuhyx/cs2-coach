@@ -83,15 +83,15 @@ void main() {
         }
         await _tap(tester, row);
         _fits(tester, 'phone ${d.id}');
-        await tester.pageBack();
+        await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
       }
-      await tester.pageBack();
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       await _tap(tester, find.text('Callouts').last);
       await _tap(tester, find.text('Mirage'));
       _fits(tester, 'callouts quiz');
-      await tester.pageBack();
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       await _tap(tester, find.text('Progress').last);
       for (final t in ['Practice', 'Matches', 'Drills']) {
@@ -104,7 +104,7 @@ void main() {
         await _tap(tester, find.widgetWithText(Tab, t));
         _fits(tester, 'match $t');
       }
-      await tester.pageBack();
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       await _tap(tester, find.text('Reviews').last);
       await _tap(tester, find.byType(ListTile).first);

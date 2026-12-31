@@ -242,7 +242,11 @@ void main() {
     for (final d in PhoneDrill.values) {
       await tester.tap(find.byKey(ValueKey('phone-${d.id}')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('${d.title} · '), findsOneWidget);
+      expect(
+        find.byWidgetPredicate((w) => w is AppPage && w.name == d.title),
+        findsOneWidget,
+      );
+      expect(find.textContaining('′ today'), findsOneWidget);
       if (d == PhoneDrill.strafe) {
         // the phone's own clock, and a touch the system takes away
         final pad = tester.getCenter(find.byKey(const ValueKey('pad-D')));
@@ -251,7 +255,7 @@ void main() {
         await g.cancel();
         await tester.pump(const Duration(milliseconds: 16));
       }
-      await tester.pageBack();
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
     }
   });
@@ -282,7 +286,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('phone-start-strafe')));
     await tester.pumpAndSettle();
     expect(find.byType(StrafeScreen), findsOneWidget);
-    await tester.pageBack();
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('phone-start-dm')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('ahead')));
@@ -291,7 +295,7 @@ void main() {
     await tester.pumpAndSettle();
     final screen = tester.widget<StrafeScreen>(find.byType(StrafeScreen));
     expect(screen.run.day, startsWith('2026-12-'));
-    await tester.pageBack();
+    await tester.binding.handlePopRoute();
     await settle(tester);
   });
 
@@ -313,7 +317,7 @@ void main() {
     await tester.tap(find.text('Economy'));
     await tester.pumpAndSettle();
     expect(find.byType(PhoneQuizScreen), findsOneWidget);
-    await tester.pageBack();
+    await tester.binding.handlePopRoute();
     await settle(tester);
   });
 
@@ -335,7 +339,7 @@ void main() {
     await tester.pumpAndSettle();
     final names = tester.widget<CalloutsScreen>(find.byType(CalloutsScreen));
     expect(names.day, startsWith('2026-12-'));
-    await tester.pageBack();
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Economy'), findsOneWidget);
     // the list for today itself is closed

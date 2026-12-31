@@ -114,14 +114,12 @@ void main() {
       await frames();
       expect(find.byKey(const ValueKey('review-done')), findsNothing);
 
-      await tester.pageBack();
+      await tester.binding.handlePopRoute();
       await frames();
       await tester.tap(find.text('Today'));
       await tester.pumpAndSettle();
       await tester.tap(
-        find
-            .byWidgetPredicate((w) => w is AppTip && w.word == 'Start')
-            .first,
+        find.byWidgetPredicate((w) => w is AppTip && w.word == 'Start').first,
       );
       await settle(tester);
       expect(store.state!.active, isNotNull);

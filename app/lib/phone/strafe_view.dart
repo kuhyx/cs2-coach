@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:cs2_coach/phone/phone_run.dart';
 import 'package:cs2_coach/phone/strafe_sim.dart';
+import 'package:cs2_coach/ui/common.dart';
 import 'package:cs2_coach/ui/fit.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/scheduler.dart';
@@ -62,10 +63,12 @@ class _StrafeScreenState extends State<StrafeScreen>
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: phoneBar(widget.run),
+  Widget build(BuildContext context) => AppPage(
+    name: widget.run.drill.title,
     body: SafeArea(
       top: false,
+      // off the floating back button: it would lie on the FIRE pad
+      minimum: backRoom(),
       child: FitScreen(
         Padding(
           padding: const EdgeInsets.all(AppSpacing.md),
@@ -82,7 +85,10 @@ class _StrafeScreenState extends State<StrafeScreen>
                   ),
                 ),
               ),
-              const SizedBox(height: AppSpacing.xl),
+              SizedBox(
+                height: AppSpacing.xl,
+                child: Center(child: Text(widget.run.minutes)),
+              ),
               SizedBox(
                 height: 160,
                 child: Row(

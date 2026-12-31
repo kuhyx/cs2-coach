@@ -29,11 +29,19 @@ Future<void> openPhoneDrill(
     MaterialPageRoute<void>(
       builder: (_) => switch (drill) {
         PhoneDrill.economy || PhoneDrill.damage => PhoneQuizScreen(run),
-        PhoneDrill.names => Scaffold(
-          appBar: phoneBar(run),
+        PhoneDrill.names => AppPage(
+          name: drill.title,
           body: SafeArea(
             top: false,
-            child: FitScreen(CalloutsScreen(store, day: day)),
+            child: Padding(
+              padding: backRoom(),
+              child: Column(
+                children: [
+                  Expanded(child: FitScreen(CalloutsScreen(store, day: day))),
+                  Text(run.minutes),
+                ],
+              ),
+            ),
           ),
         ),
         PhoneDrill.smokes || PhoneDrill.flashes => LineupsScreen(run),
@@ -82,22 +90,25 @@ class PhoneScreen extends StatefulWidget {
 
 class _PhoneScreenState extends State<PhoneScreen> {
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Drills')),
+  Widget build(BuildContext context) => AppPage(
+    name: 'Drills',
     body: SafeArea(
       top: false,
-      child: FitScreen(
-        // today was paid by the drill he comes back from: no other one
-        widget.day == null && widget.store.state!.todayDone
-            ? Padding(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                child: DoneToday(bank: widget.store.state!.bankPaid),
-              )
-            : FitList(
-                count: widget.drills.length,
-                extent: 76,
-                item: (context, i) => _row(context, widget.drills[i]),
-              ),
+      child: Padding(
+        padding: backRoom(),
+        child: FitScreen(
+          // today was paid by the drill he comes back from: no other one
+          widget.day == null && widget.store.state!.todayDone
+              ? Padding(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: DoneToday(bank: widget.store.state!.bankPaid),
+                )
+              : FitList(
+                  count: widget.drills.length,
+                  extent: 76,
+                  item: (context, i) => _row(context, widget.drills[i]),
+                ),
+        ),
       ),
     ),
   );
