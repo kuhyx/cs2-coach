@@ -86,7 +86,7 @@ class OfflineDialog extends StatelessWidget {
               title: const Text('Queued'),
               trailing: Text('${store.pending}'),
             ),
-            SwitchListTile(
+            CheckboxListTile(
               key: const ValueKey('offline-mobile'),
               secondary: const Icon(Icons.signal_cellular_alt),
               title: const AppTip(
@@ -95,7 +95,7 @@ class OfflineDialog extends StatelessWidget {
                 child: Text('Mobile'),
               ),
               value: sync.mobileVideos,
-              onChanged: (on) => sync.mobileVideos = on,
+              onChanged: (on) => sync.mobileVideos = on!,
             ),
           ],
         ),
