@@ -13,8 +13,9 @@ using V = CounterStrikeSharp.API.Modules.Utils.Vector;
 
 namespace TradeDrill;
 
-/// <summary>Seen from the start (Los), else the swing point's feet (At) and how far it is (U, 2D); none found: null.</summary>
-public readonly record struct Look(bool? Los, Vector3? At = null, float? U = null);
+/// <summary>Seen from the start (Los), else the swing point's feet (At) and how far it is (U, 2D); none found: null.
+/// Learned: At came from his own trades, the search found none (TradeDrill.Learn.cs).</summary>
+public readonly record struct Look(bool? Los, Vector3? At = null, float? U = null, bool Learned = false);
 
 public static class Swing
 {

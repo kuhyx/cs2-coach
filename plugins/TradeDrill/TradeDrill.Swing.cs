@@ -3,7 +3,7 @@
 // nearest point within 250 u he can walk to and see him from. A hinted rep (TradeDrill.Hint.cs) then draws a green
 // ring on the floor there with a post to eye height, kept through the fight (the red line goes at the cue), and its
 // hint line says "swing 120 u right to see him (green ring)". Every rep row logs "los_from_start" (null: no trace)
-// and "swing_u" (0 in sight, null none found within 250 u). The self-test's first spot carries the map's real spots
+// and "swing_u" (0 in sight, null none found within 250 u and none learned from his trades, TradeDrill.Learn.cs). The self-test's first spot carries the map's real spots
 // as "probes" (coach.tradeswing): each is traced once and logged {event: "swing_probe", label, los_from_start, swing_u}.
 using System.Drawing;
 using System.Text.Json.Serialization;
@@ -43,11 +43,12 @@ public sealed partial class TradeDrill
         var pawn = _d.Me()?.PlayerPawn.Value;
         if (!_looks.TryGetValue(s, out _look) && At(s.Me.Pos) is { } me && At(s.Killer.Pos) is { } k)
         {
-            _look = _looks[s] = Swing.Find(me, k, pawn);
+            _look = _looks[s] = SwingLook(s, me, k, pawn);  // TradeDrill.Learn.cs
             _d.Trace($"look: {s.Label}: los {_look.Los}, swing {_look.U:0} u at {_look.At}");
             NoReach(_look, s.Label, s.Me.Pos, s.Killer.Pos, _progress?.Current + 1);  // TradeDrill.Reach.cs
         }
         if (_progress != null) _progress.Standing[_progress.Current] = _look.Los == true;  // Model.Lap.cs: clean spots
+        FirstRing();  // TradeDrill.Learn.cs
         if (!_d.Test || _probed || s.Probes.Count == 0) return;
         _probed = true;
         foreach (var p in s.Probes)
@@ -65,12 +66,18 @@ public sealed partial class TradeDrill
     };
 
     /// <summary>The rep row's sight fields (TradeDrill.Late.cs LateFields).</summary>
-    Dictionary<string, object?> SwingFields() => Fields(_look);
+    Dictionary<string, object?> SwingFields()
+    {
+        var f = Fields(_look);
+        (f["swing_learned"], f["ring"]) = (_look.Learned, _ringShown);
+        return f;
+    }
 
-    /// <summary>A hinted rep out of sight: the green ring where he sees the killer.</summary>
+    /// <summary>Out of sight, a hinted or a first rep: the green ring where he sees the killer.</summary>
     void Ring()
     {
         if (_look is not { Los: false, At: { } at }) return;
+        _ringShown = true;
         for (var i = 0; i < 12; i++)
         {
             float a0 = MathF.Tau * i / 12, a1 = MathF.Tau * (i + 1) / 12;

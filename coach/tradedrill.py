@@ -176,7 +176,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     real = json.loads(spot_file(TEST_MAP).read_text())
     ss = sorted(real, key=lambda s: s.get("killer_dist") or 1e9)[:n]
     ss = tradeband.test_spots([in_view(s) for s in ss])
-    ss[:1] = [s | {"probes": tradeswing.probes(real)} for s in ss[:1]]
+    ss = tradeswing.stage(ss, real)
     (tmp / "trades").mkdir(exist_ok=True)
     spot_file(TEST_MAP, tmp / "trades").write_text(json.dumps(ss))
     return {"folder": tmp / "trades", "wins_needed": 1, "park_reps": tradepark.TEST_PARK, "past": []}

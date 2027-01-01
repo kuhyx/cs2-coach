@@ -25,7 +25,7 @@ LISTS = ("spots", "routes")  # a session body's spot lists (flow has none)
 MORE = ("spares", "previews")  # what NadeDrill appends to its spots later, in this order (Spare.cs, Preview.cs)
 KEYS = ("nade", "me", "pos", "start", "target", "killer")  # what places a spot
 SKIP_ME = " (skip me)"  # the label of the self-test's staged spot ends so (stage)
-ONCE = ("probes", "decoy")  # staged on one spot only (coach.tradeswing); xhair alternates the side of its angle spots
+ONCE = ("probes", "decoy", "test_blind")  # staged on one spot only (coach.tradeswing); xhair alternates its angle spots' side
 
 ASK = ("Rows with event \"skip\" are spots he skipped with !skip (reason: what he typed; \"label\"; \"key\"): he found "
        "them undoable or broken (a bot running away, no way to win). Never offer them again, and for each pattern "

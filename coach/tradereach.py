@@ -12,9 +12,10 @@ keep() leaves such a spot (same map, label and both feet to 0.1 u) out of every 
 map's spots. session.json's "plan" says which: {"out_of_reach": ["Bombsite A"]}, and the coach's report line
 (coach.review) "Bombsite A: killer out of reach, not drilled".
 
-A row is no verdict on a spot he traded from in that same session: the 250 u search misses the ways he walks
-(review 1797865499: spots 2 and 3 traded 13 times each, 350-480 u walked). past() ignores a no_trade_spot row
-when a traded rep of its session has its spot number, so such a spot stays in the drill.
+A row is no verdict on a spot he traded from: the 250 u search misses the ways he walks (review 1797865499:
+spots 2 and 3 traded 13 times each, 350-480 u walked). past() ignores every no_trade_spot row of a spot a traded
+rep has in the session of any of its rows, so such a spot stays in the drill, and keep() gives it the swing point
+learned from those trades (coach.tradelearn).
 """
 from __future__ import annotations
 
@@ -38,23 +39,34 @@ def key(mp: object, label: object, me: object, killer: object) -> tuple:
     return mp, label, _feet(me), _feet(killer)
 
 
+def _row_key(r: dict) -> tuple:
+    return key(r.get("map"), r.get("label"), r.get("me"), r.get("killer"))
+
+
 def past() -> list[dict]:
-    """The no_trade_spot rows of his trade sessions (not the self-test's probes), oldest first, less those whose
-    spot number a traded rep of the same session has (he traded from it: it is in reach)."""
+    """The no_trade_spot rows of his trade sessions (not the self-test's probes), oldest first, less those of a spot
+    he traded from in a session that has its row (it is in reach)."""
     from coach import history  # here: coach.history imports the drills
     out: list[dict] = []
+    reached: set[tuple] = set()
     for h in history.load():
         if h.get("drill") != "trade":
             continue
         rows = [r for r in h.get("rows") or [] if isinstance(r, dict)]
         traded = {r.get("spot") for r in rows if r.get("traded") is True and r.get("spot") is not None}
-        out += [r for r in rows if r.get("event") == EVENT and not r.get("probe") and r.get("spot") not in traded]
-    return out
+        ours = [r for r in rows if r.get("event") == EVENT and not r.get("probe")]
+        reached |= {_row_key(r) for r in ours if r.get("spot") in traded}
+        out += ours
+    return [r for r in out if _row_key(r) not in reached]
 
 
 def keep(mp: str, spots: list[dict], rows: list[dict] | None = None) -> tuple[list[dict], dict]:
-    """`spots` of map `mp` less the ones a row of `rows` (default past()) found out of reach, and the plan."""
-    out = {key(r.get("map"), r.get("label"), r.get("me"), r.get("killer")) for r in (past() if rows is None else rows)}
+    """`spots` of map `mp` less the ones a row of `rows` (default past()) found out of reach, and the plan.
+    With no `rows` given (a real session) each spot with a learned swing point carries it (coach.tradelearn)."""
+    if rows is None:
+        from coach import tradelearn  # here: it keys its points with this module
+        spots, rows = tradelearn.add(mp, spots), past()
+    out = {_row_key(r) for r in rows}
     gone = [s for s in spots if key(mp, s.get("label"), _pos(s, "me"), _pos(s, "killer")) in out]
     if not gone or len(gone) == len(spots):
         return spots, {}
