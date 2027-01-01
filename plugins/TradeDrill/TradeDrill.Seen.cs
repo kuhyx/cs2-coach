@@ -58,6 +58,7 @@ public sealed partial class TradeDrill
         _losS = SinceCue();
         if (_d.Me() is not { } me) return;
         (_sawPos, _sawOff) = (Feet(me), OffDeg(me, Killer()));
+        _sawYaw = YawOff(me, Killer());  // TradeDrill.Aim.cs: "Look left as you walk"
         _sawTraces = Killer() is { } k ? Seen.ClearTraces(me, k) : null;
         _turn = Turn(me, Killer());
     }

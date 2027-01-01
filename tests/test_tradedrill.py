@@ -152,6 +152,11 @@ class SelfTestTest(unittest.TestCase):
         lost2 |= {"result": "traded_held", "tap_far": True, "held": True, "tap_gap_ms": 110}
         at = reps.index(lost2) + 1  # its spot's next 2 reps with the P250, counted nowhere (coach.tradescaffold)
         reps[at:at] = [lost2 | {"result": "traded", "traded": True, "held": False, "scaffold": True, "weapon": "weapon_p250"}] * 2
+        walk = [r for r in reps if r.get("spot") == 2 and r.get("lap", 1) >= 2 and not r.get("scaffold")]  # coach.tradeaim
+        for i, r in enumerate(walk):  # the killer 40° left of his view twice, then told so
+            r |= {"saw_yaw_deg": 40.0, "look": None} if i < 2 else {"look": "left"}
+        for r in reps:
+            r.setdefault("look", None)
         ok = dict(T.test_checks(reps + [{"event": "ready", "build": pluginbuild.source_id("TradeDrill")}]))  # coach.pluginbuild
         self.assertEqual([k for k, v in ok.items() if not v], [])
         self.assertFalse(dict(T.test_checks([rep("traded") | {"saw_s": None}]))[

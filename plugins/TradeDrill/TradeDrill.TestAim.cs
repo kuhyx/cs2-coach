@@ -7,7 +7,10 @@
 // killer at the cue on all 84 reps). Looking away, it never saw him (missed_unseen), or he turned and
 // killed it (lost). So each Wait and Live tick, until the bots fight and it has spotted him, its look
 // and eyes are set from its origin to his (both stand), in Wait to where he will stand. Not in the Live
-// of a staged miss (TradeDrill.Test.cs). The live drill: he is no bot, nothing here runs.
+// of a staged miss (TradeDrill.Test.cs). Until the line opens, on a spot with no "Look left" yet, its view is
+// TestOffDeg right of him, as his was at Bombsite A: the spot's 2nd such rep brings the sentence, and once told it
+// looks at him, which drops it (Model.Aim.cs); not in the Live of the looked-away rep, which stays TestAwayDeg off.
+// The live drill: he is no bot, nothing here runs.
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using DrillCore;
@@ -17,6 +20,7 @@ namespace TradeDrill;
 public sealed partial class TradeDrill
 {
     const float TestAwayDeg = 90f;  // the looked-away rep: turned this far left of him, so he is RIGHT 90
+    const float TestOffDeg = 35f;
     float? _testAimCue;          // the cue whose aim was traced
 
     /// <summary>Wait and Live, each tick (SampleStop): the self-test's bot playing him looks at the killer.</summary>
@@ -36,6 +40,7 @@ public sealed partial class TradeDrill
             _testAimCue = _cueT;
             _d.Trace($"self-test aim at the cue: eyes {MathF.Abs(AimOff(pawn.EyeAngles.Y, yaw)):0.0} deg off the killer");
         }
+        if (_sawPos == null && !(live && _testAway) && _progress is { Looking: false }) yaw -= TestOffDeg;
         if (pawn.Bot is { } bot)
         {
             bot.LookYaw = bot.LookAheadAngle = bot.ForwardAngle = yaw;

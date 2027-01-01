@@ -37,6 +37,7 @@ public sealed partial class TradeDrill
         _masterS = MasterWindow();
         _testRepeated |= _owed && _progress!.Run > 1;
         _progress!.Record(result == "traded", result, _sawS, _cueOff, SinceCue(), _masterS);
+        _progress.NoteSight(_sawYaw);  // Model.Aim.cs
         _owed = _slow = _progress.Slow;
         if (_slow) _d.Trace($"slow kill: {SinceCue()} s, window {_masterS} s");
     }

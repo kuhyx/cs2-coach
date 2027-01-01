@@ -13,7 +13,7 @@ CORE = ROOT / "plugins" / "DrillCore"
 
 
 def rep(**kw: object) -> dict:
-    return {"result": "traded", "hud_lines": 1, "hud_cue": "TRADE!", "aim": None, **kw}
+    return {"result": "traded", "hud_lines": 1, "hud_cue": "TRADE!", "aim": None, "look": None, **kw}
 
 
 class RuleTest(unittest.TestCase):
@@ -25,9 +25,9 @@ class RuleTest(unittest.TestCase):
         self.assertFalse(B.one_sentence({"result": "traded"}))                 # an old plugin's row
 
     def test_the_self_tests_check(self) -> None:
-        self.assertEqual(B.checks([rep(), rep(result="lost")]), [(B.CHECK, True), (A.CHECK, True)])
+        self.assertEqual(B.checks([rep(), rep(result="lost")]), [(B.CHECK, True), (A.CHECK, True), (A.LOOKED, False)])
         self.assertEqual(B.checks([rep(), rep(hud_lines=3)])[0], (B.CHECK, False))
-        self.assertEqual(B.checks([]), [(B.CHECK, False), (A.CHECK, False)])
+        self.assertEqual(B.checks([]), [(B.CHECK, False), (A.CHECK, False), (A.LOOKED, False)])
         self.assertEqual(dict(T.test_checks([rep()]))[B.CHECK], True)
         self.assertIn(B.CHECK, dict(T.test_checks([])))
 
