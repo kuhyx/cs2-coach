@@ -47,9 +47,9 @@ def test_spots(spots: list[dict]) -> list[dict]:
 
 
 def bands_ok(reps: list[dict]) -> bool:
-    """Every rep's band open at its start; the open band starts at the nearest served, rises only right after a
-    trade or a rep that parked its spot (its next rep came back "parked"), never falls; and a farther band was
-    served (the self-test opens one)."""
+    """Every rep's band open at its start; the open band starts at the nearest served (farther if that spot began at
+    full speed, coach.tradefast), rises only right after a trade or a rep that parked its spot (its next rep came back
+    "parked"), never falls; and a farther band was served (the self-test opens one)."""
     rs = [r for r in reps if "result" in r]
     if not rs or not all(isinstance(r.get("band"), int) and isinstance(r.get("open"), int) for r in rs):
         return False
@@ -58,5 +58,5 @@ def bands_ok(reps: list[dict]) -> bool:
     rises = all(b["open"] == a["open"] or (b["open"] > a["open"] and (a.get("traded") or parked(i)))
                 for i, (a, b) in enumerate(zip(rs, rs[1:])))
     first = min(r["band"] for r in rs)
-    return rises and all(r["band"] <= r["open"] for r in rs) and rs[0]["open"] == first and any(
+    return rises and all(r["band"] <= r["open"] for r in rs) and (rs[0]["open"] == first or "stage_from" in rs[0]) and any(
         r["band"] > first for r in rs)

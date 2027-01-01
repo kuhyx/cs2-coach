@@ -1,4 +1,4 @@
-"""Trade drill ladder: each spot starts slow (plugins/TradeDrill/Model.cs Progress.Stage).
+"""Trade drill ladder: each spot starts slow, unless he trades it at full speed already (coach.tradefast) (plugins/TradeDrill/Model.cs Progress.Stage).
 
 Review 1797606066: 1 trade in 29, 5 of the 10 losses with hits on the killer; one mistake ends the rep, so he
 never got a trade to learn from. Stage 0 the killer holds SLOW_REACT_S after the cue, stage TOP his spot's
@@ -14,7 +14,7 @@ from __future__ import annotations
 TOP = 1                # full speed: the spot's react_s
 DOWN = 3               # non-trades in a row at a stage that take it down
 SLOW_REACT_S = 1.0     # stage 0: the killer holds this long after the cue
-CHECK = "each spot started slow (stage 0), a trade took it to full speed, and only full-speed trades cleared it"
+CHECK = "each spot started slow (stage 0; full speed with stage_from), a trade took it to full speed, and only full-speed trades cleared it"
 
 
 def stage(r: dict) -> int:
@@ -40,7 +40,7 @@ def stages(reps: list[dict]) -> list[int]:
     out = []
     for r in reps:
         k = r.get("spot")
-        s = at.get(k, 0)
+        s = at.setdefault(k, TOP if r.get("stage_from") else 0)
         out.append(s)
         if r.get("traded"):
             at[k], fails[k] = min(TOP, s + 1), 0

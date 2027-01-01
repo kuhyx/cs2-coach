@@ -9,6 +9,7 @@ from unittest import mock
 
 from coach import drillplan, gui_data, pluginbuild, serverdrills, trademaster, tradevoid
 from coach import tradedrill as T
+from coach import tradefast
 
 
 def chance(outcome: str, place: str = "LongDoors", killer_dist: int = 500, gun: str = "AK-47") -> dict:
@@ -173,7 +174,7 @@ class SelfTestTest(unittest.TestCase):
             "test_again": True, "killer_hp_after": 400, "followup_s": 0.4, "again_s": 0.4, "my_hits": 2,
             "shots": [0.7, 1.1], "hits": [[0.7, 400, 1], [1.1, 0, 1]], "kill_after_hit_s": 0.4}
         ok = dict(T.test_checks(reps + [{"event": "ready", "build": pluginbuild.source_id("TradeDrill")}]))  # coach.pluginbuild
-        self.assertEqual([k for k, v in ok.items() if not v], [])
+        self.assertEqual([k for k, v in ok.items() if not v], [tradefast.CHECK])  # no seeded spot: test_tradefast
         self.assertFalse(dict(T.test_checks([rep("traded") | {"saw_s": None}]))[
             "a trade logged when I first saw and shot the killer, and my damage"])
         bad = dict(T.test_checks([rep("lost") | {"result": "?", "killer_placed": False, "cue_s": 4.0,

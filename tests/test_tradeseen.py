@@ -61,6 +61,7 @@ def test_line_and_screen() -> None:
     late = row(los_s=0.2, los_turn="LEFT 55")                    # turned to him later
     assert S.screen(on) and S.screen(late) and S.screen(row(los_s=None, los_turn=None, saw_s=None))
     assert not S.away(on) and not S.away(AWAY | {"fight_s": None}) and not S.away(AWAY | {"fight_s": 1.5})
+    assert S.away(AWAY | {"stage": 1, "fight_s": 1.5})  # a spot begun at full speed (coach.tradefast)
     assert S.screen(row())                                       # an older row
     for bad in (row(los_s=0.8), row(los_s=0.2, los_turn=None), row(los_s=None, los_turn=None),
                 row(los_s=1.5, los_turn="LEFT 55"), late | {"los_turn": "55"}, late | {"los_s": "x"},

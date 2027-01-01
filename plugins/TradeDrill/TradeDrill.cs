@@ -1,12 +1,12 @@
 // TradeDrill: a mate goes down next to you, trade him, on a local dedicated server.
 //
-// The coach writes csgo/tradedrill/session.json (map, spots, trades needed, minutes) from the trade chances of his
-// matches (coach.trades). Each rep: you stand where you stood, your gun at 1 HP, no armor (Game.Fragile); a CT bot
+// coach.trades writes csgo/tradedrill/session.json (map, spots, trades needed, minutes) from his matches' trade
+// chances. Each rep: you stand where you stood, your gun at 1 HP, no armor (Game.Fragile); a CT bot
 // (your mate) stands where he fell; the killer, an expert T bot with his gun, waits out of sight. After a random
 // 1-2.5 s the killer stands where he stood, looking where he looked, the mate drops as his kill ("TRADE!"), and
 // after his reaction time the killer fights for real. The rep ends when you kill him (traded), he kills you (lost;
 // lost_hit: Follow.cs) or TradeS pass (missed_unseen|missed_noshot|missed_late, Late.cs; no_swing|blind_fire,
-// Sight.cs). A spot he keeps missing shows where the killer will be (Hint.cs). Each spot starts slow, the killer
+// Sight.cs). A spot he keeps missing hints the killer (Hint.cs). Each spot starts slow, the killer
 // holding 1 s after the cue; a trade brings full speed (his react_s), 3 non-trades in a row there slow again; only
 // full-speed trades clear (Model.cs Progress); near to far, Model.Band.cs. A miss serves its spot again at once, up
 // to 3 tries ("again 2/3", Progress.Next); a trade or the 3rd try moves on; a slow kill on a mastered
@@ -14,10 +14,10 @@
 // laps of weak and parked spots (Model.Lap.cs, .Park.cs) till time's up. The knife out is no trade (Knife.cs), nor
 // a kill opened by a shot on the move (traded_moving, Stop.cs) or by held shots at range (traded_held, Tap.cs);
 // his killer dead by another hand: void (Void.cs).
-// Wait: his input (Ready.cs), the leash (Leash.cs).
+// Wait: Ready, Leash .cs.
 //
-// Every rep is one JSON line in csgo/tradedrill/results.jsonl; coach.tradedrill scores it.
-// F6 (css_trade_again) restarts the current rep, F7 (css_trade_next) skips the spot.
+// Each rep: one JSON line in csgo/tradedrill/results.jsonl (coach.tradedrill).
+// F6 (css_trade_again): rep again; F7 (css_trade_next): skip the spot.
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Timers;
@@ -63,6 +63,7 @@ public sealed partial class TradeDrill : BasePlugin
                 _progress = _d.Session == null ? null : new Progress(_d.Session.Spots.Count, _d.Session.WinsNeeded,
                     _d.Session.Spots.Select(x => x.Band).ToArray(), _d.Session.Bands.ToArray(), _d.Session.StartSpot - 1,
                     _d.Session.LapWins, _d.Session.LapPct, _d.Session.ParkReps);
+                _progress?.StartFast(_d.Session!.Spots);  // Model.Fast.cs
                 if (_progress != null && _d.Kept<Progress.Saved>() is { } k) _progress.Load(k);
                 _progress?.Regone(_d.Gone);
                 _phase = Phase.Idle;
@@ -112,7 +113,7 @@ public sealed partial class TradeDrill : BasePlugin
         _pendingStart = false;
         if (_phase == Phase.Done || Current is not { } s) return;
         var me = _d.Me();
-        if (me == null) { if (_d.Test) Later(0.5f); return; }  // once he is in (OnConnect); the test's bot: soon
+        if (me == null) { if (_d.Test) Later(0.5f); return; }  // once he is in; the test's bot: soon
         var (mate, killer) = (Mate(), Killer());
         _d.Trace($"start rep: phase {_phase}, me {me.PlayerName}/{me.Team}, mate {mate?.PlayerName}, killer {killer?.PlayerName}");
         if (mate == null || killer == null)
@@ -229,7 +230,7 @@ public sealed partial class TradeDrill : BasePlugin
 
     HookResult OnDeath(EventPlayerDeath e, GameEventInfo info)
     {
-        if (IsMate(e.Userid)) _mateFeed = IsKiller(e.Attacker) ? e.Weapon : "suicide";  // as in the killfeed
+        if (IsMate(e.Userid)) _mateFeed = IsKiller(e.Attacker) ? e.Weapon : "suicide";  // killfeed's
         if (LateKill(e)) return HookResult.Continue;  // after a miss: logged, not a trade
         if (KillerDied(e)) return HookResult.Continue;  // Void.cs
         if (_phase is not (Phase.Wait or Phase.Live) || e.Userid == null || IsMate(e.Userid)) return HookResult.Continue;
@@ -257,7 +258,7 @@ public sealed partial class TradeDrill : BasePlugin
             ["cue_s"] = Math.Round(_cueAt - _repStart, 2), ["ready_s"] = _readyS, ["my_hits"] = _myHits, ["killer_placed"] = _placed,
             ["mate_feed"] = _mateFeed, ["hint"] = _hint, ["killer_place"] = _progress.Places[_progress.Current],
             ["match"] = s.Outcome, ["weapon"] = Gun(s), ["killer_weapon"] = s.Killer.Weapon,
-        }).Concat(StopRow(s)).Concat(VoidRow(result)).Concat(LeashRow()).Concat(GunRow()).Concat(AfkRow()).Concat(BigRow()).Concat(MasterRow()).ToDictionary(kv => kv.Key, kv => kv.Value));
+        }).Concat(StopRow(s)).Concat(VoidRow(result)).Concat(LeashRow()).Concat(GunRow()).Concat(AfkRow()).Concat(BigRow()).Concat(MasterRow()).Concat(_progress.FastRow(s, Counts(result))).ToDictionary(kv => kv.Key, kv => kv.Value));
         _d.Flash(result == Void ? VoidText() : result switch
         {
             _ when TapText(result) is { } tap => tap,
@@ -276,7 +277,7 @@ public sealed partial class TradeDrill : BasePlugin
         }
         if (Moves(result))  // void, a scaffold rep (Scaffold.cs): the same spot
         {
-            if (!_progress.Next()) _d.Flash(LapText(_progress.NewLap()), 4f);  // no "complete": the time is his
+            if (!_progress.Next()) _d.Flash(LapText(_progress.NewLap()), 4f);  // the time is his
             else if (cleared) _d.Flash($"Spot cleared: {s.Label}", 2.5f);
         }
         _phase = Phase.Pause;
