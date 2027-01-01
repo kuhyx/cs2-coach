@@ -1,7 +1,7 @@
 import unittest
 from unittest import mock
 
-from coach import peekaim, peekback, peekbias, peekbig, peekburst, peekearly, peekfirstoff, peekoff, peekother, peekrecent, peeksight, peekslow, peekslump, peekstage, peekstopcheck, peekstuck, peektest, peektrigger, serverdrills
+from coach import peekaim, peekback, peekbias, peekbig, peekburst, peekearly, peekfirstoff, peekline, peekoff, peekother, peekrecent, peeksight, peekslow, peekslump, peekstage, peekstopcheck, peekstuck, peektest, peektrigger, serverdrills
 
 
 def rep(label, counted, lap=1, result=None):
@@ -48,6 +48,7 @@ class Checks(unittest.TestCase):
                 mock.patch.object(peektrigger, "words", return_value=[]), \
                 mock.patch.object(peekfirstoff, "checks", return_value=[]), \
                 mock.patch.object(peekearly, "checks", return_value=[]), \
+                mock.patch.object(peekline, "checks", return_value=[]), \
                 mock.patch.object(peekback, "checks", return_value=[]):
             return dict(peekrecent.checks(rows, **kw))
 

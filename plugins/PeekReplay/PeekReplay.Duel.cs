@@ -22,6 +22,7 @@ public sealed partial class PeekReplay
         _botSawGt = _botShotGt = null;
         _botHpEnd = null;
         PlaceOther();  // PeekReplay.Other.cs
+        PlaceLine();  // PeekReplay.Line.cs
     }
 
     /// <summary>Every tick of a rep: the first one the bot spots him on.</summary>
@@ -51,6 +52,7 @@ public sealed partial class PeekReplay
             ["first_shot_t"] = RepT(_shotGt), ["bot_first_shot_t"] = RepT(_botShotGt),
         };
         OtherRow(row);
+        LineRow(row);
         return row;
     }
 

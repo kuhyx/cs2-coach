@@ -231,6 +231,7 @@ public sealed partial class PeekReplay : BasePlugin
     HookResult OnHurt(EventPlayerHurt e, GameEventInfo info)
     {
         if (_phase is not (Phase.Replay or Phase.Fight)) return HookResult.Continue;
+        if (LineHit(e)) { EndRep(WrongTarget); return HookResult.Continue; }  // Line.cs
         if (_d.IsMe(e.Attacker) && _d.IsBot(e.Userid)) _dmgDealt += e.DmgHealth;  // Duel.cs
         if (_d.IsMe(e.Attacker) && _d.IsBot(e.Userid) && !TestNoHit())
         {

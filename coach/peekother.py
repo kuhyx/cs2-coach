@@ -77,7 +77,7 @@ def _logged(r: dict) -> bool:
     return all(k in r for k in FIELDS) and isinstance(r["other"], bool) and isinstance(r["other_first"], bool) \
         and isinstance(r["other_early"], bool) and (r["other"] or not r["other_early"]) \
         and (off is None or isinstance(off, (int, float)) and not isinstance(off, bool) and 0 <= off <= 180) \
-        and r["first_target"] in ((None, "killer", "other") if r["other"] else (None,))
+        and r["first_target"] in ((None, "killer", "other", "both") if r["other"] else (None,))
 
 
 def _ruled(r: dict) -> bool:

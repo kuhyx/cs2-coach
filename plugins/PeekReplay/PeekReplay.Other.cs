@@ -108,7 +108,7 @@ public sealed partial class PeekReplay
     bool WrongShot(CCSPlayerController me)
     {
         if (_shotAt.Count != 1 || _otherPath == null || OtherBot() is not { PawnIsAlive: true } o || _d.Bot() is not { } k) return false;
-        _firstTarget = OffDeg(me, o) < OffDeg(me, k) ? "other" : "killer";
+        _firstTarget = LineTarget(me, o, k);  // PeekReplay.Line.cs
         _d.Trace($"first target: {_firstTarget}");
         return _firstTarget == "other" && Game.Spotted(me, k);
     }
