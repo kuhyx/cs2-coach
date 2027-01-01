@@ -20,7 +20,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import (aborting, automatch, blocks, coursecfg, cs2ctl, dmblock, dmdrill, dmqueue, dmstripstart, gamelog, gsiclock, gsikeep, history, keyrec, leadin, matchfocus, matchnudge, matchqueue, offline,
+from coach import (aborting, automatch, blocks, coursecfg, cs2ctl, dmblock, dmdrill, dmqueue, dmstripstart, earlycs2, gamelog, gsiclock, gsikeep, history, keyrec, leadin, matchfocus, matchnudge, matchqueue, offline,
                    peekserver, plugclock, pluginready, recording, refill, rejoin, serverdrills, sessionreview, today, xhairdead)
 from coach.cs2ctl import NETCON_PORT, gsi_auth_ok, gsi_token, install_gsi  # noqa: F401  (re-exported)
 from coach.inputrec import INPUTS
@@ -124,11 +124,11 @@ def _start(drill_id: str, day: str | None = None, part: int | None = None, avoid
         minutes, block = blocks.cut(d, mins if ahead else mins or d["minutes"], ahead)
         then = leadin.then_after(then, mins, minutes)
         opts = {} if ahead else history.resume(d["id"], t.get("map"), date.today().isoformat())
-    # its server loads the map meanwhile (outside LOCK)
+    # outside LOCK (slow)
     srv = t.get("server")
     if srv and refill.more(d, t["map"], ahead or date.today().isoformat()):
         opts |= {"more_maps": True}  # lap 1 cleared: another map (coach.refill)
-    sid = peekserver.boot(srv, t["map"], minutes, **opts) if srv else None
+    sid = earlycs2.boot(t, t0, minutes, **opts) if srv else None
     with LOCK:
         aborting.check(t0)
         if (a := _load_active()):
@@ -137,7 +137,7 @@ def _start(drill_id: str, day: str | None = None, part: int | None = None, avoid
             t = _target(d, server=False)  # no server: the console version
         cs2ctl.set_session_cfg(t["exec"])  # before the launch: the map load runs it
         try:
-            how = _launch(t)
+            how = earlycs2.launch(t, _launch)
         except PracticeError:
             cs2ctl.set_session_cfg(None)
             peekserver.stop()
@@ -163,6 +163,7 @@ def abort(his: bool = False) -> None:
     with LOCK:
         if (a := _load_active()) and a.get("stage") != "score":
             _credit(a, evidence(a))  # minutes since the last tick
+        a = a or earlycs2.booting()
         opened = his and aborting.opened(a, _samples())
         _save_active(None)
     if a and opened:

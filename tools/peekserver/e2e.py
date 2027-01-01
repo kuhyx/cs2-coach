@@ -51,6 +51,7 @@ from coach import (
     chatprobe,
     cs2ctl,
     e2ephases as ph,
+    earlycs2,
     e2eslot,
     gui_data,
     history,
@@ -143,6 +144,7 @@ def sandbox(stack: ExitStack, tmp: Path, opts: dict, minutes: float, drill: str 
         (leadin, "_played", lambda drill, day: True),  # the drill under test, not its lead-in (flow)
         (lockdays, "owed", lambda: None),  # his real lock says a paid day starts no drill (coach.catchup)
         (rejoin, "stop_joins", lambda: None), (aborting, "STAMP", tmp / "aborted"),  # nor stop his own drill's start
+        (earlycs2, "FILE", tmp / "early_cs2"),
         # his history, Claude's reviews, screen video and drill demos stay his
         (history, "HISTORY", tmp / "history.jsonl"), (sessionreview, "queue", lambda rec: False),
         (recording, "start", lambda a=None: None), (recording, "stop", lambda: None),
