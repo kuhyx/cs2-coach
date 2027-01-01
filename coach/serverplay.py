@@ -23,6 +23,17 @@ def short(ev: dict) -> dict:
     return {"credited_min": ev["active_min"], "open_min": rest} if rest > 0 else {}
 
 
+def met(ev: dict, rs: list[dict], g: dict, clock: bool) -> None:
+    """A session that met its drill's own requirement short of its minutes, in place: complete (a clock drill's
+    only in a self-test), or its goal reached with more to play ("goal_met": trade's win, coach.tradewon, which
+    does not end the session; coach.practice logs it once he leaves or clicks Finish)."""
+    done = g["complete"] and (not clock or any(r.get("test") for r in rs))
+    if (done or g.get("goal_met")) and played(rs, ev):
+        ev |= short(ev)
+        ev["ok_time"] = True
+        ev["verified"] = ev["seen_map"] and ev["ok_shots"]
+
+
 def windows(rs: list[dict]) -> list[tuple[float, float]]:
     """When his reps ran: each row's t - secs .. t, 0.2 s either side (a shot outside is no rep's)."""
     return [(r["t"] - r["secs"] - 0.2, r["t"] + 0.2) for r in rs

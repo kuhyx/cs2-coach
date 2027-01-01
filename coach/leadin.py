@@ -3,7 +3,7 @@
 kuhy, 2026-12-17: "Counter-strafe flow ... merge it together with counter-strafe taps". Start
 on strafe runs the flow first, for the flow's own minutes; when it is logged, coach.practice
 starts the taps for what is left of the day's minutes by then (the session's "then", after()). The flow already
-logged for that plan day (or a part start, `part`): straight to the drill itself. Rule DM has no
+logged for that plan day (or a part start, `part`, or Trade won): straight to the drill itself. Rule DM has no
 lead-in (kuhy, 2026-12-21: "drop this warmup"): it starts straight into Deathmatch.
 A DM session is never shorter than DM_MIN (review 1797522606: a 5-minute DM had 3.9 on the map).
 A ▶ match after a match that never reached its map today: the flow first, for matchnoshow.FLOW_MIN,
@@ -51,7 +51,8 @@ def pick(drill: Callable[[str], dict], drill_id: str, day: str | None,
         plan_day = ahead or date.today().isoformat()
         if d.get("lead_share"):  # a lead-in that is a share of the day, not a 5' warm-up (Trade, then Peeks)
             share, least = leadshare.pick(d, lead, _tracker())
-            lead_min = 0 if _begun(d["id"], plan_day) else _share_left(d["lead_in"], plan_day, share, mins or d["minutes"], least)
+            over = _begun(d["id"], plan_day) or _won(d["lead_in"], plan_day)
+            lead_min = 0 if over else _share_left(d["lead_in"], plan_day, share, mins or d["minutes"], least)
         elif _played(d["lead_in"], plan_day):
             lead_min = 0
         if lead_min <= 0:
@@ -96,6 +97,13 @@ def _begun(drill_id: str, plan_day: str) -> bool:
     (kuhy, 2027-01-01, "skip" on Trade: a new start of Peeks would have brought its last minutes back)."""
     return any(r.get("drill") == drill_id and (r.get("for") or r.get("date")) == plan_day
                and (r.get("evidence") or {}).get("active_min") for r in history.load())
+
+
+def _won(drill_id: str, plan_day: str) -> bool:
+    """A session of `drill_id` for `plan_day` wrote its "won" row (coach.tradewon), however it ended (Finish, leaving
+    its map, Abort): that block is done, and what it left unplayed is the drill's own (idea 1798831481-0)."""
+    return any(r.get("drill") == drill_id and (r.get("for") or r.get("date")) == plan_day
+               and any(x.get("event") == "won" for x in r.get("rows") or []) for r in history.load())
 
 
 def _played(drill_id: str, plan_day: str) -> bool:

@@ -8,7 +8,7 @@ from unittest import mock
 
 import test_practice  # its fixtures; a module import, so its tests are not collected twice here
 
-from coach import peekserver, serverdrills
+from coach import peekserver, serverdrills, serverplay
 from coach import practice as P
 
 
@@ -72,11 +72,11 @@ class ReplayPeeksTest(unittest.TestCase):
 
     def test_played_needs_keys_on_the_map_when_the_key_log_runs(self) -> None:
         won = [{"result": "won"}]
-        self.assertFalse(serverdrills.played(won, {"active_min": 0, "inputs": True}))
-        self.assertTrue(serverdrills.played(won, {"active_min": 0, "inputs": False}))
-        self.assertTrue(serverdrills.played(won, {"active_min": 2, "inputs": True}))
-        self.assertFalse(serverdrills.played([{"result": "timeout"}, {"event": "complete"}], {"active_min": 5, "inputs": True}))
-        self.assertFalse(serverdrills.played([{"result": "no_move"}, {"event": "afk"}], {"active_min": 5, "inputs": False}))
+        self.assertFalse(serverplay.played(won, {"active_min": 0, "inputs": True}))
+        self.assertTrue(serverplay.played(won, {"active_min": 0, "inputs": False}))
+        self.assertTrue(serverplay.played(won, {"active_min": 2, "inputs": True}))
+        self.assertFalse(serverplay.played([{"result": "timeout"}, {"event": "complete"}], {"active_min": 5, "inputs": True}))
+        self.assertFalse(serverplay.played([{"result": "no_move"}, {"event": "afk"}], {"active_min": 5, "inputs": False}))
 
     def test_timings_without_an_arrival_never_counts(self) -> None:
         """Keys on the map for the whole time, every run a timeout: not verified, "no arrivals"."""

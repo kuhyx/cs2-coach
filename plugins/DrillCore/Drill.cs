@@ -169,10 +169,21 @@ public sealed partial class Drill<TSession> where TSession : DrillSession
     void PollStop()
     {
         var flag = Path.Combine(Dir, "stop.json");
-        if (!File.Exists(flag)) return;
+        if (_closing || !File.Exists(flag)) return;
         StopRecord();
-        File.Delete(flag);
+        var last = Closing();
+        if (last == "") { File.Delete(flag); return; }
+        // the coach kills the server once the flag is gone (at most 3 s on, coach.peekserver): held, so he reads it
+        _closing = true;
+        Flash(last, ClosingS);
+        Hud();
+        AddTimer(ClosingS, () => { _closing = false; File.Delete(flag); });
     }
+
+    const float ClosingS = 2f;
+    bool _closing;
+    /// <summary>The sentence shown as the coach closes the session ("": none).</summary>
+    public Func<string> Closing { get; init; } = () => "";
 
     void AddTimer(float s, Action a) => _p.AddTimer(s, a, TimerFlags.STOP_ON_MAPCHANGE);
 

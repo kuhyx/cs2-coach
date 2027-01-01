@@ -27,7 +27,7 @@ from pathlib import Path
 
 from coach import (idlephase, nadeclosing, nadedrill, nadefresh, nadetest, peekburst, peekreplay, peektest, peekvoid, pluginbuild,
                    spraydrill, strafedrill, strafeflow, strafeseed, skipped, timingsdrill, tradedrill, utildrill, xhairreplay)
-from coach.serverplay import live, played, short, windows
+from coach.serverplay import live, met, windows
 
 
 @dataclass(frozen=True)
@@ -250,10 +250,7 @@ def evidence(drill: str, ev: dict, sid: str, wins: list[tuple[float, float]], me
     ev["ask_score"] = not rs
     if (s := _ready(drill, name="session.json")).get("id") == sid and "plan" in s:
         ev["plan"] = s["plan"]   # which spots it took (review 1797593309: the whole 94-lineup file)
-    if g["complete"] and played(rs, ev) and (not DRILLS[drill].clock or any(r.get("test") for r in rs)):
-        ev |= short(ev)
-        ev["ok_time"] = True
-        ev["verified"] = ev["seen_map"] and ev["ok_shots"]
+    met(ev, rs, g, DRILLS[drill].clock)
     if gate := DRILLS[drill].gate:
         why = gate(g)
         ev["ok_reps"] = why is None

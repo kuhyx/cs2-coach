@@ -21,7 +21,7 @@ public sealed partial class TradeDrill
     string HudBody()
     {
         if (_progress == null || _progress.Count == 0) return "TradeDrill: no trade chances on this map yet";
-        if (_phase == Phase.Done) return $"Time's up: {_progress.ClearedCount}/{_progress.Count} spots cleared";
+        if (_phase == Phase.Done) return WonText is { Length: > 0 } won ? won : $"Time's up: {_progress.ClearedCount}/{_progress.Count} spots cleared";
         if (_phase == Phase.Live) return _ringBeams.Count > 0 ? "Walk to the green ring" : "";
         if (_phase != Phase.Wait) return "";
         if (_waiting && _inputAt == null) return "Ready: move to start";

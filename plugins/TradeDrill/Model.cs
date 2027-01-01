@@ -119,11 +119,11 @@ public sealed partial class Progress
         string[]? Places = null, int[]? Stage = null, int[]? Fails = null, int Open = 0, int Lap = 1, int[]? Traded = null,
         int[]? Streak = null, bool[]? In = null, int[]? LapReps = null, bool[]? Parked = null, bool[]? Back = null,
         int[]? CleanRun = null, bool[]? Standing = null, float[]? CueOffs = null,
-        float[][]? Kills = null, float[]? Looks = null);
+        float[][]? Kills = null, float[]? Looks = null, WonState? Goal = null);
     public Saved Save() => new(Wins.ToArray(), Tries.ToArray(), Current, Run, Hints.ToArray(), Row.ToArray(), Places.ToArray(),
         Stage.ToArray(), Fails.ToArray(), Open, Lap, Traded.ToArray(), Streak.ToArray(), In.ToArray(),
         LapReps.ToArray(), Parked.ToArray(), Back.ToArray(), CleanRun.ToArray(), Standing.ToArray(), CueOffs.ToArray(),
-        Kills.Select(x => x.ToArray()).ToArray(), Looks: Looks.ToArray());
+        Kills.Select(x => x.ToArray()).ToArray(), Looks: Looks.ToArray(), Goal: SaveWon());
     public void Load(Saved k)
     {
         if (k.Wins.Length != Count || k.Tries.Length != Count) return;
@@ -142,6 +142,7 @@ public sealed partial class Progress
         if (k.CueOffs?.Length == CueOffs.Length) k.CueOffs.CopyTo(CueOffs, 0);
         if (k.Looks?.Length == Looks.Length) k.Looks.CopyTo(Looks, 0);
         LoadMaster(k);
+        LoadWon(k);
         Widen();
     }
 
@@ -163,6 +164,7 @@ public sealed partial class Progress
         Tries[i]++;
         if (won && Stage[i] == Top) Wins[i]++;
         Master(i, won, killS, window);
+        FullRep(i);
         Tally(i, won);
         Park(i);
         NoteCue(i, cueOff);

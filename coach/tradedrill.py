@@ -28,15 +28,15 @@ csgo/tradedrill/results.jsonl:
      "drift_u", "leash_resets" (his hold, coach.tradeleash), "moved_u"... (coach.tradesight),
      "scaffold" (a P250 rep, coach.tradescaffold), "window_s", "slow" (coach.trademaster)}
     {"t", "session", "map", "event": "ready", "build"}  (each load, coach.pluginbuild); "no_trade_spot": coach.tradereach
+    {..., "event": "won", "lap", "pct", "active_min"}  (coach.tradewon)
     {"t", "session", "map", "event": "late_kill", "lap", "spot", "late_s"}  (he killed him within 2 s of a miss)
     {"t", "session", "map", "event": "timeup" ("complete" before laps, coach.tradelap), "lap", "cleared", "spots"}
 
-score() gives traded_pct (the drill metric, full-speed reps only, gated by coach.tradefloor) and the keys of each
-coach.trade* helper (stop, follow, cue, leash, sight, hold, tap, scaffold, laps), the median seconds to a full-speed
-trade and to seeing him, the slow stage's apart, the late kills, the knifed reps; void, afk and scaffold reps
-count only there.
+score() gives traded_pct (the drill metric, full-speed reps only, gated by coach.tradefloor), each coach.trade*
+helper's keys, the median seconds to a full-speed trade and to seeing him, the slow stage's apart, the late
+kills, the knifed reps; void, afk and scaffold reps count only there.
 
-    python -m coach.tradedrill          # write data/trades/trades_<map>.json
+    python -m coach.tradedrill  # write data/trades/trades_<map>.json
 """
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ from collections import Counter
 from pathlib import Path
 
 from coach import (pluginbuild, setups, skipped, tradeafk, tradeband, tradebig, tradebusy, tradecue, tradefloor, tradefollow, tradehint, tradehold, tradeknife, tradelap,
-                   tradeleash, trademaster, tradepark, tradepool, tradereach, tradeready, tradescaffold, tradesight, tradestage, tradestop, tradeswing, tradetap, tradevoid)
+                   tradeleash, trademaster, tradepark, tradepool, tradereach, tradeready, tradescaffold, tradesight, tradestage, tradestop, tradeswing, tradetap, tradevoid, tradewon)
 from coach.keyscfg import keys_cfg
 from coach.paths import ROOT
 from coach.peekreplay import FALLBACK_GUN, classname, limit, pretty
@@ -156,7 +156,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
         "cleared": end.get("cleared"), "spots": end.get("spots"),
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
         "spot_sight": tradeswing.sight(reps),
-    } | tradestop.stop_score(reps) | tradefollow.follow_score(reps) | tradecue.cue_score(reps) | tradeleash.leash_score(reps) | tradesight.score(reps) | tradehold.hold_score(reps) | tradetap.tap_score(reps) | trademaster.score(reps) | tradefloor.gate(pct, top) | sc
+    } | tradestop.stop_score(reps) | tradefollow.follow_score(reps) | tradecue.cue_score(reps) | tradeleash.leash_score(reps) | tradesight.score(reps) | tradehold.hold_score(reps) | tradetap.tap_score(reps) | trademaster.score(reps) | tradefloor.gate(pct, top) | sc | tradewon.score(rs)
 
 
 # ---- the headless self-test (coach.serverdrills.SelfTest, tools/peekserver/e2e.py)
@@ -189,8 +189,7 @@ ARMOR = "every rep logged the killer's armor and helmet as the spot gave them (t
 
 
 def test_checks(rows: list[dict]) -> list[tuple[str, bool]]:
-    """Every row of the self-test (serverdrills SelfTest rows=True): its reps (the counted ones; its void one apart,
-    coach.tradevoid) and its late_kill rows."""
+    """Every self-test row: the counted reps (the void one apart, coach.tradevoid) and the events."""
     rs = tradevoid.counted([r for r in rows if "result" in r])
     judged = ("traded", "lost", "missed_unseen", "missed_noshot", "missed_late", "knifed", tradestop.TRADED_MOVING, tradefollow.LOST_HIT, tradetap.TRADED_HELD, *tradesight.RESULTS)
     return [("every rep was judged", bool(rs) and all(r["result"] in judged for r in rs)),
@@ -211,7 +210,7 @@ def test_checks(rows: list[dict]) -> list[tuple[str, bool]]:
             *tradelap.checks(tradevoid.counted(rows), tradepark.TEST_PARK), *tradepark.checks(tradevoid.counted(rows)),
             (BUILD, pluginbuild.current("TradeDrill", rows)), (tradevoid.CHECK, tradevoid.void_ok(rows)), *tradeafk.checks(rows), *tradefollow.checks(rs),
             *tradeswing.checks(rows), *tradebig.checks(rs), *tradecue.checks(rs), *tradeleash.checks(rs), *tradereach.checks(rows),
-            *tradesight.checks(rs, TRADE_S), *tradehold.checks(rs), *tradetap.checks(rs), *tradescaffold.checks(rows), *trademaster.checks(rs)]
+            *tradesight.checks(rs, TRADE_S), *tradehold.checks(rs), *tradetap.checks(rs), *tradescaffold.checks(rows), *trademaster.checks(rs), *tradewon.checks(rows)]
 
 
 def main() -> None:

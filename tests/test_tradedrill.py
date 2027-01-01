@@ -134,7 +134,7 @@ class SelfTestTest(unittest.TestCase):
         # its first kill is slow (coach.trademaster), so the spot comes again
         reps += [rep("traded", secs) | {"spot": 2, "lap": 3, "run": run, "hint": False, "stage": 1, "band": 1, "open": 1, "window_s": 1.6,
                                         "slow": run == 1, "knifed": False, "parked": run == 1, "los_from_start": True, "swing_u": 0} for secs, run in ((1.9, 1), (1.2, 2))]
-        reps.append({"event": "timeup", "lap": 3})
+        reps += [{"event": "won", "lap": 2, "pct": 80, "active_min": 1.0}, {"event": "timeup", "lap": 3}]
         for r in reps:
             r |= {"window_s": r.get("window_s"), "slow": r.get("slow", False)}
         for r in reps:  # held on the spot; the first rep's staged drift put back once (coach.tradeleash)

@@ -72,6 +72,7 @@ public sealed partial class TradeDrill : BasePlugin
             Begin = StartRep,
             HudBody = HudBody,
             BigHud = true,
+            Closing = () => WonText,
             OneSentence = true,  // Big.cs
         };
         RegisterListener<Listeners.OnTick>(OnTick);
@@ -275,11 +276,11 @@ public sealed partial class TradeDrill : BasePlugin
         }
         if (Moves(result))  // void, a scaffold rep (Scaffold.cs): the same spot
         {
-            if (!_progress.Next()) _d.Flash(_progress.NewLap(), 4f);  // never "complete": the block's time is his
+            if (!_progress.Next()) _d.Flash(LapText(_progress.NewLap()), 4f);  // never "complete": the block's time is his
             else if (cleared) _d.Flash($"Spot cleared: {s.Label}", 2.5f);
         }
         _phase = Phase.Pause;
-        Later(PauseS);
+        Later(WonStep());
     }
 
     /// <summary>The flash's word on a stage change (Model.cs Progress.Moved).</summary>
@@ -304,6 +305,7 @@ public sealed partial class TradeDrill : BasePlugin
     {
         _phase = Phase.Done;
         if (_progress == null) return;
+        WonStep();
         _d.Row(new Dictionary<string, object?> { ["event"] = why, ["lap"] = _progress.Lap, ["cleared"] = _progress.ClearedCount, ["spots"] = _progress.Count });
     }
 }
