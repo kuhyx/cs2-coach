@@ -7,7 +7,12 @@ apply() reads his speed at his match first shot (the first shot of his last burs
 gun's limit, marks the spot "swing" (its speed, u/s): he starts SWING_BACK_S back along his own match path from
 that shot (never past MIN_WALK_S before the killer's first shot), the killer's path and his own start there
 (the frames before it are cut), and the plugin holds him frozen and the killer still for HOLD_S, then both go.
-HUD budget: "SWING: tap, then click" is the one sentence before a swing rep (PeekReplay.Big.cs), no new line.
+HUD budget: "SWING: tap, then click" is the one sentence before a swing rep (PeekReplay.Big.cs), no new line;
+from TURN_DEG of "start_dyaw" (the killer's head against his start view, + LEFT) it is "Turn LEFT: 0/2" instead.
+The clocks start when he is let go ([1798832836-2]; review 1798832836: the killer's reaction ran during the
+freeze and he fired 0.33 s after it, and first sight was tick 0 with him 134° behind the view): the plugin
+reacts to seeing or hearing him only after the hold, and logs his first sight (sight_gt: trigger_s, sight_dyaw)
+only after it with the head within SCREEN_DEG of his view sideways. Rows without "start_dyaw" are from before.
 On a swing spot a win counts only if its first shot was a counter-strafe (a key against his way within 0.15 s,
 idea 1797518682-0): a still or released win is WON_NOCOUNTER, "WON, no counter-strafe: not counted"; a moving
 one stays won_moving. The killer's sight is not traced: no map geometry
@@ -29,6 +34,9 @@ FIELDS = ("swing", "swing_speed", "swing_hold_s")
 LOGGED = "every rep logs swing, swing_speed and swing_hold_s: a swing spot's speed is over its limit, its freeze is held"
 RULE = (f"a swing spot's win counted only on a counter-strafe, else {WON_NOCOUNTER} (not counted); "
         "no other spot had one")
+CLOCK = "a swing rep's first sight came after the hold with the head on screen; its sentence said to turn from 45° on"
+SCREEN_DEG = 50.0
+TURN_DEG = 45.0
 STAGED = f"a swing win without a counter-strafe ended {WON_NOCOUNTER}, then a counted one followed (the staged counter)"
 
 
@@ -87,11 +95,24 @@ def _ruled(r: dict) -> bool:  # (the refused rep itself may log test_counter: it
     return True
 
 
+def _clocked(r: dict) -> bool:
+    """A swing rep's clocks ([1798832836-2]): no sight before the hold was over or off his screen, and the
+    sentence before it by its start angle."""
+    start, hud, sight = r.get("start_dyaw"), r.get("swing_hud"), r.get("sight_gt")
+    if not _num(start) or not isinstance(hud, str) or not _num(r.get("swing_hold_s")):
+        return False
+    turn = f"Turn {'LEFT' if start > 0 else 'RIGHT'}: "
+    if not hud.startswith(turn if abs(start) >= TURN_DEG else "SWING: "):
+        return False
+    return sight is None or (sight - r["rep_gt"] >= r["swing_hold_s"] - 0.05 and abs(r["sight_dyaw"]) <= SCREEN_DEG)
+
+
 def checks(reps: list[dict]) -> list[tuple[str, bool]]:
     swung = [r for r in reps if r.get("swing") is True]
     refused = next((i for i, r in enumerate(reps) if r.get("result") == WON_NOCOUNTER), None)
     return [(LOGGED, bool(reps) and all(_logged(r) for r in reps) and bool(swung)),
             (RULE, bool(swung) and all(_ruled(r) for r in reps)
              and all(r.get("counted") is not True or _counter(r) for r in swung)),
+            (CLOCK, bool(swung) and all(_clocked(r) for r in swung)),
             (STAGED, refused is not None and any(r.get("swing") is True and r.get("counted") is True and r.get("test_counter") is True
                                                  for r in reps[refused + 1:]))]

@@ -29,14 +29,22 @@ public sealed partial class PeekReplay
         return (Math.Round(wantPitch - pitch, 1), Math.Round(((wantYaw - yaw) % 360 + 540) % 360 - 180, 1));
     }
 
+    /// <summary>His view against the bot's head now (Offset), and the distance to it; null without pawns.</summary>
+    (double Pitch, double Yaw, float Dist)? HeadOffset(CCSPlayerController me, CCSPlayerController bot)
+    {
+        if (me.PlayerPawn.Value is not { AbsOrigin: { } o } mp || bot.PlayerPawn.Value is not { AbsOrigin: { } b } bp) return null;
+        var eye = new Vector3(o.X, o.Y, o.Z + (mp.ViewOffset?.Z is > 0 and var ez ? ez : EyeZ));
+        var head = new Vector3(b.X, b.Y, b.Z + (bp.ViewOffset?.Z is > 0 and var hz ? hz : EyeZ));
+        var (pitch, yaw) = Offset(eye, mp.EyeAngles.X, mp.EyeAngles.Y, head);
+        return (pitch, yaw, Vector3.Distance(eye, head));
+    }
+
     /// <summary>FirstSight: his view against the bot's head now.</summary>
     void SightOffset(CCSPlayerController me, CCSPlayerController bot)
     {
-        if (me.PlayerPawn.Value is not { AbsOrigin: { } o } mp || bot.PlayerPawn.Value is not { AbsOrigin: { } b } bp) return;
-        var eye = new Vector3(o.X, o.Y, o.Z + (mp.ViewOffset?.Z is > 0 and var ez ? ez : EyeZ));
-        var head = new Vector3(b.X, b.Y, b.Z + (bp.ViewOffset?.Z is > 0 and var hz ? hz : EyeZ));
-        (_sightDpitch, _sightDyaw) = Offset(eye, mp.EyeAngles.X, mp.EyeAngles.Y, head);
-        _sightOnDeg = OnDegAt(Vector3.Distance(eye, head));  // PeekReplay.Bias.cs
+        if (HeadOffset(me, bot) is not { } o) return;
+        (_sightDpitch, _sightDyaw) = (o.Pitch, o.Yaw);
+        _sightOnDeg = OnDegAt(o.Dist);  // PeekReplay.Bias.cs
     }
 
     /// <summary>The headline of a "lost" rep with no shot, once he had seen him (Told, before "LOST").</summary>

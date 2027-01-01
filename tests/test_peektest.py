@@ -26,7 +26,8 @@ def rep(spot_no: int, result: str, lap: int = 1, head: bool | None = None, **kw)
 
 
 SPRAY = rep(2, "spray_miss", my_hits=0, shots=8, killer_bullets=8)
-SW = {"swing": True, "swing_speed": 150.0, "swing_hold_s": 1.0, "hold_s": 1.0}  # the staged swing spot
+SW = {"swing": True, "swing_speed": 150.0, "swing_hold_s": 1.0, "hold_s": 1.0,
+      "start_dyaw": 10.0, "swing_hud": "SWING: tap, then click", "sight_dyaw": 20.0}  # the staged swing spot
 NOCOUNT = rep(2, peekswing.WON_NOCOUNTER, 1, True, counted=False, stop="still", **SW)  # a still win: not counted
 SWUNG = rep(2, "won", 1, True, test_counter=True, **SW)  # the staged counter-strafe: counted
 # lap 1: spot 1 lost after a pause, body-first, head-first; spot 2 a no-hit spray (a loss), a refused swing win, the staged counter
@@ -74,7 +75,7 @@ class ChecksTest(unittest.TestCase):
         self.assertIn("only head-first or one-shot wins counted, the first shot not moving, no hint", failed([LAP1[0], {**LAP1[1], "counted": True}, *LAP1[2:]]))
         self.assertIn("away: the first rep froze before first sight (no row, no timeout_afk), was Placed again when he was back, and counted",
                       failed([{**LAP1[0], "away": None}, LAP1[1]]))
-        self.assertEqual(len(peektest.checks([{"won": False}])), 55)
+        self.assertEqual(len(peektest.checks([{"won": False}])), 56)
         self.assertFalse(any(ok for n, ok in peektest.checks([{"won": False}]) if "lap" not in n and "no spot" not in n))
 
     def test_a_body_shot_that_killed_counts_but_only_then(self) -> None:

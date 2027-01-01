@@ -4,7 +4,7 @@
 // shot. The demo has no bot in it (demoparser2), so the bot's place at that sight comes from here.
 // First sight is his eye seeing the bot's head (the crosshair drill's traces, XhairReplay/Sight.cs, linked
 // in PeekReplay.csproj), not the radar's spotting, which flags a bot behind boxes (review 1797519772);
-// the radar only when the server has no trace ("sight": trace|spotted).
+// the radar only when the server has no trace ("sight": trace|spotted). A swing rep's waits (MaySee, Swing.cs).
 using CounterStrikeSharp.API.Core;
 using DrillCore;
 
@@ -29,7 +29,7 @@ public sealed partial class PeekReplay
     /// <summary>Every tick of a rep: the first one he sees the bot's head on.</summary>
     void FirstSight(CCSPlayerController me, CCSPlayerController bot, float now)
     {
-        if (_sightGt != null || bot.PlayerPawn.Value?.AbsOrigin is not { } o) return;
+        if (_sightGt != null || !MaySee(me, bot, now) || bot.PlayerPawn.Value?.AbsOrigin is not { } o) return;
         var head = XhairReplay.Sight.HeadVisible(me, bot);
         if (!(head ?? Game.Spotted(bot, me))) return;
         _sightGt = now;

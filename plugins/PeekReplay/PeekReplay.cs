@@ -189,7 +189,7 @@ public sealed partial class PeekReplay : BasePlugin
         }
         if (t >= s.EngageT - BotLeadS) { Engage("his shot"); return; }
         if (_engageAt is { } at && now >= at) { Engage("heard you"); return; }
-        if (Game.Spotted(me, bot))
+        if (Game.Spotted(me, bot) && !SwingHeld(now))
         {
             _seenSince ??= now;
             if (now - _seenSince >= _timing.ReactS) { Engage("saw you"); return; }
@@ -224,7 +224,7 @@ public sealed partial class PeekReplay : BasePlugin
             FirstShot(me, c, Server.CurrentTime);
             if (ShotEnds(me, e.Weapon, Server.CurrentTime) is { } end) { EndRep(end); return HookResult.Continue; }  // Spray.cs, Pistol.cs
         }
-        if (_phase == Phase.Replay && Current is { } s) _engageAt ??= Server.CurrentTime + _timing.ReactS;
+        if (_phase == Phase.Replay && Current is { } s) _engageAt ??= HeardAt(Server.CurrentTime) + _timing.ReactS;
         return HookResult.Continue;
     }
 

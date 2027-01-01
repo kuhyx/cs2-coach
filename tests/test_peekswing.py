@@ -70,7 +70,8 @@ def rep(**kw):
             "swing_hold_s": None} | kw
 
 
-SW = {"swing": True, "swing_speed": 150.0, "swing_hold_s": 1.0}
+SW = {"swing": True, "swing_speed": 150.0, "swing_hold_s": 1.0, "start_dyaw": 10.0, "swing_hud": "SWING: tap, then click",
+      "rep_gt": 5.0, "sight_gt": 6.5, "sight_dyaw": 20.0}
 REFUSED = rep(result=WON_NOCOUNTER, counted=False, stop="still", **SW)
 STAGED = rep(test_counter=True, **SW)
 
@@ -80,11 +81,11 @@ class Checks(unittest.TestCase):
         return [ok for _, ok in peekswing.checks(reps)]
 
     def test_a_session_with_a_refusal_then_a_counter_passes(self):
-        self.assertEqual(self.ok([rep(), REFUSED, STAGED, rep(result="lost", won=False, counted=False)]), [True, True, True])
+        self.assertEqual(self.ok([rep(), REFUSED, STAGED, rep(result="lost", won=False, counted=False)]), [True, True, True, True])
 
     def test_nothing_swung_or_logged(self):
-        self.assertEqual(self.ok([rep()]), [False, False, False])
-        self.assertEqual(self.ok([]), [False, False, False])
+        self.assertEqual(self.ok([rep()]), [False, False, False, False])
+        self.assertEqual(self.ok([]), [False, False, False, False])
 
     def test_logging_rules(self):
         self.assertFalse(self.ok([REFUSED, STAGED, {"result": "lost"}])[0])  # a row with no swing keys
@@ -107,10 +108,19 @@ class Checks(unittest.TestCase):
         self.assertTrue(self.ok([REFUSED, STAGED, rep(stop="still", result="won_moving", counted=False, **SW)])[1])
 
     def test_the_staged_counter(self):
-        self.assertFalse(self.ok([STAGED, REFUSED])[2])  # the counter came first
-        self.assertFalse(self.ok([REFUSED, STAGED | {"counted": False}])[2])
-        self.assertFalse(self.ok([REFUSED, STAGED | {"test_counter": False}])[2])
-        self.assertFalse(self.ok([REFUSED, rep()])[2])
+        self.assertFalse(self.ok([STAGED, REFUSED])[3])  # the counter came first
+        self.assertFalse(self.ok([REFUSED, STAGED | {"counted": False}])[3])
+        self.assertFalse(self.ok([REFUSED, STAGED | {"test_counter": False}])[3])
+        self.assertFalse(self.ok([REFUSED, rep()])[3])
+
+    def test_the_clocks(self):
+        turned = STAGED | {"start_dyaw": 134.3, "swing_hud": "Turn LEFT: 0/2", "sight_dyaw": -49.0}
+        self.assertTrue(self.ok([REFUSED, turned])[2])
+        self.assertTrue(self.ok([REFUSED, turned | {"start_dyaw": -45.0, "swing_hud": "Turn RIGHT: 0/2"}])[2])
+        self.assertTrue(self.ok([REFUSED, STAGED | {"sight_gt": None, "sight_dyaw": None}])[2])  # he never turned to him
+        for bad in ({"start_dyaw": None}, {"swing_hud": None}, {"swing_hud": "SWING: tap, then click"},
+                    {"swing_hud": "Turn RIGHT: 0/2"}, {"start_dyaw": 44.0}, {"sight_gt": 5.0}, {"sight_dyaw": 134.3}):
+            self.assertFalse(self.ok([REFUSED, turned | bad])[2], bad)
 
 
 if __name__ == "__main__":
