@@ -87,6 +87,45 @@ class LapTest(unittest.TestCase):
         again = [sight(1, True, 2), sight(1, True, 2), sight(1, True, 3)]
         self.assertTrue(dict(L.checks([*alone, *again, end]))[L.CAME])
 
+    def test_a_short_lap_is_filled_by_the_lowest_trade_pct(self) -> None:
+        reps = [rep(s, t) for s, t in ((1, True), (2, False), (3, True), (3, False), (4, False), (4, True), (5, True))]
+        self.assertEqual(L.filled({2}, reps, {1, 2, 3, 4, 5}), {1, 2, 3, 4})  # 50 %, 50 %, then the nearer of 100 %
+        self.assertEqual(L.filled({1}, reps, {1, 2, 6}), {1, 2, 6})  # all there are, one never tried
+        self.assertEqual(L.filled({1, 2, 3, 5}, reps, {1, 2, 3, 4, 5}), {1, 2, 3, 5})  # long enough
+
+    def test_checks_replay_the_fill(self) -> None:
+        def lap(k: int, spots: list[int], listed: list[int]) -> list[dict]:
+            return [rep(s, True, k) | {"lap_spots": listed} for s in spots]
+        five = [1, 2, 3, 4, 5]
+        lap1 = [rep(2, False, 1), *lap(1, five, five)]  # spot 2 alone is under 60 %
+        four = [1, 2, 3, 4]
+        two = [1, 1, 2, 2, 3, 3, 4, 4]
+        end = [*lap(3, [1], five), {"event": "timeup", "lap": 3}]
+        got = dict(L.checks([*lap1, *lap(2, two, four), *end]))
+        self.assertTrue(got[L.CAME] and got[L.RUNS])
+        for listed in ([2], [1, 2, 3, 5]):
+            self.assertFalse(dict(L.checks([*lap1, *lap(2, two, listed), *end]))[L.CAME], listed)
+        # a cleared spot again only as a filler, and a filler only on a cleared one
+        fill = rep(1, True, 2) | {"lap_spots": four, "filler": True}
+        self.assertTrue(dict(L.checks([*lap1, *lap(2, two, four), fill, *end]))[L.RUNS])
+        self.assertFalse(dict(L.checks([*lap1, fill, *lap(2, two, four), *end]))[L.RUNS])
+        # a spot that rested in lap 2 is over uncleared, and in no later lap
+        gone = rep(2, False, 2) | {"lap_spots": four, "rests": {}}
+        rest = [*lap1, *lap(2, [1, 1, 3, 3, 4, 4], four), gone, *lap(3, [1, 1, 3, 3, 4, 4, 5, 5], [1, 3, 4, 5]),
+                *lap(4, [1], [1, 3, 4, 5]), {"event": "timeup", "lap": 4}]
+        got = dict(L.checks(rest))
+        self.assertTrue(got[L.CAME] and got[L.RUNS])
+
+    def test_a_parked_spot_just_played_waits_one_rep(self) -> None:
+        def then(k: int, spot: int, **kw: object) -> dict:
+            return rep(spot, True, k) | {"lap_spots": [1, 2]} | kw
+        lap1 = [rep(1, True, 1), *[rep(2, False, 1)] * 3]
+        one, two, back, tail = then(2, 1), then(2, 2), then(2, 2, parked=True), then(3, 1)
+        self.assertTrue(dict(L.checks([*lap1, one, back, one, two, tail]))[L.CAME])
+        self.assertFalse(dict(L.checks([*lap1, one, two, one, back, tail]))[L.CAME])  # not the second rep
+        # the lap's nearest spot just played waits too, parked or not
+        last = [*lap1[1:], rep(1, True, 1)]
+        self.assertTrue(dict(L.checks([*last, then(2, 2), then(2, 1), then(2, 2), then(2, 1), tail]))[L.CAME])
 
 if __name__ == "__main__":
     unittest.main()

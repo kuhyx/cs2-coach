@@ -38,20 +38,23 @@ public sealed partial class Progress
     }
 
     /// <summary>Every spot of this lap cleared or parked: the next lap, of the spots parked or traded under LapPct % this
-    /// session (none: all), less the clean standing ones but in every CleanEvery-th lap, a parked one first, else the
-    /// nearest. Returns the title flash that tells it.</summary>
+    /// session (none: all), less the clean standing ones but in every CleanEvery-th lap, filled to MinLap (Model.Park.cs),
+    /// a parked one first, else the nearest. Returns the title flash that tells it.</summary>
     public string NewLap()
     {
         NoteLap();  // Model.Won.cs
-        var left = Enumerable.Range(0, Count).Where(i => !_gone.Contains(i)).ToArray();  // not skipped (TradeDrill.Skip.cs)
+        var left = Left();  // not skipped, not resting (Model.Park.cs)
         var weak = left.Where(i => Parked[i] || Traded[i] * 100 < _lapPct * Tries[i]).ToArray();
         var next = weak.Length > 0 ? weak : left;
         Lap++;
         var kept = next.Where(i => Parked[i] || Lap % CleanEvery == 0 || !Standing[i] || CleanRun[i] < CleanRuns).ToArray();
         var held = kept.Length > 0 && kept.Length < next.Length;
         if (held) next = kept;
+        var own = next.Length;
+        next = Fill(next, left);  // Model.Park.cs: never a parked spot alone
         for (var i = 0; i < Count; i++) (In[i], Streak[i]) = (next.Contains(i), 0);
         (Current, Run, _again) = (Unpark(next), 1, false);
+        if (next.Length > own) return $"LAP {Lap}: your {next.Length} weakest spots\n(filled to {next.Length} by trade %)\n{_lapNeed} trades in a row clear one";
         return $"LAP {Lap}: " + (weak.Length > 0 ? $"your {next.Length} weak spots" : held ? "every spot but the clean ones" : "every spot again")
             + (weak.Length > 0 ? $"\n(under {_lapPct}% traded)" : "") + $"\n{_lapNeed} trades in a row clear one";
     }

@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import unittest
+from unittest import mock
 
+from coach import history
 from coach import tradedrill as T
 from coach import tradelap as L
 from coach import tradepark as P
@@ -87,6 +89,72 @@ class ParkTest(unittest.TestCase):
         self.assertTrue(P.blocks([*once, rep(2, True, 3)]))  # slow there again this lap: on to the next spot
         self.assertFalse(P.blocks([*once, rep(1, True, 3, 2)]))
         self.assertTrue(P.blocks([*once, slow | {"lap": 4}, rep(1, True, 4, 2)]))  # a new lap: once more
+
+    def test_a_filler_is_no_rep_of_the_cap(self) -> None:
+        fill = rep(1, True, 1) | {"filler": True}
+        self.assertEqual(P.capped([rep(1, True, 1), fill, rep(1, True, 1)], 2), [False, False, True])
+        self.assertTrue(dict(P.checks([*LAP1, fill, fill, rep(2, True, 2, parked=True)]))[P.CHECK])
+        # a slow kill at a cleared spot brings no repeat
+        self.assertTrue(P.blocks([rep(1, False, 1), rep(1, True, 1, 2), fill | {"slow": True}, rep(2, True, 1)]))
+
+
+def listed(spot: int, lap: int, spots: list[int], run: int = 1, **kw: object) -> dict:
+    return rep(spot, True, lap, run) | {"lap_spots": spots} | kw
+
+
+FIVE = [listed(s, 1, [1, 2, 3, 4, 5]) for s in (1, 2, 3, 4, 5)]
+FOUR = [1, 2, 3, 4]
+
+
+class AloneTest(unittest.TestCase):
+    def test_a_parked_spot_never_fills_a_lap_alone(self) -> None:
+        back = listed(2, 2, FOUR, parked=True)
+        good = [*FIVE, back, listed(1, 2, FOUR, filler=True), listed(2, 2, FOUR), listed(2, 2, FOUR, 2)]  # a miss repeat
+        self.assertTrue(dict(P.checks(good))[P.ALONE])
+        gone = listed(2, 2, FOUR, rests={})
+        bad = {
+            "no later lap": FIVE,
+            "no lap_spots": [*FIVE, rep(2, True, 2)],
+            "a lap of one": [*FIVE, listed(2, 2, [2], parked=True)],
+            "twice in a row": [*FIVE, back, listed(2, 2, FOUR)],
+            "a rested one again": [*FIVE, gone, listed(1, 2, FOUR), listed(2, 2, FOUR)],
+        }
+        for name, rows in bad.items():
+            self.assertFalse(P.alone(rows), name)
+        # it rested mid-lap (that lap listed it); the next lap holds 4 others
+        after = [*FIVE, gone, listed(1, 2, FOUR)]
+        self.assertTrue(P.alone([*after, listed(1, 3, [1, 3, 4, 5])]))
+        self.assertFalse(P.alone([*after, listed(1, 3, [1, 3, 4])]))
+
+
+LONG, SITE = "Mate down at Long Doors", "Mate down at Bombsite A"
+SPOTS = [{"label": LONG, "me": {"pos": [1, 2, 3]}, "killer": {"pos": [4, 5, 6]}},
+         {"label": SITE, "me": {"pos": [7, 8, 9]}, "killer": {"pos": [1, 1, 1]}}]
+RESTS = rep(2, False, 2) | {"label": SITE, "rests": {"me": [7.0, 8.0, 9.04], "killer": [1.0, 1.0, 1.0]}}
+
+
+def past(*rows: dict, mp: str = "de_dust2", drill: str = "trade") -> dict:
+    return {"drill": drill, "map": mp, "rows": list(rows)}
+
+
+class RestedTest(unittest.TestCase):
+    def test_the_newest_trade_session_of_the_map_with_a_rep(self) -> None:
+        h = [past(RESTS), past(rep(1, True, 1), mp="de_mirage"), past({"event": "ready"}), past(rep(1, True, 1), drill="peeks")]
+        self.assertEqual(len(P.rested("de_dust2", h)), 1)
+        self.assertEqual(P.rested("de_dust2", [*h, past(rep(1, True, 1))]), set())  # a newer one rested none
+        self.assertEqual(P.rested("de_dust2", []), set())
+
+    def test_the_next_session_opens_with_it(self) -> None:
+        body, plan = {"spots": SPOTS}, {"out_of_reach": ["Under A"]}
+        with mock.patch.object(history, "load", return_value=[past(RESTS)]) as load:
+            got = P.opening("de_dust2", body, 0, plan, None)
+            self.assertEqual((got["start_spot"], got["plan"]), (2, plan | {"first": ["Bombsite A"]}))
+            crash = P.opening("de_dust2", body, 1, {}, None)  # a crash's spot wins
+            self.assertEqual((crash["start_spot"], "plan" in crash), (1, False))
+            self.assertEqual(P.opening("de_nuke", body, 0, {}, None), body)  # another map
+            load.reset_mock()
+            self.assertEqual(P.opening("de_dust2", body, 0, {}, []), body)  # a test's rows: his history not read
+            load.assert_not_called()
 
 
 if __name__ == "__main__":

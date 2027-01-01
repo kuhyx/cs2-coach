@@ -15,6 +15,10 @@ A standing spot (the killer in sight from its start: los_from_start true, swing_
 in a row is clean: it is left out of every lap but each CLEAN_EVERY-th one (review 1797865499: both Tunnel Stairs spots
 were traded on every rep and got two turns in every lap; held out, the turns go to the spots that need a swing). The
 run is kept across laps (Model.Lap.cs CleanRun); a parked spot is never held, and a lap whose spots are all clean holds none.
+
+A lap holds at least MIN_SPOTS spots (review 1798831481: lap 5 was one parked spot alone): short of that, those of the
+lowest trade % this session fill it; a spot that rests is in no lap (coach.tradepark). A "filler" rep is one at a
+cleared spot, so that a parked one does not come twice in a row. A row without "lap_spots": a build before the fill.
 """
 from __future__ import annotations
 
@@ -26,6 +30,7 @@ LAP_WINS = 2      # full-speed trades in a row a spot needs after lap 1
 WEAK_PCT = 60     # spots traded under this % of their reps go into the next lap (the drill's gate)
 CLEAN_RUNS = 3    # full-speed trades in a row that make a standing spot clean (Model.Lap.cs CleanRuns)
 CLEAN_EVERY = 3   # a clean standing spot comes back only in every third lap (Model.Lap.cs CleanEvery)
+MIN_SPOTS = 4     # a lap's fewest spots (Model.Park.cs MinLap)
 CAME = (f"laps 2 and 3 came once every spot was cleared or parked, with the parked ones and those traded under {WEAK_PCT} % "
         "(none: all), a parked one first, else the nearest; a clean standing spot only in every third lap")
 ONE = f"in a later lap one trade did not clear a spot ({LAP_WINS} in a row)"
@@ -68,6 +73,18 @@ def held(reps: list[dict], k: int) -> set:
     return set() if k % CLEAN_EVERY == 0 else clean(reps) & standing(reps)
 
 
+def filled(want: set, reps: list[dict], spots: set) -> set:
+    """`want`, filled to MIN_SPOTS from `spots` by the lowest trade % over `reps` (a tie: the nearer)."""
+    tries, traded = Counter(r.get("spot") for r in reps), Counter(r.get("spot") for r in reps if r.get("traded"))
+    rest = sorted(spots - want, key=lambda s: (traded[s] / tries[s] if tries[s] else 0.0, s))
+    return want | set(rest[:max(0, MIN_SPOTS - len(want))])
+
+
+def after(this: list[dict]) -> dict:
+    """The lap's first rep on another spot than its opener's ({} if none)."""
+    return next((r for r in this if r.get("spot") != this[0].get("spot")), {})
+
+
 def score(reps: list[dict]) -> list[dict]:
     """Per lap: its reps, full-speed reps, full-speed trades and traded_pct (the drill metric's rule)."""
     out = []
@@ -90,16 +107,25 @@ def checks(rows: list[dict], park: int | None = None) -> list[tuple[str, bool]]:
         return {r.get("spot") for r in reps if lap(r) == k + 1 and r.get("parked")}
     for k in laps[1:]:
         before = [r for r in reps if lap(r) < k]
-        want = (weak(before) | parked(k - 1)) or spots
+        rest = {r.get("spot") for r in before if "rests" in r}  # in no lap any more (coach.tradepark)
+        want = ((weak(before) | parked(k - 1)) - rest) or (spots - rest)
         want = (want - (held(before, k) - parked(k - 1))) or want  # a clean standing spot waits for its third lap
         this = [r for r in reps if lap(r) == k]
         got = {r.get("spot") for r in this}
-        first = bool(this[0].get("parked")) if parked(k - 1) else this[0].get("spot") == min(want)
+        if (listed := this[0].get("lap_spots")) is not None:
+            want = filled(want, before, spots - rest)
+            came &= set(listed) == want
+        # a parked spot just played waits one rep: the lap opens with another, it comes next
+        last, then = before[-1].get("spot"), after(this)
+        if parked(k - 1):
+            first = bool(this[0].get("parked") or (then.get("spot") == last and then.get("parked")))
+        else:
+            first = this[0].get("spot") == min(want) or (last == min(want) and then.get("spot") == last)
         came &= got <= want and first and (k == laps[-1] or got == want)
         run: dict = {}
         for r in this:
             n = run.get(r.get("spot"), 0)
-            runs &= n < LAP_WINS
+            runs &= (n >= LAP_WINS) == bool(r.get("filler"))  # only a break rep plays a cleared spot
             one |= n == 1
             if r.get("traded") and tradestage.stage(r) >= tradestage.TOP:  # a slow kill too (coach.trademaster)
                 run[r.get("spot")] = n + 1
@@ -107,9 +133,10 @@ def checks(rows: list[dict], park: int | None = None) -> list[tuple[str, bool]]:
                 broke |= n > 0
                 run[r.get("spot")] = 0
         nxt = {r.get("spot") for r in reps if lap(r) == k + 1}
-        tries = Counter(r.get("spot") for r in this)  # the session ended before a spot parked here came back
+        tries = Counter(r.get("spot") for r in this if not r.get("filler"))  # ended before a spot parked here came back
         cut = {s for s, n in tries.items() if n == park and s not in nxt} if k + 1 == laps[-1] else set()
-        runs &= k == laps[-1] or all(run.get(s, 0) >= LAP_WINS or s in parked(k) | cut for s in got)
+        over = parked(k) | cut | {r.get("spot") for r in this if "rests" in r}
+        runs &= k == laps[-1] or all(run.get(s, 0) >= LAP_WINS or s in over for s in got)
     ends = [r for r in rows if r.get("event") in ("complete", "timeup")]
     logged = [r for r in rows if "result" in r or r.get("event") in ("late_kill", "complete", "timeup")]
     return [(CAME, came), (ONE, one), (BROKE, broke), (RUNS, runs),

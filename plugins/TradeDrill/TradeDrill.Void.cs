@@ -49,11 +49,10 @@ public sealed partial class TradeDrill
     /// <summary>His pawn alive and above 0 HP (on his death event the pawn may not say dead yet).</summary>
     static bool Alive(CCSPlayerController k) => k.PawnIsAlive && k.PlayerPawn.Value is { Health: > 0 };
 
-    /// <summary>The row's void fields, and "parked" (Model.Park.cs): a void rep is no rep of its spot, never its first back.</summary>
-    Dictionary<string, object?> VoidRow(string result) => new()
+    /// <summary>The row's void fields, and the park ones (TradeDrill.Park.cs).</summary>
+    Dictionary<string, object?> VoidRow(string result) => new(ParkRow(result))
     {
         ["killer_died_by"] = _killerDied?["by"] is "me" ? null : _killerDied,
-        ["parked"] = result != Void && _progress!.Returned,
     };
 
     string VoidText() => $"VOID: not your kill, again\nthe killer died ({_killerDied?["by"]}): not counted";

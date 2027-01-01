@@ -125,7 +125,7 @@ def session(mp: str, wins_needed: int = WINS_NEEDED, folder: Path = OUT, start_s
     ss = [s | {"limit": limit(s["me"]["weapon"])} for s in tradeband.banded(ss)]
     out = {"wins_needed": wins_needed, "trade_s": TRADE_S, "spots": ss, "bands": list(tradeband.LABELS),
            "lap_wins": tradelap.LAP_WINS, "lap_pct": tradelap.WEAK_PCT, "park_reps": park_reps}
-    return out | ({"start_spot": start_spot} if start_spot else {}) | ({"plan": plan} if plan else {})
+    return tradepark.opening(mp, out, start_spot, plan, past)
 
 
 def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0) -> dict:

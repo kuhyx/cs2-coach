@@ -63,7 +63,8 @@ public sealed class Session : DrillSession
 /// SlowReactS after the cue, Top his spot's react_s (0.4 s); a trade goes up, Down non-trades in a row at a stage go
 /// down. He stays at 1 HP on both (kuhy, 2026-12-17: "ALWAYS make me have LOWEST POSSIBLE HP"). Only Top trades
 /// count toward clearing a spot. Spots near to far, a band at a time (Model.Band.cs). Laps of the weak spots until
-/// the time is up (Model.Lap.cs). A spot not cleared in ParkReps reps of a lap waits for the next (Model.Park.cs).</summary>
+/// the time is up (Model.Lap.cs). A spot not cleared in ParkReps reps of a lap waits for the next; one parked twice rests,
+/// and a parked spot never fills a lap alone (Model.Park.cs).</summary>
 public sealed partial class Progress
 {
     public const int Block = 3;
@@ -119,11 +120,13 @@ public sealed partial class Progress
         string[]? Places = null, int[]? Stage = null, int[]? Fails = null, int Open = 0, int Lap = 1, int[]? Traded = null,
         int[]? Streak = null, bool[]? In = null, int[]? SlowLap = null, int[]? LapReps = null, bool[]? Parked = null, bool[]? Back = null,
         int[]? CleanRun = null, bool[]? Standing = null, float[]? CueOffs = null,
-        float[][]? Kills = null, float[]? Looks = null, WonState? Goal = null);
+        float[][]? Kills = null, float[]? Looks = null, WonState? Goal = null, int[][]? Parks = null, int[]? Resting = null,
+        bool Filler = false);
     public Saved Save() => new(Wins.ToArray(), Tries.ToArray(), Current, Run, Hints.ToArray(), Row.ToArray(), Places.ToArray(),
         Stage.ToArray(), Fails.ToArray(), Open, Lap, Traded.ToArray(), Streak.ToArray(), In.ToArray(), SlowLap.ToArray(),
         LapReps.ToArray(), Parked.ToArray(), Back.ToArray(), CleanRun.ToArray(), Standing.ToArray(), CueOffs.ToArray(),
-        Kills.Select(x => x.ToArray()).ToArray(), Looks: Looks.ToArray(), Goal: SaveWon());
+        Kills.Select(x => x.ToArray()).ToArray(), Looks: Looks.ToArray(), Goal: SaveWon(),
+        Parks: _parks.Select(x => new[] { x.Key, x.Value }).ToArray(), Resting: _resting.ToArray(), Filler: Filler);
     public void Load(Saved k)
     {
         if (k.Wins.Length != Count || k.Tries.Length != Count) return;
@@ -183,7 +186,7 @@ public sealed partial class Progress
     public bool Next(bool skip = false)
     {
         var again = _again && !skip && Run < Block && !Done(Current);
-        _again = false;
+        (_again, Filler) = (false, false);
         if (again)
         {
             Run++;
@@ -195,7 +198,9 @@ public sealed partial class Progress
             var i = (Current + k) % Count;
             if (!Done(i) && Band[i] <= Open)
             {
-                Current = i;
+                // a once-parked spot, the only one left: a cleared one of the lap comes in between (Model.Park.cs)
+                if (i == Current && _parks.ContainsKey(i) && Between(i) is { } j) (Current, Filler) = (j, true);
+                else Current = i;
                 return true;
             }
         }
