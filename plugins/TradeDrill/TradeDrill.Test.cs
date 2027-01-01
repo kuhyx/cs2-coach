@@ -30,6 +30,7 @@ public sealed partial class TradeDrill
     bool TestMiss()
     {
         if (!_d.Test || _progress is not { } p) return _testAway = _testMiss = false;
+        p.Forced = 3;  // the pushed rep and the two staged here: not for the win's gate (Model.Won.cs)
         var broke = p.Lap == 2 && p.Streak[p.Current] == 1 && !_testBroke;
         _testBroke |= broke;
         _testAway = p.Lap == 1 && p.Tries.Sum() == 2;  // its knife rep: looking away, a fought miss (Seen.cs)
