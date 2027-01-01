@@ -1,5 +1,5 @@
 // The win he can reach (review 1798831481: "there just seems no way for me to win even if I clear every lap
-// correctly"; NewLap() always gave another). Won, once: every spot (not skipped) has its full-speed trades, one later
+// correctly"; NewLap() always gave another). Won, once: every spot (not skipped, not resting: Model.Park.cs) has its full-speed trades, one later
 // lap holding at least two thirds of them was cleared (none parked), and the gate is met: GatePct % of the full-speed
 // reps traded, FloorPct % on every spot with FloorReps of them (coach.tradefloor, drills/drill/trade.json). The
 // laps go on after it. Kept across a hot reload. Plain C#, as Model.cs.
@@ -37,14 +37,14 @@ public sealed partial class Progress
     void NoteLap()
     {
         LapWasCleared = LapCleared == LapCount;
-        if (_fullLap == 0 && Lap > 1 && (AnyLap || LapWasCleared && 3 * LapCount >= 2 * (Count - _gone.Count))) _fullLap = Lap;
+        if (_fullLap == 0 && Lap > 1 && (AnyLap || LapWasCleared && 3 * LapCount >= 2 * Enumerable.Range(0, Count).Count(i => !Out(i)))) _fullLap = Lap;
     }
 
     /// <summary>True once: on the rep that wins. Before NewLap(), so a last rep on time's up counts too.</summary>
     public bool CheckWon()
     {
         NoteLap();
-        if (Won || _fullLap == 0 || !GateMet || Enumerable.Range(0, Count).Any(i => !_gone.Contains(i) && Wins[i] < _need))
+        if (Won || _fullLap == 0 || !GateMet || Enumerable.Range(0, Count).Any(i => !Out(i) && Wins[i] < _need))
             return false;
         return Won = true;
     }
