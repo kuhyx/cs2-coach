@@ -121,6 +121,7 @@ class AloneTest(unittest.TestCase):
         }
         for name, rows in bad.items():
             self.assertFalse(P.alone(rows), name)
+        self.assertTrue(P.alone([*FIVE, back, listed(2, 2, FOUR) | {"scaffold": True}, listed(2, 2, FOUR)]))  # P250 reps
         # it rested mid-lap (that lap listed it); the next lap holds 4 others
         after = [*FIVE, gone, listed(1, 2, FOUR)]
         self.assertTrue(P.alone([*after, listed(1, 3, [1, 3, 4, 5])]))

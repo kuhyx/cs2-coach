@@ -86,7 +86,8 @@ def alone(reps: list[dict]) -> bool:
         ok &= s not in rested and isinstance(listed, list)
         if ok and tradelap.lap(r) > tradelap.lap(prev):  # a later lap's first rep (no prev: lap 1)
             ok &= len(set(listed) - rested) >= min(tradelap.MIN_SPOTS, len(spots - rested))
-        ok &= not (s in once and prev.get("spot") == s and r.get("run") == 1)
+        scaffold = r.get("scaffold") or prev.get("scaffold")  # its P250 reps stay on the spot (coach.tradescaffold)
+        ok &= not (s in once and prev.get("spot") == s and r.get("run") == 1 and not scaffold)
         rested |= {s} if "rests" in r else set()
         prev = r
     return ok
