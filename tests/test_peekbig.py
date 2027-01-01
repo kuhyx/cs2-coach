@@ -15,8 +15,7 @@ def rep(text: object, counted: bool = False, lines: object = 1) -> dict:
 
 class ChecksTest(unittest.TestCase):
     def ok(self, reps: list[dict]) -> bool:
-        [(_, good)] = peekbig.checks(reps)
-        return good
+        return peekbig.checks(reps)[0][1]
 
     def test_one_word_one_number(self) -> None:
         self.assertTrue(self.ok([rep("HEAD 2/2", True), rep("KILL 1/2", True), rep("SLOW 0.51"), rep("SLID 154"),
@@ -36,6 +35,28 @@ class ChecksTest(unittest.TestCase):
         self.assertIn(peekbig.CHECK, names)
 
 
+class SideTest(unittest.TestCase):
+    def ok(self, **row: object) -> bool:
+        return peekbig.checks([row])[1][1]
+
+    def test_side_word(self) -> None:
+        self.assertEqual([peekbig.side_word(d) for d in (33.7, -10.7, 2.9, -3.0, None)],
+                         ["Killer LEFT", "Killer RIGHT", "Two men", "Killer RIGHT", "Two men"])
+
+    def test_said(self) -> None:
+        self.assertTrue(self.ok())  # a one-bot rep
+        self.assertTrue(self.ok(other=True, two_hud="Killer LEFT: 0/2", killer_side_deg=23.7, test_other=True))
+        self.assertTrue(self.ok(other=True, two_hud="Two men: 1/2", killer_side_deg=None))
+        self.assertTrue(self.ok(other=True, two_hud="STOP, then shoot", stop_check=True))
+        self.assertTrue(self.ok(other=True, two_hud="AIM LOWER 3°", aim_hud="AIM LOWER 3°"))
+        self.assertFalse(self.ok(other=True, two_hud="Killer RIGHT: 0/2", killer_side_deg=23.7))
+        self.assertFalse(self.ok(other=True, two_hud="AK first: 0/2", killer_side_deg=23.7))
+        self.assertFalse(self.ok(other=True, two_hud=3))
+        self.assertFalse(self.ok(other=False, two_hud="Two men: 0/2"))
+        self.assertFalse(self.ok(other=True, test_other=True))  # the staged rep said nothing
+        self.assertFalse(peekbig.checks([])[1][1])
+
+
 class PluginTest(unittest.TestCase):
     def test_one_sentence_big(self) -> None:
         main = (PLUGIN / "PeekReplay.cs").read_text()
@@ -48,7 +69,10 @@ class PluginTest(unittest.TestCase):
         self.assertNotIn('"\\n', screen)                        # one line on the screen
         self.assertNotIn("Footer(", screen)
         self.assertIn('$"Stop, head: {_progress!.Heads}"', big)
-        self.assertIn('first: {_progress!.Heads}"', big)          # a two-enemy spot: "AWP first: 0/2"
+        side = (PLUGIN / "PeekReplay.Side.cs").read_text()
+        self.assertIn('$"{word}: {_progress!.Heads}"', side)      # a two-enemy spot: "Killer LEFT: 0/2"
+        self.assertIn('(SwingRep ? FirstHud() : null) ?? SwingHud()', big)  # before a swing rep's sentence
+        self.assertIn(f"const double SameDeg = {peekbig.SAME_DEG:g};", side)
         self.assertIn('row["hud_result"] = _d.Flash(BigWord(', big)
         self.assertIn('row["hud_lines"] = _d.ShownLines;', big)
         for w in peekbig.WORDS:

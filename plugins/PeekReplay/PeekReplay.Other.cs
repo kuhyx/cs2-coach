@@ -76,9 +76,9 @@ public sealed partial class PeekReplay
         _killerOffDeg = null;
         _fightAt = null;
         _otherPath = null;
+        _twoHud = null;  // PeekReplay.Side.cs
         if (Current is not { } s) return;
-        _otherPath = _d.Test ? (TestOther ? s.Frames.Select(f => f.Select((v, i) => i == 0 ? v + OtherLagS : v).ToArray()).ToList() : null)
-            : s.Other is { Count: > 1 } p ? p : null;
+        _otherPath = OtherPath(s);
         if (_otherPath == null || OtherBot() is not { PawnIsAlive: true } o) return;
         Game.Equip(o, Staged(s.Killer));  // PeekReplay.Stage.cs
         Game.Move(o, Path16.At(_otherPath, s.Start));
@@ -93,7 +93,7 @@ public sealed partial class PeekReplay
             o.PlayerPawn.Value?.CommitSuicide(false, true);  // self-test: the other one dies first
             return;
         }
-        if (_phase == Phase.Replay) Game.Move(o, Path16.At(p, PathT(s, now)));
+        if (_phase == Phase.Replay) { SideSaid(); Game.Move(o, Path16.At(p, PathT(s, now))); }
         else _fightAt ??= now;
         if (now > _fightAt + _timing.ReactS + OtherHoldS || o.PlayerPawn.Value?.WeaponServices?.ActiveWeapon.Value is not { IsValid: true } w) return;
         w.NextPrimaryAttackTick = Server.TickCount + (int)(0.2f / Server.TickInterval);
@@ -150,6 +150,7 @@ public sealed partial class PeekReplay
         row["killer_off_deg"] = _killerOffDeg;
         row["other_first"] = _otherFirst;
         row["other_early"] = _otherEarly;
+        SideRow(row);
         if (!_d.Test) return;
         row["test_other"] = _otherPath != null;
         _testOthered |= _otherPath != null && _firstTarget != null;
