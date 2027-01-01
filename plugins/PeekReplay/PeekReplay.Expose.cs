@@ -48,7 +48,7 @@ public sealed partial class PeekReplay
         SyncExpose();
         var dt = now - _exposeTick;
         _exposeTick = now;
-        if (Timed(s) && Game.Spotted(me, bot)) _exposedS += dt;
+        if (Timed(s) && KillerSawMe(me, bot)) _exposedS += dt;
     }
 
     /// <summary>Longer in his view than the limit: a win of this rep is won_exposed.</summary>

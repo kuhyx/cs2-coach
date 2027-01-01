@@ -176,7 +176,7 @@ public sealed partial class PeekReplay : BasePlugin
         OnGun(me, s, now);  // PeekReplay.Gun.cs
         Exposure(me, bot, s, now);  // PeekReplay.Expose.cs
         if (Stayed(me, bot, now) || Checking(me, bot, now)) return;
-        _seen = _seen || Game.Spotted(me, bot) || Game.Spotted(bot, me);
+        _seen = _seen || KillerSawMe(me, bot) || Game.Spotted(bot, me);
         FirstSight(me, bot, now);  // PeekReplay.Sight.cs
         BotSaw(me, bot, now);      // Duel.cs
         if (_phase == Phase.Fight) Leash(bot);  // he stays at the duel (PeekReplay.Leash.cs)
@@ -189,7 +189,7 @@ public sealed partial class PeekReplay : BasePlugin
         }
         if (t >= s.EngageT - BotLeadS) { Engage("his shot"); return; }
         if (_engageAt is { } at && now >= at) { Engage("heard you"); return; }
-        if (Game.Spotted(me, bot) && !SwingHeld(now))
+        if (KillerSawMe(me, bot) && !SwingHeld(now))
         {
             _seenSince ??= now;
             if (now - _seenSince >= _timing.ReactS) { Engage("saw you"); return; }

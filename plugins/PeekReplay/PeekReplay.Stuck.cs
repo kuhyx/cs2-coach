@@ -1,7 +1,8 @@
 // PeekReplay: a bot that never shows up is no "timeout_afk" (review 1797684756: spot 9 lap 1 and spot 5 lap 2
 // timed out with the killer held back by the leash 647 and 653 ticks, never seen, and were logged as him being
-// AFK; he was playing and asked in chat what to shoot at). A rep that times out with neither of them having
-// spotted the other (the row's "saw_t" null), the killer pulled back more than StuckTicks times (Leash.cs) and
+// AFK; he was playing and asked in chat what to shoot at). A rep that times out with the killer's head never
+// seen by him (the row's "sight_gt" null: the head trace, not the spotted marks, which can be left over from
+// the rep before, Marks.cs), the killer pulled back more than StuckTicks times (Leash.cs) and
 // input from him in the rep (a key or a turn of his view) is "bot_stuck": not a try of the spot (coach.peekpool.AWAY,
 // as timeout_afk), the same spot again with the killer back at his match start, told "Bot stuck, rep again" in the
 // result line's place. timeout_afk stays for a rep with no input from him (or the scoreboard held). The row's
@@ -25,6 +26,7 @@ public sealed partial class PeekReplay
     void ResetStuck()
     {
         _gave = _stuck = false;
+        ClearMarks();  // PeekReplay.Marks.cs
         ResetOff();  // PeekReplay.Off.cs
         _testStuck = _d.Test && _testSlowed && !_testStucked;
     }
@@ -33,13 +35,15 @@ public sealed partial class PeekReplay
     void StuckWatch(PlayerButtons keys, bool turned, float now)
     {
         if (now >= _settleUntil && ((keys & ~PlayerButtons.Scoreboard) != 0 || turned)) _gave = true;
-        if (_testStuck && _phase == Phase.Replay) _leashed++;
+        if (!_testStuck || _phase != Phase.Replay) return;
+        _leashed++;
+        TestStaleMark(now);  // PeekReplay.Marks.cs
     }
 
-    /// <summary>A rep that ran out: bot_stuck if he never saw the killer, who was held back, while he played.</summary>
+    /// <summary>A rep that ran out: bot_stuck if the killer's head never showed, who was held back, while he played.</summary>
     string? StuckTimeout()
     {
-        if (_seen || _botSawGt != null || !_gave || _leashed <= StuckTicks) return null;
+        if (_sightGt != null || !_gave || _leashed <= StuckTicks) return null;
         _testStucked |= _testStuck;
         _stuck = true;
         return BotStuck;

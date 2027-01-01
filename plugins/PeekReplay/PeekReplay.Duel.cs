@@ -28,7 +28,7 @@ public sealed partial class PeekReplay
     /// <summary>Every tick of a rep: the first one the bot spots him on.</summary>
     void BotSaw(CCSPlayerController me, CCSPlayerController bot, float now)
     {
-        if (_botSawGt == null && Game.Spotted(me, bot)) _botSawGt = now;
+        if (_botSawGt == null && KillerSawMe(me, bot)) _botSawGt = now;  // Marks.cs
         OtherTick(now);
     }
 

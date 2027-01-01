@@ -53,6 +53,6 @@ public sealed partial class PeekReplay
 
     Dictionary<string, object?> LeashRow() => new Dictionary<string, object?>()
     {
-        ["leash_u"] = LeashU, ["bot_off"] = _anchor == null ? null : Math.Round(_botOff, 1), ["leashed"] = _leashed, ["gave_input"] = _gave,
+        ["leash_u"] = LeashU, ["bot_off"] = _anchor == null ? null : Math.Round(_botOff, 1), ["leashed"] = _leashed, ["gave_input"] = _gave, ["mark_refused"] = _markRefused,
     }.Concat(OffRow()).ToDictionary(kv => kv.Key, kv => kv.Value);  // PeekReplay.Off.cs
 }
