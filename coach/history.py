@@ -16,7 +16,8 @@ was up but he never joined, or he joined and left before CS2 showed the map; evi
 "server_ready", "ready_t", "joined", "joined_t", review 1797519256; "rejoins": the CS2 restarts into
 the server before it, coach.rejoin; "offline_t": when it moved on to its offline version,
 coach.offline; every server drill, failed or not, also
-keeps its start's "how", stages and "ended_by", coach.startstages), "no_plugin" (on the drill map, unverified, its plugin never ran: coach.pluginready;
+keeps its start's "how", stages and "ended_by", coach.startstages; and "menu_t", a no_join also
+"server_saw" / "server_line", coach.startsaw), "no_plugin" (on the drill map, unverified, its plugin never ran: coach.pluginready;
 its minutes still paid the lock), "stale_plugin" (unverified, the server ran an old build of its plugin:
 coach.pluginbuild), "crashed" (a server drill he had
 left before it ended, unverified: a crash or a disconnect; no skipped day, and resume() offers
@@ -43,7 +44,7 @@ from pathlib import Path
 
 from coach import dmrequeue, dmretry, dmwarmup, dmwatch, matchidle, matchnoshow, phoneminutes, rmgun, serverdrills, spraydrill
 from coach.paths import ROOT
-from coach import startstages
+from coach import startsaw, startstages
 
 HISTORY = ROOT / "data" / "history.jsonl"
 KEEP = ("elapsed_s", "on_map_min", "active_min", "need_min", "shots", "need_shots", "kills", "hs",
@@ -53,6 +54,7 @@ KEEP = ("elapsed_s", "on_map_min", "active_min", "need_min", "shots", "need_shot
         "credited_min", "open_min", "shots_of", "clicks", "inputs", "recorder", "off_ladder_min", "paused_min", "paused_by", "idle_s", "gsi_wait_s", "map_done", "rungs", "real_speed", "real_speed_gun")  # a complete session short of its minutes (coach.serverplay.short)
 OFF_MAP = ("no_server", "no_join", "quit_before_map")  # a server drill dropped before its map, by why
 log = logging.getLogger(__name__)
+KEEP += startsaw.KEYS  # what CS2's posts and the server's console say of it (review 1798830694)
 KEEP += startstages.KEYS  # a server drill's start (review 1798830540)
 
 
@@ -90,7 +92,7 @@ def record(active: Path, why: str, evidence: Callable[[dict], dict]) -> dict | N
             and not (ev.get("gsi") and ev.get("on_map")):
         why = "crashed"  # he was gone from the drill server before it ended (kuhy's 2026-12-17 Steam error)
     if ev and "server_ready" in ev:  # a server drill: how far its start got, who aborted it
-        ev = ev | startstages.facts(a)
+        ev = ev | startstages.facts(a) | startsaw.facts(why, active)
     row = {"drill": drill, "date": a.get("date"), "for": a.get("for"), "started": a.get("started"), "ended": round(time.time(), 1),
            "why": why, "map": a.get("map") or a.get("mode"), "server": sid, "minutes": a.get("minutes"),
            "evidence": {k: ev[k] for k in KEEP if k in ev} if ev else None,

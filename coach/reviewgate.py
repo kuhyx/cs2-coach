@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import time
 
-from coach import matchidle
+from coach import matchidle, startsaw
 
 
 def _secs(rec: dict) -> float:
@@ -44,7 +44,7 @@ def _no_start(rec: dict, min_s: float) -> str | None:
     what = "Left before the map" if ev.get("joined") else "Never joined"  # history's quit_before_map / no_join
     server = "server ready" if ev["server_ready"] else "server not ready"
     n = ev.get("rejoins") or 0
-    return f"{what}: {ev.get('elapsed_s') or _secs(rec):.0f} s, {server}, {n} restart{'' if n == 1 else 's'}."
+    return f"{what}: {ev.get('elapsed_s') or _secs(rec):.0f} s, {server}, {n} restart{'' if n == 1 else 's'}{startsaw.words(rec)}."
 
 
 def fixed(rec: dict, min_s: float) -> dict | None:
