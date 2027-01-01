@@ -80,7 +80,7 @@ class CourseTest(unittest.TestCase):
 
     def test_nothing_finished_yet(self) -> None:
         r = self.score([hit(T0, 1), kill(T0, 1), kill(T0 + 1, 2)])  # the second: a kill with its hit line missing
-        self.assertEqual((r["clean_stages"], r["kills"], r["stages"], r["head_first_pct"]), (0, 2, [], None))
+        self.assertEqual((r["clean_stages"], r["kills"], r["stages"], r["head_first_pct"]), (0, 2, [], 100.0))  # over all kills
         self.assertIsNone(self.score([])["clean_stages"])
 
     def test_outside_the_drill_or_not_his_does_not_count(self) -> None:

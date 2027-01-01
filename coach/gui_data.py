@@ -11,7 +11,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import calloutquiz, changes, drillplan, excused, history, lockdays, matchfetch, phoneminutes, phonereview, practice, clipstatus, rmgun, rmnow, roundclips, roundguide, roundrepeat, roundreview, sessionreview, steamlogin
+from coach import calloutquiz, changes, drillplan, excused, history, lockdays, matchfetch, phoneminutes, phonereview, practice, clipstatus, rmgun, rmnow, roundclips, roundguide, roundrepeat, roundreview, sessionreview, steamlogin, xhairlives
 from coach.paths import DEMOS, MATCHES, REPORTS, ROOT, library_folders
 from coach.report import INPUT_TARGETS, TARGETS
 
@@ -74,7 +74,7 @@ def plan() -> dict:
 
 
 def state() -> dict:
-    p, t, inputs = rmgun.how(plan()), load_tracker(), _jsons(INPUT_REPORTS)  # spray: the rung to do
+    p, t, inputs = xhairlives.how(rmgun.how(plan())), load_tracker(), _jsons(INPUT_REPORTS)  # spray's rung, the course's worst bots
     # Sessions are only added by practice.finish(), after the game verified them.
     logged = [s | {"_i": i} for i, s in enumerate(t["sessions"])]
     matches = _jsons(MATCHES)

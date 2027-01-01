@@ -12,13 +12,14 @@ each stage's end in chat, which CS2's server log keeps (cfg/coachlog.cfg), betwe
 A stage is clean with no death and the first hit on the head for at least HEAD_FIRST of its bots: the crosshair
 was at head height before the shot (his run of 2026-12-14: 10, 10, 10 and 11 of 12, one death). `clean_stages`
 is the most clean stages in one run of the course; a stage whose number does not rise starts the next run.
+Lives, bot spots and `head_first_pct` (over all kills) are coach.xhairlives.
 """
 from __future__ import annotations
 
 import re
 from pathlib import Path
 
-from coach import gamelog
+from coach import gamelog, xhairlives
 
 BOTS = 12        # bots in a stage
 HEAD_FIRST = 11  # of them, first hit on the head, for a clean stage
@@ -50,6 +51,8 @@ def stages(paths: list[Path], wins: list[tuple[float, float]]) -> tuple[list[dic
                     out[-1]["secs"] = round(int(mins) * 60 + int(secs) + int(cs) / 100, 2)
                 continue
             e = gamelog.parse_line(ln)
+            if e is not None and e.kind == "kill" and not e.mine:
+                first = {}  # his death restarts the stage: its bots are unhit again
             if e is None or not e.mine:
                 continue
             if e.kind == "hit":
@@ -74,4 +77,4 @@ def score(paths: list[Path], wins: list[tuple[float, float]]) -> dict:
     best = max((sum(clean(s) for s in r) for r in runs), default=0)
     return {"clean_stages": best if kills else None, "kills": kills, "runs": len(runs),
             "stages": [s | {"clean": clean(s)} for s in done],
-            "head_first_pct": round(100 * sum(s["head_first"] for s in done) / (BOTS * len(done)), 1) if done else None}
+            **xhairlives.read(paths, wins)}  # per life and bot spot, head_first_pct over all kills
