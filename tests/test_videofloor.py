@@ -34,6 +34,20 @@ class FloorTest(unittest.TestCase):
         self.assertIn("rejected", sessionreview.video_problem(rec(0.9), 44.866) or "")
         self.assertFalse(videofloor.complete({"rows": None}))
 
+    def test_cut_session_with_reps_keeps_its_video(self) -> None:
+        cut = [{"event": "ready"}, {"result": "afk"}, {"result": "traded"}, {"result": "lost"}, {"result": "traded"}]
+        r = rec(1.2, cut)  # review 1798832736: 53.4 s of video for 72 s on the map
+        self.assertEqual(videofloor.floor(r), 36)
+        self.assertIsNone(sessionreview.video_problem(r, 53.441))
+        self.assertIn("rejected", sessionreview.video_problem(r, 4.6) or "")
+        self.assertEqual(videofloor.floor(rec(0.3, cut)), 20)
+        self.assertEqual(videofloor.floor(rec(0.9, DONE + cut)), 27)  # complete: never stricter than cut
+
+    def test_void_and_afk_reps_do_not_count(self) -> None:
+        rows = [{"result": r} for r in ("won", "lost", "void", "afk", "timeout_afk")] + ["x", {"event": "void"}]
+        self.assertEqual(videofloor.scored({"rows": rows}), 2)
+        self.assertEqual(videofloor.floor(rec(1.2, rows)), 60)
+
 
 if __name__ == "__main__":
     unittest.main()
