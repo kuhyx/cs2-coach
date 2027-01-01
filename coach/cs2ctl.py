@@ -17,6 +17,7 @@ from __future__ import annotations
 import os
 import re
 import secrets
+import shutil
 import socket
 import struct
 import subprocess
@@ -113,6 +114,9 @@ def set_session_cfg(exec_name: str | None) -> Path | None:
         hook.write_text(HOOK_TEXT)
     body = f"exec {exec_name}\n" if exec_name else "// no cs2-coach session running\n"
     (d / SESSION_CFG).write_text("// written by cs2-coach for the running drill\n" + body)
+    repo, dest = ROOT / "cfg" / f"{exec_name}.cfg", d / f"{exec_name}.cfg"
+    if repo.is_file() and (not dest.exists() or dest.read_bytes() != repo.read_bytes()):
+        shutil.copyfile(repo, dest)  # a new repo cfg, before run.sh deployed it
     return d / SESSION_CFG
 
 

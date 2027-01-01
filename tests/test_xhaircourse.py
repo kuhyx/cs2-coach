@@ -94,7 +94,7 @@ class PlanTest(unittest.TestCase):
     def test_the_drill_is_the_course_and_scores_from_it(self) -> None:
         d = next(d for d in drillplan.read(gui_data.DRILLS)["drills"] if d["id"] == "xhair")
         self.assertEqual([w["id"] for w in d["launch"]["workshop"]], [3267302800, 3295650711, 3289507717])
-        self.assertEqual((d["launch"].get("server"), d["launch"]["exec"], d["score"]), (None, "coachlog", "log"))
+        self.assertEqual((d["launch"].get("server"), d["launch"]["exec"], d["score"]), (None, "prefire", "log"))
         with mock.patch.object(gamelog, "log_files", lambda since: [logfile(stage(T0, 1) + stage(T0 + 100, 2))]):
             r = gamelog.score(d["metric"], WINS, T0, None, [])
         self.assertEqual((r.score, r.detail["runs"]), (2, 1))

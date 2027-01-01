@@ -20,7 +20,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import (aborting, automatch, blocks, cs2ctl, dmblock, dmdrill, dmqueue, dmstripstart, gamelog, gsiclock, gsikeep, history, keyrec, leadin, matchfocus, matchnudge, matchqueue, offline,
+from coach import (aborting, automatch, blocks, coursecfg, cs2ctl, dmblock, dmdrill, dmqueue, dmstripstart, gamelog, gsiclock, gsikeep, history, keyrec, leadin, matchfocus, matchnudge, matchqueue, offline,
                    peekserver, plugclock, pluginready, recording, refill, rejoin, serverdrills, sessionreview, today)
 from coach.cs2ctl import NETCON_PORT, gsi_auth_ok, gsi_token, install_gsi  # noqa: F401  (re-exported)
 from coach.inputrec import INPUTS
@@ -61,7 +61,7 @@ def _take(s: dict) -> None:
     if a and s["t"] < a["started"] or not a and not (a := automatch.open_(s, arrived)):
         return  # none, or from before it
     gsikeep.append(SAMPLES, a["started"], s)
-    if not a.get("cfg_sent") and _on_target(a, s) and a.get("exec") and cs2ctl.netcon([f"exec {a['exec']}"]):
+    if not a.get("cfg_sent") and _on_target(a, s) and a.get("exec") and coursecfg.send(a, s["t"]):
         a["cfg_sent"] = time.time()
         _save_active(a)
 
