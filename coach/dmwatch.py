@@ -150,6 +150,7 @@ def fresh(st: dict, live, watch) -> None:
         live.speed.clear()
         live.last = st["text"] = None
         watch.pending.clear()
+        watch.died = None
         st.pop("shot_at", None)
         st.pop("slump", None)
     st["session"] = started

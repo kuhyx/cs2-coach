@@ -157,12 +157,14 @@ def heard(st: dict, live: dmlast.Live, watch: dmlate.Watch, ev: tuple[int, str, 
 
 
 def late(st: dict, live: dmlast.Live, watch: dmlate.Watch, path: Path | None = None) -> None:
-    """Look at the newest GSI post (the caller holds the lock): his death takes a shot that did not fire
-    back out of the last 5 (coach.dmlate), and may make a slump (coach.dmslump)."""
+    """Look at the newest GSI post (the caller holds the lock): his gun and health as it has them (the
+    keys' look is up to 0.25 s old, and a click just after a death rang as moving), and his death takes a
+    shot that did not fire back out of the last 5 (coach.dmlate), and may make a slump (coach.dmslump)."""
     dmwatch.fresh(st, live, watch)  # here too: a new session must not wait for a click to drop the old line
     had = len(live.shots)
     try:
         gone = watch.post(smp := json.loads((path or dmqueue.LAST).read_text()), live)
+        live.context(smp.get("gun"), 0 if smp.get("me") is False else smp.get("hp"))  # as dmqueue.gun_hp
         advice = dmslump.see(st, smp)
         dmspray.see(st, smp)
         dmempty.see(live, smp)

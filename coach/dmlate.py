@@ -14,6 +14,10 @@ moving; the moving share is 27.5 % without them, 32.3 % with them). So the movin
 rules["moving_range"] (keep, share): in the review line and between maps on his console (coach.dmhint), never on
 the strip. The check, the map targets and the score stay on the measured share.
 
+A first shot between the death post and the respawn post is no shot at all, as in the score
+(coach.dmdead): the strip can take one before it has read the death post (review 1798833068: two clicks
+just after a death read as moving).
+
 drop() does it for the score (coach.dmshots.replay); its verdicts stay in rules ("late_t"), as a session
 keeps no ammo for the review's replay. Watch does it on the strip (tools/dmstrip.py) when the death post
 arrives. Light imports only: the strip runs on the system Python."""
@@ -115,7 +119,8 @@ class Watch:
 
     def __init__(self) -> None:
         self.posts: deque = deque(maxlen=40)    # 4 s of them or more (at most ~10 a second)
-        self.pending: deque = deque(maxlen=8)   # (unix time, X time ms) of first shots since the last death
+        self.pending: deque = deque(maxlen=8)   # (unix time, X time ms) of first shots not yet judged
+        self.died: float | None = None  # the death post's time, until the respawn post
 
     def shot(self, t: int, now: float) -> None:
         self.pending.append((now, t))
@@ -125,11 +130,19 @@ class Watch:
         if self.posts and smp["t"] == self.posts[-1]["t"]:
             return False
         self.posts.append(smp)
-        if smp.get("me") and smp.get("hp") != 0:
+        alive = bool(smp.get("me")) and smp.get("hp") != 0
+        if alive and self.died is None:
             return False
-        end, posts = smp["t"], list(self.posts)
-        gone = {t for u, t in self.pending if 0 < end - u <= LATE_S and judge(u, end, posts) != "fired"}
+        now, posts, gone = smp["t"], list(self.posts), set()
+        if self.died is None:  # the death post: the clicks just before it
+            self.died = now
+            gone = {t for u, t in self.pending if 0 < now - u <= LATE_S and judge(u, now, posts) != "fired"}
+        gone |= {t for u, t in self.pending if u >= self.died and not (alive and u >= now)}  # clicked while dead
+        later = [p for p in self.pending if alive and p[0] >= now]
         self.pending.clear()
+        self.pending.extend(later)
+        if alive:
+            self.died = None
         if not any(t in gone for t, _ in live.shots):
             return False
         live.shots = [s for s in live.shots if s[0] not in gone]

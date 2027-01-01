@@ -164,7 +164,7 @@ def test_the_strip_says_why_the_coach_did_not_answer(monkeypatch: pytest.MonkeyP
 def test_the_strip_counts_its_shots(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(dmstrip.dmlast, "detail", lambda *a: "d")
     monkeypatch.setattr(dmstrip.dmlast, "say", lambda *a: "s")
-    live = SimpleNamespace(feed=lambda *a: "0 stopped, 0/1", shots=[1, 2, 3], last={"last": {"class": "still"}}, rule="tap", board=dmboard.Board())
+    live = SimpleNamespace(feed=lambda *a: "0 stopped, 0/1", shots=[1, 2, 3], last={"last": {"class": "still"}}, rule="tap", board=dmboard.Board(), context=lambda *a: None)
     st = {"on": True, "started": T}
     watch = SimpleNamespace(shot=lambda *a: None, post=lambda s, lv: bool(lv.shots.pop()))
     for _ in range(3):

@@ -6,7 +6,7 @@ import json
 import threading
 from pathlib import Path
 
-from coach import dmdead, dmdrill, dmhint, dmlast, dmlate, dmnokill, dmqueue, dmshots
+from coach import dmdead, dmdrill, dmhint, dmlast, dmlate, dmnokill, dmqueue, dmshots, dmwatch
 from tests.test_dmshots import log
 from tests.test_dmstrip import dmstrip
 
@@ -175,6 +175,49 @@ def test_the_strip_takes_the_shot_back_when_the_death_arrives(tmp_path: Path, mo
     click(118.0)
     post(s(118.4, me=False))  # his killer's view, nothing about the shot: unknown
     assert live.shots == [] and st["text"] is None
+
+
+def test_the_strip_and_the_score_name_the_same_first_shots_around_a_death(tmp_path: Path, monkeypatch) -> None:
+    """Review 1798833068, t=371.9 and t=481.87: a click just after the death post, before the keys' next look."""
+    now = [100.0]
+    monkeypatch.setattr(dmstrip.time, "time", lambda: now[0])
+    live, watch = dmlast.Live(), dmlate.Watch()
+    st: dict = {"on": True, "text": None}
+    path = tmp_path / "last_gsi.json"
+    posts = [s(100.0, 30), s(102.5, None, 0, gun=None), s(104.0, 30), s(106.5, 29, me=False), s(108.0, 30)]
+    clicks = [101.0, 102.6, 105.0, 106.6, 109.0]
+    for _, smp in sorted([(p["t"], p) for p in posts] + [(c, None) for c in clicks], key=lambda e: e[0]):
+        if smp:
+            path.write_text(json.dumps(smp))
+            dmstrip.late(st, live, watch, path)
+        else:
+            now[0] = _
+            dmstrip.heard(st, live, watch, (round(_ * 1000), "b+", "1"))
+    events = [(c, "b+", "1") for c in clicks]
+    monkeypatch.setattr(dmshots.inputs, "input_events", lambda *a: events)
+    score = dmshots.replay([], [(100.0, 110.0)], posts, [(102.5, 104.0), (106.5, 108.0)])
+    assert [t for t, _ in live.shots] == [t for t, _ in score.shots] == [101000, 105000, 109000]
+
+
+def test_the_strip_takes_back_a_shot_clicked_while_dead(monkeypatch) -> None:
+    """One that got in before the strip read the death post, and one the respawn post shows was dead."""
+    live, watch = dmlast.Live(), dmlate.Watch()
+
+    def shot(u: float) -> None:
+        live.shots.append((round(u * 1000), "still"))
+        watch.shot(round(u * 1000), u)
+
+    watch.post(s(100.0), live)
+    watch.post(s(101.0, None, 0, gun=None), live)
+    shot(101.2)
+    assert watch.post(s(101.5, None, 0, gun=None), live) and live.shots == []
+    shot(101.8)
+    shot(102.5)  # after the respawn post
+    assert watch.post(s(102.0), live) and [t for t, _ in live.shots] == [102500]
+    st = {"started": 2.0, "session": 1.0}
+    watch.died = 1.0
+    dmwatch.fresh(st, live, watch)
+    assert watch.died is None and not watch.pending
 
 
 def test_the_strip_ignores_menu_and_away_clicks_and_the_thread_ends(monkeypatch) -> None:
