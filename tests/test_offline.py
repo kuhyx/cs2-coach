@@ -132,6 +132,7 @@ class PeeksOfflineTest(unittest.TestCase):
         P.abort()
         row = history.load()[-1]
         self.assertEqual((row["server"], row["map"], row["evidence"]["rejoins"]), (None, "de_mirage", 2))
+        self.assertEqual((row["evidence"]["how"], row["evidence"]["ended_by"]), ("steam", "lock"))  # as it started, not its offline relaunch (coach.startstages)
         self.assertEqual(row["evidence"]["offline_t"], a["offline_t"])
 
     def test_a_hotkey_switch_gets_its_grace_from_the_fallback(self) -> None:

@@ -54,7 +54,8 @@ def if_stuck(a: dict, ev: dict, drill: Callable[[str], dict], save: Callable[[di
         how = launch.launch(t)
     except launch.PracticeError:
         how = "failed"  # CS2 would not close: the session is left as it is
-    a |= {k: t[k] for k in ("map", "id", "mode", "modes", "exec", "cmd")} | {"server": None, "how": how}
+    a |= {k: t[k] for k in ("map", "id", "mode", "modes", "exec", "cmd")} \
+        | {"server": None, "how": how, "start_sid": a["server"], "start_how": a["how"]}
     save(a)
     recording.start()  # a server drill's video waits for its first rep, which never came
     return True

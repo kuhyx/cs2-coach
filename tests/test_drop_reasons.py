@@ -56,7 +56,7 @@ def test_history_names_why_it_never_reached_the_map(tmp_path: Path) -> None:
     off = {"seen_map": False, "server_ready": True, "ready_t": 9.0, "joined": False, "joined_t": None}
     assert _end(tmp_path, off | {"server_ready": False, "ready_t": None})["why"] == "no_server"
     row = _end(tmp_path, off)
-    assert row["why"] == "no_join" and row["evidence"] == off
+    assert row["why"] == "no_join" and row["evidence"] == off | {"how": None, "ended_by": None}  # coach.startstages
     assert _end(tmp_path, off | {"joined": True, "joined_t": 12.0})["why"] == "quit_before_map"
     assert _end(tmp_path, off | {"seen_map": True})["why"] == "dropped"  # on the map: left it, not this
     assert _end(tmp_path, {"seen_map": False}, drill="strafe")["why"] == "dropped"  # no server drill session

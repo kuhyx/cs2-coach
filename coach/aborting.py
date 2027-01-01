@@ -24,21 +24,30 @@ STARTING = ROOT / "data" / "starting.lock"  # written by each start (coach.launc
 OPENING_S = 60.0  # s Steam may take to bring up the CS2 it was asked for
 
 
-def note() -> None:
+def note(his: bool = False) -> None:
+    """Stamp an abort: when, and whose (`his` click, else the lock's)."""
     STAMP.parent.mkdir(exist_ok=True)
-    STAMP.write_text(repr(time.time()))
+    STAMP.write_text(f"{time.time()!r} {'him' if his else 'lock'}")
 
 
-def _at() -> float:
+def _stamp() -> tuple[float, str | None]:
+    """The last abort: when and whose ("him", "lock"); (0.0, None): none."""
     try:
-        return float(STAMP.read_text())
+        at, *who = STAMP.read_text().split()
+        return float(at), who[0] if who else None
     except (OSError, ValueError):
-        return 0.0
+        return 0.0, None
+
+
+def ended_by(since: float) -> str | None:
+    """Who aborted the session begun at `since`; None: no abort ended it."""
+    at, who = _stamp()
+    return who if at >= since else None
 
 
 def check(since: float) -> None:
     """Refuse to go on with a start begun at `since` that was aborted meanwhile."""
-    if _at() >= since:
+    if _stamp()[0] >= since:
         peekserver.stop()
         raise PracticeError("aborted")
 

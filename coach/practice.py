@@ -158,8 +158,8 @@ def _start(drill_id: str, day: str | None = None, part: int | None = None, avoid
 
 
 def abort(his: bool = False) -> None:
-    """`his`: his click, not the lock's: the CS2 opened for it closes too."""
-    aborting.note()
+    """`his`: his click, not the lock's: its CS2 closes too."""
+    aborting.note(his)
     with LOCK:
         if (a := _load_active()) and a.get("stage") != "score":
             _credit(a, evidence(a))  # minutes since the last tick

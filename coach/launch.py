@@ -20,6 +20,7 @@ from pathlib import Path
 from coach import clipyield, cs2ctl, dmqueue, nadefocus, peekserver, plugindeployed, serverdrills
 from coach.cs2ctl import NETCON_PORT
 from coach.paths import ROOT
+from coach import startstages
 
 CONNECT_DELAY = 8.0  # s after the CS2 window appears (a link sent too early is dropped, then retried)
 NO_WINDOW_S = 90.0  # CS2 has run this long but no window was found: join anyway
@@ -216,6 +217,7 @@ def _join(url: str, drill: str | None) -> None:
             log.warning("CS2 was closed: no more joins")
             return
         _steam_url(url)
+        startstages.link(drill)
         log.warning("join %d sent: %s", i + 1, url.rsplit("/", 1)[0])  # no password in the log
         if not sid:
             return
@@ -234,6 +236,7 @@ def launch_server(t: dict) -> str:
     url = peekserver.connect_url()
     if cs2ctl.cs2_running():
         _steam_url(url)  # at once; a link CS2 drops (still leaving the last server) comes again
+        startstages.link(t["server"])
         _join_later(url, t["server"])
         return "steam"
     cfg = serverdrills.DRILLS[t["server"]].client_cfg
@@ -300,6 +303,7 @@ def main(argv: list[str]) -> None:
     if argv[:1] != ["--join"] or len(argv) != 2:
         raise SystemExit("usage: python -m coach.launch --join DRILL")
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    startstages.watch(argv[1])
     _connect_when_up(peekserver.connect_url(), argv[1])
 
 
