@@ -24,9 +24,10 @@
 // tick and never changes mid-rep, so a pull never starts with him far past the edge. coach.tradehold checks it. No HUD
 // line: nothing is shown.
 // Self-test: the killer seldom runs that far, so in a staged miss (TradeDrill.Test.cs: bots stopped, no fight) he is
-// once put TestOutU past the edge, toward the player's spot (open: the self-test's killer is in view from it). In a
-// later staged miss the point is the first of the map's real spots (Probe.Me) with no sight of him: blocked, put out
-// again, no pull.
+// once put TestOutU past the edge, toward the player's spot (open: the self-test's killer is in view from it). In
+// lap 2's staged miss the point is the first of the map's real spots (Probe.Me) with no sight of him: blocked, put out
+// again, no pull. The lap decides, not what this instance staged before: the e2e's hot reload (reload.py) dropped
+// that memory, and lap 2 then staged the held case again.
 using System.Numerics;
 using CounterStrikeSharp.API.Core;
 
@@ -42,9 +43,9 @@ public sealed partial class TradeDrill
     float _pullU;               // the farthest one pull moved him
     int _killerPulls;
     bool? _blocked;             // this rep's swing point has no sight of the killer's head (null: not traced yet)
-    bool _testOut, _testFree;   // self-test: he was put past the edge, held and free
+    bool _testOut;              // self-test: he was put past the edge this rep
 
-    void ResetHold() => (_killerOff, _pullU, _killerPulls, _blocked) = (-1f, 0f, 0, null);
+    void ResetHold() => (_killerOff, _pullU, _killerPulls, _blocked, _testOut) = (-1f, 0f, 0, null, false);
 
     /// <summary>Every tick from the cue: how far he is from his spot; held, more than HoldU stops him at that edge.</summary>
     void Hold()
@@ -57,7 +58,7 @@ public sealed partial class TradeDrill
         _killerOff = MathF.Max(_killerOff, d);
         _blocked ??= Blocked(a);
         var free = _blocked == true || _look is { Los: false, At: null };
-        if (_d.Test && _testMiss && !(free ? _testFree : _testOut)) { TestOut(pawn, a, o.Z, free); return; }
+        if (_d.Test && _testMiss && !_testOut) { TestOut(pawn, a, o.Z); return; }
         if (free || d <= HoldU) return;
         _killerPulls++;
         float nx = dx / d, ny = dy / d;  // away from his spot
@@ -75,18 +76,17 @@ public sealed partial class TradeDrill
         var me = _d.Me()?.PlayerPawn.Value;
         bool Hidden(Vector3 feet) => !Swing.SeesFrom(feet + new Vector3(0f, 0f, EyeZ), head, me);
         var at = _look is { Los: false } ? _look.At : null;
-        if (_d.Test && _testMiss && _testOut && !_testFree)  // the self-test's blocked point, by a real trace
+        if (_d.Test && _testMiss && _progress!.Lap > 1)  // the self-test's blocked point, by a real trace
             at = _d.Session!.Spots.SelectMany(s => s.Probes).Select(p => At(p.Me)).FirstOrDefault(p => p is { } f && Hidden(f)) ?? at;
         return at is { } x && Hidden(x);
     }
 
-    /// <summary>Self-test, once held and once free: the killer past the edge toward the player's spot; held, the next
+    /// <summary>Self-test, once a staged miss: the killer past the edge toward the player's spot; held, the next
     /// tick pulls him.</summary>
-    void TestOut(CBaseEntity pawn, float[] a, float z, bool free)
+    void TestOut(CBaseEntity pawn, float[] a, float z)
     {
         if (Current?.Me.Pos is not { Length: 3 } m) return;
-        if (free) _testFree = true;
-        else _testOut = true;
+        _testOut = true;
         var way = Vector2.Normalize(new Vector2(m[0] - a[0], m[1] - a[1])) * (HoldU + TestOutU);
         _d.Trace($"self-test: the killer is put {HoldU + TestOutU:0} u off his spot");
         pawn.Teleport(new Vector3(a[0] + way.X, a[1] + way.Y, z), null, new Vector3(0f, 0f, 0f));
