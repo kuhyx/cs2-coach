@@ -11,7 +11,7 @@ and try come again with the cue 1.5 s after it, and that rep's row logs "afk_s".
 """
 from __future__ import annotations
 
-from coach import tradestill
+from coach import tradeleash, tradestill
 
 AFK = "afk"
 TEST_REP = 4            # the self-test's bot is away in the rep after its 4th counted one (TradeDrill.Afk.cs TestAfkTries)
@@ -35,7 +35,7 @@ def afk_ok(rows: list[dict]) -> bool:
     s = nxt.get("afk_s")
     return (a.get("why") == "idle" and a.get("phase") == "wait" and a.get("traded") is False
             and (a.get("idle_s") or 0) >= WAIT_AWAY_S and (nxt.get("spot"), nxt.get("run")) == (a.get("spot"), a.get("run"))
-            and isinstance(s, (int, float)) and s > WAIT_AWAY_S and 0.9 <= (nxt.get("cue_s") or 0) <= 2.6
+            and isinstance(s, (int, float)) and s > WAIT_AWAY_S and 0.9 <= tradeleash.drawn_cue_s(nxt) <= 2.6
             and sum(r.get("afk_s") is not None for r in rs) == 1)
 
 

@@ -40,6 +40,7 @@ public sealed partial class TradeDrill
     void Arm(float now)
     {
         _spawnAt = now;
+        ResetGun();  // TradeDrill.Gun.cs
         (_waiting, _inputAt, _readyS) = (!_playing, null, null);
         if (_waiting) _d.Trace("first rep: waits for his input");
         else Clock(now);
@@ -57,6 +58,7 @@ public sealed partial class TradeDrill
     void WaitInput(float now)
     {
         Leash(now);  // TradeDrill.Leash.cs: from the rep's clock on, he holds his spot
+        HoldForGun(now);  // TradeDrill.Gun.cs: no cue before his gun can fire
         if (!_waiting) return;
         if (_inputAt == null && Input(now)) _inputAt = now;
         if (_inputAt is not { } t || now - t < ReadyS) return;

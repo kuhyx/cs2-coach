@@ -25,6 +25,7 @@ public sealed partial class TradeDrill
         if (_phase == Phase.Done) return WonText is { Length: > 0 } won ? won : $"Time's up: {_progress.ClearedCount}/{_progress.Count} spots cleared";
         if (_phase == Phase.Live) return _ringBeams.Count > 0 ? "Walk to the green ring" : "";
         if (_phase != Phase.Wait) return "";
+        if (_gunOut) return "Gun out";  // Gun.cs: the cue waits for it
         if (_waiting && _inputAt == null) return "Ready: move to start";
         return _hint ? KillerShort(Current!.KillerLine(_progress.Places[_progress.Current])) : _scaffold ? ScaffoldLine
             : _walkSide is { } side ? $"Look {side} as you walk" : _aim is { } aim ? $"Aim toward {aim}" : "Your mate is about to go down";

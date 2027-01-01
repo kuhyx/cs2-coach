@@ -140,7 +140,7 @@ class SelfTestTest(unittest.TestCase):
             r |= {"window_s": r.get("window_s"), "slow": r.get("slow", False), "lap_spots": [1, 2]}
         for r in reps:  # held on the spot; the first rep's staged drift put back once (coach.tradeleash)
             r |= {"drift_u": 100.0, "leash_resets": 1, "cue_s": 2.0} if r is reps[0] else {"drift_u": 2.5, "leash_resets": 0}
-        for r in (x for x in reps if "result" in x):  # the killer fought after the cue, the session's window (coach.tradesight)
+        for r in (x for x in reps if "result" in x):  # coach.tradesight
             r |= {"moved_u": 0.0, "fight_s": 1.6 if r is reps[0] else 2.04 if r.get("los_turn") else None, "from_sight": False, "trade_s": T.TRADE_S,
                   "killer_first_shot_s": 1.7 if r is reps[0] else None}  # the killer waited after saw_s (coach.tradekiller)
             r |= {"saw_pos": [1.0, 2.0, 3.0], "saw_view_off_deg": 9.5, "saw_traces_of_3": 3} if r.get("saw_s") is not None else {}
@@ -149,12 +149,15 @@ class SelfTestTest(unittest.TestCase):
             r |= {"hold_u": 24.0, "killer_drift_u": 27.0, "killer_pulls": 2, "pull_u": 3.0} if "secs" in r else {}  # coach.tradehold
             r |= {"tap_far": False, "held": False, "tap_gap_ms": None, "scaffold": False}  # coach.tradetap, tradescaffold
             r |= {"hud_lines": 1, "hud_cue": "TRADE!", "hud_cue_ms": 0, "stop_rule_ok": True, "aim": None}  # tradebig, firststop, tradeaim
-        lost2 = next(r for r in reps if r.get("lap") == 2 and r["result"] == "lost")  # the lap-2 loss becomes a held kill (a non-trade too)
+        for i, r in enumerate(x for x in reps if "result" in x):  # the knife rep's cue waited for its gun (coach.tradegun)
+            r |= {"gun_ready_s": 0.8, "gun_held_s": 1.4 if i == 2 else 0.0, "gun_out": i == 2}
+            r |= {"cue_s": r["cue_s"] + 1.4} if i == 2 else {}
+        lost2 = next(r for r in reps if r.get("lap") == 2 and r["result"] == "lost")  # a non-trade too
         lost2 |= {"result": "traded_held", "tap_far": True, "held": True, "tap_gap_ms": 110}
-        at = reps.index(lost2) + 1  # its spot's next 2 reps with the P250, counted nowhere (coach.tradescaffold)
+        at = reps.index(lost2) + 1  # 2 uncounted P250 reps (coach.tradescaffold)
         reps[at:at] = [lost2 | {"result": "traded", "traded": True, "held": False, "scaffold": True, "weapon": "weapon_p250"}] * 2
         walk = [r for r in reps if r.get("spot") == 2 and r.get("lap", 1) >= 2 and not r.get("scaffold")]  # coach.tradeaim
-        for i, r in enumerate(walk):  # the killer 40° left of his view twice, then told so
+        for i, r in enumerate(walk):  # 40° left twice, then told
             r |= {"saw_yaw_deg": 40.0, "look": None} if i < 2 else {"look": "left"}
         for r in reps:
             r.setdefault("look", None)

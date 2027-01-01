@@ -37,7 +37,7 @@ class RuleTest(unittest.TestCase):
 
     def test_checks_the_staged_drift_alone(self) -> None:
         ok = dict(L.checks([rep(100.0, 1, cue=2.4), rep(), rep(0.0)]))
-        self.assertEqual(ok, {L.LOGGED: True, L.HELD: True})
+        self.assertTrue(ok[L.LOGGED] and ok[L.HELD])
         self.assertFalse(dict(L.checks([rep(), rep()]))[L.HELD])                  # no drift staged
         self.assertFalse(dict(L.checks([rep(100.0, 2), rep()]))[L.HELD])          # put back twice
         self.assertFalse(dict(L.checks([rep(100.0, 1), rep(50.0, 1)]))[L.HELD])   # another rep drifted

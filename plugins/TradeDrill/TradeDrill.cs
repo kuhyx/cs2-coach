@@ -112,7 +112,7 @@ public sealed partial class TradeDrill : BasePlugin
         _pendingStart = false;
         if (_phase == Phase.Done || Current is not { } s) return;
         var me = _d.Me();
-        if (me == null) { if (_d.Test) Later(0.5f); return; }  // starts when the player is in (OnConnect); the test's bot: soon
+        if (me == null) { if (_d.Test) Later(0.5f); return; }  // once he is in (OnConnect); the test's bot: soon
         var (mate, killer) = (Mate(), Killer());
         _d.Trace($"start rep: phase {_phase}, me {me.PlayerName}/{me.Team}, mate {mate?.PlayerName}, killer {killer?.PlayerName}");
         if (mate == null || killer == null)
@@ -257,7 +257,7 @@ public sealed partial class TradeDrill : BasePlugin
             ["cue_s"] = Math.Round(_cueAt - _repStart, 2), ["ready_s"] = _readyS, ["my_hits"] = _myHits, ["killer_placed"] = _placed,
             ["mate_feed"] = _mateFeed, ["hint"] = _hint, ["killer_place"] = _progress.Places[_progress.Current],
             ["match"] = s.Outcome, ["weapon"] = Gun(s), ["killer_weapon"] = s.Killer.Weapon,
-        }).Concat(StopRow(s)).Concat(VoidRow(result)).Concat(LeashRow()).Concat(AfkRow()).Concat(BigRow()).Concat(MasterRow()).ToDictionary(kv => kv.Key, kv => kv.Value));
+        }).Concat(StopRow(s)).Concat(VoidRow(result)).Concat(LeashRow()).Concat(GunRow()).Concat(AfkRow()).Concat(BigRow()).Concat(MasterRow()).ToDictionary(kv => kv.Key, kv => kv.Value));
         _d.Flash(result == Void ? VoidText() : result switch
         {
             _ when TapText(result) is { } tap => tap,

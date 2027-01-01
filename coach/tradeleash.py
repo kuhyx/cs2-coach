@@ -11,6 +11,8 @@ Rows from before have neither field.
 """
 from __future__ import annotations
 
+from coach import tradegun
+
 LEASH_U = 40.0          # his 2D distance from his spot in the wait: over this, back on it
 PUSH_S = 0.5            # a reset puts the cue this much later
 TEST_DRIFT_U = 100.0    # self-test: the bot playing him moved this far off its spot in the first rep's wait
@@ -29,8 +31,8 @@ def resets(r: dict) -> int:
 
 
 def drawn_cue_s(r: dict) -> float:
-    """The rep's cue as drawn (1-2.5 s), its leash pushes taken off cue_s."""
-    return r.get("cue_s", 0) - PUSH_S * resets(r)
+    """The rep's cue as drawn (1-2.5 s), its leash pushes and its wait for his gun (coach.tradegun) off cue_s."""
+    return r.get("cue_s", 0) - PUSH_S * resets(r) - tradegun.held_s(r)
 
 
 def leash_score(reps: list[dict]) -> dict:
@@ -50,4 +52,4 @@ def checks(reps: list[dict]) -> list[tuple[str, bool]]:
     first, rest = (reps[0], reps[1:]) if reps else ({}, [])
     return [(LOGGED, bool(reps) and all(logged(r) for r in reps)),
             (HELD, resets(first) == 1 and num(u := first.get("drift_u")) and u > LEASH_U
-             and all(resets(r) == 0 for r in rest))]
+             and all(resets(r) == 0 for r in rest)), *tradegun.checks(reps)]
