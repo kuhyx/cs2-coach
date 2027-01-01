@@ -23,7 +23,8 @@ public sealed partial class TradeDrill
     readonly List<float> _shots = new();
     readonly List<object[]> _hits = new();
     float? _killAt;                 // his hit that killed the killer (game time)
-    int? _clip;                     // the bullets in his gun, as last seen live
+    int? _clip;                     // the bullets in his gun, as last seen live or left by his last shot
+    float? _firedAt;                // his last shot (game time)
     int _hitGroup;                  // the kept hit's (Follow.cs)
     bool _testAgain, _testAgained;  // self-test: this rep is the slow follow-up rep; one showed "Again"
 
@@ -32,7 +33,7 @@ public sealed partial class TradeDrill
     {
         _shots.Clear();
         _hits.Clear();
-        (_killAt, _clip, _hitGroup) = (null, null, 0);
+        (_killAt, _firedAt, _clip, _hitGroup) = (null, null, null, 0);
         _testAgain = _d.Test && _testHeld && !_testAgained && !_scaffold;
         if (_testAgain) SetHp(Killer(), TestHeldHp);  // self-test: the first hit never kills
     }
@@ -63,9 +64,16 @@ public sealed partial class TradeDrill
     /// <summary>Live, each tick (Watch): the last reading outlasts his death.</summary>
     void SampleClip() => _clip = GunClip(_d.Me()) ?? _clip;
 
-    /// <summary>The bullets in his gun at the rep's end. In the killing shot's tick Clip1 still counts the bullet
-    /// (e2e: every kill read one more than the clip less its shots).</summary>
-    int? BulletsLeft() => (GunClip(_d.Me()) ?? _clip) - (_killAt == Server.CurrentTime ? 1 : 0);
+    /// <summary>His shot (OnFire). In its tick Clip1 still counts the bullet (e2e: every kill read one more than the
+    /// clip less its shots), and he may die before the next sample, so what it leaves is kept here.</summary>
+    void NoteClip(CCSPlayerController? me)
+    {
+        if (GunClip(me) is not ({ } c and > 0)) return;
+        (_clip, _firedAt) = (c - 1, Server.CurrentTime);
+    }
+
+    /// <summary>The bullets in his gun at the rep's end; in a shot's tick, what that shot left (NoteClip).</summary>
+    int? BulletsLeft() => _firedAt == Server.CurrentTime ? _clip : GunClip(_d.Me()) ?? _clip;
 
     /// <summary>The follow-up time a rep's result shows: a trade or a too-late kill whose next shot came after FollowS,
     /// not with a bolt-action gun; else null.</summary>

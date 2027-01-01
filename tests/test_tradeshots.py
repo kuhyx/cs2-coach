@@ -52,10 +52,11 @@ class PluginTest(unittest.TestCase):
         cs = (PLUGIN / "TradeDrill.Shots.cs").read_text()
         for line in ('result is "traded" or "missed_late" && !Bolt.Contains(weapon) && followup > FollowS', '$"Again {f:0.00}\\n',
                      '["shots"] = _shots.ToArray(), ["hits"] = _hits.ToArray(), ["kill_after_hit_s"]', '["again_s"] = again,',
-                     "(GunClip(_d.Me()) ?? _clip) - (_killAt == Server.CurrentTime ? 1 : 0)"):
+                     "(_clip, _firedAt) = (c - 1, Server.CurrentTime);",  # his death in that tick keeps it
+                     "_firedAt == Server.CurrentTime ? _clip : GunClip(_d.Me()) ?? _clip;"):
             self.assertIn(line, cs)
         late = (PLUGIN / "TradeDrill.Late.cs").read_text()
-        for line in ("ResetShots();", "SampleClip();", "_shots.Add(SinceCue());", ".Concat(ShotRow(result))"):
+        for line in ("ResetShots();", "SampleClip();", "_shots.Add(SinceCue());", "NoteClip(e.Userid);", ".Concat(ShotRow(result))"):
             self.assertIn(line, late)
         self.assertIn("LogHit(health, group);", (PLUGIN / "TradeDrill.Follow.cs").read_text())
         self.assertIn("_ => AgainText(result),", (PLUGIN / "TradeDrill.Tap.cs").read_text())

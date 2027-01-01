@@ -57,6 +57,7 @@ public sealed partial class TradeDrill
         if (_phase != Phase.Live || !_d.IsMe(e.Userid) || e.Weapon.Contains("knife")) return HookResult.Continue;
         _shotS ??= SinceCue();
         _shots.Add(SinceCue());  // TradeDrill.Shots.cs
+        NoteClip(e.Userid);  // TradeDrill.Shots.cs
         NoteShotPos(e.Userid);  // TradeDrill.Seen.cs
         FirstShot(e.Userid, Current);  // TradeDrill.Stop.cs
         NoteFollow();  // TradeDrill.Follow.cs
