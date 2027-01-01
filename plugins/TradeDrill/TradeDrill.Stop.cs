@@ -14,7 +14,8 @@
 // rep gives it TestHeldHp once, as peeks' TestSprayHp: it lives to shoot back. A pushed rep too: at 1 HP its
 // moving first shot missed in 2 of 10 runs, the killer (on him since mutual sight) one-tapped it, and every
 // rep stayed pushed (no traded_moving), so the scripted follow and held reps slid into lap 2 and a spot never
-// traded at full speed before lap 3 (the stage check failed).
+// traded at full speed before lap 3 (the stage check failed). A push into a wall stopped him and his first
+// shot was a "release" at 2-16 u/s, not a moving one (two e2e runs, 2027-01-01): a blocked push turns round.
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using DrillCore;
@@ -31,6 +32,7 @@ public sealed partial class TradeDrill
 
     readonly FirstStop _first = new();
     bool _fight, _testMoved, _testHp;           // the bots fight (bot_stop 0); self-test: a rep ended traded_moving
+    float _testSide = 1f;                       // self-test: which way he is pushed
 
     static float Limit(Spot s) => s.Limit > 0 ? s.Limit : DefaultLimit;
 
@@ -101,7 +103,8 @@ public sealed partial class TradeDrill
             return;
         }
         NoTestKnife(pawn);
-        var r = (pawn.EyeAngles.Y + 90f) * MathF.PI / 180f;
+        if (pawn.AbsVelocity is { } v && MathF.Sqrt(v.X * v.X + v.Y * v.Y) < TestPushV / 2) _testSide = -_testSide;
+        var r = (pawn.EyeAngles.Y + 90f * _testSide) * MathF.PI / 180f;
         Game.Push(me, TestPushV * MathF.Cos(r), TestPushV * MathF.Sin(r));
     }
 
