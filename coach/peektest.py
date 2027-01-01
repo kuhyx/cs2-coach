@@ -16,7 +16,7 @@ import math
 from pathlib import Path
 
 from coach import peekback, peekduel, peekexpose, peekfollow, peekgun, peekheld, peekjitter, peekleash, peekmiss, peekreplay, peekstage, peekswing, peektrigger, safety
-from coach.peekhint import HINTED, LOSSES, hints  # noqa: F401  (LOSSES: tests)
+from coach.peekhint import HINTED, LOSSES, SHORT, hints  # noqa: F401  (LOSSES: tests)
 from coach.peekreplay import AWAY, RIFLES, STOPS, WON_MOVING
 
 TEST_MAP = "de_dust2"
@@ -180,7 +180,7 @@ def blocks(reps: list[dict]) -> list[tuple[str, bool]]:
     return [(BLOCKED, seen and ok)]
 
 
-MANY_REPS = ("a body-first win was not counted: its spot came up again", MOVED, SPRAYED, HINTED, BLOCKED, peekjitter.VARIED, *peekfollow.MANY, *peekheld.MANY, peekgun.SWAPPED,
+MANY_REPS = ("a body-first win was not counted: its spot came up again", MOVED, SPRAYED, HINTED, SHORT, BLOCKED, peekjitter.VARIED, *peekfollow.MANY, *peekheld.MANY, peekgun.SWAPPED,
              peekexpose.STAGED, peektrigger.STAGED, *peekmiss.MANY)  # checks lap 1 alone may miss
 
 

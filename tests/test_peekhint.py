@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import unittest
 
-from coach import peektest
+from coach import peekhint, peektest
 from test_peektest import HINTED, LAP1, LAP2, MOVED, failed, rep
 
 NAME = peektest.HINTED
@@ -48,6 +48,12 @@ class HintTest(unittest.TestCase):
         lost = rep(1, "lost", 2, hint=True)
         self.assertTrue(ok([MOVED, rep(1, "lost", 2), rep(1, "lost", 2), lost, lost, *HINTED]))
         self.assertFalse(ok([MOVED, rep(1, "lost", 2), rep(1, "lost", 2), lost, lost, rep(1, "won", 2, True)]))
+
+    def test_the_hud_said_only_the_short_sentence(self) -> None:  # idea 1798832836-7
+        said = lambda reps: dict(peektest.hints(reps))[peekhint.SHORT]
+        self.assertTrue(said([rep(1, "lost"), *HINTED]))
+        self.assertFalse(said([HINTED[0], {**HINTED[1], "hint_said": "Hint: green where you stood"}]))
+        self.assertFalse(said([rep(1, "lost", 2, hint=True)]))  # no row says it
 
 
 if __name__ == "__main__":

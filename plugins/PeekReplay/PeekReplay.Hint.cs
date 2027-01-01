@@ -5,6 +5,9 @@
 // marks for their first HintS: a green ring and post where he stood when the killer shot in the match (his
 // path at EngageT), and a red line at head height where the killer stood then (its path at EngageT). Then
 // they fade out over FadeS. The row logs "hint"; a hinted win doesn't count toward clearing the spot.
+// The HUD names the two colors in four words (idea 1798832836-7: the old 11-word sentence ran across half the
+// screen at 62.0 s, while he was already shooting, on a rep of 1.51 s); the full sentence goes to his console.
+// The row logs what the HUD said as "hint_said".
 using System.Drawing;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
@@ -19,16 +22,19 @@ public sealed partial class PeekReplay
     const float HintS = 1.0f, FadeS = 0.4f;
     const int FadeSteps = 4;
     const float HeadZ = 64f, HeadHalf = 20f, RingR = 14f;
+    const string HintSays = "Green: you, red: him";  // one sentence (a full stop would be cut there)
 
     bool _hint;                            // this rep is hinted (row "hint")
     readonly List<(CBeam B, float W)> _hintBeams = new();  // each mark and its full width
     int _hintGen;                          // a fade's timers act only on their own rep's marks
+    string? _hintSaid;                     // what the HUD said at this rep's marks (row "hint_said")
 
     /// <summary>At the rep's start (Place): the marks, if the spot's rep is hinted.</summary>
     void Hint(Spot s)
     {
         HideHint();
         _hint = _progress?.Hint == true;
+        _hintSaid = null;
         if (!_hint || s.Frames.Count == 0) return;
         var k = Path16.At(s.Frames, s.EngageT);
         var head = new V3(k.X, k.Y, k.Z + HeadZ);
@@ -47,7 +53,8 @@ public sealed partial class PeekReplay
         var side = d.LengthSquared() > 1f ? V3.Normalize(new V3(-d.Y, d.X, 0)) : V3.UnitX;  // across his view of it
         Add(head - side * HeadHalf, head + side * HeadHalf, Color.Red, 1.5f);
         _d.Trace($"hint: {_hintBeams.Count} marks, the fight at {head.X:0} {head.Y:0} {head.Z:0}");
-        _d.Flash("Hint: green where you stood when he shot, red his head then", HintS + FadeS);
+        _hintSaid = _d.Flash(HintSays, HintS + FadeS);
+        _d.Console("Hint: green where you stood when he shot, red his head then");
         var gen = ++_hintGen;
         for (var i = 1; i <= FadeSteps; i++)
         {

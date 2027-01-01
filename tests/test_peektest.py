@@ -36,7 +36,7 @@ LAP1 = [rep(1, "lost", away=["idle"], away_s=4.0), rep(1, "won", head=False, eng
         away=["idle"], away_s=13.1, idle=1), rep(1, "won", head=True, run=3), SPRAY, NOCOUNT, SWUNG]  # missed: again (2/3)
 V = {"varied": True, "jitter_s": -0.31, "hold_s": 0.62, "react_s": 0.274}  # a spot with a counted win (coach.peekjitter)
 MOVED = rep(1, peekreplay.WON_MOVING, 2, True, counted=False, speed=180.5, moving=True, stop="moving", **V)  # the pushed rep
-HINTED = [rep(1, "won", 2, True, counted=False, hint=True)] * 2  # after 2 losses in a row
+HINTED = [rep(1, "won", 2, True, counted=False, hint=True, hint_said="Green: you, red: him")] * 2  # after 2 losses in a row
 SPAM = rep(1, peekpistol.SPAM, 2, my_hits=0, tap_gap_ms=104, test_pistol=True, **V)  # the staged pistol rep
 FOLLOW = {"head_first": True, "bot_hp_after": 3, "test_follow": True}  # the staged no_followup
 EXPOSED = rep(1, peekexpose.WON_EXPOSED, 2, True, counted=False, exposed_s=0.4, test_expose=True)  # the staged AWP rep
