@@ -97,7 +97,7 @@
 - 7 drills, one a weekday, every week (kuhy, 2026-12-21: "every week will be consistent"), from Tue 22 Dec: Mon Smoke
   lineups, Tue Crosshair height, Wed Counter-strafe (the flow is its first part), Thu Flash, Molotov and HE lineups
   (never with smokes; `mollies` ended, `merged_into` flashes), Fri Spray control, Sat Peek your lost duels and trade
-  your mate (Trade is its first half: `lead_in` trade, `lead_share` 0.5; the gate is the peeks'), Sun Rule DM.
+  your mate (Trade opens it (`lead_in`): `lead_share` 0.5 or `lead_small`; the gate is the peeks'), Sun Rule DM.
   drills.json "weekly" {weekday, from} gives a drill its weekday and NO minutes: its day is the day's share of the
   week's hours (`day_minutes` = the lock's tiers 80/40/130, so no cap is a hardcoded number; "minutes"
   in "weekly" still fixes one). Minutes played over a day's cap are not lost: they fill the days AFTER that drill's
