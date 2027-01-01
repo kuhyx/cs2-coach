@@ -97,7 +97,7 @@ class TargetTest(unittest.TestCase):
         with mock.patch.object(launch.peekserver, "password", return_value="s3cret"), \
                 mock.patch.object(launch.cs2ctl, "cs2_running", lambda: po.called), \
                 mock.patch.object(launch.cs2ctl, "cs2_window", return_value="1"), \
-                mock.patch.object(launch, "CONNECT_DELAY", 0), \
+                mock.patch.object(launch, "CONNECT_DELAY", 0), mock.patch("coach.menujoin.MENU_WAIT_S", 0), \
                 mock.patch.object(launch.serverdrills, "ready_session", return_value=None), \
                 mock.patch.object(launch.shutil, "which", return_value=None), \
                 mock.patch.object(launch.threading, "Thread", side_effect=lambda target, args, daemon: mock.Mock(

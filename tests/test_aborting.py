@@ -83,7 +83,7 @@ def test_no_more_links_once_he_closed_cs2(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setattr(launch, "JOIN_WAIT_S", 0.0)
     monkeypatch.setattr(cs2ctl, "cs2_running", lambda: len(sent) < 2)
     launch._join("steam://connect/x", "flashes")
-    assert len(sent) == 2  # not JOIN_TRIES: each one more would open CS2 again
+    assert len(sent) == 2  # not the full count: each one more would open CS2 again
     monkeypatch.setattr(cs2ctl, "cs2_running", lambda: False)  # closed while it was loading: not even one
     launch._join("steam://connect/x", "flashes")
     assert len(sent) == 2

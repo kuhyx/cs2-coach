@@ -17,15 +17,14 @@ import time
 from collections.abc import Iterator
 from pathlib import Path
 
-from coach import clipyield, cs2ctl, dmqueue, nadefocus, peekserver, plugindeployed, serverdrills
+from coach import clipyield, cs2ctl, dmqueue, menujoin, nadefocus, peekserver, plugindeployed, serverdrills
 from coach.cs2ctl import NETCON_PORT
 from coach.paths import ROOT
 from coach import startstages
 
-CONNECT_DELAY = 8.0  # s after the CS2 window appears (a link sent too early is dropped, then retried)
+CONNECT_DELAY = 8.0  # s after the window, for a CS2 long up (coach.menujoin times a new one)
 NO_WINDOW_S = 90.0  # CS2 has run this long but no window was found: join anyway
 JOIN_WAIT_S = 20.0  # s for the plugin to see the player, else the join link again
-JOIN_TRIES = 6
 
 log = logging.getLogger(__name__)
 
@@ -191,26 +190,31 @@ def _steam_url(url: str) -> None:
 
 
 def _connect_when_up(url: str, drill: str | None = None, timeout: float = 240.0) -> None:
-    """Once CS2's window is up (and a little later, for the main menu), join via Steam. Shown
-    or not: i3 opens CS2 on its own workspace, and the join must not wait for kuhy to look.
-    A CS2 that runs but whose window is never found still gets the join after NO_WINDOW_S."""
-    end, seen = time.time() + timeout, None
+    """Join via Steam, when coach.menujoin says. Shown or not: i3 opens CS2 on its own workspace,
+    and the join must not wait for kuhy to look. A CS2 that runs but whose window is never found
+    still gets the join after NO_WINDOW_S."""
+    end, seen, window = time.time() + timeout, None, None
+    menu = menujoin.Menu()
     while time.time() < end:
-        if cs2ctl.cs2_window(visible=False) or (seen is not None and time.time() - seen >= NO_WINDOW_S):
+        if window is None and cs2ctl.cs2_window(visible=False):
+            window = time.time()
+        if lost := window is None and seen is not None and time.time() - seen >= NO_WINDOW_S:
             time.sleep(CONNECT_DELAY)
-            _join(url, drill)
+        if lost or menu.first_link(window, CONNECT_DELAY):
+            _join(url, drill, menu)
             return
         if seen is None and cs2ctl.cs2_running():
             seen = time.time()
-        time.sleep(2)
+        time.sleep(menujoin.POLL_S)
     log.warning("CS2 did not come up in %.0f s: no join", timeout)
 
 
-def _join(url: str, drill: str | None) -> None:
+def _join(url: str, drill: str | None, menu: menujoin.Menu | None = None) -> None:
     """The join link; again while the plugin has not seen the player (a link sent while CS2
-    is still loading is dropped)."""
+    is still loading is dropped), sooner while CS2 is at its menu."""
     sid = serverdrills.ready_session(drill) if drill else None
-    for i in range(JOIN_TRIES):
+    menu = menu or menujoin.Menu()
+    for i in range(menujoin.LINKS):
         if sid and serverdrills.joined(drill, sid):  # in already (the first link of a running CS2)
             return
         if not cs2ctl.cs2_running():  # he closed it: a link would open it again (kuhy, 2026-12-30)
@@ -219,14 +223,8 @@ def _join(url: str, drill: str | None) -> None:
         _steam_url(url)
         startstages.link(drill)
         log.warning("join %d sent: %s", i + 1, url.rsplit("/", 1)[0])  # no password in the log
-        if not sid:
+        if not sid or not menu.wait(lambda: serverdrills.joined(drill, sid), JOIN_WAIT_S):
             return
-        end = time.time() + JOIN_WAIT_S
-        while time.time() < end:
-            if serverdrills.joined(drill, sid):
-                return
-            time.sleep(2)
-    log.warning("no player on the server after %d joins", JOIN_TRIES)
 
 
 def launch_server(t: dict) -> str:

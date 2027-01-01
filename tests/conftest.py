@@ -46,6 +46,7 @@ from coach import (
     lockdays,
     matchfetch,
     matchqueue,
+    menujoin,
     nadedeaths,
     peekserver,
     phoneminutes,
@@ -113,6 +114,7 @@ def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(dmqueue, "_spawn", lambda cmd: None)  # nor from a detached queue
     monkeypatch.setattr(dmqueue, "STATE", tmp_path / "dmqueue.json")
     monkeypatch.setattr(dmqueue, "LAST", tmp_path / "last_gsi.json")
+    monkeypatch.setattr(menujoin, "started_at", lambda: None)  # nor when his CS2 started (tests/test_menujoin.py)
     monkeypatch.setattr(dmqueue, "SAMPLES", tmp_path / "active_samples.jsonl")
     monkeypatch.setattr(dmrequeue, "STATE", tmp_path / "dmrequeue.json")  # nor his queue's restarts
     monkeypatch.setattr(dmwarn, "STATE", tmp_path / "dmwarn.json")

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from coach import aborting, cs2ctl, history, launch, peekserver, serverdrills, startstages
+from coach import aborting, cs2ctl, history, launch, menujoin, peekserver, serverdrills, startstages
 
 
 @pytest.fixture(autouse=True)
@@ -70,7 +70,7 @@ def test_launching_into_the_server_counts_every_link(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(serverdrills, "joined", lambda drill, sid: False)
     monkeypatch.setattr(launch, "JOIN_WAIT_S", -1)
     launch._join("steam://connect/x", "trade")
-    assert startstages.stages("s1")["links_sent"] == 1 + launch.JOIN_TRIES
+    assert startstages.stages("s1")["links_sent"] == 1 + menujoin.LINKS
 
 
 def test_the_join_process_watches_beside_the_join(monkeypatch: pytest.MonkeyPatch) -> None:
