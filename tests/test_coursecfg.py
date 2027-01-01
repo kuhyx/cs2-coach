@@ -34,6 +34,7 @@ class PrefireCfgTest(unittest.TestCase):
         self.assertEqual(d["launch"]["exec"], "prefire")
         lines = (ROOT / "cfg" / "prefire.cfg").read_text().splitlines()
         self.assertLess(lines.index("exec coachlog"), lines.index("mp_free_armor 2"))
+        self.assertIn("custom_bot_difficulty 0", lines)
 
     def test_setting_the_session_cfg_copies_the_repo_cfg_into_cs2(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
