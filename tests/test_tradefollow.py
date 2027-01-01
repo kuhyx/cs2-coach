@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from coach import review, tradeframes
+from coach import review, tradeframes, tradeshots
 from coach import tradedrill as T
 from coach import tradefollow as F
 from coach.paths import ROOT
@@ -34,7 +34,8 @@ class ChecksTest(unittest.TestCase):
         staged = rep(F.LOST_HIT, 6, 1.1) | {"test_follow": True, "flinch": True, "flinch_shot_s": 0.22}
         good = [rep("traded"), rep("lost"), rep("lost", 30, 0.25), rep("lost", 30, None, weapon="weapon_awp"),
                 rep("traded", 20, 0.1), staged, rep(F.LOST_HIT, 400) | {"test_follow": True, "flinch": True}]
-        self.assertTrue(all(dict(F.checks(good)).values()))
+        apart = (tradeshots.LOGGED, tradeshots.RULE, tradeshots.STAGED)  # tests/test_tradeshots.py
+        self.assertTrue(all(ok for k, ok in F.checks(good) if k not in apart))
         self.assertFalse(any(dict(F.checks([])).values()))
         for bad in ({"result": "lost"}, rep("lost", None, 0.2), rep("lost", 0, 0.1), rep("lost", 30, 0.1, hits=0),
                     rep("lost", 30, 0.0), rep("lost", 30, 0.3), rep("lost", 30, None), rep(F.LOST_HIT)):
@@ -53,7 +54,7 @@ class PluginTest(unittest.TestCase):
         self.assertIn("Bolt = { " + ", ".join(f'"{g}"' for g in F.BOLT) + " };", cs)
         self.assertIn('["killer_hp_after"] = _killerHpAfter, ["followup_s"] = FollowupS(_hitAt, _followAt),', cs)
         main = (PLUGIN / "TradeDrill.cs").read_text()
-        for line in ("NoteHit(e.Health);", "EndRep(Lost());", "LostHit => FollowText(),", 'result is LostHit or BlindFire ? "" : StopText()'):
+        for line in ("NoteHit(e.Health, e.Hitgroup);", "EndRep(Lost());", "LostHit => FollowText(),", 'result is LostHit or BlindFire ? "" : StopText()'):
             self.assertIn(line, main)
         late = (PLUGIN / "TradeDrill.Late.cs").read_text()
         for line in ("ResetFollow();", "NoteFollow();", ".Concat(FollowFields())"):

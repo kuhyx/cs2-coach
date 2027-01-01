@@ -161,6 +161,14 @@ class SelfTestTest(unittest.TestCase):
         counted = tradevoid.counted([r for r in reps if "result" in r])
         for r, n in zip(counted, trademaster.streaks(counted)):  # coach.trademaster
             r["streak"] = n
+        for r in (x for x in reps if "result" in x):  # coach.tradeshots
+            shot = [r["first_shot_s"]] if r.get("first_shot_s") is not None else []
+            r |= {"shots": shot, "hits": [[0.8, 6, 1]] * r.get("my_hits", 0), "kill_after_hit_s": None,
+                  "bullets_left": 11, "again_s": None}
+        slow = next(r for r in reps if r.get("lap") == 3)
+        slow |= {  # the staged slow follow-up
+            "test_again": True, "killer_hp_after": 400, "followup_s": 0.4, "again_s": 0.4, "my_hits": 2,
+            "shots": [0.7, 1.1], "hits": [[0.7, 400, 1], [1.1, 0, 1]], "kill_after_hit_s": 0.4}
         ok = dict(T.test_checks(reps + [{"event": "ready", "build": pluginbuild.source_id("TradeDrill")}]))  # coach.pluginbuild
         self.assertEqual([k for k, v in ok.items() if not v], [])
         self.assertFalse(dict(T.test_checks([rep("traded") | {"saw_s": None}]))[

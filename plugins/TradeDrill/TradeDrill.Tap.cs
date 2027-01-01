@@ -74,11 +74,12 @@ public sealed partial class TradeDrill
         return TradedHeld;
     }
 
-    /// <summary>The flash's result line for a held rep's kill or loss, else null (the usual line).</summary>
+    /// <summary>The flash's line in place of the usual one: a held rep's kill or loss, a slow follow-up's (Shots.cs);
+    /// else null.</summary>
     string? TapText(string result) => result switch
     {
         TradedHeld or "lost" when Held => $"HELD: {TapGapMs(_tapAt)} ms between shots, tap every 0.25 s" + ScaffoldNote(),
-        _ => null,
+        _ => AgainText(result),
     };
 
     /// <summary>The row's tap fields (LateFields).</summary>

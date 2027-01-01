@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from statistics import median
 
-from coach import tradeflinch
+from coach import tradeflinch, tradeshots
 
 FOLLOW_S = 0.25        # TradeDrill.Follow.cs FollowS
 LOST_HIT = "lost_hit"
@@ -48,7 +48,8 @@ def checks(reps: list[dict]) -> list[tuple[str, bool]]:
     ended = [r for r in reps if r.get("result") == LOST_HIT]
     return [(LOGGED, bool(reps) and all(_row(r) for r in reps)),
             (STAGED, bool(ended) and all(r.get("test_follow") is True and _num(r.get("killer_hp_after")) and late(r)
-                                         and r.get("traded") is False for r in ended)), *tradeflinch.checks(reps)]
+                                         and r.get("traded") is False for r in ended)), *tradeflinch.checks(reps),
+            *tradeshots.checks(reps, FOLLOW_S, BOLT)]
 
 
 def follow_score(reps: list[dict]) -> dict:

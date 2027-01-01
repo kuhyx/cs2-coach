@@ -37,6 +37,7 @@ public sealed partial class TradeDrill
         ResetSeen();  // TradeDrill.Seen.cs
         ResetHold();  // TradeDrill.Hold.cs
         ResetTap();  // TradeDrill.Tap.cs
+        ResetShots();  // TradeDrill.Shots.cs
     }
 
     float SinceCue() => _cueT is { } t ? MathF.Round(Server.CurrentTime - t, 2) : 0f;
@@ -46,6 +47,7 @@ public sealed partial class TradeDrill
     {
         if (Killer() is { } killer) NoteArmor(killer);  // TradeDrill.Armor.cs
         WatchSeen();  // TradeDrill.Seen.cs
+        SampleClip();  // TradeDrill.Shots.cs
         Watched();  // TradeDrill.Sight.cs
     }
 
@@ -54,6 +56,7 @@ public sealed partial class TradeDrill
         if (_phase == Phase.Live) NoteKillerShot(e.Userid);  // TradeDrill.Sight.cs
         if (_phase != Phase.Live || !_d.IsMe(e.Userid) || e.Weapon.Contains("knife")) return HookResult.Continue;
         _shotS ??= SinceCue();
+        _shots.Add(SinceCue());  // TradeDrill.Shots.cs
         NoteShotPos(e.Userid);  // TradeDrill.Seen.cs
         FirstShot(e.Userid, Current);  // TradeDrill.Stop.cs
         NoteFollow();  // TradeDrill.Follow.cs
@@ -78,7 +81,7 @@ public sealed partial class TradeDrill
             ["saw_s"] = _sawS, ["first_shot_s"] = _shotS, ["dmg_dealt"] = _dmgDealt,
             ["killer_hp_end"] = k != null && Alive(k) ? k.PlayerPawn.Value?.Health : null,  // a dead pawn's is no reading (Void.cs)
         }.Concat(ArmorFields()).Concat(FollowFields()).Concat(FlinchFields()).Concat(SwingFields()).Concat(SightFields()).Concat(SeenFields()).Concat(HoldRow())
-            .Concat(TapRow()).ToDictionary(kv => kv.Key, kv => kv.Value);
+            .Concat(TapRow()).Concat(ShotRow(result)).ToDictionary(kv => kv.Key, kv => kv.Value);
     }
 
     /// <summary>He killed the killer after the rep ended missed: logged, flashed, not a trade.</summary>

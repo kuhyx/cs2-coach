@@ -222,14 +222,14 @@ public sealed partial class TradeDrill : BasePlugin
         {
             _myHits++;
             _dmgDealt += e.DmgHealth;
-            NoteHit(e.Health);  // Follow.cs
+            NoteHit(e.Health, e.Hitgroup);  // Follow.cs
         }
         return HookResult.Continue;
     }
 
     HookResult OnDeath(EventPlayerDeath e, GameEventInfo info)
     {
-        if (IsMate(e.Userid)) _mateFeed = IsKiller(e.Attacker) ? e.Weapon : "suicide";  // as the killfeed shows it
+        if (IsMate(e.Userid)) _mateFeed = IsKiller(e.Attacker) ? e.Weapon : "suicide";  // as in the killfeed
         if (LateKill(e)) return HookResult.Continue;  // after a miss: logged, not a trade
         if (KillerDied(e)) return HookResult.Continue;  // Void.cs
         if (_phase is not (Phase.Wait or Phase.Live) || e.Userid == null || IsMate(e.Userid)) return HookResult.Continue;
@@ -268,7 +268,7 @@ public sealed partial class TradeDrill : BasePlugin
         ConsoleLine(s);  // Big.cs
         Server.ExecuteCommand("bot_stop 1");
         TestLate();
-        var cleared = _progress.Cleared(_progress.Current);
+        var cleared = _progress.Cleared(_progress.Current) && AgainS(result) == null;  // "Again" stays up
         if (_d.TimeUp() || TestCovered())
         {
             Finish("timeup");
@@ -276,7 +276,7 @@ public sealed partial class TradeDrill : BasePlugin
         }
         if (Moves(result))  // void, a scaffold rep (Scaffold.cs): the same spot
         {
-            if (!_progress.Next()) _d.Flash(LapText(_progress.NewLap()), 4f);  // never "complete": the block's time is his
+            if (!_progress.Next()) _d.Flash(LapText(_progress.NewLap()), 4f);  // no "complete": the time is his
             else if (cleared) _d.Flash($"Spot cleared: {s.Label}", 2.5f);
         }
         _phase = Phase.Pause;

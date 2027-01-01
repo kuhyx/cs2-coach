@@ -38,9 +38,10 @@ public sealed partial class TradeDrill
     }
 
     /// <summary>His hit on the killer (OnHurt): the first one that leaves him alive is kept.</summary>
-    void NoteHit(int health)
+    void NoteHit(int health, int group)
     {
         HitSaw();  // TradeDrill.Seen.cs: a hit is a sight
+        LogHit(health, group);  // TradeDrill.Shots.cs
         if (health <= 0 || _hitAt != null) return;
         (_hitAt, _killerHpAfter) = (Server.CurrentTime, health);
         if (_testFollow) TestNoFollow();
@@ -58,12 +59,16 @@ public sealed partial class TradeDrill
         if (_d.Me()?.PlayerPawn.Value is not { } pawn) return;
         pawn.Health = 1;
         Utilities.SetStateChanged(pawn, "CBaseEntity", "m_iHealth");
-        if (pawn.WeaponServices?.ActiveWeapon.Value is { IsValid: true } w)
-        {
-            w.NextPrimaryAttackTick = Server.TickCount + (int)(TestHoldS / Server.TickInterval);
-            Utilities.SetStateChanged(w, "CBasePlayerWeapon", "m_nNextPrimaryAttackTick");
-        }
+        HoldGun(pawn, TestHoldS);
         _d.Trace($"self-test: hit, the killer on {_killerHpAfter} HP; the bot playing him can't fire for {TestHoldS} s");
+    }
+
+    /// <summary>Self-test: the gun in his hands can't fire for `s` seconds.</summary>
+    static void HoldGun(CCSPlayerPawn pawn, float s)
+    {
+        if (pawn.WeaponServices?.ActiveWeapon.Value is not { IsValid: true } w) return;
+        w.NextPrimaryAttackTick = Server.TickCount + (int)(s / Server.TickInterval);
+        Utilities.SetStateChanged(w, "CBasePlayerWeapon", "m_nNextPrimaryAttackTick");
     }
 
     /// <summary>From the kept hit to his next shot, in seconds (null: no such hit, or no shot after it).</summary>
