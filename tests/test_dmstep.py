@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from unittest import mock
 
 import pytest
 
@@ -160,7 +161,7 @@ def test_judge_marks_maps_under_tap_from_his_history(tmp_path: Path, monkeypatch
     r = judge(two, [(0, 305), (320, 600)], shots, tmp_path, monkeypatch, a=a)
     assert [(x["side"], x["target"], x["step_kept"]) for x in r["maps"]] == [("T", 21, False), ("CT", 16, False)]
     assert dmstep.live(r) == "Moving: 17 % (≤ 16 %)"
-    assert dmdrill.report(r).endswith("; steps kept AK 0/1 (≤ 21 %), M4A1-S 0/1 (≤ 16 %)")
+    assert "; steps kept AK 0/1 (≤ 21 %), M4A1-S 0/1 (≤ 16 %); " in dmdrill.report(r)
     hs = judge(two, [(0, 305), (320, 600)], shots, tmp_path, monkeypatch, a=a, rule="hs")
     assert all("target" not in x for x in hs["maps"]) and dmstep.live(hs) is None
 
@@ -183,3 +184,30 @@ def test_counter_hard_counts_kept_steps_in_a_row() -> None:
     old = dm_([None], ok=True, verified=True)  # no judged step: the session's check, as before
     assert dmrule.counter_hard([old, old, dm_([True])])
     assert not dmrule.counter_hard([old, dm_([None], ok=True), dm_([True])])  # an unverified session's check: no
+
+
+def test_both_rifles_side_by_side() -> None:
+    ak, m4 = {"gun": "weapon_ak47"}, {"gun": "weapon_m4a1_silencer"}
+    past = [dm_(1, on("T", 36.4) | ak, on("CT", 31.3) | m4), dm_(2, on("T", 14.3) | ak, on("CT", 34.4) | m4),
+            dm_(3, on("T", 90.0, mins=0.5) | ak, on("CT", 90.0) | m4 | {"step_kept": None}),  # short, offline
+            dm_(20, on("T", 99.0) | ak)]  # later than this session
+    here = [on("T", 14.0) | ak, on("CT", 31.2) | m4, on("CT", 90.0, shots=3) | m4]
+    r = dmstep.recent({"started": 9}, past, here, False)
+    assert r == {"moving_last3": {"AK": 14.3, "M4A1-S": 31.3}}
+    both = "Moving, last 3 maps: AK 14 %, M4A1-S 31 %"
+    assert dmstep.said(r) == both and dmstep.line(r) == f"; {both}"
+    assert dmstep.recent({"started": 9}, past, here, True)["moving_last3"] == {"AK": 25.35, "M4A1-S": 32.85}  # offline: not this one
+    assert dmstep.recent({"started": 9}, [], [on("CT", 20.0)], False) == {"moving_last3": {"M4A1-S": 20.0}}
+    assert dmstep.said(dmstep.recent({}, [], [], False)) is dmstep.said({}) is None
+    with mock.patch.object(dmstep.dmconsole, "once") as once:
+        dmstep.console({}, {"rules": r, "menu": True})
+        once.assert_not_called()  # the session still short: no line yet
+        dmstep.console({}, {"rules": r, "verified": True})
+        once.assert_called_once_with({}, both)
+
+
+def test_the_judge_keeps_both_rifles(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    shots = [(float(t), "moving" if t < 245 else "counter") for t in range(240, 300)]  # map 1: 5 of 60 moving
+    r = judge(TWO, [(0, 305), (320, 600)], shots, tmp_path, monkeypatch)
+    assert r["moving_last3"] == {"AK": 8.3}
+    assert "; Moving, last 3 maps: AK 8 %" in dmdrill.report(r)

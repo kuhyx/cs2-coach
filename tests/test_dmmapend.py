@@ -93,7 +93,7 @@ def test_the_map_a_block_is_held_for_prints_no_halves_yet() -> None:
         dmblock.close(A, ev | {"hold": True})
         assert said.call_count == 0
         dmblock.close(A, ev | {"hold": False, "ok_time": True})
-        assert said.call_count == 1
+        assert said.call_count == 2  # the halves, and the rifles' line (none here: None)
 
 
 def test_nothing_starts_after_he_left() -> None:

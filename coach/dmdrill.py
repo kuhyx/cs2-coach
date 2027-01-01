@@ -214,7 +214,7 @@ def judge(a: dict, samples: list[dict], logs: list[Path], clicks: list[tuple[flo
     checks += [c for c in [dmrate.check(opened)] if c]
     rules = {"rule": d["rule"], "guns": d["guns"], "gun": gun, "sides": sp.sides, "side": sp.side, "kills": kills, "counted": n_counted,
              "by_gun": {g: c[0] for g, c in by.items()}, "first_shots": first.get("first_shots", 0),
-             **bc, "moving_pct": first.get("moving_pct"), **dmfault.keep(first),
+             **bc, "moving_pct": first.get("moving_pct"), **dmfault.keep(first), **dmstep.recent(a, past, maps, bool(local)),
              "stop_to_shot_ms": first.get("median_stop_to_shot_ms"), "counter_stop_ms": first.get("median_counter_stop_ms"),
              "release_stop_ms": first.get("median_release_stop_ms"), "checks": checks, "kept": False if local else all(judged) if judged else None, **opened, "hs_rifles": hs, **dmdead.keep(dead, first), **dmfollow.keep(first), **dmaway.keep(away, dead), **dmslump.keep(a, samples), **dmholds.keep(sp, a, samples, shots, clicks, dead)}
     per10 = SECS / on_map_s if on_map_s >= MIN_SECS and not local else None

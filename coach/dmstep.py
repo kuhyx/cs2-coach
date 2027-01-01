@@ -30,6 +30,11 @@ live(): the strip line on the map from his first spawn, "Map 2 target: ≤ 25 % 
 ("now" from the map's RUN_N-th first shot, as the session's running share).
 line(): the review line's "; steps kept AK 1/1 (≤ 18 %), M4A1-S 0/2 (≤ 25/21 %)", per rifle (the
 halves are coach.dmmaps.line's).
+recent(): rules["moving_last3"], each side's rifle and the median moving share of its last LAST_N
+_judged maps, this session's included: "Moving, last 3 maps: AK 14 %, M4A1-S 31 %", in the review
+line and on his console once the session has its minutes. A session reports only the rifle it was
+played with, so the gap between the two stayed hidden (idea 1798833806-3: M4A1-S 31, 34, 31 % on
+its last three full maps, AK 14, 14 on its last two).
 """
 from __future__ import annotations
 
@@ -40,13 +45,14 @@ from coach.dmhs import said as hs_said
 from coach.dmmaps import HALF_S, JUDGE_S
 from coach.dmoffgun import NAMES
 from coach.dmrun import RUN_N
+from coach.dmside import DEFAULT
 from coach.report import TARGETS
 
 CAP = 25                      # % moving: every map's target at most
 STEP = 5                      # % under the moving share of the map before (or his last maps) on that side
 FLOOR = round(TARGETS["moving_first_shots_pct"][0])  # the session's limit: the lowest target
 MIN_SHOTS = 20                # first shots on a map: fewer, its step is not judged
-LAST_N = 3                    # maps on a side whose median moving share sets its first target
+LAST_N = 3                    # maps on a side whose median moving share sets its first target, and is said
 
 
 def _judged(m: dict) -> bool:
@@ -55,13 +61,35 @@ def _judged(m: dict) -> bool:
             and m.get("min", 0) * 60 >= JUDGE_S and not dmnokill.none(m))
 
 
-def last(a: dict, past: list[dict], side: str | None) -> float | None:
-    """The median of his last LAST_N _judged maps on this side before this session, None: none."""
+def _before(a: dict, past: list[dict], side: str | None) -> list[dict]:
+    """His _judged maps on this side before this session, the oldest first."""
     maps = [m for h in past if h.get("drill") == "dm" and h.get("started", 0) < a.get("started", 0)
             for m in ((h.get("evidence") or {}).get("rules") or {}).get("maps") or []]
-    v = [m["moving_pct"] for m in maps if m.get("side") == side and _judged(m)
-         and m.get("step_kept", False) is not None]  # None: an offline game
+    return [m for m in maps if m.get("side") == side and _judged(m)
+            and m.get("step_kept", False) is not None]  # None: an offline game
+
+
+def last(a: dict, past: list[dict], side: str | None) -> float | None:
+    """The median of his last LAST_N _judged maps on this side before this session, None: none."""
+    v = [m["moving_pct"] for m in _before(a, past, side)]
     return statistics.median(v[-LAST_N:]) if v else None
+
+
+def recent(a: dict, past: list[dict], maps: list[dict], local: bool) -> dict:
+    """{"moving_last3": {rifle: median %}}, T's first (the module doc); a side never judged: left out."""
+    out = {}
+    for side in ("T", "CT"):
+        here = [m for m in maps if m.get("side") == side and _judged(m) and not local]
+        if v := (_before(a, past, side) + here)[-LAST_N:]:
+            gun = v[-1].get("gun") or DEFAULT[side]
+            out[NAMES.get(gun, gun.removeprefix("weapon_"))] = statistics.median(m["moving_pct"] for m in v)
+    return {"moving_last3": out}
+
+
+def said(rules: dict) -> str | None:
+    """Both rifles' moving share side by side, None: none judged (or a session from before it)."""
+    v = rules.get("moving_last3") or {}
+    return f"Moving, last {LAST_N} maps: " + ", ".join(f"{gun} {mv:.0f} %" for gun, mv in v.items()) if v else None
 
 
 def _next(moving: float) -> int:
@@ -103,7 +131,7 @@ def live(rules: dict) -> str | None:
 
 def console(a: dict, ev: dict) -> None:
     """Each finished map's headshots and halves on his console (coach.dmconsole), once. The map he is on
-    is finished when he is in CS2's menu, or the session has its minutes."""
+    is finished when he is in CS2's menu, or the session has its minutes. Then both rifles' share (said)."""
     maps = (ev.get("rules") or {}).get("maps") or []
     done = maps if ev.get("menu") or ev.get("verified") else maps[:-1]
     for n, m in enumerate((x for x in done if x.get("min", 0) * 60 >= JUDGE_S), 1):  # as on the strip
@@ -114,6 +142,8 @@ def console(a: dict, ev: dict) -> None:
             if m.get("step_kept") is not None:
                 step = f" · step ≤ {m['target']} % {'kept' if m['step_kept'] else 'missed'}"
             dmconsole.once(a, f"Map {n} halves {dmlives.text(h)}{step}")
+    if ev.get("verified"):  # once: every map is in
+        dmconsole.once(a, said(ev.get("rules") or {}))
 
 
 def line(rules: dict) -> str:
@@ -124,6 +154,6 @@ def line(rules: dict) -> str:
         if m.get("step_kept") is not None:
             gun = m.get("gun") or ""
             by.setdefault(NAMES.get(gun, gun.removeprefix("weapon_")), []).append(m)
-    said = [f"{gun} {sum(m['step_kept'] for m in ms)}/{len(ms)} (≤ {'/'.join(str(m['target']) for m in ms)} %)".strip()
+    kept = [f"{gun} {sum(m['step_kept'] for m in ms)}/{len(ms)} (≤ {'/'.join(str(m['target']) for m in ms)} %)".strip()
             for gun, ms in by.items()]
-    return "; steps kept " + ", ".join(said) if said else ""
+    return ("; steps kept " + ", ".join(kept) if kept else "") + (f"; {both}" if (both := said(rules)) else "")
