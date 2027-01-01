@@ -14,7 +14,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import date
 
-from coach import catchup, history, matchnoshow, today
+from coach import catchup, history, leadshare, matchnoshow, today
 
 DM_MIN = 10  # minutes: queue, map vote and warmup eat a short DM, too few first shots are left
 
@@ -49,8 +49,9 @@ def pick(drill: Callable[[str], dict], drill_id: str, day: str | None,
         lead = drill(d["lead_in"])
         lead_min = lead["minutes"]
         plan_day = ahead or date.today().isoformat()
-        if share := d.get("lead_share"):  # a lead-in that is half the day, not a 5' warm-up (Trade, then Peeks)
-            lead_min = _share_left(d["lead_in"], plan_day, share, mins or d["minutes"], lead_min)
+        if d.get("lead_share"):  # a lead-in that is a share of the day, not a 5' warm-up (Trade, then Peeks)
+            share, least = leadshare.pick(d, lead, _tracker())
+            lead_min = _share_left(d["lead_in"], plan_day, share, mins or d["minutes"], least)
         elif _played(d["lead_in"], plan_day):
             lead_min = 0
         if lead_min <= 0:
@@ -95,6 +96,10 @@ def _played(drill_id: str, plan_day: str) -> bool:
 
 
 def _logged(drill_id: str, plan_day: str) -> list[dict]:
-    from coach.gui_data import load_tracker
-    return [s for s in load_tracker()["sessions"]
+    return [s for s in _tracker()
             if s.get("drill") == drill_id and (s.get("for") or s.get("date")) == plan_day and s.get("verified")]
+
+
+def _tracker() -> list[dict]:
+    from coach.gui_data import load_tracker
+    return load_tracker()["sessions"]
