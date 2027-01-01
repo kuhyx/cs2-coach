@@ -14,8 +14,13 @@ before its GSI post (dmopen's windows: still held, just ended, or his last chain
 death screen left out. The post can be half a second late, so a new click inside that half second
 takes the kill from the hold before it.
 
-{} with no first shot logged (no input log) or no kill. Shown in the review line (line()) and the
-between-maps line on his console (live()), never on the strip or the HUD.
+rules["kills_by_open_hold"] crosses the same matched kills by how their fight was opened (idea
+1798833806-2: kills opened on the move and kills won by long holds were two separate counts, so
+nothing said whether the spray was rescuing a bad first bullet): {opening: {class: [kills,
+headshot kills]}}, only the pairs with a kill.
+
+Both {} with no first shot logged (no input log) or no kill. Shown in the review line (line())
+and the between-maps line on his console (live()), never on the strip or the HUD, never scored.
 """
 from __future__ import annotations
 
@@ -27,6 +32,7 @@ from coach.dmside import Plan
 
 TAP_MS = 200                  # held under this: a tap (1 or 2 rifle bullets)
 CLASSES = ("taps", "bursts", "sprays")
+OPENINGS = ("still", "counter", "release", "moving")  # coach.inputs' first shots
 
 
 def _class(gun: str, down: float, up: float | None, t: float) -> str:
@@ -45,12 +51,13 @@ def _counts(sp: Plan, t: float, gun: str) -> bool:
 
 def keep(sp: Plan, a: dict, samples: list[dict], shots: list[tuple[float, str]],
          clicks: list[tuple[float, str, str]], dead: list[tuple[float, float]]) -> dict:
-    """{"kills_by_hold": the module doc's}."""
+    """{"kills_by_hold", "kills_by_open_hold": the module doc's}."""
     kills: list[tuple] = []
     gun_kills(a, samples, shots, clicks, kills)
     held = [(d, u) for d, u in spans(clicks) if not any(lo <= d < hi for lo, hi in dead)]
     downs = [d for d, _ in held]
     out = {c: [0, 0] for c in CLASSES} | {"unmatched": 0}
+    cross: dict[str, dict[str, list[int]]] = {}
     for t, gun, n, hs, how in kills:
         if how == "?" or not _counts(sp, t, gun):
             continue
@@ -58,10 +65,12 @@ def keep(sp: Plan, a: dict, samples: list[dict], shots: list[tuple[float, str]],
         if how == UNMATCHED or not i:
             out["unmatched"] += n
             continue
-        c = out[_class(gun, *held[i - 1], t)]
-        c[0] += n
-        c[1] += hs
-    return {"kills_by_hold": out if out["unmatched"] or any(out[c][0] for c in CLASSES) else {}}
+        cls = _class(gun, *held[i - 1], t)
+        for c in (out[cls], cross.setdefault(how, {}).setdefault(cls, [0, 0])):
+            c[0] += n
+            c[1] += hs
+    return {"kills_by_hold": out if out["unmatched"] or any(out[c][0] for c in CLASSES) else {},
+            "kills_by_open_hold": cross}
 
 
 def _parts(by: dict) -> str:
@@ -74,9 +83,18 @@ def line(rules: dict) -> str:
     if not (by := rules.get("kills_by_hold")):
         return ""
     missed = f", {n} not matched" if (n := by["unmatched"]) else ""
-    return f"; kills (headshots) by mouse1 hold: {_parts(by)}{missed}"
+    return f"; kills (headshots) by mouse1 hold: {_parts(by)}{missed}{_crossed(rules)}"
+
+
+def _crossed(rules: dict) -> str:
+    """"; by opening and hold: still + tap 5 (3), moving + spray 14 (2)", "" with no matched
+    kill or before rules had them."""
+    by = rules.get("kills_by_open_hold") or {}
+    cells = [f"{o} + {c[:-1]} {by[o][c][0]} ({by[o][c][1]})"
+             for o in OPENINGS if o in by for c in CLASSES if c in by[o]]
+    return f"; by opening and hold: {', '.join(cells)}" if cells else ""
 
 
 def live(rules: dict) -> str:
-    """The between-maps console line's part, " · Kills (headshots) by hold: ...", "" with none."""
+    """The between-maps console line's part, " · Kills (headshots) by mouse1 hold: ...", "" with none."""
     return f" · {s[2].upper()}{s[3:]}" if (s := line(rules)) else ""

@@ -80,6 +80,17 @@ def test_the_review_and_console_lines() -> None:
         assert dmholds.line(old) == dmholds.live(old) == ""
 
 
+def test_the_opening_is_crossed_with_the_hold() -> None:
+    ss = [s(0, 0), s(11, 1, 1), s(21, 3, 1), s(31, 4, 1), s(70, 5, 1)]
+    clicks = press(10, 100) + press(20, 700) + press(30, 700)
+    shots = [(10.0, "still"), (20.0, "moving"), (30.0, "moving")]
+    kept = dmholds.keep(Plan({}, mine={AK}), A, ss, shots, clicks, [])
+    # the unmatched kill at 70 is in neither cell
+    assert kept["kills_by_open_hold"] == {"still": {"taps": [1, 1]}, "moving": {"sprays": [3, 0]}}
+    assert dmholds.line(kept).endswith("1 not matched; by opening and hold: still + tap 1 (1), moving + spray 3 (0)")
+    assert dmholds.live(kept).endswith("; by opening and hold: still + tap 1 (1), moving + spray 3 (0)")
+
+
 def test_judge_keeps_it_and_the_review_line_shows_it(tmp_path: Path) -> None:
     (tmp_path / "dm.json").write_text(json.dumps({"guns": [AK], "rule": "tap"}))
     ss = [s(0, 0), s(11, 1, 1), s(21, 2, 1), s(60, 3, 1)]
@@ -92,7 +103,8 @@ def test_judge_keeps_it_and_the_review_line_shows_it(tmp_path: Path) -> None:
         rules = dmdrill.judge(A, ss, [], clicks, [(0.0, 100.0)], 300.0, tmp_path, tmp_path)["rules"]
     assert rules["kills_by_hold"] == {"taps": [1, 1], "bursts": [0, 0], "sprays": [1, 0], "unmatched": 1}
     assert rules["kills_by_hold"]["unmatched"] == rules["unmatched"]
-    assert "; kills (headshots) by mouse1 hold: taps 1 (1), bursts 0 (0), sprays 1 (0), 1 not matched" in dmdrill.report(rules)
+    assert ("; kills (headshots) by mouse1 hold: taps 1 (1), bursts 0 (0), sprays 1 (0), 1 not matched"
+            "; by opening and hold: still + tap 1 (1), still + spray 1 (0)") in dmdrill.report(rules)
 
 
 def test_the_console_has_it_between_maps_and_the_strip_does_not() -> None:
