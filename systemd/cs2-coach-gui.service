@@ -3,6 +3,9 @@ Description=cs2-coach API for the app (loopback :8765, phone addresses)
 
 [Service]
 WorkingDirectory=@REPO@
+# At boot this starts before i3 hands DISPLAY to systemd; Steam, CS2 and the join's xdotool inherit it from here.
+Environment=DISPLAY=@DISPLAY@
+Environment=XAUTHORITY=@XAUTHORITY@
 ExecStart=@REPO@/.venv/bin/python -m coach.gui --port 8765
 Restart=always
 RestartSec=3
