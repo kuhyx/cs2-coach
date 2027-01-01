@@ -25,6 +25,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
 from coach import cliplock, dmrequeue, dmstripstart, dmwatch, gui_app, gui_data, matchfetch, practice
+from coach import rejoin
 
 MAX_BODY = 64 * 1024
 JSON = "application/json; charset=utf-8"
@@ -166,7 +167,7 @@ def _upkeep(port: int = 0, up: dict | None = None) -> None:
     """Auto-log finished sessions, keep the GSI cfg in place (CS2 may install later), fetch match
     demos, listen on the phone's addresses once they exist."""
     while True:
-        time.sleep(15)
+        time.sleep(rejoin.upkeep_s(practice._load_active()))
         try:
             if up is not None:
                 listen(port, up)

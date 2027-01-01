@@ -83,6 +83,7 @@ def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(aborting, "STARTING", tmp_path / "starting.lock")
     monkeypatch.setattr(aborting, "close", lambda started: None)  # nor close his CS2 (tests/test_aborting.py lifts it)
     monkeypatch.setattr(rejoin, "stop_joins", lambda: None)  # nor end his drill's join
+    monkeypatch.setattr(rejoin, "ask_steam", lambda drill: None)  # nor ask his Steam for CS2
     monkeypatch.setattr(gsikeep, "KEEP_S", 0.0)  # tests post at once, then fake the times: keep every post
     monkeypatch.setitem(sessionreview.WHY, "error", None)  # the last ask()'s error is module state
     monkeypatch.setattr(cliplock, "LOCK", tmp_path / "clips.lock")  # never his clip recorder's lock

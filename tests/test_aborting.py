@@ -94,7 +94,7 @@ def test_it_waits_for_the_cs2_steam_is_still_opening(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(aborting.time, "sleep", lambda s: None)
     monkeypatch.setattr(cs2ctl, "cs2_running", lambda: next(up))
     with mock.patch.object(cs2ctl, "quit_cs2", return_value=True) as quit_:
-        CLOSE(time.time()).join(5)
+        CLOSE({"started": time.time() - 100, "asked_t": time.time()}).join(5)  # from the last ask
     quit_.assert_called_once_with()
 
 

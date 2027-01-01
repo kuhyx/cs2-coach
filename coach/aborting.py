@@ -70,13 +70,23 @@ def _close(started: float, aborted: float, poll: float = 0.5) -> bool:
     return cs2ctl.quit_cs2()
 
 
+def aborted(since: float) -> bool:
+    """Whether a session was aborted at or after `since`."""
+    try:
+        return float(STAMP.read_text().split()[0]) >= since
+    except (OSError, ValueError, IndexError):
+        return False
+
+
 def opened(a: dict | None, samples: list[dict]) -> bool:
     """Whether the coach started CS2 for session `a` and he was on no map in it yet (its GSI samples)."""
     return bool(a) and a.get("how") == "launched" and not any(s.get("map") for s in samples)
 
 
-def close(started: float) -> threading.Thread:
-    """Close the CS2 opened for the session `started` then, off the click's thread: Steam may still be opening it."""
+def close(a: dict) -> threading.Thread:
+    """Close the CS2 opened for session `a`, off the click's thread: Steam may still be opening it (the wait counts
+    from its last ask, "asked_t" of coach.rejoin)."""
+    started = a.get("asked_t") or a["started"]
     t = threading.Thread(target=_close, args=(started, time.time()), daemon=True)
     t.start()
     return t

@@ -166,7 +166,7 @@ def abort(his: bool = False) -> None:
         opened = his and aborting.opened(a, _samples())
         _save_active(None)
     if a and opened:
-        aborting.close(a["started"])
+        aborting.close(a)
 
 
 # ---- evidence

@@ -239,10 +239,16 @@ def launch_server(t: dict) -> str:
         startstages.link(t["server"])
         _join_later(url, t["server"])
         return "steam"
-    cfg = serverdrills.DRILLS[t["server"]].client_cfg
-    _applaunch(["-netconport", str(NETCON_PORT), *(["+exec", cfg] if cfg else [])])
+    ask_steam(t["server"])
     _join_later(url, t["server"])
     return "launched"
+
+
+def ask_steam(drill: str) -> None:
+    """Ask Steam for a server drill's cold CS2, with the plugin's key cfg (also coach.rejoin's
+    second ask, when no CS2 process came of the first)."""
+    cfg = serverdrills.DRILLS[drill].client_cfg
+    _applaunch(["-netconport", str(NETCON_PORT), *(["+exec", cfg] if cfg else [])])
 
 
 def _join_later(url: str, drill: str) -> None:

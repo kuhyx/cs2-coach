@@ -11,7 +11,7 @@ from unittest import mock
 import pytest
 import test_practice_peeks  # its fixtures; a module import, so its tests are not collected twice here
 
-from coach import cs2ctl, history, launch, peekserver, rejoin, serverdrills
+from coach import aborting, cs2ctl, history, launch, peekserver, rejoin, serverdrills, startstages
 from coach import practice as P
 
 A = {"drill": "peeks", "server": "s", "ready_t": 1000.0, "started": 1007.0, "how": "steam"}
@@ -63,6 +63,70 @@ def test_if_stuck_restarts_cs2_into_the_server(srv: Path, monkeypatch: pytest.Mo
 
 
 STOP_JOINS = rejoin.stop_joins  # before conftest stubs it
+
+
+COLD = A | {"how": "launched", "started": 1000.0}
+UP = {"seen_map": False, "cs2": True}
+
+
+def _stages(monkeypatch: pytest.MonkeyPatch, window: float | None, links: int) -> None:
+    monkeypatch.setattr(startstages, "stages", lambda sid: {"window_t": window, "links_sent": links})
+
+
+def test_a_launched_cs2_that_ignores_two_links_is_restarted_early(srv: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _stages(monkeypatch, 1006.0, 3)
+    at = 1006.0 + rejoin.WINDOW_S
+    assert not rejoin.due(COLD, UP, at - 1)
+    assert rejoin.due(COLD, UP, at)
+    assert not rejoin.due(COLD, OFF, at)  # he closed it: only the outer limit
+    assert not rejoin.due(COLD | {"how": "steam"}, UP, 1000.0 + rejoin.REJOIN_S - 1)
+    assert not rejoin.due(COLD | {"rejoins": 1, "rejoin_t": 1030.0}, UP, at)  # the stages keep the first window
+    _stages(monkeypatch, 1006.0, 1)
+    assert not rejoin.due(COLD, UP, at)  # one link only
+    assert rejoin.due(COLD, UP, 1000.0 + rejoin.RESTART_S)  # the outer limit stays
+    _stages(monkeypatch, None, 2)
+    assert not rejoin.due(COLD, UP, at)  # no window found
+
+
+def test_steam_is_asked_once_more_when_no_cs2_came(srv: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    asked: list[str] = []
+    monkeypatch.setattr(rejoin, "ask_steam", asked.append)
+    monkeypatch.setattr(rejoin.time, "time", lambda: 1000.0 + rejoin.ASK_S)
+    assert not rejoin.ask_due(COLD, OFF, 1000.0 + rejoin.ASK_S - 1)
+    assert not rejoin.ask_due(COLD | {"how": "steam"}, OFF, 2000.0)  # CS2 was up: not asked for
+    assert not rejoin.ask_due(COLD, UP, 2000.0)  # it runs
+    assert not rejoin.ask_due(COLD | {"cs2_seen": True}, OFF, 2000.0)  # it was up: he closed it
+    a = dict(COLD)
+    saved: list[dict] = []
+    assert rejoin.if_stuck(a, OFF, lambda x: saved.append(dict(x)))
+    assert asked == ["peeks"] and saved[-1]["asked_t"] == 1000.0 + rejoin.ASK_S
+    assert not rejoin.if_stuck(a, OFF, saved.append) and asked == ["peeks"]  # once
+    seen = dict(COLD)
+    assert not rejoin.if_stuck(seen, UP, saved.append)
+    assert seen["cs2_seen"] and saved[-1]["cs2_seen"]
+
+
+def test_nothing_once_aborted(srv: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _stages(monkeypatch, 1006.0, 3)
+    monkeypatch.setattr(rejoin, "ask_steam", lambda drill: pytest.fail("asked after an abort"))
+    aborting.STAMP.write_text("1001.0 him")
+    saved: list[dict] = []
+    assert not rejoin.if_stuck(dict(COLD), OFF, saved.append) and not rejoin.if_stuck(dict(COLD), UP, saved.append)
+    assert not rejoin.due(COLD, UP, 5000.0) and not saved
+    aborting.STAMP.write_text("999.0")  # an abort before this start
+    assert rejoin.due(COLD, UP, 5000.0)
+
+
+def test_an_abort_while_cs2_closes_opens_none(srv: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cs2ctl, "quit_cs2", lambda: aborting.note() or True)
+    monkeypatch.setattr(launch, "launch_server", lambda t: pytest.fail("opened after an abort"))
+    assert rejoin.if_stuck(dict(A, started=0.0, ready_t=0.0), OFF, lambda x: None)
+
+
+def test_the_coach_looks_more_often_until_he_is_on_the_server() -> None:
+    assert rejoin.upkeep_s(A) == rejoin.START_TICK_S
+    for a in (None, A | {"joined_t": 1.0}, A | {"server": None}, A | {"how": "e2e"}):
+        assert rejoin.upkeep_s(a) == rejoin.TICK_S
 
 
 def test_stop_joins_ends_the_link_loop(monkeypatch: pytest.MonkeyPatch) -> None:
