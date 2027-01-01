@@ -96,7 +96,7 @@ class SessionCliTest(unittest.TestCase):
             live.assert_called_once_with()
             abort.assert_not_called()
             self.assertIsNone(json.loads(self.run_cli("--abort")))
-            abort.assert_called_once_with()
+            abort.assert_called_once_with(why="")
 
     def test_refused_exits_3(self) -> None:
         with mock.patch.object(session_cli.practice, "start", side_effect=PracticeError("busy", "match")), \

@@ -150,19 +150,19 @@ def _start(drill_id: str, day: str | None = None, part: int | None = None, avoid
         _save_active(a)
         SAMPLES.write_text("")
         if not sid:
-            recording.start(a)  # a server drill's from its first rep, a match's on its map
+            recording.start(a)  # server drill: from its first rep; match: on its map
         if how == "netcon" and t["exec"] and not t["cmd"]:
             a["cfg_sent"] = time.time() if cs2ctl.netcon([f"exec {t['exec']}"]) else None
             _save_active(a)
         return a
 
 
-def abort(his: bool = False) -> None:
-    """`his`: his click, not the lock's: its CS2 closes too."""
-    aborting.note(his)
+def abort(his: bool = False, why: str = "") -> None:
+    """`his`: his own click, so its CS2 closes."""
+    aborting.note(his, why)
     with LOCK:
         if (a := _load_active()) and a.get("stage") != "score":
-            _credit(a, evidence(a))  # minutes since the last tick
+            _credit(a, evidence(a))  # since the last tick
         a = a or earlycs2.booting()
         opened = his and aborting.opened(a, _samples())
         _save_active(None)

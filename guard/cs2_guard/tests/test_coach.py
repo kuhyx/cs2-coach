@@ -74,7 +74,7 @@ def test_a_refusal_carries_the_code_and_detail(run: FakeRun) -> None:
 def test_a_failed_exit_is_an_error(run: FakeRun, stdout: str, code: int) -> None:
     run.answer.stdout, run.answer.returncode, run.answer.stderr = stdout, code, "boom"
     with pytest.raises(_coach.CoachError, match=f"exit {code}"):
-        _coach.abort()
+        _coach.abort("idle")
 
 
 def test_today_and_start_want_an_object(run: FakeRun) -> None:
@@ -97,8 +97,8 @@ def test_live_is_the_session_or_none(run: FakeRun) -> None:
 
 
 def test_abort_asks_the_coach_to_drop_it(run: FakeRun) -> None:
-    _coach.abort()
-    assert run.calls[0][0][2:] == ["coach.practice", "--abort"]
+    _coach.abort("left the map")
+    assert run.calls[0][0][2:] == ["coach.practice", "--abort", "--why", "left the map"]
 
 
 def test_next_drill_is_the_first_not_done_then_the_first_again() -> None:

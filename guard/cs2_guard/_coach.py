@@ -4,7 +4,7 @@
 * ``today()``  -> ``python -m coach.today``: today's drill list (what to press next).
 * ``start(id)`` -> ``python -m coach.practice --start ID``: launch CS2 on the drill.
 * ``live()``   -> ``python -m coach.practice --live``: the running session or None.
-* ``abort()``  -> ``python -m coach.practice --abort``: drop it.
+* ``abort()``  -> ``python -m coach.practice --abort --why WHY``: drop it.
 
 Every call has a short leash. A refusal comes back as :class:`Refused` with
 the coach's code (``subscribe``, ``restart``, ``busy``, ...) for the lock to show.
@@ -79,6 +79,6 @@ def next_drill(plan: dict) -> dict | None:
     return next((i for i in items if not i.get("done")), items[0] if items else None)
 
 
-def abort() -> None:
-    """Drop the running session (the lock came back: it starts over)."""
-    _call("coach.practice", "--abort")
+def abort(why: str) -> None:
+    """Drop the running session (the lock came back: it starts over); `why` goes on its history row."""
+    _call("coach.practice", "--abort", "--why", why)

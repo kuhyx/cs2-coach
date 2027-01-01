@@ -34,7 +34,7 @@ def seams(monkeypatch: pytest.MonkeyPatch, world: World) -> SimpleNamespace:
     monkeypatch.setattr(_gate, "gate_hold", lambda *, wait: s.hold)
     monkeypatch.setattr(_gate, "plan", lambda: {"items": []})
     monkeypatch.setattr(_gate, "running", lambda: s.live)
-    monkeypatch.setattr(_gate._coach, "abort", lambda: s.aborts.append(1))
+    monkeypatch.setattr(_gate._coach, "abort", lambda why: s.aborts.append(1))
     s.play_results = []
     return s
 

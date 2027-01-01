@@ -62,7 +62,7 @@ def test_running_is_the_live_session_or_none(monkeypatch) -> None:
 
 @pytest.mark.parametrize("exc", [_coach.CoachError("down"), _coach.Refused("busy")])
 def test_a_failed_abort_is_logged_not_raised(monkeypatch, caplog, exc: Exception) -> None:
-    def abort() -> None:
+    def abort(why: str) -> None:
         raise exc
 
     monkeypatch.setattr(_coach, "abort", abort)
@@ -71,13 +71,13 @@ def test_a_failed_abort_is_logged_not_raised(monkeypatch, caplog, exc: Exception
 
 
 def test_a_relock_drops_the_session_done_does_not(monkeypatch) -> None:
-    aborts: list[int] = []
+    aborts: list[str] = []
     backs = [(Back.RELOCK, "idle"), (Back.DONE, "session ended")]
     monkeypatch.setattr(_gate._strip, "run_play", lambda drill, names: backs.pop(0))
-    monkeypatch.setattr(_coach, "abort", lambda: aborts.append(1))
+    monkeypatch.setattr(_coach, "abort", aborts.append)
     _gate._play("dm", {"items": []})
     _gate._play("dm", {"items": []})
-    assert aborts == [1]
+    assert aborts == ["idle"]
 
 
 class FakeLock:

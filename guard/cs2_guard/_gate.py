@@ -80,7 +80,7 @@ def running() -> dict[str, object] | None:
 def _drop_session(why: str) -> None:
     _logger.warning("the session stalled (%s): dropping it, the lock returns", why)
     try:
-        _coach.abort()
+        _coach.abort(why)
     except (_coach.CoachError, _coach.Refused):
         _logger.exception("could not drop the coach session")
 

@@ -6,6 +6,7 @@ links sent went to the journal only). Kept for every server drill, so normal sta
   "cs2_up_t"    CS2's process first seen      "window_t"     its window first found
   "links_sent"  join links given to Steam     "last_link_t"  the last of them
   "ended_by"    "him" or "lock": whose abort ended it (coach.aborting); None: no abort
+  "ended_why", "ended_idle_s", "cut_while_playing": with "lock" only (coach.aborting)
 
 A stage is null when never reached; all four are absent when no join was watched (the console version).
 A restart into the server (coach.rejoin) adds to the links and keeps the first times. The join runs in
@@ -26,7 +27,7 @@ from coach.paths import ROOT
 
 FILE = ROOT / "data" / "start_stages.json"
 STAGES = ("cs2_up_t", "window_t", "links_sent", "last_link_t")
-KEYS = ("how", *STAGES, "ended_by")  # in coach.history.KEEP
+KEYS = ("how", *STAGES, "ended_by", "ended_why", "ended_idle_s", "cut_while_playing")  # in coach.history.KEEP
 POLL_S = 1.0
 WATCH_S = 240.0  # coach.launch._connect_when_up's own limit for CS2 to come up
 log = logging.getLogger(__name__)
@@ -115,5 +116,5 @@ def facts(a: dict) -> dict:
     """The server drill session `a`'s start, for its history line ("start_sid", "start_how": as it
     started, once coach.offline moved it off its server)."""
     from coach import aborting  # late: aborting imports coach.launch, which imports this module
-    return {"how": a.get("start_how") or a.get("how"), "ended_by": aborting.ended_by(a.get("started") or 0)} \
+    return {"how": a.get("start_how") or a.get("how")} | aborting.facts(a.get("started") or 0) \
         | stages(a.get("start_sid") or a.get("server"))

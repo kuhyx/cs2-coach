@@ -83,6 +83,7 @@ def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(peekserver, "MARK", tmp_path / "peekserver.json")
     monkeypatch.setattr(aborting, "STAMP", tmp_path / "aborted")  # nor abort his drill's start
     monkeypatch.setattr(aborting, "STARTING", tmp_path / "starting.lock")
+    monkeypatch.setattr(aborting, "INPUTS", tmp_path / "abort_inputs")  # nor read his key log
     monkeypatch.setattr(aborting, "close", lambda started: None)  # nor close his CS2 (tests/test_aborting.py lifts it)
     monkeypatch.setattr(rejoin, "stop_joins", lambda: None)  # nor end his drill's join
     monkeypatch.setattr(rejoin, "ask_steam", lambda drill: None)  # nor ask his Steam for CS2
