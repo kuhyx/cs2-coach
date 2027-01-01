@@ -10,6 +10,8 @@
 // headline carries it: "LOST, first bullet 9 u HIGH, 4 u LEFT". It wins over idea 1797684198-3's height bias
 // (PeekReplay.Bias.cs) when both apply: it is this rep's own bullet, in both directions, at the range where
 // that bias (his crosshair at first sight, before he aimed) is a degree of 25 u; the bias stays in the rows.
+// The one big word and number takes the bigger of the two errors, never the height alone (idea 1798832836-5: a
+// bullet 0.2 u low and 12.8 u right of the head read "LOW 0"): "RIGHT 13"; both under half a unit: the spot's count.
 using System.Numerics;
 using System.Text.Json;
 using CounterStrikeSharp.API.Core;
@@ -98,6 +100,16 @@ public sealed partial class PeekReplay
             ["first_dist"] = _firstDist is { } d ? Math.Round(d, 0) : null, ["first_off"] = _firstOff,
             ["first_avg"] = _firstAvg is { } a ? new[] { a.Up, a.Left, a.N } : null,
         };
+    }
+
+    /// <summary>BigWord: the first bullet's bigger error as the one word and number (a tie: the height), null for
+    /// another headline or an error that reads 0.</summary>
+    string? FirstOffWord(string told)
+    {
+        if (!told.Contains("first bullet") || _firstOff is not { } o) return null;
+        var side = Math.Abs(o[1]) > Math.Abs(o[0]);
+        var size = $"{Math.Abs(side ? o[1] : o[0]):0}";
+        return size == "0" ? null : $"{(side ? o[1] >= 0 ? "LEFT" : "RIGHT" : o[0] >= 0 ? "HIGH" : "LOW")} {size}";
     }
 
     /// <summary>The headline of a rep with no hit at all (Told), once the first bullet is traced.</summary>

@@ -10,11 +10,16 @@ all ("lost", "spray_miss", "timeout_missed") says it in its own headline ("LOST,
 and that wins over the height bias of idea 1797684198-3 (coach.peekbias) when both apply: it is this rep's own
 bullet, in both directions, and at 1400 u that bias (his crosshair at first sight, before he aimed) is a degree of 25 u.
 
+The one big word and number is the bigger of the two errors with its own word, "RIGHT 13" ([1798832836-5]: a bullet
+0.2 u low and 12.8 u right read "LOW 0"); both stay on the console line and in the row.
+
 checks() is the e2e's (its plugin traces from any distance: TEST_LONG_U): a rep with a shot logs its distance, a
 traced one logs where the bullet passed, and the mean is the rows' running mean. Not a wrong_target rep
 (coach.peekother): it ends on the shot itself, before its bullet_impact, and that bullet was at the other enemy.
 """
 from __future__ import annotations
+
+import re
 
 from coach import peekatother
 from coach.peekpool import AWAY
@@ -38,6 +43,24 @@ def told(off: list[float] | None, result: str, hits: int) -> str | None:
         return None
     up, left = off
     return f"{WORDS[result]}, first bullet {abs(up):.0f} u {'HIGH' if up >= 0 else 'LOW'}, {abs(left):.0f} u {'LEFT' if left >= 0 else 'RIGHT'}"
+
+
+BIGGER = "the HUD's first bullet number is the bigger of its two errors, with that error's word, never 0"
+BIG = re.compile(r"(HIGH|LOW|LEFT|RIGHT) (\d+)")  # a whole number with no unit: only the first bullet's
+
+
+def bigger(r: dict) -> bool:
+    """A rep row whose HUD result is the first bullet's (PeekReplay.FirstOff.cs FirstOffWord, [1798832836-5]) names the
+    larger of first_off's two values (either on a tie)."""
+    m = BIG.fullmatch(str(r.get("hud_result")))
+    if m is None:
+        return True
+    if not traced(r) or int(m[2]) == 0:
+        return False
+    up, left = r["first_off"]
+    size = max(abs(up), abs(left))
+    words = [w for w, v in (("HIGH" if up >= 0 else "LOW", up), ("LEFT" if left >= 0 else "RIGHT", left)) if abs(v) == size]
+    return m[1] in words and abs(int(m[2]) - size) <= 0.5
 
 
 def traced(r: dict) -> bool:
@@ -82,4 +105,5 @@ def checks(rows: list[dict], limit: float = TEST_LONG_U) -> list[tuple[str, bool
     reps = [r for r in rows if "result" in r and r.get("result") not in AWAY]
     return [(LOGGED, bool(reps) and any(traced(r) for r in reps) and all(_logged(r, limit) for r in reps)),
             (RUNNING, bool(reps) and all(_same(r.get("first_avg"), w) for r, w in zip(reps, running(reps)))),
+            (BIGGER, bool(reps) and all(map(bigger, reps))),
             *peekatother.checks(reps)]

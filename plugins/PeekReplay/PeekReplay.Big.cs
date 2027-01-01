@@ -41,9 +41,10 @@ public sealed partial class PeekReplay
     string BigWord(string result, string told, string rest, bool counted)
     {
         if (!counted && AtOther(result)) return AtOtherWord();  // PeekReplay.AtOther.cs
+        if (!counted && FirstOffWord(told) is { } miss) return miss;  // FirstOff.cs: the bigger of its two errors
         var word = counted ? (_firstHead == true ? "HEAD" : "KILL") : BigWord(result, told);
         var m = Number.Match(result == PistolSpam ? rest : told);
-        var num = counted || result == SprayMiss || !m.Success ? _progress!.Heads : m.Groups[1].Value + (m.Groups[2].Success ? "°" : "");
+        var num = counted || result == SprayMiss || told.Contains("first bullet") || !m.Success ? _progress!.Heads : m.Groups[1].Value + (m.Groups[2].Success ? "°" : "");
         return $"{word} {num}";
     }
 
@@ -53,7 +54,6 @@ public sealed partial class PeekReplay
         _ when told.Contains("LOW here") => "LOW",
         _ when told.Contains("BEFORE HE SHOWED") => "EARLY",  // Early.cs
         _ when told.Contains("letting go") || told.Contains("let go") => "SLID",  // Near.cs, a release (Stop.cs)
-        _ when told.Contains("first bullet") => told.Contains(" HIGH,") ? "HIGH" : "LOW",  // FirstOff.cs
         _ when told.Contains("of your crosshair") => told.Contains("LEFT") ? "LEFT" : "RIGHT",  // Offset.cs, a slow win's pre-aim miss (Trigger.cs)
         _ => result switch
         {

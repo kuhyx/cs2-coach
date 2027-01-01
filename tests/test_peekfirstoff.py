@@ -4,7 +4,8 @@ from pathlib import Path
 
 from coach import peekatother, peekfirstoff as f
 
-CS = (Path(__file__).resolve().parent.parent / "plugins/PeekReplay/PeekReplay.FirstOff.cs").read_text()
+SRC = Path(__file__).resolve().parent.parent / "plugins/PeekReplay/PeekReplay.FirstOff.cs"
+CS = SRC.read_text()
 
 
 def rep(off=(9.0, 4.0), avg=None, label="a", **kw):
@@ -31,9 +32,29 @@ class PeekFirstOff(unittest.TestCase):
         rows = [rep((10, 2)), rep((20, 4)), rep(None), rep((6, 6), label="b"), rep((0, 0), session="t")]
         self.assertEqual(f.running(rows), [[10, 2, 1], [15, 3, 2], None, [6, 6, 1], [0, 0, 1]])
 
+    def test_bigger(self):
+        def ok(off, text):
+            return f.bigger(rep(off, hud_result=text))
+        self.assertTrue(ok((-0.2, -12.8), "RIGHT 13"))  # review 1798832836: the screen said "LOW 0"
+        self.assertFalse(ok((-0.2, -12.8), "LOW 0"))
+        self.assertTrue(ok((9.0, 4.0), "HIGH 9"))
+        self.assertFalse(ok((9.0, 4.0), "LEFT 4"))
+        self.assertTrue(ok((-3.0, 8.0), "LEFT 8"))
+        self.assertTrue(ok((-8.0, 3.0), "LOW 8"))
+        self.assertTrue(ok((5.0, 5.0), "HIGH 5"))
+        self.assertTrue(ok((5.0, 5.0), "LEFT 5"))
+        self.assertFalse(ok((9.0, 4.0), "HIGH 7"))
+        self.assertFalse(ok(None, "HIGH 7"))
+        self.assertFalse(ok((0.2, 0.1), "HIGH 0"))
+        for other in ("LOST 0/2", "HIGH 5.0°", "LEFT 9°", None):  # not the first bullet's number
+            self.assertTrue(ok((0.2, 0.1), other))
+        out = f.checks([rep((-0.2, -12.8), [-0.2, -12.8, 1], hud_result="LOW 0")])
+        self.assertEqual(out[2], (f.BIGGER, False))
+        self.assertIn('FirstOffWord(told) is { } miss) return miss;', SRC.with_name("PeekReplay.Big.cs").read_text())
+
     def ok(self, rows, limit=0.0):
         out = f.checks(rows, limit)
-        self.assertEqual(out[2][0], peekatother.CHECK)  # a shot at the other enemy (coach.peekatother)
+        self.assertEqual(out[3][0], peekatother.CHECK)  # a shot at the other enemy (coach.peekatother)
         return [ok for _, ok in out[:2]]
 
     def test_checks_pass(self):
