@@ -4,7 +4,7 @@
 // trace or his first hit, TradeDrill.Seen.cs), first_shot_s (his first shot), both seconds after the cue,
 // dmg_dealt and killer_hp_end (null when his pawn is dead); a miss says why: missed_unseen (never saw him), missed_noshot
 // (saw him, no shot) or missed_late (shot, no kill in time). A kill of the killer within LateS
-// of a miss is logged {event: "late_kill", spot, late_s} and flashed "LATE by 0.4 s: not a trade".
+// of a miss is logged {event: "late_kill", spot, late_s} and flashed "LATE 5.6" (cue to kill, Words.cs).
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using DrillCore;
@@ -27,7 +27,7 @@ public sealed partial class TradeDrill
 
     void ResetLate()
     {
-        _sawS = _shotS = null;
+        _sawS = _shotS = _lateShotS = null;
         _dmgDealt = 0;
         ResetArmor();  // TradeDrill.Armor.cs
         ResetVoid();  // TradeDrill.Void.cs
@@ -54,6 +54,7 @@ public sealed partial class TradeDrill
     HookResult OnFire(EventWeaponFire e, GameEventInfo info)
     {
         if (_phase == Phase.Live) NoteKillerShot(e.Userid);  // TradeDrill.Sight.cs
+        if (_phase != Phase.Live && _missedAt != null && _d.IsMe(e.Userid) && !e.Weapon.Contains("knife")) _lateShotS ??= SinceCue();
         if (!Bursting || !_d.IsMe(e.Userid) || e.Weapon.Contains("knife")) return HookResult.Continue;
         BurstShot(e.Userid);  // TradeDrill.Shots.cs
         if (_phase != Phase.Live) return HookResult.Continue;  // after a miss: the late_kill row's only
@@ -81,7 +82,7 @@ public sealed partial class TradeDrill
         var k = Killer();
         return new Dictionary<string, object?>
         {
-            ["saw_s"] = _sawS, ["first_shot_s"] = _shotS, ["dmg_dealt"] = _dmgDealt,
+            ["saw_s"] = _sawS, ["first_shot_s"] = _shotS, ["dmg_dealt"] = _dmgDealt, ["said"] = Said(result),
             ["killer_hp_end"] = k != null && Alive(k) ? k.PlayerPawn.Value?.Health : null,  // a dead pawn's is no reading (Void.cs)
         }.Concat(ArmorFields()).Concat(FollowFields()).Concat(FlinchFields()).Concat(SwingFields()).Concat(SightFields()).Concat(SeenFields()).Concat(HoldRow())
             .Concat(TapRow()).Concat(ShotRow(result)).ToDictionary(kv => kv.Key, kv => kv.Value);
@@ -95,8 +96,8 @@ public sealed partial class TradeDrill
         var late = MathF.Round(Server.CurrentTime - at, 2);
         _missedAt = null;
         if (late > LateS) return false;
-        _d.Row(new Dictionary<string, object?> { ["event"] = "late_kill", ["lap"] = _progress?.Lap, ["spot"] = _missedSpot, ["late_s"] = late, ["burst"] = LateBurst() });
-        _d.Flash($"LATE by {late:0.0#} s: not a trade", 2f);
+        _d.Row(new Dictionary<string, object?> { ["event"] = "late_kill", ["lap"] = _progress?.Lap, ["spot"] = _missedSpot, ["late_s"] = late, ["burst"] = LateBurst(), ["said"] = _d.Flash(Word("LATE", SinceCue()), 2f) });
+        _d.Console(Split(SinceCue()));
         _d.Trace($"late kill: {late} s");
         return true;
     }

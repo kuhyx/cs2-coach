@@ -106,9 +106,9 @@ class SelfTestTest(unittest.TestCase):
         self.assertNotIn("probes", ss[1])
 
     def test_checks(self) -> None:
-        late = {"event": "late_kill", "spot": 2, "late_s": 0.5}
+        late = {"event": "late_kill", "spot": 2, "late_s": 0.5, "said": "LATE 5.6"}
         reps = [rep("traded") | {"spot": 1, "run": 1, "hint": False}, rep("traded_moving") | {"spot": 2, "run": 1, "hint": False, "speed": 150.0, "moving": True, "stop": "moving"},
-                rep("missed_unseen") | {"spot": 2, "run": 2, "hint": False, "saw_s": None, "saw_by": None,  # looked away (tradeseen)
+                rep("missed_unseen") | {"spot": 2, "run": 2, "hint": False, "saw_s": None, "saw_by": None,  # tradeseen
                                        "los_s": 0.02, "los_turn": "RIGHT 90"},
                 rep("void") | {"spot": 2, "run": 3, "hint": True, "killer_hp_end": None, "killer_died_by": {"by": "self"}},
                 rep("traded") | {"spot": 2, "run": 3, "hint": True}, late,
@@ -146,7 +146,7 @@ class SelfTestTest(unittest.TestCase):
             r |= {"saw_pos": [1.0, 2.0, 3.0], "saw_view_off_deg": 90.0, "saw_traces_of_3": 3} if r.get("los_turn") else {}
             r |= {"hold_u": 24.0, "killer_drift_u": 27.0, "killer_pulls": 2, "pull_u": 3.0} if "secs" in r else {}  # coach.tradehold
             r |= {"tap_far": False, "held": False, "tap_gap_ms": None, "scaffold": False}  # coach.tradetap, tradescaffold
-            r |= {"hud_lines": 1, "hud_cue": "TRADE!", "hud_cue_ms": 0, "stop_rule_ok": True, "aim": None}  # tradebig, firststop, tradeaim
+            r |= {"hud_lines": 1, "hud_cue": "TRADE!", "hud_cue_ms": 0, "stop_rule_ok": True, "aim": None, "said": "LATE 5.0"}
         for i, r in enumerate(x for x in reps if "result" in x):  # the knife rep's cue waited for its gun (coach.tradegun)
             r |= {"gun_ready_s": 0.8, "gun_held_s": 1.4 if i == 2 else 0.0, "gun_out": i == 2}
             r |= {"cue_s": r["cue_s"] + 1.4} if i == 2 else {}
@@ -177,7 +177,7 @@ class SelfTestTest(unittest.TestCase):
         self.assertEqual([k for k, v in ok.items() if not v], [tradefast.CHECK])  # no seeded spot: test_tradefast
         self.assertFalse(dict(T.test_checks([rep("traded") | {"saw_s": None}]))[
             "a trade logged when I first saw and shot the killer, and my damage"])
-        bad = dict(T.test_checks([rep("lost") | {"result": "?", "killer_placed": False, "cue_s": 4.0,
+        bad = dict(T.test_checks([rep("lost") | {"result": "missed?", "killer_placed": False, "cue_s": 4.0,
                                                     "mate_feed": "suicide", "stop": None, "killer_armor": 100,
                                                     "killer_hp_after": 0, "cue_off_deg": None, "saw_by": None,
                                                     "flinch": None}]))

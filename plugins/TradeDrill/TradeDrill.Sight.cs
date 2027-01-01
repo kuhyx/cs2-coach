@@ -91,12 +91,12 @@ public sealed partial class TradeDrill
         return Blind(_shotS, _sawS) ? BlindFire : result == "missed_unseen" && _movedU < StillU ? NoSwing : result;
     }
 
-    /// <summary>The flash's result line for a miss: no_swing, blind_fire, else "Too slow".</summary>
-    static string SightText(string result) => result switch
+    /// <summary>The flash's result line for a miss: no_swing, blind_fire, else "LATE 5.0".</summary>
+    string SightText(string result) => result switch
     {
         NoSwing => "Never swung: walk to the green ring",
         BlindFire => "Shot before you saw him: walk, then shoot",
-        _ => "Too slow: no trade",
+        _ => Word("LATE", WindowS),  // Words.cs
     };
 
     /// <summary>The row's sight fields (LateFields).</summary>

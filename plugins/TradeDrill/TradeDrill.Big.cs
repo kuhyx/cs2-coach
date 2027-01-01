@@ -36,7 +36,11 @@ public sealed partial class TradeDrill
         Regex.Replace(line, @", \d+ u", "") is { Length: > 0 } s ? char.ToUpper(s[0]) + s[1..] : "";
 
     /// <summary>A rep's end: the lines the HUD left out, on his console.</summary>
-    void ConsoleLine(Spot s) => _d.Console($"{_progress!.Line(s.Label)} | {_progress.Footer(_d.SecondsLeft())}");
+    void ConsoleLine(Spot s)
+    {
+        _d.Console($"{_progress!.Line(s.Label)} | {_progress.Footer(_d.SecondsLeft())}");
+        _d.Console(Split(_killAt == null ? null : SinceCue()));  // Words.cs
+    }
 
     /// <summary>The rep row's HUD fields; the lines counted start again.</summary>
     Dictionary<string, object?> BigRow()

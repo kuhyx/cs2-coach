@@ -264,7 +264,7 @@ public sealed partial class TradeDrill : BasePlugin
         {
             _ when TapText(result) is { } tap => tap,
             "traded" => TradedText(), "lost" => "LOST", LostHit => FollowText(), "missed_unseen" => UnseenText(),
-            "missed_noshot" => "Too slow: saw him, no shot",
+            "missed_noshot" => NoShotText(),
             "knifed" => "KNIFED: keep your gun out", TradedMoving => MovingText(), _ => SightText(result),
         } + (result is LostHit or BlindFire ? "" : StopText()) + HintText() + StageText() + _progress.OpenedText + _progress.ParkText(s.Label), 2.5f);
         ConsoleLine(s);  // Big.cs

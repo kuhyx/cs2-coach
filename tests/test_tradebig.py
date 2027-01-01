@@ -13,7 +13,7 @@ CORE = ROOT / "plugins" / "DrillCore"
 
 
 def rep(**kw: object) -> dict:
-    return {"result": "traded", "hud_lines": 1, "hud_cue": "TRADE!", "hud_cue_ms": 0, "aim": None, "look": None, **kw}
+    return {"result": "traded", "hud_lines": 1, "hud_cue": "TRADE!", "hud_cue_ms": 0, "aim": None, "look": None, "said": "TRADED 2.7", **kw}
 
 
 class RuleTest(unittest.TestCase):
@@ -32,12 +32,23 @@ class RuleTest(unittest.TestCase):
         self.assertFalse(B.on_the_tick(rep(hud_cue_ms=None)))                  # replaced before it was drawn
         self.assertFalse(B.on_the_tick({"result": "traded"}))                  # an old plugin's row
 
+    def test_a_result_is_one_word_and_one_number(self) -> None:
+        for said in ("TRADED 2.7", "Slow 2.6", "NO SHOT 1.0", "UNSEEN 5.0", "LATE 5.6", "LEFT 55", "Again 0.46"):
+            self.assertTrue(B.in_words(rep(said=said)), said)
+        self.assertFalse(B.in_words(rep(said="TRADED")))
+        self.assertFalse(B.in_words(rep(result="missed_noshot", said="Too slow: saw him, no shot")))
+        self.assertFalse(B.in_words({"event": "late_kill", "late_s": 0.6}))
+        self.assertTrue(B.in_words({"event": "late_kill", "said": "LATE 5.6"}))
+        self.assertTrue(B.in_words(rep(result="lost", said=None)))
+        late = {"event": "late_kill", "said": "LATE by 0.6 s: not a trade"}
+        self.assertIn((B.WORD_CHECK, False), B.checks([rep(), late]))
+
     def test_the_self_tests_check(self) -> None:
-        good = [(B.CHECK, True), (B.TICK_CHECK, True), (A.CHECK, True), (A.LOOKED, False)]
+        good = [(B.CHECK, True), (B.TICK_CHECK, True), (B.WORD_CHECK, True), (A.CHECK, True), (A.LOOKED, False)]
         self.assertEqual(B.checks([rep(), rep(result="lost")]), good)
         self.assertEqual(B.checks([rep(), rep(hud_lines=3)])[0], (B.CHECK, False))
         self.assertEqual(B.checks([rep(), rep(hud_cue_ms=300)])[1], (B.TICK_CHECK, False))
-        self.assertEqual(B.checks([]), [(B.CHECK, False), (B.TICK_CHECK, False), (A.CHECK, False), (A.LOOKED, False)])
+        self.assertEqual(B.checks([]), [(B.CHECK, False), (B.TICK_CHECK, False), (B.WORD_CHECK, False), (A.CHECK, False), (A.LOOKED, False)])
         self.assertEqual(dict(T.test_checks([rep()]))[B.CHECK], True)
         self.assertEqual(dict(T.test_checks([rep()]))[B.TICK_CHECK], True)
         self.assertIn(B.CHECK, dict(T.test_checks([])))

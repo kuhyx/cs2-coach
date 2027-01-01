@@ -76,7 +76,7 @@ public sealed partial class TradeDrill
     bool Unturned => _sawS == null && _losS != null;
 
     /// <summary>A missed_unseen's result line: the way to turn, where the line was open.</summary>
-    string UnseenText() => _turn ?? "Too slow: never saw him";
+    string UnseenText() => _turn ?? Word("UNSEEN", WindowS);
 
     /// <summary>His first shot of the rep: where he stood (OnFire).</summary>
     void NoteShotPos(CCSPlayerController? me) => _shotPos ??= me == null ? null : Feet(me);

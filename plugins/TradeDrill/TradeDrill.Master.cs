@@ -1,5 +1,5 @@
 // The mastered spot's tighter window in the game (Model.Master.cs has the rule and why). A kill past it flashes
-// "Slow 2.6" in place of "TRADED"; his window goes to the console, with ", again" when the spot comes again. No window
+// "Slow 2.6" in place of "TRADED 2.7"; his window goes to the console, with ", again" when the spot comes again. No window
 // on a P250 rep (Scaffold.cs). Each rep row logs "window_s" (null: none), "slow" and "streak" (the spot's full-speed
 // trades in a row this lap, after the rep); coach.trademaster replays the rules on them.
 // Self-test: the window comes after TestMasterTrades full-speed trade and only from lap TestMasterLap, so the staged
@@ -45,7 +45,7 @@ public sealed partial class TradeDrill
     }
 
     /// <summary>A trade's flash: the HUD shows its first line, the console the rest.</summary>
-    string TradedText() => !_slow ? "TRADED" : string.Create(CultureInfo.InvariantCulture,
+    string TradedText() => !_slow ? Word("TRADED", SinceCue()) : string.Create(CultureInfo.InvariantCulture,
         $"Slow {SinceCue():0.0}\nyour window here: {_masterS:0.0#} s{(_progress!.Again ? ", again" : "")}");
 
     /// <summary>The row's window fields and the spot's run in the lap.</summary>

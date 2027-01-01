@@ -159,7 +159,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     } | tradestop.stop_score(reps) | tradefollow.follow_score(reps) | tradecue.cue_score(reps) | tradeleash.leash_score(reps) | tradesight.score(reps) | tradehold.hold_score(reps) | tradetap.tap_score(reps) | trademaster.score(reps) | tradefloor.gate(pct, top) | sc | tradewon.score(rs)
 
 
-# --- the self-test (coach.serverdrills.SelfTest)
+# --- self-test: coach.serverdrills.SelfTest
 
 def in_view(s: dict, dist: float = TEST_KILLER_U) -> dict:
     """The spot with its killer `dist` ahead of where he looks, his back to him, at 1 HP: a bot
@@ -209,7 +209,7 @@ def test_checks(rows: list[dict]) -> list[tuple[str, bool]]:
             (LATE, any(r.get("event") == "late_kill" and 0 < r.get("late_s", 0) <= 2 for r in rows)), *tradestop.checks(rs),
             *tradelap.checks(tradevoid.counted(rows), tradepark.TEST_PARK), *tradepark.checks(tradevoid.counted(rows)),
             (BUILD, pluginbuild.current("TradeDrill", rows)), (tradevoid.CHECK, tradevoid.void_ok(rows)), *tradeafk.checks(rows), *tradefollow.checks(rs),
-            *tradeswing.checks(rows), *tradebig.checks(rs), *tradecue.checks(rs), *tradeleash.checks(rs), *tradereach.checks(rows),
+            *tradeswing.checks(rows), *tradebig.checks(rows), *tradecue.checks(rs), *tradeleash.checks(rs), *tradereach.checks(rows),
             *tradesight.checks(rs, TRADE_S), *tradefast.checks(rs), *tradehold.checks(rs), *tradetap.checks(rs), *tradescaffold.checks(rows), *trademaster.checks(rs), *tradewon.checks(rows)]
 
 
