@@ -100,7 +100,8 @@ class ProgressScreen extends StatelessWidget {
                       : FitList(
                           count: drills.length,
                           extent: 250,
-                          item: (_, i) => _drill(drills[i], st, scheme),
+                          item: (_, i) =>
+                              _drill(drills[i], st, Theme.of(context)),
                         ),
                 ),
               ],
@@ -111,12 +112,12 @@ class ProgressScreen extends StatelessWidget {
     );
   }
 
-  Widget _drill(Drill d, CoachState st, ColorScheme scheme) => Section(
+  Widget _drill(Drill d, CoachState st, ThemeData theme) => Section(
     d.name,
     fill: true,
     trailing: Text('gate ${d.higher ? '≥' : '≤'} ${fmt(d.target)}'),
     children: [
-      Expanded(child: _drillChart(d, st, scheme)),
+      Expanded(child: _drillChart(d, st, theme)),
       LogList(store, 'session', [
         for (final s in st.sessions)
           if (s.drill == d.id)
@@ -157,9 +158,11 @@ class ProgressScreen extends StatelessWidget {
     );
   }
 
-  static Widget _drillChart(Drill d, CoachState st, ColorScheme scheme) {
+  static Widget _drillChart(Drill d, CoachState st, ThemeData theme) {
     final mine = st.sessions.where((s) => s.drill == d.id).toList();
     final (label, every) = inOrder([for (final s in mine) s.date]);
+    final status =
+        theme.extension<AppStatusColors>() ?? const AppStatusColors.standard();
     return Chart(
       lines: [
         ChartLine(
@@ -167,8 +170,8 @@ class ProgressScreen extends StatelessWidget {
           points: [
             for (final (i, s) in mine.indexed) FlSpot(i.toDouble(), s.value),
           ],
-          color: scheme.primary,
-          dot: (y) => d.passes(y) ? AppPalette.success : AppPalette.danger,
+          color: theme.colorScheme.primary,
+          dot: (y) => d.passes(y) ? status.success : status.danger,
         ),
       ],
       target: d.target,

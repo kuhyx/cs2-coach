@@ -167,18 +167,22 @@ class Section extends StatelessWidget {
       mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
+        // The buttons take a line of their own when the text is big.
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
                 title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.titleMedium,
               ),
-            ),
-            ?trailing,
-          ],
+              ?trailing,
+            ],
+          ),
         ),
         const SizedBox(height: AppSpacing.xs),
         ...children,
@@ -224,7 +228,7 @@ class DoneToday extends StatelessWidget {
     child: Wrap(
       spacing: AppSpacing.lg,
       children: [
-        _part(Icons.check_circle, 'Done', color: AppPalette.success),
+        _part(Icons.check_circle, 'Done', color: context.statusColors.success),
         if (bank > 0) _part(Icons.savings_outlined, 'Banked ${hm(bank)}'),
       ],
     ),

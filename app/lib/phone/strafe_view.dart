@@ -121,7 +121,9 @@ class _StrafeScreenState extends State<StrafeScreen>
           : Text(
               shot.text,
               style: text.displaySmall?.copyWith(
-                color: shot.right ? AppPalette.success : AppPalette.danger,
+                color: shot.right
+                    ? context.statusColors.success
+                    : context.statusColors.danger,
               ),
             ),
     );

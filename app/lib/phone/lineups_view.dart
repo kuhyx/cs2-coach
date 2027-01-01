@@ -14,6 +14,7 @@ import 'package:cs2_coach/phone/quiz_view.dart';
 import 'package:cs2_coach/screens/callouts_screen.dart';
 import 'package:cs2_coach/ui/common.dart';
 import 'package:cs2_coach/ui/fit.dart';
+import 'package:cs2_coach/ui/map_pick.dart';
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -183,8 +184,10 @@ class _LineupsScreenState extends State<LineupsScreen> {
           child: SizedBox(width: 344, child: _panel(c)),
         ),
       ),
-      Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+      // a second line takes what big text pushes off the first
+      Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
         spacing: AppSpacing.md,
         children: [
           Text(widget.run.minutes),
@@ -210,11 +213,11 @@ class _LineupsScreenState extends State<LineupsScreen> {
       child: AspectRatio(
         aspectRatio: 1,
         child: LayoutBuilder(
-          builder: (context, box) => GestureDetector(
-            onTapUp: (d) => _stand(
+          builder: (context, box) => MapPick(
+            onPick: (at) => _stand(
               c,
-              d.localPosition.dx * 1024 / box.maxWidth,
-              d.localPosition.dy * 1024 / box.maxWidth,
+              at.dx * 1024 / box.maxWidth,
+              at.dy * 1024 / box.maxWidth,
             ),
             child: Stack(
               fit: StackFit.expand,
@@ -340,7 +343,9 @@ class LineupPainter extends CustomPainter {
     for (final d in dots) {
       dot(d, calloutColor, 9);
     }
+    // wcag-ok: on a dark picture, alike in both themes
     if (stand case final p?) dot(p, AppPalette.success, 7);
+    // wcag-ok: on a dark picture, alike in both themes
     if (miss case final p?) dot(p, AppPalette.danger, 5);
   }
 

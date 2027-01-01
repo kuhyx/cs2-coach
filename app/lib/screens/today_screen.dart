@@ -69,6 +69,37 @@ class TodayScreen extends StatelessWidget {
     // drilled while the lock still wants minutes: those are what is left
     final total = plan.fold(0, (n, i) => n + (i.drilled ? i.owed : i.minutes));
     final done = plan.where((i) => i.done).length;
+    List<Widget> actions(Drill d, TodayItem it, {required bool resume}) => [
+      ChangesButton(store, d.id, d.name),
+      PhoneDrillButton(store, d.id),
+      Text(
+        it.played > 0
+            ? '${it.played}/${it.played + it.minutes}′'
+            : '${it.minutes}′',
+      ),
+      MergeSemantics(
+        child: AppTip(
+          word: siteApp || !resume ? 'Start' : 'Resume: ${it.minutes}′',
+          demo: siteApp ? AppDemo.timer : AppDemo.play,
+          child: IconButton(
+            key: ValueKey('start-${d.id}'),
+            icon: Icon(!resume ? Icons.play_circle : Icons.replay),
+            onPressed: st.active != null
+                ? null
+                : () => runAction(
+                    context,
+                    () => store.act('start', {'drill': d.id}),
+                    done: siteApp
+                        ? 'Started: ${d.name}'
+                        : !resume
+                        ? 'Starting ${d.name}'
+                        : 'Resuming ${d.name}: ${it.minutes}′',
+                  ),
+          ),
+        ),
+      ),
+    ];
+
     Widget row(BuildContext context, int i, int lines) {
       final it = items[i];
       final d = it.drill;
@@ -79,7 +110,9 @@ class TodayScreen extends StatelessWidget {
           : lines > 3
           ? 2
           : 1;
-      return ListTile(
+      // with big text the buttons go under the drill, not beside its name
+      final big = textScaleOf(context) > 1;
+      final tile = ListTile(
         contentPadding: EdgeInsets.zero,
         leading: const Icon(Icons.radio_button_unchecked),
         title: Text(
@@ -100,48 +133,41 @@ class TodayScreen extends StatelessWidget {
           Text(d.how),
           if (d.where.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.sm),
-            Text(d.where, style: Theme.of(context).textTheme.bodySmall),
+            // its own context: a theme change reaches an open sheet
+            Builder(
+              builder: (context) =>
+                  Text(d.where, style: Theme.of(context).textTheme.bodySmall),
+            ),
           ],
         ]),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ChangesButton(store, d.id, d.name),
-            PhoneDrillButton(store, d.id),
-            Text(
-              it.played > 0
-                  ? '${it.played}/${it.played + it.minutes}′'
-                  : '${it.minutes}′',
-            ),
-            AppTip(
-              word: siteApp || !resume ? 'Start' : 'Resume: ${it.minutes}′',
-              demo: siteApp ? AppDemo.timer : AppDemo.play,
-              child: IconButton(
-                key: ValueKey('start-${d.id}'),
-                icon: Icon(!resume ? Icons.play_circle : Icons.replay),
-                onPressed: st.active != null
-                    ? null
-                    : () => runAction(
-                        context,
-                        () => store.act('start', {'drill': d.id}),
-                        done: siteApp
-                            ? 'Started: ${d.name}'
-                            : !resume
-                            ? 'Starting ${d.name}'
-                            : 'Resuming ${d.name}: ${it.minutes}′',
-                      ),
+        trailing: big
+            ? null
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: actions(d, it, resume: resume),
               ),
-            ),
-          ],
-        ),
       );
+      return big
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                tile,
+                Wrap(
+                  alignment: WrapAlignment.end,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: actions(d, it, resume: resume),
+                ),
+              ],
+            )
+          : tile;
     }
 
     return Section(
       'Today',
       fill: true,
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
+      trailing: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Text('$done/${plan.length}${closed ? '' : ' · $total′'}'),
           if (!closed) PhoneButton(store),
@@ -162,7 +188,10 @@ class TodayScreen extends StatelessWidget {
                     final lines = rowLines(box.maxHeight, items.length);
                     return FitList(
                       count: items.length,
-                      extent: _rowBase + _lineH * lines,
+                      extent:
+                          _rowBase +
+                          _lineH * lines +
+                          (textScaleOf(context) > 1 ? 48 : 0),
                       item: (context, i) => Align(
                         alignment: Alignment.topCenter,
                         child: row(context, i, lines),
@@ -197,30 +226,32 @@ class TodayScreen extends StatelessWidget {
     final goal = st.plan.milestones.isEmpty ? 0.0 : st.plan.milestones.last.$2;
     return Section(
       'Premier',
-      trailing: AppTip(
-        word: 'Log',
-        demo: AppDemo.add,
-        child: IconButton(
-          icon: const Icon(Icons.add_chart),
-          onPressed: () async {
-            final v = await askNumber(
-              context,
-              title: 'Premier',
-              label: 'Rating',
-              initial: last,
-            );
-            if (v == null || !context.mounted) return;
-            // written this way round so that NaN is refused too
-            if (!(v >= 0 && v <= maxRating)) {
-              showError(context, 'Rating: 0-$maxRating');
-              return;
-            }
-            await runAction(
-              context,
-              () => store.act('rating', {'rating': v, 'date': st.today}),
-              done: 'Saved',
-            );
-          },
+      trailing: MergeSemantics(
+        child: AppTip(
+          word: 'Log',
+          demo: AppDemo.add,
+          child: IconButton(
+            icon: const Icon(Icons.add_chart),
+            onPressed: () async {
+              final v = await askNumber(
+                context,
+                title: 'Premier',
+                label: 'Rating',
+                initial: last,
+              );
+              if (v == null || !context.mounted) return;
+              // written this way round so that NaN is refused too
+              if (!(v >= 0 && v <= maxRating)) {
+                showError(context, 'Rating: 0-$maxRating');
+                return;
+              }
+              await runAction(
+                context,
+                () => store.act('rating', {'rating': v, 'date': st.today}),
+                done: 'Saved',
+              );
+            },
+          ),
         ),
       ),
       children: [
@@ -244,7 +275,7 @@ class TodayScreen extends StatelessWidget {
     children: [
       Icon(icon, size: 16),
       const SizedBox(width: AppSpacing.xs),
-      Text(text),
+      Flexible(child: Text(text)),
     ],
   );
 }
@@ -270,7 +301,9 @@ class LiveCard extends StatelessWidget {
         Icon(
           ok ? Icons.check : Icons.close,
           size: 16,
-          color: ok ? AppPalette.success : AppPalette.danger,
+          color: ok
+              ? context.statusColors.success
+              : context.statusColors.danger,
         ),
         Text(what),
       ],
@@ -304,6 +337,8 @@ class LiveCard extends StatelessWidget {
             ),
           ],
         ),
+        // room, so the bar is not behind the text
+        const SizedBox(height: AppSpacing.xs),
         LinearProgressIndicator(
           value: ev.needMin == 0 ? 1 : math.min(1, ev.activeMin / ev.needMin),
         ),
@@ -318,14 +353,15 @@ class LiveCard extends StatelessWidget {
           ),
         if (live.stage == 'score') const Text('Score?'),
         const SizedBox(height: AppSpacing.sm),
-        Row(
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
           children: [
             FilledButton.icon(
               onPressed: () => _finish(context, drill),
               icon: const Icon(Icons.stop_circle),
               label: const Text('Finish'),
             ),
-            const SizedBox(width: AppSpacing.sm),
             OutlinedButton(
               onPressed: () => runAction(
                 context,

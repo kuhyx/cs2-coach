@@ -84,7 +84,7 @@ class PracticeSection extends StatelessWidget {
     final moving = st.inputTargets[_moving];
     return Chart(
       lines: [
-        line(_moving, 'moving', AppPalette.danger),
+        line(_moving, 'moving', context.statusColors.danger),
         line(_counter, 'counter-strafed', Colors.lightBlue),
       ],
       target: moving?.target,

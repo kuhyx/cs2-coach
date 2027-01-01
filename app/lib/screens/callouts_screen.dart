@@ -22,6 +22,7 @@ import 'package:cs2_coach/services/callout_store.dart';
 import 'package:cs2_coach/services/store.dart';
 import 'package:cs2_coach/ui/common.dart';
 import 'package:cs2_coach/ui/fit.dart';
+import 'package:cs2_coach/ui/map_pick.dart';
 import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -321,8 +322,8 @@ class _CalloutQuizScreenState extends State<CalloutQuizScreen> {
         child: AspectRatio(
           aspectRatio: 1,
           child: LayoutBuilder(
-            builder: (context, box) => GestureDetector(
-              onTapUp: (d) => _tapped(d.localPosition, box.maxWidth),
+            builder: (context, box) => MapPick(
+              onPick: (at) => _tapped(at, box.maxWidth),
               child: Stack(
                 fit: StackFit.expand,
                 children: [

@@ -13,20 +13,28 @@ Widget? healthButton(BuildContext context, CoachStore store) {
   final h = store.coachHealth;
   if (h == null) return null;
   final bad = h.problems;
-  return AppTip(
-    word: 'Health',
-    demo: AppDemo.open,
-    child: IconButton(
-      key: const ValueKey('health'),
-      icon: bad == 0
-          ? const Icon(Icons.check_circle_outline, color: AppPalette.success)
-          : Badge(
-              label: Text('$bad'),
-              child: const Icon(Icons.warning_amber, color: AppPalette.warning),
-            ),
-      onPressed: () => showDialog<void>(
-        context: context,
-        builder: (context) => HealthDialog(h),
+  return MergeSemantics(
+    child: AppTip(
+      word: 'Health',
+      demo: AppDemo.open,
+      child: IconButton(
+        key: const ValueKey('health'),
+        icon: bad == 0
+            ? Icon(
+                Icons.check_circle_outline,
+                color: context.statusColors.success,
+              )
+            : Badge(
+                label: Text('$bad'),
+                child: Icon(
+                  Icons.warning_amber,
+                  color: context.statusColors.warning,
+                ),
+              ),
+        onPressed: () => showDialog<void>(
+          context: context,
+          builder: (context) => HealthDialog(h),
+        ),
       ),
     ),
   );
@@ -46,7 +54,7 @@ class HealthDialog extends StatelessWidget {
     Widget row(bool ok, String title, String value) => ListTile(
       leading: Icon(
         ok ? Icons.check_circle : Icons.error,
-        color: ok ? AppPalette.success : AppPalette.danger,
+        color: ok ? context.statusColors.success : context.statusColors.danger,
       ),
       title: Text(title),
       trailing: Text(value),
@@ -78,7 +86,7 @@ class HealthDialog extends StatelessWidget {
               ListTile(
                 leading: Icon(
                   Icons.lock_open,
-                  color: h.releaseActive ? AppPalette.warning : null,
+                  color: h.releaseActive ? context.statusColors.warning : null,
                 ),
                 title: Text(h.releaseActive ? 'Released' : 'Release'),
                 subtitle: Text(text),

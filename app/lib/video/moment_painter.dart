@@ -32,6 +32,7 @@ class MomentPainter extends CustomPainter {
     final stroke = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = math.max<double>(2, w / 300)
+      // wcag-ok: on a dark picture, alike in both themes
       ..color = AppPalette.danger;
     for (final s in shapes) {
       double v(String k) => s.values[k] ?? 0;
@@ -59,6 +60,7 @@ class MomentPainter extends CustomPainter {
             ..drawCircle(
               at,
               stroke.strokeWidth * 1.2,
+              // wcag-ok: on a dark picture, alike in both themes
               Paint()..color = AppPalette.danger,
             );
       }
@@ -68,6 +70,7 @@ class MomentPainter extends CustomPainter {
               text: s.label,
               style: TextStyle(
                 color: Colors.white,
+                // wcag-ok: on a dark picture, alike in both themes
                 backgroundColor: AppPalette.danger,
                 fontSize: math.max<double>(11, w / 60),
               ),

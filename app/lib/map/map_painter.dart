@@ -12,6 +12,7 @@ import 'package:design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The T side's color (CS2's own yellow-orange).
+// wcag-ok: on a dark picture, alike in both themes
 const Color tColor = AppPalette.warning;
 
 /// The CT side's color (CS2's own blue).
@@ -128,8 +129,10 @@ class MapPainter extends CustomPainter {
     final pulse = ended ? 1.0 : 0.6 + 0.4 * math.sin(t * 6).abs();
     canvas.drawRect(
       Rect.fromCenter(center: at, width: 12 * k, height: 12 * k),
+      // wcag-ok: on a dark picture, alike in both themes
       Paint()..color = AppPalette.danger.withValues(alpha: pulse),
     );
+    // wcag-ok: on a dark picture, alike in both themes
     _label(canvas, at.translate(8 * k, -6 * k), 'C4', AppPalette.danger, k);
   }
 
@@ -139,6 +142,7 @@ class MapPainter extends CustomPainter {
       if (age < 0 || kill.v == null) continue;
       final v = px(kill.v![0], kill.v![1]);
       final mine = kill.victim == replay.player;
+      // wcag-ok: on a dark picture, alike in both themes
       final color = mine ? AppPalette.danger : AppPalette.mutedOnDark;
       if (age < 2 && kill.k != null) {
         canvas.drawLine(
@@ -146,6 +150,7 @@ class MapPainter extends CustomPainter {
           v,
           Paint()
             ..strokeWidth = 2 * k
+            // wcag-ok: on a dark picture, alike in both themes
             ..color = AppPalette.danger.withValues(alpha: 1 - age / 2),
         );
       }
@@ -233,6 +238,7 @@ class MapPainter extends CustomPainter {
       at.translate((-7 + 14 * hp) * k, 11 * k),
       Paint()
         ..strokeWidth = 2 * k
+        // wcag-ok: on a dark picture, alike in both themes
         ..color = (hp > 0.5 ? AppPalette.success : AppPalette.danger)
             .withValues(alpha: color.a),
     );

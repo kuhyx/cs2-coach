@@ -224,7 +224,9 @@ class _MatchScreenState extends State<MatchScreen>
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(
                     good ? Icons.thumb_up : Icons.warning,
-                    color: good ? AppPalette.success : AppPalette.danger,
+                    color: good
+                        ? context.statusColors.success
+                        : context.statusColors.danger,
                   ),
                   title: Text(
                     text,
@@ -279,7 +281,9 @@ class _MatchScreenState extends State<MatchScreen>
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(
                     ok ? Icons.check_circle : Icons.cancel,
-                    color: ok ? AppPalette.success : AppPalette.danger,
+                    color: ok
+                        ? context.statusColors.success
+                        : context.statusColors.danger,
                   ),
                   title: Text(
                     t.label,
@@ -356,14 +360,18 @@ class _MatchScreenState extends State<MatchScreen>
                     overflow: TextOverflow.ellipsis,
                   ),
                   subtitle: _subtitle(place, r),
-                  trailing: AppTip(
-                    word: 'Map',
-                    demo: AppDemo.show,
-                    child: IconButton(
-                      key: ValueKey('map-$i'),
-                      icon: const Icon(Icons.map),
-                      onPressed: () =>
-                          _show(round, place.isEmpty ? why : '$why, at $place'),
+                  trailing: MergeSemantics(
+                    child: AppTip(
+                      word: 'Map',
+                      demo: AppDemo.show,
+                      child: IconButton(
+                        key: ValueKey('map-$i'),
+                        icon: const Icon(Icons.map),
+                        onPressed: () => _show(
+                          round,
+                          place.isEmpty ? why : '$why, at $place',
+                        ),
+                      ),
                     ),
                   ),
                   onTap: () => Navigator.push(

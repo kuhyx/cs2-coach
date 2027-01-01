@@ -143,9 +143,12 @@ class _ReviewScreenState extends State<ReviewScreen>
       );
       final video = store.videoSource(r.id);
       final notes = [
-        for (final t in r.right) (Icons.thumb_up, AppPalette.success, t),
-        for (final t in r.wrong) (Icons.thumb_down, AppPalette.danger, t),
-        for (final t in r.improve) (Icons.trending_up, AppPalette.accent, t),
+        for (final t in r.right)
+          (Icons.thumb_up, context.statusColors.success, t),
+        for (final t in r.wrong)
+          (Icons.thumb_down, context.statusColors.danger, t),
+        for (final t in r.improve)
+          (Icons.trending_up, Theme.of(context).colorScheme.primary, t),
         for (final t in r.next) (Icons.fitness_center, null, t),
       ];
       final full = r.hasVideo && _tabs.index == 0;

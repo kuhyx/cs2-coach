@@ -34,17 +34,13 @@ class ChangesButton extends StatelessWidget {
     return TextButton(
       key: ValueKey('changes-$id'),
       onPressed: () => showSheet(context, '$name · since ${ch.since}', [
-        Flexible(
-          child: SingleChildScrollView(
-            child: ListenableBuilder(
-              listenable: store,
-              builder: (context, _) => Column(
-                children: [
-                  for (final it in store.changes[id]?.items ?? <ChangeItem>[])
-                    _row(context, it),
-                ],
-              ),
-            ),
+        ListenableBuilder(
+          listenable: store,
+          builder: (context, _) => Column(
+            children: [
+              for (final it in store.changes[id]?.items ?? <ChangeItem>[])
+                _row(context, it),
+            ],
           ),
         ),
       ]),
@@ -84,25 +80,27 @@ class ChangesButton extends StatelessWidget {
     IconData icon,
     String tip, [
     AppDemo? demo,
-  ]) => AppTip(
-    word: tip,
-    demo: demo,
-    child: IconButton(
-      key: ValueKey('rate-$rating-${it.sha}'),
-      icon: Icon(icon),
-      onPressed: () async {
-        final note = rating == 'down' ? await _why(context, it) : '';
-        if (note == null || !context.mounted) return;
-        await runAction(
-          context,
-          () => store.act('change_rating', {
-            'sha': it.sha,
-            'rating': rating,
-            'note': note,
-          }),
-          done: rating == 'down' ? 'Reverting…' : 'Kept',
-        );
-      },
+  ]) => MergeSemantics(
+    child: AppTip(
+      word: tip,
+      demo: demo,
+      child: IconButton(
+        key: ValueKey('rate-$rating-${it.sha}'),
+        icon: Icon(icon),
+        onPressed: () async {
+          final note = rating == 'down' ? await _why(context, it) : '';
+          if (note == null || !context.mounted) return;
+          await runAction(
+            context,
+            () => store.act('change_rating', {
+              'sha': it.sha,
+              'rating': rating,
+              'note': note,
+            }),
+            done: rating == 'down' ? 'Reverting…' : 'Kept',
+          );
+        },
+      ),
     ),
   );
 

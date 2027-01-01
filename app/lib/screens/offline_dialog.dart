@@ -89,10 +89,12 @@ class OfflineDialog extends StatelessWidget {
             CheckboxListTile(
               key: const ValueKey('offline-mobile'),
               secondary: const Icon(Icons.signal_cellular_alt),
-              title: const AppTip(
-                word: 'Download',
-                demo: AppDemo.download,
-                child: Text('Mobile'),
+              title: const MergeSemantics(
+                child: AppTip(
+                  word: 'Download',
+                  demo: AppDemo.download,
+                  child: Text('Mobile'),
+                ),
               ),
               value: sync.mobileVideos,
               onChanged: (on) => sync.mobileVideos = on!,

@@ -181,12 +181,12 @@ class ChoiceGrid extends StatelessWidget {
   final double height;
 
   /// The mark on answer [i]: right, or wrong if he tapped it.
-  (IconData, Color)? _mark(int i) => right == null
+  (IconData, Color)? _mark(BuildContext context, int i) => right == null
       ? null
       : i == right
-      ? (Icons.check, AppPalette.success)
+      ? (Icons.check, context.statusColors.success)
       : i == picked
-      ? (Icons.close, AppPalette.danger)
+      ? (Icons.close, context.statusColors.danger)
       : null;
 
   @override
@@ -211,7 +211,8 @@ class ChoiceGrid extends StatelessWidget {
                           fit: BoxFit.scaleDown,
                           child: Row(
                             children: [
-                              if (_mark(i) case (final icon, final color)?)
+                              if (_mark(context, i)
+                                  case (final icon, final color)?)
                                 Icon(icon, color: color),
                               ConstrainedBox(
                                 constraints: const BoxConstraints(

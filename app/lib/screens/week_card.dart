@@ -52,19 +52,14 @@ List<Widget> _howRows(List<HowRow> rows) => [
     Padding(
       key: ValueKey('how-$word'),
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-      child: Row(
+      child: Wrap(
+        spacing: AppSpacing.xs,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Icon(icon),
-          const SizedBox(width: AppSpacing.sm),
           Text(word),
-          if (mark != null) ...[
-            const SizedBox(width: AppSpacing.xs),
-            Icon(mark, size: 16),
-          ],
-          if (value != null) ...[
-            const SizedBox(width: AppSpacing.xs),
-            Text(value),
-          ],
+          if (mark != null) Icon(mark, size: 16),
+          if (value != null) Text(value),
         ],
       ),
     ),
@@ -236,26 +231,36 @@ class WeekCard extends StatelessWidget {
       onTap:
           onTap ??
           (how == null ? null : () => showSheet(context, label, _howRows(how))),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Three cells share a phone's width: shrink, so the target shows.
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              children: [
-                Text('$label ${hm(minutes)}/${hm(target)}', maxLines: 1),
-                if (how != null || onTap != null) ...[
-                  const SizedBox(width: AppSpacing.xs),
-                  Icon(how == null ? Icons.edit : Icons.info_outline, size: 16),
+      // A cell that opens something is a target: 44 px high at least.
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight: how != null || onTap != null ? 44 : 0,
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Three cells share a phone's width: shrink, so the target shows.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                children: [
+                  Text('$label ${hm(minutes)}/${hm(target)}', maxLines: 1),
+                  if (how != null || onTap != null) ...[
+                    const SizedBox(width: AppSpacing.xs),
+                    Icon(
+                      how == null ? Icons.edit : Icons.info_outline,
+                      size: 16,
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-          LinearProgressIndicator(
-            value: target == 0 ? 0 : math.min(1, minutes / target),
-          ),
-        ],
+            LinearProgressIndicator(
+              value: target == 0 ? 0 : math.min(1, minutes / target),
+            ),
+          ],
+        ),
       ),
     ),
   );

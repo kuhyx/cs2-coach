@@ -199,7 +199,10 @@ class _ReplayViewState extends State<ReplayView>
       child: AppCard(
         padding: EdgeInsets.zero,
         child: ListTile(
-          leading: Icon(Icons.error_outline, color: AppPillTone.danger.color),
+          leading: Icon(
+            Icons.error_outline,
+            color: context.statusColors.danger,
+          ),
           title: Text('${widget.note}$at'),
           trailing: IconButton(
             tooltip: 'Close',
@@ -228,10 +231,10 @@ class _ReplayViewState extends State<ReplayView>
               avatar: CircleAvatar(
                 radius: 5,
                 backgroundColor: r.winner == null
-                    ? AppPalette.mutedOnDark
+                    ? Theme.of(context).colorScheme.onSurfaceVariant
                     : r.winner == r.side
-                    ? AppPalette.success
-                    : AppPalette.danger,
+                    ? context.statusColors.success
+                    : context.statusColors.danger,
               ),
             ),
           ),
@@ -275,7 +278,10 @@ class _ReplayViewState extends State<ReplayView>
     final playing = _ticker.isActive;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-      child: Row(
+      // a second line takes what big text pushes off the first
+      child: Wrap(
+        alignment: WrapAlignment.end,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           IconButton(
             tooltip: playing ? 'Pause' : 'Play',
@@ -287,14 +293,19 @@ class _ReplayViewState extends State<ReplayView>
                 setState(() => _speed = _speed >= 4 ? 1 : _speed * 2),
             child: Text(_speed < 1 ? '$_speed×' : '${_speed.round()}×'),
           ),
-          Expanded(
+          SizedBox(
+            width: double.infinity,
             child: Stack(
               alignment: Alignment.center,
               children: [
                 Positioned.fill(
                   child: IgnorePointer(
                     child: CustomPaint(
-                      painter: TimelinePainter(widget.replay, _r),
+                      painter: TimelinePainter(
+                        widget.replay,
+                        _r,
+                        Theme.of(context),
+                      ),
                     ),
                   ),
                 ),
@@ -308,22 +319,26 @@ class _ReplayViewState extends State<ReplayView>
           ),
           Text('${clock(_t)} / ${clock(_r.length)}'),
           if (widget.lowerImage != null)
-            AppTip(
-              word: _lower ? 'Upper' : 'Lower',
-              demo: AppDemo.toggle,
-              above: true,
-              child: IconButton(
-                icon: Icon(_lower ? Icons.upload : Icons.download),
-                onPressed: () => setState(() => _lower = !_lower),
+            MergeSemantics(
+              child: AppTip(
+                word: _lower ? 'Upper' : 'Lower',
+                demo: AppDemo.toggle,
+                above: true,
+                child: IconButton(
+                  icon: Icon(_lower ? Icons.upload : Icons.download),
+                  onPressed: () => setState(() => _lower = !_lower),
+                ),
               ),
             ),
-          AppTip(
-            word: 'Names',
-            demo: _names ? AppDemo.hide : AppDemo.show,
-            above: true,
-            child: IconButton(
-              icon: Icon(_names ? Icons.label : Icons.label_off),
-              onPressed: () => setState(() => _names = !_names),
+          MergeSemantics(
+            child: AppTip(
+              word: 'Names',
+              demo: _names ? AppDemo.hide : AppDemo.show,
+              above: true,
+              child: IconButton(
+                icon: Icon(_names ? Icons.label : Icons.label_off),
+                onPressed: () => setState(() => _names = !_names),
+              ),
             ),
           ),
         ],
@@ -356,8 +371,8 @@ class _ReplayViewState extends State<ReplayView>
                     : CircleAvatar(
                         radius: 5,
                         backgroundColor: k.victim == me
-                            ? AppPalette.danger
-                            : AppPalette.success,
+                            ? context.statusColors.danger
+                            : context.statusColors.success,
                       ),
               ),
             ),
@@ -371,7 +386,10 @@ class _ReplayViewState extends State<ReplayView>
 /// death red, other kills grey, grenades small, the bomb red.
 class TimelinePainter extends CustomPainter {
   /// Ticks of [round] of [replay].
-  const new(this.replay, this.round);
+  const new(this.replay, this.round, this.theme);
+
+  /// The colours of the marks.
+  final ThemeData theme;
 
   /// The match.
   final Replay replay;
@@ -393,20 +411,22 @@ class TimelinePainter extends CustomPainter {
         ..strokeWidth = 2
         ..color = color,
     );
+    final status =
+        theme.extension<AppStatusColors>() ?? const AppStatusColors.standard();
     for (final n in round.nades) {
-      tick(n.t, AppPalette.mutedOnDark, 8);
+      tick(n.t, theme.colorScheme.onSurfaceVariant, 8);
     }
     for (final b in round.bomb) {
-      tick(b.t, AppPalette.danger, 14);
+      tick(b.t, status.danger, 14);
     }
     for (final k in round.kills) {
       tick(
         k.t,
         k.victim == replay.player
-            ? AppPalette.danger
+            ? status.danger
             : k.killer == replay.player
-            ? AppPalette.success
-            : AppPalette.textOnDark,
+            ? status.success
+            : theme.colorScheme.onSurface,
         12,
       );
     }

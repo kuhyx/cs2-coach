@@ -59,11 +59,15 @@ class PlanScreen extends StatelessWidget {
                             '${p.name} · ${p.target}',
                             [Text('Months ${p.months}'), Text(p.goal)],
                           ),
-                          child: Text(
-                            'M${p.months} ${p.name} ${p.target}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: identical(p, c.phase) ? current : small,
+                          // Opens the goal: 44 px high with the padding.
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 36),
+                            child: Text(
+                              'M${p.months} ${p.name} ${p.target}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: identical(p, c.phase) ? current : small,
+                            ),
                           ),
                         ),
                       ),
@@ -196,7 +200,7 @@ class PlanScreen extends StatelessWidget {
       contentPadding: EdgeInsets.zero,
       leading: Icon(
         g.passed ? Icons.verified : Icons.lock_open,
-        color: g.passed ? AppPalette.success : null,
+        color: g.passed ? context.statusColors.success : null,
       ),
       title: Text(d.name, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text.rich(

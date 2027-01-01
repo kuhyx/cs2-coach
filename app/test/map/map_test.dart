@@ -105,9 +105,10 @@ void main() {
     ]) {
       expect(b.shouldRepaint(a), isTrue);
     }
-    final tl = TimelinePainter(r, r.rounds[0]);
+    final theme = ThemeData();
+    final tl = TimelinePainter(r, r.rounds[0], theme);
     expect(tl.shouldRepaint(tl), isFalse);
-    expect(TimelinePainter(r, r.rounds[1]).shouldRepaint(tl), isTrue);
+    expect(TimelinePainter(r, r.rounds[1], theme).shouldRepaint(tl), isTrue);
   });
 
   test('clock', () {
@@ -259,6 +260,36 @@ void main() {
     expect(heard, 4);
     await tester.pumpWidget(const SizedBox());
     expect(c.playing, isFalse);
+  });
+
+  testWidgets('the bomb, his kill and his death are marked', (tester) async {
+    final r = Replay.fromJson({
+      'player': 'me',
+      'rounds': [
+        {
+          'len_s': 30,
+          'bomb': [
+            {'t': 5, 'what': 'planted', 'at': null},
+          ],
+          'kills': [
+            {'t': 6, 'killer': 'me', 'victim': 'a'},
+            {'t': 8, 'killer': 'a', 'victim': 'me'},
+          ],
+        },
+      ],
+    });
+    await tester.pumpWidget(
+      _app(ReplayView(replay: r, overview: _ov, image: png)),
+    );
+    final dots = tester.widgetList<CircleAvatar>(
+      find.descendant(
+        of: find.byType(ActionChip),
+        matching: find.byType(CircleAvatar),
+      ),
+    );
+    const status = AppStatusColors.standard();
+    expect(dots.map((d) => d.backgroundColor), [status.success, status.danger]);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a replay without rounds or radar says so', (tester) async {

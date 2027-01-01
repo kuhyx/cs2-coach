@@ -129,11 +129,11 @@ class _SteamDialogState extends State<SteamDialog> {
     ],
   );
 
-  static Widget _say(String text, {bool danger = false}) => Padding(
+  Widget _say(String text, {bool danger = false}) => Padding(
     padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
     child: Text(
       text,
-      style: danger ? const TextStyle(color: AppPalette.danger) : null,
+      style: danger ? TextStyle(color: context.statusColors.danger) : null,
     ),
   );
 

@@ -143,9 +143,13 @@ def _draw_bar(gauge: tk.Canvas, fraction: tk.DoubleVar) -> None:
 
 def install_demo_close(parent: tk.Misc, on_close: Callable[[], None]) -> None:
     """A close button so a demo can never trap the developer."""
-    tk.Button(parent, name="close", text="✕", command=on_close).place(
-        relx=0.98, rely=0.02, anchor="ne"
+    # 44 px or more, Return like every button, and a ring where the keyboard is
+    button = tk.Button(
+        parent, name="close", text="✕", command=on_close, padx=18, pady=14,
+        highlightthickness=3, highlightcolor=_PALETTE.accent,
     )
+    button.bind("<Return>", lambda _event: on_close())
+    button.place(relx=0.98, rely=0.02, anchor="ne")
 
 
 def install_credit(parent: tk.Misc) -> KuhyCredit:

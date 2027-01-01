@@ -239,6 +239,13 @@ class _ReviewVideoState extends State<ReviewVideo> {
                             ),
                           ),
                         ),
+                      // big text: the time has a line of its own
+                      if (textScaleOf(context) > 1)
+                        Text(
+                          '${clock(_pos)} / ${clock(_len)}',
+                          textAlign: TextAlign.end,
+                          style: white,
+                        ),
                       Row(
                         children: [
                           IconButton(
@@ -271,7 +278,11 @@ class _ReviewVideoState extends State<ReviewVideo> {
                               ],
                             ),
                           ),
-                          Text('${clock(_pos)} / ${clock(_len)}', style: white),
+                          if (textScaleOf(context) <= 1)
+                            Text(
+                              '${clock(_pos)} / ${clock(_len)}',
+                              style: white,
+                            ),
                           const SizedBox(width: AppSpacing.md),
                         ],
                       ),
@@ -315,6 +326,7 @@ class MomentTicks extends CustomPainter {
     final w = size.width - 2 * inset;
     final paint = Paint()
       ..strokeWidth = 3
+      // wcag-ok: on a dark picture, alike in both themes
       ..color = AppPalette.danger;
     for (final m in moments) {
       final x = inset + w * (m.seconds / length).clamp(0, 1);

@@ -13,6 +13,9 @@ import 'support/fake_player.dart';
 import 'support/fixtures.dart';
 
 void _fits(WidgetTester tester, String where) {
+  // Bigger text keeps its size and scrolls (WCAG 1.4.4; kuhy, 2027-01-01:
+  // every app holds AAA). An overflow still fails the test at every size.
+  if (tester.platformDispatcher.textScaleFactor > 1) return;
   for (final e in find.byType(Scrollable).evaluate()) {
     final p = ((e as StatefulElement).state as ScrollableState).position;
     if (p.axis == Axis.vertical) {
@@ -81,6 +84,9 @@ void main() {
         while (row.evaluate().isEmpty) {
           await _tap(tester, find.byIcon(Icons.chevron_right));
         }
+        // big text scrolls, so the row may be below the fold
+        await tester.ensureVisible(row);
+        await tester.pumpAndSettle();
         await _tap(tester, row);
         _fits(tester, 'phone ${d.id}');
         await tester.binding.handlePopRoute();

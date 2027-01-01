@@ -141,13 +141,15 @@ class PhoneDrillButton extends StatelessWidget {
   final String id;
 
   @override
-  Widget build(BuildContext context) => AppTip(
-    word: PhoneDrill.versionOf(id) != null ? 'Phone' : 'Swap',
-    demo: AppDemo.play,
-    child: IconButton(
-      key: ValueKey('phone-start-$id'),
-      icon: const Icon(Icons.phone_android),
-      onPressed: () => openPhoneFor(context, store, id),
+  Widget build(BuildContext context) => MergeSemantics(
+    child: AppTip(
+      word: PhoneDrill.versionOf(id) != null ? 'Phone' : 'Swap',
+      demo: AppDemo.play,
+      child: IconButton(
+        key: ValueKey('phone-start-$id'),
+        icon: const Icon(Icons.phone_android),
+        onPressed: () => openPhoneFor(context, store, id),
+      ),
     ),
   );
 }
@@ -161,15 +163,17 @@ class PhoneButton extends StatelessWidget {
   final CoachStore store;
 
   @override
-  Widget build(BuildContext context) => AppTip(
-    word: 'Drills',
-    demo: AppDemo.open,
-    child: IconButton(
-      key: const ValueKey('phone-drills'),
-      icon: const Icon(Icons.quiz_outlined),
-      onPressed: () => Navigator.push(
-        context,
-        MaterialPageRoute<void>(builder: (_) => PhoneScreen(store)),
+  Widget build(BuildContext context) => MergeSemantics(
+    child: AppTip(
+      word: 'Drills',
+      demo: AppDemo.open,
+      child: IconButton(
+        key: const ValueKey('phone-drills'),
+        icon: const Icon(Icons.quiz_outlined),
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute<void>(builder: (_) => PhoneScreen(store)),
+        ),
       ),
     ),
   );

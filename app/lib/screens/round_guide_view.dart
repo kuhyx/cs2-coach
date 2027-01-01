@@ -200,7 +200,11 @@ class _RoundGuideState extends State<RoundGuideView> {
     }
     return Text(
       a == k ? 'Right: ${q.why}' : 'Demo: ${q.options[a]} · ${q.why}',
-      style: TextStyle(color: a == k ? AppPalette.success : AppPalette.danger),
+      style: TextStyle(
+        color: a == k
+            ? context.statusColors.success
+            : context.statusColors.danger,
+      ),
     );
   }
 }

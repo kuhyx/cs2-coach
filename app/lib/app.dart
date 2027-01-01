@@ -39,16 +39,12 @@ class CoachApp extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     theme: buildLightTheme(),
     darkTheme: buildDarkTheme(),
-    // Screens are made to fit the phone without scrolling; a bigger system
-    // font would push them off the bottom, so the text keeps its size.
     // The player scope sits above the routes, so a review opened from any
     // screen can play a clip.
     builder: (context, child) => PlayerScope(
       player: player,
       // on the desktop the whole UI is scaled to the window (ui/zoom.dart)
-      child: AppZoom(
-        child: MediaQuery.withNoTextScaling(child: child ?? const SizedBox()),
-      ),
+      child: AppZoom(child: child ?? const SizedBox()),
     ),
     home: HomeShell(store: store, player: player),
   );
@@ -118,37 +114,45 @@ class _HomeShellState extends State<HomeShell> {
             onPressed: () => connectSteam(context, _store),
             icon: Icon(
               _store.steamToken == 'expired' ? Icons.link_off : Icons.link,
-              color: _store.steamToken == 'expired' ? AppPalette.danger : null,
+              color: _store.steamToken == 'expired'
+                  ? context.statusColors.danger
+                  : null,
             ),
             label: const Text('Steam'),
           ),
         ?healthButton(context, _store),
         if (_store.sync case final sync?)
-          AppTip(
-            word: 'Offline',
-            demo: AppDemo.download,
-            child: IconButton(
-              icon: const Icon(Icons.download_for_offline),
-              onPressed: () => showOfflineCopy(context, _store, sync),
+          MergeSemantics(
+            child: AppTip(
+              word: 'Offline',
+              demo: AppDemo.download,
+              child: IconButton(
+                icon: const Icon(Icons.download_for_offline),
+                onPressed: () => showOfflineCopy(context, _store, sync),
+              ),
             ),
           ),
         if (siteApp)
-          AppTip(
-            word: 'Data',
-            demo: AppDemo.open,
-            child: IconButton(
-              key: const ValueKey('site-data'),
-              icon: const Icon(Icons.folder_open),
-              onPressed: () => showSiteData(context, _store),
+          MergeSemantics(
+            child: AppTip(
+              word: 'Data',
+              demo: AppDemo.open,
+              child: IconButton(
+                key: const ValueKey('site-data'),
+                icon: const Icon(Icons.folder_open),
+                onPressed: () => showSiteData(context, _store),
+              ),
             ),
           )
         else
-          AppTip(
-            word: 'Coach',
-            demo: AppDemo.sync,
-            child: IconButton(
-              icon: const Icon(Icons.settings_ethernet),
-              onPressed: () => connectCoach(context, _store),
+          MergeSemantics(
+            child: AppTip(
+              word: 'Coach',
+              demo: AppDemo.sync,
+              child: IconButton(
+                icon: const Icon(Icons.settings_ethernet),
+                onPressed: () => connectCoach(context, _store),
+              ),
             ),
           ),
         IconButton(
@@ -177,7 +181,7 @@ class _HomeShellState extends State<HomeShell> {
                 child: ListTile(
                   leading: Icon(
                     Icons.cloud_off,
-                    color: AppPillTone.warning.color,
+                    color: context.statusColors.warning,
                   ),
                   title: Text(offlineText(_store)),
                   trailing: TextButton(

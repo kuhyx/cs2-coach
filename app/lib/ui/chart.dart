@@ -132,13 +132,13 @@ class Chart extends StatelessWidget {
     final pad = top == bottom ? 1 : (top - bottom) * .1;
     final y0 = minY ?? bottom - pad;
     final y1 = maxY ?? top + pad;
-    final zone = AppPalette.success.withValues(alpha: .14);
+    final zone = context.statusColors.success.withValues(alpha: .14);
     Widget key(Widget swatch, String name) => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         swatch,
         const SizedBox(width: 4),
-        Text(name, style: _small.copyWith(color: muted)),
+        Flexible(child: Text(name, style: _small.copyWith(color: muted))),
       ],
     );
     Widget bar(Color c, [double h = 3]) =>
@@ -151,7 +151,7 @@ class Chart extends StatelessWidget {
           children: [
             for (final l in lines) key(bar(l.color), l.name),
             if (t != null && targetName != null)
-              key(bar(AppPalette.success), targetName!),
+              key(bar(context.statusColors.success), targetName!),
             if (t != null && higher != null) key(bar(zone, 10), '✓'),
           ],
         ),
@@ -216,7 +216,7 @@ class Chart extends StatelessWidget {
                   if (t != null)
                     HorizontalLine(
                       y: t,
-                      color: AppPalette.success,
+                      color: context.statusColors.success,
                       dashArray: const [6, 4],
                     ),
                 ],

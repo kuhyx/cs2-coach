@@ -93,7 +93,10 @@ class _ConnectDialogState extends State<ConnectDialog> {
           if (_note case final n?)
             Padding(
               padding: const EdgeInsets.only(top: AppSpacing.sm),
-              child: Text(n, style: const TextStyle(color: AppPalette.danger)),
+              child: Text(
+                n,
+                style: TextStyle(color: context.statusColors.danger),
+              ),
             ),
         ],
       ),

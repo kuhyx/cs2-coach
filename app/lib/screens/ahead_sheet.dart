@@ -57,40 +57,34 @@ class AheadButton extends StatelessWidget {
     final left = st.drillsLeft[st.today];
     // the week's rest, as the week card and the lock count it
     final title = left == null ? 'Ahead' : 'Ahead ${hm(left)}';
-    return AppTip(
-      word: 'Ahead',
-      demo: AppDemo.later,
-      child: IconButton(
-        key: const ValueKey('ahead'),
-        icon: const Icon(Icons.calendar_month),
-        onPressed: days.isEmpty
-            ? null
-            : () => showSheet(context, title, [
-                Flexible(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      children: [
-                        for (final MapEntry(key: day, value: chip)
-                            in catchUpChips(
-                              context,
-                              store,
-                              sheet: true,
-                            ).entries)
-                          _row(day, [chip]),
-                        for (final (day, items) in days)
-                          _row(day, [
-                            for (final it in items) ...[
-                              _chip(context, st, day, it, missed[day]?.$2),
-                              if (!_paid(it, missed[day]?.$2))
-                                ?_phone(context, day, it),
-                              ?_wants(day, it),
-                            ],
-                          ]),
-                      ],
-                    ),
+    return MergeSemantics(
+      child: AppTip(
+        word: 'Ahead',
+        demo: AppDemo.later,
+        child: IconButton(
+          key: const ValueKey('ahead'),
+          icon: const Icon(Icons.calendar_month),
+          onPressed: days.isEmpty
+              ? null
+              : () => showSheet(context, title, [
+                  Column(
+                    children: [
+                      for (final MapEntry(key: day, value: chip)
+                          in catchUpChips(context, store, sheet: true).entries)
+                        _row(day, [chip]),
+                      for (final (day, items) in days)
+                        _row(day, [
+                          for (final it in items) ...[
+                            _chip(context, st, day, it, missed[day]?.$2),
+                            if (!_paid(it, missed[day]?.$2))
+                              ?_phone(context, day, it),
+                            ?_wants(day, it),
+                          ],
+                        ]),
+                    ],
                   ),
-                ),
-              ]),
+                ]),
+        ),
       ),
     );
   }
