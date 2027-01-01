@@ -150,7 +150,7 @@ class PracticeTest(unittest.TestCase):
         log = self.tmp / "L1.log"
         stamp = lambda t: time.strftime("L %m/%d/%Y - %H:%M:%S: ", time.localtime(t))  # noqa: E731
         me, end = '"me<0><[U:1:1]><CT>"', stamp(start + 80)
-        log.write_text("".join(
+        log.write_text(stamp(start + 59) + f'"B<9><BOT><T>" [0 0 0] killed {me} [0 0 0]\n' + "".join(
             stamp(start + 60 + i) + f'{me} [0 0 0] killed "B<{i + 9}><BOT><T>" [0 0 0] with "ak47" (headshot)\n' for i in range(12))
             + f'{end}{me} say "1: A-SITE Complete"\n{end}{me} say "Deaths: 0"\n')
         with mock.patch.object(P.gamelog, "log_files", lambda since: [log]):

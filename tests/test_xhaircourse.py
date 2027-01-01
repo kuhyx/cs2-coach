@@ -37,9 +37,14 @@ def kill(t: float, n: int, headshot: bool = True) -> str:
     return f'{stamp(t)}{ME} [0 0 0] killed {bot(n)} [1 0 0] with "ak47"' + (" (headshot)" if headshot else "")
 
 
-def stage(t: float, n: int, low: int = 0, deaths: int = 0) -> list[str]:
+def shot(t: float) -> str:
+    """A bot hitting him: the run's bots shoot (coach.xhairfire)."""
+    return f'{stamp(t)}{bot(1)} [1 0 0] attacked {ME} [0 0 0] with "m4a1" (hitgroup "chest")'
+
+
+def stage(t: float, n: int, low: int = 0, deaths: int = 0, fire: bool = True) -> list[str]:
     """Stage `n` finished, from `t` on: the first hit of its first `low` bots is on the body."""
-    out = []
+    out = [shot(t)] if fire else []
     for b in range(XC.BOTS):
         out += [hit(t + b, b, "chest")] if b < low else []
         out += [hit(t + b, b), kill(t + b, b)]
