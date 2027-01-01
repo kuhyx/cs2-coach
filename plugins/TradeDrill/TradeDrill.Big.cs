@@ -6,7 +6,8 @@
 // The lap, spot, band, time left and "in a row" lines, the cue's note ("looking 85° away"), the result's
 // second and later lines (first shot's speed, stage, parked) go to his console, at each rep's end
 // (ConsoleLine) and in a flash's own rest lines (Drill.Flash). The rep row logs "hud_cue" (what the cue put on
-// the screen) and "hud_lines" (the most lines the HUD showed since the last rep: 1).
+// the screen), "hud_cue_ms" (the cue to that text on the screen: 0, the cue's own tick) and "hud_lines" (the most
+// lines the HUD showed since the last rep: 1).
 // Other drills follow one by one: BigHud + OneSentence in their Drill and their flashes' lines in order.
 using System.Text.RegularExpressions;
 using DrillCore;
@@ -40,6 +41,7 @@ public sealed partial class TradeDrill
     Dictionary<string, object?> BigRow()
     {
         var row = new Dictionary<string, object?> { ["hud_cue"] = _hudCue, ["hud_lines"] = _d.ShownLines, ["aim"] = _aim, ["look"] = _walkSide, ["saw_yaw_deg"] = _sawYaw };
+        row["hud_cue_ms"] = _hudCue != null && _cueT is { } cue && _d.ShownAt(_hudCue) is { } on ? Math.Round((on - cue) * 1000.0) : null;
         _hudCue = null;
         _d.ResetShown();
         return row;

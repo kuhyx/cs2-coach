@@ -147,7 +147,7 @@ class SelfTestTest(unittest.TestCase):
             r |= {"saw_pos": [1.0, 2.0, 3.0], "saw_view_off_deg": 90.0, "saw_traces_of_3": 3} if r.get("los_turn") else {}
             r |= {"hold_u": 24.0, "killer_drift_u": 27.0, "killer_pulls": 2, "pull_u": 3.0} if "secs" in r else {}  # coach.tradehold
             r |= {"tap_far": False, "held": False, "tap_gap_ms": None, "scaffold": False}  # coach.tradetap, tradescaffold
-            r |= {"hud_lines": 1, "hud_cue": "TRADE!", "stop_rule_ok": True, "aim": None}  # tradebig, firststop, tradeaim
+            r |= {"hud_lines": 1, "hud_cue": "TRADE!", "hud_cue_ms": 0, "stop_rule_ok": True, "aim": None}  # tradebig, firststop, tradeaim
         lost2 = next(r for r in reps if r.get("lap") == 2 and r["result"] == "lost")  # the lap-2 loss becomes a held kill (a non-trade too)
         lost2 |= {"result": "traded_held", "tap_far": True, "held": True, "tap_gap_ms": 110}
         at = reps.index(lost2) + 1  # its spot's next 2 reps with the P250, counted nowhere (coach.tradescaffold)

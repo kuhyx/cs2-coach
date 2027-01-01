@@ -13,7 +13,7 @@ CORE = ROOT / "plugins" / "DrillCore"
 
 
 def rep(**kw: object) -> dict:
-    return {"result": "traded", "hud_lines": 1, "hud_cue": "TRADE!", "aim": None, "look": None, **kw}
+    return {"result": "traded", "hud_lines": 1, "hud_cue": "TRADE!", "hud_cue_ms": 0, "aim": None, "look": None, **kw}
 
 
 class RuleTest(unittest.TestCase):
@@ -24,11 +24,22 @@ class RuleTest(unittest.TestCase):
         self.assertFalse(B.one_sentence(rep(hud_cue="TRADE!  looking 85° away")))  # the note stays on the console
         self.assertFalse(B.one_sentence({"result": "traded"}))                 # an old plugin's row
 
+    def test_the_cue_is_on_the_screen_on_its_tick(self) -> None:
+        self.assertTrue(B.on_the_tick(rep()))
+        self.assertTrue(B.on_the_tick(rep(hud_cue_ms=49)))
+        self.assertFalse(B.on_the_tick(rep(hud_cue_ms=50)))
+        self.assertFalse(B.on_the_tick(rep(hud_cue_ms=484)))                   # the HUD's 0.5 s timer
+        self.assertFalse(B.on_the_tick(rep(hud_cue_ms=None)))                  # replaced before it was drawn
+        self.assertFalse(B.on_the_tick({"result": "traded"}))                  # an old plugin's row
+
     def test_the_self_tests_check(self) -> None:
-        self.assertEqual(B.checks([rep(), rep(result="lost")]), [(B.CHECK, True), (A.CHECK, True), (A.LOOKED, False)])
+        good = [(B.CHECK, True), (B.TICK_CHECK, True), (A.CHECK, True), (A.LOOKED, False)]
+        self.assertEqual(B.checks([rep(), rep(result="lost")]), good)
         self.assertEqual(B.checks([rep(), rep(hud_lines=3)])[0], (B.CHECK, False))
-        self.assertEqual(B.checks([]), [(B.CHECK, False), (A.CHECK, False), (A.LOOKED, False)])
+        self.assertEqual(B.checks([rep(), rep(hud_cue_ms=300)])[1], (B.TICK_CHECK, False))
+        self.assertEqual(B.checks([]), [(B.CHECK, False), (B.TICK_CHECK, False), (A.CHECK, False), (A.LOOKED, False)])
         self.assertEqual(dict(T.test_checks([rep()]))[B.CHECK], True)
+        self.assertEqual(dict(T.test_checks([rep()]))[B.TICK_CHECK], True)
         self.assertIn(B.CHECK, dict(T.test_checks([])))
 
 
@@ -61,6 +72,15 @@ class PluginTest(unittest.TestCase):
         self.assertIn("if (OneSentence) text = Said(text);", hud)
         self.assertIn('WithChat(OneSentence && flash != "" ? "" : Own(HudBody()), flash)', hud)
         self.assertIn("Shown(body);", hud)
+
+    def test_a_flash_and_a_new_phase_are_drawn_without_the_timer(self) -> None:
+        hud = (CORE / "Hud.cs").read_text()
+        flash = hud[hud.index("public string Flash("):hud.index("public float? ShownAt(")]
+        self.assertLess(flash.index("_flashAt = Server.CurrentTime;"), flash.index("Draw();"))  # a chat line loses to it
+        self.assertNotIn("Keep();", flash)
+        self.assertIn("if (HudPhase != null) _p.RegisterListener<Listeners.OnTick>(DrawOnPhase);", (CORE / "Drill.cs").read_text())
+        self.assertIn("HudPhase = () => (int)_phase,", (PLUGIN / "TradeDrill.cs").read_text())
+        self.assertIn('row["hud_cue_ms"] = _hudCue != null', (PLUGIN / "TradeDrill.Big.cs").read_text())
 
 
 if __name__ == "__main__":

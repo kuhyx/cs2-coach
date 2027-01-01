@@ -79,6 +79,7 @@ public sealed partial class Drill<TSession> where TSession : DrillSession
         _p.RegisterEventHandler<EventPlayerConnectFull>(OnConnect);
         _p.RegisterListener<Listeners.CheckTransmit>(Marks.OffTv);  // marks for him, not for the demo
         if (BigHud) _p.RegisterListener<Listeners.OnTick>(ScreenText.Follow);
+        if (HudPhase != null) _p.RegisterListener<Listeners.OnTick>(DrawOnPhase);  // Hud.cs
         LoadChat();   // Chat.cs: his chat to Claude, its answers back
         LoadSkip();   // Skip.cs: !skip, the spot never comes back
         if (hotReload) Reloaded();

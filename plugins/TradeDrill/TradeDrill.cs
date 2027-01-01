@@ -70,7 +70,7 @@ public sealed partial class TradeDrill : BasePlugin
             },
             State = () => _progress?.Save(), SkipSpot = SkipAt, OnSkip = DropSpot,
             Begin = StartRep,
-            HudBody = HudBody,
+            HudBody = HudBody, HudPhase = () => (int)_phase,
             BigHud = true,
             Closing = () => WonText,
             OneSentence = true,  // Big.cs
