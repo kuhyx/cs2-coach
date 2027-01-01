@@ -69,7 +69,8 @@ PEEKS = {"id": "peeks", "minutes": 10, "lead_in": "trade", "lead_share": 0.5}
 TRADE = {"id": "trade", "minutes": 10}
 
 
-def trade_pick(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, left: int, *played: dict) -> tuple:
+def trade_pick(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, left: int, *played: dict, rows: tuple = ()) -> tuple:
+    monkeypatch.setattr(leadin.history, "load", lambda: list(rows))
     tracker = tmp_path / "tracker.json"
     tracker.write_text(json.dumps({"sessions": [
         {"drill": "trade", "date": DAY, "verified": True, "evidence": e} for e in played]}))
@@ -84,6 +85,16 @@ def test_half_the_day_stays_the_lead_ins_over_its_blocks(tmp_path: Path, monkeyp
     assert trade_pick(tmp_path, monkeypatch, 117, {"active_min": 13}) == ("trade", 52, ["peeks", DAY, 65])
     assert trade_pick(tmp_path, monkeypatch, 65, *[{"active_min": 13}] * 5) == ("peeks", 65, None)
     assert trade_pick(tmp_path, monkeypatch, 117, {}) == ("peeks", 117, None)  # minutes unknown: played
+
+
+def test_a_lead_in_skipped_stays_skipped_once_the_drill_began(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """kuhy, 2027-01-01: "skip" on Trade, then Peeks: a new start is Peeks, not the rest of Trade."""
+    def pick(**k: object) -> str:
+        row = {"drill": "peeks", "date": "2026-12-25", "for": DAY, "evidence": {"active_min": 4}} | k
+        return trade_pick(tmp_path, monkeypatch, 117, {"active_min": 13}, rows=(row,))[0]
+    assert pick() == "peeks"
+    assert pick(evidence={"active_min": 0}) == pick(evidence=None) == "trade"  # never got in
+    assert pick(**{"for": "2026-12-27"}) == pick(drill="trade") == "trade"
 
 
 def test_a_block_of_the_lead_in_leads_back_to_the_pick() -> None:

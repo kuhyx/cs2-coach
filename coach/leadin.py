@@ -51,7 +51,7 @@ def pick(drill: Callable[[str], dict], drill_id: str, day: str | None,
         plan_day = ahead or date.today().isoformat()
         if d.get("lead_share"):  # a lead-in that is a share of the day, not a 5' warm-up (Trade, then Peeks)
             share, least = leadshare.pick(d, lead, _tracker())
-            lead_min = _share_left(d["lead_in"], plan_day, share, mins or d["minutes"], least)
+            lead_min = 0 if _begun(d["id"], plan_day) else _share_left(d["lead_in"], plan_day, share, mins or d["minutes"], least)
         elif _played(d["lead_in"], plan_day):
             lead_min = 0
         if lead_min <= 0:
@@ -89,6 +89,13 @@ def _share_left(drill_id: str, plan_day: str, share: float, left: int, least: in
         return 0
     done = verified_min(drill_id, plan_day)
     return max(least, round((left + done) * share)) - done
+
+
+def _begun(drill_id: str, plan_day: str) -> bool:
+    """He played `drill_id` itself for `plan_day`, however short: its lead-in is over, what was left of it skipped
+    (kuhy, 2027-01-01, "skip" on Trade: a new start of Peeks would have brought its last minutes back)."""
+    return any(r.get("drill") == drill_id and (r.get("for") or r.get("date")) == plan_day
+               and (r.get("evidence") or {}).get("active_min") for r in history.load())
 
 
 def _played(drill_id: str, plan_day: str) -> bool:
