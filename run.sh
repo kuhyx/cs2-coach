@@ -13,7 +13,7 @@
 #      changed since the last build; the Steam helper for match demos (tools/matchfetch/)
 #   4. systemd user units (the app's API, input recorder, ingest, weekly report); the API
 #      restarts only for new code or a new unit
-#   5. app-menu entry "CS2 Coach"
+#   5. app-menu entry "CS2 Coach", and the terminal commands that open it (cs2-coach, cs2coach, ...)
 #   6. the daily lock (guard/, system python 3.14 + its systemd timer)
 #   7. cs2-shield (shield/): while CS2 runs it gets the V-cache cores and
 #      everything else (tests, builds) the other ones; root service, sudo only when it changed.
@@ -211,7 +211,7 @@ print(d / 'game/csgo/cfg' if d else '')")"
     fi
 }
 
-# 5. App-menu entry.
+# 5. App-menu entry, and the same window from a terminal under each name he types (kuhy, 2027-01-01).
 install_desktop_entry() {
     step "App menu entry"
     mkdir -p "$APP_DIR"
@@ -227,6 +227,12 @@ StartupWMClass=com.kuhy.cs2_coach"
     [[ "$(cat "$APP_DIR/cs2-coach.desktop" 2>/dev/null)" == "$entry" ]] \
         || printf '%s\n' "$entry" >"$APP_DIR/cs2-coach.desktop"
     echo "$APP_DIR/cs2-coach.desktop"
+    local name bin="$HOME/.local/bin"
+    mkdir -p "$bin"
+    for name in cs2-coach cs2coach cs-coach cscoach; do
+        [[ "$(readlink "$bin/$name")" == "$REPO/scripts/open_ui.sh" ]] \
+            || ln -sfn "$REPO/scripts/open_ui.sh" "$bin/$name"
+    done
 }
 
 # 6. The daily lock (guard/): pip --user -e on the system python, its timer. An editable

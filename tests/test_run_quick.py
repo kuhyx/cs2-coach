@@ -105,3 +105,11 @@ def test_the_window_does_not_wait_for_the_coach(tmp_path: Path) -> None:
     start = time.monotonic()
     out = bash(code, tmp_path, CS2C_API_URL="http://127.0.0.1:9/api/health")
     assert time.monotonic() - start < 5 and "opens once it answers" in out and "open_ui.sh" in calls(tmp_path)
+
+
+def test_each_name_he_types_opens_the_app(tmp_path: Path) -> None:
+    bash("install_desktop_entry; install_desktop_entry", tmp_path)
+    for name in ("cs2-coach", "cs2coach", "cs-coach", "cscoach"):
+        link = tmp_path / ".local/bin" / name
+        assert link.resolve() == ROOT / "scripts/open_ui.sh"
+        assert os.access(link, os.X_OK)
