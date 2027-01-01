@@ -6,7 +6,7 @@
 // 1-2.5 s the killer stands where he stood, looking where he looked, the mate drops as his kill ("TRADE!"), and
 // after his reaction time the killer fights for real. The rep ends when you kill him (traded), he kills you (lost;
 // lost_hit: Follow.cs) or TradeS pass (missed_unseen|missed_noshot|missed_late, Late.cs; no_swing|blind_fire,
-// Sight.cs). A spot he keeps missing hints the killer (Hint.cs). Each spot starts slow, the killer
+// Sight.cs). Missed spots hint (Hint.cs). Each spot starts slow, the killer
 // holding 1 s after the cue; a trade brings full speed (his react_s), 3 non-trades in a row there slow again; only
 // full-speed trades clear (Model.cs Progress); near to far, Model.Band.cs. A miss serves its spot again at once, up
 // to 3 tries ("again 2/3", Progress.Next); a trade or the 3rd try moves on; a slow kill on a mastered
@@ -14,9 +14,9 @@
 // laps of weak and parked spots (Model.Lap.cs, .Park.cs) till time's up. The knife out is no trade (Knife.cs), nor
 // a kill opened by a shot on the move (traded_moving, Stop.cs) or by held shots at range (traded_held, Tap.cs);
 // his killer dead by another hand: void (Void.cs).
-// Wait: Ready, Leash .cs.
+// Wait: Ready, Leash.
 //
-// Each rep: one JSON line in csgo/tradedrill/results.jsonl (coach.tradedrill).
+// One JSON line a rep: csgo/tradedrill/results.jsonl.
 // F6 (css_trade_again): rep again; F7 (css_trade_next): skip the spot.
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
@@ -231,7 +231,7 @@ public sealed partial class TradeDrill : BasePlugin
 
     HookResult OnDeath(EventPlayerDeath e, GameEventInfo info)
     {
-        if (IsMate(e.Userid)) _mateFeed = IsKiller(e.Attacker) ? e.Weapon : "suicide";  // killfeed's
+        if (IsMate(e.Userid)) _mateFeed = IsKiller(e.Attacker) ? e.Weapon : "suicide";  
         if (LateKill(e)) return HookResult.Continue;  // after a miss: logged, not a trade
         if (KillerDied(e)) return HookResult.Continue;  // Void.cs
         if (_phase is not (Phase.Wait or Phase.Live) || e.Userid == null || IsMate(e.Userid)) return HookResult.Continue;

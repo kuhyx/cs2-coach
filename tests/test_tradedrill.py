@@ -128,12 +128,9 @@ class SelfTestTest(unittest.TestCase):
         reps.append({"event": "swing_probe", "label": "x", "los_from_start": False, "swing_u": 120})
         reps += [{"event": "swing_probe", "label": "y", "los_from_start": False, "swing_u": None},  # coach.tradereach
                  {"event": "no_trade_spot", "spot": None, "label": "y", "me": [1, 2, 3], "killer": [4, 5, 6], "probe": True}]
-        # spot 2 parked after 3 reps (tradepark.TEST_PARK); lap 2 opens with it (1 of 3), filled by spot 1
-        # between its reps, a miss after a trade, parked again at its 3rd rep; lap 3: it first (3 of 6), parked;
         reps += [rep(res) | {"spot": spot, "lap": 2, "run": run, "hint": False, "stage": 1, "band": spot - 1, "open": 1, "knifed": False,
                              "los_from_start": True, "swing_u": 0, "parked": back} for res, spot, run, back in
                  (("traded", 2, 1, True), ("traded", 1, 1, False), ("lost", 2, 1, False), ("traded", 2, 2, False), ("traded", 1, 1, False))]
-        # a slow first kill (trademaster) repeats it
         reps += [rep("traded", secs) | {"spot": 2, "lap": 3, "run": run, "hint": False, "stage": 1, "band": 1, "open": 1, "window_s": 1.8,
                                         "slow": run == 1, "knifed": False, "parked": run == 1, "los_from_start": True, "swing_u": 0} for secs, run in ((1.9, 1), (1.2, 2))]
         reps += [{"event": "won", "lap": 2, "pct": 80, "active_min": 1.0}, {"event": "timeup", "lap": 3}]
@@ -143,7 +140,7 @@ class SelfTestTest(unittest.TestCase):
             r |= {"drift_u": 100.0, "leash_resets": 1, "cue_s": 2.0} if r is reps[0] else {"drift_u": 2.5, "leash_resets": 0}
         for r in (x for x in reps if "result" in x):  # coach.tradesight
             r |= {"moved_u": 0.0, "fight_s": 1.6 if r is reps[0] else 2.04 if r.get("los_turn") else None, "from_sight": False, "trade_s": T.TRADE_S,
-                  "killer_first_shot_s": 1.7 if r is reps[0] else None}  # the killer waited after saw_s (coach.tradekiller)
+                  "killer_first_shot_s": 1.7 if r is reps[0] else None}
             r |= {"saw_pos": [1.0, 2.0, 3.0], "saw_view_off_deg": 9.5, "saw_traces_of_3": 3} if r.get("saw_s") is not None else {}
             r |= {"shot_pos": [1.0, 2.0, 3.0]} if r.get("first_shot_s") is not None else {}  # coach.tradeseen
             r |= {"saw_pos": [1.0, 2.0, 3.0], "saw_view_off_deg": 90.0, "saw_traces_of_3": 3} if r.get("los_turn") else {}
@@ -153,6 +150,7 @@ class SelfTestTest(unittest.TestCase):
         for i, r in enumerate(x for x in reps if "result" in x):  # the knife rep's cue waited for its gun (coach.tradegun)
             r |= {"gun_ready_s": 0.8, "gun_held_s": 1.4 if i == 2 else 0.0, "gun_out": i == 2}
             r |= {"cue_s": r["cue_s"] + 1.4} if i == 2 else {}
+        reps[1] |= {"killer_pulls": 0, "pull_u": 0.0, "learned_blocked": True}  # free: its point has no sight of him
         lost2 = next(r for r in reps if r.get("lap") == 2 and r["result"] == "lost")  # a non-trade too
         lost2 |= {"result": "traded_held", "tap_far": True, "held": True, "tap_gap_ms": 110}
         at = reps.index(lost2) + 1  # 2 uncounted P250 reps (coach.tradescaffold)

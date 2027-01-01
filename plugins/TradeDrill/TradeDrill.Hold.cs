@@ -15,10 +15,18 @@
 // trades with none took 1.0 and 0.42 s). A running bot covers under 4 u a tick, so a pull moves him no farther. The
 // row logs "killer_drift_u" (his farthest from the spot before a pull; null: no cue), "killer_pulls" (ticks that
 // pulled him: one who leans on the edge counts tick after tick), "pull_u" (the farthest one pull moved him; 0: none)
-// and "hold_u". A spot with no sight of him within 250 u of his (Swing.cs, swing_u null) is not held: the AI walking
-// into view is the only way he sees the killer there. coach.tradehold checks it. No HUD line: nothing is shown.
+// and "hold_u". A spot with no swing point (Swing.cs, swing_u null) is not held: the AI walking
+// into view is the only way he sees the killer there. It is still measured (review 1798832249: 9 of 13 full-speed
+// failures were at two such spots, and with killer_drift_u null nobody could tell whether he moved while sitting on
+// 35 HP). A swing point learned from his own trades holds the spot again, if the killer's head at s.Killer.Pos is in
+// sight from it (the search's own test, which its points pass by construction); out of sight, the leash would keep him
+// where he never sees him, so he stays free and the row logs "learned_blocked". Held or free is settled on the cue's
+// tick and never changes mid-rep, so a pull never starts with him far past the edge. coach.tradehold checks it. No HUD
+// line: nothing is shown.
 // Self-test: the killer seldom runs that far, so in a staged miss (TradeDrill.Test.cs: bots stopped, no fight) he is
-// once put TestOutU past the edge, toward the player's spot (open: the self-test's killer is in view from it).
+// once put TestOutU past the edge, toward the player's spot (open: the self-test's killer is in view from it). In a
+// later staged miss the point is the first of the map's real spots (Probe.Me) with no sight of him: blocked, put out
+// again, no pull.
 using System.Numerics;
 using CounterStrikeSharp.API.Core;
 
@@ -33,21 +41,24 @@ public sealed partial class TradeDrill
     float _killerOff;           // his farthest from s.Killer.Pos (2D) before a pull
     float _pullU;               // the farthest one pull moved him
     int _killerPulls;
-    bool _testOut;              // self-test: he was put past the edge
+    bool? _blocked;             // this rep's swing point has no sight of the killer's head (null: not traced yet)
+    bool _testOut, _testFree;   // self-test: he was put past the edge, held and free
 
-    void ResetHold() => (_killerOff, _pullU, _killerPulls) = (-1f, 0f, 0);
+    void ResetHold() => (_killerOff, _pullU, _killerPulls, _blocked) = (-1f, 0f, 0, null);
 
-    /// <summary>Every tick from the cue: the killer more than HoldU from his spot stops at that edge.</summary>
+    /// <summary>Every tick from the cue: how far he is from his spot; held, more than HoldU stops him at that edge.</summary>
     void Hold()
     {
-        if (_phase != Phase.Live || _look is { Los: false, At: null } || Current?.Killer.Pos is not { Length: 3 } a
+        if (_phase != Phase.Live || Current?.Killer.Pos is not { Length: 3 } a
             || Killer() is not { PawnIsAlive: true } k || k.PlayerPawn.Value is not { AbsOrigin: { } o } pawn)
             return;
         float dx = o.X - a[0], dy = o.Y - a[1];
         var d = MathF.Sqrt(dx * dx + dy * dy);
         _killerOff = MathF.Max(_killerOff, d);
-        if (_d.Test && _testMiss && !_testOut) { TestOut(pawn, a, o.Z); return; }
-        if (d <= HoldU) return;
+        _blocked ??= Blocked(a);
+        var free = _blocked == true || _look is { Los: false, At: null };
+        if (_d.Test && _testMiss && !(free ? _testFree : _testOut)) { TestOut(pawn, a, o.Z, free); return; }
+        if (free || d <= HoldU) return;
         _killerPulls++;
         float nx = dx / d, ny = dy / d;  // away from his spot
         var v = pawn.AbsVelocity;
@@ -57,11 +68,25 @@ public sealed partial class TradeDrill
         pawn.Teleport(edge, null, new Vector3(vx - away * nx, vy - away * ny, v?.Z ?? 0f));
     }
 
-    /// <summary>Self-test, once: the killer past the edge toward the player's spot; the next tick pulls him.</summary>
-    void TestOut(CBaseEntity pawn, float[] a, float z)
+    /// <summary>The rep's swing point has no sight of the killer's head at his spot `a` (no point: not blocked).</summary>
+    bool Blocked(float[] a)
+    {
+        var head = new Vector3(a[0], a[1], a[2] + HeadZ);
+        var me = _d.Me()?.PlayerPawn.Value;
+        bool Hidden(Vector3 feet) => !Swing.SeesFrom(feet + new Vector3(0f, 0f, EyeZ), head, me);
+        var at = _look is { Los: false } ? _look.At : null;
+        if (_d.Test && _testMiss && _testOut && !_testFree)  // the self-test's blocked point, by a real trace
+            at = _d.Session!.Spots.SelectMany(s => s.Probes).Select(p => At(p.Me)).FirstOrDefault(p => p is { } f && Hidden(f)) ?? at;
+        return at is { } x && Hidden(x);
+    }
+
+    /// <summary>Self-test, once held and once free: the killer past the edge toward the player's spot; held, the next
+    /// tick pulls him.</summary>
+    void TestOut(CBaseEntity pawn, float[] a, float z, bool free)
     {
         if (Current?.Me.Pos is not { Length: 3 } m) return;
-        _testOut = true;
+        if (free) _testFree = true;
+        else _testOut = true;
         var way = Vector2.Normalize(new Vector2(m[0] - a[0], m[1] - a[1])) * (HoldU + TestOutU);
         _d.Trace($"self-test: the killer is put {HoldU + TestOutU:0} u off his spot");
         pawn.Teleport(new Vector3(a[0] + way.X, a[1] + way.Y, z), null, new Vector3(0f, 0f, 0f));
@@ -71,6 +96,6 @@ public sealed partial class TradeDrill
     Dictionary<string, object?> HoldRow() => new()
     {
         ["hold_u"] = HoldU, ["killer_drift_u"] = _killerOff < 0 ? null : MathF.Round(_killerOff, 1), ["killer_pulls"] = _killerPulls,
-        ["pull_u"] = _killerOff < 0 ? null : MathF.Round(_pullU, 1),
+        ["pull_u"] = _killerOff < 0 ? null : MathF.Round(_pullU, 1), ["learned_blocked"] = _blocked == true,
     };
 }
