@@ -260,7 +260,7 @@ public sealed partial class TradeDrill : BasePlugin
         _d.Flash(result == Void ? VoidText() : result switch
         {
             _ when TapText(result) is { } tap => tap,
-            "traded" => TradedText(), "lost" => "LOST", LostHit => FollowText(), "missed_unseen" => "Too slow: never saw him",
+            "traded" => TradedText(), "lost" => "LOST", LostHit => FollowText(), "missed_unseen" => UnseenText(),
             "missed_noshot" => "Too slow: saw him, no shot",
             "knifed" => "KNIFED: keep your gun out", TradedMoving => MovingText(), _ => SightText(result),
         } + (result is LostHit or BlindFire ? "" : StopText()) + HintText() + StageText() + _progress.OpenedText + _progress.ParkText(s.Label), 2.5f);

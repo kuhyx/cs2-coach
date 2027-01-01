@@ -107,7 +107,8 @@ class SelfTestTest(unittest.TestCase):
     def test_checks(self) -> None:
         late = {"event": "late_kill", "spot": 2, "late_s": 0.5}
         reps = [rep("traded") | {"spot": 1, "run": 1, "hint": False}, rep("traded_moving") | {"spot": 2, "run": 1, "hint": False, "speed": 150.0, "moving": True, "stop": "moving"},
-                rep("missed_noshot") | {"spot": 2, "run": 2, "hint": False, "saw_s": 1.5},
+                rep("missed_unseen") | {"spot": 2, "run": 2, "hint": False, "saw_s": None, "saw_by": None,  # looked away (tradeseen)
+                                       "los_s": 0.02, "los_turn": "RIGHT 90"},
                 rep("void") | {"spot": 2, "run": 3, "hint": True, "killer_hp_end": None, "killer_died_by": {"by": "self"}},
                 rep("traded") | {"spot": 2, "run": 3, "hint": True}, late,
                 {"result": "afk", "spot": 1, "run": 1, "traded": False, "why": "idle", "phase": "wait", "idle_s": 8.0},  # tradeafk
@@ -139,10 +140,11 @@ class SelfTestTest(unittest.TestCase):
         for r in reps:  # held on the spot; the first rep's staged drift put back once (coach.tradeleash)
             r |= {"drift_u": 100.0, "leash_resets": 1, "cue_s": 2.0} if r is reps[0] else {"drift_u": 2.5, "leash_resets": 0}
         for r in (x for x in reps if "result" in x):  # the killer fought after the cue, the session's window (coach.tradesight)
-            r |= {"moved_u": 0.0, "fight_s": 1.6 if r is reps[0] else None, "from_sight": False, "trade_s": T.TRADE_S,
+            r |= {"moved_u": 0.0, "fight_s": 1.6 if r is reps[0] else 2.04 if r.get("los_turn") else None, "from_sight": False, "trade_s": T.TRADE_S,
                   "killer_first_shot_s": 1.7 if r is reps[0] else None}  # the killer waited after saw_s (coach.tradekiller)
             r |= {"saw_pos": [1.0, 2.0, 3.0], "saw_view_off_deg": 9.5, "saw_traces_of_3": 3} if r.get("saw_s") is not None else {}
             r |= {"shot_pos": [1.0, 2.0, 3.0]} if r.get("first_shot_s") is not None else {}  # coach.tradeseen
+            r |= {"saw_pos": [1.0, 2.0, 3.0], "saw_view_off_deg": 90.0, "saw_traces_of_3": 3} if r.get("los_turn") else {}
             r |= {"hold_u": 24.0, "killer_drift_u": 20.0, "killer_pulls": 2} if "secs" in r else {}  # coach.tradehold
             r |= {"tap_far": False, "held": False, "tap_gap_ms": None, "scaffold": False}  # coach.tradetap, tradescaffold
             r |= {"hud_lines": 1, "hud_cue": "TRADE!", "stop_rule_ok": True, "aim": None}  # tradebig, firststop, tradeaim

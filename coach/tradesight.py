@@ -9,7 +9,8 @@ grows by swing_u / PER_U s. There a rep with no kill whose first shot came befor
 tries, hints). Every rep row logs "moved_u", "fight_s" (cue to the killer's fight, null none), "trade_s" (its
 window) and "from_sight" (a long swing: the window's extra time). Review 1797711430 (the slow killer fired 0.11-0.47 s
 after saw_s on spot 2): since idea 1797711430-2 every rep's killer clock starts at mutual sight, his sight and the
-killer's own trace to him, so fight_s is at least his react time after saw_s (coach.tradekiller checks the shot). score() counts both next to traded_pct; line() is the coach's report line.
+killer's own trace to him, so fight_s is at least his react time after saw_s, or after 1 s of an open line he never
+turned to (coach.tradeseen.clock; coach.tradekiller checks the shot). score() counts both next to traded_pct; line() is the coach's report line.
 """
 from __future__ import annotations
 
@@ -50,14 +51,14 @@ def window(swing_u: object, trade_s: float) -> float:
 
 
 def fine(r: dict, trade_s: float) -> bool:
-    """A rep row's sight fields as the plugin gives them; the killer's fight no sooner than his react time after saw_s."""
+    """A rep row's sight fields as the plugin gives them; the killer's fight no sooner than his react time after his clock."""
     if not (_num(r.get("moved_u")) and r["moved_u"] >= 0 and isinstance(r.get("from_sight"), bool)
             and (r.get("fight_s") is None or _num(r.get("fight_s")))):
         return False
     if r.get("trade_s") != window(r.get("swing_u"), trade_s) or r["from_sight"] is not (window(r.get("swing_u"), 0) > 0):
         return False
     react = TOP_REACT_S if r.get("stage", 1) else SLOW_REACT_S
-    return r["fight_s"] is None or _num(r.get("saw_s")) and r["fight_s"] - r["saw_s"] >= react - FIGHT_TOL_S
+    return r["fight_s"] is None or (t := tradeseen.clock(r)) is not None and r["fight_s"] - t >= react - FIGHT_TOL_S
 
 
 def checks(reps: list[dict], trade_s: float) -> list[tuple[str, bool]]:

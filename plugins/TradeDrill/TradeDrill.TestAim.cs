@@ -16,6 +16,7 @@ namespace TradeDrill;
 
 public sealed partial class TradeDrill
 {
+    const float TestAwayDeg = 90f;  // the looked-away rep: turned this far left of him, so he is RIGHT 90
     float? _testAimCue;          // the cue whose aim was traced
 
     /// <summary>Wait and Live, each tick (SampleStop): the self-test's bot playing him looks at the killer.</summary>
@@ -24,11 +25,11 @@ public sealed partial class TradeDrill
         if (!_d.Test || _testMiss || _d.Me() is not { } me || me.PlayerPawn.Value is not { AbsOrigin: { } o } pawn) return;
         var killer = Killer();
         var live = _phase == Phase.Live;
-        if (live && _fight && killer != null && Game.Spotted(killer, me)) return;  // the bots fight: its own aim
+        if (live && _fight && !_testAway && killer != null && Game.Spotted(killer, me)) return;  // the bots fight: its own aim
         var k = live && killer?.PlayerPawn.Value?.AbsOrigin is { } ko ? new[] { ko.X, ko.Y, ko.Z } : s.Killer.Pos;
         if (k is not { Length: 3 }) return;
         var (dx, dy, dz) = (k[0] - o.X, k[1] - o.Y, k[2] - o.Z);
-        var yaw = MathF.Atan2(dy, dx) * 180f / MathF.PI;
+        var yaw = MathF.Atan2(dy, dx) * 180f / MathF.PI + (live && _testAway ? TestAwayDeg : 0f);
         var pitch = -MathF.Atan2(dz, MathF.Sqrt(dx * dx + dy * dy)) * 180f / MathF.PI;
         if (live && _cueT != _testAimCue)
         {

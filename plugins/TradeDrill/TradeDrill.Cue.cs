@@ -34,17 +34,19 @@ public sealed partial class TradeDrill
     }
 
     /// <summary>Degrees between his view and the line from his eye to the killer's head, now (null: no pawn).</summary>
-    static float? OffDeg(CCSPlayerController me, CCSPlayerController? killer)
+    static float? OffDeg(CCSPlayerController me, CCSPlayerController? killer) =>
+        Angles(me, killer) is { } a ? (float)Math.Round(Math.Sqrt(a.Left * a.Left + a.Up * a.Up), 1) : null;
+
+    /// <summary>The killer's head off his view now: degrees to his left (right: minus) and above (below: minus).</summary>
+    static (double Left, double Up)? Angles(CCSPlayerController me, CCSPlayerController? killer)
     {
         var (mp, kp) = (me.PlayerPawn.Value, killer?.PlayerPawn.Value);
         if (mp?.AbsOrigin is not { } e || kp?.AbsOrigin is not { } k) return null;
         double dx = k.X - e.X, dy = k.Y - e.Y;
         var dz = (double)k.Z + Eye(kp) - e.Z - Eye(mp);
         var wantYaw = Math.Atan2(dy, dx) * 180 / Math.PI;
-        var wantPitch = -Math.Atan2(dz, Math.Sqrt(dx * dx + dy * dy)) * 180 / Math.PI;
-        var dYaw = ((mp.EyeAngles.Y - wantYaw) % 360 + 540) % 360 - 180;
-        var dPitch = mp.EyeAngles.X - wantPitch;
-        return (float)Math.Round(Math.Sqrt(dYaw * dYaw + dPitch * dPitch), 1);
+        var wantPitch = -Math.Atan2(dz, Math.Sqrt(dx * dx + dy * dy)) * 180 / Math.PI;  // pitch: down is plus
+        return (((wantYaw - mp.EyeAngles.Y) % 360 + 540) % 360 - 180, mp.EyeAngles.X - wantPitch);
     }
 
     static float Eye(CCSPlayerPawn p) => p.ViewOffset?.Z is > 0 and var z ? z : EyeZ;

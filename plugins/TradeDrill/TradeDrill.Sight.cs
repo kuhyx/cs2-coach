@@ -11,7 +11,7 @@
 // rep row logs "moved_u" (his farthest from his spot in the fight, 2D), "fight_s" (cue to the killer's fight; null
 // none), "trade_s" (its window) and "from_sight" (a long swing: the window's extra time); coach.tradesight.
 // Review 1797711430 (spot 2, slow killer): he killed him 0.11-0.47 s after saw_s, because 1 s from the cue had run out
-// before he saw him. Now EVERY rep's clock starts at mutual sight, the later of his first sight (saw_s) and the
+// before he saw him. Now EVERY rep's clock starts at mutual sight, the later of saw_s (or TurnS after los_s, Seen.cs) and the
 // killer's own head trace to him (Seen.HeadVisible the other way; no trace: his sight alone), and the killer fires no
 // sooner than ReactS after it. The row logs "killer_first_shot_s" (cue to the killer's first weapon_fire; null none);
 // the self-test checks it on stage 0 (coach.tradekiller). No new HUD line: only the killer's clock moves.
@@ -67,7 +67,7 @@ public sealed partial class TradeDrill
     {
         if (Current?.Me.Pos is { Length: 3 } p && _d.Me()?.PlayerPawn.Value?.AbsOrigin is { } o)
             _movedU = MathF.Max(_movedU, MathF.Sqrt((o.X - p[0]) * (o.X - p[0]) + (o.Y - p[1]) * (o.Y - p[1])));
-        if (!_clockOn && _sawS != null && KillerSees()) Fight();
+        if (!_clockOn && ClockDue && KillerSees()) Fight();  // Seen.cs
     }
 
     /// <summary>The killer's head trace reaches him (no trace on the server: yes, his sight alone then starts it).</summary>
@@ -82,9 +82,11 @@ public sealed partial class TradeDrill
     /// <summary>A first shot over BlindS before his first sight, or with none.</summary>
     public static bool Blind(float? shotS, float? sawS) => shotS is { } f && !(sawS <= f + BlindS);
 
-    /// <summary>A long swing's rep with no kill: blind_fire, no_swing, else as it was.</summary>
+    /// <summary>A rep he never had the killer on screen in, the line open: missed_unseen, the lost one too (Seen.cs).
+    /// Else a long swing's rep with no kill: blind_fire, no_swing, else as it was.</summary>
     string Sight(string result)
     {
+        if (Unturned && (result == "lost" || result.StartsWith("missed"))) return "missed_unseen";
         if (!_fromSight || !(result is "lost" or LostHit || result.StartsWith("missed"))) return result;
         return Blind(_shotS, _sawS) ? BlindFire : result == "missed_unseen" && _movedU < StillU ? NoSwing : result;
     }

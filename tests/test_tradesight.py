@@ -41,7 +41,7 @@ def test_window() -> None:
 
 def test_the_clock_starts_at_mutual_sight() -> None:
     cs = (ROOT / "plugins" / "TradeDrill" / "TradeDrill.Sight.cs").read_text()
-    for s in ("if (staged) Fight();", "if (!_clockOn && _sawS != null && KillerSees()) Fight();",
+    for s in ("if (staged) Fight();", "if (!_clockOn && ClockDue && KillerSees()) Fight();",
               "Seen.HeadVisible(k, me) ?? true", "_killerShotS ??= SinceCue()", '["killer_first_shot_s"] = _killerShotS'):
         assert s in cs, s
     assert "if (_phase == Phase.Live) NoteKillerShot(e.Userid);" in (ROOT / "plugins" / "TradeDrill" / "TradeDrill.Late.cs").read_text()
@@ -49,7 +49,8 @@ def test_the_clock_starts_at_mutual_sight() -> None:
 
 def test_self_test_check() -> None:
     ok = [row(), row("missed_unseen", fight_s=None), row("traded", stage=0, fight_s=1.35, killer_first_shot_s=1.4),
-          row("missed_unseen", los_from_start=False, swing_u=226, from_sight=True, trade_s=5.9, fight_s=None, moved_u=12.0)]
+          row("missed_unseen", los_from_start=False, swing_u=226, from_sight=True, trade_s=5.9, fight_s=None, moved_u=12.0),
+          row("missed_unseen", stage=0, saw_s=None, saw_by=None, los_s=0.02, los_turn="RIGHT 90", fight_s=2.04)]
     assert S.checks(ok, 5.0)[0] == (S.LOGGED, True) and all(v for _, v in S.checks(ok, 5.0))
     for bad in ({"moved_u": None}, {"moved_u": -1}, {"from_sight": None}, {"fight_s": "x"}, {"trade_s": 5.9},
                 {"from_sight": True}, {"fight_s": 0.5}, {"stage": 0}, {"saw_s": None}, {"saw_s": True}):

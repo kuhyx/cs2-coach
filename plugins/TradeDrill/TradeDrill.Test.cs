@@ -1,7 +1,7 @@
 // The self-test's staged miss and late kill (tools/peekserver/e2e.py, session "test": true). The bot
 // playing him trades 0.4-3.2 s after the killer starts to fight, too spread to land a kill inside the
 // 2 s after a miss, so the e2e never played the late_kill path (TradeDrill.Late.cs). So the test's
-// second and third reps are sure misses: the bots stay stopped through its window (no fight); TestLateS after it
+// second rep (and one in lap 2) is a sure miss (the third is played looking away, TestAim.cs): the bots stay stopped through its window (no fight); TestLateS after it
 // the killer drops as his kill, the death event rewritten as the mate's is (TradeDrill.Death.cs), and
 // OnDeath logs it as any late kill. The miss also brings its spot again at once (Progress.Next).
 // The staged miss counts as unseen (Watch skips it, missed_unseen, no saw_s), so it brings the spot's hints
@@ -21,18 +21,19 @@ public sealed partial class TradeDrill
 {
     const float TestLateS = 0.3f;  // the staged late kill: this long after the miss
 
-    bool _testMiss, _testKill, _testBroke;
+    bool _testMiss, _testKill, _testBroke, _testAway;
 
     void LoadTest() => RegisterEventHandler<EventPlayerDeath>(OnTestKill, HookMode.Pre);
 
-    /// <summary>At the cue: true for a staged miss, the test's second and third reps and once in lap 2 the rep after
+    /// <summary>At the cue: true for a staged miss, the test's second rep and once in lap 2 the rep after
     /// a trade there.</summary>
     bool TestMiss()
     {
-        if (!_d.Test || _progress is not { } p) return _testMiss = false;
+        if (!_d.Test || _progress is not { } p) return _testAway = _testMiss = false;
         var broke = p.Lap == 2 && p.Streak[p.Current] == 1 && !_testBroke;
         _testBroke |= broke;
-        return _testMiss = p.Lap == 1 ? p.Tries.Sum() is 1 or 2 : broke;
+        _testAway = p.Lap == 1 && p.Tries.Sum() == 2;  // its knife rep: looking away, a fought miss (Seen.cs)
+        return _testMiss = p.Lap == 1 ? p.Tries.Sum() == 1 : broke;
     }
 
     /// <summary>A rep ended: in the self-test, the repeat of a slow kill from lap 3 on ends it (its time is up).</summary>
