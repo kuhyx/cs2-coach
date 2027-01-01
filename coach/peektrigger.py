@@ -12,6 +12,11 @@ won_moving, won_exposed, then won_slow_trigger. The flash says "WON, slow trigge
 first-shot line ends ", fired 0.62 s after sight". score() gives the median trigger_s per spot (the review's
 "trigger_median_s", and a line in the drill's facts).
 
+On a two-enemy rep whose first shot went at the other man (first_target "other", [1798832836-6],
+plugins/PeekReplay/PeekReplay.AtKiller.cs) the shot timed is the first one after the sight that is nearer the killer:
+"trigger_on": "killer", "killer_shot_gt" in place of shot_gt, and no early_s or first_off for the shot at the other man.
+Every two-enemy rep of the self-test ("test_other") is timed so.
+
 A slow win's one big result names the pre-aim miss when that was the cause (idea 1797866339-4; review 1797866339: "SLOW
 0.59" didn't say why, and on 5 of the 9 slow Topof Mid reps the crosshair started 5.5 to 9.2° to one side): with the
 bot's head YAW_DEG or more to one side of his crosshair at first sight (sight_dyaw, + the head LEFT, coach.peeksight)
@@ -68,12 +73,14 @@ def line(med: dict[str, float]) -> str:
 
 
 def _gap(r: dict) -> float | None:
-    s, t = r.get("sight_gt"), r.get("shot_gt")
+    s, t = r.get("sight_gt"), r.get("killer_shot_gt" if r.get("trigger_on") == "killer" else "shot_gt")
     return max(0.0, t - s) if _num(s) and _num(t) else None
 
 
 def _logged(r: dict) -> bool:
     if "trigger_s" not in r or not _num(r.get("trigger_max_s")):
+        return False
+    if (r.get("first_target") == "other" or r.get("test_other") is True) and r.get("trigger_on") != "killer":
         return False
     gap, t = _gap(r), r["trigger_s"]
     return t is None if gap is None else _num(t) and 0 <= t and abs(t - gap) <= TOL

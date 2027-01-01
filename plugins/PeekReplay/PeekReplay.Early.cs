@@ -24,7 +24,7 @@ public sealed partial class PeekReplay
     float FirstOffFrom() => _d.Test ? 0f : Current is { } s && IsPistol(s.Me.Weapon.Replace("weapon_", "")) ? FirstOffLong : FirstOffMid;
 
     /// <summary>His first shot came before his first sight of the head: by how long, seconds; else null.</summary>
-    double? EarlyS => _sightGt is { } a && _shotGt is { } b && a - b is > EarlyMinS and <= EarlyMaxS ? Math.Round(a - b, 2) : null;
+    double? EarlyS => !OnKiller && _sightGt is { } a && _shotGt is { } b && a - b is > EarlyMinS and <= EarlyMaxS ? Math.Round(a - b, 2) : null;
 
     /// <summary>The row's field (SightRow).</summary>
     Dictionary<string, object?> EarlyRow() => new() { ["early_s"] = EarlyS };

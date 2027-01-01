@@ -59,7 +59,7 @@ class PluginTest(unittest.TestCase):
         self.assertIn("if (!counted && AtOther(result)) return AtOtherWord();", (PLUGIN / "PeekReplay.Big.cs").read_text())
         first = (PLUGIN / "PeekReplay.FirstOff.cs").read_text()
         self.assertIn('Str(r, "first_target") != "other"', first)
-        self.assertIn("var mine = FirstAtOther ? null : _firstOff;", first)
+        self.assertIn("var mine = OnKiller ? null : _firstOff;", first)
         self.assertIn("mine != null ?", first)
 
 

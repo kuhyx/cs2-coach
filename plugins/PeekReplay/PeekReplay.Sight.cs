@@ -18,7 +18,7 @@ public sealed partial class PeekReplay
 
     void ResetSight()
     {
-        _sightGt = _shotGt = null;
+        _sightGt = _shotGt = _killerShotGt = null;
         _sightAt = null;
         _sightBy = null;
         _sightDpitch = _sightDyaw = null;  // PeekReplay.Offset.cs

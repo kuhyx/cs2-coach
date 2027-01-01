@@ -6,8 +6,8 @@
 // HUD budget / one sentence: nothing added. A lost or spray_miss rep whose first shot went at the other enemy has
 // "OTHER 19°" (killer_off_deg, his crosshair off the killer at the killer's first shot) as its one result line, in
 // place of the first bullet's offset (or an early shot's, or the burst's count); its headline on his console is
-// "LOST, your first shot went at the other enemy: 19° off your killer". The row keeps that bullet's first_off, but it
-// is left out of the spot's first_avg (FirstOff.cs), and that rep's first_avg is null.
+// "LOST, your first shot went at the other enemy: 19° off your killer". The row's first_off and first_avg
+// are null for that bullet (AtKiller.cs, idea 1798832836-6).
 namespace PeekReplay;
 
 public sealed partial class PeekReplay

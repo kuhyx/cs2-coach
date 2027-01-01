@@ -46,7 +46,8 @@ def told(early: float | None, result: str, hits: int) -> str | None:
 def _logged(r: dict) -> bool:
     if "early_s" not in r:
         return False
-    want, got = early_s(r.get("sight_gt"), r.get("shot_gt")), r["early_s"]
+    shot = None if r.get("trigger_on") == "killer" else r.get("shot_gt")  # at the other man: never "early"
+    want, got = early_s(r.get("sight_gt"), shot), r["early_s"]
     return got is None if want is None else _num(got) and abs(got - want) <= TOL
 
 

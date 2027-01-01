@@ -38,7 +38,7 @@ public sealed partial class PeekReplay
     }
 
     /// <summary>His first sight to his first shot, seconds (not under 0), null with either missing.</summary>
-    double? TriggerS => _sightGt is { } a && _shotGt is { } b ? Math.Round(Math.Max(0f, b - a), 2) : null;
+    double? TriggerS => _sightGt is { } a && TriggerShotGt is { } b ? Math.Round(Math.Max(0f, b - a), 2) : null;
 
     /// <summary>The most a win's trigger may take (rounded as the row).</summary>
     double TriggerMax()
@@ -66,6 +66,7 @@ public sealed partial class PeekReplay
         _testTrigged |= _testTrig && result == WonTrig;
         var row = new Dictionary<string, object?> { ["trigger_s"] = TriggerS, ["trigger_max_s"] = max };
         if (_d.Test) row["test_trigger"] = _testTrig;
+        AtKillerRow(row);  // PeekReplay.AtKiller.cs
         return row;
     }
 }

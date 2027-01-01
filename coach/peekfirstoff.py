@@ -89,6 +89,8 @@ def _logged(r: dict, limit: float) -> bool:
         return d is None and r.get("first_off") is None
     if not _num(d):
         return False
+    if r.get("trigger_on") == "killer":  # the bullet at the other enemy (coach.peektrigger)
+        return r.get("first_off") is None
     if d < limit or (r.get("result") == "wrong_target" and r.get("first_off") is None):
         return r.get("first_off") is None
     return traced(r) and all(abs(v) <= d for v in r["first_off"])

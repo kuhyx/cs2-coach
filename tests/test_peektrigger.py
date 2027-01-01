@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from coach import peekbig, peekburst, peekpool, peekrecent, peektest, peektrigger as T, review
+from coach import peekbig, peekburst, peekearly, peekfirstoff, peekpool, peekrecent, peektest, peektrigger as T, review
 
 
 def row(result: str = "won", s: float | None = 0.3, **kw: object) -> dict:
@@ -98,3 +98,23 @@ def test_a_slow_win_is_a_miss_everywhere() -> None:
     assert peekpool.why([SLOW]) == "won with a slow trigger"
     assert peekpool.why([row(counted=False, head_first=False)]) == "won body first"
     assert T.STAGED in peektest.MANY_REPS
+
+
+def test_a_first_shot_at_the_other_man_times_the_shot_at_the_killer() -> None:
+    # review 1798832836, Connector: the first shot 0.42 s before the killer showed, at the other man
+    at = row(s=0.6, shot_gt=10.58, killer_shot_gt=11.6, trigger_on="killer", first_target="other", early_s=None,
+             shots=3, first_dist=600.0, first_off=None)
+    assert ok([at])[0] and peekearly.checks([at])[0][1] and peekfirstoff._logged(at, 400.0)
+    assert ok([at | {"killer_shot_gt": None, "trigger_s": None}])[0]  # no shot at the killer: null
+    assert not ok([at | {"trigger_s": 0.0}])[0]
+    assert not ok([row(first_target="other")])[0] and not ok([row(test_other=True)])[0]
+    assert not peekearly.checks([at | {"early_s": 0.42}])[0][1]
+    assert not peekfirstoff._logged(at | {"first_off": [1.0, 2.0]}, 400.0)
+
+
+def test_the_plugin_times_the_shot_at_the_killer() -> None:
+    plugin = Path(__file__).parents[1] / "plugins/PeekReplay"
+    cs = (plugin / "PeekReplay.AtKiller.cs").read_text()
+    assert "bool OnKiller => FirstAtOther || _d.Test && _otherPath != null;" in cs
+    assert "KillerwardShot(me," in (plugin / "PeekReplay.FirstOff.cs").read_text()
+    assert "TriggerShotGt is { } b" in (plugin / "PeekReplay.Trigger.cs").read_text()

@@ -72,6 +72,7 @@ public sealed partial class PeekReplay
     /// <summary>His shot (FirstShot, every shot): the first of the rep keeps its eye and the bot's head.</summary>
     void FirstOffShot(CCSPlayerController me)
     {
+        KillerwardShot(me, CounterStrikeSharp.API.Server.CurrentTime);  // AtKiller.cs
         if (_firstFired || me.PlayerPawn.Value is not { AbsOrigin: { } o } mp || _d.Bot()?.PlayerPawn.Value is not { AbsOrigin: { } b } bp) return;
         _firstFired = true;
         var eye = new Vector3(o.X, o.Y, o.Z + (mp.ViewOffset?.Z is > 0 and var ez ? ez : EyeZ));
@@ -92,12 +93,12 @@ public sealed partial class PeekReplay
     /// <summary>The rep's row fields (SightRow): this rep folded into its spot's mean.</summary>
     Dictionary<string, object?> FirstOffRow(string label, string result)
     {
-        var mine = FirstAtOther ? null : _firstOff;  // a bullet at the other enemy: not in the mean (AtOther.cs)
+        var mine = OnKiller ? null : _firstOff;  // a bullet at the other enemy: no first_off (AtKiller.cs)
         if (_firstSum != null && !NoTry(result) && mine is { } o) FirstAdd(label, o[0], o[1]);
         _firstAvg = _firstSum != null && _firstSum.TryGetValue(label, out var t) && mine != null ? (Math.Round(t.Up / t.N, 1), Math.Round(t.Left / t.N, 1), t.N) : null;
         return new()
         {
-            ["first_dist"] = _firstDist is { } d ? Math.Round(d, 0) : null, ["first_off"] = _firstOff,
+            ["first_dist"] = _firstDist is { } d ? Math.Round(d, 0) : null, ["first_off"] = mine,
             ["first_avg"] = _firstAvg is { } a ? new[] { a.Up, a.Left, a.N } : null,
         };
     }
@@ -115,7 +116,7 @@ public sealed partial class PeekReplay
     /// <summary>The headline of a rep with no hit at all (Told), once the first bullet is traced.</summary>
     string? FirstOffTold(string result)
     {
-        if (_myHits > 0 || _firstOff is not { } o) return null;
+        if (_myHits > 0 || OnKiller || _firstOff is not { } o) return null;
         var word = result switch { "lost" => "LOST", SprayMiss => "BURST MISSED", "timeout_missed" => "TIME", _ => null };
         return word == null ? null : $"{word}, first bullet {Math.Abs(o[0]):0} u {(o[0] >= 0 ? "HIGH" : "LOW")}, {Math.Abs(o[1]):0} u {(o[1] >= 0 ? "LEFT" : "RIGHT")}";
     }
