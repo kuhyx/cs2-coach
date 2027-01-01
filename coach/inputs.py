@@ -181,7 +181,7 @@ def _lines(path: Path):
     try:
         with gzip.open(path, "rt") as f:
             yield from f
-    except (EOFError, gzip.BadGzipFile):
+    except (EOFError, FileNotFoundError, gzip.BadGzipFile):  # none written: no key was pressed
         return
 
 
