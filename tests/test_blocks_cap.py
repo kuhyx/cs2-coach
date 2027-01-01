@@ -1,5 +1,5 @@
-"""No session of any drill is longer than 15 minutes (kuhy, 2026-12-29: every task in subtasks "NO LONGER
-than 15 minutes"); a day's longer minutes come as blocks. Never the match, nor spray ("whole": kuhy, 2026-12-30)."""
+"""No drill loads the same map twice in a day to split its minutes (kuhy, 2027-01-01: "it should not artificially
+split it"), the match and spray ("whole": kuhy, 2026-12-30) are never cut, Rule DM's blocks are its maps."""
 from __future__ import annotations
 
 import json
@@ -20,12 +20,14 @@ DAY = "2026-12-26"
 DRILLS = {d["id"]: d for d in drillplan.read()["drills"]}
 
 
-def play(d: dict, full: int) -> list[tuple[int, list[int] | None]]:
-    """A day of `full` minutes of `d`, block after block."""
+def play(d: dict, full: int, maps: list[str]) -> list[tuple[int, list[int] | None]]:
+    """A day of `full` minutes of `d`, session after session, each on the next of `maps`."""
     got, left = [], full
-    with mock.patch.object(blocks.plan, "today", return_value={"items": [{"drill": d["id"], "full": full}]}):
+    with mock.patch.object(blocks.plan, "today", return_value={"items": [{"drill": d["id"], "full": full}]}), \
+            mock.patch.object(blocks, "maps", return_value=maps):
         while left > 0:
-            got.append(blocks.cut(d, left, None))
+            with mock.patch.object(blocks.history, "played_maps", return_value=maps[:len(got)]):
+                got.append(blocks.cut(d, left, None))
             left -= got[-1][0]
     return got
 
@@ -33,24 +35,22 @@ def play(d: dict, full: int) -> list[tuple[int, list[int] | None]]:
 def test_spray_is_one_session_for_the_whole_day() -> None:
     """kuhy, 2026-12-30: "just let me play them for 80 minutes", no map reload between blocks."""
     assert [k for k, d in DRILLS.items() if d.get("whole")] == ["spray"]
-    assert play(DRILLS["spray"], 80) == [(80, None)]
+    assert play(DRILLS["spray"], 80, ["a", "b"]) == [(80, None)]
 
 
-@pytest.mark.parametrize("drill_id", sorted(k for k, d in DRILLS.items() if not d.get("whole")))
-def test_no_session_over_15_minutes(drill_id: str) -> None:
-    d = DRILLS[drill_id]
+@pytest.mark.parametrize("drill_id", sorted(k for k, d in DRILLS.items() if not d.get("whole") and k != "dm"))
+@pytest.mark.parametrize("n_maps", [0, 1, 2, 3])
+def test_no_drill_plays_a_map_twice_in_a_day(drill_id: str, n_maps: int) -> None:
     for full in range(1, 241):
-        got = play(d, full)
-        n = math.ceil(full / min(d.get("block") or 15, 15))
-        assert max(m for m, _ in got) <= 15, full
+        got = play(DRILLS[drill_id], full, ["a", "b", "c"][:n_maps])
+        n = min(math.ceil(full / min(DRILLS[drill_id].get("block") or 15, 15)), max(n_maps, 1))
         assert sum(m for m, _ in got) == full
         assert [b for _, b in got] == ([None] if n == 1 else [[i, n] for i in range(1, n + 1)]), full
 
 
-def test_the_cap_beats_the_drills_json_and_a_smaller_block_stays() -> None:
-    assert [m for m, _ in play({"id": "x", "block": 25}, 90)] == [15] * 6
-    assert [m for m, _ in play({"id": "x"}, 40)] == [14, 13, 13]
-    assert [m for m, _ in play({"id": "x", "block": 10}, 30)] == [10, 10, 10]
+def test_rule_dm_keeps_its_blocks_they_end_with_valves_maps() -> None:
+    assert [m for m, _ in play(DRILLS["dm"], 90, [])] == [10] * 9
+    assert [b for _, b in play(DRILLS["dm"], 30, [])] == [[1, 3], [2, 3], [3, 3]]
 
 
 def test_a_match_cannot_be_split() -> None:
@@ -63,7 +63,7 @@ def test_the_public_browser_build_has_the_same_cap() -> None:
     assert "min(int0(drill['minutes']), siteSessionMax)" in dart
 
 
-# ---- a lead-in that is half the day (Trade, then Peeks) is longer than one block
+# ---- a lead-in that is half the day (Trade, then Peeks)
 
 PEEKS = {"id": "peeks", "minutes": 10, "lead_in": "trade", "lead_share": 0.5}
 TRADE = {"id": "trade", "minutes": 10}
@@ -92,13 +92,7 @@ def test_a_block_of_the_lead_in_leads_back_to_the_pick() -> None:
     assert leadin.then_after(None, 65, 13) is None
 
 
-def test_the_lead_ins_blocks_keep_their_numbers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    trade_pick(tmp_path, monkeypatch, 117, {"active_min": 13})
-    with mock.patch.object(blocks.plan, "today", return_value={"items": []}):
-        assert blocks.cut(TRADE, 52, DAY) == (13, [2, 5])
-
-
-def test_practice_starts_one_block_of_the_lead_in(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_trade_is_one_session_on_its_one_map(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     lead = (DRILLS["trade"], 65, None, ["peeks", None, 65])
     monkeypatch.setattr(G, "DATA", tmp_path / "tracker.json")
     monkeypatch.setattr(P, "DATA", tmp_path)
@@ -106,13 +100,13 @@ def test_practice_starts_one_block_of_the_lead_in(tmp_path: Path, monkeypatch: p
     monkeypatch.setattr(P, "SAMPLES", tmp_path / "samples.jsonl")
     with mock.patch.object(P.leadin, "pick", return_value=lead), \
             mock.patch.object(P, "_target", return_value=dict.fromkeys(("map", "id", "mode", "modes", "exec", "cmd"))), \
-            mock.patch.object(blocks.plan, "today", return_value={"items": []}), \
+            mock.patch.object(blocks, "maps", return_value=["de_dust2"]), \
             mock.patch.object(P, "_launch", return_value="steam"), mock.patch.object(P.recording, "start"), \
             mock.patch.object(P.history, "resume", return_value={}), \
             mock.patch.object(P.refill, "more", return_value=False):
         P.start("peeks")
     a = json.loads((tmp_path / "active.json").read_text())
-    assert (a["minutes"], a["block"], a["then"]) == (13, [1, 5], ["peeks", None])
+    assert (a["minutes"], a["block"], a["then"]) == (65, None, ["peeks", None, 65])
 
 
 def test_a_session_already_running_keeps_its_minutes() -> None:

@@ -1,6 +1,5 @@
-"""The lineup drills play a long day in blocks of at most 15 minutes (25 until kuhy, 2026-12-29), each its own session, on the next
-map or the one he is mastering (review 1797683317: a 90-minute smokes session of a 20-minute drill crashed at 14 active minutes,
-need_min 90, so it could never pass on time and the crash lost more)."""
+"""The lineup drills play a long day in one session per map: smokes on the one he is mastering, flashes and mollies on
+each of theirs once (kuhy, 2027-01-01; blocks of 15 minutes before, which came back to the same map)."""
 from __future__ import annotations
 
 import unittest
@@ -12,26 +11,27 @@ from coach import blocks, drillplan, refill, serverdrills
 KINDS = ("smokes", "flashes", "mollies")
 
 
-def plan(drill: str, full: int, left: int) -> dict:
-    return {"items": [{"drill": drill, "full": full, "minutes": left, "drilled": False}]}
-
-
 class LineupBlocksTest(unittest.TestCase):
     def setUp(self) -> None:
         self.drills = {d["id"]: d for d in drillplan.read()["drills"]}
 
-    def test_each_kind_has_blocks_of_15(self) -> None:
-        for k in KINDS:
-            self.assertEqual(self.drills[k]["block"], 15, k)
-            self.assertIn("blocks of up to 15 minutes", self.drills[k]["rules"], k)
+    def cut(self, drill: str, left: int, played: list[str], focus: str | None) -> tuple:
+        sd = replace(serverdrills.DRILLS[drill], maps=lambda ms: ms)
+        with mock.patch.dict(serverdrills.DRILLS, {drill: sd}), \
+                mock.patch.object(blocks.nadefocus, "of", return_value=focus), \
+                mock.patch.object(blocks.history, "played_maps", return_value=played):
+            return blocks.cut(self.drills[drill], left, "2026-12-19")
 
-    def test_a_90_minute_day_is_six_blocks_a_short_day_one(self) -> None:
-        d = self.drills["smokes"]
-        cases = {(90, 90): (15, [1, 6]), (90, 67): (14, [2, 6]), (90, 22): (11, [5, 6]),
-                 (50, 50): (13, [1, 4]), (20, 20): (10, [1, 2]), (15, 15): (15, None)}
-        for (full, left), want in cases.items():
-            with mock.patch.object(blocks.plan, "today", return_value=plan("smokes", full, left)):
-                self.assertEqual(blocks.cut(d, left, "2026-12-19"), want, (full, left))
+    def test_smokes_stay_on_the_map_he_masters_in_one_session(self) -> None:
+        self.assertEqual(self.cut("smokes", 90, [], "de_dust2"), (90, None))
+        self.assertEqual(self.cut("smokes", 40, ["de_dust2"], "de_dust2"), (40, None))
+        self.assertIn("A long day is one session.", self.drills["smokes"]["rules"])
+
+    def test_the_others_are_one_session_per_map(self) -> None:
+        for k in ("flashes", "mollies"):
+            self.assertEqual(self.cut(k, 90, [], None), (30, [1, 3]), k)
+            self.assertEqual(self.cut(k, 60, ["de_mirage"], None), (30, [2, 3]), k)
+            self.assertIn("one session per map", self.drills[k]["rules"], k)
 
     def again(self, drill: str) -> list | None:
         a = {"drill": drill, "date": "2026-12-19", "for": None, "server": "s1", "map": "de_dust2", "block": [1, 4]}

@@ -1,22 +1,52 @@
-"""A long day of one drill in blocks, each its own session of at most 15 minutes.
+"""A long day of one drill: one session per map, never the same map loaded twice in a row for nothing.
 
-kuhy, 2026-12-29: every task in subtasks "NO LONGER than 15 minutes (it can be shorter)". BLOCK_MIN
-caps every drill; a drill's own "block" (drills.json) can only make its blocks shorter. The day's
-minutes stay what they are: blocks as even as they come (69 left: 14, 14, 14, 14, 13), each logged
-on its own minutes; coach.refill starts the next one while the day has minutes left. The session
-carries [block n, of total] (the lock's strip and the app show "block 1/4"). A real match cannot be
-split, so it keeps its minutes. So does a drill with "whole": true in its JSON, spray (kuhy, 2026-12-30: "there
-is no reason to split and reload the server in spray control maps if I have to spend 80 minutes playing").
+kuhy, 2027-01-01: "if it wants me to do "n" minutes on map "m" and with drill "z" in total it should not artificially
+split it" (Trade your mate, whose duels are all on Dust2, came as three blocks of it: out of the server and back in
+for the same trades). So a day is cut only to change map: at most one block per map the drill still has that day
+(maps(), history.played_maps). One map, or none left: all the minutes in one session. That is stronger than the cap
+below. A Workshop course in his own CS2 (crosshair height) is one session too.
+
+With maps to spare, blocks are of BLOCK_MIN at most (kuhy, 2026-12-29: every task in subtasks "NO LONGER than 15
+minutes"); a drill's own "block" (drills.json) can only make them shorter. Each is logged on its own minutes;
+coach.refill starts the next one, on a map not played that day (avoid()). The session carries [block n, of total] (the lock's
+strip and the app show "block 1/2"). Rule DM has no map of ours: its blocks end with Valve's maps (coach.dmblock).
+A real match is never cut, nor is a drill with "whole": true (spray, kuhy, 2026-12-30: "no reason to split and
+reload the server").
 """
 from __future__ import annotations
 
 import math
 from datetime import date
 
-from coach import leadin, matchnoshow
+from coach import history, leadin, matchnoshow, nadefocus, serverdrills
 from coach import today as plan
 
-BLOCK_MIN = 15  # the most one session takes
+BLOCK_MIN = 15  # the most one session takes, with another map to go to
+
+
+def maps(d: dict) -> list[str]:
+    """The maps a long day of server drill `d` goes round: those with data, or only its focus map
+    (coach.nadefocus: smokes). None: not a server drill."""
+    sd = serverdrills.get(d["id"])
+    if not sd:
+        return []
+    if focus := nadefocus.of(d):
+        return [focus]
+    return sd.maps((d.get("launch") or {}).get("maps") or [])
+
+
+def _fresh(d: dict, day: str) -> tuple[list[str], list[str]]:
+    """(maps() played on plan day `day`, those not yet)."""
+    every, played = maps(d), history.played_maps(d["id"], day)
+    return [m for m in every if m in played], [m for m in every if m not in played]
+
+
+def avoid(d: dict, ahead: str | None, but: list[str] | None) -> list[str]:
+    """The maps a session of `d` does not start on: `but` (coach.refill's) and those played that day,
+    while another is left; a lead-in's next block (Trade) and a ▶ by hand come with no `but`."""
+    but = but or []
+    played, fresh = _fresh(d, ahead or date.today().isoformat())
+    return sorted({*but, *played}) if set(fresh) - set(but) else but
 
 
 def cut(d: dict, minutes: int, ahead: str | None) -> tuple[int, list[int] | None]:
@@ -27,8 +57,14 @@ def cut(d: dict, minutes: int, ahead: str | None) -> tuple[int, list[int] | None
     size = min(d.get("block") or BLOCK_MIN, BLOCK_MIN)
     left = math.ceil(minutes / size)  # blocks still to play, this one too
     day = date.fromisoformat(ahead) if ahead else date.today()
-    it = next((i for i in plan.today(day)["items"] if i["drill"] == d["id"]), None)
-    # a lead-in has no item of its own: its day is what is left of it and what it played
-    full = it.get("full", minutes) if it else minutes + leadin.verified_min(d["id"], day.isoformat())
-    total = max(left, math.ceil(full / size))
+    if d["id"] == "dm":
+        it = next((i for i in plan.today(day)["items"] if i["drill"] == d["id"]), None)
+        full = it.get("full", minutes) if it else minutes + leadin.verified_min(d["id"], day.isoformat())
+        total = max(left, math.ceil(full / size))
+    else:
+        played, fresh = _fresh(d, day.isoformat())
+        if not fresh:  # no map to change to: nothing to cut for
+            return minutes, None
+        left = min(left, len(fresh))
+        total = len(played) + left
     return math.ceil(minutes / left), [total - left + 1, total] if total > 1 else None

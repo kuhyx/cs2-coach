@@ -107,7 +107,7 @@ def _drill(drill_id: str) -> dict:
 
 
 def start(drill_id: str, day: str | None = None, part: int | None = None, avoid: list[str] | None = None) -> dict:
-    """`avoid`: maps not to start on (a server drill's maps cleared today, _again)."""
+    """`avoid`: maps not to start on (those cleared today, _again)."""
     with one_start(DATA / "starting.lock", drill_id):
         return dmstripstart.after(_start(drill_id, day, part, avoid or []))
 
@@ -119,7 +119,7 @@ def _start(drill_id: str, day: str | None = None, part: int | None = None, avoid
         if a and not (a.get("auto") and automatch.end(a, 0)):  # his own match, over: ends first
             raise busy(a["drill"])
         d, mins, ahead, then = leadin.pick(_drill, drill_id, day, part)
-        t = _target(d, avoid=avoid or [])
+        t = _target(d, avoid=blocks.avoid(d, ahead, avoid))
         # after a crash today: from its spot
         minutes, block = blocks.cut(d, mins if ahead else mins or d["minutes"], ahead)
         then = leadin.then_after(then, mins, minutes)

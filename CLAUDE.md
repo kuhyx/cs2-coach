@@ -103,8 +103,8 @@
   in "weekly" still fixes one). Minutes played over a day's cap are not lost: they fill the days AFTER that drill's
   last one, the earliest first (`coach/today.py` `_fill`, twin `_fill` in logic.dart; kuhy: 130' of Spray on its Friday, "the extra 40 minutes ... moved to Saturday"). A first part's and a merged drill's
   minutes count for the drill.
-- A day plays in blocks of 15 min at most (`coach/blocks.py`); spray is one, "whole" (kuhy, 2026-12-30:
-  "just let me play them").
+- One session per map, never split (kuhy, 2027-01-01); 15 min at most only with maps to spare
+  (`coach/blocks.py`); spray is "whole".
 - Rule DM is every Sunday, ALWAYS (kuhy, 2026-12-17: "EVERY WEEK ALWAYS ... not
   swapped/changed"): drills.json "weekly" {weekday, minutes} fixes a drill to its weekday, gate
   passed or not; the other drills take turns on the remaining days (`rotation_index`).
