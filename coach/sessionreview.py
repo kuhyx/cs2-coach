@@ -168,7 +168,7 @@ def review(rec: dict) -> Path:
 def queue(rec: dict | None) -> bool:
     """Start the review job of a session that just ended. False if none."""
     if reviewgate.skip(rec, MIN_S):  # too short, never on its map or idle on it
-        if rec and (body := reviewgate.fixed(rec)):
+        if rec and (body := reviewgate.fixed(rec, MIN_S)):
             _write(sid(rec), body)
         return False
     i = sid(rec)

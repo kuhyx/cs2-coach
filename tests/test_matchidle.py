@@ -113,5 +113,5 @@ def test_no_advice_to_shorten_the_block(tmp_path: Path) -> None:
 
 def test_no_fixed_line_for_any_other_session() -> None:
     assert M.line(None) is None and M.line({"drill": "match", "why": "dropped", "evidence": EV}) is None
-    assert reviewgate.fixed({"drill": "spray", "why": "logged", "started": T0}) is None
+    assert reviewgate.fixed({"drill": "spray", "why": "logged", "started": T0}, 60) is None
     assert M.line({"why": "no_input", "evidence": None}) == "Idle match: 0.0 min, no input"
