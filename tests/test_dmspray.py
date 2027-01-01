@@ -4,7 +4,7 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 
-from coach import dmbursts, dmlast, dmlate, dmqueue, dmspray
+from coach import dmbursts, dmlast, dmlate, dmqueue, dmrun, dmspray
 
 SPEC = importlib.util.spec_from_file_location("dmstrip", Path(__file__).resolve().parent.parent / "tools" / "dmstrip.py")
 dmstrip = importlib.util.module_from_spec(SPEC)
@@ -66,6 +66,7 @@ def test_the_strip_reads_spray_until_the_next_first_shot(tmp_path, monkeypatch) 
     wall = [100.0]
     monkeypatch.setattr(dmstrip.time, "time", lambda: wall[0])
     monkeypatch.setattr(dmstrip.dmwatch, "shot", lambda *a: None)
+    monkeypatch.setattr(dmspray.dmwarn, "_play", lambda s: None)
     st: dict = {"misses": 0, "on": True, "seed": "Waiting for your first shots"}
     live, watch = dmlast.Live(), dmlate.Watch()
 
@@ -110,3 +111,67 @@ def test_a_new_session_does_not_bring_the_old_spray_back() -> None:
     assert dmspray.strip(st) == "SPRAY 10"
     st["session"] = 2  # "shot_at" goes with the old session
     assert dmspray.strip(st) is None
+
+
+def open_hold(*posts: dict, key: tuple | None = None, **st_over) -> tuple[dict, list]:
+    """A strip state with mouse1 down since unix 100, and the sounds it played."""
+    st: dict = {"on": True, "started": 1} | st_over
+    for p in posts or (post(99),):
+        dmspray.see(st, p)
+    dmspray.heard(st, (5000, "b+", "1"), 100.0)
+    if key:
+        dmspray.heard(st, (5000 + key[0], "k+", key[1]), 100.0)
+    return st, []
+
+
+def test_spray_comes_at_the_6th_bullet_with_one_sound_a_hold(monkeypatch) -> None:
+    st, played = open_hold()
+    monkeypatch.setattr(dmspray.dmwarn, "_play", played.append)
+    dmspray.held(st, 100.49)
+    assert dmspray.strip(st) is None and not played
+    dmspray.held(st, 100.53)
+    dmspray.held(st, 100.9)
+    assert dmspray.strip(st) == "SPRAY 6" and played == [dmspray.SOUND] and dmspray.SOUND != dmrun.SHOT
+    dmspray.heard(st, (6383, "b-", "1"), 101.383)
+    assert dmspray.strip(st) == "SPRAY 14"
+    dmspray.held(st, 102.0)  # no button down
+    dmspray.heard(st, (9000, "b+", "1"), 104.0)
+    dmspray.held(st, 104.6)
+    assert played == [dmspray.SOUND] * 2
+
+
+def test_no_early_spray_without_a_6th_bullet_or_in_a_scored_session(monkeypatch) -> None:
+    played: list = []
+    monkeypatch.setattr(dmspray.dmwarn, "_play", played.append)
+    for st, _ in (open_hold(post(99, gun="weapon_usp_silencer")), open_hold(post(99, ammo=0)),
+                  open_hold(post(99), post(100.3, hp=0)), open_hold(post(99), post(100.3, gun="weapon_knife_t")),
+                  open_hold(key=(300, "r"))):
+        dmspray.held(st, 100.6)
+        assert dmspray.strip(st) is None
+    for st, _ in (open_hold(away=True), open_hold()):
+        st["on"] = bool(st.get("away"))  # out of CS2, or off the map
+        dmspray.held(st, 100.6)
+        st |= {"on": True, "away": False}
+        dmspray.held(st, 100.7)
+        assert dmspray.strip(st) is None
+    dmspray.held({"on": True}, 100.6)  # no post yet
+    assert not played
+    st, _ = open_hold(started=None)
+    dmspray.held(st, 100.6)
+    assert dmspray.strip(st) == "SPRAY 6" and not played
+
+
+def test_a_release_the_key_log_times_under_the_6th_bullet_takes_it_back(monkeypatch) -> None:
+    monkeypatch.setattr(dmspray.dmwarn, "_play", lambda s: None)
+    st, _ = open_hold()
+    dmspray.held(st, 100.51)
+    dmspray.heard(st, (5480, "b-", "1"), 100.52)
+    assert dmspray.strip(st) is None
+
+
+def test_the_posts_loop_looks_at_the_open_hold(monkeypatch) -> None:
+    stop, seen = dmstrip.threading.Event(), []
+    monkeypatch.setattr(dmstrip, "late", lambda *a: None)
+    monkeypatch.setattr(dmstrip.dmspray, "held", lambda st, now: seen.append(st) or stop.set())
+    dmstrip.posts({}, None, None, dmstrip.threading.Lock(), stop)
+    assert seen == [{}]

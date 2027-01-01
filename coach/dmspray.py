@@ -1,6 +1,11 @@
-"""Rule deathmatch: "SPRAY 14" on the strip when a held mouse1 comes up (review 1798640852: sprays were
-the one rule he broke, 17 of 151 bursts, and the strip knows only first shots, so a 15-bullet hold after a
-clean stop stayed green).
+"""Rule deathmatch: "SPRAY 6" on the strip while a held mouse1 reaches its 6th bullet, then "SPRAY 14" when it
+comes up (review 1798640852: sprays were the one rule he broke, 17 of 151 bursts, and the strip knows only
+first shots, so a 15-bullet hold after a clean stop stayed green. Review 1798833068: said only at the
+release, it came after the bullets were gone).
+
+While the button is still down (held(), the strip's 50 ms loop), once it has been SPRAY_MS: the line, and one
+short sound (not the moving bell) if the session is still running, once a hold. Only alive with the same
+gun since the press, no reload before the 6th bullet, CS2 in front on the map. The release's count replaces it.
 
 What a spray is comes from the score (coach.dmbursts.spray): a gun that fires while held, SPRAY_MS or
 more, and only a press made while alive. The gun is the one in his last own GSI post before the press,
@@ -20,9 +25,12 @@ Light imports only: the strip runs on the system Python.
 from __future__ import annotations
 
 from collections import deque
+from pathlib import Path
 from typing import NamedTuple
 
-from coach import dmbursts
+from coach import dmbursts, dmwarn
+
+SOUND = Path("/usr/share/sounds/freedesktop/stereo/message.oga")  # 0.31 s: not dmrun's bell
 
 
 class Post(NamedTuple):
@@ -39,6 +47,7 @@ class Hold:
         self.posts: deque[Post] = deque(maxlen=60)  # 6 s or more: longer than any magazine
         self.down: tuple[int, float] | None = None  # the press: (X time ms, unix time)
         self.reload: int | None = None  # X time ms of the reload key in this hold
+        self.told = False  # this hold's spray was said while still down
 
     def post(self, smp: dict) -> None:
         """The newest post (may be one already seen)."""
@@ -54,13 +63,28 @@ class Hold:
         """One key or button; the release of a spray returns its bullets."""
         t, kind, code = ev
         if (kind, code) == ("b+", "1"):
-            self.down, self.reload = (t, now), None
+            self.down, self.reload, self.told = (t, now), None, False
         elif (kind, code) == ("k+", "r") and self.down and self.reload is None:
             self.reload = t
         elif (kind, code) == ("b-", "1") and self.down:
             (at, wall), self.down = self.down, None
             return self.fired(wall, t - at, None if self.reload is None else self.reload - at)
         return None
+
+    def over(self, now: float) -> int | None:
+        """The bullets the still open hold has reached once it is a spray, the first time only; None
+        before that, after a death or a gun change in it, and when he reloaded first."""
+        if self.told or not self.down:
+            return None
+        at, wall = self.down
+        if 1000 * (now - wall) < dmbursts.SPRAY_MS or (self.reload is not None and self.reload - at < dmbursts.SPRAY_MS):
+            return None
+        before = next((p for p in reversed(self.posts) if p.t <= wall), None)
+        n = self.fired(wall, dmbursts.SPRAY_MS, None)
+        if not n or any(p.t > wall and (p.dead or p.gun != before.gun) for p in self.posts):
+            return None
+        self.told = True
+        return n
 
     def fired(self, wall: float, hold_ms: int, reload_ms: int | None) -> int | None:
         """The bullets of a hold begun at `wall`; None when the score would call it no spray, the gun
@@ -86,8 +110,24 @@ def heard(st: dict, ev: tuple[int, str, str], now: float) -> None:
         return  # no GSI post yet: no gun known
     if not st.get("on"):
         hold.down = None
-    elif n := hold.key(ev, now):
+        return
+    told = hold.told and ev[1:] == ("b-", "1")
+    if n := hold.key(ev, now):
         st["spray"] = (now, n, st.get("session"))
+    elif told:
+        st.pop("spray", None)  # the key log's own times say it came up before the 6th bullet
+
+
+def held(st: dict, now: float) -> None:
+    """The strip's side, between keys: the open hold turned into a spray (see the module's head)."""
+    if not (hold := st.get("hold")):
+        return
+    if not st.get("on") or st.get("away"):
+        hold.down = None  # its release is not heard there
+    elif n := hold.over(now):
+        st["spray"] = (now, n, st.get("session"))
+        if st.get("started"):  # none once the session is scored, as the bell
+            dmwarn._play(SOUND)
 
 
 def strip(st: dict) -> str | None:

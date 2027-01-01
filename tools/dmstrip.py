@@ -14,8 +14,8 @@ session's gun lock, also on its next maps) reads "BUY M4A1-S" in red until the g
 the whole warning goes to his console.
 From a death that makes 5 or more without a kill until his next first shot it reads "SLUMP 5"
 (coach.dmslump, review 1798639088), under the wrong gun; the advice goes to his console.
-When a spray's mouse1 comes up it reads "SPRAY 14" (its bullets) in red until his next first shot
-(coach.dmspray, review 1798640852), under both.
+A mouse1 held to its 6th bullet reads "SPRAY 6" with a short sound, and as it comes up "SPRAY 14" (its
+bullets), in red until his next first shot (coach.dmspray, review 1798640852), under both.
 A click on an empty magazine reads "EMPTY 0" until his next first shot (coach.dmempty), over SPRAY.
 While Tab is down the strip is hidden, and a click on the scoreboard's cursor is no shot (coach.dmboard).
 While CS2 is not the front window the strip is hidden and its clicks are no shots (coach.dmaway keeps the
@@ -182,6 +182,7 @@ def posts(st: dict, live: dmlast.Live, watch: dmlate.Watch, lock: threading.Lock
     while not stop.is_set():
         with lock:
             late(st, live, watch)
+            dmspray.held(st, time.time())
         stop.wait(POST_S)
 
 
