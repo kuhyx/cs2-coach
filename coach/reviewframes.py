@@ -7,15 +7,13 @@ frames() takes them at moments from the input log and GSI, in tiers:
   1  a counter-strafed first shot        at the shot
   1  a death (GSI: history's deaths_t)   just before the view after it, else DEATH_LEAD_S before the GSI
                                          post; half of them from his longest run without a kill (coach.framedead)
-At most FRAMES: tier 0 first, then tier 1; a tier with more moments than frames left gets them
-spread over the session, and a moment under GAP_S from a taken one shares its frame. events()'
-moments with both tiers share the frames instead (review 1798639876: all 12 were moving shots, none
-of 27 counter-strafes or 74 deaths): moving shots take at most MOVING in 12, the rest go 3 to 2 to
-counter-strafed shots and deaths, and places one of the three cannot fill go to the others. Frames left
-over go to times spread over the video, as before (a drill without shooting has no moments).
-Moments are generic ({"u": unix time, "lead": s before it, "at": what it shows, "tier"}): a drill
-can give its own instead of events() (the lineups drill: coach.nadeframes, release and burst);
-one with "clear_s" is taken again later while white (coach.framewhite).
+A DM's long sprays (kind "spray", coach.dmsprayframes) go first: one that won a kill and one that did
+not, their places taken from the moving shots' (MOVING less them).
+At most FRAMES: tier 0, then tier 1, spread over the session; moments under GAP_S apart share a frame.
+events()' moments share them (review 1798639876): moving shots at most MOVING in 12, the rest 3 to 2 to
+counter-strafed shots and deaths; frames left over go to times spread over the video. Moments are
+{"u", "lead", "at", "tier"}: a drill can give its own (coach.nadeframes); one with "clear_s" is taken
+again while white (coach.framewhite).
 
 Each frame: {"file", "t": seconds into the video (Claude's moments cite it), "at": what it shows
 (None: a spread frame), "u": the moment's unix time (the shot, the death; a spread frame's own),
@@ -48,13 +46,13 @@ DEATH_LEAD_S = 0.3    # GSI posts its death a moment after it
 GAP_S = 1.0           # two moments closer than this share a frame
 SPREAD_GAP_S = 5.0    # a spread frame keeps this far from a moment's
 START_SLACK_S = 3.0   # the recorder starts within this of its file name's stamp
-KEYS_BACK_S = 60.0    # input log read before the first moment, for keys held into it
+KEYS_BACK_S = 60.0  
 NEAR_S = 1.5          # a frame's first shot: the nearest one within this of its moment
-AFTER_S = 2.0         # a kill or death this soon after the shot followed it
+AFTER_S = 2.0       
 MOVING = 7          
 SHOTS = {"moving": (LEAD_S, f"{LEAD_S} s before a first shot fired while moving", 0),
          "counter": (0.0, "a counter-strafed first shot", 1)}
-KEPT = ("clear_s", "kind", "lead", "run")  # what coach.framewhite and coach.framedead read of a picked moment
+KEPT = ("clear_s", "kind", "lead", "run")
 
 
 def duration(mkv: Path) -> float | None:
@@ -109,21 +107,31 @@ def _thin(cand: list[dict], k: int) -> list[dict]:
     return cand if len(cand) <= k else [cand[int((j + 0.5) * len(cand) / k)] for j in range(k)]
 
 
-def _shares(kinds: dict[str, list[dict]], n: int, *video) -> list[dict]:
-    """events()' moments of both tiers in n frames (see the module); `video`: _fit's start, dur, gap, gaps."""
-    moving = _fit(kinds["moving"], [], *video)
-    keep = max(n - len(_fit(kinds["counter"] + kinds["death"], [], *video)), round(n * MOVING / FRAMES))
+def _sprays(evs: list[dict], *video) -> list[dict]:
+    """One spray that won a kill and one that did not (won None, kills unknown: one)."""
+    taken: list[dict] = []
+    for won in (True, False, None):
+        taken += _thin(_fit([e for e in evs if e.get("kind") == "spray" and e["won"] is won], taken, *video), 1)
+    return taken
+
+
+def _shares(kinds: dict[str, list[dict]], n: int, sprays: list[dict], *video) -> list[dict]:
+    """The sprays' frames and events()' moments of both tiers in n frames (see the module);
+    `video`: _fit's start, dur, gap, gaps."""
+    room = n - len(sprays)
+    moving = _fit(kinds["moving"], sprays, *video)
+    keep = max(room - len(_fit(kinds["counter"] + kinds["death"], sprays, *video)), round(n * MOVING / FRAMES) - len(sprays))
     while True:
         taken = _thin(moving, keep)
-        left = n - len(taken)
-        counters = _fit(kinds["counter"], taken, *video)
-        dead = min(len(_fit(kinds["death"], taken, *video)), max(round(left * 0.4), left - len(counters)))
+        left = room - len(taken)
+        counters = _fit(kinds["counter"], sprays + taken, *video)
+        dead = min(len(_fit(kinds["death"], sprays + taken, *video)), max(round(left * 0.4), left - len(counters)))
         counters = _thin(counters, left - dead)
         taken += counters
-        taken += framedead.first(_fit(kinds["death"], taken, *video), n - len(taken), _thin)
-        if len(taken) >= n or keep >= len(moving):
-            return taken
-        keep += n - len(taken)  # moments sharing frames left places over: back to the moving shots
+        taken += framedead.first(_fit(kinds["death"], sprays + taken, *video), room - len(taken), _thin)
+        if len(taken) >= room or keep >= len(moving):
+            return sprays + taken
+        keep += room - len(taken)
 
 
 def pick(evs: list[dict], start: float | None, dur: float, n: int = FRAMES, spread: bool = True,
@@ -131,10 +139,11 @@ def pick(evs: list[dict], start: float | None, dur: float, n: int = FRAMES, spre
     """Up to n moments [{"t", "at", "u": unix time, exact}] inside the video, in time order (see the module); no
     start (the video's unix time unknown): spread ones only. `spread` False: no spread ones (coach.repframes);
     `gap`: moments closer share a frame (the trade drill's cue and shot: coach.tradeframes); `gaps`: its pauses."""
-    taken: list[dict] = []
+    taken: list[dict] = [] if start is None else _sprays(evs, start, dur, gap, gaps)[:n]
+    evs = [e for e in evs if e.get("kind") != "spray"]
     kinds = {k: [e for e in evs if e.get("kind") == k] for k in ("moving", "counter", "death")}
     if start is not None and kinds["moving"] and (kinds["counter"] or kinds["death"]):
-        taken = _shares(kinds, n, start, dur, gap, gaps)
+        taken = _shares(kinds, n, taken, start, dur, gap, gaps)
     else:
         for tier in sorted({e["tier"] for e in evs}) if start is not None else []:
             tiered = [e for e in evs if e["tier"] == tier]
@@ -203,7 +212,7 @@ def shot(u: float, start: float, firsts: list[tuple[float, str]], stops: dict, k
 
 def grab(mkv: Path, t: float, f: Path) -> bool:
     """One frame at t seconds, 960 px wide, into f."""
-    try:  # -ss before -i: a keyframe seek, no decoding of the whole video
+    try:
         subprocess.run(["nice", "-n", "19", "ffmpeg", "-loglevel", "error", "-y", "-ss", str(t), "-i", str(mkv),
                         "-frames:v", "1", "-vf", "scale=960:-1", str(f)], capture_output=True, timeout=120,
                        check=False)
@@ -236,7 +245,7 @@ def frames(mkv: Path, out: Path, dur: float | None, firsts: list[tuple[float, st
     for k, (m, ks) in enumerate(zip(picks, keys)):
         f = out / f"f{k + 1:02d}.jpg"
         if grab(mkv, m["t"], f):
-            m = framewhite.clear(mkv, m, f, grab)  # a whited-out landing view, again later (review 1797758181)
+            m = framewhite.clear(mkv, m, f, grab)
             own = m.get("logged")  # a row's own: no input log needed
             label = (shot(m["u"], start, firsts or [], stops or {}, kills, deaths, guns, reps, gaps, early, own, speeds)
                      if start is not None and (ks is not None or own) else None)

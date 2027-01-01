@@ -2,14 +2,17 @@
 evs, spread and gap. A grenade drill its throws' release and burst (coach.throwreview.GRENADE: the
 lineups drill's coach.nadeframes, the util drill's never a knife click, review 1797610889), the trade drill
 its cue and first shot, never a death cam (coach.tradeframes, review 1797606066), a duel drill its
-reps' first shots (coach.repframes), any other the first shots and deaths with spread frames. Every
+reps' first shots (coach.repframes), any other the
+first shots and deaths with spread frames (a DM also his long sprays, coach.dmsprayframes). Every
 drill's rows with a "weapon" give the gun of a frame's shot inside a rep (reps: review 1797609737,
 GSI's gun lagged the one his row had); mismatch() counts the frames where GSI's differed."""
 from __future__ import annotations
 
-from coach import dmaway, repframes, sprayframes, sprayholds, throwreview, tradeframes
+from pathlib import Path
+
+from coach import dmaway, dmsprayframes, repframes, sprayframes, sprayholds, throwreview, tradeframes
 from coach import strafelate, strafetaps, strafetoward
-from coach.reviewframes import GAP_S, weapons
+from coach.reviewframes import GAP_S, events, weapons
 
 note = sprayframes.note  # Recoil Master: no first shots, frames at his sprays (coach.sprayframes)
 
@@ -19,10 +22,14 @@ def brief(rec: dict) -> dict:
     return strafelate.brief(rec) | throwreview.brief(rec.get("drill"), rec.get("rows") or []) | sprayholds.brief(rec) | strafetoward.brief(rec) | strafetaps.brief(rec)
 
 
-def plan(rec: dict, firsts: list[tuple[float, str]]) -> dict:
+def plan(rec: dict, firsts: list[tuple[float, str]], logs: list[Path] | None = None) -> dict:
     """reviewframes.frames' keyword arguments for the session record's frames."""
     away = dmaway.of(rec)  # DM: no still while out of CS2
-    return _plan(rec, firsts) | ({"away": away} if away else {})
+    sprays = dmsprayframes.events(rec, logs or []) if rec.get("drill") == "dm" else []
+    out = _plan(rec, firsts)
+    if sprays:  # beside the shots and deaths every DM has
+        out["evs"] = events(firsts, out["deaths"] or []) + sprays
+    return out | ({"away": away} if away else {})
 
 
 def _plan(rec: dict, firsts: list[tuple[float, str]]) -> dict:

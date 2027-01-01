@@ -143,7 +143,7 @@ def review(rec: dict) -> Path:
     firsts: list[tuple[float, str]] = []
     stops: dict[float, int] = {}
     b = brief(rec, firsts, stops)
-    ev, p = rec.get("evidence") or {}, drillframes.plan(rec, firsts)  # at his duels (review 1797522104), with its shot (1797584299)
+    ev, p = rec.get("evidence") or {}, drillframes.plan(rec, firsts, _logs(rec))  # at his duels (review 1797522104), with its shot (1797584299)
     early, speeds = ((b.get("first_shots") or {}).pop(k, None) for k in ("early_t", "speed_t"))  # a DM's, for its stills
     b["frames"] = reviewframes.frames(mkv, REVIEWS / i, dur, firsts, p.pop("deaths"), _logs(rec), stops=stops,
                                       kills=ev.get("kills_t"), guns=ev.get("guns_t"), early=early, speeds=speeds, **sessionvideo.within(rec, mkv, p)) if mkv else []  # in reps (1797601184)
