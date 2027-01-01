@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from coach import inputs
+from coach import inputs, xhairdead
 
 SLACK_S = 0.1  # the self-test: a rep's start is rounded, its row a little later
 NEW = ("only first shots while the drill's bot was there (each row's shown_t to t); before_he_showed: the first shots "
@@ -40,7 +40,8 @@ def of(rec: dict, logs: list[Path], wins: list[tuple[float, float]], firsts: lis
     session with shown times: over its spans, plus "before_he_showed", the first shots in `wins` outside them."""
     live = spans(rec)
     if live is None:
-        return inputs.analyze_log_window(logs, wins, firsts, stop_at=stops)
+        dead = xhairdead.of(rec)  # his clicks while dead on the prefire course are no first shots
+        return inputs.analyze_log_window(logs, wins, firsts, stop_at=stops, **({} if dead is None else {"dead": dead}))
     every: list[tuple[float, str]] = []
     inputs.analyze_log_window(logs, wins, every)
     early = [c for u, c in every if not any(a <= u <= b for a, b in live)]

@@ -21,7 +21,7 @@ from datetime import date
 from pathlib import Path
 
 from coach import (aborting, automatch, blocks, coursecfg, cs2ctl, dmblock, dmdrill, dmqueue, dmstripstart, gamelog, gsiclock, gsikeep, history, keyrec, leadin, matchfocus, matchnudge, matchqueue, offline,
-                   peekserver, plugclock, pluginready, recording, refill, rejoin, serverdrills, sessionreview, today)
+                   peekserver, plugclock, pluginready, recording, refill, rejoin, serverdrills, sessionreview, today, xhairdead)
 from coach.cs2ctl import NETCON_PORT, gsi_auth_ok, gsi_token, install_gsi  # noqa: F401  (re-exported)
 from coach.inputrec import INPUTS
 from coach.inputs import input_events
@@ -210,16 +210,16 @@ def evidence(a: dict, now: float | None = None) -> dict:
     }
     ev |= keyrec.evidence(logs, wins, minutes)  # was the key recorder running: before matchnudge, which reads "recorder"
     ev |= matchnudge.evidence(a, ev, samples, quiet, now)  # a match: idle_s
-    ev |= gsiclock.evidence(samples)
+    ev |= gsiclock.evidence(samples) | xhairdead.judge(a, samples, logs, clicks, wins, ev["kills_t"])
     ev["ok_time"] = active_min >= need_min
     ev["this_min"] = int(now // 60) in minutes  # the minute now already counts (plugclock.write)
     ev["ok_shots"] = shots >= ev["need_shots"]
     ev["verified"] = ev["seen_map"] and ev["ok_time"] and ev["ok_shots"]
     ev["countable"] = ev["seen_map"] and ev["ok_shots"]  # its minutes pay the lock, short or not
     kind = d.get("score", "self")
-    if not a.get("server"):  # a server drill on its console fallback may score another way
+    if not a.get("server"):  # its console fallback
         kind = d.get("console_score", kind)
-    if "ready_t" in a:  # a server drill: server up, him in (no_server, no_join)
+    if "ready_t" in a:  # no_server, no_join
         ev |= serverdrills.presence(a)
     ev |= pluginready.evidence(a, ev, now) | dmblock.ends(a, ev, samples, now)  # no_plugin, DM map end
     if kind == "log" and a.get("server"):  # a server drill: its plugin's result lines
