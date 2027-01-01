@@ -85,8 +85,6 @@ public sealed partial class StrafeDrill : BasePlugin
         _d.Load(hotReload);
     }
 
-    Spot? Current => _d.Session is { Spots.Count: > 0 } s && _tally != null ? s.Spots[_tally.Current] : null;
-
     void StartRep()
     {
         _pendingStart = false;

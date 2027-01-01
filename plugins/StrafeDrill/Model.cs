@@ -5,7 +5,7 @@ using DrillCore;
 namespace StrafeDrill;
 
 /// <summary>One duel spot (written by coach.strafedrill).</summary>
-public sealed class Spot
+public sealed partial class Spot
 {
     [JsonPropertyName("label")] public string Label { get; set; } = "";
     /// <summary>Me: my gun, where I stood at contact, facing him.</summary>

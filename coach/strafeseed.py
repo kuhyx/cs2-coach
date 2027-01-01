@@ -31,7 +31,7 @@ from coach import (history, setups, strafebig, strafeblocked, strafecue, strafed
                    strafecover, strafepeek, straferhythm, strafeshown, strafespray, strafestill, strafetaps, strafetoward,
                    strafeunseen)
 from coach.peekreplay import RIFLES, classname, limit
-from coach import strafeearly, strafehold, strafewide
+from coach import strafeearly, strafehold, strafetapgun, strafewide
 
 RADIUS = 200.0      # units: one group; also a past clean win's reach
 MIN_SHOTS = 3       # shots for a group
@@ -113,17 +113,19 @@ def maps(candidates: list[str], folder: Path = strafedrill.OUT) -> list[str]:
 
 
 def session(mp: str, folder: Path = strafedrill.OUT, laps: int = 0, w_block: bool | None = None,
-            start_spot: int = 0, counter_target: int | None = None, click_level: int | None = None, day: str | None = None) -> dict:
+            start_spot: int = 0, counter_target: int | None = None, click_level: int | None = None, day: str | None = None, tap_gun: dict | None = None) -> dict:
     """strafedrill.session plus the map's seeds (only the real drill, folder OUT), and "w_block": the
     W reps as the session's second half, once his A-D gate passed (None: ask the tracker). `start_spot`
     (coach.history.resume after a crash) is ignored: the plugin draws each spot at random by its weight
     (StrafeDrill Model.cs Tally), so there is no order to go on from. "counter_target": the COUNTERs that
     end it (None: coach.strafegoal's next for the real drill, 0 for another folder); "click_level": the tap to shot ms a FAST must beat (coach.strafelevel, the same).
-    "day": today, for the opening once a day (coach.strafeopening; "" for another folder: none kept)."""
+    "day": today, for the opening once a day (coach.strafeopening; "" for another folder: none kept).
+    "tap_gun": the tap reps' rifle (None: coach.strafetapgun's for the real drill, absent: the spot's own)."""
     f = strafedrill.spot_file(mp, folder)
     ss = json.loads(f.read_text()) if f.exists() else []
     real = folder == strafedrill.OUT
-    return {"laps": laps, "spots": ss + (seeds(mp) + strafepeek.spots(mp) if real else []),
+    tap_gun = tap_gun or (strafetapgun.pick() if real else None)
+    return {**({"tap_gun": tap_gun} if tap_gun else {}), "laps": laps, "spots": ss + (seeds(mp) + strafepeek.spots(mp) if real else []),
             "w_block": strafekinds.unlocked() if w_block is None else w_block,
             "counter_target": counter_target if counter_target is not None else strafegoal.target() if real else 0,
             "click_level": click_level if click_level is not None else strafelevel.start() if real else 0,
@@ -135,7 +137,7 @@ def test_stage(tmp: Path, n: int) -> dict:
     start's view can meet a wall 30 u away: bot e2e 2026-12-18), looking at its killer's eyes,
     with no killer place."""
     opts = strafedrill.test_stage(tmp, n) | {"w_block": True, "laps": TEST_LAPS, "counter_target": strafegoal.TEST_TARGET,
-                                              "click_level": strafelevel.START, "day": f"test {time.time()}"}
+                                              "click_level": strafelevel.START, "day": f"test {time.time()}", "tap_gun": strafetapgun.gun(strafetapgun.TEST_GUN)}
     f = strafedrill.spot_file(strafedrill.TEST_MAP, opts["folder"])
     ss = json.loads(f.read_text())
     src = max(ss, key=lambda s: s.get("dist") or 0)
@@ -167,6 +169,6 @@ def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
             *strafehold.checks(reps),
             *strafefollow.checks(reps), *strafeunseen.checks(reps), *strafeblocked.checks(reps), *strafecue.checks(reps),
             *strafestill.checks(reps), *strafespray.checks(reps), *strafegoal.checks(strafetaps.out(reps)), *strafelevel.checks(strafetaps.out(reps)), *strafehit.checks(reps),
-            *strafetaps.checks(reps), *strafetoward.checks(reps), *straferhythm.checks(reps), *strafecover.checks(reps), *strafeshown.checks(reps),
+            *strafetaps.checks(reps), *strafetapgun.checks(reps), *strafetoward.checks(reps), *straferhythm.checks(reps), *strafecover.checks(reps), *strafeshown.checks(reps),
             ("a DM seed was played: the bot placed by a trace along his view (its distance traced), first at weight 3",
              bool(seeded) and seeded[0].get("weight") == WEIGHT and all((r.get("dist") or 0) > 0 for r in seeded))]
