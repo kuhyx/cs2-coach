@@ -145,7 +145,7 @@ class SelfTestTest(unittest.TestCase):
             r |= {"saw_pos": [1.0, 2.0, 3.0], "saw_view_off_deg": 9.5, "saw_traces_of_3": 3} if r.get("saw_s") is not None else {}
             r |= {"shot_pos": [1.0, 2.0, 3.0]} if r.get("first_shot_s") is not None else {}  # coach.tradeseen
             r |= {"saw_pos": [1.0, 2.0, 3.0], "saw_view_off_deg": 90.0, "saw_traces_of_3": 3} if r.get("los_turn") else {}
-            r |= {"hold_u": 24.0, "killer_drift_u": 20.0, "killer_pulls": 2} if "secs" in r else {}  # coach.tradehold
+            r |= {"hold_u": 24.0, "killer_drift_u": 27.0, "killer_pulls": 2, "pull_u": 3.0} if "secs" in r else {}  # coach.tradehold
             r |= {"tap_far": False, "held": False, "tap_gap_ms": None, "scaffold": False}  # coach.tradetap, tradescaffold
             r |= {"hud_lines": 1, "hud_cue": "TRADE!", "stop_rule_ok": True, "aim": None}  # tradebig, firststop, tradeaim
         lost2 = next(r for r in reps if r.get("lap") == 2 and r["result"] == "lost")  # the lap-2 loss becomes a held kill (a non-trade too)

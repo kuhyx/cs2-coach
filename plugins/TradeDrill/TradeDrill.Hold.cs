@@ -7,12 +7,18 @@
 // its port. Review 1797711430 (idea 1797711430-0): with the first hold (48 u, from where he stood at the cue) spot 2
 // still ended with the killer on 4 to 26 HP after 72 to 94 damage, "the bot runs off once he's hurt", so now it is
 // the leash of the player's own spot (TradeDrill.Leash.cs): from the tick the cue places the killer on his spot
-// (s.Killer.Pos) to the rep's end, a step that takes him more than HoldU (24 u) from that spot puts him back ON it
-// (no view change, his ground speed dropped). He still strafes a step, crouches, aims and shoots (the AI, bot_stop 0
-// at his react time), but his movement stays what bot_stop 1 was: he is not going anywhere. The row logs
-// "killer_drift_u" (his farthest from the spot before a pull; null: no cue), "killer_pulls" (ticks that put him back)
+// (s.Killer.Pos) to the rep's end, a step that takes him more than HoldU (24 u) from that spot stops him at that
+// edge: put on the nearest point of the circle, at his own height, no view change, only the outward part of his speed
+// dropped. He still strafes a step, crouches, aims and shoots (the AI, bot_stop 0 at his react time), but he is not
+// going anywhere. Until idea 1798832249-3 a pull put him back ON the spot, a 24 u jump that moved his head from under
+// a good crosshair (review 1798832249: 11 pulls, 9 at the far Mid Doors spot, whose two losses had 6 and 2; its two
+// trades with none took 1.0 and 0.42 s). A running bot covers under 4 u a tick, so a pull moves him no farther. The
+// row logs "killer_drift_u" (his farthest from the spot before a pull; null: no cue), "killer_pulls" (ticks that
+// pulled him: one who leans on the edge counts tick after tick), "pull_u" (the farthest one pull moved him; 0: none)
 // and "hold_u". A spot with no sight of him within 250 u of his (Swing.cs, swing_u null) is not held: the AI walking
 // into view is the only way he sees the killer there. coach.tradehold checks it. No HUD line: nothing is shown.
+// Self-test: the killer seldom runs that far, so in a staged miss (TradeDrill.Test.cs: bots stopped, no fight) he is
+// once put TestOutU past the edge, toward the player's spot (open: the self-test's killer is in view from it).
 using System.Numerics;
 using CounterStrikeSharp.API.Core;
 
@@ -21,13 +27,17 @@ namespace TradeDrill;
 public sealed partial class TradeDrill
 {
     const float HoldU = 24f;   // one strafe step each way: room to fight, none to leave his spot
+    const float InU = 0.05f;   // a pull ends this far inside the edge: float noise at map coordinates pulls no more
+    const float TestOutU = 3f; // self-test: put this far past the edge
 
     float _killerOff;           // his farthest from s.Killer.Pos (2D) before a pull
+    float _pullU;               // the farthest one pull moved him
     int _killerPulls;
+    bool _testOut;              // self-test: he was put past the edge
 
-    void ResetHold() => (_killerOff, _killerPulls) = (-1f, 0);
+    void ResetHold() => (_killerOff, _pullU, _killerPulls) = (-1f, 0f, 0);
 
-    /// <summary>Every tick from the cue: the killer more than HoldU from his spot goes back onto it.</summary>
+    /// <summary>Every tick from the cue: the killer more than HoldU from his spot stops at that edge.</summary>
     void Hold()
     {
         if (_phase != Phase.Live || _look is { Los: false, At: null } || Current?.Killer.Pos is not { Length: 3 } a
@@ -36,15 +46,31 @@ public sealed partial class TradeDrill
         float dx = o.X - a[0], dy = o.Y - a[1];
         var d = MathF.Sqrt(dx * dx + dy * dy);
         _killerOff = MathF.Max(_killerOff, d);
+        if (_d.Test && _testMiss && !_testOut) { TestOut(pawn, a, o.Z); return; }
         if (d <= HoldU) return;
         _killerPulls++;
+        float nx = dx / d, ny = dy / d;  // away from his spot
         var v = pawn.AbsVelocity;
-        pawn.Teleport(new Vector3(a[0], a[1], a[2]), null, new Vector3(0f, 0f, v?.Z ?? 0f));
+        float vx = v?.X ?? 0f, vy = v?.Y ?? 0f, away = MathF.Max(0f, vx * nx + vy * ny);
+        var edge = new Vector3(a[0] + nx * (HoldU - InU), a[1] + ny * (HoldU - InU), o.Z);
+        _pullU = MathF.Max(_pullU, Vector3.Distance(new Vector3(o.X, o.Y, o.Z), edge));
+        pawn.Teleport(edge, null, new Vector3(vx - away * nx, vy - away * ny, v?.Z ?? 0f));
+    }
+
+    /// <summary>Self-test, once: the killer past the edge toward the player's spot; the next tick pulls him.</summary>
+    void TestOut(CBaseEntity pawn, float[] a, float z)
+    {
+        if (Current?.Me.Pos is not { Length: 3 } m) return;
+        _testOut = true;
+        var way = Vector2.Normalize(new Vector2(m[0] - a[0], m[1] - a[1])) * (HoldU + TestOutU);
+        _d.Trace($"self-test: the killer is put {HoldU + TestOutU:0} u off his spot");
+        pawn.Teleport(new Vector3(a[0] + way.X, a[1] + way.Y, z), null, new Vector3(0f, 0f, 0f));
     }
 
     /// <summary>The rep row's hold fields (TradeDrill.Late.cs LateFields).</summary>
     Dictionary<string, object?> HoldRow() => new()
     {
         ["hold_u"] = HoldU, ["killer_drift_u"] = _killerOff < 0 ? null : MathF.Round(_killerOff, 1), ["killer_pulls"] = _killerPulls,
+        ["pull_u"] = _killerOff < 0 ? null : MathF.Round(_pullU, 1),
     };
 }

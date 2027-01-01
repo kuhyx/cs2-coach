@@ -2,7 +2,7 @@ from coach import tradedrill, tradehold
 
 
 def rep(**kw):
-    return {"result": "lost", "secs": 2.1, "hold_u": 24.0, "killer_drift_u": 20.0, "killer_pulls": 0} | kw
+    return {"result": "lost", "secs": 2.1, "hold_u": 24.0, "killer_drift_u": 20.0, "killer_pulls": 0, "pull_u": 0.0} | kw
 
 
 def test_held():
@@ -31,13 +31,23 @@ def test_hold_score():
 
 
 def test_checks():
-    assert tradehold.checks([]) == [(tradehold.CHECK, False)]
-    assert tradehold.checks([rep(), rep(killer_drift_u=39.0, killer_pulls=1)]) == [(tradehold.CHECK, True)]
-    assert tradehold.checks([rep(), rep(killer_drift_u=210.0)]) == [(tradehold.CHECK, False)]
+    held, edge = tradehold.CHECK, tradehold.PULL_CHECK
+    pulled = rep(killer_drift_u=27.0, killer_pulls=1, pull_u=3.0)
+    assert tradehold.checks([]) == [(held, False), (edge, False)]
+    assert tradehold.checks([rep(), pulled]) == [(held, True), (edge, True)]
+    assert tradehold.checks([rep(), pulled, rep(killer_drift_u=210.0)]) == [(held, False), (edge, True)]
+
+
+def test_a_pull_stops_him_at_the_edge():
+    pulled = rep(killer_drift_u=27.0, killer_pulls=1, pull_u=4.0)
+    assert tradehold.edged([pulled, rep(), {"result": "x", "killer_drift_u": None, "pull_u": None}])
+    assert not tradehold.edged([rep()])  # none pulled: the change never ran
+    assert not tradehold.edged([pulled, rep(pull_u=27.0)])  # back onto the spot: a 27 u jump
+    assert not tradehold.edged([pulled, rep(pull_u=None)])
 
 
 def test_wired_into_the_drill():
     assert "killer_drift_u" in tradedrill.TEST_FIELDS
     names = [n for n, _ in tradedrill.test_checks([rep()])]
-    assert tradehold.CHECK in names
+    assert {tradehold.CHECK, tradehold.PULL_CHECK} <= set(names)
     assert "killer_drift_max" in tradedrill.score([rep()])
