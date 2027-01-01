@@ -13,6 +13,10 @@ Other reps take no frame. Under MIN frames, deaths at his most-lost spot (the mo
 loss's t is his death) fill up to it, its reps without a frame first: never shots outside reps,
 and no frames spread over the video (frames(spread=False)). None: no such rows (a drill without
 duels keeps reviewframes.events).
+
+A row with "first_shot_t" (PeekReplay: seconds into the rep) names that shot itself (review
+1798832836: 2 of 9 stills showed an earlier press, one 2.16 s before it): the frame is at
+t - secs + first_shot_t, labelled by the log's press within PRESS_S of it, else by the row's "stop".
 """
 from __future__ import annotations
 
@@ -21,6 +25,7 @@ from collections import Counter
 from coach.reviewframes import DEATH_LEAD_S, LEAD_S
 
 MIN = 4
+PRESS_S = 0.15        # on 2027-01-01 15 of 17 presses were 0.01-0.11 s before the logged shot, 2 over 0.3 s
 KNIFE = ("knife", "bayonet")
 WHY = ("moving", "a loss", "a body-first win")
 
@@ -44,6 +49,16 @@ def first(r: dict, firsts: list[tuple[float, str]], guns: list | None) -> float 
     return next((u for u, _ in firsts if r["t"] - r["secs"] <= u <= r["t"] and not _knife(u, guns)), None)
 
 
+def logged(r: dict, firsts: list[tuple[float, str]]) -> dict | None:
+    """The rep's own first shot: {"u": its unix time, "press": the log's press at it or None,
+    "stop", "stop_ms": the row's}; None for a row without "first_shot_t"."""
+    if not _num(r.get("first_shot_t")):
+        return None
+    u = r["t"] - r["secs"] + r["first_shot_t"]
+    press = min((f for f, _ in firsts if abs(f - u) <= PRESS_S), key=lambda f: abs(f - u), default=None)
+    return {"u": u, "press": press, "stop": r.get("stop"), "stop_ms": r.get("stop_ms")}
+
+
 def tier(r: dict) -> int | None:
     if r.get("stop") == "moving":
         return 0
@@ -61,11 +76,12 @@ def events(rows: list[dict], firsts: list[tuple[float, str]], guns: list | None 
         return None
     out, framed = [], set()
     for k, r in enumerate(rs):
-        u, t = first(r, firsts, guns), tier(r)
+        own, t = logged(r, firsts), tier(r)
+        u = own["u"] if own else first(r, firsts, guns)
         if u is not None and t is not None:
             framed.add(k)
             out.append({"u": u, "lead": LEAD_S if t == 0 else 0.0, "tier": t,
-                        "at": f"his first shot, {WHY[t]}: {_what(r)}"})
+                        "at": f"his first shot, {WHY[t]}: {_what(r)}"} | ({"logged": own} if own else {}))
     lost = Counter((r.get("map"), r.get("spot")) for r in rs if r["won"] is False)
     if len(out) < MIN and lost:
         (spot, n), = lost.most_common(1)

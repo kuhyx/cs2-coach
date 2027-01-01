@@ -68,3 +68,36 @@ def test_review_of_a_duel_session_takes_its_reps(env: Path, monkeypatch) -> None
         S.review(REC | {"drill": "peeks", "rows": rows, "evidence": ev})
     assert grabs[0]["evs"] == RF.events(rows, [], ev["guns_t"]) and grabs[0]["spread"] is False  # no log: its death
     assert '"speed": 180.2, "limit": 73.1, "moving": true, "stop": "moving"' in ask.call_args[0][0]  # rows kept whole
+
+
+def test_a_rows_logged_first_shot_takes_the_frame_and_the_press_at_it() -> None:
+    rows = [rep(110, True, stop="counter", head_first=False, first_shot_t=3.0),   # 109: an earlier press at 107
+            rep(120, False, stop="release", stop_ms=90, first_shot_t=2.0),        # 118: no press within 0.15 s
+            rep(130, False, first_shot_t=None)]                                   # null: the first press, as before
+    firsts = [(107.0, "still"), (108.9, "counter"), (118.4, "still"), (127.0, "still")]
+    evs = RF.events(rows, firsts)
+    assert [e["u"] for e in evs[:3]] == [109.0, 118.0, 127.0]
+    assert evs[0]["logged"] == {"u": 109.0, "press": 108.9, "stop": "counter", "stop_ms": None}
+    assert evs[1]["logged"] == {"u": 118.0, "press": None, "stop": "release", "stop_ms": 90}
+    assert "logged" not in evs[2]
+
+
+def test_frames_label_a_logged_shot_by_its_press_else_by_its_row(tmp_path: Path, monkeypatch) -> None:
+    mkv = tmp_path / "2026-12-18_120000_peeks.mkv"
+    mkv.write_bytes(b"")
+    start = R.video_start(mkv, 600.0)
+    monkeypatch.setattr(R, "grab", lambda mkv, t, f: True)
+    asked: list[list[float]] = []
+    monkeypatch.setattr(R, "held", lambda logs, times: asked.append(times) or ["d"] * len(times))
+    rows = [rep(start + 50, False, stop="counter", first_shot_t=3.0),
+            rep(start + 80, False, stop="release", stop_ms=90, first_shot_t=2.0)]
+    firsts = [(start + 47, "still"), (start + 48.9, "counter"), (start + 78.4, "still")]
+    evs = RF.events(rows, firsts)[:2]
+    out = R.frames(mkv, tmp_path / "f", 600.0, firsts, logs=[mkv], stops={firsts[1][0]: 70},
+                   evs=evs, spread=False)
+    assert [s["t"] for s in out] == [49.0, 78.0]  # at the logged shot, not at the press
+    assert asked == [[firsts[1][0], evs[1]["u"]]]  # keys at the press, without one at the shot
+    assert [(s["shot"]["t"], s["shot"]["class"], s["shot"]["stop_to_shot_ms"]) for s in out] == [
+        (48.9, "counter", 70), (78.0, "release", 90)]
+    unlogged = R.frames(mkv, tmp_path / "f", 600.0, [], evs=RF.events(rows, [])[:2], spread=False)
+    assert [s["shot"]["class"] for s in unlogged] == ["counter", "release"]  # no input log: the rows'
