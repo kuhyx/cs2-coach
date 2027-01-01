@@ -77,7 +77,7 @@ class Spot(unittest.TestCase):
 
 def rep(**kw):
     return {"result": "won", "won": True, "counted": True, "other": False, "first_target": None, "killer_off_deg": 12.5,
-            "other_first": False} | kw
+            "other_first": False, "other_early": False} | kw
 
 
 class Checks(unittest.TestCase):
@@ -85,26 +85,35 @@ class Checks(unittest.TestCase):
         return [ok for _, ok in peekother.checks(reps)]
 
     def test_names(self):
-        self.assertEqual([n for n, _ in peekother.checks([])], [peekother.LOGGED, peekother.RULE, peekother.STAGED])
-        self.assertEqual(self.ok([{"result": "lost"}]), [False, False, False])
+        self.assertEqual([n for n, _ in peekother.checks([])], [peekother.LOGGED, peekother.RULE, peekother.STAGED, peekother.EARLY])
+        self.assertEqual(self.ok([{"result": "lost"}]), [False, False, False, False])
 
     def test_good(self):
         reps = [rep(), rep(killer_off_deg=None, result="lost", won=False, counted=False),
                 rep(other=True, first_target="other", result=WRONG, won=False, counted=False, test_other=True),
-                rep(other=True, first_target="killer", other_first=True, counted=False)]
-        self.assertEqual(self.ok(reps), [True, True, True])
+                rep(other=True, first_target="killer", other_first=True, counted=False),
+                rep(other=True, first_target="other", other_early=True, test_other=True)]  # early: the win counts
+        self.assertEqual(self.ok(reps), [True, True, True, True])
 
     def test_logged_bad(self):
         for bad in (rep(killer_off_deg=200), rep(killer_off_deg=True), rep(killer_off_deg="x"), rep(other=None),
                     rep(other_first=None), rep(first_target="killer"), rep(other=True, first_target="me"),
-                    {k: v for k, v in rep().items() if k != "killer_off_deg"}):
+                    {k: v for k, v in rep().items() if k != "killer_off_deg"},
+                    rep(other_early=None), rep(other_early=True)):
             self.assertFalse(self.ok([bad])[0], bad)
 
     def test_rule_bad(self):
         for bad in (rep(result=WRONG, won=False, counted=False), rep(other=True, first_target="killer", result=WRONG, won=False,
                     counted=False), rep(other=True, first_target="other", result=WRONG, counted=False),
-                    rep(other=True, first_target="other", result=WRONG, won=False), rep(other=True, other_first=True)):
+                    rep(other=True, first_target="other", result=WRONG, won=False), rep(other=True, other_first=True),
+                    rep(other=True, other_first=True, other_early=True, counted=False)):
             self.assertFalse(self.ok([bad])[1], bad)
+
+    def test_early_needs_the_staged_rep(self):
+        early = rep(other=True, other_early=True, test_other=True)
+        self.assertTrue(self.ok([early])[3])
+        for bad in (early | {"test_other": False}, early | {"other_early": False}, early | {"other_first": True}):
+            self.assertFalse(self.ok([bad])[3], bad)
 
     def test_staged_needs_a_first_target(self):
         self.assertFalse(self.ok([rep(other=True, test_other=True)])[2])

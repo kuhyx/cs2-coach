@@ -4,10 +4,12 @@ Round review 1797709033580 (Mirage, round 4): "my crosshair was nowhere near the
 shot me", 23.5 deg off the killer, seen by one; round 1: "2 enemies in front of me". add() puts a second enemy on each
 traced duel ("other": [[t, x, y, z, yaw, pitch], ...]): the alive enemy, not the killer, closest to his crosshair (within
 NEAR_DEG of his yaw) in the duel's last LOOK_S. The plugin walks a second bot on that path; his first shot going to it
-while the killer could see him is WRONG ("wrong_target", a loss), and a win counts only if the killer died first.
-Every rep logs "other", "first_target" ("killer" / "other" / null), "killer_off_deg" (his crosshair off the killer at
-the killer's first shot) and "other_first". The self-test stages one rep with the killer's path, 1.5 s earlier, as the
-other bot ("test_other").
+while the killer could see him is WRONG ("wrong_target", a loss). The other one dying first keeps a win from counting
+("other_first") only if the killer was already there (his head visible, or he had spotted him); else "other_early" and a
+head-first win on the killer counts, [1798832836-0]. Every rep logs "other", "first_target" ("killer" / "other" / null),
+"killer_off_deg" (his crosshair off the killer at the killer's first shot), "other_first" and "other_early". The
+self-test stages reps with the killer's path, 1.5 s earlier, as the other bot ("test_other"): until one logged his first
+target, then until the other bot, slain before the killer showed, logged "other_early".
 """
 from __future__ import annotations
 
@@ -16,11 +18,12 @@ import math
 from coach.duels import _POS, STEP, TICKRATE, TRACE_S
 
 WRONG = "wrong_target"
-FIELDS = ("other", "first_target", "killer_off_deg", "other_first")
+FIELDS = ("other", "first_target", "killer_off_deg", "other_first", "other_early")
 LOOK_S, NEAR_DEG = 3.0, 60.0
-LOGGED = "every rep logs other, first_target (killer/other, only with another bot), killer_off_deg and other_first"
-RULE = f"{WRONG} only when his first shot went to the other bot (a loss), and no counted win had the other one die first"
+LOGGED = "every rep logs other, first_target (killer/other, only with another bot), killer_off_deg, other_first and other_early"
+RULE = f"{WRONG} only when his first shot went to the other bot (a loss), and no counted win had the other one die first with the killer there"
 STAGED = "the staged two-bot rep logged his first target"
+EARLY = "the other bot slain before the killer showed logged other_early, not other_first"
 
 
 def _off(me, e) -> float:
@@ -72,6 +75,7 @@ def spot(tr: dict) -> dict:
 def _logged(r: dict) -> bool:
     off = r.get("killer_off_deg")
     return all(k in r for k in FIELDS) and isinstance(r["other"], bool) and isinstance(r["other_first"], bool) \
+        and isinstance(r["other_early"], bool) and (r["other"] or not r["other_early"]) \
         and (off is None or isinstance(off, (int, float)) and not isinstance(off, bool) and 0 <= off <= 180) \
         and r["first_target"] in ((None, "killer", "other") if r["other"] else (None,))
 
@@ -79,11 +83,14 @@ def _logged(r: dict) -> bool:
 def _ruled(r: dict) -> bool:
     if r.get("result") == WRONG:
         return r.get("other") is True and r.get("first_target") == "other" and r.get("won") is False and r.get("counted") is False
-    return not (r.get("counted") is True and r.get("other_first") is True)
+    first = r.get("other_first") is True
+    return not (first and (r.get("counted") is True or r.get("other_early") is True))
 
 
 def checks(reps: list[dict]) -> list[tuple[str, bool]]:
     taken = [r for r in reps if "other" in r]
     return [(LOGGED, bool(taken) and all(_logged(r) for r in taken)),
             (RULE, bool(taken) and all(_ruled(r) for r in taken)),
-            (STAGED, any(r.get("test_other") is True and r.get("other") is True and r.get("first_target") for r in reps))]
+            (STAGED, any(r.get("test_other") is True and r.get("other") is True and r.get("first_target") for r in reps)),
+            (EARLY, any(r.get("test_other") is True and r.get("other_early") is True and r.get("other_first") is False
+                        for r in reps))]

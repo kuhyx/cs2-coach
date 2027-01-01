@@ -5,10 +5,14 @@
 // holds its fire until OtherHoldS after the killer's reaction once the fight starts; spots without one have it dead.
 // His first shot of the rep picks his target (the bot nearer his crosshair, OffDeg): at the other one while the killer
 // could see him ends the rep "wrong_target" (a loss, told "WRONG TARGET: he could see you, shoot him first"). The
-// other bot dying doesn't end the rep ("other_first"), but then a win is not counted. Every row: "other" (a two-bot
-// rep), "first_target" (killer / other / null), "killer_off_deg" (his crosshair off the killer at the killer's first
-// shot) and "other_first". Self-test: once the stayed-after-miss rep is done (Miss.cs), one rep has an other bot on the killer's own path
-// OtherLagS behind; it is played until its first target is logged ("test_other", TestCovered).
+// other bot dying doesn't end the rep. A win is then not counted ("other_first") only if the killer was already there:
+// his head visible to kuhy (Sight.cs) or kuhy spotted by him before the other died. Else "other_early", and a head-first
+// win on the killer counts (idea 1798832836-0: on Palace Interior the other one shows first, the killer's head only 3.1 to
+// 5.8 s in, so "the other one first" could hardly ever be avoided). Every row: "other" (a two-bot rep), "first_target"
+// (killer / other / null), "killer_off_deg" (his crosshair off the killer at the killer's first shot), "other_first" and
+// "other_early". Self-test: once the stayed-after-miss rep is done (Miss.cs), reps have an other bot on the killer's own
+// path OtherLagS behind, until one logged his first target and, in a later one, the other bot, slain on its first tick
+// before the killer showed, logged "other_early" ("test_other", TestCovered).
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Utils;
@@ -22,14 +26,17 @@ public sealed partial class PeekReplay
     const float OtherHoldS = 0.6f;   // the other bot holds its fire this long after the killer's reaction
     const float OtherLagS = 1.5f;    // self-test: the other bot is where the killer was this much earlier
     List<float[]>? _otherPath;       // this rep's other bot path (null: one bot)
-    bool _otherFirst;                // the other bot died first this rep
+    bool _otherFirst;                // the other bot died first, with the killer already there
+    bool _otherEarly;                // it died first, before the killer was there: the win counts
     string? _firstTarget;            // his first shot's target: "killer" or "other"
     double? _killerOffDeg;           // his crosshair off the killer at the killer's first shot
     float? _fightAt;
     int _otherAsks;
     bool _testOthered;               // self-test: a two-bot rep logged his first target
 
-    bool TestOther => _d.Test && _testStayed && !_testOthered;
+    bool _testEarlied;               // self-test: a rep logged other_early
+
+    bool TestOther => _d.Test && _testStayed && !(_testOthered && _testEarlied);
 
     CCSPlayerController? OtherBot() => Utilities.GetPlayers().FirstOrDefault(p =>
         p.IsValid && p.IsBot && !p.IsHLTV && p.Team != CsTeam.CounterTerrorist && p.Index != _d.Bot()?.Index);
@@ -64,7 +71,7 @@ public sealed partial class PeekReplay
     /// <summary>ResetDuel (Place): this rep's other state, and the other bot at its path's start.</summary>
     void PlaceOther()
     {
-        _otherFirst = false;
+        _otherFirst = _otherEarly = false;
         _firstTarget = null;
         _killerOffDeg = null;
         _fightAt = null;
@@ -81,6 +88,11 @@ public sealed partial class PeekReplay
     void OtherTick(float now)
     {
         if (_otherPath is not { } p || Current is not { } s || OtherBot() is not { PawnIsAlive: true } o) return;
+        if (_d.Test && _testOthered && !_testEarlied && _phase == Phase.Replay && !KillerThere)
+        {
+            o.PlayerPawn.Value?.CommitSuicide(false, true);  // self-test: the other one dies first
+            return;
+        }
         if (_phase == Phase.Replay) Game.Move(o, Path16.At(p, PathT(s, now)));
         else _fightAt ??= now;
         if (now > _fightAt + _timing.ReactS + OtherHoldS || o.PlayerPawn.Value?.WeaponServices?.ActiveWeapon.Value is not { IsValid: true } w) return;
@@ -101,12 +113,17 @@ public sealed partial class PeekReplay
         return _firstTarget == "other" && Game.Spotted(me, k);
     }
 
-    /// <summary>OnDeath: the other bot died, the rep goes on (a win now doesn't count).</summary>
+    /// <summary>He has seen the killer's head, or the killer has spotted him, this rep.</summary>
+    bool KillerThere => _sightGt != null || _botSawGt != null;
+
+    /// <summary>OnDeath: the other bot died, the rep goes on (a win now counts only if the killer wasn't there yet).</summary>
     bool OtherDied(EventPlayerDeath e)
     {
         if (OtherBot() is not { } o || e.Userid?.Index != o.Index) return false;
-        _otherFirst |= _otherPath != null;  // a suicide on a one-bot spot is no "first"
-        if (_otherPath != null) _killerBullets = 0;  // the bullets so far were at him (PeekReplay.Spray.cs)
+        if (_otherPath == null) return true;  // a suicide on a one-bot spot is no "first"
+        _otherFirst |= KillerThere;
+        _otherEarly |= !KillerThere;
+        _killerBullets = 0;  // the bullets so far were at him (PeekReplay.Spray.cs)
         return true;
     }
 
@@ -132,8 +149,10 @@ public sealed partial class PeekReplay
         row["first_target"] = _firstTarget;
         row["killer_off_deg"] = _killerOffDeg;
         row["other_first"] = _otherFirst;
+        row["other_early"] = _otherEarly;
         if (!_d.Test) return;
         row["test_other"] = _otherPath != null;
         _testOthered |= _otherPath != null && _firstTarget != null;
+        _testEarlied |= _otherEarly;
     }
 }

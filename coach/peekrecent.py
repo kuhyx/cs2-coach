@@ -53,7 +53,7 @@ def checks(rows: list[dict], more_maps: bool = False, need: int = TEST_NEED) -> 
     logged = end.get("cleared_after")
     return [
         *peektest.checks(reps, more_maps=more_maps),
-        *peekother.checks(reps)[:2 if more_maps else 3],
+        *peekother.checks(reps)[:2 if more_maps else 4],
         *peekstage.checks(reps),  # the stage ladder (Stage.cs)
         *([] if more_maps else peekpark.checks(reps)),  # the later laps' cap (Park.cs)
         *peekstopcheck.checks(reps),  # a stop-check rep after moving shots (StopCheck.cs)
