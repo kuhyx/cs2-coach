@@ -84,6 +84,7 @@ class Live {
     required this.evidence,
     this.block = '',
     this.rung = '',
+    this.wait = '',
   });
 
   /// Reads the coach's live object.
@@ -98,6 +99,7 @@ class Live {
       _ => '',
     },
     rung: str(j['rung']),
+    wait: str(j['wait']),
   );
 
   /// The drill's id.
@@ -122,4 +124,8 @@ class Live {
   /// The spray ladder's rung to do now as one sentence (coach/rmnow.py), ''
   /// in every other drill.
   final String rung;
+
+  /// What a start is waiting for as one sentence (coach/startwait.py), ''
+  /// once he has been on the map.
+  final String wait;
 }

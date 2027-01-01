@@ -279,7 +279,10 @@ class LiveCard extends StatelessWidget {
       '${drill?.name ?? live.drill} · ${live.target}',
       trailing: Text(clock(ev.elapsed.toDouble())),
       children: [
-        if (!siteApp)
+        // until he is on the map: one sentence on what the start waits for
+        if (live.wait.isNotEmpty && !siteApp)
+          Text(live.wait, style: Theme.of(context).textTheme.titleMedium)
+        else if (!siteApp)
           Wrap(
             spacing: AppSpacing.sm,
             children: [

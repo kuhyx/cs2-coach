@@ -11,7 +11,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from coach import calloutquiz, changes, drillplan, excused, history, lockdays, matchfetch, phoneminutes, phonereview, practice, clipstatus, rmgun, rmnow, roundclips, roundguide, roundrepeat, roundreview, sessionreview, steamlogin, xhairlives
+from coach import calloutquiz, changes, drillplan, excused, history, lockdays, matchfetch, phoneminutes, phonereview, practice, clipstatus, rmgun, rmnow, roundclips, roundguide, roundrepeat, roundreview, sessionreview, startwait, steamlogin, xhairlives
 from coach.paths import DEMOS, MATCHES, REPORTS, ROOT, library_folders
 from coach.report import INPUT_TARGETS, TARGETS
 
@@ -94,7 +94,7 @@ def state() -> dict:
     return {
         "plan": p,
         "sessions": sorted(logged, key=lambda s: s["date"]),
-        "active": rmnow.live(practice.live(), p),  # spray: its rung as one big line (coach.rmnow)
+        "active": startwait.live(rmnow.live(practice.live(), p)),  # spray: its rung (rmnow); a start: its stage
         "ratings": [r | {"_i": i} for i, r in enumerate(t["ratings"])],
         "matches": matches,
         "inputs": [i | {"_date": _day(i["_mtime"])} for i in inputs],
