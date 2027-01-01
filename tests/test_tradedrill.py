@@ -102,7 +102,7 @@ class SelfTestTest(unittest.TestCase):
         self.assertEqual([s["killer_dist"] for s in ss], [150.0, 1000.0])  # nearest first, one band each
         self.assertEqual({s["killer"]["health"] for s in ss}, {1})
         self.assertEqual((ss[0]["killer"]["pos"], ss[0]["killer"]["ang"]), ([1.0, 152.0, 3.0], [0.0, 90.0]))
-        self.assertEqual(len(ss[0]["probes"]), 3)  # the map's real spots, coach.tradeswing
+        self.assertEqual(len(ss[0]["probes"]), 3)
         self.assertNotIn("probes", ss[1])
 
     def test_checks(self) -> None:
@@ -122,24 +122,24 @@ class SelfTestTest(unittest.TestCase):
             r |= {"band": r["spot"] - 1, "open": 0 if r is reps[0] else 1}
         for i, r in enumerate(x for x in reps if "result" in x):
             r |= {"knifed": i == 2, "los_from_start": True, "swing_u": 0}
-        reps[0]["ready_s"] = 2.0  # the first rep waited for the bot's input (coach.tradeready)
+        reps[0]["ready_s"] = 2.0
         for r in reps:
             r["lap"] = 1
         reps.append({"event": "swing_probe", "label": "x", "los_from_start": False, "swing_u": 120})
         reps += [{"event": "swing_probe", "label": "y", "los_from_start": False, "swing_u": None},  # coach.tradereach
                  {"event": "no_trade_spot", "spot": None, "label": "y", "me": [1, 2, 3], "killer": [4, 5, 6], "probe": True}]
-        # spot 2 parked after its 3 reps (coach.tradepark.TEST_PARK); lap 2 opens with it (1 of 3 traded), filled with spot 1
+        # spot 2 parked after 3 reps (tradepark.TEST_PARK); lap 2 opens with it (1 of 3), filled by spot 1
         # between its reps, a miss after a trade, parked again at its 3rd rep; lap 3: it first (3 of 6), parked;
         reps += [rep(res) | {"spot": spot, "lap": 2, "run": run, "hint": False, "stage": 1, "band": spot - 1, "open": 1, "knifed": False,
                              "los_from_start": True, "swing_u": 0, "parked": back} for res, spot, run, back in
                  (("traded", 2, 1, True), ("traded", 1, 1, False), ("lost", 2, 1, False), ("traded", 2, 2, False), ("traded", 1, 1, False))]
-        # its first kill is slow (coach.trademaster), so the spot comes again
+        # a slow first kill (trademaster) repeats it
         reps += [rep("traded", secs) | {"spot": 2, "lap": 3, "run": run, "hint": False, "stage": 1, "band": 1, "open": 1, "window_s": 1.8,
                                         "slow": run == 1, "knifed": False, "parked": run == 1, "los_from_start": True, "swing_u": 0} for secs, run in ((1.9, 1), (1.2, 2))]
         reps += [{"event": "won", "lap": 2, "pct": 80, "active_min": 1.0}, {"event": "timeup", "lap": 3}]
         for r in reps:
             r |= {"window_s": r.get("window_s"), "slow": r.get("slow", False), "lap_spots": [1, 2]}
-        for r in reps:  # held on the spot; the first rep's staged drift put back once (coach.tradeleash)
+        for r in reps:  # held; drift put back once (tradeleash)
             r |= {"drift_u": 100.0, "leash_resets": 1, "cue_s": 2.0} if r is reps[0] else {"drift_u": 2.5, "leash_resets": 0}
         for r in (x for x in reps if "result" in x):  # coach.tradesight
             r |= {"moved_u": 0.0, "fight_s": 1.6 if r is reps[0] else 2.04 if r.get("los_turn") else None, "from_sight": False, "trade_s": T.TRADE_S,
@@ -173,6 +173,8 @@ class SelfTestTest(unittest.TestCase):
         slow |= {  # the staged slow follow-up
             "test_again": True, "killer_hp_after": 400, "followup_s": 0.4, "again_s": 0.4, "my_hits": 2,
             "shots": [0.7, 1.1], "hits": [[0.7, 400, 1], [1.1, 0, 1]], "kill_after_hit_s": 0.4}
+        for r in (x for x in reps if "result" in x):
+            r["burst"] = [[t, 0, 1, 40] if i < len(r["hits"]) else [t, 0, None, None] for i, t in enumerate(r["shots"])]
         ok = dict(T.test_checks(reps + [{"event": "ready", "build": pluginbuild.source_id("TradeDrill")}]))  # coach.pluginbuild
         self.assertEqual([k for k, v in ok.items() if not v], [tradefast.CHECK])  # no seeded spot: test_tradefast
         self.assertFalse(dict(T.test_checks([rep("traded") | {"saw_s": None}]))[
@@ -190,7 +192,7 @@ class RegisteredTest(unittest.TestCase):
     def test_a_server_drill_in_the_plan(self) -> None:
         sd = serverdrills.DRILLS["trade"]
         self.assertEqual((sd.plugin, sd.client_cfg), ("TradeDrill", T.CLIENT_CFG))
-        self.assertTrue(sd.selftest.rows)  # type: ignore[union-attr]  # its checks see the late_kill rows
+        self.assertTrue(sd.selftest.rows)  # type: ignore[union-attr]  # sees late_kill
         d = next(x for x in drillplan.read(gui_data.DRILLS)["drills"] if x["id"] == "trade")
         self.assertEqual((d["metric"], d["score"], d["launch"]["server"], d["daily"]), ("traded_pct", "log", True, False))
 

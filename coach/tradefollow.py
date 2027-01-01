@@ -57,4 +57,4 @@ def follow_score(reps: list[dict]) -> dict:
     alive = [r for r in reps if _num(r.get("killer_hp_after"))]
     times = [r["followup_s"] for r in alive if _num(r.get("followup_s"))]
     return {"lost_hit": sum(r.get("result") == LOST_HIT for r in reps), "hits_alive": len(alive),
-            "followup_s": round(median(times), 2) if times else None} | tradeflinch.score(reps)
+            "followup_s": round(median(times), 2) if times else None} | tradeflinch.score(reps) | tradeshots.score(reps)

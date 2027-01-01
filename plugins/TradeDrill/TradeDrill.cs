@@ -1,4 +1,4 @@
-// TradeDrill: a mate goes down next to you, trade him, on a local dedicated server.
+// TradeDrill: trade your mate, on a local server.
 //
 // coach.trades writes csgo/tradedrill/session.json (map, spots, trades needed, minutes) from his matches' trade
 // chances. Each rep: you stand where you stood, your gun at 1 HP, no armor (Game.Fragile); a CT bot
@@ -219,6 +219,7 @@ public sealed partial class TradeDrill : BasePlugin
 
     HookResult OnHurt(EventPlayerHurt e, GameEventInfo info)
     {
+        BurstHit(e);  // Shots.cs
         if (_phase == Phase.Live && _d.IsMe(e.Attacker) && IsKiller(e.Userid))
         {
             _myHits++;

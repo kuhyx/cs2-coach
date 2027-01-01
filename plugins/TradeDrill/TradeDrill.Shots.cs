@@ -7,12 +7,17 @@
 // (Follow.cs) is over FollowS, not with a bolt-action gun, flashes "Again 0.46" in place of the result (Tap.cs
 // TapText) and stays what it was; the console has the detail, and no "Spot cleared" goes over it. "again_s" is the
 // number shown (null: the usual line).
+// Idea 1798832736-3 (hit 3 times for 96 and the killer kept 3 HP: did the later bullets miss, hit the body or come
+// late?): "burst" is one [s after the cue, his speed, hitgroup, damage] per shot (the last two null: a miss), as the
+// peeks drill's whole burst (PeekReplay.Burst.cs), not judged and nothing shown. Shots after a miss, while a late kill
+// still counts (LateS, the killer not yet dead to him), go on the late_kill row's "burst".
 // Self-test: once a rep ended traded_held (Tap.cs), each rep is the slow follow-up rep until one shows "Again": the
 // killer has TestHeldHp, and at the first hit he drops to 1 HP while the bot playing him can't fire for TestAgainS;
 // its row says "test_again" (coach.tradeshots).
 using System.Globalization;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
+using DrillCore;
 
 namespace TradeDrill;
 
@@ -22,6 +27,8 @@ public sealed partial class TradeDrill
 
     readonly List<float> _shots = new();
     readonly List<object[]> _hits = new();
+    readonly List<object?[]> _burst = new();  // [s after the cue, his speed, hitgroup, damage] a shot
+    int _burstAtEnd;                // how many of them the rep's row took: the rest are the late_kill row's
     float? _killAt;                 // his hit that killed the killer (game time)
     int? _clip;                     // the bullets in his gun, as last seen live or left by his last shot
     float? _firedAt;                // his last shot (game time)
@@ -33,6 +40,7 @@ public sealed partial class TradeDrill
     {
         _shots.Clear();
         _hits.Clear();
+        _burst.Clear();
         (_killAt, _firedAt, _clip, _hitGroup) = (null, null, null, 0);
         _testAgain = _d.Test && _testHeld && !_testAgained && !_scaffold;
         if (_testAgain) SetHp(Killer(), TestHeldHp);  // self-test: the first hit never kills
@@ -56,6 +64,27 @@ public sealed partial class TradeDrill
         SetHp(Killer(), 1);  // self-test: the next hit kills, TestAgainS from now
         if (_d.Me()?.PlayerPawn.Value is { } me) HoldGun(me, TestAgainS);
     }
+
+    /// <summary>His shots count: in the fight, and after a miss while a late kill would (LateKill).</summary>
+    bool Bursting => _phase == Phase.Live
+        || _phase is Phase.Pause or Phase.Done && _missedAt is { } at && Server.CurrentTime - at <= LateS;
+
+    /// <summary>His shot (OnFire, while Bursting).</summary>
+    void BurstShot(CCSPlayerController? me)
+    {
+        if (me != null) _burst.Add(new object?[] { SinceCue(), MathF.Round(Game.Speed(me)), null, null });
+    }
+
+    /// <summary>His bullet on the killer (OnHurt, after its shot's OnFire): the last shot's hit.</summary>
+    void BurstHit(EventPlayerHurt e)
+    {
+        if (!Bursting || e.Weapon.Contains("knife") || !_d.IsMe(e.Attacker) || !IsKiller(e.Userid)) return;
+        if (_burst.Count == 0 || _burst[^1][2] != null) return;
+        (_burst[^1][2], _burst[^1][3]) = (e.Hitgroup, e.DmgHealth);
+    }
+
+    /// <summary>The late_kill row's: the shots after the rep's row.</summary>
+    object[] LateBurst() => _burst.Skip(_burstAtEnd).ToArray();
 
     static int? GunClip(CCSPlayerController? me) =>
         me is { PawnIsAlive: true } && me.PlayerPawn.Value?.WeaponServices?.ActiveWeapon.Value is { IsValid: true } w
@@ -97,10 +126,12 @@ public sealed partial class TradeDrill
     {
         var again = AgainS(result);
         _testAgained |= _testAgain && again != null;
+        _burstAtEnd = _burst.Count;
         var row = new Dictionary<string, object?>
         {
             ["shots"] = _shots.ToArray(), ["hits"] = _hits.ToArray(), ["kill_after_hit_s"] = FollowupS(_hitAt, _killAt),
             ["bullets_left"] = BulletsLeft(), ["again_s"] = again,
+            ["burst"] = _burst.ToArray(),
         };
         if (_d.Test) row["test_again"] = _testAgain;
         return row;

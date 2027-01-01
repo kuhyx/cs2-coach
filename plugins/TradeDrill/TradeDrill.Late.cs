@@ -54,7 +54,9 @@ public sealed partial class TradeDrill
     HookResult OnFire(EventWeaponFire e, GameEventInfo info)
     {
         if (_phase == Phase.Live) NoteKillerShot(e.Userid);  // TradeDrill.Sight.cs
-        if (_phase != Phase.Live || !_d.IsMe(e.Userid) || e.Weapon.Contains("knife")) return HookResult.Continue;
+        if (!Bursting || !_d.IsMe(e.Userid) || e.Weapon.Contains("knife")) return HookResult.Continue;
+        BurstShot(e.Userid);  // TradeDrill.Shots.cs
+        if (_phase != Phase.Live) return HookResult.Continue;  // after a miss: the late_kill row's only
         _shotS ??= SinceCue();
         _shots.Add(SinceCue());  // TradeDrill.Shots.cs
         NoteClip(e.Userid);  // TradeDrill.Shots.cs
@@ -93,7 +95,7 @@ public sealed partial class TradeDrill
         var late = MathF.Round(Server.CurrentTime - at, 2);
         _missedAt = null;
         if (late > LateS) return false;
-        _d.Row(new Dictionary<string, object?> { ["event"] = "late_kill", ["lap"] = _progress?.Lap, ["spot"] = _missedSpot, ["late_s"] = late });
+        _d.Row(new Dictionary<string, object?> { ["event"] = "late_kill", ["lap"] = _progress?.Lap, ["spot"] = _missedSpot, ["late_s"] = late, ["burst"] = LateBurst() });
         _d.Flash($"LATE by {late:0.0#} s: not a trade", 2f);
         _d.Trace($"late kill: {late} s");
         return true;

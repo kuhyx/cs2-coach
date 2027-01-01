@@ -22,7 +22,8 @@ class ScoreTest(unittest.TestCase):
         g = T.score([rep(F.LOST_HIT, 6), rep("lost", 30, 0.2), rep("traded", 40, 0.4), rep("lost"), rep("traded")])
         self.assertEqual((g["lost_hit"], g["hits_alive"], g["followup_s"]), (1, 3, 0.3))
         self.assertEqual(g["results"][F.LOST_HIT], 1)
-        self.assertEqual(F.follow_score([rep("lost")]), {"lost_hit": 0, "hits_alive": 0, "followup_s": None, "flinches": 0, "flinch_lost": 0})
+        self.assertEqual(F.follow_score([rep("lost")]), {"lost_hit": 0, "hits_alive": 0, "followup_s": None, "flinches": 0, "flinch_lost": 0,
+                                                    "by_gun": {}})
 
     def test_a_lost_hit_is_a_failed_rep_and_a_loss_with_hits(self) -> None:
         self.assertIn(F.LOST_HIT, review.FAIL)
@@ -34,7 +35,7 @@ class ChecksTest(unittest.TestCase):
         staged = rep(F.LOST_HIT, 6, 1.1) | {"test_follow": True, "flinch": True, "flinch_shot_s": 0.22}
         good = [rep("traded"), rep("lost"), rep("lost", 30, 0.25), rep("lost", 30, None, weapon="weapon_awp"),
                 rep("traded", 20, 0.1), staged, rep(F.LOST_HIT, 400) | {"test_follow": True, "flinch": True}]
-        apart = (tradeshots.LOGGED, tradeshots.RULE, tradeshots.STAGED)  # tests/test_tradeshots.py
+        apart = (tradeshots.LOGGED, tradeshots.RULE, tradeshots.STAGED, tradeshots.BURST)  # tests/test_tradeshots.py
         self.assertTrue(all(ok for k, ok in F.checks(good) if k not in apart))
         self.assertFalse(any(dict(F.checks([])).values()))
         for bad in ({"result": "lost"}, rep("lost", None, 0.2), rep("lost", 0, 0.1), rep("lost", 30, 0.1, hits=0),
