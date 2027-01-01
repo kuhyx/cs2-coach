@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from coach import drillplan, gui_data, pluginbuild, serverdrills
+from coach import drillplan, gui_data, pluginbuild, serverdrills, trademaster, tradevoid
 from coach import tradedrill as T
 
 
@@ -132,7 +132,7 @@ class SelfTestTest(unittest.TestCase):
         reps += [rep(res) | {"spot": 2, "lap": 2, "run": run, "hint": False, "stage": 1, "band": 1, "open": 1, "knifed": False,
                              "los_from_start": True, "swing_u": 0, "parked": back} for res, run, back in (("traded", 1, True), ("lost", 1, False), ("traded", 2, False))]
         # its first kill is slow (coach.trademaster), so the spot comes again
-        reps += [rep("traded", secs) | {"spot": 2, "lap": 3, "run": run, "hint": False, "stage": 1, "band": 1, "open": 1, "window_s": 1.6,
+        reps += [rep("traded", secs) | {"spot": 2, "lap": 3, "run": run, "hint": False, "stage": 1, "band": 1, "open": 1, "window_s": 1.8,
                                         "slow": run == 1, "knifed": False, "parked": run == 1, "los_from_start": True, "swing_u": 0} for secs, run in ((1.9, 1), (1.2, 2))]
         reps += [{"event": "won", "lap": 2, "pct": 80, "active_min": 1.0}, {"event": "timeup", "lap": 3}]
         for r in reps:
@@ -157,6 +157,9 @@ class SelfTestTest(unittest.TestCase):
             r |= {"saw_yaw_deg": 40.0, "look": None} if i < 2 else {"look": "left"}
         for r in reps:
             r.setdefault("look", None)
+        counted = tradevoid.counted([r for r in reps if "result" in r])
+        for r, n in zip(counted, trademaster.streaks(counted)):  # coach.trademaster
+            r["streak"] = n
         ok = dict(T.test_checks(reps + [{"event": "ready", "build": pluginbuild.source_id("TradeDrill")}]))  # coach.pluginbuild
         self.assertEqual([k for k, v in ok.items() if not v], [])
         self.assertFalse(dict(T.test_checks([rep("traded") | {"saw_s": None}]))[

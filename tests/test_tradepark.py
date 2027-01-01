@@ -75,10 +75,18 @@ class ParkTest(unittest.TestCase):
         self.assertFalse(P.blocks(cut))  # under the cap the block goes on
 
     def test_blocks_repeat_a_slow_kill(self) -> None:
-        slow = rep(1, True, 3) | {"slow": True}  # coach.trademaster
+        slow = rep(1, True, 3) | {"slow": True, "streak": 1}  # coach.trademaster
         self.assertTrue(P.blocks([slow, rep(1, True, 3, 2), rep(2, True, 3)]))
         self.assertFalse(P.blocks([slow, rep(2, True, 3)]))
         self.assertFalse(P.blocks([rep(1, True, 3), rep(1, True, 3, 2)]))  # a trade in time moves on
+        self.assertFalse(P.blocks([slow | {"streak": 2}, rep(1, True, 3, 2)]))  # it cleared the spot: no repeat
+
+    def test_blocks_repeat_a_slow_kill_once_a_lap(self) -> None:
+        slow = rep(1, True, 3) | {"slow": True, "streak": 1}
+        once = [rep(1, False, 3), slow | {"run": 2}, rep(1, False, 3, 3), rep(2, True, 3), slow]
+        self.assertTrue(P.blocks([*once, rep(2, True, 3)]))  # slow there again this lap: on to the next spot
+        self.assertFalse(P.blocks([*once, rep(1, True, 3, 2)]))
+        self.assertTrue(P.blocks([*once, slow | {"lap": 4}, rep(1, True, 4, 2)]))  # a new lap: once more
 
 
 if __name__ == "__main__":
