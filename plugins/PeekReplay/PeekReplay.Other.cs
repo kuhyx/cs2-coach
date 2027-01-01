@@ -12,7 +12,7 @@
 // (killer / other / null), "killer_off_deg" (his crosshair off the killer at the killer's first shot), "other_first" and
 // "other_early". Self-test: once the stayed-after-miss rep is done (Miss.cs), reps have an other bot on the killer's own
 // path OtherLagS behind, until one logged his first target and, in a later one, the other bot, slain on its first tick
-// before the killer showed, logged "other_early" ("test_other", TestCovered).
+// before the killer showed, logged "other_early" ("test_other", TestCovered; the first part lasts until a hit on the killer settled the in-line one, Line.cs).
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Utils;
@@ -88,12 +88,13 @@ public sealed partial class PeekReplay
     void OtherTick(float now)
     {
         if (_otherPath is not { } p || Current is not { } s || OtherBot() is not { PawnIsAlive: true } o) return;
+        if (_phase == Phase.Replay) SideSaid();  // before the self-test's slay: that rep is a two-bot one too
         if (_d.Test && _testOthered && !_testEarlied && _phase == Phase.Replay && !KillerThere)
         {
             o.PlayerPawn.Value?.CommitSuicide(false, true);  // self-test: the other one dies first
             return;
         }
-        if (_phase == Phase.Replay) { SideSaid(); Game.Move(o, Path16.At(p, PathT(s, now))); }
+        if (_phase == Phase.Replay) Game.Move(o, Path16.At(p, PathT(s, now)));
         else _fightAt ??= now;
         if (now > _fightAt + _timing.ReactS + OtherHoldS || o.PlayerPawn.Value?.WeaponServices?.ActiveWeapon.Value is not { IsValid: true } w) return;
         w.NextPrimaryAttackTick = Server.TickCount + (int)(0.2f / Server.TickInterval);
@@ -153,7 +154,7 @@ public sealed partial class PeekReplay
         SideRow(row);
         if (!_d.Test) return;
         row["test_other"] = _otherPath != null;
-        _testOthered |= _otherPath != null && _firstTarget != null;
+        _testOthered |= _otherPath != null && _firstTarget != null && _testLineRan;  // Line.cs
         _testEarlied |= _otherEarly;
     }
 }

@@ -5,8 +5,8 @@
 // only if it is more than LineDeg off the killer and at least ClearDeg nearer the other; nearer the other but not by
 // that much is "both": the rep goes on and his first hit on either bot decides (on the other one while the killer
 // could see him: wrong_target). Every row: "first_off_killer_deg" and "first_off_other_deg" (both bots at his first
-// shot, null without one). Self-test: the staged two-bot rep's first shot is told "both" ("test_line"), so its first
-// hit runs LineHit.
+// shot, null without one). Self-test: a staged two-bot rep's first shot is told "both" ("test_line"), so its first
+// hit runs LineHit; again each two-bot rep until a hit on the killer settled one (a rep can end without one).
 using CounterStrikeSharp.API.Core;
 using DrillCore;
 
@@ -17,7 +17,7 @@ public sealed partial class PeekReplay
     const double LineDeg = 2;        // this near the killer is never the wrong target
     const double ClearDeg = 1.5;     // the other one must be this much nearer than the killer
     double? _firstOffKiller, _firstOffOther;
-    bool _testLine, _testLineRan;    // self-test: this rep's first shot was told "both"; one rep has been
+    bool _testLine, _testLineRan;    // self-test: this rep's first shot was told "both"; a hit on the killer settled one
 
     /// <summary>ResetDuel (Place): no first shot yet.</summary>
     void PlaceLine()
@@ -33,7 +33,7 @@ public sealed partial class PeekReplay
         _firstOffOther = OffDeg(me, other);
         if (_d.Test && !_testLineRan)
         {
-            _testLine = _testLineRan = true;
+            _testLine = true;
             return "both";
         }
         if (!(_firstOffOther < _firstOffKiller)) return "killer";
@@ -49,6 +49,7 @@ public sealed partial class PeekReplay
         if (!other && !_d.IsBot(e.Userid)) return false;
         _firstTarget = other ? "other" : "killer";
         _d.Trace($"first hit: {_firstTarget}");
+        _testLineRan |= _testLine && !other;
         return other && _d.Me() is { } me && _d.Bot() is { } k && Game.Spotted(me, k);
     }
 

@@ -5,7 +5,7 @@ his shot at 1.51 s still ended the rep "wrong_target". coach.peekother's rule on
 crosshair. Now his first shot is "other" only more than LINE_DEG off the killer and at least CLEAR_DEG nearer the
 other man; nearer the other but not by that much is "both", and his first hit on either bot decides. Every rep logs
 "first_off_killer_deg" and "first_off_other_deg". The self-test tells its staged two-bot rep's first shot "both"
-("test_line"), so a hit on the killer turns it into "killer".
+("test_line"), again each two-bot rep until a hit on the killer turns one into "killer".
 """
 from __future__ import annotations
 
