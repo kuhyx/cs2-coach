@@ -23,7 +23,9 @@ review (line()).
 The early ones are two habits with two fixes (idea 1798641538-1: in 9 of 12 stills of one session the
 keys were up 37-110 ms before the click): after a tap (counter) the fix is to wait a moment longer, after
 letting go (release) it is to tap the other key. split() counts them apart with each one's median ms from
-stop to click, for the review line, and names each by its time for its still (coach.reviewframes).
+stop to click, for the review line, and names each by its time for its still (coach.reviewframes). Beside the
+ms, the median u/s at the click and the gun's limit (idea 1798833806-1: 59 ms after letting go says nothing of
+whether he was at 80 or 200 u/s).
 
 The cue says the fix most of the named fault's early ones need (idea 1798460611-1: "Early 5/20" read the
 same for both): after letting go "Tap A↔D 5/20", or "Tap S 5/20" when he walks; after a tap "Wait 5/20". The
@@ -40,7 +42,7 @@ on or changes; coach.dmhint puts it where "STOP before click: last 15 moving N %
 """
 from __future__ import annotations
 
-from statistics import median
+from statistics import median, mode
 
 from coach.dmlast import HOW
 from coach.report import TARGETS
@@ -102,20 +104,25 @@ def cue(recent: dict | None) -> str | None:
     return CUES[recent["fault"]].format(n=recent["fault_n"], of=N)
 
 
-def split(how: dict[float, str], stop_at: dict[float, int]) -> dict:
+def split(how: dict[float, str], stop_at: dict[float, int], speeds: dict[float, tuple[int, int]]) -> dict:
     """The early clicks (`how`: "counter" or "release" by shot time) apart: each kind's count and median
-    stop to click ms (None with none), and, with any, "early_t" [(time, words)] for the review's stills."""
+    stop to click ms and u/s at the click (`speeds`: each shot's (u/s, limit); None with none), "early_limit"
+    the limit most of them had (a side's gun), and, with any, "early_t" [(time, words)] for the review's stills."""
     out: dict = {}
     for k in HOW:
         ms = [stop_at[u] for u, c in how.items() if c == k]
-        out |= {f"early_{k}": len(ms), f"early_{k}_ms": round(median(ms)) if ms else None}
+        at = [speeds[u][0] for u, c in how.items() if c == k]
+        out |= {f"early_{k}": len(ms), f"early_{k}_ms": round(median(ms)) if ms else None,
+                f"early_{k}_speed": round(median(at)) if at else None}
+    out["early_limit"] = mode(speeds[u][1] for u in how) if how else None
     return out | ({"early_t": [(u, HOW[c]) for u, c in how.items()]} if how else {})
 
 
 def keep(first: dict) -> dict:
     """The moving first shots' keys for coach.dmdrill's rules: by key, held against early, and early by stop."""
     keys = ("moving_ws_pct", "moving_ad_pct", "moving_held", "moving_early",
-            *(f"early_{k}{s}" for k in HOW for s in ("", "_ms")))
+            "early_limit",
+            *(f"early_{k}{s}" for k in HOW for s in ("", "_ms", "_speed")))
     return {k: first.get(k) for k in keys}
 
 

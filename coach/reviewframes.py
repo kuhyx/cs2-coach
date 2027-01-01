@@ -28,7 +28,9 @@ was; None without an input log or the video's start. A moment with "logged" (coa
 row's own first shot) takes its press's keys and label, and without one the row's class. The gun: inside a rep, its row's "weapon"
 (review 1797609737: GSI still said the AK-47 at two Under A shots taken with the USP-S its row
 had), with "gun_gsi" GSI's when that differs; outside every rep, GSI's. A DM's early click (moving by
-speed with the keys already up) adds "early": "after a tap" or "after letting go" (coach.dmfault).
+speed with the keys already up) adds "early": "after a tap" or "after letting go" (coach.dmfault). A DM's adds
+"speed", his u/s at the shot, and "limit", over which its gun is moving: the strip in a still taken before
+the shot still shows the previous one.
 A video with pauses (a ▶ match's, CS2 not in front: coach.videogaps) has its seconds less the
 pauses before them, and a moment inside a pause gets no frame.
 """
@@ -41,7 +43,7 @@ from pathlib import Path
 from coach import dmaway, framedead, framewhite, inputs, videogaps
 
 FRAMES = 12
-LEAD_S = 0.2          # before a moving first shot: his strafe key still down, the enemy in view
+LEAD_S = 0.2        
 DEATH_LEAD_S = 0.3    # GSI posts its death a moment after it
 GAP_S = 1.0           # two moments closer than this share a frame
 SPREAD_GAP_S = 5.0    # a spread frame keeps this far from a moment's
@@ -49,7 +51,7 @@ START_SLACK_S = 3.0   # the recorder starts within this of its file name's stamp
 KEYS_BACK_S = 60.0    # input log read before the first moment, for keys held into it
 NEAR_S = 1.5          # a frame's first shot: the nearest one within this of its moment
 AFTER_S = 2.0         # a kill or death this soon after the shot followed it
-MOVING = 7            # of FRAMES for moving first shots, while there are counters or deaths
+MOVING = 7          
 SHOTS = {"moving": (LEAD_S, f"{LEAD_S} s before a first shot fired while moving", 0),
          "counter": (0.0, "a counter-strafed first shot", 1)}
 KEPT = ("clear_s", "kind", "lead", "run")  # what coach.framewhite and coach.framedead read of a picked moment
@@ -176,10 +178,11 @@ def weapons(rows: list[dict]) -> list[tuple[float, float, str]]:
 
 def shot(u: float, start: float, firsts: list[tuple[float, str]], stops: dict, kills: list | None,
          deaths: list | None, guns: list | None, reps: list | None = None,
-         gaps: videogaps.Gaps = (), early: list | None = None, logged: dict | None = None) -> dict | str:
-    """The first shot nearest u (unix time) within NEAR_S, labelled (see the module), or "no shot";
-    `reps`: weapons(), the gun of a shot inside one; `gaps`: the video's pauses; `early`: a DM's early
-    clicks [(time, words)] (coach.dmfault.split); `logged`: repframes.logged(), whose press is the
+         gaps: videogaps.Gaps = (), early: list | None = None, logged: dict | None = None, speeds: list | None = None) -> dict | str:
+    """The first shot nearest u (unix time) within NEAR_S, labelled (module), or "no shot";
+    `reps`: weapons(), a shot's gun; `gaps`: video pauses; `early`: a DM's early
+    clicks [(time, words)] (dmfault); `speeds`: a DM's [(time, u/s, limit)] (dmshots);
+    `logged`: repframes.logged(), whose press is the
     shot, or with none its row's."""
     unpressed = logged is not None and logged["press"] is None
     if logged:
@@ -194,7 +197,8 @@ def shot(u: float, start: float, firsts: list[tuple[float, str]], stops: dict, k
     row = next((w for a, b, w in reps or [] if a <= s <= b), None)
     return {"t": round(videogaps.video_t(s, start, gaps), 2), "class": c, "stop_to_shot_ms": logged["stop_ms"] if unpressed else stops.get(s), "gun": row or gsi,
             "kill": _after(s, kills), "death": _after(s, deaths)} | ({"gun_gsi": gsi} if row and gsi != row else {}) \
-        | ({"early": how} if (how := dict(early or []).get(s)) else {})
+        | ({"early": how} if (how := dict(early or []).get(s)) else {}) \
+        | next(({"speed": v, "limit": top} for t, v, top in speeds or [] if t == s), {})
 
 
 def grab(mkv: Path, t: float, f: Path) -> bool:
@@ -212,12 +216,13 @@ def frames(mkv: Path, out: Path, dur: float | None, firsts: list[tuple[float, st
            deaths: list | None = None, logs: list[Path] | None = None, n: int = FRAMES,
            stops: dict | None = None, kills: list | None = None, guns: list | None = None,
            evs: list[dict] | None = None, spread: bool = True, gap: float = GAP_S,
-           reps: list | None = None, away: list | None = None, early: list | None = None) -> list[dict]:
+           reps: list | None = None, away: list | None = None, early: list | None = None,
+           speeds: list | None = None) -> list[dict]:
     """The review's frames of the video (see the module); [] without its length. `stops`: each
     stopped first shot's stop to shot ms by its time; `kills`, `guns`: GSI's (history's kills_t,
     guns_t; None: not saved); `evs`: the drill's own moments, in place of events(); `spread` False: no
     frames spread over the video (a duel drill's: coach.repframes); `gap`: see pick(); `reps`: weapons();
-    `away`: a DM's time out of CS2, no frame from it (coach.dmaway); `early`: see shot()."""
+    `away`: a DM's time out of CS2, no frame from it (coach.dmaway); `early`, `speeds`: see shot()."""
     if not dur:
         return []
     start, gaps = video_start(mkv, dur), videogaps.read(mkv)
@@ -232,8 +237,8 @@ def frames(mkv: Path, out: Path, dur: float | None, firsts: list[tuple[float, st
         f = out / f"f{k + 1:02d}.jpg"
         if grab(mkv, m["t"], f):
             m = framewhite.clear(mkv, m, f, grab)  # a whited-out landing view, again later (review 1797758181)
-            own = m.get("logged")  # a row's own shot is labelled without an input log too
-            label = (shot(m["u"], start, firsts or [], stops or {}, kills, deaths, guns, reps, gaps, early, own)
+            own = m.get("logged")  # a row's own: no input log needed
+            label = (shot(m["u"], start, firsts or [], stops or {}, kills, deaths, guns, reps, gaps, early, own, speeds)
                      if start is not None and (ks is not None or own) else None)
             u = round(m["u"], 2) if m["u"] is not None else None
             shots.append({"file": str(f), "t": m["t"], "at": m["at"], "u": u, "keys": ks, "shot": label})

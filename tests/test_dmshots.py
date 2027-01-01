@@ -32,10 +32,14 @@ def test_first_names_shots_by_the_replayed_speed(tmp_path: Path) -> None:
     assert shots == [(100.4, "moving"), (103.45, "counter"), (105.4, "moving"), (107.0, "still")]
     assert moved == {100.4: "ad", 105.4: "ad"}  # W+A held: A/D, it needs the strafe's counter-tap too
     assert stops == {100.4: 100, 103.45: 70}  # a release still sliding keeps its stop ms
+    speeds = r.pop("speed_t")
+    assert [t for t, _, _ in speeds] == [t for t, _ in shots] and {top for _, _, top in speeds} == {73}  # no gun: the AK's
+    assert speeds[0][1] > 73 >= speeds[1][1]  # the slide is over it, the counter-strafe under
     assert r == {"first_shots": 4, "still_pct": 25.0, "moving_pct": 50.0, "counter_pct": 25.0, "release_pct": 0.0,
                  "counter_of_moving_stops_pct": 33.3, "moving_ws_pct": 0.0, "moving_ad_pct": 50.0,
                  "moving_held": 1, "moving_early": 1,  # 105.4 with W+A down; 100.4 a release still sliding
                  "early_counter": 0, "early_counter_ms": None, "early_release": 1, "early_release_ms": 100,
+                 "early_counter_speed": None, "early_release_speed": speeds[0][1], "early_limit": 73,
                  "early_t": [(100.4, "after letting go")],
                  "dead_clicks": 0, "follow_ups": 0, "follow_moving_pct": None, "median_stop_to_shot_ms": 85.0, "median_counter_stop_ms": 70, "median_release_stop_ms": 100}
 
@@ -96,3 +100,11 @@ def test_strip_names_a_diagonal_a_d() -> None:
     for t, kind, code in [(0, "k+", "a"), (10, "k+", "w"), (400, "b+", "1")]:
         live.feed(t, kind, code)
     assert live.moved == {400: "ad"}
+
+
+def test_each_shots_limit_is_its_guns(tmp_path: Path) -> None:
+    samples = [{"t": 99.0, "me": True, "gun": "weapon_m4a1_silencer"}, {"t": 106.0, "me": True, "gun": "weapon_ak47"}]
+    with mock.patch.object(IN, "no_shot_windows", return_value=[]):
+        r = dmshots.first([log(tmp_path)], [(100.0, 110.0)], samples, [], {}, {})
+    assert [top for _, _, top in r["speed_t"]] == [76, 76, 76, 73, 73]
+    assert r["early_limit"] == 76

@@ -75,7 +75,7 @@ class ChecksTest(unittest.TestCase):
         self.assertIn("only head-first or one-shot wins counted, the first shot not moving, no hint", failed([LAP1[0], {**LAP1[1], "counted": True}, *LAP1[2:]]))
         self.assertIn("away: the first rep froze before first sight (no row, no timeout_afk), was Placed again when he was back, and counted",
                       failed([{**LAP1[0], "away": None}, LAP1[1]]))
-        self.assertEqual(len(peektest.checks([{"won": False}])), 56)
+        self.assertEqual(len(peektest.checks([{"won": False}])), 57)
         self.assertFalse(any(ok for n, ok in peektest.checks([{"won": False}]) if "lap" not in n and "no spot" not in n))
 
     def test_a_body_shot_that_killed_counts_but_only_then(self) -> None:

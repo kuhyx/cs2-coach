@@ -107,7 +107,7 @@ def prompt(b: dict) -> str:
     return ("You are kuhy's CS2 coach. Review the practice session below. The rows are the drill "
             "plugin's reps; first_shots is his key log (moving vs stopped first shots); frames are "
             "stills of his screen video (file, t; at: the moment it shows, keys: movement keys he held, shot: the "
-            "first shot nearest it, its class, stop to shot ms, gun (in a rep its row's), and whether a kill or death followed): Read them. You may read the repo (plugins/, coach/, drills/) "
+            "first shot nearest it, its class, stop to shot ms, gun (in a rep its row's), a DM's u/s at that shot and moving limit, and whether a kill or death followed): Read them. You may read the repo (plugins/, coach/, drills/) "
             "to see how the drill works. Say what he did right, what he did wrong, what to improve, "
             "which drills to do next, and concrete changes to the DRILLS themselves (rules, maps, "
             "scoring, systems) that would train him better. Be specific, cite numbers. "
@@ -144,9 +144,9 @@ def review(rec: dict) -> Path:
     stops: dict[float, int] = {}
     b = brief(rec, firsts, stops)
     ev, p = rec.get("evidence") or {}, drillframes.plan(rec, firsts)  # at his duels (review 1797522104), with its shot (1797584299)
-    early = (b.get("first_shots") or {}).pop("early_t", None)  # a DM's early clicks, for their stills
+    early, speeds = ((b.get("first_shots") or {}).pop(k, None) for k in ("early_t", "speed_t"))  # a DM's, for its stills
     b["frames"] = reviewframes.frames(mkv, REVIEWS / i, dur, firsts, p.pop("deaths"), _logs(rec), stops=stops,
-                                      kills=ev.get("kills_t"), guns=ev.get("guns_t"), early=early, **sessionvideo.within(rec, mkv, p)) if mkv else []  # in reps (1797601184)
+                                      kills=ev.get("kills_t"), guns=ev.get("guns_t"), early=early, speeds=speeds, **sessionvideo.within(rec, mkv, p)) if mkv else []  # in reps (1797601184)
     if bad := sessionvideo.note(bad, mkv, b["frames"]):  # why no stills (review 1798651269)
         b["video_note"] = bad
     b["frames_gun_mismatch"] = drillframes.mismatch(b["frames"])  # shots whose rep row's gun GSI lagged (1797609737)

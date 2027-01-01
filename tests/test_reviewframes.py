@@ -164,3 +164,10 @@ def test_death_times_from_gsi() -> None:
                s(10, 1), s(11, None, me=False), s(12, None, me=False), s(14, 2),  # watched his killer: when the view left
                s(20, 2), s(21, 3, mode="menu"), s(30, 0), s(31, 1)]     # off the map, then a new game
     assert death_times(a, samples) == [4, 11, 31]
+
+
+def test_a_dms_stills_carry_the_speed_at_their_shot() -> None:
+    speeds = [(99.0, 200, 76), (100.0, 112, 76)]
+    got = R.shot(100.1, 90.0, [(99.0, "still"), (100.0, "moving")], {}, None, None, None, speeds=speeds)
+    assert (got["speed"], got["limit"]) == (112, 76)
+    assert "speed" not in R.shot(100.1, 90.0, [(100.0, "moving")], {}, None, None, None)
