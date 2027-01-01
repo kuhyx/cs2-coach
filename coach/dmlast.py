@@ -6,7 +6,13 @@ The coach reads his key log, not the game's velocity (Valve's servers send none)
 shot is coach.movesim's replay of his keys, and the last shot is named by it: moving (over 34 % of a
 rifle's top speed), or not and then how he got there: still, counter-strafed or let go N ms before
 (kuhy, 2026-12-21: "fix all of them, make the test hold up 100% to what demo has": a held key alone
-called 38 of 79 "moving" shots right that his demos' speed said were not)."""
+called 38 of 79 "moving" shots right that his demos' speed said were not).
+
+An early click (moving by speed, stopping by his keys) can also be no late stop at all but a small step from
+standing just before it (idea 1798833806-0), whose fix is not to step: `steps` keeps those, the press under
+STEP ms before the click, begun with no other move key down. A counter-tap pressed just after letting go
+also begins with none down (168 of 170 such after-a-tap clicks in his DMs), so a press within COUNTER of its
+opposite's release is no step."""
 from __future__ import annotations
 
 from coach import countertap, dmboard
@@ -27,12 +33,14 @@ class Live:
     tapped within 120 ms of the release (its key may still be down, or his click late: coach.countertap),
     "release" for a let-go stop, "still" for neither."""
     MOVE = {"w": "s", "s": "w", "a": "d", "d": "a"}
-    GAP, RECENT, COUNTER, SLIDE = 500, 300, 120, 80
+    GAP, RECENT, COUNTER, SLIDE, STEP = 500, 300, 120, 80, 200
 
     def __init__(self) -> None:
         self.down: dict[str, int] = {}
         self.released: dict[str, int] = {}
         self.pressed: dict[str, int] = {}
+        self.stepped: int | None = None  # the last move press, when it began a step from standing
+        self.steps: dict[int, int] = {}  # each such early click's press to click ms
         self.shot = -10**9
         self.shots: list[tuple[float, str]] = []
         self.moved: dict[float, str] = {}
@@ -50,6 +58,9 @@ class Live:
         self.sim.feed(t, kind, code)
         self.board.feed(kind, code)
         if kind == "k+" and code in self.MOVE:
+            if code not in self.down:
+                tap = t - self.released.get(self.MOVE[code], -10**9) <= self.COUNTER
+                self.stepped = None if self.down or tap else t
             self.down[code] = self.pressed[code] = t
         elif kind == "k-" and code in self.MOVE:
             self.down.pop(code, None)
@@ -59,6 +70,8 @@ class Live:
             if first and not self.sim.dead:  # dead, a click fires nothing (coach.dmdead)
                 self.shots.append((t, self.classify(t)))
                 self.last = last_shots(self.shots, self.moved, self.stop, self.speed, self.keyed)
+                if t in self.steps:  # for detail(): his console only
+                    self.last["steps"], self.last["last"]["step"] = len(self.steps), self.steps[t]
                 return say(self.last, self.rule)
         return None
 
@@ -75,6 +88,8 @@ class Live:
             touched = {**self.released, **self.pressed, **{k: t for k in self.down}}
             held_ad = {"a", "d"} & set(self.down)  # a diagonal W+A is A/D: it needs the strafe's counter-tap too
             self.moved[t] = "ad" if held_ad or max(touched, key=touched.__getitem__, default="w") in "ad" else "ws"
+            if t in self.stop and self.stepped is not None and t - self.stepped < self.STEP:
+                self.steps[t] = t - self.stepped
             return "moving"
         return "still" if c == "moving" else c
 
@@ -153,7 +168,8 @@ def say(last: dict | None, rule: str | None = "tap") -> str | None:
 def detail(last: dict | None, rule: str | None = "tap") -> str | None:
     """The long form for his console: "Last 5: 40 % moving · last shot: ✗ moving A/D · 120 u/s"; a
     slid() stop is ✗ too, "✗ let go 64 ms before"; an early click (coach.dmfault) says how he stopped and how
-    long before the click: "✗ moving A/D, clicked 55 ms after letting go" or "after a tap"."""
+    long before the click: "✗ moving A/D, clicked 55 ms after letting go" or "after a tap"; one out of a step
+    from standing adds its press and how many of those there were."""
     if not last:
         return None
     s, c = last["last"], last["last"]["class"]
@@ -161,6 +177,8 @@ def detail(last: dict | None, rule: str | None = "tap") -> str | None:
         what = "moving " + {"ad": "A/D", "ws": "W/S"}.get(s["key"], "")
         if s["ms"] is not None:  # only a counter or release has one: he was stopping
             what = f"{what.strip()}, clicked {s['ms']} ms {HOW.get(s.get('how'), 'after key up')}"
+        if "step" in s:
+            what += f", a step from standing {s['step']} ms before (number {last['steps']})"
     elif c == "still":
         what = "standing still"
     else:

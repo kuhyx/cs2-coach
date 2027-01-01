@@ -23,7 +23,9 @@ review (line()).
 The early ones are two habits with two fixes (idea 1798641538-1: in 9 of 12 stills of one session the
 keys were up 37-110 ms before the click): after a tap (counter) the fix is to wait a moment longer, after
 letting go (release) it is to tap the other key. split() counts them apart with each one's median ms from
-stop to click, for the review line, and names each by its time for its still (coach.reviewframes). Beside the
+stop to click, for the review line, and names each by its time for its still (coach.reviewframes). "early_step" counts
+those out of a step from standing (idea 1798833806-0, coach.dmlast.Live.steps), review line and console
+only. Beside the
 ms, the median u/s at the click and the gun's limit (idea 1798833806-1: 59 ms after letting go says nothing of
 whether he was at 80 or 200 u/s).
 
@@ -104,11 +106,13 @@ def cue(recent: dict | None) -> str | None:
     return CUES[recent["fault"]].format(n=recent["fault_n"], of=N)
 
 
-def split(how: dict[float, str], stop_at: dict[float, int], speeds: dict[float, tuple[int, int]]) -> dict:
+def split(how: dict[float, str], stop_at: dict[float, int], speeds: dict[float, tuple[int, int]],
+          steps: dict[float, int]) -> dict:
     """The early clicks (`how`: "counter" or "release" by shot time) apart: each kind's count and median
     stop to click ms and u/s at the click (`speeds`: each shot's (u/s, limit); None with none), "early_limit"
-    the limit most of them had (a side's gun), and, with any, "early_t" [(time, words)] for the review's stills."""
-    out: dict = {}
+    the limit most of them had (a side's gun), "early_step" and its median from `steps` (press to click ms
+    by time), and, with any, "early_t" [(time, words)] for the review's stills."""
+    out: dict = {"early_step": len(steps), "early_step_ms": round(median(steps.values())) if steps else None}
     for k in HOW:
         ms = [stop_at[u] for u, c in how.items() if c == k]
         at = [speeds[u][0] for u, c in how.items() if c == k]
@@ -122,7 +126,7 @@ def keep(first: dict) -> dict:
     """The moving first shots' keys for coach.dmdrill's rules: by key, held against early, and early by stop."""
     keys = ("moving_ws_pct", "moving_ad_pct", "moving_held", "moving_early",
             "early_limit",
-            *(f"early_{k}{s}" for k in HOW for s in ("", "_ms", "_speed")))
+            *(f"early_{k}{s}" for k in HOW for s in ("", "_ms", "_speed")), "early_step", "early_step_ms")
     return {k: first.get(k) for k in keys}
 
 
@@ -131,8 +135,11 @@ def _early(rules: dict) -> str:
     got = [(rules.get(f"early_{k}") or 0, words, rules.get(f"early_{k}_ms")) for k, words in HOW.items()]
     if not any(n for n, _, _ in got):
         return f"{rules.get('moving_early') or 0} early (stopping, still too fast)"
-    return "early (stopping, still too fast): " + "; ".join(
+    out = "early (stopping, still too fast): " + "; ".join(
         f"{n} {words}" + (f", median {ms} ms" if n else "") for n, words, ms in got)
+    if n := rules.get("early_step"):
+        out += f"; of these, {n} a step from standing, median {rules.get('early_step_ms')} ms after the press"
+    return out
 
 
 def line(rules: dict) -> str:

@@ -40,8 +40,14 @@ def test_first_names_shots_by_the_replayed_speed(tmp_path: Path) -> None:
                  "moving_held": 1, "moving_early": 1,  # 105.4 with W+A down; 100.4 a release still sliding
                  "early_counter": 0, "early_counter_ms": None, "early_release": 1, "early_release_ms": 100,
                  "early_counter_speed": None, "early_release_speed": speeds[0][1], "early_limit": 73,
+                 "early_step": 0, "early_step_ms": None,
                  "early_t": [(100.4, "after letting go")],
                  "dead_clicks": 0, "follow_ups": 0, "follow_moving_pct": None, "median_stop_to_shot_ms": 85.0, "median_counter_stop_ms": 70, "median_release_stop_ms": 100}
+
+
+def test_first_counts_an_early_click_out_of_a_step(tmp_path: Path) -> None:
+    r = dmshots.first([log(tmp_path, ["0,k+,a,,", "140,k-,a,,", "160,b+,1,,"])], [(100.0, 110.0)], [], [], {}, {})
+    assert (r["early_release"], r["early_step"], r["early_step_ms"]) == (1, 1, 160)
 
 
 def test_gun_and_health_from_gsi(tmp_path: Path) -> None:

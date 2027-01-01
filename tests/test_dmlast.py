@@ -160,3 +160,26 @@ def test_the_console_says_how_long_after_key_up_an_early_click_came() -> None:
     held = last | {"last": last["last"] | {"ms": None, "how": "moving"}}
     assert dmlast.say(held) == "126 moving, 1/5"  # a key still held
     assert dmlast.detail(held) == "Last 5: 20 % moving · last shot: ✗ moving A/D · 126 u/s"
+
+
+def test_an_early_click_out_of_a_step_from_standing() -> None:
+    def play(*keys, click: int) -> tuple[dmlast.Live, str]:
+        live = dmlast.Live()
+        for t, kind, code in keys:
+            live.feed(t, kind, code)
+        live.feed(click, "b+", "1")
+        return live, dmlast.detail(live.last) or ""
+
+    step = ((5000, "k+", "a"), (5140, "k-", "a"))
+    live, said = play(*step, click=5160)
+    assert live.steps == {5160: 160} and "clicked 20 ms after letting go, a step from standing 160 ms before (number 1)" in said
+    assert dmlast.say(live.last) == dmlast.say({k: v for k, v in live.last.items() if k != "steps"})  # the strip's is as it was
+    # a key repeat is no new press
+    assert play((5000, "k+", "a"), (5100, "k+", "a"), (5140, "k-", "a"), click=5160)[0].steps == {5160: 160}
+    # the press 200 ms back or more: a run
+    assert play((5000, "k+", "a"), (5190, "k-", "a"), click=5200)[0].steps == {}
+    # another move key down as it began: no step from standing
+    assert play((4000, "k+", "w"), (5000, "k+", "a"), (5140, "k-", "a"), (5150, "k-", "w"), click=5160)[0].steps == {}
+    # a counter-tap just after letting go begins with nothing down too, and is none
+    live, said = play((4000, "k+", "a"), (5000, "k-", "a"), (5030, "k+", "d"), (5060, "k-", "d"), click=5070)
+    assert live.shots[-1][1] == "moving" and live.steps == {} and "step" not in said

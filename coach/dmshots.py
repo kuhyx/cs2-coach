@@ -122,7 +122,9 @@ def first(logs: list[Path], wins: list[tuple[float, float]], samples: list[dict]
             "counter_of_moving_stops_pct": round(100 * counts["counter"] / moved, 1) if moved else None,
             "dead_clicks": sum(any(a <= t / 1000 <= b for a, b in wins) for t in live.gone),
             **dmfollow.taps(live.follow, wins, skip), **dmlate.keep(live.late, mine, wins, skip),
-            **inputs.by_key(keys, n), **why, **dmfault.split(early, stop_at, speeds), **inputs.medians(stops),
+            **inputs.by_key(keys, n), **why,
+            **dmfault.split(early, stop_at, speeds, {u: live.steps[t] for u in early if (t := round(u * 1000)) in live.steps}),
+            **inputs.medians(stops),
             "speed_t": [(u, *v) for u, v in speeds.items()]}
 
 
