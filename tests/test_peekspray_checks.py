@@ -26,7 +26,7 @@ class SprayTest(unittest.TestCase):
         spray = (PLUGIN / "PeekReplay.Spray.cs").read_text()
         self.assertIn("if (_sightGt != null) _killerBullets++;", spray)
         self.assertIn("_killerBullets < SprayBullets(d)", spray)
-        self.assertIn("if (_otherPath != null) _killerBullets = 0;", (PLUGIN / "PeekReplay.Other.cs").read_text())
+        self.assertIn("_killerBullets = 0;  // the bullets so far were at him", (PLUGIN / "PeekReplay.Other.cs").read_text())
 
     def test_every_rep_with_a_shot_logs_the_distance(self) -> None:
         self.assertEqual(failed([*LAP1[:5], LAP1[5] | {"dist": None}, *LAP2]),
