@@ -33,6 +33,7 @@ def test_sentence_for_a_dm_session() -> None:
 
 def test_red_when_moving_green_only_when_counter_strafed_at_bighud_size() -> None:
     assert dmstrip.colour("107 moving, 3/5") == dmstrip.colour("0 let go, 0/1") == dmstrip.colour("let go, 1/5") == dmstrip.colour("moving, 1/5") == "#ff4040"
+    assert dmstrip.colour("83 early, 2/5") == "#ff4040"
     assert dmstrip.colour("0 counter, 1/5") == dmstrip.colour("counter, 0/1") == "#40e060"
     assert dmstrip.colour("0 still, 1/5") == dmstrip.colour("still, 0/1") == "#ffffff"
     assert dmstrip.colour("9 stopped, 1/5") == "#ffffff"  # a let-go stop rule "hs" counts

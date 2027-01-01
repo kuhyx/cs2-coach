@@ -77,7 +77,7 @@ def test_live_counter_strafe() -> None:
     live = dmlast.Live()  # the same tap only 50 ms long: still too fast to have stopped him
     for e in [(1000, "k+", "a"), (1500, "k-", "a"), (1510, "k+", "d"), (1560, "k-", "d")]:
         live.feed(*e)
-    assert " moving, " in live.feed(1600, "b+", "1")
+    assert " early, " in live.feed(1600, "b+", "1")  # "moving" by speed, but he was stopping
     assert dmlast.detail(live.last).startswith("Last 1: 100 % moving · last shot: ✗ moving A/D")
 
 
@@ -155,6 +155,8 @@ def test_the_console_says_how_long_after_key_up_an_early_click_came() -> None:
     assert "clicked 55 ms after a tap" in dmlast.detail(tapped)
     old = last | {"last": last["last"] | {"how": None}}
     assert "clicked 55 ms after key up" in dmlast.detail(old)  # no name kept
-    assert dmlast.say(last) == "126 moving, 1/5"  # the strip's word stays
-    held = last | {"last": last["last"] | {"ms": None}}
+    assert dmlast.say(last) == dmlast.say(tapped) == "126 early, 1/5"
+    assert dmlast.say(old) == "126 moving, 1/5"
+    held = last | {"last": last["last"] | {"ms": None, "how": "moving"}}
+    assert dmlast.say(held) == "126 moving, 1/5"  # a key still held
     assert dmlast.detail(held) == "Last 5: 20 % moving · last shot: ✗ moving A/D · 126 u/s"

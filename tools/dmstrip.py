@@ -2,7 +2,8 @@
 shots N % line", "it should appear within 100 ms of me shooting"): one line at the lower middle of DP-1,
 his main screen: one short sentence, the last first shot's speed and word and how many of his last 5
 first shots were moving, "107 moving, 3/5" or "0 let go, 3/5" in red (moving, or a let-go stop the score
-will not count), "0 counter, 1/5" in green (only the habit he trains) or "0 still, 1/5" in white, at 72 pt (idea 1797840757-2); the key, the stop and its ms
+will not count; "83 early, 2/5" when he was
+moving but already stopping for it, coach.dmlast.say), "0 counter, 1/5" in green (only the habit he trains) or "0 still, 1/5" in white, at 72 pt (idea 1797840757-2); the key, the stop and its ms
 go to his console (this strip's stdout, data/dmstrip.log) and the rows. Shots come
 from his keys and clicks as they happen (coach.inputlive, coach.dmlast.Live); `coach.practice --live`,
 every 2 s on a thread, says only whether a DM session is on its map and gives the first line. Ends when
@@ -44,7 +45,7 @@ POLL_MS = 2000
 FRONT_S = 0.5  # between looks at the window in front
 POST_S = 0.05  # between looks for a new GSI post (they come 0.1 s apart at the closest)
 FONT_PT = 72  # past BigHud's 64 (kuhy, 2026-12-20: "the font size should be MUCH BIGGER"); 22 pt was hard to read between fights
-COLOURS = {"moving": "#ff4040", "let go": "#ff4040", "counter": "#40e060", "still": "#ffffff", "stopped": "#ffffff"}  # by say()'s word; anything else (waiting) amber
+COLOURS = {"moving": "#ff4040", "early": "#ff4040", "let go": "#ff4040", "counter": "#40e060", "still": "#ffffff", "stopped": "#ffffff"}  # by say()'s word; anything else (waiting) amber
 Y_FRAC = 0.74  # of DP-1's height: above CS2's "Invulnerability cancelled" memo (lower middle), kuhy 2026-12-21 (0.70, then "a little bit lower")
 
 
@@ -76,7 +77,7 @@ def line(st: dict) -> str | None:
 
 
 def colour(text: str) -> str:
-    """The text's colour: red when the last shot was moving or let go or the gun is wrong, green when he counter-strafed,
+    """The text's colour: red when the last shot was moving, early or let go or the gun is wrong, green when he counter-strafed,
     white for any other stop; a spray is red."""
     if text.startswith(("BUY ", "SPRAY ")):
         return COLOURS["moving"]

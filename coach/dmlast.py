@@ -137,11 +137,15 @@ def say(last: dict | None, rule: str | None = "tap") -> str | None:
     "0 still, 1/5" (standing), "0 let go, 1/5" for a let-go stop the score will not count (slid()), or
     "0 stopped, 1/5" for one it counts (rule "hs"); no speed yet (the coach's rows): "moving, 3/5". The counter-strafe
     has a word of its own because it is the stop the score's check asks for (idea 1798639876-3).
+    A "moving" shot he was already stopping for (a tap or a release)
+    reads "83 early, 2/5": the click came too soon; with a key still held it stays "moving".
     None: no shot yet. The key, the stop and its ms go to detail() (his console) and the rows (coach.dmdrill)."""
     if not last:
         return None
     s, c = last["last"], last["last"]["class"]
     word = c if c != "release" else "let go" if slid(c, rule) else "stopped"
+    if c == "moving" and s.get("how") in HOW:
+        word = "early"  # clicked while he was already stopping
     where = f"{s['speed']} " if s.get("speed") is not None else ""
     return f"{where}{word}, {round(last['moving_pct'] * last['n'] / 100)}/{last['n']}"
 
