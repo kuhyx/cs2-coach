@@ -195,9 +195,10 @@ public sealed partial class StrafeDrill
     }
 
     /// <summary>The HUD's result sentence (BigRow flashes it through the pause): one word and one number (the plan, kuhy 2026-12-18: "I get easily
-    /// confused"). Over/early, the first bullet, prefire or trade stay in the row and the review.</summary>
+    /// confused"). A shot that only needed more of his stop says "EARLY 30 ms" (_earlyMs, StrafeDrill.Miss.cs): how much longer to
+    /// wait; u/s over, the first bullet, prefire or trade stay in the row and the review.</summary>
     string Result(string result, bool? moving) => _speed is not { } x ? (result == "parked" ? "PARKED" : result == BlockedResult ? "BLOCKED" : "NO SHOT")
-        : moving == true ? (_over is { } o ? $"MOVING +{o:0} u/s" : "MOVING")
+        : moving == true ? (_earlyMs is { } e ? $"EARLY {e:0} ms" : _over is { } o ? $"MOVING +{o:0} u/s" : "MOVING")
         : FastHud() is { } fast ? fast  // "FAST 3/10" (StrafeDrill.Level.cs)
         : _stop switch { "counter" => CounterHud(), "release" => "RELEASED", "late" => $"LATE {_lateMs:0} ms", _ => StillText() };
 }

@@ -5,7 +5,7 @@
 // counter or a release. The row tells which shot it was: "shot_speeds" (his speed at each shot),
 // "moving_shot_n" (the shot that ended the rep moving, 1 = the first; null: none) and "burst_moving" (the
 // shots after the first over the limit, the name the peeks drill uses). The HUD's result line stays one
-// word + one number (MOVING +12 u/s, over by at that shot): no new line (coach.strafeburst).
+// word + one number (MOVING +12 u/s, over by at that shot; EARLY 30 ms if he was stopping): no new line (coach.strafeburst).
 // Self-test: at an A-D spot that is not a close pistol one, a rep whose first shot was not moving has the
 // bot playing me pushed sideways in the fight (TestPush) until one rep ended moving on a later shot
 // ("test_burst" on its row; at most TestBurstTries reps).

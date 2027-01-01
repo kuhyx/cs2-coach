@@ -46,6 +46,7 @@ public sealed partial class StrafeDrill
             KeyUp(0, now);
             _keys = _testKeys = 0;
         }
+        if (TestEarly(me, s, now)) return;  // StrafeDrill.EarlyTest.cs
         if (_speed != null || _testFiredRep == _repStart || now - _testSpamAt < TestFireS) return;
         _testFiredRep = _repStart;
         _d.Trace($"test: no shot {TestFireS:0.0} s into the fight, the bot playing me fires one on the move");

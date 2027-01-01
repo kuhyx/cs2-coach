@@ -3,7 +3,7 @@
 // the trade drill's DrillCore OneSentence + BigHud). The screen holds one short sentence in big text under the
 // crosshair, never two: before he comes the block's task ("Strafe A-D, tap the other key, shoot", the W block's
 // "W: walk forward, tap S, shoot"), nothing in the fight itself, then the rep's result through the pause (one word
-// and one number: "COUNTER 85 ms", "MOVING +12 u/s"), "PAUSED: strafe A-D to go on" while away, "Session over:
+// and one number: "COUNTER 85 ms", "EARLY 30 ms", "MOVING +12 u/s"), "PAUSED: strafe A-D to go on" while away, "Session over:
 // 62% counter-strafed" at the end. The time left, the footer's rates, the result's detail (speed, limit, over,
 // early, tap) go to his console (Drill.Console) at each rep's end. The rep row logs "hud_result" (the result's
 // sentence) and "hud_lines" (the most lines the HUD showed since the last rep: 1); coach/strafebig.py checks them.

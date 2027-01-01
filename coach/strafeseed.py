@@ -31,7 +31,7 @@ from coach import (history, setups, strafebig, strafeblocked, strafecue, strafed
                    strafecover, strafepeek, straferhythm, strafeshown, strafespray, strafestill, strafetaps, strafetoward,
                    strafeunseen)
 from coach.peekreplay import RIFLES, classname, limit
-from coach import strafehold, strafewide
+from coach import strafeearly, strafehold, strafewide
 
 RADIUS = 200.0      # units: one group; also a past clean win's reach
 MIN_SHOTS = 3       # shots for a group
@@ -43,7 +43,7 @@ ARMOUR = {"health": 100, "armor": 100, "helmet": True}
 TEST_LAPS = 5       # the self-test's laps: its A-D half (laps x spots / 2 reps) holds the close pistol streak
 #                     (up to 8 reps), the long, seed and peeks reps and the 2 unseen ones (4 laps: 12 reps, too few)
 TEST_SHOW = ("spot", "label", "kind", "result", "speed", "limit", "moving", "dist", "weight",  # the self-test's e2e log
-             "stop", "tap_ms", "late_ms", "up_ms", "real_tap", "hud_result", "test_late", "event",  # test_late: the staged late rep (StrafeDrill.LateTest.cs)
+             "stop", "tap_ms", "late_ms", "up_ms", "early_ms", "real_tap", "hud_result", "test_late", "event",  # test_late: the staged late rep (StrafeDrill.LateTest.cs)
              "tap_dist", "tap_wait_s", "tap_wall", "tap_end", "tap_before",  # where a tap rep's bot stood (coach.strafetaps); strafeopening
              "tap_reach", "test_reaches",  # its spot's room (coach.strafetaps)
              "toward", "off_rep", "seen_off_deg", "shot_off_deg", "cover", "cover_u", "through_wall", "head_dmg", "head_usual")
@@ -163,6 +163,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
 def test_checks(reps: list[dict]) -> list[tuple[str, bool]]:
     seeded = [r for r in reps if r.get("seed")]
     return [*strafedrill.test_checks(reps), *strafepeek.checks(reps), *strafebig.checks(reps), *strafelate.checks(reps),
+            *strafeearly.checks(reps),
             *strafehold.checks(reps),
             *strafefollow.checks(reps), *strafeunseen.checks(reps), *strafeblocked.checks(reps), *strafecue.checks(reps),
             *strafestill.checks(reps), *strafespray.checks(reps), *strafegoal.checks(strafetaps.out(reps)), *strafelevel.checks(strafetaps.out(reps)), *strafehit.checks(reps),
