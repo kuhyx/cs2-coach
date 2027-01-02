@@ -37,8 +37,9 @@ public sealed partial class TradeDrill
         return _testMiss = p.Lap == 1 ? p.Tries.Sum() == 1 : broke;
     }
 
-    /// <summary>A rep ended: in the self-test, the repeat of a slow kill from lap 3 on ends it (its time is up).</summary>
-    bool TestCovered() => _d.Test && _progress!.Lap >= 3 && _testRepeated;
+    /// <summary>A rep ended: in the self-test, the repeat of a slow kill from lap 3 on ends it (its time is up), once
+    /// won: every loss to the full-speed killer counts for the gate, and two left the bot at 7 of 12 (2027-01-02).</summary>
+    bool TestCovered() => _d.Test && _progress!.Lap >= 3 && _testRepeated && _progress.HasWon();
 
     /// <summary>A rep ended: after the staged miss, the killer drops as his kill TestLateS later.</summary>
     void TestLate()

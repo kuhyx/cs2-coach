@@ -44,14 +44,15 @@ public sealed partial class Progress
         if (_fullLap == 0 && Lap > 1 && (AnyLap || LapWasCleared && 3 * LapCount >= 2 * Enumerable.Range(0, Count).Count(i => !Out(i)))) _fullLap = Lap;
     }
 
-    /// <summary>True once: on the rep that wins. Before NewLap(), so a last rep on time's up counts too.</summary>
-    public bool CheckWon()
+    /// <summary>Won, or the rep that just ended wins. Before NewLap(), so a last rep on time's up counts too.</summary>
+    public bool HasWon()
     {
         NoteLap();
-        if (Won || _fullLap == 0 || !GateMet || Enumerable.Range(0, Count).Any(i => !Out(i) && Wins[i] < _need))
-            return false;
-        return Won = true;
+        return Won || _fullLap > 0 && GateMet && Enumerable.Range(0, Count).All(i => Out(i) || Wins[i] >= _need);
     }
+
+    /// <summary>True once: on the rep that wins.</summary>
+    public bool CheckWon() => !Won && (Won = HasWon());
 
     /// <summary>A build before this one counted no full-speed reps: every non-trade is taken as one (never too high).</summary>
     void LoadWon(Saved k)
