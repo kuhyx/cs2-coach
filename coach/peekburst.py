@@ -16,8 +16,8 @@ selftest() is the e2e's PeekReplay self-test: coach.peekrecent's checks, then th
 """
 from __future__ import annotations
 
-from coach import (firststop, peekcounter, peekfollow, peeknear, peekrecent, peeksight, peektrigger, peekvoid,
-                   peekwon)
+from coach import (firststop, peekcounter, peekfollow, peeknear, peekrecent, peeksideways, peeksight, peektrigger,
+                   peekvoid, peekwon)
 
 MOVED_BURST = "moved_burst"
 WON_FOLLOWUP = "won_moving_followup"
@@ -83,5 +83,6 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
             and (wins is None or any(a - slack <= r.get("t", 0) <= b + slack for a, b in wins))]
     g = peekfollow.score(rs, wins, slack) | {
         "burst_moving_pct": round(100 * sum(r["moving_shots"] > 0 for r in shot) / len(shot), 1) if shot else None} \
-        | peeksight.score(rs, wins, slack) | peeknear.score(rs, wins, slack) | peektrigger.score(rs, wins, slack)
+        | peeksight.score(rs, wins, slack) | peeknear.score(rs, wins, slack) | peektrigger.score(rs, wins, slack) \
+        | peeksideways.score(rs, wins, slack)  # which side his first bullets pass (idea 1798877130-5)
     return g | peekcounter.of(g) | peekwon.score(rs, wins, slack, g)  # the gate metric, coach.peekwon
