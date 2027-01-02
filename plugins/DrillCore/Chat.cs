@@ -121,6 +121,7 @@ public sealed partial class Drill<TSession>
     void PollChat()
     {
         Probed();
+        PollSwitches();   // Switch.cs: before the reply that says so
         var f = Path.Combine(Dir, "chat_out.jsonl");
         if (!File.Exists(f) || Me() is not { } me) return;
         string[] lines;

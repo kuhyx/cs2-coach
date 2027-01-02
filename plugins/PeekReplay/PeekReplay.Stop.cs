@@ -31,7 +31,7 @@ public sealed partial class PeekReplay
     int _pushWay;       // self-test: Push's way, 90° steps from his side
 
     static float Limit(Spot s) => s.Limit > 0 ? s.Limit : DefaultLimit;
-    bool Moving => _first.Moving;
+    bool Moving => _first.Moving && _d.On("moving");
 
     void ResetStop()
     {

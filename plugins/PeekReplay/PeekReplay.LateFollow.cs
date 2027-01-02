@@ -25,7 +25,7 @@ public sealed partial class PeekReplay
     {
         if (Moving) return WonMoving;  // PeekReplay.Stop.cs
         if (Exposed) return WonExposed;  // PeekReplay.Expose.cs
-        if (FollowupS(_headAt, _shotAt) is not { } f || !Unfollowed(FollowPistol, _headAt, f)) return SlowTrigger ? WonTrig : "won";  // PeekReplay.Trigger.cs
+        if (!_d.On("slow_followup") || FollowupS(_headAt, _shotAt) is not { } f || !Unfollowed(FollowPistol, _headAt, f)) return SlowTrigger ? WonTrig : "won";  // PeekReplay.Trigger.cs
         _d.Trace($"won, but the follow-up came {f:0.00} s after the head hit (over {FollowS} s)");
         _testLated |= _d.Test;
         return WonSlow;

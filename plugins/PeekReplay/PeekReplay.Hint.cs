@@ -33,7 +33,7 @@ public sealed partial class PeekReplay
     void Hint(Spot s)
     {
         HideHint();
-        _hint = _progress?.Hint == true;
+        _hint = _progress?.Hint == true && _d.On("hints");
         _hintSaid = null;
         if (!_hint || s.Frames.Count == 0) return;
         var k = Path16.At(s.Frames, s.EngageT);
@@ -96,6 +96,6 @@ public sealed partial class PeekReplay
     }
 
     /// <summary>The flash's line when this rep brought the spot's hints.</summary>
-    string HintText() => (_progress?.NewHint == true
+    string HintText() => (_progress?.NewHint == true && _d.On("hints")
         ? $"\nNext {Progress.HintReps} reps here: marks show where the fight was" : "");
 }

@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from coach import chatprobe, drillchat, peekserver, serverdrills, testserver
+from coach import chatprobe, drillswitch, drillchat, peekserver, serverdrills, testserver
 from coach import practice as P
 from coach.paths import ROOT
 
@@ -51,6 +51,7 @@ class Box(unittest.TestCase):
         for out in self.tmp.glob("*/chat_out.jsonl"):
             with self.console.open("a") as f:
                 f.writelines(f"x test: chat reply: {json.loads(ln)['text']}\n" for ln in out.read_text().splitlines())
+                f.writelines(f"x test: switched off: {n}\n" for n in drillswitch.off(out.parent))
 
 
 class RunTest(Box):
@@ -81,7 +82,7 @@ class RunTest(Box):
             step(4.0)  # done: nothing more
         again.assert_not_called()
         res = chatprobe.checks("peeks", a)
-        self.assertEqual(len(res), 11)
+        self.assertEqual(len(res), 12)
         self.assertEqual([n for n, ok in res if not ok], [])
         self.assertFalse(probe.exists())
         self.assertEqual(len(said), 3)
@@ -110,13 +111,18 @@ class RunTest(Box):
         self.assertEqual(chatprobe.watched(SID, self.tmp), [0, 0])
         self.assertIn("another line", (self.folder / "chat_out.jsonl").read_text())
 
+    def test_each_line_is_asked_about_once_with_the_earlier_one_in_the_talk(self) -> None:
+        rows = [{"t": time.time() + i * 9, "text": x, "session": SID, "map": "de_dust2"} for i, x in enumerate(chatprobe.lines(SID))]
+        (self.folder / "chat_in.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+        self.assertEqual(chatprobe.watched(SID, self.tmp), [1, 1])  # was [2, 0]: the 2nd prompt quotes the 1st line
+
     def test_no_server_and_no_console(self) -> None:
         a: dict = {"server": None}
         chatprobe.step("peeks", a, self.tmp)
         self.assertFalse((self.folder / "chat_probe").exists())
         res = chatprobe.checks("peeks", a)
         self.assertEqual([ok for _, ok in res], [False])
-        self.assertEqual([ok for _, ok in chatprobe.checks("peeks", {"server": SID})], [False] * 11)
+        self.assertEqual([ok for _, ok in chatprobe.checks("peeks", {"server": SID})], [False] * 12)
 
 
 class FreshenTest(Box):

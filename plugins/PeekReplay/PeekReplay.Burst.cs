@@ -62,7 +62,7 @@ public sealed partial class PeekReplay
     string Burst(string result, bool clean)
     {
         SyncBurst();
-        if (result != "lost" && result != "won" || Current is not { } s) return result;
+        if (!_d.On("burst") || result != "lost" && result != "won" || Current is not { } s) return result;
         var n = BurstMoving(_shotSpeed, Limit(s));
         if (n < BurstMovingMax || result == "won" && clean) return result == "won" && n > 0 ? WonFollowup : result;
         _d.Trace($"burst moved: {n} shots after the first over {Limit(s)} u/s");

@@ -9,7 +9,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from coach import drillchat as C
-from coach import peekserver, serverdrills
+from coach import chatideas, drillswitch, peekserver, serverdrills
 
 
 def done(stdout: str = "", code: int = 0) -> subprocess.CompletedProcess:
@@ -110,7 +110,17 @@ class DrillChat(unittest.TestCase):
         self.assertFalse(C.stale({"t": 9.0}, 10.0))
 
     def test_prompt_asks_for_the_reply_only(self):
-        self.assertIn("no preamble", C.prompt("util", {"text": "hi", "session": "s1"}))
+        text = C.prompt("util", {"text": "hi", "session": "s1"})
+        self.assertIn("one JSON object, nothing around it", text)
+        self.assertIn("no switches yet", text)
+        self.assertIn("100 HP, armor and a helmet", text)
+
+    def test_prompt_has_what_was_just_said(self):
+        self.said("drop the hint?")
+        with self.claude("Hints go?"):
+            C.run_once()
+        self.assertIn("Hints go?", C.prompt("util", {"text": "yes", "session": "s1"}))
+        self.assertNotIn("Hints go?", C.prompt("util", {"text": "yes", "session": "s2"}))
 
     def test_shared_folder_read_once(self):
         self.said("hi")
@@ -128,7 +138,45 @@ class DrillChat(unittest.TestCase):
 
     def test_long_reply_cut(self):
         with self.claude("word " * 200):
-            self.assertLessEqual(len(C.ask("q") or ""), C.MAX_REPLY)
+            self.assertLessEqual(len(C.parsed(C.ask("q") or "")["reply"]), C.MAX_REPLY)
+
+    def peek(self, text: str) -> tuple[Path, dict]:
+        f = self.util.parent / "peekreplay"
+        f.mkdir(exist_ok=True)
+        return f, {"t": 1.0, "session": "s1", "map": "de_dust2", "text": text}
+
+    def test_a_plain_switch_needs_no_claude(self):
+        f, m = self.peek("hint off")
+        with self.claude() as run:
+            self.assertEqual(C.answer("peeks", f, m), "Hints off.")
+        run.assert_not_called()
+        self.assertEqual(drillswitch.off(f), ["hints"])
+        self.assertEqual(json.loads(self.log.read_text())["set"], {"hints": False})
+
+    def test_claude_throws_a_switch_and_hands_on_a_change(self):
+        f, m = self.peek("the hint is useless, drop it, and make the gun an AWP")
+        said = {"reply": "Hints are off.", "set": {"hints": False, "hp": False}, "change": {"title": "AWP", "change": "Give him an AWP"}}
+        with self.claude("```json\n" + json.dumps(said) + "\n```"), um.patch.object(chatideas, "start") as start:
+            self.assertEqual(C.answer("peeks", f, m), "Hints are off.")
+        start.assert_called_once_with()
+        self.assertEqual(drillswitch.off(f), ["hints"])
+        log = json.loads(self.log.read_text())
+        self.assertEqual((log["set"], log["idea"]), ({"hints": False}, chatideas.changes()[0]["id"]))
+
+    def test_a_problem_with_what_to_do_goes_to_claude(self):
+        f, m = self.peek("the marks are broken, remove them")
+        with self.claude(json.dumps({"reply": "Gone.", "set": {"hints": False}, "change": None})):
+            self.assertEqual(C.answer("peeks", f, m), "Gone.")
+        self.assertTrue(json.loads(self.log.read_text())["bug"])
+        with self.claude(""):
+            self.assertIn("Logged as a bug", C.answer("peeks", f, m))
+        with self.claude() as run:
+            self.assertIn("Logged as a bug", C.answer("peeks", f, {**m, "text": "I am stuck"}))
+        run.assert_not_called()
+
+    def test_an_answer_that_is_no_object_is_the_reply(self):
+        for res in ("Hold still.", "{not json}", '{"set": {}}', "[1]"):
+            self.assertEqual(C.parsed(res), {"reply": res})
 
     def test_how_is_the_full_rules_when_the_drill_has_them(self):
         self.drills.write_text(json.dumps({"drills": [{"id": "util", "how": "Short.", "rules": "Flash the bots, all of it."}]}))

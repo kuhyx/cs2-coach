@@ -109,11 +109,11 @@ class PeeksOfflineTest(unittest.TestCase):
 
     def test_two_restarts_then_the_offline_map(self) -> None:
         P.start("peeks")
-        for s in (rejoin.REJOIN_S, rejoin.RESTART_S, rejoin.RESTART_S - 1):
+        for s in (rejoin.REJOIN_S, rejoin.RESTART_S, rejoin.RESTART_S - 30):
             self.back(s)
             P.tick()
         self.assertEqual((len(self.restarts), self.launched, self.stopped), (2, [], []))
-        self.back(1)
+        self.back(30)
         P.tick()
         a = P._load_active()
         self.assertEqual(self.launched, [MIRAGE])

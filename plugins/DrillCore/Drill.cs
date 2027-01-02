@@ -131,6 +131,7 @@ public sealed partial class Drill<TSession> where TSession : DrillSession
         Started = null;
         TookOver = false;
         DropStaleReplies();   // ChatScope.cs
+        _offAt = default; PollSwitches();   // Switch.cs: what he switched off holds in the next session too
         LoadGone();   // Skip.cs
         OnSession(map);
         AddTimer(1f, () =>
@@ -252,6 +253,7 @@ public sealed partial class Drill<TSession> where TSession : DrillSession
         if (Session == null) return;
         var row = new Dictionary<string, object?> { ["t"] = DrillKit.Now(), ["session"] = Session.Id, ["map"] = Session.Map };
         foreach (var (k, v) in fields) row[k] = v;
+        if (_off.Count > 0) row["switched_off"] = _off.Order().ToList();   // Switch.cs
         if (fields.TryGetValue("event", out var ev) && ev is "complete" or "timeup") StopRecord();
         Keep();  // its tally on disk before the row (Keep.cs)
         TestSkip(fields);  // Skip.cs: the self-test's one !skip

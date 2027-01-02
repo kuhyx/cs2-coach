@@ -57,7 +57,7 @@ public sealed partial class PeekReplay
         get
         {
             SyncExpose();
-            return Current is { } s && Timed(s) && _exposedS > (_testExpose ? TestExposedMaxS : ExposedMaxS);
+            return _d.On("exposed") && Current is { } s && Timed(s) && _exposedS > (_testExpose ? TestExposedMaxS : ExposedMaxS);
         }
     }
 

@@ -22,7 +22,7 @@ import time
 from pathlib import Path
 from unittest import mock
 
-from coach import chatwords, drillchat, peekserver, serverdrills, testserver
+from coach import chatwords, drillchat, drillswitch, peekserver, serverdrills, testserver
 
 PROBE = "e2e chat probe"   # DrillCore Chat.cs Probe
 NOSESSION = "nosession"    # Chat.cs ProbeNoSession
@@ -44,7 +44,7 @@ def freshen(slot: testserver.Slot, built: str) -> None:
     ("e2e: another line"), drawn over StrafeFlow's STOP cue (2026-12-22). A killed run's last probe line too: the
     next run's bot said it, and the wordless one stood in its rows twice (2026-12-28)."""
     for d in serverdrills.DRILLS.values():
-        for f in ("chat_in.jsonl", "chat_out.jsonl", "chat_probe"):
+        for f in ("chat_in.jsonl", "chat_out.jsonl", "chat_probe", drillswitch.FILE):
             (testserver.root(slot) / "game" / "csgo" / d.plugin.lower() / f).unlink(missing_ok=True)
     src, dst = testserver.live() / PLUGINS, testserver.root(slot) / PLUGINS
     for name in {d.plugin for d in serverdrills.DRILLS.values()} - {built}:
@@ -88,7 +88,7 @@ def watched(sid: str, tmp: Path) -> list[int]:
 
     def ask(prompt: str) -> str:
         for i, text in enumerate(lines(sid)):
-            if json.dumps(text) in prompt:
+            if f"wrote to you in game chat: {json.dumps(text)}" in prompt:  # not his earlier lines, further on in it
                 asked[i] += 1
                 return reply(sid, i)
         return LONG_REPLY if json.dumps(f"{PROBE} {sid} {LONG}") in prompt else "e2e: another line"
@@ -123,6 +123,7 @@ def step(drill: str, a: dict, tmp: Path, say=print, now=time.time) -> None:
         st["at"] = now()
     else:
         st["asked"] = watched(sid, tmp)
+        (serverdrills.folder(drill) / drillswitch.FILE).write_text(json.dumps({"e2e": False}))  # a switch thrown live (Switch.cs)
 
 
 def checks(drill: str, a: dict) -> list[tuple[str, bool]]:
@@ -155,6 +156,7 @@ def checks(drill: str, a: dict) -> list[tuple[str, bool]]:
     out += [("a message with no words: noted once in the rows", len(at) == 1),
             ("a message with no words: no ack, no reply", bool(at) and not taken(WORDLESS)),
             (f"a message with no words: the reps go on by themselves ({len(reps)} after it)", len(reps) >= 2)]
+    out.append(("a feature switched off from chat is off in the running drill", said("switched off: e2e") >= 1))
     if len(says(drill, sid)) > 3:
         out += [("a long reply: one line on the HUD", said(f"chat on the HUD: {LONG_HUD}") == 1 and len(LONG_HUD) <= chatwords.HUD),
                 ("a long reply: all of it in his chat", said(f"chat reply: {LONG_REPLY}") == 1)]

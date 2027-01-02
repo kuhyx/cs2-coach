@@ -59,6 +59,8 @@ public sealed partial class Progress
         (_parked[i], Miss[i], Parking) = (until, true, why);
     }
 
+    /// <summary>Parking switched off in chat: nothing stays parked.</summary>
+    public void Free() => Array.Clear(_parked);
     /// <summary>NewLap, first: every spot parked past the next lap brings them all back, their counts anew.</summary>
     void Unpark()
     {

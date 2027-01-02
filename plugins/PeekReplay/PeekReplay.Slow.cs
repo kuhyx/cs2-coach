@@ -36,6 +36,7 @@ public sealed partial class PeekReplay
     float? SlowCut(Spot s)
     {
         SyncSlow();
+        if (!_d.On("slow_start")) return null;
         return _testSlow ? TestSlowS : Snipers.Contains(s.Killer.Weapon) ? _timing.Cap(s, SlowExtraS) : null;
     }
 

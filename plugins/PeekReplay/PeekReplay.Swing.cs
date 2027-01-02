@@ -77,7 +77,7 @@ public sealed partial class PeekReplay
     /// <summary>A win on a swing spot without a counter-strafe: not counted.</summary>
     bool SwingJudge()
     {
-        return SwingRep && _first.Class != "counter" && !(_d.Test && (_testSwung || TestHeldCounter));
+        return _d.On("counter_strafe") && SwingRep && _first.Class != "counter" && !(_d.Test && (_testSwung || TestHeldCounter));
     }
 
     /// <summary>These results are never a counted head-first win.</summary>

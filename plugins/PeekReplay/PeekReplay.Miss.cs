@@ -62,7 +62,7 @@ public sealed partial class PeekReplay
     void MissShot(Spot s, float now)
     {
         SyncMiss();
-        if (_missAt != null || AtOtherMan || !Snipers.Contains(s.Me.Weapon) && !_testMiss) return;
+        if (!_d.On("stay_after_miss") || _missAt != null || AtOtherMan || !Snipers.Contains(s.Me.Weapon) && !_testMiss) return;
         _missAt = now;
         _missHits = _myHits;
         _hiddenSince = null;

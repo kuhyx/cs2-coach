@@ -32,7 +32,14 @@ def test_tree_is_what_is_staged_and_none_with_unstaged_changes(repo) -> None:
     (repo / "a").write_text("2")
     assert P.tree(repo) is None
     subprocess.run(["git", "add", "a"], cwd=repo, check=True)
-    assert P.tree(repo) not in (None, one)
+    two = P.tree(repo)
+    assert two not in (None, one)
+    (repo / "tests").mkdir()
+    (repo / "tests" / "t.py").write_text("x")
+    (repo / "README.md").write_text("x")
+    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+    assert P.tree(repo) == two  # no e2e reads a test or a doc
+    assert P.played(repo, "nothing") is None
 
 
 def test_only_an_e2e_on_the_same_tree_with_its_log_is_left_out(tmp_path) -> None:

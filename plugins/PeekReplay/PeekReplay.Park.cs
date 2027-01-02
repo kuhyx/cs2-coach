@@ -13,6 +13,11 @@ public sealed partial class PeekReplay
     /// <summary>The rep row's (after Record, before Next): an away rep, not recorded, parks nothing.</summary>
     Dictionary<string, object?> ParkRow(string result, Spot s)
     {
+        if (!_d.On("parking"))
+        {
+            _progress?.Free();  // the ones parked before he switched it off too
+            return new() { ["parked_reason"] = null, ["slump_parked"] = false, ["hud_park"] = null };
+        }
         var why = NoTry(result) || _progress is not { } p ? null : p.Capped(Moving);
         _parkNow = why == null ? null : ($"PARKED {_progress!.LaterReps}",
             $"{s.Label} parked: {_progress.LaterReps} reps, {_progress.LaterMoving} moving, off for this block", _progress.Lap);

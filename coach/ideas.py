@@ -27,7 +27,7 @@ import urllib.request
 from typing import Any
 from urllib.error import URLError
 
-from coach import claudegate, ideamarks, ideasprompt, lanes
+from coach import chatideas, claudegate, ideamarks, ideasprompt, lanes
 from coach.hudrule import SENTENCE
 from coach.throwrule import THROWS
 from coach.paths import ROOT
@@ -80,9 +80,11 @@ def _fate(c: dict, done: dict[str, str]) -> str:
 def _changes(reviews: list[dict], skip: str | None = None) -> list[dict]:
     """Every drill change of the reviews (newest first, as sessionreview.load() gives them), oldest first, then
     his round reviews' (coach.roundreview: kuhy, 2026-12-19, "taking them into consideration when devising drills?"),
-    then the plans' (coach.plan: "can you make tdo implemetner implement its ideas automatically")."""
+    then the plans' (coach.plan: "can you make tdo implemetner implement its ideas automatically"); before them all
+    what he asked for in game chat (coach.chatideas), whatever `skip`."""
     from coach import plan, roundideas  # it imports this module
-    return [c for r in reversed(reviews) if r.get("id") != skip
+    return chatideas.changes() + [
+        c for r in reversed(reviews) if r.get("id") != skip
             for c in ((r.get("review") or {}).get("drill_changes") or [])] + roundideas.changes(skip) + plan.changes()
 
 
@@ -204,6 +206,7 @@ def ensure() -> str:
     if tok is None:
         return "down"
     st, par = _state(), lanes.parallel(reviews)
+    his = [c["id"] for c in chatideas.changes() if c["id"] in ids]
     card = _card(st.get("task"), tok)
     new = [i for i in ids if i not in (st.get("told") or [])]
     try:
@@ -212,10 +215,10 @@ def ensure() -> str:
             return "busy"  # at work and knows them all, or nudged lately
         if card is not None:
             _call(f"/api/task/{st['task']}/send", tok,
-                  {"text": ideasprompt.keep_going(len(ids), new, par, NEXT, NONE)})
+                  {"text": ideasprompt.keep_going(len(ids), new, par, NEXT, NONE, his)})
             how = "told"
         else:
-            task = _call("/api/new-task", tok, {"repo": REPO, "title": TITLE, "body": body(len(ids), par)}).get("task")
+            task = _call("/api/new-task", tok, {"repo": REPO, "title": TITLE, "body": body(len(ids), par) + ideasprompt.first(his)}).get("task")
             st["task"] = str((task.get("id") if isinstance(task, dict) else task) or "")
             if st["task"]:
                 _call(f"/api/task/{st['task']}/model", tok, {"model": MODEL})

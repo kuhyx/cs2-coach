@@ -65,7 +65,7 @@ public sealed partial class PeekReplay
     string OffJudge(string result)
     {
         OffLoad();
-        if (Current is not { } s || _offSights == null || result.StartsWith("timeout") || NoTry(result)) return result;
+        if (!_d.On("off_script") || Current is not { } s || _offSights == null || result.StartsWith("timeout") || NoTry(result)) return result;
         if (_sightAt is { } at && _offSights.TryGetValue(s.Label, out var l) && l.Count >= OffMinSights)
             _sightOff = Math.Round(Math.Sqrt(Enumerable.Range(0, 3).Sum(i => Math.Pow(at[i] - Median(l.Select(p => p[i])), 2))), 1);
         if (_testOff && !_testOffed) { _testOffed = true; _leashed = Math.Max(_leashed, OffLeashTicks + 1); }

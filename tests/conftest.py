@@ -170,6 +170,8 @@ def _no_live_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(automatch, "ARRIVED", {"posts": 0, "map": None, "t": None})
     monkeypatch.setattr(changes, "RATINGS", tmp_path / "change_ratings.json")  # never his ratings (coach.changes)
     monkeypatch.setattr(changes, "REJECTED", tmp_path / "rejected_changes.jsonl")
+    from coach import chatideas
+    monkeypatch.setattr(chatideas, "FILE", tmp_path / "chat_ideas.json")
     monkeypatch.setattr(changes, "_CACHE", {})
     monkeypatch.setattr(changes, "_log", lambda t: "")  # nor his repo's log
     monkeypatch.setattr(changerevert, "queue", lambda sha: False)  # nor a real revert and ship

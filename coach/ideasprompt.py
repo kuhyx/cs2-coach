@@ -27,8 +27,14 @@ def body(n: int, par: int, list_cmd: str, next_cmd: str, none: str) -> str:
             "empty commit is fine). " + SENTENCE + " " + THROWS)
 
 
-def keep_going(n: int, new: list[str], par: int, next_cmd: str, none: str) -> str:
+def keep_going(n: int, new: list[str], par: int, next_cmd: str, none: str, his: list[str] | None = None) -> str:
     """The note to a running task: new ideas, or keep going."""
     return (f"{n} ideas still open" + (f", new ones at the end of the list: {', '.join(new)}" if new else "") +
             f". Keep going, {par} ideas at once (several of one drill too: keep all {par} busy), one fresh subagent "
-            f"per idea, until `{next_cmd}` prints: {none}")
+            f"per idea, until `{next_cmd}` prints: {none}" + first(his or []))
+
+
+def first(his: list[str]) -> str:
+    """What he asked for in game chat (coach.chatideas), still open: built before everything."""
+    return (f" FIRST, before every other idea, at once and over the parallel limit: {', '.join(his)}. kuhy asked for it in game "
+            "chat and is waiting for it in the drill: do exactly what he asked, nothing more." if his else "")

@@ -30,7 +30,7 @@ public sealed partial class PeekReplay
     void ResetCheck()
     {
         _stillSince = _checkDone = null;
-        _stopCheck = Current is { } s && _moved.GetValueOrDefault(s.Label, "").Count(c => c == 'm') >= (_d.Test ? 1 : 2);
+        _stopCheck = _d.On("stop_check") && Current is { } s && _moved.GetValueOrDefault(s.Label, "").Count(c => c == 'm') >= (_d.Test ? 1 : 2);
         if (_d.Test && _stopCheck) _testPush = !TestAfk && !_testAgain;
     }
 

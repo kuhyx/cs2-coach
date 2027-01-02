@@ -49,7 +49,7 @@ public sealed partial class PeekReplay
     }
 
     /// <summary>His trigger took longer than the limit: a win of this rep is won_slow_trigger (not while he fought the other man).</summary>
-    bool SlowTrigger => !OtherFight && TriggerS is { } t && t > TriggerMax();
+    bool SlowTrigger => _d.On("slow_trigger") && !OtherFight && TriggerS is { } t && t > TriggerMax();
 
     /// <summary>The flash's headline of a won_slow_trigger.</summary>
     string TriggerText() => _sightDyaw is { } y && Math.Abs(y) >= SlowYawDeg

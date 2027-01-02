@@ -26,7 +26,7 @@ public sealed partial class PeekReplay
     /// <summary>This rep's other bot path (null: one bot); self-test: the killer's own, OtherLagS behind.</summary>
     List<float[]>? OtherPath(Spot s) => _d.Test
         ? (TestOther ? s.Frames.Select(f => f.Select((v, i) => i == 0 ? v + OtherLagS : v).ToArray()).ToList() : null)
-        : s.Other is { Count: > 1 } p ? p : null;
+        : s.Other is { Count: > 1 } p && _d.On("second_enemy") ? p : null;
 
     /// <summary>The killer's bearing less the other man's, from his match position at EngageT (+: LEFT).</summary>
     double? SideDeg(Spot s)

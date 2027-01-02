@@ -66,10 +66,9 @@
   its time. Only a MISS released within 1 s of reaching the spot and over 12° off is "rushed" (NadeDrill
   Rush.cs, kuhy 2026-12-20: "i dunno maybe 1 second at most"). The idea generator's prompts carry this (`coach/throwrule.py`: the session,
   round and weekly reviews and the board task).
-- What he writes in game chat during a drill is always answered and noted (kuhy, 2026-12-18: "claude
-  should always react and make a note of what I wrote in chat"): DrillCore Chat.cs -> chat_in.jsonl,
-  `coach/drillchat.py` (a unit beside the server) replies in his chat and logs to data/chat.jsonl;
-  the session review gets the chat rows and turns drill problems he names into drill_changes.
+- Game chat during a drill is always answered and noted, and changes the drill live (kuhy, 2027-01-02: "switch any
+  feature off"): `coach/drillchat.py` (a unit beside the server; data/chat.jsonl). "hints off": `coach/drillswitch.py`
+  + `_d.On("hints")`; every new drill rule gets a switch. Else `coach/chatideas.py`: built first.
   One line, one reply (kuhy, 2026-12-19/20: "there should be exactly one claude session"): Chat.cs claims it,
   `coach/chatlock.py` locks (session, t, text) across watchers; a stale lock cannot exist (flock).
 

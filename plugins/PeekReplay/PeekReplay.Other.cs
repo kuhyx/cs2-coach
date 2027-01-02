@@ -37,7 +37,7 @@ public sealed partial class PeekReplay
         p.IsValid && p.IsBot && !p.IsHLTV && p.Team != CsTeam.CounterTerrorist && p.Index != _d.Bot()?.Index);
 
     /// <summary>The spot's rep has a second enemy (self-test: the staged one).</summary>
-    bool TwoBot(Spot s) => _d.Test ? TestOther : s.Other is { Count: > 1 };
+    bool TwoBot(Spot s) => _d.Test ? TestOther : s.Other is { Count: > 1 } && _d.On("second_enemy");
 
     /// <summary>StartRep, before Place: the other bot in and alive for a two-bot spot, dead for the others.</summary>
     bool OtherReady(Spot s)
