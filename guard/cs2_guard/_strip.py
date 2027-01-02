@@ -27,15 +27,18 @@ from gatelock._claimfile import CLAIMS_DIRNAME
 from gatelock._claims import live_claims
 from gatelock.corner_strip import StripContent, build_corner_strip
 
-from cs2_guard import _coach, _focus
+from cs2_guard import _coach, _flutter, _focus
 from cs2_guard._constants import NO_CS2_GRACE_S, PLAY_POLL_S, RANK_CS2_GUARD, SETUP_GRACE_S
 from cs2_guard._play import Back, Watch, judge
 from cs2_guard._verdict import decide
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from gatelock import OutputRect, OutputScan
     from gatelock.corner_strip import CornerStrip
 
+    from cs2_guard._flutter import Corner
     from cs2_guard._focus import Rect
 
 _logger: Final = logging.getLogger(__name__)
@@ -183,64 +186,57 @@ def step(state: _State, now: float) -> Back:
 def run_play(drill: str, names: dict[str, str]) -> tuple[Back, str]:
     """Watch the session started for ``drill`` until it ends or stalls."""
     state = _State(Watch(pressed=time.monotonic(), drill=drill), names)
-    root = tk.Tk()
-    root.withdraw()
-    strip = _Strip(root)
     threading.Thread(target=_ask, args=(state,), daemon=True).start()
-
-    def tick() -> None:
-        try:
-            while state.back is Back.PLAY:
-                state.back = step(state, time.monotonic())
-                # a higher lock (tutor) is up: drop the session now, the gate queues behind it and
-                # re-arms when it ends (kuhy, 2026-12-19: "it should be dropped when another lock is
-                # going on ... it should restart once higher priority lock finishes")
-                if state.back is Back.PLAY and outranked():
-                    state.watch.why = "a higher-ranked lock is up"
-                    state.back = Back.RELOCK
-                verdict = decide()
-                if state.back is Back.PLAY and not verdict.locked:
-                    state.watch.why = verdict.reason
-                    state.back = Back.DONE
-                if state.back is Back.PLAY:
-                    games = (verdict.games, verdict.games_ask)
-                    owed = verdict.reason == "game minutes owed"
-                    shown = content(state, verdict.minutes, verdict.quota, games if owed else None)
-                    strip.show(shown if visible(state) else None, state.cs2_rect)
-        except queue.Empty:
-            pass
-        if state.back is Back.PLAY:
-            root.after(_TICK_MS, tick)
-        else:
-            root.quit()
-
-    root.after(_TICK_MS, tick)
     try:
-        root.mainloop()
+        _hold(lambda strip: _turn(state, strip), _TICK_MS)
     finally:
         state.stop.set()
-        strip.show(None)
-        root.destroy()
     return state.back, state.watch.why
 
 
-def run_setup(message: str) -> None:
-    """Let go for ``SETUP_GRACE_S`` with ``message`` in the corner, then return."""
+def _turn(state: _State, strip: Corner) -> bool:
+    """Judge what came in and say it on the strip; False once the phase is over."""
+    try:
+        while state.back is Back.PLAY:
+            state.back = step(state, time.monotonic())
+            # a higher lock (tutor) is up: drop the session now, the gate queues behind it and
+            # re-arms when it ends (kuhy, 2026-12-19: "it should be dropped when another lock is
+            # going on ... it should restart once higher priority lock finishes")
+            if state.back is Back.PLAY and outranked():
+                state.watch.why = "a higher-ranked lock is up"
+                state.back = Back.RELOCK
+            verdict = decide()
+            if state.back is Back.PLAY and not verdict.locked:
+                state.watch.why = verdict.reason
+                state.back = Back.DONE
+            if state.back is Back.PLAY:
+                games = (verdict.games, verdict.games_ask)
+                owed = verdict.reason == "game minutes owed"
+                shown = content(state, verdict.minutes, verdict.quota, games if owed else None)
+                strip.show(shown if visible(state) else None, state.cs2_rect)
+    except queue.Empty:
+        pass
+    return state.back is Back.PLAY
+
+
+def _hold(turn: Callable[[Corner], bool], pause_ms: int) -> None:
+    """Run ``turn`` with a strip every ``pause_ms`` until it says False."""
+    _flutter.WINDOWS.show(
+        lambda: _flutter.hold(turn, pause_ms / 1000),
+        lambda: _hold_tk(turn, pause_ms),
+    )
+
+
+def _hold_tk(turn: Callable[[Corner], bool], pause_ms: int) -> None:
     root = tk.Tk()
     root.withdraw()
     strip = _Strip(root)
-    end = time.monotonic() + SETUP_GRACE_S
 
     def tick() -> None:
-        left = int(end - time.monotonic())
-        if left <= 0:
+        if turn(strip):
+            root.after(pause_ms, tick)
+        else:
             root.quit()
-            return
-        strip.show(
-            StripContent("CS2 · ⚠ Fix", (message, f"🔒 {left // 60}:{left % 60:02d}")),
-            _focus.cs2_rect(),
-        )
-        root.after(1000, tick)
 
     root.after(0, tick)
     try:
@@ -248,3 +244,19 @@ def run_setup(message: str) -> None:
     finally:
         strip.show(None)
         root.destroy()
+
+
+def run_setup(message: str) -> None:
+    """Let go for ``SETUP_GRACE_S`` with ``message`` in the corner, then return."""
+    end = time.monotonic() + SETUP_GRACE_S
+
+    def turn(strip: Corner) -> bool:
+        left = int(end - time.monotonic())
+        if left > 0:
+            strip.show(
+                StripContent("CS2 · ⚠ Fix", (message, f"🔒 {left // 60}:{left % 60:02d}")),
+                _focus.cs2_rect(),
+            )
+        return left > 0
+
+    _hold(turn, 1000)

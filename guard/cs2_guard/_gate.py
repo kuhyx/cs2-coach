@@ -23,7 +23,7 @@ from gatelock.morning_session import (
 )
 from gatelock.night_lockdown import NIGHT_LOCKDOWN_STAMP, evening_lockdown_today
 
-from cs2_guard import _coach, _standdown, _strip
+from cs2_guard import _coach, _flutter, _standdown, _strip
 from cs2_guard._lock import Cs2Lock
 from cs2_guard._play import Back
 from cs2_guard._verdict import decide
@@ -95,7 +95,10 @@ def _play(drill: str, today: dict[str, object]) -> None:
 def _lock(verdict_today: object, today: dict[str, object], *, production: bool) -> Outcome:
     if production:
         wait_for_x_server()
-    return Cs2Lock(verdict_today, today, production=production).run()  # type: ignore[arg-type]
+    return _flutter.WINDOWS.show(
+        lambda: _flutter.FlutterLock(verdict_today, today, production=production).run(),  # type: ignore[arg-type]
+        lambda: Cs2Lock(verdict_today, today, production=production).run(),  # type: ignore[arg-type]
+    )
 
 
 def run_gate(*, production: bool, sleep: Callable[[float], None] = time.sleep) -> int:

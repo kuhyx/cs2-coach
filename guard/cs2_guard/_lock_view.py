@@ -53,13 +53,41 @@ def make_vars(root: tk.Misc) -> SharedVars:
     )
 
 
-def fill_vars(shared: SharedVars, verdict: Verdict) -> None:
-    """Show ``verdict``'s numbers."""
+def minutes_text(verdict: Verdict) -> str:
+    """The minutes of the day, and under them those of games."""
     bank = f"  (+{verdict.banked} banked)" if verdict.banked else ""
     # game minutes apart: drills never pay them (kuhy, 2026-12-18: "a + b please")
     games = f"\nRanked: {verdict.games} / {verdict.games_ask} min" if verdict.games_ask else ""
-    shared.minutes.set(f"{verdict.minutes} / {verdict.quota} min{bank}{games}")
-    shared.fraction.set(min(verdict.paid / max(verdict.quota, 1), 1.0))
+    return f"{verdict.minutes} / {verdict.quota} min{bank}{games}"
+
+
+def fraction(verdict: Verdict) -> float:
+    """How full the bar is."""
+    return min(verdict.paid / max(verdict.quota, 1), 1.0)
+
+
+def fill_vars(shared: SharedVars, verdict: Verdict) -> None:
+    """Show ``verdict``'s numbers."""
+    shared.minutes.set(minutes_text(verdict))
+    shared.fraction.set(fraction(verdict))
+
+
+def title_text(week: str) -> str:
+    """The heading, with the week of the plan."""
+    return "CS2 practice" + (f" · {week}" if week else "")
+
+
+def open_rows(
+    items: Sequence[dict[str, object]], *, games_first: bool
+) -> tuple[list[dict[str, object]], dict[str, object]]:
+    """The rows of the lock, and the one with the main button.
+
+    A drill played in full is not shown at all (kuhy, 2026-12-19: "why the hell do you show me
+    an option to play those drills in the first place if they are finished, just do not render
+    the line"): only what can still pay the lock is on it.
+    """
+    left = [i for i in items if not (i.get("done") or i.get("drilled"))]
+    return [*left, MATCH_ROW], MATCH_ROW if games_first else next(iter(left), MATCH_ROW)
 
 
 def say(shared: SharedVars, text: str, *, error: bool = False) -> None:
@@ -104,8 +132,7 @@ def build_lock(
     parent.configure({"bg": _PALETTE.bg})
     column = tk.Frame(parent, bg=_PALETTE.bg)
     column.place(relx=0.5, rely=0.5, anchor="center")
-    title = "CS2 practice" + (f" · {week}" if week else "")
-    tk.Label(column, text=title, bg=_PALETTE.bg, fg=_PALETTE.accent,
+    tk.Label(column, text=title_text(week), bg=_PALETTE.bg, fg=_PALETTE.accent,
              font=(_FONT, 32, "bold"), name="title").pack(anchor="w", pady=(0, 16))
     tk.Label(column, textvariable=shared.minutes, bg=_PALETTE.bg, fg=_PALETTE.fg,
              font=(_FONT, 20), justify="left", name="minutes").pack(anchor="w", pady=(0, 8))
@@ -114,13 +141,9 @@ def build_lock(
     gauge.pack(anchor="w", pady=(0, 24))
     _draw_bar(gauge, shared.fraction)
     shared.fraction.trace_add("write", lambda *_a: _draw_bar(gauge, shared.fraction))
-    # a drill played in full is not shown at all (kuhy, 2026-12-19: "why the hell do you show me
-    # an option to play those drills in the first place if they are finished, just do not render
-    # the line"): only what can still pay the lock is on it
-    items = [i for i in items if not (i.get("done") or i.get("drilled"))]
-    first = MATCH_ROW if games_first else next(iter(items), None)
-    for item in [*items, MATCH_ROW]:
-        _row(column, item, on_start, primary=item is first or (first is None and item is MATCH_ROW))
+    rows, first = open_rows(items, games_first=games_first)
+    for item in rows:
+        _row(column, item, on_start, primary=item is first)
     tk.Label(column, text=HINT, bg=_PALETTE.bg, fg=_PALETTE.muted, font=(_FONT, 12),
              wraplength=BAR_WIDTH, justify="left").pack(anchor="w", pady=(24, 8))
     status = tk.Label(column, textvariable=shared.status, bg=_PALETTE.bg, fg=_PALETTE.fg,

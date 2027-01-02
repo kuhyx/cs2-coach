@@ -55,6 +55,7 @@ guard_tests() {
     for f in "${CHANGED[@]}"; do
         case "$f" in
             guard/*/conftest.py | guard/pyproject.toml) echo ALL ;;
+            guard/cs2_guard/tests/test_flutter_xvfb.py) ;;  # half a minute: tools/coverage.sh has it
             guard/cs2_guard/tests/test_*.py) echo "${f#guard/}" ;;
             guard/cs2_guard/*.py)
                 base="$(basename "$f" .py)"
@@ -77,11 +78,18 @@ run_guard() {
     [[ " ${files[*]} " == *" ALL "* ]] && files=()
     command -v xvfb-run >/dev/null && screen=(xvfb-run -a)
     if (cd guard && env -u DISPLAY -u WAYLAND_DISPLAY "${screen[@]}" "$py" -m pytest -q --tb=short \
-        -p no:cacheprovider "${files[@]}" 2>&1); then echo "lock tests (guard): pass"
+        -p no:cacheprovider --ignore=cs2_guard/tests/test_flutter_xvfb.py "${files[@]}" 2>&1); then echo "lock tests (guard): pass"
     else echo "lock tests (guard): FAIL"; return 1; fi
 }
 
+# The windows of the lock (guard/packages): WCAG 2.2 AAA of them is in these tests.
+run_windows() {
+    if (cd guard/packages/cs2_guard_gate && flutter test 2>&1); then echo "flutter test (guard windows): pass"
+    else echo "flutter test (guard windows): FAIL"; return 1; fi
+}
+
 PIDS=()
+if grep -q '^guard/packages/' < <(printf '%s\n' "${CHANGED[@]}"); then run_windows & PIDS+=($!); fi
 if grep -q '^app/' < <(printf '%s\n' "${CHANGED[@]}"); then run_app & PIDS+=($!); fi
 if [[ -n "$(guard_tests)" ]]; then run_guard & PIDS+=($!); fi
 

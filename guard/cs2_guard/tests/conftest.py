@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from cs2_guard import _coach, _drills, _ledger, _standdown, _verdict
+from cs2_guard import _coach, _drills, _flutter, _ledger, _standdown, _verdict
 from cs2_guard._constants import quota_for
 from cs2_guard.tests import _display_guard
 
@@ -57,6 +57,13 @@ class World:
 def _private_display() -> None:
     """Abort before any test (so any Tk root) on a non-xvfb-run DISPLAY."""
     _display_guard.enforce()
+
+
+@pytest.fixture(autouse=True)
+def _no_flutter(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Tk, also on a PC that has the program; test_flutter.py puts a fake one there."""
+    monkeypatch.setattr(_flutter, "PROGRAM", tmp_path / "none")
+    monkeypatch.setattr(_flutter.WINDOWS, "broken", False)
 
 
 @pytest.fixture(autouse=True)

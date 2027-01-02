@@ -15,6 +15,7 @@ window never waits on the coach. There is no typed override.
 
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from dataclasses import dataclass
 import logging
 import queue
@@ -78,13 +79,11 @@ class Outcome:
     message: str = ""
 
 
-class Cs2Lock:
-    """Armed at construction; :meth:`run` blocks until the lock releases."""
+class LockRules(ABC):
+    """What the lock does, whoever draws it (Tk here, Flutter in ``_flutter``)."""
 
-    def __init__(self, verdict: Verdict, plan: dict[str, object], *, production: bool) -> None:
-        """Arm the lock. Demo mode (the default) uses a local grab and a ✕."""
-        assert_not_under_pytest("the cs2-guard lock")
-        self._demo = not production
+    def __init__(self, verdict: Verdict, plan: dict[str, object]) -> None:
+        """Nothing is on the screen yet."""
         self._closed = False
         self._polls = 0
         self._starting = False
@@ -95,6 +94,99 @@ class Cs2Lock:
         week = plan.get("week")
         self._week = str(week.get("name", "")) if isinstance(week, dict) else ""
         self._games_first = verdict.games_ask > verdict.games
+        self._watcher = DirWatcher(LEDGER.parent, {LEDGER.name})
+
+    @abstractmethod
+    def _say(self, text: str, *, error: bool = False) -> None:
+        """The one status line."""
+
+    @abstractmethod
+    def _fill(self, verdict: Verdict) -> None:
+        """Show the minutes of ``verdict``."""
+
+    def _outranked(self) -> bool:
+        """Whether a higher lock came up and this one has to give way itself."""
+        return False
+
+    def _let_go(self) -> None:
+        """Take the window down."""
+
+    def _finish(self, outcome: Outcome) -> None:
+        if not self._closed:
+            self.outcome = outcome
+            self._closed = True
+            self._let_go()
+
+    def press(self, drill: str) -> None:
+        """▶: ask the coach to start ``drill`` (off the window's thread)."""
+        if self._starting:
+            return
+        self._starting = True
+        self._say("Starting CS2…")
+        threading.Thread(target=self._start, args=(drill,), daemon=True).start()
+
+    def _start(self, drill: str) -> None:
+        try:
+            _coach.start(drill)
+        except _coach.Refused as refused:
+            self._answers.put(("refused", drill, refused.code))
+        except _coach.CoachError as exc:
+            self._answers.put(("error", drill, str(exc)))
+        else:
+            self._answers.put(("ok", drill, ""))
+
+    def answer(self, kind: str, drill: str, detail: str) -> None:
+        """The coach's reply to a press (the window's thread)."""
+        self._starting = False
+        if kind == "ok" or (kind == "refused" and detail == "busy"):
+            _logger.info("session %s: letting go to play", drill)
+            self._finish(Outcome("play", drill))
+        elif kind == "refused" and detail in SETUP_CODES:
+            _logger.warning("coach wants a desktop fix first: %s", detail)
+            self._finish(Outcome("setup", drill, REFUSALS[detail]))
+        elif kind == "refused":
+            self._say(REFUSALS.get(detail, f"✗ Coach: {detail}"), error=True)
+        else:
+            _logger.error("the coach failed to start %s: %s", drill, detail)
+            self._say(f"⚠ Coach: {detail}", error=True)
+
+    def _turn(self, ms: int) -> None:
+        """What is due ``ms`` after the last turn: answers, then the day's minutes."""
+        while True:
+            try:
+                reply = self._answers.get_nowait()
+            except queue.Empty:
+                break
+            self.answer(*reply)
+        self._polls += ms
+        if self._polls >= POLL_INTERVAL_MS or self._watcher.changed.is_set():
+            self._watcher.changed.clear()
+            self._polls = 0
+            self._refresh()
+
+    def _refresh(self) -> None:
+        # a higher-ranked lock armed after this one (tutor, 150): step back so the gate re-arms
+        # behind it (kuhy, 2026-12-19: "tutor lock should happen BEFORE cs2")
+        if self._outranked():
+            _logger.info("yielding to a higher-ranked lock")
+            self._finish(Outcome("yield"))
+            return
+        verdict = decide()
+        if not verdict.locked:
+            _logger.info("released: %s", verdict.reason)
+            self._finish(Outcome("released", message=verdict.reason))
+            return
+        self._fill(verdict)
+
+
+class Cs2Lock(LockRules):
+    """Armed at construction; :meth:`run` blocks until the lock releases."""
+
+    def __init__(self, verdict: Verdict, plan: dict[str, object], *, production: bool) -> None:
+        """Arm the lock. Demo mode (the default) uses a local grab and a ✕."""
+        assert_not_under_pytest("the cs2-guard lock")
+        self._demo = not production
+        super().__init__(verdict, plan)
         config = LockConfig(
             mode="hard",
             overrideredirect=True,
@@ -107,8 +199,7 @@ class Cs2Lock:
         self._vars = make_vars(self.root)
         fill_vars(self._vars, verdict)
         if plan.get("error"):
-            say(self._vars, f"⚠ Coach: {plan['error']} · 🎮 ✓", error=True)
-        self._watcher = DirWatcher(LEDGER.parent, {LEDGER.name})
+            self._say(f"⚠ Coach: {plan['error']} · 🎮 ✓", error=True)
         arbiter = Arbiter(
             APP, RANK_CS2_GUARD,
             grab=config.resolved_grab(), disable_vt=config.resolved_disable_vt(),
@@ -146,76 +237,25 @@ class Cs2Lock:
         """Every exit path: stop the watcher."""
         self._watcher.close()
 
-    def press(self, drill: str) -> None:
-        """▶: ask the coach to start ``drill`` (off the Tk thread)."""
-        if self._starting:
-            return
-        self._starting = True
-        say(self._vars, "Starting CS2…")
-        threading.Thread(target=self._start, args=(drill,), daemon=True).start()
-
-    def _start(self, drill: str) -> None:
-        try:
-            _coach.start(drill)
-        except _coach.Refused as refused:
-            self._answers.put(("refused", drill, refused.code))
-        except _coach.CoachError as exc:
-            self._answers.put(("error", drill, str(exc)))
-        else:
-            self._answers.put(("ok", drill, ""))
-
-    def answer(self, kind: str, drill: str, detail: str) -> None:
-        """The coach's reply to a press (the Tk thread)."""
-        self._starting = False
-        if kind == "ok" or (kind == "refused" and detail == "busy"):
-            _logger.info("session %s: letting go to play", drill)
-            self._finish(Outcome("play", drill))
-        elif kind == "refused" and detail in SETUP_CODES:
-            _logger.warning("coach wants a desktop fix first: %s", detail)
-            self._finish(Outcome("setup", drill, REFUSALS[detail]))
-        elif kind == "refused":
-            say(self._vars, REFUSALS.get(detail, f"✗ Coach: {detail}"), error=True)
-        else:
-            _logger.error("the coach failed to start %s: %s", drill, detail)
-            say(self._vars, f"⚠ Coach: {detail}", error=True)
-
     def _tick(self) -> None:
-        while True:
-            try:
-                reply = self._answers.get_nowait()
-            except queue.Empty:
-                break
-            self.answer(*reply)
-        self._polls += TICK_MS
-        if self._polls >= POLL_INTERVAL_MS or self._watcher.changed.is_set():
-            self._watcher.changed.clear()
-            self._polls = 0
-            self._refresh()
+        self._turn(TICK_MS)
         if not self._closed:
             self.root.after(TICK_MS, self._tick)
-
-    def _refresh(self) -> None:
-        # a higher-ranked lock armed after this one (tutor, 150): step back so the gate re-arms
-        # behind it (kuhy, 2026-12-19: "tutor lock should happen BEFORE cs2")
-        if self._yields and stronger_claims(self._arbiter):
-            _logger.info("yielding to a higher-ranked lock")
-            self._finish(Outcome("yield"))
-            return
-        verdict = decide()
-        if not verdict.locked:
-            _logger.info("released: %s", verdict.reason)
-            self._finish(Outcome("released", message=verdict.reason))
-            return
-        fill_vars(self._vars, verdict)
 
     def _demo_close(self) -> None:
         self._finish(Outcome("closed"))
 
-    def _finish(self, outcome: Outcome) -> None:
-        if not self._closed:
-            self.outcome = outcome
-            self._closed = True
-            self._lock.close()
+    def _say(self, text: str, *, error: bool = False) -> None:
+        say(self._vars, text, error=error)
+
+    def _fill(self, verdict: Verdict) -> None:
+        fill_vars(self._vars, verdict)
+
+    def _outranked(self) -> bool:
+        return self._yields and bool(stronger_claims(self._arbiter))
+
+    def _let_go(self) -> None:
+        self._lock.close()
 
     def run(self) -> Outcome:
         """Hand control to Tk until the lock lets go; say why."""

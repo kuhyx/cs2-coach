@@ -236,14 +236,15 @@ StartupWMClass=com.kuhy.cs2_coach"
 }
 
 # 6. The daily lock (guard/): pip --user -e on the system python, its timer. An editable
-# install: code changes need no new install, only its packaging and units do.
+# install: code changes need no new install, only its packaging, units and windows (Flutter) do.
 install_guard() {
     step "Daily lock (guard/)"
     local url
     url="$(cat "$HOME"/.local/lib/python3*/site-packages/cs2_guard-*.dist-info/direct_url.json 2>/dev/null || true)"
     if [[ "$url" == *"\"file://$REPO/guard\""* ]] && systemctl --user is-active --quiet cs2-guard.timer \
         && fresh guard "$REPO/guard/pyproject.toml" "$REPO/guard/install.sh" \
-            "$REPO"/guard/cs2-guard*.{service,timer,path}; then
+            "$REPO"/guard/cs2-guard*.{service,timer,path} "$REPO/guard/scripts/build_window.sh" \
+            "$REPO"/guard/packages/cs2_guard_gate/{lib,linux,pubspec.yaml,pubspec.lock}; then
         echo "up to date"
         return
     fi

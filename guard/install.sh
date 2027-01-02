@@ -1,5 +1,6 @@
 #!/bin/bash
 # Install cs2-guard for real use, as kuhy (never sudo). Idempotent.
+# Also builds the windows of the lock (packages/cs2_guard_gate); without them it locks in Tk.
 # --sync-only: a PC that shows the CS2 status but has no CS2 lock (the laptop).
 
 set -euo pipefail
@@ -42,9 +43,15 @@ install_units() {
     systemctl --user enable cs2-guard.service
 }
 
+build_windows() {
+    log "building the windows of the lock"
+    "$REPO_DIR/scripts/build_window.sh" >&2 || log "the windows in Flutter are not built: Tk stays"
+}
+
 main() {
     install_packages
     verify_runtime
+    [[ "${1:-}" == --sync-only ]] || build_windows
     install_units "${1:-}"
     log "done -- verdict: python3 -m cs2_guard status"
 }
