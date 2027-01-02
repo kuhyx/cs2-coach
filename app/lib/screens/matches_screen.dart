@@ -254,14 +254,14 @@ class _MatchScreenState extends State<MatchScreen>
         if (m.metric(key) case final v?) (t, v),
     ];
     Widget stat(String label, String key, [int digits = 1]) =>
-        AppPill('$label ${fmt(m.metric(key), digits)}');
+        Text('$label ${fmt(m.metric(key), digits)}');
     return _pad(
       Section(
         'Numbers',
         fill: true,
         children: [
           Wrap(
-            spacing: AppSpacing.xs,
+            spacing: AppSpacing.md,
             runSpacing: AppSpacing.xs,
             children: [
               stat('Rounds', 'rounds', 0),

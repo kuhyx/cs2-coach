@@ -117,21 +117,37 @@ class AheadButton extends StatelessWidget {
       // checkmark and Rule Deathmatch 90/90′ done")
       ? Tooltip(
           message: 'Played ${dayLabel(day)}',
-          child: AppPill(
-            '${it.drill.name} ${it.played}/${it.full}′ done',
+          child: Row(
             key: ValueKey('ahead-$day-${it.drill.id}'),
-            tone: AppPillTone.success,
-            icon: Icons.check_circle,
+            mainAxisSize: MainAxisSize.min,
+            spacing: AppSpacing.xs,
+            children: [
+              Icon(
+                Icons.check_circle,
+                size: 16,
+                color: context.statusColors.success,
+              ),
+              Flexible(
+                child: Text('${it.drill.name} ${it.played}/${it.full}′ done'),
+              ),
+            ],
           ),
         )
       : _paid(it, missed)
       // nothing to start (kuhy, 2026-12-30: "if it is ALREADY PAID ... WHY ...
       // am I able to click on it"), so no minutes to add up either
-      ? AppPill(
-          '${it.drill.name}: paid',
+      ? Row(
           key: ValueKey('ahead-$day-${it.drill.id}'),
-          tone: AppPillTone.success,
-          icon: Icons.check_circle,
+          mainAxisSize: MainAxisSize.min,
+          spacing: AppSpacing.xs,
+          children: [
+            Icon(
+              Icons.check_circle,
+              size: 16,
+              color: context.statusColors.success,
+            ),
+            Flexible(child: Text('${it.drill.name}: paid')),
+          ],
         )
       : ActionChip(
           key: ValueKey('ahead-$day-${it.drill.id}'),
@@ -159,10 +175,14 @@ class AheadButton extends StatelessWidget {
   Widget? _wants(String day, TodayItem it) => it.drilled && it.owed > 0
       ? Tooltip(
           message: 'Owed',
-          child: AppPill(
-            '${it.owed}′',
+          child: Row(
             key: ValueKey('ahead-owed-$day'),
-            icon: Icons.lock_outline,
+            mainAxisSize: MainAxisSize.min,
+            spacing: AppSpacing.xs,
+            children: [
+              const Icon(Icons.lock_outline, size: 16),
+              Flexible(child: Text('${it.owed}′')),
+            ],
           ),
         )
       : null;

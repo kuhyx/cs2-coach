@@ -33,18 +33,20 @@ class PracticeSection extends StatelessWidget {
       final t = st.inputTargets[key];
       final ok = v != null && t != null && t.gap(v) <= 0;
       final judged = t != null && v != null;
-      return AppPill(
-        '$label ${fmt(v)} %',
-        tone: !judged
-            ? AppPillTone.neutral
-            : ok
-            ? AppPillTone.success
-            : AppPillTone.danger,
-        icon: !judged
-            ? null
-            : ok
-            ? Icons.check_circle
-            : Icons.cancel,
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: AppSpacing.xs,
+        children: [
+          if (judged)
+            Icon(
+              ok ? Icons.check_circle : Icons.cancel,
+              size: 16,
+              color: ok
+                  ? context.statusColors.success
+                  : context.statusColors.danger,
+            ),
+          Flexible(child: Text('$label ${fmt(v)} %')),
+        ],
       );
     }
 
@@ -56,13 +58,13 @@ class PracticeSection extends StatelessWidget {
           const Empty(Icons.keyboard, 'Empty')
         else ...[
           Wrap(
-            spacing: AppSpacing.xs,
+            spacing: AppSpacing.md,
             runSpacing: AppSpacing.xs,
             children: [
               stat(_moving, 'Moving'),
               stat(_counter, 'Counter-strafed'),
-              AppPill('Delay ${fmt(avg('median_stop_to_shot_ms'), 0)} ms'),
-              AppPill('Shots ${logs.fold(0, (n, l) => n + l.firstShots)}'),
+              Text('Delay ${fmt(avg('median_stop_to_shot_ms'), 0)} ms'),
+              Text('Shots ${logs.fold(0, (n, l) => n + l.firstShots)}'),
             ],
           ),
           Expanded(child: _chart(context)),

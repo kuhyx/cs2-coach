@@ -243,7 +243,7 @@ class ProgressScreen extends StatelessWidget {
           Row(
             spacing: AppSpacing.sm,
             children: [
-              AppDot(tone: ok ? AppPillTone.success : AppPillTone.danger),
+              AppDot(tone: ok ? AppTone.success : AppTone.danger),
               Expanded(
                 child: Text(
                   maxLines: 1,

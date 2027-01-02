@@ -162,10 +162,7 @@ void main() {
     expect([for (final b in bars) b.value], [1.0, 1.0]);
     // Both on target: the dot says it, the bar keeps the theme's colour.
     final dots = tester.widgetList<AppDot>(find.byType(AppDot));
-    expect(
-      [for (final d in dots) d.tone],
-      [AppPillTone.success, AppPillTone.success],
-    );
+    expect([for (final d in dots) d.tone], [AppTone.success, AppTone.success]);
   });
 }
 

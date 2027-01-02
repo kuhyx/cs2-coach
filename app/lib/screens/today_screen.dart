@@ -328,7 +328,7 @@ class LiveCard extends StatelessWidget {
         Row(
           spacing: AppSpacing.sm,
           children: [
-            if (ev.okTime) const AppDot(tone: AppPillTone.success),
+            if (ev.okTime) const AppDot(tone: AppTone.success),
             Expanded(
               child: Text(
                 '${fmt(ev.activeMin)} / ${fmt(ev.needMin)} min'
