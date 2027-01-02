@@ -3,20 +3,22 @@
 // sight with no shot from him; he won most of these because the bot was slow). Ports the crosshair drill's
 // idea 1797509079-2. Every rep row logs "trigger_s": his first shot's game time less his first sight of the
 // bot's (sight_gt, shot_gt: the head trace of PeekReplay.Sight.cs; 0 for a shot before the sight), null with no
-// sight or no shot, and "trigger_max_s": the most a win may take, max(TriggerMinS, the bot's first shot less his
-// sight: the bot was shooting by then, so a slower shot won by its slowness; no bot shot: TriggerMinS). A win
-// over it is "won_slow_trigger": no counted win (Progress.Record clean false: it clears no spot, a loss in the last 3,
+// sight or no shot, and "trigger_max_s": max(TriggerMinS, the bot's first shot less his sight; no bot shot:
+// TriggerMinS). A win is slow only if the killer shot first (idea 1798876652-0; review 1798876652: "how can doing
+// this in 0.5 seconds be SLOW?", and in 14 of 18 slow wins the killer never fired): with no bot shot a win always
+// counts; with one, a win over trigger_max_s is "won_slow_trigger": no counted win (Progress.Record clean false: it clears no spot, a loss in the last 3,
 // Recent.cs), but no loss for the hints (as won_moving). Priority among the wins: won_moving, won_exposed, then
-// won_slow_trigger. HUD budget (CLAUDE.md): the won_slow_trigger headline replaces "WON, head first" ("WON, slow trigger
-// 0.62 s: not counted"), and every other rep's existing first-shot line gains a tail, "standing still, fired
+// won_slow_trigger. HUD budget (CLAUDE.md): the won_slow_trigger headline replaces "WON, head first" ("WON, your shot came
+// 0.12 s after his: not counted", LATE: his shot less the killer's first, so the number explains itself), and every other rep's existing first-shot line gains a tail, "standing still, fired
 // 0.62 s after sight": no new line, no flash. The median trigger_s per spot is coach.peektrigger's (score, review).
 // The one big result says why it was slow (idea 1797866339-4; review 1797866339: "SLOW 0.59" didn't, and on 5 of the 9
 // slow Topof Mid reps the crosshair started 5.5 to 9.2° to one side): the bot's head SlowYawDeg or more to one side of
 // his crosshair at first sight (sight_dyaw, PeekReplay.Offset.cs: + the head LEFT) makes the headline "WON, he came 9°
-// LEFT of your crosshair: slow trigger 0.51 s, not counted", so BigWord reads "LEFT 9°", not "SLOW 0.51"; the seconds
-// stay on his console and in trigger_s.
+// LEFT of your crosshair: your shot 0.12 s after his, not counted", so BigWord reads "LEFT 9°", not "LATE 0.12"; the
+// sight to shot seconds stay on his console and in trigger_s.
 // Self-test: no rep is slow (TestTriggerMaxS) except one staged once every other staging was played (TestAll, before
-// the later laps: the self-test's clock is a cap, a rep staged last may never come): the next rep, until one is won, has the limit TestSlowMaxS, so its win is won_slow_trigger ("test_trigger").
+// the later laps: the self-test's clock is a cap, a rep staged last may never come): the next rep, until one is won, has the limit TestSlowMaxS, so its win is won_slow_trigger ("test_trigger"), the killer having fired or not
+// (no shot of his: LATE 0.00).
 namespace PeekReplay;
 
 public sealed partial class PeekReplay
@@ -48,13 +50,17 @@ public sealed partial class PeekReplay
         return Math.Round(_botShotGt is { } bot && _sightGt is { } a ? Math.Max(TriggerMinS, bot - a) : TriggerMinS, 2);
     }
 
-    /// <summary>His trigger took longer than the limit: a win of this rep is won_slow_trigger.</summary>
-    bool SlowTrigger => TriggerS is { } t && t > TriggerMax();
+    /// <summary>The killer fired (self-test: the staged limit alone decides) and his trigger took longer than the
+    /// limit: a win of this rep is won_slow_trigger.</summary>
+    bool SlowTrigger => (_botShotGt != null || _d.Test) && TriggerS is { } t && t > TriggerMax();
+
+    /// <summary>His shot less the killer's first, seconds (not under 0; 0 with no shot of the killer's).</summary>
+    double AfterHimS => TriggerShotGt is { } b && _botShotGt is { } bot ? Math.Max(0f, b - bot) : 0;
 
     /// <summary>The flash's headline of a won_slow_trigger.</summary>
     string TriggerText() => _sightDyaw is { } y && Math.Abs(y) >= SlowYawDeg
-        ? $"WON, he came {Math.Abs(y):0}° {(y > 0 ? "LEFT" : "RIGHT")} of your crosshair: slow trigger {TriggerS:0.00} s, not counted"
-        : $"WON, slow trigger {TriggerS:0.00} s: not counted";
+        ? $"WON, he came {Math.Abs(y):0}° {(y > 0 ? "LEFT" : "RIGHT")} of your crosshair: your shot {AfterHimS:0.00} s after his, not counted"
+        : $"WON, your shot came {AfterHimS:0.00} s after his: not counted";
 
     /// <summary>The tail of the first-shot line (StopText): when he fired after sight.</summary>
     string TriggerTail() => TriggerS is { } t ? $", fired {t:0.00} s after sight" : "";

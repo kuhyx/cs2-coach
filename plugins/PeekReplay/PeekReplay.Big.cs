@@ -61,7 +61,8 @@ public sealed partial class PeekReplay
             WonMoving or MovingAgain => "MOVING",
             WonNoCounter => "SWING",
             WonExposed => "SCOPED",
-            WonTrig or WonSlow => "SLOW",
+            WonTrig => "LATE",  // Trigger.cs
+            WonSlow => "SLOW",
             WonFollowup or MovedBurst => "MOVED",
             SprayMiss => "BURST",
             PistolSpam => "SPAM",

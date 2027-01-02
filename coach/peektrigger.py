@@ -5,10 +5,12 @@ spot 6; on spot 5 rep 7 the bot killed him 0.44 s after sight with no shot from 
 because the bot was slow. Ports the crosshair drill's idea 1797509079-2.
 
 Every rep row logs "trigger_s" (his first shot's game time less his first sight of the bot's head, sight_gt and
-shot_gt, 0 at the least; null with no sight or no shot) and "trigger_max_s", the most a win may take:
-max(MIN_S, the bot's first shot less his sight), MIN_S when the bot never shot. A win over it is WON_TRIG: not
+shot_gt, 0 at the least; null with no sight or no shot) and "trigger_max_s", max(MIN_S, the bot's first shot less
+his sight), MIN_S when the bot never shot. A win is slow only if the killer shot first ([1798876652-0]; review
+1798876652: "how can doing this in 0.5 seconds be SLOW?", and 14 of 18 slow wins had no shot of his): with no
+"bot_first_shot_t" it always counts; with one, a win over trigger_max_s is WON_TRIG: not
 counted (it clears no spot, a loss in the spot's last 3), not a loss for the hints. Wins keep their priority:
-won_moving, won_exposed, then won_slow_trigger. The flash says "WON, slow trigger 0.62 s: not counted"; every other rep's
+won_moving, won_exposed, then won_slow_trigger. The flash says "WON, your shot came 0.12 s after his: not counted"; every other rep's
 first-shot line ends ", fired 0.62 s after sight". score() gives the median trigger_s per spot (the review's
 "trigger_median_s", and a line in the drill's facts).
 
@@ -20,10 +22,11 @@ Every two-enemy rep of the self-test ("test_other") is timed so.
 A slow win's one big result names the pre-aim miss when that was the cause (idea 1797866339-4; review 1797866339: "SLOW
 0.59" didn't say why, and on 5 of the 9 slow Topof Mid reps the crosshair started 5.5 to 9.2° to one side): with the
 bot's head YAW_DEG or more to one side of his crosshair at first sight (sight_dyaw, + the head LEFT, coach.peeksight)
-"hud_result" is "LEFT 9°" or "RIGHT 6°", else "SLOW 0.51"; trigger_s and his console keep the seconds.
+"hud_result" is "LEFT 9°" or "RIGHT 6°", else "LATE 0.12", his shot less the killer's first; trigger_s and his
+console keep the sight to shot seconds.
 
 The self-test: no rep is slow (TEST_MAX_S) except one staged once every other staging was played (before the later laps, the clock is a cap), with TEST_SLOW_MAX_S
-(every win of it is slow); its row says "test_trigger".
+(every win of it is slow, the killer having fired or not: LATE 0.00 without); its row says "test_trigger".
 """
 from __future__ import annotations
 
@@ -39,12 +42,12 @@ YAW_DEG = 4.0           # SlowYawDeg: a slow win whose head came this far to one
 TOL = 0.03              # the plugin rounds game times to 3 places and the rep's times to 2
 LOGGED = ("every rep logs trigger_s (null exactly when it had no sight or no shot, else his first shot less his "
           "first sight, not under 0) and trigger_max_s")
-RULE = (f"a win was {WON_TRIG} exactly when trigger_s passed trigger_max_s (max({MIN_S} s, the bot's first shot "
-        "less his sight), the self-test's own), and a slow win never counted")
+RULE = (f"a win was {WON_TRIG} exactly when the bot shot and trigger_s passed trigger_max_s (max({MIN_S} s, its first "
+        "shot less his sight); the self-test's own limit), and a slow win never counted")
 STAGED = f"the staged rep was won with a slow trigger: {WON_TRIG}, not counted"
 
 WORD = (f"a {WON_TRIG}'s one result is LEFT or RIGHT and the degrees with the head {YAW_DEG:g}° or more to that side of his "
-        "crosshair at first sight, else SLOW and trigger_s")
+        "crosshair at first sight, else LATE and the seconds his shot came after the bot's first")
 
 
 def _num(v: object) -> bool:
@@ -72,8 +75,12 @@ def line(med: dict[str, float]) -> str:
             + ", ".join(f"{k} {v:.2f} s" for k, v in sorted(med.items(), key=lambda x: -x[1]))) if med else ""
 
 
+def _shot(r: dict) -> object:
+    return r.get("killer_shot_gt" if r.get("trigger_on") == "killer" else "shot_gt")
+
+
 def _gap(r: dict) -> float | None:
-    s, t = r.get("sight_gt"), r.get("killer_shot_gt" if r.get("trigger_on") == "killer" else "shot_gt")
+    s, t = r.get("sight_gt"), _shot(r)
     return max(0.0, t - s) if _num(s) and _num(t) else None
 
 
@@ -98,15 +105,22 @@ def _limit(r: dict) -> bool:
 
 def slow(r: dict) -> bool:
     t = r.get("trigger_s")
-    return _num(t) and t > r["trigger_max_s"]
+    fired = "test_trigger" in r or _num(r.get("bot_first_shot_t"))
+    return fired and _num(t) and t > r["trigger_max_s"]
+
+
+def late(r: dict) -> float:
+    """His shot less the killer's first, seconds (0 at the least, and with either missing)."""
+    shot, bot, rep = _shot(r), r.get("bot_first_shot_t"), r.get("rep_gt")
+    return max(0.0, shot - rep - bot) if _num(shot) and _num(bot) and _num(rep) else 0.0
 
 
 def _word(r: dict) -> bool:
-    """A slow win's hud_result: the side and whole degrees of a pre-aim miss, else SLOW and the seconds."""
+    """A slow win's hud_result: the side and whole degrees of a pre-aim miss, else LATE and the seconds."""
     word, _, num = str(r.get("hud_result")).partition(" ")
     y = r.get("sight_dyaw")
     if not _num(y) or abs(y) < YAW_DEG:
-        return word == "SLOW" and num == f"{r.get('trigger_s') or 0:.2f}"
+        return word == "LATE" and num.replace(".", "", 1).isdigit() and abs(float(num) - late(r)) <= TOL
     return word == ("LEFT" if y > 0 else "RIGHT") and num[:-1].isdigit() and num[-1] == "°" and abs(int(num[:-1]) - abs(y)) <= 0.5
 
 

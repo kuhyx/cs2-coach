@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import re
 
-WORDS = ("HEAD", "KILL", "HIGH", "LOW", "EARLY", "SLID", "LEFT", "RIGHT", "MOVING", "SWING", "SCOPED", "SLOW", "MOVED",
+WORDS = ("HEAD", "KILL", "HIGH", "LOW", "EARLY", "SLID", "LEFT", "RIGHT", "MOVING", "SWING", "SCOPED", "SLOW", "LATE", "MOVED",
          "BURST", "SPAM", "ALIVE", "HELD", "STAYED", "WRONG", "AWAY", "STUCK", "OFF", "LOST", "SWAP", "OTHER", "BODY",
          "HINT", "STAGE", "TIME")  # PeekReplay.Big.cs BigWord
 RESULT = re.compile(rf"({'|'.join(WORDS)}) (?:\d+/\d+|\d+(?:\.\d+)?°?)")
