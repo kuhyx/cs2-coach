@@ -76,6 +76,7 @@ class RunTest(Box):
         rows = ({"event": "chat", "text": chatprobe.WORDLESS}, {"result": "won"}, {"result": "lost"})
         (self.folder / "results.jsonl").write_text("".join(json.dumps({"session": SID, **r}) + "\n" for r in rows))
         step(3.5)
+        a["chat"]["watcher"].join()
         self.printed()
         self.assertEqual(a["chat"]["asked"], [1, 1])
         with mock.patch.object(drillchat, "run_once") as again:

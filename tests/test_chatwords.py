@@ -80,6 +80,7 @@ class ProbeTest(Box):
         self.assertEqual((self.folder / "chat_probe").read_text(), long + "\n")
         self.add("chat_in.jsonl", {"t": 9e9, "text": long})
         chatprobe.step("nades", a, self.tmp, lambda s: None, now=lambda: 3.0)
+        a["chat"]["watcher"].join()
         self.assertIn(json.dumps(chatprobe.LONG_REPLY), (self.folder / "chat_out.jsonl").read_text())
         (self.tmp / "console.log").write_text(f"x: chat on the HUD: {chatprobe.LONG_HUD}\nx: chat reply: {chatprobe.LONG_REPLY}\nx: switched off: e2e\n")
         self.assertEqual([ok for _, ok in chatprobe.checks("nades", a)][8:], [True] * 6)

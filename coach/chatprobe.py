@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import threading
 import time
 from pathlib import Path
 from unittest import mock
@@ -101,10 +102,11 @@ def watched(sid: str, tmp: Path) -> list[int]:
 
 def step(drill: str, a: dict, tmp: Path, say=print, now=time.time) -> None:
     """One e2e tick, from the boot on: say the next probe line once the last was taken (or WAIT_S), then
-    have the watcher answer them."""
+    have the watcher answer them, in a thread: on a PC busy with its disk its two passes took about a minute,
+    in which the run posted no GSI and reloaded and skipped nothing, so the !skip landed in a block (train59)."""
     sid = a.get("server")
     st = a.setdefault("chat", {"sent": 0, "at": 0.0, "asked": None})
-    if not sid or st["asked"] is not None:
+    if not sid or "watcher" in st:
         return
     texts = says(drill, sid)
     if st["sent"]:
@@ -125,7 +127,8 @@ def step(drill: str, a: dict, tmp: Path, say=print, now=time.time) -> None:
         # a switch thrown live (Switch.cs), before the watcher: its two passes took 15 s on a busy PC, the session
         # ended meanwhile and the server stopped before it read a switch thrown after them (train57, 2027-01-02)
         (serverdrills.folder(drill) / drillswitch.FILE).write_text(json.dumps({"e2e": False}))
-        st["asked"] = watched(sid, tmp)
+        st["watcher"] = threading.Thread(target=lambda: st.update(asked=watched(sid, tmp)), daemon=True)
+        st["watcher"].start()
 
 
 def checks(drill: str, a: dict) -> list[tuple[str, bool]]:
@@ -134,6 +137,9 @@ def checks(drill: str, a: dict) -> list[tuple[str, bool]]:
     if not sid:
         return [("his chat line reached exactly one Claude (the server never came up)", False)]
     (serverdrills.folder(drill) / "chat_probe").unlink(missing_ok=True)
+    watcher = (a.get("chat") or {}).get("watcher")
+    if watcher:
+        watcher.join()
     try:
         console = peekserver.console_log().read_text(errors="replace").splitlines()
     except OSError:
