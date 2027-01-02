@@ -40,7 +40,7 @@ def sources(plugin: str, root: Path = REPO) -> list[Path]:
 
 def source_id(plugin: str, root: Path = REPO) -> str:
     """The build id of the plugin's sources: 12 hex of a sha1 over each file's path (under plugins/) and bytes."""
-    h = hashlib.sha1()
+    h = hashlib.sha1()  # nosemgrep: insecure-hash-algorithm-sha1 -- a content id or cache key, not security
     for f in sources(plugin, root):
         h.update(f.relative_to(root / "plugins").as_posix().encode() + b"\0" + f.read_bytes() + b"\0")
     return h.hexdigest()[:12]

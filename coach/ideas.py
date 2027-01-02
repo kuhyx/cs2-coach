@@ -159,7 +159,7 @@ def _call(path: str, token: str, body: dict | None = None) -> dict:
 def token() -> str | None:
     """The board's CSRF token, from the meta tag of its page; None when the board is down."""
     try:
-        with urllib.request.urlopen(BOARD + "/", timeout=10) as r:
+        with urllib.request.urlopen(BOARD + "/", timeout=10) as r:  # nosemgrep: insecure-urlopen -- constant http://127.0.0.1 board on this PC
             m = re.search(r'name="todoimpl-csrf" content="([^"]+)"', r.read().decode("utf-8", "replace"))
     except (OSError, URLError, ValueError):
         return None

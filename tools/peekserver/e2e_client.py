@@ -95,7 +95,7 @@ def take_desktop(drill: str, minutes: float, run_s: float) -> tuple[object, str 
 
 def digest(path: Path) -> str:
     try:
-        return hashlib.sha1(path.read_bytes()).hexdigest()
+        return hashlib.sha1(path.read_bytes()).hexdigest()  # nosemgrep: insecure-hash-algorithm-sha1 -- a content id or cache key, not security
     except OSError:
         return "missing"
 

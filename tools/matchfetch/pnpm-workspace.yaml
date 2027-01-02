@@ -2,3 +2,8 @@
 # prints a version-scheme warning in its postinstall; nothing needs building.
 allowBuilds:
   protobufjs: false
+# Security overrides (OWASP A03, 2027-01-02): steam-user 5.3.0, the latest release, allows only
+# vulnerable ranges. steam-appticket 2.x is the line that moved off protobufjs 6.
+overrides:
+  adm-zip: ^0.7.2
+  steam-appticket: ^2.0.1

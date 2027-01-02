@@ -58,7 +58,7 @@ def fit(text: str) -> str:
     if len(raw) <= LIMIT:
         return text
     (REVIEWS / "inputs").mkdir(parents=True, exist_ok=True)
-    f = REVIEWS / "inputs" / f"{hashlib.sha1(raw).hexdigest()[:16]}.txt"
+    f = REVIEWS / "inputs" / f"{hashlib.sha1(raw).hexdigest()[:16]}.txt"  # nosemgrep: insecure-hash-algorithm-sha1 -- a content id or cache key, not security
     lines = [ln[k:k + LINE] for ln in text.splitlines() for k in range(0, max(len(ln), 1), LINE)]
     f.write_text("\n".join(lines) + "\n")
     tail = (f"\n\n[CUT HERE. The whole input, this part too, is {f} ({len(raw)} bytes, {len(lines)} lines; long "

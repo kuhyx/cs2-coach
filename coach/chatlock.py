@@ -20,7 +20,7 @@ KEEP_S = 86400   # lock files older than this are removed
 
 
 def name(m: dict) -> str:
-    return hashlib.sha1(f"{m.get('session')}|{m.get('t')}|{m.get('text')}".encode()).hexdigest()[:20] + ".lock"
+    return hashlib.sha1(f"{m.get('session')}|{m.get('t')}|{m.get('text')}".encode()).hexdigest()[:20] + ".lock"  # nosemgrep: insecure-hash-algorithm-sha1 -- a content id or cache key, not security
 
 
 def prune(folder: Path, now: float) -> None:

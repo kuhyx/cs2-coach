@@ -56,7 +56,7 @@ def main() -> int:
     ]
     env = os.environ.copy()
     env.pop("DISPLAY", None)  # unset DISPLAY like "env -u DISPLAY"
-    result = subprocess.run(cmd, env=env, check=False)
+    result = subprocess.run(cmd, env=env, check=False)  # nosemgrep: dangerous-subprocess-use-tainted-env-args -- list argv; env is this process's own
     return result.returncode
 
 

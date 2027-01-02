@@ -44,7 +44,7 @@ def _name(s: object) -> dict:
 
 def keys(spots: list) -> list[str]:
     """One stable key per spot."""
-    return [hashlib.sha1(json.dumps(_name(s), sort_keys=True, default=str).encode()).hexdigest()[:12] for s in spots]
+    return [hashlib.sha1(json.dumps(_name(s), sort_keys=True, default=str).encode()).hexdigest()[:12] for s in spots]  # nosemgrep: insecure-hash-algorithm-sha1 -- a content id or cache key, not security
 
 
 def rows(path: Path | None = None) -> list[dict]:

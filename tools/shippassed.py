@@ -29,7 +29,7 @@ def played(repo: Path, at: str) -> str | None:
     """A hash of the files of tree (or commit) `at` an e2e can read: their modes, blobs and paths."""
     r = subprocess.run(["git", "ls-tree", "-r", at], cwd=repo, capture_output=True, text=True, check=False)
     lines = [ln for ln in r.stdout.splitlines() if not UNPLAYED.match(ln.partition("\t")[2])]
-    return hashlib.sha1("\n".join(lines).encode()).hexdigest() if lines else None
+    return hashlib.sha1("\n".join(lines).encode()).hexdigest() if lines else None  # nosemgrep: insecure-hash-algorithm-sha1 -- a content id or cache key, not security
 
 
 def _lines(logs: Path) -> list[str]:
