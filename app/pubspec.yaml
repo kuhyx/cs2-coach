@@ -8,6 +8,12 @@ environment:
   sdk: ^3.14.3
 
 dependencies:
+  # Notes on his own use for the activity tracker; off without its switch.
+  app_recorder:
+    git:
+      url: https://github.com/kuhyx/utils
+      ref: app_recorder-v0.1.0
+      path: app_recorder
   design_system:
     git:
       url: https://github.com/kuhyx/utils
