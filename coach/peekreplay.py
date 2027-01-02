@@ -57,7 +57,7 @@ release, still or moving; "stop_ms" from the stop to the shot). A moving first s
 win doesn't clear the spot. Nor one released under 80 ms before it, [1797597201-0] (review 1797597201: 30.4 %
 of first shots moving, 1.3 % counter-strafed, every head-first win counted): such a win is "won_moving".
 
-score() reads those lines back: duel win %, head-first % (the drill gate: of all
+score() reads those lines back: duel win %, head-first % (the gate is coach.peekwon's; this one: of all
 reps against the full enemy (coach.peekstage), won, lost or timed out, the first hit was on the head and the first shot not on the move, no won_moving;
 a duel he never took counts against it, [1797519465-0]). moving_pct (of the reps with a shot) is
 in the gate too, as the strafe drill's: past MOVING_MAX, head_first_pct counts at most HEAD_CAP. Reps whose result is in AWAY (a timeout from

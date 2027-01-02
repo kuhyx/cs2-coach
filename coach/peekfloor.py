@@ -3,7 +3,7 @@ in 20 and TRamp 7 in 15; one easy group of spots, 8 of 8, hid two spots that wer
 the trade drill's rule (coach.tradefloor) for peeks.
 
 The gate (drills/drill/peeks.json): head_first_won_pct >= TARGET AND every spot with FLOOR_REPS or more reps this
-session won head first on at least FLOOR_PCT % of them. A spot's reps are the ones the metric counts (coach.peekwon:
+session won head first (an AWP or Scout one-shot kill too) on at least FLOOR_PCT % of them. A spot's reps are the ones the metric counts (coach.peekwon:
 the top stage's, inside the drill windows, no away) and a rep is a win by the metric's own rule (the `won`
 function it is handed), so a later change of that rule moves the floor with it. Under the floor the session's
 head_first_won_pct is held at CAP, under the gate, the way coach.tradefloor holds traded_pct: the logged value

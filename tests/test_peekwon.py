@@ -66,12 +66,12 @@ def test_the_drill_gates_on_it_with_target_55() -> None:
 
 
 def test_the_report_line_says_both_numbers() -> None:
-    assert peekwon.line(peekburst.score(SESSION)) == "head first 50 %, head-first wins 25 % (the gate: 55 %)"
+    assert peekwon.line(peekburst.score(SESSION)) == "head first 50 %, head-first wins 25 % (the gate: 55 %, an AWP or Scout one-shot kill counts)"
     assert peekwon.line(peekburst.score(SESSION[:3])) is None
     assert peekwon.line({}) is None
     h = [{"drill": "peeks", "date": "2026-12-18", "rows": SESSION}, {"drill": "peeks", "date": "2026-12-19"}]
     facts, _ = review.drill({"id": "peeks", "name": "Peeks"}, h, [])
-    assert "2026-12-18: head first 50 %, head-first wins 25 % (the gate: 55 %)" in facts
+    assert "2026-12-18: " + peekwon.line(peekburst.score(SESSION)) in facts
     assert not [f for f in facts if f.startswith("2026-12-19")]
 
 
@@ -80,3 +80,34 @@ def test_an_old_hinted_win_counts_like_any_other() -> None:
     g = peekburst.score(rs)
     assert (g["head_first_won"], g["head_first_won_pct"]) == (10, 100.0) and "hint_wins" not in g
     assert "hint" not in peekwon.line(g)
+
+
+def awp(won: bool = True, **kw: object) -> dict:
+    """A rep ended by one AWP body shot."""
+    return rep(1, won, False, **({"weapon": "weapon_awp", "one_shot": True, "label": "Long A"} | kw))
+
+
+def test_an_awp_or_scout_one_shot_kill_counts_without_the_head() -> None:
+    assert peekwon.head_first_won(awp())
+    assert peekwon.head_first_won(awp(weapon="weapon_ssg08"))
+    assert not peekwon.head_first_won(awp(one_shot=False))  # a body hit, then a second one
+    assert not peekwon.head_first_won(awp(weapon="weapon_ak47"))
+    assert not peekwon.head_first_won(awp(weapon=None))  # an old row with no gun on it
+    assert not peekwon.head_first_won(awp(won=False))
+    assert not peekwon.head_first_won(awp(moving=True))
+    assert not peekwon.head_first_won(awp(result=WON_MOVING))
+
+
+def test_the_spot_floor_counts_the_one_shot_kills_too() -> None:
+    # review 1798884374: Long A was 14 of 18 with one bullet, 0 of 18 for the gate
+    long_a = [awp(i < 14) for i in range(18)]
+    rs = [*long_a, *(rep(2, True, True) for _ in range(2)), *(rep(2, False, None) for _ in range(2))]
+    g = peekburst.score([*rs, {"t": 50.0, "session": "s1", "event": "timeup"}])
+    assert (g["head_first_won"], g["head_first_won_pct"], g["under_floor"]) == (16, 72.7, [])
+    assert g["head_first_pct"] == 9.1  # head hits only, information
+
+
+def test_the_gate_text_names_the_one_shot_kill() -> None:
+    d = json.loads((Path(__file__).parent.parent / "drills" / "drill" / "peeks.json").read_text())
+    assert "AWP or Scout: or one shot that kills" in d["gate"]
+    assert "or with one AWP or Scout shot that kills" in d["rules"]
