@@ -1,6 +1,7 @@
 """coach.radar: overview parsing, the image folder, the VRF download and the CLI."""
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import os
@@ -112,11 +113,18 @@ class Folder(unittest.TestCase):
 
         def fetch(_url: str, dest: Path) -> None:
             with zipfile.ZipFile(dest, "w") as z:
-                z.writestr("Source2Viewer-CLI", "#!/bin/sh\n")
+                z.writestr(zipfile.ZipInfo("Source2Viewer-CLI"), "#!/bin/sh\n")
 
+        fetch("", self.tmp / "same.zip")
+        good = hashlib.sha256((self.tmp / "same.zip").read_bytes()).hexdigest()
         with mock.patch.object(radar, "VRF_DIR", d), \
                 mock.patch.object(radar.urllib.request, "urlretrieve", side_effect=fetch) as get:
-            exe = radar.vrf()
+            with self.assertRaisesRegex(OSError, "wrong SHA-256"):
+                radar.vrf()
+            self.assertEqual(list(d.iterdir()), [])
+            get.reset_mock()
+            with mock.patch.object(radar, "VRF_SHA256", good):
+                exe = radar.vrf()
             self.assertEqual(radar.vrf(), exe)
         self.assertEqual(get.call_count, 1)
         self.assertTrue(os.access(exe, os.X_OK))

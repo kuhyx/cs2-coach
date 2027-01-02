@@ -14,6 +14,7 @@ Usage: python -m coach.radar [--force]
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import shutil
@@ -29,6 +30,7 @@ from coach import serverdrills
 RADAR = Path.home() / ".local" / "share" / "cs2-coach" / "radar"
 VRF_DIR = Path.home() / ".cache" / "cs2-coach" / "vrf"
 VRF_URL = "https://github.com/ValveResourceFormat/ValveResourceFormat/releases/download/21.2/cli-linux-x64.zip"
+VRF_SHA256 = "e097d2d69854fa28d2ae7bd3698de23fc922f64a89037abedb3ed8b34527f8ba"  # of the release above
 INDEX = "overviews.json"
 NAME = re.compile(r"^[a-z0-9_]{1,40}$")
 _NUM = r'"{key}"\s+"(-?[\d.]+)"'
@@ -60,6 +62,9 @@ def vrf() -> Path:
     VRF_DIR.mkdir(parents=True, exist_ok=True)
     z = VRF_DIR / "cli.zip"
     urllib.request.urlretrieve(VRF_URL, z)  # noqa: S310 - fixed https URL
+    if hashlib.sha256(z.read_bytes()).hexdigest() != VRF_SHA256:
+        z.unlink()
+        raise OSError("Source2Viewer-CLI: wrong SHA-256, nothing was installed")
     with zipfile.ZipFile(z) as f:
         f.extractall(VRF_DIR)
     z.unlink()
