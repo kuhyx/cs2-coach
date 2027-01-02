@@ -3,7 +3,7 @@
 // did 72 to 94 damage and the killer lived). Ported from the peeks drill's pistol rule (PeekReplay.Pistol.cs, idea
 // 1797597201-2). On a spot whose killer is over TapFarU from him (2D, as the hint's) with a pistol, every shot of
 // the rep is timed (OnFire, Late.cs). A rep with two shots under TapGapS apart is "held": a kill in it ends
-// "traded_held", no trade (traded false: a non-trade for the ladder, tries and hints, so it never counts toward
+// "traded_held", no trade (traded false: a non-trade for tries and hints, so it never counts toward
 // WinsNeeded); a loss in it keeps "lost". Either way its result line names his gap, "HELD: 100 ms between shots,
 // tap every 0.25 s" (idea 1797770943-3, in place of "NOT COUNTED: tap, don't hold" and "LOST: tap, don't hold"),
 // one result line, no new line or flash (the HUD budget); the first shot's stop line stays as it was. Two held CZ

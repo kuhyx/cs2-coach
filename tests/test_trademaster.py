@@ -9,15 +9,15 @@ from coach.paths import ROOT
 
 
 def rep(spot: int, secs: float, lap: int = 1, run: int = 1, window: float | None = None, slow: bool = False,
-        traded: bool = True, stage: int = 1) -> dict:
+        traded: bool = True) -> dict:
     return {"spot": spot, "result": "traded" if traded else "missed_late", "traded": traded, "secs": secs, "lap": lap,
-            "run": run, "stage": stage, "window_s": window, "slow": slow}
+            "run": run, "window_s": window, "slow": slow}
 
 
-# lap 3 on: a window after one full-speed trade; the slow stage's 3 s kill is not in the median; the slow kill counts
+# lap 3 on: a window after one trade; the slow kill counts
 GOOD = [r | {"streak": n} for r, n in zip((
-    rep(1, 3.0, stage=0), rep(1, 1.0), rep(2, 2.0, lap=2), rep(1, 2.6, 3, 1, 1.6, True), rep(1, 1.2, 3, 2, 2.4),
-    rep(1, 5.0, 3, 1, 1.8, traded=False)), (0, 1, 1, 1, 2, 0))]
+    rep(1, 1.0), rep(2, 2.0, lap=2), rep(1, 2.6, 3, 1, 1.6, True), rep(1, 1.2, 3, 2, 2.4),
+    rep(1, 5.0, 3, 1, 1.8, traded=False)), (1, 1, 1, 2, 0))]
 
 
 class MasterTest(unittest.TestCase):
@@ -55,9 +55,9 @@ class MasterTest(unittest.TestCase):
             self.assertFalse(dict(M.checks([*GOOD[:2], r]))[M.WINDOW], r)
 
     def test_a_slow_kill_counts_for_the_run(self) -> None:
-        reps = [rep(1, 1.0, 2), rep(1, 2.6, 2, 1, 1.6, True), rep(1, 5.0, 2, traded=False), rep(1, 1.0, 2, stage=0),
+        reps = [rep(1, 1.0, 2), rep(1, 2.6, 2, 1, 1.6, True), rep(1, 5.0, 2, traded=False),
                 rep(1, 1.0, 2), rep(1, 1.0, 3)]
-        self.assertEqual(M.streaks(reps), [1, 2, 0, 0, 1, 1])
+        self.assertEqual(M.streaks(reps), [1, 2, 0, 1, 1])
         for bad in ([r | {"streak": 0} if r["slow"] else r for r in GOOD],  # the slow kill not counted
                     [{k: v for k, v in r.items() if k != "streak"} for r in GOOD],  # not logged
                     [r | {"slow": False} for r in GOOD]):  # no slow kill seen
@@ -75,7 +75,7 @@ class MasterTest(unittest.TestCase):
 
     def test_the_repeat_must_follow(self) -> None:
         for after in (rep(2, 1.0, 3), rep(1, 1.2, 3, 1, 2.2)):  # another spot; the same with its run at 1
-            self.assertFalse(dict(M.checks([*GOOD[:4], after]))[M.AGAIN])
+            self.assertFalse(dict(M.checks([*GOOD[:3], after]))[M.AGAIN])
 
 
 if __name__ == "__main__":

@@ -60,8 +60,7 @@ def test_line_and_screen() -> None:
     on = row(los_s=0.8, los_turn=None)
     late = row(los_s=0.2, los_turn="LEFT 55")                    # turned to him later
     assert S.screen(on) and S.screen(late) and S.screen(row(los_s=None, los_turn=None, saw_s=None))
-    assert not S.away(on) and not S.away(AWAY | {"fight_s": None}) and not S.away(AWAY | {"fight_s": 1.5})
-    assert S.away(AWAY | {"stage": 1, "fight_s": 1.5})  # a spot begun at full speed (coach.tradefast)
+    assert not S.away(on) and not S.away(AWAY | {"fight_s": None}) and not S.away(AWAY | {"fight_s": 1.2})
     assert S.screen(row())                                       # an older row
     for bad in (row(los_s=0.8), row(los_s=0.2, los_turn=None), row(los_s=None, los_turn=None),
                 row(los_s=1.5, los_turn="LEFT 55"), late | {"los_turn": "55"}, late | {"los_s": "x"},
@@ -70,11 +69,11 @@ def test_line_and_screen() -> None:
 
 
 def test_killer_waits_after_the_clock() -> None:
-    away = AWAY | {"stage": 0, "killer_first_shot_s": 2.1}
-    assert tradekiller.waited(away) and not tradekiller.waited(away | {"killer_first_shot_s": 1.5})
+    away = AWAY | {"killer_first_shot_s": 2.1}
+    assert tradekiller.waited(away) and not tradekiller.waited(away | {"killer_first_shot_s": 1.2})
     assert not tradekiller.waited(away | {"los_s": None})        # a shot with neither
     sight = away | {"moved_u": 0, "from_sight": False, "trade_s": 5.0}
-    assert tradesight.fine(sight, 5.0) and not tradesight.fine(sight | {"fight_s": 1.5}, 5.0)
+    assert tradesight.fine(sight, 5.0) and not tradesight.fine(sight | {"fight_s": 1.2}, 5.0)
 
 
 def test_plugin_sources() -> None:

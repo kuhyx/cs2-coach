@@ -4,7 +4,7 @@ Review 1797711430, spot 2 (his CZ75 against a P90, the killer 950 u off): the fi
 off, then the held auto sprayed the follow-up away: 10 reps did 72 to 94 damage and the killer lived. Ported from
 the peeks drill's pistol rule (coach.peekpistol, idea 1797597201-2). On a spot whose killer is over FAR_U away
 (2D) with a pistol ("tap_far"), the rep's shots are timed: two under HELD_MS apart make the rep "held". A kill in
-a held rep ends TRADED_HELD, no trade (traded false: a non-trade for the ladder, tries and hints); a loss in it
+a held rep ends TRADED_HELD, no trade (traded false: a non-trade for tries and hints); a loss in it
 stays "lost"; either way its line says "HELD: 100 ms between shots, tap every 0.25 s" (his gap; coach.tradescaffold:
 two held CZ reps in a row bring two P250 reps). Every rep row logs "tap_far", "held" and "tap_gap_ms" (his shortest gap between shots, null under 2
 shots). Self-test: once a rep ended lost_hit, each rep is the tap rep (any gun at any range, the killer on 90 HP,

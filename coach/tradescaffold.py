@@ -5,7 +5,7 @@ he still held despite "NOT COUNTED: tap, don't hold", which never told him what 
 names his gap ("HELD: 100 ms between shots, tap every 0.25 s"), and AFTER held reps in a row of a tap_far spot
 (coach.tradetap) with the CZ serve that spot's next REPS reps with GUN, a semi-auto gun: each extra shot is a new
 click. Those rows log "scaffold": true and "weapon" GUN; they don't count (coach.tradevoid.counted drops them: no
-score, gate, ladder, park or lap), the spot stays for them, then the match weapon again. Self-test: TEST_AFTER held
+score, gate, park or lap), the spot stays for them, then the match weapon again. Self-test: TEST_AFTER held
 rep arms it, any gun.
 """
 from __future__ import annotations

@@ -7,14 +7,14 @@
 // saw the killer, or never saw him, ends "blind_fire", flashed "Shot before you saw him: walk, then shoot"; a
 // missed_unseen with him never over StillU from his spot ends "no_swing", flashed "Never swung: walk to the green
 // ring on TRADE!". Each in place of the result line (the HUD budget), no stop line under it; both are misses for the
-// ladder, tries and hints (Model.cs Progress.Record). A trade stays a trade (the spotted flag lags a prefire). Every
+// tries and hints (Model.cs Progress.Record). A trade stays a trade (the spotted flag lags a prefire). Every
 // rep row logs "moved_u" (his farthest from his spot in the fight, 2D), "fight_s" (cue to the killer's fight; null
 // none), "trade_s" (its window) and "from_sight" (a long swing: the window's extra time); coach.tradesight.
-// Review 1797711430 (spot 2, slow killer): he killed him 0.11-0.47 s after saw_s, because 1 s from the cue had run out
+// Review 1797711430 (spot 2, the since removed 1 s killer): he killed him 0.11-0.47 s after saw_s, because 1 s from the cue had run out
 // before he saw him. Now EVERY rep's clock starts at mutual sight, the later of saw_s (or TurnS after los_s, Seen.cs) and the
 // killer's own head trace to him (Seen.HeadVisible the other way; no trace: his sight alone), and the killer fires no
 // sooner than ReactS after it. The row logs "killer_first_shot_s" (cue to the killer's first weapon_fire; null none);
-// the self-test checks it on stage 0 (coach.tradekiller). No new HUD line: only the killer's clock moves.
+// the self-test checks it (coach.tradekiller). No new HUD line: only the killer's clock moves.
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Timers;

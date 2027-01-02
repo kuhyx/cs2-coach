@@ -42,7 +42,7 @@ public sealed partial class Spot
 public sealed class Session : DrillSession
 {
     [JsonPropertyName("wins_needed")] public int WinsNeeded { get; set; } = 2;
-    /// <summary>After lap 1: full-speed trades in a row a spot needs; spots traded under lap_pct % go in (Model.Lap.cs).</summary>
+    /// <summary>After lap 1: trades in a row a spot needs; spots traded under lap_pct % go in (Model.Lap.cs).</summary>
     [JsonPropertyName("lap_wins")] public int LapWins { get; set; } = 2;
     [JsonPropertyName("lap_pct")] public int LapPct { get; set; } = 60;
     /// <summary>A spot's reps in a lap before it is parked till the next one (Model.Park.cs).</summary>
@@ -59,10 +59,8 @@ public sealed class Session : DrillSession
 /// <summary>Trades and tries per spot; which spot comes next; the HUD line. A miss (lost, missed_*)
 /// brings its spot again at once, up to Block tries in a row (review 1797606066: in spot order a missed
 /// spot came back about 140 s later; the peeks drill's blocks, PeekReplay Model.cs). Hints: where the killer
-/// will be (review 1797606066, TradeDrill.Hint.cs). A ladder per spot (review 1797606066): Stage 0 the killer holds
-/// SlowReactS after the cue, Top his spot's react_s (0.4 s); a trade goes up, Down non-trades in a row at a stage go
-/// down. He stays at 1 HP on both (kuhy, 2026-12-17: "ALWAYS make me have LOWEST POSSIBLE HP"). Only Top trades
-/// count toward clearing a spot. Spots near to far, a band at a time (Model.Band.cs). Laps of the weak spots until
+/// will be (review 1797606066, TradeDrill.Hint.cs). Every rep is at full speed, the killer's react_s, and he is at
+/// 1 HP (kuhy, 2026-12-17: "ALWAYS make me have LOWEST POSSIBLE HP"). Spots near to far, a band at a time (Model.Band.cs). Laps of the weak spots until
 /// the time is up (Model.Lap.cs). A spot not cleared in ParkReps reps of a lap waits for the next; one parked twice rests,
 /// and a parked spot never fills a lap alone (Model.Park.cs).</summary>
 public sealed partial class Progress
@@ -70,8 +68,6 @@ public sealed partial class Progress
     public const int Block = 3;
     public const int HintReps = 2, HintRow = 2;
     public const float HintSawS = 1f;
-    public const int Top = 1, Down = 3;
-    public const float SlowReactS = 1f;
     readonly int _need;
     public readonly int[] Wins, Tries;
     public int Current { get; private set; }
@@ -81,9 +77,6 @@ public sealed partial class Progress
     /// <summary>Per spot: its hinted reps left, its non-trades in a row, the killer's place (TradeDrill.Hint.cs).</summary>
     public readonly int[] Hints, Row;
     public readonly string[] Places;
-    /// <summary>Per spot: its stage, its non-trades in a row at it. Moved: the last rep's step (+1 up, -1 down).</summary>
-    public readonly int[] Stage, Fails;
-    public int Moved { get; private set; }
 
     public Progress(int spots, int winsNeeded, int[]? bands = null, string[]? names = null, int start = 0, int lapWins = 2,
         int lapPct = 60, int park = 8)
@@ -103,8 +96,6 @@ public sealed partial class Progress
         Row = new int[spots];
         Places = Enumerable.Repeat("", spots).ToArray();
         CueOffs = Enumerable.Repeat(-1f, 2 * spots).ToArray();
-        Stage = new int[spots];
-        Fails = new int[spots];
         Band = bands?.Length == spots ? bands : new int[spots];
         Names = names ?? Array.Empty<string>();
         Open = spots > 0 ? Band.Min() : 0;
@@ -117,13 +108,13 @@ public sealed partial class Progress
 
     /// <summary>Kept across a hot reload (DrillCore Keep.cs); a build before blocks keeps none: run 1.</summary>
     public sealed record Saved(int[] Wins, int[] Tries, int Current, int Run = 1, int[]? Hints = null, int[]? Row = null,
-        string[]? Places = null, int[]? Stage = null, int[]? Fails = null, int Open = 0, int Lap = 1, int[]? Traded = null,
+        string[]? Places = null, int Open = 0, int Lap = 1, int[]? Traded = null,
         int[]? Streak = null, bool[]? In = null, int[]? SlowLap = null, int[]? LapReps = null, bool[]? Parked = null, bool[]? Back = null,
         int[]? CleanRun = null, bool[]? Standing = null, float[]? CueOffs = null,
         float[][]? Kills = null, float[]? Looks = null, WonState? Goal = null, int[][]? Parks = null, int[]? Resting = null,
         bool Filler = false);
     public Saved Save() => new(Wins.ToArray(), Tries.ToArray(), Current, Run, Hints.ToArray(), Row.ToArray(), Places.ToArray(),
-        Stage.ToArray(), Fails.ToArray(), Open, Lap, Traded.ToArray(), Streak.ToArray(), In.ToArray(), SlowLap.ToArray(),
+        Open, Lap, Traded.ToArray(), Streak.ToArray(), In.ToArray(), SlowLap.ToArray(),
         LapReps.ToArray(), Parked.ToArray(), Back.ToArray(), CleanRun.ToArray(), Standing.ToArray(), CueOffs.ToArray(),
         Kills.Select(x => x.ToArray()).ToArray(), Looks: Looks.ToArray(), Goal: SaveWon(),
         Parks: _parks.Select(x => new[] { x.Key, x.Value }).ToArray(), Resting: _resting.ToArray(), Filler: Filler);
@@ -137,8 +128,6 @@ public sealed partial class Progress
         if (k.Hints?.Length == Count) k.Hints.CopyTo(Hints, 0);
         if (k.Row?.Length == Count) k.Row.CopyTo(Row, 0);
         if (k.Places?.Length == Count) k.Places.CopyTo(Places, 0);
-        if (k.Stage?.Length == Count) k.Stage.CopyTo(Stage, 0);
-        if (k.Fails?.Length == Count) k.Fails.CopyTo(Fails, 0);
         Open = Math.Max(Open, k.Open);
         LoadLap(k);
         LoadPark(k);
@@ -152,10 +141,6 @@ public sealed partial class Progress
     /// <summary>The current spot's rep is hinted: the killer's mark through its Wait.</summary>
     public bool Hinted => Count > 0 && Hints[Current] > 0;
 
-    /// <summary>The current spot's stage and how long the killer holds after the cue on it.</summary>
-    public int StageNow => Count > 0 ? Stage[Current] : Top;
-    public float ReactS(float spotS) => StageNow < Top ? Math.Max(SlowReactS, spotS) : spotS;
-
     /// <summary>A rep's end: its result and when he first saw the killer (s after the cue, null never). A hinted
     /// rep uses one up. Seen in under HintSawS: no hints after it (he knows where); else a missed_unseen or
     /// missed_noshot, or HintRow non-trades in a row, bring HintReps hinted reps of the spot. A trade at killS past the
@@ -165,14 +150,12 @@ public sealed partial class Progress
     {
         var i = Current;
         Tries[i]++;
-        if (won && Stage[i] == Top) Wins[i]++;
+        if (won) Wins[i]++;
         Master(i, won, killS, window);
         FullRep(i);
         Tally(i, won);
         Park(i);
         NoteCue(i, cueOff);
-        Moved = won ? (Stage[i] < Top ? 1 : 0) : ++Fails[i] >= Down && Stage[i] > 0 ? -1 : 0;
-        if (won || Moved != 0) (Stage[i], Fails[i]) = (Stage[i] + Moved, 0);
         _again = !won || SlowAgain(i);
         if (Hints[i] > 0) Hints[i]--;
         Row[i] = won ? 0 : Row[i] + 1;
@@ -208,10 +191,10 @@ public sealed partial class Progress
     }
 
     public string Line(string label) =>
-        (Lap > 1 ? LapLine(label) : $"Spot {Current + 1}/{Count}: {label}  traded {Wins[Current]}/{_need}") + (StageNow < Top ? $"  slow killer: {SlowReactS:0.#} s" : "")
+        (Lap > 1 ? LapLine(label) : $"Spot {Current + 1}/{Count}: {label}  traded {Wins[Current]}/{_need}")
         + (Run > 1 ? $"  again {Run}/{Block}" : "");
 
     public string Footer(double secondsLeft) =>
-        (Lap > 1 ? LapFooter : $"need {_need} full-speed trades a spot · cleared {ClearedCount}/{Count}") + $" · {DrillKit.Clock(secondsLeft)} left"
+        (Lap > 1 ? LapFooter : $"need {_need} trades a spot · cleared {ClearedCount}/{Count}") + $" · {DrillKit.Clock(secondsLeft)} left"
         + BandText();
 }

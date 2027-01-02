@@ -1,31 +1,26 @@
-"""Trade drill ladder: each spot starts slow, unless he trades it at full speed already (coach.tradefast) (plugins/TradeDrill/Model.cs Progress.Stage).
+"""Trade drill: every rep is at full speed, the killer's clock the spot's react_s (plugins/TradeDrill).
 
-Review 1797606066: 1 trade in 29, 5 of the 10 losses with hits on the killer; one mistake ends the rep, so he
-never got a trade to learn from. Stage 0 the killer holds SLOW_REACT_S after the cue, stage TOP his spot's
-react_s (0.4 s, today's drill). A trade goes a stage up, DOWN non-trades in a row at a stage go one down. He
-stays at 1 HP, no armor, on every stage (kuhy, 2026-12-17: "ALWAYS make me have LOWEST POSSIBLE HP"), so the
-review's 100 HP stages are left out. Only TOP trades clear a spot and count in traded_pct (coach.tradedrill
-score: "slow_traded" of "slow_reps" apart). Each rep row logs "stage" (a row without one: TOP, the old drill).
-A session whose reps all lack it ran without the ladder (review 1797609176: a plugin build from before it, spot 9
-cleared in 2 reps): its score says "no_ladder" (no_ladder()). Its reps still count at full speed, as they ran.
+kuhy, 2027-01-02: every opponent is at full strength and he is permanently at 1 HP. The stage ladder (review
+1797606066: a new spot's killer held 1 s after the cue until he traded it) broke it and is gone. Its old rows still
+carry "stage": a rep below TOP was the easier duel, so full() leaves it out of traded_pct and the laps' trades.
+
+checks() is the e2e's: each rep row logs "react_s", the killer's clock as the plugin ran it, and "me" and "killer",
+both feet, by which a later session knows the spot (coach.tradereach.key).
 """
 from __future__ import annotations
 
-TOP = 1                # full speed: the spot's react_s
-DOWN = 3               # non-trades in a row at a stage that take it down
-SLOW_REACT_S = 1.0     # stage 0: the killer holds this long after the cue
-CHECK = "each spot started slow (stage 0; full speed with stage_from), a trade took it to full speed, and only full-speed trades cleared it"
+from coach import tradereach, tradeseen
+
+TOP = 1             # an old row's full-speed duel; a row without "stage": that too
+SEEN_TOL_S = 0.3    # a fight this soon over react_s after the killer's clock: measured, not only logged
+FULL = "every rep ran at full speed: react_s the spot's, no easier stage, and a killer fought that soon after he could"
+FEET = "every rep row had his feet and the killer's"
 
 
 def stage(r: dict) -> int:
-    """A rep row's stage."""
+    """A rep row's stage (old rows; TOP since 2027-01-02)."""
     s = r.get("stage")
     return s if isinstance(s, int) else TOP
-
-
-def no_ladder(reps: list[dict]) -> bool:
-    """No rep row has a "stage": the plugin that ran them had no ladder."""
-    return bool(reps) and not any("stage" in r for r in reps)
 
 
 def full(reps: list[dict]) -> list[dict]:
@@ -33,27 +28,14 @@ def full(reps: list[dict]) -> list[dict]:
     return [r for r in reps if stage(r) >= TOP]
 
 
-def stages(reps: list[dict]) -> list[int]:
-    """Each rep row's stage by the rule, a session's reps in order."""
-    at: dict[object, int] = {}
-    fails: dict[object, int] = {}
-    out = []
-    for r in reps:
-        k = r.get("spot")
-        s = at.setdefault(k, TOP if r.get("stage_from") else 0)
-        out.append(s)
-        if r.get("traded"):
-            at[k], fails[k] = min(TOP, s + 1), 0
-        elif (f := fails.get(k, 0) + 1) >= DOWN and s > 0:
-            at[k], fails[k] = s - 1, 0
-        else:
-            fails[k] = f
-    return out
+def _soon(r: dict, react_s: float) -> bool:
+    """His killer fought within SEEN_TOL_S over react_s after his clock."""
+    t, fight = tradeseen.clock(r), r.get("fight_s")
+    return t is not None and isinstance(fight, (int, float)) and fight - t <= react_s + SEEN_TOL_S
 
 
-def ladder_ok(reps: list[dict]) -> bool:
-    """Every row's "stage" as the rule says, and every spot traded at full speed (the self-test clears all)."""
-    want = stages(reps)
-    spots = {r.get("spot") for r in reps}
-    cleared = {r.get("spot") for r, s in zip(reps, want) if s == TOP and r.get("traded")}
-    return bool(reps) and [r.get("stage") for r in reps] == want and cleared == spots
+def checks(reps: list[dict], react_s: float) -> list[tuple[str, bool]]:
+    """The self-test's, on its counted reps: no slower killer."""
+    speed = bool(reps) and all(r.get("react_s") == react_s and "stage" not in r for r in reps)
+    feet = bool(reps) and all(None not in tradereach.key("", "", r.get("me"), r.get("killer"))[2:] for r in reps)
+    return [(FULL, speed and any(_soon(r, react_s) for r in reps)), (FEET, feet)]

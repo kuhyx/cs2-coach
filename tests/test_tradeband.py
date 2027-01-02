@@ -65,7 +65,7 @@ class PluginTest(unittest.TestCase):
     def test_the_rule_is_the_plugins(self) -> None:
         cs = (ROOT / "plugins" / "TradeDrill" / "Model.Band.cs").read_text()
         self.assertIn(f"Unlock = {B.UNLOCK};", cs)
-        self.assertIn("Done(i) || Stage[i] >= Top", cs)  # cleared or parked (Model.Park.cs)
+        self.assertIn("Done(i) || Traded[i] > 0", cs)  # cleared or parked (Model.Park.cs)
         self.assertIn("if (!Done(i) && Band[i] <= Open)", (ROOT / "plugins" / "TradeDrill" / "Model.cs").read_text())
         main = (ROOT / "plugins" / "TradeDrill" / "TradeDrill.cs").read_text()
         self.assertIn('["band"] = s.Band, ["open"] = open', main)

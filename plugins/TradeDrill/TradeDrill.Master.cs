@@ -1,8 +1,8 @@
 // The mastered spot's tighter window in the game (Model.Master.cs has the rule and why). A kill past it flashes
 // "Slow 2.6" in place of "TRADED 2.7"; his window goes to the console, with ", again" when the spot comes again. No window
-// on a P250 rep (Scaffold.cs). Each rep row logs "window_s" (null: none), "slow" and "streak" (the spot's full-speed
+// on a P250 rep (Scaffold.cs). Each rep row logs "window_s" (null: none), "slow" and "streak" (the spot's
 // trades in a row this lap, after the rep); coach.trademaster replays the rules on them.
-// Self-test: the window comes after TestMasterTrades full-speed trade and only from lap TestMasterLap, so the staged
+// Self-test: the window comes after TestMasterTrades trade and only from lap TestMasterLap, so the staged
 // reps of laps 1 and 2 stay as they are. There both bots are held until TestSlowS past the window, so the kill is slow;
 // the session ends once the spot's repeat was played (Test.cs TestCovered).
 using System.Globalization;
@@ -25,7 +25,7 @@ public sealed partial class TradeDrill
     /// <summary>How long the killer holds after mutual sight; in the self-test, past the window until a kill was slow.</summary>
     float HoldS()
     {
-        var react = _progress!.ReactS(Current!.ReactS);
+        var react = Current!.ReactS;
         return _d.Test && !_owed && !_testRepeated && MasterWindow() is { } w
             ? MathF.Max(react, w + TestSlowS - SinceCue()) : react;
     }

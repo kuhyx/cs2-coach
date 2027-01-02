@@ -2,8 +2,8 @@
 
 Each chance of his matches (coach.trades: a mate died near him, one of him and the killer saw the other) is a spot,
 per map, data/trades/trades_<map>.json, those he missed or died in first. The plugin puts the killer where he stood
-on a random cue and drops the mate as his kill; he trades him at 1 HP. A spot starts slow (coach.tradestage,
-coach.tradefast), near to far in bands (coach.tradeband). Rows in csgo/tradedrill/results.jsonl:
+on a random cue and drops the mate as his kill; he trades him at 1 HP, every rep at full speed
+(coach.tradestage), near to far in bands (coach.tradeband). Rows in csgo/tradedrill/results.jsonl:
 
     {"t", "session", "map", "spot", "label", "traded", "result": "traded|lost|missed_unseen (never saw
      him)|missed_noshot (saw him, no shot)|missed_late (shot, no kill in time)|knifed (killed him
@@ -16,7 +16,8 @@ coach.tradefast), near to far in bands (coach.tradeband). Rows in csgo/tradedril
      "saw_s" (cue to his first sight, coach.tradeseen), "first_shot_s" (cue to his first shot),
      "mate_feed" (the killfeed's: the killer's gun, "ak47", or "suicide"), "match",
      "weapon", "killer_weapon", "run" (its spot's try in a row, Model.cs Progress.Next), "hint" (coach.tradehint),
-     "killer_place" (his place name, "" until the spot's first cue), "stage" (0 slow, 1 full speed),
+     "killer_place" (his place name, "" until the spot's first cue), "react_s" (the killer's clock),
+     "me", "killer" (both feet),
      "knifed" (the knife out over 0.3 s in the rep, coach.tradeknife), "speed", "limit", "moving", "stop",
      "stop_ms" (his first shot after the cue, coach.tradestop), "killer_armor", "killer_helmet", "band",
      "open" (coach.tradeband), "lap" (coach.tradelap), "killer_died_by" (a void rep's {"by", "weapon", "s"}, else null),
@@ -32,7 +33,7 @@ coach.tradefast), near to far in bands (coach.tradeband). Rows in csgo/tradedril
     {"t", "session", "map", "event": "timeup" ("complete" before laps, coach.tradelap), "lap", "cleared", "spots"}
 
 score() gives traded_pct (the metric, full-speed reps only, gate: coach.tradefloor), each coach.trade*
-helper's keys, the median seconds to a full-speed trade and to seeing him, the slow stage's apart, the late
+helper's keys, the median seconds to a full-speed trade and to seeing him, the late
 kills, the knifed reps; void, afk and scaffold reps count only there.
 
     python -m coach.tradedrill  # write data/trades/trades_<map>.json
@@ -44,7 +45,7 @@ import math
 from collections import Counter
 from pathlib import Path
 
-from coach import (pluginbuild, setups, skipped, tradeafk, tradeband, tradebig, tradebusy, tradecue, tradefast, tradefloor, tradefollow, tradehint, tradehold, tradeknife, tradelap,
+from coach import (pluginbuild, setups, skipped, tradeafk, tradeband, tradebig, tradebusy, tradecue, tradefloor, tradefollow, tradehint, tradehold, tradeknife, tradelap,
                    tradeleash, trademaster, tradepark, tradepool, tradereach, tradeready, tradescaffold, tradesight, tradestage, tradestop, tradeswing, tradetap, tradevoid, tradewon)
 from coach.keyscfg import keys_cfg
 from coach.paths import ROOT
@@ -117,12 +118,11 @@ def maps(candidates: list[str], folder: Path = OUT) -> list[str]:
 def session(mp: str, wins_needed: int = WINS_NEEDED, folder: Path = OUT, start_spot: int = 0,
             park_reps: int = tradepark.PARK_REPS, past: list[dict] | None = None) -> dict:
     """The plugin's session.json (coach.serverdrills.write_session), the drill's part; each spot with his gun's
-    limit, banded (coach.tradeband) and its stage (coach.tradefast). `start_spot`: 1-based, a crash resumed (coach.history.resume):
+    limit, banded (coach.tradeband). `start_spot`: 1-based, a crash resumed (coach.history.resume):
     the plugin starts there with its band open, as peeks do (ae29201); the banded order is the same each time.
     Out of reach: left out (coach.tradereach)."""
     ss, plan = tradereach.keep(mp, skipped.read("TradeDrill", mp, spot_file(mp, folder)), past)
     ss = [s | {"limit": limit(s["me"]["weapon"])} for s in tradeband.banded(ss)]
-    ss = tradefast.mark(mp, ss, [] if past is not None else None)  # a test reads no history
     out = {"wins_needed": wins_needed, "trade_s": TRADE_S, "spots": ss, "bands": list(tradeband.LABELS),
            "lap_wins": tradelap.LAP_WINS, "lap_pct": tradelap.WEAK_PCT, "park_reps": park_reps}
     return tradepark.opening(mp, out, start_spot, plan, past)
@@ -130,8 +130,8 @@ def session(mp: str, wins_needed: int = WINS_NEEDED, folder: Path = OUT, start_s
 
 def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: float = 5.0) -> dict:
     """Traded % of the full-speed reps (inside the drill windows, if given), held under the gate while a spot
-    is under its floor (coach.tradefloor), the median seconds to such a trade; the slow stage
-    apart (coach.tradestage), "no_ladder" if no rep had a stage."""
+    is under its floor (coach.tradefloor), the median seconds to such a trade. An old
+    slow-killer rep (coach.tradestage) is no full-speed rep."""
     def inside(r: dict) -> bool:
         return wins is None or any(a - slack <= r.get("t", 0) <= b + slack for a, b in wins)
     reps = [r for r in rs if "result" in r and inside(r)]
@@ -139,20 +139,17 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     ends = [r for r in rs if r.get("event") in ("complete", "timeup")]
     end = ends[-1] if ends else {}
     top = tradestage.full(reps)
-    slow = [r for r in reps if tradestage.stage(r) < tradestage.TOP]
     traded = [r for r in top if r.get("traded")]
     late = [r for r in rs if r.get("event") == "late_kill" and inside(r)]
     enough = len(top) >= MIN_REPS or bool(end)
     pct = round(100 * len(traded) / len(top), 1) if top and enough else None
     return {
         "reps": len(reps), "traded": len(traded), "full_reps": len(top),
-        "slow_reps": len(slow), "slow_traded": sum(bool(r.get("traded")) for r in slow),
         "traded_pct": pct,
         "results": dict(Counter(r["result"] for r in reps)),
         "secs": median([r["secs"] for r in traded if isinstance(r.get("secs"), (int, float))]),
         "saw_s": median([r["saw_s"] for r in reps if isinstance(r.get("saw_s"), (int, float))]),
         "late_kills": len(late), "knifed": tradeknife.knifed(reps), "laps": tradelap.score(reps), "void": void, "afk": afk,
-        "no_ladder": tradestage.no_ladder(reps),
         "cleared": end.get("cleared"), "spots": end.get("spots"),
         "complete": end.get("event") == "complete", "ended": end.get("event"), "ended_t": end.get("t"),
         "spot_sight": tradeswing.sight(reps),
@@ -176,13 +173,13 @@ def test_stage(tmp: Path, n: int) -> dict:
     real = json.loads(spot_file(TEST_MAP).read_text())
     ss = sorted(real, key=lambda s: s.get("killer_dist") or 1e9)[:n]
     ss = tradeband.test_spots([in_view(s) for s in ss])
-    ss = tradefast.seed(tradeswing.stage(ss, real))
+    ss = tradeswing.stage(ss, real)
     (tmp / "trades").mkdir(exist_ok=True)
     spot_file(TEST_MAP, tmp / "trades").write_text(json.dumps(ss))
     return {"folder": tmp / "trades", "wins_needed": 1, "park_reps": tradepark.TEST_PARK, "past": []}
 
 
-TEST_FIELDS = ("spot", "lap", "parked", "label", "result", "run", "stage", "hint", "saw_s", "saw_by", "secs", "cue_s", "my_hits", "killer_placed", "knifed", "ready_s", "drift_u", "leash_resets", "stop", "speed", "cue_speed", "cue_off_deg", "killer_armor", "band", "killer_died_by", "followup_s", "los_from_start", "swing_u", "killer_drift_u", "window_s", "slow", "event", "late_s")
+TEST_FIELDS = ("spot", "lap", "parked", "label", "result", "run", "react_s", "hint", "saw_s", "saw_by", "secs", "cue_s", "my_hits", "killer_placed", "knifed", "ready_s", "drift_u", "leash_resets", "stop", "speed", "cue_speed", "cue_off_deg", "killer_armor", "band", "killer_died_by", "followup_s", "los_from_start", "swing_u", "killer_drift_u", "window_s", "slow", "event", "late_s")
 LATE = "a kill just after a miss was logged late_kill, 0 < late_s <= 2"
 BUILD = "its ready row named the build of these sources (coach.pluginbuild)"
 ARMOR = "every rep logged the killer's armor and helmet as the spot gave them (the self-test's: none)"
@@ -203,14 +200,14 @@ def test_checks(rows: list[dict]) -> list[tuple[str, bool]]:
              bool(rs) and all(r.get("mate_feed") == str(r.get("killer_weapon")).removeprefix("weapon_") for r in rs)),
             ("the cue came 1-2.5 s into the rep", bool(rs) and all(0.9 <= tradeleash.drawn_cue_s(r) <= 2.6 for r in rs)),
             (tradepark.REPEATED, tradepark.blocks(rs, tradepark.TEST_PARK)), (tradehint.CHECK, tradehint.hint_ok(rs)),
-            (tradestage.CHECK, tradestage.ladder_ok(rs)), (tradeknife.CHECK, tradeknife.knife_ok(rs)),
+            *tradestage.checks(rs, REACT_S), (tradeknife.CHECK, tradeknife.knife_ok(rs)),
             (ARMOR, bool(rs) and all(r.get("killer_armor") == 0 and r.get("killer_helmet") is False for r in rs)),
             (tradeband.CHECK, tradeband.bands_ok(rs)), (tradeready.CHECK, tradeready.ready_ok(rs)),
             (LATE, any(r.get("event") == "late_kill" and 0 < r.get("late_s", 0) <= 2 for r in rows)), *tradestop.checks(rs),
             *tradelap.checks(tradevoid.counted(rows), tradepark.TEST_PARK), *tradepark.checks(tradevoid.counted(rows)),
             (BUILD, pluginbuild.current("TradeDrill", rows)), (tradevoid.CHECK, tradevoid.void_ok(rows)), *tradeafk.checks(rows), *tradefollow.checks(rs),
             *tradeswing.checks(rows), *tradebig.checks(rows), *tradecue.checks(rs), *tradeleash.checks(rs), *tradereach.checks(rows),
-            *tradesight.checks(rs, TRADE_S), *tradefast.checks(rs), *tradehold.checks(rs), *tradetap.checks(rs), *tradescaffold.checks(rows), *trademaster.checks(rs), *tradewon.checks(rows)]
+            *tradesight.checks(rs, TRADE_S), *tradehold.checks(rs), *tradetap.checks(rs), *tradescaffold.checks(rows), *trademaster.checks(rs), *tradewon.checks(rows)]
 
 
 def main() -> None:

@@ -67,8 +67,6 @@ class LapTest(unittest.TestCase):
         self.assertEqual(L.clean(CLEAN), {1, 2})
         self.assertEqual(L.clean(CLEAN[1:3]), set())  # two in a row
         self.assertEqual(L.clean([*CLEAN[:3], sight(1, False)]), set())  # a miss starts the run again
-        self.assertEqual(L.clean([*CLEAN[:2], sight(1, True, stage=0)]), set())  # a slowed killer's trade not counted,
-        self.assertEqual(L.clean([*CLEAN[:2], sight(1, True, stage=0), sight(1, True, 2)]), {1})  # nor breaks the run
 
     def test_it_comes_back_every_third_lap(self) -> None:
         self.assertEqual([L.held(CLEAN, k) for k in (2, 3, 4, 5, 6)], [{1}, set(), {1}, {1}, set()])

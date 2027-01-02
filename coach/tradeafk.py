@@ -1,10 +1,10 @@
 """Trade drill: a rep he was away from ends "afk" (plugins/TradeDrill/TradeDrill.Afk.cs).
 
 Review 1797757861: the cue frames at t 70.36, 82.11, 110.84 and 127.55 show the Esc menu and the scoreboard over
-live reps, logged lost and missed_unseen; they put spot 1 back to slow and parked it. The plugin now ends a rep
+live reps, logged lost and missed_unseen; they slowed spot 1 (the since removed ladder) and parked it. The plugin now ends a rep
 with no key and a still view in Wait after 8 s (since his last input or the rep's clock: the leash asks him to
 stand still there, review 1797770943) or in Live after 2 s (since his last input or the cue), or with the
-scoreboard held, as result "afk" ("why": idle|scoreboard, "phase": wait|live, "idle_s"): no try, no stage, no park
+scoreboard held, as result "afk" ("why": idle|scoreboard, "phase": wait|live, "idle_s"): no try, no park
 count, no hint. The rep waits (PAUSED) for his next input, the session's clock gets that time back, the same spot
 and try come again with the cue 1.5 s after it, and that rep's row logs "afk_s". Here: afk reps out of the score
 (coach.tradevoid.counted) and the self-test's check of its staged pause.

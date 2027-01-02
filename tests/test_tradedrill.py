@@ -9,7 +9,6 @@ from unittest import mock
 
 from coach import drillplan, gui_data, pluginbuild, serverdrills, trademaster, tradevoid
 from coach import tradedrill as T
-from coach import tradefast
 
 
 def chance(outcome: str, place: str = "LongDoors", killer_dist: int = 500, gun: str = "AK-47") -> dict:
@@ -26,7 +25,8 @@ def rep(result: str, secs: float | None = 1.2, t: float = 100.0) -> dict:
             "killer_hp_end": None if result == "traded" else 1, "speed": 3.0, "limit": 73.1, "moving": False, "stop": "still",
             "killer_armor": 0, "killer_helmet": False, "killer_hp_after": None, "followup_s": None,
             "cue_speed": 2.0, "cue_off_deg": 8.5, "shot_off_deg": 1.2,
-            "flinch": False, "flinch_shot_s": None}
+            "flinch": False, "flinch_shot_s": None,
+            "react_s": 0.4, "me": [1.0, 2.0, 3.0], "killer": [4.0, 5.0, 6.0]}
 
 
 class SpotsTest(unittest.TestCase):
@@ -113,11 +113,9 @@ class SelfTestTest(unittest.TestCase):
                 rep("void") | {"spot": 2, "run": 3, "hint": True, "killer_hp_end": None, "killer_died_by": {"by": "self"}},
                 rep("traded") | {"spot": 2, "run": 3, "hint": True}, late,
                 {"result": "afk", "spot": 1, "run": 1, "traded": False, "why": "idle", "phase": "wait", "idle_s": 8.0},  # tradeafk
-                rep("lost_hit") | {"spot": 1, "run": 1, "hint": False, "stage": 1, "killer_hp_after": 6, "my_hits": 1,
+                rep("lost_hit") | {"spot": 1, "run": 1, "hint": False, "killer_hp_after": 6, "my_hits": 1,
                                      "test_follow": True, "afk_s": 9.0, "flinch": True, "flinch_shot_s": 0.25},
-                rep("traded") | {"spot": 1, "run": 2, "hint": False, "stage": 1, "test_still": True, "cue_s": 2.55}]
-        for r in reps[:5]:
-            r["stage"] = 0
+                rep("traded") | {"spot": 1, "run": 2, "hint": False, "test_still": True, "cue_s": 2.55}]
         for r in reps:
             r |= {"band": r["spot"] - 1, "open": 0 if r is reps[0] else 1}
         for i, r in enumerate(x for x in reps if "result" in x):
@@ -128,10 +126,10 @@ class SelfTestTest(unittest.TestCase):
         reps.append({"event": "swing_probe", "label": "x", "los_from_start": False, "swing_u": 120})
         reps += [{"event": "swing_probe", "label": "y", "los_from_start": False, "swing_u": None},  # coach.tradereach
                  {"event": "no_trade_spot", "spot": None, "label": "y", "me": [1, 2, 3], "killer": [4, 5, 6], "probe": True}]
-        reps += [rep(res) | {"spot": spot, "lap": 2, "run": run, "hint": False, "stage": 1, "band": spot - 1, "open": 1, "knifed": False,
+        reps += [rep(res) | {"spot": spot, "lap": 2, "run": run, "hint": False, "band": spot - 1, "open": 1, "knifed": False,
                              "los_from_start": True, "swing_u": 0, "parked": back} for res, spot, run, back in
                  (("traded", 2, 1, True), ("traded", 1, 1, False), ("lost", 2, 1, False), ("traded", 2, 2, False), ("traded", 1, 1, False))]
-        reps += [rep("traded", secs) | {"spot": 2, "lap": 3, "run": run, "hint": False, "stage": 1, "band": 1, "open": 1, "window_s": 1.8,
+        reps += [rep("traded", secs) | {"spot": 2, "lap": 3, "run": run, "hint": False, "band": 1, "open": 1, "window_s": 1.8,
                                         "slow": run == 1, "knifed": False, "parked": run == 1, "los_from_start": True, "swing_u": 0} for secs, run in ((1.9, 1), (1.2, 2))]
         reps += [{"event": "won", "lap": 2, "pct": 80, "active_min": 1.0}, {"event": "timeup", "lap": 3}]
         for r in reps:
@@ -139,7 +137,7 @@ class SelfTestTest(unittest.TestCase):
         for r in reps:  # held; drift put back once (tradeleash)
             r |= {"drift_u": 100.0, "leash_resets": 1, "cue_s": 2.0} if r is reps[0] else {"drift_u": 2.5, "leash_resets": 0}
         for r in (x for x in reps if "result" in x):  # coach.tradesight
-            r |= {"moved_u": 0.0, "fight_s": 1.6 if r is reps[0] else 2.04 if r.get("los_turn") else None, "from_sight": False, "trade_s": T.TRADE_S,
+            r |= {"moved_u": 0.0, "fight_s": 0.95 if r is reps[0] else 2.04 if r.get("los_turn") else None, "from_sight": False, "trade_s": T.TRADE_S,
                   "killer_first_shot_s": 1.7 if r is reps[0] else None}
             r |= {"saw_pos": [1.0, 2.0, 3.0], "saw_view_off_deg": 9.5, "saw_traces_of_3": 3} if r.get("saw_s") is not None else {}
             r |= {"shot_pos": [1.0, 2.0, 3.0]} if r.get("first_shot_s") is not None else {}  # coach.tradeseen
@@ -174,13 +172,13 @@ class SelfTestTest(unittest.TestCase):
         for r in (x for x in reps if "result" in x):
             r["burst"] = [[t, 0, 1, 40] if i < len(r["hits"]) else [t, 0, None, None] for i, t in enumerate(r["shots"])]
         ok = dict(T.test_checks(reps + [{"event": "ready", "build": pluginbuild.source_id("TradeDrill")}]))  # coach.pluginbuild
-        self.assertEqual([k for k, v in ok.items() if not v], [tradefast.CHECK])  # no seeded spot: test_tradefast
+        self.assertEqual([k for k, v in ok.items() if not v], [])
         self.assertFalse(dict(T.test_checks([rep("traded") | {"saw_s": None}]))[
             "a trade logged when I first saw and shot the killer, and my damage"])
         bad = dict(T.test_checks([rep("lost") | {"result": "missed?", "killer_placed": False, "cue_s": 4.0,
                                                     "mate_feed": "suicide", "stop": None, "killer_armor": 100,
                                                     "killer_hp_after": 0, "cue_off_deg": None, "saw_by": None,
-                                                    "flinch": None}]))
+                                                    "flinch": None, "me": None}]))
         self.assertFalse(any(bad.values()))
         self.assertFalse(any(dict(T.test_checks([])).values()))
         self.assertFalse(dict(T.test_checks([rep("traded") | {"killer_helmet": None}]))[T.ARMOR])  # not logged

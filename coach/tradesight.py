@@ -5,9 +5,9 @@ he saw the killer only at 1.53-1.94 s against a 0.4 s react timed from the cue: 
 seeing him, 2 first shots at 1.73-1.74 s before any sight. On a spot whose swing point is over LONG_U away the
 killer fights his react time after the first tick he is spotted by him, not after the cue, and the trade window
 grows by swing_u / PER_U s. There a rep with no kill whose first shot came before he saw the killer ends
-"blind_fire"; a missed_unseen with him never STILL_U from his spot ends "no_swing". Both are misses (ladder,
-tries, hints). Every rep row logs "moved_u", "fight_s" (cue to the killer's fight, null none), "trade_s" (its
-window) and "from_sight" (a long swing: the window's extra time). Review 1797711430 (the slow killer fired 0.11-0.47 s
+"blind_fire"; a missed_unseen with him never STILL_U from his spot ends "no_swing". Both are misses (tries,
+hints). Every rep row logs "moved_u", "fight_s" (cue to the killer's fight, null none), "trade_s" (its
+window) and "from_sight" (a long swing: the window's extra time). Review 1797711430 (the then 1 s killer fired 0.11-0.47 s
 after saw_s on spot 2): since idea 1797711430-2 every rep's killer clock starts at mutual sight, his sight and the
 killer's own trace to him, so fight_s is at least his react time after saw_s, or after 1 s of an open line he never
 turned to (coach.tradeseen.clock; coach.tradekiller checks the shot). score() counts both next to traded_pct; line() is the coach's report line.
@@ -21,7 +21,6 @@ RESULTS = (NO_SWING, BLIND_FIRE)
 LONG_U = 100.0                 # TradeDrill.Sight.cs LongU
 PER_U = 250.0                  # ... PerU
 STILL_U = 50.0                 # ... StillU
-SLOW_REACT_S, TOP_REACT_S = 1.0, 0.4   # the killer's hold: slow stage, full speed (coach.tradedrill REACT_S)
 FIGHT_TOL_S = 0.1
 LOGGED = ("every rep logged moved_u, fight_s, trade_s and from_sight; the killer fought no sooner than his react time "
           "after he saw him, the window the session's (longer on a long swing)")
@@ -57,8 +56,7 @@ def fine(r: dict, trade_s: float) -> bool:
         return False
     if r.get("trade_s") != window(r.get("swing_u"), trade_s) or r["from_sight"] is not (window(r.get("swing_u"), 0) > 0):
         return False
-    react = TOP_REACT_S if r.get("stage", 1) else SLOW_REACT_S
-    return r["fight_s"] is None or (t := tradeseen.clock(r)) is not None and r["fight_s"] - t >= react - FIGHT_TOL_S
+    return r["fight_s"] is None or (t := tradeseen.clock(r)) is not None and r["fight_s"] - t >= tradeseen.REACT_S - FIGHT_TOL_S
 
 
 def checks(reps: list[dict], trade_s: float) -> list[tuple[str, bool]]:

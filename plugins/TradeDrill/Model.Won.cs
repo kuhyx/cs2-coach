@@ -1,5 +1,5 @@
 // The win he can reach (review 1798831481: "there just seems no way for me to win even if I clear every lap
-// correctly"; NewLap() always gave another). Won, once: every spot (not skipped, not resting: Model.Park.cs) has its full-speed trades, one later
+// correctly"; NewLap() always gave another). Won, once: every spot (not skipped, not resting: Model.Park.cs) has its trades, one later
 // lap holding at least two thirds of them was cleared (none parked), and the gate is met: GatePct % of the full-speed
 // reps traded, FloorPct % on every spot with FloorReps of them (coach.tradefloor, drills/drill/trade.json). The
 // laps go on after it. Kept across a hot reload. Plain C#, as Model.cs.
@@ -22,7 +22,7 @@ public sealed partial class Progress
     public bool AnyLap { get; set; }
 
     /// <summary>Self-test: this many opening reps are no full-speed reps for the gate, being misses it forces itself
-    /// (TradeDrill.Test.cs), on the spot it starts at full speed (coach.tradefast.seed).</summary>
+    /// (TradeDrill.Test.cs).</summary>
     public int Forced { get; set; }
 
     /// <summary>His full-speed trades, % of the full-speed reps.</summary>
@@ -31,10 +31,10 @@ public sealed partial class Progress
     bool GateMet => Full.Sum() > 0 && Wins.Sum() * 100 >= GatePct * Full.Sum()
         && Enumerable.Range(0, Count).All(i => Full[i] < FloorReps || Wins[i] * 100 >= FloorPct * Full[i]);
 
-    /// <summary>A rep's end (Record, before the stage moves).</summary>
+    /// <summary>A rep's end (Record).</summary>
     void FullRep(int i)
     {
-        if (Stage[i] == Top && Tries.Sum() > Forced) Full[i]++;
+        if (Tries.Sum() > Forced) Full[i]++;
     }
 
     /// <summary>The current lap as it stands: a later one, cleared, with two thirds of the spots.</summary>

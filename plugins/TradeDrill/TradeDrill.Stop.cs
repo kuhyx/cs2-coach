@@ -5,7 +5,7 @@
 // takes his first shot after the cue. The row logs "speed", "limit" (his gun's accurate speed, coach.tradedrill
 // session), "moving" (over it), "stop" (counter, release, still or moving) and "stop_ms". A kill opened by a
 // shot on the move (FirstStop.Moving: moving, or released under 80 ms after the stop, as peeks' won_moving) is
-// "traded_moving": no trade (traded false, a non-trade for the ladder, tries and hints), so it never counts
+// "traded_moving": no trade (traded false, a non-trade for tries and hints), so it never counts
 // toward WinsNeeded; flashed "TRADED, moving shot (142 u/s): not counted. Stop first".
 // Self-test: until a rep ends traded_moving, the bot playing him is pushed sideways (TestPushV) from the
 // moment the bots fight to its first shot; on the other reps it is held still then (bots strafe as they

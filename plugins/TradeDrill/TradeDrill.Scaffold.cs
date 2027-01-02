@@ -4,7 +4,7 @@
 // On a tap_far spot (Tap.cs) with the CZ, ScaffoldAfter held reps in a row of that spot (one of its reps not held
 // starts the count again; void and afk reps don't count) serve its next ScaffoldReps reps with ScaffoldGun: the spot
 // stays (no Progress.Next) from that held rep to the last scaffold rep, and the scaffold reps don't count (no
-// Progress.Record: no clearing, ladder, park or hint step; coach.tradevoid.counted drops them from the score and the
+// Progress.Record: no clearing, park or hint step; coach.tradevoid.counted drops them from the score and the
 // gate). Then the match weapon again (Next after the last one: after a miss that is the same spot, Run + 1). A held
 // rep on the CZ after that starts the count again. The CZ only: the other pistols are semi-auto already.
 // HUD budget: the held rep's one result sentence names his gap ("HELD: 100 ms between shots, tap every 0.25 s",

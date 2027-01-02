@@ -6,9 +6,8 @@
 // 1-2.5 s the killer stands where he stood, looking where he looked, the mate drops as his kill ("TRADE!"), and
 // after his reaction time the killer fights for real. The rep ends when you kill him (traded), he kills you (lost;
 // lost_hit: Follow.cs) or TradeS pass (missed_unseen|missed_noshot|missed_late, Late.cs; no_swing|blind_fire,
-// Sight.cs). Missed spots hint (Hint.cs). Each spot starts slow, the killer
-// holding 1 s after the cue; a trade brings full speed (his react_s), 3 non-trades in a row there slow again; only
-// full-speed trades clear (Model.cs Progress); near to far, Model.Band.cs. A miss serves its spot again at once, up
+// Sight.cs). Missed spots hint (Hint.cs). Every rep is
+// at full speed; near to far, Model.Band.cs. A miss serves its spot again at once, up
 // to 3 tries ("again 2/3", Progress.Next); a trade or the 3rd try moves on; a slow kill on a mastered
 // spot repeats it too (Master.cs). A spot is cleared after N trades; then
 // laps of weak and parked spots (Model.Lap.cs, .Park.cs) till time's up. The knife out is no trade (Knife.cs), nor
@@ -63,7 +62,6 @@ public sealed partial class TradeDrill : BasePlugin
                 _progress = _d.Session == null ? null : new Progress(_d.Session.Spots.Count, _d.Session.WinsNeeded,
                     _d.Session.Spots.Select(x => x.Band).ToArray(), _d.Session.Bands.ToArray(), _d.Session.StartSpot - 1,
                     _d.Session.LapWins, _d.Session.LapPct, _d.Session.ParkReps);
-                _progress?.StartFast(_d.Session!.Spots);  // Model.Fast.cs
                 if (_progress != null && _d.Kept<Progress.Saved>() is { } k) _progress.Load(k);
                 _progress?.Regone(_d.Gone);
                 _phase = Phase.Idle;
@@ -251,23 +249,23 @@ public sealed partial class TradeDrill : BasePlugin
         var traded = result == "traded";
         _d.Trace($"rep end: {result}");
         HideHint();
-        var (stage, open) = (_progress.StageNow, _progress.Open);
+        var open = _progress.Open;
         Judge(result);  // Master.cs: counted, slow or not
         _d.Row(LateFields(result).Concat(new Dictionary<string, object?>
         {
-            ["spot"] = _progress.Current + 1, ["lap"] = _progress.Lap, ["label"] = s.Label, ["result"] = result, ["traded"] = traded, ["run"] = _progress.Run, ["stage"] = stage, ["band"] = s.Band, ["open"] = open, ["knifed"] = _knifed,
+            ["spot"] = _progress.Current + 1, ["lap"] = _progress.Lap, ["label"] = s.Label, ["result"] = result, ["traded"] = traded, ["run"] = _progress.Run, ["react_s"] = Math.Round((double)s.ReactS, 2), ["me"] = s.Me.Pos, ["killer"] = s.Killer.Pos, ["band"] = s.Band, ["open"] = open, ["knifed"] = _knifed,
             ["secs"] = _cueT is { } t ? Math.Round(Server.CurrentTime - t, 2) : null,
             ["cue_s"] = Math.Round(_cueAt - _repStart, 2), ["ready_s"] = _readyS, ["my_hits"] = _myHits, ["killer_placed"] = _placed,
             ["mate_feed"] = _mateFeed, ["hint"] = _hint, ["killer_place"] = _progress.Places[_progress.Current],
             ["match"] = s.Outcome, ["weapon"] = Gun(s), ["killer_weapon"] = s.Killer.Weapon,
-        }).Concat(StopRow(s)).Concat(VoidRow(result)).Concat(LeashRow()).Concat(GunRow()).Concat(AfkRow()).Concat(BigRow()).Concat(MasterRow()).Concat(_progress.FastRow(s, Counts(result))).ToDictionary(kv => kv.Key, kv => kv.Value));
+        }).Concat(StopRow(s)).Concat(VoidRow(result)).Concat(LeashRow()).Concat(GunRow()).Concat(AfkRow()).Concat(BigRow()).Concat(MasterRow()).ToDictionary(kv => kv.Key, kv => kv.Value));
         _d.Flash(result == Void ? VoidText() : result switch
         {
             _ when TapText(result) is { } tap => tap,
             "traded" => TradedText(), "lost" => "LOST", LostHit => FollowText(), "missed_unseen" => UnseenText(),
             "missed_noshot" => NoShotText(),
             "knifed" => "KNIFED: keep your gun out", TradedMoving => MovingText(), _ => SightText(result),
-        } + (result is LostHit or BlindFire ? "" : StopText()) + HintText() + StageText() + _progress.OpenedText + _progress.ParkText(s.Label), 2.5f);
+        } + (result is LostHit or BlindFire ? "" : StopText()) + HintText() + _progress.OpenedText + _progress.ParkText(s.Label), 2.5f);
         ConsoleLine(s);  // Big.cs
         Server.ExecuteCommand("bot_stop 1");
         TestLate();
@@ -285,14 +283,6 @@ public sealed partial class TradeDrill : BasePlugin
         _phase = Phase.Pause;
         Later(WonStep());
     }
-
-    /// <summary>The flash's word on a stage change (Model.cs Progress.Moved).</summary>
-    string StageText() => _progress!.Moved switch
-    {
-        > 0 => "\nUp: full speed next, the killer fights at once",
-        < 0 => $"\n{Progress.Down} in a row: the killer waits {Progress.SlowReactS:0.#} s again",
-        _ => "",
-    };
 
     void Restart(bool skip)
     {

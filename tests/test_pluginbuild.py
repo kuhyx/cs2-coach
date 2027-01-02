@@ -1,5 +1,5 @@
-"""coach.pluginbuild: the server's plugin is an old build (review 1797609176: no row had a "stage", the ladder
-never ran and nothing said so). Also tradestage.no_ladder in the trade score."""
+"""coach.pluginbuild: the server's plugin is an old build (review 1797609176: no row had the field the new build logs
+and nothing said so). """
 from __future__ import annotations
 
 import json
@@ -10,7 +10,6 @@ import pytest
 
 from coach import history, pluginbuild, pluginready, serverdrills
 from coach import tradedrill as T
-from coach import tradestage as S
 from coach.paths import ROOT
 
 
@@ -103,7 +102,7 @@ def test_main_prints_the_id(capsys: pytest.CaptureFixture[str]) -> None:
 
 def test_server_evidence_of_an_old_build(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(serverdrills, "folder", lambda drill: tmp_path)
-    rep = {"t": 1.0, "session": "s1", "spot": 1, "result": "traded", "traded": True, "secs": 1.0, "stage": 0}
+    rep = {"t": 1.0, "session": "s1", "spot": 1, "result": "traded", "traded": True, "secs": 1.0}
     base = {"shots": 5, "need_shots": 0, "seen_map": True, "ok_time": True, "ok_shots": True, "active_min": 1, "inputs": True}
     for build, stale in ((pluginbuild.source_id("TradeDrill"), False), ("old", True)):
         (tmp_path / "results.jsonl").write_text(
@@ -124,14 +123,6 @@ def test_history_records_stale_plugin(tmp_path: Path) -> None:
         row = history.record(act, why, lambda a, ev=ev: ev)  # type: ignore[misc]
         assert row is not None and row["why"] == want
     assert history.load()[0]["evidence"]["stale_plugin"]["source"] == "abc"
-
-
-def test_no_ladder() -> None:
-    old = [{"t": 1.0, "spot": 9, "result": "traded", "traded": True, "secs": 1.0}] * 2
-    assert S.no_ladder(old) and not S.no_ladder([]) and not S.no_ladder(old + [old[0] | {"stage": 0}])
-    g = T.score(old)
-    assert g["no_ladder"] is True and g["full_reps"] == 2  # flagged; the reps ran at full speed, as counted
-    assert T.score(old + [old[0] | {"stage": 1}])["no_ladder"] is False
 
 
 def test_the_self_test_checks_the_build() -> None:

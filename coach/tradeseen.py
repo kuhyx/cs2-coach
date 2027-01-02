@@ -26,7 +26,7 @@ from coach.tradecue import num
 
 TURN_S = 1.0        # TradeDrill.Seen.cs TurnS
 REACT_TOL_S = 0.1   # a tick, the timer and the rounding
-SLOW_REACT_S, TOP_REACT_S = 1.0, 0.4  # coach.tradesight's; the away rep's spot is slow, or began full (coach.tradefast)
+REACT_S = 0.4       # the killer's hold after he could (coach.tradedrill REACT_S)
 TURN = re.compile(r"(LEFT|RIGHT|UP|DOWN) \d+")
 FIELDS = ("los_s", "los_turn", "saw_by", "saw_pos", "saw_view_off_deg", "saw_traces_of_3", "shot_pos")
 BY = ("trace", "hit", "spotted")
@@ -34,7 +34,7 @@ CHECK = "saw_s came with its saw_by (trace|hit|spotted), and a rep with hits on 
 WHERE = ("every rep logged where he stood, his view off the killer's head and the clear traces of 3 when the line to him "
          "opened, and where he stood at his first shot")
 SCREEN = ("saw_s only with the killer on his screen, and the rep the bot played looking away ended missed_unseen with "
-          "the way to turn, the killer fighting his stage's react time after he could")
+          "the way to turn, the killer fighting his react time after he could")
 
 
 def opened(r: dict) -> object:
@@ -67,10 +67,9 @@ def screen(r: dict) -> bool:
 
 
 def away(r: dict) -> bool:
-    """A rep he never turned to: missed_unseen with the way, the killer's fight his stage's react after TURN_S."""
-    react = TOP_REACT_S if r.get("stage", 0) else SLOW_REACT_S
+    """A rep he never turned to: missed_unseen with the way, the killer's fight his react after TURN_S."""
     return (r.get("result") == "missed_unseen" and r.get("saw_s") is None and r.get("los_turn") is not None
-            and num(r.get("fight_s")) and r["fight_s"] - clock(r) >= react - REACT_TOL_S)
+            and num(r.get("fight_s")) and r["fight_s"] - clock(r) >= REACT_S - REACT_TOL_S)
 
 
 def fine(r: dict) -> bool:

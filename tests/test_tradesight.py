@@ -48,15 +48,15 @@ def test_the_clock_starts_at_mutual_sight() -> None:
 
 
 def test_self_test_check() -> None:
-    ok = [row(), row("missed_unseen", fight_s=None), row("traded", stage=0, fight_s=1.35, killer_first_shot_s=1.4),
+    ok = [row(), row("missed_unseen", fight_s=None), row("traded", fight_s=1.35, killer_first_shot_s=1.4),
           row("missed_unseen", los_from_start=False, swing_u=226, from_sight=True, trade_s=5.9, fight_s=None, moved_u=12.0),
-          row("missed_unseen", stage=0, saw_s=None, saw_by=None, los_s=0.02, los_turn="RIGHT 90", fight_s=2.04)]
+          row("missed_unseen", saw_s=None, saw_by=None, los_s=0.02, los_turn="RIGHT 90", fight_s=2.04)]
     assert S.checks(ok, 5.0)[0] == (S.LOGGED, True) and all(v for _, v in S.checks(ok, 5.0))
     for bad in ({"moved_u": None}, {"moved_u": -1}, {"from_sight": None}, {"fight_s": "x"}, {"trade_s": 5.9},
-                {"from_sight": True}, {"fight_s": 0.5}, {"stage": 0}, {"saw_s": None}, {"saw_s": True}):
+                {"from_sight": True}, {"fight_s": 0.5}, {"saw_s": None}, {"saw_s": True}):
         assert not S.checks([row() | bad], 5.0)[0][1], bad
     assert not S.checks([row(fight_s=None)], 5.0)[0][1]  # no fight seen
-    early = row(stage=0, fight_s=1.35, killer_first_shot_s=0.6)  # shot 0.3 s after saw_s: coach.tradekiller
+    early = row(fight_s=1.35, killer_first_shot_s=0.6)  # shot 0.3 s after saw_s: coach.tradekiller
     assert S.checks([early], 5.0)[0][1] and not S.checks([early], 5.0)[-1][1]
     assert not S.checks([], 5.0)[0][1]
     judged = dict(tradedrill.test_checks([row("no_swing")]))

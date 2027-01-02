@@ -3,15 +3,15 @@
 Review 1797609176: all 10 spots cleared 5.8 min into a 20 min block (credited 6, open 14); Under A cleared on 2
 trades after 8 losses. The peeks drill's laps (idea 1797519465-4) ported: the session ends only on "timeup", never
 "complete". Once every spot of a lap is cleared, the next lap holds the spots traded under WEAK_PCT % of their
-reps this session (any stage; none: every spot), the nearest first (coach.tradeband's order), and each needs
-LAP_WINS full-speed trades in a row (a non-trade starts its run again; a slow kill counts like any trade: coach.trademaster). Every row logs its "lap" (a row without
+reps this session (none: every spot), the nearest first (coach.tradeband's order), and each needs
+LAP_WINS trades in a row (a non-trade starts its run again; a slow kill counts like any trade: coach.trademaster). Every row logs its "lap" (a row without
 one: lap 1), and coach.tradedrill.score reports traded_pct for each lap ("laps"). A spot parked in a lap
 (coach.tradepark: not cleared in its cap of reps) is done for that lap and opens the next; its first row there
 logs "parked". The self-test may end in lap k + 1 before such a spot came back (two parked in lap k, the lap opens
 with the first, TestCovered ends it after one rep): one that took exactly its cap of reps in lap k and has no row in
 that last lap counts as parked too.
 
-A standing spot (the killer in sight from its start: los_from_start true, swing_u 0) with CLEAN_RUNS full-speed trades
+A standing spot (the killer in sight from its start: los_from_start true, swing_u 0) with CLEAN_RUNS trades
 in a row is clean: it is left out of every lap but each CLEAN_EVERY-th one (review 1797865499: both Tunnel Stairs spots
 were traded on every rep and got two turns in every lap; held out, the turns go to the spots that need a swing). The
 run is kept across laps (Model.Lap.cs CleanRun); a parked spot is never held, and a lap whose spots are all clean holds none.
@@ -26,9 +26,9 @@ from collections import Counter
 
 from coach import tradestage
 
-LAP_WINS = 2      # full-speed trades in a row a spot needs after lap 1
+LAP_WINS = 2      # trades in a row a spot needs after lap 1
 WEAK_PCT = 60     # spots traded under this % of their reps go into the next lap (the drill's gate)
-CLEAN_RUNS = 3    # full-speed trades in a row that make a standing spot clean (Model.Lap.cs CleanRuns)
+CLEAN_RUNS = 3    # trades in a row that make a standing spot clean (Model.Lap.cs CleanRuns)
 CLEAN_EVERY = 3   # a clean standing spot comes back only in every third lap (Model.Lap.cs CleanEvery)
 MIN_SPOTS = 4     # a lap's fewest spots (Model.Park.cs MinLap)
 CAME = (f"laps 2 and 3 came once every spot was cleared or parked, with the parked ones and those traded under {WEAK_PCT} % "
@@ -56,13 +56,12 @@ def standing(reps: list[dict]) -> set:
 
 
 def clean(reps: list[dict]) -> set:
-    """The spots on a run of CLEAN_RUNS full-speed trades: a non-trade starts the run again, a trade not at full speed
-    leaves it, and a lap does not reset it (Model.Lap.cs Tally)."""
+    """The spots on a run of CLEAN_RUNS trades: a non-trade starts the run again, and a lap does not reset it (Model.Lap.cs Tally)."""
     run: Counter = Counter()
     for r in reps:
         if not r.get("traded"):
             run[r.get("spot")] = 0
-        elif tradestage.stage(r) >= tradestage.TOP:
+        else:
             run[r.get("spot")] += 1
     return {s for s, n in run.items() if n >= CLEAN_RUNS}
 
@@ -127,9 +126,9 @@ def checks(rows: list[dict], park: int | None = None) -> list[tuple[str, bool]]:
             n = run.get(r.get("spot"), 0)
             runs &= (n >= LAP_WINS) == bool(r.get("filler"))  # only a break rep plays a cleared spot
             one |= n == 1
-            if r.get("traded") and tradestage.stage(r) >= tradestage.TOP:  # a slow kill too (coach.trademaster)
+            if r.get("traded"):  # a slow kill too (coach.trademaster)
                 run[r.get("spot")] = n + 1
-            elif not r.get("traded"):
+            else:
                 broke |= n > 0
                 run[r.get("spot")] = 0
         nxt = {r.get("spot") for r in reps if lap(r) == k + 1}

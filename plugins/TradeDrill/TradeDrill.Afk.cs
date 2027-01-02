@@ -79,7 +79,7 @@ public sealed partial class TradeDrill
         _d.Row(new Dictionary<string, object?>
         {
             ["spot"] = p.Current + 1, ["lap"] = p.Lap, ["label"] = s.Label, ["result"] = AfkResult, ["traded"] = false,
-            ["run"] = p.Run, ["stage"] = p.StageNow, ["band"] = s.Band, ["why"] = why, ["phase"] = live ? "live" : "wait",
+            ["run"] = p.Run, ["band"] = s.Band, ["why"] = why, ["phase"] = live ? "live" : "wait",
             ["idle_s"] = Math.Round(now - from, 2), ["secs"] = _cueT is { } t ? Math.Round(now - t, 2) : null,
         }.Concat(SwingFields()).ToDictionary(kv => kv.Key, kv => kv.Value));
         _d.Flash($"PAUSED: {(why == "idle" ? "menu" : "scoreboard")} open, rep not counted", 3600f);
