@@ -105,7 +105,6 @@ class LockScreen extends StatelessWidget {
         Text(line, style: theme.subtitle(_text)),
       LinearProgressIndicator(
         value: brain.part('fraction'),
-        minHeight: theme.md,
         semanticsLabel: 'Minutes done today',
       ),
       SizedBox(height: theme.sm),
