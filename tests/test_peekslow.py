@@ -1,11 +1,11 @@
-"""coach.peekslow: a late sighting is unseen for the marks; no shot on an AWP or Scout spot ends the rep (Slow.cs)."""
+"""coach.peekslow: no shot on an AWP or Scout spot ends the rep (Slow.cs)."""
 from __future__ import annotations
 
 import unittest
 from pathlib import Path
 
 from coach import peekslow
-from coach.peekslow import LATE_S, LOGGED, RULE, SLOW_EXTRA_S, STAGED, TEST_SLOW_S, TIMEOUT_SLOW, unseen
+from coach.peekslow import LOGGED, RULE, SLOW_EXTRA_S, STAGED, TEST_SLOW_S, TIMEOUT_SLOW
 
 AWP = {"killer_weapon": "weapon_awp", "slow_s": 6.0}
 RIFLE = {"killer_weapon": "weapon_ak47", "slow_s": None}
@@ -16,23 +16,10 @@ def ok(reps: list[dict]) -> dict:
     return dict(peekslow.checks(reps))
 
 
-class UnseenTest(unittest.TestCase):
-    def test_the_review_reps(self) -> None:  # review 1797684198: Upper Tunnel vs Bombsite B
-        self.assertTrue(unseen({"result": "timeout_noshot", "saw_t": 11.89, "secs": 12.02}))
-        self.assertTrue(unseen({"result": "timeout_noshot", "saw_t": None, "secs": 12.02}))
-        self.assertTrue(unseen({"result": "timeout_unseen"}))
-        self.assertTrue(unseen({"result": TIMEOUT_SLOW, "saw_t": 2.0, "secs": 6.0}))
-
-    def test_an_early_sighting_or_another_result_is_seen(self) -> None:
-        self.assertFalse(unseen({"result": "timeout_noshot", "saw_t": 11.52, "secs": 12.02}))
-        self.assertFalse(unseen({"result": "timeout_noshot", "saw_t": 3.0}))  # no secs: an odd row
-        self.assertFalse(unseen({"result": "timeout_missed", "saw_t": None, "secs": 12.02}))
-        self.assertFalse(unseen({"result": "lost", "saw_t": None}))
-
-
+class PluginTest(unittest.TestCase):
     def test_the_plugin_has_the_same_numbers(self) -> None:
         src = (Path(__file__).parents[1] / "plugins/PeekReplay/PeekReplay.Slow.cs").read_text()
-        for name, v in (("LateS", LATE_S), ("SlowExtraS", SLOW_EXTRA_S), ("TestSlowS", TEST_SLOW_S)):
+        for name, v in (("SlowExtraS", SLOW_EXTRA_S), ("TestSlowS", TEST_SLOW_S)):
             self.assertIn(f"const float {name} = {v:g}f;", src)
         self.assertIn(f'TimeoutSlow = "{TIMEOUT_SLOW}"', src)
 

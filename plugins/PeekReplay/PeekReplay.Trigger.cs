@@ -6,7 +6,7 @@
 // sight or no shot, and "trigger_max_s": the most a win may take, max(TriggerMinS, the bot's first shot less his
 // sight: the bot was shooting by then, so a slower shot won by its slowness; no bot shot: TriggerMinS). A win
 // over it is "won_slow_trigger": no counted win (Progress.Record clean false: it clears no spot, a loss in the last 3,
-// Recent.cs), but no loss for the hints (as won_moving). Priority among the wins: won_moving, won_exposed, then
+// Recent.cs), but no loss in a row (as won_moving). Priority among the wins: won_moving, won_exposed, then
 // won_slow_trigger. HUD budget (CLAUDE.md): the won_slow_trigger headline replaces "WON, head first" ("WON, slow trigger
 // 0.62 s: not counted"), and every other rep's existing first-shot line gains a tail, "standing still, fired
 // 0.62 s after sight": no new line, no flash. The median trigger_s per spot is coach.peektrigger's (score, review).

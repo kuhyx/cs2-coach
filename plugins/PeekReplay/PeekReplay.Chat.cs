@@ -56,11 +56,11 @@ public sealed partial class PeekReplay
     /// <summary>Self-test: a plain loss or timeout, no staged case in it (nor a spot TestHead broke), seen before.</summary>
     bool TestVoidable(Dictionary<string, object?> row, string result) => _testVoidRest ||
         _progress is { } p && p.Tries.Sum() >= 3 && !_testBroke.Contains((p.Lap, p.Current)) && TestVoid.Contains(result) && _testResults.Contains(result)
-        && row["counted"] is not true && row["hint"] is not true && !row.Any(x => x.Key.StartsWith("test_") && x.Key != "test_counter" && x.Value is true);  // (test_counter only tells a
+        && row["counted"] is not true && !row.Any(x => x.Key.StartsWith("test_") && x.Key != "test_counter" && x.Value is true);  // (test_counter only tells a
     // swing win counter-strafed; on the swing spot it is on every row after its refused win: e2e 2026-12-22, no void)
 
     /// <summary>Self-test, TestCovered once every other case is: true if the void was staged, else the session
-    /// goes on (e2e 2026-12-22, session 1797963894: hints and staged cases took every loss, then the bot won all).</summary>
+    /// goes on (e2e 2026-12-22, session 1797963894: staged cases took every loss, then the bot won all).</summary>
     bool TestVoidDone()
     {
         if (_testVoided) return true;
@@ -95,7 +95,6 @@ public sealed partial class PeekReplay
         var drop = _voidable is { } v && (now - v.End <= VoidS || (_phase == Phase.Wait && _awayFrom <= v.End)) ? v : null;
         _voidable = null;
         if (running == null && drop == null) return;
-        if (running != null) HideHint();
         if (drop != null) _progress.Load(drop.Before);
         _d.Row(new Dictionary<string, object?>
         {

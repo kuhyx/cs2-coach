@@ -2,7 +2,7 @@
 // says tap again within FollowS (PeekReplay.Follow.cs) after a head hit the bot lives, but CZ wins with follow-ups
 // of 0.46, 0.48 and 0.52 s still counted). A won rep on a pistol spot whose head hit left the bot alive and whose
 // next shot came later than FollowS after it is "won_slow_followup" (a moving or exposed win stays that): not
-// counted (Progress.Record's clean false), and a loss for the spot (Loss: the hints and the jitter's losses in a
+// counted (Progress.Record's clean false), and a loss for the spot (Loss: the jitter's losses in a
 // row), the same as a no_followup. The result line (HUD budget: no new line) says "WON, follow-up 0.52 s: not
 // counted". The row's "followup_s" already has the time.
 // Self-test: the follow-up rep (PeekReplay.Follow.cs) is staged twice: first as this win (the bot has 1 HP after

@@ -6,7 +6,7 @@
 // a hit on the bot told after it (OnHurt's _myHits; its player_hurt comes after the shot's weapon_fire) stops
 // it. If the killer sees him (Game.Spotted(me, bot)) MissS or more after that shot, before he was out of the
 // killer's view CoverS in a row, the rep ends "stayed_after_miss": a loss
-// (Progress.Record: the hints' and the jitter's losses in a row), never counted, and the flash's result line
+// (Progress.Record: the jitter's losses in a row), never counted, and the flash's result line
 // (Told, the HUD budget: no new line) says "MISSED: off the angle, re-peek elsewhere". CoverS out of view, he is
 // off the angle: the clock stops and a re-peek is free (a new miss starts it again).
 // Every row: "miss_to_cover_s", from a miss to the start of his first CoverS out of the killer's view after it
@@ -93,7 +93,7 @@ public sealed partial class PeekReplay
         return true;
     }
 
-    /// <summary>The rep's result is a loss (Progress.Record's lost: the hints and the jitter's losses in a row).</summary>
+    /// <summary>The rep's result is a loss (Progress.Record's lost: the jitter's losses in a row).</summary>
     static bool Loss(string r) => r is "lost" or SprayMiss or PistolSpam or NoFollowup or HeldLoss or WonSlow or MovedBurst or StayedAfterMiss or MovingAgain;
 
     /// <summary>The row's miss fields (EndRep).</summary>

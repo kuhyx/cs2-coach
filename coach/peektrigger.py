@@ -7,7 +7,7 @@ because the bot was slow. Ports the crosshair drill's idea 1797509079-2.
 Every rep row logs "trigger_s" (his first shot's game time less his first sight of the bot's head, sight_gt and
 shot_gt, 0 at the least; null with no sight or no shot) and "trigger_max_s", the most a win may take:
 max(MIN_S, the bot's first shot less his sight), MIN_S when the bot never shot. A win over it is WON_TRIG: not
-counted (it clears no spot, a loss in the spot's last 3), not a loss for the hints. Wins keep their priority:
+counted (it clears no spot, a loss in the spot's last 3), not a loss in a row. Wins keep their priority:
 won_moving, won_exposed, then won_slow_trigger. The flash says "WON, slow trigger 0.62 s: not counted"; every other rep's
 first-shot line ends ", fired 0.62 s after sight". score() gives the median trigger_s per spot (the review's
 "trigger_median_s", and a line in the drill's facts).

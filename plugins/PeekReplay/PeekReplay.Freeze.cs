@@ -28,7 +28,6 @@ public sealed partial class PeekReplay
     void Freeze()
     {
         RepOver();  // PeekReplay.Safety.cs
-        HideHint();
         if (_d.Test && _testAway == 0) _testAway = 1;
         _d.Trace("rep frozen before first sight: it is Placed again when he is back");
     }

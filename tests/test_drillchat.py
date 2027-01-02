@@ -146,26 +146,26 @@ class DrillChat(unittest.TestCase):
         return f, {"t": 1.0, "session": "s1", "map": "de_dust2", "text": text}
 
     def test_a_plain_switch_needs_no_claude(self):
-        f, m = self.peek("hint off")
+        f, m = self.peek("spray off")
         with self.claude() as run:
-            self.assertEqual(C.answer("peeks", f, m), "Hints off.")
+            self.assertEqual(C.answer("peeks", f, m), "Spray off.")
         run.assert_not_called()
-        self.assertEqual(drillswitch.off(f), ["hints"])
-        self.assertEqual(json.loads(self.log.read_text())["set"], {"hints": False})
+        self.assertEqual(drillswitch.off(f), ["spray"])
+        self.assertEqual(json.loads(self.log.read_text())["set"], {"spray": False})
 
     def test_claude_throws_a_switch_and_hands_on_a_change(self):
-        f, m = self.peek("the hint is useless, drop it, and make the gun an AWP")
-        said = {"reply": "Hints are off.", "set": {"hints": False, "hp": False}, "change": {"title": "AWP", "change": "Give him an AWP"}}
+        f, m = self.peek("the spray rule is useless, drop it, and make the gun an AWP")
+        said = {"reply": "Spray is off.", "set": {"spray": False, "hp": False}, "change": {"title": "AWP", "change": "Give him an AWP"}}
         with self.claude("```json\n" + json.dumps(said) + "\n```"), um.patch.object(chatideas, "start") as start:
-            self.assertEqual(C.answer("peeks", f, m), "Hints are off.")
+            self.assertEqual(C.answer("peeks", f, m), "Spray is off.")
         start.assert_called_once_with()
-        self.assertEqual(drillswitch.off(f), ["hints"])
+        self.assertEqual(drillswitch.off(f), ["spray"])
         log = json.loads(self.log.read_text())
-        self.assertEqual((log["set"], log["idea"]), ({"hints": False}, chatideas.changes()[0]["id"]))
+        self.assertEqual((log["set"], log["idea"]), ({"spray": False}, chatideas.changes()[0]["id"]))
 
     def test_a_problem_with_what_to_do_goes_to_claude(self):
         f, m = self.peek("the marks are broken, remove them")
-        with self.claude(json.dumps({"reply": "Gone.", "set": {"hints": False}, "change": None})):
+        with self.claude(json.dumps({"reply": "Gone.", "set": {"spray": False}, "change": None})):
             self.assertEqual(C.answer("peeks", f, m), "Gone.")
         self.assertTrue(json.loads(self.log.read_text())["bug"])
         with self.claude(""):

@@ -2,14 +2,14 @@
 // nearly every CZ rep; the auto gun's second bullet, held not tapped, missed in 4 of 6 head-hit follow-ups, and
 // 6- and 8-shot sprays at 350 u lost). With the CZ (his last shot's gun), a shot within HeldS of the head hit that
 // left the bot alive (followup_s, PeekReplay.Follow.cs) is a held trigger, not the follow-up tap: every row logs
-// "held_auto". A rep he dies in after it ends "held_auto", a loss (Loss, the hints and the jitter's losses in a row;
+// "held_auto". A rep he dies in after it ends "held_auto", a loss (Loss, the jitter's losses in a row;
 // no no_followup: the headline says it, "CZ: tap, don't hold"). A win after it is still "won" and counted (it
 // clears the spot), but coach.peekpool does not count it clean: it rests no spot. HUD budget (CLAUDE.md): the
 // loss's headline replaces "LOST", the win's replaces "WON, head first" ("WON, CZ: tap, don't hold"): no new line.
 // Self-test: once the late and the no_followup reps were played, the next follow-up reps are held ones (any gun,
 // TestHeldS): first a win (the bot has 1 HP after the head hit, the bot playing me has TestSprayHp), then a loss (at his
 // second shot the bot playing me drops to 1 HP, dying TestHeldDieS later if no hit killed him); each is fired as it
-// fires, ~0.1 s apart ("test_held"). The win is counted unless the spot was hinted or below Top (as any win).
+// fires, ~0.1 s apart ("test_held"). The win is counted unless the spot was below Top (as any win).
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 

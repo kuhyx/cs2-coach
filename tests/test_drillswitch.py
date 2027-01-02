@@ -1,4 +1,4 @@
-"""coach.drillswitch: "hints off" in game chat, live; the names are the plugin's own."""
+"""coach.drillswitch: "spray off" in game chat, live; the names are the plugin's own."""
 from __future__ import annotations
 
 import re
@@ -26,10 +26,10 @@ def test_no_word_means_two_switches_and_none_is_his_rule() -> None:
 
 
 @pytest.mark.parametrize(("text", "want"), [
-    ("hint off", {"hints": False}), ("HINTS OFF!", {"hints": False}), ("turn off the hints please", {"hints": False}),
-    ("hints on", {"hints": True}), ("switch slow trigger off", {"slow_trigger": False}), ("two enemies off", {"second_enemy": False}),
-    ("the hint is useless drop it", {}), ("hints", {}), ("off", {}), ("hints on off", {}), ("armor off", {}),
-    ("turn hints off when I win", {}), (None, {})])
+    ("spray off", {"spray": False}), ("SPRAY OFF!", {"spray": False}), ("turn off the spray please", {"spray": False}),
+    ("spray on", {"spray": True}), ("switch slow trigger off", {"slow_trigger": False}), ("two enemies off", {"second_enemy": False}),
+    ("the spray is useless drop it", {}), ("spray", {}), ("off", {}), ("spray on off", {}), ("armor off", {}),
+    ("turn spray off when I win", {}), (None, {})])
 def test_asked(text: object, want: dict) -> None:
     assert D.asked("peeks", text) == want
     assert D.asked("util", text) == {}
@@ -37,10 +37,10 @@ def test_asked(text: object, want: dict) -> None:
 
 def test_put_keeps_what_was_off_and_takes_back_what_is_on(tmp_path: Path) -> None:
     assert D.off(tmp_path) == []
-    assert D.put("peeks", tmp_path, {"hints": False, "armor": False, "moving": "no"}) == {"hints": False}
+    assert D.put("peeks", tmp_path, {"spray": False, "armor": False, "moving": "no"}) == {"spray": False}
     assert D.put("peeks", tmp_path, {"slow_trigger": False}) == {"slow_trigger": False}
-    assert D.off(tmp_path) == ["hints", "slow_trigger"]
-    assert D.put("peeks", tmp_path, {"hints": True}) == {"hints": True}
+    assert D.off(tmp_path) == ["slow_trigger", "spray"]
+    assert D.put("peeks", tmp_path, {"spray": True}) == {"spray": True}
     assert D.off(tmp_path) == ["slow_trigger"]
     assert D.put("peeks", tmp_path, None) == {}
     (tmp_path / D.FILE).write_text("[]")
@@ -49,7 +49,7 @@ def test_put_keeps_what_was_off_and_takes_back_what_is_on(tmp_path: Path) -> Non
 
 def test_said_and_rule(tmp_path: Path) -> None:
     assert D.said({"slow_trigger": False}) == "Slow trigger off."
-    assert D.said({"hints": True}) == "Hints on."
-    D.put("peeks", tmp_path, {"hints": False})
-    assert "Off now: hints. " in D.rule("peeks", tmp_path) and D.NEVER in D.rule("peeks", tmp_path)
+    assert D.said({"spray": True}) == "Spray on."
+    D.put("peeks", tmp_path, {"spray": False})
+    assert "Off now: spray. " in D.rule("peeks", tmp_path) and D.NEVER in D.rule("peeks", tmp_path)
     assert "no switches yet" in D.rule("util", tmp_path)

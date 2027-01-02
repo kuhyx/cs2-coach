@@ -11,9 +11,8 @@ The plugin appends one JSON line per rep to csgo/peekreplay/results.jsonl:
     {"t", "session", "map", "spot", "label", "result": "won|won_moving|lost|timeout_<why>", "won",
      "head_first": true|false|null, "counted", "my_hits", "shots", "dist", "engage", "secs",
      "away": ["idle"|"scoreboard", ...]|null, "away_s", "hp", "armor", "speed": float|null, "limit",
-     "moving": bool|null, "stop": "counter|release|still|moving"|null, "stop_ms", "hint", "run",
+     "moving": bool|null, "stop": "counter|release|still|moving"|null, "stop_ms", "run",
      "dmg_dealt", "bot_hp_end", "saw_t", "first_shot_t", "bot_first_shot_t" (coach.peekduel), ...}
-"hint": the rep showed where the fight was (PeekReplay.Hint.cs), so a win of it is not "counted".
 "killer_armor", "killer_helmet": always 100 and true (coach.peekstage).
 "run": its spot's try in a row; a miss brings the spot again at once, up to 3 (Model.cs Progress.Next).
 "varied", "jitter_s", "hold_s", "react_s": the killer's timing, varied once a spot has a counted win (coach.peekjitter).
@@ -223,7 +222,7 @@ def score(rs: list[dict], wins: list[tuple[float, float]] | None = None, slack: 
     hit = [r for r in reps if r.get("head_first") is not None]
     shot = [r for r in reps if r.get("moving") is not None]  # rows before the stop was logged: none
     moving = sum(peeklate.moving(r) for r in shot)
-    head = sum(bool(r["head_first"]) and r.get("moving") is not True and not r.get("hint") and r["result"] not in (WON_MOVING, "won_slow_trigger") for r in hit if peekstage.top(r))
+    head = sum(bool(r["head_first"]) and r.get("moving") is not True and r["result"] not in (WON_MOVING, "won_slow_trigger") for r in hit if peekstage.top(r))
     end = ends[-1] if ends else {}
     complete = end.get("event") == "complete"
     # Enough reps, or the plugin ended the session (time up; before laps, all cleared too): score what there is.

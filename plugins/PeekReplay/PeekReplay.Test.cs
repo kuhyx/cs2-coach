@@ -43,18 +43,16 @@ public sealed partial class PeekReplay
     readonly HashSet<(int, int)> _testBroke = new();  // self-test: (lap, spot) whose run TestHead broke
     bool _testBodyWin;  // self-test: a body-first win, not counted, was played (its spot comes up again)
     readonly Dictionary<(int, int), int> _testAfterBroke = new();  // self-test: reps ended there since it broke
-    bool _testHintRan;  // self-test: a hinted rep was played
 
     /// <summary>Self-test: every case it stages has been played, so its time is up (kuhy, 2026-12-18:
     /// "the entire thing should not take longer than 1 minute"; the clock, PLUGIN_MINUTES, is only a
     /// cap). The away rep, a body-first win, the pushed moving win, a no-hit spray, a pistol spam, a gun swap, a head
-    /// hit not followed up, an exposed win, a burst on the move, an AWP miss held, a slow rep (Slow.cs), a hinted rep, and in a later lap a spot's head-first win,
+    /// hit not followed up, an exposed win, a burst on the move, an AWP miss held, a slow rep (Slow.cs), and in a later lap a spot's head-first win,
     /// a miss after it (TestHead) and one more rep there (coach.peektest.laps).</summary>
-    bool TestAll => _testAway == 2 && _testMoved && _testSprayed >= 0 && _testHintRan && _testBodyWin && _testSpammed && _testSwapped && _testFollowed && _testLated && _testExposed && _testBursted && _testStayed && _testOthered && _testEarlied && _testSlowed && _testStucked && _testOffed;  // every case but the lap ones (PeekReplay.Trigger.cs stages one rep once these are)
+    bool TestAll => _testAway == 2 && _testMoved && _testSprayed >= 0 && _testBodyWin && _testSpammed && _testSwapped && _testFollowed && _testLated && _testExposed && _testBursted && _testStayed && _testOthered && _testEarlied && _testSlowed && _testStucked && _testOffed;  // every case but the lap ones (PeekReplay.Trigger.cs stages one rep once these are)
 
     bool TestCovered(int lap, int spot)
     {
-        _testHintRan |= _hint;  // the rep that just ended was hinted (PeekReplay.Hint.cs)
         if (_testVoidRest) return _testVoided;  // PeekReplay.Chat.cs
         if (!_d.Test || !_testBroke.Contains((lap, spot))) return false;
         var n = _testAfterBroke[(lap, spot)] = _testAfterBroke.GetValueOrDefault((lap, spot)) + 1;

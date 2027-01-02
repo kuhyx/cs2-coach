@@ -5,7 +5,7 @@
 //   rest; the self-test: 1).
 // - The rep keeps the killer at his path's start (the path clock waits: RepSince, CheckS) until he has stood
 //   still (under CheckSpeed u/s) for CheckStillS in a row, or CheckMaxS. A moving first shot meanwhile ends it.
-// - A moving first shot in that rep, won or lost, is "moving_again": a loss (Loss, Miss.cs; hints, jitter), never a win.
+// - A moving first shot in that rep, won or lost, is "moving_again": a loss (Loss, Miss.cs; jitter), never a win.
 //   A still one clears the spot's window, so the next rep is a plain one; a moving one keeps it, so the check comes again.
 // - HUD budget: the instruction line (the footer, Screen.cs) of that rep says "STOP CHECK: stand still, then peek", in its
 //   place: no new line, no flash. The result line says "MOVING AGAIN: ..." in place of the LOST line.

@@ -26,12 +26,11 @@ public sealed partial class PeekReplay
     void BigEnd(Dictionary<string, object?> row, string result, bool afk, Spot s)
     {
         var told = Told(result, _firstHead, _oneShot);  // first: NearTold decides StopText's line
-        var rest = EndText(result) + DuelText(result) + StopText() + (afk ? "" : HintText());
+        var rest = EndText(result) + DuelText(result) + StopText();
         row["hud_result"] = _d.Flash(BigWord(result, told, rest, row["counted"] is true) + "\n" + told + rest, 2.5f);
         _d.Console($"{_progress!.Line(s.Label)} | {_progress.Footer(_d.SecondsLeft())}"
             + (_safety.Total > 0 ? $" | idle {_safety.Total}: no shooting between reps" : ""));
         row["hud_lines"] = _d.ShownLines;
-        if (_hintSaid != null) row["hint_said"] = _hintSaid;  // PeekReplay.Hint.cs
         _d.ResetShown();
         ChatEnded(row);  // PeekReplay.Chat.cs
         _d.Row(row);
@@ -73,7 +72,7 @@ public sealed partial class PeekReplay
             OffScript => "OFF",
             "lost" => "LOST",
             "won" => told.Contains("off the gun") ? "SWAP" : told.Contains("CZ") ? "HELD"
-                : told.Contains("body first") ? "BODY" : "HINT",
+                : told.Contains("body first") ? "BODY" : "TIME",
             _ => "TIME",
         },
     };

@@ -1,6 +1,6 @@
 // Lap 1 clears a spot on its recent record (idea 1797601184-0; review 1797601184: spots 11, 5 and 3 cleared
 // on 2 counted wins in 10-11 reps, 8 of them lost, so "cleared" meant 20 %): its last Window reps need N
-// counted wins (head first or one shot, not moving, no hint, not swapped: Progress.Record), wins older than
+// counted wins (head first or one shot, not moving, not swapped: Progress.Record), wins older than
 // that don't count. The HUD names them next to the spot ("last 3: W L W", oldest first, "-" a rep not taken
 // yet), and the end row's "cleared_after" says how many reps each spot took (PeekReplay.End.cs), so the coach
 // can rank the hardest spots across sessions. The later laps keep their N in a row (Streak).

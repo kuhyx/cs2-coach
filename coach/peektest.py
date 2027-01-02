@@ -16,7 +16,8 @@ import math
 from pathlib import Path
 
 from coach import peekback, peekduel, peekexpose, peekfollow, peekgun, peekheld, peekjitter, peekleash, peekmiss, peekreplay, peekstage, peekswing, peektrigger, safety
-from coach.peekhint import HINTED, LOSSES, SHORT, hints  # noqa: F401  (LOSSES: tests)
+from coach import peekhint
+from coach.peekhint import LOSSES  # noqa: F401  (tests)
 from coach.peekreplay import AWAY, RIFLES, STOPS, WON_MOVING
 
 TEST_MAP = "de_dust2"
@@ -181,7 +182,7 @@ def blocks(reps: list[dict]) -> list[tuple[str, bool]]:
 
 
 PERFECT = "more maps: a miss in lap 1 kept the map going"
-MANY_REPS = ("a body-first win was not counted: its spot came up again", MOVED, SPRAYED, HINTED, SHORT, BLOCKED, peekjitter.VARIED, *peekfollow.MANY, *peekheld.MANY, peekgun.SWAPPED,
+MANY_REPS = ("a body-first win was not counted: its spot came up again", MOVED, SPRAYED, BLOCKED, peekjitter.VARIED, *peekfollow.MANY, *peekheld.MANY, peekgun.SWAPPED,
              peekexpose.STAGED, peektrigger.STAGED, *peekmiss.MANY)  # checks lap 1 alone may miss
 
 
@@ -202,14 +203,14 @@ def checks(reps: list[dict], more_maps: bool = False) -> list[tuple[str, bool]]:
         ("a head-first win counted and cleared its spot in lap 1 (one win a spot)",
          any(r.get("head_first") is True and r.get("counted") is True and r.get("lap", 1) == 1 and not _later(reps, i)
              for i, r in wins)),
-        ("only head-first or one-shot wins counted, the first shot not moving, no hint",
+        ("only head-first or one-shot wins counted, the first shot not moving",
          bool(wins) and all(r.get("counted") is ((r.get("head_first") is True or r.get("one_shot") is True) and peekstage.top(r)
-                                                 and r.get("result") == "won" and not r.get("hint") and not r.get("swapped")) for _, r in wins)),
+                                                 and r.get("result") == "won" and not r.get("swapped")) for _, r in wins)),
         *stops(reps),
         *times(reps),
         *sprays(reps),
         *peekleash.checks(reps),  # PeekReplay.Leash.cs
-        *hints(reps),
+        *peekhint.checks(reps),
         *blocks(reps),
         *peekduel.checks(reps),
         *peekjitter.checks(reps),  # varied timing once a spot is won (PeekReplay.Jitter.cs)

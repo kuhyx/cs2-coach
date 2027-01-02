@@ -69,7 +69,7 @@ class PluginTest(unittest.TestCase):
         self.assertIn('Class == "moving" || Class == "release" && StopS < ReleaseMinS', first)
         self.assertIn(f"past.Length > {WINDOW} ? past[^{WINDOW}..]", SRC)
 
-    def test_a_check_loss_is_a_loss_for_the_hints_and_the_jitter(self) -> None:
+    def test_a_check_loss_is_a_loss_for_the_jitter(self) -> None:
         self.assertIn(MOVING_AGAIN, peekhint.LOSSES)
         self.assertIn(MOVING_AGAIN, peekjitter.LOSSES)
         self.assertIn(f"or {'MovingAgain'};", (Path(__file__).parents[1] / "plugins/PeekReplay/PeekReplay.Miss.cs").read_text())

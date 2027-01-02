@@ -3,7 +3,7 @@
 kuhy, 2027-01-02, mid peeks drill: "the hint is useless drop it completely", "make it so you CAN switch it off mid
 drill", "switch any feature off", then "I want it built". put() writes <drill folder>/switches.json ({name: false}
 for each one off); the plugin reads it within a second and _d.On("<name>") is false from then on, in the next
-sessions too, until he turns it on again. asked(): "hints off" and the like need no Claude. Never a switch: an enemy's 100
+sessions too, until he turns it on again. asked(): "spray off" and the like need no Claude. Never a switch: an enemy's 100
 HP, armor and helmet, or his own 1 HP (NEVER).
 A new one: the name here with its words and one line on what happens with it off, On("<name>") in the plugin
 (tests/test_drillswitch.py holds the two together).
@@ -20,7 +20,6 @@ NEVER = ("Every enemy always has 100 HP, armor and a helmet and he always has 1 
 REVIEW = "Rows' switched_off: he dropped these, never bring them back. "
 # PeekReplay: name -> (the words he may use for it, what the drill does with it off)
 PEEKS: dict[str, tuple[tuple[str, ...], str]] = {
-    "hints": (("hint", "marks", "mark"), "no green and red marks after losses on a spot, and no win is refused for them"),
     "second_enemy": (("two enemies", "other enemy", "second bot"), "only the killer comes, no second enemy"),
     "moving": (("moving shot", "moving shots"), "a win with the first shot on the move counts"),
     "slow_trigger": (("slow", "trigger"), "a win counts however long after seeing him the first shot came"),
@@ -66,7 +65,7 @@ def put(drill: str, folder: Path, want: object) -> dict[str, bool]:
 
 
 def asked(drill: str, text: object) -> dict[str, bool]:
-    """{name: on} when his whole line is a switch and off or on ("hints off", "turn off the slow trigger"), else {}."""
+    """{name: on} when his whole line is a switch and off or on ("spray off", "turn off the slow trigger"), else {}."""
     words = [w for w in re.findall(r"[a-z]+", str(text or "").lower()) if w not in FILLER]
     way = [w for w in words if w in ("on", "off")]
     what = " ".join(w for w in words if w not in ("on", "off"))

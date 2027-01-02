@@ -8,7 +8,7 @@ bot lives, logs the bot's HP after it ("bot_hp_after", else null) and "followup_
 loss ("HEAD HIT, 30 HP LEFT: TAP AGAIN"). With pistol_spam (coach.peekpistol, only before any hit, its reset
 0.30 s) the two pistol rules agree: one tap at range, then after a head hit the next tap by 0.45 s.
 A pistol win whose follow-up came later than FOLLOW_S is SLOW ("WON, follow-up 0.52 s: not counted"), idea
-1797684756-2 (CZ wins with 0.46, 0.48 and 0.52 s counted): not counted, a loss for the spot (the hints).
+1797684756-2 (CZ wins with 0.46, 0.48 and 0.52 s counted): not counted, a loss for the spot (coach.peekhint.LOSSES).
 The self-test stages one rep where any gun counts and the bot playing me can't fire after its hit ("test_follow"):
 first a slow win ("test_slow": the bot playing me waits 0.6 s, the bot has 1 HP left), then the no_followup.
 score() adds "followup_s", the median of the pistol reps' followup_s, "head_hits_alive", the pistol reps whose

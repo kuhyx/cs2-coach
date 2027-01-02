@@ -18,7 +18,7 @@
 // Every rep is one JSON line in csgo/peekreplay/results.jsonl; coach.peekreplay scores it.
 // The parts every drill shares (session, ready file, result lines, test bots, HUD) are
 // plugins/DrillCore (the _d object); this file is the peek drill itself.
-// A miss: its spot again, up to 3 in a row (Progress.Next); hints: Hint.cs. Two enemies: Other.cs.
+// A miss: its spot again, up to 3 in a row (Progress.Next); Two enemies: Other.cs.
 // F6 (css_peek_again) restarts the current rep, F7 (css_peek_next) skips the spot.
 // No shooting between reps: his weapons held safe outside reps (PeekReplay.Safety.cs).
 // Once a spot has a counted win, the killer's timing varies (Jitter.cs).
@@ -153,7 +153,6 @@ public sealed partial class PeekReplay : BasePlugin
         _d.Started ??= DrillKit.Now();
         _phase = Phase.Replay;
         AddTimer(0.1f, () => { if (me.IsValid) me.ExecuteClientCommandFromServer($"use {s.Me.Weapon}"); });
-        Hint(s);  // after a timeout_unseen or 2 losses in a row: where the fight was (Hint.cs)
     }
 
     void OnTick()
@@ -263,8 +262,7 @@ public sealed partial class PeekReplay : BasePlugin
         _d.Trace($"rep end: {result}");
         _firstHead ??= won ? headshot : null;  // a one-shot kill logs its hurt first; this is a fallback
         result = Burst(result, _firstHead == true || _oneShot);  // Burst.cs
-        HideHint();
-        var counted = !afk && _progress.Record(won, (_firstHead == true || _oneShot) && !Moving && !Swapped && !Exposed && !NoCount(result) && result != WonSlow && result != WonTrig, _hint, Unseen(result), Loss(result));
+        var counted = !afk && _progress.Record(won, (_firstHead == true || _oneShot) && !Moving && !Swapped && !Exposed && !NoCount(result) && result != WonSlow && result != WonTrig, Loss(result));
         TestAwayEnd(result);
         TestMoved(won); TestHeldEnd(result);  // Stop.cs, Held.cs
         if (_d.Test && won && !counted && _firstHead == false) _testBodyWin = true;
@@ -275,7 +273,7 @@ public sealed partial class PeekReplay : BasePlugin
             ["label"] = s.Label, ["result"] = result, ["won"] = won && !afk, ["head_first"] = _firstHead, ["one_shot"] = _oneShot, ["counted"] = counted, ["my_hits"] = _myHits,
             ["shots"] = _shots, ["engage"] = _engageReason, ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2),
             ["weapon"] = s.Me.Weapon, ["killer_weapon"] = s.Killer.Weapon, ["away"] = aways, ["away_s"] = awayS,
-            ["hp"] = _hp, ["armor"] = _armor, ["hint"] = _hint, ["run"] = _progress.Run,
+            ["hp"] = _hp, ["armor"] = _armor, ["run"] = _progress.Run,
         }.Concat(StopRow(s)).Concat(SightRow(s.Label, result)).Concat(SprayRow()).Concat(LeashRow()).Concat(TimingRow()).Concat(DuelRow(_d.Bot())).Concat(GunRow()).Concat(ExposeRow(result)).Concat(MissRow()).Concat(EnemyRow()).Concat(SwingRow(result)).Concat(ParkRow(result, s)).Concat(_idleRow).ToDictionary(x => x.Key, x => x.Value), result, afk, s);  // the flash, his console, the row
         RepOver(); SwingFree();  // Safety.cs
         var cleared = _progress.Cleared(_progress.Current);

@@ -30,9 +30,9 @@ class ChecksTest(unittest.TestCase):
         self.assertEqual(failed([r for r in [*LAP1, *LAP2] if r is not HELD_WON]), [peekheld.WON])
         self.assertEqual(failed([r for r in [*LAP1, *LAP2] if r is not HELD_LOSS]), [peekheld.LOST])
 
-    def test_a_held_win_counts_as_any_win(self) -> None:  # e2e 3adef09: the staged held win was hinted
+    def test_a_held_win_counts_as_any_win(self) -> None:
         rest = [r for r in [*LAP1, *LAP2] if r is not HELD_WON]
-        for low in ({"hint": True}, {"stage": 0}):
+        for low in ({"stage": 0},):
             self.assertEqual(failed([*rest, HELD_WON | low | {"counted": False}]), [], low)
             self.assertEqual(failed([*rest, HELD_WON | low]), [peekheld.WON], low)
         self.assertEqual(failed([*rest, HELD_WON | {"counted": False}]), [peekheld.WON])

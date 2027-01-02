@@ -11,8 +11,7 @@
 // Self-test: once the pushed rep is done (PeekReplay.Stop.cs), the bot playing me's hits on the bot are
 // not told until a rep ended spray_miss (one of its own may come first), so the e2e sees one; on that
 // rep the bot has TestSprayHp, so a kill can't end it first (its first hit, hidden, was then told head).
-// Then the same for that spot's next reps, until 2 losses in a row there brought its hints
-// (PeekReplay.Hint.cs); none after.
+// Then the same for that spot's next reps, until 2 losses in a row there (Progress.Steady); none after.
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using DrillCore;
@@ -32,14 +31,14 @@ public sealed partial class PeekReplay
     int _killerBullets;            // his shots since the killer showed (and since the other bot died)
     bool _testSpray;               // self-test: this rep's hits are not told (the pistol rep's too)
     int _testSprayed = -1;         // self-test: the spot whose rep ended spray_miss
-    bool _testHinted;              // self-test: the spray_miss spot had its hints
+    bool _testTwice;               // self-test: the spray_miss spot was lost twice in a row
 
     void ResetSpray(CCSPlayerController bot)
     {
         _dist = _distPrev = null;
         _killerBullets = 0;
-        _testHinted |= _testSprayed >= 0 && _progress?.Hints[_testSprayed] > 0;
-        _testSpray = ResetPistol() || (_d.Test && !TestAfk && !_testPush && !_testHinted && (_testSprayed < 0 || _testSprayed == _progress?.Current));
+        _testTwice |= _testSprayed >= 0 && _progress?.Steady[_testSprayed] == true;
+        _testSpray = ResetPistol() || (_d.Test && !TestAfk && !_testPush && !_testTwice && (_testSprayed < 0 || _testSprayed == _progress?.Current));
         if (!_testSpray || bot.PlayerPawn.Value is not { } pawn) return;
         pawn.Health = TestSprayHp;  // self-test: no kill before the spray's last bullet (or the pistol rep's 2nd)
         Utilities.SetStateChanged(pawn, "CBaseEntity", "m_iHealth");
@@ -57,7 +56,7 @@ public sealed partial class PeekReplay
         if (_sightGt != null && !AtOtherMan) _killerBullets++;  // a shot before the killer showed (Sight.cs) or at the other man is not at him
         if (!_d.On("spray") || _phase != Phase.Fight || AtOtherMan || _myHits > 0 || weapon.Contains("awp") || weapon.Contains("ssg08") || TestMiss || _killerBullets < SprayBullets(d)) return false;
         _d.Trace($"spray: {_killerBullets} bullets, no hit, at {d:0} u: the rep ends");
-        if (_d.Test) _testSprayed = _progress!.Current;  // self-test: its next reps too, until its hints
+        if (_d.Test) _testSprayed = _progress!.Current;  // self-test: its next reps too, until 2 losses in a row
         return true;
     }
 

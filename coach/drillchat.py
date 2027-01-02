@@ -12,7 +12,7 @@ read-only, with the drill's rules, his HUD and his last reps, and writes the ans
 <folder>/chat_out.jsonl, which the plugin prints in his chat. Every message and its reply goes to
 data/chat.jsonl: {"t", "drill", "session", "map", "text", "hud", "reply", "replied"}.
 
-"Hints off" and the like switch a feature at once, without Claude (coach.drillswitch); else Claude may switch one itself
+"Spray off" and the like switch a feature at once, without Claude (coach.drillswitch); else Claude may switch one itself
 ("set" in its answer), or hand a change no switch does to the builder (coach.chatideas), which starts on it right away
 (kuhy, 2027-01-02: "make it so you CAN change the drill from this chat").
 

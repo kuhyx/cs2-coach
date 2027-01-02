@@ -2,7 +2,7 @@
 // Tunnel took 15 reps, about 2 of the 8.1 minutes on the map, with 0 wins, and he got faster and sloppier with each
 // try). Ported from the trade drill's lap cap (idea 1797609737-2, plugins/TradeDrill/Model.Park.cs) and built on
 // the block repeat (idea 1797596495-2): a spot with SlumpReps (6) reps in a row in this lap without a counted win
-// (Progress.Counted: head first or one shot, not moving, no hint) is parked till the next lap, in any lap:
+// (Progress.Counted: head first or one shot, not moving) is parked till the next lap, in any lap:
 // Next skips it, its block repeat too, and the next lap opens with it among the misses. It works beside
 // Park.cs's cap for the block, which wins when both fire on one rep. Reps away (not
 // recorded) count nothing. The self-test sets NoSlump: its staged cases lose 6 reps in a row on a spot before the laps it checks are played.

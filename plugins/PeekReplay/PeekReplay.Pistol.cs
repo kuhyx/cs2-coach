@@ -5,7 +5,7 @@
 // ResetS after his last one, before any hit, ends the rep as "pistol_spam": a loss (Progress.Record), the
 // flash "USP at range: one tap, wait for the reset". Every row logs "tap_gap_ms", the median time between
 // his shots (null under 2 shots).
-// Self-test: once the spray_miss spot had its hints, the next rep (until one ends so) is the pistol rep:
+// Self-test: once the spray_miss spot was lost twice in a row, the next rep (until one ends so) is the pistol rep:
 // any gun at any range is taken as a pistol at range, and its hits are not told (as the spray rep's), so
 // the bot playing me's second bullet, ~0.1 s after its first, ends it; its row says "test_pistol".
 using CounterStrikeSharp.API.Core;
@@ -35,7 +35,7 @@ public sealed partial class PeekReplay
     bool ResetPistol()
     {
         _shotAt.Clear();
-        _testPistol = _d.Test && !TestAfk && !_testPush && _testHinted && !_testSpammed;
+        _testPistol = _d.Test && !TestAfk && !_testPush && _testTwice && !_testSpammed;
         return _testPistol;
     }
 

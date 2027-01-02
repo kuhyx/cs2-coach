@@ -2,7 +2,7 @@
 
 Review 1797601184: spot 11 cleared after 2 counted wins in 10 reps (8 losses), spot 5 after 2 in 11 and
 spot 3 after 2 in 10, so the 12/12 cleared hid three spots he hadn't solved. Lap 1 now clears a spot only
-once WINS_NEEDED of its last RECENT reps are counted wins (head first or one shot, not moving, no hint, not
+once WINS_NEEDED of its last RECENT reps are counted wins (head first or one shot, not moving, not
 swapped); older wins don't count. The later laps keep LAP_WINS in a row. The HUD shows the record next to
 the spot ("last 3: W L W", oldest first, "-" a rep not taken yet; it replaces the wins/tries total).
 The end row ("complete" or "timeup") logs "cleared_after": {label: the reps lap 1 took to clear the spot,
@@ -58,7 +58,7 @@ def checks(rows: list[dict], more_maps: bool = False, need: int = TEST_NEED) -> 
         *([] if more_maps else peekpark.checks(reps)),  # the later laps' cap (Park.cs)
         *peekstopcheck.checks(reps),  # a stop-check rep after moving shots (StopCheck.cs)
         *peekslump.checks(reps),  # a spot lost in a row is parked till the next lap (Slump.cs)
-        *peekslow.checks(reps)[:2 if more_maps else 3],  # no shot on an AWP spot, a late sighting (Slow.cs)
+        *peekslow.checks(reps)[:2 if more_maps else 3],  # no shot on an AWP spot (Slow.cs)
         *peekback.checks(reps),  # a spot back from rest comes first (Back.cs)
         *peekstuck.checks(reps)[:3 if more_maps else 4],  # a bot that never came is no timeout_afk (Stuck.cs)
         *peekoff.checks(reps)[:3 if more_maps else 4],  # an off-script duel counts neither way (Off.cs)

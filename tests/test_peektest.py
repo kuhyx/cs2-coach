@@ -36,7 +36,6 @@ LAP1 = [rep(1, "lost", away=["idle"], away_s=4.0), rep(1, "won", head=False, eng
         away=["idle"], away_s=13.1, idle=1), rep(1, "won", head=True, run=3), SPRAY, NOCOUNT, SWUNG]  # missed: again (2/3)
 V = {"varied": True, "jitter_s": -0.31, "hold_s": 0.62, "react_s": 0.274}  # a spot with a counted win (coach.peekjitter)
 MOVED = rep(1, peekreplay.WON_MOVING, 2, True, counted=False, speed=180.5, moving=True, stop="moving", **V)  # the pushed rep
-HINTED = [rep(1, "won", 2, True, counted=False, hint=True, hint_said="Green: you, red: him")] * 2  # after 2 losses in a row
 SPAM = rep(1, peekpistol.SPAM, 2, my_hits=0, tap_gap_ms=104, test_pistol=True, **V)  # the staged pistol rep
 FOLLOW = {"head_first": True, "bot_hp_after": 3, "test_follow": True}  # the staged no_followup
 EXPOSED = rep(1, peekexpose.WON_EXPOSED, 2, True, counted=False, exposed_s=0.4, test_expose=True)  # the staged AWP rep
@@ -45,7 +44,7 @@ HELD_WON = rep(1, "won", 2, True, bot_hp_after=1, followup_s=0.1, held_auto=True
 HELD_LOSS = rep(1, "held_auto", 2, head_first=True, bot_hp_after=1, followup_s=0.1, held_auto=True, test_held=True, **V)  # the staged held loss
 STAYED = rep(1, peekmiss.STAYED, 2, my_hits=0, test_miss=True, **V)  # an AWP miss held
 SWAP = {"swapped": True, "rearms": 1, "off_gun": "weapon_knife", "rearm_s": 0.11, "test_swap": True}  # the staged swap
-LAP2 = [MOVED, rep(1, "won", 2, True, **V), rep(1, "no_followup", 2, **V, **SWAP, **FOLLOW), SPAM, *HINTED, EXPOSED, SLOW, HELD_WON, HELD_LOSS, rep(1, "won", 2, True, **V), STAYED,
+LAP2 = [MOVED, rep(1, "won", 2, True, **V), rep(1, "no_followup", 2, **V, **SWAP, **FOLLOW), SPAM, EXPOSED, SLOW, HELD_WON, HELD_LOSS, rep(1, "won", 2, True, **V), STAYED,
         rep(1, "won", 2, True, **V), rep(1, "won", 2, True, **V), slow(rep, 3, **V)]  # 2 losses in a row: the replay's timing until the next counted win
 
 
@@ -67,22 +66,22 @@ class ChecksTest(unittest.TestCase):
 
     def test_the_first_lap_checks(self) -> None:
         self.assertEqual(failed([*LAP1[:5], {**LAP1[5], "counted": False}, *LAP2]),  # the head-first win not counted
-                         ["only head-first or one-shot wins counted, the first shot not moving, no hint", peekswing.STAGED,  # not the rule of 3 tries: the miss run ended
+                         ["only head-first or one-shot wins counted, the first shot not moving", peekswing.STAGED,  # not the rule of 3 tries: the miss run ended
                           
                           "lap 2 came once every spot was cleared, with only the spots that had a miss in lap 1"])
         self.assertIn("a body-first win was not counted: its spot came up again",
                       failed([*LAP1[:2], *LAP1[3:], *LAP2]))  # the spot did not come up again
-        self.assertIn("only head-first or one-shot wins counted, the first shot not moving, no hint", failed([LAP1[0], {**LAP1[1], "counted": True}, *LAP1[2:]]))
+        self.assertIn("only head-first or one-shot wins counted, the first shot not moving", failed([LAP1[0], {**LAP1[1], "counted": True}, *LAP1[2:]]))
         self.assertIn("away: the first rep froze before first sight (no row, no timeout_afk), was Placed again when he was back, and counted",
                       failed([{**LAP1[0], "away": None}, LAP1[1]]))
-        self.assertEqual(len(peektest.checks([{"won": False}])), 57)
+        self.assertEqual(len(peektest.checks([{"won": False}])), 56)
         self.assertFalse(any(ok for n, ok in peektest.checks([{"won": False}]) if "lap" not in n and "no spot" not in n))
 
     def test_a_body_shot_that_killed_counts_but_only_then(self) -> None:
         awp = rep(2, "won", 1, False, one_shot=True, counted=True, test_counter=True, **SW)
         self.assertEqual(failed([*LAP1[:3], SPRAY, NOCOUNT, awp, *LAP2]), [])
         self.assertEqual(failed([*LAP1[:3], SPRAY, NOCOUNT, {**awp, "counted": False}, *LAP2]),
-                         ["only head-first or one-shot wins counted, the first shot not moving, no hint", peekswing.STAGED,  # not the rule of 3 tries: the miss run ended
+                         ["only head-first or one-shot wins counted, the first shot not moving", peekswing.STAGED,  # not the rule of 3 tries: the miss run ended
                           
                           "lap 2 came once every spot was cleared, with only the spots that had a miss in lap 1"])
 
@@ -90,7 +89,7 @@ class ChecksTest(unittest.TestCase):
         logged = "every rep with a shot logged his speed at the first shot, the gun's limit and how he stopped"
         told = "moving = his first shot over the gun's limit, and only then was the stop moving"
         moved = peektest.MOVED
-        counted = "only head-first or one-shot wins counted, the first shot not moving, no hint"
+        counted = "only head-first or one-shot wins counted, the first shot not moving"
         self.assertEqual(failed([*LAP1, *LAP2[1:]]), [moved])  # no moving win
         self.assertEqual(failed([*LAP1[:5], {**LAP1[5], "stop": None}, *LAP2]), [logged])  # an old plugin
         self.assertEqual(failed([*LAP1[:5], {**LAP1[5], "speed": 90.0}, *LAP2]), [told])  # over the limit, told counter
@@ -156,4 +155,4 @@ class ChecksTest(unittest.TestCase):
     def test_an_away_rep_in_a_run_neither_counts_nor_breaks_it(self) -> None:
         away = rep(1, "timeout_afk", 2)
         self.assertEqual(failed([*LAP1, MOVED, rep(1, "won", 2, True, **V), rep(1, "no_followup", 2, **V, **SWAP, **FOLLOW), away, SPAM,
-                                 *HINTED, away, EXPOSED, SLOW, HELD_WON, HELD_LOSS, rep(1, "won", 2, True, **V), STAYED, *[rep(1, "won", 2, True, **V)] * 2, slow(rep, 3, **V)]), [])  # nor breaks 2 losses in a row
+                                 away, EXPOSED, SLOW, HELD_WON, HELD_LOSS, rep(1, "won", 2, True, **V), STAYED, *[rep(1, "won", 2, True, **V)] * 2, slow(rep, 3, **V)]), [])  # nor breaks 2 losses in a row
