@@ -4,7 +4,8 @@
 // idea 1797509079-2. Every rep row logs "trigger_s": his first shot's game time less his first sight of the
 // bot's (sight_gt, shot_gt: the head trace of PeekReplay.Sight.cs; 0 for a shot before the sight), null with no
 // sight or no shot, and "trigger_max_s": the most a win may take, max(TriggerMinS, the bot's first shot less his
-// sight: the bot was shooting by then, so a slower shot won by its slowness; no bot shot: TriggerMinS). A win
+// sight: the bot was shooting by then, so a slower shot won by its slowness; no bot shot: TriggerMinS, but then the
+// win is never slow, idea 1798881527-0: he killed before the killer fired; the staged self-test rep aside). A win
 // over it is "won_slow_trigger": no counted win (Progress.Record clean false: it clears no spot, a loss in the last 3,
 // Recent.cs), but no loss in a row (as won_moving). Priority among the wins: won_moving, won_exposed, then
 // won_slow_trigger. HUD budget (CLAUDE.md): the won_slow_trigger headline replaces "WON, head first" ("WON, slow trigger
@@ -48,8 +49,9 @@ public sealed partial class PeekReplay
         return Math.Round(_botShotGt is { } bot && _sightGt is { } a ? Math.Max(TriggerMinS, bot - a) : TriggerMinS, 2);
     }
 
-    /// <summary>His trigger took longer than the limit: a win of this rep is won_slow_trigger (not while he fought the other man).</summary>
-    bool SlowTrigger => _d.On("slow_trigger") && !OtherFight && TriggerS is { } t && t > TriggerMax();
+    /// <summary>His trigger took longer than the limit and the killer had fired (or the self-test staged this rep): a
+    /// win of it is won_slow_trigger (not while he fought the other man). TriggerMax first: it sets _testTrig.</summary>
+    bool SlowTrigger => _d.On("slow_trigger") && !OtherFight && TriggerS is { } t && t > TriggerMax() && (_botShotGt != null || _testTrig);
 
     /// <summary>The flash's headline of a won_slow_trigger.</summary>
     string TriggerText() => _sightDyaw is { } y && Math.Abs(y) >= SlowYawDeg

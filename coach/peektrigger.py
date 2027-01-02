@@ -6,7 +6,8 @@ because the bot was slow. Ports the crosshair drill's idea 1797509079-2.
 
 Every rep row logs "trigger_s" (his first shot's game time less his first sight of the bot's head, sight_gt and
 shot_gt, 0 at the least; null with no sight or no shot) and "trigger_max_s", the most a win may take:
-max(MIN_S, the bot's first shot less his sight), MIN_S when the bot never shot. A win over it is WON_TRIG: not
+max(MIN_S, the bot's first shot less his sight), MIN_S when the bot never shot. A win over it is WON_TRIG, but only
+when the bot had shot or on the self-test's staged rep (1798881527-0: a kill before the killer fires is a won duel): not
 counted (it clears no spot, a loss in the spot's last 3), not a loss in a row. Wins keep their priority:
 won_moving, won_exposed, then won_slow_trigger. The flash says "WON, slow trigger 0.62 s: not counted"; every other rep's
 first-shot line ends ", fired 0.62 s after sight". score() gives the median trigger_s per spot (the review's
@@ -40,7 +41,7 @@ TOL = 0.03              # the plugin rounds game times to 3 places and the rep's
 LOGGED = ("every rep logs trigger_s (null exactly when it had no sight or no shot, else his first shot less his "
           "first sight, not under 0) and trigger_max_s")
 RULE = (f"a win was {WON_TRIG} exactly when trigger_s passed trigger_max_s (max({MIN_S} s, the bot's first shot "
-        "less his sight), the self-test's own), and a slow win never counted")
+        "less his sight), the self-test's own) with the bot having shot (or the staged rep), and a slow win never counted")
 STAGED = f"the staged rep was won with a slow trigger: {WON_TRIG}, not counted"
 
 WORD = (f"a {WON_TRIG}'s one result is LEFT or RIGHT and the degrees with the head {YAW_DEG:g}° or more to that side of his "
@@ -98,7 +99,8 @@ def _limit(r: dict) -> bool:
 
 def slow(r: dict) -> bool:
     t = r.get("trigger_s")
-    return _num(t) and t > r["trigger_max_s"]
+    fired = r.get("bot_first_shot_t") is not None or r.get("test_trigger") is True
+    return fired and _num(t) and t > r["trigger_max_s"]
 
 
 def _word(r: dict) -> bool:

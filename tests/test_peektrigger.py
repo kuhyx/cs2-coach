@@ -12,7 +12,7 @@ def row(result: str = "won", s: float | None = 0.3, **kw: object) -> dict:
             "bot_first_shot_t": None, "t": 100} | kw
 
 
-SLOW = row(T.WON_TRIG, 0.62)
+SLOW = row(T.WON_TRIG, 0.62, bot_first_shot_t=1.2)  # the bot fired 0.2 s after sight: the floor
 STAGED = row(T.WON_TRIG, 0.2, test_trigger=True, trigger_max_s=T.TEST_SLOW_MAX_S)
 
 
@@ -34,6 +34,13 @@ def test_the_bot_shooting_raises_the_limit() -> None:
     assert ok([row(s=0.62, bot_first_shot_t=1.9)])[1] is False  # the limit was not raised: it logged 0.45
     assert ok([row(s=0.62, bot_first_shot_t=1.9, trigger_max_s=0.9, result=T.WON_TRIG, counted=False)])[1] is False
     assert ok([row(s=0.3, bot_first_shot_t=0.2, trigger_max_s=0.45)])[1] is True  # a quick bot: the floor
+
+
+def test_a_win_before_the_killer_fires_is_never_slow() -> None:
+    assert ok([row(s=0.62, bot_first_shot_t=None)])[1] is True  # won, over the limit
+    assert ok([row(T.WON_TRIG, 0.62, bot_first_shot_t=None, counted=False)])[1] is False
+    cs = (Path(__file__).parents[1] / "plugins/PeekReplay/PeekReplay.Trigger.cs").read_text()
+    assert "t > TriggerMax() && (_botShotGt != null || _testTrig);" in cs
 
 
 def test_a_slow_win_names_the_pre_aim_miss() -> None:
@@ -61,7 +68,7 @@ def test_the_plugin_says_it() -> None:
 
 def test_bad_rows() -> None:
     assert ok([SLOW | {"trigger_s": 0.3}])[1] is False  # slow in the result, not in the numbers
-    assert ok([row(s=0.62)])[1] is False  # slow in the numbers, told won
+    assert ok([row(s=0.62, bot_first_shot_t=1.2)])[1] is False  # slow in the numbers, told won
     assert ok([SLOW | {"counted": True}])[1] is False
     assert ok([row() | {"test_trigger": False, "trigger_max_s": 0.45}])[1] is False  # not the self-test's limit
     assert ok([row() | {"test_trigger": False, "trigger_max_s": T.TEST_MAX_S}])[1] is True
