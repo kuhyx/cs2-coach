@@ -85,6 +85,7 @@ class MainTest(TempTest):
         self.run = mock.Mock(return_value=mock.Mock(returncode=0))
         for p in [mock.patch.object(subprocess, "run", self.run),
                   mock.patch.object(E2E, "lock_refusal", return_value=None),
+                  mock.patch.object(E2E.os, "getloadavg", return_value=(0.0, 0.0, 0.0)),  # an idle box
                   mock.patch.object(cs2ctl, "cs2_running", return_value=False),
                   mock.patch.object(P, "ACTIVE", self.tmp / "active.json"),
                   mock.patch.object(testserver, "sync", return_value=True),
@@ -188,6 +189,15 @@ class MainTest(TempTest):
         spots = json.loads((self.box / "peeks" / f"replay_{peektest.TEST_MAP}.json").read_text())
         self.assertEqual([s["me"]["weapon"] for s in spots], ["weapon_ak47"])  # --spots 1: the rifle
 
+
+
+class RunTimeout(unittest.TestCase):
+    def test_the_cap_grows_with_the_load_per_core(self) -> None:
+        base = E2E.SLACK_S + 60
+        for load, want in ((2.0, base), (30.0, base * 2.5), (500.0, base * E2E.STRETCH_MAX)):
+            with mock.patch.object(E2E.os, "getloadavg", return_value=(load, 0.0, 0.0)), \
+                    mock.patch.object(E2E.os, "cpu_count", return_value=12):
+                self.assertEqual(E2E.run_timeout(1), want)
 
 if __name__ == "__main__":
     unittest.main()

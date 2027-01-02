@@ -32,6 +32,7 @@ import dataclasses
 import functools
 import importlib.util
 import json
+import os
 import shutil
 import signal
 import sys
@@ -84,6 +85,15 @@ DRILL = "peeks"
 TICK_S = 0.5
 RELOAD_TICK_S = 0.25  # until the hot reload (a rep's marks are up 2.5 s)
 SLACK_S = 180  # the run's timeout past the coach's minutes: the boot, and a plugin clock past them (peeks)
+STRETCH_MAX = 4.0  # an overloaded box runs the game slower than the clock: 92 s of play in 195 s at load 80
+
+
+def run_timeout(minutes: float) -> float:
+    """The run's wall-clock cap, longer by the load per core (up to STRETCH_MAX times)."""
+    per_core = os.getloadavg()[0] / (os.cpu_count() or 1)
+    return (minutes * 60 + SLACK_S) * min(STRETCH_MAX, max(1.0, per_core))
+
+
 BUILD = ["nice", "-n", "19", "ionice", "-c", "3"]  # the plugin build yields to his running CS2
 
 
@@ -267,7 +277,7 @@ def run(args: argparse.Namespace) -> list[tuple[str, bool]]:
             ended = stopped = False
             since = time.time() - 1
             try:
-                a = play(args.drill, minutes * 60 + SLACK_S, tmp=tmp)
+                a = play(args.drill, run_timeout(minutes), tmp=tmp)
                 ended, stopped = not P.ACTIVE.exists(), not peekserver.running()
             finally:
                 if P.ACTIVE.exists():
