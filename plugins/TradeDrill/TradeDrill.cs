@@ -75,6 +75,7 @@ public sealed partial class TradeDrill : BasePlugin
             BigHud = true,
             Closing = () => WonText,
             OneSentence = true,  // Big.cs
+            InRep = () => _phase is Phase.Wait or Phase.Live,
         };
         RegisterListener<Listeners.OnTick>(OnTick);
         RegisterEventHandler<EventPlayerHurt>(OnHurt);

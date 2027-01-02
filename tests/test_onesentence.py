@@ -75,7 +75,7 @@ class ClampTest(unittest.TestCase):
     def test_the_chat_line_replaces_the_body(self) -> None:
         chat = (PLUGINS / "DrillCore" / "ChatHud.cs").read_text()
         self.assertIn("var line = OneSentence ? who + ChatWords.Short(", chat)
-        self.assertIn('if (OneSentence && chat != "") return chat == Thinking', chat)
+        self.assertIn('if (OneSentence && chat != "") return chat == ChatTurn.Thinking', chat)
 
 
 class XhairTest(unittest.TestCase):

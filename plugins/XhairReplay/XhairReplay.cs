@@ -106,6 +106,7 @@ public sealed partial class XhairReplay : BasePlugin
             State = () => _tally?.Save(), SkipSpot = SkipAt, OnSkip = DropSpot,
             Begin = StartRep,
             HudBody = HudBody, BigHud = true, OneSentence = true,  // XhairReplay.Big.cs
+            InRep = () => _phase is Phase.Draw or Phase.Hold or Phase.Fight,  // DrillCore ChatTurn.cs
         };
         RegisterListener<Listeners.OnTick>(OnTick);
         RegisterEventHandler<EventPlayerHurt>(OnHurt);

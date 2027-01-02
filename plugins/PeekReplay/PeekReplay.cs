@@ -70,6 +70,7 @@ public sealed partial class PeekReplay : BasePlugin
             State = () => _progress?.Save(),
             Begin = StartRep,
             HudBody = HudBody, BigHud = true, OneSentence = true, Chatted = ChatVoid,  // PeekReplay.Big.cs, Chat.cs
+            InRep = () => _phase is Phase.Replay or Phase.Fight,  // DrillCore ChatTurn.cs
         };
         RegisterListener<Listeners.OnTick>(OnTick);
         RegisterEventHandler<EventPlayerHurt>(OnHurt);

@@ -83,6 +83,7 @@ public sealed partial class UtilityDrill : BasePlugin
             HudBody = HudBody,
             BigHud = true,
             OneSentence = true,   // UtilityDrill.Big.cs
+            InRep = () => _phase is Phase.Ready or Phase.Flying or Phase.Counting,  // DrillCore ChatTurn.cs
         };
         RegisterListener<Listeners.OnTick>(OnTick);
         RegisterListener<Listeners.OnEntitySpawned>(OnSpawned);

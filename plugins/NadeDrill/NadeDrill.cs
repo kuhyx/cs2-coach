@@ -15,17 +15,15 @@
 // missed throw), sends the spot to the marks (Tally.Level: blind -> hints -> fade -> test ->
 // passed; Tally.MissesToSkip misses in a row at one level move it on); stalled with the marks shown, it puts you back on the exact angles.
 // No input for 3 s or the scoreboard pauses the throw (its clocks; a long pause starts it again; Idle.cs).
-// A counted miss shows the lineup's picture (Picture.cs).
-// F8 (css_nade_show) shows the angles at once (that throw does not count). F6
+// A counted miss shows the lineup's picture (Picture.cs). F8 (css_nade_show) shows the angles at once (that throw does not count). F6
 // (css_nade_again) re-places you, F7 (css_nade_next) skips.
 //
-// The throw is the projectile appearing (OnEntitySpawned), not weapon_fire: a grenade's
-// weapon_fire may come at the pin pull. Self-test: no bot can aim a lineup, so the plugin
+// The throw is the projectile appearing (OnEntitySpawned): weapon_fire may come at the pin pull. Self-test: no bot can aim a lineup, so the plugin
 // spawns the projectile for the bot (CS:GO's throw formula, Model.cs Throw). The first
 // throw of every other spot goes 20 degrees off, the retry is exact: one lands, one misses.
 // A projectile that never bursts (a smoke spawned by name may not) is read where it rests.
 //
-// One JSON line per throw in csgo/nadedrill/results.jsonl; coach.nadedrill scores it.
+// A JSON line per throw in csgo/nadedrill/results.jsonl, scored by coach.nadedrill.
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Timers;
@@ -45,7 +43,7 @@ public sealed partial class NadeDrill : BasePlugin
 
     const float FlyMaxS = 15f;      // no burst by then: read where it is
     const float GoneS = 0.5f;       // the projectile went with no burst event this long after
-    const float TestThrowS = 0.7f;   // self-test: the plugin throws this long after the bot is placed
+    const float TestThrowS = 0.7f;   // self-test: thrown this long after the bot is placed
     const float TestOffDeg = 20f;
 
     enum Phase { Idle, Ready, Flying, Pause, Done }
@@ -97,7 +95,8 @@ public sealed partial class NadeDrill : BasePlugin
             State = () => _tally?.Save(), SkipSpot = SkipAt, OnSkip = DropSpot,
             Begin = StartRep,
             HudBody = HudBody,
-            BigHud = true, OneSentence = true,   // NadeDrill.Big.cs
+            BigHud = true, OneSentence = true,
+            InRep = () => _phase is Phase.Ready or Phase.Flying,
         };
         RegisterListener<Listeners.OnTick>(OnTick);
         RegisterListener<Listeners.OnEntitySpawned>(OnSpawned);

@@ -71,6 +71,7 @@ public sealed partial class TimingsDrill : BasePlugin
             HudBody = HudBody,  // Big.cs
             BigHud = true,
             OneSentence = true,
+            InRep = () => _phase is Phase.Count or Phase.Run,  // DrillCore ChatTurn.cs
         };
         RegisterListener<Listeners.OnTick>(OnTick);
         AddCommand("css_timing_again", "TimingsDrill: this run again", (p, _) => Restart(skip: false));

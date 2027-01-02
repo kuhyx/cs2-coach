@@ -74,6 +74,7 @@ public sealed partial class StrafeDrill : BasePlugin
             HudBody = HudBody,
             BigHud = true,
             OneSentence = true,  // one big sentence at a time: StrafeDrill.Big.cs
+            InRep = () => _phase is Phase.Wait or Phase.Live or Phase.Fight,
             TestDelay = TestDelayS,  // StrafeDrill.TestSpeed.cs
         };
         RegisterListener<Listeners.OnTick>(OnTick);

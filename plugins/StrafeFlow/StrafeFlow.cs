@@ -109,6 +109,7 @@ public sealed partial class StrafeFlow : BasePlugin
             Begin = Begin,
             HudBody = HudBody,
             BigHud = true, OneSentence = true,  // StrafeFlow.Big.cs
+            InRep = () => _phase is Phase.Move or Phase.Stop,  // DrillCore ChatTurn.cs
         };
         RegisterListener<Listeners.OnTick>(OnTick);
         RegisterEventHandler<EventPlayerSpawn>(OnSpawn);

@@ -76,6 +76,7 @@ public sealed partial class SprayDrill : BasePlugin
             HudBody = HudBody,
             BigHud = true,
             OneSentence = true,  // SprayDrill.Big.cs
+            InRep = () => _phase is Phase.Ready,  // DrillCore ChatTurn.cs
         };
         RegisterListener<Listeners.OnTick>(OnTick);
         RegisterEventHandler<EventPlayerHurt>(OnHurt);

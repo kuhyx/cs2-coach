@@ -10,7 +10,7 @@
 //
 // Exactly one drill answers (review 1797757861: every loaded drill plugin printed "got it", 6 times
 // for one "test"): a claim file (csgo/chat_claim) picks the drill with a session, else the first other. Chat fades during reps, so the HUD's result line is borrowed
-// (ChatHud.cs): "Claude: thinking…" until the answer, then its start on one line for 6 s. And the
+// (ChatHud.cs): "Claude: thinking…" till he moves, then the answer's start on one line between reps. And the
 // next rep waits for a movement key once he chatted (ChatHeld), so none starts while he reads.
 // A message with no letter or digit (ChatWords.cs) is only noted in the rows: no ack, reply or hold.
 using System.Text.Json;
@@ -33,7 +33,7 @@ public sealed partial class Drill<TSession>
     {
         _p.AddCommandListener("say", Said);
         _p.AddCommandListener("say_team", Said);
-        _p.RegisterListener<Listeners.OnTick>(ChatTick);   // ChatHud.cs: the hold ends on a movement key
+        _p.RegisterListener<Listeners.OnTick>(ChatTick);   // ChatHud.cs: a movement key ends the hold; ChatTurn.cs
     }
 
     HookResult Said(CCSPlayerController? p, CommandInfo info)

@@ -47,10 +47,29 @@ class ChatOnceTest(unittest.TestCase):
         chat = (CORE / "Chat.cs").read_text()
         poll = chat[chat.index("void PollChat("):]
         self.assertIn("Answered(text);", poll)
-        hud = (CORE / "ChatHud.cs").read_text()
-        self.assertIn('"Claude: thinking…"', hud)
-        self.assertIn("AnswerS = 6f", hud)
-        self.assertIn("AnswerChars = 110", hud)
+        turn = (CORE / "ChatTurn.cs").read_text()
+        self.assertIn('"Claude: thinking…"', turn)
+        self.assertIn("AnswerS = 6f", turn)
+        self.assertIn("AnswerChars = 110", (CORE / "ChatHud.cs").read_text())
+
+    def test_a_move_ends_thinking_and_an_answer_waits_for_a_pause(self) -> None:
+        turn = (CORE / "ChatTurn.cs").read_text()
+        # thinking goes once he has moved, an answer once a rep runs; it comes again unless he could read it
+        self.assertIn("if (now < Until && (Line == Thinking ? !held : rep))", turn)
+        self.assertIn("if (Line != Thinking && now - At < ReadS) _owed = Line;", turn)
+        self.assertIn("if (rep || _owed is not { } answer) return changed;", turn)
+        core = (CORE / "ChatHud.cs").read_text()
+        tick = core[core.index("void ChatTick()"):core.index("void ChatMove()")]
+        self.assertLess(tick.index("ChatMove();"), tick.index("_chat.Tick("))
+        self.assertIn("Draw();", tick)
+        self.assertIn("bool ChatRep() => !_chatHold && InRep();", core)
+
+    def test_every_drill_says_when_a_rep_runs(self) -> None:
+        for folder in CORE.parent.iterdir():
+            if folder == CORE or not (folder / f"{folder.name}.cs").is_file():
+                continue
+            src = (folder / f"{folder.name}.cs").read_text()
+            self.assertIn("InRep = () => _phase is Phase.", src, folder.name)
 
 
 class BudgetTest(unittest.TestCase):
@@ -61,7 +80,7 @@ class BudgetTest(unittest.TestCase):
         self.assertIn("WithChat(OneSentence && flash != \"\" ? \"\" : Own(HudBody()), flash)", hud)
         self.assertNotIn('_flash + "\\n"', hud)
         core = (CORE / "ChatHud.cs").read_text()
-        self.assertIn("_flashAt >= _chatAt", core)
+        self.assertIn("_flashAt >= _chat.At", core)
         self.assertIn("body = ChatWait;", core)  # the wait replaces the instruction line
 
     def test_xhair_rep_waits_for_a_move(self) -> None:
