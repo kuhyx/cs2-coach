@@ -1,14 +1,10 @@
-// PeekReplay: two enemies, shoot the one who can see you first, idea 1797709033580-0 (round review 1797709033580,
-// Mirage round 4: "my crosshair was nowhere near the closet danger or the person who actualy shot me", 23.5 deg off
-// the killer; round 1: "2 enemies in front of me"). A spot with "other" (coach.peekother: the second enemy nearest his
+// PeekReplay: two enemies, idea 1797709033580-0 (round review 1797709033580, Mirage round 4: 23.5 deg off the killer;
+// round 1: "2 enemies in front of me"). A spot with "other" (coach.peekother: the second enemy nearest his
 // crosshair in the match) gets a second T bot (OtherReady, before Place) that walks that path on the replay clock and
 // holds its fire until OtherHoldS after the killer's reaction once the fight starts; spots without one have it dead.
-// His first shot of the rep picks his target (the bot nearer his crosshair, OffDeg): at the other one while the killer
-// could see him ends the rep "wrong_target" (a loss, told "WRONG TARGET: he could see you, shoot him first"). The
-// other bot dying doesn't end the rep. A win is then not counted ("other_first") only if the killer was already there:
-// his head visible to kuhy (Sight.cs) or kuhy spotted by him before the other died. Else "other_early", and a head-first
-// win on the killer counts (idea 1798832836-0: on Palace Interior the other one shows first, the killer's head only 3.1 to
-// 5.8 s in, so "the other one first" could hardly ever be avoided). Every row: "other" (a two-bot rep), "first_target"
+// He may shoot either man first (kuhy, 2027-01-02: "what am i supposed to IGNORE THE OPPONENT"): a shot at the other one
+// never ends the rep or keeps a win from counting, his bullets at him are no spray, pistol spam or miss (AtOtherMan), and
+// a win after fighting him is never slow (OtherFight). The rep is won when the killer dies. Every row: "other" (a two-bot rep), "first_target"
 // (killer / other / null), "killer_off_deg" (his crosshair off the killer at the killer's first shot), "other_first" and
 // "other_early". Self-test: once the stayed-after-miss rep is done (Miss.cs), reps have an other bot on the killer's own
 // path OtherLagS behind, until one logged his first target and, in a later one, the other bot, slain on its first tick
@@ -22,7 +18,6 @@ namespace PeekReplay;
 
 public sealed partial class PeekReplay
 {
-    const string WrongTarget = "wrong_target";
     const float OtherHoldS = 0.6f;   // the other bot holds its fire this long after the killer's reaction
     const float OtherLagS = 1.5f;    // self-test: the other bot is where the killer was this much earlier
     List<float[]>? _otherPath;       // this rep's other bot path (null: one bot)
@@ -80,7 +75,7 @@ public sealed partial class PeekReplay
         if (Current is not { } s) return;
         _otherPath = OtherPath(s);
         if (_otherPath == null || OtherBot() is not { PawnIsAlive: true } o) return;
-        Game.Equip(o, Staged(s.Killer));  // PeekReplay.Stage.cs
+        Game.Equip(o, Game.Sturdy(s.Killer));
         Game.Move(o, Path16.At(_otherPath, s.Start));
     }
 
@@ -104,20 +99,24 @@ public sealed partial class PeekReplay
     /// <summary>The killer's first shot (BotFired): his crosshair off the killer then.</summary>
     void KillerShot() => _killerOffDeg ??= OffDeg(_d.Me(), _d.Bot());
 
-    /// <summary>His shot (ShotEnds): the first one of a two-bot rep picks his target; the other one while the killer
-    /// could see him is wrong_target.</summary>
-    bool WrongShot(CCSPlayerController me)
+    /// <summary>His crosshair is nearer the living other man than the killer: a shot now is at him.</summary>
+    bool AtOtherMan => _otherPath != null && !_d.Test && OtherBot() is { PawnIsAlive: true } o && _d.Me() is { } me && OffDeg(me, o) < OffDeg(me, _d.Bot());
+
+    /// <summary>He fought the other man first: his first shot went there, or the other one died with the killer there.</summary>
+    bool OtherFight => FirstAtOther || _otherFirst;
+
+    /// <summary>His shot (ShotEnds): the first one of a two-bot rep names his target (the row's first_target).</summary>
+    void PickTarget(CCSPlayerController me)
     {
-        if (_shotAt.Count != 1 || _otherPath == null || OtherBot() is not { PawnIsAlive: true } o || _d.Bot() is not { } k) return false;
+        if (_shotAt.Count != 1 || _otherPath == null || OtherBot() is not { PawnIsAlive: true } o || _d.Bot() is not { } k) return;
         _firstTarget = LineTarget(me, o, k);  // PeekReplay.Line.cs
         _d.Trace($"first target: {_firstTarget}");
-        return _firstTarget == "other" && Game.Spotted(me, k);
     }
 
     /// <summary>He has seen the killer's head, or the killer has spotted him, this rep.</summary>
     bool KillerThere => _sightGt != null || _botSawGt != null;
 
-    /// <summary>OnDeath: the other bot died, the rep goes on (a win now counts only if the killer wasn't there yet).</summary>
+    /// <summary>OnDeath: the other bot died, the rep goes on, a win still counts.</summary>
     bool OtherDied(EventPlayerDeath e)
     {
         if (OtherBot() is not { } o || e.Userid?.Index != o.Index) return false;
@@ -138,10 +137,6 @@ public sealed partial class PeekReplay
         var dot = (Math.Cos(p) * (Math.Cos(y) * dx + Math.Sin(y) * dy) - Math.Sin(p) * dz) / n;
         return Math.Round(Math.Acos(Math.Clamp(dot, -1, 1)) * 180 / Math.PI, 1);
     }
-
-    /// <summary>Told: the result line for a wrong target or a win after the other one died (null: Told's own).</summary>
-    string? OtherTold(string result) => result == WrongTarget ? "WRONG TARGET: he could see you, shoot him first"
-        : result == "won" && _otherFirst ? "WON, the other one first: not counted" : null;
 
     /// <summary>The row's other fields (DuelRow).</summary>
     void OtherRow(Dictionary<string, object?> row)

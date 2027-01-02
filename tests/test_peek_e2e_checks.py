@@ -55,7 +55,7 @@ class ChecksTest(TempTest):
         self.assertEqual(len(out), 15)
         self.assertTrue(all(ok for _, ok in out), out)
 
-    def test_more_maps_ends_complete_after_lap_1(self) -> None:
+    def test_more_maps_may_end_complete(self) -> None:
         a = {"server": "sid", "date": "2026-12-15", "kept": True}
         rows = [{"session": "sid", "spot": 1, "lap": 1, "result": "won", "won": True, "head_first": True},
                 {"session": "sid", "event": "complete", "lap": 1}]

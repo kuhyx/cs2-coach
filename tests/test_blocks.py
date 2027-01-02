@@ -17,6 +17,7 @@ from coach import blocks, refill, serverdrills
 from coach import practice as P
 
 PEEKS = {"id": "peeks", "minutes": 10, "block": 15}
+TRADE = PEEKS | {"id": "trade"}
 
 
 def items(full: int = 80, left: int = 80, drilled: bool = False) -> dict:
@@ -50,9 +51,14 @@ class CutTest(unittest.TestCase):
         self.assertEqual(self.cut(9, "a b", "a b"), (9, None))
 
     def test_15_minutes_at_most_with_maps_to_spare(self) -> None:
-        self.assertEqual(self.cut(25, "a b c d"), (13, [1, 2]))
-        self.assertEqual(self.cut(15, "a b c d"), (15, None))
-        self.assertEqual(self.cut(20, "a b c d", d=PEEKS | {"block": 10}), (10, [1, 2]))
+        self.assertEqual(self.cut(25, "a b c d", d=TRADE), (13, [1, 2]))
+        self.assertEqual(self.cut(15, "a b c d", d=TRADE), (15, None))
+        self.assertEqual(self.cut(20, "a b c d", d=TRADE | {"block": 10}), (10, [1, 2]))
+
+    def test_peeks_split_the_day_evenly_over_every_map(self) -> None:
+        self.assertEqual(self.cut(123, "a b"), (62, [1, 2]))
+        self.assertEqual(self.cut(100, "a b c d e"), (20, [1, 5]))
+        self.assertEqual(self.cut(16, "a b"), (16, None))  # never 8 minutes a map
 
     def test_the_maps_not_started_on(self) -> None:
         for maps, played, but, want in (("a b c", "a", None, ["a"]), ("a b c", "a", ["b"], ["a", "b"]),

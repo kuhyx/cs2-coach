@@ -26,6 +26,10 @@ public sealed partial class Progress
     }
 
     public bool Parked(int i) => _parked[i] > Lap;
+    /// <summary>A lap over with no miss in it and no spot parked (skipped ones aside): the only early end of a map
+    /// (kuhy, 2027-01-02: Mirage ended after 8 of its 50 minutes, 2 of 9 spots cleared and 7 parked; "IF I manage to
+    /// do PEEK YOUR DRILLS perfectly on one of them THEN move me to the next map").</summary>
+    public bool Perfect => Enumerable.Range(0, Count).All(i => _gone.Contains(i) || (!Miss[i] && !Parked(i)));
     /// <summary>Still to play in this lap: not cleared, not parked.</summary>
     bool Open(int i) => !Cleared(i) && !Parked(i);
     /// <summary>Back in the next lap (NewLap): not parked past it, not skipped (PeekReplay.Skip.cs).</summary>

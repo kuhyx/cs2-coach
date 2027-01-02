@@ -16,9 +16,9 @@ from __future__ import annotations
 
 import re
 
-WORDS = ("HEAD", "KILL", "HIGH", "LOW", "EARLY", "SLID", "LEFT", "RIGHT", "MOVING", "SWING", "SCOPED", "SLOW", "LATE", "MOVED",
-         "BURST", "SPAM", "ALIVE", "HELD", "STAYED", "WRONG", "AWAY", "STUCK", "OFF", "LOST", "SWAP", "OTHER", "BODY",
-         "HINT", "STAGE", "TIME")  # PeekReplay.Big.cs BigWord
+WORDS = ("HEAD", "KILL", "HIGH", "LOW", "EARLY", "SLID", "LEFT", "RIGHT", "MOVING", "SWING", "SCOPED", "SLOW", "MOVED",
+         "BURST", "SPAM", "ALIVE", "HELD", "STAYED", "AWAY", "STUCK", "OFF", "LOST", "SWAP", "OTHER", "BODY",
+         "HINT", "TIME")  # PeekReplay.Big.cs BigWord, AtOther.cs (OTHER)
 RESULT = re.compile(rf"({'|'.join(WORDS)}) (?:\d+/\d+|\d+(?:\.\d+)?°?)")
 WON = ("HEAD", "KILL")
 CHECK = "one sentence: the HUD held one line at a time (hud_lines 1), each result one word and one number"

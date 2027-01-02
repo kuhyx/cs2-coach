@@ -45,7 +45,7 @@ def own_demos(since: float) -> list[Path]:
 def checks(drill: str, a: dict, tmp: Path, ended: bool, stopped: bool, demos: list[Path],
            more_maps: bool = False) -> list[tuple[str, bool]]:
     """What a finished, logged session must show (`ended`, `stopped`, `demos`: taken before the cleanup;
-    `more_maps`: peeks told another map is left, it ends "complete" after lap 1)."""
+    `more_maps`: peeks told another map is left, it may end "complete", once perfect)."""
     sd = serverdrills.DRILLS[drill]
     st = sd.selftest
     rs = serverdrills.rows(drill, a["server"]) if a.get("server") else []
@@ -55,7 +55,7 @@ def checks(drill: str, a: dict, tmp: Path, ended: bool, stopped: bool, demos: li
               and (s.get("evidence") or {}).get("log", {}).get("ended") is not None]
     credit = ledger._read(tmp / "ledger.json")
     g = sd.score(rs)
-    end = "complete" if more_maps else st.end  # type: ignore[union-attr]
+    end = "complete" if more_maps and g["ended"] == "complete" else st.end  # type: ignore[union-attr]
     return [
         ("the server came up and the plugin loaded the session", bool(a.get("server"))),
         ("reps ran and wrote result lines", bool(reps)),

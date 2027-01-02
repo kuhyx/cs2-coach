@@ -34,7 +34,7 @@ import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 
-from coach import changes as ratedchanges, claudegate, hudrule, ideas, roundguide, roundideas, throwrule
+from coach import changes as ratedchanges, claudegate, hudrule, ideas, onechange, roundguide, roundideas, throwrule
 from coach.paths import MATCHES, ROOT
 
 SHAPE = ('{"feedback": str, "read": str, "plan": str, "corrections": [str], "lessons": [str], '
@@ -161,7 +161,7 @@ REPEAT = ("When an earlier review (earlier: its flag kind and the "
 
 
 def prompt(b: dict) -> str:
-    return (INTRO + roundideas.DRILLS + REPEAT + throwrule.THROWS + " " + hudrule.SENTENCE
+    return (INTRO + roundideas.DRILLS + REPEAT + throwrule.THROWS + " " + onechange.RULE + " " + hudrule.SENTENCE
             + f" Answer with ONE JSON object only, no prose around it, shaped: {SHAPE}\n\nROUND REVIEW:\n"
             + json.dumps(b, default=str))
 
@@ -208,7 +208,7 @@ def run(i: str) -> dict | None:
             new = ideas.dedupe([c for c in a.get("drill_changes") or [] if isinstance(c, dict)], prior)
             fb |= {"status": "done"} | {k: _text(a.get(k)) for k in ("feedback", "read", "plan")} \
                 | {k: _texts(a.get(k)) for k in ("corrections", "lessons")} \
-                | {"drill_changes": [c | {"id": f"{i}-{n}"} for n, c in enumerate(new)],
+                | {"drill_changes": [c | {"id": f"{i}-{n}"} for n, c in enumerate(onechange.one(new))],
                    "builds_on": _builds(a.get("builds_on"), prior)}
         t = _tracker()  # again: a review he saved meanwhile stays, and the other reads' feedback
         r = _find(t, i)

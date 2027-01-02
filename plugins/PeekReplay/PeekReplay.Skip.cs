@@ -30,8 +30,8 @@ public sealed partial class PeekReplay
 
     const double NextMapMinS = 300;  // less left than this: laps here, no new map for it (kuhy, 2026-12-30: "3 minutes is such an insignificant number")
 
-    /// <summary>Lap 1 all cleared: on to another map, with time left for one (the self-test's session is short).</summary>
-    bool ToNextMap => _progress?.Lap == 1 && _d.Session?.MoreMaps == true && (_d.Test || _d.SecondsLeft() >= NextMapMinS);
+    /// <summary>The lap over and perfect (Park.cs): on to another map, with time left for one (the self-test's session is short).</summary>
+    bool ToNextMap => _progress?.Perfect == true && _d.Session?.MoreMaps == true && (_d.Test || _d.SecondsLeft() >= NextMapMinS);
 
     bool DropSpot(int i)
     {
@@ -42,7 +42,7 @@ public sealed partial class PeekReplay
         {
             if (ToNextMap)
             {
-                Finish("complete");  // as after a rep (EndRep): the rest is cleared, the coach starts the next map
+                Finish("complete");  // as after a rep (EndRep): the rest is perfect, the coach starts the next map
                 return true;
             }
             _d.Console(_progress.NewLap());

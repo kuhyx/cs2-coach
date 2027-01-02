@@ -11,7 +11,7 @@
   are basically random"; "can't you put ALL good lineups there are?"): every curated cs2util.com
   lineup first (`drills/lineups/` from `tools/lineups_import.py`, with cs2util's recorded
   bursts), each learned -> aimed from memory -> thrown on a call alone (`coach/nadeplan.py`);
-  his own throws are not offered (kuhy: "my own throws are silly ... I want to learn good ones").
+  his own throws are not offered (kuhy: "my own throws are silly").
 - The plugin scores him in game, so no drill needs a typed score.
 - Claude builds and tests these maps itself, mostly while kuhy is out.
 - Test 1, no player: a bot plays kuhy (`tools/peekserver/e2e.py`).
@@ -87,24 +87,25 @@
 - A day played ahead for keeps that drill (kuhy, 2026-12-19: 85' of Peeks played for Saturday,
   then the lineup drills new from Saturday moved it to Smoke lineups): `pick` takes the last
   session "for" the day whose drill is a live rotation one; a weekly day keeps its own drill.
-- ...and only once the lock owes nothing for it (kuhy, 2026-12-17: "did I already invest enough
-  time to justify no drills on ... friday?"). The coach asks the lock itself (`cs2-guard owed`,
+- ...and only once the lock owes nothing for it (kuhy, 2026-12-17). The coach asks the lock itself (`cs2-guard owed`,
   `coach/lockdays.py`: quota, own minutes, bank run on past today), never a copy of its rules;
   the app gets it as state "lock".
   A day the lock calls paid IS done: only the week's missed drills start, today (`coach/catchup.py`,
   twin `catch_up.dart`), those he began first. A day he began never asks again what the week did not ask
   of it at its start (`coach/excused.py`; kuhy, 2026-12-30).
-- 7 drills, one a weekday, every week (kuhy, 2026-12-21: "every week will be consistent"), from Tue 22 Dec: Mon Smoke
+- 7 drills, one a weekday, every week (kuhy, 2026-12-21: "every week will be consistent"): Mon Smoke
   lineups, Tue Crosshair height, Wed Counter-strafe (the flow is its first part), Thu Flash, Molotov and HE lineups
   (never with smokes; `mollies` ended, `merged_into` flashes), Fri Spray control, Sat Peek your lost duels and trade
   your mate (Trade opens it (`lead_in`): `lead_share` 0.5 or `lead_small`; the gate is the peeks'), Sun Rule DM.
   drills.json "weekly" {weekday, from} gives a drill its weekday and NO minutes: its day is the day's share of the
   week's hours (`day_minutes` = the lock's tiers 80/40/130, so no cap is a hardcoded number; "minutes"
   in "weekly" still fixes one). Minutes played over a day's cap are not lost: they fill the days AFTER that drill's
-  last one, the earliest first (`coach/today.py` `_fill`, twin `_fill` in logic.dart; kuhy: 130' of Spray on its Friday, "the extra 40 minutes ... moved to Saturday"). A first part's and a merged drill's
+  last one, the earliest first (`coach/today.py` `_fill`, twin `_fill` in logic.dart). A first part's and a merged drill's
   minutes count for the drill.
-- One session per map, never split (kuhy, 2027-01-01); 15 min at most only with maps to spare
-  (`coach/blocks.py`); spray is "whole".
+- One session per map, never split (kuhy, 2027-01-01; `coach/blocks.py`); spray is "whole". Peeks: the day split evenly
+  over ALL maps, off one early only if perfect: a lap with no miss, none parked (kuhy, 2027-01-02).
+- EVERY enemy, EVERY drill: 100 HP, 100 armor, helmet; he: 1 HP, no armor. ALWAYS, whatever a review says (kuhy,
+  2027-01-02). Two enemies: shooting either first is right. A review changes ONE thing at most (`coach/onechange.py`).
 - Rule DM is every Sunday, ALWAYS (kuhy, 2026-12-17: "EVERY WEEK ALWAYS ... not
   swapped/changed"): drills.json "weekly" {weekday, minutes} fixes a drill to its weekday, gate
   passed or not; the other drills take turns on the remaining days (`rotation_index`).
@@ -121,7 +122,7 @@
 ## Session reviews (kuhy, 2026-12-15)
 
 - After each session `coach/sessionreview.py` has Claude review it (data/reviews/<id>.json):
-  right, wrong, improve, drills, and changes to the drills themselves.
+  right, wrong, improve, drills, and one drill change at most.
 - kuhy picks per drill change in the app: implement, implement with his note, or skip.
 - `data/implement_queue.md` lists the accepted ones. Claude implements them (his note wins)
   and marks each one done there.
@@ -137,7 +138,7 @@
   its push. New reviews add ideas while it works,
   and the task gets a note about them. If its card is closed, a new task takes over.
   `cs2-coach-ideas.timer` checks every 30 min, so a stopped task gets restarted without a
-  review. It gets a keep-going note at most every 2 h.
+  review.
 - A commit naming `[<review>-<n>]` marks that idea done. A line `Skip [<id>]: why` skips it.
 - Once a week, when every flagged round of the week has a round review Claude has read,
   `coach/reviewplan.py` (run by the same timer, as a unit of its own) writes the plan across them:
@@ -176,6 +177,4 @@
 - test: `uv run pytest -q`
 - nightly: `pnpm -C tools/matchfetch install --frozen-lockfile && COVERAGE_ALL=1 tools/coverage.sh`
 - test-changed: `scripts/test_changed.sh`
-- lint: n/a: dropped (kuhy, 2026-11-27)
-- coverage: n/a: dropped (kuhy, 2026-11-27)
-- coverage-gaps: n/a: dropped (kuhy, 2026-11-27)
+- lint, coverage, coverage-gaps: n/a: dropped (kuhy, 2026-11-27)

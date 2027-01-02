@@ -20,7 +20,7 @@ import sys
 import time
 from pathlib import Path
 
-from coach import aborting, claudegate, dmshots, drilldemo, drillchat, drillframes, drillplan, history, hudrule, ideamarks, ideas, inputs, keyrec, matchvideo, moments, peekserver, recording, reviewframes, reviewgate, reviewhistory, reviewinput, roundreview, serverdrills, sessionvideo, skipped, strafeshown, throwreview, throwrule, video, videofloor
+from coach import aborting, claudegate, dmshots, drilldemo, drillchat, drillframes, drillplan, history, hudrule, ideamarks, onechange, ideas, inputs, keyrec, matchvideo, moments, peekserver, recording, reviewframes, reviewgate, reviewhistory, reviewinput, roundreview, serverdrills, sessionvideo, skipped, strafeshown, throwreview, throwrule, video, videofloor
 from coach.reviewask import CLAUDE, LIMIT, LINE, WHY, ask, failed, fit  # noqa: F401  (roundreview, reviewplan: S.ask)
 from coach import strafehold, strafewide
 from coach.inputrec import INPUTS
@@ -111,7 +111,7 @@ def prompt(b: dict) -> str:
             "to see how the drill works. Say what he did right, what he did wrong, what to improve, "
             "which drills to do next, and concrete changes to the DRILLS themselves (rules, maps, "
             "scoring, systems) that would train him better. Be specific, cite numbers. "
-            + throwrule.THROWS + " " + hudrule.SENTENCE + " " + drillchat.REVIEW_ASK + aborting.ask(b.get("session")) + skipped.ASK + moments.ASK + " Answer with "
+            + throwrule.THROWS + " " + onechange.RULE + " " + hudrule.SENTENCE + " " + drillchat.REVIEW_ASK + aborting.ask(b.get("session")) + skipped.ASK + moments.ASK + " Answer with "
             f"ONE JSON object only, no prose around it, shaped: {SHAPE}\n\nSESSION:\n"
             + json.dumps(b, default=str))
 
@@ -155,7 +155,7 @@ def review(rec: dict) -> Path:
     r = ask(prompt(small) + reviewinput.earlier(prior, str(rec.get("drill")), REVIEWS / i) + roundreview.context())
     if r is not None:  # each drill change gets an id his pick refers to
         new = ideas.dedupe([c for c in r.get("drill_changes") or [] if isinstance(c, dict)], prior)
-        r["drill_changes"] = [c | {"id": f"{i}-{n}"} for n, c in enumerate(new)]
+        r["drill_changes"] = [c | {"id": f"{i}-{n}"} for n, c in enumerate(onechange.one(new))]
         r["moments"] = moments.clean(r.get("moments"), dur) if mkv else []
     head = reviewgate.head(rec) | {"video": str(mkv) if mkv else None, "video_s": dur, "video_note": bad, "demo": str(find_demo(rec) or "") or None, "made": time.time()}
     f = _write(i, head | ({"status": "done", "review": r} if r else {"status": "failed", "error": WHY["error"]}))

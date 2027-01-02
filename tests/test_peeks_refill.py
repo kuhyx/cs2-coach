@@ -28,6 +28,7 @@ class ClearedMapsTest(unittest.TestCase):
             rs = [row("peeks", "de_dust2", "complete"), row("peeks", "de_mirage", "timeup"),
                   row("peeks", "de_nuke", "complete", day="2026-12-17"), row("xhair", "de_inferno", "complete"),
                   row("peeks", "de_ancient", "complete", day="2026-12-17", for_=DAY), row("peeks", "de_anubis", None)]
+            rs.append(row("peeks", "de_mirage", None) | {"rows": [{"event": "complete", "cleared": 2, "spots": 9}]})  # parked, not cleared
             f.write_text("".join(json.dumps(r) + "\n" for r in rs))
             self.assertEqual(history.cleared_maps("peeks", DAY, f), ["de_ancient", "de_dust2"])
             self.assertEqual(history.cleared_maps("peeks", "2026-12-16", f), [])

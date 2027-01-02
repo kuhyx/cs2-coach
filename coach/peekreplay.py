@@ -14,7 +14,7 @@ The plugin appends one JSON line per rep to csgo/peekreplay/results.jsonl:
      "moving": bool|null, "stop": "counter|release|still|moving"|null, "stop_ms", "hint", "run",
      "dmg_dealt", "bot_hp_end", "saw_t", "first_shot_t", "bot_first_shot_t" (coach.peekduel), ...}
 "hint": the rep showed where the fight was (PeekReplay.Hint.cs), so a win of it is not "counted".
-"stage", "stage_moved", "stage_win", "killer_helmet": the spot's difficulty ladder (coach.peekstage).
+"killer_armor", "killer_helmet": always 100 and true (coach.peekstage).
 "run": its spot's try in a row; a miss brings the spot again at once, up to 3 (Model.cs Progress.Next).
 "varied", "jitter_s", "hold_s", "react_s": the killer's timing, varied once a spot has a counted win (coach.peekjitter).
 "hp" and "armor" are what he started the rep with, read a tick after the plugin set them: 1 HP, no
@@ -40,7 +40,7 @@ has only the spots with a miss in the last one (a miss; none: all), each
 LAP_WINS head-first wins in a row (a miss starts it again). Each rep row has its "lap". So the session
 ends on "timeup", unless another map has duels not cleared that day (session "more_maps", coach.refill.more;
 kuhy, 2026-12-18: "I still had like solid 70 minutes left ... practicing OTHER lost duels I had on OTHER
-MAPS"): then lap 1 cleared with 5 minutes or more left ends it "complete", the coach logs it and starts the drill on that map for the
+MAPS"): then a perfect lap (no miss, none parked) with 5 minutes or more left ends it "complete", the coach logs it and starts the drill on that map for the
 day's minutes left (coach.refill.again). Laps are for the last map.
 Which spots a session takes, retired ones and rechecks: coach.peekpool, [1797597201-3].
 
@@ -59,7 +59,7 @@ win doesn't clear the spot. Nor one released under 80 ms before it, [1797597201-
 of first shots moving, 1.3 % counter-strafed, every head-first win counted): such a win is "won_moving".
 
 score() reads those lines back: duel win %, head-first % (the drill gate: of all
-reps on a spot's top stage (coach.peekstage), won, lost or timed out, the first hit was on the head and the first shot not on the move, no won_moving;
+reps against the full enemy (coach.peekstage), won, lost or timed out, the first hit was on the head and the first shot not on the move, no won_moving;
 a duel he never took counts against it, [1797519465-0]). moving_pct (of the reps with a shot) is
 in the gate too, as the strafe drill's: past MOVING_MAX, head_first_pct counts at most HEAD_CAP. Reps whose result is in AWAY (a timeout from
 a menu or AFK) are left out of every count, as "away". hit_head_pct keeps the old number, of

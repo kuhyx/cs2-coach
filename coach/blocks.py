@@ -10,6 +10,8 @@ With maps to spare, blocks are of BLOCK_MIN at most (kuhy, 2026-12-29: every tas
 minutes"); a drill's own "block" (drills.json) can only make them shorter. Each is logged on its own minutes;
 coach.refill starts the next one, on a map not played that day (avoid()). The session carries [block n, of total] (the lock's
 strip and the app show "block 1/2"). Rule DM has no map of ours: its blocks end with Valve's maps (coach.dmblock).
+Peeks (EVEN) go over ALL their maps, the day split evenly (kuhy, 2027-01-02: "take ALL THE MAPS ... split the time
+EVNELY among them"), each at least BLOCK_MIN; one ends early only when perfect (PeekReplay Park.cs).
 A real match is never cut, nor is a drill with "whole": true (spray, kuhy, 2026-12-30: "no reason to split and
 reload the server").
 """
@@ -21,6 +23,7 @@ from datetime import date
 from coach import history, leadin, matchnoshow, nadefocus, serverdrills
 from coach import today as plan
 
+EVEN = ("peeks",)  # the day split evenly over every map, BLOCK_MIN each at least
 BLOCK_MIN = 15  # the most one session takes, with another map to go to
 
 
@@ -65,6 +68,6 @@ def cut(d: dict, minutes: int, ahead: str | None) -> tuple[int, list[int] | None
         played, fresh = _fresh(d, day.isoformat())
         if not fresh:  # no map to change to: nothing to cut for
             return minutes, None
-        left = min(left, len(fresh))
+        left = min(max(1, minutes // BLOCK_MIN) if d["id"] in EVEN else left, len(fresh))
         total = len(played) + left
     return math.ceil(minutes / left), [total - left + 1, total] if total > 1 else None

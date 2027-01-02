@@ -8,7 +8,7 @@ jitter's losses in a row, coach.peekjitter.LOSSES), flashed "CZ: tap, don't hold
 is still "won" and counted (it clears the spot) but coach.peekpool.kept does not count it clean: it rests no spot.
 
 The self-test stages two held reps (any gun, limit TEST_HELD_S, the bot playing me fires as its gun does, "test_held"):
-a win (counted unless hinted or below the top stage, as any win: it follows the staged slow and no_followup losses,
+a win (counted unless hinted, as any win: it follows the staged slow and no_followup losses,
 so it is often hinted), then a loss (if no killer hit kills him TestHeldDieS after the drop to 1 HP, he dies anyway).
 """
 from __future__ import annotations
@@ -23,7 +23,7 @@ LOGGED = "every rep logs held_auto (true or false)"
 RULE = (f"held_auto was true only for a head hit the bot lived with a next shot within {HELD_S} s (the CZ; "
         f"the staged rep {TEST_HELD_S} s), a CZ rep with such a follow-up was held, a held loss ended {HELD}, "
         "not counted, a held win stayed won")
-WON = "the staged held rep was won: still won, held_auto, counted unless hinted or below the top stage"
+WON = "the staged held rep was won: still won, held_auto, counted unless hinted"
 LOST = f"the staged held rep was lost: {HELD}, not counted"
 MANY = (WON, LOST)  # checks lap 1 alone may miss (coach.peektest.MANY_REPS)
 

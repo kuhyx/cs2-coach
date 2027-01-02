@@ -19,7 +19,7 @@ public sealed partial class PeekReplay
         if (_progress == null) return;
         DoneConsole();  // PeekReplay.Big.cs
         _d.Row(new Dictionary<string, object?> { ["event"] = why, ["cleared"] = _progress.ClearedCount, ["spots"] = _progress.Count,
-            ["lap"] = _progress.Lap, ["idle"] = _safety.Total, ["sight_avg"] = SightAvg(),  // PeekReplay.Offset.cs
+            ["lap"] = _progress.Lap, ["perfect"] = why == "complete", ["idle"] = _safety.Total, ["sight_avg"] = SightAvg(),  // PeekReplay.Offset.cs
             ["cleared_after"] = _d.Session is { } se ? _progress.ClearedAfter(se.Spots) : null });  // Recent.cs
     }
 }

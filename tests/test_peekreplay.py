@@ -207,7 +207,7 @@ class ServerTest(unittest.TestCase):
         self.assertIn(f"--setenv=LD_LIBRARY_PATH={game}/bin/linuxsteamrt64", c)
         self.assertFalse(set(peekserver.IDLE) & set(c))  # a drill server runs at full speed
         idle = peekserver.unit_command("de_dust2", idle=True)
-        self.assertEqual(idle, c[:c.index(str(peekserver.binary()))] + peekserver.IDLE + peekserver.args("de_dust2"))
+        self.assertEqual(idle, c[:c.index(peekserver.LIVE[0])] + peekserver.IDLE + peekserver.args("de_dust2"))
 
     def test_password_is_made_once_and_private(self) -> None:
         pw = peekserver.password()

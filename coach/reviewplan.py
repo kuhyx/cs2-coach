@@ -23,7 +23,7 @@ import sys
 import time
 from datetime import date
 
-from coach import changes, claudegate, hudrule, ideas, plan, roundreview as R, throwrule
+from coach import changes, claudegate, hudrule, ideas, onechange, plan, roundreview as R, throwrule
 from coach.paths import DEMOS, REPORTS, ROOT
 
 RUN_S = 2700  # a run older than this is dead: two claude runs of reviewask.CLAUDE_S (1200) at most, the second its resume
@@ -169,11 +169,11 @@ def prompt(b: dict) -> str:
             "with its count and round refs (match short name + round), and the numbers behind them; 2. what he "
             "reads right and what he reads wrong (his picks and notes against the demo); 3. 2 to 4 things to "
             "watch in his next games; 4. the drill and review items below, one line each; 5. notes on the open "
-            "ideas (EARLIER IDEAS) these reviews bear on. drill_changes: at most ONE per fault, only where no "
+            "ideas (EARLIER IDEAS) these reviews bear on. drill_changes: at most ONE in all, only where no "
             "done, accepted or open idea already trains it (then name that id in the report instead); each why "
             f"starts with 'Plan <the report's path>' and cites counts; drill \"review\" for a change to the review "
             "itself (the app's review page, the flags, the guide, the reads). You may read drills/, plugins/ and "
-            "coach/. " + throwrule.THROWS + " " + hudrule.SENTENCE + f" Answer with ONE JSON object only, no prose around it, shaped: {SHAPE}\n\nTHE WEEK:\n"
+            "coach/. " + throwrule.THROWS + " " + onechange.RULE + " " + hudrule.SENTENCE + f" Answer with ONE JSON object only, no prose around it, shaped: {SHAPE}\n\nTHE WEEK:\n"
             + json.dumps(b, default=str))
 
 
@@ -207,7 +207,7 @@ def run(now: float) -> dict | None:
     REPORTS.mkdir(parents=True, exist_ok=True)
     (REPORTS / f"{name}.md").write_text(report + "\n")
     raw = {"source": f"reports/{name}.md",
-           "drill_changes": [c for c in (a or {}).get("drill_changes") or [] if isinstance(c, dict)]}
+           "drill_changes": onechange.one([c for c in (a or {}).get("drill_changes") or [] if isinstance(c, dict)])}
     items = REPORTS / f"{name}.ideas.json"
     items.write_text(json.dumps(raw, indent=1))
     got = plan.add(items) if plan.items(raw) else {"id": None, "drill_changes": []}

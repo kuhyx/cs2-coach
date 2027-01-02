@@ -44,6 +44,8 @@ def test_no_drill_plays_a_map_twice_in_a_day(drill_id: str, n_maps: int) -> None
     for full in range(1, 241):
         got = play(DRILLS[drill_id], full, ["a", "b", "c"][:n_maps])
         n = min(math.ceil(full / min(DRILLS[drill_id].get("block") or 15, 15)), max(n_maps, 1))
+        if drill_id in blocks.EVEN:
+            n = min(max(1, full // 15), max(n_maps, 1))
         assert sum(m for m, _ in got) == full
         assert [b for _, b in got] == ([None] if n == 1 else [[i, n] for i in range(1, n + 1)]), full
 

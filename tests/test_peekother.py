@@ -90,8 +90,8 @@ class Checks(unittest.TestCase):
 
     def test_good(self):
         reps = [rep(), rep(killer_off_deg=None, result="lost", won=False, counted=False),
-                rep(other=True, first_target="other", result=WRONG, won=False, counted=False, test_other=True),
-                rep(other=True, first_target="killer", other_first=True, counted=False),
+                rep(other=True, first_target="other", result="lost", won=False, counted=False, test_other=True),
+                rep(other=True, first_target="other", other_first=True),
                 rep(other=True, first_target="other", other_early=True, test_other=True)]  # early: the win counts
         self.assertEqual(self.ok(reps), [True, True, True, True])
 
@@ -103,9 +103,7 @@ class Checks(unittest.TestCase):
             self.assertFalse(self.ok([bad])[0], bad)
 
     def test_rule_bad(self):
-        for bad in (rep(result=WRONG, won=False, counted=False), rep(other=True, first_target="killer", result=WRONG, won=False,
-                    counted=False), rep(other=True, first_target="other", result=WRONG, counted=False),
-                    rep(other=True, first_target="other", result=WRONG, won=False), rep(other=True, other_first=True),
+        for bad in (rep(result=WRONG, won=False, counted=False), rep(other=True, first_target="other", result=WRONG, won=False, counted=False),
                     rep(other=True, other_first=True, other_early=True, counted=False)):
             self.assertFalse(self.ok([bad])[1], bad)
 

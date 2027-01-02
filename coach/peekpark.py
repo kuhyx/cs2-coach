@@ -22,7 +22,7 @@ from coach.peektest import TEST_LAP_WINS
 
 LATER_CAP = 15      # Park.cs Progress.LaterCap: a spot's reps in the later laps of a block
 MOVING_CAP, MOVING_REPS = 4, 10  # moving first shots in its last later-lap reps that park it
-TEST_CAP = 3        # the self-test's cap (PeekReplay.Stage.cs NewProgress)
+TEST_CAP = 3        # the self-test's cap (PeekReplay.Enemy.cs NewProgress)
 CHECK = (f"later laps capped: a spot not cleared at its {TEST_CAP}th later-lap rep was parked (parked_reason reps), "
          "never played again while parked, every row's parked_reason by the rule, each park said as PARKED and a number")
 SAID = re.compile(r"PARKED \d+")  # a parking rep's HUD sentence (PeekReplay.Park.cs)

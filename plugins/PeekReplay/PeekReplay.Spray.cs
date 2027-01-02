@@ -54,8 +54,8 @@ public sealed partial class PeekReplay
         if (me.PlayerPawn.Value?.AbsOrigin is not { } a || _d.Bot()?.PlayerPawn.Value?.AbsOrigin is not { } b) return false;
         var d = MathF.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y) + (a.Z - b.Z) * (a.Z - b.Z));
         (_distPrev, _dist) = (_dist, d);
-        if (_sightGt != null) _killerBullets++;  // Sight.cs: a shot before the killer showed was not at him
-        if (_phase != Phase.Fight || _myHits > 0 || weapon.Contains("awp") || weapon.Contains("ssg08") || TestMiss || _killerBullets < SprayBullets(d)) return false;
+        if (_sightGt != null && !AtOtherMan) _killerBullets++;  // a shot before the killer showed (Sight.cs) or at the other man is not at him
+        if (_phase != Phase.Fight || AtOtherMan || _myHits > 0 || weapon.Contains("awp") || weapon.Contains("ssg08") || TestMiss || _killerBullets < SprayBullets(d)) return false;
         _d.Trace($"spray: {_killerBullets} bullets, no hit, at {d:0} u: the rep ends");
         if (_d.Test) _testSprayed = _progress!.Current;  // self-test: its next reps too, until its hints
         return true;

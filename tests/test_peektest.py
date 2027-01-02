@@ -116,17 +116,16 @@ class ChecksTest(unittest.TestCase):
                           "lap 2: a miss after a head-first win started the spot's run again",
                           "later laps by the rule: no spot played on after 2 head-first wins in a row"])
 
-    def test_more_maps_lap_1_cleared_ends_it(self) -> None:
+    def test_more_maps_a_miss_keeps_the_map_going(self) -> None:
         lap1 = [LAP1[0], {**MOVED, "lap": 1, "away": ["idle"], "away_s": 13.1}, *LAP1[1:]]  # pushed first (PeekReplay.Stop.cs)
-        self.assertEqual([n for n, ok in peektest.checks(lap1, more_maps=True) if not ok], [])
-        self.assertEqual([n for n, ok in peektest.checks([*LAP1, *LAP2], more_maps=True) if not ok],
-                         ["more maps: lap 1 cleared ended it, no lap 2"])
-        self.assertIn("more maps: lap 1 cleared ended it, no lap 2", [n for n, ok in peektest.checks([], more_maps=True) if not ok])
+        self.assertEqual([n for n, ok in peektest.checks(lap1, more_maps=True) if not ok], [peektest.PERFECT])
+        self.assertEqual([n for n, ok in peektest.checks([*lap1, *LAP2], more_maps=True) if not ok], [])
+        self.assertIn(peektest.PERFECT, [n for n, ok in peektest.checks([], more_maps=True) if not ok])
         for name in peektest.MANY_REPS:  # lap 1 may have none: a rep a spot
             self.assertNotIn(name, [n for n, _ in peektest.checks(lap1, more_maps=True)])
             self.assertIn(name, [n for n, _ in peektest.checks(lap1)])
         two = [LAP1[0], {**LAP1[2], "away": ["idle"], "away_s": 4.0, "engage": "saw you", "idle": 1}, LAP1[4], LAP1[5]]  # each won at once
-        self.assertEqual([n for n, ok in peektest.checks(two, more_maps=True) if not ok], [])
+        self.assertEqual([n for n, ok in peektest.checks(two, more_maps=True) if not ok], [peektest.PERFECT])
 
     def test_lap_2_with_a_spot_that_had_no_miss_fails(self) -> None:
         names = failed([*LAP1, rep(3, "won", 2, True)])

@@ -180,16 +180,21 @@ def blocks(reps: list[dict]) -> list[tuple[str, bool]]:
     return [(BLOCKED, seen and ok)]
 
 
+PERFECT = "more maps: a miss in lap 1 kept the map going"
 MANY_REPS = ("a body-first win was not counted: its spot came up again", MOVED, SPRAYED, HINTED, SHORT, BLOCKED, peekjitter.VARIED, *peekfollow.MANY, *peekheld.MANY, peekgun.SWAPPED,
              peekexpose.STAGED, peektrigger.STAGED, *peekmiss.MANY)  # checks lap 1 alone may miss
+
+
+def perfect(reps: list[dict]) -> bool:
+    """A lap 1 with a miss did not end the map."""
+    return any(r.get("lap", 1) > 1 for r in reps) or bool(reps) and not any(_missed(r) for r in reps)
 
 
 def checks(reps: list[dict], more_maps: bool = False) -> list[tuple[str, bool]]:
     """What the bot's reps must show besides the generic checks. Bots hit the body first; the plugin
     tells a spot's next first hit head once it had a body-first win (PeekReplay.cs TestHead). `more_maps`
-    (e2e --more-maps): another map is left, so lap 1 cleared ends it "complete", no lap 2 (coach.refill).
-    It leaves out MANY_REPS: lap 1 may clear in a rep a spot (a push that did not take, a one-shot win), and
-    only the later laps always have them; the run without more_maps checks those."""
+    (e2e --more-maps): another map is left, so a perfect lap ends it "complete" (coach.refill).
+    It leaves out MANY_REPS: a perfect lap may have none."""
     wins = [(i, r) for i, r in enumerate(reps) if r.get("won")]
     out = [
         ("a body-first win was not counted: its spot came up again",
@@ -225,6 +230,6 @@ def checks(reps: list[dict], more_maps: bool = False) -> list[tuple[str, bool]]:
         ("rep start HP: sturdy for the bot playing me (the frozen away rep was Game.Fragile, as the real drill: no row)",
          bool(reps) and all((r.get("hp"), r.get("armor")) == STURDY for r in reps)),
         *(laps(reps) if not more_maps else [
-            ("more maps: lap 1 cleared ended it, no lap 2", bool(reps) and all(r.get("lap", 1) == 1 for r in reps))]),
+            (PERFECT, perfect(reps))]),
     ]
     return [c for c in out if not (more_maps and c[0] in MANY_REPS)]

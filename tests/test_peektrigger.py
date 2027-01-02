@@ -12,8 +12,7 @@ def row(result: str = "won", s: float | None = 0.3, **kw: object) -> dict:
             "bot_first_shot_t": None, "t": 100} | kw
 
 
-# the killer fired 0.4 s after his sight (rep_gt 10.0 + 1.4): his 0.62 s shot came 0.22 s after it
-SLOW = row(T.WON_TRIG, 0.62, bot_first_shot_t=1.4)
+SLOW = row(T.WON_TRIG, 0.62)
 STAGED = row(T.WON_TRIG, 0.2, test_trigger=True, trigger_max_s=T.TEST_SLOW_MAX_S)
 
 
@@ -23,8 +22,6 @@ def ok(reps: list[dict]) -> list[bool]:
 
 def test_rule_logged_and_staged() -> None:
     assert ok([row(), SLOW, STAGED, row("lost", 0.7, won=False)]) == [True, True, True]
-    assert ok([row(), row(s=0.62), SLOW, STAGED])[1]  # the killer never fired: a plain win however slow
-    assert ok([row(T.WON_TRIG, 0.62, counted=False)])[1] is False  # and never a slow one
     assert ok([row(), row(s=None, trigger_max_s=0.45, sight_gt=None)]) == [True, True, False]  # no sight: null, a plain win
     assert ok([row(), SLOW]) == [True, True, False]
     assert ok([]) == [False, False, False]
@@ -40,36 +37,31 @@ def test_the_bot_shooting_raises_the_limit() -> None:
 
 
 def test_a_slow_win_names_the_pre_aim_miss() -> None:
-    def said(text: object, yaw: float | None, **kw: object) -> bool:
-        return T.words([row(T.WON_TRIG, 0.59, hud_result=text, sight_dyaw=yaw, bot_first_shot_t=1.47) | kw])[0][1]
+    def said(text: object, yaw: float | None, s: float = 0.59) -> bool:
+        return T.words([row(T.WON_TRIG, s, hud_result=text, sight_dyaw=yaw)])[0][1]
 
     assert said("LEFT 9°", 9.2) and said("RIGHT 6°", -5.6)  # review 1797866339: Topof Mid, Lower Tunnel
-    assert said("LEFT 4°", 4.0) and said("LATE 0.12", 3.9) and said("LATE 0.12", -1.6) and said("LATE 0.12", None)
-    assert said("LATE 0.00", None, bot_first_shot_t=None)  # the self-test's staged rep, the killer silent
-    assert said("LATE 0.32", None, trigger_on="killer", killer_shot_gt=11.79)
-    assert not said("LATE 0.59", None) and not said("LATE x", None) and not said("SLOW 0.59", None)
+    assert said("LEFT 4°", 4.0) and said("SLOW 0.59", 3.9) and said("SLOW 0.59", -1.6) and said("SLOW 0.59", None)
     assert said("LEFT 5°", 4.5) and said("LEFT 6°", 5.5)  # C# rounds a half up
-    assert not said("LATE 0.12", 9.2) and not said("RIGHT 9°", 9.2) and not said("LEFT 7°", 9.2)
+    assert not said("SLOW 0.59", 9.2) and not said("RIGHT 9°", 9.2) and not said("LEFT 7°", 9.2)
     assert not said("LEFT 9", 9.2) and not said("LEFT 0.59", 9.2) and not said("LEFT", 9.2) and not said(None, 9.2)
-    assert not said("LEFT 4°", 3.9) and not said("SLOW 0.12", 0.0) and not said(None, 0.0)
+    assert not said("LEFT 4°", 3.9) and not said("SLOW 0.51", 0.0) and not said(None, 0.0)
     assert T.words([row(hud_result="HEAD 1/2", sight_dyaw=9.2)])[0][1]  # a fast win is judged elsewhere
     assert T.WORD in [n for n, _ in peekrecent.checks([SLOW])]
     assert not T.words([])[0][1]
-    for text in ("LEFT 9°", "RIGHT 6°", "LATE 0.12"):
+    for text in ("LEFT 9°", "RIGHT 6°", "SLOW 0.59"):
         assert peekbig.one_sentence(row(T.WON_TRIG, hud_result=text, hud_lines=1))
 
 
 def test_the_plugin_says_it() -> None:
     cs = (Path(__file__).parents[1] / "plugins/PeekReplay/PeekReplay.Trigger.cs").read_text()
     assert f"const double SlowYawDeg = {T.YAW_DEG:g};" in cs
-    assert '(y > 0 ? "LEFT" : "RIGHT")} of your crosshair: your shot {AfterHimS:0.00} s after his, not counted"' in cs
-    assert '$"WON, your shot came {AfterHimS:0.00} s after his: not counted"' in cs and "first bullet: not" not in cs
-    assert "(_botShotGt != null || _d.Test) && TriggerS is { } t && t > TriggerMax();" in cs
+    assert '(y > 0 ? "LEFT" : "RIGHT")} of your crosshair: slow trigger {TriggerS:0.00} s, not counted"' in cs
 
 
 def test_bad_rows() -> None:
     assert ok([SLOW | {"trigger_s": 0.3}])[1] is False  # slow in the result, not in the numbers
-    assert ok([SLOW | {"result": "won"}])[1] is False  # slow in the numbers, told won
+    assert ok([row(s=0.62)])[1] is False  # slow in the numbers, told won
     assert ok([SLOW | {"counted": True}])[1] is False
     assert ok([row() | {"test_trigger": False, "trigger_max_s": 0.45}])[1] is False  # not the self-test's limit
     assert ok([row() | {"test_trigger": False, "trigger_max_s": T.TEST_MAX_S}])[1] is True

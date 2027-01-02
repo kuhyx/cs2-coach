@@ -53,8 +53,8 @@ public sealed partial class PeekReplay
         _shotAt.Add(now);
         _gun = weapon.Replace("weapon_", "");
         HeldShot(me, now);  // PeekReplay.Held.cs
-        var spam = _testPistol ? gap < ResetS && _myHits == 0 : Spam(_gun, _dist, gap, _myHits);
-        if (WrongShot(me)) return WrongTarget;  // PeekReplay.Other.cs
+        var spam = _testPistol ? gap < ResetS && _myHits == 0 : !AtOtherMan && Spam(_gun, _dist, gap, _myHits);
+        PickTarget(me);  // PeekReplay.Other.cs
         if (sprayed) return SprayMiss;
         if (!spam) return null;
         _d.Trace($"pistol spam: {gap:0.00} s after his last shot at {_dist:0} u, no hit: the rep ends");

@@ -2,7 +2,7 @@
 
 Review 1797685314: Upper Tunnel vs Upper Tunnel took 15 reps (about 2 of the 8.1 minutes on the map) with 0 wins, and
 he got faster and sloppier with each try. A spot with SLUMP_REPS reps in a row in a lap without a win (a 'W' of the
-stage ladder, "stage_win": coach.peekstage) is parked till the next lap: its block repeat stops, the rest of the lap
+row's "counted") is parked till the next lap: its block repeat stops, the rest of the lap
 skips it and the next lap opens with it among the misses (the trade drill's lap cap, idea 1797609737-2). The rep that
 parks it logs "slump_parked" and flashes "PARKED 6" (the losses in a row) in place of its result, no new HUD line. A rep the
 block cap (coach.peekpark) parked on the same rep is that park's, not this one's. checks() is the e2e's: the
@@ -15,7 +15,7 @@ from collections import Counter
 from coach.peekpool import AWAY
 
 SLUMP_REPS = 6   # Slump.cs Progress.SlumpReps: reps in a row without a win, in a lap
-NO_SLUMP = 1000  # Slump.cs Progress.NoSlump: the self-test's (PeekReplay.Stage.cs NewProgress), its staged cases lose more than 6 in a row
+NO_SLUMP = 1000  # Slump.cs Progress.NoSlump: the self-test's (PeekReplay.Enemy.cs NewProgress), its staged cases lose more than 6 in a row
 CHECK = ("the self-test's park of a lost spot is off: no row's slump_parked, and by the rule none is due "
          "(a parked spot is never played again in its lap)")
 
@@ -31,7 +31,7 @@ def replay(reps: list[dict], n: int = SLUMP_REPS) -> tuple[list[bool], bool]:
             out.append(False)
             continue
         ok &= key not in parked
-        run[key] = 0 if r.get("stage_win") else run[key] + 1
+        run[key] = 0 if r.get("counted") else run[key] + 1
         why = run[key] >= n and not r.get("parked_reason")
         if why:
             parked.add(key)

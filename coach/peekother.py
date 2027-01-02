@@ -3,10 +3,9 @@
 Round review 1797709033580 (Mirage, round 4): "my crosshair was nowhere near the closet danger or the person who actualy
 shot me", 23.5 deg off the killer, seen by one; round 1: "2 enemies in front of me". add() puts a second enemy on each
 traced duel ("other": [[t, x, y, z, yaw, pitch], ...]): the alive enemy, not the killer, closest to his crosshair (within
-NEAR_DEG of his yaw) in the duel's last LOOK_S. The plugin walks a second bot on that path; his first shot going to it
-while the killer could see him is WRONG ("wrong_target", a loss). The other one dying first keeps a win from counting
-("other_first") only if the killer was already there (his head visible, or he had spotted him); else "other_early" and a
-head-first win on the killer counts, [1798832836-0]. Every rep logs "other", "first_target" ("killer" / "other" / null),
+NEAR_DEG of his yaw) in the duel's last LOOK_S. The plugin walks a second bot on that path; he may shoot
+either man first (kuhy, 2027-01-02: "what am i supposed to IGNORE THE OPPONENT"): no rep ends WRONG any more (older
+rows do), and the other one dying first, "other_first" with the killer there, else "other_early", keeps no win from counting. Every rep logs "other", "first_target" ("killer" / "other" / null),
 "killer_off_deg" (his crosshair off the killer at the killer's first shot), "other_first" and "other_early". The
 self-test stages reps with the killer's path, 1.5 s earlier, as the other bot ("test_other"): until one logged his first
 target, then until the other bot, slain before the killer showed, logged "other_early".
@@ -21,7 +20,7 @@ WRONG = "wrong_target"
 FIELDS = ("other", "first_target", "killer_off_deg", "other_first", "other_early")
 LOOK_S, NEAR_DEG = 3.0, 60.0
 LOGGED = "every rep logs other, first_target (killer/other, only with another bot), killer_off_deg, other_first and other_early"
-RULE = f"{WRONG} only when his first shot went to the other bot (a loss), and no counted win had the other one die first with the killer there"
+RULE = f"no rep ended {WRONG}: he may shoot either man first"
 STAGED = "the staged two-bot rep logged his first target"
 EARLY = "the other bot slain before the killer showed logged other_early, not other_first"
 
@@ -81,10 +80,7 @@ def _logged(r: dict) -> bool:
 
 
 def _ruled(r: dict) -> bool:
-    if r.get("result") == WRONG:
-        return r.get("other") is True and r.get("first_target") == "other" and r.get("won") is False and r.get("counted") is False
-    first = r.get("other_first") is True
-    return not (first and (r.get("counted") is True or r.get("other_early") is True))
+    return r.get("result") != WRONG and not (r.get("other_first") is True and r.get("other_early") is True)
 
 
 def checks(reps: list[dict]) -> list[tuple[str, bool]]:

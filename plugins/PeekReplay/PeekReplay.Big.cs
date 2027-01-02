@@ -61,21 +61,19 @@ public sealed partial class PeekReplay
             WonMoving or MovingAgain => "MOVING",
             WonNoCounter => "SWING",
             WonExposed => "SCOPED",
-            WonTrig => "LATE",  // Trigger.cs
-            WonSlow => "SLOW",
+            WonTrig or WonSlow => "SLOW",
             WonFollowup or MovedBurst => "MOVED",
             SprayMiss => "BURST",
             PistolSpam => "SPAM",
             NoFollowup => "ALIVE",
             HeldLoss => "HELD",
             StayedAfterMiss => "STAYED",
-            WrongTarget => "WRONG",
             Afk => "AWAY",
             BotStuck => "STUCK",
             OffScript => "OFF",
             "lost" => "LOST",
-            "won" => told.Contains("off the gun") ? "SWAP" : told.Contains("other one") ? "OTHER" : told.Contains("CZ") ? "HELD"
-                : told.Contains("body first") ? "BODY" : _hint ? "HINT" : "STAGE",
+            "won" => told.Contains("off the gun") ? "SWAP" : told.Contains("CZ") ? "HELD"
+                : told.Contains("body first") ? "BODY" : "HINT",
             _ => "TIME",
         },
     };
@@ -90,7 +88,6 @@ public sealed partial class PeekReplay
 public sealed partial class Progress
 {
     /// <summary>The current spot's counted wins of the ones it needs: lap 1 in its last Window reps, later laps in a
-    /// row; below Top the stage's wins of the RaiseWins that take it up (Stage.cs).</summary>
-    public string Heads => Low ? $"{Math.Min(RaiseWins, _steps[Current][Math.Max(0, _steps[Current].Length - RaiseReps)..].Count(c => c == 'W'))}/{RaiseWins}"
-        : $"{Math.Min(Need, Lap == 1 ? Last[Current].Count(c => c == 'W') : Streak[Current])}/{Need}";
+    /// row.</summary>
+    public string Heads => $"{Math.Min(Need, Lap == 1 ? Last[Current].Count(c => c == 'W') : Streak[Current])}/{Need}";
 }

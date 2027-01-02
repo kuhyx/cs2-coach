@@ -55,7 +55,7 @@ class PluginTest(unittest.TestCase):
         self.assertIn('bool FirstAtOther => _firstTarget == "other";', at)
         self.assertIn('FirstAtOther && result is "lost" or SprayMiss', at)
         self.assertIn('$"OTHER {(_killerOffDeg is { } k ? $"{k:0}°" : _progress!.Heads)}"', at)
-        self.assertIn("OtherTold(result) ?? AtOtherTold(result) ?? CheckTold(result)", (PLUGIN / "PeekReplay.Away.cs").read_text())
+        self.assertIn("SwingTold(result) ?? AtOtherTold(result) ?? CheckTold(result)", (PLUGIN / "PeekReplay.Away.cs").read_text())
         self.assertIn("if (!counted && AtOther(result)) return AtOtherWord();", (PLUGIN / "PeekReplay.Big.cs").read_text())
         first = (PLUGIN / "PeekReplay.FirstOff.cs").read_text()
         self.assertIn('Str(r, "first_target") != "other"', first)

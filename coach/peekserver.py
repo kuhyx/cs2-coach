@@ -94,6 +94,8 @@ def args(mp: str, port: int | None = None) -> list[str]:
 
 
 IDLE = ["--property=Nice=19", "--property=CPUWeight=1", "--property=IOWeight=1"]
+# before everything else: starved, it dropped him mid-rep, "overflow" (kuhy, 2027-01-02: load 85 on 12 cores)
+LIVE = ["--property=CPUWeight=10000"]
 
 
 def unit_command(mp: str, idle: bool = False) -> list[str]:
@@ -106,7 +108,7 @@ def unit_command(mp: str, idle: bool = False) -> list[str]:
     return ["systemd-run", "--user", f"--unit={UNIT}", "--collect", "--quiet",
             f"--working-directory={game}", f"--setenv=LD_LIBRARY_PATH={binary().parent}",
             "--property=LimitNOFILE=65535", "--property=KillMode=mixed",
-            "--property=TimeoutStopSec=15", *(IDLE if idle else []), *args(mp)]
+            "--property=TimeoutStopSec=15", *(IDLE if idle else LIVE), *args(mp)]
 
 
 def buildid(acf: Path) -> str | None:

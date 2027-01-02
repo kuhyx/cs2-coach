@@ -3,7 +3,7 @@
 // The coach writes csgo/peekreplay/session.json (map, spots, wins needed, minutes) and
 // starts the server. Each rep: you stand where you stood 4 s before you died, with your
 // gun at 1 HP, no armor (Game.Fragile, checked a tick later: PeekReplay.Hp.cs); one expert bot is the
-// killer, with his gun, at 100 HP, 100 armor and a helmet (Game.Sturdy; a spot he can't win goes a stage down: Stage.cs). The bot walks and looks
+// killer, with his gun, at 100 HP, 100 armor and a helmet (Game.Sturdy, always). The bot walks and looks
 // the way he did (his recorded path, interpolated to the tick) until he opened fire in
 // the match, saw you for his reaction time, heard you shoot, or got hit. Then he fights
 // for real, on a leash at his spot (PeekReplay.Leash.cs). The rep ends when one of you dies, his spray misses
@@ -12,9 +12,8 @@
 // next spot comes up on its own, once he is there (PeekReplay.Away.cs: not in a menu).
 // A spot is cleared by N wins with the first hit on the head in its last 3 reps (Recent.cs), the first shot
 // not on the move (PeekReplay.Stop.cs: his speed and how he stopped, in each row; PeekReplay.Sight.cs:
-// its game times, for the demo parser). All cleared: if another map has duels not cleared today (session
-// more_maps) and 5 minutes or more are left, "complete": the coach starts that map (coach.refill); else the next lap, of the spots he
-// missed, each N head-first wins in a row, until time up.
+// its game times, for the demo parser). Then the next lap, of the spots he missed, each N head-first wins in a row,
+// until time up. Only a perfect map (Progress.Perfect) ends early, "complete", for another one (session more_maps).
 //
 // Every rep is one JSON line in csgo/peekreplay/results.jsonl; coach.peekreplay scores it.
 // The parts every drill shares (session, ready file, result lines, test bots, HUD) are
@@ -138,7 +137,7 @@ public sealed partial class PeekReplay : BasePlugin
         _idleRow = _safety.Take(me);  // before his fresh gun (Safety.cs)
         var body = Body(s.Me);  // 1 HP, no armor (Hp.cs)
         Game.Equip(me, body);
-        EquipKiller(bot, s);  // 100 HP, 100 armor, no helmet below the top stage (Stage.cs; self-test: as in the match)
+        EquipKiller(bot, s);  // 100 HP, 100 armor, helmet: Enemy.cs
         ResetSpray(bot);  // after ResetStop and the bot's Equip: PeekReplay.Spray.cs
         ResetGun(bot);
         Game.Place(me, s.Me);
@@ -231,7 +230,7 @@ public sealed partial class PeekReplay : BasePlugin
     HookResult OnHurt(EventPlayerHurt e, GameEventInfo info)
     {
         if (_phase is not (Phase.Replay or Phase.Fight)) return HookResult.Continue;
-        if (LineHit(e)) { EndRep(WrongTarget); return HookResult.Continue; }  // Line.cs
+        LineHit(e);  // Line.cs
         if (_d.IsMe(e.Attacker) && _d.IsBot(e.Userid)) _dmgDealt += e.DmgHealth;  // Duel.cs
         if (_d.IsMe(e.Attacker) && _d.IsBot(e.Userid) && !TestNoHit())
         {
@@ -264,7 +263,7 @@ public sealed partial class PeekReplay : BasePlugin
         _firstHead ??= won ? headshot : null;  // a one-shot kill logs its hurt first; this is a fallback
         result = Burst(result, _firstHead == true || _oneShot);  // Burst.cs
         HideHint();
-        var counted = !afk && _progress.Record(won, (_firstHead == true || _oneShot) && !Moving && !Swapped && !Exposed && !_otherFirst && !NoCount(result) && result != WonSlow && result != WonTrig, _hint, Unseen(result), Loss(result));
+        var counted = !afk && _progress.Record(won, (_firstHead == true || _oneShot) && !Moving && !Swapped && !Exposed && !NoCount(result) && result != WonSlow && result != WonTrig, _hint, Unseen(result), Loss(result));
         TestAwayEnd(result);
         TestMoved(won); TestHeldEnd(result);  // Stop.cs, Held.cs
         if (_d.Test && won && !counted && _firstHead == false) _testBodyWin = true;
@@ -276,7 +275,7 @@ public sealed partial class PeekReplay : BasePlugin
             ["shots"] = _shots, ["engage"] = _engageReason, ["secs"] = Math.Round(Server.CurrentTime - _repStart, 2),
             ["weapon"] = s.Me.Weapon, ["killer_weapon"] = s.Killer.Weapon, ["away"] = aways, ["away_s"] = awayS,
             ["hp"] = _hp, ["armor"] = _armor, ["hint"] = _hint, ["run"] = _progress.Run,
-        }.Concat(StopRow(s)).Concat(SightRow(s.Label, result)).Concat(SprayRow()).Concat(LeashRow()).Concat(TimingRow()).Concat(DuelRow(_d.Bot())).Concat(GunRow()).Concat(ExposeRow(result)).Concat(MissRow()).Concat(StageRow()).Concat(SwingRow(result)).Concat(ParkRow(result, s)).Concat(_idleRow).ToDictionary(x => x.Key, x => x.Value), result, afk, s);  // the flash, his console, the row
+        }.Concat(StopRow(s)).Concat(SightRow(s.Label, result)).Concat(SprayRow()).Concat(LeashRow()).Concat(TimingRow()).Concat(DuelRow(_d.Bot())).Concat(GunRow()).Concat(ExposeRow(result)).Concat(MissRow()).Concat(EnemyRow()).Concat(SwingRow(result)).Concat(ParkRow(result, s)).Concat(_idleRow).ToDictionary(x => x.Key, x => x.Value), result, afk, s);  // the flash, his console, the row
         RepOver(); SwingFree();  // Safety.cs
         var cleared = _progress.Cleared(_progress.Current);
         if (TestCovered(_progress.Lap, _progress.Current) || _d.TimeUp())
@@ -288,11 +287,11 @@ public sealed partial class PeekReplay : BasePlugin
         {
             if (ToNextMap)
             {
-                _d.Flash("All cleared: on to another map's duels", 6f);
+                _d.Flash("Perfect: on to the next map", 6f);
                 Finish("complete");  // the coach starts the next map (coach.refill)
                 return;
             }
-            _d.Flash(_progress.NewLap(), 4f);  // no other map left: the time is his, laps until time up
+            _d.Flash(_progress.NewLap(), 4f);  // not perfect yet, or no other map: laps until time up
         }
         else if (cleared) _d.Console($"Spot cleared: {s.Label}");
         ParkFlash();

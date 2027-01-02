@@ -10,7 +10,7 @@ SLUMP_CS = (ROOT / "plugins" / "PeekReplay" / "Slump.cs").read_text()
 
 
 def rep(spot: int, lap: int = 1, win: bool = False, **kw) -> dict:
-    return {"spot": spot, "lap": lap, "result": "won" if win else "lost", "stage_win": win, **kw}
+    return {"spot": spot, "lap": lap, "result": "won" if win else "lost", "counted": win, **kw}
 
 
 class Constants(unittest.TestCase):

@@ -76,7 +76,7 @@ class PluginTest(unittest.TestCase):
         self.assertIn('row["hud_result"] = _d.Flash(BigWord(', big)
         self.assertIn('row["hud_lines"] = _d.ShownLines;', big)
         for w in peekbig.WORDS:
-            self.assertIn(f'"{w}"', big)
+            self.assertTrue(f'"{w}"' in big or f'$"{w} ' in (PLUGIN / "PeekReplay.AtOther.cs").read_text(), w)
         self.assertIn("DoneConsole();", (PLUGIN / "PeekReplay.End.cs").read_text())
         self.assertNotIn("IdleHud", (PLUGIN / "PeekReplay.Safety.cs").read_text())
         self.assertIn('"SWING: tap, then click"', (PLUGIN / "PeekReplay.Swing.cs").read_text())

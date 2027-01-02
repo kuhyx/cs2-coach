@@ -24,7 +24,7 @@ class SprayTest(unittest.TestCase):
         self.assertEqual(failed([*LAP1[:3], SPRAY | {"shots": 11}, *LAP1[4:], *LAP2]), [])  # 3 before he showed
         self.assertEqual(failed([*LAP1[:3], SPRAY | {"shots": 7}, *LAP1[4:], *LAP2]), [name])
         spray = (PLUGIN / "PeekReplay.Spray.cs").read_text()
-        self.assertIn("if (_sightGt != null) _killerBullets++;", spray)
+        self.assertIn("if (_sightGt != null && !AtOtherMan) _killerBullets++;", spray)
         self.assertIn("_killerBullets < SprayBullets(d)", spray)
         self.assertIn("_killerBullets = 0;  // the bullets so far were at him", (PLUGIN / "PeekReplay.Other.cs").read_text())
 

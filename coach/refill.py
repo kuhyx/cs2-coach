@@ -51,7 +51,7 @@ def _left(d: dict, day: str, but: str | None = None) -> list[str]:
 
 def more(d: dict, mp: str | None, day: str) -> bool:
     """Session opt "more_maps" for a refill drill's session on `mp`: another map is left, so the plugin
-    ends "complete" once this one's first lap is cleared, instead of its laps (PeekReplay Model.cs). Never
+    ends "complete" once this one is perfect, a lap with no miss and no spot parked (PeekReplay Park.cs). Never
     with a focus map (coach.nadefocus): what is left of the time stays on it."""
     sd = serverdrills.get(d["id"])
     return bool(sd and sd.refill and not nadefocus.of(d) and _left(d, day, mp))

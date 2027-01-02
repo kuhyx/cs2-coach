@@ -18,7 +18,7 @@ public sealed partial class PeekReplay
     /// <summary>A lost or spray_miss rep whose first shot went at the other enemy.</summary>
     bool AtOther(string result) => FirstAtOther && result is "lost" or SprayMiss;
 
-    /// <summary>Told, right after OtherTold: the headline of a lost or spray_miss rep shot first at the other enemy.</summary>
+    /// <summary>Told: the headline of a lost or spray_miss rep shot first at the other enemy.</summary>
     string? AtOtherTold(string result) => !AtOther(result) ? null
         : $"{(result == SprayMiss ? "BURST MISSED" : "LOST")}, your first shot went at the other enemy"
           + (_killerOffDeg is { } k ? $": {k:0}° off your killer" : "");

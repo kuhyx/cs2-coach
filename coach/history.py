@@ -215,9 +215,11 @@ def resume(drill: str, mp: str | None, day: str, path: Path | None = None) -> di
 
 def cleared_maps(drill: str, day: str, path: Path | None = None) -> list[str]:
     """The maps whose session of `drill` for plan day `day` ended with every spot cleared (its
-    plugin's "complete" line): coach.practice starts the drill again on another one."""
+    plugin's "complete" line): coach.practice starts the drill again on another one. Not a Peeks "complete" with spots
+    only parked (kuhy's Mirage, 2027-01-02: 2 of 9 cleared)."""
     return sorted({str(r.get("map")) for r in load(path) if r.get("drill") == drill and (r.get("for") or r.get("date")) == day
-                   and any(isinstance(x, dict) and x.get("event") == "complete" for x in r.get("rows") or [])})
+                   and any(isinstance(x, dict) and x.get("event") == "complete"
+                           and (x.get("perfect") or x.get("cleared", x.get("spots")) == x.get("spots")) for x in r.get("rows") or [])})
 
 
 def played_maps(drill: str, day: str, path: Path | None = None) -> list[str]:

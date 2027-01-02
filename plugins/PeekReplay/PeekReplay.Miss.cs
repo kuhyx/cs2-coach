@@ -58,11 +58,11 @@ public sealed partial class PeekReplay
         }
     }
 
-    /// <summary>His shot (FirstShot, every shot): on a sniper spot the clock starts, if none runs.</summary>
+    /// <summary>His shot (FirstShot, every shot): on a sniper spot the clock starts, if none runs (not at the other man).</summary>
     void MissShot(Spot s, float now)
     {
         SyncMiss();
-        if (_missAt != null || !Snipers.Contains(s.Me.Weapon) && !_testMiss) return;
+        if (_missAt != null || AtOtherMan || !Snipers.Contains(s.Me.Weapon) && !_testMiss) return;
         _missAt = now;
         _missHits = _myHits;
         _hiddenSince = null;
@@ -94,7 +94,7 @@ public sealed partial class PeekReplay
     }
 
     /// <summary>The rep's result is a loss (Progress.Record's lost: the hints and the jitter's losses in a row).</summary>
-    static bool Loss(string r) => r is "lost" or SprayMiss or PistolSpam or NoFollowup or HeldLoss or WonSlow or MovedBurst or StayedAfterMiss or WrongTarget or MovingAgain;
+    static bool Loss(string r) => r is "lost" or SprayMiss or PistolSpam or NoFollowup or HeldLoss or WonSlow or MovedBurst or StayedAfterMiss or MovingAgain;
 
     /// <summary>The row's miss fields (EndRep).</summary>
     Dictionary<string, object?> MissRow()

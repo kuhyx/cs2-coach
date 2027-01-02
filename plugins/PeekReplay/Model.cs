@@ -40,7 +40,7 @@ public sealed class Session : DrillSession
     [JsonPropertyName("wins_needed")] public int WinsNeeded { get; set; } = 2;
     /// <summary>After the first lap: head-first wins in a row a spot needs (Progress.NewLap).</summary>
     [JsonPropertyName("lap_wins")] public int LapWins { get; set; } = 3;
-    /// <summary>Another map has duels not cleared today: lap 1 all cleared ends "complete", the coach
+    /// <summary>Another map has duels not perfect today: a perfect lap (Park.cs) ends "complete", the coach
     /// starts that map (coach.refill; kuhy, 93b6e1: "practicing OTHER lost duels I had on OTHER MAPS").</summary>
     [JsonPropertyName("more_maps")] public bool MoreMaps { get; set; }
     [JsonPropertyName("spots")] public List<Spot> Spots { get; set; } = new();
@@ -97,7 +97,6 @@ public sealed partial class Progress
         Steady = new bool[spots];
         Last = Enumerable.Repeat("", spots).ToArray();
         After = new int[spots];
-        StageInit(spots);  // Stage.cs
         ParkInit(spots);   // Park.cs
     }
 
@@ -108,10 +107,10 @@ public sealed partial class Progress
     public sealed record Saved(int[] Wins, int[] Tries, int Current, int[]? Body = null,
         int Lap = 1, int[]? Streak = null, bool[]? In = null, bool[]? Miss = null, int[]? Hints = null, int[]? Lost = null,
         int Run = 1, bool Again = false, bool[]? Steady = null, string[]? Last = null, int[]? After = null,
-        int[]? Stage = null, string[]? Steps = null, int[]? Parked = null, int[]? Later = null, string[]? Moves = null);
+        int[]? Parked = null, int[]? Later = null, string[]? Moves = null);
     public Saved Save() => new(Wins.ToArray(), Tries.ToArray(), Current, Body.ToArray(), Lap, Streak.ToArray(),
         In.ToArray(), Miss.ToArray(), Hints.ToArray(), Lost.ToArray(), Run, _again, Steady.ToArray(),
-        Last.ToArray(), After.ToArray(), SaveStage, SaveSteps, _parked.ToArray(), _later.ToArray(), _moves.ToArray());
+        Last.ToArray(), After.ToArray(), _parked.ToArray(), _later.ToArray(), _moves.ToArray());
     public void Load(Saved k)
     {
         if (k.Wins.Length != Count || k.Tries.Length != Count) return;
@@ -135,7 +134,6 @@ public sealed partial class Progress
         Run = Math.Clamp(k.Run, 1, Block);  // a build before blocks: 1, no repeat
         _again = k.Again;
         LoadRecent(k);
-        LoadStage(k);
         LoadPark(k);
     }
     /// <summary>Cleared in this lap (a spot not in the lap is done).</summary>
@@ -151,12 +149,15 @@ public sealed partial class Progress
     /// <summary>The current spot's next rep varies the killer's timing: it has a counted win and is not Steady.</summary>
     public bool Varied => Count > 0 && Wins[Current] > 0 && !Steady[Current];
 
+    /// <summary>The last recorded rep counted as a win.</summary>
+    public bool Counted { get; private set; }
+
     /// <summary>A rep of the current spot; true if it counts as a win (won, first hit on the head or a kill, no hint).
     /// Anything else is a miss: the spot goes into the next lap, and its run this lap starts again.
     /// `unseen` (a timeout_unseen) or HintAfter `lost` reps in a row: its next HintReps reps are hinted.</summary>
     public bool Record(bool won, bool clean, bool hinted = false, bool unseen = false, bool lost = false)
     {
-        var low = Ladder(won && clean && !hinted);  // Stage.cs: a win below Top doesn't clear
+        Counted = won && clean && !hinted;
         Tries[Current]++;
         if (hinted && Hints[Current] > 0) Hints[Current]--;
         Lost[Current] = lost ? Lost[Current] + 1 : 0;
@@ -167,7 +168,7 @@ public sealed partial class Progress
             Hints[Current] = HintReps;
             Lost[Current] = 0;
         }
-        if (won && clean && !hinted && !low)
+        if (Counted)
         {
             Wins[Current]++;
             Streak[Current]++;
@@ -176,7 +177,7 @@ public sealed partial class Progress
             Mark(true);
             return true;
         }
-        if (won && !hinted && !clean) Body[Current]++;  // a hinted win is no body-first one, nor one below Top
+        if (won && !hinted && !clean) Body[Current]++;  // a hinted win is no body-first one
         Streak[Current] = 0;
         Miss[Current] = true;
         _again = true;
@@ -231,11 +232,11 @@ public sealed partial class Progress
     public string Line(string label) => (Lap == 1
         ? $"Spot {Current + 1}/{Count}: {label}  {LastText}" +
           (Body[Current] > 0 ? $" (+{Body[Current]} body first or moving, not counted)" : "")
-        : $"Lap {Lap}, spot {Current + 1}/{Count}: {label}  head-first or one-shot wins in a row {Streak[Current]}/{Need}{LapStage}")
+        : $"Lap {Lap}, spot {Current + 1}/{Count}: {label}  head-first or one-shot wins in a row {Streak[Current]}/{Need}")
         + (Run > 1 ? $"  again {Run}/{Block}" : "") + (Varied ? "  timing varied" : "")
         + (Hint ? "  hint: the marks show where the fight was, a win here doesn't count" : "");
 
-    public string Footer(double secondsLeft) => (Low ? StageFooter : Lap == 1
+    public string Footer(double secondsLeft) => (Lap == 1
         ? $"need {_need} head-first or one-shot wins (W) in a spot's last {Window} reps · cleared {ClearedCount}/{Count}"
         : $"lap {Lap}: {_lapNeed} head-first or one-shot wins in a row a spot (a miss starts again) · cleared {LapCleared}/{LapCount}")
         + $" · {DrillKit.Clock(secondsLeft)} left";
