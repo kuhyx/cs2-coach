@@ -23,6 +23,11 @@ class Done:
 
 
 class ShipTest(unittest.TestCase):
+    def setUp(self) -> None:
+        p = mock.patch.object(S.shippassed, "tree", return_value=None)  # its own tests: test_shippassed.py
+        p.start()
+        self.addCleanup(p.stop)
+
     def test_drills_touched(self) -> None:
         self.assertEqual(S.drills_touched(["plugins/TradeDrill/TradeDrill.cs", "coach/x.py", "plugins/README.md"]), ["trade"])
         self.assertEqual(S.drills_touched(["plugins/Nope/A.cs"]), [])

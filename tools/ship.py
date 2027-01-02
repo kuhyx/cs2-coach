@@ -1,11 +1,10 @@
-"""Commit and its bot e2e at the same time, then push (kuhy, 2026-12-18: "make them always run at the
+"""Commit and bot e2e at once, then push (kuhy, 2026-12-18: "make them always run at the
 same time").
 
     .venv/bin/python tools/ship.py -m MESSAGE [--drill trade ...] [--deploy]
 
 Commits what is staged. The drills: --drill, else every server drill whose plugin the staged change or a
-local commit not on the upstream yet touches (both go out with the push) (plugins/<plugin>/,
-coach.serverdrills.DRILLS; plugins/DrillCore/ is all of them; a file another plugin's .csproj links, as
+local commit not on the upstream yet touches (plugins/<plugin>/, coach.serverdrills.DRILLS; plugins/DrillCore/ is all of them; a file another plugin's .csproj links, as
 TradeDrill links PeekReplay/FirstStop.cs, is that plugin's too) and every one whose coach side imports a
 changed coach/ module (tools/shipmap.py). git commit
 (its hook runs tools/coverage.sh) and one tools/peekserver/e2e.py per drill start together, each e2e on
@@ -23,9 +22,8 @@ turns only for the deploy, and each deploy is built on the other's pushed change
 Nothing staged but commits not on the upstream yet (a commit made by hand): one whose message is the -m message
 ships as it is, no new commit, the e2e for the plugins it touches; else they are squashed into one commit with
 the -m message (tools/shipmsg.py), then shipped as a staged change.
-Pushed: kuhy's checkout takes it within seconds (.githooks/reference-transaction starts scripts/sync_main.sh). Its logs: <the worktree's git dir>/ship/
-<what>.log, so ships in parallel worktrees never write the same file. Run it in the background
-(CLAUDE.md: never block longer than a minute).
+Pushed: kuhy's checkout takes it within seconds (scripts/sync_main.sh). An e2e that passed on this very
+tree is not run again (shippassed.py). Its logs: <the worktree's git dir>/ship/<what>.log. Run it in the background.
 """
 from __future__ import annotations
 
@@ -45,9 +43,10 @@ sys.path.insert(0, str(REPO / "tools"))
 
 import shipmap
 import shipmsg
+import shippassed
 from coach import e2eslot, serverdrills, testserver
 
-BUILD = ["nice", "-n", "19", "ionice", "-c", "3"]  # a deploy's rebuild yields to his running CS2 (e2e.py's)
+BUILD = ["nice", "-n", "19", "ionice", "-c", "3"]  # a deploy yields to his CS2
 UNLOCKED_RERUNS = 1  # e2e reruns without the locks after the upstream changed a plugin, before one under them
 
 
@@ -104,11 +103,11 @@ def push_cmd() -> list[str]:
 
 
 def run_all(cmds: dict[str, list[str]], say=print, retry: str = "e2e-") -> bool:
-    """All at once; True when every one exited 0. Each one's output in logdir()/<name>.log. A failed one whose
-    name starts with `retry` (an e2e: a bot's timing check flakes on a loaded machine) runs once more, all such
-    together, the first run's log kept as <name>.first.log; the second run's result stands."""
+    """All at once; True when every one exited 0. Output: logdir()/<name>.log. A failed `retry` one (an e2e: a
+    bot's timing check flakes on a loaded machine) runs once more, all such together, the first log kept as
+    <name>.first.log; the second run's result stands."""
     logs = logdir()
-    failed = _run(cmds, logs, say)
+    failed = _run(shippassed.left(cmds, logs, shippassed.tree(REPO), say), logs, say)
     again = {n: cmds[n] for n in failed if n.startswith(retry)}
     for n in again:
         (logs / f"{n}.log").replace(logs / f"{n}.first.log")
@@ -120,7 +119,7 @@ def run_all(cmds: dict[str, list[str]], say=print, retry: str = "e2e-") -> bool:
 
 def _run(cmds: dict[str, list[str]], logs: Path, say) -> list[str]:
     """Start all, wait for all; the names that exited non-zero."""
-    procs, failed = {}, []
+    procs, failed, at = {}, [], shippassed.tree(REPO)  # before the commit: its tree
     for name, cmd in cmds.items():
         log = open(logs / f"{name}.log", "w")  # noqa: SIM115 - closed below
         procs[name] = (subprocess.Popen(cmd, cwd=REPO, stdout=log, stderr=subprocess.STDOUT), log)
@@ -130,6 +129,8 @@ def _run(cmds: dict[str, list[str]], logs: Path, say) -> list[str]:
         say(f"{name}: {'passed' if code == 0 else f'FAILED ({code}), see {logs / name}.log'}")
         if code:
             failed.append(name)
+        else:
+            shippassed.note(logs, name, at)
     return failed
 
 
