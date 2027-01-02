@@ -122,8 +122,10 @@ def step(drill: str, a: dict, tmp: Path, say=print, now=time.time) -> None:
         st["sent"] += 1
         st["at"] = now()
     else:
+        # a switch thrown live (Switch.cs), before the watcher: its two passes took 15 s on a busy PC, the session
+        # ended meanwhile and the server stopped before it read a switch thrown after them (train57, 2027-01-02)
+        (serverdrills.folder(drill) / drillswitch.FILE).write_text(json.dumps({"e2e": False}))
         st["asked"] = watched(sid, tmp)
-        (serverdrills.folder(drill) / drillswitch.FILE).write_text(json.dumps({"e2e": False}))  # a switch thrown live (Switch.cs)
 
 
 def checks(drill: str, a: dict) -> list[tuple[str, bool]]:
