@@ -195,9 +195,8 @@ class _ReviewScreenState extends State<ReviewScreen>
                     top: 8,
                     right: 8,
                     child: SafeArea(
-                      child: FilledButton.icon(
+                      child: OutlinedButton.icon(
                         key: const ValueKey('review-notes'),
-                        style: AppButton.filled(AppButtonTone.onImage),
                         onPressed: () => _tabs.animateTo(1),
                         icon: const Icon(Icons.notes),
                         label: const Text('Notes'),
