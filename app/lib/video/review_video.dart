@@ -229,13 +229,12 @@ class _ReviewVideoState extends State<ReviewVideo> {
                       if (next != null)
                         Align(
                           alignment: Alignment.centerLeft,
-                          child: TextButton(
+                          child: OutlinedButton(
                             onPressed: () => _jump(next),
                             child: Text(
                               'Next ${clock(next.seconds)} · ${next.title}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: white,
                             ),
                           ),
                         ),
