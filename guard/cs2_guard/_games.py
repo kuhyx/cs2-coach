@@ -7,13 +7,14 @@ the lock asks game minutes apart. A game minute is a signed ledger row of the
 coach's ``match`` session (``detail.drill``), started from the lock or seen by
 GSI on its own.
 
-By the end of Saturday the plan week (Mon..Sun, kuhy 2026-12-19: "the week should start from
-monday and finish at sunday") must hold ``GAME_DUE[5]`` game minutes, by Sunday ``GAME_DUE[6]``. A
-day asks what its week still lacks, at most its own quota, so no day asks more
-minutes than before, only which kind; a free or sick day asks none.
+By the end of Sunday the plan week (Mon..Sun, kuhy 2026-12-19: "the week should start from
+monday and finish at sunday") must hold ``GAME_DUE[6]`` game minutes; no day before it asks any
+(kuhy, 2027-01-02: "Force me to play ranked only on Sunday, before that lets not force me"), but
+a match played earlier in the week still counts. Sunday asks what its week still lacks, at most
+its own quota, so it asks no more minutes than before, only which kind; a free or sick day asks none.
 
 While a drill in play has not passed its gate the week holds only ``_drills.week_cap``
-(60 min), split the same way: half by Saturday (kuhy, 2026-12-19: "are you sure we
+(60 min), by Sunday too (kuhy, 2026-12-19: "are you sure we
 should have a total of 3hr of games a week? I still did not master ... all peek
 drills", then "60 minutes").
 

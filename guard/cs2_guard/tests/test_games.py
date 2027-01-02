@@ -16,30 +16,33 @@ def test_the_plan_week_runs_monday_to_sunday() -> None:
     assert _games.week_start(date(2026, 12, 27)) == MON
 
 
-def test_saturday_asks_half_sunday_the_rest_at_most_its_quota() -> None:
+def test_only_sunday_asks_games_at_most_its_quota() -> None:
+    """kuhy, 2027-01-02: "Force me to play ranked only on Sunday, before that lets not force me"."""
     assert _games.asks(date(2026, 12, 18), {}) == 0  # Friday: no due
     assert _games.asks(date(2026, 12, 13), {}) == 0  # before the rule
-    assert _games.asks(SAT, {}) == 90
-    assert _games.asks(SAT, {"2026-12-16": 60}) == 30  # Wednesday's match counts
+    assert _games.asks(SAT, {}) == 0
     assert _games.asks(SUN, {}) == 130  # 180 due, Sunday's quota caps it
-    assert _games.asks(SUN, {"2026-12-19": 90}) == 90
-    assert _games.asks(MON, {}) == 0  # a new week: nothing due before its Saturday
-    assert _games.owed(SAT, {"2026-12-19": 40}) == 50
+    assert _games.asks(SUN, {"2026-12-16": 60, "2026-12-19": 30}) == 90  # earlier matches count
+    assert _games.asks(MON, {}) == 0  # a new week: nothing due before its Sunday
+    assert _games.owed(SUN, {"2026-12-19": 90, "2026-12-20": 40}) == 50
 
 
 def test_a_free_day_asks_no_games(world: World) -> None:
-    world.free.add(SAT)
-    assert _games.asks(SAT, {}) == 0
+    world.free.add(SUN)
+    assert _games.asks(SUN, {}) == 0
 
 
 def test_drills_cannot_pay_the_game_minutes(world: World) -> None:
-    noon = datetime(2026, 12, 19, 12).astimezone()
     world.credit(SAT, 200)
+    v = _verdict.decide(datetime(2026, 12, 19, 12).astimezone())
+    assert (v.locked, v.reason, v.games_ask) == (False, "quota met", 0)  # Saturday: drills are enough
+    noon = datetime(2026, 12, 20, 12).astimezone()
+    world.credit(SUN, 200)
     v = _verdict.decide(noon)
-    assert (v.locked, v.reason, v.games, v.games_ask) == (True, "game minutes owed", 0, 90)
-    world.credit(SAT, 90, drill=MATCH)
+    assert (v.locked, v.reason, v.games, v.games_ask) == (True, "game minutes owed", 0, 130)
+    world.credit(SUN, 130, drill=MATCH)
     v = _verdict.decide(noon)
-    assert (v.locked, v.reason, v.games) == (False, "quota met", 90)
+    assert (v.locked, v.reason, v.games) == (False, "quota met", 130)
 
 
 def test_the_lock_and_status_show_the_game_minutes(world: World, capsys) -> None:
@@ -48,15 +51,15 @@ def test_the_lock_and_status_show_the_game_minutes(world: World, capsys) -> None
     from cs2_guard import _cli  # noqa: PLC0415
     from cs2_guard._lock_view import build_lock, fill_vars, make_vars  # noqa: PLC0415
 
-    world.credit(SAT, 30, drill=MATCH)
-    assert _cli.main(["status", "--at", "2026-12-19T12:00"]) == 0
+    world.credit(SUN, 30, drill=MATCH)
+    assert _cli.main(["status", "--at", "2026-12-20T12:00"]) == 0
     assert capsys.readouterr().out == (
-        "locked: game minutes owed (2026-12-19: 30/130 verified CS2 min, games 30/90 min)\n")
+        "locked: game minutes owed (2026-12-20: 30/130 verified CS2 min, games 30/130 min)\n")
     root = tk.Tk()
     try:
         shared = make_vars(root)
-        fill_vars(shared, _verdict.decide(datetime(2026, 12, 19, 12).astimezone()))
-        assert shared.minutes.get() == "30 / 130 min\nRanked: 30 / 90 min"
+        fill_vars(shared, _verdict.decide(datetime(2026, 12, 20, 12).astimezone()))
+        assert shared.minutes.get() == "30 / 130 min\nRanked: 30 / 130 min"
         items = [{"drill": "dm", "name": "DM", "minutes": 10, "done": False}]
         column = build_lock(root, shared, items, lambda _d: None, games_first=True)
         rows = {str(w).split("row_")[-1]: w for w in column.winfo_children() if "row_" in str(w)}
@@ -67,12 +70,12 @@ def test_the_lock_and_status_show_the_game_minutes(world: World, capsys) -> None
         root.destroy()
 
 
-def test_an_open_gate_caps_the_week_at_an_hour_half_by_saturday(monkeypatch) -> None:
+def test_an_open_gate_caps_the_week_at_an_hour_by_sunday(monkeypatch) -> None:
     from cs2_guard import _drills  # noqa: PLC0415
 
     monkeypatch.setattr(_drills, "week_cap", lambda day: 60)
-    assert (_games.due(SAT), _games.due(SUN), _games.due(MON)) == (30, 60, 0)
-    assert _games.asks(SAT, {"2026-12-15": 60}) == 0  # Tuesday's hour pays the week
+    assert (_games.due(SAT), _games.due(SUN), _games.due(MON)) == (0, 60, 0)
+    assert _games.asks(SUN, {"2026-12-15": 60}) == 0  # Tuesday's hour pays the week
     assert _games.asks(SUN, {"2026-12-19": 20}) == 40
     assert _games.due(date(2026, 12, 18)) == 0  # Friday: no due
 
